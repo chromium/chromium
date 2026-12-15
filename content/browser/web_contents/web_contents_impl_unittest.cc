@@ -3603,21 +3603,47 @@ class TestContextMenuClient : public blink::mojom::ContextMenuClient {
   BindNewEndpointAndPassDedicatedRemote() {
     receiver_.reset();
     closed_ = false;
+    actions_.clear();
+    closed_links_.clear();
     return receiver_.BindNewEndpointAndPassDedicatedRemote();
   }
 
   // blink::mojom::ContextMenuClient:
-  void CustomContextMenuAction(uint32_t action) override {}
+  void CustomContextMenuAction(uint32_t action) override {
+    actions_.push_back(action);
+  }
 
-  void ContextMenuClosed(const GURL& link_followed) override { closed_ = true; }
+  void ContextMenuClosed(const GURL& link_followed) override {
+    closed_ = true;
+    closed_links_.push_back(link_followed);
+  }
 
   void FlushForTesting() { receiver_.FlushForTesting(); }
 
   bool closed() const { return closed_; }
+  const std::vector<uint32_t>& actions() const { return actions_; }
+  const std::vector<GURL>& closed_links() const { return closed_links_; }
 
  private:
   mojo::AssociatedReceiver<blink::mojom::ContextMenuClient> receiver_{this};
   bool closed_ = false;
+  std::vector<uint32_t> actions_;
+  std::vector<GURL> closed_links_;
+};
+
+class CapturingContextMenuDelegate : public WebContentsDelegate {
+ public:
+  // WebContentsDelegate:
+  bool HandleContextMenu(RenderFrameHost& render_frame_host,
+                         const ContextMenuParams& params) override {
+    last_params_ = params;
+    return true;
+  }
+
+  const ContextMenuParams& last_params() const { return last_params_; }
+
+ private:
+  ContextMenuParams last_params_;
 };
 
 }  // namespace
@@ -3739,6 +3765,228 @@ TEST_F(WebContentsImplTest, ShowContextMenuPermissionExclusionArea) {
       /*coords_transformed_to_root=*/true);
 
   permission_controller->set_exclusion_area_bounds_for_tests(std::nullopt);
+  contents()->SetDelegate(nullptr);
+}
+
+TEST_F(WebContentsImplTest, ContextMenuClientScopedToOriginatingDocument) {
+  CapturingContextMenuDelegate delegate;
+  contents()->SetDelegate(&delegate);
+
+  contents()->NavigateAndCommit(GURL("https://main.test/page.html"));
+  TestRenderFrameHost* main_rfh = main_test_rfh();
+  TestRenderFrameHost* subframe_rfh = main_rfh->AppendChild("subframe");
+  subframe_rfh = static_cast<TestRenderFrameHost*>(
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("https://b.test/subframe.html"), subframe_rfh));
+  ASSERT_TRUE(subframe_rfh);
+  ASSERT_NE(main_rfh->GetLastCommittedOrigin(),
+            subframe_rfh->GetLastCommittedOrigin());
+
+  TestContextMenuClient main_client;
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *main_rfh, main_client.BindNewEndpointAndPassDedicatedRemote(),
+      ContextMenuParams(), /*coords_transformed_to_root=*/true));
+  ContextMenuParams main_params = delegate.last_params();
+
+  // Another frame sending ShowContextMenu before the first menu opens or closes
+  // must not overwrite the first frame's ContextMenuClient.
+  TestContextMenuClient subframe_client;
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *subframe_rfh, subframe_client.BindNewEndpointAndPassDedicatedRemote(),
+      ContextMenuParams(), /*coords_transformed_to_root=*/true));
+  ContextMenuParams subframe_params = delegate.last_params();
+
+  // Focus the subframe to verify callbacks route by originating document rather
+  // than current focus.
+  contents()->SetAsFocusedWebContentsIfNecessary();
+  contents()->GetPrimaryFrameTree().SetFocusedFrame(
+      subframe_rfh->frame_tree_node(),
+      subframe_rfh->GetSiteInstance()->group());
+
+  // Negative custom action IDs are ignored.
+  contents()->ExecuteCustomContextMenuCommand(-1, main_params);
+
+  const GURL followed_url("https://a.test/destination?item=1");
+  main_params.link_followed = followed_url;
+  contents()->ExecuteCustomContextMenuCommand(7, main_params);
+  contents()->NotifyContextMenuClosed(main_params);
+  main_client.FlushForTesting();
+  subframe_client.FlushForTesting();
+
+  EXPECT_THAT(main_client.actions(), ::testing::ElementsAre(7u));
+  EXPECT_THAT(main_client.closed_links(), ::testing::ElementsAre(followed_url));
+  EXPECT_TRUE(subframe_client.actions().empty());
+  EXPECT_TRUE(subframe_client.closed_links().empty());
+
+  // Subsequent callbacks with already-closed params are ignored.
+  contents()->ExecuteCustomContextMenuCommand(8, main_params);
+  contents()->NotifyContextMenuClosed(main_params);
+  main_client.FlushForTesting();
+  EXPECT_THAT(main_client.actions(), ::testing::ElementsAre(7u));
+  EXPECT_THAT(main_client.closed_links(), ::testing::ElementsAre(followed_url));
+
+  // Closing the subframe's menu delivers only to the subframe's client.
+  const GURL subframe_followed("https://b.test/sub_dest");
+  subframe_params.link_followed = subframe_followed;
+  contents()->ExecuteCustomContextMenuCommand(11, subframe_params);
+  contents()->NotifyContextMenuClosed(subframe_params);
+  subframe_client.FlushForTesting();
+
+  EXPECT_THAT(main_client.actions(), ::testing::ElementsAre(7u));
+  EXPECT_THAT(main_client.closed_links(), ::testing::ElementsAre(followed_url));
+  EXPECT_THAT(subframe_client.actions(), ::testing::ElementsAre(11u));
+  EXPECT_THAT(subframe_client.closed_links(),
+              ::testing::ElementsAre(subframe_followed));
+
+  contents()->SetDelegate(nullptr);
+}
+
+TEST_F(WebContentsImplTest,
+       ContextMenuClientSupersededAndInvalidatedOnLifecycleChange) {
+  CapturingContextMenuDelegate delegate;
+  contents()->SetDelegate(&delegate);
+
+  contents()->NavigateAndCommit(GURL("https://a.test/first.html"));
+  TestRenderFrameHost* main_rfh = main_test_rfh();
+
+  // A second ShowContextMenu on the same document supersedes the first request
+  // ID so stale params cannot invoke either client.
+  TestContextMenuClient first_client;
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *main_rfh, first_client.BindNewEndpointAndPassDedicatedRemote(),
+      ContextMenuParams(), /*coords_transformed_to_root=*/true));
+  ContextMenuParams first_params = delegate.last_params();
+
+  TestContextMenuClient second_client;
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *main_rfh, second_client.BindNewEndpointAndPassDedicatedRemote(),
+      ContextMenuParams(), /*coords_transformed_to_root=*/true));
+  ContextMenuParams second_params = delegate.last_params();
+
+  first_params.link_followed = GURL("https://a.test/stale");
+  contents()->ExecuteCustomContextMenuCommand(3, first_params);
+  contents()->NotifyContextMenuClosed(first_params);
+  first_client.FlushForTesting();
+  second_client.FlushForTesting();
+
+  EXPECT_TRUE(first_client.actions().empty());
+  EXPECT_TRUE(first_client.closed_links().empty());
+  EXPECT_TRUE(second_client.actions().empty());
+  EXPECT_TRUE(second_client.closed_links().empty());
+
+  // A synthetic clientless ShowContextMenu must not clobber the active client.
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *main_rfh, mojo::NullAssociatedRemote(), ContextMenuParams(),
+      /*coords_transformed_to_root=*/true));
+  ContextMenuParams null_client_params = delegate.last_params();
+  contents()->NotifyContextMenuClosed(null_client_params);
+
+  const GURL active_url("https://a.test/active");
+  second_params.link_followed = active_url;
+  contents()->ExecuteCustomContextMenuCommand(4, second_params);
+  contents()->NotifyContextMenuClosed(second_params);
+  second_client.FlushForTesting();
+
+  EXPECT_THAT(second_client.actions(), ::testing::ElementsAre(4u));
+  EXPECT_THAT(second_client.closed_links(), ::testing::ElementsAre(active_url));
+
+  // Cross-WebContents and cross-document navigation checks.
+  TestContextMenuClient pre_nav_client;
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *main_test_rfh(), pre_nav_client.BindNewEndpointAndPassDedicatedRemote(),
+      ContextMenuParams(), /*coords_transformed_to_root=*/true));
+  ContextMenuParams pre_nav_params = delegate.last_params();
+
+  std::unique_ptr<WebContents> other_contents = CreateTestWebContents();
+  other_contents->ExecuteCustomContextMenuCommand(5, pre_nav_params);
+  other_contents->NotifyContextMenuClosed(pre_nav_params);
+  pre_nav_client.FlushForTesting();
+  EXPECT_TRUE(pre_nav_client.actions().empty());
+  EXPECT_TRUE(pre_nav_client.closed_links().empty());
+
+  contents()->NavigateAndCommit(GURL("https://b.test/second.html"));
+  TestContextMenuClient post_nav_client;
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *main_test_rfh(), post_nav_client.BindNewEndpointAndPassDedicatedRemote(),
+      ContextMenuParams(), /*coords_transformed_to_root=*/true));
+
+  pre_nav_params.link_followed = GURL("https://a.test/after_nav");
+  contents()->ExecuteCustomContextMenuCommand(9, pre_nav_params);
+  contents()->NotifyContextMenuClosed(pre_nav_params);
+  pre_nav_client.FlushForTesting();
+  post_nav_client.FlushForTesting();
+
+  EXPECT_TRUE(pre_nav_client.actions().empty());
+  EXPECT_TRUE(pre_nav_client.closed_links().empty());
+  EXPECT_TRUE(post_nav_client.actions().empty());
+  EXPECT_TRUE(post_nav_client.closed_links().empty());
+
+  // Leaving LifecycleState::kActive (e.g. entering BackForwardCache) resets
+  // the client so stale params cannot fire even after restoration to kActive.
+  TestContextMenuClient bfcache_client;
+  TestRenderFrameHost* bfcache_rfh = main_test_rfh();
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *bfcache_rfh, bfcache_client.BindNewEndpointAndPassDedicatedRemote(),
+      ContextMenuParams(), /*coords_transformed_to_root=*/true));
+  ContextMenuParams bfcache_params = delegate.last_params();
+
+  contents()->RenderFrameHostStateChanged(
+      bfcache_rfh, RenderFrameHost::LifecycleState::kActive,
+      RenderFrameHost::LifecycleState::kInBackForwardCache);
+  contents()->RenderFrameHostStateChanged(
+      bfcache_rfh, RenderFrameHost::LifecycleState::kInBackForwardCache,
+      RenderFrameHost::LifecycleState::kActive);
+  ASSERT_TRUE(bfcache_rfh->IsActive());
+  ASSERT_TRUE(bfcache_rfh->IsRenderFrameLive());
+
+  bfcache_params.link_followed = GURL("https://b.test/bfcache_stale");
+  contents()->ExecuteCustomContextMenuCommand(12, bfcache_params);
+  contents()->NotifyContextMenuClosed(bfcache_params);
+  bfcache_client.FlushForTesting();
+
+  EXPECT_TRUE(bfcache_client.actions().empty());
+  EXPECT_TRUE(bfcache_client.closed_links().empty());
+
+  // Detaching a subframe triggers RenderFrameDeleted and invalidates its
+  // ContextMenuClient.
+  TestContextMenuClient deleted_client;
+  TestRenderFrameHost* deleted_rfh = main_test_rfh()->AppendChild("child");
+  deleted_rfh = static_cast<TestRenderFrameHost*>(
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("https://b.test/child.html"), deleted_rfh));
+  ASSERT_TRUE(deleted_rfh);
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *deleted_rfh, deleted_client.BindNewEndpointAndPassDedicatedRemote(),
+      ContextMenuParams(), /*coords_transformed_to_root=*/true));
+  ContextMenuParams deleted_params = delegate.last_params();
+
+  deleted_rfh->Detach();
+  deleted_params.link_followed = GURL("https://b.test/deleted");
+  contents()->ExecuteCustomContextMenuCommand(13, deleted_params);
+  contents()->NotifyContextMenuClosed(deleted_params);
+  deleted_client.FlushForTesting();
+
+  EXPECT_TRUE(deleted_client.actions().empty());
+  EXPECT_TRUE(deleted_client.closed_links().empty());
+
+  // Renderer crash invalidates any pending ContextMenuClient on that frame.
+  TestContextMenuClient crash_client;
+  ASSERT_TRUE(contents()->ShowContextMenu(
+      *main_test_rfh(), crash_client.BindNewEndpointAndPassDedicatedRemote(),
+      ContextMenuParams(), /*coords_transformed_to_root=*/true));
+  ContextMenuParams crash_params = delegate.last_params();
+
+  main_test_rfh()->GetProcess()->SimulateCrash();
+  ASSERT_FALSE(main_test_rfh()->IsRenderFrameLive());
+
+  crash_params.link_followed = GURL("https://b.test/crashed");
+  contents()->ExecuteCustomContextMenuCommand(6, crash_params);
+  contents()->NotifyContextMenuClosed(crash_params);
+  crash_client.FlushForTesting();
+
+  EXPECT_TRUE(crash_client.actions().empty());
+  EXPECT_TRUE(crash_client.closed_links().empty());
+
   contents()->SetDelegate(nullptr);
 }
 

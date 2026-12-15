@@ -89,7 +89,7 @@ void ContextMenuHelper::DismissContextMenu() {
 
 void ContextMenuHelper::OnContextMenuClosed() {
   SetShowingContextMenu(false);
-  GetWebContents().NotifyContextMenuClosed(context_menu_params_.link_followed);
+  GetWebContents().NotifyContextMenuClosed(context_menu_params_);
 }
 
 static void JNI_ContextMenuHelper_OnContextMenuClosed(

@@ -5,10 +5,12 @@
 #ifndef CONTENT_PUBLIC_BROWSER_CONTEXT_MENU_PARAMS_H_
 #define CONTENT_PUBLIC_BROWSER_CONTEXT_MENU_PARAMS_H_
 
+#include <cstdint>
 #include <map>
 
 #include "content/common/content_export.h"
 #include "content/public/browser/global_dom_node_id.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "third_party/blink/public/common/context_menu_data/untrustworthy_context_menu_params.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -30,6 +32,7 @@ struct CONTENT_EXPORT ContextMenuParams
     : public blink::UntrustworthyContextMenuParams {
   ContextMenuParams();
   ContextMenuParams(const ContextMenuParams& other);
+  ContextMenuParams& operator=(const ContextMenuParams& other);
   ~ContextMenuParams();
 
   // This is the URL of the top level page that the context menu was invoked
@@ -61,11 +64,18 @@ struct CONTENT_EXPORT ContextMenuParams
 
  private:
   // RenderFrameHostImpl is responsible for validating and sanitizing
-  // blink::UntrustworthyContextMenuParams into ContextMenuParams and therefore
-  // is a friend.
+  // blink::UntrustworthyContextMenuParams into ContextMenuParams, and
+  // WebContentsImpl stamps the originating document and request ID used to
+  // route ContextMenuClient callbacks.
   friend class RenderFrameHostImpl;
+  friend class WebContentsImpl;
   explicit ContextMenuParams(
       const blink::UntrustworthyContextMenuParams& other);
+
+  // Identifies the originating document and ShowContextMenu request so browser
+  // callbacks are delivered only to the ContextMenuClient for that request.
+  WeakDocumentPtr context_menu_document_;
+  uint64_t context_menu_request_id_ = 0;
 };
 
 }  // namespace content

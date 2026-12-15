@@ -436,12 +436,10 @@ void RenderViewContextMenuBase::ExecuteCommand(int id, int event_flags) {
   // Process custom actions range.
   if (IsContentCustomCommandId(id)) {
     unsigned action = id - content_context_custom_first;
-    const GURL& link_followed = params_.link_followed;
 #if BUILDFLAG(ENABLE_PLUGINS)
     HandleAuthorizeAllPlugins();
 #endif
-    source_web_contents_->ExecuteCustomContextMenuCommand(action,
-                                                          link_followed);
+    source_web_contents_->ExecuteCustomContextMenuCommand(action, params_);
     return;
   }
   command_executed_ = false;
@@ -471,7 +469,7 @@ void RenderViewContextMenuBase::MenuClosed(ui::SimpleMenuModel* source) {
     return;
 
   source_web_contents_->SetShowingContextMenu(false);
-  source_web_contents_->NotifyContextMenuClosed(params_.link_followed);
+  source_web_contents_->NotifyContextMenuClosed(params_);
   for (auto& observer : observers_) {
     observer.OnMenuClosed();
   }

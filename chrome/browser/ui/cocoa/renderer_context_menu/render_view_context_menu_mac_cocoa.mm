@@ -90,7 +90,7 @@ void RenderViewContextMenuMacCocoa::Show() {
   // AppKit's NSMenu layout and submenu placement are opaque before display, so
   // suppress showing the context menu while a permission prompt is active.
   if (HasActivePermissionPrompt()) {
-    web_contents->NotifyContextMenuClosed(params_.link_followed);
+    web_contents->NotifyContextMenuClosed(params_);
     return;
   }
 

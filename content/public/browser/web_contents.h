@@ -146,6 +146,7 @@ class SurfaceEmbedConnector;
 class UnownedInnerWebContentsClient;
 class WebContentsDelegate;
 class WebUI;
+struct ContextMenuParams;
 struct DropData;
 struct GlobalDOMNodeId;
 struct MHTMLGenerationParams;
@@ -1256,12 +1257,15 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
   // Replaces the misspelling in the current selection.
   virtual void ReplaceMisspelling(const std::u16string& word) = 0;
 
-  // Let the renderer know that the menu has been closed.
-  virtual void NotifyContextMenuClosed(const GURL& link_followed) = 0;
+  // Notifies the originating document's renderer that the context menu
+  // identified by `params` has been closed.
+  virtual void NotifyContextMenuClosed(const ContextMenuParams& params) = 0;
 
-  // Executes custom context menu action that was provided from Blink.
-  virtual void ExecuteCustomContextMenuCommand(int action,
-                                               const GURL& link_followed) = 0;
+  // Executes a custom context menu action provided from Blink on the
+  // originating document's renderer identified by `params`.
+  virtual void ExecuteCustomContextMenuCommand(
+      int action,
+      const ContextMenuParams& params) = 0;
 
   // Views and focus -----------------------------------------------------------
 

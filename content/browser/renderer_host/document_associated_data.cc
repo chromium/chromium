@@ -18,6 +18,7 @@
 #include "content/browser/renderer_host/page_factory.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/storage_partition_impl.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/document_service.h"
 #include "content/public/browser/document_service_internal.h"
 #include "content/public/browser/render_frame_host.h"
@@ -191,6 +192,49 @@ void DocumentAssociatedData::SetCrashReportContextRegion(
 void DocumentAssociatedData::RemoveCookieSettingOverride(
     net::CookieSettingOverride cookie_setting_override) {
   cookie_setting_overrides_.Remove(cookie_setting_override);
+}
+
+uint64_t DocumentAssociatedData::BindContextMenuClient(
+    mojo::PendingAssociatedRemote<blink::mojom::ContextMenuClient> client) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (++next_context_menu_request_id_ == 0) {
+    ++next_context_menu_request_id_;
+  }
+  active_context_menu_request_id_ = next_context_menu_request_id_;
+  context_menu_client_.reset();
+  context_menu_client_.Bind(std::move(client));
+  context_menu_client_.reset_on_disconnect();
+  return active_context_menu_request_id_;
+}
+
+void DocumentAssociatedData::ResetContextMenuClient() {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  active_context_menu_request_id_ = 0;
+  context_menu_client_.reset();
+}
+
+void DocumentAssociatedData::ExecuteCustomContextMenuCommand(
+    uint64_t request_id,
+    uint32_t action) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (request_id != 0 && active_context_menu_request_id_ == request_id &&
+      context_menu_client_) {
+    context_menu_client_->CustomContextMenuAction(action);
+  }
+}
+
+void DocumentAssociatedData::NotifyContextMenuClosed(
+    uint64_t request_id,
+    const GURL& link_followed) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (request_id == 0 || active_context_menu_request_id_ != request_id) {
+    return;
+  }
+  auto client = std::move(context_menu_client_);
+  active_context_menu_request_id_ = 0;
+  if (client) {
+    client->ContextMenuClosed(link_followed);
+  }
 }
 
 }  // namespace content

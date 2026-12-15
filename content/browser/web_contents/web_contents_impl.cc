@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <set>
@@ -41,6 +42,7 @@
 #include "base/no_destructor.h"
 #include "base/notimplemented.h"
 #include "base/numerics/clamped_math.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/observer_list.h"
 #include "base/process/process.h"
 #include "base/strings/strcat.h"
@@ -176,6 +178,7 @@
 #include "content/public/browser/ssl_status.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/user_browser_context.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_view_delegate.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -213,6 +216,7 @@
 #include "third_party/blink/public/common/switches.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/common/widget/constants.h"
+#include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "third_party/blink/public/mojom/frame/deferred_fetch_policy.mojom-shared.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
@@ -7681,34 +7685,65 @@ void WebContentsImpl::ReplaceMisspelling(const std::u16string& word) {
   input_handler->ReplaceMisspelling(word);
 }
 
-void WebContentsImpl::NotifyContextMenuClosed(const GURL& link_followed) {
+namespace {
+
+RenderFrameHostImpl* ResolveContextMenuSourceFrame(
+    WebContentsImpl& web_contents,
+    const WeakDocumentPtr& source_document) {
+  RenderFrameHost* source_rfh = source_document.AsRenderFrameHostIfValid();
+  if (!source_rfh) {
+    return nullptr;
+  }
+  auto* source_web_contents = static_cast<WebContentsImpl*>(
+      WebContents::FromRenderFrameHost(source_rfh));
+  // Compare root WebContents because WebContentsViewChildFrame::ShowContextMenu
+  // forwards inner-WebContents context menus to the outer WebContents.
+  if (!source_web_contents ||
+      SurfaceEmbedConnectorImpl::GetRootWebContents(source_web_contents) !=
+          SurfaceEmbedConnectorImpl::GetRootWebContents(&web_contents)) {
+    return nullptr;
+  }
+  return static_cast<RenderFrameHostImpl*>(source_rfh);
+}
+
+}  // namespace
+
+void WebContentsImpl::NotifyContextMenuClosed(const ContextMenuParams& params) {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::NotifyContextMenuClosed");
-  RenderFrameHost* focused_frame = GetFocusedFrame();
-  if (!focused_frame) {
+  if (params.context_menu_request_id_ == 0) {
     return;
   }
-
-  if (context_menu_client_) {
-    context_menu_client_->ContextMenuClosed(link_followed);
+  RenderFrameHostImpl* source_rfh =
+      ResolveContextMenuSourceFrame(*this, params.context_menu_document_);
+  if (!source_rfh) {
+    return;
   }
-
-  context_menu_client_.reset();
+  auto& document_data = source_rfh->document_associated_data();
+  if (!source_rfh->IsActive() || !source_rfh->IsRenderFrameLive()) {
+    document_data.ResetContextMenuClient();
+    return;
+  }
+  document_data.NotifyContextMenuClosed(params.context_menu_request_id_,
+                                        params.link_followed);
 }
 
 void WebContentsImpl::ExecuteCustomContextMenuCommand(
     int action,
-    const GURL& link_followed) {
+    const ContextMenuParams& params) {
   OPTIONAL_TRACE_EVENT1("content",
                         "WebContentsImpl::ExecuteCustomContextMenuCommand",
                         "action", action);
-  RenderFrameHost* focused_frame = GetFocusedFrame();
-  if (!focused_frame) {
+  if (action < 0 || params.context_menu_request_id_ == 0) {
     return;
   }
-
-  if (context_menu_client_) {
-    context_menu_client_->CustomContextMenuAction(action);
+  RenderFrameHostImpl* source_rfh =
+      ResolveContextMenuSourceFrame(*this, params.context_menu_document_);
+  if (!source_rfh || !source_rfh->IsActive() ||
+      !source_rfh->IsRenderFrameLive()) {
+    return;
   }
+  source_rfh->document_associated_data().ExecuteCustomContextMenuCommand(
+      params.context_menu_request_id_, base::checked_cast<uint32_t>(action));
 }
 
 gfx::NativeView WebContentsImpl::GetNativeView() {
@@ -10049,6 +10084,7 @@ void WebContentsImpl::RenderFrameDeleted(
   TRACE_EVENT1("content", "WebContentsImpl::RenderFrameDeleted",
                "render_frame_host", render_frame_host);
   ClosePopupWidgetsForFrame(render_frame_host);
+  render_frame_host->document_associated_data().ResetContextMenuClient();
   {
     SCOPED_UMA_HISTOGRAM_TIMER("WebContentsObserver.RenderFrameDeleted");
     observers_.NotifyObservers(&WebContentsObserver::RenderFrameDeleted,
@@ -10155,9 +10191,15 @@ bool WebContentsImpl::ShowContextMenu(
   render_frame_host.UpdateContextMenuRootPoint(
       gfx::Point(context_menu_params.x, context_menu_params.y));
 
-  if (context_menu_client) {
-    context_menu_client_.reset();
-    context_menu_client_.Bind(std::move(context_menu_client));
+  context_menu_params.context_menu_document_ = WeakDocumentPtr();
+  context_menu_params.context_menu_request_id_ = 0;
+  if (context_menu_client && render_frame_host.IsActive() &&
+      render_frame_host.IsRenderFrameLive()) {
+    context_menu_params.context_menu_request_id_ =
+        render_frame_host.document_associated_data().BindContextMenuClient(
+            std::move(context_menu_client));
+    context_menu_params.context_menu_document_ =
+        render_frame_host.GetWeakDocumentPtr();
   }
 
   // Give guest a first crack at the context menu.
@@ -13700,6 +13742,9 @@ void WebContentsImpl::RenderFrameHostStateChanged(
 #endif  // BUILDFLAG(IS_ANDROID)
 
     ClosePopupWidgetsForFrame(render_frame_host);
+    static_cast<RenderFrameHostImpl*>(render_frame_host)
+        ->document_associated_data()
+        .ResetContextMenuClient();
   }
 
   observers_.NotifyObservers(&WebContentsObserver::RenderFrameHostStateChanged,

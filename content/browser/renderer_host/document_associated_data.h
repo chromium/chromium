@@ -5,6 +5,7 @@
 #ifndef CONTENT_BROWSER_RENDERER_HOST_DOCUMENT_ASSOCIATED_DATA_H_
 #define CONTENT_BROWSER_RENDERER_HOST_DOCUMENT_ASSOCIATED_DATA_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -21,9 +22,11 @@
 #include "base/unguessable_token.h"
 #include "content/browser/loader/keep_alive_url_loader_service.h"
 #include "content/common/content_export.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/confidence_level.mojom.h"
+#include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "url/gurl.h"
 
 namespace content {
@@ -281,6 +284,14 @@ class CONTENT_EXPORT DocumentAssociatedData : public base::SupportsUserData {
     is_ad_excluded_from_origin_keyed_process_ = excluded;
   }
 
+  // Context menu client routing, scoped to this committed document and a
+  // per-document monotonically increasing request ID.
+  uint64_t BindContextMenuClient(
+      mojo::PendingAssociatedRemote<blink::mojom::ContextMenuClient> client);
+  void ResetContextMenuClient();
+  void ExecuteCustomContextMenuCommand(uint64_t request_id, uint32_t action);
+  void NotifyContextMenuClosed(uint64_t request_id, const GURL& link_followed);
+
  private:
   const blink::DocumentToken token_;
   std::unique_ptr<PageImpl> owned_page_;
@@ -335,6 +346,10 @@ class CONTENT_EXPORT DocumentAssociatedData : public base::SupportsUserData {
   // SiteIsolationPolicy::AreAdsExcludedFromOriginKeyedProcesses() was true,
   // because of an ad host filter match or a same-site ad ancestor.
   bool is_ad_excluded_from_origin_keyed_process_ = false;
+
+  uint64_t next_context_menu_request_id_ = 0;
+  uint64_t active_context_menu_request_id_ = 0;
+  mojo::AssociatedRemote<blink::mojom::ContextMenuClient> context_menu_client_;
 
   base::WeakPtrFactory<RenderFrameHostImpl> weak_factory_;
 };

@@ -450,8 +450,11 @@ if (!is_android) {
       "//components/spellcheck/browser",
       "//content/public/browser",
       "//content/test:test_support",
+      "//mojo/public/cpp/bindings",
       "//testing/gmock",
       "//testing/gtest",
+      "//ui/base/clipboard",
+      "//ui/base/clipboard:clipboard_test_support",
       "//ui/events:test_support",
       "//url",
     ]

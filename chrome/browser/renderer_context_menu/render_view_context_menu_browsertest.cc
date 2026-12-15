@@ -21,6 +21,7 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/memory/raw_ptr.h"
@@ -32,6 +33,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/bind_post_task.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -254,7 +256,11 @@
 #endif
 
 #if defined(USE_AURA)
+#include "content/public/test/context_menu_interceptor.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "ui/aura/window.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/test/test_clipboard.h"
 #endif
 
 #if BUILDFLAG(ENABLE_LENS_DESKTOP_GOOGLE_BRANDED_FEATURES)
@@ -6441,5 +6447,194 @@ IN_PROC_BROWSER_TEST_F(ContextMenuTopChromeWebUIBrowserTest,
   EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_PASTE));
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+#if defined(USE_AURA)
+// Thread-unsafe: must only be used on the UI thread where the clipboard is
+// installed; `const` overrides mutate `mutable` callback fields without
+// synchronization.
+class DelayedMenuClipboard : public ui::TestClipboard {
+ public:
+  explicit DelayedMenuClipboard(base::OnceClosure on_read_types)
+      : on_read_types_(std::move(on_read_types)) {}
+
+  // ui::TestClipboard:
+  void ReadAvailableTypes(
+      ui::ClipboardBuffer buffer,
+      const std::optional<ui::DataTransferEndpoint>& data_dst,
+      ReadAvailableTypesCallback callback) const override {
+    types_callbacks.push_back(std::move(callback));
+    if (on_read_types_) {
+      std::move(on_read_types_).Run();
+    }
+  }
+
+  void GetAllAvailableFormats(
+      ui::ClipboardBuffer buffer,
+      const std::optional<ui::DataTransferEndpoint>& data_dst,
+      base::OnceCallback<void(base::flat_set<ui::ClipboardFormatType>)>
+          callback) const override {
+    formats_callbacks.push_back(std::move(callback));
+  }
+
+  mutable base::OnceClosure on_read_types_;
+  mutable std::vector<ReadAvailableTypesCallback> types_callbacks;
+  mutable std::vector<
+      base::OnceCallback<void(base::flat_set<ui::ClipboardFormatType>)>>
+      formats_callbacks;
+};
+
+class RecordingContextMenuClient : public blink::mojom::ContextMenuClient {
+ public:
+  mojo::PendingAssociatedRemote<blink::mojom::ContextMenuClient> Bind() {
+    return receiver_.BindNewEndpointAndPassDedicatedRemote();
+  }
+
+  void FlushForTesting() { receiver_.FlushForTesting(); }
+  const std::vector<uint32_t>& custom_actions() const {
+    return custom_actions_;
+  }
+  const std::vector<GURL>& closed_links() const { return closed_links_; }
+
+  // blink::mojom::ContextMenuClient:
+  void CustomContextMenuAction(uint32_t action) override {
+    custom_actions_.push_back(action);
+  }
+  void ContextMenuClosed(const GURL& link_followed) override {
+    closed_links_.push_back(link_followed);
+  }
+
+ private:
+  mojo::AssociatedReceiver<blink::mojom::ContextMenuClient> receiver_{this};
+  std::vector<uint32_t> custom_actions_;
+  std::vector<GURL> closed_links_;
+};
+
+class CrossSiteContextMenuBrowserTest : public ContextMenuBrowserTest {
+ protected:
+  // ContextMenuBrowserTest:
+  void SetUpOnMainThread() override {
+    ContextMenuBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+  }
+};
+
+// Regression test for crbug.com/586512178: a cross-site subframe's
+// ShowContextMenu IPC during an async menu build must not hijack the main
+// frame's ContextMenuClosed callback (which carries `link_followed`).
+IN_PROC_BROWSER_TEST_F(
+    CrossSiteContextMenuBrowserTest,
+    ContextMenuClosedScopedToOriginatingFrameDuringAsyncBuild) {
+  base::test::TestFuture<void> ping_received;
+  auto notify_ping =
+      base::BindPostTaskToCurrentDefault(ping_received.GetCallback());
+
+  embedded_test_server()->RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const net::test_server::HttpRequest& req)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        if (req.relative_url == "/ping") {
+          if (notify_ping) {
+            std::move(notify_ping).Run();
+          }
+          return response;
+        }
+        response->set_content_type("text/html");
+        if (req.relative_url == "/target?id=42" ||
+            req.relative_url == "/subframe.html") {
+          response->set_content("<!doctype html><p>sample_data</p>");
+          return response;
+        }
+        if (req.relative_url == "/main.html") {
+          response->set_content(base::ReplaceStringPlaceholders(
+              R"(<!doctype html>
+                 <style>
+                   html, body { margin: 0; padding: 0; }
+                   #editor, #target_link {
+                     display: block; width: 200px; height: 80px;
+                   }
+                 </style>
+                 <div id="editor" contenteditable="true">
+                   <a id="target_link" href="/target?id=42" ping="/ping">
+                     Open
+                   </a>
+                 </div>
+                 <iframe src="$1"></iframe>)",
+              {embedded_test_server()
+                   ->GetURL("b.com", "/subframe.html")
+                   .spec()},
+              nullptr));
+          return response;
+        }
+        return nullptr;
+      }));
+
+  auto server_handle = embedded_test_server()->StartAndReturnHandle();
+  ASSERT_TRUE(server_handle);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("a.com", "/main.html")));
+
+  WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  content::RenderFrameHost* main_rfh = web_contents->GetPrimaryMainFrame();
+  content::RenderFrameHost* child_rfh = content::ChildFrameAt(main_rfh, 0);
+  ASSERT_TRUE(child_rfh);
+  ASSERT_NE(main_rfh->GetProcess(), child_rfh->GetProcess());
+  ASSERT_TRUE(
+      content::ExecJs(main_rfh, "document.getElementById('editor').focus();"));
+
+  base::RunLoop read_types_loop;
+  auto delayed_clipboard =
+      std::make_unique<DelayedMenuClipboard>(read_types_loop.QuitClosure());
+  DelayedMenuClipboard* clipboard_ptr = delayed_clipboard.get();
+  std::unique_ptr<ui::Clipboard> previous_clipboard =
+      ui::Clipboard::TakeForCurrentThread();
+  ui::Clipboard::SetClipboardForCurrentThread(std::move(delayed_clipboard));
+  base::ScopedClosureRunner restore_clipboard(base::BindLambdaForTesting([&] {
+    ui::Clipboard::DestroyClipboardForCurrentThread();
+    if (previous_clipboard) {
+      ui::Clipboard::SetClipboardForCurrentThread(
+          std::move(previous_clipboard));
+    }
+  }));
+
+  ContextMenuWaiter menu_observer(IDC_CONTENT_CONTEXT_OPENLINKNEWTAB);
+  ui_test_utils::AllBrowserTabAddedWaiter add_tab;
+
+  content::SimulateMouseClickAt(web_contents, 0,
+                                blink::WebMouseEvent::Button::kRight,
+                                gfx::Point(20, 20));
+  read_types_loop.Run();
+  ASSERT_EQ(1u, clipboard_ptr->types_callbacks.size());
+
+  // While the main frame's menu build awaits clipboard reads, send a forged
+  // touch ShowContextMenu IPC from the cross-site subframe.
+  RecordingContextMenuClient subframe_client;
+  blink::UntrustworthyContextMenuParams child_params;
+  child_params.source_type = ui::mojom::MenuSourceType::kLongPress;
+  child_params.selection_text = u"sample_data";
+  {
+    content::ContextMenuInterceptor child_interceptor(child_rfh);
+    child_interceptor.GetForwardingInterface()->ShowContextMenu(
+        subframe_client.Bind(), child_params);
+  }
+
+  std::move(clipboard_ptr->types_callbacks[0]).Run({u"text/plain"});
+  ASSERT_EQ(1u, clipboard_ptr->formats_callbacks.size());
+  std::move(clipboard_ptr->formats_callbacks[0])
+      .Run({ui::ClipboardFormatType::PlainTextType()});
+
+  menu_observer.WaitForMenuOpenAndClose();
+  WebContents* new_tab = add_tab.Wait();
+  EXPECT_TRUE(content::WaitForLoadStop(new_tab));
+  EXPECT_EQ(embedded_test_server()->GetURL("a.com", "/target?id=42"),
+            new_tab->GetLastCommittedURL());
+
+  EXPECT_TRUE(ping_received.Wait());
+  subframe_client.FlushForTesting();
+  EXPECT_TRUE(subframe_client.custom_actions().empty());
+  EXPECT_TRUE(subframe_client.closed_links().empty());
+}
+#endif  // defined(USE_AURA)
 
 }  // namespace

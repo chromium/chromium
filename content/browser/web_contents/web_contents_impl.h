@@ -556,9 +556,10 @@ class CONTENT_EXPORT WebContentsImpl
   void ScrollToBottomOfDocument() override;
   void Replace(const std::u16string& word) override;
   void ReplaceMisspelling(const std::u16string& word) override;
-  void NotifyContextMenuClosed(const GURL& link_followed) override;
-  void ExecuteCustomContextMenuCommand(int action,
-                                       const GURL& link_followed) override;
+  void NotifyContextMenuClosed(const ContextMenuParams& params) override;
+  void ExecuteCustomContextMenuCommand(
+      int action,
+      const ContextMenuParams& params) override;
   gfx::NativeView GetNativeView() override;
   gfx::NativeView GetContentNativeView() override;
   gfx::NativeWindow GetTopLevelNativeWindow() override;
@@ -2738,8 +2739,6 @@ class CONTENT_EXPORT WebContentsImpl
   bool last_dialog_suppressed_;
 
   mojo::Remote<device::mojom::GeolocationContext> geolocation_context_;
-
-  mojo::AssociatedRemote<blink::mojom::ContextMenuClient> context_menu_client_;
 
   std::unique_ptr<WakeLockContextHost> wake_lock_context_host_;
   bool enable_wake_locks_ = true;

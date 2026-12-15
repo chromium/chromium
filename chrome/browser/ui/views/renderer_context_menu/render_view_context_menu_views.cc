@@ -600,7 +600,7 @@ void RenderViewContextMenuViews::Show() {
   }
   if (IntersectsPermissionPrompt(gfx::Rect(screen_point, gfx::Size(1, 1)))) {
     if (web_contents_) {
-      web_contents_->NotifyContextMenuClosed(params_.link_followed);
+      web_contents_->NotifyContextMenuClosed(params_);
     }
     return;
   }

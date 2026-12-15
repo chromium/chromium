@@ -8,6 +8,8 @@ namespace content {
 
 ContextMenuParams::ContextMenuParams() = default;
 ContextMenuParams::ContextMenuParams(const ContextMenuParams& other) = default;
+ContextMenuParams& ContextMenuParams::operator=(
+    const ContextMenuParams& other) = default;
 ContextMenuParams::~ContextMenuParams() = default;
 
 ContextMenuParams::ContextMenuParams(

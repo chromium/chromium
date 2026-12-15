@@ -42,7 +42,7 @@ void RenderViewContextMenuMacRemoteCocoa::Show() {
   }
 
   if (HasActivePermissionPrompt()) {
-    web_contents->NotifyContextMenuClosed(params_.link_followed);
+    web_contents->NotifyContextMenuClosed(params_);
     return;
   }
 
