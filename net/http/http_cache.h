@@ -812,7 +812,7 @@ class NET_EXPORT HttpCache : public HttpTransactionFactory {
 
   // Processes either writer's failure to write response body or
   // headers_transactions's failure to write headers.
-  void ProcessEntryFailure(ActiveEntry* entry);
+  void ProcessEntryFailure(scoped_refptr<ActiveEntry> entry);
 
   // Resumes processing the queued transactions of |entry|.
   void ProcessQueuedTransactions(scoped_refptr<ActiveEntry> entry);

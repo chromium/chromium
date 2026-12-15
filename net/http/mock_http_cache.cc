@@ -901,7 +901,7 @@ int MockHttpCache::GetCountWriterTransactions(const std::string& key) {
 void MockHttpCache::FailActiveEntry(const std::string& key) {
   auto entry = http_cache_.GetActiveEntry(key);
   if (entry) {
-    http_cache_.ProcessEntryFailure(entry.get());
+    http_cache_.ProcessEntryFailure(std::move(entry));
   }
 }
 
