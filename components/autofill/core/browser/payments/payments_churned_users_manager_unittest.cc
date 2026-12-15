@@ -25,12 +25,15 @@
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/autofill/core/common/autofill_test_util.h"
+#include "components/autofill/core/common/unique_ids.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/strike_database/strike_database.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill::payments {
 namespace {
@@ -80,7 +83,8 @@ class PaymentsChurnedUsersManagerTest
   }
 
   void SimulateOnFieldTypesDetermined(bool is_credit_card_form,
-                                      bool is_visible = true) {
+                                      bool is_visible = true,
+                                      size_t driver_index = 0) {
     FormData form_data = test::GetFormData(
         is_credit_card_form
             ? std::vector<FieldType>{CREDIT_CARD_NAME_FULL, CREDIT_CARD_NUMBER,
@@ -96,8 +100,8 @@ class PaymentsChurnedUsersManagerTest
     }
     form_data.set_fields(std::move(fields));
 
-    autofill_manager().OnFormsSeen({form_data}, {},
-                                   AutofillManagerTestApi::pass_key());
+    autofill_manager(driver_index)
+        .OnFormsSeen({form_data}, {}, AutofillManagerTestApi::pass_key());
     task_environment_.RunUntilIdle();
   }
 
@@ -606,6 +610,108 @@ TEST_F(PaymentsChurnedUsersManagerTest,
       /*sample=*/
       autofill_metrics::PaymentsChurnedUsersUiShowResult::kNoAccountInfoPresent,
       /*expected_bucket_count=*/1);
+}
+
+// Tests that the Payments Churned Users UI is not shown when notified by a
+// subframe driver.
+TEST_F(PaymentsChurnedUsersManagerTest, SubframeDriver_ShowUiNotTriggered) {
+  feature_list_.InitAndEnableFeature(
+      features::kAutofillEnableResurrectingPaymentsUsers);
+  manager_ = std::make_unique<PaymentsChurnedUsersManager>(&autofill_client());
+
+  autofill_client().GetPrefs()->SetBoolean(prefs::kAutofillCreditCardEnabled,
+                                           false);
+  CreateAndActivateAutofillDriver({.parent = &autofill_driver(0)});
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(payments_client(), ShowPaymentsChurnedUsersUI).Times(0);
+  SimulateOnFieldTypesDetermined(/*is_credit_card_form=*/true,
+                                 /*is_visible=*/true,
+                                 /*driver_index=*/1);
+
+  histogram_tester.ExpectTotalCount(
+      "Autofill.PaymentsChurnedUsersUi.ShowResult", 0);
+}
+
+// Tests that the Payments Churned Users UI is not shown when notified by an
+// embedded frame driver.
+TEST_F(PaymentsChurnedUsersManagerTest, EmbeddedDriver_ShowUiNotTriggered) {
+  feature_list_.InitAndEnableFeature(
+      features::kAutofillEnableResurrectingPaymentsUsers);
+  manager_ = std::make_unique<PaymentsChurnedUsersManager>(&autofill_client());
+
+  autofill_client().GetPrefs()->SetBoolean(prefs::kAutofillCreditCardEnabled,
+                                           false);
+  CreateAndActivateAutofillDriver({.is_embedded = true});
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(payments_client(), ShowPaymentsChurnedUsersUI).Times(0);
+  SimulateOnFieldTypesDetermined(/*is_credit_card_form=*/true,
+                                 /*is_visible=*/true,
+                                 /*driver_index=*/1);
+
+  histogram_tester.ExpectTotalCount(
+      "Autofill.PaymentsChurnedUsersUi.ShowResult", 0);
+}
+
+// Tests that the Payments Churned Users UI is not shown when notified by an
+// inactive frame driver.
+TEST_F(PaymentsChurnedUsersManagerTest, InactiveDriver_ShowUiNotTriggered) {
+  feature_list_.InitAndEnableFeature(
+      features::kAutofillEnableResurrectingPaymentsUsers);
+  manager_ = std::make_unique<PaymentsChurnedUsersManager>(&autofill_client());
+
+  autofill_client().GetPrefs()->SetBoolean(prefs::kAutofillCreditCardEnabled,
+                                           false);
+  autofill_client().GetAutofillDriverFactory().RequirePrimaryMainFrame(false);
+  DeactivateAutofillDriver(autofill_driver());
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(payments_client(), ShowPaymentsChurnedUsersUI).Times(0);
+  SimulateOnFieldTypesDetermined(/*is_credit_card_form=*/true);
+
+  histogram_tester.ExpectTotalCount(
+      "Autofill.PaymentsChurnedUsersUi.ShowResult", 0);
+}
+
+// Tests that the Payments Churned Users UI is shown if the credit card fields
+// of a form in the primary main frame are hosted in a child frame (e.g., a
+// payment iframe that FormForest flattened into the main frame's form).
+TEST_F(PaymentsChurnedUsersManagerTest,
+       SubframeCreditCardFieldsInMainFrameForm_ShowUiTriggered) {
+  feature_list_.InitAndEnableFeature(
+      features::kAutofillEnableResurrectingPaymentsUsers);
+  manager_ = std::make_unique<PaymentsChurnedUsersManager>(&autofill_client());
+
+  autofill_client().GetPrefs()->SetBoolean(prefs::kAutofillCreditCardEnabled,
+                                           false);
+
+  FormData form_data = test::GetFormData(
+      {CREDIT_CARD_NAME_FULL, CREDIT_CARD_NUMBER, CREDIT_CARD_EXP_MONTH,
+       CREDIT_CARD_EXP_DATE_2_DIGIT_YEAR, CREDIT_CARD_VERIFICATION_CODE});
+  // Simulate fields hosted in a cross-origin child frame.
+  const LocalFrameToken subframe_token = test::MakeLocalFrameToken();
+  const url::Origin subframe_origin =
+      url::Origin::Create(GURL("https://payments.example"));
+  std::vector<FormFieldData> fields = form_data.ExtractFields();
+  for (FormFieldData& field : fields) {
+    field.set_is_visible(true);
+    field.set_host_frame(subframe_token);
+    field.set_origin(subframe_origin);
+  }
+  form_data.set_fields(std::move(fields));
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(payments_client(),
+              ShowPaymentsChurnedUsersUI(
+                  testing::Property(&AccountInfo::GetEmail, "test@example.com"),
+                  testing::_));
+  autofill_manager().OnFormsSeen({form_data}, {},
+                                 AutofillManagerTestApi::pass_key());
+
+  // No failure reason (e.g., kNoVisibleCreditCardForm) is logged.
+  histogram_tester.ExpectTotalCount(
+      "Autofill.PaymentsChurnedUsersUi.ShowResult", 0);
 }
 
 }  // namespace
