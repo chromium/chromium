@@ -1229,7 +1229,6 @@ if (enable_dice_support) {
       "//chrome/browser/signin",
       "//chrome/browser/themes",
       "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/profiles",
       "//chrome/common:constants",
       "//ui/base:types",
       "//ui/base/mojom",

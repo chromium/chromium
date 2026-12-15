@@ -539,6 +539,7 @@ class FirstRunPostSignInAdapter : public ProfilePickerPostSignInAdapter {
       Profile* profile,
       const CoreAccountInfo& account_info,
       std::unique_ptr<content::WebContents> contents,
+      base::OnceClosure cancel_callback,
       IdentityStepsCompletedCallback step_completed_callback,
       base::OnceClosure play_celebration_sound_callback)
       : ProfilePickerPostSignInAdapter(host,
@@ -546,7 +547,8 @@ class FirstRunPostSignInAdapter : public ProfilePickerPostSignInAdapter {
                                        account_info,
                                        std::move(contents),
                                        kAccessPoint,
-                                       /*profile_color=*/std::nullopt),
+                                       /*profile_color=*/std::nullopt,
+                                       std::move(cancel_callback)),
         step_completed_callback_(std::move(step_completed_callback)),
         play_celebration_sound_callback_(
             std::move(play_celebration_sound_callback)) {
@@ -1131,6 +1133,8 @@ FirstRunFlowController::CreatePostSignInAdapter(
   CHECK_EQ(profile_, signed_in_profile, base::NotFatalUntil::M162);
   return std::make_unique<FirstRunPostSignInAdapter>(
       host(), signed_in_profile, account_info, std::move(contents),
+      base::BindOnce(&FirstRunFlowController::CancelSigninFlow,
+                     weak_ptr_factory_.GetWeakPtr()),
       base::BindOnce(&FirstRunFlowController::HandleIdentityStepsCompleted,
                      // Unretained ok: the callback is passed to a step that
                      // the `this` will own and outlive.

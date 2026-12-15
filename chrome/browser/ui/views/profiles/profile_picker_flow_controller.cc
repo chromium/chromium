@@ -173,13 +173,15 @@ class ProfileCreationPostSignInAdapter : public ProfilePickerPostSignInAdapter {
       const CoreAccountInfo& account_info,
       std::unique_ptr<content::WebContents> contents,
       std::optional<SkColor> profile_color,
+      base::OnceClosure cancel_callback,
       base::OnceCallback<void(PostHostClearedCallback)> step_completed_callback)
       : ProfilePickerPostSignInAdapter(host,
                                        profile,
                                        account_info,
                                        std::move(contents),
                                        kAccessPoint,
-                                       profile_color),
+                                       profile_color,
+                                       std::move(cancel_callback)),
         step_completed_callback_(std::move(step_completed_callback)) {}
 
   ProfileCreationPostSignInAdapter(const ProfileCreationPostSignInAdapter&) =
@@ -760,7 +762,10 @@ ProfilePickerFlowController::CreatePostSignInAdapter(
 
   auto signed_in_flow = std::make_unique<ProfileCreationPostSignInAdapter>(
       host(), signed_in_profile, account_info, std::move(contents),
-      suggested_profile_color_, std::move(step_completed_callback));
+      suggested_profile_color_,
+      base::BindOnce(&ProfilePickerFlowController::CancelSigninFlow,
+                     weak_ptr_factory_.GetWeakPtr()),
+      std::move(step_completed_callback));
   weak_post_sign_in_adapter_ = signed_in_flow->GetWeakPtr();
   return signed_in_flow;
 }

@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
@@ -46,7 +47,8 @@ class ProfilePickerPostSignInAdapter : public content::WebContentsDelegate,
       const CoreAccountInfo& account_info,
       std::unique_ptr<content::WebContents> contents,
       signin_metrics::AccessPoint signin_access_point,
-      std::optional<SkColor> profile_color);
+      std::optional<SkColor> profile_color,
+      base::OnceClosure cancel_callback);
   ~ProfilePickerPostSignInAdapter() override;
   ProfilePickerPostSignInAdapter(const ProfilePickerPostSignInAdapter&) =
       delete;
@@ -149,6 +151,9 @@ class ProfilePickerPostSignInAdapter : public content::WebContentsDelegate,
   // for GAIA sign-in (that uses the ThemeProvider of the current profile).
   // std::nullopt if the profile should use the default theme.
   std::optional<SkColor> profile_color_;
+
+  // Cancels the sign-in flow if the user rejects account management.
+  base::OnceClosure cancel_callback_;
 
   // This callback will only return once the content of the step decided if it
   // should be shown or not. E.g.: History sync opt-in screen or enterprise

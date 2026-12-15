@@ -6,8 +6,11 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
@@ -16,7 +19,6 @@
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/profiles/profile_picker.h"
 #include "chrome/browser/ui/views/profiles/profile_management_types.h"
 #include "chrome/browser/ui/webui/signin/history_sync_optin/history_sync_optin_ui.h"
 #include "chrome/browser/ui/webui/signin/history_sync_optin_helper.h"
@@ -55,6 +57,7 @@ GURL GetHistorySyncOptinURL() {
 }
 
 void OnManagementUserChoice(signin::SigninChoiceCallback callback,
+                            base::OnceClosure cancel_callback,
                             signin::SigninChoice choice) {
   std::move(callback).Run(choice);
   if (choice != signin::SIGNIN_CHOICE_CANCEL) {
@@ -64,7 +67,7 @@ void OnManagementUserChoice(signin::SigninChoiceCallback callback,
   // - from main view: returns to the main view,
   // - from FRE: opens a signed out browser,
   // - from profile menu: closes the picker.
-  ProfilePicker::CancelSignInFlow();
+  std::move(cancel_callback).Run();
 }
 
 }  //  namespace
@@ -75,15 +78,18 @@ ProfilePickerPostSignInAdapter::ProfilePickerPostSignInAdapter(
     const CoreAccountInfo& account_info,
     std::unique_ptr<content::WebContents> contents,
     signin_metrics::AccessPoint signin_access_point,
-    std::optional<SkColor> profile_color)
+    std::optional<SkColor> profile_color,
+    base::OnceClosure cancel_callback)
     : host_(host),
       profile_(profile),
       account_info_(account_info),
       contents_(std::move(contents)),
       signin_access_point_(signin_access_point),
-      profile_color_(profile_color) {
+      profile_color_(profile_color),
+      cancel_callback_(std::move(cancel_callback)) {
   CHECK(profile_, base::NotFatalUntil::M162);
   CHECK(contents_, base::NotFatalUntil::M162);
+  CHECK(cancel_callback_);
   // TODO(crbug.com/40216113): Consider renaming the enum entry -- this does not
   // have to be profile creation flow, it can be profile onboarding.
   profile_keep_alive_ = std::make_unique<ScopedProfileKeepAlive>(
@@ -164,10 +170,12 @@ void ProfilePickerPostSignInAdapter::ShowAccountManagementScreen(
       signin_access_point_ == signin_metrics::AccessPoint::kForYouFre
           ? ManagedUserProfileNoticeUI::ScreenType::kFirstRun
           : ManagedUserProfileNoticeUI::ScreenType::kProfilePicker;
+  CHECK(cancel_callback_);
   SwitchToManagedUserProfileNotice(
       screen_type,
       base::BindOnce(&OnManagementUserChoice,
-                     std::move(on_account_management_screen_closed)));
+                     std::move(on_account_management_screen_closed),
+                     std::move(cancel_callback_)));
 }
 
 void ProfilePickerPostSignInAdapter::FinishFlowWithoutHistorySyncOptin() {
