@@ -8,6 +8,7 @@
 #include <numeric>
 #include <ranges>
 
+#include "base/check.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/not_fatal_until.h"
 #include "base/numerics/safe_conversions.h"
@@ -2252,6 +2253,8 @@ static LayoutUnit ComputeContentSize(InlineNode node,
           ComputeMinAndMaxContentContribution(
               style, float_node, float_space,
               MinMaxSizesInput::Constrained(input.constrained_inline_size));
+      // Ensure `NeedsCollectInlines` isn't set, or it may cause security risks.
+      CHECK(!node.GetLayoutBox()->NeedsCollectInlines());
       LayoutUnit child_inline_margins =
           ComputeMarginsFor(float_space, float_node.Style(), space).InlineSum();
 
