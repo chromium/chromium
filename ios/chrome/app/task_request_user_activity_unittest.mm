@@ -29,10 +29,15 @@
 #import "ios/chrome/browser/shared/coordinator/scene/scene_controller.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
+#import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/browser/browser_provider_interface.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
+#import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
+#import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/start_surface/ui_bundled/start_surface_recent_tab_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
 #import "ios/chrome/common/intents/OpenInChromeIntent.h"
 #import "ios/chrome/common/intents/SearchInChromeIntent.h"
@@ -41,6 +46,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace {
 
@@ -59,8 +65,6 @@ constexpr char kTestSearchURL[] =
 @property(nonatomic, assign) ApplicationModeForTabOpening targetMode;
 @property(nonatomic, assign) BOOL dismissOmnibox;
 @property(nonatomic, assign) TabOpeningPostOpeningAction recordedAction;
-// Whether a completion block was passed when opening the tab.
-@property(nonatomic, assign) BOOL hasCompletion;
 // The completion block passed when opening the tab.
 @property(nonatomic, copy) ProceduralBlock completion;
 @end
@@ -74,7 +78,6 @@ constexpr char kTestSearchURL[] =
   _urlLoadParams = urlLoadParams;
   _targetMode = targetMode;
   _dismissOmnibox = dismissOmnibox;
-  _hasCompletion = completion != nil;
   self.completion = completion;
 }
 
@@ -194,10 +197,23 @@ class TaskRequestForUserActivityTest : public PlatformTest {
     template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
   }
 
-  // Executes a user activity of `activity_type` carrying `intent`. The
-  // interaction is mocked because `-[INInteraction initWithIntent:response:]`
-  // copies the intent, which fails for legacy payloads.
-  void ExecuteIntent(NSString* activity_type, INIntent* intent) {
+  // Registers a strict `BrowserCoordinatorCommands` mock on the main browser's
+  // command dispatcher and returns it.
+  id SetUpBrowserCoordinatorCommandsMock() {
+    id handler = OCMStrictProtocolMock(@protocol(BrowserCoordinatorCommands));
+    [scene_state_.browserProviderInterface.mainBrowser->GetCommandDispatcher()
+        startDispatchingToTarget:handler
+                     forProtocol:@protocol(BrowserCoordinatorCommands)];
+    return handler;
+  }
+
+  // Executes a user activity of `activity_type` carrying `intent`, and runs
+  // `completion` once the execution completes. The interaction is mocked
+  // because `-[INInteraction initWithIntent:response:]` copies the intent,
+  // which fails for legacy payloads.
+  void ExecuteIntent(NSString* activity_type,
+                     INIntent* intent,
+                     base::OnceClosure completion = base::DoNothing()) {
     id interaction = OCMClassMock([INInteraction class]);
     OCMStub([(INInteraction*)interaction intent]).andReturn(intent);
     id user_activity = OCMClassMock([NSUserActivity class]);
@@ -210,7 +226,7 @@ class TaskRequestForUserActivityTest : public PlatformTest {
         [TaskRequestForUserActivity taskRequestWithUserActivity:user_activity
                                                      sceneState:scene_state_
                                                     isColdStart:NO];
-    [request executeWithCompletion:base::DoNothing()];
+    [request executeWithCompletion:std::move(completion)];
   }
 
   // Executes a `SearchInChromeIntent` with `search_phrase`.
@@ -221,11 +237,14 @@ class TaskRequestForUserActivityTest : public PlatformTest {
   }
 
   // Executes an `OpenInChromeIntent` whose `url` holds a single `NSURL`, as
-  // provided by old versions of the intent.
-  void ExecuteLegacyOpenInChromeIntent(NSString* url_string) {
+  // provided by old versions of the intent, and runs `completion` once the
+  // execution completes.
+  void ExecuteLegacyOpenInChromeIntent(
+      NSString* url_string,
+      base::OnceClosure completion = base::DoNothing()) {
     OpenInChromeIntent* intent = [[OpenInChromeIntent alloc] init];
     [intent setValue:[NSURL URLWithString:url_string] forKey:@"url"];
-    ExecuteIntent(kSiriShortcutOpenInChrome, intent);
+    ExecuteIntent(kSiriShortcutOpenInChrome, intent, std::move(completion));
   }
 };
 
@@ -371,34 +390,92 @@ TEST_F(TaskRequestForUserActivityTest,
 // Tests that a `SearchInChromeIntent` with a search phrase opens the default
 // search engine results page.
 TEST_F(TaskRequestForUserActivityTest, SearchInChromeWithPhraseOpensResults) {
+  id handler = SetUpBrowserCoordinatorCommandsMock();
+
   ExecuteSearchInChromeIntent(@"chromium");
 
   EXPECT_EQ(test_tab_opener_.targetMode, ApplicationModeForTabOpening::NORMAL);
   EXPECT_EQ(test_tab_opener_.urlLoadParams.web_params.url,
             GURL("https://www.example.com/search?q=chromium"));
-  EXPECT_FALSE(test_tab_opener_.hasCompletion);
+  // The omnibox isn't focused once the tab is opened.
+  ASSERT_TRUE(test_tab_opener_.completion);
+  test_tab_opener_.completion();
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Tests that a `SearchInChromeIntent` without a search phrase opens the NTP
 // and focuses the omnibox.
 TEST_F(TaskRequestForUserActivityTest,
        SearchInChromeWithEmptyPhraseFocusesOmnibox) {
+  id handler = SetUpBrowserCoordinatorCommandsMock();
+  OCMExpect([handler showComposebox]);
+
   ExecuteSearchInChromeIntent(nil);
 
   EXPECT_EQ(test_tab_opener_.urlLoadParams.web_params.url,
             GURL(kChromeUINewTabURL));
-  EXPECT_TRUE(test_tab_opener_.hasCompletion);
+  // The omnibox is focused once the tab is opened.
+  ASSERT_TRUE(test_tab_opener_.completion);
+  test_tab_opener_.completion();
+  EXPECT_OCMOCK_VERIFY(handler);
 }
 
 // Tests that a `SearchInChromeIntent` with a whitespace-only search phrase, as
 // donated by older Chrome versions, opens the NTP and focuses the omnibox.
 TEST_F(TaskRequestForUserActivityTest,
        SearchInChromeWithWhitespacePhraseFocusesOmnibox) {
+  id handler = SetUpBrowserCoordinatorCommandsMock();
+  OCMExpect([handler showComposebox]);
+
   ExecuteSearchInChromeIntent(@" ");
 
   EXPECT_EQ(test_tab_opener_.urlLoadParams.web_params.url,
             GURL(kChromeUINewTabURL));
-  EXPECT_TRUE(test_tab_opener_.hasCompletion);
+  // The omnibox is focused once the tab is opened.
+  ASSERT_TRUE(test_tab_opener_.completion);
+  test_tab_opener_.completion();
+  EXPECT_OCMOCK_VERIFY(handler);
+}
+
+// Tests that the execution of an `OpenInChromeIntent` completes once the tab is
+// opened.
+TEST_F(TaskRequestForUserActivityTest,
+       OpenInChromeExecutionCompletesOnceTabOpened) {
+  base::test::TestFuture<void> future;
+
+  ExecuteLegacyOpenInChromeIntent(@"https://www.example.com/",
+                                  future.GetCallback());
+
+  EXPECT_EQ(test_tab_opener_.urlLoadParams.web_params.url,
+            GURL("https://www.example.com/"));
+  EXPECT_FALSE(future.IsReady());
+  ASSERT_TRUE(test_tab_opener_.completion);
+  test_tab_opener_.completion();
+  EXPECT_TRUE(future.IsReady());
+}
+
+// Tests that the execution of an Open Latest Tab user activity completes once
+// the tab is opened.
+TEST_F(TaskRequestForUserActivityTest,
+       OpenLatestTabExecutionCompletesOnceTabOpened) {
+  StartSurfaceRecentTabBrowserAgent::CreateForBrowser(
+      scene_state_.browserProviderInterface.mainBrowser);
+  NSUserActivity* user_activity =
+      [[NSUserActivity alloc] initWithActivityType:kSiriOpenLatestTab];
+  TaskRequestForUserActivity* request =
+      [TaskRequestForUserActivity taskRequestWithUserActivity:user_activity
+                                                   sceneState:scene_state_
+                                                  isColdStart:NO];
+  base::test::TestFuture<void> future;
+
+  [request executeWithCompletion:future.GetCallback()];
+
+  EXPECT_EQ(test_tab_opener_.urlLoadParams.disposition,
+            ui::mojom::WindowOpenDisposition::kSwitchToTab);
+  EXPECT_FALSE(future.IsReady());
+  ASSERT_TRUE(test_tab_opener_.completion);
+  test_tab_opener_.completion();
+  EXPECT_TRUE(future.IsReady());
 }
 
 // Tests that an `OpenInChromeIntent` with a legacy single `NSURL` payload opens

@@ -1274,6 +1274,67 @@ TEST_F(TaskRequestForURLContextTest,
   EXPECT_TRUE(future.IsReady());
 }
 
+// Tests that the execution of a WidgetKit URL request completes once the tab is
+// opened and the post-opening action is triggered.
+TEST_F(TaskRequestForURLContextTest,
+       TestWidgetURLExecutionCompletesOnceTabOpened) {
+  TaskRequestURLContextTestTabOpener* tab_opener =
+      [[TaskRequestURLContextTestTabOpener alloc]
+          initWithSceneState:scene_state_];
+  tab_opener.defersCompletion = YES;
+  scene_state_.controller = tab_opener;
+  executing_request_ = [TaskRequestForURLContext
+      taskRequestWithURLContext:
+          CreateMockURLContext(
+              [NSURL URLWithString:
+                         @"chromewidgetkit://quick-actions-widget/incognito"])
+                     sceneState:scene_state_
+                    isColdStart:YES];
+
+  base::test::TestFuture<void> future;
+  [executing_request_ executeWithCompletion:future.GetCallback()];
+
+  EXPECT_TRUE(tab_opener.tabOpeningRequested);
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(tab_opener.completionActionExecuted);
+  ASSERT_TRUE(tab_opener.pendingCompletion);
+  tab_opener.pendingCompletion();
+  EXPECT_TRUE(tab_opener.completionActionExecuted);
+  EXPECT_TRUE(future.IsReady());
+}
+
+// Tests that the execution of a URL request providing only a post-opening
+// action completes once the tab is opened and the action is triggered.
+TEST_F(TaskRequestForURLContextTest,
+       TestPostOpeningActionExecutionCompletesOnceTabOpened) {
+  ClearDefaultBrowserPromoData();
+  TaskRequestURLContextTestTabOpener* tab_opener =
+      [[TaskRequestURLContextTestTabOpener alloc]
+          initWithSceneState:scene_state_];
+  tab_opener.defersCompletion = YES;
+  scene_state_.controller = tab_opener;
+  executing_request_ = [TaskRequestForURLContext
+      taskRequestWithURLContext:
+          CreateMockURLContext(
+              [NSURL URLWithString:@"googlechrome://ChromeExternalAction/"
+                                   @"DefaultBrowserSettings"])
+                     sceneState:scene_state_
+                    isColdStart:YES];
+
+  base::test::TestFuture<void> future;
+  [executing_request_ executeWithCompletion:future.GetCallback()];
+
+  EXPECT_TRUE(tab_opener.tabOpeningRequested);
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_FALSE(tab_opener.completionActionExecuted);
+  ASSERT_TRUE(tab_opener.pendingCompletion);
+  tab_opener.pendingCompletion();
+  EXPECT_EQ(tab_opener.completionAction,
+            TabOpeningPostOpeningAction::EXTERNAL_ACTION_SHOW_BROWSER_SETTINGS);
+  EXPECT_TRUE(tab_opener.completionActionExecuted);
+  EXPECT_TRUE(future.IsReady());
+}
+
 // Tests that Google One deep links do not open the URL in a tab and invoke
 // GoogleOneCommands with the normalized HTTPS URL.
 TEST_F(TaskRequestForURLContextTest, TestGoogleOneDeepLink) {

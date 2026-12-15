@@ -401,27 +401,26 @@ void OpenRecentTabsWithBrowser(Browser* browser) {
   [handler showRecentTabs];
 }
 
-// Navigates to the latest tab.
-void OpenLatestTabWithBrowser(Browser* browser) {
-  StartSurfaceRecentTabBrowserAgent::FromBrowser(browser)
-      ->ActivateMostRecentTab();
+// Navigates to the latest tab, if `weak_browser` is still alive.
+void OpenLatestTabWithBrowser(base::WeakPtr<Browser> weak_browser) {
+  if (Browser* browser = weak_browser.get()) {
+    StartSurfaceRecentTabBrowserAgent::FromBrowser(browser)
+        ->ActivateMostRecentTab();
+  }
 }
 
-// Opens the latest tab for the given scene and mode.
+// Opens the latest tab for the given scene and mode. `execution_completion` is
+// run once the tab opening completes.
 void OpenLatestTab(SceneState* sceneState,
-                   ApplicationModeForTabOpening targetMode) {
+                   ApplicationModeForTabOpening targetMode,
+                   base::OnceClosure execution_completion) {
   Browser* browser = GetBrowserForTargetMode(sceneState, targetMode);
   if (!browser) {
     return;
   }
-  ProceduralBlock completion = base::CallbackToBlock(base::BindOnce(
-      [](base::OnceCallback<void(Browser*)> callback,
-         base::WeakPtr<Browser> weak_browser) {
-        if (Browser* browser = weak_browser.get()) {
-          std::move(callback).Run(browser);
-        }
-      },
-      base::BindOnce(&OpenLatestTabWithBrowser), browser->AsWeakPtr()));
+  ProceduralBlock completion = base::CallbackToBlock(
+      base::BindOnce(&OpenLatestTabWithBrowser, browser->AsWeakPtr())
+          .Then(std::move(execution_completion)));
 
   UrlLoadParams params;
   // Use `kSwitchToTab` as a signal to avoid opening a new NTP if tabs exist.
@@ -776,21 +775,24 @@ void OpenSpotlightURL(spotlight::Domain domain,
     return;
   }
 
-  ProceduralBlock completion = nil;
-  if (callback) {
-    completion = base::CallbackToBlock(base::BindOnce(
-        [](CallbackWithBrowser callback, base::WeakPtr<Browser> weak_browser) {
-          if (Browser* browser = weak_browser.get()) {
-            std::move(callback).Run(browser);
-          }
-        },
-        std::move(callback), browser->AsWeakPtr()));
-    CHECK(completion, base::NotFatalUntil::M170);
+  const BOOL hasCallback = !callback.is_null();
+  base::OnceClosure onCompletion = [self deferExecutionCompletion];
+  if (hasCallback) {
+    onCompletion = base::BindOnce(
+                       [](CallbackWithBrowser callback,
+                          base::WeakPtr<Browser> weak_browser) {
+                         if (Browser* browser = weak_browser.get()) {
+                           std::move(callback).Run(browser);
+                         }
+                       },
+                       std::move(callback), browser->AsWeakPtr())
+                       .Then(std::move(onCompletion));
   }
+  ProceduralBlock completion = base::CallbackToBlock(std::move(onCompletion));
 
   // Handle the case where no URLS needs to be opened but there is a callback.
   if (URLs.empty()) {
-    if (completion) {
+    if (hasCallback) {
       id<SceneCommands> handler =
           HandlerForProtocol(browser->GetCommandDispatcher(), SceneCommands);
       [handler dismissModalDialogsWithCompletion:completion];
@@ -891,7 +893,8 @@ void OpenSpotlightURL(spotlight::Domain domain,
                                     self.userActivity.interaction.intent)];
       break;
     case UserActivityType::kOpenLatestTab:
-      OpenLatestTab(sceneState, self.targetMode);
+      OpenLatestTab(sceneState, self.targetMode,
+                    [self deferExecutionCompletion]);
       break;
     case UserActivityType::kOpenReadingList:
       [self openURLs:{GURL(kChromeUINewTabURL)}

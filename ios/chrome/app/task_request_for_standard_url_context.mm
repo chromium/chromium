@@ -216,6 +216,8 @@ BOOL ShouldFetchAppSwitcherParam(NSString* source_app_id, PrefService* prefs) {
   }
 
   // The execution completes once the tab is opened.
+  // TODO(crbug.com/493816082): Remove the redundant deferral, now that
+  // `-openTabWithSceneState:...` defers the execution completion.
   [self openTabWithSceneState:sceneState
                 urlLoadParams:UrlLoadParams::InNewTab(externalGURL, virtualGURL)
                    targetMode:targetMode

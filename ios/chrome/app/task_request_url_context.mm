@@ -176,18 +176,22 @@ void TriggerPostOpeningAction(id<TabOpening> tab_opener,
       postOpeningAction != TabOpeningPostOpeningAction::FOCUS_OMNIBOX;
 
   id<TabOpening> tabOpener = sceneState.controller;
-  ProceduralBlock completion = postOpeningCompletion;
-  if (!completion) {
+  base::OnceClosure completion;
+  if (postOpeningCompletion) {
+    completion = base::BindOnce(postOpeningCompletion);
+  } else {
     __weak id<TabOpening> weakTabOpener = tabOpener;
-    completion = base::CallbackToBlock(base::BindOnce(
-        &TriggerPostOpeningAction, weakTabOpener, postOpeningAction));
+    completion = base::BindOnce(&TriggerPostOpeningAction, weakTabOpener,
+                                postOpeningAction);
   }
-  CHECK(completion, base::NotFatalUntil::M170);
+  completion = std::move(completion).Then([self deferExecutionCompletion]);
 
-  [tabOpener dismissModalsAndMaybeOpenSelectedTabInMode:resolvedMode
-                                      withUrlLoadParams:urlLoadParams
-                                         dismissOmnibox:dismissOmnibox
-                                             completion:completion];
+  [tabOpener
+      dismissModalsAndMaybeOpenSelectedTabInMode:resolvedMode
+                               withUrlLoadParams:urlLoadParams
+                                  dismissOmnibox:dismissOmnibox
+                                      completion:base::CallbackToBlock(
+                                                     std::move(completion))];
 }
 
 - (NSURL*)URL {

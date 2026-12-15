@@ -6,6 +6,8 @@
 
 #import <UIKit/UIKit.h>
 
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/histogram_macros.h"
 #import "base/metrics/user_metrics.h"
@@ -205,18 +207,21 @@ std::optional<WidgetKitExtensionAction> ActionForWidgetURL(NSURL* url) {
 
   id<TabOpening> tabOpener = sceneState.controller;
   __weak id<TabOpening> weakTabOpener = tabOpener;
-  ProceduralBlock completion = ^{
-    ProceduralBlock triggerBlock =
-        [weakTabOpener completionBlockForTriggeringAction:postOpeningAction];
-    if (triggerBlock) {
-      triggerBlock();
-    }
-  };
+  base::OnceClosure completion =
+      base::BindOnce(^{
+        ProceduralBlock triggerBlock = [weakTabOpener
+            completionBlockForTriggeringAction:postOpeningAction];
+        if (triggerBlock) {
+          triggerBlock();
+        }
+      }).Then([self deferExecutionCompletion]);
 
-  [tabOpener dismissModalsAndMaybeOpenSelectedTabInMode:targetMode
-                                      withUrlLoadParams:urlLoadParams
-                                         dismissOmnibox:dismissOmnibox
-                                             completion:completion];
+  [tabOpener
+      dismissModalsAndMaybeOpenSelectedTabInMode:targetMode
+                               withUrlLoadParams:urlLoadParams
+                                  dismissOmnibox:dismissOmnibox
+                                      completion:base::CallbackToBlock(
+                                                     std::move(completion))];
 }
 
 @end
