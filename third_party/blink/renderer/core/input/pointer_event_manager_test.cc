@@ -1454,4 +1454,155 @@ TEST_F(PointerEventManagerTest,
   EXPECT_EQ(iframe->contentDocument()->title(), "host");
 }
 
+TEST_F(PointerEventManagerTest,
+       UserAgentShadowNodeRemovedDuringPointerOutNotExposed) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  resource.Complete(R"HTML(
+    <style>
+      body { margin: 0; }
+      #host, #other { display: block; width: 100px; height: 100px; border: 0; padding: 0; }
+    </style>
+    <input id='host' type='text'><div id='other'></div>
+    <script>
+      host.onpointerout = () => { host.type = 'checkbox'; };
+      other.onpointerover = e => {
+        document.title = e.relatedTarget === host
+                             ? 'host'
+                             : (e.relatedTarget ? e.relatedTarget.tagName
+                                                : 'null');
+      };
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  GetEventHandler().HandleMouseMoveEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                           gfx::PointF(50, 50)),
+      {}, {});
+  GetEventHandler().HandleMouseMoveEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                           gfx::PointF(50, 150)),
+      {}, {});
+
+  EXPECT_EQ(GetDocument().title(), "host");
+}
+
+TEST_F(PointerEventManagerTest,
+       NestedClosedShadowHostRemovedDuringPointerOutNotExposed) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  resource.Complete(R"HTML(
+    <style>
+      body { margin: 0; }
+      div { width: 100px; height: 100px; }
+    </style>
+    <div id='outer'></div><div id='other'></div>
+    <script>
+      const inner = document.createElement('div');
+      inner.id = 'inner';
+      inner.style.cssText = 'width:100px;height:100px';
+      const leaf = document.createElement('div');
+      leaf.id = 'leaf';
+      leaf.style.cssText = 'width:100px;height:100px';
+      inner.attachShadow({mode: 'closed'}).append(leaf);
+      outer.attachShadow({mode: 'closed'}).append(inner);
+
+      const log = [];
+      outer.onpointerout = () => inner.remove();
+      outer.onpointerleave = () => log.push('leave');
+      other.onpointerover = e => {
+        log.push('over:' + (e.relatedTarget ? e.relatedTarget.id : 'null'));
+        document.title = log.join(',');
+      };
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  GetEventHandler().HandleMouseMoveEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                           gfx::PointF(50, 50)),
+      {}, {});
+  GetEventHandler().HandleMouseMoveEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                           gfx::PointF(50, 150)),
+      {}, {});
+
+  EXPECT_EQ(GetDocument().title(), "leave,over:outer");
+}
+
+TEST_F(PointerEventManagerTest,
+       ShadowChildRemovedMovingToHostDoesNotFirePointerOver) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  resource.Complete(R"HTML(
+    <style>
+      body { margin: 0; }
+      #host { width: 200px; height: 100px; }
+    </style>
+    <div id='host'></div>
+    <script>
+      const inner = document.createElement('div');
+      inner.id = 'inner';
+      inner.style.cssText = 'width:100px;height:100px';
+      host.attachShadow({mode: 'closed'}).append(inner);
+      inner.onpointerout = () => {
+        inner.remove();
+        document.title = 'out';
+      };
+      host.onpointerover = e => {
+        document.title += ',over:' + (e.relatedTarget ? e.relatedTarget.id : 'null');
+      };
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  GetEventHandler().HandleMouseMoveEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                           gfx::PointF(50, 50)),
+      {}, {});
+  GetEventHandler().HandleMouseMoveEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                           gfx::PointF(150, 50)),
+      {}, {});
+
+  EXPECT_EQ(GetDocument().title(), "out");
+}
+
+TEST_F(PointerEventManagerTest,
+       ShadowNodeNotExposedWhenEnteredTargetMovesAcrossDocuments) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  resource.Complete(R"HTML(
+    <style>
+      body { margin: 0; }
+      #host, #other { display: block; width: 100px; height: 100px; border: 0; padding: 0; }
+    </style>
+    <input id='host' type='text'><div id='other'></div>
+    <iframe id='frame'></iframe>
+    <script>
+      host.onpointerout = () => frame.contentDocument.body.append(other);
+      other.onpointerover = e => {
+        document.title = e.relatedTarget ? e.relatedTarget.tagName : 'null';
+      };
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  GetEventHandler().HandleMouseMoveEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                           gfx::PointF(50, 50)),
+      {}, {});
+  GetEventHandler().HandleMouseMoveEvent(
+      CreateTestMouseEvent(WebInputEvent::Type::kMouseMove,
+                           gfx::PointF(50, 150)),
+      {}, {});
+
+  EXPECT_EQ(GetDocument().title(), "null");
+}
+
 }  // namespace blink

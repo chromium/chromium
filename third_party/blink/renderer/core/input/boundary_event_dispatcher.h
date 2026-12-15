@@ -40,9 +40,11 @@ class BoundaryEventDispatcher {
                         bool check_for_listener) = 0;
 
  private:
-  void SendBoundaryEventsSameOrigin(Element* exited_target,
+  class TrackedElement;
+
+  void SendBoundaryEventsSameOrigin(const TrackedElement& exited_target,
                                     bool original_exited_target_removed,
-                                    Element* entered_target);
+                                    const TrackedElement& entered_target);
 
   const AtomicString& over_event_;
   const AtomicString& out_event_;
