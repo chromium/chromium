@@ -1612,7 +1612,6 @@ if (_is_default_toolchain) {
       "//chrome/browser/ui/android/pdf/internal:javatests",
       "//chrome/browser/ui/android/quickactionsearchwidget:javatests",
       "//chrome/browser/ui/android/signin:javatests",
-      "//chrome/browser/webid:javatests",
       "//components/browser_ui/share/android:javatests",
       "//components/language/android:javatests",
       "//components/paint_preview/player/android:javatests",
