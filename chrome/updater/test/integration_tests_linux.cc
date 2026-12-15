@@ -27,6 +27,7 @@
 #include "base/values.h"
 #include "base/version.h"
 #include "build/branding_buildflags.h"
+#include "build/build_config.h"
 #include "chrome/updater/activity.h"
 #include "chrome/updater/activity_impl_util_posix.h"
 #include "chrome/updater/constants.h"
@@ -206,9 +207,8 @@ std::vector<TestUpdaterVersion> GetRealUpdaterLowerVersions(
 
   // Linux currently does not have a way to get version information for the
   // executable via `FileVersionInfo`.
-  return {{old_updater_path.Append(
-               base::StrCat({kExecutableName, kExecutableSuffix})),
-           {}}};
+  return {{.updater_setup_path = old_updater_path.Append(
+               base::StrCat({kExecutableName, kExecutableSuffix}))}};
 }
 
 void SetupFakeLegacyUpdater(UpdaterScope scope) {

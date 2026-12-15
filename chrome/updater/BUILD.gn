@@ -1072,7 +1072,6 @@ if (is_win || is_mac || is_linux) {
         "ipc/update_service_dialer_win_unittest.cc",
         "policy/win/group_policy_manager_unittest.cc",
         "test/integration_tests_win.cc",
-        "test/integration_tests_win.h",
         "test/unit_test_util_win.cc",
         "test/unit_test_util_win.h",
         "updater_process_version_rc_template_unittest.cc",

@@ -23,6 +23,7 @@
 #include "chrome/updater/test/json_matchers.h"
 #include "chrome/updater/update_service.h"
 #include "chrome/updater/updater_version.h"
+#include "components/update_client/protocol_definition.h"
 #include "components/update_client/update_client_errors.h"
 #include "net/http/http_status_code.h"
 #include "url/gurl.h"
@@ -67,49 +68,36 @@ enum class AppBundleWebCreateMode {
   kCreateInstalledApp = 1,
 };
 
+// Per-app expectation for `ExpectAppsUpdateSequence()`. Requires non-empty
+// `app_id` and `response_status` and a valid `from_version`. Requires a valid
+// `to_version` when `custom_app_response` is empty, `should_update` is true, or
+// `always_serve_crx` is true; and a non-empty `crx_relative_path` when
+// `custom_app_response` is empty or a CRX download is expected
+// (`(should_update || always_serve_crx) && from_version != to_version`). See
+// `ExpectAppsUpdateSequence()` for request and ping matching.
 struct AppUpdateExpectation {
-  AppUpdateExpectation(const std::string& args,
-                       const std::string& app_id,
-                       const base::Version& from_version,
-                       const base::Version& to_version,
-                       bool is_install,
-                       bool should_update,
-                       bool allow_rollback,
-                       const std::string& target_version_prefix,
-                       const std::string& target_channel,
-                       const base::FilePath& crx_relative_path,
-                       bool always_serve_crx = false,
-                       const UpdateService::ErrorCategory error_category =
-                           UpdateService::ErrorCategory::kService,
-                       const int error_code = std::to_underlying(
-                           update_client::ServiceError::UPDATE_DISABLED),
-                       const int event_type = /*EVENT_UPDATE_COMPLETE=*/3,
-                       const std::string& custom_app_response = {},
-                       const std::string& response_status = {},
-                       bool update_disabled = false);
-  AppUpdateExpectation(const AppUpdateExpectation&);
-  ~AppUpdateExpectation();
-
   const std::string args;
   const std::string app_id;
   const base::Version from_version;
   const base::Version to_version;
-  const bool is_install;
-  const bool should_update;
-  const bool allow_rollback;
+  const bool is_install = false;
+  const bool should_update = false;
+  const bool allow_rollback = false;
   const std::string target_version_prefix;
   const std::string target_channel;
   const base::FilePath crx_relative_path;
-  const bool always_serve_crx;
-  const UpdateService::ErrorCategory error_category;
-  const int error_code;
-  const int event_type;
+  const bool always_serve_crx = false;
+  const UpdateService::ErrorCategory error_category =
+      UpdateService::ErrorCategory::kService;
+  const int error_code =
+      std::to_underlying(update_client::ServiceError::UPDATE_DISABLED);
+  const int event_type = update_client::protocol_request::kEventUpdate;
   const std::string custom_app_response;
-  const std::string response_status;
+  const std::string response_status = "ok";
 
   // Whether the update check must set `updatecheck.updatedisabled` for the
   // app. Requires `!should_update`.
-  const bool update_disabled;
+  const bool update_disabled = false;
 };
 
 struct TestUpdaterVersion {

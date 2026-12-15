@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/updater/test/integration_tests_win.h"
+#include <windows.h>
 
 #include <inttypes.h>
 #include <regstr.h>
@@ -624,19 +624,32 @@ void RunOfflineInstallWithManifest(UpdaterScope scope,
       const std::string value;
     };
     std::vector<RegItems> reg_items = {
-        {app_client_state_key_utf8, "InstallerResult", "REG_DWORD",
-         base::ToString(installer_result)},
-        {app_client_state_key_utf8, "InstallerError", "REG_DWORD",
-         base::ToString(installer_error)},
-        {app_client_state_key_utf8, "InstallerExtraCode1", "REG_DWORD", "0"},
-        {app_client_state_key_utf8, "InstallerResultUIString", "REG_SZ",
-         "CoolApp"},
-        {app_client_state_key_utf8, "InstallerSuccessLaunchCmdLine", "REG_SZ",
-         base::WideToUTF8(post_install_cmd.GetCommandLineString())},
+        {.subkey = app_client_state_key_utf8,
+         .value_name = "InstallerResult",
+         .type = "REG_DWORD",
+         .value = base::ToString(installer_result)},
+        {.subkey = app_client_state_key_utf8,
+         .value_name = "InstallerError",
+         .type = "REG_DWORD",
+         .value = base::ToString(installer_error)},
+        {.subkey = app_client_state_key_utf8,
+         .value_name = "InstallerExtraCode1",
+         .type = "REG_DWORD",
+         .value = "0"},
+        {.subkey = app_client_state_key_utf8,
+         .value_name = "InstallerResultUIString",
+         .type = "REG_SZ",
+         .value = "CoolApp"},
+        {.subkey = app_client_state_key_utf8,
+         .value_name = "InstallerSuccessLaunchCmdLine",
+         .type = "REG_SZ",
+         .value = base::WideToUTF8(post_install_cmd.GetCommandLineString())},
     };
     if (expect_success) {
-      reg_items.push_back({base::WideToUTF8(app_clients_key), "pv", "REG_SZ",
-                           kTestPV.GetString()});
+      reg_items.push_back({.subkey = base::WideToUTF8(app_clients_key),
+                           .value_name = "pv",
+                           .type = "REG_SZ",
+                           .value = kTestPV.GetString()});
     }
 
     std::vector<std::string> commands;
@@ -1846,8 +1859,8 @@ std::vector<TestUpdaterVersion> GetRealUpdaterLowerVersions(
         const base::FilePath updater_setup_path =
             old_updater_path.AppendUTF8(base::StrCat({arch, arch_suffix}))
                 .Append(path_suffix);
-        return {updater_setup_path,
-                base::Version(base::UTF16ToUTF8(
+        return {.updater_setup_path = updater_setup_path,
+                .version = base::Version(base::UTF16ToUTF8(
                     FileVersionInfo::CreateFileVersionInfo(updater_setup_path)
                         ->file_version()))};
       });

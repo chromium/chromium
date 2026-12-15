@@ -479,48 +479,6 @@ json::ValueMatcher HasTrueOrLacksKey(std::string key, bool value) {
 
 }  // namespace
 
-AppUpdateExpectation::AppUpdateExpectation(
-    const std::string& args,
-    const std::string& app_id,
-    const base::Version& from_version,
-    const base::Version& to_version,
-    bool is_install,
-    bool should_update,
-    bool allow_rollback,
-    const std::string& target_version_prefix,
-    const std::string& target_channel,
-    const base::FilePath& crx_relative_path,
-    bool always_serve_crx,
-    const UpdateService::ErrorCategory error_category,
-    const int error_code,
-    const int event_type,
-    const std::string& custom_app_response,
-    const std::string& response_status,
-    bool update_disabled)
-    : args(args),
-      app_id(app_id),
-      from_version(from_version),
-      to_version(to_version),
-      is_install(is_install),
-      should_update(should_update),
-      allow_rollback(allow_rollback),
-      target_version_prefix(target_version_prefix),
-      target_channel(target_channel),
-      crx_relative_path(crx_relative_path),
-      always_serve_crx(always_serve_crx),
-      error_category(error_category),
-      error_code(error_code),
-      event_type(event_type),
-      custom_app_response(custom_app_response),
-      response_status(response_status.empty() ? "ok" : response_status),
-      update_disabled(update_disabled) {
-  CHECK(!update_disabled || !should_update)
-      << "An app with updates disabled cannot update: " << app_id;
-}
-AppUpdateExpectation::AppUpdateExpectation(const AppUpdateExpectation&) =
-    default;
-AppUpdateExpectation::~AppUpdateExpectation() = default;
-
 void ExitTestMode(UpdaterScope scope) {
   DeleteFileAndEmptyParentDirectories(GetOverrideFilePath(scope));
 }
@@ -854,7 +812,20 @@ void ExpectAppsUpdateSequence(UpdaterScope scope,
   }
   std::vector<ScopedServer::ResponseBodyProvider> app_response_providers;
   for (const AppUpdateExpectation& app : apps) {
+    ASSERT_TRUE(!app.update_disabled || !app.should_update)
+        << "An app with updates disabled cannot update: " << app.app_id;
+    ASSERT_FALSE(app.app_id.empty());
+    ASSERT_FALSE(app.response_status.empty()) << app.app_id;
     ASSERT_TRUE(app.from_version.IsValid()) << app.app_id;
+    if (app.custom_app_response.empty() || app.should_update ||
+        app.always_serve_crx) {
+      ASSERT_TRUE(app.to_version.IsValid()) << app.app_id;
+    }
+    if (app.custom_app_response.empty() ||
+        ((app.should_update || app.always_serve_crx) &&
+         app.from_version != app.to_version)) {
+      ASSERT_FALSE(app.crx_relative_path.empty()) << app.app_id;
+    }
     content_matchers.push_back(json::HasApp(
         app.app_id,
         testing::AllOf(
@@ -1466,7 +1437,8 @@ void ExpectCliResult(base::CommandLine command_line,
 
 std::vector<TestUpdaterVersion> GetRealUpdaterVersions() {
   std::vector<TestUpdaterVersion> v = GetRealUpdaterLowerVersions();
-  v.push_back({GetSetupExecutablePath(), base::Version(kUpdaterVersion)});
+  v.push_back({.updater_setup_path = GetSetupExecutablePath(),
+               .version = base::Version(kUpdaterVersion)});
   return v;
 }
 
