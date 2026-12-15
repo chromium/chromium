@@ -342,7 +342,10 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
     protected final void onCreate(@Nullable Bundle savedInstanceState) {
         TraceEvent.begin("AsyncInitializationActivity.onCreate()");
         if (ChromeFeatureList.sClearIntentWhenRecreated.isEnabled()) {
-            setIntent(IntentHandler.rewriteFromHistoryIntent(getIntent(), savedInstanceState));
+            setIntent(
+                    IntentHandler.rewriteFromHistoryIntent(
+                            getIntent(),
+                            shouldClearIntentWhenRecreated() ? savedInstanceState : null));
         }
         onPreCreate();
         boolean willCreate = onCreateInternal(savedInstanceState);
@@ -352,6 +355,15 @@ public abstract class AsyncInitializationActivity extends ChromeBaseAppCompatAct
             onPostCreate();
         }
         TraceEvent.end("AsyncInitializationActivity.onCreate()");
+    }
+
+    /**
+     * Returns whether the launch intent should be cleared when the activity is recreated with a
+     * non-null {@code savedInstanceState} under {@link
+     * ChromeFeatureList#sClearIntentWhenRecreated}.
+     */
+    protected boolean shouldClearIntentWhenRecreated() {
+        return true;
     }
 
     @Override

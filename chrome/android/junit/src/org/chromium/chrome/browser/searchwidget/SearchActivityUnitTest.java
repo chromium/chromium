@@ -32,6 +32,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.View.OnClickListener;
@@ -64,6 +65,7 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.LaunchIntentDispatcher;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.back_press.BackPressManager;
@@ -119,6 +121,12 @@ public class SearchActivityUnitTest {
         private boolean mFinishedDeferredInitialization;
         private boolean mRecreated;
         private @Nullable EdgeToEdgeManager mEdgeToEdgeManagerForTesting;
+
+        @Override
+        protected @LaunchIntentDispatcher.Action int maybeDispatchLaunchIntent(
+                Intent intent, @Nullable Bundle savedInstanceState) {
+            return LaunchIntentDispatcher.Action.FINISH_ACTIVITY;
+        }
 
         @Override
         void finishDeferredInitialization() {
@@ -1345,5 +1353,36 @@ public class SearchActivityUnitTest {
         mActivity.handleNewIntent(
                 buildTestServiceIntent(IntentOrigin.HUB), /* activityPresent= */ true);
         verify(mLocationBarCoordinator).setUrlBarFocus(null);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLEAR_INTENT_WHEN_RECREATED)
+    public void onCreate_preservesIntentExtrasWhenRecreatedWithClearIntentFlagEnabled() {
+        Intent intent = buildTestServiceIntent(IntentOrigin.HUB);
+        intent.putExtra(SearchActivityExtras.EXTRA_IS_INCOGNITO, true);
+        intent.putExtra(SearchManager.QUERY, "test_query");
+
+        mActivity.setIntent(intent);
+        mController.create(new Bundle());
+
+        Intent resultIntent = mActivity.getIntent();
+        assertTrue(SearchActivityUtils.getIntentIncognitoStatus(resultIntent));
+        assertEquals(IntentOrigin.HUB, SearchActivityUtils.getIntentOrigin(resultIntent));
+        assertEquals("test_query", SearchActivityUtils.getIntentQuery(resultIntent));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CLEAR_INTENT_WHEN_RECREATED)
+    public void onCreate_rewritesFromHistoryIntentWithClearIntentFlagEnabled() {
+        Intent intent = buildTestServiceIntent(IntentOrigin.HUB);
+        intent.putExtra(SearchManager.QUERY, "test_query");
+        intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY);
+
+        mActivity.setIntent(intent);
+        mController.create();
+
+        Intent resultIntent = mActivity.getIntent();
+        assertEquals(Intent.ACTION_MAIN, resultIntent.getAction());
+        assertFalse(resultIntent.hasExtra(SearchManager.QUERY));
     }
 }

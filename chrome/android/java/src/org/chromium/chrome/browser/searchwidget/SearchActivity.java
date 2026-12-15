@@ -264,6 +264,11 @@ public class SearchActivity extends AsyncInitializationActivity
     }
 
     @Override
+    protected boolean shouldClearIntentWhenRecreated() {
+        return false;
+    }
+
+    @Override
     protected ActivityWindowAndroid createWindowAndroid() {
         return new ActivityWindowAndroid(
                 this,
