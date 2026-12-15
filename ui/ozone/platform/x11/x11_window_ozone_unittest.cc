@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -647,6 +648,77 @@ TEST_F(X11WindowOzoneTest, MoveWithWindowManagerFrame) {
   ASSERT_TRUE(
       base::test::RunUntil([&] { return !window.IsWmSyncActiveForTest(); }));
   EXPECT_EQ(window.GetBoundsInPixels().origin(), kOrigin);
+}
+
+namespace {
+
+gfx::Rect GetXWindowGeometry(gfx::AcceleratedWidget widget) {
+  auto reply = x11::Connection::Get()
+                   ->GetGeometry(static_cast<x11::Window>(widget))
+                   .Sync();
+  return reply ? gfx::Rect(reply->x, reply->y, reply->width, reply->height)
+               : gfx::Rect();
+}
+
+}  // namespace
+
+// X11 window coordinates are 16-bit, so bounds outside that range must be
+// clipped rather than wrapped.
+TEST_F(X11WindowOzoneTest, BoundsOutsideX11RangeAreClipped) {
+  testing::NiceMock<MockPlatformWindowDelegate> delegate;
+  gfx::AcceleratedWidget widget;
+  EXPECT_CALL(delegate, OnAcceleratedWidgetAvailable(_))
+      .WillOnce(StoreWidget(&widget));
+  X11Window window(&delegate);
+  PlatformWindowInitProperties properties(
+      gfx::Rect(65536 + 10, 65536 + 20, 30, 40));
+  properties.type = PlatformWindowType::kMenu;
+  window.Initialize(std::move(properties));
+  EXPECT_EQ(gfx::Rect(32767, 32767, 1, 1), GetXWindowGeometry(widget));
+
+  // Keep the window manager from handling the move (menus are not
+  // override-redirect on ChromeOS builds).
+  window.SetOverrideRedirect(true);
+  window.SetBoundsInPixels(gfx::Rect(-65536 + 50, 65536 + 60, 30, 40));
+  EXPECT_EQ(gfx::Rect(-32768, 32767, 1, 1), GetXWindowGeometry(widget));
+
+  // A window that ends left of the screen must stay there.
+  window.SetBoundsInPixels(gfx::Rect(-49155, 600, 49152, 600));
+  EXPECT_EQ(gfx::Rect(-32768, 600, 32765, 600), GetXWindowGeometry(widget));
+
+  // Sizes must not exceed the 16-bit coordinate range.
+  window.SetBoundsInPixels(gfx::Rect(100, 200, 70000, 70000));
+  EXPECT_EQ(gfx::Rect(100, 200, 32667, 32567), GetXWindowGeometry(widget));
+}
+
+// The frame offset applied when moving a framed window must not move a window
+// that ends left of the screen onto it.
+TEST_F(X11WindowOzoneTest, FramedBoundsOutsideX11RangeAreClipped) {
+  testing::NiceMock<MockPlatformWindowDelegate> delegate;
+  gfx::AcceleratedWidget widget;
+  EXPECT_CALL(delegate, OnAcceleratedWidgetAvailable(_))
+      .WillOnce(StoreWidget(&widget));
+  X11Window window(&delegate);
+  PlatformWindowInitProperties properties(gfx::Rect(100, 100, 30, 40));
+  properties.type = PlatformWindowType::kMenu;
+  window.Initialize(std::move(properties));
+  window.SetOverrideRedirect(true);
+  window.SetUseNativeFrame(true);
+  window.Show(/*inactive=*/true);
+  ASSERT_TRUE(base::test::RunUntil([&] { return !window.IsMapPending(); }));
+
+  // Fake a frame: [left, right, top, bottom].
+  auto* connection = x11::Connection::Get();
+  connection->SetArrayProperty(static_cast<x11::Window>(widget),
+                               connection->GetAtom("_NET_FRAME_EXTENTS"),
+                               x11::Atom::CARDINAL,
+                               std::vector<int32_t>{10, 10, 30, 10});
+  connection->Sync();
+  connection->DispatchAll();
+  ASSERT_NE(window.GetOuterBounds(), window.GetBoundsInPixels());
+
+  window.SetBoundsInPixels(gfx::Rect(-40000, 100, 39990, 40));
+  EXPECT_EQ(gfx::Rect(-32768, 70, 32758, 40), GetXWindowGeometry(widget));
 }
 
 namespace {

@@ -5,6 +5,7 @@
 #include "ui/ozone/platform/x11/x11_window.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <vector>
 
 #include "base/compiler_specific.h"
@@ -13,6 +14,7 @@
 #include "base/no_destructor.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
@@ -42,6 +44,7 @@
 #include "ui/events/x/x11_event_translation.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/x/connection.h"
 #include "ui/gfx/x/geometry_cache.h"
@@ -111,13 +114,23 @@ enum CrossingFlags : uint8_t {
   CROSSING_FLAG_SAME_SCREEN = 1 << 1,
 };
 
+// X11 window coordinates are 16-bit. Saturate the origin so that the X server
+// doesn't place the window at a wrapped-around position.
+gfx::Point SanitizeOrigin(const gfx::Point& origin) {
+  return gfx::Point(base::saturated_cast<int16_t>(origin.x()),
+                    base::saturated_cast<int16_t>(origin.y()));
+}
+
 // In some situations, views tries to make a zero sized window, and that
-// makes us crash. Make sure we have valid sizes.
+// makes us crash. Make sure we have valid sizes. Also clip each edge to the
+// 16-bit coordinate range (rather than only the origin), so that the size fits
+// in 16 bits and a window that is entirely off screen stays off screen.
 gfx::Rect SanitizeBounds(const gfx::Rect& bounds) {
-  gfx::Size sanitized_size(std::max(bounds.width(), 1),
-                           std::max(bounds.height(), 1));
-  gfx::Rect sanitized_bounds(bounds.origin(), sanitized_size);
-  return sanitized_bounds;
+  const gfx::Point origin = SanitizeOrigin(bounds.origin());
+  const gfx::Point bottom_right = SanitizeOrigin(bounds.bottom_right());
+  return gfx::Rect(origin.x(), origin.y(),
+                   std::max(bottom_right.x() - origin.x(), 1),
+                   std::max(bottom_right.y() - origin.y(), 1));
 }
 
 void SerializeImageRepresentation(const gfx::ImageSkiaRep& rep,
@@ -604,8 +617,8 @@ void X11Window::PrepareForShutdown() {
 }
 
 void X11Window::SetBoundsInPixels(const gfx::Rect& bounds) {
-  gfx::Rect new_bounds_in_pixels(bounds.origin(),
-                                 AdjustSizeForDisplay(bounds.size()));
+  gfx::Rect new_bounds_in_pixels = SanitizeBounds(
+      gfx::Rect(bounds.origin(), AdjustSizeForDisplay(bounds.size())));
 
   const gfx::Rect current_bounds = GetBoundsInPixels();
   const bool size_changed =
@@ -639,7 +652,8 @@ void X11Window::SetBoundsInPixels(const gfx::Rect& bounds) {
         size_in_pixels.SetToMin(max_size_in_pixels_);
       }
       size_in_pixels.SetToMax(min_size_in_pixels_);
-      new_bounds_in_pixels.set_size(size_in_pixels);
+      new_bounds_in_pixels = SanitizeBounds(
+          gfx::Rect(new_bounds_in_pixels.origin(), size_in_pixels));
     }
 
     req.width = new_bounds_in_pixels.width();
@@ -652,8 +666,9 @@ void X11Window::SetBoundsInPixels(const gfx::Rect& bounds) {
     // frame, _NET_FRAME_EXTENTS may be stale (Mutter keeps the old value).
     gfx::Point origin = new_bounds_in_pixels.origin();
     if (window_mapped_in_server_ && use_native_frame_ && !static_gravity_) {
-      origin.Offset(-native_window_frame_borders_in_pixels_.left(),
-                    -native_window_frame_borders_in_pixels_.top());
+      origin -= gfx::Vector2d(native_window_frame_borders_in_pixels_.left(),
+                              native_window_frame_borders_in_pixels_.top());
+      origin = SanitizeOrigin(origin);
     }
     req.x = origin.x();
     req.y = origin.y();
