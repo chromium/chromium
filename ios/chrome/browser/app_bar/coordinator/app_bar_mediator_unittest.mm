@@ -43,7 +43,6 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
@@ -119,9 +118,7 @@
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
-@protocol TestAppBarConsumer <AppBarConsumer,
-                              FullscreenUIElement,
-                              FullscreenBrowserAgentObserving>
+@protocol TestAppBarConsumer <AppBarConsumer, FullscreenBrowserAgentObserving>
 @end
 
 @interface AppBarMediator (Testing)
@@ -236,8 +233,7 @@ class AppBarMediatorTest : public PlatformTest,
     feature_list->SetVariationCountry("us");
     variation_country_feature_list_.InitWithFeatureList(
         std::move(feature_list));
-    scoped_feature_list_.InitWithFeatures(
-        {kChromeNextIa, kFullscreenRefactoring}, {});
+    scoped_feature_list_.InitAndEnableFeature(kChromeNextIa);
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         IdentityManagerFactory::GetInstance(),
@@ -353,9 +349,6 @@ class AppBarMediatorTest : public PlatformTest,
     regular_web_state_list_ = regular_browser_->GetWebStateList();
     incognito_web_state_list_ = incognito_browser_->GetWebStateList();
 
-    TestFullscreenController::CreateForBrowser(regular_browser_.get());
-    TestFullscreenController::CreateForBrowser(incognito_browser_.get());
-
     BrowserActionFactory* regular_action_factory_ =
         [[BrowserActionFactory alloc] initWithBrowser:regular_browser_.get()
                                              scenario:kTestMenuScenario];
@@ -399,10 +392,6 @@ class AppBarMediatorTest : public PlatformTest,
     mediator_ = [[AppBarMediator alloc]
                initWithRegularWebStateList:regular_web_state_list_.get()
                      incognitoWebStateList:incognito_web_state_list_.get()
-               regularFullscreenController:
-                   TestFullscreenController::FromBrowser(regular_browser_.get())
-             incognitoFullscreenController:
-                 TestFullscreenController::FromBrowser(incognito_browser_.get())
              regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                                regular_browser_.get())
            incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
@@ -598,10 +587,6 @@ class AppBarMediatorTest : public PlatformTest,
     AppBarMediator* mediator = [[AppBarMediator alloc]
                initWithRegularWebStateList:regular_web_state_list_.get()
                      incognitoWebStateList:incognito_web_state_list_.get()
-               regularFullscreenController:
-                   TestFullscreenController::FromBrowser(regular_browser_.get())
-             incognitoFullscreenController:
-                 TestFullscreenController::FromBrowser(incognito_browser_.get())
              regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                                regular_browser_.get())
            incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
@@ -1807,10 +1792,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonStateLensWhenIneligibleSignedIn) {
   mediator_ = [[AppBarMediator alloc]
              initWithRegularWebStateList:regular_web_state_list_.get()
                    incognitoWebStateList:incognito_web_state_list_.get()
-             regularFullscreenController:TestFullscreenController::FromBrowser(
-                                             regular_browser_.get())
-           incognitoFullscreenController:TestFullscreenController::FromBrowser(
-                                             incognito_browser_.get())
            regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                              regular_browser_.get())
          incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
@@ -2054,10 +2035,6 @@ TEST_F(AppBarMediatorTest, TestGeminiEligibilityChangeUpdatesAssistantButton) {
   AppBarMediator* mediator = [[AppBarMediator alloc]
              initWithRegularWebStateList:regular_web_state_list_
                    incognitoWebStateList:incognito_web_state_list_
-             regularFullscreenController:TestFullscreenController::FromBrowser(
-                                             regular_browser_.get())
-           incognitoFullscreenController:TestFullscreenController::FromBrowser(
-                                             incognito_browser_.get())
            regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                              regular_browser_.get())
          incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
@@ -2136,10 +2113,6 @@ TEST_F(AppBarMediatorTest, TestAimEligibilityChangeUpdatesAssistantButton) {
   AppBarMediator* mediator = [[AppBarMediator alloc]
              initWithRegularWebStateList:regular_web_state_list_.get()
                    incognitoWebStateList:incognito_web_state_list_.get()
-             regularFullscreenController:TestFullscreenController::FromBrowser(
-                                             regular_browser_.get())
-           incognitoFullscreenController:TestFullscreenController::FromBrowser(
-                                             incognito_browser_.get())
            regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                              regular_browser_.get())
          incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
@@ -2321,10 +2294,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonStateOnLoadMetric_Lens) {
   AppBarMediator* local_mediator = [[AppBarMediator alloc]
              initWithRegularWebStateList:regular_web_state_list_.get()
                    incognitoWebStateList:incognito_web_state_list_.get()
-             regularFullscreenController:TestFullscreenController::FromBrowser(
-                                             regular_browser_.get())
-           incognitoFullscreenController:TestFullscreenController::FromBrowser(
-                                             incognito_browser_.get())
            regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                              regular_browser_.get())
          incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
@@ -2395,10 +2364,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonStateOnLoadMetric_Account) {
   AppBarMediator* local_mediator = [[AppBarMediator alloc]
              initWithRegularWebStateList:regular_web_state_list_.get()
                    incognitoWebStateList:incognito_web_state_list_.get()
-             regularFullscreenController:TestFullscreenController::FromBrowser(
-                                             regular_browser_.get())
-           incognitoFullscreenController:TestFullscreenController::FromBrowser(
-                                             incognito_browser_.get())
            regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                              regular_browser_.get())
          incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
@@ -2476,10 +2441,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonStateOnLoadMetric_AIM) {
   AppBarMediator* local_mediator = [[AppBarMediator alloc]
              initWithRegularWebStateList:regular_web_state_list_.get()
                    incognitoWebStateList:incognito_web_state_list_.get()
-             regularFullscreenController:TestFullscreenController::FromBrowser(
-                                             regular_browser_.get())
-           incognitoFullscreenController:TestFullscreenController::FromBrowser(
-                                             incognito_browser_.get())
            regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                              regular_browser_.get())
          incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
@@ -2570,10 +2531,6 @@ TEST_F(AppBarMediatorTest,
   AppBarMediator* local_mediator = [[AppBarMediator alloc]
              initWithRegularWebStateList:regular_web_state_list_.get()
                    incognitoWebStateList:incognito_web_state_list_.get()
-             regularFullscreenController:TestFullscreenController::FromBrowser(
-                                             regular_browser_.get())
-           incognitoFullscreenController:TestFullscreenController::FromBrowser(
-                                             incognito_browser_.get())
            regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                              regular_browser_.get())
          incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
@@ -2696,10 +2653,6 @@ TEST_F(AppBarMediatorTest,
   AppBarMediator* local_mediator = [[AppBarMediator alloc]
              initWithRegularWebStateList:regular_web_state_list_.get()
                    incognitoWebStateList:incognito_web_state_list_.get()
-             regularFullscreenController:TestFullscreenController::FromBrowser(
-                                             regular_browser_.get())
-           incognitoFullscreenController:TestFullscreenController::FromBrowser(
-                                             incognito_browser_.get())
            regularFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                              regular_browser_.get())
          incognitoFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(

@@ -32,7 +32,6 @@
 #import "ios/chrome/browser/assistant/ui/assistant_container_view_controller.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/geolocation/model/geolocation_manager.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
@@ -396,7 +395,6 @@ class GeminiContainerMediatorTest : public PlatformTest {
 
     scene_state_ = [[SceneState alloc] init];
     browser_ = std::make_unique<TestBrowser>(profile_.get(), scene_state_);
-    TestFullscreenController::CreateForBrowser(browser_.get());
 
     CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
     mock_settings_handler_ = OCMProtocolMock(@protocol(SettingsCommands));
@@ -425,8 +423,6 @@ class GeminiContainerMediatorTest : public PlatformTest {
         sessionMetricsManager:session_metrics_manager_];
     mediator_.containerHandler = mock_container_handler_;
     mediator_.fullscreenHandler = mock_fullscreen_handler_;
-    mediator_.fullscreenController =
-        TestFullscreenController::FromBrowser(browser_.get());
     mediator_.geminiHandler = mock_gemini_handler_;
     mediator_.snackbarHandler = mock_snackbar_handler_;
 
@@ -2771,8 +2767,7 @@ TEST_F(GeminiContainerMediatorTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration, kPageActionMenu,
-       kGeminiLive, kEnableGeminiLiveInBottomSheet, kGeminiLiveDormantReasons,
-       kFullscreenRefactoring},
+       kGeminiLive, kEnableGeminiLiveInBottomSheet, kGeminiLiveDormantReasons},
       {});
 
   AppendActiveWebState();
@@ -2825,8 +2820,7 @@ TEST_F(GeminiContainerMediatorTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {kAssistantContainer, kIOSGeminiBottomSheetMigration, kPageActionMenu,
-       kGeminiLive, kEnableGeminiLiveInBottomSheet, kGeminiLiveDormantReasons,
-       kFullscreenRefactoring},
+       kGeminiLive, kEnableGeminiLiveInBottomSheet, kGeminiLiveDormantReasons},
       {});
 
   AppendActiveWebState();
@@ -3131,50 +3125,11 @@ TEST_F(GeminiContainerMediatorTest,
 }
 
 // Tests that transitioning from thinking (minimized) to responding (auto-expand
-// to medium detent) exits fullscreen when `kFullscreenRefactoring` is disabled.
-TEST_F(GeminiContainerMediatorTest,
-       TestThinkingToRespondingExitsFullscreenLegacy) {
+// to medium detent) dispatches `exitFullscreenWithTrigger:animated:`.
+TEST_F(GeminiContainerMediatorTest, TestThinkingToRespondingExitsFullscreen) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration},
-      {kFullscreenRefactoring, kChromeNextIa});
-
-  TestFullscreenController* fullscreen_controller =
-      TestFullscreenController::FromBrowser(browser_.get());
-  ASSERT_TRUE(fullscreen_controller);
-
-  [mediator_ didSwitchToMode:ios::provider::GeminiViewMode::kFloaty];
-
-  // Enter fullscreen while thinking (minimized detent).
-  fullscreen_controller->EnterFullscreen();
-  ASSERT_EQ(0.0, fullscreen_controller->GetProgress());
-
-  [mediator_
-      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kThinking
-                      sessionID:@"session"
-                 conversationID:@"conv"];
-  // Detent is minimized during thinking, so fullscreen remains active.
-  EXPECT_EQ(0.0, fullscreen_controller->GetProgress());
-
-  // Transitioning from thinking to responding auto-expands to medium detent,
-  // which should exit fullscreen.
-  [mediator_
-      didUpdateProcessingStatus:ios::provider::GeminiClientMode::kResponding
-                      sessionID:@"session"
-                 conversationID:@"conv"];
-  EXPECT_EQ(1.0, fullscreen_controller->GetProgress());
-}
-
-// Tests that transitioning from thinking (minimized) to responding (auto-expand
-// to medium detent) dispatches `exitFullscreenWithTrigger:animated:` when
-// `kFullscreenRefactoring` is enabled.
-TEST_F(GeminiContainerMediatorTest,
-       TestThinkingToRespondingExitsFullscreenRefactored) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration,
-       kFullscreenRefactoring},
-      {});
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
 
   [mediator_ didSwitchToMode:ios::provider::GeminiViewMode::kFloaty];
 
@@ -3535,85 +3490,15 @@ TEST_F(GeminiContainerMediatorTest, TestDisconnectCancelsPendingPresentation) {
   EXPECT_EQ(0, mediator_delegate.readyForPresentationCallCount);
 }
 
-// Tests that `prepareForPresentation` exits fullscreen once ready to present
-// (deferring while waiting on auto-submit page context), and that re-invoking
-// via `updateWithStartupState:` exits fullscreen when `kFullscreenRefactoring`
-// is disabled.
-TEST_F(GeminiContainerMediatorTest,
-       TestPresentationAndReinvokeExitsFullscreenLegacy) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration},
-      {kFullscreenRefactoring, kChromeNextIa});
-
-  TestFullscreenController* fullscreen_controller =
-      TestFullscreenController::FromBrowser(browser_.get());
-  ASSERT_TRUE(fullscreen_controller);
-
-  web::FakeWebState* web_state = AppendActiveWebState();
-  web_state->SetCurrentURL(GURL("https://example.com"));
-  web_state->SetContentsMimeType("text/html");
-  web_state->WasShown();
-
-  id mock_delegate =
-      OCMProtocolMock(@protocol(GeminiContainerMediatorDelegate));
-  mediator_.delegate = mock_delegate;
-
-  GeminiStartupState* auto_submit_state = [[GeminiStartupState alloc]
-      initWithEntryPoint:gemini::EntryPoint::ContextualCueInfobar];
-  auto_submit_state.prepopulatedPrompt = kAutoSubmitPrompt;
-  auto_submit_state.shouldAutoSubmit = YES;
-  mediator_.startupState = auto_submit_state;
-
-  fullscreen_controller->EnterFullscreen();
-  ASSERT_EQ(0.0, fullscreen_controller->GetProgress());
-
-  [mediator_ prepareForPresentation];
-  // Fullscreen remains active while waiting for auto-submit page context.
-  EXPECT_EQ(0.0, fullscreen_controller->GetProgress());
-
-  __block CGFloat progress_when_ready = 0.0;
-  OCMExpect(
-      [mock_delegate geminiContainerMediatorReadyForPresentation:mediator_])
-      .andDo(^(NSInvocation* invocation) {
-        progress_when_ready = fullscreen_controller->GetProgress();
-      });
-
-  FakePageContextWrapper* wrapper =
-      fake_page_context_wrapper_factory_.last_wrapper();
-  ASSERT_TRUE(wrapper);
-  [wrapper completeWithEmptyPageContext];
-  EXPECT_OCMOCK_VERIFY(mock_delegate);
-  EXPECT_EQ(1.0, progress_when_ready);
-
-  [mediator_ didPresentContainer];
-
-  // Minimize the container and enter fullscreen, then re-invoke via startup
-  // state.
-  [mediator_ assistantContainer:nil
-                didChangeDetent:AssistantContainerDetent::kMinimized];
-  fullscreen_controller->EnterFullscreen();
-  ASSERT_EQ(0.0, fullscreen_controller->GetProgress());
-
-  OCMExpect([mock_container_handler_
-      animateAssistantContainerToDetent:AssistantContainerDetent::kMedium]);
-  [mediator_ updateWithStartupState:startup_state_];
-  EXPECT_EQ(1.0, fullscreen_controller->GetProgress());
-  EXPECT_OCMOCK_VERIFY(mock_container_handler_);
-}
-
 // Tests that `prepareForPresentation` dispatches
 // `exitFullscreenWithTrigger:animated:` once ready to present (deferring while
 // waiting on auto-submit page context), and that re-invoking via
-// `updateWithStartupState:` also exits fullscreen when
-// `kFullscreenRefactoring` is enabled.
+// `updateWithStartupState:` also exits fullscreen.
 TEST_F(GeminiContainerMediatorTest,
-       TestPresentationAndReinvokeExitsFullscreenRefactored) {
+       TestPresentationAndReinvokeExitsFullscreen) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kAssistantContainer, kIOSGeminiBottomSheetMigration,
-       kFullscreenRefactoring},
-      {});
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
 
   web::FakeWebState* web_state = AppendActiveWebState();
   web_state->SetCurrentURL(GURL("https://example.com"));

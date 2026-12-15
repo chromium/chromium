@@ -140,9 +140,7 @@ void AttachBrowserAgentsForActiveBrowser(Browser* browser) {
   // regular and incognito Browser (since the other Browser do not present the
   // WebStates, and may not create the tab helpers which would lead to crashes).
   if (!browser_is_inactive && !browser_is_temporary) {
-    if (IsFullscreenRefactoringEnabled()) {
-      FullscreenBrowserAgent::CreateForBrowser(browser);
-    }
+    FullscreenBrowserAgent::CreateForBrowser(browser);
     FullscreenController::CreateForBrowser(browser);
     ReaderModeBrowserAgent::CreateForBrowser(browser);
   }

@@ -17,7 +17,6 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -105,18 +104,14 @@
   _viewController.scrimVisible = self.scrimVisible;
   _viewController.layoutState = layoutState;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    FullscreenBrowserAgent* fullscreenAgent =
-        FullscreenBrowserAgent::FromBrowser(browser);
-    CHECK(fullscreenAgent);
-    _fullscreenObserver =
-        std::make_unique<FullscreenBrowserAgentObserverBridge>(self,
-                                                               fullscreenAgent);
-    _viewController.fullscreenProgress =
-        fullscreenAgent->is_animating()
-            ? fullscreenAgent->interpolated_progress()
-            : fullscreenAgent->bottom_progress();
-  }
+  FullscreenBrowserAgent* fullscreenAgent =
+      FullscreenBrowserAgent::FromBrowser(browser);
+  CHECK(fullscreenAgent);
+  _fullscreenObserver = std::make_unique<FullscreenBrowserAgentObserverBridge>(
+      self, fullscreenAgent);
+  _viewController.fullscreenProgress =
+      fullscreenAgent->is_animating() ? fullscreenAgent->interpolated_progress()
+                                      : fullscreenAgent->bottom_progress();
 
   UIViewController* baseViewController = self.baseViewController;
   [baseViewController addChildViewController:_viewController];

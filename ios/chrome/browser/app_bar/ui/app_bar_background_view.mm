@@ -7,9 +7,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_constants.h"
-#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 
 namespace {
 
@@ -57,13 +55,8 @@ void AddCutoutToPath(UIBezierPath* path,
   CGRect _lastBounds;
   CAShapeLayer* _shadowLayer;
 
-  // The blur view (when one is used).
+  // The blur view rendering the background.
   UIVisualEffectView* _blurView;
-  // Shape layer used to render the background color. This allows the view's own
-  // background color to remain transparent/clear, preventing EarlGrey from
-  // incorrectly identifying the entire bounding box of the view as opaque and
-  // blocking visibility of underlying elements in tests.
-  CAShapeLayer* _backgroundShapeLayer;
   BOOL _animatingCornerRadius;
 }
 
@@ -74,10 +67,6 @@ void AddCutoutToPath(UIBezierPath* path,
     // correctly on the first layout pass, avoiding a flat edge or visual jump.
     _cornerRadius = kAppBarCornerRadius;
     self.opaque = NO;
-    if (!IsFullscreenRefactoringEnabled()) {
-      _backgroundShapeLayer = [CAShapeLayer layer];
-      [self.layer insertSublayer:_backgroundShapeLayer atIndex:0];
-    }
 
     [self registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
                        withAction:@selector(updateForUserInterfaceStyle)];
@@ -86,16 +75,13 @@ void AddCutoutToPath(UIBezierPath* path,
     _maskLayer.fillRule = kCAFillRuleEvenOdd;
     self.layer.mask = _maskLayer;
 
-    if (IsFullscreenRefactoringEnabled()) {
-      _blurView = [[UIVisualEffectView alloc] initWithEffect:nil];
-      [self updateBlur];
-      [self addSubview:_blurView];
-    }
+    _blurView = [[UIVisualEffectView alloc] initWithEffect:nil];
+    [self updateBlur];
+    [self addSubview:_blurView];
 
     _shadowLayer = [CAShapeLayer layer];
     [self.layer addSublayer:_shadowLayer];
 
-    [self updateBackgroundColor];
     [self updateMask];
   }
   return self;
@@ -103,9 +89,7 @@ void AddCutoutToPath(UIBezierPath* path,
 
 - (void)layoutSubviews {
   [super layoutSubviews];
-  if (_blurView) {
-    _blurView.frame = self.bounds;
-  }
+  _blurView.frame = self.bounds;
   [self updateMask];
 }
 
@@ -126,7 +110,6 @@ void AddCutoutToPath(UIBezierPath* path,
   _incognito = incognito;
   [UIView animateWithDuration:kColorTransitionDuration
                    animations:^{
-                     [self updateBackgroundColor];
                      [self updateBlur];
                      [self updateShadow];
                    }];
@@ -145,7 +128,6 @@ void AddCutoutToPath(UIBezierPath* path,
 
   [UIView animateWithDuration:kColorTransitionDuration
       animations:^{
-        [self updateBackgroundColor];
         [self updateBlur];
         [self updateShadow];
       }
@@ -186,7 +168,6 @@ void AddCutoutToPath(UIBezierPath* path,
 
 // Updates for user interface style changes.
 - (void)updateForUserInterfaceStyle {
-  [self updateBackgroundColor];
   [self updateShadow];
 }
 
@@ -202,20 +183,6 @@ void AddCutoutToPath(UIBezierPath* path,
     _shadowLayer.shadowOffset = CGSizeMake(0, kDarkShadowOffset);
     _shadowLayer.shadowRadius = kDarkShadowRadius;
   }
-}
-
-// Updates the background color of the app bar.
-- (void)updateBackgroundColor {
-  if (IsFullscreenRefactoringEnabled()) {
-    return;
-  }
-  UIColor* color = [UIColor colorNamed:kAppBarColor];
-  if (self.hideColorBackground) {
-    color = [UIColor clearColor];
-  } else if (self.incognito) {
-    color = [UIColor colorNamed:kAppBarIncognitoColor];
-  }
-  _backgroundShapeLayer.fillColor = color.CGColor;
 }
 
 // Updates the cut out mask if the shape of the app bar changed.
@@ -251,15 +218,9 @@ void AddCutoutToPath(UIBezierPath* path,
                             toPath:_maskPath.CGPath
                            keyPath:@"path"
                           duration:duration];
-    [self animatePathChangeInLayer:_backgroundShapeLayer
-                          fromPath:oldMaskPath
-                            toPath:_maskPath.CGPath
-                           keyPath:@"path"
-                          duration:duration];
   }
 
   _maskLayer.path = _maskPath.CGPath;
-  _backgroundShapeLayer.path = _maskPath.CGPath;
 
   // Inner shadow implementation.
   // Create a path that is specifically above the top cutout edge.

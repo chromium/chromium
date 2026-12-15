@@ -8,7 +8,6 @@
 
 #import "base/check.h"
 #import "base/trace_event/trace_event.h"
-#import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_container_view_controller.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_layout_utils.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_presentation_context.h"
@@ -94,10 +93,6 @@ inline LayoutStateScenePassKey PassKey() {
 - (void)loadView {
   SceneView* view = [[SceneView alloc] init];
   view.delegate = self;
-  if (!IsFullscreenRefactoringEnabled()) {
-    view.autoresizingMask =
-        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-  }
   self.view = view;
   _fullscreenProgress = 1;
 }
@@ -111,15 +106,8 @@ inline LayoutStateScenePassKey PassKey() {
   _appContentView.clipsToBounds = YES;
   _appContentView.accessibilityIdentifier = kAppContentAccessibilityIdentifier;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    _appContentContainerView.translatesAutoresizingMaskIntoConstraints = NO;
-    _appContentView.translatesAutoresizingMaskIntoConstraints = NO;
-  } else {
-    _appContentContainerView.autoresizingMask =
-        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    _appContentView.autoresizingMask =
-        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-  }
+  _appContentContainerView.translatesAutoresizingMaskIntoConstraints = NO;
+  _appContentView.translatesAutoresizingMaskIntoConstraints = NO;
 
   [view addSubview:_appContentContainerView];
   _appContentContainerView.frame = view.bounds;
@@ -127,12 +115,10 @@ inline LayoutStateScenePassKey PassKey() {
   [_appContentContainerView addSubview:_appContentView];
   _appContentView.frame = _appContentContainerView.bounds;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    AddSameConstraints(_appContentView, _appContentContainerView);
-    if (IsChromeNextIaEnabled()) {
-      [self setupDefaultConstraints];
-      [self setActiveAssistantConstraints:_baseAssistantConstraints];
-    }
+  AddSameConstraints(_appContentView, _appContentContainerView);
+  if (IsChromeNextIaEnabled()) {
+    [self setupDefaultConstraints];
+    [self setActiveAssistantConstraints:_baseAssistantConstraints];
   }
 
   [self.layoutGuideCenter referenceView:_appContentView
@@ -174,9 +160,6 @@ inline LayoutStateScenePassKey PassKey() {
   [self.layoutState setWindowedMode:IsWindowedMode(self.view.window)
                             passKey:PassKey()];
   [self updateAssistantTopConstraints:self.layoutState.containedLayoutActive];
-  if (!IsFullscreenRefactoringEnabled()) {
-    [self applyFrameForLayout];
-  }
   // This is necessary as the app bar container doesn't get all the refreshes
   // when resizing the window.
   [_appBar.view setNeedsLayout];
@@ -259,14 +242,8 @@ inline LayoutStateScenePassKey PassKey() {
 
   UIView* tabGrid = tabGridViewController.view;
   [self addChildViewController:tabGridViewController];
-  if (IsChromeNextIaEnabled() && !IsFullscreenRefactoringEnabled()) {
-    [self.view addSubview:tabGrid];
-    [tabGrid addSubview:_appContentView];
-    tabGrid.frame = self.view.bounds;
-  } else {
-    [_appContentView addSubview:tabGrid];
-    tabGrid.frame = _appContentView.bounds;
-  }
+  [_appContentView addSubview:tabGrid];
+  tabGrid.frame = _appContentView.bounds;
   [tabGridViewController didMoveToParentViewController:self];
 }
 #pragma mark - SceneViewDelegate
@@ -379,18 +356,12 @@ inline LayoutStateScenePassKey PassKey() {
 
   [self.view layoutIfNeeded];
 
-  if (IsFullscreenRefactoringEnabled()) {
-    [self updateLayoutForViews];
-  } else {
-    [self applyFrameForAppContentLayout];
-  }
+  [self updateLayoutForViews];
 }
 
 - (void)setAssistantPanelActive:(BOOL)active {
   [self updateAssistantVisualStyling:active];
-  if (IsFullscreenRefactoringEnabled()) {
-    [self updateAppContentConstraintsForPanel:active];
-  }
+  [self updateAppContentConstraintsForPanel:active];
 }
 
 #pragma mark - Accessors
@@ -608,11 +579,7 @@ inline LayoutStateScenePassKey PassKey() {
   }
   AppBarPosition position = self.layoutState.appBarPosition;
   _appBar.view.hidden = (position == AppBarPosition::kNone);
-  if (IsFullscreenRefactoringEnabled()) {
-    [self applyConstraintsForLayoutWithPosition:position];
-  } else {
-    [self applyFrameForLayout];
-  }
+  [self applyConstraintsForLayoutWithPosition:position];
 }
 
 // Applies Auto Layout constraints to views.
@@ -625,59 +592,6 @@ inline LayoutStateScenePassKey PassKey() {
       [self setActiveAssistantConstraints:_baseAssistantConstraints];
     }
   }
-}
-
-// Applies manual frames to views by combining insets from App Bar and Side
-// Panel features.
-- (void)applyFrameForAppContentLayout {
-  CGRect frame = self.view.bounds;
-  UIEdgeInsets insets = [self appBarInsets];
-
-  CGRect contentFrame = UIEdgeInsetsInsetRect(frame, insets);
-  _appContentContainerView.frame = contentFrame;
-
-  _appContentView.frame = _appContentContainerView.frame;
-}
-
-// Applies manual frames to views. This is the fallback layout path when
-// fullscreen refactoring is disabled.
-- (void)applyFrameForLayout {
-  [self applyFrameForAppContentLayout];
-}
-
-// Calculates insets for the App Bar.
-- (UIEdgeInsets)appBarInsets {
-  if (!_appBar) {
-    return UIEdgeInsetsZero;
-  }
-  AppBarPosition position = self.layoutState.appBarPosition;
-  if (position == AppBarPosition::kNone) {
-    return UIEdgeInsetsZero;
-  }
-
-  UIEdgeInsets insets = UIEdgeInsetsZero;
-  switch (position) {
-    case AppBarPosition::kLeft:
-      insets.left += AppBarHeightLandscape();
-      break;
-
-    case AppBarPosition::kRight:
-      insets.right += AppBarHeightLandscape();
-      break;
-
-    case AppBarPosition::kBottom: {
-      CGFloat minHeight = 0;
-      CGFloat appBarHeight =
-          minHeight -
-          _fullscreenProgress * (minHeight - AppBarHeightPortrait());
-      insets.bottom += appBarHeight;
-      break;
-    }
-
-    default:
-      break;
-  }
-  return insets;
 }
 
 // Helper method for presentation when attempting to hide the Gemini floaty
@@ -705,20 +619,16 @@ inline LayoutStateScenePassKey PassKey() {
   if (_baseAssistantConstraints) {
     return;
   }
-  _baseAssistantConstraints = @[];
-  if (IsFullscreenRefactoringEnabled()) {
-    UIView* view = self.view;
-    _baseAssistantConstraints = @[
-      [_appContentContainerView.leadingAnchor
-          constraintEqualToAnchor:view.leadingAnchor],
-      [_appContentContainerView.trailingAnchor
-          constraintEqualToAnchor:view.trailingAnchor],
-      [_appContentContainerView.topAnchor
-          constraintEqualToAnchor:view.topAnchor],
-      [_appContentContainerView.bottomAnchor
-          constraintEqualToAnchor:view.bottomAnchor],
-    ];
-  }
+  UIView* view = self.view;
+  _baseAssistantConstraints = @[
+    [_appContentContainerView.leadingAnchor
+        constraintEqualToAnchor:view.leadingAnchor],
+    [_appContentContainerView.trailingAnchor
+        constraintEqualToAnchor:view.trailingAnchor],
+    [_appContentContainerView.topAnchor constraintEqualToAnchor:view.topAnchor],
+    [_appContentContainerView.bottomAnchor
+        constraintEqualToAnchor:view.bottomAnchor],
+  ];
 }
 
 // Sets up panel constraints for iPad side panel layout.
@@ -804,14 +714,12 @@ inline LayoutStateScenePassKey PassKey() {
   ];
 
   _assistantSheetConstraints = sheetConstraints;
-  // With fullscreen refactoring, the app content container is only positioned
-  // by constraints. Default constraints are deactivated while the Assistant is
-  // presented, so keep the app content filling the view in sheet mode.
-  if (IsFullscreenRefactoringEnabled()) {
-    [self setupDefaultConstraints];
-    _assistantSheetConstraints = [sheetConstraints
-        arrayByAddingObjectsFromArray:_baseAssistantConstraints];
-  }
+  // The app content container is only positioned by constraints. Default
+  // constraints are deactivated while the Assistant is presented, so keep the
+  // app content filling the view in sheet mode.
+  [self setupDefaultConstraints];
+  _assistantSheetConstraints = [sheetConstraints
+      arrayByAddingObjectsFromArray:_baseAssistantConstraints];
 }
 
 @end

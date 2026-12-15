@@ -20,7 +20,6 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
 #import "ios/chrome/browser/lens_overlay/coordinator/lens_omnibox_client.h"
 #import "ios/chrome/browser/lens_overlay/coordinator/lens_omnibox_client_delegate.h"
@@ -1454,28 +1453,15 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
     return;
   }
 
-  if (IsFullscreenRefactoringEnabled()) {
-    id<FullscreenCommands> fullscreenHandler =
-        HandlerForProtocol(browser->GetCommandDispatcher(), FullscreenCommands);
-    [fullscreenHandler
-        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
-                         animated:animated];
-  } else {
-    FullscreenController* fullscreenController =
-        FullscreenController::FromBrowser(browser);
-
-    if (animated) {
-      fullscreenController->ExitFullscreen(
-          FullscreenModeTransitionTrigger::kForcedByCode);
-    } else {
-      fullscreenController->ExitFullscreenWithoutAnimation();
-    }
-  }
+  id<FullscreenCommands> fullscreenHandler =
+      HandlerForProtocol(browser->GetCommandDispatcher(), FullscreenCommands);
+  [fullscreenHandler
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+                       animated:animated];
 }
 
 // Enters the fullscreen state.
 - (void)enterFullscreen {
-  CHECK(IsFullscreenRefactoringEnabled());
   Browser* browser = self.browser;
   if (!browser) {
     return;
@@ -1572,26 +1558,15 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
     return NO;
   }
 
-  FullscreenController* fullscreenController =
-      IsFullscreenRefactoringEnabled()
-          ? nullptr
-          : FullscreenController::FromBrowser(browser);
-
   FullscreenBrowserAgent* fullscreenAgent =
-      IsFullscreenRefactoringEnabled()
-          ? FullscreenBrowserAgent::FromBrowser(browser)
-          : nullptr;
-
+      FullscreenBrowserAgent::FromBrowser(browser);
   id<FullscreenCommands> fullscreenHandler =
-      IsFullscreenRefactoringEnabled()
-          ? HandlerForProtocol(browser->GetCommandDispatcher(),
-                               FullscreenCommands)
-          : nil;
+      HandlerForProtocol(browser->GetCommandDispatcher(), FullscreenCommands);
 
   _associatedTabHelper->SetSnapshotController(
       std::make_unique<LensOverlaySnapshotController>(
-          SnapshotTabHelper::FromWebState(activeWebState), fullscreenController,
-          fullscreenAgent, fullscreenHandler, sceneWindow,
+          SnapshotTabHelper::FromWebState(activeWebState), fullscreenAgent,
+          fullscreenHandler, sceneWindow,
           IsCurrentLayoutBottomOmnibox(browser)));
 
   return YES;
@@ -1635,8 +1610,7 @@ const base::TimeDelta kSearchWithCameraTooltipHintDelay = base::Seconds(2.0);
 
 // Returns YES if the overlay is hosted in the browser with a bottom App Bar.
 - (BOOL)canSnapVisibleAreaToAppBar {
-  if (!IsChromeNextIaEnabled() || !IsFullscreenRefactoringEnabled() ||
-      !self.browser) {
+  if (!IsChromeNextIaEnabled() || !self.browser) {
     return NO;
   }
   // Skip App Bar anchoring when hosted outside `self.baseViewController` (e.g.

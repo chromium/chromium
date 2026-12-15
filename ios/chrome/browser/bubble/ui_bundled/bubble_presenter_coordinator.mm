@@ -13,7 +13,6 @@
 #import "ios/chrome/browser/discover_feed/model/discover_feed_service.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_service_factory.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_feature_availability.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
@@ -65,8 +64,6 @@
           initWithLayoutGuideCenter:LayoutGuideCenterForBrowser(self.browser)
                   engagementTracker:engagementTracker
                        webStateList:self.browser->GetWebStateList()
-               fullscreenController:FullscreenController::FromBrowser(
-                                        self.browser)
                         layoutState:self.browser->GetSceneState().layoutState
       overlayPresenterForWebContent:webContentPresenter
                       infobarBanner:infobarBannerPresenter
@@ -75,10 +72,8 @@
   _presenter.delegate = self.bubblePresenterDelegate;
   _presenter.geminiHandler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), GeminiCommands);
-  if (IsFullscreenRefactoringEnabled()) {
-    _presenter.fullscreenHandler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), FullscreenCommands);
-  }
+  _presenter.fullscreenHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), FullscreenCommands);
 
   [self.browser->GetCommandDispatcher()
       startDispatchingToTarget:self

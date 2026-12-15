@@ -11,8 +11,6 @@
 #import "ios/chrome/browser/contextual_panel/entrypoint/coordinator/contextual_panel_entrypoint_mediator_delegate.h"
 #import "ios/chrome/browser/contextual_panel/entrypoint/ui/contextual_panel_entrypoint_consumer.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/animated_scoped_fullscreen_disabler.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
@@ -46,14 +44,9 @@
   LocationBarBadgeMediator* _mediator;
   // The mediator for contextual panel badge and chip.
   ContextualPanelEntrypointMediator* _contextualPanelEntryPointMediator;
-  // Observer that updates LocationBarBadgeViewController for
-  // fullscreen events.
-  std::unique_ptr<FullscreenUIUpdater> _locationBarBadgeFullscreenUIUpdater;
-  // The AnimatedFullscreenDisabler to disable fullscreen momentarily as the
-  // large entrypoint is shown.
+  // The disabler to disable fullscreen momentarily as the large entrypoint is
+  // shown.
   std::unique_ptr<ScopedFullscreenDisabler> _fullscreenDisabler;
-  std::unique_ptr<AnimatedScopedFullscreenDisabler>
-      _legacyAnimatedFullscreenDisabler;
   // Command dispatcher.
   CommandDispatcher* _dispatcher;
   // Pref service.
@@ -66,12 +59,6 @@
   _viewController = [[LocationBarBadgeViewController alloc] init];
   _viewController.layoutGuideCenter = LayoutGuideCenterForBrowser(self.browser);
   _dispatcher = self.browser->GetCommandDispatcher();
-  if (!IsFullscreenRefactoringEnabled()) {
-    _locationBarBadgeFullscreenUIUpdater =
-        std::make_unique<FullscreenUIUpdater>(
-            FullscreenController::FromBrowser(self.browser),
-            self.viewController);
-  }
   feature_engagement::Tracker* tracker =
       feature_engagement::TrackerFactory::GetForProfile(self.profile);
   _prefService = self.browser->GetProfile()->GetPrefs();
@@ -106,9 +93,7 @@
   _dispatcher = nil;
   [_mediator disconnect];
   _mediator = nil;
-  _locationBarBadgeFullscreenUIUpdater = nullptr;
   _fullscreenDisabler = nullptr;
-  _legacyAnimatedFullscreenDisabler = nullptr;
 }
 
 - (void)addIncognitoBadgeViewController:
@@ -145,20 +130,12 @@
 
 - (void)enableFullscreen {
   _fullscreenDisabler = nullptr;
-  _legacyAnimatedFullscreenDisabler = nullptr;
 }
 
 - (void)disableFullscreen {
-  if (IsFullscreenRefactoringEnabled()) {
-    id<FullscreenCommands> handler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), FullscreenCommands);
-    _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(handler);
-  } else {
-    _legacyAnimatedFullscreenDisabler =
-        std::make_unique<AnimatedScopedFullscreenDisabler>(
-            FullscreenController::FromBrowser(self.browser));
-    _legacyAnimatedFullscreenDisabler->StartAnimation();
-  }
+  id<FullscreenCommands> handler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), FullscreenCommands);
+  _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(handler);
 }
 
 - (BOOL)isBottomOmniboxActive {

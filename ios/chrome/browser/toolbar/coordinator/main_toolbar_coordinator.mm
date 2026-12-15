@@ -15,8 +15,6 @@
 #import "ios/chrome/browser/bubble/model/tab_based_iph_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -241,8 +239,6 @@ inline LayoutStateToolbarPassKey PassKey() {
   ToolbarMediator* _topToolbarMediator;
   /// Top toolbar view controller.
   ToolbarViewController* _topToolbarViewController;
-  /// Fullscreen UI Updater for the top toolbar.
-  std::unique_ptr<FullscreenUIUpdater> _topToolbarFullscreenUIUpdater;
   /// Top location bar coordinator.
   LocationBarCoordinator* _topLocationBarCoordinator;
   /// Top text-only location bar coordinator.
@@ -255,7 +251,6 @@ inline LayoutStateToolbarPassKey PassKey() {
   ToolbarViewController* _bottomToolbarViewController;
   /// Observer for fullscreen layout calculations.
   std::unique_ptr<FullscreenBrowserAgentObserverBridge> _fullscreenObserver;
-  std::unique_ptr<FullscreenUIUpdater> _bottomToolbarFullscreenUIUpdater;
   /// Bottom location bar coordinator.
   LocationBarCoordinator* _bottomLocationBarCoordinator;
   /// Bottom text-only location bar coordinator.
@@ -361,15 +356,9 @@ inline LayoutStateToolbarPassKey PassKey() {
     [_topToolbarViewController
         setTabGroupIndicatorView:_tabGroupIndicatorCoordinator.view];
 
-    if (!IsFullscreenRefactoringEnabled()) {
-      _topToolbarFullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-          FullscreenController::FromBrowser(browser),
-          _topToolbarViewController);
-    } else {
-      _fullscreenObserver =
-          std::make_unique<FullscreenBrowserAgentObserverBridge>(
-              self, FullscreenBrowserAgent::FromBrowser(browser));
-    }
+    _fullscreenObserver =
+        std::make_unique<FullscreenBrowserAgentObserverBridge>(
+            self, FullscreenBrowserAgent::FromBrowser(browser));
 
     if (!IsLocationBarPerformanceImprovementsEnabled() ||
         IsBottomOmniboxAvailable()) {
@@ -391,11 +380,6 @@ inline LayoutStateToolbarPassKey PassKey() {
                            textOnlyLocationBar:
                                _bottomTextOnlyLocationBarCoordinator
                                    topPosition:NO];
-    if (!IsFullscreenRefactoringEnabled()) {
-      _bottomToolbarFullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-          FullscreenController::FromBrowser(browser),
-          _bottomToolbarViewController);
-    }
 
     LayoutGuideCenter* layoutGuideCenter = LayoutGuideCenterForBrowser(browser);
     [layoutGuideCenter referenceView:_topToolbarViewController.view
@@ -480,7 +464,6 @@ inline LayoutStateToolbarPassKey PassKey() {
     _topTextOnlyLocationBarCoordinator = nil;
     _topToolbarViewController = nil;
     _fullscreenObserver = nullptr;
-    _topToolbarFullscreenUIUpdater = nullptr;
 
     [_tabGroupIndicatorCoordinator stop];
 
@@ -491,7 +474,6 @@ inline LayoutStateToolbarPassKey PassKey() {
     [_bottomTextOnlyLocationBarCoordinator stop];
     _bottomTextOnlyLocationBarCoordinator = nil;
     _bottomToolbarViewController = nil;
-    _bottomToolbarFullscreenUIUpdater = nullptr;
   }
 
   self.orchestrator.editViewAnimatee = nil;
@@ -677,14 +659,10 @@ inline LayoutStateToolbarPassKey PassKey() {
 - (CGFloat)collapsedPrimaryToolbarHeight {
   if (IsChromeNextIaEnabled()) {
     if ([self isToolbarHidden:_topToolbarViewController.view]) {
-      // TODO(crbug.com/40279063): Find out why primary toolbar height cannot be
-      // zero. This is a temporary fix for the pdf bug.
-      return IsFullscreenRefactoringEnabled() ? 0.0 : 1.0;
+      return 0.0;
     }
     if ([self isToolbarPositionBottom]) {
-      // TODO(crbug.com/40279063): Find out why primary toolbar height cannot be
-      // zero. This is a temporary fix for the pdf bug.
-      return IsFullscreenRefactoringEnabled() ? 0 : 1;
+      return 0;
     }
     if (CanShowTabStrip(self.traitEnvironment)) {
       // `kTopToolbarIPadHeightFullscreen` assumes the status bar safe area
@@ -706,9 +684,7 @@ inline LayoutStateToolbarPassKey PassKey() {
     return kTopToolbarIPhonePortraitHeightFullscreen;
   }
   if (_omniboxPosition == ToolbarType::kSecondary) {
-    // TODO(crbug.com/40279063): Find out why primary toolbar height cannot be
-    // zero. This is a temporary fix for the pdf bug.
-    return IsFullscreenRefactoringEnabled() ? 0.0 : 1.0;
+    return 0.0;
   }
 
   return ToolbarCollapsedHeight(
@@ -718,9 +694,7 @@ inline LayoutStateToolbarPassKey PassKey() {
 - (CGFloat)expandedPrimaryToolbarHeight {
   if (IsChromeNextIaEnabled()) {
     if ([self isToolbarHidden:_topToolbarViewController.view]) {
-      // TODO(crbug.com/40279063): Find out why primary toolbar height cannot be
-      // zero. This is a temporary fix for the pdf bug.
-      return IsFullscreenRefactoringEnabled() ? 0.0 : 1.0;
+      return 0.0;
     }
     BOOL isOmniboxInBottomPosition = [self isToolbarPositionBottom];
     CGFloat height = 0;
@@ -738,13 +712,7 @@ inline LayoutStateToolbarPassKey PassKey() {
       }
     }
     if (isOmniboxInBottomPosition) {
-      // TODO(crbug.com/40279063): Find out why primary toolbar height cannot be
-      // zero. This is a temporary fix for the pdf bug.
-      if (IsFullscreenRefactoringEnabled()) {
-        return height;
-      } else {
-        return height > 0 ? height : 1;
-      }
+      return height;
     }
     if (IsGlassToolbarEnabled()) {
       return height + kGlassExpandedHeight + 2 * kGlassToolbarMargin;
@@ -1614,15 +1582,12 @@ inline LayoutStateToolbarPassKey PassKey() {
 
   ToolbarMediator* toolbarMediator = [[ToolbarMediator alloc]
               initWithWebStateList:browser->GetWebStateList()
-              fullscreenController:FullscreenController::FromBrowser(browser)
             fullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(browser)
                        topPosition:topPosition
       defaultBrowserBannerAppAgent:agent];
   CommandDispatcher* dispatcher = browser->GetCommandDispatcher();
-  if (IsFullscreenRefactoringEnabled()) {
-    toolbarMediator.fullscreenCommands =
-        HandlerForProtocol(dispatcher, FullscreenCommands);
-  }
+  toolbarMediator.fullscreenCommands =
+      HandlerForProtocol(dispatcher, FullscreenCommands);
   toolbarMediator.findInPageHandler =
       HandlerForProtocol(dispatcher, FindInPageCommands);
   toolbarMediator.settingsHandler =

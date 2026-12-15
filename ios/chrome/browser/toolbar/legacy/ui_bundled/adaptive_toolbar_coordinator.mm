@@ -16,8 +16,6 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/menu/ui_bundled/browser_action_factory.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
@@ -36,7 +34,6 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -69,8 +66,6 @@ using tab_groups::VersioningMessageController;
 @end
 
 @implementation AdaptiveToolbarCoordinator {
-  // Observer that updates `toolbarViewController` for fullscreen events.
-  std::unique_ptr<FullscreenUIUpdater> _fullscreenUIUpdater;
   // Bridge to observe the FullscreenBrowserAgent.
   std::unique_ptr<FullscreenBrowserAgentObserverBridge>
       _fullscreenBrowserAgentObserverBridge;
@@ -116,14 +111,9 @@ using tab_groups::VersioningMessageController;
       initWithBrowser:browser
              scenario:kMenuScenarioHistogramToolbarMenu];
 
-  if (IsFullscreenRefactoringEnabled()) {
-    _fullscreenBrowserAgentObserverBridge =
-        std::make_unique<FullscreenBrowserAgentObserverBridge>(
-            self.viewController, FullscreenBrowserAgent::FromBrowser(browser));
-  } else {
-    _fullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-        FullscreenController::FromBrowser(browser), self.viewController);
-  }
+  _fullscreenBrowserAgentObserverBridge =
+      std::make_unique<FullscreenBrowserAgentObserverBridge>(
+          self.viewController, FullscreenBrowserAgent::FromBrowser(browser));
 
   self.viewController.menuProvider = self.mediator;
 
@@ -137,7 +127,6 @@ using tab_groups::VersioningMessageController;
   [self.mediator disconnect];
   self.mediator = nil;
   [self.viewController disconnect];
-  _fullscreenUIUpdater = nullptr;
   _fullscreenBrowserAgentObserverBridge = nullptr;
   self.actionHandler.browserCoordinatorHandler = nil;
   self.actionHandler = nil;
@@ -177,21 +166,10 @@ using tab_groups::VersioningMessageController;
 
 - (void)exitFullscreen:
     (FullscreenModeTransitionTrigger)fullscreenTransitionTrigger {
-  if (IsFullscreenRefactoringEnabled()) {
-    id<FullscreenCommands> fullscreenHandler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), FullscreenCommands);
-    [fullscreenHandler
-        exitForceFullscreenWithTrigger:fullscreenTransitionTrigger];
-  } else {
-    FullscreenController* fullscreenController =
-        FullscreenController::FromBrowser(self.browser);
-    if (fullscreenController->IsForceFullscreenMode()) {
-      fullscreenController->ExitForceFullscreenMode(
-          fullscreenTransitionTrigger);
-    } else {
-      fullscreenController->ExitFullscreen(fullscreenTransitionTrigger);
-    }
-  }
+  id<FullscreenCommands> fullscreenHandler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), FullscreenCommands);
+  [fullscreenHandler
+      exitForceFullscreenWithTrigger:fullscreenTransitionTrigger];
 
   web::WebState* webState =
       self.browser->GetWebStateList()->GetActiveWebState();

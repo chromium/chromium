@@ -41,7 +41,6 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/coordinator/fullscreen_coordinator.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
@@ -441,11 +440,10 @@ class GeminiBrowserAgentTest : public PlatformTest {
   raw_ptr<feature_engagement::test::MockTracker> mock_tracker_;
   FullscreenCoordinator* fullscreen_coordinator_;
 
-  // Instantiates FullscreenBrowserAgent and starts FullscreenCoordinator if
-  // FullscreenRefactoring feature is enabled and coordinator is not yet
-  // created.
+  // Instantiates `FullscreenBrowserAgent` and starts `FullscreenCoordinator` if
+  // the coordinator is not yet created.
   void InitFullscreenCoordinatorIfNeeded() {
-    if (IsFullscreenRefactoringEnabled() && !fullscreen_coordinator_) {
+    if (!fullscreen_coordinator_) {
       FullscreenBrowserAgent::CreateForBrowser(browser_.get());
       fullscreen_coordinator_ = [[FullscreenCoordinator alloc]
           initWithBaseViewController:nil
@@ -454,17 +452,11 @@ class GeminiBrowserAgentTest : public PlatformTest {
     }
   }
 
-  // Returns whether fullscreen is enabled using FullscreenBrowserAgent if the
-  // refactoring is enabled, or FullscreenController otherwise.
+  // Returns whether fullscreen is enabled using `FullscreenBrowserAgent`.
   bool IsFullscreenEnabled() {
-    if (IsFullscreenRefactoringEnabled()) {
-      FullscreenBrowserAgent* agent =
-          FullscreenBrowserAgent::FromBrowser(browser_.get());
-      return agent && agent->IsEnabled();
-    }
-    FullscreenController* controller =
-        FullscreenController::FromBrowser(browser_.get());
-    return controller && controller->IsEnabled();
+    FullscreenBrowserAgent* agent =
+        FullscreenBrowserAgent::FromBrowser(browser_.get());
+    return agent && agent->IsEnabled();
   }
 };
 
@@ -584,9 +576,7 @@ TEST_F(GeminiBrowserAgentTest, TestActiveWebStateChanged) {
 
   std::unique_ptr<TestBrowser> scoped_browser =
       std::make_unique<TestBrowser>(personal_profile_);
-  if (IsFullscreenRefactoringEnabled()) {
-    FullscreenBrowserAgent::CreateForBrowser(scoped_browser.get());
-  }
+  FullscreenBrowserAgent::CreateForBrowser(scoped_browser.get());
   UrlLoadingNotifierBrowserAgent::CreateForBrowser(scoped_browser.get());
   FakeUrlLoadingBrowserAgent::InjectForBrowser(scoped_browser.get());
   GeminiBrowserAgent::CreateForBrowser(
@@ -2194,9 +2184,7 @@ class GeminiBrowserAgentActuationTest : public PlatformTest {
   std::unique_ptr<TestBrowser> CreateBrowserWithGeminiBrowserAgent() {
     std::unique_ptr<TestBrowser> browser =
         std::make_unique<TestBrowser>(profile_);
-    if (IsFullscreenRefactoringEnabled()) {
-      FullscreenBrowserAgent::CreateForBrowser(browser.get());
-    }
+    FullscreenBrowserAgent::CreateForBrowser(browser.get());
     UrlLoadingNotifierBrowserAgent::CreateForBrowser(browser.get());
     FakeUrlLoadingBrowserAgent::InjectForBrowser(browser.get());
     GeminiBrowserAgent::CreateForBrowser(

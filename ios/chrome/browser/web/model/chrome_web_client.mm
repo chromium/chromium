@@ -135,7 +135,6 @@
 #import "ios/components/webui/web_ui_url_constants.h"
 #import "ios/net/protocol_handler_util.h"
 #import "ios/public/provider/chrome/browser/cobalt/cobalt_api.h"
-#import "ios/public/provider/chrome/browser/fullscreen/fullscreen_api.h"
 #import "ios/public/provider/chrome/browser/url_rewriters/url_rewriters_api.h"
 #import "ios/web/common/features.h"
 #import "ios/web/common/user_agent.h"
@@ -719,11 +718,12 @@ web::CobaltController* ChromeWebClient::GetCobaltController(
   return ios::provider::GetCobaltController(profile);
 }
 
+// TODO(crbug.com/593054245): Remove this method now that it always returns
+// true.
 bool ChromeWebClient::IsSmoothScrollingSupported() const {
-  // For the purpose of ChromeWebClient, FullscreenRefactoring can be
-  // considered the same as FullscreenSmoothScrolling.
-  return IsFullscreenRefactoringEnabled() ||
-         ios::provider::IsFullscreenSmoothScrollingSupported();
+  // The fullscreen implementation based on `FullscreenBrowserAgent` always
+  // supports smooth scrolling.
+  return true;
 }
 
 web::UniversalOptOutState ChromeWebClient::GetUniversalOptOutState(

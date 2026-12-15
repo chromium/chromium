@@ -18,7 +18,6 @@
 #import "base/not_fatal_until.h"
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/actor/coordinator/actuation_worklog_coordinator.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
@@ -49,7 +48,6 @@
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 
 @interface GeminiContainerCoordinator () <GeminiContainerMediatorDelegate,
@@ -327,13 +325,8 @@
                                          AssistantContainerCommands);
   _mediator.containerHandler = _containerHandler;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    _mediator.fullscreenHandler =
-        HandlerForProtocol(dispatcher, FullscreenCommands);
-  } else {
-    _mediator.fullscreenController =
-        FullscreenController::FromBrowser(self.browser);
-  }
+  _mediator.fullscreenHandler =
+      HandlerForProtocol(dispatcher, FullscreenCommands);
   id<SnackbarCommands> snackbarHandler =
       HandlerForProtocol(dispatcher, SnackbarCommands);
   _mediator.gatewayManager.sessionHandler.snackbarHandler = snackbarHandler;

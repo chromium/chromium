@@ -598,32 +598,22 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
       // When swapping between browsers (e.g. Regular <-> Incognito)
       // without going through the tab grid, we must manually swap the
       // container views in the hierarchy.
-      CGRect frame = self.browserLayoutViewController.view.frame;
       [self.browserLayoutViewController.view removeFromSuperview];
       [self.browserLayoutViewController removeFromParentViewController];
       self.browserLayoutViewController = viewController;
 
       UIViewController* parentViewController =
-          (IsChromeNextIaEnabled() && IsFullscreenRefactoringEnabled())
-              ? _viewController.parentViewController
-              : _viewController;
+          IsChromeNextIaEnabled() ? _viewController.parentViewController
+                                  : _viewController;
       [parentViewController addChildViewController:viewController];
       if (IsChromeNextIaEnabled()) {
         UIView* appContentGuide = [LayoutGuideCenterForScene(sceneState)
             referencedViewUnderName:kAppContentGuide];
         [appContentGuide addSubview:viewController.view];
-        if (IsFullscreenRefactoringEnabled()) {
-          AddSameConstraints(viewController.view, appContentGuide);
-        } else {
-          viewController.view.frame = frame;
-        }
+        AddSameConstraints(viewController.view, appContentGuide);
       } else {
         [_viewController.view addSubview:viewController.view];
-        if (IsFullscreenRefactoringEnabled()) {
-          AddSameConstraints(viewController.view, _viewController.view);
-        } else {
-          viewController.view.frame = frame;
-        }
+        AddSameConstraints(viewController.view, _viewController.view);
       }
 
       [parentViewController.view layoutIfNeeded];
@@ -667,9 +657,6 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
     }
 
     [strongSelf.delegate tabGridDismissTransitionDidEnd:strongSelf];
-    if (IsChromeNextIaEnabled() && !IsFullscreenRefactoringEnabled()) {
-      [strongSelf->_viewController setContentVisible:NO];
-    }
     if (IsChromeNextIaEnabled()) {
       [strongSelf showPage:strongSelf->_viewController.activePage animated:NO];
     }
@@ -822,7 +809,7 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
                                : nil;
 
   UIViewController* parentViewController = _viewController;
-  if (IsChromeNextIaEnabled() && IsFullscreenRefactoringEnabled()) {
+  if (IsChromeNextIaEnabled()) {
     parentViewController = _viewController.parentViewController;
   }
 
@@ -2084,11 +2071,6 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 #pragma mark - TabGroupPositioner
 
 - (UIView*)viewAboveTabGroup {
-  if (IsChromeNextIaEnabled() && !IsFullscreenRefactoringEnabled()) {
-    SceneState* sceneState = self.regularBrowser->GetSceneState();
-    return [LayoutGuideCenterForScene(sceneState)
-        referencedViewUnderName:kAppContentGuide];
-  }
   return self.browserLayoutViewController.view;
 }
 

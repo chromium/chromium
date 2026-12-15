@@ -19,7 +19,6 @@
 #import "ios/chrome/browser/download/model/pass_kit_tab_helper.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_tab_helper.h"
 #import "ios/chrome/browser/find_in_page/model/find_tab_helper.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_tab_helper.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -51,7 +50,6 @@
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/unit_conversion_commands.h"
 #import "ios/chrome/browser/shared/public/commands/web_content_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/side_swipe/ui_bundled/side_swipe_mediator.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/browser/ssl/model/captive_portal_tab_helper.h"
@@ -313,15 +311,9 @@
 
   FindTabHelper* findTabHelper = FindTabHelper::FromWebState(webState);
   if (findTabHelper) {
-    if (IsFullscreenRefactoringEnabled()) {
-      id<FullscreenCommands> fullscreenHandler = HandlerForProtocol(
-          self.browser->GetCommandDispatcher(), FullscreenCommands);
-      findTabHelper->SetFullscreenHandler(fullscreenHandler);
-    } else {
-      FullscreenController* fullscreenController =
-          FullscreenController::FromBrowser(self.browser);
-      findTabHelper->SetFullscreenController(fullscreenController);
-    }
+    id<FullscreenCommands> fullscreenHandler = HandlerForProtocol(
+        self.browser->GetCommandDispatcher(), FullscreenCommands);
+    findTabHelper->SetFullscreenHandler(fullscreenHandler);
   }
 
   ChooseFileTabHelper* chooseFileTabHelper =
@@ -464,11 +456,7 @@
 
   FindTabHelper* findTabHelper = FindTabHelper::FromWebState(webState);
   if (findTabHelper) {
-    if (IsFullscreenRefactoringEnabled()) {
-      findTabHelper->SetFullscreenHandler(nil);
-    } else {
-      findTabHelper->SetFullscreenController(nullptr);
-    }
+    findTabHelper->SetFullscreenHandler(nil);
   }
 
   ChooseFileTabHelper* chooseFileTabHelper =

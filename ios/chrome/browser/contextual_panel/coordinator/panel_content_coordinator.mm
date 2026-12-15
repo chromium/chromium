@@ -15,7 +15,6 @@
 #import "ios/chrome/browser/contextual_panel/ui/contextual_sheet_display_controller.h"
 #import "ios/chrome/browser/contextual_panel/ui/panel_content_view_controller.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -59,16 +58,9 @@
   _viewController.metricsDelegate = self;
   _viewController.traitCollectionDelegate = self.traitCollectionDelegate;
 
-  ChromeBroadcaster* broadcaster =
-      FullscreenController::FromBrowser(self.browser)->broadcaster();
-
-  ToolbarsSize* toolbarsSize =
-      FullscreenController::FromBrowser(self.browser)->GetToolbarsSize();
-
   _mediator = [[PanelContentMediator alloc]
-         initWithBroadcaster:broadcaster
-                toolbarsSize:toolbarsSize
-      fullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(self.browser)];
+      initWithFullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
+                                         self.browser)];
   _mediator.consumer = _viewController;
 
   _modulators = [[NSMutableArray alloc] init];

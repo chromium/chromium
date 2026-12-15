@@ -9,15 +9,12 @@
 #import "ios/chrome/browser/contextual_panel/coordinator/panel_content_coordinator.h"
 #import "ios/chrome/browser/contextual_panel/ui/contextual_sheet_view_controller.h"
 #import "ios/chrome/browser/contextual_panel/ui/trait_collection_change_delegate.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/animated_scoped_fullscreen_disabler.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_sheet_commands.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
 
 @interface ContextualSheetCoordinator () <BrowserLayoutStateObserver,
@@ -30,11 +27,9 @@
 
   PanelContentCoordinator* _panelContentCoordinator;
 
-  // The AnimatedFullscreenDisabler to disable fullscreen when the bottom
-  // omnibox + contextual sheet are open.
+  // The disabler to disable fullscreen when the bottom omnibox + contextual
+  // sheet are open.
   std::unique_ptr<ScopedFullscreenDisabler> _fullscreenDisabler;
-  std::unique_ptr<AnimatedScopedFullscreenDisabler>
-      _legacyAnimatedFullscreenDisabler;
 
   // The BrowserLayoutState observed by this coordinator.
   __weak BrowserLayoutState* _browserLayoutState;
@@ -69,7 +64,6 @@
   }
 
   _fullscreenDisabler = nullptr;
-  _legacyAnimatedFullscreenDisabler = nullptr;
   [_browserLayoutState removeObserver:self];
   _browserLayoutState = nil;
 }
@@ -153,21 +147,13 @@
 }
 
 - (void)disableFullscreen {
-  if (IsFullscreenRefactoringEnabled()) {
-    id<FullscreenCommands> handler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), FullscreenCommands);
-    _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(handler);
-  } else {
-    _legacyAnimatedFullscreenDisabler =
-        std::make_unique<AnimatedScopedFullscreenDisabler>(
-            FullscreenController::FromBrowser(self.browser));
-    _legacyAnimatedFullscreenDisabler->StartAnimation();
-  }
+  id<FullscreenCommands> handler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), FullscreenCommands);
+  _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(handler);
 }
 
 - (void)enableFullscreen {
   _fullscreenDisabler = nullptr;
-  _legacyAnimatedFullscreenDisabler = nullptr;
 }
 
 #pragma mark - BrowserLayoutStateObserver

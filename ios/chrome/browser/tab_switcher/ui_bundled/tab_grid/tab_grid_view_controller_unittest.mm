@@ -376,8 +376,7 @@ TEST_F(TabGridViewControllerTest, UnfocusesSearchBarOnTransitionToTabGroups) {
 // kChromeNextIA is enabled.
 TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInLandscape) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kChromeNextIa, kFullscreenRefactoring},
-                                       {});
+  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
   InitializeViewController(TabGridPageConfiguration::kAllPagesEnabled);
 
   // Load the view.

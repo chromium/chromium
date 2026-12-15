@@ -15,7 +15,6 @@
 #import "ios/web/public/web_state_user_data.h"
 
 @class FindInPageController;
-class FullscreenController;
 @protocol FullscreenCommands;
 class ScopedForceFullscreen;
 
@@ -49,12 +48,8 @@ class FindTabHelper final : public web::WebStateObserver,
 
   void DismissFindNavigator();
 
-  // Sets the full screen controller that will passed to the
-  // `FindInPageController`.
-  void SetFullscreenController(FullscreenController* fullscreen_controller);
-
-  // Sets the fullscreen handler that will be passed to the
-  // `FindInPageController` (refactored).
+  // Sets the fullscreen handler used to force fullscreen while Find in Page is
+  // active.
   void SetFullscreenHandler(id<FullscreenCommands> fullscreen_handler);
 
   void SetResponseDelegate(id<FindInPageResponseDelegate> response_delegate);

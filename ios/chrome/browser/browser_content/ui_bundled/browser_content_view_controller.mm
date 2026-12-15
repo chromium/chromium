@@ -9,7 +9,6 @@
 #import "base/notreached.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_content_view_controller_delegate.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_edit_menu_handler.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -44,14 +43,6 @@ void RemoveChildContentViewController(UIViewController* view_controller) {
 
 - (void)dealloc {
   DCHECK(![_contentView superview] || [_contentView superview] == self.view);
-}
-
-- (void)viewDidLoad {
-  [super viewDidLoad];
-  if (!IsFullscreenRefactoringEnabled()) {
-    self.view.autoresizingMask =
-        UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-  }
 }
 
 - (void)viewDidLayoutSubviews {
@@ -130,10 +121,8 @@ void RemoveChildContentViewController(UIViewController* view_controller) {
 
   if (contentView) {
     [self.view insertSubview:contentView atIndex:0];
-    if (IsFullscreenRefactoringEnabled()) {
-      contentView.translatesAutoresizingMaskIntoConstraints = NO;
-      AddSameConstraints(self.view, contentView);
-    }
+    contentView.translatesAutoresizingMaskIntoConstraints = NO;
+    AddSameConstraints(self.view, contentView);
   }
 }
 

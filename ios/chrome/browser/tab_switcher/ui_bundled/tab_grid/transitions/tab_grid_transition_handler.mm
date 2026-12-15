@@ -230,13 +230,8 @@ enum class TabGridTransitionType {
     // Remove from superview to ensure all constraints are gone.
     [browserLayout.view removeFromSuperview];
 
-    if (IsFullscreenRefactoringEnabled()) {
-      browserLayout.view.frame =
-          [tabGrid.view convertRect:appContentGuide.bounds
-                           fromView:appContentGuide];
-    } else {
-      browserLayout.view.frame = appContentGuide.bounds;
-    }
+    browserLayout.view.frame = [tabGrid.view convertRect:appContentGuide.bounds
+                                                fromView:appContentGuide];
   } else {
     browserLayout.view.frame = tabGrid.view.bounds;
   }
@@ -253,26 +248,19 @@ enum class TabGridTransitionType {
     // by all the views.
     CGRect browserLayoutOriginalFrame = browserLayout.view.frame;
     UIView* sourceView = tabGrid.view;
-    if (IsChromeNextIaEnabled() && !IsFullscreenRefactoringEnabled()) {
-      sourceView = appContentGuide;
-    }
     UIViewController* rootViewController =
         tabGrid.view.window.rootViewController;
-    if (IsFullscreenRefactoringEnabled()) {
-      // Temporarily re-enable autoresizing so that the frame can be manually
-      // set for the snapshot.
-      browserLayout.view.translatesAutoresizingMaskIntoConstraints = YES;
-    }
+    // Temporarily re-enable autoresizing so that the frame can be manually set
+    // for the snapshot.
+    browserLayout.view.translatesAutoresizingMaskIntoConstraints = YES;
     browserLayout.view.frame =
         [sourceView convertRect:browserLayoutOriginalFrame
                          toView:rootViewController.view];
     [rootViewController addChildViewController:browserLayout];
     [rootViewController.view insertSubview:browserLayout.view atIndex:0];
-    if (IsFullscreenRefactoringEnabled()) {
-      // Running a layout here ensures that the toolbar frames are correct for
-      // the snapshots.
-      [browserLayout.view layoutIfNeeded];
-    }
+    // Running a layout here ensures that the toolbar frames are correct for the
+    // snapshots.
+    [browserLayout.view layoutIfNeeded];
     [self takeToolbarSnapshots];
     browserLayout.view.frame = browserLayoutOriginalFrame;
   }
@@ -280,19 +268,15 @@ enum class TabGridTransitionType {
   if (IsChromeNextIaEnabled()) {
     [parentViewController addChildViewController:browserLayout];
     [appContentGuide addSubview:browserLayout.view];
-    if (IsFullscreenRefactoringEnabled()) {
-      browserLayout.view.translatesAutoresizingMaskIntoConstraints = NO;
-      AddSameConstraints(browserLayout.view, appContentGuide);
-      [parentViewController.view layoutIfNeeded];
-    }
+    browserLayout.view.translatesAutoresizingMaskIntoConstraints = NO;
+    AddSameConstraints(browserLayout.view, appContentGuide);
+    [parentViewController.view layoutIfNeeded];
   } else {
     [tabGrid addChildViewController:browserLayout];
     [tabGrid.view addSubview:browserLayout.view];
-    if (IsFullscreenRefactoringEnabled()) {
-      browserLayout.view.translatesAutoresizingMaskIntoConstraints = NO;
-      AddSameConstraints(browserLayout.view, tabGrid.view);
-      [tabGrid.view layoutIfNeeded];
-    }
+    browserLayout.view.translatesAutoresizingMaskIntoConstraints = NO;
+    AddSameConstraints(browserLayout.view, tabGrid.view);
+    [tabGrid.view layoutIfNeeded];
   }
 
   // `didMoveToParentViewController` is called in

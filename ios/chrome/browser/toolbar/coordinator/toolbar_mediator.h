@@ -15,7 +15,6 @@ class FullscreenBrowserAgent;
 @class DefaultBrowserBannerPromoAppAgent;
 @protocol FindInPageCommands;
 @protocol FullscreenCommands;
-class FullscreenController;
 @protocol SettingsCommands;
 @protocol ToolbarConsumer;
 @protocol ToolbarHeightDelegate;
@@ -62,7 +61,6 @@ class WebStateList;
 
 // Initializer.
 - (instancetype)initWithWebStateList:(WebStateList*)webStateList
-                fullscreenController:(FullscreenController*)fullscreenController
               fullscreenBrowserAgent:
                   (FullscreenBrowserAgent*)fullscreenBrowserAgent
                          topPosition:(BOOL)topPosition

@@ -230,11 +230,6 @@ enum class TabGridPageConfiguration {
 // Updates the active page to be the current page.
 - (void)updateActivePageToCurrent;
 
-// Hides or shows tab grid content views. Used to hide the tab grid content
-// while the active browser is being displayed, which prevents any visual
-// glitches or TabGrid leakage when the grid should not be visible.
-- (void)setContentVisible:(BOOL)visible;
-
 // Presents the Swipe to Incognito IPH if the user is eligible.
 - (void)maybeShowSwipeToIncognitoIPH;
 

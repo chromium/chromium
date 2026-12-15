@@ -20,7 +20,6 @@
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/main/ui/browser_layout_consumer.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -93,9 +92,7 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
 - (void)viewDidLoad {
   [super viewDidLoad];
 
-  if (IsFullscreenRefactoringEnabled()) {
-    self.view.translatesAutoresizingMaskIntoConstraints = NO;
-  }
+  self.view.translatesAutoresizingMaskIntoConstraints = NO;
   // Register for size class changes that affect tab strip visibility.
   [self
       registerForTraitChanges:
@@ -159,19 +156,9 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
 
   // Add the new active view controller.
   [self addChildViewController:browserViewController];
-  if (IsFullscreenRefactoringEnabled()) {
-    browserViewController.view.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view insertSubview:browserViewController.view atIndex:0];
-    AddSameConstraints(self.view, browserViewController.view);
-  } else {
-    // If the BVC's view has a transform, then its frame isn't accurate.
-    // Instead, remove the transform, set the frame, then reapply the transform.
-    CGAffineTransform oldTransform = browserViewController.view.transform;
-    browserViewController.view.transform = CGAffineTransformIdentity;
-    browserViewController.view.frame = self.view.bounds;
-    browserViewController.view.transform = oldTransform;
-    [self.view insertSubview:browserViewController.view atIndex:0];
-  }
+  browserViewController.view.translatesAutoresizingMaskIntoConstraints = NO;
+  [self.view insertSubview:browserViewController.view atIndex:0];
+  AddSameConstraints(self.view, browserViewController.view);
   [browserViewController didMoveToParentViewController:self];
   _browserViewController = browserViewController;
 
@@ -275,12 +262,9 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
 
   // The status bar fades out once the status band collapses past
   // `kStatusBarHideFullscreenOffset`, and back in once it's fully expanded.
-  // This is cosmetic: the layout uses the measured band. Only the refactored
-  // fullscreen engine collapses the band, so the legacy one keeps the status
-  // bar.
-  BOOL canHideStatusBar = _statusBandActive && IsFullscreenRefactoringEnabled();
+  // This is cosmetic: the layout uses the measured band.
   BOOL statusBandFullyExpanded = offset <= 0;
-  if (!canHideStatusBar || statusBandFullyExpanded) {
+  if (!_statusBandActive || statusBandFullyExpanded) {
     [self setStatusBarHiddenForFullscreen:NO];
   } else if (offset > kStatusBarHideFullscreenOffset) {
     [self setStatusBarHiddenForFullscreen:YES];
@@ -304,7 +288,6 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
 #pragma mark - FullscreenBrowserAgentObserving
 
 - (void)fullscreenWillUpdateState:(FullscreenBrowserAgent*)agent {
-  CHECK(IsFullscreenRefactoringEnabled());
   if (CanShowTabStrip(self)) {
     CGFloat progress = agent->top_progress();
     CGFloat height = [self fullscreenObscuredTopInsetMax] * progress;
@@ -317,7 +300,6 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
 }
 
 - (void)fullscreenWillUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
-  CHECK(IsFullscreenRefactoringEnabled());
   if (CanShowTabStrip(self)) {
     agent->AddObscuredInsetRange(UIRectEdgeTop, 0,
                                  [self fullscreenObscuredTopInsetMax]);
@@ -325,7 +307,6 @@ constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
 }
 
 - (void)fullscreenDidUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
-  CHECK(IsFullscreenRefactoringEnabled());
   _fullscreenViewportInsetRange =
       agent->max_insets().top - agent->min_insets().top;
 }

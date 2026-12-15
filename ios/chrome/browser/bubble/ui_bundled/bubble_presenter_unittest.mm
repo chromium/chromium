@@ -93,7 +93,6 @@ class BubblePresenterTest : public PlatformTest {
         [[BubblePresenter alloc] initWithLayoutGuideCenter:layout_guide_center_
                                          engagementTracker:mock_tracker_
                                               webStateList:web_state_list_
-                                      fullscreenController:nullptr
                                                layoutState:nil
                              overlayPresenterForWebContent:nullptr
                                              infobarBanner:nullptr

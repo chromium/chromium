@@ -12,12 +12,10 @@
 #import "base/task/thread_pool.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_presentation_type.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_tab_helper.h"
 #import "ios/chrome/browser/lens_overlay/model/snapshot_cover_view_controller.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 
@@ -224,13 +222,11 @@ void ExtendSnapshot(UIImage* snapshot,
 
 LensOverlaySnapshotController::LensOverlaySnapshotController(
     SnapshotTabHelper* snapshot_tab_helper,
-    FullscreenController* fullscreen_controller,
     FullscreenBrowserAgent* fullscreen_agent,
     id<FullscreenCommands> fullscreen_handler,
     UIWindow* window,
     bool is_bottom_omnibox)
     : snapshot_tab_helper_(snapshot_tab_helper),
-      fullscreen_controller_(fullscreen_controller),
       fullscreen_agent_(fullscreen_agent),
       fullscreen_handler_(fullscreen_handler),
       task_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
@@ -297,57 +293,24 @@ void LensOverlaySnapshotController::CaptureFullscreenSnapshot(
     return;
   }
 
-  if (IsFullscreenRefactoringEnabled()) {
-    if (!fullscreen_agent_ || !fullscreen_handler_) {
-      ShowStaticSnapshotOfBaseWindowIfNeeded();
-      return;
-    }
-
-    bool is_already_fullscreen =
-        fullscreen_agent_->State() == FullscreenState::kUICollapsed &&
-        !fullscreen_agent_->is_animating();
-    bool is_disabled = !fullscreen_agent_->IsEnabled();
-
-    if (is_already_fullscreen || is_disabled) {
-      ShowStaticSnapshotOfBaseWindowIfNeeded();
-    } else {
-      fullscreen_agent_->AddObserver(this);
-      [fullscreen_handler_ enterFullscreenWithTrigger:
-                               FullscreenModeTransitionTrigger::kUserControlled
-                                             animated:YES];
-    }
-  } else {
-    // If fullscreen is already enabled directly take the screenshot.
-    bool is_already_fullscreen = fullscreen_controller_->GetProgress() == 0.0;
-    bool is_disabled = !fullscreen_controller_->IsEnabled();
-
-    if (is_already_fullscreen || is_disabled) {
-      ShowStaticSnapshotOfBaseWindowIfNeeded();
-    } else {
-      // Register as observer and request fullscreen.
-      fullscreen_controller_->AddObserver(this);
-      // Enter fullscreen and rely on the update from the fullscreen controller.
-      fullscreen_controller_->EnterFullscreen();
-    }
-  }
-}
-
-void LensOverlaySnapshotController::FullscreenDidAnimate(
-    FullscreenController* controller,
-    FullscreenAnimatorStyle style) {
-  DCHECK(controller == this->fullscreen_controller_);
-
-  // Progress of 0.0 means that the toolbar is completely hidden.
-  bool is_fullscreen = fullscreen_controller_->GetProgress() == 0.0;
-  if (!is_fullscreen) {
+  if (!fullscreen_agent_ || !fullscreen_handler_) {
+    ShowStaticSnapshotOfBaseWindowIfNeeded();
     return;
   }
 
-  task_tracker_.PostTask(
-      task_runner_.get(), FROM_HERE,
-      base::BindOnce(&LensOverlaySnapshotController::
-                         ShowStaticSnapshotOfBaseWindowIfNeeded,
-                     weak_ptr_factory_.GetWeakPtr()));
+  bool is_already_fullscreen =
+      fullscreen_agent_->State() == FullscreenState::kUICollapsed &&
+      !fullscreen_agent_->is_animating();
+  bool is_disabled = !fullscreen_agent_->IsEnabled();
+
+  if (is_already_fullscreen || is_disabled) {
+    ShowStaticSnapshotOfBaseWindowIfNeeded();
+  } else {
+    fullscreen_agent_->AddObserver(this);
+    [fullscreen_handler_ enterFullscreenWithTrigger:
+                             FullscreenModeTransitionTrigger::kUserControlled
+                                           animated:YES];
+  }
 }
 
 void LensOverlaySnapshotController::FullscreenDidTransition(
@@ -380,25 +343,15 @@ void LensOverlaySnapshotController::WillShutDown(
 // snapshot is taken.
 UIEdgeInsets
 LensOverlaySnapshotController::GetContentInsetsOnSnapshotCapture() {
-  if (IsFullscreenRefactoringEnabled()) {
-    if (!fullscreen_agent_) {
-      return UIEdgeInsetsZero;
-    }
-    if (!is_bottom_omnibox_ || is_NTP_) {
-      return fullscreen_agent_->max_insets();
-    }
-    return fullscreen_agent_->State() == FullscreenState::kUICollapsed
-               ? fullscreen_agent_->min_insets()
-               : fullscreen_agent_->max_insets();
+  if (!fullscreen_agent_) {
+    return UIEdgeInsetsZero;
   }
-
   if (!is_bottom_omnibox_ || is_NTP_) {
-    return fullscreen_controller_->GetMaxViewportInsets();
+    return fullscreen_agent_->max_insets();
   }
-
-  return fullscreen_controller_->IsEnabled()
-             ? fullscreen_controller_->GetMinViewportInsets()
-             : fullscreen_controller_->GetMaxViewportInsets();
+  return fullscreen_agent_->State() == FullscreenState::kUICollapsed
+             ? fullscreen_agent_->min_insets()
+             : fullscreen_agent_->max_insets();
 }
 
 UIEdgeInsets LensOverlaySnapshotController::GetSnapshotInsets() {
@@ -407,22 +360,6 @@ UIEdgeInsets LensOverlaySnapshotController::GetSnapshotInsets() {
     return UIEdgeInsetsZero;
   }
 
-  if (IsFullscreenRefactoringEnabled()) {
-    return GetContentInsetsOnSnapshotCapture();
-  }
-
-  // If the fullscreen mode is achieved by adjusting the size of the scroll
-  // view, the WebState view is already positioned correctly within the viewable
-  // area and doesn't require any further adjustments.
-  //
-  // Note: In practice, this condition is true only when fullscreen smooth
-  // scrolling of the default view port is disabled.
-  if (fullscreen_controller_->ResizesScrollView()) {
-    return UIEdgeInsetsZero;
-  }
-
-  // If the fullscreen mode is implemented using content insets, the WebState
-  // view needs to be adjusted inwards by the viewport insets.
   return GetContentInsetsOnSnapshotCapture();
 }
 
@@ -579,12 +516,8 @@ void LensOverlaySnapshotController::BeginCapturing() {
 }
 
 void LensOverlaySnapshotController::FinalizeCapturing() {
-  if (IsFullscreenRefactoringEnabled()) {
-    if (fullscreen_agent_) {
-      fullscreen_agent_->RemoveObserver(this);
-    }
-  } else {
-    fullscreen_controller_->RemoveObserver(this);
+  if (fullscreen_agent_) {
+    fullscreen_agent_->RemoveObserver(this);
   }
   is_capturing_ = false;
   if (delegate_) {

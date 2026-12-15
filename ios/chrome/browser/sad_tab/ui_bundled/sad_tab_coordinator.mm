@@ -18,7 +18,6 @@
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/tabs/model/tabs_dependency_installer_bridge.h"
@@ -67,17 +66,10 @@
   }
   [self recordSadTabUKMWithEvent:ui_metrics::SadTabEvent::DISPLAYED];
 
-  if (IsFullscreenRefactoringEnabled()) {
-    id<FullscreenCommands> handler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), FullscreenCommands);
-    _fullscreenDisabler =
-        std::make_unique<ScopedFullscreenDisabler>(handler, /*animated=*/false);
-  } else {
-    FullscreenController* controller =
-        FullscreenController::FromBrowser(self.browser);
-    _fullscreenDisabler =
-        std::make_unique<ScopedFullscreenDisabler>(controller);
-  }
+  id<FullscreenCommands> handler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), FullscreenCommands);
+  _fullscreenDisabler =
+      std::make_unique<ScopedFullscreenDisabler>(handler, /*animated=*/false);
 
   _viewController = [[SadTabViewController alloc] init];
   _viewController.delegate = self;

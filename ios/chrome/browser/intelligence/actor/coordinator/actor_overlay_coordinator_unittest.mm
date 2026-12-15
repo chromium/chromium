@@ -7,11 +7,9 @@
 #import <UIKit/UIKit.h>
 
 #import <memory>
-#import <optional>
 
 #import "base/apple/foundation_util.h"
 #import "base/test/run_until.h"
-#import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/fullscreen/coordinator/fullscreen_mediator.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
@@ -22,7 +20,6 @@
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_constants.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -277,12 +274,10 @@ TEST_F(ActorOverlayCoordinatorTest,
   EXPECT_OCMOCK_VERIFY(mock_snackbar_handler_);
 }
 
-// Fixture enabling `kFullscreenRefactoring` before `WebTaskEnvironment` starts.
+// Fixture driving fullscreen transitions via `FullscreenMediator`.
 class ActorOverlayCoordinatorFullscreenTest : public PlatformTest {
  public:
   ActorOverlayCoordinatorFullscreenTest() {
-    scoped_feature_list_.InitAndEnableFeature(kFullscreenRefactoring);
-    task_environment_.emplace();
     profile_ = TestProfileIOS::Builder().Build();
     scene_state_ = [[SceneState alloc] init];
     [scene_state_ addAgent:[[LayoutGuideSceneAgent alloc] init]];
@@ -319,10 +314,8 @@ class ActorOverlayCoordinatorFullscreenTest : public PlatformTest {
         base_view_controller_.childViewControllers.firstObject);
   }
 
-  // Must be initialized before `task_environment_` to avoid ThreadPool races.
-  base::test::ScopedFeatureList scoped_feature_list_;
   // Task environment managing the message loops and threads for testing.
-  std::optional<web::WebTaskEnvironment> task_environment_;
+  web::WebTaskEnvironment task_environment_;
   // Profile instance used to initialize the browser.
   std::unique_ptr<TestProfileIOS> profile_;
   // `SceneState` used to attach `LayoutGuideSceneAgent`. Declared before

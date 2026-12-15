@@ -344,9 +344,6 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 
   [self scrollToPage:self.currentPage animated:NO];
 
-  if (IsChromeNextIaEnabled() && !IsFullscreenRefactoringEnabled()) {
-    [self setContentVisible:self.viewVisible];
-  }
   [self updateAccessibilityElements];
   [self
       registerForTraitChanges:
@@ -540,9 +537,6 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   _backgroundedSinceEntering = NO;
   [self resetIdlePageStatus];
   self.viewVisible = YES;
-  if (IsChromeNextIaEnabled() && !IsFullscreenRefactoringEnabled()) {
-    [self setContentVisible:YES];
-  }
   [self.topToolbar.pageControl setSelectedPage:self.currentPage animated:NO];
   [self configureViewControllerForCurrentSizeClassesAndPage];
   [self broadcastIncognitoContentVisibility];
@@ -574,17 +568,6 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   [self.pinnedTabsViewController contentWillDisappear];
 
   self.tabGridEnterTime = base::TimeTicks();
-}
-
-- (void)setContentVisible:(BOOL)visible {
-  CHECK(IsChromeNextIaEnabled());
-  CHECK(!IsFullscreenRefactoringEnabled());
-
-  self.scrollView.hidden = !visible;
-  [self updateTopToolbarVisibility];
-  self.bottomToolbar.hidden = !visible;
-  self.pinnedTabsViewController.view.hidden = !visible;
-  [self updateVerticalSidebarVisibility];
 }
 
 - (void)setCurrentPageAndPageControl:(TabGridPage)page animated:(BOOL)animated {

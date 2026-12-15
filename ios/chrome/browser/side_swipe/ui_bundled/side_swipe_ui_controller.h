@@ -12,7 +12,6 @@
 
 @protocol CardSwipeViewDelegate;
 class FullscreenBrowserAgent;
-class FullscreenController;
 @protocol FullscreenCommands;
 @class LayoutGuideCenter;
 @protocol SideSwipeInteracting;
@@ -66,16 +65,12 @@ class WebStateList;
 // Handler for the fullscreen commands.
 @property(nonatomic, weak) id<FullscreenCommands> fullscreenHandler;
 
-/// Fullscreen controller used for collapsing the view above the keyboard. Used
-/// for the legacy fullscreen implementation.
-@property(nonatomic, assign) FullscreenController* fullscreenController;
-
 // Initializer.
-- (instancetype)
-    initWithFullscreenController:(FullscreenController*)fullscreenController
-          fullscreenBrowserAgent:(FullscreenBrowserAgent*)fullscreenBrowserAgent
-                    webStateList:(WebStateList*)webStateList
-            snapshotBrowserAgent:(SnapshotBrowserAgent*)snapshotBrowserAgent;
+- (instancetype)initWithFullscreenBrowserAgent:
+                    (FullscreenBrowserAgent*)fullscreenBrowserAgent
+                                  webStateList:(WebStateList*)webStateList
+                          snapshotBrowserAgent:
+                              (SnapshotBrowserAgent*)snapshotBrowserAgent;
 
 // Disconnects the view controller.
 - (void)disconnect;

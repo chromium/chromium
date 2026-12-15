@@ -30,7 +30,6 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer_bridge.h"
 #import "ios/chrome/browser/shared/public/commands/tab_groups_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/color_palette/tab_group_color_palette.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_sync_service_observer_bridge.h"
 #import "ios/chrome/browser/toolbar/tab_group/coordinator/tab_group_indicator_mediator_delegate.h"
@@ -108,10 +107,8 @@ using tab_groups::SharingState;
     _collaborationService = collaborationService;
     _tabGroupSyncService = tabGroupSyncService;
     _dataSharingService = dataSharingService;
-    if (IsFullscreenRefactoringEnabled()) {
-      CHECK(fullscreenBrowserAgent);
-      _fullscreenBrowserAgent = fullscreenBrowserAgent;
-    }
+    CHECK(fullscreenBrowserAgent);
+    _fullscreenBrowserAgent = fullscreenBrowserAgent;
 
     if (tabGroupSyncService) {
       _tabGroupSyncServiceObserver =

@@ -18,10 +18,6 @@
 #import "ios/chrome/browser/assistant/ui/assistant_container_view_controller.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
@@ -46,7 +42,6 @@ enum class TransitionState {
 }  // namespace
 
 @interface AssistantContainerCoordinator () <FullscreenBrowserAgentObserving,
-                                             FullscreenUIElement,
                                              TabGridStateObserving>
 @end
 
@@ -55,8 +50,6 @@ enum class TransitionState {
   __weak UIViewController<AssistantContainerPresenter>* _presenter;
   // The view controller for the assistant container.
   AssistantContainerViewController* _containerViewController;
-  // Observer for the fullscreen controller.
-  std::unique_ptr<FullscreenUIUpdater> _fullscreenUIUpdater;
   // Bridge to observe the FullscreenBrowserAgent.
   std::unique_ptr<FullscreenBrowserAgentObserverBridge>
       _fullscreenBrowserAgentObserverBridge;
@@ -81,11 +74,10 @@ enum class TransitionState {
   // The tab grid state being observed.
   TabGridState* _tabGridState;
   // The last bottom fullscreen progress received from
-  // `FullscreenBrowserAgent`. Unlike the legacy `FullscreenUIUpdater`
-  // (which only forwards progress changes), `FullscreenBrowserAgent`
-  // broadcasts state updates for both progress changes and obscured inset
-  // range changes (such as keyboard appearance). Tracking the last
-  // progress allows ignoring updates where the progress did not change.
+  // `FullscreenBrowserAgent`. `FullscreenBrowserAgent` broadcasts state
+  // updates for both progress changes and obscured inset range changes (such
+  // as keyboard appearance). Tracking the last progress allows ignoring
+  // updates where the progress did not change.
   std::optional<CGFloat> _lastFullscreenProgress;
 }
 
@@ -405,32 +397,23 @@ enum class TransitionState {
 
 // Sets up the fullscreen observation.
 - (void)setupFullscreenObservation {
-  if (_fullscreenBrowserAgentObserverBridge || _fullscreenUIUpdater) {
+  if (_fullscreenBrowserAgentObserverBridge) {
     return;
   }
 
-  // Set up fullscreen observation.
-  if (IsFullscreenRefactoringEnabled()) {
-    FullscreenBrowserAgent* agent =
-        FullscreenBrowserAgent::FromBrowser(self.browser);
-    _fullscreenBrowserAgentObserverBridge =
-        std::make_unique<FullscreenBrowserAgentObserverBridge>(self, agent);
-    // Record the initial progress when the container is presented. Even if
-    // the toolbars are currently collapsed (progress == 0), the container
-    // is presented on screen, so we should only react if the progress
-    // changes later (e.g. when the user scrolls).
-    _lastFullscreenProgress = agent->bottom_progress();
-  } else {
-    FullscreenController* fullscreenController =
-        FullscreenController::FromBrowser(self.browser);
-    _fullscreenUIUpdater =
-        std::make_unique<FullscreenUIUpdater>(fullscreenController, self);
-  }
+  FullscreenBrowserAgent* agent =
+      FullscreenBrowserAgent::FromBrowser(self.browser);
+  _fullscreenBrowserAgentObserverBridge =
+      std::make_unique<FullscreenBrowserAgentObserverBridge>(self, agent);
+  // Record the initial progress when the container is presented. Even if
+  // the toolbars are currently collapsed (progress == 0), the container
+  // is presented on screen, so we should only react if the progress
+  // changes later (e.g. when the user scrolls).
+  _lastFullscreenProgress = agent->bottom_progress();
 }
 
 // Stops the fullscreen observation.
 - (void)stopFullscreenObservation {
-  _fullscreenUIUpdater = nullptr;
   _fullscreenBrowserAgentObserverBridge = nullptr;
   _lastFullscreenProgress = std::nullopt;
 }
@@ -445,8 +428,7 @@ enum class TransitionState {
   }
 }
 
-#pragma mark - FullscreenUIElement
-
+// Updates the container for the given fullscreen `progress`.
 - (void)updateForFullscreenProgress:(CGFloat)progress {
   [_animator animateFullscreenWithProgress:progress
                                 animatable:_containerViewController];
@@ -456,14 +438,6 @@ enum class TransitionState {
                                    duration:0
                                       curve:UIViewAnimationCurveEaseInOut];
   }
-}
-
-- (void)animateFullscreenWithAnimator:(FullscreenAnimator*)animator {
-  CGFloat finalProgress = animator.finalProgress;
-  __weak __typeof__(self) weakSelf = self;
-  [animator addAnimations:^{
-    [weakSelf updateForFullscreenProgress:finalProgress];
-  }];
 }
 
 #pragma mark - FullscreenBrowserAgentObserving

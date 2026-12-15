@@ -8,9 +8,7 @@
 #import "ios/chrome/browser/find_in_page/model/find_in_page_controller.h"
 #import "ios/chrome/browser/find_in_page/model/find_in_page_model.h"
 #import "ios/chrome/browser/fullscreen/public/scoped_force_fullscreen.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/web/public/navigation/navigation_context.h"
 
 void FindTabHelper::Observer::OnFindUIActiveChanged(FindTabHelper* helper,
@@ -36,21 +34,8 @@ void FindTabHelper::DismissFindNavigator() {
   }
   // Same as `StopFinding()` except the UI is not marked as inactive so it can
   // be set back up if needed later.
-  if (IsFullscreenRefactoringEnabled()) {
-    scoped_force_fullscreen_.reset();
-  }
+  scoped_force_fullscreen_.reset();
   [controller_ disableFindInPage];
-}
-
-void FindTabHelper::SetFullscreenController(
-    FullscreenController* fullscreen_controller) {
-  if (!fullscreen_controller) {
-    // If the tab helper is being disconnected from the browser then stop the
-    // find session.
-    StopFinding();
-  }
-  DCHECK(controller_);
-  controller_.fullscreenController = fullscreen_controller;
 }
 
 void FindTabHelper::SetFullscreenHandler(
@@ -117,18 +102,16 @@ void FindTabHelper::SetFindUIActive(bool active) {
   if (was_active != active) {
     observers_.Notify(&Observer::OnFindUIActiveChanged, this, active);
   }
-  if (IsFullscreenRefactoringEnabled()) {
-    if (active) {
-      // Only acquire forced fullscreen once: replacing an existing
-      // `ScopedForceFullscreen` constructs the new one before destroying the
-      // old one, which would release `kFindInPage` while Find is still active.
-      if (!scoped_force_fullscreen_) {
-        scoped_force_fullscreen_ = std::make_unique<ScopedForceFullscreen>(
-            fullscreen_handler_, ForceFullscreenFeature::kFindInPage);
-      }
-    } else {
-      scoped_force_fullscreen_.reset();
+  if (active) {
+    // Only acquire forced fullscreen once: replacing an existing
+    // `ScopedForceFullscreen` constructs the new one before destroying the
+    // old one, which would release `kFindInPage` while Find is still active.
+    if (!scoped_force_fullscreen_) {
+      scoped_force_fullscreen_ = std::make_unique<ScopedForceFullscreen>(
+          fullscreen_handler_, ForceFullscreenFeature::kFindInPage);
     }
+  } else {
+    scoped_force_fullscreen_.reset();
   }
 }
 

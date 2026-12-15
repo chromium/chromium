@@ -29,8 +29,6 @@
 #import "ios/chrome/browser/bubble/ui_bundled/gesture_iph/gesture_in_product_help_view_delegate.h"
 #import "ios/chrome/browser/bubble/ui_bundled/gesture_iph/toolbar_swipe_gesture_in_product_help_view.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/animated_scoped_fullscreen_disabler.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -122,12 +120,9 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
   // Whether the presenter is started.
   BOOL _started;
 
-  // The fullscreen controller and disabler to block fullscreen momentarily for
-  // some bubbles while they present.
-  raw_ptr<FullscreenController> _fullscreenController;
+  // The disabler to block fullscreen momentarily for some bubbles while they
+  // present.
   std::unique_ptr<ScopedFullscreenDisabler> _fullscreenDisabler;
-  std::unique_ptr<AnimatedScopedFullscreenDisabler>
-      _legacyAnimatedFullscreenDisabler;
 
   // List of existing bubble view presenters.
   BubbleViewControllerPresenter* _bottomToolbarTipBubblePresenter;
@@ -168,8 +163,6 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
                 engagementTracker:
                     (raw_ptr<feature_engagement::Tracker>)engagementTracker
                      webStateList:(raw_ptr<WebStateList>)webStateList
-             fullscreenController:
-                 (raw_ptr<FullscreenController>)fullscreenController
                       layoutState:(SceneLayoutState*)layoutState
     overlayPresenterForWebContent:
         (raw_ptr<OverlayPresenter>)webContentOverlayPresenter
@@ -182,7 +175,6 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
     _layoutGuideCenter = layoutGuideCenter;
     _engagementTracker = engagementTracker;
     _webStateList = webStateList;
-    _fullscreenController = fullscreenController;
     _layoutState = layoutState;
 
     _overlayPresenterObserver =
@@ -1668,20 +1660,12 @@ constexpr CGFloat kAdditionalBorderMargin = 4;
 // Stops the animated fullscreen disabler.
 - (void)stopAnimatedFullscreenDisabler {
   _fullscreenDisabler = nullptr;
-  _legacyAnimatedFullscreenDisabler = nullptr;
 }
 
 // Creates and starts the animated fullscreen disabler.
 - (void)startAnimatedFullscreenDisabler {
-  if (IsFullscreenRefactoringEnabled()) {
-    _fullscreenDisabler =
-        std::make_unique<ScopedFullscreenDisabler>(self.fullscreenHandler);
-  } else {
-    _legacyAnimatedFullscreenDisabler =
-        std::make_unique<AnimatedScopedFullscreenDisabler>(
-            _fullscreenController);
-    _legacyAnimatedFullscreenDisabler->StartAnimation();
-  }
+  _fullscreenDisabler =
+      std::make_unique<ScopedFullscreenDisabler>(self.fullscreenHandler);
 }
 
 - (void)featureDismissed:(const base::Feature&)feature {

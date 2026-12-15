@@ -304,10 +304,8 @@ NSString* const kPreferredContentSizeKey = @"preferredContentSize";
       HandlerForProtocol(dispatcher, BrowserCoordinatorCommands);
   mediator.findInPageHandler =
       HandlerForProtocol(dispatcher, FindInPageCommands);
-  if (IsFullscreenRefactoringEnabled()) {
-    mediator.fullscreenHandler =
-        HandlerForProtocol(dispatcher, FullscreenCommands);
-  }
+  mediator.fullscreenHandler =
+      HandlerForProtocol(dispatcher, FullscreenCommands);
   mediator.readerModeHandler =
       HandlerForProtocol(dispatcher, ReaderModeCommands);
   mediator.helpHandler = HandlerForProtocol(dispatcher, HelpCommands);

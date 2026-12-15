@@ -8,12 +8,10 @@
 
 #import "base/memory/raw_ptr.h"
 #import "base/scoped_observation.h"
-#import "base/test/scoped_feature_list.h"
 #import "components/ukm/ios/ukm_url_recorder.h"
 #import "components/ukm/test_ukm_recorder.h"
 #import "ios/chrome/browser/find_in_page/model/find_in_page_model.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/web/public/test/fakes/crw_fake_find_interaction.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -75,7 +73,6 @@ using FindInPageUkmEntry = ukm::builders::IOS_FindInPageSearchMatches;
 class FindTabHelperTest : public PlatformTest {
  protected:
   FindTabHelperTest() {
-    scoped_feature_list_.InitAndEnableFeature(kFullscreenRefactoring);
     ukm::InitializeSourceUrlRecorderForWebState(&web_state_);
     web_state_.SetFindInteractionEnabled(true);
     web_state_.SetFindInteraction([[CRWFakeFindInteraction alloc] init]);
@@ -96,7 +93,6 @@ class FindTabHelperTest : public PlatformTest {
     return FindTabHelper::FromWebState(&web_state_);
   }
 
-  base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_;
   ukm::TestAutoSetUkmRecorder test_ukm_recorder_;
   FakeFullscreenCommandsHandler* fullscreen_handler_ = nil;

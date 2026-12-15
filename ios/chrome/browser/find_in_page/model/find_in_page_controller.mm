@@ -13,12 +13,9 @@
 #import "ios/chrome/browser/find_in_page/model/find_in_page_model.h"
 #import "ios/chrome/browser/find_in_page/model/find_in_page_response_delegate.h"
 #import "ios/chrome/browser/find_in_page/model/find_tab_helper.h"
-#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_utils.h"
 #import "ios/web/public/find_in_page/find_in_page_manager.h"
 #import "ios/web/public/find_in_page/find_in_page_manager_delegate_bridge.h"
@@ -91,11 +88,6 @@ NSString* gSearchTerm;
 
 - (void)disableFindInPage {
   _findInPageManager->StopFinding();
-
-  // When pulling to refresh the webpage during FIP,
-  // `userDismissedFindNavigatorForManager` will not be called. We need to
-  // handle the fullscreen exit here in this case.
-  [self exitFullscreen];
 }
 
 - (BOOL)canFindInPage {
@@ -122,15 +114,6 @@ NSString* gSearchTerm;
     ukm::builders::IOS_FindInPageSearchMatches(sourceID)
         .SetHasMatches(_findInPageModel.matches > 0)
         .Record(ukm::UkmRecorder::Get());
-  }
-}
-
-// Exits forced fullscreen mode.
-- (void)exitFullscreen {
-  if (!IsFullscreenRefactoringEnabled()) {
-    CHECK(self.fullscreenController);
-    self.fullscreenController->ExitForceFullscreenMode(
-        FullscreenModeTransitionTrigger::kForcedByFindInPage);
   }
 }
 
@@ -166,7 +149,6 @@ NSString* gSearchTerm;
   } else {
     self.findInPageModel.enabled = NO;
   }
-  [self exitFullscreen];
 }
 
 - (void)detachFromWebState {
@@ -176,7 +158,6 @@ NSString* gSearchTerm;
   // Remove Find in Page manager from web state.
   web::FindInPageManager::RemoveFromWebState(_webState);
   _webState = nullptr;
-  _fullscreenController = nullptr;
 }
 
 - (void)dealloc {

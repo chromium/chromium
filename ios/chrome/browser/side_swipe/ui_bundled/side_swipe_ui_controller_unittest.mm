@@ -118,7 +118,6 @@ class SideSwipeUIControllerIPadTabSwipeTest : public SideSwipeUIControllerTest {
     SideSwipeUIControllerTest::SetUp();
     profile_ = TestProfileIOS::Builder().Build();
     browser_ = std::make_unique<TestBrowser>(profile_.get());
-    TestFullscreenController::CreateForBrowser(browser_.get());
 
     fullscreen_handler_ = OCMProtocolMock(@protocol(FullscreenCommands));
     int* disable_count = &fullscreen_handler_disable_count_;
@@ -135,8 +134,6 @@ class SideSwipeUIControllerIPadTabSwipeTest : public SideSwipeUIControllerTest {
         OCMProtocolMock(@protocol(SideSwipeUIControllerDelegate));
     tab_delegate_ = [[FakeSideSwipeTabDelegate alloc] init];
 
-    side_swipe_ui_controller_.fullscreenController =
-        TestFullscreenController::FromBrowser(browser_.get());
     side_swipe_ui_controller_.fullscreenHandler = fullscreen_handler_;
     side_swipe_ui_controller_.sideSwipeUIControllerDelegate =
         controller_delegate_;
@@ -178,10 +175,7 @@ class SideSwipeUIControllerIPadTabSwipeTest : public SideSwipeUIControllerTest {
 
  protected:
   bool IsFullscreenDisabled() const {
-    if (IsFullscreenRefactoringEnabled()) {
-      return fullscreen_handler_disable_count_ > 0;
-    }
-    return !TestFullscreenController::FromBrowser(browser_.get())->IsEnabled();
+    return fullscreen_handler_disable_count_ > 0;
   }
 
   web::WebTaskEnvironment task_environment_;

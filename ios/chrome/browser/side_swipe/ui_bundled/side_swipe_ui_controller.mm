@@ -9,11 +9,8 @@
 #import "base/ios/block_types.h"
 #import "base/notreached.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/animated_scoped_fullscreen_disabler.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -78,8 +75,6 @@ const CGFloat kIpadTabSwipeDistance = 100;
   // The disabler that prevents the toolbar from being scrolled away when the
   // side swipe gesture is being recognized.
   std::unique_ptr<ScopedFullscreenDisabler> _fullscreenDisabler;
-  std::unique_ptr<AnimatedScopedFullscreenDisabler>
-      _legacyAnimatedFullscreenDisabler;
 
   // The fullscreen browser agent.
   raw_ptr<FullscreenBrowserAgent> _fullscreenBrowserAgent;
@@ -91,14 +86,13 @@ const CGFloat kIpadTabSwipeDistance = 100;
   raw_ptr<SnapshotBrowserAgent> _snapshotBrowserAgent;
 }
 
-- (instancetype)
-    initWithFullscreenController:(FullscreenController*)fullscreenController
-          fullscreenBrowserAgent:(FullscreenBrowserAgent*)fullscreenBrowserAgent
-                    webStateList:(WebStateList*)webStateList
-            snapshotBrowserAgent:(SnapshotBrowserAgent*)snapshotBrowserAgent {
+- (instancetype)initWithFullscreenBrowserAgent:
+                    (FullscreenBrowserAgent*)fullscreenBrowserAgent
+                                  webStateList:(WebStateList*)webStateList
+                          snapshotBrowserAgent:
+                              (SnapshotBrowserAgent*)snapshotBrowserAgent {
   self = [super init];
   if (self) {
-    _fullscreenController = fullscreenController;
     _fullscreenBrowserAgent = fullscreenBrowserAgent;
     _snapshotBrowserAgent = snapshotBrowserAgent;
     _webStateList = webStateList;
@@ -110,7 +104,6 @@ const CGFloat kIpadTabSwipeDistance = 100;
   [_tabSideSwipeView disconnect];
   [self removeHorizontalGestureRecognizers];
   _fullscreenDisabler.reset();
-  _legacyAnimatedFullscreenDisabler.reset();
   if (_startingTabIndex.has_value()) {
     _startingTabIndex.reset();
     [[NSNotificationCenter defaultCenter]
@@ -118,7 +111,6 @@ const CGFloat kIpadTabSwipeDistance = 100;
                       object:nil];
   }
   _snapshotBrowserAgent = nullptr;
-  _fullscreenController = nullptr;
   _fullscreenBrowserAgent = nullptr;
   _webStateList = nullptr;
 }
@@ -560,15 +552,8 @@ const CGFloat kIpadTabSwipeDistance = 100;
 - (void)handleSwipeToNavigate:(SideSwipeGestureRecognizer*)gesture {
   if (gesture.state == UIGestureRecognizerStateBegan) {
     // Make sure the Toolbar is visible by disabling Fullscreen.
-    if (IsFullscreenRefactoringEnabled()) {
-      _fullscreenDisabler =
-          std::make_unique<ScopedFullscreenDisabler>(self.fullscreenHandler);
-    } else {
-      _legacyAnimatedFullscreenDisabler =
-          std::make_unique<AnimatedScopedFullscreenDisabler>(
-              self.fullscreenController);
-      _legacyAnimatedFullscreenDisabler->StartAnimation();
-    }
+    _fullscreenDisabler =
+        std::make_unique<ScopedFullscreenDisabler>(self.fullscreenHandler);
 
     _inSwipe = YES;
     [_sideSwipeUIControllerDelegate
@@ -617,7 +602,6 @@ const CGFloat kIpadTabSwipeDistance = 100;
     // Enable fullscreen functionality after the Toolbar has been shown, and
     // the gesture is over.
     _fullscreenDisabler = nullptr;
-    _legacyAnimatedFullscreenDisabler = nullptr;
   }
 
   __weak SideSwipeUIController* weakSelf = self;
@@ -646,18 +630,8 @@ const CGFloat kIpadTabSwipeDistance = 100;
         [[_sideSwipeUIControllerDelegate sideSwipeContentView] frame];
 
     // Add horizontal stack view controller.
-    CGFloat headerHeight =
-        IsFullscreenRefactoringEnabled()
-            ? _fullscreenBrowserAgent->insets().top
-            : self.fullscreenController->GetCurrentViewportInsets().top;
-
-    CGFloat bottomMargin = 0;
-    if (IsFullscreenRefactoringEnabled()) {
-      bottomMargin = _fullscreenBrowserAgent->insets().bottom;
-    } else {
-      bottomMargin =
-          self.fullscreenController->GetCurrentViewportInsets().bottom;
-    }
+    CGFloat headerHeight = _fullscreenBrowserAgent->insets().top;
+    CGFloat bottomMargin = _fullscreenBrowserAgent->insets().bottom;
 
     if (_tabSideSwipeView) {
       [_tabSideSwipeView setFrame:frame];
@@ -713,13 +687,8 @@ const CGFloat kIpadTabSwipeDistance = 100;
     }
 
     // Disable fullscreen while the side swipe gesture is occurring.
-    if (IsFullscreenRefactoringEnabled()) {
-      _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(
-          self.fullscreenHandler, /*animated=*/false);
-    } else {
-      _fullscreenDisabler =
-          std::make_unique<ScopedFullscreenDisabler>(self.fullscreenController);
-    }
+    _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(
+        self.fullscreenHandler, /*animated=*/false);
 
     // Latch the starting tab synchronously before requesting an async snapshot
     // update so early Changed events cannot observe a stale index.

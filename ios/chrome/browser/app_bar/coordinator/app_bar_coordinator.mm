@@ -19,7 +19,6 @@
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h"
 #import "ios/chrome/browser/bubble/model/tab_based_iph_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -107,15 +106,6 @@
   _viewController.layoutState = sceneState.layoutState;
   ProfileIOS* profile = _regularBrowser->GetProfile();
 
-  FullscreenController* regularFullscreenController = nullptr;
-  FullscreenController* incognitoFullscreenController = nullptr;
-  if (!IsFullscreenRefactoringEnabled()) {
-    regularFullscreenController =
-        FullscreenController::FromBrowser(_regularBrowser);
-    incognitoFullscreenController =
-        FullscreenController::FromBrowser(_incognitoBrowser);
-  }
-
   BrowserActionFactory* regularActionFactory = [[BrowserActionFactory alloc]
       initWithBrowser:_regularBrowser
              scenario:kMenuScenarioHistogramToolbarMenu];
@@ -123,12 +113,10 @@
       initWithBrowser:_incognitoBrowser
              scenario:kMenuScenarioHistogramToolbarMenu];
 
-  FullscreenBrowserAgent* regularAgent = nullptr;
-  FullscreenBrowserAgent* incognitoAgent = nullptr;
-  if (IsFullscreenRefactoringEnabled()) {
-    regularAgent = FullscreenBrowserAgent::FromBrowser(_regularBrowser);
-    incognitoAgent = FullscreenBrowserAgent::FromBrowser(_incognitoBrowser);
-  }
+  FullscreenBrowserAgent* regularAgent =
+      FullscreenBrowserAgent::FromBrowser(_regularBrowser);
+  FullscreenBrowserAgent* incognitoAgent =
+      FullscreenBrowserAgent::FromBrowser(_incognitoBrowser);
 
   WebNavigationBrowserAgent* regularNavigationAgent =
       WebNavigationBrowserAgent::FromBrowser(_regularBrowser);
@@ -142,8 +130,6 @@
   _mediator = [[AppBarMediator alloc]
              initWithRegularWebStateList:_regularBrowser->GetWebStateList()
                    incognitoWebStateList:_incognitoBrowser->GetWebStateList()
-             regularFullscreenController:regularFullscreenController
-           incognitoFullscreenController:incognitoFullscreenController
            regularFullscreenBrowserAgent:regularAgent
          incognitoFullscreenBrowserAgent:incognitoAgent
         regularWebNavigationBrowserAgent:regularNavigationAgent
@@ -181,12 +167,10 @@
   _mediator.settingsHandler =
       HandlerForProtocol(regularDispatcher, SettingsCommands);
   _mediator.geminiHandler = geminiHandler;
-  if (IsFullscreenRefactoringEnabled()) {
-    _mediator.regularFullscreenHandler =
-        HandlerForProtocol(regularDispatcher, FullscreenCommands);
-    _mediator.incognitoFullscreenHandler =
-        HandlerForProtocol(incognitoDispatcher, FullscreenCommands);
-  }
+  _mediator.regularFullscreenHandler =
+      HandlerForProtocol(regularDispatcher, FullscreenCommands);
+  _mediator.incognitoFullscreenHandler =
+      HandlerForProtocol(incognitoDispatcher, FullscreenCommands);
   _mediator.baseViewController = _viewController;
   _mediator.regularTabGroupsCommands =
       HandlerForProtocol(regularDispatcher, TabGroupsCommands);
@@ -207,10 +191,8 @@
       _regularBrowser->GetSceneState().layoutState;
 
   _containerMediator = [[AppBarContainerMediator alloc]
-      initWithRegularFullscreenController:regularFullscreenController
-            incognitoFullscreenController:incognitoFullscreenController
-            regularFullscreenBrowserAgent:regularAgent
-          incognitoFullscreenBrowserAgent:incognitoAgent];
+      initWithRegularFullscreenBrowserAgent:regularAgent
+            incognitoFullscreenBrowserAgent:incognitoAgent];
   _containerMediator.consumer = _containerViewController;
 
   if (IsBestOfAppGuidedTourEnabled()) {
@@ -355,24 +337,15 @@
           ? HandlerForProtocol(incognitoDispatcher, TabGroupsCommands)
           : nil;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    FullscreenBrowserAgent* incognitoAgent =
-        incognitoBrowser ? FullscreenBrowserAgent::FromBrowser(incognitoBrowser)
-                         : nullptr;
-    [_mediator setIncognitoFullscreenBrowserAgent:incognitoAgent];
-    [_containerMediator setIncognitoFullscreenBrowserAgent:incognitoAgent];
-    _mediator.incognitoFullscreenHandler =
-        incognitoDispatcher
-            ? HandlerForProtocol(incognitoDispatcher, FullscreenCommands)
-            : nil;
-  } else {
-    FullscreenController* incognitoFullscreenController =
-        incognitoBrowser ? FullscreenController::FromBrowser(incognitoBrowser)
-                         : nullptr;
-    [_mediator setIncognitoFullscreenController:incognitoFullscreenController];
-    [_containerMediator
-        setIncognitoFullscreenController:incognitoFullscreenController];
-  }
+  FullscreenBrowserAgent* incognitoAgent =
+      incognitoBrowser ? FullscreenBrowserAgent::FromBrowser(incognitoBrowser)
+                       : nullptr;
+  [_mediator setIncognitoFullscreenBrowserAgent:incognitoAgent];
+  [_containerMediator setIncognitoFullscreenBrowserAgent:incognitoAgent];
+  _mediator.incognitoFullscreenHandler =
+      incognitoDispatcher
+          ? HandlerForProtocol(incognitoDispatcher, FullscreenCommands)
+          : nil;
 }
 
 #pragma mark - GuidedTourCommands

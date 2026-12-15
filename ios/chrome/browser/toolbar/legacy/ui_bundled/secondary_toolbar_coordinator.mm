@@ -5,7 +5,6 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/secondary_toolbar_coordinator.h"
 
 #import "ios/chrome/browser/contextual_panel/model/contextual_panel_tab_helper.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -14,7 +13,6 @@
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/guided_tour_commands.h"
 #import "ios/chrome/browser/shared/public/commands/popup_menu_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/adaptive_toolbar_coordinator+subclassing.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/legacy_toolbar_button_factory.h"
@@ -53,14 +51,10 @@
       browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
   self.viewController.popupMenuCommandsHandler =
       HandlerForProtocol(browser->GetCommandDispatcher(), PopupMenuCommands);
-  if (IsFullscreenRefactoringEnabled()) {
-    self.viewController.fullscreenCommands =
-        HandlerForProtocol(browser->GetCommandDispatcher(), FullscreenCommands);
-  }
+  self.viewController.fullscreenCommands =
+      HandlerForProtocol(browser->GetCommandDispatcher(), FullscreenCommands);
   self.viewController.layoutGuideCenter = LayoutGuideCenterForBrowser(browser);
   self.viewController.keyboardStateProvider = _secondaryToolbarMediator;
-  FullscreenController* controller = FullscreenController::FromBrowser(browser);
-  self.viewController.fullscreenController = controller;
   self.viewController.toolbarHeightDelegate = self.toolbarHeightDelegate;
 
   _secondaryToolbarMediator.consumer = self.viewController;

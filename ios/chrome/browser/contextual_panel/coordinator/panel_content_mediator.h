@@ -7,19 +7,14 @@
 
 #import <Foundation/Foundation.h>
 
-@class ToolbarsSize;
-@class ChromeBroadcaster;
 class FullscreenBrowserAgent;
 @protocol PanelContentConsumer;
 
 // Mediator for the PanelContent view.
 @interface PanelContentMediator : NSObject
 
-- (instancetype)initWithBroadcaster:(ChromeBroadcaster*)broadcaster
-                       toolbarsSize:(ToolbarsSize*)toolbarsSize
-             fullscreenBrowserAgent:
-                 (FullscreenBrowserAgent*)fullscreenBrowserAgent
-    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFullscreenBrowserAgent:
+    (FullscreenBrowserAgent*)fullscreenBrowserAgent NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 
 // The consumer this mediator should inform about any updates.

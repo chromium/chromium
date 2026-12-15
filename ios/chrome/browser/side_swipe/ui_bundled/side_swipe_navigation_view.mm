@@ -9,7 +9,6 @@
 
 #import "base/check.h"
 #import "base/numerics/math_constants.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/side_swipe/ui_bundled/side_swipe_gesture_recognizer.h"
 #import "ios/chrome/browser/side_swipe/ui_bundled/side_swipe_util.h"
@@ -258,12 +257,9 @@ UIColor* SelectionCircleColor() {
                              (UISwipeGestureRecognizerDirection)direction {
   CGFloat width = CGRectGetWidth(self.targetView.bounds);
   CGRect frame = self.frame;
-  // Under the fullscreen refactoring, Auto Layout constraints are active on
-  // the target view, which is translated using `transform.tx` rather than
-  // mutating its frame directly.
-  CGFloat translationX = IsFullscreenRefactoringEnabled()
-                             ? self.targetView.transform.tx
-                             : self.targetView.frame.origin.x;
+  // Auto Layout constraints are active on the target view, which is translated
+  // using `transform.tx` rather than mutating its frame directly.
+  CGFloat translationX = self.targetView.transform.tx;
   if (direction == UISwipeGestureRecognizerDirectionRight) {
     frame.size.width = translationX;
     frame.origin.x = 0;

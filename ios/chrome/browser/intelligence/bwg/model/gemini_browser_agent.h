@@ -21,7 +21,6 @@
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller_observer.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_mediator_event_handler.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper_observer.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
@@ -34,7 +33,6 @@
 
 class AuthenticationService;
 class Browser;
-class FullscreenController;
 class GeminiCapabilitiesManager;
 class GeminiSharedTabsManager;
 class GeminiSharedTabsManagerImpl;
@@ -57,7 +55,6 @@ class Tracker;
 // its protocol handlers.
 class GeminiBrowserAgent : public BrowserUserData<GeminiBrowserAgent>,
                            public GeminiTabHelperObserver,
-                           public FullscreenControllerObserver,
                            public FullscreenBrowserAgentObserver,
                            public TabsDependencyInstaller,
                            public BrowserObserver,
@@ -213,20 +210,6 @@ class GeminiBrowserAgent : public BrowserUserData<GeminiBrowserAgent>,
   // Callback for scroll events.
   void OnScrollEvent();
 
-  // FullscreenControllerObserver:
-  void FullscreenProgressUpdated(FullscreenController* controller,
-                                 CGFloat progress) override;
-  void FullscreenWillAnimate(FullscreenController* controller,
-                             FullscreenAnimator* animator) override;
-  void FullscreenDidAnimate(FullscreenController* controller,
-                            FullscreenAnimatorStyle style) override;
-  void FullscreenControllerWillShutDown(
-      FullscreenController* controller) override;
-  void FullscreenViewportInsetRangeChanged(
-      FullscreenController* controller,
-      UIEdgeInsets min_viewport_insets,
-      UIEdgeInsets max_viewport_insets) override;
-
   // FullscreenBrowserAgentObserver:
   void WillUpdateState(FullscreenBrowserAgent* agent) override;
   void DidUpdateObscuredInsetRange(FullscreenBrowserAgent* agent) override;
@@ -336,9 +319,6 @@ class GeminiBrowserAgent : public BrowserUserData<GeminiBrowserAgent>,
   // Called when the application enters the foreground.
   void OnAppWillEnterForeground();
 
-  // Called for the fullscreen update animation.
-  void FullscreenProgressUpdatedForAnimation();
-
   // Called when the microphone preference changes.
   void OnMicrophonePrefChanged();
 
@@ -377,11 +357,6 @@ class GeminiBrowserAgent : public BrowserUserData<GeminiBrowserAgent>,
 
   // Handler for link opening.
   __strong GeminiLinkOpeningHandler* link_opening_handler_ = nil;
-
-  // Reference to fullscreen controller. Used to observe fullscreen progress
-  // updates related to the Gemini overlay for the legacy fullscreen
-  // implementation.
-  raw_ptr<FullscreenController> fullscreen_controller_ = nullptr;
 
   // `KeyedService` associated and owned by the `Browser`'s profile that are
   // used by the `GeminiBrowserAgent`.

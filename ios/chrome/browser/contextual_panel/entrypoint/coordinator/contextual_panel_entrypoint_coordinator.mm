@@ -12,7 +12,6 @@
 #import "ios/chrome/browser/contextual_panel/entrypoint/ui/contextual_panel_entrypoint_view_controller.h"
 #import "ios/chrome/browser/contextual_panel/entrypoint/ui/contextual_panel_entrypoint_visibility_delegate.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/animated_scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
@@ -33,11 +32,9 @@
   std::unique_ptr<FullscreenUIUpdater>
       _contextualPanelEntrypointFullscreenUIUpdater;
 
-  // The AnimatedFullscreenDisabler to disable fullscreen momentarily as the
-  // large entrypoint is shown.
+  // The disabler to disable fullscreen momentarily as the large entrypoint is
+  // shown.
   std::unique_ptr<ScopedFullscreenDisabler> _fullscreenDisabler;
-  std::unique_ptr<AnimatedScopedFullscreenDisabler>
-      _legacyAnimatedFullscreenDisabler;
 }
 
 // The mediator for this coordinator.
@@ -99,7 +96,6 @@
   [dispatcher stopDispatchingToTarget:self];
 
   _fullscreenDisabler = nullptr;
-  _legacyAnimatedFullscreenDisabler = nullptr;
 
   [_mediator disconnect];
   _mediator.consumer = nil;
@@ -127,20 +123,12 @@
 
 - (void)enableFullscreen {
   _fullscreenDisabler = nullptr;
-  _legacyAnimatedFullscreenDisabler = nullptr;
 }
 
 - (void)disableFullscreen {
-  if (IsFullscreenRefactoringEnabled()) {
-    id<FullscreenCommands> handler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), FullscreenCommands);
-    _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(handler);
-  } else {
-    _legacyAnimatedFullscreenDisabler =
-        std::make_unique<AnimatedScopedFullscreenDisabler>(
-            FullscreenController::FromBrowser(self.browser));
-    _legacyAnimatedFullscreenDisabler->StartAnimation();
-  }
+  id<FullscreenCommands> handler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), FullscreenCommands);
+  _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(handler);
 }
 
 - (BOOL)isBottomOmniboxActive {

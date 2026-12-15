@@ -9,8 +9,6 @@
 #import "base/metrics/user_metrics_action.h"
 #import "base/notreached.h"
 #import "base/timer/timer.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/animated_scoped_fullscreen_disabler.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/infobars/ui_bundled/banners/infobar_banner_accessibility_util.h"
 #import "ios/chrome/browser/infobars/ui_bundled/banners/infobar_banner_presentation_state.h"
@@ -26,7 +24,6 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/omnibox_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -34,11 +31,9 @@
 @interface InfobarCoordinator () <InfobarBannerPositioner,
                                   InfobarCoordinatorImplementation,
                                   InfobarModalPositioner> {
-  // The AnimatedFullscreenDisable disables fullscreen by displaying the
-  // Toolbar/s when an Infobar banner is presented.
+  // Disables fullscreen by displaying the Toolbar/s when an Infobar banner is
+  // presented.
   std::unique_ptr<ScopedFullscreenDisabler> _fullscreenDisabler;
-  std::unique_ptr<AnimatedScopedFullscreenDisabler>
-      _legacyAnimatedFullscreenDisabler;
 }
 
 // The transition delegate used by the Coordinator to present the InfobarBanner.
@@ -80,7 +75,6 @@
   // Cancel any scheduled automatic dismissal block.
   _autoDismissBannerTimer.Stop();
   _fullscreenDisabler = nullptr;
-  _legacyAnimatedFullscreenDisabler = nullptr;
 }
 
 - (void)presentInfobarBannerAnimated:(BOOL)animated
@@ -97,16 +91,9 @@
   }
 
   // Make sure to display the Toolbar/s before presenting the Banner.
-  if (IsFullscreenRefactoringEnabled()) {
-    id<FullscreenCommands> handler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), FullscreenCommands);
-    _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(handler);
-  } else {
-    _legacyAnimatedFullscreenDisabler =
-        std::make_unique<AnimatedScopedFullscreenDisabler>(
-            FullscreenController::FromBrowser(self.browser));
-    _legacyAnimatedFullscreenDisabler->StartAnimation();
-  }
+  id<FullscreenCommands> handler = HandlerForProtocol(
+      self.browser->GetCommandDispatcher(), FullscreenCommands);
+  _fullscreenDisabler = std::make_unique<ScopedFullscreenDisabler>(handler);
 
   [self.bannerViewController
       setModalPresentationStyle:UIModalPresentationCustom];
@@ -195,7 +182,6 @@
                                              presenting:NO];
   self.bannerTransitionDriver = nil;
   _fullscreenDisabler = nullptr;
-  _legacyAnimatedFullscreenDisabler = nullptr;
   [self infobarWasDismissed];
 }
 

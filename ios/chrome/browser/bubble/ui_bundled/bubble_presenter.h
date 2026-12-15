@@ -14,7 +14,6 @@
 @class BubbleViewControllerPresenter;
 @class FeedMetricsRecorder;
 @protocol FullscreenCommands;
-class FullscreenController;
 @protocol GeminiCommands;
 class HostContentSettingsMap;
 @class LayoutGuideCenter;
@@ -45,8 +44,6 @@ class DeviceSwitcherResultDispatcher;
                 engagementTracker:
                     (raw_ptr<feature_engagement::Tracker>)engagementTracker
                      webStateList:(raw_ptr<WebStateList>)webStateList
-             fullscreenController:
-                 (raw_ptr<FullscreenController>)fullscreenController
                       layoutState:(SceneLayoutState*)layoutState
     overlayPresenterForWebContent:
         (raw_ptr<OverlayPresenter>)webContentOverlayPresenter

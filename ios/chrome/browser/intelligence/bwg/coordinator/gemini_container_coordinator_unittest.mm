@@ -427,13 +427,8 @@ TEST_F(GeminiContainerCoordinatorTest, TestStartUpdatesWhenAlreadyInvoked) {
       stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
 }
 
-// Tests that `start` wires `FullscreenCommands` when `kFullscreenRefactoring`
-// is enabled.
-TEST_F(GeminiContainerCoordinatorTest,
-       TestStartWiresFullscreenHandlerWhenRefactoringEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kFullscreenRefactoring);
-
+// Tests that `start` wires `FullscreenCommands`.
+TEST_F(GeminiContainerCoordinatorTest, TestStartWiresFullscreenHandler) {
   id mock_container_handler =
       OCMProtocolMock(@protocol(AssistantContainerCommands));
   CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();

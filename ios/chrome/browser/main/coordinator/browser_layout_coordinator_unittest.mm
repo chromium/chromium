@@ -121,21 +121,7 @@ UIView* StatusBandRegionTracker(UIView* view) {
 
 class BrowserLayoutCoordinatorTest : public PlatformTest {
  protected:
-  // The fullscreen engine that a fixture runs with.
-  enum class FullscreenEngine { kRefactored, kLegacy };
-
-  explicit BrowserLayoutCoordinatorTest(
-      FullscreenEngine engine = FullscreenEngine::kRefactored) {
-    switch (engine) {
-      case FullscreenEngine::kRefactored:
-        feature_list_.InitAndEnableFeature(kFullscreenRefactoring);
-        break;
-      case FullscreenEngine::kLegacy:
-        // Chrome Next IA implies the refactored engine.
-        feature_list_.InitWithFeatures({},
-                                       {kFullscreenRefactoring, kChromeNextIa});
-        break;
-    }
+  BrowserLayoutCoordinatorTest() {
     profile_ = TestProfileIOS::Builder().Build();
     scene_state_ = [[SceneState alloc] init];
     LayoutGuideSceneAgent* layout_guide_scene_agent =
@@ -896,27 +882,6 @@ TEST_F(BrowserLayoutCoordinatorTest,
                                                0, 0, 0)];
   [view_controller updateForFullscreenProgress:0];
   EXPECT_EQ(tab_strip.view.alpha, 0);
-
-  [coordinator stop];
-}
-
-// Test fixture with the legacy fullscreen engine.
-class BrowserLayoutCoordinatorLegacyFullscreenTest
-    : public BrowserLayoutCoordinatorTest {
- protected:
-  BrowserLayoutCoordinatorLegacyFullscreenTest()
-      : BrowserLayoutCoordinatorTest(FullscreenEngine::kLegacy) {}
-};
-
-// Tests that the legacy fullscreen engine, which doesn't collapse the status
-// band, keeps the status bar.
-TEST_F(BrowserLayoutCoordinatorLegacyFullscreenTest, StatusBarStaysShown) {
-  BrowserLayoutCoordinator* coordinator =
-      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
-  StartWithStatusBand(coordinator);
-  ASSERT_TRUE(IsStatusBandActive());
-
-  EXPECT_FALSE(ScrollPastStatusBarHideOffset(coordinator.viewController));
 
   [coordinator stop];
 }

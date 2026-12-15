@@ -16,7 +16,6 @@
 #import "ios/chrome/browser/find_in_page/model/find_tab_helper.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_capabilities_manager_factory.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
@@ -120,7 +119,6 @@ class ToolbarMediatorTest : public PlatformTest,
 
     browser_ = std::make_unique<TestBrowser>(profile_.get());
     WebNavigationBrowserAgent::CreateForBrowser(browser_.get());
-    TestFullscreenController::CreateForBrowser(browser_.get());
 
     scene_handler_ = OCMProtocolMock(@protocol(SceneCommands));
     [browser_->GetCommandDispatcher()
@@ -177,8 +175,6 @@ class ToolbarMediatorTest : public PlatformTest,
 
     mediator_ = [[ToolbarMediator alloc]
                 initWithWebStateList:browser_->GetWebStateList()
-                fullscreenController:TestFullscreenController::FromBrowser(
-                                         browser_.get())
               fullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(
                                          browser_.get())
                          topPosition:GetParam()
@@ -388,8 +384,6 @@ TEST_P(ToolbarMediatorTest, TestDisplayPromo) {
 
   ToolbarMediator* local_mediator = [[ToolbarMediator alloc]
               initWithWebStateList:browser_->GetWebStateList()
-              fullscreenController:TestFullscreenController::FromBrowser(
-                                       browser_.get())
             fullscreenBrowserAgent:nil
                        topPosition:GetParam()
       defaultBrowserBannerAppAgent:fake_app_agent];
@@ -416,8 +410,6 @@ TEST_P(ToolbarMediatorTest, TestHidePromo) {
 
   ToolbarMediator* local_mediator = [[ToolbarMediator alloc]
               initWithWebStateList:browser_->GetWebStateList()
-              fullscreenController:TestFullscreenController::FromBrowser(
-                                       browser_.get())
             fullscreenBrowserAgent:nil
                        topPosition:GetParam()
       defaultBrowserBannerAppAgent:fake_app_agent];
@@ -481,16 +473,13 @@ TEST_P(ToolbarMediatorTest, TestTabGroupIndicatorVisibilityUpdated) {
 }
 
 // Tests that keyboard notifications force fullscreen mode for the bottom
-// toolbar when `kFullscreenRefactoring` is enabled.
-TEST_P(ToolbarMediatorTest, TestKeyboardForcesFullscreenWhenRefactored) {
+// toolbar.
+TEST_P(ToolbarMediatorTest, TestKeyboardForcesFullscreen) {
   if (GetParam() || !IsBottomOmniboxAvailable()) {
     // Only the bottom toolbar pins above the keyboard, and bottom omnibox is
     // not available on iPad.
     return;
   }
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kFullscreenRefactoring);
-
   BrowserLayoutState* layout_state = browser_->GetBrowserLayoutState();
   [layout_state setToolbarPosition:ToolbarPosition::kBottom
                            passKey:layout_state::LayoutStateTestPassKeyFactory::
@@ -560,9 +549,6 @@ TEST_P(ToolbarMediatorTest, TestKeyboardForcesFullscreenWhenRefactored) {
 // Page when the Find navigator is active, and always exits forced fullscreen
 // (in case other features keep it forced).
 TEST_P(ToolbarMediatorTest, TestExitFullscreenClosesFindInPage) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kFullscreenRefactoring);
-
   auto web_state = std::make_unique<web::FakeWebState>();
   FindTabHelper::CreateForWebState(web_state.get());
   FindTabHelper* find_tab_helper = FindTabHelper::FromWebState(web_state.get());

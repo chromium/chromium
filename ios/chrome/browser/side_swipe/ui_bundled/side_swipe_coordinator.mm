@@ -4,11 +4,9 @@
 
 #import "ios/chrome/browser/side_swipe/ui_bundled/side_swipe_coordinator.h"
 
-#import "base/memory/raw_ptr.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/lens_overlay/model/lens_overlay_tab_helper.h"
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
@@ -19,7 +17,6 @@
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_side_swipe_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/side_swipe/ui_bundled/card_swipe_view_delegate.h"
@@ -36,14 +33,12 @@
 @implementation SideSwipeCoordinator {
   SideSwipeMediator* _sideSwipeMediator;
   SideSwipeUIController* _sideSwipeUIController;
-  raw_ptr<FullscreenController> _fullscreenController;
 }
 
 - (void)start {
   Browser* browser = self.browser;
   WebStateList* webStateList = browser->GetWebStateList();
 
-  _fullscreenController = FullscreenController::FromBrowser(browser);
   feature_engagement::Tracker* engagementTracker =
       feature_engagement::TrackerFactory::GetForProfile(self.profile);
   _sideSwipeMediator =
@@ -52,16 +47,17 @@
   _sideSwipeMediator.helpHandler =
       HandlerForProtocol(browser->GetCommandDispatcher(), HelpCommands);
 
+  FullscreenBrowserAgent* fullscreenBrowserAgent =
+      FullscreenBrowserAgent::FromBrowser(browser);
+  SnapshotBrowserAgent* snapshotBrowserAgent =
+      SnapshotBrowserAgent::FromBrowser(browser);
   _sideSwipeUIController = [[SideSwipeUIController alloc]
-      initWithFullscreenController:_fullscreenController
-            fullscreenBrowserAgent:FullscreenBrowserAgent::FromBrowser(browser)
-                      webStateList:webStateList
-              snapshotBrowserAgent:SnapshotBrowserAgent::FromBrowser(browser)];
+      initWithFullscreenBrowserAgent:fullscreenBrowserAgent
+                        webStateList:webStateList
+                snapshotBrowserAgent:snapshotBrowserAgent];
 
-  if (IsFullscreenRefactoringEnabled()) {
-    _sideSwipeUIController.fullscreenHandler =
-        HandlerForProtocol(browser->GetCommandDispatcher(), FullscreenCommands);
-  }
+  _sideSwipeUIController.fullscreenHandler =
+      HandlerForProtocol(browser->GetCommandDispatcher(), FullscreenCommands);
   _sideSwipeUIController.layoutGuideCenter =
       LayoutGuideCenterForBrowser(self.browser);
   _sideSwipeUIController.toolbarInteractionHandler =
@@ -83,7 +79,6 @@
 - (void)stop {
   [self.browser->GetCommandDispatcher() stopDispatchingToTarget:self];
 
-  _fullscreenController = nullptr;
   [_sideSwipeMediator disconnect];
   [_sideSwipeUIController disconnect];
   _sideSwipeMediator = nil;

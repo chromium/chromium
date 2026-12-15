@@ -35,8 +35,6 @@
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_element.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
@@ -164,10 +162,6 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
   std::unique_ptr<WebStateListObserverBridge> _observerBridge;
   raw_ptr<WebStateList> _regularWebStateList;
   raw_ptr<WebStateList> _incognitoWebStateList;
-  raw_ptr<FullscreenController> _regularFullscreenController;
-  std::unique_ptr<FullscreenUIUpdater> _regularFullscreenUIUpdater;
-  raw_ptr<FullscreenController> _incognitoFullscreenController;
-  std::unique_ptr<FullscreenUIUpdater> _incognitoFullscreenUIUpdater;
   raw_ptr<FullscreenBrowserAgent> _regularFullscreenBrowserAgent;
   std::unique_ptr<FullscreenBrowserAgentObserverBridge>
       _regularFullscreenObserver;
@@ -215,10 +209,6 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
 - (instancetype)
            initWithRegularWebStateList:(WebStateList*)regularWebStateList
                  incognitoWebStateList:(WebStateList*)incognitoWebStateList
-           regularFullscreenController:
-               (FullscreenController*)regularFullscreenController
-         incognitoFullscreenController:
-             (FullscreenController*)incognitoFullscreenController
          regularFullscreenBrowserAgent:
              (FullscreenBrowserAgent*)regularFullscreenBrowserAgent
        incognitoFullscreenBrowserAgent:
@@ -255,9 +245,6 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
     _regularWebStateList = regularWebStateList;
     _incognitoWebStateList = incognitoWebStateList;
     _observerBridge = std::make_unique<WebStateListObserverBridge>(self);
-
-    _regularFullscreenController = regularFullscreenController;
-    _incognitoFullscreenController = incognitoFullscreenController;
 
     _regularFullscreenBrowserAgent = regularFullscreenBrowserAgent;
     _incognitoFullscreenBrowserAgent = incognitoFullscreenBrowserAgent;
@@ -364,35 +351,23 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
 }
 
 - (void)setConsumer:
-    (id<AppBarConsumer, FullscreenUIElement, FullscreenBrowserAgentObserving>)
-        consumer {
+    (id<AppBarConsumer, FullscreenBrowserAgentObserving>)consumer {
   if (consumer == _consumer) {
     return;
   }
-  _regularFullscreenUIUpdater.reset();
-  _incognitoFullscreenUIUpdater.reset();
   _regularFullscreenObserver.reset();
   _incognitoFullscreenObserver.reset();
   _consumer = consumer;
   if (!_consumer) {
     return;
   }
-  if (IsFullscreenRefactoringEnabled()) {
-    _regularFullscreenObserver =
+  _regularFullscreenObserver =
+      std::make_unique<FullscreenBrowserAgentObserverBridge>(
+          _consumer, _regularFullscreenBrowserAgent);
+  if (_incognitoFullscreenBrowserAgent) {
+    _incognitoFullscreenObserver =
         std::make_unique<FullscreenBrowserAgentObserverBridge>(
-            _consumer, _regularFullscreenBrowserAgent);
-    if (_incognitoFullscreenBrowserAgent) {
-      _incognitoFullscreenObserver =
-          std::make_unique<FullscreenBrowserAgentObserverBridge>(
-              _consumer, _incognitoFullscreenBrowserAgent);
-    }
-  } else {
-    _regularFullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-        _regularFullscreenController, _consumer);
-    if (_incognitoFullscreenController) {
-      _incognitoFullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-          _incognitoFullscreenController, _consumer);
-    }
+            _consumer, _incognitoFullscreenBrowserAgent);
   }
   [self updateConsumer];
 }
@@ -405,16 +380,6 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
     self.currentWebStateList = _incognitoWebStateList;
   } else if (_incognitoState.incognitoContentVisible) {
     self.currentWebStateList = _incognitoWebStateList;
-  }
-}
-
-- (void)setIncognitoFullscreenController:
-    (FullscreenController*)fullscreenController {
-  _incognitoFullscreenUIUpdater.reset();
-  _incognitoFullscreenController = fullscreenController;
-  if (_incognitoFullscreenController && _consumer) {
-    _incognitoFullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-        _incognitoFullscreenController, _consumer);
   }
 }
 
@@ -483,12 +448,8 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
     self.currentWebStateList->RemoveObserver(_observerBridge.get());
     self.currentWebStateList = nullptr;
   }
-  _regularFullscreenUIUpdater.reset();
-  _incognitoFullscreenUIUpdater.reset();
   _regularFullscreenObserver.reset();
   _incognitoFullscreenObserver.reset();
-  _regularFullscreenController = nullptr;
-  _incognitoFullscreenController = nullptr;
   _regularFullscreenBrowserAgent = nullptr;
   _incognitoFullscreenBrowserAgent = nullptr;
   _regularFullscreenHandler = nil;
@@ -646,24 +607,12 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
   [self updateForTabGridPage:_tabGridState.currentPage];
   self.currentTabGroup = _tabGridState.visibleTabGroup;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    id<FullscreenCommands> fullscreenHandler =
-        _incognitoState.incognitoContentVisible
-            ? self.incognitoFullscreenHandler
-            : self.regularFullscreenHandler;
-    [fullscreenHandler
-        exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
-                         animated:YES];
-  } else {
-    FullscreenController* fullscreenController =
-        _incognitoState.incognitoContentVisible ? _incognitoFullscreenController
-                                                : _regularFullscreenController;
-
-    if (fullscreenController && fullscreenController->GetProgress() < 1.0) {
-      fullscreenController->ExitFullscreen(
-          FullscreenModeTransitionTrigger::kForcedByCode);
-    }
-  }
+  id<FullscreenCommands> fullscreenHandler =
+      _incognitoState.incognitoContentVisible ? self.incognitoFullscreenHandler
+                                              : self.regularFullscreenHandler;
+  [fullscreenHandler
+      exitFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+                       animated:YES];
   [self updateConsumer];
 }
 
@@ -902,20 +851,11 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
 - (void)geminiFloatyInvokedChanged:(BOOL)isInvoked {
   [self updateAssistantButton];
 
-  if (IsFullscreenRefactoringEnabled()) {
-    if (_regularFullscreenBrowserAgent) {
-      _regularFullscreenBrowserAgent->InvalidateInsetRange();
-    }
-    if (_incognitoFullscreenBrowserAgent) {
-      _incognitoFullscreenBrowserAgent->InvalidateInsetRange();
-    }
-  } else {
-    if (_regularFullscreenController) {
-      _regularFullscreenController->ExitFullscreen();
-    }
-    if (_incognitoFullscreenController) {
-      _incognitoFullscreenController->ExitFullscreen();
-    }
+  if (_regularFullscreenBrowserAgent) {
+    _regularFullscreenBrowserAgent->InvalidateInsetRange();
+  }
+  if (_incognitoFullscreenBrowserAgent) {
+    _incognitoFullscreenBrowserAgent->InvalidateInsetRange();
   }
 }
 

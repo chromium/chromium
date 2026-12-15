@@ -17,7 +17,6 @@
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/tab_switcher/tab_strip/coordinator/tab_strip_coordinator.h"
 
@@ -73,13 +72,10 @@ inline LayoutStateBrowserPassKey PassKey() {
   SceneState* sceneState = browser->GetSceneState();
   viewController.layoutState = sceneState.layoutState;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    FullscreenBrowserAgent* agent =
-        FullscreenBrowserAgent::FromBrowser(browser);
-    _fullscreenBrowserAgentObserverBridge =
-        std::make_unique<FullscreenBrowserAgentObserverBridge>(viewController,
-                                                               agent);
-  }
+  FullscreenBrowserAgent* agent = FullscreenBrowserAgent::FromBrowser(browser);
+  _fullscreenBrowserAgentObserverBridge =
+      std::make_unique<FullscreenBrowserAgentObserverBridge>(viewController,
+                                                             agent);
 
   FullscreenController* fullscreenController =
       FullscreenController::FromBrowser(browser);
@@ -175,9 +171,6 @@ inline LayoutStateBrowserPassKey PassKey() {
   [self.browser->GetBrowserLayoutState()
       setStatusBandActive:viewController.statusBandActive
                   passKey:PassKey()];
-  if (!IsFullscreenRefactoringEnabled()) {
-    return;
-  }
   FullscreenBrowserAgent* agent =
       FullscreenBrowserAgent::FromBrowser(self.browser);
   if (agent) {

@@ -9,8 +9,6 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/adaptive_toolbar_view_controller.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/secondary_toolbar_consumer.h"
 
-class FullscreenController;
-
 @protocol FullscreenCommands;
 @protocol SecondaryToolbarKeyboardStateProvider;
 @protocol ToolbarHeightDelegate;
@@ -26,9 +24,6 @@ class FullscreenController;
 
 /// Delegate that handles the toolbars height.
 @property(nonatomic, weak) id<ToolbarHeightDelegate> toolbarHeightDelegate;
-
-/// Fullscreen controller used for collapsing the view above the keyboard.
-@property(nonatomic, assign) FullscreenController* fullscreenController;
 
 /// Commands handler for fullscreen.
 @property(nonatomic, weak) id<FullscreenCommands> fullscreenCommands;

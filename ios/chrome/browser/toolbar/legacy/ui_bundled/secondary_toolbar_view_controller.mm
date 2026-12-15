@@ -5,13 +5,9 @@
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/secondary_toolbar_view_controller.h"
 
 #import "base/check.h"
-#import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
-#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/scoped_fullscreen_disabler.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -37,9 +33,7 @@
 
 @end
 
-@implementation SecondaryToolbarViewController {
-  raw_ptr<FullscreenController> _fullscreenController;
-}
+@implementation SecondaryToolbarViewController
 
 @dynamic view;
 
@@ -66,7 +60,6 @@
 
 - (void)disconnect {
   [super disconnect];
-  _fullscreenController = nullptr;
   [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
@@ -90,19 +83,8 @@
 
   _locationIndicatorActive = locationIndicatorActive;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    [self.fullscreenCommands forceFullscreen:locationIndicatorActive
-                                     feature:ForceFullscreenFeature::kKeyboard];
-  } else if (_fullscreenController) {
-    if (locationIndicatorActive) {
-      _fullscreenController->EnterForceFullscreenMode(
-          /*insets_update_enabled=*/false,
-          FullscreenModeTransitionTrigger::kForcedByKeyboard);
-    } else {
-      _fullscreenController->ExitForceFullscreenMode(
-          FullscreenModeTransitionTrigger::kForcedByKeyboard);
-    }
-  }
+  [self.fullscreenCommands forceFullscreen:locationIndicatorActive
+                                   feature:ForceFullscreenFeature::kKeyboard];
 
   if (locationIndicatorActive) {
     self.view.locationBarTopConstraint.constant = 0;
@@ -367,14 +349,6 @@
 }
 
 #pragma mark - Properties
-
-- (FullscreenController*)fullscreenController {
-  return _fullscreenController.get();
-}
-
-- (void)setFullscreenController:(FullscreenController*)fullscreenController {
-  _fullscreenController = fullscreenController;
-}
 
 - (void)setLocationBarViewController:
     (UIViewController*)locationBarViewController {

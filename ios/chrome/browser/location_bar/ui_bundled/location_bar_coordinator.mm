@@ -48,9 +48,6 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
-#import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
-#import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_ui_updater.h"
 #import "ios/chrome/browser/infobars/model/infobar_metrics_recorder.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
@@ -139,13 +136,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
     LocationBarSteadyViewConsumer,
     LocationBarViewControllerDelegate,
     URLDragDataSource> {
-  // Observer that updates `viewController` for fullscreen events.
-  std::unique_ptr<FullscreenUIUpdater> _omniboxFullscreenUIUpdater;
-  // Observer that updates BadgeViewController for fullscreen events.
-  std::unique_ptr<FullscreenUIUpdater> _badgeFullscreenUIUpdater;
-  // Observer that updates IncognitoBadgeViewController for fullscreen events.
-  std::unique_ptr<FullscreenUIUpdater> _incognitoBadgeFullscreenUIUpdater;
-
   // Observer that updates the view controllers for fullscreen events using the
   // FullscreenBrowserAgent.
   std::unique_ptr<FullscreenBrowserAgentObserverBridge>
@@ -340,21 +330,16 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   self.steadyViewMediator.consumer = self;
   self.steadyViewMediator.tracker = _tracker;
 
-  if (IsFullscreenRefactoringEnabled()) {
-    self.mediator.browserLayoutState = self.browser->GetBrowserLayoutState();
-    _fullscreenBrowserAgentObserver =
-        std::make_unique<FullscreenBrowserAgentObserverBridge>(
-            self.mediator, FullscreenBrowserAgent::FromBrowser(self.browser));
-    [self.mediator addFullscreenUIElement:self.viewController];
-    if (self.badgeViewController) {
-      [self.mediator addFullscreenUIElement:self.badgeViewController];
-    }
-    if (self.incognitoBadgeViewController) {
-      [self.mediator addFullscreenUIElement:self.incognitoBadgeViewController];
-    }
-  } else {
-    _omniboxFullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-        FullscreenController::FromBrowser(self.browser), self.viewController);
+  self.mediator.browserLayoutState = self.browser->GetBrowserLayoutState();
+  _fullscreenBrowserAgentObserver =
+      std::make_unique<FullscreenBrowserAgentObserverBridge>(
+          self.mediator, FullscreenBrowserAgent::FromBrowser(self.browser));
+  [self.mediator addFullscreenUIElement:self.viewController];
+  if (self.badgeViewController) {
+    [self.mediator addFullscreenUIElement:self.badgeViewController];
+  }
+  if (self.incognitoBadgeViewController) {
+    [self.mediator addFullscreenUIElement:self.incognitoBadgeViewController];
   }
 
   [self createMenuCoordinator];
@@ -437,9 +422,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
   _prefService = nullptr;
   _tracker = nullptr;
 
-  _badgeFullscreenUIUpdater = nullptr;
-  _incognitoBadgeFullscreenUIUpdater = nullptr;
-  _omniboxFullscreenUIUpdater = nullptr;
   _fullscreenBrowserAgentObserver = nullptr;
   self.started = NO;
 }
@@ -688,18 +670,9 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
 }
 
 - (void)locationBarHideToolbarTapped {
-  if (IsFullscreenRefactoringEnabled()) {
-    [HandlerForProtocol(self.browser->GetCommandDispatcher(),
-                        FullscreenCommands)
-        forceFullscreen:YES
-                feature:ForceFullscreenFeature::kHideToolbars];
-    return;
-  }
-  FullscreenController* fullscreenController =
-      FullscreenController::FromBrowser(self.browser);
-  fullscreenController->EnterForceFullscreenMode(
-      /* insets_update_enabled */ true,
-      FullscreenModeTransitionTrigger::kForcedByHideToolbars);
+  [HandlerForProtocol(self.browser->GetCommandDispatcher(), FullscreenCommands)
+      forceFullscreen:YES
+              feature:ForceFullscreenFeature::kHideToolbars];
 }
 
 #pragma mark - LocationBarBadgeCommands
@@ -962,13 +935,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
       self.browser->GetCommandDispatcher(), PageInfoCommands);
   buttonFactory.delegate = self.badgeMediator;
 
-  if (!IsFullscreenRefactoringEnabled()) {
-    FullscreenController* fullscreenController =
-        FullscreenController::FromBrowser(self.browser);
-    _badgeFullscreenUIUpdater = std::make_unique<FullscreenUIUpdater>(
-        fullscreenController, self.badgeViewController);
-  }
-
   // Create incognito badge view controller and mediator for an incognito
   // profile.
   if (isIncognito && !IsChromeNextIaEnabled()) {
@@ -991,13 +957,6 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
     self.incognitoBadgeMediator =
         [[IncognitoBadgeMediator alloc] initWithWebStateList:self.webStateList];
     self.incognitoBadgeMediator.consumer = self.incognitoBadgeViewController;
-
-    if (!IsFullscreenRefactoringEnabled()) {
-      _incognitoBadgeFullscreenUIUpdater =
-          std::make_unique<FullscreenUIUpdater>(
-              FullscreenController::FromBrowser(self.browser),
-              self.incognitoBadgeViewController);
-    }
   }
 }
 
