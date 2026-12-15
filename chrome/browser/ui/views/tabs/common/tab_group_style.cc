@@ -13,10 +13,14 @@
 #include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
+#include "ui/base/models/image_model.h"
+#include "ui/color/color_provider.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_operations.h"
 #include "ui/views/controls/focus_ring.h"
 
 namespace {
@@ -132,6 +136,27 @@ gfx::RoundedCornersF TabGroupStyle::GetHeaderCornerRadii(
       GetHeaderCornerRadius(orientation, /*in_focused_state=*/true));
   return MakeAdjacentCornerRadii(orientation, inner_radius, outer_radius,
                                  /*is_leading=*/false);
+}
+
+// static
+ui::ImageModel TabGroupStyle::ResolveAgentHeaderIcon(
+    const ui::ImageModel& agent_icon,
+    SkColor foreground_color,
+    int icon_size,
+    const ui::ColorProvider* color_provider) {
+  if (agent_icon.IsVectorIcon()) {
+    const ui::VectorIconModel vector_icon = agent_icon.GetVectorIcon();
+    return ui::ImageModel::FromVectorIcon(*vector_icon.vector_icon(),
+                                          foreground_color, icon_size,
+                                          vector_icon.badge_icon());
+  }
+  const U8CPU alpha = SkColorGetA(foreground_color);
+  if (alpha < SK_AlphaOPAQUE && color_provider && !agent_icon.IsEmpty()) {
+    return ui::ImageModel::FromImageSkia(
+        gfx::ImageSkiaOperations::CreateTransparentImage(
+            agent_icon.Rasterize(color_provider), alpha / 255.0));
+  }
+  return agent_icon;
 }
 
 // static

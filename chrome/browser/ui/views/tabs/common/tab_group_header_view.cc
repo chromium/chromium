@@ -210,6 +210,8 @@ TabGroupHeaderView::TabGroupHeaderView(
   attention_indicator_->SetProperty(views::kElementIdentifierKey,
                                     kTabGroupHeaderAttentionIndicatorElementId);
   sync_icon_->SetCanProcessEventsWithinSubtree(false);
+  sync_icon_->SetVisible(false);
+  sync_icon_->SetImageSize(gfx::Size(kIconSize, kIconSize));
   group_header_label_->SetCanProcessEventsWithinSubtree(false);
   attention_indicator_->SetCanProcessEventsWithinSubtree(false);
   if (collapse_icon_) {
@@ -295,8 +297,8 @@ gfx::Size TabGroupHeaderView::CalculatePreferredSize(
     return size;
   }
 
-  // The horizontal layout's preferred size is dynamic based on the label and if
-  // the sync icons are showing.
+  // The horizontal layout's preferred size is dynamic based on the label and
+  // leading icon (agent icon or sync/share icon).
   int sync_icon_width_with_margin = 0;
   if (sync_icon_ && sync_icon_->GetVisible()) {
     const auto* margins = sync_icon_->GetProperty(views::kMarginsKey);
@@ -304,10 +306,7 @@ gfx::Size TabGroupHeaderView::CalculatePreferredSize(
                                   (margins ? margins->width() : 0);
   }
 
-  int non_label_width = 0;
-  if (sync_icon_ && sync_icon_->GetVisible()) {
-    non_label_width += sync_icon_width_with_margin;
-  }
+  int non_label_width = sync_icon_width_with_margin;
   if (attention_indicator_ && attention_indicator_->GetVisible()) {
     const auto* margins = attention_indicator_->GetProperty(views::kMarginsKey);
     non_label_width += attention_indicator_->GetPreferredSize().width() +
@@ -318,10 +317,11 @@ gfx::Size TabGroupHeaderView::CalculatePreferredSize(
   int label_width =
       group_header_label_ ? group_header_label_->GetPreferredSize().width() : 0;
   const TabStyle* tab_style = TabStyle::Get();
-  const int text_max_width = (tab_style->GetStandardWidth(/*is_split*/ false) -
-                              tab_style->GetTabOverlap()) /
-                                 2 -
-                             sync_icon_width_with_margin;
+  const int text_max_width =
+      std::max(0, (tab_style->GetStandardWidth(/*is_split*/ false) -
+                   tab_style->GetTabOverlap()) /
+                          2 -
+                      sync_icon_width_with_margin);
   label_width = std::min(label_width, text_max_width);
 
   const int header_height =
@@ -614,10 +614,15 @@ bool TabGroupHeaderView::IsGroupFocused() const {
   return delegate_->IsGroupFocused();
 }
 
+bool TabGroupHeaderView::HasAgentIcon() const {
+  return !IsEphemeralGroup() && !agent_icon_.IsEmpty();
+}
+
 void TabGroupHeaderView::OnDataChanged(
     const tabs::TabGroupData& tab_group_data) {
   tab_group_visual_data_ = tab_group_data.visual_data;
   is_shared_ = tab_group_data.is_sharing_group;
+  agent_icon_ = tab_group_data.agent_icon;
 
   if (IsEphemeralGroup()) {
     OnTabCountChanged();
@@ -625,6 +630,7 @@ void TabGroupHeaderView::OnDataChanged(
     group_header_label_->SetText(tab_group_visual_data_.title());
   }
 
+  UpdateLeadingIconLayout();
   SetInteriorMargin(GetHeaderInsets());
   UpdateColors();
   if (GetColorProvider()) {
@@ -671,6 +677,23 @@ void TabGroupHeaderView::UpdateIsCollapsed() {
     GetViewAccessibility().SetIsCollapsed();
   } else {
     GetViewAccessibility().SetIsExpanded();
+  }
+}
+
+void TabGroupHeaderView::UpdateLeadingIconLayout() {
+  const bool show_agent_icon = HasAgentIcon();
+  const bool show_leading_icon = show_agent_icon || is_shared_;
+  sync_icon_->SetVisible(show_leading_icon);
+  if (!show_leading_icon) {
+    return;
+  }
+  const int trailing_margin =
+      !tab_group_visual_data_.title().empty() ? kSyncIconLabelPadding : 0;
+  sync_icon_->SetProperty(views::kMarginsKey,
+                          gfx::Insets::TLBR(0, 0, 0, trailing_margin));
+  if (!GetColorProvider() && show_agent_icon &&
+      sync_icon_->GetImageModel() != agent_icon_) {
+    sync_icon_->SetImage(agent_icon_);
   }
 }
 
@@ -775,14 +798,24 @@ void TabGroupHeaderView::UpdateColors() {
   // Update label.
   group_header_label_->SetEnabledColor(content_color);
 
-  // Update save tab group related items, the sync icon and attention
-  // indicator.
-  sync_icon_->SetVisible(is_shared_);
-  if (is_shared_) {
-    sync_icon_->SetImage(ui::ImageModel::FromVectorIcon(
+  // Update leading icon (agent icon replaces the share icon when present) and
+  // attention indicator.
+  const bool show_agent_icon = HasAgentIcon();
+  sync_icon_->SetVisible(show_agent_icon || is_shared_);
+  if (show_agent_icon) {
+    const ui::ImageModel resolved_icon = TabGroupStyle::ResolveAgentHeaderIcon(
+        agent_icon_, content_color, kIconSize, GetColorProvider());
+    if (sync_icon_->GetImageModel() != resolved_icon) {
+      sync_icon_->SetImage(resolved_icon);
+    }
+  } else if (is_shared_) {
+    const ui::ImageModel share_icon = ui::ImageModel::FromVectorIcon(
         features::IsRoundedIconsEnabled() ? kGroupCustomIcon
                                           : kPeopleGroupOldIcon,
-        content_color, kIconSize));
+        content_color, kIconSize);
+    if (sync_icon_->GetImageModel() != share_icon) {
+      sync_icon_->SetImage(share_icon);
+    }
   }
   if (tab_group_visual_data_.is_collapsed() && needs_attention_) {
     attention_indicator_->SetVisible(true);
@@ -900,7 +933,8 @@ void TabGroupHeaderView::ShowEditorBubble() {
 
 gfx::Insets TabGroupHeaderView::ApplyTitleVisualCenteringOffset(
     gfx::Insets insets) const {
-  if (orientation_ == TabStripOrientation::kHorizontal && !is_shared_ &&
+  if (orientation_ == TabStripOrientation::kHorizontal &&
+      (!sync_icon_ || !sync_icon_->GetVisible()) &&
       (!attention_indicator_ || !attention_indicator_->GetVisible())) {
     const int offset =
         GetTitleVisualCenteringOffset(tab_group_visual_data_.title());

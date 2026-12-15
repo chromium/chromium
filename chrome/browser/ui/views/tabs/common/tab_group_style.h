@@ -9,11 +9,17 @@
 
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "ui/base/models/image_model.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 
 class TabStyleViewDelegate;
+
+namespace ui {
+class ColorProvider;
+}  // namespace ui
 
 // Default styling of tab groups.
 class TabGroupStyle {
@@ -37,6 +43,15 @@ class TabGroupStyle {
   static gfx::RoundedCornersF GetHeaderCornerRadii(
       TabStripOrientation orientation,
       float focus_progress = 0.0f);
+  // Resolves an agent header icon for display in a tab group header chip.
+  // Vector icons are recolored to `foreground_color` at `icon_size` (preserving
+  // any badge icon); raster icons have `foreground_color`'s alpha applied when
+  // translucent and `color_provider` is non-null.
+  static ui::ImageModel ResolveAgentHeaderIcon(
+      const ui::ImageModel& agent_icon,
+      SkColor foreground_color,
+      int icon_size,
+      const ui::ColorProvider* color_provider = nullptr);
 
   // Unfocus button styling.
   // Returns the height of the horizontal Unfocus button.

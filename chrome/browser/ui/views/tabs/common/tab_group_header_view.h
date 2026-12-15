@@ -21,6 +21,7 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/base/models/image_model.h"
 #include "ui/views/context_menu_controller.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/flex_layout_view.h"
@@ -135,6 +136,7 @@ class TabGroupHeaderView : public views::FlexLayoutView,
 
   tab_groups::TabGroupId group() const;
   bool IsGroupFocused() const;
+  bool HasAgentIcon() const;
 
   bool is_collapsed_for_testing() const {
     return tab_group_visual_data_.is_collapsed();
@@ -159,6 +161,7 @@ class TabGroupHeaderView : public views::FlexLayoutView,
   void ShowEditorBubble();
   void UpdateAccessibleName();
   void UpdateIsCollapsed();
+  void UpdateLeadingIconLayout();
   void UpdateAttentionState(bool needs_attention);
 
   gfx::Insets ApplyTitleVisualCenteringOffset(gfx::Insets insets) const;
@@ -178,10 +181,11 @@ class TabGroupHeaderView : public views::FlexLayoutView,
   tab_groups::TabGroupVisualData tab_group_visual_data_;
   bool needs_attention_ = false;
   bool is_shared_ = false;
+  ui::ImageModel agent_icon_;
   TabGroupFocusAnimationState focus_animation_state_;
 
-  // The sync icon that is displayed in the tab group header of saved groups in
-  // the tabstrip.
+  // The leading icon displayed in the tab group header (agent icon for
+  // agent-owned groups, otherwise the share/sync icon for shared groups).
   const raw_ptr<views::ImageView> sync_icon_ = nullptr;
   const raw_ptr<views::Label> group_header_label_ = nullptr;
   // The circle indicator rendered after the title when a tab group needs

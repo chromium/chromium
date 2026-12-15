@@ -18,6 +18,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/app/vector_icons/vector_icons.h"
@@ -211,6 +212,7 @@ TabGroupHeader::TabGroupHeader(TabSlotController& tab_slot_controller,
   if (tab_group) {
     tab_group_data_observer_ =
         std::make_unique<tabs::TabGroupDataObserver>(tab_group);
+    agent_icon_ = tab_group_data_observer_->tab_group_data().agent_icon;
     SetHoverCardDataFrom(tab_group_data_observer_->tab_group_data());
     tab_group_data_observer_subscription_ =
         tab_group_data_observer_->RegisterTabGroupDataChangedCallback(
@@ -715,6 +717,11 @@ std::u16string_view TabGroupHeader::GetTitleTextForTesting() const {
   return title_->GetText();
 }
 
+void TabGroupHeader::ApplyTabGroupDataForTesting(
+    const tabs::TabGroupData& tab_group_data) {
+  ApplyTabGroupData(tab_group_data);
+}
+
 int TabGroupHeader::GetDesiredWidth() const {
   const int overlap_margin = group_style_->GetTabGroupViewOverlap() * 2;
   return overlap_margin + GetUnfocusChipWidthWithGap() + title_chip_->width();
@@ -731,7 +738,15 @@ int TabGroupHeader::GetChipY() const {
   return TabGroupStyle::GetHeaderOffset(GetChipHeight()).y();
 }
 
+bool TabGroupHeader::HasAgentIcon() const {
+  return !is_ephemeral_ && !agent_icon_.IsEmpty();
+}
+
 bool TabGroupHeader::ShouldShowHeaderIcon() const {
+  if (HasAgentIcon()) {
+    return true;
+  }
+
   const bool supports_shared_groups = SupportsDataSharing();
   if (!supports_shared_groups) {
     return false;
@@ -787,16 +802,24 @@ void TabGroupHeader::UpdateTitleView() {
 
 void TabGroupHeader::UpdateSyncIconView() {
   sync_icon_->SetVisible(should_show_header_icon_);
-  if (should_show_header_icon_) {
-    bool use_share_icon = SupportsDataSharing();
-    sync_icon_->SetImage(ui::ImageModel::FromVectorIcon(
-        use_share_icon ? features::IsRoundedIconsEnabled() ? kGroupCustomIcon
-                                                           : kPeopleGroupOldIcon
-        : features::IsRoundedIconsEnabled() ? vector_icons::kSyncIcon
-                                            : kTabGroupsSyncOldIcon,
-        color_utils::GetColorWithMaxContrast(color_),
-        group_style_->GetSyncIconWidth()));
+  if (!should_show_header_icon_) {
+    return;
   }
+  const int icon_size = base::ClampRound(group_style_->GetSyncIconWidth());
+  sync_icon_->SetImageSize(gfx::Size(icon_size, icon_size));
+  if (HasAgentIcon()) {
+    sync_icon_->SetImage(TabGroupStyle::ResolveAgentHeaderIcon(
+        agent_icon_, color_utils::GetColorWithMaxContrast(color_), icon_size,
+        GetColorProvider()));
+    return;
+  }
+  bool use_share_icon = SupportsDataSharing();
+  sync_icon_->SetImage(ui::ImageModel::FromVectorIcon(
+      use_share_icon ? features::IsRoundedIconsEnabled() ? kGroupCustomIcon
+                                                         : kPeopleGroupOldIcon
+      : features::IsRoundedIconsEnabled() ? vector_icons::kSyncIcon
+                                          : kTabGroupsSyncOldIcon,
+      color_utils::GetColorWithMaxContrast(color_), icon_size));
 }
 
 void TabGroupHeader::UpdateAttentionIndicatorView() {
@@ -991,9 +1014,24 @@ void TabGroupHeader::UpdateAccessibleName() {
 }
 
 void TabGroupHeader::OnTabGroupDataChanged() {
-  const tabs::TabGroupData& tab_group_data =
-      tab_group_data_observer_->tab_group_data();
+  ApplyTabGroupData(tab_group_data_observer_->tab_group_data());
+}
+
+void TabGroupHeader::ApplyTabGroupData(
+    const tabs::TabGroupData& tab_group_data) {
   SetHoverCardDataFrom(tab_group_data);
+  if (!IsValid()) {
+    return;
+  }
+  if (agent_icon_ != tab_group_data.agent_icon) {
+    const int old_width = GetDesiredWidth();
+    agent_icon_ = tab_group_data.agent_icon;
+    VisualsChanged();
+    if (GetDesiredWidth() != old_width) {
+      tab_slot_controller_->OnGroupContentsChanged(group().value());
+    }
+    return;
+  }
   UpdateAttentionIndicatorView();
   UpdateAccessibleName();
 }

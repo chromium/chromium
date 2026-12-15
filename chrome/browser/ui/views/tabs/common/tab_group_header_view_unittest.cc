@@ -32,16 +32,24 @@
 #include "components/tabs/public/mock_tab_group.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/l10n/test/scoped_application_locale.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
+#include "ui/color/color_variant.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/text_elider.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/image_view.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/vector_icons.h"
+#include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -1771,4 +1779,102 @@ TEST_F(TabGroupHeaderViewTest, HeaderAccessibilityProperties) {
   EXPECT_TRUE(collapsed_node_data.HasState(ax::mojom::State::kEditable));
   EXPECT_TRUE(collapsed_node_data.HasState(ax::mojom::State::kCollapsed));
   EXPECT_FALSE(collapsed_node_data.HasState(ax::mojom::State::kExpanded));
+}
+
+TEST_F(TabGroupHeaderViewTest, AgentIconRenderedInHorizontalAndVerticalModes) {
+  for (TabStripOrientation orientation :
+       {TabStripOrientation::kHorizontal, TabStripOrientation::kVertical}) {
+    MockDelegate delegate;
+    tab_groups::TabGroupVisualData visual_data(
+        u"Agent", tab_groups::TabGroupColorId::kBlue, /*is_collapsed=*/false);
+    tabs::MockTabGroup mock_tab_group(
+        nullptr, tab_groups::TabGroupId::GenerateNew(), visual_data);
+    ON_CALL(delegate, GetTabGroup())
+        .WillByDefault(testing::ReturnRef(mock_tab_group));
+
+    std::unique_ptr<views::Widget> widget =
+        CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    auto* header = widget->SetContentsView(std::make_unique<TabGroupHeaderView>(
+        delegate, orientation, nullptr, &visual_data));
+    widget->Show();
+
+    tabs::TabGroupData data;
+    data.visual_data = visual_data;
+    delegate.default_tab_group_data_ = data;
+    header->OnDataChanged(data);
+
+    views::ImageView* icon = header->sync_icon_for_testing();
+    ASSERT_NE(nullptr, icon);
+    EXPECT_FALSE(icon->GetVisible());
+    const int width_without_icon = header->CalculatePreferredSize({}).width();
+
+    // Setting a raster agent icon makes it visible at 16x16 and expands the
+    // preferred width (and replaces any share icon in the leading slot).
+    SkBitmap raster_bitmap;
+    raster_bitmap.allocN32Pixels(24, 24);
+    raster_bitmap.eraseColor(SK_ColorBLUE);
+    data.is_sharing_group = true;
+    data.agent_icon = ui::ImageModel::FromImageSkia(
+        gfx::ImageSkia::CreateFrom1xBitmap(raster_bitmap));
+    delegate.default_tab_group_data_ = data;
+    header->OnDataChanged(data);
+    EXPECT_TRUE(icon->GetVisible());
+    EXPECT_FALSE(icon->GetImageModel().IsVectorIcon());
+    EXPECT_EQ(gfx::Size(16, 16), icon->GetImageBounds().size());
+    EXPECT_GT(header->CalculatePreferredSize({}).width(), width_without_icon);
+
+    // Focus-switch animations apply `content_opacity` to raster agent icons.
+    header->SetFocusAnimationState(
+        {.content_opacity = 0.5f,
+         .blend_color_id = tab_groups::TabGroupColorId::kBlue});
+    const gfx::ImageSkia faded_image =
+        icon->GetImageModel().Rasterize(header->GetColorProvider());
+    ASSERT_FALSE(faded_image.isNull());
+    EXPECT_LT(SkColorGetA(faded_image.bitmap()->getColor(0, 0)),
+              SK_AlphaOPAQUE);
+    header->SetFocusAnimationState({});
+
+    // Untitled horizontal headers drop trailing margin on the leading icon.
+    if (orientation == TabStripOrientation::kHorizontal) {
+      data.visual_data = tab_groups::TabGroupVisualData(
+          u"", tab_groups::TabGroupColorId::kBlue, /*is_collapsed=*/false);
+      delegate.default_tab_group_data_ = data;
+      header->OnDataChanged(data);
+      const auto* margins = icon->GetProperty(views::kMarginsKey);
+      ASSERT_NE(nullptr, margins);
+      EXPECT_EQ(0, margins->right());
+      data.visual_data = visual_data;
+    }
+
+    // Vector icons (e.g. placeholder extension icon) are resolved at 16x16 and
+    // recolored to the chip's foreground color.
+    data.is_sharing_group = false;
+    data.agent_icon =
+        ui::ImageModel::FromVectorIcon(views::kCloseIcon, ui::kColorIcon);
+    delegate.default_tab_group_data_ = data;
+    header->OnDataChanged(data);
+    EXPECT_TRUE(icon->GetVisible());
+    EXPECT_TRUE(icon->GetImageModel().IsVectorIcon());
+    EXPECT_EQ(gfx::Size(16, 16), icon->GetImageModel().Size());
+    EXPECT_NE(ui::ColorVariant(ui::kColorIcon),
+              icon->GetImageModel().GetVectorIcon().color());
+    EXPECT_EQ(header->title_label_for_testing()->GetEnabledColor(),
+              icon->GetImageModel().GetVectorIcon().color().ResolveToSkColor(
+                  header->GetColorProvider()));
+
+    // Ephemeral Focus Mode groups omit the agent icon even when set in data.
+    mock_tab_group.SetIsEphemeral(true);
+    header->OnDataChanged(data);
+    EXPECT_FALSE(icon->GetVisible());
+    mock_tab_group.SetIsEphemeral(false);
+    header->OnDataChanged(data);
+    EXPECT_TRUE(icon->GetVisible());
+
+    // Clearing the agent icon hides the view and restores preferred width.
+    data.agent_icon = ui::ImageModel();
+    delegate.default_tab_group_data_ = data;
+    header->OnDataChanged(data);
+    EXPECT_FALSE(icon->GetVisible());
+    EXPECT_EQ(width_without_icon, header->CalculatePreferredSize({}).width());
+  }
 }
