@@ -18,6 +18,10 @@
 #include "base/android/device_info.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #endif  // BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_feature.h"
+#include "chrome/browser/glic/public/glic_keyed_service.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/page_image_service/image_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
@@ -167,6 +171,8 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
                                             ? "webui-refresh-2026"
                                             : "");
 
+  history::PopulateGlicDataSource(source, profile);
+
   // Platform-specific data sources (e.g. history clusters).
   history::PopulatePlatformDataSource(source, profile);
 
@@ -174,6 +180,28 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
 }
 
 }  // namespace
+
+namespace history {
+
+void PopulateGlicDataSource(content::WebUIDataSource* source,
+                            Profile* profile) {
+  const glic::GlicProviderSpec& provider_spec =
+      glic::GetGlicProviderSpec(profile);
+  const bool is_glic_enabled =
+      provider_spec.SupportsFeature(glic::GlicFeature::kGeminiAppsActivity) &&
+      glic::GlicEnabling::ShouldShowSettingsPage(profile);
+  auto* glic_service = glic::GlicKeyedService::Get(profile);
+  const bool is_glic_web_actuation_available =
+      provider_spec.IsActuationSupported() &&
+      glic::GlicEnabling::IsEnabledAndConsentForProfile(profile) &&
+      glic_service && glic_service->enabling().GetUserEnabledActuationOnWeb();
+
+  source->AddBoolean(kIsGlicEnabledKey, is_glic_enabled);
+  source->AddBoolean(kIsGlicWebActuationAvailableKey,
+                     is_glic_web_actuation_available);
+}
+
+}  // namespace history
 
 HistoryUIConfig::HistoryUIConfig()
     : WebUIConfig(content::kChromeUIScheme, chrome::kChromeUIHistoryHost) {}

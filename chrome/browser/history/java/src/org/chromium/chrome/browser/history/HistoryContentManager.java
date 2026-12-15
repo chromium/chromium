@@ -931,8 +931,8 @@ public class HistoryContentManager implements SignInStateObserver, PrefObserver 
 
     /**
      * @return True if Glic web actuation is available for the current profile: Glic is enabled and
-     *     consented, and the user has turned on actuation on web. Mirrors the desktop check in
-     *     {@code history::PopulatePlatformDataSource}.
+     *     consented, and the user has turned on actuation on web. Mirrors the check in {@code
+     *     history::PopulateGlicDataSource}.
      */
     private boolean isGlicWebActuationAvailable() {
         if (!GlicEnabling.isEnabledAndConsentForProfile(mProfile)) return false;

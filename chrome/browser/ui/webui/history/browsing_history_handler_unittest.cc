@@ -44,8 +44,7 @@
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"
-#include "chrome/browser/ui/hats/mock_hats_service.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/glic_enums.mojom.h"
@@ -83,6 +82,11 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/webui/resources/cr_components/history/history.mojom.h"
 #include "url/gurl.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/hats/hats_service_factory.h"  // nogncheck
+#include "chrome/browser/ui/hats/mock_hats_service.h"     // nogncheck
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 using testing::_;
 
@@ -170,6 +174,10 @@ class BrowsingHistoryHandlerWithWebUIForTesting
     return static_cast<history::MockBrowsingHistoryService*>(
         get_browsing_history_service_for_testing());
   }
+
+#if BUILDFLAG(IS_ANDROID)
+  MOCK_METHOD(void, ShowPasswordSettings, (), (override));
+#endif
 
  private:
   base::SimpleTestClock test_clock_;
@@ -292,11 +300,12 @@ class BrowsingHistoryHandlerTest : public ChromeRenderViewHostTestHarness {
   }
 
   TestingProfile::TestingFactories GetTestingFactories() const override {
-    return {
-        TestingProfile::TestingFactory{
-            BookmarkModelFactory::GetInstance(),
-            BookmarkModelFactory::GetDefaultFactory()},
-    };
+    return IdentityTestEnvironmentProfileAdaptor::
+        GetIdentityTestEnvironmentFactoriesWithAppendedFactories({
+            TestingProfile::TestingFactory{
+                BookmarkModelFactory::GetInstance(),
+                BookmarkModelFactory::GetDefaultFactory()},
+        });
   }
 
   content::TestWebUI* web_ui() { return web_ui_.get(); }
@@ -385,6 +394,7 @@ TEST_F(BrowsingHistoryHandlerTest, MdTruncatesTitles) {
 #endif
 
 #if !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(BrowsingHistoryHandlerTest, RequestAccountInfo) {
   // Check that the account info is sent to the page.
   signin::IdentityManager* identity_manager =
@@ -452,6 +462,7 @@ TEST_F(BrowsingHistoryHandlerTest, SendsUpdatedInfoOnAccountChange) {
 
   mock_page()->FlushForTesting();
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(BrowsingHistoryHandlerTest, IncludeActorVisits) {
   std::u16string query = u"test";
@@ -752,7 +763,48 @@ TEST_F(BrowsingHistoryHandlerTest,
             "Invalid URL for NavigateToUrl.");
 }
 
-#if !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(BrowsingHistoryHandlerTest,
+       NavigateToUrlInterceptsPasswordManagerOnAndroid) {
+  ScopedMockWebContentsDelegate mock_delegate(web_contents());
+
+  EXPECT_CALL(*handler(), ShowPasswordSettings()).Times(2);
+  EXPECT_CALL(mock_delegate, OpenURLFromTab(_, _, _)).Times(0);
+
+  handler_remote()->NavigateToUrl(GURL("chrome://password-manager"),
+                                  /*open_in_new_tab=*/true,
+                                  ui::mojom::ClickModifiers::New());
+  handler_remote()->NavigateToUrl(
+      GURL("chrome://password-manager/passwords/example.com"),
+      /*open_in_new_tab=*/true, ui::mojom::ClickModifiers::New());
+  handler_remote().FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(handler());
+  testing::Mock::VerifyAndClearExpectations(&mock_delegate);
+
+  // Other hosts/schemes sharing the "password-manager" name must still
+  // navigate normally.
+  const GURL kInternalsUrl("chrome://password-manager-internals/");
+  const GURL kHttpsUrl("https://password-manager/");
+  EXPECT_CALL(*handler(), ShowPasswordSettings()).Times(0);
+  EXPECT_CALL(
+      mock_delegate,
+      OpenURLFromTab(
+          web_contents(),
+          testing::Field(&content::OpenURLParams::url, kInternalsUrl), _))
+      .WillOnce(testing::Return(nullptr));
+  EXPECT_CALL(mock_delegate,
+              OpenURLFromTab(
+                  web_contents(),
+                  testing::Field(&content::OpenURLParams::url, kHttpsUrl), _))
+      .WillOnce(testing::Return(nullptr));
+
+  handler_remote()->NavigateToUrl(kInternalsUrl, /*open_in_new_tab=*/true,
+                                  ui::mojom::ClickModifiers::New());
+  handler_remote()->NavigateToUrl(kHttpsUrl, /*open_in_new_tab=*/true,
+                                  ui::mojom::ClickModifiers::New());
+  handler_remote().FlushForTesting();
+}
+#else
 TEST_F(BrowsingHistoryHandlerTest,
        OpenHistoryEntryInvalidUrlReportsBadMessage) {
   ScopedMockWebContentsDelegate mock_delegate(web_contents());
@@ -943,6 +995,7 @@ TEST_F(BrowsingHistoryHandlerDomainFilterTest, QueryHistoryIgnoresHostPrefix) {
   }
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 class BrowsingHistoryHandlerHistorySyncPromoTest
     : public BrowsingHistoryHandlerTest,
       public testing::WithParamInterface<bool> {
@@ -1039,6 +1092,7 @@ INSTANTIATE_TEST_SUITE_P(,
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "SignedIn" : "SignedOut";
                          });
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 class BrowsingHistoryHandlerCriticalActionsTest
     : public BrowsingHistoryHandlerTest {
@@ -1241,6 +1295,30 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<bool>& info) {
       return info.param ? "ActorVisit" : "NonActorVisit";
     });
+
+TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
+       SettingChangeServiceLinkoutUrlMatchesPlatformRoute) {
+  base::Time visit_time = base::Time::Now();
+  BrowsingHistoryService::HistoryEntry entry =
+      CreateHistoryEntry(visit_time, 42, /*is_actor_visit=*/true);
+  entry.critical_actions.push_back(
+      CreateAction("setting-change-1", visit_time, 42,
+                   critical_actions::ActionType::kSettingChange));
+
+  QueryOptions options;
+  MockHistoryServiceCall(u"actor-example", options, {entry},
+                         /*queried_critical_actions=*/true);
+
+  mojom::QueryResultPtr results = RunQueryHistory("actor-example");
+  ASSERT_TRUE(results);
+  ASSERT_EQ(results->value.size(), 1u);
+  ASSERT_EQ(results->value[0]->critical_actions.size(), 1u);
+  EXPECT_EQ(results->value[0]->critical_actions[0]->service_linkout_url,
+            BUILDFLAG(IS_ANDROID) ? "chrome://settings/siteDetails?"
+                                    "site=http%3A%2F%2Factor-example.com"
+                                  : "chrome://settings/content/siteDetails?"
+                                    "site=http%3A%2F%2Factor-example.com");
+}
 
 TEST_F(BrowsingHistoryHandlerTest,
        QueryPerformanceMetricsEmittedWithoutCriticalActions) {
@@ -1826,6 +1904,7 @@ TEST_F(BrowsingHistoryHandlerTest, RecordSigninPendingOffered) {
                                       1);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 class BrowsingHistoryHandlerHatsSurveyTest
     : public BrowsingHistoryHandlerTest,
       public testing::WithParamInterface<
@@ -1952,5 +2031,6 @@ INSTANTIATE_TEST_SUITE_P(
             /*hats_trigger_=*/kHatsSurveyTriggerHistoryPageControl,
             /*hats_feature_=*/
             &features::kHappinessTrackingSurveysForDesktopHistoryPageControl)));
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace history

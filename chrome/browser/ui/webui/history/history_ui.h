@@ -38,6 +38,23 @@ class RefCountedMemory;
 }
 
 class BrowsingHistoryHandler;
+class Profile;
+
+namespace content {
+class WebUIDataSource;
+}  // namespace content
+
+namespace history {
+
+inline constexpr char kIsGlicEnabledKey[] = "isGlicEnabled";
+inline constexpr char kIsGlicWebActuationAvailableKey[] =
+    "isGlicWebActuationAvailable";
+
+// Populates Glic-related feature availability flags on `source` for `profile`.
+// Both `source` and `profile` must be non-null and are not retained.
+void PopulateGlicDataSource(content::WebUIDataSource* source, Profile* profile);
+
+}  // namespace history
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 class HistoryCrossDeviceSigninPromoHandler;

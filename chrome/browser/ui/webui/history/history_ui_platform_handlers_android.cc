@@ -63,10 +63,6 @@ class AndroidUserEducationMixedTrustHandler
 
 void PopulatePlatformDataSource(content::WebUIDataSource* source,
                                 Profile* profile) {
-  // Glic is desktop-only.
-  source->AddBoolean(kIsGlicEnabledKey, false);
-  source->AddBoolean(kIsGlicWebActuationAvailableKey, false);
-
   // Supply fallback empty strings to satisfy $i18n{} template replacement
   // dependencies in shared templates.
   source->AddString(kHistorySyncPromoBodySignedInKey, "");

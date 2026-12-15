@@ -51,13 +51,18 @@ namespace {
 using ::testing::_;
 using ::testing::Return;
 
-// Android settings has no /contactInfo route, so it links to /addresses.
+// Android settings has no /contactInfo route and does not nest /siteDetails
+// under /content.
 #if BUILDFLAG(IS_ANDROID)
 constexpr std::string_view kExpectedContactInfoSubPage =
     chrome::kAddressesSubPage;
+constexpr std::string_view kExpectedSiteDetailsSubpage =
+    chrome::kAndroidSiteDetailsSubpage;
 #else
 constexpr std::string_view kExpectedContactInfoSubPage =
     chrome::kContactInfoSubPage;
+constexpr std::string_view kExpectedSiteDetailsSubpage =
+    chrome::kSiteDetailsSubpage;
 #endif
 
 TEST(CriticalActionUiUtilsTest, PasswordManagerLinkoutDomainExtraction) {
@@ -110,7 +115,7 @@ TEST(CriticalActionUiUtilsTest, LinkoutsForActionTypes) {
                 GURL("https://docs.google.com/document/d/123")),
             net::AppendQueryParameter(
                 GURL(base::StrCat({chrome::kChromeUISettingsURL,
-                                   chrome::kSiteDetailsSubpage})),
+                                   kExpectedSiteDetailsSubpage})),
                 "site", "https://docs.google.com")
                 .spec());
 
@@ -146,12 +151,11 @@ TEST(CriticalActionUiUtilsTest, SettingChangeWithEmptyUrlDoesNotLinkToNull) {
       GetCriticalActionServiceLinkoutUrl(ActionType::kSettingChange, GURL());
 
   EXPECT_EQ(linkout, chrome::kChromeUISettingsURL);
-  EXPECT_NE(linkout,
-            net::AppendQueryParameter(
-                GURL(base::StrCat({chrome::kChromeUISettingsURL,
-                                   chrome::kSiteDetailsSubpage})),
-                "site", "null")
-                .spec());
+  EXPECT_NE(linkout, net::AppendQueryParameter(
+                         GURL(base::StrCat({chrome::kChromeUISettingsURL,
+                                            kExpectedSiteDetailsSubpage})),
+                         "site", "null")
+                         .spec());
 }
 
 class OpenCriticalActionConversationTest : public testing::Test {

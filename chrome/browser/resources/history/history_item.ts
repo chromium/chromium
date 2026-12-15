@@ -32,9 +32,7 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {BrowserProxyImpl} from './browser_proxy.js';
 import {getCss} from './history_item.css.js';
 import {getHtml} from './history_item.html.js';
-// <if expr="not is_android">
 import {eventToClickModifiers} from './mouse_event_util.js';
-// </if>
 
 // TODO(crbug.com/595528329): Remove the visit groups (this interface,
 // getCriticalActionGroups_() and their template and styles) once separate
@@ -438,7 +436,7 @@ export class HistoryItemElement extends HistoryItemElementBase {
     this.fire('open-critical-action-chat', {actionId: action.id});
   }
 
-  protected onServiceLinkoutClick_(e: Event) {
+  protected onServiceLinkoutClick_(e: MouseEvent) {
     e.stopPropagation();
     const index = Number((e.currentTarget as HTMLElement).dataset['index']);
     const action = this.getCriticalActions_()[index];
@@ -448,9 +446,12 @@ export class HistoryItemElement extends HistoryItemElementBase {
             'HistoryPage.CriticalAction.Click', action.actionType,
             CriticalActionType.MAX_VALUE + 1);
       }
-      window.open(action.serviceLinkoutUrl, '_blank', 'noopener,noreferrer');
+      BrowserProxyImpl.getInstance().handler.navigateToUrl(
+          action.serviceLinkoutUrl, /*openInNewTab=*/ true,
+          eventToClickModifiers(e));
     }
   }
+
   /**
    * Remove bookmark of current item when bookmark-star is clicked.
    */

@@ -113,6 +113,10 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_android.h"
+#include "chrome/browser/password_manager/android/password_manager_launcher_android.h"
+#include "components/password_manager/content/common/web_ui_constants.h"  // nogncheck
+#include "components/password_manager/core/browser/manage_passwords_referrer.h"  // nogncheck
+#include "content/public/common/url_constants.h"
 #include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -776,6 +780,15 @@ void BrowsingHistoryHandler::NavigateToUrl(
     mojo::ReportBadMessage("Invalid URL for NavigateToUrl.");
     return;
   }
+#if BUILDFLAG(IS_ANDROID)
+  // Password Manager has no WebUI or NativePage on Android; open its native
+  // settings UI instead of opening a tab that fails with ERR_INVALID_URL.
+  if (url.SchemeIs(content::kChromeUIScheme) &&
+      url.host() == password_manager::kChromeUIPasswordManagerHost) {
+    ShowPasswordSettings();
+    return;
+  }
+#endif
   ui::mojom::WindowOpenDisposition disposition = ui::DispositionFromClick(
       modifiers->middle_button, modifiers->alt_key, modifiers->ctrl_key,
       modifiers->meta_key, modifiers->shift_key,
@@ -785,6 +798,19 @@ void BrowsingHistoryHandler::NavigateToUrl(
                              url, disposition, ui::PAGE_TRANSITION_LINK),
                          /*navigation_handle_callback=*/{});
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void BrowsingHistoryHandler::ShowPasswordSettings() {
+  if (!web_contents_) {
+    return;
+  }
+  // TODO(crbug.com/579834304): Use a referrer for history once Password
+  // Manager has one.
+  password_manager_launcher::ShowPasswordSettings(
+      web_contents_, password_manager::ManagePasswordsReferrer::kChromeSettings,
+      /*manage_passkeys=*/false);
+}
+#endif
 
 #if !BUILDFLAG(IS_ANDROID)
 void BrowsingHistoryHandler::OpenHistoryEntry(
