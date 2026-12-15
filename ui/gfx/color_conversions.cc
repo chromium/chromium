@@ -4,7 +4,10 @@
 
 #include "ui/gfx/color_conversions.h"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <limits>
 #include <numeric>
 #include <tuple>
 
@@ -56,12 +59,59 @@ const skcms_Matrix3x3 kOklab_to_LMS = {
      {1.0000000546724109177f, -0.089484182094965759684f,
       -1.2914855378640917399f}}};
 
-typedef struct {
-  std::array<float, 2> vals;
-} skcms_Vector2;
+// Projects the XYZD65 color into a polyhedron circumscribing the theoretical
+// limit of SDR additive color spaces whose physically realizable primaries sum
+// to D65 white. Matches css_oklab_gamut_map_to_linear_srgb in Skia with
+// constants for XYZD65 instead of sRGB.
+skcms::Vector3 GamutMapXYZD65(const skcms::Vector3& xyz) {
+  // Linear HDR headroom (1.0 for SDR).
+  constexpr float kH = 1.0f;
+  constexpr skcms::Vector3 kWhiteXYZD65 = {
+      {0.95045593f, 1.00000000f, 1.08905775f}};
+  constexpr std::array<skcms::Vector3, 6> kXYZD65ToSpectralV6 = {{
+      {{0.00686548f, -0.00733600f, 0.91896932f}},
+      {{0.84514087f, -0.08803424f, 0.26147841f}},
+      {{1.08261205f, 0.09546695f, -0.11426574f}},
+      {{0.92470951f, 0.29267290f, -0.15753851f}},
+      {{0.57520230f, 0.58520510f, -0.12112262f}},
+      {{-0.49034458f, 1.36118672f, 0.09628892f}},
+  }};
+  constexpr skcms::Vector3 kXYZD65ToLinearizedOklabL3 = {
+      {0.19773798f, 0.81036345f, 0.00155668f}};
 
-float dot(const skcms_Vector2& a, const skcms_Vector2& b) {
-  return a.vals[0] * b.vals[0] + a.vals[1] * b.vals[1];
+  float vmin = std::numeric_limits<float>::infinity();
+  float vmax = -std::numeric_limits<float>::infinity();
+  for (const auto& q : kXYZD65ToSpectralV6) {
+    const float v = skcms::Vector3_dot(q, xyz);
+    vmin = std::min(vmin, v);
+    vmax = std::max(vmax, v);
+  }
+  if (vmin >= 0.0f && vmax <= kH) {
+    return xyz;
+  }
+
+  const float g = skcms::Vector3_dot(kXYZD65ToLinearizedOklabL3, xyz);
+  if (g <= 0.0f) {
+    return skcms::Vector3{{0.0f, 0.0f, 0.0f}};
+  }
+  if (g >= kH) {
+    return skcms::Vector3{{kH * kWhiteXYZD65.vals[0], kH * kWhiteXYZD65.vals[1],
+                           kH * kWhiteXYZD65.vals[2]}};
+  }
+
+  float t = 1.0f;
+  if (vmin < 0.0f) {
+    t = std::min(t, g / (g - vmin));
+  }
+  if (vmax > kH) {
+    t = std::min(t, (kH - g) / (vmax - g));
+  }
+  const float gray_weight = (1.0f - t) * g;
+  return skcms::Vector3{{
+      gray_weight * kWhiteXYZD65.vals[0] + t * xyz.vals[0],
+      gray_weight * kWhiteXYZD65.vals[1] + t * xyz.vals[1],
+      gray_weight * kWhiteXYZD65.vals[2] + t * xyz.vals[2],
+  }};
 }
 
 std::tuple<float, float, float> ToTuple(const skcms::Vector3& v) {
@@ -114,123 +164,10 @@ std::tuple<float, float, float> XYZD50ToLab(float x, float y, float z) {
   return std::make_tuple(l, a, b);
 }
 
-// Projects the color (l,a,b) to be within a polyhedral approximation of the
-// Rec2020 gamut. This is done by finding the maximum value of alpha such that
-// (l, alpha*a, alpha*b) is within that polyhedral approximation.
-std::tuple<float, float, float> OklabGamutMap(float l, float a, float b) {
-  // Constants for the normal vector of the plane formed by white, black, and
-  // the specified vertex of the gamut.
-  const skcms_Vector2 normal_R{{0.409702, -0.912219}};
-  const skcms_Vector2 normal_M{{-0.397919, -0.917421}};
-  const skcms_Vector2 normal_B{{-0.906800, 0.421562}};
-  const skcms_Vector2 normal_C{{-0.171122, 0.985250}};
-  const skcms_Vector2 normal_G{{0.460276, 0.887776}};
-  const skcms_Vector2 normal_Y{{0.947925, 0.318495}};
-
-  // For the triangles formed by white (W) or black (K) with the vertices
-  // of Yellow and Red (YR), Red and Magenta (RM), etc, the constants to be
-  // used to compute the intersection of a line of constant hue and luminance
-  // with that plane.
-  const float c0_YR = 0.091132;
-  const skcms_Vector2 cW_YR{{0.070370, 0.034139}};
-  const skcms_Vector2 cK_YR{{0.018170, 0.378550}};
-  const float c0_RM = 0.113902;
-  const skcms_Vector2 cW_RM{{0.090836, 0.036251}};
-  const skcms_Vector2 cK_RM{{0.226781, 0.018764}};
-  const float c0_MB = 0.161739;
-  const skcms_Vector2 cW_MB{{-0.008202, -0.264819}};
-  const skcms_Vector2 cK_MB{{0.187156, -0.284304}};
-  const float c0_BC = 0.102047;
-  const skcms_Vector2 cW_BC{{-0.014804, -0.162608}};
-  const skcms_Vector2 cK_BC{{-0.276786, 0.004193}};
-  const float c0_CG = 0.092029;
-  const skcms_Vector2 cW_CG{{-0.038533, -0.001650}};
-  const skcms_Vector2 cK_CG{{-0.232572, -0.094331}};
-  const float c0_GY = 0.081709;
-  const skcms_Vector2 cW_GY{{-0.034601, -0.002215}};
-  const skcms_Vector2 cK_GY{{0.012185, 0.338031}};
-
-  const float L = l;
-  const float one_minus_L = 1.0 - L;
-  const skcms_Vector2 ab{{a, b}};
-
-  // Find the planes to intersect with and set the constants based on those
-  // planes.
-  float c0 = 0.f;
-  skcms_Vector2 cW{{0.f, 0.f}};
-  skcms_Vector2 cK{{0.f, 0.f}};
-  if (dot(ab, normal_R) < 0.0) {
-    if (dot(ab, normal_G) < 0.0) {
-      if (dot(ab, normal_C) < 0.0) {
-        c0 = c0_BC;
-        cW = cW_BC;
-        cK = cK_BC;
-      } else {
-        c0 = c0_CG;
-        cW = cW_CG;
-        cK = cK_CG;
-      }
-    } else {
-      if (dot(ab, normal_Y) < 0.0) {
-        c0 = c0_GY;
-        cW = cW_GY;
-        cK = cK_GY;
-      } else {
-        c0 = c0_YR;
-        cW = cW_YR;
-        cK = cK_YR;
-      }
-    }
-  } else {
-    if (dot(ab, normal_B) < 0.0) {
-      if (dot(ab, normal_M) < 0.0) {
-        c0 = c0_RM;
-        cW = cW_RM;
-        cK = cK_RM;
-      } else {
-        c0 = c0_MB;
-        cW = cW_MB;
-        cK = cK_MB;
-      }
-    } else {
-      c0 = c0_BC;
-      cW = cW_BC;
-      cK = cK_BC;
-    }
-  }
-
-  // Perform the intersection.
-  float alpha = 1.f;
-
-  // Intersect with the plane with white.
-  const float w_denom = dot(cW, ab);
-  if (w_denom > 0.f) {
-    const float w_num = c0 * one_minus_L;
-    if (w_num < w_denom) {
-      alpha = std::min(alpha, w_num / w_denom);
-    }
-  }
-
-  // Intersect with the plane with black.
-  const float k_denom = dot(cK, ab);
-  if (k_denom > 0.f) {
-    const float k_num = c0 * L;
-    if (k_num < k_denom) {
-      alpha = std::min(alpha, k_num / k_denom);
-    }
-  }
-
-  // Attenuate the ab coordinate by alpha.
-  return std::make_tuple(L, alpha * a, alpha * b);
-}
-
 std::tuple<float, float, float> OklabToXYZD50(float l,
                                               float a,
                                               float b,
                                               bool gamut_map) {
-  if (gamut_map) {
-    std::tie(l, a, b) = OklabGamutMap(l, a, b);
-  }
   // See definition of Oklab space at.
   // https://bottosson.github.io/posts/oklab/
   const skcms::Vector3 lab_input{{l, a, b}};
@@ -240,8 +177,10 @@ std::tuple<float, float, float> OklabToXYZD50(float l,
       lms.vals[1] * lms.vals[1] * lms.vals[1],
       lms.vals[2] * lms.vals[2] * lms.vals[2],
   }};
-  const auto xyz_d65 =
-      skcms::Matrix3x3_apply_inverse(kXYZD65_to_LMS, lms_cubed);
+  auto xyz_d65 = skcms::Matrix3x3_apply_inverse(kXYZD65_to_LMS, lms_cubed);
+  if (gamut_map) {
+    xyz_d65 = GamutMapXYZD65(xyz_d65);
+  }
   // Oklab's LMS matrix is defined with respect to D65 primaries, and needs
   // chromatic adaptation to D50.
   const auto xyz = skcms::Matrix3x3_apply(getXYDZ65toXYZD50matrix(), xyz_d65);

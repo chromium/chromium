@@ -2715,7 +2715,7 @@
   {
     "name": "css-gamut-mapping",
     "owners": ["ccameron@google.com", "aaronhk@google.com", "chrome-canvas-team@google.com"],
-    "expiry_milestone": 126
+    "expiry_milestone": 170
   },
   {
     "name": "css-grid-lanes-layout",

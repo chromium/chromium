@@ -9,7 +9,9 @@
 #include <optional>
 #include <tuple>
 
+#include "skia/ext/skcms_ext.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColorSpace.h"
 
 namespace gfx {
 
@@ -352,6 +354,56 @@ TEST(ColorConversions, HWBToSRGB) {
         << input_h << ' ' << input_w << ' ' << input_b << " to " << expected_r
         << ' ' << expected_g << ' ' << expected_b << " produced " << fR << ' '
         << fG << ' ' << fB;
+  }
+}
+
+TEST(ColorConversions, OklabGamutMap) {
+  auto to_linear_srgb = [](std::tuple<float, float, float> xyz) {
+    return skcms::Matrix3x3_apply_inverse(
+        SkNamedGamut::kSRGB,
+        skcms::Vector3{{std::get<0>(xyz), std::get<1>(xyz), std::get<2>(xyz)}});
+  };
+
+  // Colors inside sRGB and Rec.2020 stay inside the spectral volume verbatim.
+  const skcms::Vector3 rec2020_red = skcms::Matrix3x3_apply(
+      SkNamedGamut::kRec2020, skcms::Vector3{{1.0f, 0.0f, 0.0f}});
+  const skcms::Vector3 rec2020_green = skcms::Matrix3x3_apply(
+      SkNamedGamut::kRec2020, skcms::Vector3{{0.0f, 1.0f, 0.0f}});
+  const skcms::Vector3 rec2020_blue = skcms::Matrix3x3_apply(
+      SkNamedGamut::kRec2020, skcms::Vector3{{0.0f, 0.0f, 1.0f}});
+  const std::tuple<float, float, float> in_volume_inputs[] = {
+      {0.0f, 0.0f, 0.0f},
+      {0.627955f, 0.224863f, 0.125846f},
+      XYZD50ToOklab(rec2020_red.vals[0], rec2020_red.vals[1],
+                    rec2020_red.vals[2]),
+      XYZD50ToOklab(rec2020_green.vals[0], rec2020_green.vals[1],
+                    rec2020_green.vals[2]),
+      XYZD50ToOklab(rec2020_blue.vals[0], rec2020_blue.vals[1],
+                    rec2020_blue.vals[2]),
+  };
+  for (const auto& [l, a, b] : in_volume_inputs) {
+    EXPECT_EQ(OklabToXYZD50(l, a, b, /*gamut_map=*/true),
+              OklabToXYZD50(l, a, b, /*gamut_map=*/false));
+  }
+
+  // Out-of-spectral colors project toward gray onto the polyhedron boundary.
+  const ColorTest out_of_volume_linear_srgb[] = {
+      {{0.5f, 0.5f, 0.5f}, {0.9072f, -0.1083f, 0.0676f}},
+      {{0.5f, -0.5f, 0.2f}, {-0.2174f, 0.2917f, -0.0154f}},
+      {{0.9f, 0.4f, -0.4f}, {0.8638f, 0.6426f, 1.0466f}},
+      // Above headroom clamps to D65 white.
+      {{1.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}},
+      {{1.2f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}},
+      // Negative lightness clamps to black.
+      {{-0.2f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}},
+  };
+  for (const auto& test : out_of_volume_linear_srgb) {
+    const auto [l, a, b] = test.input;
+    const auto [er, eg, eb] = test.expected;
+    const skcms::Vector3 actual = to_linear_srgb(OklabToXYZD50(l, a, b, true));
+    EXPECT_NEAR(actual.vals[0], er, 0.001f);
+    EXPECT_NEAR(actual.vals[1], eg, 0.001f);
+    EXPECT_NEAR(actual.vals[2], eb, 0.001f);
   }
 }
 

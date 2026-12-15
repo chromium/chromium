@@ -72,6 +72,9 @@ bool TransferFunction_invert(const skcms_TransferFunction& src,
 
 }  // namespace
 
+float Vector3_dot(const Vector3& a, const Vector3& b) {
+  return a.vals[0] * b.vals[0] + a.vals[1] * b.vals[1] + a.vals[2] * b.vals[2];
+}
 
 Vector3 Matrix3x3_apply(const skcms_Matrix3x3& m, const Vector3& v) {
   return Vector3{{

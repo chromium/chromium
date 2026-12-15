@@ -18,6 +18,9 @@ struct SKCMS_API Vector3 {
   std::array<float, 3> vals;
 };
 
+// Returns the dot product of `a` and `b`.
+SKCMS_API float Vector3_dot(const Vector3& a, const Vector3& b);
+
 // Perform the specified matrix-vector multiplication and return the result.
 SKCMS_API Vector3 Matrix3x3_apply(const skcms_Matrix3x3& m, const Vector3& v);
 
