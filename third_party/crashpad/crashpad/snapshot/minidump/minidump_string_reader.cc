@@ -16,6 +16,8 @@
 
 #include <stdint.h>
 
+#include <tuple>
+
 #include "base/strings/utf_string_conversions.h"
 #include "minidump/minidump_extensions.h"
 
@@ -86,7 +88,12 @@ bool ReadMinidumpUTF16String(FileReaderInterface* file_reader,
     return false;
   }
 
-  base::UTF16ToUTF8(string_raw.data(), string_raw.size(), string);
+  // Minidump strings come from crashed processes and may contain ill-formed
+  // UTF-16 (e.g. unpaired surrogates in Windows paths or corrupted data).
+  // UTF16ToUTF8 still writes a best-effort valid UTF-8 conversion (replacing
+  // invalid code units with U+FFFD) into |string| when it returns false, which
+  // is preferable to failing the minidump read.
+  std::ignore = base::UTF16ToUTF8(string_raw, string);
 
   return true;
 }
@@ -100,7 +107,9 @@ bool ReadMinidumpUTF16String(FileReaderInterface* file_reader,
     return false;
   }
 
-  base::UTF16ToUTF8(string_raw.data(), string_raw.size(), string);
+  // As above, best-effort conversion into |string| (with U+FFFD replacement on
+  // ill-formed UTF-16) is preferable to failing the minidump read.
+  std::ignore = base::UTF16ToUTF8(string_raw, string);
 
   return true;
 }

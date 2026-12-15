@@ -34,7 +34,7 @@ void MinidumpWriterUtil::AssignTimeT(uint32_t* destination, time_t source) {
 // static
 std::u16string MinidumpWriterUtil::ConvertUTF8ToUTF16(const std::string& utf8) {
   std::u16string utf16;
-  if (!base::UTF8ToUTF16(utf8.data(), utf8.length(), &utf16)) {
+  if (!base::UTF8ToUTF16(utf8, &utf16)) {
     LOG(WARNING) << "string " << utf8
                  << " cannot be converted to UTF-16 losslessly";
   }

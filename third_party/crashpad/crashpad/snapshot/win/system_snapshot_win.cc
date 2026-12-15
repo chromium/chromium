@@ -23,6 +23,8 @@
 #include <versionhelpers.h>
 
 #include <algorithm>
+#include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -307,9 +309,10 @@ std::string SystemSnapshotWin::CPUVendor() const {
 
   std::string return_value;
   DCHECK_EQ(vendor_identifier_size % sizeof(char16_t), 0u);
-  base::UTF16ToUTF8(vendor_identifier,
-                    vendor_identifier_size / sizeof(char16_t),
-                    &return_value);
+  std::ignore = base::UTF16ToUTF8(
+      std::u16string_view(vendor_identifier,
+                          vendor_identifier_size / sizeof(char16_t)),
+      &return_value);
 
   return return_value.c_str();
 #else

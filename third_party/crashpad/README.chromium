@@ -63,3 +63,5 @@ Local Modifications:
  - The program counter "nearby" check in CaptureContext.CaptureContext is
    skipped on arm64 non-optimized (!NDEBUG) builds. https://crbug.com/574131848
    (crashpad/util/misc/capture_context_test.cc)
+ - Migrated base::UTF8ToUTF16 and base::UTF16ToUTF8 callers to string_view
+   overloads. https://crbug.com/581500971

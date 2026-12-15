@@ -894,8 +894,8 @@ TEST(ProcessSnapshotMinidump, System) {
 
   MINIDUMP_MISC_INFO_5 minidump_misc_info = {};
   std::u16string build_string;
-  ASSERT_TRUE(base::UTF8ToUTF16(
-      "MyOSVersion; MyMachineDescription", 33, &build_string));
+  ASSERT_TRUE(
+      base::UTF8ToUTF16("MyOSVersion; MyMachineDescription", &build_string));
   std::copy(build_string.begin(), build_string.end(),
             minidump_misc_info.BuildString);
 
