@@ -6,6 +6,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -22,6 +24,8 @@
 #include "base/memory/page_size.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/numerics/clamped_math.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/process/process_metrics.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -1229,6 +1233,28 @@ void EmitGpuMemoryNonExo(const GlobalMemoryDump::ProcessDump& pmd,
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+void EmitFrameEvictorMetrics(const GlobalMemoryDump::ProcessDump& pmd) {
+  // Not using the common machinery for memory metrics, since these are counts,
+  // not memory. However, since they are directly linked to
+  // Memory.Total.TileMemory and related graphics histograms, we want the
+  // sampling to be consistent, and the metric is collected using a memory dump
+  // provider, report them there.
+  std::optional<uint64_t> locked_frames =
+      pmd.GetMetric("frame_evictor", "locked_frames");
+  std::optional<uint64_t> unlocked_frames =
+      pmd.GetMetric("frame_evictor", "unlocked_frames");
+  if (!locked_frames || !unlocked_frames) {
+    return;
+  }
+
+  const int locked = base::saturated_cast<int>(*locked_frames);
+  const int unlocked = base::saturated_cast<int>(*unlocked_frames);
+  base::UmaHistogramCounts1000("Memory.CompositorFrames.Locked", locked);
+  base::UmaHistogramCounts1000("Memory.CompositorFrames.Unlocked", unlocked);
+  base::UmaHistogramCounts1000("Memory.CompositorFrames.Total",
+                               base::ClampAdd(locked, unlocked));
+}
+
 void EmitBrowserMemoryMetrics(const GlobalMemoryDump::ProcessDump& pmd,
                               ukm::SourceId ukm_source_id,
                               ukm::UkmRecorder* ukm_recorder,
@@ -1243,6 +1269,8 @@ void EmitBrowserMemoryMetrics(const GlobalMemoryDump::ProcessDump& pmd,
   EmitSummedGpuMemory(pmd, &builder, record_uma);
 
   if (record_uma) {
+    // Compositor frames are tracked in the browser process, emit only there.
+    EmitFrameEvictorMetrics(pmd);
     switch (ntp_state) {
       case FirstPartyNtpState::kVisible:
         MEMORY_METRICS_HISTOGRAM_MB(
@@ -1484,6 +1512,7 @@ void ProcessMemoryMetricsEmitter::FetchAndEmitProcessMemoryMetrics() {
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
   mad_list.push_back("partition_alloc/address_space");
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+  mad_list.push_back("frame_evictor");
   if (pid_scope_ != base::kNullProcessId) {
     instrumentation->RequestGlobalDumpForPid(pid_scope_, mad_list,
                                              std::move(callback));

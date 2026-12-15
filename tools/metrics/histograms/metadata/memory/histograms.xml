@@ -1329,6 +1329,26 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Memory.CompositorFrames.{Type}" units="frames"
+    expires_after="2027-06-09">
+  <owner>lizeb@chromium.org</owner>
+  <owner>chrome-memory@google.com</owner>
+  <summary>
+    The number of {Type} saved compositor frames tracked by
+    viz::FrameEvictionManager in the browser process.
+
+    Recorded at Poisson sampled time intervals with a mean of 5 minutes on
+    Android and 30 minutes on other platforms.
+  </summary>
+  <token key="Type">
+    <variant name="Locked"
+        summary="locked (cannot be evicted, e.g. visible or being captured)"/>
+    <variant name="Total" summary="total (locked plus unlocked)"/>
+    <variant name="Unlocked"
+        summary="unlocked (eligible for LRU or periodic eviction)"/>
+  </token>
+</histogram>
+
 <histogram name="Memory.Coordinator.RegistrationBatchSize" units="count"
     expires_after="2027-06-30">
   <owner>kmg@google.com</owner>

@@ -1305,6 +1305,87 @@ TEST_F(ProcessMemoryMetricsEmitterTest, GpuHistogramsAreRecorded) {
       kGpuVulkanUsedResourcesMB, 1);
 }
 
+TEST_F(ProcessMemoryMetricsEmitterTest, CompositorFramesHistogramsAreRecorded) {
+  {
+    base::HistogramTester histograms;
+    GlobalMemoryDumpPtr global_dump(
+        memory_instrumentation::mojom::GlobalMemoryDump::New());
+    global_dump->aggregated_metrics =
+        memory_instrumentation::mojom::AggregatedMetrics::New();
+
+    MetricMap expected_browser_metrics = GetExpectedBrowserMetrics();
+    PopulateBrowserMetrics(global_dump, expected_browser_metrics);
+    SetAllocatorDumpMetric(global_dump->process_dumps[0], "frame_evictor",
+                           "locked_frames", 3);
+    SetAllocatorDumpMetric(global_dump->process_dumps[0], "frame_evictor",
+                           "unlocked_frames", 5);
+
+    auto nodes = CreateTestGraphNodes();
+    auto emitter = base::MakeRefCounted<ProcessMemoryMetricsEmitterFake>(
+        test_ukm_recorder_);
+    emitter->ReceivedMemoryDump(
+        emitter->GetProcessToPageInfoMap(graph()),
+        memory_instrumentation::mojom::RequestOutcome::kSuccess,
+        GlobalMemoryDump::MoveFrom(std::move(global_dump)));
+
+    histograms.ExpectUniqueSample("Memory.CompositorFrames.Locked", 3, 1);
+    histograms.ExpectUniqueSample("Memory.CompositorFrames.Unlocked", 5, 1);
+    histograms.ExpectUniqueSample("Memory.CompositorFrames.Total", 8, 1);
+  }
+
+  // Zero counts are still recorded when the dump is present.
+  {
+    base::HistogramTester histograms;
+    GlobalMemoryDumpPtr global_dump(
+        memory_instrumentation::mojom::GlobalMemoryDump::New());
+    global_dump->aggregated_metrics =
+        memory_instrumentation::mojom::AggregatedMetrics::New();
+
+    MetricMap expected_browser_metrics = GetExpectedBrowserMetrics();
+    PopulateBrowserMetrics(global_dump, expected_browser_metrics);
+    SetAllocatorDumpMetric(global_dump->process_dumps[0], "frame_evictor",
+                           "locked_frames", 0);
+    SetAllocatorDumpMetric(global_dump->process_dumps[0], "frame_evictor",
+                           "unlocked_frames", 0);
+
+    auto nodes = CreateTestGraphNodes();
+    auto emitter = base::MakeRefCounted<ProcessMemoryMetricsEmitterFake>(
+        test_ukm_recorder_);
+    emitter->ReceivedMemoryDump(
+        emitter->GetProcessToPageInfoMap(graph()),
+        memory_instrumentation::mojom::RequestOutcome::kSuccess,
+        GlobalMemoryDump::MoveFrom(std::move(global_dump)));
+
+    histograms.ExpectUniqueSample("Memory.CompositorFrames.Locked", 0, 1);
+    histograms.ExpectUniqueSample("Memory.CompositorFrames.Unlocked", 0, 1);
+    histograms.ExpectUniqueSample("Memory.CompositorFrames.Total", 0, 1);
+  }
+
+  // Nothing is recorded when the frame_evictor dump is absent.
+  {
+    base::HistogramTester histograms;
+    GlobalMemoryDumpPtr global_dump(
+        memory_instrumentation::mojom::GlobalMemoryDump::New());
+    global_dump->aggregated_metrics =
+        memory_instrumentation::mojom::AggregatedMetrics::New();
+
+    MetricMap expected_browser_metrics = GetExpectedBrowserMetrics();
+    PopulateBrowserMetrics(global_dump, expected_browser_metrics);
+
+    auto nodes = CreateTestGraphNodes();
+    auto emitter = base::MakeRefCounted<ProcessMemoryMetricsEmitterFake>(
+        test_ukm_recorder_);
+    emitter->ReceivedMemoryDump(
+        emitter->GetProcessToPageInfoMap(graph()),
+        memory_instrumentation::mojom::RequestOutcome::kSuccess,
+        GlobalMemoryDump::MoveFrom(std::move(global_dump)));
+
+    histograms.ExpectTotalCount("Memory.CompositorFrames.Locked", 0);
+    histograms.ExpectTotalCount("Memory.CompositorFrames.Unlocked", 0);
+    histograms.ExpectTotalCount("Memory.CompositorFrames.Total", 0);
+  }
+}
+
 TEST_F(ProcessMemoryMetricsEmitterTest, MainFramePMFEmitted) {
   GlobalMemoryDumpPtr global_dump(
       memory_instrumentation::mojom::GlobalMemoryDump::New());
