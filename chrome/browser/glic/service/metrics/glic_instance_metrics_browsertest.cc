@@ -6,6 +6,7 @@
 
 #include "base/command_line.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -21,6 +22,7 @@
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/glic_ui_types.h"
+#include "chrome/browser/glic/service/metrics/glic_metrics_session_manager.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/glic_api_test_passkeys.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
@@ -1081,6 +1083,97 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest,
       1);
   histogram_tester.ExpectTotalCount(
       "Glic.InvocationSource.TopChromeButton.EventCounts", 0);
+}
+
+constexpr base::TimeDelta kInactivityTimeoutMs = base::Milliseconds(45);
+constexpr base::TimeDelta kHiddenTimeoutMs = base::Milliseconds(30);
+constexpr base::TimeDelta kStartTimerMs = base::Milliseconds(5);
+constexpr base::TimeDelta kDebounceTimeoutMs = base::Milliseconds(1);
+
+class GlicInstanceMetricsSessionBrowserTest : public GlicBrowserTest {
+ public:
+  GlicInstanceMetricsSessionBrowserTest() {
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {
+            {features::kGlicMetricsSession,
+             {{features::kGlicMetricsSessionInactivityTimeout.name,
+               base::NumberToString(kInactivityTimeoutMs.InMilliseconds()) +
+                   "ms"},
+              {features::kGlicMetricsSessionHiddenTimeout.name,
+               base::NumberToString(kHiddenTimeoutMs.InMilliseconds()) + "ms"},
+              {features::kGlicMetricsSessionStartTimeout.name,
+               base::NumberToString(kStartTimerMs.InMilliseconds()) + "ms"},
+              {features::kGlicMetricsSessionRestartDebounceTimer.name,
+               base::NumberToString(kDebounceTimeoutMs.InMilliseconds()) +
+                   "ms"}}},
+        },
+        {});
+  }
+  ~GlicInstanceMetricsSessionBrowserTest() override = default;
+
+ protected:
+  base::HistogramTester histogram_tester_;
+  base::UserActionTester user_action_tester_;
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsSessionBrowserTest,
+                       InstanceCreatedRecordsUserAction) {
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Instance.Created"), 1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsSessionBrowserTest,
+                       InstanceCreatedAndHiddenRecordsOpenDuration) {
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(RunUntilEqual<size_t>(
+      [this]() {
+        return histogram_tester_
+            .GetAllSamples("Glic.Instance.SidePanel.OpenDuration")
+            .size();
+      },
+      1u, "Timeout waiting for OpenDuration sample"));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsSessionBrowserTest,
+                       SessionEndsWhenHidden) {
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
+  ASSERT_OK(WaitForUserActionCount(user_action_tester_,
+                                   "Glic.Instance.Session.Start", 1));
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose(instance));
+  // Session should end after hidden timeout.
+  ASSERT_OK(WaitForUserActionCount(user_action_tester_,
+                                   "Glic.Instance.Session.End", 1));
+  EXPECT_EQ(
+      histogram_tester_.GetAllSamples("Glic.Instance.SidePanel.OpenDuration")
+          .size(),
+      1u);
+  EXPECT_EQ(histogram_tester_.GetBucketCount(
+                "Glic.Instance.Session.EndReason",
+                GlicMultiInstanceSessionEndReason::kHidden),
+            1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceMetricsBrowserTest, FreShownAndDismissed) {
+  base::UserActionTester user_action_tester;
+
+  ToggleGlicForActiveTab();
+  ASSERT_OK_AND_ASSIGN(auto* instance, WaitForGlicOpen());
+  ASSERT_OK(WaitForGlicClient(instance));
+  ToggleGlicForActiveTab();
+  ASSERT_OK(WaitForGlicClose(instance));
+
+  EXPECT_EQ(user_action_tester.GetActionCount("Glic.Fre.Shown"), 1);
+  EXPECT_EQ(user_action_tester.GetActionCount("Glic.Onboarding.OptInAccept"),
+            0);
+  EXPECT_EQ(user_action_tester.GetActionCount("Glic.Fre.Dismissed"), 1);
 }
 
 }  // namespace

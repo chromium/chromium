@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 
 #include <optional>
+#include <string_view>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
@@ -12,7 +13,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/glic/browser_ui/glic_tab_indicator_helper.h"
 #include "chrome/browser/glic/host/glic_features.mojom-features.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
@@ -63,15 +64,14 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTabId);
 
 // TODO(b/494617834): Fix to work with GlicMultiInstance and re-enable.
 class DISABLED_TabAlertControllerInteractiveUiTest
-    : public glic::test::InteractiveGlicTest {
+    : public glic::GlicBrowserInteractiveTest {
  public:
   DISABLED_TabAlertControllerInteractiveUiTest() {
+    SetGlicPagePath("/glic/test_client/index.html");
     scoped_feature_list_.InitWithFeatures({features::kGlic},
                                           {features::kGlicMultiInstance});
   }
   ~DISABLED_TabAlertControllerInteractiveUiTest() override = default;
-
-  void SetUp() override { glic::test::InteractiveGlicTest::SetUp(); }
 
   GURL GetTestUrl() const {
     return embedded_test_server()->GetURL("/links.html");
@@ -84,21 +84,33 @@ class DISABLED_TabAlertControllerInteractiveUiTest
                  NavigateWebContents(id, GetTestUrl()));
   }
 
+  auto ClickMockGlicElement(std::string_view selector) {
+    return Do([this, selector]() {
+      auto* instance = GetOnlyGlicInstance();
+      ASSERT_TRUE(instance);
+      ASSERT_OK(WaitForGlicClient(instance));
+      content::RenderFrameHost* frame = instance->host().GetGuestMainFrame();
+      ASSERT_TRUE(frame);
+      ASSERT_TRUE(content::ExecJs(
+          frame,
+          content::JsReplace("document.querySelector($1).click()", selector)));
+    });
+  }
+
  protected:
-  const InteractiveBrowserTest::DeepQuery kMockGlicContextAccessButton = {
-      "#contextAccessIndicator"};
+  static constexpr std::string_view kMockGlicContextAccessButton =
+      "#contextAccessIndicator";
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(DISABLED_TabAlertControllerInteractiveUiTest,
                        TabAlertControllerAccessingSwitchTabs) {
   RunTestSequence(
-      LoadStartingPage(kFirstTabId, 0, browser()),
+      LoadStartingPage(kFirstTabId, 0, GetBrowser()),
       AddInstrumentedTab(kSecondTabId, GetTestUrl()),
-      ObserveState(kTab1AlertState, browser(), 0),
-      ObserveState(kTab2AlertState, browser(), 1),
-      DeprecatedOpenGlicWindow(
-          glic::test::InteractiveGlicTest::GlicWindowMode::kAttached),
+      ObserveState(kTab1AlertState, GetBrowser(), 0),
+      ObserveState(kTab2AlertState, GetBrowser(), 1),
+      Do([this]() { ASSERT_OK(OpenGlicForActiveTab()); }),
       SelectTab(kTabStripElementId, 0),
       ClickMockGlicElement(kMockGlicContextAccessButton),
       WaitForState(kTab1AlertState,
@@ -119,15 +131,13 @@ IN_PROC_BROWSER_TEST_F(DISABLED_TabAlertControllerInteractiveUiTest,
   }
 #endif
 
-  BrowserWindowInterface* const browser2 =
-      CreateBrowser(browser()->GetProfile());
+  BrowserWindowInterface* const browser2 = CreateAdditionalBrowserWindow();
   RunTestSequence(
-      LoadStartingPage(kFirstTabId, 0, browser()),
+      LoadStartingPage(kFirstTabId, 0, GetBrowser()),
       LoadStartingPage(kSecondTabId, 0, browser2),
-      DeprecatedOpenGlicWindow(
-          glic::test::InteractiveGlicTest::GlicWindowMode::kDetached),
+      Do([this]() { ASSERT_OK(OpenGlicForActiveTabAndDetach()); }),
       ActivateSurface(kBrowserViewElementId),
-      ObserveState(kTab1AlertState, browser(), 0),
+      ObserveState(kTab1AlertState, GetBrowser(), 0),
       ObserveState(kTab2AlertState, browser2, 0),
       ClickMockGlicElement(kMockGlicContextAccessButton),
       WaitForState(kTab1AlertState,
@@ -144,20 +154,15 @@ IN_PROC_BROWSER_TEST_F(DISABLED_TabAlertControllerInteractiveUiTest,
 IN_PROC_BROWSER_TEST_F(DISABLED_TabAlertControllerInteractiveUiTest,
                        GlicSharingUpdatesAlertController) {
   RunTestSequence(
-      LoadStartingPage(kFirstTabId, 0, browser()),
-      ObserveState(kTab1AlertState, browser(), 0), Do([this]() {
-        TabStripModel* const tab_strip_model = browser()->GetTabStripModel();
-        CHECK(glic::GlicKeyedService::Get(browser()->GetProfile()));
-        glic::GlicKeyedService::Get(browser()->GetProfile())
-            ->active_instance_sharing_manager()
-            .PinTabs({tab_strip_model->GetTabAtIndex(0)->GetHandle()});
+      LoadStartingPage(kFirstTabId, 0, GetBrowser()),
+      ObserveState(kTab1AlertState, GetBrowser(), 0), Do([this]() {
+        service()->active_instance_sharing_manager().PinTabs(
+            {GetTabListInterface()->GetTab(0)->GetHandle()});
       }),
       WaitForState(kTab1AlertState,
                    std::make_optional(tabs::TabAlert::kGlicSharing)),
       Do([this]() {
-        glic::GlicKeyedService::Get(browser()->GetProfile())
-            ->active_instance_sharing_manager()
-            .UnpinAllTabs();
+        service()->active_instance_sharing_manager().UnpinAllTabs();
       }),
       WaitForState(kTab1AlertState, std::nullopt));
 }
