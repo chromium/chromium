@@ -6,6 +6,7 @@
 
 #include <windows.h>
 
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -27,6 +28,7 @@
 #include "base/win/scoped_handle.h"
 #include "base/win/security_descriptor.h"
 #include "base/win/sid.h"
+#include "remoting/host/win/security_descriptor.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace remoting {
@@ -701,6 +703,273 @@ TEST_F(FileSecurityUtilTest,
   EXPECT_FALSE(ApplyNonPropagatingSdToVerifiedPath(
       hard_link, canonical_temp_.Append(L"link.json"), kShareAll, sd));
   EXPECT_EQ(GetOwnerAndDaclSddl(real_file), real_file_sddl);
+}
+
+TEST_F(FileSecurityUtilTest, IsDescendantPath_MatchesAndRejectsPaths) {
+  const base::FilePath root = temp_dir_.GetPath();
+  EXPECT_TRUE(IsDescendantPath(root, root.Append(L"a").Append(L"b.json")));
+  EXPECT_TRUE(IsDescendantPath(base::FilePath(root.value() + L"\\"),
+                               root.Append(L"A").Append(L"B.JSON")));
+  EXPECT_TRUE(IsDescendantPath(base::FilePath(L"C:\\"),
+                               base::FilePath(L"c:\\ProgramData\\host.json")));
+  EXPECT_FALSE(IsDescendantPath(root, root));
+  EXPECT_FALSE(
+      IsDescendantPath(root, base::FilePath(root.value() + L"_sibling\\a")));
+  EXPECT_FALSE(IsDescendantPath(
+      root, base::FilePath(root.value() + L"\\a\\..\\b.json")));
+  EXPECT_FALSE(IsDescendantPath(
+      root, base::FilePath(root.value() + L"\\host.json::$DATA")));
+  EXPECT_FALSE(IsDescendantPath(base::FilePath(L"\\\\.\\pipe\\test"),
+                                base::FilePath(L"\\\\.\\pipe\\test\\sub")));
+
+  // System-level junction root (simulating redirected `%ProgramData%`) matches
+  // descendants addressed via the junction's real target path.
+  const base::FilePath target_root = root.Append(L"RealRoot");
+  ASSERT_TRUE(base::CreateDirectory(target_root));
+  const base::FilePath junction_root = root.Append(L"JunctionRoot");
+  ASSERT_TRUE(base::CreateDirectory(junction_root));
+  std::optional<base::test::FilePathReparsePoint> rp =
+      base::test::FilePathReparsePoint::Create(junction_root, target_root);
+  ASSERT_TRUE(rp.has_value());
+  EXPECT_TRUE(IsDescendantPath(junction_root,
+                               target_root.Append(L"Google").Append(L"h")));
+
+  // Unrelated UNC candidate is rejected without probing the network.
+  EXPECT_FALSE(IsDescendantPath(
+      root, base::FilePath(L"\\\\nonexistent.invalid\\share\\a\\b")));
+
+  // 8.3 short-name root prefix with a non-existent descendant still matches
+  // when short names are enabled on the test volume.
+  const base::FilePath long_root = root.Append(L"LongProgramDataRoot");
+  ASSERT_TRUE(base::CreateDirectory(long_root));
+  std::wstring short_root_buf(MAX_PATH, L'\0');
+  DWORD short_len =
+      ::GetShortPathNameW(long_root.value().c_str(), short_root_buf.data(),
+                          static_cast<DWORD>(short_root_buf.size()));
+  if (short_len >= short_root_buf.size()) {
+    short_root_buf.resize(short_len);
+    short_len =
+        ::GetShortPathNameW(long_root.value().c_str(), short_root_buf.data(),
+                            static_cast<DWORD>(short_root_buf.size()));
+  }
+  if (short_len > 0 && short_len < short_root_buf.size()) {
+    short_root_buf.resize(short_len);
+    EXPECT_TRUE(IsDescendantPath(long_root, base::FilePath(short_root_buf)
+                                                .Append(L"MissingSubdir")
+                                                .Append(L"host.json")));
+  }
+}
+
+TEST_F(FileSecurityUtilTest,
+       VerifyAndPinConfigDir_RejectsInvalidAndMissingPaths) {
+  const base::FilePath root = temp_dir_.GetPath();
+
+  // Missing directory returns `kNotFound`.
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> result =
+      VerifyAndPinConfigDir(root.Append(L"Missing"), root);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kNotFound);
+
+  // Path equal to or outside `trusted_root` returns `kSecurityViolation`.
+  result = VerifyAndPinConfigDir(root, root);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+
+  result = VerifyAndPinConfigDir(base::FilePath(root.value() + L"_other\\dir"),
+                                 root);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+
+  // Invalid components (`..` / ADS) return `kSecurityViolation`.
+  result =
+      VerifyAndPinConfigDir(base::FilePath(root.value() + L"\\a\\..\\b"), root);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+
+  // Regular file passed as `config_dir` returns `kSecurityViolation`.
+  const base::FilePath regular_file = root.Append(L"not_a_dir.txt");
+  ASSERT_TRUE(base::WriteFile(regular_file, "file"));
+  result = VerifyAndPinConfigDir(regular_file, root);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+
+  // Regular file passed as `trusted_root` returns `kSecurityViolation`.
+  result = VerifyAndPinConfigDir(regular_file.Append(L"child"), regular_file);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+
+  // Unrelated UNC path is rejected without probing the network.
+  result = VerifyAndPinConfigDir(
+      base::FilePath(L"\\\\nonexistent.invalid\\share\\dir"), root);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), ReadConfigFileError::kSecurityViolation);
+
+  // 8.3 short-name root prefix with a non-existent descendant returns
+  // `kNotFound` rather than `kSecurityViolation`.
+  const base::FilePath long_root = root.Append(L"LongTrustedRootDir");
+  ASSERT_TRUE(base::CreateDirectory(long_root));
+  std::wstring short_root_buf(MAX_PATH, L'\0');
+  DWORD short_len =
+      ::GetShortPathNameW(long_root.value().c_str(), short_root_buf.data(),
+                          static_cast<DWORD>(short_root_buf.size()));
+  if (short_len >= short_root_buf.size()) {
+    short_root_buf.resize(short_len);
+    short_len =
+        ::GetShortPathNameW(long_root.value().c_str(), short_root_buf.data(),
+                            static_cast<DWORD>(short_root_buf.size()));
+  }
+  if (short_len > 0 && short_len < short_root_buf.size()) {
+    short_root_buf.resize(short_len);
+    result = VerifyAndPinConfigDir(
+        base::FilePath(short_root_buf).Append(L"MissingSubdir"), long_root);
+    ASSERT_FALSE(result.has_value());
+    EXPECT_EQ(result.error(), ReadConfigFileError::kNotFound);
+  }
+}
+
+TEST_F(FileSecurityUtilTest, VerifyAndPinConfigDir_ValidatesAndPinsChain) {
+  std::optional<base::win::Sid> untrusted_owner = GetUntrustedOwnerForTesting();
+  if (!untrusted_owner.has_value()) {
+    GTEST_SKIP() << "Requires an elevated, non-BA/SY TokenUser.";
+  }
+
+  auto create_dir_sddl = [](const base::FilePath& path,
+                            base::wcstring_view sddl) {
+    std::optional<base::win::SecurityDescriptor::SelfRelative> rel =
+        SdFromSddl(sddl).ToSelfRelative();
+    ASSERT_TRUE(rel.has_value());
+    SECURITY_ATTRIBUTES sa = {sizeof(sa), rel->get(), FALSE};
+    ASSERT_TRUE(::CreateDirectoryW(path.value().c_str(), &sa));
+  };
+
+  // Valid admin-owned intermediate + leaf chain succeeds and blocks DELETE
+  // opens while pinned.
+  const base::FilePath parent = temp_dir_.GetPath().Append(L"Google");
+  ASSERT_NO_FATAL_FAILURE(
+      create_dir_sddl(parent, kHostConfigIntermediateDirSddl));
+  const base::FilePath leaf = parent.Append(L"Chrome Remote Desktop");
+  ASSERT_NO_FATAL_FAILURE(create_dir_sddl(leaf, kHostConfigDirSddl));
+
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> pinned =
+      VerifyAndPinConfigDir(leaf, temp_dir_.GetPath());
+  ASSERT_TRUE(pinned.has_value());
+  EXPECT_EQ(pinned->handles.size(), 2u);
+  EXPECT_EQ(pinned->canonical_dir,
+            canonical_temp_.Append(L"Google").Append(L"Chrome Remote Desktop"));
+
+  // While pinned, conflicting DELETE opens on both leaf and intermediate parent
+  // must fail with sharing violation.
+  base::win::ScopedHandle delete_handle(::CreateFileW(
+      leaf.value().c_str(), DELETE, kShareAll, nullptr, OPEN_EXISTING,
+      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+  EXPECT_FALSE(delete_handle.is_valid());
+  EXPECT_EQ(::GetLastError(), static_cast<DWORD>(ERROR_SHARING_VIOLATION));
+
+  base::win::ScopedHandle parent_delete_handle(::CreateFileW(
+      parent.value().c_str(), DELETE, kShareAll, nullptr, OPEN_EXISTING,
+      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+  EXPECT_FALSE(parent_delete_handle.is_valid());
+  EXPECT_EQ(::GetLastError(), static_cast<DWORD>(ERROR_SHARING_VIOLATION));
+  pinned.value().handles.clear();
+
+  // Existing DELETE handle causes `kTransientError`.
+  delete_handle.Set(::CreateFileW(
+      leaf.value().c_str(), DELETE, kShareAll, nullptr, OPEN_EXISTING,
+      FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+  ASSERT_TRUE(delete_handle.is_valid());
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> locked =
+      VerifyAndPinConfigDir(leaf, temp_dir_.GetPath());
+  ASSERT_FALSE(locked.has_value());
+  EXPECT_EQ(locked.error(), ReadConfigFileError::kTransientError);
+  delete_handle.Close();
+
+  // System-level junction `trusted_root` (simulating redirected
+  // `%ProgramData%`) is resolved and pins descendants below the canonical root.
+  const base::FilePath junction_root =
+      temp_dir_.GetPath().Append(L"ProgramDataJunction");
+  ASSERT_TRUE(base::CreateDirectory(junction_root));
+  std::optional<base::test::FilePathReparsePoint> root_rp =
+      base::test::FilePathReparsePoint::Create(junction_root,
+                                               temp_dir_.GetPath());
+  ASSERT_TRUE(root_rp.has_value());
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> via_junction_root =
+      VerifyAndPinConfigDir(
+          junction_root.Append(L"Google").Append(L"Chrome Remote Desktop"),
+          junction_root);
+  ASSERT_TRUE(via_junction_root.has_value());
+  EXPECT_EQ(via_junction_root->handles.size(), 2u);
+  EXPECT_EQ(via_junction_root->canonical_dir,
+            canonical_temp_.Append(L"Google").Append(L"Chrome Remote Desktop"));
+  via_junction_root->handles.clear();
+
+  // Admin-owned intermediate granting non-admin `FILE_ADD_SUBDIRECTORY` without
+  // delete/delete-child/ACL-write rights satisfies `kAncestorDirPolicy`.
+  const base::FilePath shared_parent =
+      temp_dir_.GetPath().Append(L"SharedVendor");
+  ASSERT_NO_FATAL_FAILURE(create_dir_sddl(
+      shared_parent,
+      L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;0x001200AD;;;BU)"));
+  const base::FilePath shared_leaf =
+      shared_parent.Append(L"Chrome Remote Desktop");
+  ASSERT_NO_FATAL_FAILURE(create_dir_sddl(shared_leaf, kHostConfigDirSddl));
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> shared_ok =
+      VerifyAndPinConfigDir(shared_leaf, temp_dir_.GetPath());
+  ASSERT_TRUE(shared_ok.has_value());
+  shared_ok->handles.clear();
+
+  // Admin-owned intermediate granting non-admin `DELETE` or `WRITE_DAC` is
+  // rejected by `kAncestorDirPolicy` independent of ownership.
+  for (const auto& [name, sddl] :
+       std::initializer_list<std::pair<const wchar_t*, base::wcstring_view>>{
+           {L"DeletableParent",
+            L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;SD;;;BU)"},
+           {L"WriteDacParent",
+            L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;WD;;;BU)"},
+       }) {
+    const base::FilePath bad_dacl_parent = temp_dir_.GetPath().Append(name);
+    ASSERT_NO_FATAL_FAILURE(create_dir_sddl(bad_dacl_parent, sddl));
+    const base::FilePath child =
+        bad_dacl_parent.Append(L"Chrome Remote Desktop");
+    ASSERT_NO_FATAL_FAILURE(create_dir_sddl(child, kHostConfigDirSddl));
+    base::expected<PinnedDirectoryChain, ReadConfigFileError> rejected =
+        VerifyAndPinConfigDir(child, temp_dir_.GetPath());
+    ASSERT_FALSE(rejected.has_value());
+    EXPECT_EQ(rejected.error(), ReadConfigFileError::kSecurityViolation);
+  }
+
+  // User-owned intermediate directory is rejected.
+  const base::FilePath user_parent = temp_dir_.GetPath().Append(L"UserParent");
+  ASSERT_NO_FATAL_FAILURE(
+      create_dir_sddl(user_parent, UserOwnedSddl(L"P", L"OICI")));
+  const base::FilePath child_under_user =
+      user_parent.Append(L"Chrome Remote Desktop");
+  ASSERT_NO_FATAL_FAILURE(
+      create_dir_sddl(child_under_user, kHostConfigDirSddl));
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> bad_parent =
+      VerifyAndPinConfigDir(child_under_user, temp_dir_.GetPath());
+  ASSERT_FALSE(bad_parent.has_value());
+  EXPECT_EQ(bad_parent.error(), ReadConfigFileError::kSecurityViolation);
+
+  // Leaf granting non-admin write access is rejected.
+  const base::FilePath writable_leaf = parent.Append(L"WritableLeaf");
+  ASSERT_NO_FATAL_FAILURE(create_dir_sddl(
+      writable_leaf,
+      L"O:BAG:BAD:P(A;OICI;GA;;;SY)(A;OICI;GA;;;BA)(A;;GA;;;BU)"));
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> bad_leaf =
+      VerifyAndPinConfigDir(writable_leaf, temp_dir_.GetPath());
+  ASSERT_FALSE(bad_leaf.has_value());
+  EXPECT_EQ(bad_leaf.error(), ReadConfigFileError::kSecurityViolation);
+
+  // Reparse point at leaf is rejected.
+  const base::FilePath junction_leaf = parent.Append(L"JunctionLeaf");
+  ASSERT_TRUE(base::CreateDirectory(junction_leaf));
+  std::optional<base::test::FilePathReparsePoint> rp =
+      base::test::FilePathReparsePoint::Create(junction_leaf, leaf);
+  ASSERT_TRUE(rp.has_value());
+  base::expected<PinnedDirectoryChain, ReadConfigFileError> bad_rp =
+      VerifyAndPinConfigDir(junction_leaf, temp_dir_.GetPath());
+  ASSERT_FALSE(bad_rp.has_value());
+  EXPECT_EQ(bad_rp.error(), ReadConfigFileError::kSecurityViolation);
 }
 
 }  // namespace remoting

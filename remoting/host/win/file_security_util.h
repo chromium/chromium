@@ -11,12 +11,14 @@
 // verified non-propagating security descriptor writes.
 //
 // Caller preconditions:
-// - These helpers verify that the object they open matches an expected
-//   canonical path (which rejects junctions or symlinks anywhere in the
-//   resolved path at open time), and then act on that same handle. They do not
-//   pin ancestors. Callers that need the parent chain to stay stable after
-//   verification must hold handles to every ancestor that omit
-//   `FILE_SHARE_DELETE` for the duration of the operation.
+// - Single-entry helpers (`OpenEntryNoFollow()`, `IsExpectedCanonicalPath()`,
+//   `ApplyNonPropagatingSdToVerifiedPath()`) verify that the object they open
+//   matches an expected canonical path (rejecting junctions or symlinks
+//   anywhere in the resolved path at open time), and then act on that same
+//   handle without pinning ancestors. Callers that need the parent chain to
+//   stay stable should use `VerifyAndPinConfigDir()` or hold handles to every
+//   ancestor opened with `FILE_LIST_DIRECTORY` while omitting
+//   `FILE_SHARE_DELETE`.
 // - Every function except `ToExtendedLengthPath()` and `SameFileObject()`
 //   (which do not perform I/O) performs blocking file I/O, asserts this via
 //   `base::ScopedBlockingCall`, and must be called on a sequence that allows
@@ -27,6 +29,7 @@
 #include <windows.h>
 
 #include <optional>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/types/expected.h"
@@ -37,6 +40,39 @@ class SecurityDescriptor;
 }  // namespace base::win
 
 namespace remoting {
+
+// Holds open directory handles (opened with `FILE_LIST_DIRECTORY` and omitting
+// `FILE_SHARE_DELETE`) pinning every intermediate ancestor strictly below a
+// trusted root and the final configuration directory itself so no directory in
+// the chain can be renamed or replaced while the caller accesses configuration
+// files.
+struct PinnedDirectoryChain {
+  PinnedDirectoryChain();
+  PinnedDirectoryChain(const PinnedDirectoryChain&) = delete;
+  PinnedDirectoryChain& operator=(const PinnedDirectoryChain&) = delete;
+  PinnedDirectoryChain(PinnedDirectoryChain&&) noexcept;
+  PinnedDirectoryChain& operator=(PinnedDirectoryChain&&) noexcept;
+  ~PinnedDirectoryChain();
+
+  // Pinning handles to each verified directory strictly below the trusted root.
+  std::vector<base::win::ScopedHandle> handles;
+  // Canonical path (in `GetCanonicalPath()` form) of the leaf directory.
+  base::FilePath canonical_dir;
+};
+
+// Classifies failures returned by `VerifyAndPinConfigDir()`.
+enum class ReadConfigFileError {
+  // The target file or an ancestor directory does not exist.
+  kNotFound,
+  // A transient sharing or lock violation (`ERROR_SHARING_VIOLATION` or
+  // `ERROR_LOCK_VIOLATION`) occurred; callers may retry.
+  kTransientError,
+  // A path, attribute, link-count, ownership, or DACL check failed; callers
+  // should fail closed without retrying.
+  kSecurityViolation,
+  // Another I/O failure or size limit exceeded.
+  kIoError,
+};
 
 // Returns true if `a` and `b` identify the same file or directory object on the
 // same volume.
@@ -56,6 +92,14 @@ bool SameFileObject(const BY_HANDLE_FILE_INFORMATION& a,
 // components; other `\\?\` paths (e.g. `\\?\pipe\`, `\\?\PhysicalDrive0`, or
 // `\\?\GLOBALROOT\`) return `std::nullopt`.
 std::optional<base::FilePath> ToExtendedLengthPath(const base::FilePath& path);
+
+// Returns true if `candidate` is strictly below `root` (case-insensitive on
+// Windows, rejecting `.`, `..`, empty components, and alternate-data-stream
+// colons below the root, and falling back to 8.3 long-path expansion and
+// `GetCanonicalPath()` of `root` when needed). Performs blocking file I/O if
+// canonical fallback is needed.
+bool IsDescendantPath(const base::FilePath& root,
+                      const base::FilePath& candidate);
 
 // Returns the normalized canonical path of `handle` via
 // `GetFinalPathNameByHandleW`. Uses `VOLUME_NAME_DOS` (with the `\\?\` prefix
@@ -159,6 +203,19 @@ bool ApplyNonPropagatingSdToVerifiedPath(
     const base::FilePath& expected_canonical_path,
     DWORD share_mode,
     const base::win::SecurityDescriptor& sd);
+
+// Verifies and pins `config_dir` and every intermediate ancestor strictly below
+// `trusted_root` (which may itself be a system-level junction or volume mount,
+// e.g. `%ProgramData%`). Each directory below `trusted_root` is opened with
+// `FILE_LIST_DIRECTORY | READ_CONTROL | FILE_READ_ATTRIBUTES` without
+// `FILE_SHARE_DELETE` or following reparse points, checked against its expected
+// canonical path, and verified to have a trusted owner (`LocalSystem`,
+// `Administrators`, or `TrustedInstaller`) and safe DACL (intermediates forbid
+// non-admin `DELETE | FILE_DELETE_CHILD | WRITE_DAC | WRITE_OWNER`; the leaf
+// permits at most non-admin read/execute).
+base::expected<PinnedDirectoryChain, ReadConfigFileError> VerifyAndPinConfigDir(
+    const base::FilePath& config_dir,
+    const base::FilePath& trusted_root);
 
 }  // namespace remoting
 

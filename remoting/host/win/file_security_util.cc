@@ -6,6 +6,7 @@
 
 #include <windows.h>
 
+#include <cstddef>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -186,7 +187,365 @@ bool IsAllowedExtendedLengthRoot(std::wstring_view rest) {
          rest[kVolume.size() + kGuidLength + 1] == L'\\';
 }
 
+// Returns the character length of the root prefix (including its trailing `\`)
+// of a validated extended-length path (`\\?\X:\`, `\\?\UNC\server\share\`, or
+// `\\?\Volume{GUID}\`), or 0 if `ext` does not have a valid root.
+size_t GetExtendedRootLength(std::wstring_view ext) {
+  if (!ext.starts_with(kExtendedPrefix)) {
+    return 0;
+  }
+  const std::wstring_view rest = ext.substr(kExtendedPrefix.size());
+  if (rest.size() >= 3 && base::IsAsciiAlpha(rest[0]) && rest[1] == L':' &&
+      rest[2] == L'\\') {
+    return kExtendedPrefix.size() + 3;
+  }
+  constexpr std::wstring_view kUnc = L"UNC\\";
+  if (base::StartsWith(rest, kUnc, base::CompareCase::INSENSITIVE_ASCII)) {
+    const size_t server_end = rest.find(L'\\', kUnc.size());
+    if (server_end == std::wstring_view::npos || server_end == kUnc.size()) {
+      return 0;
+    }
+    const size_t share_end = rest.find(L'\\', server_end + 1);
+    if (share_end == std::wstring_view::npos) {
+      return rest.size() > server_end + 1 ? ext.size() : 0;
+    }
+    return share_end > server_end + 1 ? kExtendedPrefix.size() + share_end + 1
+                                      : 0;
+  }
+  constexpr std::wstring_view kVolume = L"Volume{";
+  constexpr size_t kGuidLength = 36;
+  if (base::StartsWith(rest, kVolume, base::CompareCase::INSENSITIVE_ASCII) &&
+      rest.size() >= kVolume.size() + kGuidLength + 2 &&
+      rest[kVolume.size() + kGuidLength] == L'}' &&
+      rest[kVolume.size() + kGuidLength + 1] == L'\\') {
+    return kExtendedPrefix.size() + kVolume.size() + kGuidLength + 2;
+  }
+  return 0;
+}
+
+// Trims trailing backslashes from an extended-length path without stripping
+// the trailing backslash of its root (`\\?\X:\` or `\\?\Volume{GUID}\`).
+std::wstring TrimExtendedTrailingSeparators(std::wstring_view ext) {
+  const size_t root_len = GetExtendedRootLength(ext);
+  while (ext.size() > root_len && ext.ends_with(L'\\')) {
+    ext.remove_suffix(1);
+  }
+  return std::wstring(ext);
+}
+
+// Validates that `path` converts to extended-length form and has no empty
+// components, `.` / `..` components, or alternate-data-stream colons (`:`)
+// below its root. Returns the trimmed extended-length string on success.
+std::optional<std::wstring> ValidateExtendedPathComponents(
+    const base::FilePath& path) {
+  const std::optional<base::FilePath> ext = ToExtendedLengthPath(path);
+  if (!ext.has_value()) {
+    return std::nullopt;
+  }
+  std::wstring trimmed = TrimExtendedTrailingSeparators(ext->value());
+  const size_t root_len = GetExtendedRootLength(trimmed);
+  if (root_len == 0) {
+    return std::nullopt;
+  }
+  const std::wstring_view remainder =
+      std::wstring_view(trimmed).substr(root_len);
+  if (remainder.empty()) {
+    return trimmed;
+  }
+  size_t start = 0;
+  while (true) {
+    const size_t end = remainder.find(L'\\', start);
+    const std::wstring_view component =
+        end == std::wstring_view::npos ? remainder.substr(start)
+                                       : remainder.substr(start, end - start);
+    if (component.empty() || component == L"." || component == L".." ||
+        component.find(L':') != std::wstring_view::npos) {
+      return std::nullopt;
+    }
+    if (end == std::wstring_view::npos) {
+      break;
+    }
+    start = end + 1;
+  }
+  return trimmed;
+}
+
+// Splits the validated path remainder strictly below an extended root prefix
+// into non-empty components.
+std::vector<base::FilePath::StringType> SplitValidatedRemainder(
+    std::wstring_view remainder) {
+  std::vector<base::FilePath::StringType> components;
+  if (remainder.empty()) {
+    return components;
+  }
+  size_t start = 0;
+  while (true) {
+    const size_t end = remainder.find(L'\\', start);
+    const std::wstring_view comp = end == std::wstring_view::npos
+                                       ? remainder.substr(start)
+                                       : remainder.substr(start, end - start);
+    components.emplace_back(comp);
+    if (end == std::wstring_view::npos) {
+      break;
+    }
+    start = end + 1;
+  }
+  return components;
+}
+
+// Extracts path components of validated extended-length `ext_candidate`
+// strictly below validated extended-length `ext_root` via lexical
+// case-insensitive comparison without performing filesystem I/O.
+std::optional<std::vector<base::FilePath::StringType>>
+ExtractRelativeComponentsLexical(std::wstring_view ext_root,
+                                 std::wstring_view ext_candidate) {
+  if (ext_candidate.size() <= ext_root.size()) {
+    return std::nullopt;
+  }
+  if (!base::FilePath::CompareEqualIgnoreCase(
+          ext_candidate.substr(0, ext_root.size()), ext_root)) {
+    return std::nullopt;
+  }
+
+  std::wstring_view suffix;
+  if (ext_root.ends_with(L'\\')) {
+    suffix = ext_candidate.substr(ext_root.size());
+  } else {
+    if (ext_candidate[ext_root.size()] != L'\\') {
+      return std::nullopt;
+    }
+    suffix = ext_candidate.substr(ext_root.size() + 1);
+  }
+  if (suffix.empty()) {
+    return std::nullopt;
+  }
+  return SplitValidatedRemainder(suffix);
+}
+
+// Extracts path components of validated extended-length `ext_candidate`
+// strictly below validated extended-length `ext_root`. Falls back to 8.3
+// long-path expansion only when both paths share the same extended root prefix
+// (avoiding outbound SMB/NTLM probing or cross-volume filesystem access) and
+// expands `ext_candidate` only to `ext_root`'s component depth so non-existent
+// descendants still match.
+std::optional<std::vector<base::FilePath::StringType>>
+ExtractRelativeComponents(std::wstring_view ext_root,
+                          std::wstring_view ext_candidate) {
+  if (std::optional<std::vector<base::FilePath::StringType>> lexical =
+          ExtractRelativeComponentsLexical(ext_root, ext_candidate);
+      lexical.has_value()) {
+    return lexical;
+  }
+
+  const size_t root_prefix_len = GetExtendedRootLength(ext_root);
+  const size_t cand_prefix_len = GetExtendedRootLength(ext_candidate);
+  if (root_prefix_len == 0 || root_prefix_len != cand_prefix_len ||
+      !base::FilePath::CompareEqualIgnoreCase(
+          ext_root.substr(0, root_prefix_len),
+          ext_candidate.substr(0, cand_prefix_len))) {
+    return std::nullopt;
+  }
+
+  // If `ext_root` is itself a root (zero components below the root prefix),
+  // any descendant on the same root would already have matched lexically.
+  if (root_prefix_len == ext_root.size()) {
+    return std::nullopt;
+  }
+
+  const std::vector<base::FilePath::StringType> root_components =
+      SplitValidatedRemainder(ext_root.substr(root_prefix_len));
+  const std::vector<base::FilePath::StringType> cand_components =
+      SplitValidatedRemainder(ext_candidate.substr(cand_prefix_len));
+  if (cand_components.size() <= root_components.size()) {
+    return std::nullopt;
+  }
+
+  // Expand only the prefix of `ext_candidate` matching `ext_root`'s component
+  // depth so `MakeLongFilePath()` does not probe deeper components and still
+  // succeeds when the descendant tail does not exist yet.
+  std::wstring cand_prefix(ext_candidate.substr(0, cand_prefix_len));
+  for (size_t i = 0; i < root_components.size(); ++i) {
+    if (i > 0) {
+      cand_prefix.push_back(L'\\');
+    }
+    cand_prefix.append(cand_components[i]);
+  }
+
+  const base::FilePath long_root =
+      base::MakeLongFilePath(base::FilePath(ext_root));
+  const base::FilePath long_cand_prefix =
+      base::MakeLongFilePath(base::FilePath(cand_prefix));
+  if (long_root.empty() || long_cand_prefix.empty()) {
+    return std::nullopt;
+  }
+  const std::optional<std::wstring> validated_long_root =
+      ValidateExtendedPathComponents(long_root);
+  const std::optional<std::wstring> validated_long_cand =
+      ValidateExtendedPathComponents(long_cand_prefix);
+  if (!validated_long_root.has_value() || !validated_long_cand.has_value() ||
+      !base::FilePath::CompareEqualIgnoreCase(*validated_long_root,
+                                              *validated_long_cand)) {
+    return std::nullopt;
+  }
+
+  return std::vector<base::FilePath::StringType>(
+      cand_components.begin() + root_components.size(), cand_components.end());
+}
+
+bool IsTransientSharingError(DWORD err) {
+  return err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION;
+}
+
+ReadConfigFileError MapOpenError(DWORD err) {
+  if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) {
+    return ReadConfigFileError::kNotFound;
+  }
+  if (IsTransientSharingError(err)) {
+    return ReadConfigFileError::kTransientError;
+  }
+  if (err == ERROR_ACCESS_DENIED || err == ERROR_INVALID_NAME ||
+      err == ERROR_BAD_FILE_TYPE) {
+    return ReadConfigFileError::kSecurityViolation;
+  }
+  return ReadConfigFileError::kIoError;
+}
+
+struct ResolvedDirectoryChain {
+  base::FilePath canonical_root;
+  std::vector<base::FilePath::StringType> components;
+};
+
+// Opens an already-validated extended-length `ext_root` path without
+// `FILE_FLAG_OPEN_REPARSE_POINT` (so legitimate system-level `%ProgramData%`
+// symlinks or folder-mounted volumes are allowed), enforces SQOS
+// identification, `FILE_TYPE_DISK`, and `FILE_ATTRIBUTE_DIRECTORY`, and
+// returns its canonical path.
+base::expected<base::FilePath, ReadConfigFileError>
+OpenTrustedRootAndGetCanonicalPath(const std::wstring& ext_root,
+                                   bool log_errors) {
+  constexpr DWORD kShareAll =
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+  base::win::ScopedHandle root_handle(::CreateFileW(
+      ext_root.c_str(), FILE_READ_ATTRIBUTES, kShareAll, nullptr, OPEN_EXISTING,
+      FILE_FLAG_BACKUP_SEMANTICS | SECURITY_SQOS_PRESENT |
+          SECURITY_IDENTIFICATION,
+      nullptr));
+  if (!root_handle.is_valid()) {
+    const DWORD err = ::GetLastError();
+    if (log_errors) {
+      LOG(ERROR) << "Failed to open trusted root " << ext_root << ": "
+                 << logging::SystemErrorCodeToString(err);
+    }
+    return base::unexpected(MapOpenError(err));
+  }
+  if (::GetFileType(root_handle.Get()) != FILE_TYPE_DISK) {
+    if (log_errors) {
+      LOG(ERROR) << "Trusted root is not a disk directory: " << ext_root;
+    }
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+  BY_HANDLE_FILE_INFORMATION info = {};
+  if (!::GetFileInformationByHandle(root_handle.Get(), &info)) {
+    const DWORD err = ::GetLastError();
+    if (log_errors) {
+      LOG(ERROR) << "GetFileInformationByHandle failed for trusted root "
+                 << ext_root << ": " << logging::SystemErrorCodeToString(err);
+    }
+    return base::unexpected(ReadConfigFileError::kIoError);
+  }
+  if ((info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+    if (log_errors) {
+      LOG(ERROR) << "Trusted root is not a directory: " << ext_root;
+    }
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+  std::optional<base::FilePath> canonical_root =
+      GetCanonicalPath(root_handle.Get());
+  if (!canonical_root.has_value()) {
+    return base::unexpected(ReadConfigFileError::kIoError);
+  }
+  return std::move(*canonical_root);
+}
+
+// Opens `trusted_root` (without `FILE_FLAG_OPEN_REPARSE_POINT` so legitimate
+// system-level `%ProgramData%` symlinks or folder-mounted volumes are allowed)
+// to resolve its canonical path, and extracts the relative components of
+// `target_dir` strictly below it.
+base::expected<ResolvedDirectoryChain, ReadConfigFileError>
+ResolveTrustedRootAndComponents(const base::FilePath& trusted_root,
+                                const base::FilePath& target_dir) {
+  const std::optional<std::wstring> ext_root =
+      ValidateExtendedPathComponents(trusted_root);
+  const std::optional<std::wstring> ext_target =
+      ValidateExtendedPathComponents(target_dir);
+  if (!ext_root.has_value() || !ext_target.has_value()) {
+    LOG(ERROR) << "Invalid trusted root or target directory path: "
+               << target_dir.value();
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+
+  base::expected<base::FilePath, ReadConfigFileError> canonical_root =
+      OpenTrustedRootAndGetCanonicalPath(*ext_root, /*log_errors=*/true);
+  if (!canonical_root.has_value()) {
+    return base::unexpected(canonical_root.error());
+  }
+
+  std::optional<std::vector<base::FilePath::StringType>> components =
+      ExtractRelativeComponents(*ext_root, *ext_target);
+  if (!components.has_value()) {
+    const std::optional<std::wstring> ext_canonical_root =
+        ValidateExtendedPathComponents(*canonical_root);
+    if (ext_canonical_root.has_value()) {
+      components = ExtractRelativeComponents(*ext_canonical_root, *ext_target);
+    }
+  }
+  if (!components.has_value()) {
+    LOG(ERROR) << "Directory " << target_dir.value() << " is not below "
+               << trusted_root.value();
+    return base::unexpected(ReadConfigFileError::kSecurityViolation);
+  }
+
+  return ResolvedDirectoryChain{
+      .canonical_root = std::move(*canonical_root),
+      .components = std::move(*components),
+  };
+}
+
+bool MatchesExpectedCanonicalPath(const base::FilePath& actual_canonical,
+                                  const base::FilePath& expected_canonical) {
+  // The comparison is case-insensitive and does not account for directories
+  // with per-directory case sensitivity enabled (`FILE_CS_FLAG_CASE_SENSITIVE_
+  // DIR`). This can only cause a false match between two names differing by
+  // case inside such a directory, which requires write access to the parent;
+  // callers verify admin-owned parents, so that is not a concern here.
+  if (base::FilePath::CompareEqualIgnoreCase(actual_canonical.value(),
+                                             expected_canonical.value())) {
+    return true;
+  }
+
+  // Expand any 8.3 short component in `expected_canonical` (without resolving
+  // junctions or symlinks) in case a caller passed a short name below the
+  // canonical root.
+  const base::FilePath expanded = base::MakeLongFilePath(expected_canonical);
+  if (!expanded.empty() && base::FilePath::CompareEqualIgnoreCase(
+                               actual_canonical.value(), expanded.value())) {
+    return true;
+  }
+
+  LOG(ERROR) << "Canonical path mismatch. Expected: "
+             << expected_canonical.value()
+             << ", Actual: " << actual_canonical.value();
+  return false;
+}
+
 }  // namespace
+
+PinnedDirectoryChain::PinnedDirectoryChain() = default;
+PinnedDirectoryChain::PinnedDirectoryChain(PinnedDirectoryChain&&) noexcept =
+    default;
+PinnedDirectoryChain& PinnedDirectoryChain::operator=(
+    PinnedDirectoryChain&&) noexcept = default;
+PinnedDirectoryChain::~PinnedDirectoryChain() = default;
 
 bool SameFileObject(const BY_HANDLE_FILE_INFORMATION& a,
                     const BY_HANDLE_FILE_INFORMATION& b) {
@@ -226,6 +585,33 @@ std::optional<base::FilePath> ToExtendedLengthPath(const base::FilePath& path) {
     return std::nullopt;
   }
   return extended;
+}
+
+bool IsDescendantPath(const base::FilePath& root,
+                      const base::FilePath& candidate) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  const std::optional<std::wstring> ext_root =
+      ValidateExtendedPathComponents(root);
+  const std::optional<std::wstring> ext_candidate =
+      ValidateExtendedPathComponents(candidate);
+  if (!ext_root.has_value() || !ext_candidate.has_value()) {
+    return false;
+  }
+  if (ExtractRelativeComponents(*ext_root, *ext_candidate).has_value()) {
+    return true;
+  }
+
+  base::expected<base::FilePath, ReadConfigFileError> canonical_root =
+      OpenTrustedRootAndGetCanonicalPath(*ext_root, /*log_errors=*/false);
+  if (!canonical_root.has_value()) {
+    return false;
+  }
+  const std::optional<std::wstring> ext_canonical_root =
+      ValidateExtendedPathComponents(*canonical_root);
+  return ext_canonical_root.has_value() &&
+         ExtractRelativeComponents(*ext_canonical_root, *ext_candidate)
+             .has_value();
 }
 
 std::optional<base::FilePath> GetCanonicalPath(HANDLE handle) {
@@ -284,29 +670,7 @@ bool IsExpectedCanonicalPath(HANDLE handle,
   if (!actual_canonical.has_value()) {
     return false;
   }
-  // The comparison is case-insensitive and does not account for directories
-  // with per-directory case sensitivity enabled (`FILE_CS_FLAG_CASE_SENSITIVE_
-  // DIR`). This can only cause a false match between two names differing by
-  // case inside such a directory, which requires write access to the parent;
-  // callers verify admin-owned parents, so that is not a concern here.
-  if (base::FilePath::CompareEqualIgnoreCase(actual_canonical->value(),
-                                             expected_canonical.value())) {
-    return true;
-  }
-
-  // Expand any 8.3 short component in `expected_canonical` (without resolving
-  // junctions or symlinks) in case a caller passed a short name below the
-  // canonical root.
-  const base::FilePath expanded = base::MakeLongFilePath(expected_canonical);
-  if (!expanded.empty() && base::FilePath::CompareEqualIgnoreCase(
-                               actual_canonical->value(), expanded.value())) {
-    return true;
-  }
-
-  LOG(ERROR) << "Canonical path mismatch. Expected: "
-             << expected_canonical.value()
-             << ", Actual: " << actual_canonical->value();
-  return false;
+  return MatchesExpectedCanonicalPath(*actual_canonical, expected_canonical);
 }
 
 // Note on trusted owners for config files (`allow_trusted_installer == false`):
@@ -540,6 +904,100 @@ bool ApplyNonPropagatingSdToVerifiedPath(
     return false;
   }
   return true;
+}
+
+base::expected<PinnedDirectoryChain, ReadConfigFileError> VerifyAndPinConfigDir(
+    const base::FilePath& config_dir,
+    const base::FilePath& trusted_root) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  base::expected<ResolvedDirectoryChain, ReadConfigFileError> resolved =
+      ResolveTrustedRootAndComponents(trusted_root, config_dir);
+  if (!resolved.has_value()) {
+    return base::unexpected(resolved.error());
+  }
+
+  PinnedDirectoryChain chain;
+  chain.handles.reserve(resolved->components.size());
+  base::FilePath current_path = resolved->canonical_root;
+
+  // `FILE_LIST_DIRECTORY` participates in NT share-mode checks so omitting
+  // `FILE_SHARE_DELETE` rejects existing delete handles and prevents renames
+  // while `chain` is held open.
+  constexpr DWORD kPinAccess =
+      FILE_LIST_DIRECTORY | READ_CONTROL | FILE_READ_ATTRIBUTES;
+  constexpr DWORD kShareNoDelete = FILE_SHARE_READ | FILE_SHARE_WRITE;
+
+  // Policy for intermediate ancestors below a trusted root (e.g.
+  // `%ProgramData%\Google`): trusted owner and no non-admin delete,
+  // delete-child, or permission/owner writes.
+  constexpr SecurityDescriptorPolicy kAncestorDirPolicy = {
+      .allow_trusted_installer = true,
+      .allow_inherit_only_creator_owner = true,
+      .allowed_non_admin_mask =
+          ~ACCESS_MASK{DELETE | FILE_DELETE_CHILD | WRITE_DAC | WRITE_OWNER},
+  };
+
+  // Policy for the leaf configuration directory: trusted owner and at most
+  // non-admin read/execute/traverse access (accepting both `kHostConfigDirSddl`
+  // traverse-only and legacy `GRGX`).
+  constexpr SecurityDescriptorPolicy kConfigDirPolicy = {
+      .allow_trusted_installer = true,
+      .allow_inherit_only_creator_owner = true,
+      .allowed_non_admin_mask =
+          FILE_GENERIC_READ | FILE_GENERIC_EXECUTE | SYNCHRONIZE,
+  };
+
+  for (size_t i = 0; i < resolved->components.size(); ++i) {
+    const bool is_leaf = (i + 1 == resolved->components.size());
+    current_path = current_path.Append(resolved->components[i]);
+
+    base::expected<base::win::ScopedHandle, DWORD> opened = OpenEntryNoFollow(
+        current_path, kPinAccess, kShareNoDelete, PrivilegedRetry::kDisabled);
+    if (!opened.has_value()) {
+      LOG(ERROR) << "Failed to open and pin directory " << current_path.value()
+                 << ": " << logging::SystemErrorCodeToString(opened.error());
+      return base::unexpected(MapOpenError(opened.error()));
+    }
+    base::win::ScopedHandle handle = std::move(opened).value();
+
+    BY_HANDLE_FILE_INFORMATION info = {};
+    if (!::GetFileInformationByHandle(handle.Get(), &info)) {
+      PLOG(ERROR) << "GetFileInformationByHandle failed for "
+                  << current_path.value();
+      return base::unexpected(ReadConfigFileError::kIoError);
+    }
+    if ((info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+      LOG(ERROR) << "Directory is a reparse point or non-directory: "
+                 << current_path.value();
+      return base::unexpected(ReadConfigFileError::kSecurityViolation);
+    }
+    std::optional<base::FilePath> canonical = GetCanonicalPath(handle.Get());
+    if (!canonical.has_value()) {
+      return base::unexpected(ReadConfigFileError::kIoError);
+    }
+    if (!MatchesExpectedCanonicalPath(*canonical, current_path)) {
+      return base::unexpected(ReadConfigFileError::kSecurityViolation);
+    }
+
+    const SecurityDescriptorPolicy& policy =
+        is_leaf ? kConfigDirPolicy : kAncestorDirPolicy;
+    std::optional<SecurityDescriptorInspection> inspection =
+        InspectFileSecurityDescriptor(handle.Get(), policy);
+    if (!inspection.has_value() || !inspection->trusted_owner ||
+        !inspection->safe_dacl) {
+      LOG(ERROR) << "Directory failed ownership or DACL validation: "
+                 << current_path.value();
+      return base::unexpected(ReadConfigFileError::kSecurityViolation);
+    }
+
+    current_path = std::move(*canonical);
+    chain.handles.push_back(std::move(handle));
+  }
+
+  chain.canonical_dir = std::move(current_path);
+  return chain;
 }
 
 }  // namespace remoting
