@@ -354,9 +354,9 @@ def __step_config(ctx, step_config):
         {
             "name": "android/flagcapture",
             "action": "(.*_)?flagcapture_(cxx|solink)",
-            # TODO: crbug.com/596748762 - Avoid matching clang/solink which sets
-            # restat_content = True without Ninja restat = 1.
-            "restat_content": False,
+            # argcapture.py only writes flags to a text file; keep it local
+            # instead of falling through to clang/solink or default-remote.
+            "remote": False,
         },
     ])
     return step_config
