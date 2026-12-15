@@ -158,11 +158,13 @@ async function showDeletableMatches(element: TestSearchboxMixinElement):
       supportsDeletion: true,
     }),
     ...['https://local', 'https://local.test/1', 'https://local.test/2'].map(
-        url => createUrlMatch({
-          fillIntoEdit: url,
-          destinationUrl: url,
-          supportsDeletion: true,
-        })),
+        url => {
+          return createUrlMatch({
+            fillIntoEdit: url,
+            destinationUrl: url,
+            supportsDeletion: true,
+          });
+        }),
   ];
   await simulateUserTextInput(element.getInputElement(), 'https://local');
   element.onAutocompleteResultChanged(createAutocompleteResult({

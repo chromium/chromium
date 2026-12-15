@@ -46,12 +46,14 @@ suite('NewTabPageAppFocusTest', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     windowProxy = installMock(WindowProxy);
-    windowProxy.setResultMapperFor('matchMedia', () => ({
-                                                   addListener() {},
-                                                   addEventListener() {},
-                                                   removeListener() {},
-                                                   removeEventListener() {},
-                                                 }));
+    windowProxy.setResultMapperFor('matchMedia', () => {
+      return {
+        addListener() {},
+        addEventListener() {},
+        removeListener() {},
+        removeEventListener() {},
+      };
+    });
     windowProxy.setPromiseResolveFor('waitForLazyRender');
     windowProxy.setPromiseResolveFor('ensureLazyLoaded');
     windowProxy.setResultFor('createIframeSrc', '');
@@ -75,10 +77,10 @@ suite('NewTabPageAppFocusTest', () => {
     handler.setPromiseResolveFor('getModulesIdNames', {data: []});
     handler.setPromiseResolveFor(
         'canShowRealboxContextMenuAnimation', {canShow: false});
-    installMock(
-        CustomizeButtonsHandlerRemote,
-        mock => customizeButtonsProxyFactory.setInstance(
-            customizeButtonsProxyFactory.createForTest(mock).instance));
+    installMock(CustomizeButtonsHandlerRemote, mock => {
+      customizeButtonsProxyFactory.setInstance(
+          customizeButtonsProxyFactory.createForTest(mock).instance);
+    });
     moduleRegistry = installMock(ModuleRegistry);
     moduleResolver = new PromiseResolver();
     moduleRegistry.setResultFor('initializeModules', moduleResolver.promise);

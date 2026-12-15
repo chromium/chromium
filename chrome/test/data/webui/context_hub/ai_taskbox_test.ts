@@ -1711,12 +1711,14 @@ suite('AiTaskboxLaunchpad', () => {
         }));
         await createTaskbox();
 
-        const completedItem = () =>
-            taskbox.shadowRoot.querySelector<TodoItemElement>(
-                '.completed-todo-list todo-item')!;
-        const dismissedItem = () =>
-            taskbox.shadowRoot.querySelector<TodoItemElement>(
-                '.dismissed-todo-list todo-item')!;
+        const completedItem = () => {
+          return taskbox.shadowRoot.querySelector<TodoItemElement>(
+              '.completed-todo-list todo-item')!;
+        };
+        const dismissedItem = () => {
+          return taskbox.shadowRoot.querySelector<TodoItemElement>(
+              '.dismissed-todo-list todo-item')!;
+        };
 
         assertNull(activeItems()[0]!.liked);
         assertNull(completedItem().liked);

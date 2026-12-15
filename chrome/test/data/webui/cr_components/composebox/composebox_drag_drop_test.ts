@@ -39,11 +39,13 @@ function createDragEvent(type: string, files: File[]): DragEvent {
   const mockDataTransfer = {
     files: files,
     types: ['Files', 'text/plain'],
-    items: files.map(f => ({
-                       kind: 'file',
-                       type: f.type,
-                       getAsFile: () => f,
-                     })),
+    items: files.map(f => {
+      return {
+        kind: 'file',
+        type: f.type,
+        getAsFile: () => f,
+      };
+    }),
     effectAllowed: 'all',
     dropEffect: 'copy',
     getData: () => '',
@@ -208,11 +210,11 @@ suite('ComposeboxDragAndDrop', () => {
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     // Set up ComposeboxProxyImpl
-    pageHandler = installMock(
-        PageHandlerRemote,
-        mock => ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
-            mock, new SearchboxPageHandlerRemote(),
-            new SearchboxPageCallbackRouter())));
+    pageHandler = installMock(PageHandlerRemote, mock => {
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          mock, new SearchboxPageHandlerRemote(),
+          new SearchboxPageCallbackRouter()));
+    });
     searchboxHandler = installMock(
         SearchboxPageHandlerRemote,
         mock => ComposeboxProxyImpl.getInstance().searchboxHandler = mock);
@@ -237,12 +239,14 @@ suite('ComposeboxDragAndDrop', () => {
 
     windowProxy = installMock(WindowProxy);
     windowProxy.setResultFor('setTimeout', 0);
-    windowProxy.setResultMapperFor('matchMedia', () => ({
-                                                   addListener() {},
-                                                   addEventListener() {},
-                                                   removeListener() {},
-                                                   removeEventListener() {},
-                                                 }));
+    windowProxy.setResultMapperFor('matchMedia', () => {
+      return {
+        addListener() {},
+        addEventListener() {},
+        removeListener() {},
+        removeEventListener() {},
+      };
+    });
 
 
     loadTimeData.overrideValues({
@@ -561,10 +565,12 @@ suite('ComposeboxDragAndDrop', () => {
         // arrayBuffer().
         const directoryFile =
             new File([new Uint8Array(64)], 'EmptyFolder', {type: ''});
-        directoryFile.arrayBuffer = () => Promise.reject(new DOMException(
-            'A requested file or directory could not be found at the time an ' +
-                'operation was processed.',
-            'NotFoundError'));
+        directoryFile.arrayBuffer = () => {
+          return Promise.reject(new DOMException(
+              'A requested file or directory could not be found at the time an ' +
+                  'operation was processed.',
+              'NotFoundError'));
+        };
 
         await dispatchDragAndDropEvent(composeboxElement, [directoryFile]);
         await microtasksFinished();

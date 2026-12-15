@@ -56,10 +56,10 @@ suite('ComposeboxInputPlaceholder', () => {
 
     searchboxCallbackRouter = new SearchboxPageCallbackRouter();
     searchboxPageRemote = searchboxCallbackRouter.$.bindNewPipeAndPassRemote();
-    installMock(
-        PageHandlerRemote,
-        mock => ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
-            mock, new SearchboxPageHandlerRemote(), searchboxCallbackRouter)));
+    installMock(PageHandlerRemote, mock => {
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          mock, new SearchboxPageHandlerRemote(), searchboxCallbackRouter));
+    });
     searchboxHandler = installMock(
         SearchboxPageHandlerRemote,
         mock => ComposeboxProxyImpl.getInstance().searchboxHandler = mock);
@@ -79,12 +79,14 @@ suite('ComposeboxInputPlaceholder', () => {
 
     windowProxy = installMock(WindowProxy);
     windowProxy.setResultFor('setTimeout', 0);
-    windowProxy.setResultMapperFor('matchMedia', () => ({
-                                                   addListener() {},
-                                                   addEventListener() {},
-                                                   removeListener() {},
-                                                   removeEventListener() {},
-                                                 }));
+    windowProxy.setResultMapperFor('matchMedia', () => {
+      return {
+        addListener() {},
+        addEventListener() {},
+        removeListener() {},
+        removeEventListener() {},
+      };
+    });
   });
 
 
@@ -139,18 +141,19 @@ suite('ComposeboxInputPlaceholder', () => {
         toolsSectionConfig: {header: ''},
         modelSectionConfig: {header: ''},
         hintText: defaultApiHint,
-        toolConfigs:
-            toolConfigTestCases.map(t => ({
-                                      tool: t.tool,
-                                      hintText: t.hint,
-                                      menuLabel: '',
-                                      chipLabel: '',
-                                      chipA11yLabel: '',
-                                      disableActiveModelSelection: false,
-                                      aimUrlParams: [],
-                                      menuTooltip: '',
-                                      icon: 0,
-                                    })),
+        toolConfigs: toolConfigTestCases.map(t => {
+          return {
+            tool: t.tool,
+            hintText: t.hint,
+            menuLabel: '',
+            chipLabel: '',
+            chipA11yLabel: '',
+            disableActiveModelSelection: false,
+            aimUrlParams: [],
+            menuTooltip: '',
+            icon: 0,
+          };
+        }),
       }));
 
       // Initial placeholder check.
@@ -435,10 +438,11 @@ suite('ComposeboxInputPlaceholder', () => {
           willFulfillInAim: false,
         }));
 
-        const getPlaceholder = () =>
-            composebox.getInputElement()
-                .shadowRoot.querySelector<HTMLElement>('#input')!.getAttribute(
-                    'placeholder');
+        const getPlaceholder = () => {
+          return composebox.getInputElement()
+              .shadowRoot.querySelector<HTMLElement>('#input')!.getAttribute(
+                  'placeholder');
+        };
 
         assertEquals(srpHint, getPlaceholder());
 
@@ -468,10 +472,11 @@ suite('ComposeboxInputPlaceholder', () => {
           hintText: 'Ask anything',
           willFulfillInAim: false,
         }));
-        const getPlaceholder = () =>
-            composebox.getInputElement()
-                .shadowRoot.querySelector<HTMLElement>('#input')!.getAttribute(
-                    'placeholder');
+        const getPlaceholder = () => {
+          return composebox.getInputElement()
+              .shadowRoot.querySelector<HTMLElement>('#input')!.getAttribute(
+                  'placeholder');
+        };
         assertEquals('Describe your image', getPlaceholder());
 
         // 2. Empty ToolConfig.hintText falls back to localized

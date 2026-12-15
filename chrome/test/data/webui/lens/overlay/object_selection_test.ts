@@ -70,19 +70,18 @@ suite('ObjectSelection', function() {
 
   function addObjects() {
     // The object at index 0 will have a segmentation mask.
-    objects =
-        [
-          {x: 20, y: 15, width: 20, height: 10},
-          {x: 120, y: 15, width: 30, height: 10},
-          {x: 70, y: 35, width: 50, height: 20},
-          {x: 320, y: 50, width: 80, height: 30},
-          {x: 320, y: 50, width: 40, height: 20},
-          {x: 320, y: 50, width: 60, height: 25},
-        ]
-            .map(
-                (rect, i) => createObject(
-                    i.toString(), normalizedBox(rect),
-                    /*includeSegmentationMask=*/ i === 0));
+    objects = [
+      {x: 20, y: 15, width: 20, height: 10},
+      {x: 120, y: 15, width: 30, height: 10},
+      {x: 70, y: 35, width: 50, height: 20},
+      {x: 320, y: 50, width: 80, height: 30},
+      {x: 320, y: 50, width: 40, height: 20},
+      {x: 320, y: 50, width: 60, height: 25},
+    ].map((rect, i) => {
+      return createObject(
+          i.toString(), normalizedBox(rect),
+          /*includeSegmentationMask=*/ i === 0);
+    });
     callbackRouterRemote.objectsReceived(objects);
     return microtasksFinished();
   }

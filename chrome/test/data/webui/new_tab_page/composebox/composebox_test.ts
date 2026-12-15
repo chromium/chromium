@@ -131,12 +131,14 @@ suite('NewTabPageComposeboxTest', () => {
           testProxy.element.searchboxLayoutMode = 'Compact';
           await microtasksFinished();
 
-          const getIconContainer = () =>
-              testProxy.element.getInputElement()
-                  .shadowRoot.querySelector<HTMLElement>('#iconContainer')!;
-          const getAimIcon = () =>
-              testProxy.element.getInputElement()
-                  .shadowRoot.querySelector<HTMLElement>('#aimIcon')!;
+          const getIconContainer = () => {
+            return testProxy.element.getInputElement()
+                .shadowRoot.querySelector<HTMLElement>('#iconContainer')!;
+          };
+          const getAimIcon = () => {
+            return testProxy.element.getInputElement()
+                .shadowRoot.querySelector<HTMLElement>('#aimIcon')!;
+          };
 
           // Without attached tabs the `+` button sits in the input row, so the
           // leading icon container stays hidden.

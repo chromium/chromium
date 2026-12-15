@@ -306,12 +306,14 @@ export class TestService extends TestBrowserProxy implements ServiceInterface {
     const apiCallMatches = activities.filter(
         activity =>
             activity.apiCall!.toLowerCase().includes(lowerCaseSearchTerm));
-    const pageUrlMatches = activities.filter(
-        activity => activity.pageUrl &&
-            activity.pageUrl.toLowerCase().includes(lowerCaseSearchTerm));
-    const argUrlMatches = activities.filter(
-        activity => activity.argUrl &&
-            activity.argUrl.toLowerCase().includes(lowerCaseSearchTerm));
+    const pageUrlMatches = activities.filter(activity => {
+      return activity.pageUrl &&
+          activity.pageUrl.toLowerCase().includes(lowerCaseSearchTerm);
+    });
+    const argUrlMatches = activities.filter(activity => {
+      return activity.argUrl &&
+          activity.argUrl.toLowerCase().includes(lowerCaseSearchTerm);
+    });
 
     return Promise.resolve(
         {activities: [...apiCallMatches, ...pageUrlMatches, ...argUrlMatches]});

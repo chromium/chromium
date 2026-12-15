@@ -118,27 +118,29 @@ suite('discards', function() {
     (memoryTab as unknown as {
       discardsDetailsProvider_: {getProcessMemoryDumps: () => Promise<unknown>},
     }).discardsDetailsProvider_ = {
-      getProcessMemoryDumps: () => Promise.resolve({
-        success: true,
-        processDescriptions: [{pid: {pid: 100}, description: 'Browser'}],
-        processDumps: [{
-          pid: {pid: 100},
-          processType: 0,
-          osDump: {
-            residentSetKb: 200 * 1024,
-            peakResidentSetKb: 200 * 1024,
-            isPeakRssResettable: false,
-            privateFootprintKb: 100 * 1024,
-            sharedFootprintKb: 10 * 1024,
-          },
-          chromeAllocatorDumps: {
-            'site_storage/blob_storage': {
-              numericEntries: currentNumericEntries,
-              entries: {},
+      getProcessMemoryDumps: () => {
+        return Promise.resolve({
+          success: true,
+          processDescriptions: [{pid: {pid: 100}, description: 'Browser'}],
+          processDumps: [{
+            pid: {pid: 100},
+            processType: 0,
+            osDump: {
+              residentSetKb: 200 * 1024,
+              peakResidentSetKb: 200 * 1024,
+              isPeakRssResettable: false,
+              privateFootprintKb: 100 * 1024,
+              sharedFootprintKb: 10 * 1024,
             },
-          },
-        }],
-      }),
+            chromeAllocatorDumps: {
+              'site_storage/blob_storage': {
+                numericEntries: currentNumericEntries,
+                entries: {},
+              },
+            },
+          }],
+        });
+      },
     };
 
     document.body.appendChild(memoryTab);
@@ -175,11 +177,12 @@ suite('discards', function() {
 
     const getSubMetricPairs = (): Array<[string, string]> => {
       return Array.from(shadowRoot.querySelectorAll('tr.sub-metric-row'))
-          .map(
-              row =>
-                  [row.querySelector('.sub-td-label')!.textContent.trim(),
-                   row.querySelector('.sub-td-val')!.textContent.trim(),
-      ]);
+          .map(row => {
+            return [
+              row.querySelector('.sub-td-label')!.textContent.trim(),
+              row.querySelector('.sub-td-val')!.textContent.trim(),
+            ];
+          });
     };
 
     assertDeepEquals(

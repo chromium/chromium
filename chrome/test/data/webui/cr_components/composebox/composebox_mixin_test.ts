@@ -84,10 +84,10 @@ suite('ComposeboxMixinTest', () => {
     const callbackRouter = new SearchboxPageCallbackRouter();
     searchboxCallbackRouterRemote = callbackRouter.$.bindNewPipeAndPassRemote();
 
-    handler = installMock(
-        PageHandlerRemote,
-        mock => ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
-            mock, new SearchboxPageHandlerRemote(), callbackRouter)));
+    handler = installMock(PageHandlerRemote, mock => {
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          mock, new SearchboxPageHandlerRemote(), callbackRouter));
+    });
     searchboxHandler = installMock(
         SearchboxPageHandlerRemote,
         mock => ComposeboxProxyImpl.getInstance().searchboxHandler = mock);
@@ -1575,9 +1575,10 @@ suite('ComposeboxMixinTest', () => {
       input.value = 'line 1\nline 2\nline 3\nline 4\nline 5';
       input.dispatchEvent(new Event('input', {bubbles: true}));
       await microtasksFinished();
-      await pollUntil(
-          () => wrapper.clientHeight > initialHeight &&
-              parseFloat(wrapper.style.minHeight) === wrapper.clientHeight);
+      await pollUntil(() => {
+        return wrapper.clientHeight > initialHeight &&
+            parseFloat(wrapper.style.minHeight) === wrapper.clientHeight;
+      });
       const initialMinHeight = wrapper.style.minHeight;
       const tallHeight = wrapper.clientHeight;
 
@@ -1585,9 +1586,9 @@ suite('ComposeboxMixinTest', () => {
       input.value = 'test';
       input.dispatchEvent(new Event('input', {bubbles: true}));
       await microtasksFinished();
-      await new Promise<void>(
-          resolve => requestAnimationFrame(
-              () => requestAnimationFrame(() => resolve())));
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
       assertEquals(initialMinHeight, wrapper.style.minHeight);
       assertEquals(tallHeight, wrapper.clientHeight);
 
@@ -1625,15 +1626,16 @@ suite('ComposeboxMixinTest', () => {
       assertEquals('test2', element.input);
       assertEquals(1, resetCount);
 
-      await pollUntil(
-          () => wrapper.style.minHeight !== '' &&
-              parseFloat(wrapper.style.minHeight) <
-                  parseFloat(initialMinHeight) &&
-              wrapper.clientHeight < tallHeight);
+      await pollUntil(() => {
+        return wrapper.style.minHeight !== '' &&
+            parseFloat(wrapper.style.minHeight) <
+            parseFloat(initialMinHeight) &&
+            wrapper.clientHeight < tallHeight;
+      });
 
-      await new Promise<void>(
-          resolve => requestAnimationFrame(
-              () => requestAnimationFrame(() => resolve())));
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
       assertTrue(
           parseFloat(wrapper.style.minHeight) < parseFloat(initialMinHeight));
       assertTrue(wrapper.clientHeight < tallHeight);

@@ -43,13 +43,13 @@ function isTrulyVisible(element: HTMLElement): boolean {
 // finished transitioning.
 function getTransitionEndPromise(
     element: HTMLElement, property?: string): Promise<void> {
-  return new Promise<void>(
-      resolve =>
-          element.addEventListener('transitionend', (e: TransitionEvent) => {
-            if (!property || e.propertyName === property) {
-              resolve();
-            }
-          }));
+  return new Promise<void>(resolve => {
+    element.addEventListener('transitionend', (e: TransitionEvent) => {
+      if (!property || e.propertyName === property) {
+        resolve();
+      }
+    });
+  });
 }
 suite('Composebox', () => {
   let pageRemote: LensSidePanelPageRemote;

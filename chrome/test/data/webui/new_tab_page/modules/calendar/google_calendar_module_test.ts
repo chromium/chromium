@@ -36,10 +36,9 @@ suite('NewTabPageModulesGoogleCalendarModuleTest', () => {
       modulesGoogleCalendarDisableToastMessage: disableToast,
     });
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    handler = installMock(
-        GoogleCalendarPageHandlerRemote,
-        mock => GoogleCalendarProxyImpl.setInstance(
-            new GoogleCalendarProxyImpl(mock)));
+    handler = installMock(GoogleCalendarPageHandlerRemote, mock => {
+      GoogleCalendarProxyImpl.setInstance(new GoogleCalendarProxyImpl(mock));
+    });
   });
 
   test('creates module', async () => {

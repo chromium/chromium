@@ -403,9 +403,9 @@ suite('ComposeboxScrollCaret', () => {
         await inputElement.updateComplete;
 
         // Wait a bit to ensure ResizeObserver has chance to run.
-        await new Promise<void>(
-            resolve => requestAnimationFrame(
-                () => requestAnimationFrame(() => resolve())));
+        await new Promise<void>(resolve => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        });
 
         // Verify minHeight is still locked to the larger height.
         assertEquals(initialMinHeight, wrapper.style.minHeight);

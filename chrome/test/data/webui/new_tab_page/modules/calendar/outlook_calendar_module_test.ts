@@ -25,10 +25,9 @@ suite('NewTabPageModulesOutlookCalendarModuleTest', () => {
       modulesOutlookCalendarTitle: title,
     });
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    handler = installMock(
-        OutlookCalendarPageHandlerRemote,
-        mock => OutlookCalendarProxyImpl.setInstance(
-            new OutlookCalendarProxyImpl(mock)));
+    handler = installMock(OutlookCalendarPageHandlerRemote, mock => {
+      OutlookCalendarProxyImpl.setInstance(new OutlookCalendarProxyImpl(mock));
+    });
     childDocument = installMock(
         MicrosoftAuthUntrustedDocumentRemote,
         mock => ParentTrustedDocumentProxy.setInstance(mock));

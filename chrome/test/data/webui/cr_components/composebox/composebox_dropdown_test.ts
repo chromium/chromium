@@ -30,12 +30,12 @@ suite('ComposeboxDropdown', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({composeboxSource: 'NewTabPage'});
     const searchboxHandler = TestMock.fromClass(SearchboxPageHandlerRemote);
-    installMock(
-        PageHandlerRemote,
-        mock => ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
-            mock as unknown as PageHandlerRemote,
-            searchboxHandler as unknown as SearchboxPageHandlerRemote,
-            new SearchboxPageCallbackRouter())));
+    installMock(PageHandlerRemote, mock => {
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          mock as unknown as PageHandlerRemote,
+          searchboxHandler as unknown as SearchboxPageHandlerRemote,
+          new SearchboxPageCallbackRouter()));
+    });
     metrics = fakeMetricsPrivate();
     dropdown = document.createElement('cr-composebox-dropdown');
     document.body.appendChild(dropdown);
@@ -268,16 +268,16 @@ suite('ComposeboxDropdown', () => {
 
   // Creates matches that render their secondary text on a second line.
   function createTwoLineMatches(count: number, suggestionGroupId = -1) {
-    return Array.from(
-        {length: count},
-        (_, i) => createAutocompleteMatch({
-          suggestTemplate: createSuggestTemplateInfo({
-            primaryText: `Match ${i + 1}`,
-            secondaryText: `Description ${i + 1}`,
-            secondaryTextPlacement: SecondaryTextPlacement.kBelowPrimaryText,
-          }),
-          suggestionGroupId,
-        }));
+    return Array.from({length: count}, (_, i) => {
+      return createAutocompleteMatch({
+        suggestTemplate: createSuggestTemplateInfo({
+          primaryText: `Match ${i + 1}`,
+          secondaryText: `Description ${i + 1}`,
+          secondaryTextPlacement: SecondaryTextPlacement.kBelowPrimaryText,
+        }),
+        suggestionGroupId,
+      });
+    });
   }
 
   test(

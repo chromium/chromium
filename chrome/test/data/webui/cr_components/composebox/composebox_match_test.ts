@@ -53,12 +53,12 @@ suite('ComposeboxMatch', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
     searchboxHandler = TestMock.fromClass(SearchboxPageHandlerRemote);
-    installMock(
-        PageHandlerRemote,
-        mock => ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
-            mock as unknown as PageHandlerRemote,
-            searchboxHandler as unknown as SearchboxPageHandlerRemote,
-            new SearchboxPageCallbackRouter())));
+    installMock(PageHandlerRemote, mock => {
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          mock as unknown as PageHandlerRemote,
+          searchboxHandler as unknown as SearchboxPageHandlerRemote,
+          new SearchboxPageCallbackRouter()));
+    });
 
     matchElement = document.createElement('cr-composebox-match');
     document.body.appendChild(matchElement);

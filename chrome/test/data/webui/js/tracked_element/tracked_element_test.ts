@@ -959,9 +959,10 @@ suite('TrackedElementTest', function() {
             {x: rect.x, y: rect.y, width: rect.width, height: rect.height},
             args[2]);
 
-        const args2 = allArgs.find(
-            a => a[0].secondaryIdentifier ===
-                OTHER_ELEMENT_SAME_ID.secondaryIdentifier)!;
+        const args2 = allArgs.find(a => {
+          return a[0].secondaryIdentifier ===
+              OTHER_ELEMENT_SAME_ID.secondaryIdentifier;
+        })!;
         assertDeepEquals(OTHER_ELEMENT_SAME_ID, args2[0]);
         assertTrue(args2[1]);  // visible
         const rect2 = element2.getBoundingClientRect();
@@ -1233,9 +1234,10 @@ suite('TrackedElementTest', function() {
         await waitForVisibilityEvents();
 
         const allArgs = handler.getArgs('trackedElementVisibilityChanged');
-        const child2Args = allArgs.filter(
-            a => a[0].secondaryIdentifier ===
-                OTHER_ELEMENT_SAME_ID.secondaryIdentifier);
+        const child2Args = allArgs.filter(a => {
+          return a[0].secondaryIdentifier ===
+              OTHER_ELEMENT_SAME_ID.secondaryIdentifier;
+        });
         assertGT(child2Args.length, 0);
 
         const lastCall = child2Args[child2Args.length - 1];

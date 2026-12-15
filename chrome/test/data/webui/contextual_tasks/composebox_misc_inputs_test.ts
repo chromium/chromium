@@ -57,11 +57,13 @@ function createDragEvent(type: string, files: File[]): DragEvent {
   const mockDataTransfer = {
     files: files,
     types: ['Files', 'text/plain'],
-    items: files.map(f => ({
-                       kind: 'file',
-                       type: f.type,
-                       getAsFile: () => f,
-                     })),
+    items: files.map(f => {
+      return {
+        kind: 'file',
+        type: f.type,
+        getAsFile: () => f,
+      };
+    }),
     effectAllowed: 'all',
     dropEffect: 'copy',
     getData: () => '',

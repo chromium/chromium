@@ -118,15 +118,17 @@ suite('NewTabPageActionChipsTest', () => {
       ntpSmallActionChipsUncappedWidthEnabled: false,
     };
     const options = {...defaultOptions, ...providedOptions};
-    const actionChips: ActionChip[] = options.actionChips.map(
-        ({fuseboxAction, ...chip}) => ({
-          ...chip,
-          suggestTemplateInfo: createSuggestTemplateInfo({
-            ...chip.suggestTemplateInfo,
-            fuseboxAction: fuseboxAction ? createFuseboxAction(fuseboxAction) :
-                                           null,
-          }),
-        }));
+    const actionChips: ActionChip[] =
+        options.actionChips.map(({fuseboxAction, ...chip}) => {
+          return {
+            ...chip,
+            suggestTemplateInfo: createSuggestTemplateInfo({
+              ...chip.suggestTemplateInfo,
+              fuseboxAction:
+                  fuseboxAction ? createFuseboxAction(fuseboxAction) : null,
+            }),
+          };
+        });
     handler.setResultMapperFor('startActionChipsRetrieval', () => {
       pageRemote.onActionChipsChanged(actionChips);
       pageRemote.$.flushForTesting();
@@ -322,15 +324,17 @@ suite('NewTabPageActionChipsTest', () => {
             IconType.kImageCreate,
           ];
           await initializeChips({
-            actionChips: iconTypes.map(typeIcon => ({
-                                         suggestTemplateInfo: {
-                                           typeIcon,
-                                           primaryText: 'Title',
-                                           secondaryText: '',
-                                         },
-                                         suggestion: 'Suggestion',
-                                         tab: null,
-                                       })),
+            actionChips: iconTypes.map(typeIcon => {
+              return {
+                suggestTemplateInfo: {
+                  typeIcon,
+                  primaryText: 'Title',
+                  secondaryText: '',
+                },
+                suggestion: 'Suggestion',
+                tab: null,
+              };
+            }),
           });
 
           const icons =

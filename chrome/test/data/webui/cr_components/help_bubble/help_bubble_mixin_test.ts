@@ -766,9 +766,11 @@ suite('CrComponentsHelpBubbleMixinTest', () => {
     await waitForSuccess({
       retryIntervalMs: 50,
       totalMs: 1500,
-      assertionFn: () => assertEquals(
-          1, mockHandler.getCallCount('helpBubbleClosed'),
-          'helpBubbleClosed has been called'),
+      assertionFn: () => {
+        assertEquals(
+            1, mockHandler.getCallCount('helpBubbleClosed'),
+            'helpBubbleClosed has been called');
+      },
     }) as number;
     assertDeepEquals(
         [[id, HelpBubbleClosedReason.kTimedOut]],
@@ -802,8 +804,10 @@ suite('CrComponentsHelpBubbleMixinTest', () => {
         'help bubble cannot be shown');
     // unregisterHelpBubble clears out the nativeIds
     assertThrows(
-        () => container.showHelpBubble(
-            makeParams({id: getId(LIST_ITEM_NATIVE_ID)})),
+        () => {
+          container.showHelpBubble(
+              makeParams({id: getId(LIST_ITEM_NATIVE_ID)}));
+        },
         'Can\'t show help bubble',
     );
   });

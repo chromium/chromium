@@ -189,10 +189,10 @@ suite('AppListTest', () => {
     await callbackRouterRemote.$.flushForTesting();
     appItemList =
         Array.from(appListElement.shadowRoot.querySelectorAll('app-item'));
-    assertFalse(!!appItemList.find(
-        appItem =>
-            appItem.shadowRoot.querySelector('#textContainer')!.textContent ===
-            testAppInfo.name));
+    assertFalse(!!appItemList.find(appItem => {
+      return appItem.shadowRoot.querySelector('#textContainer')!.textContent ===
+          testAppInfo.name;
+    }));
   });
 
   test('context menu locally installed', () => {

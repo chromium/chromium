@@ -98,11 +98,11 @@ export function setupComposeboxTest(): ComposeboxTestElement {
     });
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
-    const handler = installMock(
-        PageHandlerRemote,
-        mock => ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
-            mock, new SearchboxPageHandlerRemote(),
-            new SearchboxPageCallbackRouter())));
+    const handler = installMock(PageHandlerRemote, mock => {
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          mock, new SearchboxPageHandlerRemote(),
+          new SearchboxPageCallbackRouter()));
+    });
     const searchboxHandler = installMock(
         SearchboxPageHandlerRemote,
         mock => ComposeboxProxyImpl.getInstance().searchboxHandler = mock);

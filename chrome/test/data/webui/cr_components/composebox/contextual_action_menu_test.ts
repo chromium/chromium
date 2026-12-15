@@ -2340,14 +2340,16 @@ suite('ContextualActionMenu', () => {
     Object.defineProperty(flyout, 'offsetWidth', {value: 320, configurable: true});
 
     // Enough space to the right positions the flyout to the right.
-    trigger.getBoundingClientRect = () => ({
-      left: 10,
-      right: 250,
-      top: 100,
-      bottom: 132,
-      width: 240,
-      height: 32,
-    } as DOMRect);
+    trigger.getBoundingClientRect = () => {
+      return {
+        left: 10,
+        right: 250,
+        top: 100,
+        bottom: 132,
+        width: 240,
+        height: 32,
+      } as DOMRect;
+    };
     Object.defineProperty(window, 'innerWidth', {value: 1000, configurable: true});
 
     trigger.dispatchEvent(new PointerEvent('pointerenter'));
@@ -2357,14 +2359,16 @@ suite('ContextualActionMenu', () => {
     assertEquals('right', flyout.getAttribute('data-position'));
 
     // When blocked on the right, enough space to the left positions the flyout to the left.
-    trigger.getBoundingClientRect = () => ({
-      left: 400,
-      right: 640,
-      top: 100,
-      bottom: 132,
-      width: 240,
-      height: 32,
-    } as DOMRect);
+    trigger.getBoundingClientRect = () => {
+      return {
+        left: 400,
+        right: 640,
+        top: 100,
+        bottom: 132,
+        width: 240,
+        height: 32,
+      } as DOMRect;
+    };
     Object.defineProperty(window, 'innerWidth', {value: 800, configurable: true});
 
     trigger.dispatchEvent(new PointerEvent('pointerenter'));
@@ -2375,14 +2379,16 @@ suite('ContextualActionMenu', () => {
 
     // When blocked on both sides in a narrow panel, the flyout positions at the
     // bottom.
-    trigger.getBoundingClientRect = () => ({
-      left: 10,
-      right: 250,
-      top: 100,
-      bottom: 132,
-      width: 240,
-      height: 32,
-    } as DOMRect);
+    trigger.getBoundingClientRect = () => {
+      return {
+        left: 10,
+        right: 250,
+        top: 100,
+        bottom: 132,
+        width: 240,
+        height: 32,
+      } as DOMRect;
+    };
     Object.defineProperty(
         window, 'innerWidth', {value: 300, configurable: true});
 
@@ -2417,14 +2423,16 @@ suite('ContextualActionMenu', () => {
     Object.defineProperty(
         flyout, 'offsetWidth', {value: 320, configurable: true});
 
-    trigger.getBoundingClientRect = () => ({
-      left: 16,
-      right: 256,
-      top: 100,
-      bottom: 132,
-      width: 240,
-      height: 32,
-    } as DOMRect);
+    trigger.getBoundingClientRect = () => {
+      return {
+        left: 16,
+        right: 256,
+        top: 100,
+        bottom: 132,
+        width: 240,
+        height: 32,
+      } as DOMRect;
+    };
     Object.defineProperty(
         window, 'innerWidth', {value: 500, configurable: true});
 
@@ -3322,11 +3330,12 @@ suite('ContextualActionMenu', () => {
         'Flyout divider retains 1px height when tab list overflows max-height',
         async () => {
           actionMenu.smartTabSharingActive = false;
-          actionMenu.tabSuggestions =
-              Array.from({length: 12}, (_, i) => createTabSuggestion({
-                                         tabId: i + 1,
-                                         title: `Tab ${i + 1}`,
-                                       }));
+          actionMenu.tabSuggestions = Array.from({length: 12}, (_, i) => {
+            return createTabSuggestion({
+              tabId: i + 1,
+              title: `Tab ${i + 1}`,
+            });
+          });
           actionMenu.showAt(actionMenu);
           await microtasksFinished();
           await actionMenu.updateComplete;
@@ -3877,16 +3886,18 @@ suite('ContextualActionMenu', () => {
 
           const voiceButton = document.createElement('button');
           voiceButton.id = 'voiceSearchButton';
-          voiceButton.getBoundingClientRect = () => ({
-            bottom: 410,
-            top: 370,
-            left: 150,
-            right: 200,
-            width: 50,
-            height: 40,
-            x: 150,
-            y: 370,
-          } as DOMRect);
+          voiceButton.getBoundingClientRect = () => {
+            return {
+              bottom: 410,
+              top: 370,
+              left: 150,
+              right: 200,
+              width: 50,
+              height: 40,
+              x: 150,
+              y: 370,
+            } as DOMRect;
+          };
           document.body.appendChild(voiceButton);
 
           await microtasksFinished();
@@ -3927,9 +3938,18 @@ suite('ContextualActionMenu', () => {
 
           // 1. Below position (spaceBelow = 800 - 500 = 300 >= 136)
           Object.defineProperty(window, 'innerHeight', {value: 800, configurable: true});
-          anchor.getBoundingClientRect = () => ({
-            bottom: 500, top: 450, left: 100, right: 200, width: 100, height: 50, x: 100, y: 450,
-          } as DOMRect);
+          anchor.getBoundingClientRect = () => {
+            return {
+              bottom: 500,
+              top: 450,
+              left: 100,
+              right: 200,
+              width: 100,
+              height: 50,
+              x: 100,
+              y: 450,
+            } as DOMRect;
+          };
 
           actionMenu.showAt(anchor);
           await microtasksFinished();
@@ -3938,9 +3958,18 @@ suite('ContextualActionMenu', () => {
 
           // 2. Above position (spaceAbove = 200 >= 136, spaceBelow = 300 - 250 = 50 < 136)
           Object.defineProperty(window, 'innerHeight', {value: 300, configurable: true});
-          anchor.getBoundingClientRect = () => ({
-            bottom: 250, top: 200, left: 100, right: 200, width: 100, height: 50, x: 100, y: 200,
-          } as DOMRect);
+          anchor.getBoundingClientRect = () => {
+            return {
+              bottom: 250,
+              top: 200,
+              left: 100,
+              right: 200,
+              width: 100,
+              height: 50,
+              x: 100,
+              y: 200,
+            } as DOMRect;
+          };
 
           actionMenu.showAt(anchor);
           await microtasksFinished();
@@ -3949,9 +3978,18 @@ suite('ContextualActionMenu', () => {
 
           // 3. Right position (spaceAbove = 100 < 136, spaceBelow = 100 < 136, right vertical = 250 - 32 >= 120)
           Object.defineProperty(window, 'innerHeight', {value: 250, configurable: true});
-          anchor.getBoundingClientRect = () => ({
-            bottom: 150, top: 100, left: 100, right: 200, width: 100, height: 50, x: 100, y: 100,
-          } as DOMRect);
+          anchor.getBoundingClientRect = () => {
+            return {
+              bottom: 150,
+              top: 100,
+              left: 100,
+              right: 200,
+              width: 100,
+              height: 50,
+              x: 100,
+              y: 100,
+            } as DOMRect;
+          };
 
           actionMenu.showAt(anchor);
           await microtasksFinished();
@@ -3986,16 +4024,18 @@ suite('ContextualActionMenu', () => {
           });
 
           // Anchor position: spaceBelow = 600 - 330 = 270. spaceAbove = 300.
-          anchor.getBoundingClientRect = () => ({
-            bottom: 330,
-            top: 300,
-            left: 100,
-            right: 130,
-            width: 30,
-            height: 30,
-            x: 100,
-            y: 300,
-          } as DOMRect);
+          anchor.getBoundingClientRect = () => {
+            return {
+              bottom: 330,
+              top: 300,
+              left: 100,
+              right: 130,
+              width: 30,
+              height: 30,
+              x: 100,
+              y: 300,
+            } as DOMRect;
+          };
 
           await microtasksFinished();
           // Act: Show the menu.
@@ -4069,16 +4109,18 @@ suite('ContextualActionMenu', () => {
         configurable: true,
       });
 
-      anchor.getBoundingClientRect = () => ({
-        bottom: 330,
-        top: 300,
-        left: 100,
-        right: 200,
-        width: 100,
-        height: 30,
-        x: 100,
-        y: 300,
-      } as DOMRect);
+      anchor.getBoundingClientRect = () => {
+        return {
+          bottom: 330,
+          top: 300,
+          left: 100,
+          right: 200,
+          width: 100,
+          height: 30,
+          x: 100,
+          y: 300,
+        } as DOMRect;
+      };
 
       actionMenu.showAt(anchor);
       await microtasksFinished();
@@ -4123,16 +4165,18 @@ suite('ContextualActionMenu', () => {
 
           let currentTop = 300;
           let currentBottom = 330;
-          anchor.getBoundingClientRect = () => ({
-            bottom: currentBottom,
-            top: currentTop,
-            left: 100,
-            right: 200,
-            width: 100,
-            height: 30,
-            x: 100,
-            y: currentTop,
-          } as DOMRect);
+          anchor.getBoundingClientRect = () => {
+            return {
+              bottom: currentBottom,
+              top: currentTop,
+              left: 100,
+              right: 200,
+              width: 100,
+              height: 30,
+              x: 100,
+              y: currentTop,
+            } as DOMRect;
+          };
 
           actionMenu.showAt(anchor);
           await microtasksFinished();
@@ -4762,9 +4806,11 @@ suite('ContextualActionMenu', () => {
 
           const resolvers: Array<(value: boolean) => void> = [];
           const shownAnchors: HTMLElement[] = [];
-          menu.setUnbounded = () => new Promise<boolean>(resolve => {
-            resolvers.push(resolve);
-          });
+          menu.setUnbounded = () => {
+            return new Promise<boolean>(resolve => {
+              resolvers.push(resolve);
+            });
+          };
           menu.showAt = (target, config) => {
             shownAnchors.push(target);
             origShowAt.call(menu, target, config);
@@ -4819,10 +4865,11 @@ suite('ContextualActionMenu', () => {
           }
           const resolvers: Array<(value: boolean) => void> = [];
           const origSetUnbounded = actionMenu.$.menu.setUnbounded;
-          actionMenu.$.menu.setUnbounded = () =>
-              new Promise<boolean>(resolve => {
-                resolvers.push(resolve);
-              });
+          actionMenu.$.menu.setUnbounded = () => {
+            return new Promise<boolean>(resolve => {
+              resolvers.push(resolve);
+            });
+          };
 
           try {
             actionMenu.unboundedMenuEnabled = true;
@@ -5192,16 +5239,18 @@ suite('ContextualActionMenu', () => {
             tabItems[expected.position]!.click();
             await microtasksFinished();
 
-            const position = recordedMetrics.find(
-                m => m.metricName ===
-                    'ContextualSearch.TabPicker.SelectedTabPosition.ContextualTasksWebUi');
+            const position = recordedMetrics.find(m => {
+              return m.metricName ===
+                  'ContextualSearch.TabPicker.SelectedTabPosition.ContextualTasksWebUi';
+            });
             assertTrue(!!position);
             assertEquals(expected.position, position.value);
             assertEquals(21, position.enumSize);
 
-            const isActive = recordedBooleans.find(
-                m => m.metricName ===
-                    'ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksWebUi');
+            const isActive = recordedBooleans.find(m => {
+              return m.metricName ===
+                  'ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksWebUi';
+            });
             assertTrue(!!isActive);
             assertEquals(expected.isActive, isActive.value);
           }
@@ -5237,17 +5286,17 @@ suite('ContextualActionMenu', () => {
             tabItems[0]!.click();
             await microtasksFinished();
 
-            const position = recordedMetrics.find(
-                m => m.metricName ===
-                    `ContextualSearch.TabPicker.SelectedTabPosition.${
-                         tc.suffix}`);
+            const position = recordedMetrics.find(m => {
+              return m.metricName ===
+                  `ContextualSearch.TabPicker.SelectedTabPosition.${tc.suffix}`;
+            });
             assertTrue(!!position);
             assertEquals(0, position.value);
 
-            const isActive = recordedBooleans.find(
-                m => m.metricName ===
-                    `ContextualSearch.TabPicker.SelectedTabIsActive.${
-                         tc.suffix}`);
+            const isActive = recordedBooleans.find(m => {
+              return m.metricName ===
+                  `ContextualSearch.TabPicker.SelectedTabIsActive.${tc.suffix}`;
+            });
             assertTrue(!!isActive);
             assertFalse(isActive.value);
           }
@@ -5308,15 +5357,17 @@ suite('ContextualActionMenu', () => {
           tabItems[0]!.click();
           await microtasksFinished();
 
-          const position = recordedMetrics.find(
-              m => m.metricName ===
-                  'ContextualSearch.TabPicker.SelectedTabPosition.ContextualTasksWebUi');
+          const position = recordedMetrics.find(m => {
+            return m.metricName ===
+                'ContextualSearch.TabPicker.SelectedTabPosition.ContextualTasksWebUi';
+          });
           assertTrue(!!position);
           assertEquals(0, position.value);
 
-          const isActive = recordedBooleans.find(
-              m => m.metricName ===
-                  'ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksWebUi');
+          const isActive = recordedBooleans.find(m => {
+            return m.metricName ===
+                'ContextualSearch.TabPicker.SelectedTabIsActive.ContextualTasksWebUi';
+          });
           assertFalse(!!isActive);
         });
   });

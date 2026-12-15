@@ -3296,11 +3296,13 @@ class FakeSpeechRecognition {
 
 function createVoiceResults(transcripts: string[]): SpeechRecognitionEvent {
   return {
-    results: transcripts.map(transcript => ({
-                               isFinal: false,
-                               length: 1,
-                               0: {transcript, confidence: 1},
-                             })),
+    results: transcripts.map(transcript => {
+      return {
+        isFinal: false,
+        length: 1,
+        0: {transcript, confidence: 1},
+      };
+    }),
     resultIndex: 0,
   } as unknown as SpeechRecognitionEvent;
 }

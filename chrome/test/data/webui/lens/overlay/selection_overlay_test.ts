@@ -103,14 +103,13 @@ suite('SelectionOverlay', function() {
   }
 
   async function addObjects() {
-    objects =
-        [
-          {x: 80, y: 20, width: 25, height: 10},
-          {x: 70, y: 35, width: 20, height: 10},
-        ]
-            .map(
-                (rect, i) => createObject(
-                    i.toString(), normalizedBox(rect), /*isMaskClick=*/ false));
+    objects = [
+      {x: 80, y: 20, width: 25, height: 10},
+      {x: 70, y: 35, width: 20, height: 10},
+    ].map((rect, i) => {
+      return createObject(
+          i.toString(), normalizedBox(rect), /*isMaskClick=*/ false);
+    });
     callbackRouterRemote.objectsReceived(objects);
     return microtasksFinished();
   }

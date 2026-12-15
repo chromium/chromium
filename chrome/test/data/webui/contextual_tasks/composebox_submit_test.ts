@@ -117,12 +117,14 @@ function installComposeboxSubmitTestHooks() {
 
     windowProxy = installMock(WindowProxy);
     windowProxy.setResultFor('setTimeout', 0);
-    windowProxy.setResultMapperFor('matchMedia', () => ({
-                                            addListener() {},
-                                            addEventListener() {},
-                                            removeListener() {},
-                                            removeEventListener() {},
-                                            }));
+    windowProxy.setResultMapperFor('matchMedia', () => {
+      return {
+        addListener() {},
+        addEventListener() {},
+        removeListener() {},
+        removeEventListener() {},
+      };
+    });
 
     searchboxCallbackRouterRemote.onInputStateChanged(new MockInputState());
     await searchboxCallbackRouterRemote.$.flushForTesting();

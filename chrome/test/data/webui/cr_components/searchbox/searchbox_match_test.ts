@@ -613,19 +613,20 @@ suite('CrComponentsRealboxMatchTest', () => {
         '--color-searchbox-results-foreground-dimmed', 'rgb(0, 128, 0)');
     matchEl.style.setProperty(
         '--color-searchbox-results-url', 'rgb(0, 0, 255)');
-    const createMatch = (firstColor: ColorType, lastColor: ColorType) =>
-        createAutocompleteMatch({
-          suggestTemplate: createSuggestTemplateInfo({
-            secondaryText: createFormattedString(
-                'first last',
-                [
-                  createFormattedStringFragment(
-                      {startIndex: 0, color: firstColor}),
-                  createFormattedStringFragment(
-                      {startIndex: 6, color: lastColor}),
-                ]),
-          }),
-        });
+    const createMatch = (firstColor: ColorType, lastColor: ColorType) => {
+      return createAutocompleteMatch({
+        suggestTemplate: createSuggestTemplateInfo({
+          secondaryText: createFormattedString(
+              'first last',
+              [
+                createFormattedStringFragment(
+                    {startIndex: 0, color: firstColor}),
+                createFormattedStringFragment(
+                    {startIndex: 6, color: lastColor}),
+              ]),
+        }),
+      });
+    };
 
     matchEl.match =
         createMatch(ColorType.kSuggestHintText, ColorType.kSuggestActionHigh);

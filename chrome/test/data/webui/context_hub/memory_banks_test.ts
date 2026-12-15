@@ -564,10 +564,11 @@ suite('MemoryBanks', () => {
         }));
 
         const markdown = uploaded
-                             .map(
-                                 e => '## [Saved Tab]\n' +
-                                     `- **Title:** ${e.tabTitle}\n` +
-                                     `- **URL:** ${e.url}`)
+                             .map(e => {
+                               return '## [Saved Tab]\n' +
+                                   `- **Title:** ${e.tabTitle}\n` +
+                                   `- **URL:** ${e.url}`;
+                             })
                              .join('\n\n---\n\n');
         const dt = new DataTransfer();
         dt.items.add(

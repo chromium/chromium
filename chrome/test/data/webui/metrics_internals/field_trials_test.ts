@@ -206,14 +206,17 @@ suite('FieldTrialsTest', function() {
       }
       const groups: DisplayedGroup[] =
           Array.from(trialDiv.querySelectorAll<HTMLElement>('.experiment-row'))
-              .map(experimentRow => ({
-                     title: experimentRow.querySelector('.experiment-name')!
-                                .textContent.trim(),
-                     enrolled: experimentRow.dataset['enrolled'] === '1',
-                     overridden: experimentRow
-                                     .querySelector<HTMLInputElement>(
-                                         '.override input')!.checked,
-                   }));
+              .map(experimentRow => {
+                return {
+                  title:
+                      experimentRow.querySelector(
+                                       '.experiment-name')!.textContent.trim(),
+                  enrolled: experimentRow.dataset['enrolled'] === '1',
+                  overridden: experimentRow
+                                  .querySelector<HTMLInputElement>(
+                                      '.override input')!.checked,
+                };
+              });
       if (groups.length) {
         displayedTrials.push({
           title: trialDiv.querySelector('.trial-header')!.textContent.trim(),

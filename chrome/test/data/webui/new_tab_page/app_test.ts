@@ -106,15 +106,16 @@ suite('NewTabPageAppTest', () => {
         'getModulesEligibleForRemoval', {moduleIds: []});
     handler.setPromiseResolveFor(
         'canShowRealboxContextMenuAnimation', {canShow: false});
-    windowProxy.setResultMapperFor(
-        'matchMedia', (query: string) => ({
-                        matches: false,
-                        media: query,
-                        addListener: () => {},
-                        addEventListener: () => {},
-                        removeListener: () => {},
-                        removeEventListener: () => {},
-                      }));
+    windowProxy.setResultMapperFor('matchMedia', (query: string) => {
+      return {
+        matches: false,
+        media: query,
+        addListener: () => {},
+        addEventListener: () => {},
+        removeListener: () => {},
+        removeEventListener: () => {},
+      };
+    });
     windowProxy.setPromiseResolveFor('waitForLazyRender');
     windowProxy.setPromiseResolveFor('ensureLazyLoaded');
     windowProxy.setResultFor('createIframeSrc', '');
@@ -130,11 +131,11 @@ suite('NewTabPageAppTest', () => {
     ntpPromoProxyFactory.setInstance(
         ntpPromoProxyFactory.createForTest(ntpPromoHandler).instance);
 
-    installMock(
-        ComposeboxPageHandlerRemote,
-        mock => ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
-            mock, new SearchboxPageHandlerRemote(),
-            new SearchboxPageCallbackRouter())));
+    installMock(ComposeboxPageHandlerRemote, mock => {
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          mock, new SearchboxPageHandlerRemote(),
+          new SearchboxPageCallbackRouter()));
+    });
     searchboxHandler = installMock(SearchboxPageHandlerRemote, mock => {
       ComposeboxProxyImpl.getInstance().searchboxHandler = mock;
       SearchboxBrowserProxy.getInstance().handler = mock;
@@ -3249,27 +3250,25 @@ suite('NewTabPageAppTest', () => {
   });
 
   suite('MicrosoftAuth', () => {
-    [true, false].forEach(
-        (microsoftModuleEnabled) =>
-            suite(`microsoftModuleEnabled ${microsoftModuleEnabled}`, () => {
-              suiteSetup(() => {
-                loadTimeData.overrideValues({microsoftModuleEnabled});
-              });
+    [true, false].forEach((microsoftModuleEnabled) => {
+      suite(`microsoftModuleEnabled ${microsoftModuleEnabled}`, () => {
+        suiteSetup(() => {
+          loadTimeData.overrideValues({microsoftModuleEnabled});
+        });
 
-              test('Show iframe when appropriate', () => {
-                const iframe =
-                    $$<HTMLIFrameElement>(app, 'iframe#microsoftAuth');
+        test('Show iframe when appropriate', () => {
+          const iframe = $$<HTMLIFrameElement>(app, 'iframe#microsoftAuth');
 
-                if (!microsoftModuleEnabled) {
-                  assertFalse(!!iframe);
-                  return;
-                }
+          if (!microsoftModuleEnabled) {
+            assertFalse(!!iframe);
+            return;
+          }
 
-                assertTrue(!!iframe);
-                assertEquals(
-                    'chrome-untrusted://ntp-microsoft-auth/', iframe.src);
-              });
-            }));
+          assertTrue(!!iframe);
+          assertEquals('chrome-untrusted://ntp-microsoft-auth/', iframe.src);
+        });
+      });
+    });
   });
 
   suite('AutoRemovalToast', () => {
@@ -4051,9 +4050,10 @@ suite('NewTabPageAppTest', () => {
           });
 
       // Testing Action Chips visibility on initial flag load values.
-      [true, false].forEach(
-          (actionChipsEnabled) => [true, false].forEach(
-              (ntpNextFeaturesEnabled) => suite(
+      [true, false].forEach((actionChipsEnabled) => {
+        [true, false].forEach(
+            (ntpNextFeaturesEnabled) => {
+              suite(
                   'Action Chips settings rendered with actionChipsEnabled: ' +
                       actionChipsEnabled +
                       ' and ntpNextFeaturesEnabled: ' + ntpNextFeaturesEnabled,
@@ -4079,7 +4079,9 @@ suite('NewTabPageAppTest', () => {
                       const chips = $$<HTMLElement>(app, 'ntp-action-chips');
                       assertEquals(!!chips, expectedVisibility);
                     });
-                  })));
+                  });
+            });
+      });
     });
 
     suite('Composebox', () => {
@@ -4515,55 +4517,55 @@ suite('NewTabPageAppTest', () => {
                   }),
                 },
               ];
-      missingOverrideCases.forEach(
-          ({caseName, fuseboxAction}) => test(
-              'Click with ' + caseName + ' keeps composebox behavior',
-              async () => {
-                const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
-                let setInputTextCallCount = 0;
-                searchbox.setInputText = () => setInputTextCallCount++;
-                let handleFuseboxActionCallCount = 0;
-                let handleFuseboxActionRequest: ComposeboxFuseboxActionRequest|
-                    null = null;
-                const originalHandleFuseboxAction =
-                    NtpComposeboxElement.prototype.handleFuseboxAction;
-                NtpComposeboxElement.prototype.handleFuseboxAction = function(
-                    request: ComposeboxFuseboxActionRequest) {
-                  handleFuseboxActionCallCount++;
-                  handleFuseboxActionRequest = request;
-                  return originalHandleFuseboxAction.call(this, request);
-                };
-                try {
-                  // Act.
-                  const actionChips = $$(app, 'ntp-action-chips')!;
-                  actionChips.dispatchEvent(
-                      new CustomEvent('action-chip-click', {
-                        detail: {
-                          suggestion: 'compat suggestion',
-                          files: [],
-                          fuseboxAction,
-                        },
-                      }));
-                  await microtasksFinished();
+      missingOverrideCases.forEach(({caseName, fuseboxAction}) => {
+        test(
+            'Click with ' + caseName + ' keeps composebox behavior',
+            async () => {
+              const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
+              let setInputTextCallCount = 0;
+              searchbox.setInputText = () => setInputTextCallCount++;
+              let handleFuseboxActionCallCount = 0;
+              let handleFuseboxActionRequest: ComposeboxFuseboxActionRequest|
+                  null = null;
+              const originalHandleFuseboxAction =
+                  NtpComposeboxElement.prototype.handleFuseboxAction;
+              NtpComposeboxElement.prototype.handleFuseboxAction = function(
+                  request: ComposeboxFuseboxActionRequest) {
+                handleFuseboxActionCallCount++;
+                handleFuseboxActionRequest = request;
+                return originalHandleFuseboxAction.call(this, request);
+              };
+              try {
+                // Act.
+                const actionChips = $$(app, 'ntp-action-chips')!;
+                actionChips.dispatchEvent(new CustomEvent('action-chip-click', {
+                  detail: {
+                    suggestion: 'compat suggestion',
+                    files: [],
+                    fuseboxAction,
+                  },
+                }));
+                await microtasksFinished();
 
-                  const composebox =
-                      app.shadowRoot.querySelector<NtpComposeboxElement>(
-                          '#composebox');
-                  assertTrue(!!composebox);
-                  assertEquals('compat suggestion', composebox.input);
-                  assertEquals(
-                      1, handler.getCallCount('onContextualSearchIPHEngaged'));
-                  assertEquals(1, handleFuseboxActionCallCount);
-                  assertEquals(
-                      fuseboxAction, handleFuseboxActionRequest!.fuseboxAction);
-                  assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
-                  assertEquals(0, windowProxy.getCallCount('navigate'));
-                  assertEquals(0, setInputTextCallCount);
-                } finally {
-                  NtpComposeboxElement.prototype.handleFuseboxAction =
-                      originalHandleFuseboxAction;
-                }
-              }));
+                const composebox =
+                    app.shadowRoot.querySelector<NtpComposeboxElement>(
+                        '#composebox');
+                assertTrue(!!composebox);
+                assertEquals('compat suggestion', composebox.input);
+                assertEquals(
+                    1, handler.getCallCount('onContextualSearchIPHEngaged'));
+                assertEquals(1, handleFuseboxActionCallCount);
+                assertEquals(
+                    fuseboxAction, handleFuseboxActionRequest!.fuseboxAction);
+                assertEquals(0, searchboxHandler.getCallCount('submitQuery'));
+                assertEquals(0, windowProxy.getCallCount('navigate'));
+                assertEquals(0, setInputTextCallCount);
+              } finally {
+                NtpComposeboxElement.prototype.handleFuseboxAction =
+                    originalHandleFuseboxAction;
+              }
+            });
+      });
 
       test('Explicit unsupported override combination is a no-op', async () => {
         const searchbox = $$(app, '#searchbox') as NtpSearchboxElement;
@@ -6254,16 +6256,18 @@ suite('NewTabPageAppTest', () => {
           'createSpeechRecognition',
           () => new MockSpeechRecognition() as unknown as SpeechRecognition);
       composeboxWindowProxy.setResultMapperFor(
-          'matchMedia', (query: string) => ({
-                          matches: false,
-                          media: query,
-                          onchange: null,
-                          addListener: () => {},
-                          removeListener: () => {},
-                          addEventListener: () => {},
-                          removeEventListener: () => {},
-                          dispatchEvent: () => false,
-                        }));
+          'matchMedia', (query: string) => {
+            return {
+              matches: false,
+              media: query,
+              onchange: null,
+              addListener: () => {},
+              removeListener: () => {},
+              addEventListener: () => {},
+              removeEventListener: () => {},
+              dispatchEvent: () => false,
+            };
+          });
 
       interface VoiceSearchStatic {
         activeRecognition_: unknown;
@@ -7304,10 +7308,10 @@ suite('NewTabPageAppTest', () => {
             actionChipsEnabled: true,
             searchboxShowComposebox: true,
           });
-          installMock(
-              ActionChipsHandlerRemote,
-              mock => actionChipsProxyFactory.setInstance(
-                  actionChipsProxyFactory.createForTest(mock).instance));
+          installMock(ActionChipsHandlerRemote, mock => {
+            actionChipsProxyFactory.setInstance(
+                actionChipsProxyFactory.createForTest(mock).instance);
+          });
           document.documentElement.style.setProperty(
               '--cr-animations-disabled', '1');
           try {
@@ -7488,9 +7492,10 @@ suite('NewTabPageAppTest', () => {
     }
 
     function getTranslateTransition(el: HTMLElement): CSSTransition|undefined {
-      return el.getAnimations().find(
-          (anim): anim is CSSTransition => anim instanceof CSSTransition &&
-              anim.transitionProperty === 'translate');
+      return el.getAnimations().find((anim): anim is CSSTransition => {
+        return anim instanceof CSSTransition &&
+            anim.transitionProperty === 'translate';
+      });
     }
 
     async function setupScrolledWidgetPlatformApp() {
@@ -8169,10 +8174,10 @@ suite('NewTabPageAppReducedMotionTest', () => {
       addListener: () => {},
       removeListener: () => {},
     });
-    handler = installMock(
-        PageHandlerRemote,
-        mock => newTabPageProxyFactory.setInstance(
-            newTabPageProxyFactory.createForTest(mock).instance));
+    handler = installMock(PageHandlerRemote, mock => {
+      newTabPageProxyFactory.setInstance(
+          newTabPageProxyFactory.createForTest(mock).instance);
+    });
     handler.setResultFor('getMostVisitedSettings', Promise.resolve({
       customLinksEnabled: false,
       shortcutsVisible: false,
@@ -8195,11 +8200,11 @@ suite('NewTabPageAppReducedMotionTest', () => {
         installMock(ModuleRegistry, (mock) => ModuleRegistry.setInstance(mock));
     moduleResolver = new PromiseResolver();
     moduleRegistry.setResultFor('initializeModules', moduleResolver.promise);
-    installMock(
-        ComposeboxPageHandlerRemote,
-        mock => ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
-            mock, new SearchboxPageHandlerRemote(),
-            new SearchboxPageCallbackRouter())));
+    installMock(ComposeboxPageHandlerRemote, mock => {
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          mock, new SearchboxPageHandlerRemote(),
+          new SearchboxPageCallbackRouter()));
+    });
     searchboxHandler = installMock(SearchboxPageHandlerRemote, mock => {
       ComposeboxProxyImpl.getInstance().searchboxHandler = mock;
       SearchboxBrowserProxy.getInstance().handler = mock;
@@ -8229,10 +8234,10 @@ suite('NewTabPageAppReducedMotionTest', () => {
     searchboxHandler.setResultFor(
         'resetSmartTabSharing', Promise.resolve({active: false}));
     // </if>
-    installMock(
-        ActionChipsHandlerRemote,
-        mock => actionChipsProxyFactory.setInstance(
-            actionChipsProxyFactory.createForTest(mock).instance));
+    installMock(ActionChipsHandlerRemote, mock => {
+      actionChipsProxyFactory.setInstance(
+          actionChipsProxyFactory.createForTest(mock).instance);
+    });
   }
 
   async function createAndAppendApp() {
@@ -8381,10 +8386,10 @@ suite('NewTabPageAppContextMenuAnimationTest', () => {
       addListener: () => {},
       removeListener: () => {},
     });
-    handler = installMock(
-        PageHandlerRemote,
-        mock => newTabPageProxyFactory.setInstance(
-            newTabPageProxyFactory.createForTest(mock).instance));
+    handler = installMock(PageHandlerRemote, mock => {
+      newTabPageProxyFactory.setInstance(
+          newTabPageProxyFactory.createForTest(mock).instance);
+    });
     handler.setResultFor('getMostVisitedSettings', Promise.resolve({
       customLinksEnabled: false,
       shortcutsVisible: false,
@@ -8405,11 +8410,11 @@ suite('NewTabPageAppContextMenuAnimationTest', () => {
         installMock(ModuleRegistry, (mock) => ModuleRegistry.setInstance(mock));
     moduleRegistry.setResultFor(
         'initializeModules', new PromiseResolver().promise);
-    installMock(
-        ComposeboxPageHandlerRemote,
-        mock => ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
-            mock, new SearchboxPageHandlerRemote(),
-            new SearchboxPageCallbackRouter())));
+    installMock(ComposeboxPageHandlerRemote, mock => {
+      ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+          mock, new SearchboxPageHandlerRemote(),
+          new SearchboxPageCallbackRouter()));
+    });
     const searchboxHandler = installMock(SearchboxPageHandlerRemote, mock => {
       ComposeboxProxyImpl.getInstance().searchboxHandler = mock;
       SearchboxBrowserProxy.getInstance().handler = mock;
@@ -8439,10 +8444,10 @@ suite('NewTabPageAppContextMenuAnimationTest', () => {
     searchboxHandler.setResultFor(
         'resetSmartTabSharing', Promise.resolve({active: false}));
     // </if>
-    installMock(
-        ActionChipsHandlerRemote,
-        mock => actionChipsProxyFactory.setInstance(
-            actionChipsProxyFactory.createForTest(mock).instance));
+    installMock(ActionChipsHandlerRemote, mock => {
+      actionChipsProxyFactory.setInstance(
+          actionChipsProxyFactory.createForTest(mock).instance);
+    });
   }
 
   async function createAndAppendApp() {

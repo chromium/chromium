@@ -576,10 +576,12 @@ suite('TopicsFeedback', () => {
   });
 
   test('deletes the feedback on topics that are no longer shown', async () => {
-    const liked = (id: string): TopicFeedback => ({
-      ...createEmptyTopicFeedback(toTopicItem(createTopic({id}))),
-      rating: TopicRating.kLiked,
-    });
+    const liked = (id: string): TopicFeedback => {
+      return {
+        ...createEmptyTopicFeedback(toTopicItem(createTopic({id}))),
+        rating: TopicRating.kLiked,
+      };
+    };
     await createView([liked('old-topic'), liked('topic-1')]);
 
     assertDeepEquals(['old-topic'], handler.getArgs('deleteTopicFeedback'));
@@ -1946,10 +1948,10 @@ suite('TopicCollectionCarousel', () => {
   });
 
   test('shows the page image, or the favicon without one', async () => {
-    handler.setResultMapperFor(
-        'getTopicPageImageUrl',
-        (url: string) => Promise.resolve(
-            {imageUrl: url === 'https://site0.com/' ? IMAGE_URL : null}));
+    handler.setResultMapperFor('getTopicPageImageUrl', (url: string) => {
+      return Promise.resolve(
+          {imageUrl: url === 'https://site0.com/' ? IMAGE_URL : null});
+    });
     await createCarousel({title: 'Collection title', items: createItems(2)});
     await microtasksFinished();
 
@@ -1966,10 +1968,11 @@ suite('TopicCollectionCarousel', () => {
   });
 
   test('tints the image area with the favicon color', async () => {
-    handler.setResultMapperFor(
-        'getTopicPageFaviconColor', (url: string) => Promise.resolve({
-          color: url === 'https://site0.com/' ? {value: 0xff102030} : null,
-        }));
+    handler.setResultMapperFor('getTopicPageFaviconColor', (url: string) => {
+      return Promise.resolve({
+        color: url === 'https://site0.com/' ? {value: 0xff102030} : null,
+      });
+    });
     await createCarousel({title: 'Collection title', items: createItems(2)});
     await microtasksFinished();
 

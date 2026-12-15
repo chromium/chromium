@@ -1117,13 +1117,14 @@ suite('<history-item> integration test', function() {
       latestVisitTime: Date =
           criticalActions[0]!.visitTime): Promise<HistoryItemElement> {
     loadTimeData.overrideValues({isCriticalActionsEnabled: true});
-    const results =
-        (isSearch ? SEARCH_HISTORY_RESULTS : TEST_HISTORY_RESULTS)
-            .map(result => ({
-                   ...result,
-                   readableTimestamp: isSearch ? result.dateShort :
-                                                 result.dateTimeOfDay,
-                 }));
+    const results = (isSearch ? SEARCH_HISTORY_RESULTS : TEST_HISTORY_RESULTS)
+                        .map(result => {
+                          return {
+                            ...result,
+                            readableTimestamp: isSearch ? result.dateShort :
+                                                          result.dateTimeOfDay,
+                          };
+                        });
     results[0] = {...results[0]!, isActorVisit: true, criticalActions};
     if (isSearch) {
       element.searchedTerm = 'google';

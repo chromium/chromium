@@ -100,10 +100,10 @@ suite('NewTabPageLogoTest', () => {
     windowProxy = installMock(WindowProxy);
     windowProxy.setResultFor('createIframeSrc', '');
     windowProxy.setPromiseResolveFor('ensureLazyLoaded');
-    handler = installMock(
-        PageHandlerRemote,
-        mock => newTabPageProxyFactory.setInstance(
-            newTabPageProxyFactory.createForTest(mock).instance));
+    handler = installMock(PageHandlerRemote, mock => {
+      newTabPageProxyFactory.setInstance(
+          newTabPageProxyFactory.createForTest(mock).instance);
+    });
     handler.setPromiseResolveFor('onDoodleImageRendered', {
       imageClickParams: '',
       interactionLogUrl: null,

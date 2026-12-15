@@ -330,10 +330,9 @@ suite('ExtensionsActivityLogHistoryTest', function() {
 
     await microtasksFinished();
 
-    const expandableItems = Array.from(getHistoryItems())
-                                .filter(
-                                    item => item.shadowRoot.querySelector(
-                                        'cr-expand-button:not([hidden])'));
+    const expandableItems = Array.from(getHistoryItems()).filter(item => {
+      return item.shadowRoot.querySelector('cr-expand-button:not([hidden])');
+    });
     assertEquals(2, expandableItems.length);
 
     // All items should be collapsed by default.

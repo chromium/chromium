@@ -24,10 +24,9 @@ suite('MicrosoftFilesModule', () => {
       modulesMicrosoftFilesName: modulesMicrosoftFilesName,
     });
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    handler = installMock(
-        MicrosoftFilesPageHandlerRemote,
-        mock => MicrosoftFilesProxyImpl.setInstance(
-            new MicrosoftFilesProxyImpl(mock)));
+    handler = installMock(MicrosoftFilesPageHandlerRemote, mock => {
+      MicrosoftFilesProxyImpl.setInstance(new MicrosoftFilesProxyImpl(mock));
+    });
     childDocument = installMock(
         MicrosoftAuthUntrustedDocumentRemote,
         mock => ParentTrustedDocumentProxy.setInstance(mock));

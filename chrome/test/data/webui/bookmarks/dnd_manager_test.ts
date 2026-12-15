@@ -652,15 +652,18 @@ suite('drag and drop', function() {
       type: string, target: HTMLElement, points: Array<{x: number, y: number}>,
       changedPoints?: Array<{x: number, y: number}>,
       cancelable: boolean = true): TouchEvent {
-    const makeTouches = (coords: Array<{x: number, y: number}>) =>
-        coords.map((pt, i) => new Touch({
-                     identifier: i + 1,
-                     target: target,
-                     clientX: pt.x,
-                     clientY: pt.y,
-                     pageX: pt.x,
-                     pageY: pt.y,
-                   }));
+    const makeTouches = (coords: Array<{x: number, y: number}>) => {
+      return coords.map((pt, i) => {
+        return new Touch({
+          identifier: i + 1,
+          target: target,
+          clientX: pt.x,
+          clientY: pt.y,
+          pageX: pt.x,
+          pageY: pt.y,
+        });
+      });
+    };
     const touches = makeTouches(points);
     const changedTouches = makeTouches(changedPoints || points);
     const event = new TouchEvent(type, {
