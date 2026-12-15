@@ -247,6 +247,13 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   void OnFaviconDataAvailable(
       int command_id,
       const favicon_base::FaviconImageResult& image_result);
+  // Runs an input, tool or model item from the input state. Callers check that
+  // the item is enabled.
+  void AddInput(omnibox::InputType input_type);
+  void SelectTool(omnibox::ToolKey tool);
+  void SelectModel(omnibox::ModelKey model);
+
+  void PreserveAimPopupContextOnClose();
   void OnInputStateChanged(const omnibox::InputState& new_state);
 
   void UpdateSearchboxContextToolMode(omnibox::ToolMode tool_mode);
