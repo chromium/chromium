@@ -278,7 +278,14 @@ class ReplaceTrackRequest : public RTCVoidRequest {
 
   void RequestSucceeded() override {
     pc_->NoteChainedOperationSettled();
-    sender_->SetTrack(with_track_);
+    // Only update the track if the platform sender's track was not superseded
+    // by a newer blocking operation (e.g. addTrack or removeTrack) while this
+    // replaceTrack callback was in flight.
+    MediaStreamComponent* expected_component =
+        with_track_ ? with_track_->Component() : nullptr;
+    if (sender_->web_sender()->Track() == expected_component) {
+      sender_->SetTrack(with_track_);
+    }
     resolver_->Resolve();
   }
 

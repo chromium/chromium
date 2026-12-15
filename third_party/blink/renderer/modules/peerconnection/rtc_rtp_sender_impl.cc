@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/modules/peerconnection/rtc_rtp_sender_impl.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,6 +16,7 @@
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
+#include "third_party/blink/renderer/modules/peerconnection/rtc_rtp_transceiver_impl.h"
 #include "third_party/blink/renderer/modules/peerconnection/webrtc_media_stream_track_adapter_map.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_persistent.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_component.h"
@@ -226,12 +228,23 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
     return state_;
   }
 
-  void set_state(RtpSenderState state) {
+  void set_state(RtpSenderState state, TransceiverStateUpdateMode update_mode) {
     DCHECK(main_task_runner_->BelongsToCurrentThread());
     DCHECK_EQ(state.main_task_runner(), main_task_runner_);
     DCHECK_EQ(state.signaling_task_runner(), signaling_task_runner_);
     DCHECK(state.webrtc_sender() == webrtc_sender_);
     DCHECK(state.is_initialized());
+    switch (update_mode) {
+      case TransceiverStateUpdateMode::kAll:
+        // Blocking signaling-thread operations surface an up-to-date track
+        // state, superseding any earlier in-flight ReplaceTrack() callbacks.
+        ++synced_track_state_id_;
+        break;
+      case TransceiverStateUpdateMode::kSetDescription:
+        // Async SDP callbacks preserve the existing track_ref_ rather than
+        // surfacing a newer track state.
+        break;
+    }
     state_ = std::move(state);
   }
 
@@ -251,7 +264,7 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
                                 ReplaceTrackOnSignalingThread,
                             WrapRefCounted(this), std::move(track_ref),
                             CrossThreadUnretained(webrtc_track),
-                            std::move(callback)));
+                            synced_track_state_id_, std::move(callback)));
   }
 
   std::unique_ptr<blink::RtcDtmfSenderHandler> GetDtmfSender() const {
@@ -329,6 +342,7 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
     // should do |webrtc_sender_->SetTrack(null)| but that is not allowed on a
     // stopped sender. In the meantime, there is a discrepancy between layers.
     // https://crbug.com/webrtc/7945
+    ++synced_track_state_id_;
     state_.set_track_ref(nullptr);
     return true;
   }
@@ -413,6 +427,7 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
   void ReplaceTrackOnSignalingThread(
       std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef> track_ref,
       webrtc::MediaStreamTrackInterface* webrtc_track,
+      uint64_t expected_track_state_id,
       CrossThreadOnceFunction<void(bool)> callback) {
     DCHECK(signaling_task_runner_->BelongsToCurrentThread());
     bool result = webrtc_sender_->SetTrack(webrtc_track);
@@ -421,17 +436,24 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
         CrossThreadBindOnce(
             &RTCRtpSenderImpl::RTCRtpSenderInternal::ReplaceTrackCallback,
             WrapRefCounted(this), result, std::move(track_ref),
-            std::move(callback)));
+            expected_track_state_id, std::move(callback)));
   }
 
   void ReplaceTrackCallback(
       bool result,
       std::unique_ptr<blink::WebRtcMediaStreamTrackAdapterMap::AdapterRef>
           track_ref,
+      uint64_t expected_track_state_id,
       CrossThreadOnceFunction<void(bool)> callback) {
     DCHECK(main_task_runner_->BelongsToCurrentThread());
-    if (result)
+    // If a blocking signaling-thread operation (e.g. addTrack or removeTrack)
+    // ran after ReplaceTrackOnSignalingThread() and already updated state via
+    // set_state() or RemoveFromPeerConnection(), ignore this stale track_ref
+    // so we don't clobber the newer track or drop its adapter ref from
+    // track_map_.
+    if (result && expected_track_state_id == synced_track_state_id_) {
       state_.set_track_ref(std::move(track_ref));
+    }
     std::move(callback).Run(result);
   }
 
@@ -526,6 +548,11 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
   std::unique_ptr<RTCEncodedAudioStreamTransformer> encoded_audio_transformer_;
   std::unique_ptr<RTCEncodedVideoStreamTransformer> encoded_video_transformer_;
   RtpSenderState state_;
+  // Incremented on the main thread whenever `set_state()` surfaces a newer
+  // track state from a blocking signaling-thread operation or
+  // `RemoveFromPeerConnection()` clears `track_ref_`. Used to ignore stale
+  // `ReplaceTrackCallback()` updates.
+  uint64_t synced_track_state_id_ = 0;
   webrtc::RtpParameters parameters_;
 };
 
@@ -574,8 +601,9 @@ const RtpSenderState& RTCRtpSenderImpl::state() const {
   return internal_->state();
 }
 
-void RTCRtpSenderImpl::set_state(RtpSenderState state) {
-  internal_->set_state(std::move(state));
+void RTCRtpSenderImpl::set_state(RtpSenderState state,
+                                 TransceiverStateUpdateMode update_mode) {
+  internal_->set_state(std::move(state), update_mode);
 }
 
 std::unique_ptr<blink::RTCRtpSenderPlatform> RTCRtpSenderImpl::ShallowCopy()

@@ -256,7 +256,7 @@ class RTCRtpTransceiverImpl::RTCRtpTransceiverInternal
         state_.set_direction(previous_direction);
       }
     }
-    sender_->set_state(std::move(sender_state));
+    sender_->set_state(std::move(sender_state), update_mode);
     receiver_->set_state(state_.MoveReceiverState());
   }
 

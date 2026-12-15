@@ -38,6 +38,7 @@ namespace blink {
 
 class RTCEncodedAudioStreamTransformer;
 class RTCEncodedVideoStreamTransformer;
+enum class TransceiverStateUpdateMode;
 
 // This class represents the state of a sender; a snapshot of what a
 // webrtc-layer sender looked like when it was inspected on the signaling thread
@@ -144,7 +145,11 @@ class MODULES_EXPORT RTCRtpSenderImpl : public blink::RTCRtpSenderPlatform {
   RTCRtpSenderImpl& operator=(const RTCRtpSenderImpl& other);
 
   const RtpSenderState& state() const;
-  void set_state(RtpSenderState state);
+
+  // Updates the sender state on the main thread. When `update_mode` surfaces a
+  // newly synced track state, earlier in-flight `ReplaceTrack()` callbacks will
+  // not overwrite it.
+  void set_state(RtpSenderState state, TransceiverStateUpdateMode update_mode);
 
   // blink::RTCRtpSenderPlatform.
   std::unique_ptr<blink::RTCRtpSenderPlatform> ShallowCopy() const override;

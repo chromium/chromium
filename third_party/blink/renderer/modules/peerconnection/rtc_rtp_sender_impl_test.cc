@@ -28,6 +28,7 @@
 #include "third_party/blink/public/web/web_heap.h"
 #include "third_party/blink/renderer/modules/peerconnection/mock_peer_connection_dependency_factory.h"
 #include "third_party/blink/renderer/modules/peerconnection/mock_peer_connection_impl.h"
+#include "third_party/blink/renderer/modules/peerconnection/rtc_rtp_transceiver_impl.h"
 #include "third_party/blink/renderer/modules/peerconnection/test_webrtc_stats_report_obtainer.h"
 #include "third_party/blink/renderer/modules/peerconnection/testing/mock_rtp_sender.h"
 #include "third_party/blink/renderer/modules/peerconnection/webrtc_media_stream_track_adapter_map.h"
@@ -149,8 +150,7 @@ class RTCRtpSenderImplTest : public ::testing::Test {
     return component;
   }
 
-  std::unique_ptr<RTCRtpSenderImpl> CreateSender(
-      MediaStreamComponent* component) {
+  RtpSenderState CreateSenderState(MediaStreamComponent* component) {
     std::unique_ptr<blink::WebRtcMediaStreamTrackAdapterMap::AdapterRef>
         track_ref;
     if (component) {
@@ -161,8 +161,13 @@ class RTCRtpSenderImplTest : public ::testing::Test {
         main_thread_, dependency_factory_->GetWebRtcSignalingTaskRunner(),
         mock_webrtc_sender_, std::move(track_ref), std::vector<std::string>());
     sender_state.Initialize();
+    return sender_state;
+  }
+
+  std::unique_ptr<RTCRtpSenderImpl> CreateSender(
+      MediaStreamComponent* component) {
     return std::make_unique<RTCRtpSenderImpl>(peer_connection_, track_map_,
-                                              std::move(sender_state));
+                                              CreateSenderState(component));
   }
 
   // Calls replaceTrack(), which is asynchronous, returning a callback that when
@@ -462,6 +467,62 @@ TEST_F(RTCRtpSenderImplTest, CopiedSenderSharesInternalStates) {
   // Both original and copy shows a modified state.
   EXPECT_FALSE(sender_->Track());
   EXPECT_FALSE(copy->Track());
+}
+
+// Regression test for crbug.com/40188308. Verify that if a blocking operation
+// such as addTrack() surfaces a newer synced state via set_state() before an
+// earlier ReplaceTrack() callback runs on the main thread, the stale callback
+// still resolves without overwriting the newer track or dropping its adapter
+// ref from track_map_.
+TEST_F(RTCRtpSenderImplTest, ReplaceTrackDoesNotOverwriteNewerSyncedState) {
+  MediaStreamComponent* component1 = CreateTrack("track1");
+  sender_ = CreateSender(component1);
+
+  EXPECT_CALL(*mock_webrtc_sender_, SetTrack(nullptr)).WillOnce(Return(true));
+  base::OnceCallback<bool()> replace_to_null = ReplaceTrack(nullptr);
+
+  // Simulate a synchronous addTrack(track2) reusing this sender and surfacing
+  // the newer state before ReplaceTrackCallback(nullptr) runs on main thread.
+  MediaStreamComponent* component2 = CreateTrack("track2");
+  sender_->set_state(CreateSenderState(component2),
+                     TransceiverStateUpdateMode::kAll);
+  ASSERT_TRUE(sender_->Track());
+  EXPECT_EQ(component2->UniqueId(), sender_->Track()->UniqueId());
+  EXPECT_TRUE(track_map_->GetLocalTrackAdapter(component2));
+
+  // Stale ReplaceTrack(nullptr) resolves, but must not clobber track2.
+  EXPECT_TRUE(std::move(replace_to_null).Run());
+  ASSERT_TRUE(sender_->Track());
+  EXPECT_EQ(component2->UniqueId(), sender_->Track()->UniqueId());
+  EXPECT_TRUE(track_map_->GetLocalTrackAdapter(component2));
+
+  // A subsequent ReplaceTrack() initiated after the synced state update still
+  // applies normally.
+  MediaStreamComponent* component3 = CreateTrack("track3");
+  EXPECT_CALL(*mock_webrtc_sender_, SetTrack(_)).WillOnce(Return(true));
+  base::OnceCallback<bool()> replace_to_track3 = ReplaceTrack(component3);
+  EXPECT_TRUE(std::move(replace_to_track3).Run());
+  ASSERT_TRUE(sender_->Track());
+  EXPECT_EQ(component3->UniqueId(), sender_->Track()->UniqueId());
+}
+
+// Verify that unsynced set_state() updates (e.g. from setLocalDescription or
+// setRemoteDescription via TransceiverStateUpdateMode::kSetDescription) do not
+// suppress an in-flight ReplaceTrack() callback.
+TEST_F(RTCRtpSenderImplTest, ReplaceTrackAppliesAfterUnsyncedSetState) {
+  MediaStreamComponent* component1 = CreateTrack("track1");
+  sender_ = CreateSender(component1);
+
+  MediaStreamComponent* component2 = CreateTrack("track2");
+  EXPECT_CALL(*mock_webrtc_sender_, SetTrack(_)).WillOnce(Return(true));
+  base::OnceCallback<bool()> replace_to_track2 = ReplaceTrack(component2);
+
+  sender_->set_state(CreateSenderState(component1),
+                     TransceiverStateUpdateMode::kSetDescription);
+
+  EXPECT_TRUE(std::move(replace_to_track2).Run());
+  ASSERT_TRUE(sender_->Track());
+  EXPECT_EQ(component2->UniqueId(), sender_->Track()->UniqueId());
 }
 
 TEST_F(RTCRtpSenderImplTest,
