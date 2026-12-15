@@ -36,7 +36,7 @@ namespace optimization_guide {
 // Feature and parameter controlling the idle timeout before loaded on-device
 // models (base models and adaptations) disconnect and unload.
 // NOTE: This feature and parameter are actively used by automated benchmarks
-// and tests (e.g. Web-Workloads blink-ai, see crbug.com/562517320) via
+// and tests (e.g. Web-Workloads ChiaPerf, see crbug.com/562517320) via
 // `--enable-features=OnDeviceModelIdleTimeout:on_device_model_idle_timeout/10s`
 // to lower model offload latency between test runs. Do not remove as a dead
 // feature.

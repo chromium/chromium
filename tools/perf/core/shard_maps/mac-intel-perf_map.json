@@ -30,8 +30,8 @@
                     "--enable-field-trials=benchmarking"
                 ]
             },
-            "blink-ai-v4.crossbench": {
-                "crossbench_name": "blink-ai",
+            "chiaperf-v4.crossbench": {
+                "crossbench_name": "chiaperf",
                 "arguments": [
                     "--timeout-unit=2s",
                     "--model=v4"
@@ -68,8 +68,8 @@
                     "--enable-field-trials=benchmarking"
                 ]
             },
-            "blink-ai.crossbench": {
-                "crossbench_name": "blink-ai",
+            "chiaperf.crossbench": {
+                "crossbench_name": "chiaperf",
                 "arguments": [
                     "--timeout-unit=2s"
                 ]

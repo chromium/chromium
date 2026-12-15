@@ -48,7 +48,7 @@ win-10-perf,2,1
       ):
         bot_platforms.LoadScheduleFile(disallowed_csv, {})
 
-      allowed_csv = Path(tmp_dir) / 'blink-ai.crossbench.csv'
+      allowed_csv = Path(tmp_dir) / 'chiaperf.crossbench.csv'
       allowed_csv.write_text(
         'bot,repeat,shard\nlinux-rtx4070-perf,1,1\n', encoding='utf-8'
       )

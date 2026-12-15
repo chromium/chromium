@@ -643,7 +643,6 @@ class CrossbenchResultConverterTest(unittest.TestCase):
     self.check_result(results, 'total_cpu_time', 100.5, 'ms_smallerIsBetter')
     self.check_result(results, 'soc_power', 0.46, 'W_smallerIsBetter')
 
-
   def test_trace_processor_multi_story_csv(self):
     csv_content = (
       'browser_window_first_paint_ms,cb_browser,cb_story,cb_temperature,cb_run\n'
@@ -711,8 +710,8 @@ class CrossbenchResultConverterTest(unittest.TestCase):
     self.assertEqual(by_story['blank_startup']['sampleValues'], [110.0, 120.0])
     self.assertEqual(by_story['google_startup']['sampleValues'], [190.0])
 
-  def test_blink_ai(self):
-    blink_ai_metrics = {
+  def test_chiaperf(self):
+    chiaperf_metrics = {
       'Iteration 1': {'values': [1]},
       'geomean': {'values': [100.0]},
       'downloadTimeMs': {'values': [500.5]},
@@ -731,15 +730,15 @@ class CrossbenchResultConverterTest(unittest.TestCase):
     }
     with tempfile.TemporaryDirectory() as temp_dir:
       dir_path = pathlib.Path(temp_dir)
-      blink_ai_json_path = dir_path / 'blink_ai.json'
-      blink_ai_json_path.write_text(json.dumps(blink_ai_metrics))
+      chiaperf_json_path = dir_path / 'chiaperf.json'
+      chiaperf_json_path.write_text(json.dumps(chiaperf_metrics))
 
       cb_results = {
         'browsers': {
           'BrowserA': {
             'probes': {
-              'blink_ai': {
-                'json': [str(blink_ai_json_path)],
+              'chiaperf': {
+                'json': [str(chiaperf_json_path)],
               },
             },
           },
@@ -749,7 +748,7 @@ class CrossbenchResultConverterTest(unittest.TestCase):
 
       out_file = dir_path / 'out.json'
       crossbench_result_converter.convert(
-        dir_path, out_file, benchmark='blink-ai.crossbench'
+        dir_path, out_file, benchmark='chiaperf.crossbench'
       )
       result = self.list_to_dict(json.loads(out_file.read_text()))
 
@@ -802,9 +801,7 @@ class CrossbenchResultConverterTest(unittest.TestCase):
     self.check_result(
       result, 'tokensPerSecond', 48.0, 'unitless_biggerIsBetter'
     )
-    self.check_result(
-      result, 'acceptanceRate', 0.65, 'unitless_biggerIsBetter'
-    )
+    self.check_result(result, 'acceptanceRate', 0.65, 'unitless_biggerIsBetter')
     self.check_result(
       result, 'vram_peak_bytes', 209715200, 'sizeInBytes_smallerIsBetter'
     )

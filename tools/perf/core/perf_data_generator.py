@@ -1066,7 +1066,7 @@ BUILDERS = {
     },
   },
   # Uses the shared chrome.tests.intelligence pool and is reserved exclusively
-  # for blink-ai.crossbench (enforced via allowed_benchmarks in bot_platforms).
+  # for chiaperf.crossbench (enforced via allowed_benchmarks in bot_platforms).
   'linux-rtx4070-perf': {
     'tests': [
       {

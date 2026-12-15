@@ -1018,13 +1018,13 @@ def _devtools_frontend_crossbench(
   )
 
 
-@_register('blink-ai.crossbench')
-def _crossbench_blink_ai(
+@_register('chiaperf.crossbench')
+def _crossbench_chiaperf(
   estimated_runtime: int = 300, flags: tuple[str, ...] = ()
 ):
   return CrossbenchConfig(
-    'blink-ai.crossbench',
-    'blink-ai',
+    'chiaperf.crossbench',
+    'chiaperf',
     estimated_runtime=estimated_runtime,
     stories=('language_model',),
     flags=flags,
@@ -1033,14 +1033,14 @@ def _crossbench_blink_ai(
 
 
 # TODO(crbug.com/582419288): Remove after defaulting to Gemma 4.
-@_register('blink-ai-v4.crossbench')
-def _crossbench_blink_ai_v4(
+@_register('chiaperf-v4.crossbench')
+def _crossbench_chiaperf_v4(
   estimated_runtime: int = 300, flags: tuple[str, ...] = ()
 ):
   flags += ('--model=v4',)
   return CrossbenchConfig(
-    'blink-ai-v4.crossbench',
-    'blink-ai',
+    'chiaperf-v4.crossbench',
+    'chiaperf',
     estimated_runtime=estimated_runtime,
     stories=('language_model',),
     flags=flags,
@@ -1083,8 +1083,8 @@ PLATFORM_INFO = {
     'is_fyi': False,
   },
   # Uses the shared chrome.tests.intelligence pool and is reserved exclusively
-  # for blink-ai.crossbench. Do not schedule other benchmarks on this bot.
-  # TODO(crbug.com/582419288): Remove blink-ai-v4.crossbench after defaulting
+  # for chiaperf.crossbench. Do not schedule other benchmarks on this bot.
+  # TODO(crbug.com/582419288): Remove chiaperf-v4.crossbench after defaulting
   # to Gemma 4.
   'linux-rtx4070-perf': {
     'description': 'Ubuntu-24.04, NVIDIA GeForce RTX 4070',
@@ -1092,7 +1092,7 @@ PLATFORM_INFO = {
     'platform_os': 'linux',
     'is_fyi': False,
     'allowed_benchmarks': frozenset(
-      {'blink-ai.crossbench', 'blink-ai-v4.crossbench'}
+      {'chiaperf.crossbench', 'chiaperf-v4.crossbench'}
     ),
   },
   'linux-nvidia-dgx-spark-arm-perf': {

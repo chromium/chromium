@@ -10,8 +10,8 @@
             }
         },
         "crossbench": {
-            "blink-ai-v4.crossbench": {
-                "crossbench_name": "blink-ai",
+            "chiaperf-v4.crossbench": {
+                "crossbench_name": "chiaperf",
                 "arguments": [
                     "--model=v4"
                 ]
@@ -30,8 +30,8 @@
             }
         },
         "crossbench": {
-            "blink-ai.crossbench": {
-                "crossbench_name": "blink-ai",
+            "chiaperf.crossbench": {
+                "crossbench_name": "chiaperf",
                 "arguments": []
             }
         }
