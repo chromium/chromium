@@ -51,6 +51,7 @@ import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -671,6 +672,48 @@ public class TabCollectionTabModelImplUnitTest {
         verify(mTabModelDelegate).selectModel(/* incognito= */ true);
         verifyBatchedAndReset();
         ephemeralModel.destroy();
+    }
+
+    @Test
+    public void testSetIndex_recordsSelectedTabInTabGroupUserActions() {
+        when(mOrderController.determineInsertionIndex(anyInt(), anyInt(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+        addTabsAndResetObserver(/* count= */ 2);
+        Tab tab2 = mTabModel.getTabById(2);
+        tab2.setTabGroupId(TabGroupId.generateNew());
+        mTabModel.setActive(true);
+
+        UserActionTester tester = new UserActionTester();
+        try {
+            // Tab 1 is currently selected (not in a group). Switching to grouped tab 2 from user
+            // records both .All and .User.
+            mTabModel.setIndex(1, TabSelectionType.FROM_USER);
+            assertEquals(1, tester.getActionCount("TabGroups.SelectedTabInTabGroup.All"));
+            assertEquals(1, tester.getActionCount("TabGroups.SelectedTabInTabGroup.User"));
+            assertEquals(0, tester.getActionCount("TabGroups.SelectedTabNotInTabGroup.All"));
+            assertEquals(0, tester.getActionCount("TabGroups.SelectedTabNotInTabGroup.User"));
+
+            // Re-selecting the already-selected grouped tab only records .All.
+            mTabModel.setIndex(1, TabSelectionType.FROM_USER);
+            assertEquals(2, tester.getActionCount("TabGroups.SelectedTabInTabGroup.All"));
+            assertEquals(1, tester.getActionCount("TabGroups.SelectedTabInTabGroup.User"));
+
+            // Non-user selection of ungrouped tab 1 only records .All.
+            mTabModel.setIndex(0, TabSelectionType.FROM_CLOSE);
+            assertEquals(1, tester.getActionCount("TabGroups.SelectedTabNotInTabGroup.All"));
+            assertEquals(0, tester.getActionCount("TabGroups.SelectedTabNotInTabGroup.User"));
+
+            // User switch back to grouped tab 2 records both .All and .User, and switching to
+            // ungrouped tab 1 from user records both .All and .User.
+            mTabModel.setIndex(1, TabSelectionType.FROM_USER);
+            mTabModel.setIndex(0, TabSelectionType.FROM_USER);
+            assertEquals(3, tester.getActionCount("TabGroups.SelectedTabInTabGroup.All"));
+            assertEquals(2, tester.getActionCount("TabGroups.SelectedTabInTabGroup.User"));
+            assertEquals(2, tester.getActionCount("TabGroups.SelectedTabNotInTabGroup.All"));
+            assertEquals(1, tester.getActionCount("TabGroups.SelectedTabNotInTabGroup.User"));
+        } finally {
+            tester.tearDown();
+        }
     }
 
     @Test

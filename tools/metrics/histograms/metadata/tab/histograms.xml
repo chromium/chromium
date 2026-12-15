@@ -1515,16 +1515,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="TabGroups.SelectedTabInTabGroup" enum="Boolean"
-    expires_after="2027-01-24">
-  <owner>ckitagawa@chromium.org</owner>
-  <owner>clank-tab-dev@google.com</owner>
-  <summary>
-    Recorded on Android when a user switches tabs. Records whether the tab that
-    was selected was in a tab group.
-  </summary>
-</histogram>
-
 <histogram name="TabGroups.Shared.GroupDeleted" enum="Boolean"
     expires_after="2026-08-15">
   <owner>dljames@chromium.org</owner>

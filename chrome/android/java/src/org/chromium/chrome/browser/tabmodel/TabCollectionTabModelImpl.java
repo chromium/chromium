@@ -34,7 +34,6 @@ import org.chromium.base.MathUtils;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.UserDataHost;
-import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.process_launcher.ScopedServiceBindingBatch;
 import org.chromium.base.supplier.LazyOneshotSupplier;
@@ -2296,8 +2295,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                         setTabGroupCollapsed(tabGroupId, /* isCollapsed= */ false);
                     }
                 }
-                RecordHistogram.recordBooleanHistogram(
-                        "TabGroups.SelectedTabInTabGroup", isInGroup);
+                if (isInGroup) {
+                    RecordUserAction.record("TabGroups.SelectedTabInTabGroup.All");
+                } else {
+                    RecordUserAction.record("TabGroups.SelectedTabNotInTabGroup.All");
+                }
 
                 for (TabModelObserver obs : mTabModelObservers) {
                     obs.didSelectTab(newSelectedTab, type, lastId);
@@ -2310,6 +2312,11 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
                         (newSelectedTab.getId() == lastId && lastId != Tab.INVALID_TAB_ID);
                 if (!wasAlreadySelected && type == TabSelectionType.FROM_USER) {
                     RecordUserAction.record("MobileTabSwitched");
+                    if (isInGroup) {
+                        RecordUserAction.record("TabGroups.SelectedTabInTabGroup.User");
+                    } else {
+                        RecordUserAction.record("TabGroups.SelectedTabNotInTabGroup.User");
+                    }
                 }
             } else if (updateResult == ForegroundTabs.UpdateResult.MULTI_SELECTION_CLEARED) {
                 notifyTabsSelectionChanged();

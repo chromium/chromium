@@ -41005,6 +41005,49 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="TabGroups.SelectedTabInTabGroup.All" not_user_triggered="true">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android for all tab selections where the selected tab is in a
+    tab group. Replaces the deprecated TabGroups.SelectedTabInTabGroup
+    histogram.
+  </description>
+</action>
+
+<action name="TabGroups.SelectedTabInTabGroup.User" not_user_triggered="true">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android when the user switches to a different tab in a tab group
+    (TabSelectionType.FROM_USER). Also emitted alongside MobileTabSwitched when
+    lastId is invalid. Replaces the deprecated TabGroups.SelectedTabInTabGroup
+    histogram.
+  </description>
+</action>
+
+<action name="TabGroups.SelectedTabNotInTabGroup.All" not_user_triggered="true">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android for all tab selections where the selected tab is not in
+    a tab group. Replaces the deprecated TabGroups.SelectedTabInTabGroup
+    histogram.
+  </description>
+</action>
+
+<action name="TabGroups.SelectedTabNotInTabGroup.User"
+    not_user_triggered="true">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android when the user switches to a different tab not in a tab
+    group (TabSelectionType.FROM_USER). Also emitted alongside MobileTabSwitched
+    when lastId is invalid. Replaces the deprecated
+    TabGroups.SelectedTabInTabGroup histogram.
+  </description>
+</action>
+
 <action name="TabGroups.Shared.SwitchGroupedTab">
   <owner>dljames@chromium.org</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>
