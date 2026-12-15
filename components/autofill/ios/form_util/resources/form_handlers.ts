@@ -290,6 +290,12 @@ function formActivity(evt: Event): void {
   }
   const isTargetEditable = fillUtil.isContentEditable(target);
   const isNonFormEditable = isTargetEditable && !FORM_TAGS.has(target.tagName);
+  // Contenteditable elements only need focus and blur IPCs; dropping input,
+  // keyup, and change prevents cross-frame state poisoning and avoids
+  // per-keystroke overhead.
+  if (isNonFormEditable && evt.type !== 'focus' && evt.type !== 'blur') {
+    return;
+  }
   // Normalize `contenteditable` descendants to their outermost editing host so
   // every event in an editing session carries the same `fieldRendererID`
   // (`b/584819808`).
@@ -340,7 +346,7 @@ function formActivity(evt: Event): void {
   const fieldValue = !isNonFormEditable && 'value' in target &&
           typeof target.value === 'string' ?
       target.value :
-      (isTargetEditable ? (target.textContent ?? '') : '');
+      '';
 
   const msg = {
     'command': 'form.activity',

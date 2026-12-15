@@ -1856,7 +1856,8 @@ TEST_P(FormContentEditableTest, FocusContentEditable) {
               info->form_activity.type);
     EXPECT_EQ(FormActivityParams::FieldType::kContentEditable,
               info->form_activity.field_type);
-    EXPECT_EQ("Hello", info->form_activity.value);
+    EXPECT_EQ("editable", info->form_activity.field_identifier);
+    EXPECT_EQ("", info->form_activity.value);
   } else {
     // Use 50ms to reduce waiting time for expected timeout.
     EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{
@@ -1889,7 +1890,7 @@ TEST_P(FormContentEditableTest, FocusContentEditableChildElement) {
     EXPECT_EQ(FormActivityParams::FieldType::kContentEditable,
               info->form_activity.field_type);
     EXPECT_EQ("editable", info->form_activity.field_identifier);
-    EXPECT_EQ("Hello world", info->form_activity.value);
+    EXPECT_EQ("", info->form_activity.value);
   } else {
     // Use 50ms to reduce waiting time for expected timeout.
     EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{
@@ -1900,7 +1901,7 @@ TEST_P(FormContentEditableTest, FocusContentEditableChildElement) {
 
 // Tests that non-form `contenteditable` hosts with native `.type` or `.value`
 // DOM properties (such as `<button>` or `<ol type='a'>`) still report
-// `kContentEditable` and `textContent` rather than leaking `.type`/`.value`.
+// `kContentEditable` and an empty value rather than leaking `.type`/`.value`.
 TEST_P(FormContentEditableTest,
        FocusNonFormContentEditableIgnoresNativeTypeAndValue) {
   LoadHtml(@"<button contenteditable='true' id='btn'>Button text</button>"
@@ -1919,7 +1920,7 @@ TEST_P(FormContentEditableTest,
     EXPECT_EQ(FormActivityParams::FieldType::kContentEditable,
               info->form_activity.field_type);
     EXPECT_EQ("btn", info->form_activity.field_identifier);
-    EXPECT_EQ("Button text", info->form_activity.value);
+    EXPECT_EQ("", info->form_activity.value);
 
     ExecuteJavaScript(
         @"var list = document.getElementById('list');"
@@ -1933,7 +1934,7 @@ TEST_P(FormContentEditableTest,
     info = observer_->form_activity_info();
     EXPECT_EQ(FormActivityParams::FieldType::kContentEditable,
               info->form_activity.field_type);
-    EXPECT_EQ("List text", info->form_activity.value);
+    EXPECT_EQ("", info->form_activity.value);
   } else {
     // Use 50ms to reduce waiting time for expected timeout.
     EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{
@@ -1956,17 +1957,20 @@ TEST_P(FormContentEditableTest, UnfocusedContentEditableEventIgnored) {
   observation.Observe(
       FormActivityTabHelper::GetOrCreateForWebState(web_state()));
 
-  // Dispatch a synthetic `input` on the unfocused `contenteditable` while
-  // `document.activeElement` is `document.body`, then focus the sentinel input
-  // on the next macrotask so FIFO timer ordering guarantees any spurious event
-  // would arrive first.
-  ExecuteJavaScript(@"document.getElementById('editable').dispatchEvent("
-                    @"    new Event('input', {bubbles: true}));"
-                    @"setTimeout(function() {"
-                    @"  var s = document.getElementById('sentinel');"
-                    @"  s.focus();"
-                    @"  s.dispatchEvent(new Event('focus', {bubbles: true}));"
-                    @"}, 0);");
+  // Dispatch synthetic `focus`, `keyup`, and `input` events on the unfocused
+  // `contenteditable` while `document.activeElement` is `document.body`, then
+  // focus the sentinel input on the next macrotask so FIFO timer ordering
+  // guarantees any spurious event would arrive first.
+  ExecuteJavaScript(
+      @"var el = document.getElementById('editable');"
+      @"el.dispatchEvent(new Event('focus', {bubbles: true}));"
+      @"el.dispatchEvent(new KeyboardEvent('keyup', {bubbles: true}));"
+      @"el.dispatchEvent(new Event('input', {bubbles: true}));"
+      @"setTimeout(function() {"
+      @"  var s = document.getElementById('sentinel');"
+      @"  s.focus();"
+      @"  s.dispatchEvent(new Event('focus', {bubbles: true}));"
+      @"}, 0);");
 
   FormActivityRecorder* recorder_ptr = &recorder;
   ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
@@ -2127,7 +2131,11 @@ TEST_P(FormContentEditableTest, FocusContentEditableSiblingElement) {
     ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
       return block_observer->form_activity_info() != nullptr;
     }));
-    EXPECT_EQ("Hello", observer_->form_activity_info()->form_activity.value);
+    FieldRendererId first_renderer_id =
+        observer_->form_activity_info()->form_activity.field_renderer_id;
+    EXPECT_EQ("editable",
+              observer_->form_activity_info()->form_activity.field_identifier);
+    EXPECT_EQ("", observer_->form_activity_info()->form_activity.value);
 
     // Focus the sibling element.
     ExecuteJavaScript(
@@ -2136,8 +2144,8 @@ TEST_P(FormContentEditableTest, FocusContentEditableSiblingElement) {
         @"sibling.dispatchEvent(new Event('focus', {bubbles: true}));");
     ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
       return block_observer->form_activity_info() != nullptr &&
-             block_observer->form_activity_info()->form_activity.value ==
-                 "Other";
+             block_observer->form_activity_info()
+                     ->form_activity.field_identifier == "sibling";
     }));
     TestFormActivityInfo* info = observer_->form_activity_info();
     ASSERT_TRUE(info);
@@ -2145,13 +2153,74 @@ TEST_P(FormContentEditableTest, FocusContentEditableSiblingElement) {
               info->form_activity.type);
     EXPECT_EQ(FormActivityParams::FieldType::kContentEditable,
               info->form_activity.field_type);
-    EXPECT_EQ("Other", info->form_activity.value);
+    EXPECT_EQ("sibling", info->form_activity.field_identifier);
+    EXPECT_NE(first_renderer_id, info->form_activity.field_renderer_id);
+    EXPECT_EQ("", info->form_activity.value);
   } else {
     // Use 50ms to reduce waiting time for expected timeout.
     EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{
       return block_observer->form_activity_info() != nullptr;
     }));
   }
+}
+
+// Tests that `input`, `keyup`, and `change` events on a focused
+// `contenteditable` element do not emit IPCs, while `blur` still emits with an
+// empty value.
+TEST_P(FormContentEditableTest, DropsKeystrokeIpcsAndEmitsBlurWithEmptyValue) {
+  LoadHtml(@"<div contenteditable='true' id='editable'>Long text</div>");
+  ASSERT_FALSE(observer_->form_activity_info());
+
+  ExecuteJavaScript(@"var el = document.getElementById('editable');"
+                    @"el.focus();"
+                    @"el.dispatchEvent(new Event('focus', {bubbles: true}));");
+
+  TestFormActivityObserver* block_observer = observer_.get();
+  if (!IsParamFeatureEnabled()) {
+    EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{
+      return block_observer->form_activity_info() != nullptr;
+    }));
+    return;
+  }
+
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return block_observer->form_activity_info() != nullptr;
+  }));
+  int count_after_focus = observer_->number_of_events_received();
+  ASSERT_EQ(FormActivityParams::ActivityType::kFocus,
+            observer_->form_activity_info()->form_activity.type);
+
+  // Dispatching input, keyup, and change must not emit additional messages.
+  // Ignore any delayed async `kFocus` event from `el.focus()` on earlier iOS
+  // versions.
+  ExecuteJavaScript(
+      @"var el = document.getElementById('editable');"
+      @"el.dispatchEvent(new Event('input', {bubbles: true}));"
+      @"el.dispatchEvent(new KeyboardEvent('keyup', {bubbles: true}));"
+      @"el.dispatchEvent(new Event('change', {bubbles: true}));");
+  EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{
+    return block_observer->number_of_events_received() > count_after_focus &&
+           block_observer->form_activity_info()->form_activity.type !=
+               FormActivityParams::ActivityType::kFocus;
+  }));
+
+  int count_before_blur = observer_->number_of_events_received();
+  // Dispatching blur must still emit a blur event with empty value.
+  ExecuteJavaScript(@"var el = document.getElementById('editable');"
+                    @"el.blur();"
+                    @"el.dispatchEvent(new Event('blur', {bubbles: true}));");
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return block_observer->number_of_events_received() > count_before_blur &&
+           block_observer->form_activity_info()->form_activity.type ==
+               FormActivityParams::ActivityType::kBlur;
+  }));
+  TestFormActivityInfo* info = observer_->form_activity_info();
+  ASSERT_TRUE(info);
+  EXPECT_EQ(FormActivityParams::ActivityType::kBlur, info->form_activity.type);
+  EXPECT_EQ(FormActivityParams::FieldType::kContentEditable,
+            info->form_activity.field_type);
+  EXPECT_EQ("editable", info->form_activity.field_identifier);
+  EXPECT_EQ("", info->form_activity.value);
 }
 
 // Tests that untrusted synthetic focus events on `<body
