@@ -960,8 +960,9 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
                 boolean shareTargetParamIsMethodPost,
                 boolean shareTargetParamIsEncTypeMultipart,
                 @JniType("std::vector<std::u16string>") String[] shareTargetParamFileNames,
-                Object[] shareTargetParamAccepts,
-                String[][] shortcuts,
+                @JniType("std::vector<std::vector<std::u16string>>")
+                        String[][] shareTargetParamAccepts,
+                @JniType("std::vector<std::vector<std::u16string>>") String[][] shortcuts,
                 byte[][] shortcutIconData,
                 @JniType("std::string") @Nullable String manifestUrl,
                 @JniType("std::string") @Nullable String webApkPackage,

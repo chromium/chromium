@@ -242,7 +242,8 @@ public class Clipboard {
      *     optional display name which will be an empty string when unknown.
      */
     @CalledByNative
-    protected String @Nullable [][] getFilenames() {
+    protected @JniType("std::vector<std::vector<std::string>>") String @Nullable [][]
+            getFilenames() {
         return null;
     }
 

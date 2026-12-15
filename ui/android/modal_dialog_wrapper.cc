@@ -8,7 +8,6 @@
 
 #include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
 #include "third_party/jni_zero/default_conversions.h"
@@ -310,13 +309,8 @@ void ModalDialogWrapper::BuildPropertyModel() {
   }
 
   if (!all_paragraph_spans.empty()) {
-    using JVoidCallback = JJniRepeatingCallback<JVoid>;
     Java_ModalDialogWrapper_withMessageParagraphs(
-        env, java_obj_,
-        jni_zero::ToJniType<JArray<JArray<jstring>>>(all_paragraph_spans),
-        jni_zero::ToJniType<JArray<JArray<JVoidCallback>>>(
-            all_paragraph_closures,
-            org_chromium_base_JniRepeatingCallback_clazz(env)));
+        env, java_obj_, all_paragraph_spans, all_paragraph_closures);
   }
 
   if (!checkbox_text.empty()) {

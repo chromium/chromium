@@ -181,7 +181,7 @@ public class WebApkUpdateManagerUnitTest {
                 boolean shareTargetParamIsMethodPost,
                 boolean shareTargetParamIsEncTypeMultipart,
                 String[] shareTargetParamFileNames,
-                Object[] shareTargetParamAccepts,
+                String[][] shareTargetParamAccepts,
                 String[][] shortcuts,
                 byte[][] shortcutIconData,
                 String manifestUrl,

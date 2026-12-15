@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/strings/string_number_conversions.h"
 #include "third_party/jni_zero/default_conversions.h"
@@ -17,8 +16,6 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwUserAgentMetadata_jni.h"
 
-using base::android::Java2dStringArrayTo2dStringVector;
-using base::android::ToJavaArrayOfStringArray;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace android_webview {
@@ -28,13 +25,8 @@ blink::UserAgentMetadata FromJavaAwUserAgentMetadata(
     jni_zero::JavaRef<JAwUserAgentMetadata> java_ua_metadata) {
   blink::UserAgentMetadata ua_metadata;
 
-  std::vector<std::vector<std::string>> brand_version_list;
-  ScopedJavaLocalRef<JArray<JArray<jstring>>> java_brand_version_list =
+  std::vector<std::vector<std::string>> brand_version_list =
       java_ua_metadata->Get_mBrandVersionList(env);
-  if (java_brand_version_list) {
-    Java2dStringArrayTo2dStringVector(env, java_brand_version_list,
-                                      &brand_version_list);
-  }
 
   std::vector<blink::UserAgentBrandVersion> brand_major_version_list;
   std::vector<blink::UserAgentBrandVersion> brand_full_version_list;
@@ -93,15 +85,8 @@ ScopedJavaLocalRef<JAwUserAgentMetadata> ToJavaAwUserAgentMetadata(
         std::vector<std::string>{bv.brand, bv.version});
   }
 
-  auto java_brand_version_list =
-      ToJavaArrayOfStringArray(env, brand_version_list)
-          .As<JArray<JArray<jstring>>>();
-  auto java_brand_full_version_list =
-      ToJavaArrayOfStringArray(env, brand_full_version_list)
-          .As<JArray<JArray<jstring>>>();
-
   return AwUserAgentMetadataJni::create(
-      env, java_brand_version_list, java_brand_full_version_list,
+      env, brand_version_list, brand_full_version_list,
       ua_metadata.full_version, ua_metadata.platform,
       ua_metadata.platform_version, ua_metadata.architecture, ua_metadata.model,
       ua_metadata.mobile, ua_metadata.bitness, ua_metadata.wow64,

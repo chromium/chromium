@@ -130,6 +130,7 @@ class SecureDnsBridge {
 
         void setMode(@SecureDnsMode int mode);
 
+        @JniType("std::vector<std::vector<std::u16string>>")
         String[][] getProviders();
 
         boolean setConfig(@JniType("std::string") String config);

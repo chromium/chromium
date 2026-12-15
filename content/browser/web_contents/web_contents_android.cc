@@ -66,7 +66,6 @@ using base::android::ConvertUTF8ToJavaString;
 using base::android::JavaRef;
 using base::android::ScopedJavaGlobalRef;
 using base::android::ScopedJavaLocalRef;
-using base::android::ToJavaArrayOfStringArray;
 using base::android::ToJavaArrayOfStrings;
 using base::android::ToJavaIntArray;
 
@@ -137,12 +136,9 @@ void CreateJavaAXSnapshot(JNIEnv* env,
     html_attrs.push_back(
         {base::UTF8ToUTF16(attr.first), base::UTF8ToUTF16(attr.second)});
   }
-  ScopedJavaLocalRef<jobjectArray> j_attrs =
-      ToJavaArrayOfStringArray(env, html_attrs);
-
   ViewStructureBuilder_setViewStructureNodeHtmlInfo(
       env, j_view_structure_builder, j_view_structure_node, j_html_tag,
-      j_css_display, j_attrs);
+      j_css_display, html_attrs);
 
   for (int child_index = 0; child_index < child_count; child_index++) {
     int child_id = node->children_indices[child_index];

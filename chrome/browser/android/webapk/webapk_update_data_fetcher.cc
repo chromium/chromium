@@ -230,7 +230,6 @@ void WebApkUpdateDataFetcher::OnGotIconMurmur2Hashes(
   bool java_share_params_is_enctype_multipart = false;
   std::vector<std::u16string> file_names;
   std::vector<std::vector<std::u16string>> accepts;
-  ScopedJavaLocalRef<jobjectArray> java_share_params_accepts;
   if (info_.share_target.has_value() && info_.share_target->action.is_valid()) {
     share_action = info_.share_target->action.spec();
     share_params_title = info_.share_target->params.title;
@@ -247,8 +246,6 @@ void WebApkUpdateDataFetcher::OnGotIconMurmur2Hashes(
       file_names.push_back(f.name);
       accepts.push_back(f.accept);
     }
-    java_share_params_accepts =
-        base::android::ToJavaArrayOfStringArray(env, accepts);
   }
 
   // Wraps the shortcut info in a 2D vector for convenience.
@@ -294,9 +291,7 @@ void WebApkUpdateDataFetcher::OnGotIconMurmur2Hashes(
       ui::OptionalSkColorToJavaColor(info_.dark_theme_color),
       ui::OptionalSkColorToJavaColor(info_.dark_background_color), share_action,
       share_params_title, share_params_text, java_share_params_is_method_post,
-      java_share_params_is_enctype_multipart, file_names,
-      java_share_params_accepts,
-      base::android::ToJavaArrayOfStringArray(env, shortcuts),
+      java_share_params_is_enctype_multipart, file_names, accepts, shortcuts,
       base::android::ToJavaArrayOfByteArray(env, shortcut_icon_data));
 }
 

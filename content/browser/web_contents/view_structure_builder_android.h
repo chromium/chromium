@@ -5,6 +5,9 @@
 #ifndef CONTENT_BROWSER_WEB_CONTENTS_VIEW_STRUCTURE_BUILDER_ANDROID_H_
 #define CONTENT_BROWSER_WEB_CONTENTS_VIEW_STRUCTURE_BUILDER_ANDROID_H_
 
+#include <string>
+#include <vector>
+
 #include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
@@ -54,7 +57,7 @@ void ViewStructureBuilder_setViewStructureNodeHtmlInfo(
     base::android::JavaRef<jobject> node,
     base::android::JavaRef<jstring> html_tag,
     base::android::JavaRef<jstring> css_display,
-    base::android::JavaRef<jobjectArray> html_attributes);
+    const std::vector<std::vector<std::u16string>>& html_attributes);
 
 void ViewStructureBuilder_setViewStructureNodeHtmlMetadata(
     JNIEnv* env,

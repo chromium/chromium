@@ -46,6 +46,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
 #include "third_party/blink/public/mojom/drag/drag.mojom.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/android/window_android.h"
 #include "ui/base/clipboard/clipboard_constants.h"
@@ -479,8 +480,6 @@ TEST_F(WebContentsViewAndroidTest, DragInaccessibleImage_SameTab_Filtered) {
   drop_data.file_contents_filename_extension = "png";
   InitiateDragSecurityInfo(GetRenderWidgetHost(), drop_data);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-
   // ACTION_DRAG_ENTERED with image MIME type.
   std::vector<std::u16string> enter_mime_types = {u"image/png"};
   ui::DragEventAndroid enter_event =
@@ -496,7 +495,7 @@ TEST_F(WebContentsViewAndroidTest, DragInaccessibleImage_SameTab_Filtered) {
   std::vector<std::vector<std::string>> filenames_vec = {
       {"content://org.chromium.test/image.png", "image.png"}};
   base::android::ScopedJavaLocalRef<jobjectArray> j_filenames =
-      base::android::ToJavaArrayOfStringArray(env, filenames_vec);
+      jni_zero::ToJniType<JArray<JArray<jstring>>>(filenames_vec);
   ui::DragEventAndroid drop_event =
       MakeDragEvent({.action = DragEventJni::ACTION_DROP,
                      .mime_types = &enter_mime_types,
@@ -518,8 +517,6 @@ TEST_F(WebContentsViewAndroidTest, DragAccessibleImage_SameTab_Allowed) {
   drop_data.file_contents_filename_extension = "png";
   InitiateDragSecurityInfo(GetRenderWidgetHost(), drop_data);
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-
   // ACTION_DRAG_ENTERED with image MIME type.
   std::vector<std::u16string> enter_mime_types = {u"image/png"};
   ui::DragEventAndroid enter_event =
@@ -537,7 +534,7 @@ TEST_F(WebContentsViewAndroidTest, DragAccessibleImage_SameTab_Allowed) {
   std::vector<std::vector<std::string>> filenames_vec = {
       {"content://org.chromium.test/image.png", "image.png"}};
   base::android::ScopedJavaLocalRef<jobjectArray> j_filenames =
-      base::android::ToJavaArrayOfStringArray(env, filenames_vec);
+      jni_zero::ToJniType<JArray<JArray<jstring>>>(filenames_vec);
   ui::DragEventAndroid drop_event =
       MakeDragEvent({.action = DragEventJni::ACTION_DROP,
                      .mime_types = &enter_mime_types,
@@ -557,8 +554,6 @@ TEST_F(WebContentsViewAndroidTest, DragImage_ExternalSource_Allowed) {
   // No drag initiated on view.
   EXPECT_FALSE(drag_security_info().did_initiate());
 
-  JNIEnv* env = base::android::AttachCurrentThread();
-
   // ACTION_DRAG_ENTERED with image MIME type.
   std::vector<std::u16string> enter_mime_types = {u"image/png"};
   ui::DragEventAndroid enter_event =
@@ -574,7 +569,7 @@ TEST_F(WebContentsViewAndroidTest, DragImage_ExternalSource_Allowed) {
   std::vector<std::vector<std::string>> filenames_vec = {
       {"content://external.app/photo.png", "photo.png"}};
   base::android::ScopedJavaLocalRef<jobjectArray> j_filenames =
-      base::android::ToJavaArrayOfStringArray(env, filenames_vec);
+      jni_zero::ToJniType<JArray<JArray<jstring>>>(filenames_vec);
   ui::DragEventAndroid drop_event =
       MakeDragEvent({.action = DragEventJni::ACTION_DROP,
                      .mime_types = &enter_mime_types,
@@ -678,7 +673,7 @@ TEST_F(WebContentsViewAndroidTest,
   std::vector<std::vector<std::string>> filenames_vec = {
       {"content://org.chromium.test/image.png", "image.png"}};
   base::android::ScopedJavaLocalRef<jobjectArray> j_filenames =
-      base::android::ToJavaArrayOfStringArray(env, filenames_vec);
+      jni_zero::ToJniType<JArray<JArray<jstring>>>(filenames_vec);
   ui::DragEventAndroid drop_event =
       MakeDragEvent({.action = DragEventJni::ACTION_DROP,
                      .mime_types = &enter_mime_types,

@@ -35,6 +35,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "ui/android/event_forwarder.h"
 #include "ui/android/view_android.h"
 #include "ui/base/clipboard/clipboard_constants.h"
@@ -264,7 +265,7 @@ struct DragAndDropSimulator::PlatformState {
         }
         if (is_drop) {
           j_filenames =
-              base::android::ToJavaArrayOfStringArray(env, file_matrix);
+              jni_zero::ToJniType<JArray<JArray<jstring>>>(file_matrix);
         }
       }
       j_mime_types = base::android::ToJavaArrayOfStrings(env, mime_types);

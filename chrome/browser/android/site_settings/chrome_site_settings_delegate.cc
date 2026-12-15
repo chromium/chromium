@@ -7,7 +7,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/file_system_access/chrome_file_system_access_permission_context.h"
 #include "chrome/browser/file_system_access/file_system_access_permission_context_factory.h"
@@ -35,9 +34,8 @@ JNI_ChromeSiteSettingsDelegate_GetOriginsWithFileSystemAccessGrants(
   return result;
 }
 
-static jni_zero::ScopedJavaLocalRef<jobjectArray>
+static std::vector<std::vector<std::string>>
 JNI_ChromeSiteSettingsDelegate_GetFileSystemAccessGrants(
-    JNIEnv* env,
     const jni_zero::JavaRef<jobject>& j_profile,
     const std::string& origin) {
   Profile* profile = Profile::FromJavaObject(j_profile);
@@ -74,9 +72,7 @@ JNI_ChromeSiteSettingsDelegate_GetFileSystemAccessGrants(
       }
     }
   }
-  return base::android::ToJavaArrayOfStringArray(
-      env, std::vector<std::vector<std::string>>(
-               {std::move(paths), std::move(display_names)}));
+  return {std::move(paths), std::move(display_names)};
 }
 
 static void JNI_ChromeSiteSettingsDelegate_RevokeFileSystemAccessGrant(

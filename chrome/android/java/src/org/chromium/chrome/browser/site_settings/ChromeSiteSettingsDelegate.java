@@ -369,6 +369,7 @@ public class ChromeSiteSettingsDelegate implements SiteSettingsDelegate {
         @JniType("std::vector<std::string>")
         List<String> getOriginsWithFileSystemAccessGrants(Profile profile);
 
+        @JniType("std::vector<std::vector<std::string>>")
         String[][] getFileSystemAccessGrants(
                 Profile profile, @JniType("std::string") String origin);
 

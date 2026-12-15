@@ -59,7 +59,7 @@ void ViewStructureBuilder_setViewStructureNodeHtmlInfo(
     jni_zero::JavaRef<jobject> node,
     jni_zero::JavaRef<jstring> html_tag,
     jni_zero::JavaRef<jstring> css_display,
-    jni_zero::JavaRef<jobjectArray> html_attributes) {
+    const std::vector<std::vector<std::u16string>>& html_attributes) {
   Java_ViewStructureBuilder_setViewStructureNodeHtmlInfo(
       env, obj, node, html_tag, css_display, html_attributes);
 }

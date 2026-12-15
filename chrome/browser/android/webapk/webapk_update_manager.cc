@@ -109,8 +109,8 @@ static void JNI_WebApkUpdateManager_StoreWebApkUpdateRequestToFile(
     const bool java_share_target_param_is_method_post,
     const bool java_share_target_param_is_enctype_multipart,
     const std::vector<std::u16string>& java_share_target_param_file_names,
-    const JavaRef<jobjectArray>& java_share_target_param_accepts,
-    const JavaRef<jobjectArray>& java_shortcuts,
+    std::vector<std::vector<std::u16string>>&& java_share_target_param_accepts,
+    const std::vector<std::vector<std::u16string>>& shortcuts,
     const JavaRef<jobjectArray>& java_shortcut_icon_data,
     const std::string& java_web_manifest_url,
     const std::string& webapk_package,
@@ -159,18 +159,14 @@ static void JNI_WebApkUpdateManager_StoreWebApkUpdateRequestToFile(
             ? blink::mojom::ManifestShareTarget_Enctype::kMultipartFormData
             : blink::mojom::ManifestShareTarget_Enctype::kFormUrlEncoded;
 
-    std::vector<std::vector<std::u16string>> accepts;
-    base::android::Java2dStringArrayTo2dStringVector(
-        env, java_share_target_param_accepts, &accepts);
-
     // The length of fileNames and accepts should always be the same, but here
     // we just want to be safe.
     for (size_t i = 0; i < std::min(java_share_target_param_file_names.size(),
-                                    accepts.size());
+                                    java_share_target_param_accepts.size());
          ++i) {
       webapps::ShareTargetParamsFile file;
       file.name = java_share_target_param_file_names[i];
-      file.accept.swap(accepts[i]);
+      file.accept.swap(java_share_target_param_accepts[i]);
       info.share_target->params.files.push_back(file);
     }
   }
@@ -198,10 +194,7 @@ static void JNI_WebApkUpdateManager_StoreWebApkUpdateRequestToFile(
       info.splash_image_url, info.is_splash_image_maskable,
       webapk::Image::SPLASH_ICON, std::move(splash_icon_data), webapk_icons);
 
-  std::vector<std::vector<std::u16string>> shortcuts;
   std::vector<std::string> shortcut_icon_data;
-  base::android::Java2dStringArrayTo2dStringVector(env, java_shortcuts,
-                                                   &shortcuts);
   base::android::JavaArrayOfByteArrayToStringVector(
       env, java_shortcut_icon_data, &shortcut_icon_data);
 

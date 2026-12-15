@@ -152,8 +152,8 @@ public class WebApkUpdateDataFetcher implements TabObserver {
             boolean isShareMethodPost,
             boolean isShareEncTypeMultipart,
             @JniType("std::vector<std::u16string>") String[] shareParamsFileNames,
-            String[][] shareParamsAccepts,
-            String[][] shortcuts,
+            @JniType("std::vector<std::vector<std::u16string>>") String[][] shareParamsAccepts,
+            @JniType("std::vector<std::vector<std::u16string>>") String[][] shortcuts,
             byte[][] shortcutIconData) {
         Context appContext = ContextUtils.getApplicationContext();
 

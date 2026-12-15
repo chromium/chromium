@@ -110,8 +110,9 @@ public class ModalDialogWrapper implements ModalDialogProperties.Controller {
      */
     @CalledByNative
     private void withMessageParagraphs(
-            String[][] paragraphSpans,
-            JniRepeatingCallback<@Nullable Void>[][] paragraphCallbacks) {
+            @JniType("std::vector<std::vector<std::u16string>>") String[][] paragraphSpans,
+            @JniType("std::vector<std::vector<base::RepeatingClosure>>")
+                    JniRepeatingCallback<@Nullable Void>[][] paragraphCallbacks) {
         ArrayList<CharSequence> charSequences = new ArrayList<>();
         for (int i = 0; i < paragraphSpans.length; i++) {
             SpannableStringBuilder paragraphBuilder = new SpannableStringBuilder();

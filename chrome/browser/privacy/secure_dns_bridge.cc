@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
-
 #include <algorithm>
 #include <memory>
 #include <optional>
@@ -11,9 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
@@ -37,7 +33,6 @@
 #include "chrome/browser/privacy/jni_headers/SecureDnsBridge_jni.h"
 
 using chrome_browser_net::DnsProbeRunner;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace secure_dns = chrome_browser_net::secure_dns;
 
@@ -95,8 +90,8 @@ static void JNI_SecureDnsBridge_SetMode(int32_t mode) {
       SecureDnsConfig::ModeToString(static_cast<net::SecureDnsMode>(mode)));
 }
 
-static ScopedJavaLocalRef<jobjectArray> JNI_SecureDnsBridge_GetProviders(
-    JNIEnv* env) {
+static std::vector<std::vector<std::u16string>>
+JNI_SecureDnsBridge_GetProviders() {
   net::DohProviderEntry::List providers = GetFilteredProviders();
   std::vector<std::vector<std::u16string>> ret;
   ret.reserve(providers.size());
@@ -108,7 +103,7 @@ static ScopedJavaLocalRef<jobjectArray> JNI_SecureDnsBridge_GetProviders(
                 base::UTF8ToUTF16(config.ToString()),
                 base::UTF8ToUTF16(entry->privacy_policy)};
       });
-  return base::android::ToJavaArrayOfStringArray(env, ret);
+  return ret;
 }
 
 static bool JNI_SecureDnsBridge_SetConfig(const std::string& config) {

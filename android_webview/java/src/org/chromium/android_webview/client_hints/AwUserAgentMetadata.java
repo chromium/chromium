@@ -28,7 +28,8 @@ import java.util.Objects;
  */
 @JNINamespace("android_webview")
 public class AwUserAgentMetadata {
-    @AccessedByNative private String[][] mBrandVersionList;
+    @AccessedByNative
+    private @JniType("std::vector<std::vector<std::string>>") String[][] mBrandVersionList;
 
     @AccessedByNative
     private @JniType("std::string") String mFullVersion;
@@ -156,8 +157,8 @@ public class AwUserAgentMetadata {
      */
     @CalledByNative
     private static AwUserAgentMetadata create(
-            @NonNull String[][] brandVersionList,
-            String[][] brandFullVersionList,
+            @NonNull @JniType("std::vector<std::vector<std::string>>") String[][] brandVersionList,
+            @JniType("std::vector<std::vector<std::string>>") String[][] brandFullVersionList,
             @JniType("std::string") String fullVersion,
             @NonNull @JniType("std::string") String platform,
             @JniType("std::string") String platformVersion,

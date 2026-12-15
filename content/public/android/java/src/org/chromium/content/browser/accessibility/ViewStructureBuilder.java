@@ -21,6 +21,7 @@ import android.os.Bundle;
 import android.view.ViewStructure;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.content.browser.RenderCoordinatesImpl;
@@ -119,7 +120,10 @@ public class ViewStructureBuilder {
 
     @CalledByNative
     protected void setViewStructureNodeHtmlInfo(
-            ViewStructure node, String htmlTag, String cssDisplay, String[][] htmlAttributes) {
+            ViewStructure node,
+            String htmlTag,
+            String cssDisplay,
+            @JniType("std::vector<std::vector<std::u16string>>") String[][] htmlAttributes) {
         ViewStructure.HtmlInfo.Builder htmlBuilder = node.newHtmlInfoBuilder(htmlTag);
         if (htmlBuilder != null) {
             htmlBuilder.addAttribute("display", cssDisplay);

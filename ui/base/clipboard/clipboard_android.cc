@@ -624,9 +624,8 @@ void ClipboardMap::UpdateFromAndroidClipboard() {
   ScopedJavaLocalRef<jstring> jimageuri =
       Java_Clipboard_getImageUriString(env, clipboard_manager_);
   filenames_.clear();
-  std::vector<std::vector<std::string>> filenames;
-  base::android::Java2dStringArrayTo2dStringVector(
-      env, Java_Clipboard_getFilenames(env, clipboard_manager_), &filenames);
+  std::vector<std::vector<std::string>> filenames =
+      Java_Clipboard_getFilenames(env, clipboard_manager_);
   for (const auto& info : filenames) {
     // The first elemennt is the file path, the second is the display name.
     CHECK_EQ(info.size(), 2u);
