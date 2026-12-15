@@ -547,7 +547,6 @@ include_rules = [
   "!chrome/browser/glic/actor/glic_actor_interactive_uitest_common.h",
   "!chrome/browser/glic/test_support/glic_functional_browsertest.h",
   "!chrome/browser/glic/test_support/interactive_glic_test.h",
-  "!chrome/browser/glic/test_support/non_interactive_glic_test.h",
 
   # geic_enabling is a GLiC-internal helper rather than a general purpose
   # enablement check; see the comment in geic_enabling.h. Callers should go

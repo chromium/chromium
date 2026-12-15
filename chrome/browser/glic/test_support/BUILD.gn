@@ -56,8 +56,6 @@ source_set("test_support") {
       "interactive_test_util.h",
       "mock_local_hotkey_panel.cc",
       "mock_local_hotkey_panel.h",
-      "non_interactive_glic_test.cc",
-      "non_interactive_glic_test.h",
     ]
   }
   deps = [
