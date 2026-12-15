@@ -20,6 +20,12 @@
 
 #labelDescription {
   color: var(--cr-secondary-text-color);
+  /* Hosts can opt into different description typography. There is no
+   * fallback on purpose: an unset variable makes the declaration invalid at
+   * computed-value time, so font-size and line-height stay inherited. */
+  font-size: var(--customize-chrome-button-label-description-font-size);
   font-weight: 400;
-  margin-block-start: 4px;
+  line-height: var(--customize-chrome-button-label-description-line-height);
+  margin-block-start:
+      var(--customize-chrome-button-label-description-margin-block-start, 4px);
 }
