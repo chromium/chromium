@@ -1259,29 +1259,17 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     }
 
     /**
-     * Returns the {@link LoadingFullscreenCoordinator} to control loading over the activity,
-     * creating it if needed, or null if it cannot be created because this coordinator has been
-     * destroyed.
+     * Returns the {@link LoadingFullscreenCoordinator} to control loading over the activity, lazily
+     * creating it the first time a client asks for it, or {@code null} if it cannot be created (for
+     * example, after {@link #onDestroy()} when the activity is gone or the loading view stub is
+     * missing).
      */
     public @Nullable LoadingFullscreenCoordinator getLoadingFullscreenCoordinator() {
-        initLoadingFullscreenCoordinator();
-        return mLoadingFullscreenCoordinator;
-    }
-
-    /**
-     * Creates the {@link LoadingFullscreenCoordinator} if it does not exist yet.
-     *
-     * <p>This is called eagerly from {@link #onInflationComplete()}, or lazily by {@link
-     * #getLoadingFullscreenCoordinator()} the first time a client asks for it. It is a no-op once
-     * the coordinator exists or after {@link #onDestroy()}: the loading view stub is consumed by
-     * the first inflation and the activity is gone, so the coordinator must not be resurrected.
-     */
-    private void initLoadingFullscreenCoordinator() {
-        if (mActivity == null) return;
-        if (mLoadingFullscreenCoordinator != null) return;
+        if (mActivity == null) return null;
+        if (mLoadingFullscreenCoordinator != null) return mLoadingFullscreenCoordinator;
 
         ViewStub loadingStub = mActivity.findViewById(R.id.loading_stub);
-        if (loadingStub == null) return;
+        if (loadingStub == null) return null;
 
         loadingStub.setLayoutResource(R.layout.loading_fullscreen);
         loadingStub.inflate();
@@ -1291,6 +1279,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                         mActivity,
                         getScrimManager(),
                         mActivity.findViewById(R.id.loading_fullscreen_container));
+        return mLoadingFullscreenCoordinator;
     }
 
     /** Show navigation history sheet. */
@@ -1338,10 +1327,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         mCoordinator = mActivity.findViewById(R.id.coordinator);
 
         super.onInflationComplete();
-
-        if (!ChromeFeatureList.sAndroidStartupImprovements.isEnabled()) {
-            initLoadingFullscreenCoordinator();
-        }
 
         if (OpenInAppUtils.isOpenInAppAvailable()) {
             var omniboxChipManager = mOmniboxChipManager;

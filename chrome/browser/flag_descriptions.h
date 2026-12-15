@@ -5587,14 +5587,6 @@ inline constexpr char kAndroidSpellcheckNativeUiName[] =
 inline constexpr char kAndroidSpellcheckNativeUiDescription[] =
     "Makes the spellcheck underline style the same as native applications";
 
-inline constexpr char kAndroidStartupImprovementsName[] =
-    "Android startup improvements";
-inline constexpr char kAndroidStartupImprovementsDescription[] =
-    "Defers initialization of several non-critical components (Find toolbar, "
-    "ephemeral tab, reader mode, loading fullscreen, promos and metrics "
-    "recording) out of the Chrome Android startup path to reduce startup "
-    "latency.";
-
 inline constexpr char kAndroidSubsampleVsyncForDisplayRefreshRateName[] =
     "Subsample VSync for display refresh rate";
 inline constexpr char kAndroidSubsampleVsyncForDisplayRefreshRateDescription[] =

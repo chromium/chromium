@@ -1293,9 +1293,6 @@ public class RootUiCoordinator
     @Override
     public void onInflationComplete() {
         mScrimManagerSupplier.set(buildScrimWidget());
-        if (!ChromeFeatureList.sAndroidStartupImprovements.isEnabled()) {
-            mFindToolbarManagerSupplier.get();
-        }
         initializeToolbar();
     }
 
@@ -1435,11 +1432,7 @@ public class RootUiCoordinator
         if (contextualSearchManager != null) {
             contextualSearchManager.addObserver(mReadAloudContextualSearchObserver);
         }
-        if (!ChromeFeatureList.sAndroidStartupImprovements.isEnabled()) {
-            initReaderModeBottomSheetManager();
-        } else {
-            initReaderModeBottomSheetLazyObserver();
-        }
+        initReaderModeBottomSheetLazyObserver();
 
         if (DeviceInfo.isAutomotive()) {
             mAutomotiveBackButtonToolbarCoordinator =
@@ -2546,9 +2539,9 @@ public class RootUiCoordinator
     }
 
     private FindToolbarManager createFindToolbarManager() {
-        // This uses the activity, so it must not run after destroy(). The lazy supplier is
-        // triggered from onInflationComplete() (flag off, i.e. long before destroy()) and from
-        // getOrCreateFindToolbarManager(), which returns early once the activity is gone.
+        // This uses the activity, so it must not run after destroy(). The lazy supplier is only
+        // triggered from getOrCreateFindToolbarManager(), which returns early once the activity is
+        // gone.
         assert mActivity != null;
         int stubId = getFindToolbarStub();
         FindToolbarManager manager =

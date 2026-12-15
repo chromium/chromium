@@ -1801,25 +1801,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                     && ChromeFeatureList.isEnabled(ChromeFeatureList.GROUP_SUGGESTION_SERVICE)) {
                 mSuggestionEventObserver =
                         new SuggestionEventObserver(mTabModelSelector, mHubManagerSupplier);
-                // Deferring only the promotion coordinator splits the suggestion producer (the
-                // observer above, still eager) from its consumer. This is safe today only because
-                // Android never constructs a native SuggestionDelegateBridge, so nothing pushes
-                // suggestions into Java; the live path is the pull-based getCachedSuggestions(),
-                // which is not deferred. If the delegate bridge is ever restored, suggestions
-                // arriving before this runs would be synthesized as UserResponse.REJECTED against
-                // an empty observer list, poisoning throttling and UKM: undo this deferral then.
-                if (!ChromeFeatureList.sAndroidStartupImprovements.isEnabled()) {
-                    initGroupSuggestionsPromotionCoordinator();
-                }
             }
 
             if (!ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()) {
                 ExtensionsUrlOverrideRegistry.resetRegistry();
-            }
-
-            if (!ChromeFeatureList.sAndroidStartupImprovements.isEnabled()
-                    && FindsFeatures.sChromeFinds.isEnabled()) {
-                initFindsManager(originalProfile);
             }
         }
     }
@@ -4406,52 +4391,35 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         TipsUtils.updateTipsNotificationsOptInEligibilityPref(
                 ChromeSharedPreferences.getInstance());
 
-        if (ChromeFeatureList.sAndroidStartupImprovements.isEnabled()) {
-            if (FindsFeatures.sChromeFinds.isEnabled()) {
-                initFindsManager(originalProfile);
-            }
-            if (ChromeFeatureList.isEnabled(ChromeFeatureList.GROUP_SUGGESTION_SERVICE)) {
-                initGroupSuggestionsPromotionCoordinator();
+        if (FindsFeatures.sChromeFinds.isEnabled()) {
+            // FindsManager keeps the original (never off-the-record) profile for pref writes, which
+            // must not land on the incognito overlay, and an off-the-record profile is destroyed
+            // with the last incognito tab.
+            FindsService findsService = FindsService.getForProfile(originalProfile);
+            if (findsService != null) {
+                mFindsManager =
+                        new FindsManager(
+                                this,
+                                originalProfile,
+                                assertNonNull(mRootUiCoordinator.getBottomSheetController()),
+                                getSnackbarManager(),
+                                findsService);
             }
         }
-    }
-
-    private void initGroupSuggestionsPromotionCoordinator() {
-        if (mGroupSuggestionsPromotionCoordinator != null) return;
-        TabModel regularModel = mTabModelSelector.getModel(/* incognito= */ false);
-        if (regularModel instanceof StubTabModel) return;
-        if (ChromeFeatureList.getFieldTrialParamByFeatureAsBoolean(
-                ChromeFeatureList.GROUP_SUGGESTION_SERVICE,
-                GroupSuggestionsPromotionCoordinator.CREATE_SUGGESTIONS_PROMOTION_UI_PARAM,
-                /* defaultValue= */ false)) {
-            mGroupSuggestionsPromotionCoordinator =
-                    new GroupSuggestionsPromotionCoordinator(
-                            this,
-                            assertNonNull(mRootUiCoordinator.getBottomSheetController()),
-                            regularModel);
-        }
-    }
-
-    /**
-     * Creates the {@link FindsManager}, which observes the {@link FindsService} and shows the opt
-     * in UI when its criteria are fulfilled.
-     *
-     * @param originalProfile The original (never off-the-record) profile. {@link FindsManager}
-     *     keeps it for pref writes, which must not land on the incognito overlay, and an
-     *     off-the-record profile is destroyed with the last incognito tab.
-     */
-    private void initFindsManager(Profile originalProfile) {
-        assert !originalProfile.isOffTheRecord();
-        if (mFindsManager != null) return;
-        FindsService findsService = FindsService.getForProfile(originalProfile);
-        if (findsService != null) {
-            mFindsManager =
-                    new FindsManager(
-                            this,
-                            originalProfile,
-                            assertNonNull(mRootUiCoordinator.getBottomSheetController()),
-                            getSnackbarManager(),
-                            findsService);
+        if (ChromeFeatureList.isEnabled(ChromeFeatureList.GROUP_SUGGESTION_SERVICE)) {
+            TabModel regularModel = mTabModelSelector.getModel(/* incognito= */ false);
+            if (!(regularModel instanceof StubTabModel)
+                    && ChromeFeatureList.getFieldTrialParamByFeatureAsBoolean(
+                            ChromeFeatureList.GROUP_SUGGESTION_SERVICE,
+                            GroupSuggestionsPromotionCoordinator
+                                    .CREATE_SUGGESTIONS_PROMOTION_UI_PARAM,
+                            /* defaultValue= */ false)) {
+                mGroupSuggestionsPromotionCoordinator =
+                        new GroupSuggestionsPromotionCoordinator(
+                                this,
+                                assertNonNull(mRootUiCoordinator.getBottomSheetController()),
+                                regularModel);
+            }
         }
     }
 
