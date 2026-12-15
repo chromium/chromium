@@ -194,9 +194,11 @@ GpuHostImpl::GpuHostImpl(Delegate* delegate,
                               std::move(gpu_service_params));
   MaybeSendFontRenderParams();
 
-  // The persistent cache is not used by the GPU process for info collection.
-  // Avoid loading the cache files multiple times.
-  if (!params_.info_collection_gpu_process) {
+  // The persistent cache is not used by the GPU process for info collection or
+  // when the GPU shader disk cache is disabled. Avoid loading the cache files
+  // multiple times or creating unused files on disk.
+  if (!params_.info_collection_gpu_process &&
+      !params_.disable_gpu_shader_disk_cache) {
     InitPersistentCache();
   }
 

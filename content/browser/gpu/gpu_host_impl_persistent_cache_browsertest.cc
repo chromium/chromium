@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/command_line.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path_watcher.h"
 #include "base/files/file_util.h"
@@ -20,6 +21,7 @@
 #include "content/public/test/content_browser_test.h"
 #include "gpu/config/gpu_feature_info.h"
 #include "gpu/config/gpu_finch_features.h"
+#include "gpu/config/gpu_switches.h"
 #include "media/media_buildflags.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/viz/privileged/mojom/gl/gpu_service.mojom.h"
@@ -66,13 +68,12 @@ class TestCacheFileFactory : public viz::PersistentCacheSandboxedFileFactory {
 
 }  // namespace
 
-// Test GpuHostImpl's behaviors when PersistentCache is used for shader caching.
-class GpuHostImplPersistentCacheTest : public ContentBrowserTest {
+// Base fixture that installs a test PersistentCacheSandboxedFileFactory backed
+// by a temporary directory without replacing the real GpuService.
+class GpuHostImplPersistentCacheTestBase : public ContentBrowserTest {
  public:
-  GpuHostImplPersistentCacheTest()
-      : gpu_service_thread_("Gpu Service"),
-        cache_factory_thread_("Cache Factory") {
-    EnableGpuShaderDiskCache();
+  GpuHostImplPersistentCacheTestBase()
+      : cache_factory_thread_("Cache Factory") {
     feature_list_.InitWithFeatures(
         {features::kGpuPersistentCache, features::kSkiaGraphite,
          features::kSkiaGraphiteUsePersistentCache},
@@ -85,11 +86,28 @@ class GpuHostImplPersistentCacheTest : public ContentBrowserTest {
     viz::PersistentCacheSandboxedFileFactory::SetInstanceForTesting(
         cache_factory_.get());
   }
-  ~GpuHostImplPersistentCacheTest() override {
+  ~GpuHostImplPersistentCacheTestBase() override {
     base::ScopedAllowBlockingForTesting allow_blocking;
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_sync_primitives;
     viz::PersistentCacheSandboxedFileFactory::SetInstanceForTesting(nullptr);
     cache_factory_thread_.Stop();
   }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_;
+  base::Thread cache_factory_thread_;
+  base::ScopedTempDir temp_dir_;
+  scoped_refptr<TestCacheFileFactory> cache_factory_;
+};
+
+// Test GpuHostImpl's behaviors when PersistentCache is used for shader caching.
+class GpuHostImplPersistentCacheTest
+    : public GpuHostImplPersistentCacheTestBase {
+ public:
+  GpuHostImplPersistentCacheTest() : gpu_service_thread_("Gpu Service") {
+    EnableGpuShaderDiskCache();
+  }
+  ~GpuHostImplPersistentCacheTest() override = default;
 
   void PreRunTestOnMainThread() override {
     gpu_service_thread_.StartAndWaitForTesting();
@@ -107,7 +125,7 @@ class GpuHostImplPersistentCacheTest : public ContentBrowserTest {
                        base::Unretained(this), std::move(receiver),
                        run_loop_for_cache_file_wait_->QuitClosure()));
 
-    ContentBrowserTest::PreRunTestOnMainThread();
+    GpuHostImplPersistentCacheTestBase::PreRunTestOnMainThread();
   }
 
   void PostRunTestOnMainThread() override {
@@ -116,7 +134,7 @@ class GpuHostImplPersistentCacheTest : public ContentBrowserTest {
                        std::move(gpu_service_thread_state_)));
     gpu_service_thread_.Stop();
 
-    ContentBrowserTest::PostRunTestOnMainThread();
+    GpuHostImplPersistentCacheTestBase::PostRunTestOnMainThread();
   }
 
   void WaitForSetChannelPersistentCacheFile() {
@@ -156,16 +174,12 @@ class GpuHostImplPersistentCacheTest : public ContentBrowserTest {
         gpu_service_receiver;
   };
 
-  base::test::ScopedFeatureList feature_list_;
   base::Thread gpu_service_thread_;
-  base::Thread cache_factory_thread_;
   // RunLoop for waiting on the main thread for SetChannelPersistentCacheFile
   // to trigger.
   std::unique_ptr<base::RunLoop> run_loop_for_cache_file_wait_;
   std::unique_ptr<viz::GpuHostImplTestApi> gpu_host_impl_test_api_;
   GpuServiceThreadState gpu_service_thread_state_;
-  base::ScopedTempDir temp_dir_;
-  scoped_refptr<TestCacheFileFactory> cache_factory_;
 };
 
 #if BUILDFLAG(SKIA_USE_DAWN)
@@ -240,5 +254,28 @@ IN_PROC_BROWSER_TEST_F(GpuHostImplPersistentCacheTest, ClearCacheOnCrash) {
 }
 
 #endif  // BUILDFLAG(SKIA_USE_DAWN)
+
+// Derives from GpuHostImplPersistentCacheTestBase directly so it keeps the real
+// GpuService and does not call EnableGpuShaderDiskCache(). Replacing GpuService
+// with StubGpuService before PreRunTestOnMainThread() drops the deferred
+// EstablishGpuChannel callback when --disable-gpu is set (e.g., on Fuchsia).
+class GpuHostImplPersistentCacheDisabledTest
+    : public GpuHostImplPersistentCacheTestBase {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    GpuHostImplPersistentCacheTestBase::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(switches::kDisableGpuShaderDiskCache);
+  }
+};
+
+// Check that no persistent cache files are created when the GPU shader disk
+// cache is disabled.
+IN_PROC_BROWSER_TEST_F(GpuHostImplPersistentCacheDisabledTest,
+                       NoCacheFilesCreated) {
+  ASSERT_TRUE(GpuProcessHost::Get());
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  cache_factory_thread_.FlushForTesting();
+  EXPECT_TRUE(base::IsDirectoryEmpty(temp_dir_.GetPath()));
+}
 
 }  // namespace content
