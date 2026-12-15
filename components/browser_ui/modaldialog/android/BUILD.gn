@@ -84,7 +84,10 @@ android_resources("java_resources") {
 android_library("test_support_java") {
   testonly = true
 
-  sources = [ "java/src/org/chromium/components/browser_ui/modaldialog/ModalDialogTestUtils.java" ]
+  sources = [
+    "java/src/org/chromium/components/browser_ui/modaldialog/ModalDialogState.java",
+    "java/src/org/chromium/components/browser_ui/modaldialog/ModalDialogTestUtils.java",
+  ]
 
   deps = [
     ":java",

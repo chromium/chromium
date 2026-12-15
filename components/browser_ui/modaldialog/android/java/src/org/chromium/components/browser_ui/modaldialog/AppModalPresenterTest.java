@@ -5,10 +5,7 @@
 package org.chromium.components.browser_ui.modaldialog;
 
 import static androidx.core.view.WindowInsetsCompat.Type.systemBars;
-import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.RootMatchers.isDialog;
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
@@ -18,7 +15,6 @@ import static org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtil
 import static org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtils.checkPendingSize;
 import static org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtils.createDialog;
 import static org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtils.createDialogWithDialogStyle;
-import static org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtils.showDialogInRoot;
 
 import android.app.Activity;
 import android.graphics.Color;
@@ -50,7 +46,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseActivityTestRule;
-import org.chromium.base.test.transit.ViewFinder;
+import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
@@ -140,35 +136,33 @@ public class AppModalPresenterTest {
     @Test
     @SmallTest
     @Feature({"ModalDialog"})
-    public void testDismiss_BackPressed() throws Exception {
+    public void testDismiss_BackPressed() {
         PropertyModel dialog1 = createDialog(sActivity, mManager, "1", null);
         PropertyModel dialog2 = createDialog(sActivity, mManager, "2", null);
 
-        // Initially there are no dialogs in the pending list. Browser controls are not restricted.
+        // Initially there are no dialogs in the pending list.
         checkPendingSize(mManager, ModalDialogType.APP, 0);
         checkCurrentPresenter(mManager, null);
 
-        // Add three dialogs available for showing. The app modal dialog should be shown first.
-        showDialogInRoot(mManager, dialog1, ModalDialogType.APP);
-        showDialogInRoot(mManager, dialog2, ModalDialogType.APP);
+        // Add two app modal dialogs available for showing. The first dialog should be shown first.
+        ModalDialogState dialog1State =
+                Triggers.runOnUiThreadTo(
+                                () -> {
+                                    mManager.showDialog(dialog1, ModalDialogType.APP);
+                                    mManager.showDialog(dialog2, ModalDialogType.APP);
+                                })
+                        .enterState(newAppDialogState("1"));
         checkPendingSize(mManager, ModalDialogType.APP, 1);
-        ViewFinder.waitForView(withText("1"));
-        checkCurrentPresenter(mManager, ModalDialogType.APP);
 
         // Perform back press. The first app modal dialog should be dismissed, and the second one
-        // should be shown. Use ViewFinder rather than Espresso.onView().check(doesNotExist()) so
-        // RootViewPicker does not block waiting for window focus on the underlying Activity window.
-        Espresso.pressBack();
+        // should be shown.
+        ModalDialogState dialog2State =
+                dialog1State.pressBackTo().exitStateAnd().enterState(newAppDialogState("2"));
         checkPendingSize(mManager, ModalDialogType.APP, 0);
-        ViewFinder.waitForNoView(withText("1"));
-        ViewFinder.waitForView(withText("2"));
-        checkCurrentPresenter(mManager, ModalDialogType.APP);
 
         // Perform a second back press. The second app modal dialog should be dismissed.
-        Espresso.pressBack();
+        dialog2State.pressBackTo().exitState();
         checkPendingSize(mManager, ModalDialogType.APP, 0);
-        ViewFinder.waitForNoView(withText("2"));
-        checkCurrentPresenter(mManager, null);
     }
 
     @Test
@@ -178,11 +172,13 @@ public class AppModalPresenterTest {
         PropertyModel dialog = createDialog(sActivity, mManager, "title", mTestObserver);
         mExpectedDismissalCause = DialogDismissalCause.NAVIGATE_BACK_OR_TOUCH_OUTSIDE;
 
-        showDialogInRoot(mManager, dialog, ModalDialogType.APP);
+        ModalDialogState dialogState =
+                Triggers.runOnUiThreadTo(() -> mManager.showDialog(dialog, ModalDialogType.APP))
+                        .enterState(newAppDialogState("title"));
 
-        // Dismiss the tab modal dialog and verify dismissal cause.
+        // Dismiss the app modal dialog and verify dismissal cause.
         int callCount = mTestObserver.onDialogDismissedCallback.getCallCount();
-        Espresso.pressBack();
+        dialogState.pressBackTo().exitState();
         mTestObserver.onDialogDismissedCallback.waitForCallback(callCount);
 
         mExpectedDismissalCause = null;
@@ -209,7 +205,8 @@ public class AppModalPresenterTest {
                             onBackPressedCallback);
                 });
 
-        showDialogInRoot(mManager, dialog, ModalDialogType.APP);
+        Triggers.runOnUiThreadTo(() -> mManager.showDialog(dialog, ModalDialogType.APP))
+                .enterState(newAppDialogState("title"));
 
         Espresso.pressBack();
         callbackHelper.waitForCallback(0);
@@ -238,10 +235,15 @@ public class AppModalPresenterTest {
                             onBackPressedCallback);
                 });
 
-        showDialogInRoot(mManager, dialog1, ModalDialogType.APP);
+        ModalDialogState dialog1State =
+                Triggers.runOnUiThreadTo(() -> mManager.showDialog(dialog1, ModalDialogType.APP))
+                        .enterState(newAppDialogState("title 1"));
 
-        // Dismiss dialog1 by pressing back
-        Espresso.pressBack();
+        // Dismiss dialog1 so its OnBackPressedCallback is removed before rebinding to dialog2.
+        dialog1State
+                .runOnUiThreadTo(
+                        () -> mManager.dismissDialog(dialog1, DialogDismissalCause.UNKNOWN))
+                .exitState();
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -250,7 +252,8 @@ public class AppModalPresenterTest {
                             onBackPressedCallback);
                 });
 
-        showDialogInRoot(mManager, dialog2, ModalDialogType.APP);
+        Triggers.runOnUiThreadTo(() -> mManager.showDialog(dialog2, ModalDialogType.APP))
+                .enterState(newAppDialogState("title 2"));
 
         Espresso.pressBack();
         callbackHelper.waitForCallback(0);
@@ -260,7 +263,7 @@ public class AppModalPresenterTest {
     @SmallTest
     @Feature({"ModalDialog"})
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/479879586
-    public void testButton_negativeButtonFilled() throws Exception {
+    public void testButton_negativeButtonFilled() {
         PropertyModel dialog =
                 createDialog(
                         sActivity,
@@ -268,20 +271,20 @@ public class AppModalPresenterTest {
                         "title",
                         mTestObserver,
                         ModalDialogProperties.ButtonStyles.PRIMARY_OUTLINE_NEGATIVE_FILLED);
-        showDialogInRoot(mManager, dialog, ModalDialogType.APP);
-        onView(withText(R.string.cancel))
-                .inRoot(isDialog())
-                .check(matches(hasCurrentTextColor(Color.WHITE)));
-        onView(withText(R.string.ok))
-                .inRoot(isDialog())
-                .check(matches(not(hasCurrentTextColor(Color.WHITE))));
+        ModalDialogState dialogState = newAppDialogState("title");
+        dialogState.declarePositiveButton();
+        dialogState.declareNegativeButton();
+        Triggers.runOnUiThreadTo(() -> mManager.showDialog(dialog, ModalDialogType.APP))
+                .enterState(dialogState);
+        dialogState.negativeButtonElement.check(matches(hasCurrentTextColor(Color.WHITE)));
+        dialogState.positiveButtonElement.check(matches(not(hasCurrentTextColor(Color.WHITE))));
     }
 
     @Test
     @SmallTest
     @Feature({"ModalDialog"})
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/479879586
-    public void testButton_primaryButtonFilled() throws Exception {
+    public void testButton_primaryButtonFilled() {
         PropertyModel dialog =
                 createDialog(
                         sActivity,
@@ -289,20 +292,20 @@ public class AppModalPresenterTest {
                         "title",
                         mTestObserver,
                         ModalDialogProperties.ButtonStyles.PRIMARY_FILLED_NEGATIVE_OUTLINE);
-        showDialogInRoot(mManager, dialog, ModalDialogType.APP);
-        onView(withText(R.string.cancel))
-                .inRoot(isDialog())
-                .check(matches(not(hasCurrentTextColor(Color.WHITE))));
-        onView(withText(R.string.ok))
-                .inRoot(isDialog())
-                .check(matches(hasCurrentTextColor(Color.WHITE)));
+        ModalDialogState dialogState = newAppDialogState("title");
+        dialogState.declarePositiveButton();
+        dialogState.declareNegativeButton();
+        Triggers.runOnUiThreadTo(() -> mManager.showDialog(dialog, ModalDialogType.APP))
+                .enterState(dialogState);
+        dialogState.negativeButtonElement.check(matches(not(hasCurrentTextColor(Color.WHITE))));
+        dialogState.positiveButtonElement.check(matches(hasCurrentTextColor(Color.WHITE)));
     }
 
     @Test
     @SmallTest
     @Feature({"ModalDialog"})
     @DisableIf.Device(DeviceFormFactor.DESKTOP_FREEFORM) // crbug.com/479879586
-    public void testButton_primaryAndNegativeButtonsFilled() throws Exception {
+    public void testButton_primaryAndNegativeButtonsFilled() {
         PropertyModel dialog =
                 createDialog(
                         sActivity,
@@ -310,13 +313,13 @@ public class AppModalPresenterTest {
                         "title",
                         mTestObserver,
                         ModalDialogProperties.ButtonStyles.PRIMARY_FILLED_NEGATIVE_FILLED);
-        showDialogInRoot(mManager, dialog, ModalDialogType.APP);
-        onView(withText(R.string.cancel))
-                .inRoot(isDialog())
-                .check(matches(hasCurrentTextColor(Color.WHITE)));
-        onView(withText(R.string.ok))
-                .inRoot(isDialog())
-                .check(matches(hasCurrentTextColor(Color.WHITE)));
+        ModalDialogState dialogState = newAppDialogState("title");
+        dialogState.declarePositiveButton();
+        dialogState.declareNegativeButton();
+        Triggers.runOnUiThreadTo(() -> mManager.showDialog(dialog, ModalDialogType.APP))
+                .enterState(dialogState);
+        dialogState.negativeButtonElement.check(matches(hasCurrentTextColor(Color.WHITE)));
+        dialogState.positiveButtonElement.check(matches(hasCurrentTextColor(Color.WHITE)));
     }
 
     @Test
@@ -334,7 +337,8 @@ public class AppModalPresenterTest {
                         "title",
                         mTestObserver,
                         ModalDialogProperties.DialogStyles.FULLSCREEN_DARK_DIALOG);
-        showDialogInRoot(mManager, dialog, ModalDialogType.APP);
+        Triggers.runOnUiThreadTo(() -> mManager.showDialog(dialog, ModalDialogType.APP))
+                .enterState(newAppDialogState("title"));
         Window window = ((AppModalPresenter) mManager.getCurrentPresenterForTest()).getWindow();
 
         assertEquals(
@@ -402,12 +406,12 @@ public class AppModalPresenterTest {
                     mInsetObserver.onApplyWindowInsets(
                             sActivity.getWindow().getDecorView().getRootView(), windowInsets);
                 });
-        showDialogInRoot(mManager, dialog, ModalDialogType.APP);
+        ModalDialogState dialogState =
+                Triggers.runOnUiThreadTo(() -> mManager.showDialog(dialog, ModalDialogType.APP))
+                        .enterState(newAppDialogState("title"));
 
         // Verify dialog edges don't draw into insets' regions.
-        ModalDialogView view =
-                ((AppModalPresenter) mManager.getCurrentPresenterForTest())
-                        .getDialogViewForTesting();
+        ModalDialogView view = dialogState.dialogElement.value();
         int maxExpectedWidth = windowWidth - 2 * Math.max(rightInset, leftInset);
         int maxExpectedHeight = windowHeight - 2 * Math.max(topInset, bottomInset);
         CriteriaHelper.pollUiThread(
@@ -427,6 +431,13 @@ public class AppModalPresenterTest {
 
         // Exit edge-to-edge state.
         ThreadUtils.runOnUiThreadBlocking(() -> mEdgeToEdgeStateSupplier.set(false));
+    }
+
+    private ModalDialogState newAppDialogState(String title) {
+        ModalDialogState state = new ModalDialogState();
+        state.declarePresenter(mManager, ModalDialogType.APP);
+        state.declareTitle(title);
+        return state;
     }
 
     private static Matcher<View> hasCurrentTextColor(int expected) {

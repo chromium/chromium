@@ -4,8 +4,6 @@
 
 package org.chromium.components.browser_ui.modaldialog;
 
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
-
 import android.app.Activity;
 import android.content.res.Resources;
 
@@ -14,7 +12,6 @@ import androidx.annotation.Nullable;
 import org.junit.Assert;
 
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.transit.ViewFinder;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
@@ -140,20 +137,6 @@ public class ModalDialogTestUtils {
                             .with(ModalDialogProperties.DIALOG_STYLES, dialogStyles)
                             .build();
                 });
-    }
-
-    /**
-     * Shows a dialog that's in the root view in the specified {@link ModalDialogManager} on the UI
-     * thread.
-     *
-     * @param manager The {@link ModalDialogManager} used to show the dialog.
-     * @param model The {@link PropertyModel} for the dialog to show.
-     * @param dialogType The {@link ModalDialogType} of the dialog to show.
-     */
-    public static void showDialogInRoot(
-            ModalDialogManager manager, PropertyModel model, @ModalDialogType int dialogType) {
-        ThreadUtils.runOnUiThreadBlocking(() -> manager.showDialog(model, dialogType));
-        ViewFinder.waitForView(ModalDialogView.class, withId(R.id.modal_dialog_view));
     }
 
     /** Checks whether the number of pending dialogs of a specified type is as expected. */
