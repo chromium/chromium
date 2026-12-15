@@ -177,11 +177,17 @@ ActuationWorklogView* CreateWorklogView() {
       [self bindRunningTaskViewIfNeeded];
       break;
     case InlineWorklogContent::kBlock:
-      // The response finished without its task reporting a data source.
+      // Either the response finished without its task reporting a data source,
+      // or it failed before a live terminal state arrived.
+      [_liveViews removeObject:worklogView];
       if (_runningTaskView == worklogView) {
+        [_dataSource removeObserver:self];
+        _dataSource = nil;
         _runningTaskView = nil;
       }
-      [self showBlock:block inView:worklogView];
+      [self showBlock:block
+                 inView:worklogView
+          responseState:context.responseState];
       break;
   }
   return worklogView;
@@ -235,6 +241,15 @@ ActuationWorklogView* CreateWorklogView() {
 - (InlineWorklogContent)contentOfView:(ActuationWorklogView*)view
                             inContext:(id<GeminiBlockContext>)context {
   if ([_liveViews containsObject:view]) {
+    // If the response failed before the live store published a terminal state
+    // (including a reused view bound before the first live publish, or a
+    // paused/waiting-on-user live view), fall back to the block so the worklog
+    // renders failure instead of staying stuck.
+    ActuationWorklogState* appliedState = [_appliedStates objectForKey:view];
+    if (context.responseState == GeminiResponseState::kFailed &&
+        !appliedState.terminal) {
+      return InlineWorklogContent::kBlock;
+    }
     return InlineWorklogContent::kLive;
   }
   // Only the latest streaming response can be running a task, and only one
@@ -246,16 +261,18 @@ ActuationWorklogView* CreateWorklogView() {
   return InlineWorklogContent::kPending;
 }
 
-// Fills `view` from `block`, unless it already shows the same items.
+// Fills `view` from `block` with `responseState`, unless it already shows the
+// same terminal items.
 - (void)showBlock:(id<GeminiBlockNode>)block
-           inView:(ActuationWorklogView*)view {
+           inView:(ActuationWorklogView*)view
+    responseState:(GeminiResponseState)responseState {
   ActuationWorklogState* state = ActuationWorklogStateForBrowserActuationsBlock(
-      BrowserActuationsBlock(block));
+      BrowserActuationsBlock(block), responseState);
   // The SDK asks again on every layout change (e.g. collapsing, or each frame
   // while the response streams), so the view is only rebuilt when the block
-  // shows different items.
+  // shows different items or transitions out of a non-terminal live state.
   ActuationWorklogState* appliedState = [_appliedStates objectForKey:view];
-  if (appliedState && HaveSameItems(state, appliedState)) {
+  if (appliedState.terminal && HaveSameItems(state, appliedState)) {
     return;
   }
   view.actuating = state.actuationActive;

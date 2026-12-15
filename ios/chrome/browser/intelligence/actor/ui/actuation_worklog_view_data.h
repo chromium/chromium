@@ -348,6 +348,10 @@ enum class InterventionActionIdentifier : NSInteger {
 @property(nonatomic, assign, readonly, getter=isActuationActive)
     BOOL actuationActive;
 
+// Whether the task has reached a terminal state (finished, failed, or
+// cancelled) and will not produce further updates.
+@property(nonatomic, assign, readonly, getter=isTerminal) BOOL terminal;
+
 // Header content to display in each display mode.
 @property(nonatomic, strong, readonly)
     ActuationHeaderContentVariants* headerContent;
@@ -372,11 +376,13 @@ enum class InterventionActionIdentifier : NSInteger {
 @property(nonatomic, strong, readonly) ActuationWorklogEntry* suggestionsEntry;
 
 // Designated initializer. `headerContent` and `entries` must be set.
-// `suggestions` and `suggestionsEntry` must both be `nil` or both be set,
-// `suggestions` must not be empty, and `selectedSuggestionIndex` must be a
-// valid index in `suggestions` when set or `NSNotFound` when `nil`.
+// A terminal state must not have `actuationActive` set. `suggestions` and
+// `suggestionsEntry` must both be `nil` or both be set, `suggestions` must not
+// be empty, and `selectedSuggestionIndex` must be a valid index in
+// `suggestions` when set or `NSNotFound` when `nil`.
 - (instancetype)
     initWithActuationActive:(BOOL)actuationActive
+                   terminal:(BOOL)terminal
               headerContent:(ActuationHeaderContentVariants*)headerContent
                     entries:(NSArray<ActuationWorklogEntry*>*)entries
                intervention:(ActuationInterventionData*)intervention

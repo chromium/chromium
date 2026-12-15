@@ -459,14 +459,27 @@ TEST_F(GeminiActorTaskStoreTest, StateChangeIsPublished) {
 }
 
 // Tests that `actuationActive` is true only while the task is actively running
-// (not waiting on the user, paused, or terminal).
+// (not waiting on the user, paused, or terminal), and `terminal` is true only
+// for terminal states.
 TEST_F(GeminiActorTaskStoreTest, ActuationActiveForTaskStates) {
-  const std::pair<actor::ActorTaskState, bool> kExpectations[] = {
-      {kInit, true},           {kActing, true},         {kReflecting, true},
-      {kWaitingOnUser, false}, {kPausedByActor, false}, {kPausedByUser, false},
-      {kCancelled, false},     {kFinished, false},      {kFailed, false},
+  struct StateExpectation {
+    actor::ActorTaskState state;
+    bool expected_active;
+    bool expected_terminal;
   };
-  for (const auto& [state, expected_active] : kExpectations) {
+  const StateExpectation kExpectations[] = {
+      {kInit, /*expected_active=*/true, /*expected_terminal=*/false},
+      {kActing, /*expected_active=*/true, /*expected_terminal=*/false},
+      {kReflecting, /*expected_active=*/true, /*expected_terminal=*/false},
+      {kWaitingOnUser, /*expected_active=*/false, /*expected_terminal=*/false},
+      {kPausedByActor, /*expected_active=*/false, /*expected_terminal=*/false},
+      {kPausedByUser, /*expected_active=*/false, /*expected_terminal=*/false},
+      {kCancelled, /*expected_active=*/false, /*expected_terminal=*/true},
+      {kFinished, /*expected_active=*/false, /*expected_terminal=*/true},
+      {kFailed, /*expected_active=*/false, /*expected_terminal=*/true},
+  };
+  for (const auto& [state, expected_active, expected_terminal] :
+       kExpectations) {
     SCOPED_TRACE(static_cast<int>(state));
     GeminiActorTaskStore* store =
         [[GeminiActorTaskStore alloc] initWithTaskID:task_id_
@@ -481,6 +494,7 @@ TEST_F(GeminiActorTaskStoreTest, ActuationActiveForTaskStates) {
                                 webStates:@[]];
     [store actorTaskWithID:task_id_ didChangeState:state fromState:kActing];
     EXPECT_EQ(observer.state.actuationActive, expected_active);
+    EXPECT_EQ(observer.state.terminal, expected_terminal);
     [store disconnect];
   }
 }

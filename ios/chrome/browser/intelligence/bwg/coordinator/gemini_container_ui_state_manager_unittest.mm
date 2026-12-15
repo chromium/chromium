@@ -1062,3 +1062,49 @@ TEST_F(GeminiContainerUIStateManagerTest,
   [state_manager_ handleActuationStateChanged:YES];
   EXPECT_FALSE(state_manager_.shouldFocusInputPlateOnInitialInvocation);
 }
+
+// Tests that when `kDormant` with an error arrives during actuation and
+// actuation subsequently stops, `_thinkingStartTime` is cleared so the next
+// prompt minimizes during `kThinking` and expands on `kResponding`.
+TEST_F(GeminiContainerUIStateManagerTest,
+       TestErrorDuringActuationClearsThinkingTimerForNextPrompt) {
+  [state_manager_ setupInitialUIStateWithConversation:NO];
+  [state_manager_
+      transitionToProcessingStatus:ios::provider::GeminiClientMode::kThinking
+                             error:nil];
+  [state_manager_ handleActuationStateChanged:YES];
+
+  NSError* error = [NSError errorWithDomain:@"TestDomain" code:1 userInfo:nil];
+  [state_manager_
+      transitionToProcessingStatus:ios::provider::GeminiClientMode::kDormant
+                             error:error];
+  ASSERT_TRUE(state_manager_.currentUIState.actuating);
+
+  // Stopping actuation after the error restores the expanded conversation UI.
+  [delegate_ reset];
+  [state_manager_ handleActuationStateChanged:NO];
+  EXPECT_EQ(1, delegate_.changeCount);
+  EXPECT_FALSE(state_manager_.currentUIState.actuating);
+  EXPECT_EQ(AssistantContainerDetent::kMedium, delegate_.lastUIState.detent);
+  EXPECT_TRUE(delegate_.lastUIState.hasGrabber);
+  EXPECT_FALSE(delegate_.lastUIState.zeroStateVisible);
+
+  // Sending a follow-up prompt minimizes during `kThinking` instead of hitting
+  // the stale-timer error branch, and auto-expands when `kResponding` arrives
+  // within the response-ready interval.
+  [delegate_ reset];
+  [state_manager_
+      transitionToProcessingStatus:ios::provider::GeminiClientMode::kThinking
+                             error:nil];
+  EXPECT_EQ(1, delegate_.changeCount);
+  EXPECT_EQ(AssistantContainerDetent::kMinimized, delegate_.lastUIState.detent);
+  EXPECT_FALSE(delegate_.lastUIState.hasGrabber);
+
+  [delegate_ reset];
+  [state_manager_
+      transitionToProcessingStatus:ios::provider::GeminiClientMode::kResponding
+                             error:nil];
+  EXPECT_EQ(1, delegate_.changeCount);
+  EXPECT_EQ(AssistantContainerDetent::kMedium, delegate_.lastUIState.detent);
+  EXPECT_TRUE(delegate_.lastUIState.hasGrabber);
+}

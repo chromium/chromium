@@ -6,6 +6,7 @@
 
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_actuation_data_types.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_actuations_block.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -49,13 +50,14 @@ FakeGeminiBrowserActuation* Actuation(NSString* title,
   return actuation;
 }
 
-// Returns the worklog state of a completed task made of `actuations`.
+// Returns the worklog state of a task made of `actuations` in `response_state`.
 ActuationWorklogState* StateForActuations(
-    NSArray<id<GeminiBrowserActuation>>* actuations) {
+    NSArray<id<GeminiBrowserActuation>>* actuations,
+    GeminiResponseState response_state = GeminiResponseState::kDone) {
   FakeGeminiBrowserActuationsBlock* block =
       [[FakeGeminiBrowserActuationsBlock alloc] init];
   block.actuations = actuations;
-  return ActuationWorklogStateForBrowserActuationsBlock(block);
+  return ActuationWorklogStateForBrowserActuationsBlock(block, response_state);
 }
 
 // Returns the items of the entries of `state`.
@@ -173,6 +175,55 @@ TEST_F(GeminiActuationWorklogBuildersTest, CompletedTaskEndsWithTaskDone) {
   ASSERT_EQ(3u, items.count);
   EXPECT_NSEQ(@"Search flights", items[1].title);
   EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_DONE),
+              items[2].title);
+}
+
+// Tests that an incomplete task in a failed response ends with the task failed
+// item and failed header state.
+TEST_F(GeminiActuationWorklogBuildersTest, FailedResponseEndsWithTaskFailed) {
+  ActuationWorklogState* state = StateForActuations(
+      @[ Actuation(@"Search flights") ], GeminiResponseState::kFailed);
+
+  EXPECT_FALSE(state.actuationActive);
+  EXPECT_TRUE(state.terminal);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_FAILED),
+              [state.headerContent
+                  contentForDisplayMode:ActuationWorklogDisplayModeMinimized]
+                  .title);
+  NSArray<ActuationWorklogItem*>* items = Items(state);
+  ASSERT_EQ(3u, items.count);
+  EXPECT_NSEQ(@"Search flights", items[1].title);
+  EXPECT_EQ(ActuationWorklogItemStyle::kLabeled, items[2].style);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_FAILED_TITLE),
+              items[2].title);
+  EXPECT_NSEQ(
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTUATION_TASK_FAILED_SUBTITLE),
+      items[2].subtitle);
+}
+
+// Tests that a task that already completed with `kTaskComplete` still ends with
+// the task done item even if the response later failed.
+TEST_F(GeminiActuationWorklogBuildersTest,
+       CompletedTaskInFailedResponseKeepsTaskDone) {
+  FakeGeminiBrowserActuation* completion = Actuation(nil);
+  completion.yieldAction = [[GeminiYieldAction alloc]
+      initWithReason:GeminiYieldReason::kTaskComplete];
+  NSArray<ActuationWorklogItem*>* items =
+      Items(StateForActuations(@[ Actuation(@"Search flights"), completion ],
+                               GeminiResponseState::kFailed));
+
+  ASSERT_EQ(3u, items.count);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_DONE),
+              items[2].title);
+}
+
+// Tests that a stopped response ends with the task ended item.
+TEST_F(GeminiActuationWorklogBuildersTest, StoppedResponseEndsWithTaskEnded) {
+  NSArray<ActuationWorklogItem*>* items = Items(StateForActuations(
+      @[ Actuation(@"Search flights") ], GeminiResponseState::kStopped));
+
+  ASSERT_EQ(3u, items.count);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_ENDED),
               items[2].title);
 }
 

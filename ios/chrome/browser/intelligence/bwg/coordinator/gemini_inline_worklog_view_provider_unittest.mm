@@ -17,11 +17,14 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_actuation_worklog_builders.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_block_data_types.h"
+#import "ios/chrome/browser/intelligence/bwg/model/gemini_block_data_types.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_actuations_block.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "ui/base/l10n/l10n_util.h"
 
 // Actuation with a settable title.
 @interface InlineWorklogFakeActuation : NSObject <GeminiBrowserActuation>
@@ -101,12 +104,14 @@ NSArray<NSString*>* DisplayedTitles(UIView* view) {
   return titles;
 }
 
-// Returns the titles a view built from `block` displays.
-NSArray<NSString*>* BlockTitles(InlineWorklogFakeBlockNode* block) {
+// Returns the titles a view built from `block` in `response_state` displays.
+NSArray<NSString*>* BlockTitles(
+    InlineWorklogFakeBlockNode* block,
+    GeminiResponseState response_state = GeminiResponseState::kDone) {
   NSMutableArray<NSString*>* titles = [NSMutableArray array];
   for (ActuationWorklogEntry* entry in
            ActuationWorklogStateForBrowserActuationsBlock(
-               block.browserActuationsBlock)
+               block.browserActuationsBlock, response_state)
                .entries) {
     [titles addObject:entry.item.title];
   }
@@ -124,9 +129,44 @@ ActuationWorklogEntry* Entry(NSString* title) {
 ActuationWorklogState* RunningState(NSArray<ActuationWorklogEntry*>* entries) {
   return [[ActuationWorklogState alloc]
       initWithActuationActive:YES
+                     terminal:NO
                 headerContent:ActuationHeaderContentVariantsForTask(
                                   /*task_title=*/nil,
                                   actor::ActorTaskState::kActing,
+                                  /*current_step=*/nil)
+                      entries:entries
+                 intervention:nil
+                  suggestions:nil
+      selectedSuggestionIndex:NSNotFound
+             suggestionsEntry:nil];
+}
+
+// Returns the non-terminal state of a paused task (inactive, not terminal)
+// displaying `entries`.
+ActuationWorklogState* PausedState(NSArray<ActuationWorklogEntry*>* entries) {
+  return [[ActuationWorklogState alloc]
+      initWithActuationActive:NO
+                     terminal:NO
+                headerContent:ActuationHeaderContentVariantsForTask(
+                                  /*task_title=*/nil,
+                                  actor::ActorTaskState::kPausedByUser,
+                                  /*current_step=*/nil)
+                      entries:entries
+                 intervention:nil
+                  suggestions:nil
+      selectedSuggestionIndex:NSNotFound
+             suggestionsEntry:nil];
+}
+
+// Returns the terminal failed state of a task displaying `entries`.
+ActuationWorklogState* TerminalFailedState(
+    NSArray<ActuationWorklogEntry*>* entries) {
+  return [[ActuationWorklogState alloc]
+      initWithActuationActive:NO
+                     terminal:YES
+                headerContent:ActuationHeaderContentVariantsForTask(
+                                  /*task_title=*/nil,
+                                  actor::ActorTaskState::kFailed,
                                   /*current_step=*/nil)
                       entries:entries
                  intervention:nil
@@ -140,6 +180,13 @@ ActuationWorklogState* RunningState(NSArray<ActuationWorklogEntry*>* entries) {
 FakeGeminiBlockContext* StreamingContext() {
   FakeGeminiBlockContext* context = [[FakeGeminiBlockContext alloc] init];
   context.responseState = GeminiResponseState::kStreaming;
+  return context;
+}
+
+// Returns the context of a failed response.
+FakeGeminiBlockContext* FailedContext() {
+  FakeGeminiBlockContext* context = [[FakeGeminiBlockContext alloc] init];
+  context.responseState = GeminiResponseState::kFailed;
   return context;
 }
 
@@ -421,6 +468,159 @@ TEST_F(GeminiInlineWorklogViewProviderTest, ForwardsAccessoryTapToPresenter) {
                  didTapAccessoryItem:accessory_item];
 
   EXPECT_EQ(accessory_item, suggestions_presenter_.presentedAccessoryItem);
+}
+
+// Tests that a block in a failed response renders the task failed item.
+TEST_F(GeminiInlineWorklogViewProviderTest, ShowsFailedBlockWithTaskFailed) {
+  InlineWorklogFakeBlockNode* block = BlockWithTitles(@[ @"Search flights" ]);
+  UIView* view = ViewForBlock(block, nil, FailedContext());
+
+  ActuationWorklogView* worklog_view =
+      base::apple::ObjCCastStrict<ActuationWorklogView>(view);
+  EXPECT_FALSE(worklog_view.actuating);
+  EXPECT_NSEQ(BlockTitles(block, GeminiResponseState::kFailed),
+              DisplayedTitles(view));
+  NSArray<ActuationWorklogItemView*>* item_views =
+      FindViewsByClass<ActuationWorklogItemView>(view);
+  ASSERT_EQ(3u, item_views.count);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_FAILED_TITLE),
+              item_views.lastObject.item.title);
+  EXPECT_NSEQ(
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTUATION_TASK_FAILED_SUBTITLE),
+      item_views.lastObject.item.subtitle);
+}
+
+// Tests that a live view still actuating when the response fails detaches and
+// falls back to showing the failed block instead of staying stuck in progress.
+TEST_F(GeminiInlineWorklogViewProviderTest,
+       ActuatingLiveViewFallsBackToFailedBlock) {
+  [data_source_ publishState:RunningState(@[ Entry(@"Live step") ])];
+  [provider_ startObservingDataSource:data_source_];
+  InlineWorklogFakeBlockNode* block = BlockWithTitles(@[ @"Block step" ]);
+  UIView* view = ViewForBlock(block, nil, StreamingContext());
+
+  ActuationWorklogView* worklog_view =
+      base::apple::ObjCCastStrict<ActuationWorklogView>(view);
+  ASSERT_TRUE(worklog_view.actuating);
+
+  ViewForBlock(block, view, FailedContext());
+
+  EXPECT_FALSE(worklog_view.actuating);
+  EXPECT_EQ(0u, data_source_.observerCount);
+  EXPECT_NSEQ(BlockTitles(block, GeminiResponseState::kFailed),
+              DisplayedTitles(view));
+
+  // Late updates from the detached live data source do not overwrite the
+  // failed block view.
+  [data_source_ publishState:RunningState(@[ Entry(@"Late live step") ])];
+  EXPECT_FALSE(worklog_view.actuating);
+  EXPECT_NSEQ(BlockTitles(block, GeminiResponseState::kFailed),
+              DisplayedTitles(view));
+}
+
+// Tests that a reused non-actuating view bound to a live data source before its
+// first state is published falls back to showing the failed block when the
+// response fails, instead of staying stuck on the previously displayed block.
+TEST_F(GeminiInlineWorklogViewProviderTest,
+       ReusedViewBeforeFirstLivePublishFallsBackToFailedBlock) {
+  InlineWorklogFakeBlockNode* old_block = BlockWithTitles(@[ @"Old step" ]);
+  UIView* view = ViewForBlock(old_block);
+  ActuationWorklogView* worklog_view =
+      base::apple::ObjCCastStrict<ActuationWorklogView>(view);
+  ASSERT_FALSE(worklog_view.actuating);
+
+  // Bind the reused view to a live data source that has not published yet.
+  [provider_ startObservingDataSource:data_source_];
+  InlineWorklogFakeBlockNode* new_block = BlockWithTitles(@[ @"New step" ]);
+  ViewForBlock(new_block, view, StreamingContext());
+  ASSERT_EQ(1u, data_source_.observerCount);
+
+  // If the response fails before any live state arrives, fall back to the
+  // failed block and detach from the data source.
+  ViewForBlock(new_block, view, FailedContext());
+
+  EXPECT_FALSE(worklog_view.actuating);
+  EXPECT_EQ(0u, data_source_.observerCount);
+  EXPECT_NSEQ(BlockTitles(new_block, GeminiResponseState::kFailed),
+              DisplayedTitles(view));
+}
+
+// Tests that a live view whose data source stopped without publishing a
+// terminal state falls back to showing the failed block when the response
+// fails.
+TEST_F(GeminiInlineWorklogViewProviderTest,
+       StoppedLiveViewWithoutTerminalStateFallsBackToFailedBlock) {
+  [data_source_ publishState:RunningState(@[ Entry(@"Live step") ])];
+  [provider_ startObservingDataSource:data_source_];
+  InlineWorklogFakeBlockNode* block = BlockWithTitles(@[ @"Block step" ]);
+  UIView* view = ViewForBlock(block, nil, StreamingContext());
+
+  [provider_ stopObservingDataSource];
+  ViewForBlock(block, view, FailedContext());
+
+  ActuationWorklogView* worklog_view =
+      base::apple::ObjCCastStrict<ActuationWorklogView>(view);
+  EXPECT_FALSE(worklog_view.actuating);
+  EXPECT_NSEQ(BlockTitles(block, GeminiResponseState::kFailed),
+              DisplayedTitles(view));
+}
+
+// Tests that a live view whose store already transitioned to terminal `kFailed`
+// preserves its richer live worklog content when the response reports failure.
+TEST_F(GeminiInlineWorklogViewProviderTest,
+       LiveViewWithTerminalFailedStateKeepsLiveContent) {
+  ActuationWorklogEntry* failed_entry = [[ActuationWorklogEntry alloc]
+      initWithItem:ActuationWorklogItemForTaskFailed(l10n_util::GetNSString(
+                       IDS_IOS_GEMINI_ACTUATION_TASK_FAILED_SUBTITLE))
+              chip:nil];
+  [data_source_ publishState:RunningState(@[ Entry(@"Live step") ])];
+  [provider_ startObservingDataSource:data_source_];
+  InlineWorklogFakeBlockNode* block = BlockWithTitles(@[ @"Block step" ]);
+  UIView* view = ViewForBlock(block, nil, StreamingContext());
+
+  [data_source_
+      publishState:TerminalFailedState(@[ Entry(@"Live step"), failed_entry ])];
+  ActuationWorklogView* worklog_view =
+      base::apple::ObjCCastStrict<ActuationWorklogView>(view);
+  ASSERT_FALSE(worklog_view.actuating);
+
+  ViewForBlock(block, view, FailedContext());
+
+  EXPECT_FALSE(worklog_view.actuating);
+  EXPECT_NSEQ((@[
+                @"Live step",
+                l10n_util::GetNSString(IDS_IOS_ACTOR_WORKLOG_TASK_FAILED_TITLE)
+              ]),
+              DisplayedTitles(view));
+}
+
+// Tests that a non-terminal live view with `actuationActive == NO` (e.g.
+// paused or waiting on the user) detaches and falls back to showing the failed
+// block when the response fails.
+TEST_F(GeminiInlineWorklogViewProviderTest,
+       PausedLiveViewFallsBackToFailedBlock) {
+  [data_source_ publishState:PausedState(@[ Entry(@"Live step") ])];
+  [provider_ startObservingDataSource:data_source_];
+  InlineWorklogFakeBlockNode* block = BlockWithTitles(@[ @"Block step" ]);
+  UIView* view = ViewForBlock(block, nil, StreamingContext());
+
+  ActuationWorklogView* worklog_view =
+      base::apple::ObjCCastStrict<ActuationWorklogView>(view);
+  ASSERT_FALSE(worklog_view.actuating);
+
+  ViewForBlock(block, view, FailedContext());
+
+  EXPECT_FALSE(worklog_view.actuating);
+  EXPECT_EQ(0u, data_source_.observerCount);
+  EXPECT_NSEQ(BlockTitles(block, GeminiResponseState::kFailed),
+              DisplayedTitles(view));
+
+  // Late updates from the detached live data source do not overwrite the
+  // failed block view.
+  [data_source_ publishState:RunningState(@[ Entry(@"Late live step") ])];
+  EXPECT_FALSE(worklog_view.actuating);
+  EXPECT_NSEQ(BlockTitles(block, GeminiResponseState::kFailed),
+              DisplayedTitles(view));
 }
 
 }  // namespace

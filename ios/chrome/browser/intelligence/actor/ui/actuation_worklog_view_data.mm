@@ -366,12 +366,14 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
 
 - (instancetype)
     initWithActuationActive:(BOOL)actuationActive
+                   terminal:(BOOL)terminal
               headerContent:(ActuationHeaderContentVariants*)headerContent
                     entries:(NSArray<ActuationWorklogEntry*>*)entries
                intervention:(ActuationInterventionData*)intervention
                 suggestions:(NSArray<ActorFormSuggestion*>*)suggestions
     selectedSuggestionIndex:(NSInteger)selectedSuggestionIndex
            suggestionsEntry:(ActuationWorklogEntry*)suggestionsEntry {
+  CHECK(!(actuationActive && terminal));
   CHECK(headerContent);
   CHECK(entries);
   CHECK_EQ(!suggestions, !suggestionsEntry);
@@ -386,6 +388,7 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
   self = [super init];
   if (self) {
     _actuationActive = actuationActive;
+    _terminal = terminal;
     _headerContent = headerContent;
     _entries = [entries copy];
     _intervention = intervention;

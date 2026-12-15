@@ -362,6 +362,7 @@ bool IsActuationActive(actor::ActorTaskState state) {
   GeminiIntervention* intervention = _pendingIntervention;
   _state = [[ActuationWorklogState alloc]
       initWithActuationActive:IsActuationActive(_taskState)
+                     terminal:actor::IsTerminalState(_taskState)
                 headerContent:ActuationHeaderContentVariantsForTask(
                                   _taskTitle, _taskState, _latestTaskUpdate,
                                   intervention.headerAction)

@@ -137,6 +137,7 @@ class ActuationWorklogMediatorTest : public PlatformTest {
     [data_source_
         publishState:[[ActuationWorklogState alloc]
                          initWithActuationActive:YES
+                                        terminal:NO
                                    headerContent:content
                                          entries:entries
                                     intervention:intervention

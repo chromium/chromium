@@ -165,8 +165,14 @@ GeminiContainerUIState::WorklogDisplayMode() const {
     return;
   }
 
-  if (!actuating && _processingStatus == GeminiClientMode::kThinking) {
-    _thinkingStartTime = base::TimeTicks::Now();
+  if (!actuating) {
+    // Restart the thinking timer if still thinking after actuation; otherwise
+    // clear any pre-actuation timer (e.g. after `kDormant` arrived during
+    // actuation) so the next `kThinking` turn is not misclassified as a failed
+    // transition.
+    _thinkingStartTime = (_processingStatus == GeminiClientMode::kThinking)
+                             ? base::TimeTicks::Now()
+                             : base::TimeTicks();
   }
 
   GeminiContainerUIState state;

@@ -55,6 +55,7 @@ ActuationWorklogState* CreateState(bool actuation_active,
       initWithItem:[ActuationWorklogItem simpleItemWithTitle:@"Step 1"]
               chip:nil];
   return [[ActuationWorklogState alloc] initWithActuationActive:actuation_active
+                                                       terminal:NO
                                                   headerContent:variants
                                                         entries:@[ entry ]
                                                    intervention:nil
@@ -413,6 +414,7 @@ TEST_F(GeminiActuationHeaderSourceTest,
                                         primaryItem:nil];
   data_source.state = [[ActuationWorklogState alloc]
       initWithActuationActive:YES
+                     terminal:NO
                 headerContent:[[ActuationHeaderContentVariants alloc]
                                   initWithMinimizedContent:minimized
                                             compactContent:other
@@ -525,6 +527,7 @@ TEST_F(GeminiActuationHeaderSourceTest,
       [[FakeActuationHeaderTaskDataSource alloc] init];
   data_source.state =
       [[ActuationWorklogState alloc] initWithActuationActive:YES
+                                                    terminal:NO
                                                headerContent:variants
                                                      entries:@[]
                                                 intervention:nil
