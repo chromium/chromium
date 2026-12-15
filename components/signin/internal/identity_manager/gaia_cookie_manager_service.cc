@@ -490,10 +490,6 @@ void GaiaCookieManagerService::SetAccountsInCookie(
     gaia::GaiaSource source,
     SetAccountsInCookieCompletedCallback
         set_accounts_in_cookies_completed_callback) {
-  std::vector<std::string> account_ids;
-  for (const auto& id : accounts) {
-    account_ids.push_back(id.first.ToString());
-  }
   requests_.push_back(GaiaCookieRequest::CreateSetAccountsRequest(
       mode, accounts, source,
       std::move(set_accounts_in_cookies_completed_callback)));
