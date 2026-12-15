@@ -1328,8 +1328,8 @@ void PDFiumEngine::PostPaint() {
   // Remove all entries that were never painted, as they must have been merged
   // with other entries. If they are not removed, painting will never finish.
   for (const ProgressivePaint& entry : progressive_paints_) {
-    if (!entry.painted()) {
-      FPDF_RenderPage_Close(pages_[entry.page_index()]->GetPage());
+    if (!entry.painted() && PageIndexInBounds(entry.page_index())) {
+      FPDF_RenderPage_Close(pages_[entry.page_index()]->page());
     }
   }
   std::erase_if(progressive_paints_,
@@ -3993,6 +3993,14 @@ std::vector<gfx::Size> PDFiumEngine::LoadPageSizes(
     for (size_t i = new_page_count; i < pages_.size(); ++i) {
       pages_[i]->InvalidateWeakPtrs();
       if (defer_page_unload_ || !pages_[i]->Unload()) {
+        // Free the render context of the page now, since this function doesn't
+        // cancel all pending paints and CancelPaints() can only call
+        // FPDF_RenderPage_Close() on items in `pages_`. For non-deferred pages
+        // Unload() does this immediately.
+        //
+        // This prevents the render context from pointing into memory that could
+        // be free'd if paints are cancelled on a deferred page deletion.
+        FPDF_RenderPage_Close(pages_[i]->page());
         deferred_page_deletions_.push_back(std::move(pages_[i]));
       }
     }
@@ -4356,6 +4364,7 @@ void PDFiumEngine::FinishPaint(size_t progressive_index, SkBitmap& image_data) {
   CHECK_LT(progressive_index, progressive_paints_.size());
 
   int page_index = progressive_paints_[progressive_index].page_index();
+  CHECK(PageIndexInBounds(page_index));
   gfx::Rect dirty_in_screen = progressive_paints_[progressive_index].rect();
 
   FPDF_BITMAP bitmap = progressive_paints_[progressive_index].bitmap();
@@ -4376,7 +4385,7 @@ void PDFiumEngine::FinishPaint(size_t progressive_index, SkBitmap& image_data) {
   DrawSelections(progressive_index, image_data);
   form_highlights_.clear();
 
-  FPDF_RenderPage_Close(pages_[page_index]->GetPage());
+  FPDF_RenderPage_Close(pages_[page_index]->page());
   CheckBitmapProperties(image_data, bitmap);
   progressive_paints_.erase(progressive_paints_.begin() + progressive_index);
 
@@ -4387,7 +4396,9 @@ std::vector<gfx::Rect> PDFiumEngine::CancelPaints() {
   std::vector<gfx::Rect> canceled_rects;
   canceled_rects.reserve(progressive_paints_.size());
   for (const ProgressivePaint& paint : progressive_paints_) {
-    FPDF_RenderPage_Close(pages_[paint.page_index()]->GetPage());
+    if (PageIndexInBounds(paint.page_index())) {
+      FPDF_RenderPage_Close(pages_[paint.page_index()]->page());
+    }
     canceled_rects.push_back(paint.rect());
   }
 

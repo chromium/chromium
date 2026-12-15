@@ -2358,6 +2358,16 @@ class PDFiumEnginePageMutationTest : public PDFiumEngineTest {
     return engine->visible_pages_;
   }
 
+  size_t StartPaint(PDFiumEngine* engine,
+                    uint32_t page_index,
+                    const gfx::Rect& dirty) {
+    return engine->StartPaint(page_index, dirty);
+  }
+
+  std::vector<gfx::Rect> CancelPaints(PDFiumEngine* engine) {
+    return engine->CancelPaints();
+  }
+
   void SetLastFocusedPage(PDFiumEngine* engine, int page_index) {
     engine->last_focused_page_ = page_index;
   }
@@ -2514,6 +2524,58 @@ TEST_P(PDFiumEnginePageMutationTest, ForEachPageMidIterationPageDeletion) {
   // Iteration should complete safely without crashing or accessing deleted
   // page.
   EXPECT_EQ(1, visited_count);
+}
+
+TEST_P(PDFiumEnginePageMutationTest, CancelPaintsDoesNotLoadPage) {
+  NiceMock<MockTestClient> client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine = InitializeEngine(
+      &client, FILE_PATH_LITERAL("annotation_form_fields.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(2, engine->GetNumberOfPages());
+  ASSERT_FALSE(GetPDFiumPage(*engine, 0).page());
+
+  constexpr gfx::Rect kDirtyRect(0, 0, 100, 100);
+  StartPaint(engine.get(), 0, kDirtyRect);
+  EXPECT_THAT(CancelPaints(engine.get()), ElementsAre(kDirtyRect));
+  EXPECT_FALSE(GetPDFiumPage(*engine, 0).page());
+}
+
+TEST_P(PDFiumEnginePageMutationTest, PostPaintDoesNotLoadPage) {
+  NiceMock<MockTestClient> client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine = InitializeEngine(
+      &client, FILE_PATH_LITERAL("annotation_form_fields.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(2, engine->GetNumberOfPages());
+  ASSERT_FALSE(GetPDFiumPage(*engine, 0).page());
+
+  StartPaint(engine.get(), 0, gfx::Rect(0, 0, 100, 100));
+  engine->PostPaint();
+  EXPECT_FALSE(GetPDFiumPage(*engine, 0).page());
+  EXPECT_TRUE(CancelPaints(engine.get()).empty());
+}
+
+TEST_P(PDFiumEnginePageMutationTest, CancelPaintsAndPostPaintOutOfBounds) {
+  NiceMock<MockTestClient> client(/*use_skia_renderer=*/GetParam());
+  std::unique_ptr<PDFiumEngine> engine = InitializeEngine(
+      &client, FILE_PATH_LITERAL("annotation_form_fields.pdf"));
+  ASSERT_TRUE(engine);
+  ASSERT_EQ(2, engine->GetNumberOfPages());
+
+  constexpr gfx::Rect kDirtyRect(0, 0, 100, 100);
+  StartPaint(engine.get(), 1, kDirtyRect);
+
+  // Shrink `pages_` without canceling paints first, leaving an out-of-bounds
+  // page index in `progressive_paints_`.
+  FPDFPage_Delete(GetDoc(engine.get()), 1);
+  engine->RotateClockwise();
+  ASSERT_EQ(1, engine->GetNumberOfPages());
+
+  engine->PostPaint();
+  EXPECT_TRUE(CancelPaints(engine.get()).empty());
+
+  // Also test `CancelPaints()` directly with an out-of-bounds page index.
+  StartPaint(engine.get(), 1, kDirtyRect);
+  EXPECT_THAT(CancelPaints(engine.get()), ElementsAre(kDirtyRect));
 }
 
 TEST_P(PDFiumEnginePageMutationTest, GetVisiblePageIndexDoesNotLoadPages) {
