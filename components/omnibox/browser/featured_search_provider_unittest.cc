@@ -8,20 +8,28 @@
 
 #include <algorithm>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/format_macros.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
+#include "components/omnibox/browser/autocomplete_controller.h"
+#include "components/omnibox/browser/autocomplete_controller_config.h"
+#include "components/omnibox/browser/autocomplete_enums.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
+#include "components/omnibox/browser/autocomplete_provider.h"
 #include "components/omnibox/browser/autocomplete_result.h"
+#include "components/omnibox/browser/fake_autocomplete_provider.h"
 #include "components/omnibox/browser/fake_autocomplete_provider_client.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/browser/test_scheme_classifier.h"
@@ -34,6 +42,7 @@
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
@@ -77,6 +86,33 @@ std::u16string FeaturedKeywordN(int n) {
 
 std::string FeaturedUrlN(int n) {
   return "https://featured" + base::NumberToString(n) + ".com/q={searchTerms}";
+}
+
+AutocompleteInput MakeTypedInput(const std::u16string& text) {
+  AutocompleteInput input(text, metrics::OmniboxEventProto::OTHER,
+                          TestSchemeClassifier());
+  input.set_allow_exact_keyword_match(false);
+  return input;
+}
+
+void RegisterExtensionTURL(TemplateURLService* turl_service,
+                           const std::string& id,
+                           const std::string& name,
+                           const std::string& keyword,
+                           base::Time install_time = base::Time::Now()) {
+  turl_service->RegisterExtensionControlledTURL(
+      id, name, keyword, "chrome-extension://" + id + "/?q={searchTerms}",
+      install_time, /*unscoped_mode_allowed=*/false);
+}
+
+const AutocompleteMatch* FindFeaturedMatch(const AutocompleteResult& result,
+                                           const std::u16string& fill) {
+  auto it = std::ranges::find_if(result, [&fill](const AutocompleteMatch& m) {
+    return m.provider &&
+           m.provider->type() == AutocompleteProvider::Type::kFeaturedSearch &&
+           m.fill_into_edit == fill;
+  });
+  return it == result.end() ? nullptr : &*it;
 }
 
 }  // namespace
@@ -890,4 +926,290 @@ TEST_F(FeaturedSearchProviderTest, OffTheRecord_FeaturedEnterpriseSearch) {
       {u"@",
        {kAiModeUrl, kBookmarksUrl, FeaturedUrlN(1), kGeminiUrl, kTabsUrl}}};
   RunTest(typing_scheme_cases);
+}
+
+TEST_F(FeaturedSearchProviderTest, FeaturedAgentExtensionSearch) {
+  auto* fake_client =
+      static_cast<FakeAutocompleteProviderClient*>(client_.get());
+  fake_client->set_enabled_agent_extensions(
+      {"ext_disabled_check", "ext_id_1", "ext_id_2", "ext_whitespace",
+       "ext_bare_at", "ext_double_at", "ext_zwsp", "ext_bidi", "ext_prefix_1",
+       "ext_prefix_2", "ext_prefix_3", "ext_prefix_4", "ext_prefix_5",
+       "ext_prefix_6", "ext_exact", "ext_bookmarks"});
+  TemplateURLService* turl_service = client_->GetTemplateURLService();
+  turl_service->Load();
+
+  {
+    base::test::ScopedFeatureList disabled;
+    disabled.InitAndDisableFeature(omnibox::kFeaturedAgentExtensionSearch);
+    RegisterExtensionTURL(turl_service, "ext_disabled_check", "Disabled Check",
+                          "disabledagent");
+    provider_->Start(MakeTypedInput(u"@dis"), false);
+    EXPECT_TRUE(provider_->matches().empty());
+  }
+
+  base::test::ScopedFeatureList features(
+      omnibox::kFeaturedAgentExtensionSearch);
+  RegisterExtensionTURL(turl_service, "ext_id_1", "My Agent", "myagent");
+  RegisterExtensionTURL(turl_service, "ext_id_2", "At Agent", "@atagent");
+  // Whitespace-only, bare '@', '@@...', and control/format char keywords must
+  // be skipped.
+  RegisterExtensionTURL(turl_service, "ext_whitespace", "Blank", "   ");
+  RegisterExtensionTURL(turl_service, "ext_bare_at", "Bare At", "@");
+  RegisterExtensionTURL(turl_service, "ext_double_at", "Double At", "@@double");
+  RegisterExtensionTURL(turl_service, "ext_zwsp", "Spoof ZWSP",
+                        "gemini\xE2\x80\x8B");
+  RegisterExtensionTURL(turl_service, "ext_bidi", "Spoof BiDi",
+                        "agent\xE2\x80\xAE");
+
+  // Prefix matching for both plain and '@'-prefixed extension keywords.
+  provider_->Start(MakeTypedInput(u"@"), false);
+  std::vector<std::u16string> fill_into_edits;
+  for (const auto& match : provider_->matches()) {
+    fill_into_edits.push_back(match.fill_into_edit);
+  }
+  EXPECT_THAT(fill_into_edits,
+              testing::UnorderedElementsAre(u"@atagent", u"@disabledagent",
+                                            u"@myagent"));
+
+  // Case-insensitive prefix match, space-delimited query suppression, and
+  // in-keyword-mode suppression.
+  provider_->Start(MakeTypedInput(u"@MY"), false);
+  ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].fill_into_edit, u"@myagent");
+  EXPECT_EQ(provider_->matches()[0].inline_autocompletion, u"agent");
+
+  provider_->Start(MakeTypedInput(u"@myagent query"), false);
+  EXPECT_TRUE(provider_->matches().empty());
+
+  AutocompleteInput in_keyword_input = MakeTypedInput(u"@my");
+  in_keyword_input.set_in_keyword_mode(true);
+  provider_->Start(in_keyword_input, false);
+  EXPECT_TRUE(provider_->matches().empty());
+
+  // Cap at kMaxAgentExtensionSuggestions (6) and prioritize exact matches over
+  // longer prefix-sharing extensions registered earlier.
+  for (int i = 1; i <= 6; ++i) {
+    RegisterExtensionTURL(turl_service, "ext_prefix_" + base::NumberToString(i),
+                          "Prefix " + base::NumberToString(i),
+                          "exact" + base::NumberToString(i));
+  }
+  RegisterExtensionTURL(turl_service, "ext_exact", "Exact Agent", "exact");
+  provider_->Start(MakeTypedInput(u"@"), false);
+  EXPECT_EQ(provider_->matches().size(), 6u);
+
+  provider_->Start(MakeTypedInput(u"@exact"), false);
+  ASSERT_EQ(provider_->matches().size(), 6u);
+  EXPECT_EQ(provider_->matches()[0].fill_into_edit, u"@exact");
+  EXPECT_GT(provider_->matches()[0].relevance,
+            provider_->matches()[1].relevance);
+
+  // Yield to any existing TemplateURL that already owns "@keyword" (both
+  // non-agent engines and starter packs).
+  AddStarterPackEntriesToTemplateUrlService();
+  RegisterExtensionTURL(turl_service, "ext_bookmarks", "Bookmarks Agent",
+                        "bookmarks");
+  provider_->Start(MakeTypedInput(u"@bookmarks"), false);
+  ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].destination_url, GURL(kBookmarksUrl));
+
+  fake_client->set_enabled_agent_extensions({"ext_plain_taken"});
+  RegisterExtensionTURL(turl_service, "ext_non_agent_at", "Non-Agent At",
+                        "@taken");
+  RegisterExtensionTURL(turl_service, "ext_plain_taken", "Plain Taken",
+                        "taken");
+  provider_->Start(MakeTypedInput(u"@taken"), false);
+  EXPECT_TRUE(provider_->matches().empty());
+
+  // Disabled or non-agent extension should not surface.
+  fake_client->set_enabled_agent_extensions({});
+  provider_->Start(MakeTypedInput(u"@my"), false);
+  EXPECT_TRUE(provider_->matches().empty());
+}
+
+TEST_F(FeaturedSearchProviderTest,
+       FeaturedAgentExtensionSearch_ControllerChipAndStaleMatch) {
+  base::test::ScopedFeatureList features(
+      omnibox::kFeaturedAgentExtensionSearch);
+  auto controller_client = std::make_unique<FakeAutocompleteProviderClient>();
+  omnibox::RegisterProfilePrefs(
+      static_cast<sync_preferences::TestingPrefServiceSyncable*>(
+          controller_client->GetPrefs())
+          ->registry());
+  controller_client->set_enabled_agent_extensions(
+      {"ext_agent", "ext_dup", "ext_at", "ext_bookmarks_slash"});
+  TemplateURLService* turl_service = controller_client->GetTemplateURLService();
+  turl_service->Load();
+
+  // Populate starter pack and policy-featured engines to verify
+  // UpdateAssociatedKeywords() preserves them when the feature is enabled.
+  for (auto& starter_turl :
+       template_url_starter_pack_data::GetStarterPackEngines()) {
+    turl_service->Add(std::make_unique<TemplateURL>(std::move(*starter_turl)));
+  }
+  {
+    TemplateURLData corp_data;
+    corp_data.SetShortName(u"Corp Search");
+    corp_data.SetKeyword(u"@corp");
+    corp_data.SetURL("https://corp.example.com/?q={searchTerms}");
+    corp_data.featured_by_policy = true;
+    corp_data.policy_origin = TemplateURLData::PolicyOrigin::kSiteSearch;
+    corp_data.is_active = TemplateURLData::ActiveStatus::kTrue;
+    turl_service->Add(std::make_unique<TemplateURL>(corp_data));
+  }
+
+  RegisterExtensionTURL(turl_service, "ext_agent", "My Agent", "myagent",
+                        base::Time::FromSecondsSinceUnixEpoch(100));
+  RegisterExtensionTURL(turl_service, "ext_dup", "Dup Agent", "myagent",
+                        base::Time::FromSecondsSinceUnixEpoch(200));
+  RegisterExtensionTURL(turl_service, "ext_other", "Other", "@other");
+  RegisterExtensionTURL(turl_service, "ext_at", "At Agent", "@atagent");
+  RegisterExtensionTURL(turl_service, "ext_bookmarks_slash", "Bookmarks Slash",
+                        "bookmarks/");
+
+  AutocompleteController controller(
+      std::move(controller_client),
+      AutocompleteControllerConfig{
+          .provider_types =
+              static_cast<int>(AutocompleteProvider::Type::kSearch |
+                               AutocompleteProvider::Type::kKeyword |
+                               AutocompleteProvider::Type::kFeaturedSearch)});
+
+  // Prefix "@my" and exact "@myagent": agent owns the instant keyword chip,
+  // even when a custom non-featured engine owns "@my".
+  {
+    TemplateURLData custom_prefix_data;
+    custom_prefix_data.SetShortName(u"Custom Prefix");
+    custom_prefix_data.SetKeyword(u"@my");
+    custom_prefix_data.SetURL("https://my.example.com/?q={searchTerms}");
+    custom_prefix_data.is_active = TemplateURLData::ActiveStatus::kTrue;
+    turl_service->Add(std::make_unique<TemplateURL>(custom_prefix_data));
+  }
+  controller.Start(MakeTypedInput(u"@my"));
+  const AutocompleteMatch* prefix_match =
+      FindFeaturedMatch(controller.result(), u"@myagent");
+  ASSERT_TRUE(prefix_match);
+  EXPECT_EQ(prefix_match->associated_keyword, u"myagent");
+  EXPECT_TRUE(prefix_match->HasInstantKeyword(turl_service));
+
+  controller.Start(MakeTypedInput(u"@myagent"));
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->type,
+            omnibox::AutocompleteMatchType::kSearchWhatYouTyped);
+  EXPECT_TRUE(controller.result().default_match()->associated_keyword.empty());
+  const AutocompleteMatch* agent_match =
+      FindFeaturedMatch(controller.result(), u"@myagent");
+  ASSERT_TRUE(agent_match);
+  EXPECT_EQ(agent_match->associated_keyword, u"myagent");
+  EXPECT_TRUE(agent_match->HasInstantKeyword(turl_service));
+
+  // Verify space-triggering helper (case-insensitive match, mismatch, and
+  // disabled/non-agent rejection).
+  auto* raw_client = static_cast<FakeAutocompleteProviderClient*>(
+      controller.autocomplete_provider_client());
+  EXPECT_TRUE(FeaturedSearchProvider::MatchesFeaturedAgentExtensionKeyword(
+      *agent_match, u"@MYAGENT", turl_service, raw_client));
+  EXPECT_FALSE(FeaturedSearchProvider::MatchesFeaturedAgentExtensionKeyword(
+      *agent_match, u"@my", turl_service, raw_client));
+  raw_client->set_enabled_agent_extensions({"ext_at"});
+  EXPECT_FALSE(FeaturedSearchProvider::MatchesFeaturedAgentExtensionKeyword(
+      *agent_match, u"@myagent", turl_service, raw_client));
+  raw_client->set_enabled_agent_extensions(
+      {"ext_agent", "ext_dup", "ext_at", "ext_bookmarks_slash"});
+
+  // Built-in starter packs and policy-featured engines remain preserved and
+  // receive instant keywords when kFeaturedAgentExtensionSearch is enabled.
+  controller.Start(MakeTypedInput(u"@bookmarks"));
+  const AutocompleteMatch* bookmarks_match =
+      FindFeaturedMatch(controller.result(), u"@bookmarks");
+  ASSERT_TRUE(bookmarks_match);
+  EXPECT_EQ(bookmarks_match->associated_keyword, u"@bookmarks");
+
+  controller.Start(MakeTypedInput(u"@corp"));
+  const AutocompleteMatch* corp_match =
+      FindFeaturedMatch(controller.result(), u"@corp");
+  ASSERT_TRUE(corp_match);
+  EXPECT_EQ(corp_match->associated_keyword, u"@corp");
+
+  // Exact "@atagent" with SearchProvider active must not crash
+  // UpdateAssociatedKeywords() on duplicate keyword attachment, both for
+  // normal typing and Classify-style allow_exact_keyword_match=true.
+  controller.Start(MakeTypedInput(u"@atagent"));
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_TRUE(controller.result().default_match()->associated_keyword.empty());
+  const AutocompleteMatch* at_match =
+      FindFeaturedMatch(controller.result(), u"@atagent");
+  ASSERT_TRUE(at_match);
+  EXPECT_EQ(at_match->associated_keyword, u"@atagent");
+  EXPECT_TRUE(at_match->HasInstantKeyword(turl_service));
+
+  AutocompleteInput classify_at_input(
+      u"@atagent", metrics::OmniboxEventProto::OTHER, TestSchemeClassifier());
+  classify_at_input.set_allow_exact_keyword_match(true);
+  controller.Start(classify_at_input);
+  EXPECT_FALSE(FindFeaturedMatch(controller.result(), u"@atagent"));
+
+  // Non-agent "@other" and plain "myagent" still attach normally as non-instant
+  // keyword chips.
+  controller.Start(MakeTypedInput(u"@other"));
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->associated_keyword, u"@other");
+  EXPECT_FALSE(
+      controller.result().default_match()->HasInstantKeyword(turl_service));
+
+  controller.Start(MakeTypedInput(u"myagent"));
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->associated_keyword,
+            u"myagent");
+  EXPECT_FALSE(
+      controller.result().default_match()->HasInstantKeyword(turl_service));
+
+  // Unloading an agent extension before an async pass must prune its stale
+  // featured match cleanly without CHECK-failing or hijacking onto a competing
+  // custom "@atagent" engine.
+  TemplateURLData competing_at_data;
+  competing_at_data.SetShortName(u"Competing At");
+  competing_at_data.SetKeyword(u"@atagent");
+  competing_at_data.SetURL("https://competingat.example.com/?q={searchTerms}");
+  competing_at_data.is_active = TemplateURLData::ActiveStatus::kTrue;
+  turl_service->Add(std::make_unique<TemplateURL>(competing_at_data));
+
+  auto async_provider = base::MakeRefCounted<FakeAutocompleteProvider>(
+      AutocompleteProvider::Type::kUnscopedExtension);
+
+  controller.Start(MakeTypedInput(u"@atagent"));
+  ASSERT_TRUE(FindFeaturedMatch(controller.result(), u"@atagent"));
+  controller.Stop(AutocompleteStopReason::kInactivity);
+  turl_service->RemoveExtensionControlledTURL(
+      "ext_at", TemplateURL::OMNIBOX_API_EXTENSION);
+  controller.OnProviderUpdate(/*updated_matches=*/true, async_provider.get());
+  EXPECT_FALSE(FindFeaturedMatch(controller.result(), u"@atagent"));
+
+  // Unloading the newer same-keyword agent extension (`ext_dup`) while another
+  // agent (`ext_agent`) still owns "myagent" must prune `ext_dup`'s stale
+  // match rather than silently binding it to `ext_agent`.
+  controller.Start(MakeTypedInput(u"@myagent"));
+  const AutocompleteMatch* dup_match =
+      FindFeaturedMatch(controller.result(), u"@myagent");
+  ASSERT_TRUE(dup_match);
+  ASSERT_EQ(dup_match->destination_url,
+            GURL("chrome-extension://ext_dup/?q={searchTerms}"));
+  controller.Stop(AutocompleteStopReason::kInactivity);
+  turl_service->RemoveExtensionControlledTURL(
+      "ext_dup", TemplateURL::OMNIBOX_API_EXTENSION);
+  controller.OnProviderUpdate(/*updated_matches=*/true, async_provider.get());
+  EXPECT_FALSE(FindFeaturedMatch(controller.result(), u"@myagent"));
+
+  // Unloading an agent extension with a trailing '/' keyword ("bookmarks/")
+  // alongside the "@bookmarks" starter pack must prune the stale match instead
+  // of resolving to "@bookmarks" and hitting duplicate-keyword CHECK.
+  controller.Start(MakeTypedInput(u"@book"));
+  ASSERT_TRUE(FindFeaturedMatch(controller.result(), u"@bookmarks"));
+  ASSERT_TRUE(FindFeaturedMatch(controller.result(), u"@bookmarks/"));
+  controller.Stop(AutocompleteStopReason::kInactivity);
+  turl_service->RemoveExtensionControlledTURL(
+      "ext_bookmarks_slash", TemplateURL::OMNIBOX_API_EXTENSION);
+  controller.OnProviderUpdate(/*updated_matches=*/true, async_provider.get());
+  EXPECT_TRUE(FindFeaturedMatch(controller.result(), u"@bookmarks"));
+  EXPECT_FALSE(FindFeaturedMatch(controller.result(), u"@bookmarks/"));
 }

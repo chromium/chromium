@@ -459,6 +459,10 @@ BASE_FEATURE(kStarterPackIPH, DISABLED);
 // Enables an '@aimode' starter pack keyword for eligible users only.
 BASE_FEATURE(kAiModeStartPack, DISABLED);
 
+// Enables '@'-discovery in FeaturedSearchProvider for agent-marked
+// OMNIBOX_API_EXTENSION keywords.
+BASE_FEATURE(kFeaturedAgentExtensionSearch, DISABLED);
+
 // If enabled, |SearchProvider| will not function in Zero Suggest.
 BASE_FEATURE(kAblateSearchProviderWarmup, DISABLED);
 

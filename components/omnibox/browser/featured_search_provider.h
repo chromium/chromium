@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <string>
+#include <string_view>
 
 #include "base/memory/raw_ptr.h"
 #include "components/omnibox/browser/autocomplete_match.h"
@@ -36,6 +37,22 @@ class FeaturedSearchProvider : public AutocompleteProvider {
   // IPH shown counts.
   void RegisterDisplayedMatches(const AutocompleteResult& result);
 
+  // Returns the enabled agent extension `TemplateURL` for `match` when
+  // `kFeaturedAgentExtensionSearch` is enabled and `match` is a featured
+  // suggestion emitted for an enabled agent extension, or nullptr otherwise.
+  static const TemplateURL* GetFeaturedAgentExtensionTemplateURL(
+      const AutocompleteMatch& match,
+      const TemplateURLService* template_url_service,
+      const AutocompleteProviderClient* client);
+
+  // Returns true when `match` is an enabled featured agent extension suggestion
+  // whose '@'-scoped display keyword case-insensitively matches `input_text`.
+  static bool MatchesFeaturedAgentExtensionKeyword(
+      const AutocompleteMatch& match,
+      std::u16string_view input_text,
+      const TemplateURLService* template_url_service,
+      const AutocompleteProviderClient* client);
+
  private:
   ~FeaturedSearchProvider() override;
 
@@ -61,6 +78,17 @@ class FeaturedSearchProvider : public AutocompleteProvider {
 
   void AddFeaturedEnterpriseSearchMatch(const TemplateURL& template_url,
                                         const AutocompleteInput& input);
+
+  // Adds featured search matches for enabled agent extensions whose
+  // '@'-scoped keyword matches `input`.
+  void AddFeaturedAgentExtensionMatches(const AutocompleteInput& input);
+
+  // Shared helper to construct a featured search match for enterprise or
+  // extension keywords and add it to `matches_`.
+  void AddFeaturedKeywordMatch(const TemplateURL& template_url,
+                               const std::u16string& display_keyword,
+                               int relevance,
+                               std::u16string_view lower_input);
 
   // Returns whether to show the IPH match for `iph_type`.
   bool ShouldShowIPH(IphType iph_type) const;

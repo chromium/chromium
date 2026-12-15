@@ -6,6 +6,8 @@
 #define COMPONENTS_OMNIBOX_BROWSER_FAKE_AUTOCOMPLETE_PROVIDER_CLIENT_H_
 
 #include <memory>
+#include <set>
+#include <string>
 #include <utility>
 
 #include "base/files/scoped_temp_dir.h"
@@ -68,6 +70,7 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
   bookmarks::BookmarkModel* GetBookmarkModel() override;
   InMemoryURLIndex* GetInMemoryURLIndex() override;
   DocumentSuggestionsService* GetDocumentSuggestionsService() const override;
+  bool IsAgentExtensionEnabled(const std::string& extension_id) const override;
   ZeroSuggestCacheService* GetZeroSuggestCacheService() override;
   const ZeroSuggestCacheService* GetZeroSuggestCacheService() const override;
   scoped_refptr<ShortcutsBackend> GetShortcutsBackend() override;
@@ -133,6 +136,10 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
     is_url_data_collection_active_ = is_url_data_collection_active;
   }
 
+  void set_enabled_agent_extensions(std::set<std::string> extension_ids) {
+    enabled_agent_extension_ids_ = std::move(extension_ids);
+  }
+
  private:
   search_engines::SearchEnginesTestEnvironment search_engines_test_enviroment_;
   std::unique_ptr<DocumentSuggestionsService> document_suggestions_service_;
@@ -157,6 +164,7 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
 
   mutable GURL last_reset_geolocation_url_;
   mutable int reset_geolocation_call_count_ = 0;
+  std::set<std::string> enabled_agent_extension_ids_;
 };
 
 #endif  // COMPONENTS_OMNIBOX_BROWSER_FAKE_AUTOCOMPLETE_PROVIDER_CLIENT_H_

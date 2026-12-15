@@ -1377,9 +1377,16 @@ bool AutocompleteMatch::HasInstantKeyword(
   }
   const TemplateURL* turl =
       GetTemplateURLWithKeyword(template_url_service, associated_keyword, "");
-  return turl && (turl->starter_pack_id() !=
-                      template_url_starter_pack_data::StarterPackId::kNone ||
-                  turl->featured_by_policy());
+  return turl &&
+         (turl->starter_pack_id() !=
+              template_url_starter_pack_data::StarterPackId::kNone ||
+          turl->featured_by_policy() ||
+          (type == omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch &&
+           turl->type() == TemplateURL::OMNIBOX_API_EXTENSION &&
+           base::FeatureList::IsEnabled(
+               omnibox::kFeaturedAgentExtensionSearch) &&
+           associated_keyword == keyword && destination_url.is_valid() &&
+           destination_url == GURL(turl->url())));
 }
 
 bool AutocompleteMatch::ShouldHideBasedOnStarterPack(

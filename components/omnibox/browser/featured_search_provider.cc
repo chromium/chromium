@@ -11,9 +11,14 @@
 #include <iterator>
 #include <ranges>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/i18n/case_conversion.h"
+#include "base/i18n/rtl.h"
+#include "base/i18n/unicode_string_util.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -61,12 +66,24 @@ namespace {
 // # of enterprise suggestions in these 2 cases.
 constexpr int kMaxEnterpriseSuggestions = 4;
 
+// Max number of featured agent extension suggestions to show when the user
+// types '@' or '@...'. Tracked independently from `kMaxEnterpriseSuggestions`.
+constexpr size_t kMaxAgentExtensionSuggestions = 6;
+
 // Scored higher than history URL provider suggestions since inputs like '@b'
 // would default 'bing.com' instead (history URL provider seems to ignore '@'
 // prefix in the input). Featured Enterprise search ranks higher than "ask
 // google" suggestions, which ranks higher than the other starter pack
 // suggestions.
 constexpr int kFeaturedEnterpriseSearchRelevance = 1470;
+
+// Base relevance scored below `kFeaturedEnterpriseSearchRelevance` (1470) so
+// policy-configured enterprise search engines rank first, and above
+// `StarterPackRelevance()` (max 1460) and non-default URL/search suggestions
+// (including `HistoryURLProvider`). Decremented by 1 per slot (1466..1461 for
+// `kMaxAgentExtensionSuggestions == 6`) to preserve exact-match-first
+// alphabetical order across `AutocompleteResult::Sort()`.
+constexpr int kFeaturedAgentExtensionSearchRelevance = 1466;
 
 // Returns relevance for starter pack suggestions.
 int StarterPackRelevance(
@@ -234,6 +251,39 @@ void FeaturedSearchProvider::RegisterDisplayedMatches(
 
 FeaturedSearchProvider::~FeaturedSearchProvider() = default;
 
+// static
+const TemplateURL* FeaturedSearchProvider::GetFeaturedAgentExtensionTemplateURL(
+    const AutocompleteMatch& match,
+    const TemplateURLService* template_url_service,
+    const AutocompleteProviderClient* client) {
+  if (match.type != omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch ||
+      !match.provider ||
+      match.provider->type() != AutocompleteProvider::Type::kFeaturedSearch ||
+      match.keyword.empty() || !template_url_service || !client ||
+      !base::FeatureList::IsEnabled(omnibox::kFeaturedAgentExtensionSearch)) {
+    return nullptr;
+  }
+  const TemplateURL* ext_turl =
+      template_url_service->GetTemplateURLForKeyword(match.keyword);
+  return (ext_turl && ext_turl->type() == TemplateURL::OMNIBOX_API_EXTENSION &&
+          match.destination_url.is_valid() &&
+          match.destination_url == GURL(ext_turl->url()) &&
+          client->IsAgentExtensionEnabled(ext_turl->GetExtensionId()))
+             ? ext_turl
+             : nullptr;
+}
+
+// static
+bool FeaturedSearchProvider::MatchesFeaturedAgentExtensionKeyword(
+    const AutocompleteMatch& match,
+    std::u16string_view input_text,
+    const TemplateURLService* template_url_service,
+    const AutocompleteProviderClient* client) {
+  return base::i18n::ToLower(input_text) == match.fill_into_edit &&
+         GetFeaturedAgentExtensionTemplateURL(match, template_url_service,
+                                              client) != nullptr;
+}
+
 void FeaturedSearchProvider::AddFeaturedKeywordMatches(
     const AutocompleteInput& input) {
   // Don't add featured keywords if input doesn't start with '@'.
@@ -289,6 +339,56 @@ void FeaturedSearchProvider::AddFeaturedKeywordMatches(
       AddFeaturedEnterpriseSearchMatch(*turl, input);
       enterprise_count++;
     }
+  }
+
+  AddFeaturedAgentExtensionMatches(input);
+}
+
+void FeaturedSearchProvider::AddFeaturedAgentExtensionMatches(
+    const AutocompleteInput& input) {
+  if (!base::FeatureList::IsEnabled(omnibox::kFeaturedAgentExtensionSearch) ||
+      input.in_keyword_mode() || input.allow_exact_keyword_match() ||
+      input.text().find(u' ') != std::u16string::npos) {
+    return;
+  }
+
+  const std::u16string lower_input = base::i18n::ToLower(input.text());
+  std::vector<std::pair<std::u16string, const TemplateURL*>>
+      matching_extensions;
+  for (const TemplateURL* turl : template_url_service_->GetTemplateURLs()) {
+    if (turl->type() != TemplateURL::OMNIBOX_API_EXTENSION ||
+        turl->keyword().empty() || turl->keyword() == u"@" ||
+        turl->keyword().starts_with(u"@@") ||
+        base::i18n::ContainsUnicodeControlOrFormat(turl->keyword()) ||
+        !client_->IsAgentExtensionEnabled(turl->GetExtensionId()) ||
+        turl !=
+            template_url_service_->GetTemplateURLForKeyword(turl->keyword())) {
+      continue;
+    }
+    const std::u16string scoped_keyword = turl->keyword().starts_with(u'@')
+                                              ? turl->keyword()
+                                              : u"@" + turl->keyword();
+    if (scoped_keyword != turl->keyword() &&
+        template_url_service_->GetTemplateURLForKeyword(scoped_keyword)) {
+      continue;
+    }
+    if (!scoped_keyword.starts_with(lower_input)) {
+      continue;
+    }
+    matching_extensions.emplace_back(scoped_keyword, turl);
+  }
+
+  // Sort alphabetically by `scoped_keyword` so exact matches precede longer
+  // prefixes and the cap is deterministic (matching `AddMatchingKeywords`).
+  std::ranges::sort(matching_extensions, {},
+                    &std::pair<std::u16string, const TemplateURL*>::first);
+  const size_t count =
+      std::min(matching_extensions.size(), kMaxAgentExtensionSuggestions);
+  for (size_t i = 0; i < count; ++i) {
+    AddFeaturedKeywordMatch(
+        *matching_extensions[i].second, matching_extensions[i].first,
+        kFeaturedAgentExtensionSearchRelevance - static_cast<int>(i),
+        lower_input);
   }
 }
 
@@ -368,21 +468,35 @@ void FeaturedSearchProvider::AddIPHMatch(IphType iph_type,
 void FeaturedSearchProvider::AddFeaturedEnterpriseSearchMatch(
     const TemplateURL& template_url,
     const AutocompleteInput& input) {
+  AddFeaturedKeywordMatch(template_url, template_url.keyword(),
+                          kFeaturedEnterpriseSearchRelevance,
+                          base::i18n::ToLower(input.text()));
+}
+
+void FeaturedSearchProvider::AddFeaturedKeywordMatch(
+    const TemplateURL& template_url,
+    const std::u16string& display_keyword,
+    int relevance,
+    std::u16string_view lower_input) {
   AutocompleteMatch match(
-      this, kFeaturedEnterpriseSearchRelevance, false,
+      this, relevance, false,
       omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch);
 
-  match.fill_into_edit = template_url.keyword();
-  match.inline_autocompletion =
-      match.fill_into_edit.substr(input.text().length());
+  match.fill_into_edit = display_keyword;
+  if (match.fill_into_edit.starts_with(lower_input)) {
+    match.inline_autocompletion =
+        match.fill_into_edit.substr(lower_input.length());
+  }
   match.destination_url = GURL(template_url.url());
   match.transition = ui::PAGE_TRANSITION_GENERATED;
+  std::u16string sanitized_display_keyword = display_keyword;
+  base::i18n::SanitizeUserSuppliedString(&sanitized_display_keyword);
   match.description = l10n_util::GetStringFUTF16(
-      IDS_OMNIBOX_INSTANT_KEYWORD_ASK_TEXT, template_url.keyword(),
+      IDS_OMNIBOX_INSTANT_KEYWORD_ASK_TEXT, sanitized_display_keyword,
       template_url.short_name());
   match.description_class = {
       {0, ACMatchClassification::NONE},
-      {template_url.keyword().size(), ACMatchClassification::DIM}};
+      {sanitized_display_keyword.size(), ACMatchClassification::DIM}};
   match.contents.clear();
   match.contents_class = {};
   match.allowed_to_be_default_match = false;
@@ -391,7 +505,7 @@ void FeaturedSearchProvider::AddFeaturedEnterpriseSearchMatch(
     match.icon_url = template_url.favicon_url();
   }
 
-  matches_.push_back(match);
+  matches_.push_back(std::move(match));
 }
 
 bool FeaturedSearchProvider::ShouldShowIPH(IphType iph_type) const {
