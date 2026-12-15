@@ -1,0 +1,64 @@
+Tests Page.createIsolatedWorld with the sandboxWorld parameter.
+Reported name: Sandbox world
+Reported type: sandbox
+Reported isDefault: false
+Reported frame matches: true
+Second call creates a new context: true
+
+Parameters that a sandbox world does not support:
+{"grantUniveralAccess":true}: sandboxWorld cannot be combined with grantUniveralAccess or contentSecurityPolicy
+{"contentSecurityPolicy":"script-src 'none'"}: sandboxWorld cannot be combined with grantUniveralAccess or contentSecurityPolicy
+{"grantUniveralAccess":true,"contentSecurityPolicy":""}: sandboxWorld cannot be combined with grantUniveralAccess or contentSecurityPolicy
+{"grantUniveralAccess":false}: created
+
+Real bindings are absent:
+["window","self","top","parent","frames","location","navigator","Window","Node","Element","Document","HTMLElement","EventTarget","Event","DOMException","MutationObserver","XMLHttpRequest","fetch","setTimeout","queueMicrotask","postMessage","localStorage","URL","SandboxWorldNode","WebAssembly"].filter(name => name in globalThis) => []
+Object.getPrototypeOf(Object.getPrototypeOf(globalThis)) === Object.prototype => true
+Object.getOwnPropertyNames(Object.getPrototypeOf(globalThis)) => ["constructor"]
+Object.getPrototypeOf(Object.getPrototypeOf(document)) === Object.prototype => true
+Object.getPrototypeOf(document).constructor === Object => true
+String(document) => "[object SandboxWorldNode]"
+typeof console.log => "function"
+'memory' in console => false
+typeof $ => "undefined"
+typeof getEventListeners => "undefined"
+
+The sandbox world reads the main world DOM:
+document.nodeType => 9
+document.nodeName => "#document"
+document.parentNode => null
+document.firstChild.nodeName => "HTML"
+document.querySelector('#target').nodeName => "DIV"
+document.querySelector('#target').textContent => "hello world"
+document.querySelector('#target').getAttribute('data-x') => "42"
+document.querySelector('#target').getAttribute('missing') => null
+document.querySelector('#target').hasAttribute('class') => true
+document.querySelector('#target').getAttributeNames() => ["id","data-x","class"]
+document.querySelector('#target').getChildNodes().map(n => n.nodeType + ':' + n.nodeName + ':' + n.nodeValue) => ["3:#text:hello ","1:B:null"]
+document.querySelector('#target').firstChild.nextSibling.parentNode.nodeName => "DIV"
+document.querySelectorAll('div, b').map(n => n.nodeName) => ["DIV","B"]
+document.querySelector('#missing') => null
+document.querySelector('#target') === document.querySelector('div') => true
+document === document => true
+document.querySelector('#target').firstChild.querySelector('b') => null
+document.querySelector('!!!') => exception: TypeError: Failed to execute 'querySelector' on 'SandboxWorldNode': '!!!' is not a valid selector.
+
+The sandbox world is read-only:
+'use strict'; try { document.querySelector('#target').textContent = 'changed'; 'no error' } catch (e) { e.name } => "TypeError"
+'use strict'; try { document = null; 'no error' } catch (e) { e.name } => "TypeError"
+delete globalThis.document => false
+Object.getOwnPropertyDescriptor(globalThis, 'document').set => undefined
+['appendChild', 'removeChild', 'setAttribute', 'remove', 'addEventListener', 'innerHTML', 'ownerDocument', 'defaultView'].filter(name => name in document) => []
+document.querySelector('#target').getChildNodes().length = 0, document.querySelector('#target').getChildNodes().length => 2
+Main world textContent: hello world
+
+The sandbox world follows main world changes:
+document.querySelector('#target').getAttribute('data-x') => "43"
+
+The inspector does not put real nodes in the world:
+DOM.resolveNode subtype: null
+$0 => null
+
+The main world has no sandbox world bindings:
+typeof SandboxWorldNode: undefined
+

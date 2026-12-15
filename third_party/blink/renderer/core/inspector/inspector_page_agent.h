@@ -194,6 +194,7 @@ class CORE_EXPORT InspectorPageAgent final
       std::optional<String> world_name,
       std::optional<bool> grant_universal_access,
       std::optional<String> content_security_policy,
+      std::optional<bool> sandbox_world,
       std::unique_ptr<CreateIsolatedWorldCallback>) override;
   protocol::Response setFontFamilies(
       std::unique_ptr<protocol::Page::FontFamilies>,
@@ -280,15 +281,18 @@ class CORE_EXPORT InspectorPageAgent final
     IsolatedWorldRequest(String world_name,
                          bool grant_universal_access,
                          String content_security_policy,
+                         bool sandbox_world,
                          std::unique_ptr<CreateIsolatedWorldCallback> callback)
         : world_name(std::move(world_name)),
           grant_universal_access(grant_universal_access),
           content_security_policy(std::move(content_security_policy)),
+          sandbox_world(sandbox_world),
           callback(std::move(callback)) {}
 
     const String world_name;
     const bool grant_universal_access;
     const String content_security_policy;
+    const bool sandbox_world;
     std::unique_ptr<CreateIsolatedWorldCallback> callback;
   };
 
@@ -325,6 +329,7 @@ class CORE_EXPORT InspectorPageAgent final
                                const String& world_name,
                                bool grant_universal_access,
                                const String& content_security_policy,
+                               bool sandbox_world,
                                std::unique_ptr<CreateIsolatedWorldCallback>);
   void EvaluateScriptOnNewDocument(LocalFrame&,
                                    const String& script_identifier);

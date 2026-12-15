@@ -1,0 +1,32 @@
+Tests that a script in a sandbox world gets a sandbox world node from document.querySelector() and cannot write innerHTML.
+
+Control: a regular isolated world can write innerHTML:
+Class of the node: "[object HTMLDivElement]"
+Strict mode script result: "fails"
+Main world innerHTML: fails
+
+A sandbox world cannot write innerHTML:
+document.querySelector() returns a sandbox world node:
+Object.prototype.toString.call(document.querySelector('#target')) => "[object SandboxWorldNode]"
+document.querySelector('#target').textContent => "original"
+typeof Element => "undefined"
+The node has no innerHTML getter and no innerHTML setter:
+'innerHTML' in document.querySelector('#target') => false
+(function() {
+    for (let object = document.querySelector('#target'); object; object = Object.getPrototypeOf(object)) {
+      const descriptor = Object.getOwnPropertyDescriptor(object, 'innerHTML');
+      if (descriptor) {
+        return 'found a descriptor';
+      }
+    }
+    return 'no descriptor in the prototype chain';
+  })() => "no descriptor in the prototype chain"
+Object.isExtensible(document.querySelector('#target')) => false
+The write fails:
+Strict mode script result: exception: TypeError: Cannot add property innerHTML, object is not extensible
+Sloppy mode script result: undefined
+Object.defineProperty(document.querySelector('#target'), 'innerHTML', {value: 'fails'}) => exception: TypeError: Cannot define property innerHTML, object is not extensible
+Reflect.set(document.querySelector('#target'), 'innerHTML', 'fails') => false
+'use strict'; document.querySelector('#target').textContent = 'fails' => exception: TypeError: Cannot set property textContent of #<Object> which has only a getter
+Main world innerHTML: original
+

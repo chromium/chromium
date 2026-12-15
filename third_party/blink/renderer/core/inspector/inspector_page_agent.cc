@@ -77,6 +77,7 @@
 #include "third_party/blink/renderer/core/inspector/inspector_injected_script_manager.h"
 #include "third_party/blink/renderer/core/inspector/inspector_resource_content_loader.h"
 #include "third_party/blink/renderer/core/inspector/protocol/page.h"
+#include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/v8_inspector_string.h"
 #include "third_party/blink/renderer/core/layout/adjust_for_absolute_zoom.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
@@ -1082,9 +1083,10 @@ void InspectorPageAgent::DidCreateMainWorldContext(LocalFrame* frame) {
   }
 
   for (auto& request : pending_isolated_worlds_.Take(frame)) {
-    CreateIsolatedWorldImpl(
-        *frame, request.world_name, request.grant_universal_access,
-        request.content_security_policy, std::move(request.callback));
+    CreateIsolatedWorldImpl(*frame, request.world_name,
+                            request.grant_universal_access,
+                            request.content_security_policy,
+                            request.sandbox_world, std::move(request.callback));
   }
   CHECK(injected_script_manager_);  // It would only be null after Dispose(),
                                     // which we tested for first thing.
@@ -1730,12 +1732,23 @@ void InspectorPageAgent::createIsolatedWorld(
     std::optional<String> world_name,
     std::optional<bool> grant_universal_access,
     std::optional<String> content_security_policy,
+    std::optional<bool> sandbox_world,
     std::unique_ptr<CreateIsolatedWorldCallback> callback) {
   LocalFrame* frame =
       IdentifiersFactory::FrameById(inspected_frames_, frame_id);
   if (!frame) {
     callback->sendFailure(
         protocol::Response::InvalidParams("No frame for given id found"));
+    return;
+  }
+  // A sandbox world has no security origin of its own and no CSP. Reject the
+  // parameters, so that a client does not assume that they apply.
+  if (sandbox_world.value_or(false) &&
+      (grant_universal_access.value_or(false) ||
+       content_security_policy.has_value())) {
+    callback->sendFailure(protocol::Response::InvalidParams(
+        "sandboxWorld cannot be combined with grantUniveralAccess or "
+        "contentSecurityPolicy"));
     return;
   }
   if (frame->IsProvisional()) {
@@ -1749,12 +1762,14 @@ void InspectorPageAgent::createIsolatedWorld(
     pending_isolated_worlds_.insert(frame, Vector<IsolatedWorldRequest>())
         .stored_value->value.push_back(IsolatedWorldRequest(
             world_name.value_or(""), grant_universal_access.value_or(false),
-            content_security_policy.value_or(String()), std::move(callback)));
+            content_security_policy.value_or(String()),
+            sandbox_world.value_or(false), std::move(callback)));
     return;
   }
-  CreateIsolatedWorldImpl(
-      *frame, world_name.value_or(""), grant_universal_access.value_or(false),
-      content_security_policy.value_or(String()), std::move(callback));
+  CreateIsolatedWorldImpl(*frame, world_name.value_or(""),
+                          grant_universal_access.value_or(false),
+                          content_security_policy.value_or(String()),
+                          sandbox_world.value_or(false), std::move(callback));
 }
 
 void InspectorPageAgent::CreateIsolatedWorldImpl(
@@ -1762,8 +1777,25 @@ void InspectorPageAgent::CreateIsolatedWorldImpl(
     const String& world_name,
     bool grant_universal_access,
     const String& content_security_policy,
+    bool sandbox_world,
     std::unique_ptr<CreateIsolatedWorldCallback> callback) {
   DCHECK(!frame.IsProvisional());
+  if (sandbox_world) {
+    // A sandbox world has no WindowProxy. SandboxWorldContext owns the
+    // v8::Context of the world.
+    SandboxWorldContext* sandbox_context =
+        SandboxWorldContext::Create(frame, world_name);
+    if (!sandbox_context) {
+      callback->sendFailure(
+          protocol::Response::ServerError("Could not create sandbox world"));
+      return;
+    }
+    ScriptState* script_state = sandbox_context->GetScriptState();
+    v8::HandleScope handle_scope(script_state->GetIsolate());
+    callback->sendSuccess(v8_inspector::V8ContextInfo::executionContextId(
+        script_state->GetContext()));
+    return;
+  }
   DOMWrapperWorld* world = EnsureDOMWrapperWorld(
       &frame, world_name, grant_universal_access, content_security_policy);
   if (!world) {
