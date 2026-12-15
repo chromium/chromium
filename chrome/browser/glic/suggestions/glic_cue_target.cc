@@ -278,6 +278,18 @@ GlicCueTarget::GetMatchedUcbTargetKeys(
   return keys;
 }
 
+bool GlicCueTarget::ShouldIncludeActiveTabScriptTools() const {
+  content::WebContents* web_contents = tab_->GetContents();
+  return web_contents &&
+         base::FeatureList::IsEnabled(features::kGlicContextualCuesWebMcp) &&
+         base::FeatureList::IsEnabled(::features::kGlicActor) &&
+         glic_keyed_service_->HasActorPolicyChecker() &&
+         glic_keyed_service_->actor_policy_checker().GlicApiCanActOnWeb() &&
+         glic_keyed_service_->actor_policy_checker().Evaluate(
+             web_contents->GetLastCommittedURL()) !=
+             GlicActorPolicyChecker::UrlBlockReason::kExplicitlyBlocked;
+}
+
 bool GlicCueTarget::IsEligible() const {
   if (!IsAnyVerticalEnabled()) {
     CUEING_LOG(

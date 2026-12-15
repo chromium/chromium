@@ -187,6 +187,7 @@ BASE_FEATURE(kGlicContextualCuesHandleShopping,
              base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicContextualCuesHandleTravel,
              base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kGlicContextualCuesWebMcp, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicContextualCueV2ActiveUserBackoff,
              base::FEATURE_ENABLED_BY_DEFAULT);

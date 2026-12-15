@@ -13,6 +13,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
@@ -1018,7 +1019,8 @@ class GlicCueTargetAsyncTest : public ChromeRenderViewHostTestHarness {
     mock_glic_keyed_service_ = std::make_unique<MockGlicKeyedService>(
         profile(), IdentityManagerFactory::GetForProfile(profile()),
         TestingBrowserProcess::GetGlobal()->profile_manager(),
-        &glic_profile_manager_, nullptr, nullptr);
+        &glic_profile_manager_, nullptr,
+        actor::ActorKeyedServiceFactory::GetActorKeyedService(profile()));
     mock_tab_ = std::make_unique<tabs::MockTabInterface>();
     EXPECT_CALL(*mock_tab_, GetProfile())
         .WillRepeatedly(testing::Return(profile()));
@@ -1525,6 +1527,130 @@ TEST_F(GlicCueTargetTest, RequiresModelExecutionAndSupportsIntrusiveness) {
       contextual_cueing::CueIntrusiveness::kLoud));
   EXPECT_FALSE(target_->SupportsIntrusiveness(
       contextual_cueing::CueIntrusiveness::kQuiet));
+}
+
+TEST_F(GlicCueTargetTest, ShouldIncludeActiveTabScriptToolsDisabledByDefault) {
+  EXPECT_FALSE(target_->ShouldIncludeActiveTabScriptTools());
+}
+
+TEST_F(GlicCueTargetTest, ShouldIncludeActiveTabScriptTools_RequiresGlicActor) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {features::kGlicContextualCuesWebMcp,
+       features::kGlicActorPolicyControlExemption},
+      {::features::kGlicActor});
+  EXPECT_FALSE(target_->ShouldIncludeActiveTabScriptTools());
+}
+
+TEST_F(GlicCueTargetTest,
+       ShouldIncludeActiveTabScriptTools_RequiresWebMcpFeature) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {::features::kGlicActor, features::kGlicActorPolicyControlExemption},
+      {features::kGlicContextualCuesWebMcp});
+  EXPECT_FALSE(target_->ShouldIncludeActiveTabScriptTools());
+}
+
+TEST_F(GlicCueTargetTest, ShouldIncludeActiveTabScriptTools_RequiresCanActOnWeb) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {features::kGlicContextualCuesWebMcp, ::features::kGlicActor},
+      {features::kGlicActorPolicyControlExemption});
+  EXPECT_FALSE(target_->ShouldIncludeActiveTabScriptTools());
+}
+
+class GlicCueTargetWebMcpTest : public GlicCueTargetTest {
+ public:
+  GlicCueTargetWebMcpTest() {
+    webmcp_feature_list_.InitWithFeatures(
+        {features::kGlicContextualCuesWebMcp, ::features::kGlicActor,
+         features::kGlicActorPolicyControlExemption},
+        {});
+  }
+
+  std::unique_ptr<actor::ActorKeyedServiceFake> CreateActorKeyedService()
+      override {
+    return std::make_unique<actor::ActorKeyedServiceFake>(profile());
+  }
+
+ private:
+  base::test::ScopedFeatureList webmcp_feature_list_;
+};
+
+TEST_F(GlicCueTargetWebMcpTest, ShouldIncludeActiveTabScriptTools) {
+  ON_CALL(*mock_tab_, GetContents())
+      .WillByDefault(testing::Return(web_contents()));
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://example.com/travel"));
+  EXPECT_TRUE(target_->ShouldIncludeActiveTabScriptTools());
+}
+
+class GlicCueTargetWebMcpAsyncTest : public GlicCueTargetAsyncTest {
+ public:
+  GlicCueTargetWebMcpAsyncTest() {
+    webmcp_feature_list_.InitWithFeatures(
+        {features::kGlicContextualCuesWebMcp, ::features::kGlicActor,
+         features::kGlicActorPolicyControlExemption,
+         features::kGlicContextualCuesHandleTravel},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList webmcp_feature_list_;
+};
+
+TEST_F(GlicCueTargetWebMcpAsyncTest,
+       CheckEligibility_IncludesScriptToolsWhenEligible) {
+  const GURL travel_url("https://example.com/travel");
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(travel_url);
+
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      travel_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            travel_future.GetCallback());
+  cue_tab_state_->OnPageContentAnnotated(
+      CreateVisit(travel_url),
+      PageContentAnnotationsResult::CreateCategoryResults(
+          {{CategoryType::kTravel, 0.9f}}));
+  const auto& result = travel_future.Get();
+  EXPECT_TRUE(result.eligible);
+  EXPECT_TRUE(result.include_active_tab_script_tools);
+}
+
+TEST_F(
+    GlicCueTargetWebMcpAsyncTest,
+    CheckEligibility_ExcludesScriptToolsWhenIneligibleAndIncludesOnCacheHit) {
+  const GURL travel_url("https://example.com/travel");
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(travel_url);
+
+  // Ineligible annotation -> include_active_tab_script_tools must be false.
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      ineligible_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            ineligible_future.GetCallback());
+  cue_tab_state_->OnPageContentAnnotated(
+      CreateVisit(travel_url),
+      PageContentAnnotationsResult::CreateCategoryResults(
+          {{CategoryType::kTravel, 0.1f}}));
+  EXPECT_FALSE(ineligible_future.Get().eligible);
+  EXPECT_FALSE(ineligible_future.Get().include_active_tab_script_tools);
+
+  // Cache-hit eligible path -> include_active_tab_script_tools is true.
+  cue_tab_state_->OnPageContentAnnotated(
+      CreateVisit(travel_url),
+      PageContentAnnotationsResult::CreateCategoryResults(
+          {{CategoryType::kTravel, 0.9f}}));
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      cached_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            cached_future.GetCallback());
+  EXPECT_TRUE(cached_future.Get().eligible);
+  EXPECT_TRUE(cached_future.Get().include_active_tab_script_tools);
 }
 
 }  // namespace glic

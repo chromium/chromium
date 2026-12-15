@@ -91,6 +91,13 @@ class GlicCueTabState
   // missing.
   void ResolvePendingCheck();
 
+  // Computes eligibility from `cached_result_` and posts the result to
+  // `callback`.
+  void PostEligibilityResult(
+      contextual_cueing::CueTarget::EligibilityCallback callback,
+      GlicCueTarget* target,
+      const char* source);
+
   // Called if the annotation timeout expires before an annotation arrives.
   void OnAnnotationTimeout();
 

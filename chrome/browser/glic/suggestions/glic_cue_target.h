@@ -62,6 +62,10 @@ class GlicCueTarget : public contextual_cueing::CueTarget {
       const page_content_annotations::PageContentAnnotationsResult& result,
       content::WebContents* active_web_contents) const;
 
+  // Returns whether cached active-tab WebMCP script tools should be included
+  // in ContextualCueingRequest when this target is selected.
+  bool ShouldIncludeActiveTabScriptTools() const;
+
   base::WeakPtr<GlicCueTarget> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }

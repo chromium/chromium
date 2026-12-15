@@ -168,18 +168,8 @@ void GlicCueTabState::CheckEligibility(
   }
 
   if (cached_result_.has_value()) {
-    std::vector<contextual_cueing::UcbTargetKey> matched_keys =
-        target->GetMatchedUcbTargetKeys(*cached_result_, web_contents());
-    const bool eligible = !matched_keys.empty();
-    CUEING_LOG(base::StringPrintf(
-        "GlicCueTabState::CheckEligibility using cached result: eligible=%d",
-        eligible));
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            std::move(callback),
-            contextual_cueing::CueTarget::EligibilityCheckResult{
-                .eligible = eligible, .ucb_keys = std::move(matched_keys)}));
+    PostEligibilityResult(std::move(callback), target,
+                          "CheckEligibility using cached result");
     return;
   }
 
@@ -224,21 +214,32 @@ void GlicCueTabState::ResolvePendingCheck() {
   base::WeakPtr<GlicCueTarget> target = pending_check_->target;
   pending_check_.reset();
 
+  PostEligibilityResult(std::move(callback), target.get(),
+                        "ResolvePendingCheck resolved pending check");
+}
+
+void GlicCueTabState::PostEligibilityResult(
+    contextual_cueing::CueTarget::EligibilityCallback callback,
+    GlicCueTarget* target,
+    const char* source) {
   std::vector<contextual_cueing::UcbTargetKey> matched_keys =
       target ? target->GetMatchedUcbTargetKeys(*cached_result_, web_contents())
              : std::vector<contextual_cueing::UcbTargetKey>();
   const bool eligible = !matched_keys.empty();
-  CUEING_LOG(base::StringPrintf(
-      "GlicCueTabState::ResolvePendingCheck resolved pending check: "
-      "eligible=%d",
-      eligible));
+  const bool include_active_tab_script_tools =
+      eligible && target && target->ShouldIncludeActiveTabScriptTools();
+  CUEING_LOG(base::StringPrintf("GlicCueTabState::%s: eligible=%d", source,
+                                eligible));
 
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(
           std::move(callback),
           contextual_cueing::CueTarget::EligibilityCheckResult{
-              .eligible = eligible, .ucb_keys = std::move(matched_keys)}));
+              .eligible = eligible,
+              .ucb_keys = std::move(matched_keys),
+              .include_active_tab_script_tools =
+                  include_active_tab_script_tools}));
 }
 
 void GlicCueTabState::OnAnnotationTimeout() {
