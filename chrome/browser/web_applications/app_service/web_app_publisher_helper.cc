@@ -1463,10 +1463,6 @@ void WebAppPublisherHelper::MaybeSetSupportedLinksPreference(
     return;
   }
 
-  if (!apps::features::IsNavigationCapturingOnByDefault()) {
-    return;
-  }
-
   if (AreOtherAppsPreferredForLinks(proxy, app_id, intent_filters)) {
     return;
   }
@@ -2253,10 +2249,6 @@ void WebAppPublisherHelper::MaybeMigrateLinkCapturingPreferences() {
       prefs->GetInteger(prefs::kLastNavigationCapturingMigrationState));
 
   if (last_state == MigrationState::kDefaultOn) {
-    return;
-  }
-
-  if (!apps::features::IsNavigationCapturingOnByDefault()) {
     return;
   }
 

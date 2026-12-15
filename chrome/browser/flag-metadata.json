@@ -4737,19 +4737,6 @@
     "expiry_milestone": -1
   },
   {
-    "name": "enable-user-navigation-capturing-pwa",
-    "owners": [ "dibyapal@chromium.org", "pwa-team@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
-    "name": "enable-user-navigation-capturing-pwa-testing-override",
-    "owners": [
-      "dibyapal@chromium.org",
-      "pwa-team@google.com"
-    ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "enable-variable-refresh-rate",
     "owners": [ "aswolfers@chromium.org", "chromeos-gfx-compositor@google.com" ],
     "expiry_milestone": 145

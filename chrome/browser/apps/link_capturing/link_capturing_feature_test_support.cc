@@ -15,13 +15,11 @@
 #include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -44,56 +42,7 @@ std::optional<std::string> WaitForNextMessage(
   return unquoted_message;
 }
 
-std::vector<base::test::FeatureRefAndParams>
-GetFeaturesToEnableLinkCapturingUXHelper(const std::string& default_state) {
-  return {
-      {::features::kPwaNavigationCapturing,
-       {{::features::kNavigationCapturingDefaultState.name, default_state}}}};
-}
-
 }  // namespace
-
-bool ShouldLinksWithExistingFrameTargetsCapture(
-    LinkCapturingFeatureVersion version) {
-  switch (version) {
-    case LinkCapturingFeatureVersion::kV2DefaultOff:
-      return false;
-    case LinkCapturingFeatureVersion::kV2DefaultOnViaClientMode:
-      return false;
-    case LinkCapturingFeatureVersion::kV2DefaultOn:
-      return false;
-  }
-}
-
-std::string ToString(LinkCapturingFeatureVersion version) {
-  switch (version) {
-    case LinkCapturingFeatureVersion::kV2DefaultOff:
-      return "V2DefaultOff";
-    case LinkCapturingFeatureVersion::kV2DefaultOnViaClientMode:
-      return "V2DefaultOnViaClientMode";
-    case LinkCapturingFeatureVersion::kV2DefaultOn:
-      return "V2DefaultOn";
-  }
-}
-
-std::string LinkCapturingVersionToString(
-    const testing::TestParamInfo<LinkCapturingFeatureVersion>& version) {
-  return ToString(version.param);
-}
-
-std::vector<base::test::FeatureRefAndParams> GetFeaturesToEnableLinkCapturingUX(
-    LinkCapturingFeatureVersion version) {
-  CHECK_IS_TEST();
-  switch (version) {
-    case LinkCapturingFeatureVersion::kV2DefaultOff:
-      return GetFeaturesToEnableLinkCapturingUXHelper("reimpl_default_off");
-    case LinkCapturingFeatureVersion::kV2DefaultOnViaClientMode:
-      return GetFeaturesToEnableLinkCapturingUXHelper(
-          "reimpl_on_via_client_mode");
-    case LinkCapturingFeatureVersion::kV2DefaultOn:
-      return GetFeaturesToEnableLinkCapturingUXHelper("reimpl_default_on");
-  }
-}
 
 base::expected<void, std::string> EnableLinkCapturingByUser(
     Profile* profile,

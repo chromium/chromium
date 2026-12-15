@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-#include "base/test/scoped_feature_list.h"
 #include "base/types/expected.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/webapps/common/web_app_id.h"
@@ -26,30 +25,6 @@ class AssertionResult;
 }
 
 namespace apps::test {
-
-// The valid link capturing configurations that can be enabled. Note that
-// ChromeOS does not support default-on in production, but kV2DefaultOn is
-// available for testing.
-enum class LinkCapturingFeatureVersion {
-  kV2DefaultOff,
-  kV2DefaultOnViaClientMode,
-  kV2DefaultOn,
-};
-
-// Returns if links that target existing frames (e.g. "_self", "_top",
-// "namedFrame" where the frame exists, etc) should capture into an app.
-bool ShouldLinksWithExistingFrameTargetsCapture(
-    LinkCapturingFeatureVersion version);
-
-std::string ToString(LinkCapturingFeatureVersion version);
-
-std::string LinkCapturingVersionToString(
-    const testing::TestParamInfo<LinkCapturingFeatureVersion>& version);
-
-// Used from tests to enable link capturing on all platforms, taking into
-// account per platform behavior.
-std::vector<base::test::FeatureRefAndParams> GetFeaturesToEnableLinkCapturingUX(
-    LinkCapturingFeatureVersion version);
 
 // Enables link capturing as if the user did it from the app settings page.
 // Returns the error description if there was an error.

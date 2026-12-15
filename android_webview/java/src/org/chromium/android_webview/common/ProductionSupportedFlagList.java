@@ -1073,7 +1073,6 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 GpuFeatures.PRUNE_OLD_TRANSFER_CACHE_ENTRIES,
                 "Prune old transfer cache entries and disable pruning from client"),
-        Flag.baseFeature(ContentFeatures.PWA_NAVIGATION_CAPTURING),
         Flag.baseFeature(
                 NetFeatures.QUIC_ENABLE_PORT_MIGRATION,
                 "Controls whether QUIC sessions are allowed to migrate to a different port when"

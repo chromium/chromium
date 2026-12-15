@@ -77,7 +77,6 @@
 #include "chrome/browser/ui/webui/flags/flags_ui.h"
 #include "chrome/browser/unexpire_flags.h"
 #include "chrome/browser/unexpire_flags_gen.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/webauthn/webauthn_switches.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/channel_info.h"
@@ -3307,39 +3306,6 @@ const FeatureEntry::FeatureVariation kSettingsIaReorganizationVariations[] = {
 };
 
 #endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_CHROMEOS)
-const flags_ui::FeatureEntry::FeatureParam kPwaNavigationCapturingDefaultOn[] =
-    {{"link_capturing_state", "on_by_default"}};
-const flags_ui::FeatureEntry::FeatureParam kPwaNavigationCapturingDefaultOff[] =
-    {{"link_capturing_state", "off_by_default"}};
-const flags_ui::FeatureEntry::FeatureParam
-    kPwaNavigationCapturingReimplDefaultOn[] = {
-        {"link_capturing_state", "reimpl_default_on"}};
-const flags_ui::FeatureEntry::FeatureParam
-    kPwaNavigationCapturingReimplDefaultOff[] = {
-        {"link_capturing_state", "reimpl_default_off"}};
-const flags_ui::FeatureEntry::FeatureParam
-    kPwaNavigationCapturingReimplOnViaClientMode[] = {
-        {"link_capturing_state", "reimpl_on_via_client_mode"}};
-const flags_ui::FeatureEntry::FeatureVariation
-    kPwaNavigationCapturingVariations[] = {
-        {"V1, On by default", kPwaNavigationCapturingDefaultOn, nullptr},
-        {"V1, Off by default", kPwaNavigationCapturingDefaultOff, nullptr},
-        {"V2, On by default", kPwaNavigationCapturingReimplDefaultOn, nullptr},
-        {"V2, Off by default", kPwaNavigationCapturingReimplDefaultOff,
-         nullptr},
-        {"V2, On by app client_mode",
-         kPwaNavigationCapturingReimplOnViaClientMode, nullptr}};
-
-const flags_ui::FeatureEntry::FeatureVariation
-    kPwaNavigationCapturingVariationsForTesting[] = {
-        {"V2, On by default", kPwaNavigationCapturingReimplDefaultOn, nullptr},
-        {"V2, On by app client_mode",
-         kPwaNavigationCapturingReimplOnViaClientMode, nullptr}};
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_CHROMEOS)
 
 const FeatureEntry::FeatureParam kGroupSuggestionEnableRecentlyOpenedOnly[] = {
     {"group_suggestion_enable_recently_opened", "true"},
@@ -9727,26 +9693,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kTilingWindowResizeDescription, kOsCrOS,
      FEATURE_VALUE_TYPE(ash::features::kTilingWindowResize)},
 #endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_CHROMEOS)
-    {"enable-user-navigation-capturing-pwa",
-     flag_descriptions::kPwaNavigationCapturingName,
-     flag_descriptions::kPwaNavigationCapturingDescription,
-     kOsLinux | kOsMac | kOsWin | kOsCrOS,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(features::kPwaNavigationCapturing,
-                                    kPwaNavigationCapturingVariations,
-                                    "PwaNavigationCapturing")},
-    {"enable-user-navigation-capturing-pwa-testing-override",
-     flag_descriptions::kPwaNavigationCapturingNameTesting,
-     flag_descriptions::kPwaNavigationCapturingDescriptionTesting,
-     kOsLinux | kOsMac | kOsWin | kOsCrOS,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(
-         apps::features::kPwaNavigationCapturingTestingOverride,
-         kPwaNavigationCapturingVariationsForTesting,
-         "PwaNavigationCapturingTestingOverride")},
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_CHROMEOS)
 
     {"deprecate-unload", flag_descriptions::kDeprecateUnloadName,
      flag_descriptions::kDeprecateUnloadDescription, kOsAll | kDeprecated,
