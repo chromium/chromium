@@ -214,13 +214,17 @@
     "META": {"sizes": {"includes": [10]}},
     "includes": [2755],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/agent_permission_prompt/resources.grd": {
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/actor_task/side_panel/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
     "includes": [2756],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/agents_flyout/resources.grd": {
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/agent_permission_prompt/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
     "includes": [2757],
+  },
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/agents_flyout/resources.grd": {
+    "META": {"sizes": {"includes": [10]}},
+    "includes": [2758],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/app_home/resources.grd": {
     "META": {"sizes": {"includes": [20]}},
@@ -757,10 +761,6 @@
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/settings_shared/resources.grd": {
     "META": {"sizes": {"includes": [50],}},
     "includes": [4760],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/actor_task/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4765],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/bookmarks/code_cache_resources.grd": {
     "META": {"sizes": {"includes": [45],}},

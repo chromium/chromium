@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-module actor_task.mojom;
+module actor_task_side_panel.mojom;
 
 // Implemented in the browser process, one per `ActorTaskSidePanelUI`, and
 // called by the chrome://actor-task-side-panel.top-chrome renderer to bootstrap

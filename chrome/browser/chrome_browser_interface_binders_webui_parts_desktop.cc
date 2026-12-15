@@ -27,6 +27,8 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast.mojom.h"
 #include "chrome/browser/ui/webui/access_code_cast/access_code_cast_ui.h"
+#include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel.mojom.h"
+#include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_ui.h"
 #include "chrome/browser/ui/webui/agents_flyout/agents_flyout.mojom.h"
 #include "chrome/browser/ui/webui/agents_flyout/agents_flyout_ui.h"
 #include "chrome/browser/ui/webui/app_service_internals/app_service_internals.mojom.h"
@@ -79,8 +81,6 @@
 #include "chrome/browser/ui/webui/settings/agents/mojom/agents.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/settings_search.mojom.h"
 #include "chrome/browser/ui/webui/settings/settings_ui.h"
-#include "chrome/browser/ui/webui/side_panel/actor_task/actor_task.mojom.h"
-#include "chrome/browser/ui/webui/side_panel/actor_task/actor_task_side_panel_ui.h"
 #include "chrome/browser/ui/webui/side_panel/bookmarks/bookmarks_side_panel_ui.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome.mojom.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.h"
@@ -603,7 +603,7 @@ void PopulateChromeWebUIFrameInterfaceBrokersTrustedPartsDesktop(
 
   if (base::FeatureList::IsEnabled(features::kActorTaskUi)) {
     registry.ForWebUI<ActorTaskSidePanelUI>()
-        .Add<actor_task::mojom::PageHandlerFactory>();
+        .Add<actor_task_side_panel::mojom::PageHandlerFactory>();
   }
 
   if (base::FeatureList::IsEnabled(features::kTabsFromOtherDevicesSidePanel)) {

@@ -2,19 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/webui/side_panel/actor_task/actor_task_side_panel_ui.h"
+#include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_ui.h"
 
 #include <memory>
 #include <utility>
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
-#include "chrome/browser/ui/webui/side_panel/actor_task/actor_task_page_handler.h"
+#include "chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/grit/actor_task_side_panel_resources.h"
+#include "chrome/grit/actor_task_side_panel_resources_map.h"
 #include "chrome/grit/generated_resources.h"
-#include "chrome/grit/side_panel_actor_task_resources.h"
-#include "chrome/grit/side_panel_actor_task_resources_map.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
@@ -42,8 +42,8 @@ ActorTaskSidePanelUI::ActorTaskSidePanelUI(content::WebUI* web_ui)
   };
   source->AddLocalizedStrings(kStrings);
 
-  webui::SetupWebUIDataSource(source, kSidePanelActorTaskResources,
-                              IDR_SIDE_PANEL_ACTOR_TASK_ACTOR_TASK_HTML);
+  webui::SetupWebUIDataSource(source, kActorTaskSidePanelResources,
+                              IDR_ACTOR_TASK_SIDE_PANEL_ACTOR_TASK_HTML);
 
   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
 }
@@ -53,13 +53,14 @@ ActorTaskSidePanelUI::~ActorTaskSidePanelUI() = default;
 WEB_UI_CONTROLLER_TYPE_IMPL(ActorTaskSidePanelUI)
 
 void ActorTaskSidePanelUI::BindInterface(
-    mojo::PendingReceiver<actor_task::mojom::PageHandlerFactory> receiver) {
+    mojo::PendingReceiver<actor_task_side_panel::mojom::PageHandlerFactory>
+        receiver) {
   page_factory_receiver_.reset();
   page_factory_receiver_.Bind(std::move(receiver));
 }
 
 void ActorTaskSidePanelUI::CreatePageHandler(
-    mojo::PendingReceiver<actor_task::mojom::PageHandler> receiver) {
-  page_handler_ =
-      std::make_unique<ActorTaskPageHandler>(std::move(receiver), this);
+    mojo::PendingReceiver<actor_task_side_panel::mojom::PageHandler> receiver) {
+  page_handler_ = std::make_unique<ActorTaskSidePanelPageHandler>(
+      std::move(receiver), this);
 }

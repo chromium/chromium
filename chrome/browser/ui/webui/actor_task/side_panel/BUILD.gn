@@ -7,11 +7,11 @@ import("//mojo/public/tools/bindings/mojom.gni")
 assert(!is_android)
 
 mojom("mojo_bindings") {
-  sources = [ "actor_task.mojom" ]
+  sources = [ "actor_task_side_panel.mojom" ]
   webui_module_path = "/"
 }
 
-source_set("actor_task") {
+source_set("side_panel") {
   public = [ "actor_task_side_panel_ui.h" ]
   public_deps = [
     ":mojo_bindings",
@@ -23,15 +23,15 @@ source_set("actor_task") {
 
 source_set("impl") {
   sources = [
-    "actor_task_page_handler.cc",
-    "actor_task_page_handler.h",
+    "actor_task_side_panel_page_handler.cc",
+    "actor_task_side_panel_page_handler.h",
     "actor_task_side_panel_ui.cc",
   ]
-  public_deps = [ ":actor_task" ]
+  public_deps = [ ":side_panel" ]
   deps = [
     "//base",
     "//chrome/browser/profiles:profile",
-    "//chrome/browser/resources/side_panel/actor_task:resources",
+    "//chrome/browser/resources/actor_task/side_panel:resources",
     "//chrome/browser/ui/views/side_panel",
     "//chrome/browser/ui/webui:theme_source",
     "//chrome/common",

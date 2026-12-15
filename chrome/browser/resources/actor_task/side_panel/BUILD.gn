@@ -7,7 +7,7 @@ import("//ui/webui/resources/tools/build_webui.gni")
 assert(!is_android)
 
 build_webui("build") {
-  grd_prefix = "side_panel_actor_task"
+  grd_prefix = "actor_task_side_panel"
 
   static_files = [ "actor_task.html" ]
 
@@ -18,8 +18,8 @@ build_webui("build") {
 
   css_files = [ "app.css" ]
 
-  mojo_files_deps = [ "//chrome/browser/ui/webui/side_panel/actor_task:mojo_bindings_ts__generator" ]
-  mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/side_panel/actor_task/actor_task.mojom-webui.ts" ]
+  mojo_files_deps = [ "//chrome/browser/ui/webui/actor_task/side_panel:mojo_bindings_ts__generator" ]
+  mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/actor_task/side_panel/actor_task_side_panel.mojom-webui.ts" ]
 
   ts_deps = [
     "//third_party/lit/v3_0:build_ts",
