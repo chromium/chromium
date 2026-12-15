@@ -309,6 +309,7 @@ void PopulateWebPinCandidatesSnapshot(
   // eligibility and the unified `kWeb` hard cap (`5`).
   glic::mojom::GetPinCandidatesOptions pin_options;
   pin_options.max_candidates = std::numeric_limits<uint32_t>::max();
+  pin_options.exclude_non_matches = true;
   if (!trimmed_query.empty()) {
     pin_options.query = base::UTF16ToUTF8(trimmed_query);
   }

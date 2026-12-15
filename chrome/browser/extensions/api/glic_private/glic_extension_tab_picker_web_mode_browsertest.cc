@@ -299,10 +299,11 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
 }
 
 // Verifies non-empty `kWeb` search delegates directly to
-// `GlicPinCandidateProvider::GetPinCandidates()` with a unified hard cap of 5:
-// title ranking tiers (prefix > word prefix > substring, accent-insensitive),
-// domain/URL matching with response domain stripping, and 5-tab capping even on
-// punctuation-only / non-matching queries.
+// `GlicPinCandidateProvider::GetPinCandidates()` with `exclude_non_matches`
+// enabled and a unified hard cap of 5: title ranking tiers (prefix > word
+// prefix > substring, accent-insensitive), domain/URL matching with response
+// domain stripping, and returning empty results for non-matching /
+// punctuation-only queries.
 IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
                        SearchCapRankingAccentInsensitivityAndDomainMatching) {
   tabs::TabInterface* first_tab = GetActiveTab();
@@ -365,8 +366,7 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
     base::DictValue dict = ParseJsonDict(raw_json);
     const base::ListValue* tabs = dict.FindList("tabs");
     ASSERT_TRUE(tabs);
-    ASSERT_GE(tabs->size(), 3u);
-    EXPECT_LE(tabs->size(), 5u);
+    ASSERT_EQ(tabs->size(), 3u);
     EXPECT_EQ(
         (*tabs)[0].GetDict().FindStr("tabId"),
         GetExistingOpaqueTabId(gemini_tab->GetContents(), alpha_prefix_tab));
@@ -386,8 +386,8 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
                             R"({"query":"ubersicht"})")
             .ExtractString());
     const base::ListValue* accent_tabs = accent_dict.FindList("tabs");
-    ASSERT_TRUE(accent_tabs && !accent_tabs->empty());
-    EXPECT_LE(accent_tabs->size(), 5u);
+    ASSERT_TRUE(accent_tabs);
+    ASSERT_EQ(accent_tabs->size(), 1u);
     EXPECT_EQ((*accent_tabs)[0].GetDict().FindStr("tabId"),
               GetExistingOpaqueTabId(gemini_tab->GetContents(), unicode_tab));
   }
@@ -395,8 +395,8 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
             std::nullopt);
 
   // Domain query delegates to `GlicPinCandidateProvider::GetPinCandidates()`
-  // (ranking `beta.example.com` tabs first) while stripping `"domain"`/`"url"`
-  // from the response and honoring the 5-tab cap.
+  // (returning only the 3 `beta.example.com` tabs) while stripping
+  // `"domain"`/`"url"` from the response.
   {
     const std::string raw_json =
         SendExternalMessage(
@@ -410,22 +410,24 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
     base::DictValue domain_dict = ParseJsonDict(raw_json);
     const base::ListValue* domain_tabs = domain_dict.FindList("tabs");
     ASSERT_TRUE(domain_tabs);
-    EXPECT_EQ(domain_tabs->size(), 5u);
-    std::vector<std::optional<std::string>> top_three_ids;
+    ASSERT_EQ(domain_tabs->size(), 3u);
+    std::vector<std::optional<std::string>> matching_ids;
     for (size_t i = 0; i < 3; ++i) {
       ASSERT_TRUE((*domain_tabs)[i].GetDict().FindStr("tabId").has_value());
-      top_three_ids.emplace_back(*(*domain_tabs)[i].GetDict().FindStr("tabId"));
+      matching_ids.emplace_back(*(*domain_tabs)[i].GetDict().FindStr("tabId"));
     }
     EXPECT_THAT(
-        top_three_ids,
+        matching_ids,
         testing::UnorderedElementsAre(
             GetExistingOpaqueTabId(gemini_tab->GetContents(), alpha_word_tab),
             GetExistingOpaqueTabId(gemini_tab->GetContents(), unicode_tab),
             GetExistingOpaqueTabId(gemini_tab->GetContents(), untitled_tab)));
   }
 
-  // Punctuation-only / ICU-ignorable queries remain strictly capped at 5.
+  // Non-matching, punctuation-only, and ICU-ignorable queries omit all
+  // non-matching tabs and return an empty list.
   for (const char* edge_args : {
+           R"({"query":"zzzzzz","maxCandidates":10})",
            R"({"query":"!!!","maxCandidates":10})",
            R"({"query":"---","maxCandidates":10})",
            R"({"query":"\u200b","maxCandidates":10})",
@@ -438,7 +440,7 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
                           .ExtractString());
     const base::ListValue* edge_tabs = edge_dict.FindList("tabs");
     ASSERT_TRUE(edge_tabs);
-    EXPECT_LE(edge_tabs->size(), 5u);
+    EXPECT_TRUE(edge_tabs->empty());
   }
 }
 

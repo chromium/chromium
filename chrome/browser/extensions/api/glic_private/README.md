@@ -161,7 +161,8 @@ emulator failures tracked in crbug.com/544212552.
 
 - **Ranking delegation**: Delegates MRU candidate enumeration and ranked search
   (scoring URL-fallback tab titles, hostnames, and tab-group titles, and
-  retaining non-matching tabs in MRU order) directly to
+  omitting non-matching tabs for non-empty queries via
+  `exclude_non_matches = true`) directly to
   `GlicWebDocumentSession::GetPinCandidates()` ->
   `GlicPinCandidateProvider::GetPinCandidates()`, then post-filters with
   `IsTabEligibleForGlicContextSharing()`.
@@ -173,17 +174,20 @@ emulator failures tracked in crbug.com/544212552.
   (`local-missing-user-gesture`), and a per-session token-bucket pull rate
   limit (`local-rate-limited`) persisted across `switchConversation` (reset
   only on session detach/BFCache/shutdown).
-- **URL/domain stripping & ranking-order caveat**: C++ clears
+- **URL/domain stripping & domain-presence caveat**: C++ clears
   `PinCandidateTab.domain` to `""` and `background.ts` omits `domain` when
   forwarding to Gemini Web (`PinCandidateTab` has no `url` field); untitled
   tabs return an empty `title` string rather than falling back to the host/URL.
-  Because query ranking delegates to `GlicPinCandidateProvider`, however, query
-  ranking order can still reflect domain/URL matches (and retains non-matching
-  tabs in MRU order), which must be evaluated during Security/Privacy sign-off
-  before launch (a title-only provider option can be added if needed). (By
-  contrast, in `kIframe` mode, `PinCandidateTab.domain` is populated and
-  untitled tabs fall back to the domain or filename, remaining confined inside
-  the extension OOPIF.)
+  Because query ranking and filtering delegate to `GlicPinCandidateProvider`
+  with `exclude_non_matches = true`, however, domain matching acts as a direct
+  presence filter rather than just a ranking-order signal (empty vs. non-empty
+  results reveal whether an eligible tab matches the queried host, even for
+  untitled tabs, bounded by the user-activation and rate-limit gates). This
+  behavior must be evaluated during Security/Privacy sign-off before launch (a
+  title-only provider option can be added if needed). (By contrast, in
+  `kIframe` mode, `PinCandidateTab.domain` is populated and untitled tabs fall
+  back to the domain or filename, remaining confined inside the extension
+  OOPIF.)
 - **Surfaced-candidate allowlist & partial `pinTabs` contract**:
   `GlicPrivateTabSharingEventRouter` records recently surfaced
   `{tabs::TabHandle, content::WeakDocumentPtr}` entries per session (bounded to
