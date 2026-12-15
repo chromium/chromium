@@ -8,8 +8,10 @@
 #include <string>
 #include <vector>
 
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/infobars/confirm_infobar_creation_allowlist.h"
@@ -30,10 +32,13 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/test/widget_activation_waiter.h"
+#include "ui/views/view.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/view_utils.h"
 #include "url/gurl.h"
 
@@ -826,4 +831,62 @@ IN_PROC_BROWSER_TEST_F(InfoBarContainerSplitTabTest,
             tab_strip_model->GetActiveWebContents()->GetURL());
   ASSERT_EQ(1u, GetVisibleInfoBarMessages().size());
   EXPECT_EQ("Critical on Tab 2", GetVisibleInfoBarMessages()[0]);
+}
+
+namespace {
+
+class VisibilityChangeRecorder : public views::ViewObserver {
+ public:
+  explicit VisibilityChangeRecorder(views::View* view) {
+    observation_.Observe(view);
+  }
+
+  void OnViewVisibilityChanged(views::View* observed_view,
+                               views::View* starting_view,
+                               bool visible) override {
+    visibility_changes_.push_back(visible);
+  }
+
+  const std::vector<bool>& visibility_changes() const {
+    return visibility_changes_;
+  }
+
+ private:
+  base::ScopedObservation<views::View, views::ViewObserver> observation_{this};
+  std::vector<bool> visibility_changes_;
+};
+
+}  // namespace
+
+// Regression test: adding an animated infobar to an empty container must not
+// transiently make the container visible at height 0 before BrowserViewLayout
+// hides it again, which aborts InteractionSequence::WaitForShow() with
+// kElementHiddenDuringStep.
+IN_PROC_BROWSER_TEST_F(InfoBarContainerViewBrowserTest,
+                       AnimatedAddDoesNotFlashVisibleBeforeLayout) {
+  animation_mode_reset_.reset();
+  animation_mode_reset_ = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  ASSERT_TRUE(gfx::Animation::ShouldRenderRichAnimation());
+
+  InfoBarContainerView* container = GetInfoBarContainer();
+  ASSERT_FALSE(container->GetVisible());
+  ASSERT_TRUE(container->IsEmpty());
+
+  VisibilityChangeRecorder recorder(container);
+
+  infobars::InfoBar* infobar = AddInfoBar(
+      infobars::InfoBarDelegate::InfobarPriority::kDefault, "Animated");
+  ASSERT_TRUE(infobar);
+
+  // Immediately after AddInfoBar(), the slide-in animation starts at height 0,
+  // so the container must remain hidden and must not have flashed visible.
+  EXPECT_TRUE(container->IsEmpty());
+  EXPECT_FALSE(container->GetVisible());
+  EXPECT_TRUE(recorder.visibility_changes().empty());
+
+  // Once the animation progresses to non-zero height, the container should
+  // transition to visible once and stay visible.
+  ASSERT_TRUE(base::test::RunUntil([&]() { return container->GetVisible(); }));
+  EXPECT_EQ(recorder.visibility_changes(), std::vector<bool>{true});
 }

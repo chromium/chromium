@@ -9,7 +9,10 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "base/check_deref.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
@@ -51,6 +54,9 @@ class TestInfoBarContainer : public InfoBarContainer {
 
   size_t add_calls() const { return add_calls_; }
   size_t remove_calls() const { return remove_calls_; }
+  size_t shown_calls() const { return shown_calls_; }
+
+  void set_events(std::vector<std::string>* events) { events_ = events; }
 
  protected:
   void PlatformSpecificAddInfoBar(InfoBar* infobar, size_t) override {
@@ -61,9 +67,18 @@ class TestInfoBarContainer : public InfoBarContainer {
     ++remove_calls_;
   }
 
+  void PlatformSpecificInfoBarShown(InfoBar* infobar) override {
+    ++shown_calls_;
+    if (events_) {
+      events_->push_back("shown");
+    }
+  }
+
  private:
   size_t add_calls_ = 0;
   size_t remove_calls_ = 0;
+  size_t shown_calls_ = 0;
+  raw_ptr<std::vector<std::string>> events_ = nullptr;
 };
 
 class TestInfoBarManager : public InfoBarManager {
@@ -142,6 +157,7 @@ TEST(InfoBarContainerTest, RemovedWhileShowing) {
       std::make_unique<TestInfoBar>(std::make_unique<TestDelegate>())));
 
   EXPECT_TRUE(manager.infobars().empty());
+  EXPECT_EQ(0u, container.shown_calls());
 }
 
 // Same as above, but with infobar animations on and rich animations off, so the
@@ -160,6 +176,37 @@ TEST(InfoBarContainerTest, RemovedWhileShowingWithZeroDurationAnimation) {
       std::make_unique<TestInfoBar>(std::make_unique<TestDelegate>())));
 
   EXPECT_TRUE(manager.infobars().empty());
+  EXPECT_EQ(0u, container.shown_calls());
+}
+
+// Verify PlatformSpecificInfoBarShown() runs after
+// InfoBarContainerStateChanged() so layout updates container visibility before
+// focus restoration runs.
+TEST(InfoBarContainerTest, PlatformSpecificInfoBarShownRunsAfterStateChanged) {
+  class RecordingDelegate : public InfoBarContainer::Delegate {
+   public:
+    // `events` must be non-null and outlive this delegate.
+    explicit RecordingDelegate(std::vector<std::string>* events)
+        : events_(CHECK_DEREF(events)) {}
+    void InfoBarContainerStateChanged(bool /*is_animating*/) override {
+      events_->push_back("state_changed");
+    }
+
+   private:
+    const raw_ref<std::vector<std::string>> events_;
+  };
+
+  std::vector<std::string> events;
+  RecordingDelegate delegate(&events);
+  TestInfoBarContainer container(&delegate);
+  container.set_events(&events);
+  TestInfoBarManager manager;
+  container.ChangeInfoBarManager(&manager);
+
+  ASSERT_TRUE(manager.AddInfoBar(
+      std::make_unique<TestInfoBar>(std::make_unique<TestDelegate>())));
+
+  EXPECT_EQ(events, (std::vector<std::string>{"state_changed", "shown"}));
 }
 
 // Same as above, but for an animation ending after the infobar was shown.

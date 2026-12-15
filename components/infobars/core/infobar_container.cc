@@ -12,6 +12,7 @@
 
 #include "base/auto_reset.h"
 #include "base/check_op.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
@@ -136,14 +137,21 @@ void InfoBarContainer::AddInfoBar(InfoBar* infobar,
     base::AutoReset<bool> ignore_changes(&ignore_infobar_state_changed_, true);
     infobar->Show(manager()->animations_enabled() && animate);
   }
-  PlatformSpecificInfoBarShown(infobar);
 
   // Record the infobar being displayed.
   DCHECK_NE(InfoBarDelegate::INVALID, infobar->GetIdentifier());
   base::UmaHistogramSparse("InfoBar.Shown", infobar->GetIdentifier());
   base::UmaHistogramExactLinear("InfoBar.CountAtShow", infobars_.size(), 10);
 
+  // Notify the delegate before PlatformSpecificInfoBarShown() so the container
+  // is laid out and visible before focus restoration runs, while guarding
+  // against the delegate synchronously removing or deleting `infobar`.
+  base::WeakPtr<InfoBar> weak_infobar = infobar->AsWeakPtr();
   OnInfoBarStateChanged(std::as_const(*infobar).animation().is_animating());
+  if (weak_infobar && weak_infobar->owner() &&
+      std::ranges::contains(infobars_, weak_infobar.get())) {
+    PlatformSpecificInfoBarShown(weak_infobar.get());
+  }
 }
 
 }  // namespace infobars
