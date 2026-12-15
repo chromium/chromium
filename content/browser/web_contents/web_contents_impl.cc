@@ -6380,14 +6380,18 @@ gfx::Rect WebContentsImpl::ConstrainPopupBoundsInternal(
     return bounds;
   }
   gfx::Rect constrained_bounds = bounds;
-  if (constrained_bounds.y() < *line_of_death) {
-    gfx::Rect work_area;
+  std::optional<display::Display> display;
+  gfx::Rect work_area;
+  constexpr bool kAlwaysQueryDisplay = BUILDFLAG(IS_WIN);
+  if (kAlwaysQueryDisplay || constrained_bounds.y() < *line_of_death) {
     if (display::Screen* screen = display::Screen::Get();
         screen && !screen->IsHeadless()) {
-      const display::Display display = screen->GetDisplayNearestView(
+      display = screen->GetDisplayNearestView(
           GetTopLevelRenderWidgetHostView()->GetNativeView());
-      work_area = display.work_area();
+      work_area = display->work_area();
     }
+  }
+  if (constrained_bounds.y() < *line_of_death) {
     // When a popup is placed above its anchor rect (e.g. a <select> near the
     // bottom of the screen), clip its top to the line of death instead of
     // shifting it down over the anchor, as long as there is at least as much
@@ -6412,6 +6416,19 @@ gfx::Rect WebContentsImpl::ConstrainPopupBoundsInternal(
           std::max(0, work_area.bottom() - constrained_bounds.y()));
     }
   }
+#if BUILDFLAG(IS_WIN)
+  // Fit the popup within the hosting display's work area (and at or below
+  // `line_of_death`) so DIP-to-pixel conversion selects the same display and
+  // scale factor as the top-level view.
+  if (display) {
+    gfx::Rect fit_area = !work_area.IsEmpty() ? work_area : display->bounds();
+    if (!fit_area.IsEmpty()) {
+      const int allowed_top = std::max(fit_area.y(), *line_of_death);
+      fit_area.SetVerticalBounds(allowed_top, fit_area.bottom());
+      constrained_bounds.AdjustToFit(fit_area);
+    }
+  }
+#endif
   return constrained_bounds;
 }
 

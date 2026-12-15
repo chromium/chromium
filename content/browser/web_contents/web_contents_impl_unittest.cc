@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+#include <limits>
 #include <memory>
 #include <tuple>
 #include <utility>
@@ -126,6 +127,12 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "ui/android/view_android.h"
+#endif
+
+#if BUILDFLAG(IS_WIN)
+#include "ui/display/display.h"
+#include "ui/display/screen_base.h"
+#include "ui/gfx/native_ui_types.h"
 #endif
 
 namespace content {
@@ -5399,6 +5406,178 @@ TEST_F(WebContentsImplTest, ConstrainPopupBoundsWithAnchor) {
       contents()->ConstrainPopupBoundsInternal(completely_above, bottom_anchor),
       gfx::Rect(100, kLineOfDeath, 200, 50));
 }
+
+#if BUILDFLAG(IS_WIN)
+TEST_F(WebContentsImplTest, ConstrainPopupBoundsToDisplayWorkArea) {
+  TestRenderWidgetHostView* view = static_cast<TestRenderWidgetHostView*>(
+      contents()->GetRenderWidgetHostView());
+  const gfx::Rect work_area =
+      display::Screen::Get()->GetPrimaryDisplay().work_area();
+  ASSERT_FALSE(work_area.IsEmpty());
+  ASSERT_GE(work_area.width(), 300);
+  const int kLineOfDeath = work_area.y() + 150;
+  ASSERT_GT(work_area.bottom(), kLineOfDeath + 150);
+  view->SetBounds(gfx::Rect(work_area.x() + 50, kLineOfDeath,
+                            work_area.width() - 50, work_area.height() - 150));
+
+  // A popup extending past the right edge of the display is shifted left to fit
+  // within the display's work area.
+  const gfx::Rect overhangs_right(work_area.right() - 50, kLineOfDeath, 200,
+                                  100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(overhangs_right),
+            gfx::Rect(work_area.right() - 200, kLineOfDeath, 200, 100));
+
+  // A popup wider than the display's work area is clamped to the work area
+  // width and origin.
+  const gfx::Rect wider_than_display(work_area.x() - 100, kLineOfDeath,
+                                     work_area.width() + 500, 80);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(wider_than_display),
+            gfx::Rect(work_area.x(), kLineOfDeath, work_area.width(), 80));
+
+  // A popup positioned completely outside the display's work area is moved
+  // inside it.
+  const gfx::Rect outside_right(work_area.right() + 100, kLineOfDeath, 200,
+                                100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(outside_right),
+            gfx::Rect(work_area.right() - 200, kLineOfDeath, 200, 100));
+
+  // A popup taller than the remaining space below the view top is clamped
+  // vertically without moving above the view top.
+  const gfx::Rect taller_than_display(work_area.x() + 100, kLineOfDeath, 200,
+                                      work_area.height() + 500);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(taller_than_display),
+            gfx::Rect(work_area.x() + 100, kLineOfDeath, 200,
+                      work_area.bottom() - kLineOfDeath));
+
+  // A popup extending past the bottom edge is shifted up to fit within the work
+  // area when there is room below the view top.
+  const gfx::Rect overhangs_bottom(work_area.x() + 100, work_area.bottom() - 50,
+                                   200, 100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(overhangs_bottom),
+            gfx::Rect(work_area.x() + 100, work_area.bottom() - 100, 200, 100));
+
+  // Extreme origin coordinates are clamped safely within the display work area.
+  constexpr int kMaxInt = std::numeric_limits<int>::max();
+  constexpr int kMinInt = std::numeric_limits<int>::min();
+  const gfx::Rect extreme_max_near_edge(kMaxInt - 10, kMaxInt - 10, 100, 100);
+  EXPECT_EQ(
+      contents()->ConstrainPopupBounds(extreme_max_near_edge),
+      gfx::Rect(work_area.right() - extreme_max_near_edge.width(),
+                work_area.bottom() - extreme_max_near_edge.height(),
+                extreme_max_near_edge.width(), extreme_max_near_edge.height()));
+  const gfx::Rect extreme_max_exact(kMaxInt - 200, kLineOfDeath, 200, 100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(extreme_max_exact),
+            gfx::Rect(work_area.right() - 200, kLineOfDeath, 200, 100));
+  const gfx::Rect extreme_min(kMinInt, kMinInt, 200, 100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(extreme_min),
+            gfx::Rect(work_area.x(), kLineOfDeath, 200, 100));
+
+  // A zero-sized popup outside the work area has its origin clamped while
+  // preserving its zero dimensions.
+  const gfx::Rect zero_size_outside(work_area.right() + 50, kLineOfDeath, 0, 0);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(zero_size_outside),
+            gfx::Rect(work_area.right(), kLineOfDeath, 0, 0));
+
+  // When the view top is close to the bottom of the work area, fitting within
+  // the work area does not move the popup above the view top.
+  const int kNearBottom = work_area.bottom() - 60;
+  view->SetBounds(gfx::Rect(work_area.x() + 50, kNearBottom, 400, 200));
+  const gfx::Rect near_bottom_popup(work_area.x() + 100, kNearBottom + 20, 200,
+                                    100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(near_bottom_popup),
+            gfx::Rect(work_area.x() + 100, kNearBottom, 200, 60));
+
+  // When the view top is below the work area, the constrained popup height is
+  // reduced to zero.
+  const int kBelowWorkArea = work_area.bottom() + 20;
+  view->SetBounds(gfx::Rect(work_area.x() + 50, kBelowWorkArea, 400, 200));
+  const gfx::Rect below_work_area_popup(work_area.x() + 100, kBelowWorkArea,
+                                        200, 100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(below_work_area_popup),
+            gfx::Rect(work_area.x() + 100, kBelowWorkArea, 200, 0));
+}
+
+TEST_F(WebContentsImplTest, ConstrainPopupBoundsToSecondaryDisplayWorkArea) {
+  class ScopedMultiDisplayScreen : public display::ScreenBase {
+   public:
+    ScopedMultiDisplayScreen() : original_screen_(display::Screen::Get()) {
+      display::Screen::SetScreenInstance(nullptr);
+      display::Screen::SetScreenInstance(this);
+    }
+    ~ScopedMultiDisplayScreen() override {
+      display::Screen::SetScreenInstance(nullptr);
+      display::Screen::SetScreenInstance(original_screen_);
+    }
+
+    void AddDisplay(const display::Display& display, bool is_primary) {
+      ProcessDisplayChanged(display, is_primary);
+    }
+
+    void set_view_display(const display::Display& display) {
+      view_display_ = display;
+    }
+
+    display::Display GetDisplayNearestWindow(
+        gfx::NativeWindow window) const override {
+      return view_display_.is_valid() ? view_display_ : GetPrimaryDisplay();
+    }
+
+   private:
+    raw_ptr<display::Screen> original_screen_;
+    display::Display view_display_;
+  };
+
+  ScopedMultiDisplayScreen screen;
+  display::Display primary_display(1, gfx::Rect(0, 0, 1920, 1080));
+  primary_display.set_work_area(gfx::Rect(0, 0, 1920, 1040));
+  primary_display.set_device_scale_factor(1.0f);
+  screen.AddDisplay(primary_display, /*is_primary=*/true);
+
+  const gfx::Rect secondary_work_area(1920, 140, 1280, 640);
+  display::Display secondary_display(2, gfx::Rect(1920, 100, 1280, 720));
+  secondary_display.set_work_area(secondary_work_area);
+  secondary_display.set_device_scale_factor(1.5f);
+  screen.AddDisplay(secondary_display, /*is_primary=*/false);
+  screen.set_view_display(secondary_display);
+
+  TestRenderWidgetHostView* view = static_cast<TestRenderWidgetHostView*>(
+      contents()->GetRenderWidgetHostView());
+  const int kLineOfDeath = secondary_work_area.y() + 60;
+  view->SetBounds(
+      gfx::Rect(secondary_work_area.x() + 50, kLineOfDeath, 800, 500));
+
+  // A popup overhanging left onto the primary display is shifted right into the
+  // hosting secondary display's work area.
+  const gfx::Rect spills_onto_primary(secondary_work_area.x() - 70,
+                                      kLineOfDeath + 20, 200, 100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(spills_onto_primary),
+            gfx::Rect(secondary_work_area.x(), kLineOfDeath + 20, 200, 100));
+
+  // A popup overhanging past the secondary display's right edge is shifted
+  // left to fit within the secondary display's work area.
+  const gfx::Rect overhangs_right(secondary_work_area.right() - 100,
+                                  kLineOfDeath + 20, 200, 100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(overhangs_right),
+            gfx::Rect(secondary_work_area.right() - 200, kLineOfDeath + 20, 200,
+                      100));
+
+  // A popup positioned completely on the primary display is constrained into
+  // the hosting secondary display's work area at or below the view top.
+  const gfx::Rect on_primary_display(100, 100, 200, 100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(on_primary_display),
+            gfx::Rect(secondary_work_area.x(), kLineOfDeath, 200, 100));
+
+  // When the view top is above the secondary display's work area top, the
+  // popup is clamped down to `secondary_work_area.y()`.
+  view->SetBounds(gfx::Rect(secondary_work_area.x() + 50,
+                            secondary_work_area.y() - 20, 800, 500));
+  const gfx::Rect above_work_area_top(secondary_work_area.x() + 80,
+                                      secondary_work_area.y() - 20, 200, 100);
+  EXPECT_EQ(contents()->ConstrainPopupBounds(above_work_area_top),
+            gfx::Rect(secondary_work_area.x() + 80, secondary_work_area.y(),
+                      200, 100));
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 TEST_F(WebContentsImplTest, DestroyWebContentsWithFrameSinkIdOwnerView) {
   std::unique_ptr<WebContents> web_contents = CreateTestWebContents();
