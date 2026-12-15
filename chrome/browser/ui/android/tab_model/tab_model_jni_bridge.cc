@@ -691,9 +691,12 @@ content::WebContents* TabModelJniBridge::DiscardTab(tabs::TabHandle tab) {
   }
 
   TabAndroid* tab_android = TabAndroid::FromTabHandle(tab);
-  // For now just don't discard the activated tab. This ruleset could be refined
-  // in the future.
-  if (!tab_android || tab_android->IsActivated()) {
+
+  // Don't discard foreground tabs (the active tab, and its Split View partner
+  // if it exists). This ruleset could be refined in the future.
+  JNIEnv* env = AttachCurrentThread();
+  if (!tab_android || Java_TabModelJniBridge_hasForegroundTab(
+                          env, java_object_.get(env), tab_android)) {
     return nullptr;
   }
 

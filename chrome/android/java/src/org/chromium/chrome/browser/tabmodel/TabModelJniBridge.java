@@ -169,6 +169,11 @@ public abstract class TabModelJniBridge implements TabModelInternal {
         return getTabById(tab.getId()) == tab;
     }
 
+    @CalledByNative
+    private boolean hasForegroundTab(@JniType("TabAndroid*") Tab tab) {
+        return getForegroundTabsSupplier().get().contains(tab);
+    }
+
     @Override
     public Profile getProfile() {
         return mProfile;
