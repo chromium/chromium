@@ -83,13 +83,13 @@ public class SelectActionMenuHelper {
     /** Ephemeral class used to customize menu items as they're built and added to the menu. */
     @VisibleForTesting
     /* package */ static class ItemBuilder {
-        private final @Nullable SelectionActionMenuDelegate mDelegate;
+        private final SelectionActionMenuDelegate mDelegate;
         private final @MenuType int mMenuType;
         private final boolean mIsSelectionReadOnly;
         private final String mSelectedText;
 
         /* package */ ItemBuilder(
-                @Nullable SelectionActionMenuDelegate delegate,
+                SelectionActionMenuDelegate delegate,
                 @MenuType int menuType,
                 boolean isSelectionReadOnly,
                 String selectedText) {
@@ -100,11 +100,7 @@ public class SelectActionMenuHelper {
         }
 
         private @Nullable SelectionMenuItem buildItem(SelectionMenuItem.Builder pendingItem) {
-            if (mDelegate != null) {
-                return mDelegate.buildItem(
-                        mMenuType, mIsSelectionReadOnly, mSelectedText, pendingItem);
-            }
-            return pendingItem.build();
+            return mDelegate.buildItem(mMenuType, mIsSelectionReadOnly, mSelectedText, pendingItem);
         }
     }
 
@@ -145,7 +141,7 @@ public class SelectActionMenuHelper {
             boolean isSelectionReadOnly,
             String selectedText,
             boolean isTextProcessingAllowed,
-            @Nullable SelectionActionMenuDelegate selectionActionMenuDelegate) {
+            SelectionActionMenuDelegate selectionActionMenuDelegate) {
 
         // Add the groups in order. We sort the items on order when we create the menu and the sort
         // is stable so this ensures that the primary assist item will always appear first even if
@@ -168,11 +164,9 @@ public class SelectActionMenuHelper {
                 isTextProcessingAllowed,
                 builder,
                 selectionActionMenuDelegate);
-        if (selectionActionMenuDelegate != null) {
-            menu.addAll(
-                    selectionActionMenuDelegate.getAdditionalMenuItems(
-                            menuType, isSelectionPassword, isSelectionReadOnly, selectedText));
-        }
+        menu.addAll(
+                selectionActionMenuDelegate.getAdditionalMenuItems(
+                        menuType, isSelectionPassword, isSelectionReadOnly, selectedText));
     }
 
     private static @Nullable SelectionMenuItem getPrimaryAssistItem(
@@ -204,14 +198,9 @@ public class SelectActionMenuHelper {
             TextSelectionCapabilitiesDelegate delegate,
             @MenuType int menuType,
             ItemBuilder builder,
-            @Nullable SelectionActionMenuDelegate selectionActionMenuDelegate) {
-        // If the delegate is null, use the static default implementation. Otherwise call the method
-        // on the delegate.
+            SelectionActionMenuDelegate selectionActionMenuDelegate) {
         @DefaultItem
-        int[] itemOrder =
-                selectionActionMenuDelegate == null
-                        ? SelectionActionMenuDelegate.getDefaultMenuItemOrder()
-                        : selectionActionMenuDelegate.getDefaultMenuItemOrder(menuType);
+        int[] itemOrder = selectionActionMenuDelegate.getDefaultMenuItemOrder(menuType);
         for (int pos = 0; pos < itemOrder.length; pos++) {
             @DefaultItem int item = itemOrder[pos];
             switch (item) {
@@ -294,25 +283,21 @@ public class SelectActionMenuHelper {
             String selectedText,
             boolean isTextProcessingAllowed,
             ItemBuilder builder,
-            @Nullable SelectionActionMenuDelegate selectionActionMenuDelegate) {
+            SelectionActionMenuDelegate selectionActionMenuDelegate) {
         if (selectedText.isEmpty()) return;
         if (isSelectionPassword || !isTextProcessingAllowed) {
             return;
         }
         List<ResolveInfo> supportedActivities =
                 PackageManagerUtils.queryIntentActivities(createProcessTextIntent(), 0);
-        if (selectionActionMenuDelegate != null) {
-            supportedActivities =
-                    selectionActionMenuDelegate.filterTextProcessingActivities(
-                            menuType, supportedActivities);
-        }
+        supportedActivities =
+                selectionActionMenuDelegate.filterTextProcessingActivities(
+                        menuType, supportedActivities);
         if (supportedActivities.isEmpty()) {
             return;
         }
         final PackageManager packageManager = context.getPackageManager();
-        boolean shouldLoadIcon =
-                selectionActionMenuDelegate != null
-                        && selectionActionMenuDelegate.shouldLoadTextProcessingIcons();
+        boolean shouldLoadIcon = selectionActionMenuDelegate.shouldLoadTextProcessingIcons();
         for (int i = 0; i < supportedActivities.size(); i++) {
             int category = ItemGroupOffset.TEXT_PROCESSING_ITEMS;
             int order = i;

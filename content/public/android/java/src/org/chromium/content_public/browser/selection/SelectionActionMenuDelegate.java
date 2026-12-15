@@ -14,6 +14,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.content_public.browser.WebContents;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -22,17 +23,6 @@ import java.util.List;
  */
 @NullMarked
 public interface SelectionActionMenuDelegate {
-    static @DefaultItem int[] getDefaultMenuItemOrder() {
-        return new @DefaultItem int[] {
-            DefaultItem.CUT,
-            DefaultItem.COPY,
-            DefaultItem.PASTE,
-            DefaultItem.PASTE_AS_PLAIN_TEXT,
-            DefaultItem.SHARE,
-            DefaultItem.SELECT_ALL,
-            DefaultItem.WEB_SEARCH
-        };
-    }
 
     /**
      * Returns an array of menu items representing the order in which they should be shown in the
@@ -43,7 +33,15 @@ public interface SelectionActionMenuDelegate {
      * @return the desired order.
      */
     default @DefaultItem int[] getDefaultMenuItemOrder(@MenuType int menuType) {
-        return SelectionActionMenuDelegate.getDefaultMenuItemOrder();
+        return new @DefaultItem int[] {
+            DefaultItem.CUT,
+            DefaultItem.COPY,
+            DefaultItem.PASTE,
+            DefaultItem.PASTE_AS_PLAIN_TEXT,
+            DefaultItem.SHARE,
+            DefaultItem.SELECT_ALL,
+            DefaultItem.WEB_SEARCH
+        };
     }
 
     /**
@@ -73,11 +71,13 @@ public interface SelectionActionMenuDelegate {
      * @param selectedText the highlighted text for which this menu is being shown.
      * @return a list of additional menu items or an empty list otherwise.
      */
-    List<SelectionMenuItem> getAdditionalMenuItems(
+    default List<SelectionMenuItem> getAdditionalMenuItems(
             @MenuType int menuType,
             boolean isSelectionPassword,
             boolean isSelectionReadOnly,
-            String selectedText);
+            String selectedText) {
+        return Collections.emptyList();
+    }
 
     /**
      * Allows filtering of text processing activities.
@@ -86,8 +86,10 @@ public interface SelectionActionMenuDelegate {
      * @param activities list of text processing activities to be filtered.
      * @return list of text processing activities after filtering.
      */
-    List<ResolveInfo> filterTextProcessingActivities(
-            @MenuType int menuType, List<ResolveInfo> activities);
+    default List<ResolveInfo> filterTextProcessingActivities(
+            @MenuType int menuType, List<ResolveInfo> activities) {
+        return activities;
+    }
 
     /**
      * Queries if selection menu item cache can be reused. Selection menu's items can be cached for
@@ -99,7 +101,9 @@ public interface SelectionActionMenuDelegate {
      * @return True, if cached selection menu items can be reused for repeated selection, False
      *     otherwise.
      */
-    boolean canReuseCachedSelectionMenu(@MenuType int menuType);
+    default boolean canReuseCachedSelectionMenu(@MenuType int menuType) {
+        return true;
+    }
 
     /**
      * Handles when an item in the selection menu is clicked by the user or activated using the

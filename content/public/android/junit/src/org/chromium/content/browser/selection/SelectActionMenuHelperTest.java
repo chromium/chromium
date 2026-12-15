@@ -58,16 +58,16 @@ import java.util.Set;
 @RunWith(BaseRobolectricTestRunner.class)
 public class SelectActionMenuHelperTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
-    @Mock private SelectActionMenuHelper.TextSelectionCapabilitiesDelegate mDelegate;
+    @Mock private SelectActionMenuHelper.TextSelectionCapabilitiesDelegate mCapabilities;
     @Mock private Context mContext;
     @Mock private TypedArray mTypedArray;
     @Mock private PackageManager mPackageManager;
     @Mock private Drawable mDrawable;
 
-    // Passing a null delegate will just build the items as they are with no customization.
+    private final SelectionActionMenuDelegate mDelegate = new TestSelectionActionMenuDelegate();
+
     private final SelectActionMenuHelper.ItemBuilder mBuilder =
-            new SelectActionMenuHelper.ItemBuilder(
-                    new TestSelectionActionMenuDelegate(), MenuType.DROPDOWN, false, "");
+            new SelectActionMenuHelper.ItemBuilder(mDelegate, MenuType.DROPDOWN, false, "");
 
     @Before
     public void setUp() {
@@ -91,7 +91,7 @@ public class SelectActionMenuHelperTest {
     public void testDefaultMenuItemsOrder_floating() {
         PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
         SelectActionMenuHelper.addDefaultItems(
-                pendingMenu, mContext, mDelegate, MenuType.FLOATING, mBuilder, null);
+                pendingMenu, mContext, mCapabilities, MenuType.FLOATING, mBuilder, mDelegate);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(7, menuItems.size());
         assertIdsAreEqual(R.id.select_action_menu_cut, menuItems.get(0).id);
@@ -108,7 +108,7 @@ public class SelectActionMenuHelperTest {
     public void testDefaultMenuItemsOrder_dropdown() {
         PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
         SelectActionMenuHelper.addDefaultItems(
-                pendingMenu, mContext, mDelegate, MenuType.DROPDOWN, mBuilder, null);
+                pendingMenu, mContext, mCapabilities, MenuType.DROPDOWN, mBuilder, mDelegate);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(7, menuItems.size());
         assertIdsAreEqual(R.id.select_action_menu_cut, menuItems.get(0).id);
@@ -125,7 +125,7 @@ public class SelectActionMenuHelperTest {
     public void testOrderConstants() {
         PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
         SelectActionMenuHelper.addDefaultItems(
-                pendingMenu, mContext, mDelegate, MenuType.FLOATING, mBuilder, null);
+                pendingMenu, mContext, mCapabilities, MenuType.FLOATING, mBuilder, mDelegate);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(7, menuItems.size());
         int defaultItemsOffset = SelectionMenuItem.ItemGroupOffset.DEFAULT_ITEMS - 1;
@@ -141,11 +141,11 @@ public class SelectActionMenuHelperTest {
     @Test
     @Feature({"TextInput"})
     public void testDefaultMenuItemsOrder_editable_cannotSelectAll() {
-        when(mDelegate.canSelectAll(MenuType.DROPDOWN)).thenReturn(false);
+        when(mCapabilities.canSelectAll(MenuType.DROPDOWN)).thenReturn(false);
         PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
 
         SelectActionMenuHelper.addDefaultItems(
-                pendingMenu, mContext, mDelegate, MenuType.DROPDOWN, mBuilder, null);
+                pendingMenu, mContext, mCapabilities, MenuType.DROPDOWN, mBuilder, mDelegate);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(6, menuItems.size());
         assertIdsAreEqual(R.id.select_action_menu_cut, menuItems.get(0).id);
@@ -163,7 +163,7 @@ public class SelectActionMenuHelperTest {
 
         PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
         SelectActionMenuHelper.addDefaultItems(
-                pendingMenu, mContext, mDelegate, MenuType.DROPDOWN, mBuilder, null);
+                pendingMenu, mContext, mCapabilities, MenuType.DROPDOWN, mBuilder, mDelegate);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(0, menuItems.size());
     }
@@ -175,7 +175,7 @@ public class SelectActionMenuHelperTest {
 
         PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
         SelectActionMenuHelper.addDefaultItems(
-                pendingMenu, mContext, mDelegate, MenuType.FLOATING, mBuilder, null);
+                pendingMenu, mContext, mCapabilities, MenuType.FLOATING, mBuilder, mDelegate);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertEquals(0, menuItems.size());
     }
@@ -203,7 +203,7 @@ public class SelectActionMenuHelperTest {
         SelectActionMenuHelper.addDefaultItems(
                 pendingMenu,
                 mContext,
-                mDelegate,
+                mCapabilities,
                 MenuType.DROPDOWN,
                 mBuilder,
                 selectionActionMenuDelegate);
@@ -241,7 +241,7 @@ public class SelectActionMenuHelperTest {
         SelectActionMenuHelper.addDefaultItems(
                 pendingMenu,
                 mContext,
-                mDelegate,
+                mCapabilities,
                 MenuType.FLOATING,
                 mBuilder,
                 selectionActionMenuDelegate);
@@ -295,7 +295,7 @@ public class SelectActionMenuHelperTest {
                 "test",
                 true,
                 mBuilder,
-                null);
+                mDelegate);
         List<SelectionMenuItem> menuItems = pendingMenu.getMenuItemsForTesting();
         assertNotNull(menuItems);
         assertEquals(1, menuItems.size());
@@ -323,7 +323,15 @@ public class SelectActionMenuHelperTest {
     public void testAddTextProcessingItems_emptySelection() {
         PendingSelectionMenu pendingMenu = new PendingSelectionMenu(mContext);
         SelectActionMenuHelper.addTextProcessingItems(
-                pendingMenu, mContext, MenuType.FLOATING, false, true, "", true, mBuilder, null);
+                pendingMenu,
+                mContext,
+                MenuType.FLOATING,
+                false,
+                true,
+                "",
+                true,
+                mBuilder,
+                mDelegate);
         assertTrue(pendingMenu.getMenuItemsForTesting().isEmpty());
     }
 
@@ -453,15 +461,15 @@ public class SelectActionMenuHelperTest {
     }
 
     private void setCapabilities(Set<@DefaultItem Integer> capabilities) {
-        when(mDelegate.canCut()).thenReturn(capabilities.contains(DefaultItem.CUT));
-        when(mDelegate.canCopy()).thenReturn(capabilities.contains(DefaultItem.COPY));
-        when(mDelegate.canPaste()).thenReturn(capabilities.contains(DefaultItem.PASTE));
-        when(mDelegate.canSelectAll(anyInt()))
+        when(mCapabilities.canCut()).thenReturn(capabilities.contains(DefaultItem.CUT));
+        when(mCapabilities.canCopy()).thenReturn(capabilities.contains(DefaultItem.COPY));
+        when(mCapabilities.canPaste()).thenReturn(capabilities.contains(DefaultItem.PASTE));
+        when(mCapabilities.canSelectAll(anyInt()))
                 .thenReturn(capabilities.contains(DefaultItem.SELECT_ALL));
-        when(mDelegate.canWebSearch(anyInt()))
+        when(mCapabilities.canWebSearch(anyInt()))
                 .thenReturn(capabilities.contains(DefaultItem.WEB_SEARCH));
-        when(mDelegate.canPasteAsPlainText())
+        when(mCapabilities.canPasteAsPlainText())
                 .thenReturn(capabilities.contains(DefaultItem.PASTE_AS_PLAIN_TEXT));
-        when(mDelegate.canShare(anyInt())).thenReturn(capabilities.contains(DefaultItem.SHARE));
+        when(mCapabilities.canShare(anyInt())).thenReturn(capabilities.contains(DefaultItem.SHARE));
     }
 }

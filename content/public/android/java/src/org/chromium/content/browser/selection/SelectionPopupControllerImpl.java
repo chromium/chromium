@@ -130,6 +130,10 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
 
     private static final String USED_CACHED_MENU_HISTOGRAM = "Android.SelectionMenu.UsedCachedMenu";
 
+    // Shared default implementation of SelectionActionMenuDelegate.
+    private static final SelectionActionMenuDelegate DEFAULT_SELECTION_ACTION_MENU_DELEGATE =
+            new SelectionActionMenuDelegate() {};
+
     // A flag to determine if we should get readback view from WindowAndroid.
     // The readback view could be the ContainerView, which WindowAndroid has no control on that.
     // Embedders should set this properly to use the correct view for readback. To override this
@@ -243,7 +247,8 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
     private boolean mPreserveSelectionOnNextLossOfFocus;
 
     // Delegate used by embedders to customize selection menu.
-    private @Nullable SelectionActionMenuDelegate mSelectionActionMenuDelegate;
+    private SelectionActionMenuDelegate mSelectionActionMenuDelegate =
+            DEFAULT_SELECTION_ACTION_MENU_DELEGATE;
 
     private @Nullable MagnifierAnimator mMagnifierAnimator;
 
@@ -468,12 +473,12 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
     }
 
     @Override
-    public void setSelectionActionMenuDelegate(@Nullable SelectionActionMenuDelegate delegate) {
+    public void setSelectionActionMenuDelegate(SelectionActionMenuDelegate delegate) {
         mSelectionActionMenuDelegate = delegate;
     }
 
     @Override
-    public @Nullable SelectionActionMenuDelegate getSelectionActionMenuDelegate() {
+    public SelectionActionMenuDelegate getSelectionActionMenuDelegate() {
         return mSelectionActionMenuDelegate;
     }
 
@@ -658,9 +663,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
                                 isSelectionPassword(),
                                 !isFocusedNodeEditable(),
                                 menuType)
-                        && (mSelectionActionMenuDelegate == null
-                                || mSelectionActionMenuDelegate.canReuseCachedSelectionMenu(
-                                        menuType))) {
+                        && mSelectionActionMenuDelegate.canReuseCachedSelectionMenu(menuType)) {
                     mClassificationResult = mSelectionMenuCachedResult.getClassificationResult();
                     showSelectionMenuInternal();
                     return;
@@ -814,6 +817,20 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
 
         // Dismiss any previous menu if showing.
         destroyDropdownMenu();
+
+        if (mCallback != null) {
+            mCallback.onPrepareDropdownMenu();
+        }
+        MVCListAdapter.ModelList items = getDropdownItems();
+        if (mMenuModelBridge != null) {
+            intersperseMenuItems(items, mMenuModelBridge.getListItems());
+        }
+        if (items.isEmpty()) {
+            setTextHandlesHiddenForDropdownMenu(false);
+            mMenuModelBridge = null;
+            return;
+        }
+
         setTextHandlesHiddenForDropdownMenu(true);
 
         // Convert coordinates to pixels and show the dropdown.
@@ -828,14 +845,6 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
                 ((int)
                         ((mYDip * deviceScaleFactor)
                                 + mWebContents.getRenderCoordinates().getContentOffsetTopPix()));
-
-        if (mCallback != null) {
-            mCallback.onPrepareDropdownMenu();
-        }
-        MVCListAdapter.ModelList items = getDropdownItems();
-        if (mMenuModelBridge != null) {
-            intersperseMenuItems(items, mMenuModelBridge.getListItems());
-        }
 
         assumeNonNull(mContext);
 
@@ -1303,8 +1312,7 @@ public class SelectionPopupControllerImpl extends ActionModeCallbackHelper
         } else if (item.groupId == R.id.select_action_menu_text_processing_items) {
             return handleTextProcessingMenuItemClick(item.intent);
         } else if (item.groupId == R.id.select_action_menu_delegate_items) {
-            return mSelectionActionMenuDelegate != null
-                    && mSelectionActionMenuDelegate.handleMenuItemClick(item, mWebContents, mView);
+            return mSelectionActionMenuDelegate.handleMenuItemClick(item, mWebContents, mView);
         } else if (item.groupId == android.R.id.textAssist) {
             return handleAssistMenuItemClick(item.order);
         }

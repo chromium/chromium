@@ -94,9 +94,8 @@ public class SelectionMenuCachedResult {
             boolean isSelectionReadOnly,
             String selectedText,
             @MenuType int menuType,
-            @Nullable SelectionActionMenuDelegate selectionActionMenuDelegate) {
-        if (selectionActionMenuDelegate != null
-                && !selectionActionMenuDelegate.canReuseCachedSelectionMenu(menuType)) {
+            SelectionActionMenuDelegate selectionActionMenuDelegate) {
+        if (!selectionActionMenuDelegate.canReuseCachedSelectionMenu(menuType)) {
             return false;
         }
         if (mIsSelectionPassword != isSelectionPassword

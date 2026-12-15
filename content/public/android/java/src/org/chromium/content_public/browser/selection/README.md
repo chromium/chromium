@@ -213,7 +213,8 @@ implement `SelectionPopupDelegate::GetSelectionPopupExtraItems` in
 To add a new core default item, add a constant to the `DefaultItem` `@IntDef`,
 wire it into `SelectActionMenuHelper#addDefaultItems` and
 `SelectionPopupControllerImpl#handleDefaultMenuItemClick`, and add it to
-`SelectionActionMenuDelegate.getDefaultMenuItemOrder()`.
+each implementation of `SelectionActionMenuDelegate` that overrides
+`getDefaultMenuItemOrder` (including the default implementation).
 
 Any delegate overriding `getDefaultMenuItemOrder(menuType)` with a hardcoded
 array must also include new items or they'll be silently omitted. In WebView,

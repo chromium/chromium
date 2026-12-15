@@ -178,13 +178,14 @@ public interface SelectionPopupController {
      * Set the {@link SelectionActionMenuDelegate} used by {@link SelectionPopupController} while
      * modifying menu items.
      */
-    void setSelectionActionMenuDelegate(@Nullable SelectionActionMenuDelegate delegate);
+    void setSelectionActionMenuDelegate(SelectionActionMenuDelegate delegate);
 
     /**
      * Returns the {@link SelectionActionMenuDelegate} used by {@link SelectionPopupController}
-     * while modifying menu items.
+     * while modifying menu items. If no delegate has been set via {@link
+     * #setSelectionActionMenuDelegate}, returns a default implementation.
      *
-     * @return SelectionActionMenuDelegate instance if available, Otherwise Null.
+     * @return SelectionActionMenuDelegate instance.
      */
-    @Nullable SelectionActionMenuDelegate getSelectionActionMenuDelegate();
+    SelectionActionMenuDelegate getSelectionActionMenuDelegate();
 }
