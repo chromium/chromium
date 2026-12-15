@@ -89,6 +89,22 @@ inline constexpr char kOmniboxEverywhereShowAiMode[] =
 inline constexpr char kLastTargetProfileDir[] =
     "omnibox_everywhere.last_target_profile_dir";
 
+// Local State preferences for the Windows taskbar pinning nudge.
+//
+// Integer preference counting the queries completed toward the next offer of
+// the nudge. It stops at the offer threshold and restarts from zero when an
+// offer is ignored, so it is not a lifetime query count.
+inline constexpr char kTaskbarPinNudgeQueryCount[] =
+    "omnibox_everywhere.taskbar_pin_nudge_query_count";
+// Boolean preference specifying whether the nudge was permanently dismissed
+// and must never be offered again.
+inline constexpr char kTaskbarPinNudgeDismissed[] =
+    "omnibox_everywhere.taskbar_pin_nudge_dismissed";
+// Integer preference counting the offers of the nudge that the user saw and
+// ignored.
+inline constexpr char kTaskbarPinNudgeIgnoreCount[] =
+    "omnibox_everywhere.taskbar_pin_nudge_ignore_count";
+
 // Boolean preference specifying whether the overall First Run Experience (FRE)
 // modal for Omnibox Everywhere has been dismissed or completed.
 inline constexpr char kFreDismissed[] = "omnibox_everywhere.fre_dismissed";
