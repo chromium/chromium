@@ -1374,6 +1374,8 @@ base::FileErrorOr<base::FilePath> ObfuscatedFileUtil::GetDirectoryForStorageKey(
   bool exists_in_fs = delegate_->DirectoryExists(path);
   if (!exists_in_db && exists_in_fs) {
     if (!delegate_->DeleteFileOrDirectory(path, true)) {
+      // If deleting the directory fails, revert the DB to its prior state.
+      origin_database_->RemovePathForOrigin(id);
       return base::unexpected(base::File::FILE_ERROR_FAILED);
     }
     exists_in_fs = false;
@@ -1383,6 +1385,11 @@ base::FileErrorOr<base::FilePath> ObfuscatedFileUtil::GetDirectoryForStorageKey(
     if (!create || delegate_->CreateDirectory(path, false /* exclusive */,
                                               true /* recursive */) !=
                        base::File::FILE_OK) {
+      // If creating the directory fails, remove from the DB as well. Otherwise
+      // that row may be orphaned indefinitely, since future
+      // GetDirectoryForStorageKey() calls with create=false will keep returning
+      // FILE_ERROR_NOT_FOUND.
+      origin_database_->RemovePathForOrigin(id);
       return base::unexpected(create ? base::File::FILE_ERROR_FAILED
                                      : base::File::FILE_ERROR_NOT_FOUND);
     }

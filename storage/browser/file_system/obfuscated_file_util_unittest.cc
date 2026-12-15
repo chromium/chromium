@@ -45,6 +45,7 @@
 #include "storage/browser/file_system/file_system_operation_context.h"
 #include "storage/browser/file_system/file_system_url.h"
 #include "storage/browser/file_system/file_system_usage_cache.h"
+#include "storage/browser/file_system/obfuscated_file_util_disk_delegate.h"
 #include "storage/browser/file_system/obfuscated_file_util_memory_delegate.h"
 #include "storage/browser/file_system/sandbox_directory_database.h"
 #include "storage/browser/file_system/sandbox_file_system_backend_delegate.h"
@@ -860,6 +861,55 @@ class ObfuscatedFileUtilTest : public testing::Test,
 
     // At this point the callback is still in the message queue but OFU is gone.
     task_environment_.RunUntilIdle();
+  }
+
+  void GetDirectoryRollbackOnDeleteFailureTestBody() {
+    if (GetParam() != TestMode::kRegularFirstParty) {
+      return;
+    }
+
+    class FailDeleteDelegate : public ObfuscatedFileUtilDiskDelegate {
+     public:
+      bool DeleteFileOrDirectory(const base::FilePath& path,
+                                 bool recursive) override {
+        return false;
+      }
+    };
+
+    base::ScopedTempDir temp_dir;
+    ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+    std::unique_ptr<ObfuscatedFileUtil> file_util =
+        ObfuscatedFileUtil::CreateForTesting(/*special_storage_policy=*/nullptr,
+                                             temp_dir.GetPath(),
+                                             /*env_override=*/nullptr,
+                                             /*is_incognito=*/false);
+    file_util->delegate_ = std::make_unique<FailDeleteDelegate>();
+
+    // Simulate a pre-existing directory "000" on disk that is not tracked in
+    // the origin database (e.g. after database reset).
+    base::FilePath stale_dir =
+        file_util->file_system_directory_.AppendASCII("000");
+    ASSERT_TRUE(base::CreateDirectory(stale_dir));
+    ASSERT_TRUE(base::WriteFile(stale_dir.AppendASCII("file"), "data"));
+
+    blink::StorageKey origin_a_key =
+        blink::StorageKey::CreateFromStringForTesting("https://foo.example");
+    std::string origin_a_id = GetIdentifierFromOrigin(origin_a_key.origin());
+
+    // First attempt allocates "000", but fails to delete the pre-existing
+    // directory.
+    EXPECT_THAT(
+        file_util->GetDirectoryForStorageKey(origin_a_key, /*create=*/true),
+        base::test::ErrorIs(base::File::FILE_ERROR_FAILED));
+    EXPECT_FALSE(file_util->origin_database_->HasOriginPath(origin_a_id));
+
+    // A subsequent attempt must not bind the origin to the undeleted "000"
+    // directory.
+    base::FileErrorOr<base::FilePath> second_result =
+        file_util->GetDirectoryForStorageKey(origin_a_key, /*create=*/true);
+    ASSERT_TRUE(second_result.has_value());
+    EXPECT_NE(stale_dir, second_result.value());
+    EXPECT_TRUE(base::PathExists(stale_dir.AppendASCII("file")));
   }
 
   void DestroyDirectoryDatabase_IsolatedTestBody() {
@@ -2739,6 +2789,10 @@ TEST_P(ObfuscatedFileUtilTest, DeleteDirectoryForBucketAndType_DeleteAll) {
                                                  kFileSystemTypePersistent,
                                                  /*create=*/false)
                   .has_value());
+}
+
+TEST_P(ObfuscatedFileUtilTest, GetDirectoryRollbackOnDeleteFailure) {
+  GetDirectoryRollbackOnDeleteFailureTestBody();
 }
 
 }  // namespace storage
