@@ -408,7 +408,11 @@ id<MTLRenderPipelineState> CreateRenderPipelineState(id<MTLDevice> device) {
     texDesc.arrayLength = 1;
     texDesc.sampleCount = 1;
 #if BUILDFLAG(IS_MAC)
+#if defined(ARCH_CPU_X86_64)
     texDesc.storageMode = MTLStorageModeManaged;
+#else
+    texDesc.storageMode = MTLStorageModeShared;
+#endif
 #endif
     bufferTexture[i] = [device newTextureWithDescriptor:texDesc
                                               iosurface:buffer
