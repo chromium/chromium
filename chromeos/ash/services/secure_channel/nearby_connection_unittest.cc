@@ -60,6 +60,7 @@ class FakeConnectionObserver : public ConnectionObserver {
 
   Connection::Status last_status_update = Connection::Status::DISCONNECTED;
   std::optional<WireMessage> last_received_message;
+  std::optional<WireMessage> last_sent_message;
   bool last_send_complete_success = false;
 
   base::OnceClosure on_status_change_closure;
@@ -85,8 +86,11 @@ class FakeConnectionObserver : public ConnectionObserver {
   void OnSendCompleted(const Connection& connection,
                        const WireMessage& message,
                        bool success) override {
+    last_sent_message = message;
     last_send_complete_success = success;
-    std::move(on_send_complete_closure).Run();
+    if (on_send_complete_closure) {
+      std::move(on_send_complete_closure).Run();
+    }
   }
 };
 
@@ -518,6 +522,98 @@ TEST_F(SecureChannelNearbyConnectionTest, DisconnectFromRemoteDevice) {
   EXPECT_EQ(Connection::Status::DISCONNECTED,
             fake_observer_.last_status_update);
   EXPECT_EQ(Connection::Status::DISCONNECTED, connection()->status());
+}
+
+TEST_F(SecureChannelNearbyConnectionTest,
+       ObserverDeletesConnectionOnMessageReceived) {
+  FakeNearbyConnector::FakeConnection* fake_connection = CompleteConnection();
+
+  base::RunLoop receive_run_loop;
+  fake_observer_.on_message_received_closure =
+      base::BindLambdaForTesting([&]() {
+        DestroyConnection();
+        receive_run_loop.Quit();
+      });
+  WireMessage message("payload", "phone_hub");
+  fake_connection->ReceiveMessage(message.Serialize());
+  receive_run_loop.Run();
+  EXPECT_FALSE(connection());
+}
+
+TEST_F(SecureChannelNearbyConnectionTest,
+       FileTransferCallbackDeletesConnectionDuringDisconnect) {
+  CompleteConnection();
+
+  base::RunLoop canceled_run_loop;
+  RegisterPayloadFile(
+      /*payload_id=*/1234,
+      base::BindLambdaForTesting([&](mojom::FileTransferUpdatePtr update) {
+        EXPECT_EQ(mojom::FileTransferStatus::kCanceled, update->status);
+        DestroyConnection();
+        canceled_run_loop.Quit();
+      }));
+
+  connection()->Disconnect();
+  canceled_run_loop.Run();
+  EXPECT_FALSE(connection());
+}
+
+TEST_F(SecureChannelNearbyConnectionTest,
+       FileTransferCallbackRegistersPayloadFileDuringDisconnect) {
+  CompleteConnection();
+
+  base::FilePath second_file_path;
+  ASSERT_TRUE(base::CreateTemporaryFile(&second_file_path));
+  base::File second_input_file(
+      second_file_path,
+      base::File::Flags::FLAG_OPEN | base::File::Flags::FLAG_READ);
+  base::File second_output_file(
+      second_file_path,
+      base::File::Flags::FLAG_CREATE_ALWAYS | base::File::Flags::FLAG_WRITE);
+
+  std::optional<bool> second_registration_result;
+  RegisterPayloadFile(
+      /*payload_id=*/1234,
+      base::BindLambdaForTesting([&](mojom::FileTransferUpdatePtr update) {
+        EXPECT_EQ(mojom::FileTransferStatus::kCanceled, update->status);
+        connection()->RegisterPayloadFile(
+            /*payload_id=*/5678,
+            mojom::PayloadFiles::New(std::move(second_input_file),
+                                     std::move(second_output_file)),
+            base::BindLambdaForTesting([](mojom::FileTransferUpdatePtr) {}),
+            base::BindLambdaForTesting(
+                [&](bool success) { second_registration_result = success; }));
+      }));
+
+  connection()->Disconnect();
+  ASSERT_TRUE(second_registration_result.has_value());
+  EXPECT_FALSE(*second_registration_result);
+  EXPECT_EQ(Connection::Status::DISCONNECTED, connection()->status());
+}
+
+TEST_F(SecureChannelNearbyConnectionTest,
+       ObserverDisconnectsWithoutDestroyingOnSuccessfulSend) {
+  FakeNearbyConnector::FakeConnection* fake_connection = CompleteConnection();
+
+  FakeConnectionObserver second_observer;
+  connection()->AddObserver(&second_observer);
+
+  base::RunLoop send_run_loop;
+  fake_observer_.on_send_complete_closure =
+      base::BindLambdaForTesting([&]() { connection()->Disconnect(); });
+  second_observer.on_send_complete_closure = send_run_loop.QuitClosure();
+  connection()->SendMessage(
+      std::make_unique<WireMessage>("send_payload", "send_feature"));
+  send_run_loop.Run();
+  connection()->RemoveObserver(&second_observer);
+
+  EXPECT_TRUE(fake_observer_.last_send_complete_success);
+  EXPECT_TRUE(second_observer.last_send_complete_success);
+  ASSERT_TRUE(second_observer.last_sent_message.has_value());
+  EXPECT_EQ("send_payload", second_observer.last_sent_message->payload());
+  EXPECT_EQ("send_feature", second_observer.last_sent_message->feature());
+  EXPECT_EQ(Connection::Status::DISCONNECTED, connection()->status());
+  EXPECT_EQ(1u, fake_connection->sent_messages().size());
 }
 
 }  // namespace ash::secure_channel

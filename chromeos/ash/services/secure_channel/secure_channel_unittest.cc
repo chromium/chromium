@@ -705,4 +705,191 @@ TEST_F(SecureChannelConnectionTest, GetChannelBindingData) {
   EXPECT_EQ("channel_binding_data", secure_channel_->GetChannelBindingData());
 }
 
+TEST_F(SecureChannelConnectionTest, ObserverDeletesChannelDuringInitialize) {
+  class ConnectingDeletingObserver final : public SecureChannel::Observer {
+   public:
+    explicit ConnectingDeletingObserver(
+        std::unique_ptr<SecureChannel>* secure_channel)
+        : secure_channel_(secure_channel) {}
+
+    void OnSecureChannelStatusChanged(
+        SecureChannel* secure_channel,
+        const SecureChannel::Status& old_status,
+        const SecureChannel::Status& new_status) override {
+      if (new_status == SecureChannel::Status::CONNECTING) {
+        secure_channel_->reset();
+      }
+    }
+
+   private:
+    raw_ptr<std::unique_ptr<SecureChannel>> secure_channel_;
+  };
+
+  ConnectingDeletingObserver deleting_observer(&secure_channel_);
+  secure_channel_->AddObserver(&deleting_observer);
+
+  secure_channel_->Initialize();
+  EXPECT_FALSE(secure_channel_);
+  VerifyConnectionStateChanges(std::vector<SecureChannelStatusChange>{
+      {SecureChannel::Status::DISCONNECTED,
+       SecureChannel::Status::CONNECTING}});
+}
+
+TEST_F(SecureChannelConnectionTest,
+       ObserverDeletesChannelDuringConnectedTransition) {
+  class ConnectedDeletingObserver final : public SecureChannel::Observer {
+   public:
+    explicit ConnectedDeletingObserver(
+        std::unique_ptr<SecureChannel>* secure_channel)
+        : secure_channel_(secure_channel) {}
+
+    void OnSecureChannelStatusChanged(
+        SecureChannel* secure_channel,
+        const SecureChannel::Status& old_status,
+        const SecureChannel::Status& new_status) override {
+      if (new_status == SecureChannel::Status::CONNECTED) {
+        secure_channel_->reset();
+      }
+    }
+
+   private:
+    raw_ptr<std::unique_ptr<SecureChannel>> secure_channel_;
+  };
+
+  ConnectedDeletingObserver deleting_observer(&secure_channel_);
+  secure_channel_->AddObserver(&deleting_observer);
+
+  secure_channel_->Initialize();
+  ASSERT_TRUE(secure_channel_);
+  fake_connection_->CompleteInProgressConnection(/*success=*/true);
+  EXPECT_FALSE(secure_channel_);
+  VerifyConnectionStateChanges(std::vector<SecureChannelStatusChange>{
+      {SecureChannel::Status::DISCONNECTED, SecureChannel::Status::CONNECTING},
+      {SecureChannel::Status::CONNECTING, SecureChannel::Status::CONNECTED}});
+}
+
+TEST_F(SecureChannelConnectionTest,
+       ObserverDeletesChannelDuringAuthenticatingTransition) {
+  class AuthenticatingDeletingObserver final : public SecureChannel::Observer {
+   public:
+    explicit AuthenticatingDeletingObserver(
+        std::unique_ptr<SecureChannel>* secure_channel)
+        : secure_channel_(secure_channel) {}
+
+    void OnSecureChannelStatusChanged(
+        SecureChannel* secure_channel,
+        const SecureChannel::Status& old_status,
+        const SecureChannel::Status& new_status) override {
+      if (new_status == SecureChannel::Status::AUTHENTICATING) {
+        secure_channel_->reset();
+      }
+    }
+
+   private:
+    raw_ptr<std::unique_ptr<SecureChannel>> secure_channel_;
+  };
+
+  AuthenticatingDeletingObserver deleting_observer(&secure_channel_);
+  secure_channel_->AddObserver(&deleting_observer);
+
+  secure_channel_->Initialize();
+  ASSERT_TRUE(secure_channel_);
+  fake_connection_->CompleteInProgressConnection(/*success=*/true);
+  EXPECT_FALSE(secure_channel_);
+  VerifyConnectionStateChanges(std::vector<SecureChannelStatusChange>{
+      {SecureChannel::Status::DISCONNECTED, SecureChannel::Status::CONNECTING},
+      {SecureChannel::Status::CONNECTING, SecureChannel::Status::CONNECTED},
+      {SecureChannel::Status::CONNECTED,
+       SecureChannel::Status::AUTHENTICATING}});
+}
+
+TEST_F(SecureChannelConnectionTest,
+       ObserverDeletesChannelDuringDisconnectingTransition) {
+  class DisconnectingDeletingObserver final : public SecureChannel::Observer {
+   public:
+    explicit DisconnectingDeletingObserver(
+        std::unique_ptr<SecureChannel>* secure_channel)
+        : secure_channel_(secure_channel) {}
+
+    void OnSecureChannelStatusChanged(
+        SecureChannel* secure_channel,
+        const SecureChannel::Status& old_status,
+        const SecureChannel::Status& new_status) override {
+      if (new_status == SecureChannel::Status::DISCONNECTING) {
+        secure_channel_->reset();
+      }
+    }
+
+   private:
+    raw_ptr<std::unique_ptr<SecureChannel>> secure_channel_;
+  };
+
+  ConnectAndAuthenticate();
+  DisconnectingDeletingObserver deleting_observer(&secure_channel_);
+  secure_channel_->AddObserver(&deleting_observer);
+
+  secure_channel_->Disconnect();
+  EXPECT_FALSE(secure_channel_);
+  VerifyConnectionStateChanges(std::vector<SecureChannelStatusChange>{
+      {SecureChannel::Status::AUTHENTICATED,
+       SecureChannel::Status::DISCONNECTING}});
+}
+
+TEST_F(SecureChannelConnectionTest,
+       ObserverDeletesChannelDuringMessageReceivedWithMultipleObservers) {
+  class MessageReceivedDeletingObserver final : public SecureChannel::Observer {
+   public:
+    explicit MessageReceivedDeletingObserver(
+        std::unique_ptr<SecureChannel>* secure_channel)
+        : secure_channel_(secure_channel) {}
+
+    void OnMessageReceived(SecureChannel* secure_channel,
+                           const std::string& feature,
+                           const std::string& payload) override {
+      secure_channel_->reset();
+    }
+
+   private:
+    raw_ptr<std::unique_ptr<SecureChannel>> secure_channel_;
+  };
+
+  ConnectAndAuthenticate();
+  MessageReceivedDeletingObserver deleting_observer(&secure_channel_);
+  TestObserver second_observer(secure_channel_.get());
+  secure_channel_->AddObserver(&deleting_observer);
+  secure_channel_->AddObserver(&second_observer);
+
+  fake_connection_->ReceiveMessage("feature", "payload, but encoded");
+  EXPECT_FALSE(secure_channel_);
+  EXPECT_TRUE(second_observer.received_messages().empty());
+  VerifyReceivedMessages(std::vector<ReceivedMessage>{{"feature", "payload"}});
+}
+
+TEST_F(SecureChannelConnectionTest,
+       AuthenticationResultIgnoredAfterDisconnect) {
+  secure_channel_->Initialize();
+  fake_connection_->CompleteInProgressConnection(/* success */ true);
+  VerifyConnectionStateChanges(std::vector<SecureChannelStatusChange>{
+      {SecureChannel::Status::DISCONNECTED, SecureChannel::Status::CONNECTING},
+      {SecureChannel::Status::CONNECTING, SecureChannel::Status::CONNECTED},
+      {SecureChannel::Status::CONNECTED,
+       SecureChannel::Status::AUTHENTICATING}});
+
+  secure_channel_->Disconnect();
+  VerifyConnectionStateChanges(std::vector<SecureChannelStatusChange>{
+      {SecureChannel::Status::AUTHENTICATING,
+       SecureChannel::Status::DISCONNECTING},
+      {SecureChannel::Status::DISCONNECTING,
+       SecureChannel::Status::DISCONNECTED}});
+
+  // An in-flight authentication callback completing after disconnect must not
+  // crash or transition the channel back to AUTHENTICATED.
+  FakeAuthenticator* authenticator = static_cast<FakeAuthenticator*>(
+      test_authenticator_factory_->last_instance());
+  authenticator->last_callback().Run(Authenticator::Result::SUCCESS,
+                                     std::make_unique<FakeSecureContext>());
+  EXPECT_EQ(SecureChannel::Status::DISCONNECTED, secure_channel_->status());
+  VerifyConnectionStateChanges({});
+}
+
 }  // namespace ash::secure_channel

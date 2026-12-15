@@ -16,6 +16,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/timer/mock_timer.h"
 #include "chrome/browser/ash/secure_channel/fake_nearby_endpoint_finder.h"
 #include "chromeos/ash/components/multidevice/logging/logging.h"
@@ -75,11 +76,12 @@ class NearbyConnectionBrokerImplTest
 
   // testing::Test:
   void SetUp() override {
+    fake_endpoint_finder_ = std::make_unique<FakeNearbyEndpointFinder>();
     auto mock_timer = std::make_unique<base::MockOneShotTimer>();
     mock_timer_ = mock_timer.get();
 
     broker_ = NearbyConnectionBrokerImpl::Factory::Create(
-        GetBluetoothAddress(), GetEid(), &fake_endpoint_finder_,
+        GetBluetoothAddress(), GetEid(), fake_endpoint_finder_.get(),
         message_sender_.BindNewPipeAndPassReceiver(),
         file_payload_handler_.BindNewPipeAndPassReceiver(),
         message_receiver_.BindNewPipeAndPassRemote(),
@@ -91,8 +93,10 @@ class NearbyConnectionBrokerImplTest
                        base::Unretained(this)),
         std::move(mock_timer));
     EXPECT_EQ(GetBluetoothAddress(),
-              fake_endpoint_finder_.remote_device_bluetooth_address());
+              fake_endpoint_finder_->remote_device_bluetooth_address());
   }
+
+  void DestroyEndpointFinder() { fake_endpoint_finder_.reset(); }
 
   void DiscoverEndpoint() {
     base::RunLoop run_loop;
@@ -108,7 +112,7 @@ class NearbyConnectionBrokerImplTest
               run_loop.Quit();
             });
 
-    fake_endpoint_finder_.NotifyEndpointFound(
+    fake_endpoint_finder_->NotifyEndpointFound(
         kEndpointId,
         DiscoveredEndpointInfo::New(GetEndpointInfo(), mojom::kServiceId));
 
@@ -118,7 +122,7 @@ class NearbyConnectionBrokerImplTest
   void FailDiscovery() {
     base::RunLoop run_loop;
     on_disconnected_closure_ = run_loop.QuitClosure();
-    fake_endpoint_finder_.NotifyEndpointDiscoveryFailure(
+    fake_endpoint_finder_->NotifyEndpointDiscoveryFailure(
         ::nearby::connections::mojom::Status::kAlreadyDiscovering);
     run_loop.Run();
   }
@@ -139,7 +143,12 @@ class NearbyConnectionBrokerImplTest
     base::RunLoop().RunUntilIdle();
   }
 
-  void NotifyConnectionInitiated() {
+  void NotifyConnectionInitiated(
+      ::nearby::connections::mojom::ConnectionInfoPtr info =
+          ConnectionInfo::New("auth_token",
+                              std::vector<uint8_t>{1, 2, 3, 4},
+                              GetEndpointInfo(),
+                              /*is_incoming_connection=*/false)) {
     base::RunLoop run_loop;
     EXPECT_CALL(mock_nearby_connections_, AcceptConnection(_, _, _, _))
         .WillOnce(
@@ -151,8 +160,8 @@ class NearbyConnectionBrokerImplTest
               run_loop.Quit();
             });
 
-    connection_lifecycle_listener_->OnConnectionInitiated(
-        kEndpointId, ConnectionInfo::New());
+    connection_lifecycle_listener_->OnConnectionInitiated(kEndpointId,
+                                                          std::move(info));
 
     run_loop.Run();
   }
@@ -392,6 +401,26 @@ class NearbyConnectionBrokerImplTest
     return file_transfer_updates_;
   }
 
+  nearby::MockNearbyConnections& mock_nearby_connections() {
+    return mock_nearby_connections_;
+  }
+  mojo::Remote<ConnectionLifecycleListener>& connection_lifecycle_listener() {
+    return connection_lifecycle_listener_;
+  }
+  mojo::Remote<PayloadListener>& payload_listener() {
+    return payload_listener_;
+  }
+  mojo::Remote<mojom::NearbyMessageSender>& message_sender() {
+    return message_sender_;
+  }
+  NearbyConnectionBroker* broker() { return broker_.get(); }
+  const std::vector<std::string>& received_messages() const {
+    return received_messages_;
+  }
+  void set_on_disconnected_closure(base::OnceClosure closure) {
+    on_disconnected_closure_ = std::move(closure);
+  }
+
   NearbyConnectionsMojom::RequestConnectionCallback
       request_connection_callback_;
   NearbyConnectionsMojom::AcceptConnectionCallback accept_connection_callback_;
@@ -403,7 +432,9 @@ class NearbyConnectionBrokerImplTest
   // mojom::NearbyMessageReceiver:
   void OnMessageReceived(const std::string& message) override {
     received_messages_.push_back(message);
-    std::move(on_message_received_closure_).Run();
+    if (on_message_received_closure_) {
+      std::move(on_message_received_closure_).Run();
+    }
   }
 
   // mojom::NearbyConnectionStateListener:
@@ -425,7 +456,7 @@ class NearbyConnectionBrokerImplTest
 
   base::test::TaskEnvironment task_environment_;
   nearby::MockNearbyConnections mock_nearby_connections_;
-  FakeNearbyEndpointFinder fake_endpoint_finder_;
+  std::unique_ptr<FakeNearbyEndpointFinder> fake_endpoint_finder_;
 
   mojo::Remote<mojom::NearbyMessageSender> message_sender_;
   mojo::Remote<mojom::NearbyFilePayloadHandler> file_payload_handler_;
@@ -845,6 +876,238 @@ TEST_F(NearbyConnectionBrokerImplTest, FailAcceptingConnection_Timeout) {
   SimulateTimeout(/*expected_to_disconnect=*/true);
   InvokeDisconnectedFromEndpointCallback(/*success=*/true);
   InvokeDisconnectedCallback();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest, RejectsIncomingConnectionInfo) {
+  DiscoverEndpoint();
+  InvokeRequestConnectionCallback(Status::kSuccess);
+
+  base::RunLoop reject_run_loop;
+  base::RunLoop disconnect_run_loop;
+  set_on_disconnected_closure(disconnect_run_loop.QuitClosure());
+  EXPECT_CALL(mock_nearby_connections(), AcceptConnection(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_nearby_connections(),
+              RejectConnection(mojom::kServiceId, kEndpointId, _))
+      .WillOnce([&](const std::string&, const std::string&,
+                    NearbyConnectionsMojom::RejectConnectionCallback callback) {
+        std::move(callback).Run(Status::kSuccess);
+        reject_run_loop.Quit();
+      });
+
+  connection_lifecycle_listener()->OnConnectionInitiated(
+      kEndpointId,
+      ConnectionInfo::New("auth_token", std::vector<uint8_t>{1, 2, 3, 4},
+                          GetEndpointInfo(),
+                          /*is_incoming_connection=*/true));
+  reject_run_loop.Run();
+  disconnect_run_loop.Run();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest, RejectsEmptyAuthTokenConnectionInfo) {
+  DiscoverEndpoint();
+  InvokeRequestConnectionCallback(Status::kSuccess);
+
+  base::RunLoop reject_run_loop;
+  base::RunLoop disconnect_run_loop;
+  set_on_disconnected_closure(disconnect_run_loop.QuitClosure());
+  EXPECT_CALL(mock_nearby_connections(), AcceptConnection(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_nearby_connections(),
+              RejectConnection(mojom::kServiceId, kEndpointId, _))
+      .WillOnce([&](const std::string&, const std::string&,
+                    NearbyConnectionsMojom::RejectConnectionCallback callback) {
+        std::move(callback).Run(Status::kSuccess);
+        reject_run_loop.Quit();
+      });
+
+  connection_lifecycle_listener()->OnConnectionInitiated(
+      kEndpointId,
+      ConnectionInfo::New(/*authentication_token=*/"",
+                          std::vector<uint8_t>{1, 2, 3, 4}, GetEndpointInfo(),
+                          /*is_incoming_connection=*/false));
+  reject_run_loop.Run();
+  disconnect_run_loop.Run();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest, RejectsEmptyRawAuthTokenConnectionInfo) {
+  DiscoverEndpoint();
+  InvokeRequestConnectionCallback(Status::kSuccess);
+
+  base::RunLoop reject_run_loop;
+  base::RunLoop disconnect_run_loop;
+  set_on_disconnected_closure(disconnect_run_loop.QuitClosure());
+  EXPECT_CALL(mock_nearby_connections(), AcceptConnection(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_nearby_connections(),
+              RejectConnection(mojom::kServiceId, kEndpointId, _))
+      .WillOnce([&](const std::string&, const std::string&,
+                    NearbyConnectionsMojom::RejectConnectionCallback callback) {
+        std::move(callback).Run(Status::kSuccess);
+        reject_run_loop.Quit();
+      });
+
+  connection_lifecycle_listener()->OnConnectionInitiated(
+      kEndpointId,
+      ConnectionInfo::New("auth_token",
+                          /*raw_authentication_token=*/std::vector<uint8_t>{},
+                          GetEndpointInfo(),
+                          /*is_incoming_connection=*/false));
+  reject_run_loop.Run();
+  disconnect_run_loop.Run();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest, RejectsNullConnectionInfo) {
+  DiscoverEndpoint();
+  InvokeRequestConnectionCallback(Status::kSuccess);
+
+  base::RunLoop reject_run_loop;
+  base::RunLoop disconnect_run_loop;
+  set_on_disconnected_closure(disconnect_run_loop.QuitClosure());
+  EXPECT_CALL(mock_nearby_connections(), AcceptConnection(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_nearby_connections(),
+              RejectConnection(mojom::kServiceId, kEndpointId, _))
+      .WillOnce([&](const std::string&, const std::string&,
+                    NearbyConnectionsMojom::RejectConnectionCallback callback) {
+        std::move(callback).Run(Status::kSuccess);
+        reject_run_loop.Quit();
+      });
+
+  // Mojo enforces non-null ConnectionInfo on the wire, so invoke the interface
+  // method directly to verify the defensive nullptr guard.
+  static_cast<ConnectionLifecycleListener*>(
+      static_cast<NearbyConnectionBrokerImpl*>(broker()))
+      ->OnConnectionInitiated(kEndpointId, nullptr);
+  reject_run_loop.Run();
+  disconnect_run_loop.Run();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest, AcceptsEmptyEndpointInfoConnectionInfo) {
+  // Android GMSCore advertises with an empty endpoint_info byte array.
+  DiscoverEndpoint();
+  InvokeRequestConnectionCallback(Status::kSuccess);
+  NotifyConnectionInitiated(
+      ConnectionInfo::New("auth_token", std::vector<uint8_t>{1, 2, 3, 4},
+                          /*endpoint_info=*/std::vector<uint8_t>{},
+                          /*is_incoming_connection=*/false));
+  InvokeAcceptConnectionCallback(Status::kSuccess);
+  NotifyConnectionAccepted();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest, DisconnectsOnOversizedBytesPayload) {
+  SetUpFullConnection();
+
+  base::RunLoop disconnect_from_endpoint_run_loop;
+  ExpectDisconnectFromEndpoint(disconnect_from_endpoint_run_loop.QuitClosure());
+
+  std::vector<uint8_t> oversized((1024 * 1024) + 1, 0x41);
+  payload_listener()->OnPayloadReceived(
+      kEndpointId, Payload::New(/*id=*/103, PayloadContent::NewBytes(
+                                                BytesPayload::New(oversized))));
+  disconnect_from_endpoint_run_loop.Run();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(received_messages().empty());
+
+  InvokeDisconnectedFromEndpointCallback(/*success=*/true);
+  InvokeDisconnectedCallback();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest,
+       SendMessageReturnsFalseWhileDisconnecting) {
+  SetUpFullConnection();
+
+  // Trigger transition into kDisconnecting via an oversized incoming payload.
+  base::RunLoop disconnect_from_endpoint_run_loop;
+  ExpectDisconnectFromEndpoint(disconnect_from_endpoint_run_loop.QuitClosure());
+  std::vector<uint8_t> oversized((1024 * 1024) + 1, 0x41);
+  payload_listener()->OnPayloadReceived(
+      kEndpointId, Payload::New(/*id=*/300, PayloadContent::NewBytes(
+                                                BytesPayload::New(oversized))));
+  disconnect_from_endpoint_run_loop.Run();
+
+  // An in-flight SendMessage() arriving while kDisconnecting must return false
+  // cleanly rather than crashing or sending to NearbyConnections.
+  EXPECT_CALL(mock_nearby_connections(), SendPayload(_, _, _, _)).Times(0);
+  base::RunLoop send_run_loop;
+  message_sender()->SendMessage("late_message",
+                                base::BindLambdaForTesting([&](bool success) {
+                                  EXPECT_FALSE(success);
+                                  send_run_loop.Quit();
+                                }));
+  send_run_loop.Run();
+
+  // Subsequent payloads arriving while kDisconnecting should also be ignored.
+  payload_listener()->OnPayloadReceived(
+      kEndpointId, Payload::New(
+                       /*id=*/301, PayloadContent::NewBytes(BytesPayload::New(
+                                       std::vector<uint8_t>{0x01}))));
+  base::RunLoop().RunUntilIdle();
+  EXPECT_TRUE(received_messages().empty());
+
+  InvokeDisconnectedFromEndpointCallback(/*success=*/true);
+  InvokeDisconnectedCallback();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest,
+       EndpointFinderDestroyedAfterConnectDoesNotDangle) {
+  SetUpFullConnection();
+
+  // Mirrors NearbyConnectorImpl::OnConnected(), which resets
+  // ActiveConnectionAttempt (and its NearbyEndpointFinder) once connected.
+  DestroyEndpointFinder();
+
+  // Disconnecting and tearing down the broker afterwards must not release a
+  // dangling raw_ptr to the destroyed NearbyEndpointFinder.
+  InvokeDisconnectedCallback();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest,
+       IgnoresFilePayloadWhileDisconnectingWithoutBlocking) {
+  SetUpFullConnection();
+
+  base::RunLoop disconnect_from_endpoint_run_loop;
+  ExpectDisconnectFromEndpoint(disconnect_from_endpoint_run_loop.QuitClosure());
+  std::vector<uint8_t> oversized((1024 * 1024) + 1, 0x41);
+  payload_listener()->OnPayloadReceived(
+      kEndpointId, Payload::New(/*id=*/302, PayloadContent::NewBytes(
+                                                BytesPayload::New(oversized))));
+  disconnect_from_endpoint_run_loop.Run();
+
+  base::FilePath path;
+  ASSERT_TRUE(base::CreateTemporaryFile(&path));
+  base::File input_file(
+      path, base::File::Flags::FLAG_OPEN | base::File::Flags::FLAG_READ);
+  ASSERT_TRUE(input_file.IsValid());
+
+  {
+    base::ScopedDisallowBlocking disallow_blocking;
+    payload_listener()->OnPayloadReceived(
+        kEndpointId,
+        Payload::New(/*id=*/303, PayloadContent::NewFile(
+                                     FilePayload::New(std::move(input_file)))));
+    payload_listener().FlushForTesting();
+  }
+  histogram_tester_.ExpectTotalCount(
+      "MultiDevice.SecureChannel.Nearby.FileAction", 0);
+
+  InvokeDisconnectedFromEndpointCallback(/*success=*/true);
+  InvokeDisconnectedCallback();
+}
+
+TEST_F(NearbyConnectionBrokerImplTest,
+       IgnoresUnexpectedOnConnectionInitiatedWhileConnected) {
+  SetUpFullConnection();
+
+  EXPECT_CALL(mock_nearby_connections(), AcceptConnection(_, _, _, _)).Times(0);
+  EXPECT_CALL(mock_nearby_connections(), RejectConnection(_, _, _)).Times(0);
+  connection_lifecycle_listener()->OnConnectionInitiated(
+      kEndpointId,
+      ConnectionInfo::New("auth_token", std::vector<uint8_t>{1, 2, 3, 4},
+                          GetEndpointInfo(),
+                          /*is_incoming_connection=*/true));
+  connection_lifecycle_listener().FlushForTesting();
+
+  InvokeDisconnectedCallback();
+  histogram_tester_.ExpectBucketCount(
+      "MultiDevice.SecureChannel.Nearby.DisconnectionReason",
+      util::NearbyDisconnectionReason::kConnectionLost, 1);
 }
 
 }  // namespace secure_channel

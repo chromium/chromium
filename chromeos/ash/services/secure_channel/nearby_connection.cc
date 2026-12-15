@@ -76,12 +76,27 @@ void NearbyConnection::Connect() {
 }
 
 void NearbyConnection::Disconnect() {
+  if (is_disconnecting_) {
+    return;
+  }
+  is_disconnecting_ = true;
+
+  base::WeakPtr<NearbyConnection> weak_this = weak_ptr_factory_.GetWeakPtr();
   message_sender_.reset();
   message_receiver_.reset();
   nearby_connection_state_listener_.reset();
   file_payload_handler_.reset();
+  queued_messages_to_send_ = {};
+  message_being_sent_.reset();
   CleanUpPendingFileTransfersOnDisconnect();
+  if (!weak_this) {
+    return;
+  }
   SetStatus(Status::DISCONNECTED);
+  if (!weak_this) {
+    return;
+  }
+  is_disconnecting_ = false;
 }
 
 std::string NearbyConnection::GetDeviceAddress() {
@@ -98,6 +113,11 @@ void NearbyConnection::RegisterPayloadFileImpl(
     mojom::PayloadFilesPtr payload_files,
     FileTransferUpdateCallback file_transfer_update_callback,
     base::OnceCallback<void(bool)> registration_result_callback) {
+  if (is_disconnecting_ || !file_payload_handler_.is_bound()) {
+    std::move(registration_result_callback).Run(/*success=*/false);
+    return;
+  }
+
   mojo::PendingRemote<mojom::FilePayloadListener>
       file_payload_listener_pending_remote;
   file_payload_listener_receivers_.Add(
@@ -135,23 +155,25 @@ void NearbyConnection::OnFileTransferUpdate(
 
   bool is_transfer_complete =
       update->status != mojom::FileTransferStatus::kInProgress;
-  it->second.Run(std::move(update));
+  FileTransferUpdateCallback callback = it->second;
   if (is_transfer_complete) {
     file_transfer_update_callbacks_.erase(it);
   }
+  callback.Run(std::move(update));
 }
 
 void NearbyConnection::CleanUpPendingFileTransfersOnDisconnect() {
-  // Notify clients of uncompleted file transfers and clean up callbacks and
-  // corresponding FilePayloadListener receivers when the connection
-  // drops.
-  for (auto& id_to_callback : file_transfer_update_callbacks_) {
+  // Move callbacks out before invoking them in case a callback re-entrantly
+  // mutates |file_transfer_update_callbacks_| or destroys |this|.
+  auto callbacks = std::move(file_transfer_update_callbacks_);
+  file_transfer_update_callbacks_.clear();
+  file_payload_listener_receivers_.Clear();
+
+  for (auto& id_to_callback : callbacks) {
     id_to_callback.second.Run(mojom::FileTransferUpdate::New(
         id_to_callback.first, mojom::FileTransferStatus::kCanceled,
         /*total_bytes=*/0, /*bytes_transferred=*/0));
   }
-  file_transfer_update_callbacks_.clear();
-  file_payload_listener_receivers_.Clear();
 }
 
 void NearbyConnection::OnFilePayloadListenerRemoteDisconnected() {
@@ -161,10 +183,11 @@ void NearbyConnection::OnFilePayloadListenerRemoteDisconnected() {
     // If the file transfer update callback hasn't been removed by the time the
     // corresponding Remote endpoint disconnects, the transfer for this payload
     // hasn't completed yet and we need to send a cancelation update.
-    it->second.Run(mojom::FileTransferUpdate::New(
+    FileTransferUpdateCallback callback = std::move(it->second);
+    file_transfer_update_callbacks_.erase(it);
+    callback.Run(mojom::FileTransferUpdate::New(
         payload_id, mojom::FileTransferStatus::kCanceled,
         /*total_bytes=*/0, /*bytes_transferred=*/0));
-    file_transfer_update_callbacks_.erase(it);
   }
 }
 
@@ -215,17 +238,18 @@ void NearbyConnection::OnConnectResult(
 }
 
 void NearbyConnection::OnSendMessageResult(bool success) {
+  std::unique_ptr<WireMessage> message = std::move(message_being_sent_);
+
   // Create a WeakPtr to |this| before notifying observers of the completed
   // send. An observer may respond to the OnSendCompleted() call by
   // disconnecting and releasing the connection, deleting |this|.
   base::WeakPtr<NearbyConnection> weak_this = weak_ptr_factory_.GetWeakPtr();
-  OnDidSendMessage(*message_being_sent_, success);
+  OnDidSendMessage(*message, success);
   if (!weak_this) {
     return;
   }
 
   if (success) {
-    message_being_sent_.reset();
     ProcessQueuedMessagesToSend();
     return;
   }
@@ -236,6 +260,10 @@ void NearbyConnection::OnSendMessageResult(bool success) {
 }
 
 void NearbyConnection::ProcessQueuedMessagesToSend() {
+  if (!IsConnected() || !message_sender_.is_bound()) {
+    return;
+  }
+
   // Message is already being sent.
   if (message_being_sent_)
     return;
@@ -250,7 +278,7 @@ void NearbyConnection::ProcessQueuedMessagesToSend() {
   message_sender_->SendMessage(
       message_being_sent_->Serialize(),
       base::BindOnce(&NearbyConnection::OnSendMessageResult,
-                     base::Unretained(this)));
+                     weak_ptr_factory_.GetWeakPtr()));
 }
 
 }  // namespace ash::secure_channel

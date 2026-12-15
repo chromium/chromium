@@ -134,6 +134,8 @@ class NearbyConnection : public Connection,
   base::flat_map<int64_t, FileTransferUpdateCallback>
       file_transfer_update_callbacks_;
 
+  bool is_disconnecting_ = false;
+
   base::WeakPtrFactory<NearbyConnection> weak_ptr_factory_{this};
 };
 

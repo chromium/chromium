@@ -9,7 +9,6 @@
 #include <ostream>
 
 #include "base/containers/flat_map.h"
-#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
@@ -178,7 +177,6 @@ class NearbyConnectionBrokerImpl
       const std::string& endpoint_id,
       ::nearby::connections::mojom::PayloadTransferUpdatePtr update) override;
 
-  raw_ptr<NearbyEndpointFinder> endpoint_finder_;
   mojo::SharedRemote<::nearby::connections::mojom::NearbyConnections>
       nearby_connections_;
   std::unique_ptr<base::OneShotTimer> timer_;

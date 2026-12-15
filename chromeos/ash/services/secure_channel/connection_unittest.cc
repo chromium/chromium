@@ -343,4 +343,74 @@ TEST_F(CryptAuthConnectionTest, GetConnectionRssi) {
   EXPECT_EQ(std::nullopt, GetRssi(&connection));
 }
 
+TEST_F(CryptAuthConnectionTest, OnBytesReceived_DisconnectsOnBufferOverflow) {
+  NiceMock<MockConnection> connection;
+  connection.SetStatus(Connection::Status::CONNECTED);
+
+  EXPECT_CALL(connection, DeserializeWireMessageProxy(_)).Times(0);
+  EXPECT_CALL(connection, Disconnect()).Times(1);
+  connection.OnBytesReceived(std::string((1024 * 1024) + 1, 'a'));
+}
+
+TEST_F(CryptAuthConnectionTest,
+       OnBytesReceived_DisconnectsOnCumulativeBufferOverflow) {
+  NiceMock<MockConnection> connection;
+  connection.SetStatus(Connection::Status::CONNECTED);
+
+  EXPECT_CALL(connection, DeserializeWireMessageProxy(_))
+      .WillOnce(DoAll(SetArgPointee<0>(true), Return(nullptr)));
+  connection.OnBytesReceived(std::string(600 * 1024, 'a'));
+
+  EXPECT_CALL(connection, DeserializeWireMessageProxy(_)).Times(0);
+  EXPECT_CALL(connection, Disconnect()).Times(1);
+  connection.OnBytesReceived(std::string(600 * 1024, 'b'));
+}
+
+TEST_F(CryptAuthConnectionTest,
+       OnBytesReceived_ObserverDeletesConnectionWithMultipleObservers) {
+  auto connection = std::make_unique<NiceMock<MockConnection>>();
+  connection->SetStatus(Connection::Status::CONNECTED);
+
+  NiceMock<MockConnectionObserver> observer1;
+  NiceMock<MockConnectionObserver> observer2;
+  connection->AddObserver(&observer1);
+  connection->AddObserver(&observer2);
+
+  ON_CALL(*connection, DeserializeWireMessageProxy(_))
+      .WillByDefault(
+          DoAll(SetArgPointee<0>(false), Return(new TestWireMessage)));
+
+  EXPECT_CALL(observer1, OnMessageReceived(_, _))
+      .WillOnce([&](const Connection&, const WireMessage&) {
+        connection->RemoveObserver(&observer1);
+        connection->RemoveObserver(&observer2);
+        connection.reset();
+      });
+  EXPECT_CALL(observer2, OnMessageReceived(_, _)).Times(0);
+
+  connection->OnBytesReceived(std::string());
+  EXPECT_FALSE(connection);
+}
+
+TEST_F(CryptAuthConnectionTest,
+       SetStatus_ObserverDeletesConnectionWithMultipleObservers) {
+  auto connection = std::make_unique<NiceMock<MockConnection>>();
+
+  NiceMock<MockConnectionObserver> observer1;
+  NiceMock<MockConnectionObserver> observer2;
+  connection->AddObserver(&observer1);
+  connection->AddObserver(&observer2);
+
+  EXPECT_CALL(observer1, OnConnectionStatusChanged(_, _, _))
+      .WillOnce([&](Connection*, Connection::Status, Connection::Status) {
+        connection->RemoveObserver(&observer1);
+        connection->RemoveObserver(&observer2);
+        connection.reset();
+      });
+  EXPECT_CALL(observer2, OnConnectionStatusChanged(_, _, _)).Times(0);
+
+  connection->SetStatus(Connection::Status::CONNECTED);
+  EXPECT_FALSE(connection);
+}
+
 }  // namespace ash::secure_channel

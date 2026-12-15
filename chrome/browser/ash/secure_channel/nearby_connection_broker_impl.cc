@@ -10,6 +10,7 @@
 #include "base/containers/flat_map.h"
 #include "base/files/file.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
@@ -214,7 +215,6 @@ NearbyConnectionBrokerImpl::NearbyConnectionBrokerImpl(
                              std::move(nearby_connection_state_listener),
                              std::move(on_connected_callback),
                              std::move(on_disconnected_callback)),
-      endpoint_finder_(endpoint_finder),
       nearby_connections_(nearby_connections),
       timer_(std::move(timer)),
       task_runner_(CreateTaskRunner()) {
@@ -222,12 +222,12 @@ NearbyConnectionBrokerImpl::NearbyConnectionBrokerImpl(
   NotifyConnectionStateChanged(
       mojom::NearbyConnectionStep::kDiscoveringEndpointStarted,
       mojom::NearbyConnectionStepResult::kSuccess);
-  endpoint_finder_->FindEndpoint(
+  endpoint_finder->FindEndpoint(
       bluetooth_public_address, eid,
       base::BindOnce(&NearbyConnectionBrokerImpl::OnEndpointDiscovered,
-                     base::Unretained(this)),
+                     weak_ptr_factory_.GetWeakPtr()),
       base::BindOnce(&NearbyConnectionBrokerImpl::OnDiscoveryFailure,
-                     base::Unretained(this)));
+                     weak_ptr_factory_.GetWeakPtr()));
 }
 
 NearbyConnectionBrokerImpl::~NearbyConnectionBrokerImpl() = default;
@@ -498,8 +498,12 @@ void NearbyConnectionBrokerImpl::OnMojoDisconnection() {
 
 void NearbyConnectionBrokerImpl::SendMessage(const std::string& message,
                                              SendMessageCallback callback) {
-  CHECK_EQ(ConnectionStatus::kConnected, connection_status_,
-           base::NotFatalUntil::M160);
+  if (connection_status_ != ConnectionStatus::kConnected) {
+    PA_LOG(WARNING) << "SendMessage(): ignoring send while not connected "
+                    << "(status=" << connection_status_ << ").";
+    std::move(callback).Run(/*success=*/false);
+    return;
+  }
 
   std::vector<uint8_t> message_as_bytes(message.begin(), message.end());
 
@@ -584,14 +588,30 @@ void NearbyConnectionBrokerImpl::OnConnectionInitiated(
     return;
   }
 
-  // Ignore in the event we are currently disconnecting. Either
-  // OnConnectionRejected or OnDisconnected will be called eventually.
-  if (connection_status_ == ConnectionStatus::kDisconnecting) {
+  // Ignore in the event we are no longer requesting a connection (e.g., we are
+  // already disconnecting or received an out-of-order callback).
+  if (connection_status_ != ConnectionStatus::kRequestingConnection) {
+    if (connection_status_ != ConnectionStatus::kDisconnecting) {
+      PA_LOG(WARNING) << "OnConnectionInitiated(): ignoring while in "
+                      << "unexpected status " << connection_status_ << ".";
+    }
     return;
   }
 
-  CHECK_EQ(ConnectionStatus::kRequestingConnection, connection_status_,
-           base::NotFatalUntil::M160);
+  if (!info || info->is_incoming_connection ||
+      info->authentication_token.empty() ||
+      info->raw_authentication_token.empty()) {
+    PA_LOG(WARNING) << "OnConnectionInitiated(): rejecting connection with "
+                    << "invalid ConnectionInfo.";
+    NotifyConnectionStateChanged(
+        mojom::NearbyConnectionStep::kRequestingConnectionEnded,
+        mojom::NearbyConnectionStepResult::kConnectionRejected);
+    nearby_connections_->RejectConnection(
+        mojom::kServiceId, remote_endpoint_id_, base::DoNothing());
+    Disconnect(util::NearbyDisconnectionReason::kConnectionRejected);
+    return;
+  }
+
   TransitionToStatus(ConnectionStatus::kAcceptingConnection);
   NotifyConnectionStateChanged(
       mojom::NearbyConnectionStep::kAcceptingConnectionStarted,
@@ -730,11 +750,33 @@ void NearbyConnectionBrokerImpl::OnPayloadReceived(
     return;
   }
 
+  if (connection_status_ != ConnectionStatus::kConnected) {
+    PA_LOG(WARNING) << "OnPayloadReceived(): ignoring payload while not "
+                    << "connected (status=" << connection_status_ << ").";
+    if (payload && payload->content && payload->content->is_file()) {
+      task_runner_->DeleteSoon(
+          FROM_HERE, std::make_unique<base::File>(
+                         std::move(payload->content->get_file()->file)));
+    }
+    return;
+  }
+
   if (payload->content->is_bytes()) {
     PA_LOG(VERBOSE) << "OnPayloadReceived(): Received message with payload ID "
                     << payload->id;
     const std::vector<uint8_t>& message_as_bytes =
         payload->content->get_bytes()->bytes;
+    // Upper bound on a single untrusted incoming bytes payload to prevent
+    // memory exhaustion from an unauthenticated peer.
+    static constexpr size_t kMaxReceivedPayloadSize = 1024u * 1024u;
+    if (message_as_bytes.size() > kMaxReceivedPayloadSize) {
+      PA_LOG(WARNING)
+          << "OnPayloadReceived(): Received oversized bytes payload ("
+          << message_as_bytes.size() << " bytes); disconnecting.";
+      Disconnect(util::NearbyDisconnectionReason::kConnectionRejected);
+      return;
+    }
+
     NotifyMessageReceived(
         std::string(message_as_bytes.begin(), message_as_bytes.end()));
 

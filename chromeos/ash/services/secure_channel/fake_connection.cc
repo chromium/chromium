@@ -86,8 +86,6 @@ void FakeConnection::ReceiveMessage(const std::string& feature,
   pending_feature_ = feature;
   pending_payload_ = payload;
   OnBytesReceived(std::string());
-  pending_feature_.clear();
-  pending_payload_.clear();
 }
 
 void FakeConnection::SendMessageImpl(std::unique_ptr<WireMessage> message) {
@@ -108,7 +106,8 @@ void FakeConnection::RegisterPayloadFileImpl(
 std::unique_ptr<WireMessage> FakeConnection::DeserializeWireMessage(
     bool* is_incomplete_message) {
   *is_incomplete_message = false;
-  return std::make_unique<WireMessage>(pending_payload_, pending_feature_);
+  return std::make_unique<WireMessage>(std::exchange(pending_payload_, {}),
+                                       std::exchange(pending_feature_, {}));
 }
 
 }  // namespace ash::secure_channel

@@ -318,8 +318,11 @@ void DeviceToDeviceInitiatorHelper::OnInnerMessageUnwrappedForResponderAuth(
     bool verified,
     const std::string& payload,
     const securemessage::Header& header) {
-  if (!verified)
+  if (!verified) {
     PA_LOG(ERROR) << "Failed to unwrap inner [Responder Auth] message.";
+    std::move(callback).Run(false, SessionKeys());
+    return;
+  }
 
   // Note: The GMS Core implementation does not properly set the metadata
   // version, so we only check that the type is UNLOCK_KEY_SIGNED_CHALLENGE.

@@ -73,8 +73,12 @@ SecureChannel::~SecureChannel() = default;
 
 void SecureChannel::Initialize() {
   DCHECK(status_ == Status::DISCONNECTED);
-  connection_->Connect();
+  base::WeakPtr<SecureChannel> weak_this = weak_ptr_factory_.GetWeakPtr();
   TransitionToStatus(Status::CONNECTING);
+  if (!weak_this || status_ != Status::CONNECTING) {
+    return;
+  }
+  connection_->Connect();
 }
 
 int SecureChannel::SendMessage(const std::string& feature,
@@ -104,7 +108,11 @@ void SecureChannel::RegisterPayloadFile(
 
 void SecureChannel::Disconnect() {
   if (connection_->IsConnected()) {
+    base::WeakPtr<SecureChannel> weak_this = weak_ptr_factory_.GetWeakPtr();
     TransitionToStatus(Status::DISCONNECTING);
+    if (!weak_this || !connection_->IsConnected()) {
+      return;
+    }
 
     // If |connection_| is active, calling Disconnect() will eventually cause
     // its status to transition to DISCONNECTED, which will in turn cause this
@@ -147,7 +155,11 @@ void SecureChannel::OnConnectionStatusChanged(Connection* connection,
   DCHECK(connection == connection_.get());
 
   if (new_status == Connection::Status::CONNECTED) {
+    base::WeakPtr<SecureChannel> weak_this = weak_ptr_factory_.GetWeakPtr();
     TransitionToStatus(Status::CONNECTED);
+    if (!weak_this || status_ != Status::CONNECTED) {
+      return;
+    }
 
     // Once the connection has succeeded, authenticate the connection by
     // initiating the security handshake.
@@ -213,15 +225,20 @@ void SecureChannel::OnSendCompleted(const Connection& connection,
     base::WeakPtr<SecureChannel> weak_this = weak_ptr_factory_.GetWeakPtr();
 
     if (wire_message.sequence_number() != -1) {
-      for (auto& observer : observer_list_)
+      for (auto& observer : observer_list_) {
         observer.OnMessageSent(this, wire_message.sequence_number());
+        if (!weak_this) {
+          return;
+        }
+      }
     }
 
     // Process the next message if possible. Note that if the SecureChannel was
     // deleted by the OnMessageSent() callback, this will be a no-op since
     // |weak_this| will have been invalidated in that case.
-    if (weak_this.get())
+    if (weak_this.get() && status_ == Status::AUTHENTICATED) {
       weak_this->ProcessMessageQueue();
+    }
 
     return;
   }
@@ -241,16 +258,24 @@ void SecureChannel::OnSendCompleted(const Connection& connection,
 void SecureChannel::OnNearbyConnectionStateChanged(
     mojom::NearbyConnectionStep step,
     mojom::NearbyConnectionStepResult result) {
+  base::WeakPtr<SecureChannel> weak_this = weak_ptr_factory_.GetWeakPtr();
   for (auto& observer : observer_list_) {
     observer.OnNearbyConnectionStateChanged(this, step, result);
+    if (!weak_this) {
+      return;
+    }
   }
 }
 
 void SecureChannel::OnAuthenticationStateChanged(
     mojom::SecureChannelState secure_channel_state) {
+  base::WeakPtr<SecureChannel> weak_this = weak_ptr_factory_.GetWeakPtr();
   for (auto& observer : observer_list_) {
     observer.OnSecureChannelAuthenticationStateChanged(this,
                                                        secure_channel_state);
+    if (!weak_this) {
+      return;
+    }
   }
 }
 
@@ -263,8 +288,13 @@ void SecureChannel::TransitionToStatus(const Status& new_status) {
   Status old_status = status_;
   status_ = new_status;
 
-  for (auto& observer : observer_list_)
+  base::WeakPtr<SecureChannel> weak_this = weak_ptr_factory_.GetWeakPtr();
+  for (auto& observer : observer_list_) {
     observer.OnSecureChannelStatusChanged(this, old_status, status_);
+    if (!weak_this) {
+      return;
+    }
+  }
 }
 
 void SecureChannel::Authenticate() {
@@ -276,7 +306,18 @@ void SecureChannel::Authenticate() {
       multidevice::SecureMessageDelegateImpl::Factory::Create());
   authenticator_->AddObserver(this);
 
+  base::WeakPtr<SecureChannel> weak_this = weak_ptr_factory_.GetWeakPtr();
   TransitionToStatus(Status::AUTHENTICATING);
+  if (!weak_this) {
+    return;
+  }
+  if (status_ != Status::AUTHENTICATING) {
+    if (authenticator_) {
+      authenticator_->RemoveObserver(this);
+      authenticator_.reset();
+    }
+    return;
+  }
 
   // The authenticator may run its callback synchronously if authentication
   // fails before any asynchronous work has started. OnAuthenticationResult()
@@ -325,18 +366,27 @@ void SecureChannel::OnMessageDecoded(const std::string& feature,
                   << "payload size: " << decoded_message.size() << " byte(s)"
                   << "}";
 
-  for (auto& observer : observer_list_)
+  base::WeakPtr<SecureChannel> weak_this = weak_ptr_factory_.GetWeakPtr();
+  for (auto& observer : observer_list_) {
     observer.OnMessageReceived(this, feature, decoded_message);
+    if (!weak_this) {
+      return;
+    }
+  }
 }
 
 void SecureChannel::OnAuthenticationResult(
     Authenticator::Result result,
     std::unique_ptr<SecureContext> secure_context) {
-  DCHECK(status_ == Status::AUTHENTICATING);
-
   // The authenticator is no longer needed, so release it.
-  authenticator_->RemoveObserver(this);
-  authenticator_.reset();
+  if (authenticator_) {
+    authenticator_->RemoveObserver(this);
+    authenticator_.reset();
+  }
+
+  if (status_ != Status::AUTHENTICATING) {
+    return;
+  }
 
   if (result != Authenticator::Result::SUCCESS) {
     PA_LOG(WARNING)

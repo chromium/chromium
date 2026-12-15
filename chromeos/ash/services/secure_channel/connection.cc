@@ -95,15 +95,24 @@ void Connection::SetStatus(Status status) {
 
   Status old_status = status_;
   status_ = status;
-  for (auto& observer : observers_)
+  base::WeakPtr<Connection> weak_this = weak_ptr_factory_.GetWeakPtr();
+  for (auto& observer : observers_) {
     observer.OnConnectionStatusChanged(this, old_status, status_);
+    if (!weak_this) {
+      return;
+    }
+  }
 }
 
 void Connection::SetNearbyConnectionSubStatus(
     mojom::NearbyConnectionStep step,
     mojom::NearbyConnectionStepResult result) {
+  base::WeakPtr<Connection> weak_this = weak_ptr_factory_.GetWeakPtr();
   for (auto& observer : nearby_connection_state_observers_) {
     observer.OnNearbyConnectionStateChanged(step, result);
+    if (!weak_this) {
+      return;
+    }
   }
 }
 
@@ -115,14 +124,29 @@ void Connection::OnDidSendMessage(const WireMessage& message, bool success) {
   }
 
   is_sending_message_ = false;
-  for (auto& observer : observers_)
+  base::WeakPtr<Connection> weak_this = weak_ptr_factory_.GetWeakPtr();
+  for (auto& observer : observers_) {
     observer.OnSendCompleted(*this, message, success);
+    if (!weak_this) {
+      return;
+    }
+  }
 }
 
 void Connection::OnBytesReceived(const std::string& bytes) {
   if (!IsConnected()) {
     PA_LOG(ERROR) << "OnBytesReceived(), but not connected to "
                   << GetDeviceInfoLogString();
+    return;
+  }
+
+  static constexpr size_t kMaxReceivedBytesBufferSize = 1024u * 1024u;
+  if (received_bytes_.size() > kMaxReceivedBytesBufferSize ||
+      bytes.size() > kMaxReceivedBytesBufferSize - received_bytes_.size()) {
+    PA_LOG(ERROR) << "OnBytesReceived(): buffer limit exceeded for "
+                  << GetDeviceInfoLogString() << "; disconnecting.";
+    received_bytes_.clear();
+    Disconnect();
     return;
   }
 
@@ -142,8 +166,13 @@ void Connection::OnBytesReceived(const std::string& bytes) {
     // Notifying observers may delete |this| (e.g., an observer may respond to
     // the message by disconnecting and releasing the connection), so it must
     // be the last operation in this method.
-    for (auto& observer : observers_)
+    base::WeakPtr<Connection> weak_this = weak_ptr_factory_.GetWeakPtr();
+    for (auto& observer : observers_) {
       observer.OnMessageReceived(*this, *message);
+      if (!weak_this) {
+        return;
+      }
+    }
   }
 }
 

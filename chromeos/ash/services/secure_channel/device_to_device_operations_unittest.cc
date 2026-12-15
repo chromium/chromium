@@ -11,6 +11,7 @@
 #include "chromeos/ash/services/secure_channel/device_to_device_responder_operations.h"
 #include "chromeos/ash/services/secure_channel/session_keys.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/securemessage/proto/securemessage.pb.h"
 
 namespace ash::secure_channel {
 
@@ -237,6 +238,63 @@ TEST_F(SecureChannelDeviceToDeviceOperationsTest,
       base::BindOnce(&SaveValidationResultWithSessionKeys, &validation_success,
                      &session_keys));
 
+  EXPECT_FALSE(validation_success);
+  EXPECT_TRUE(session_keys.initiator_encode_key().empty());
+  EXPECT_TRUE(session_keys.responder_encode_key().empty());
+}
+
+TEST_F(SecureChannelDeviceToDeviceOperationsTest,
+       ValidateResponderAuthMessage_InnerMessageUnverified) {
+  class InnerUnwrapFailingSecureMessageDelegate final
+      : public multidevice::FakeSecureMessageDelegate {
+   public:
+    void UnwrapSecureMessage(const std::string& serialized_message,
+                             const std::string& key,
+                             const UnwrapOptions& unwrap_options,
+                             UnwrapSecureMessageCallback callback) override {
+      if (unwrap_options.signature_scheme != securemessage::ECDSA_P256_SHA256) {
+        FakeSecureMessageDelegate::UnwrapSecureMessage(
+            serialized_message, key, unwrap_options, std::move(callback));
+        return;
+      }
+
+      // Forward the valid inner header (containing UNLOCK_KEY_SIGNED_CHALLENGE
+      // GcmMetadata) with |verified| forced to false.
+      inner_unwrap_intercepted_ = true;
+      FakeSecureMessageDelegate::UnwrapSecureMessage(
+          serialized_message, key, unwrap_options,
+          base::BindOnce(
+              [](UnwrapSecureMessageCallback inner_callback, bool verified,
+                 const std::string& payload,
+                 const securemessage::Header& header) {
+                EXPECT_TRUE(verified);
+                EXPECT_FALSE(header.public_metadata().empty());
+                std::move(inner_callback)
+                    .Run(/*verified=*/false, payload, header);
+              },
+              std::move(callback)));
+    }
+
+    bool inner_unwrap_intercepted() const { return inner_unwrap_intercepted_; }
+
+   private:
+    bool inner_unwrap_intercepted_ = false;
+  };
+
+  std::string hello_message = CreateHelloMessage();
+  std::string remote_auth_message = CreateResponderAuthMessage(hello_message);
+  InnerUnwrapFailingSecureMessageDelegate failing_delegate;
+
+  bool validation_success = true;
+  SessionKeys session_keys("non empty");
+  helper_->ValidateResponderAuthMessage(
+      remote_auth_message, kResponderPersistentPublicKey,
+      persistent_symmetric_key_, local_session_private_key_, hello_message,
+      &failing_delegate,
+      base::BindOnce(&SaveValidationResultWithSessionKeys, &validation_success,
+                     &session_keys));
+
+  EXPECT_TRUE(failing_delegate.inner_unwrap_intercepted());
   EXPECT_FALSE(validation_success);
   EXPECT_TRUE(session_keys.initiator_encode_key().empty());
   EXPECT_TRUE(session_keys.responder_encode_key().empty());

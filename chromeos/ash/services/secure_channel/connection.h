@@ -10,6 +10,7 @@
 #include <ostream>
 
 #include "base/functional/callback_forward.h"
+#include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "chromeos/ash/components/multidevice/remote_device_ref.h"
 #include "chromeos/ash/services/secure_channel/file_transfer_update_callback.h"
@@ -161,6 +162,8 @@ class Connection {
 
   // Whether a message is currently in the process of being sent.
   bool is_sending_message_;
+
+  base::WeakPtrFactory<Connection> weak_ptr_factory_{this};
 };
 
 std::ostream& operator<<(std::ostream& stream,
