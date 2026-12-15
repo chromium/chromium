@@ -12,6 +12,9 @@ import android.view.LayoutInflater;
 import androidx.core.view.ViewCompat;
 
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.TimeUtils;
+import org.chromium.base.metrics.RecordHistogram;
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -25,6 +28,7 @@ import org.chromium.chrome.browser.preloading.AndroidPrerenderManager;
 import org.chromium.chrome.browser.preloading.PreloadingFeatureMap;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_ui.InvalidationAwareThumbnailProvider;
@@ -45,6 +49,8 @@ import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
 public class IncognitoNewTabPage extends BasicNativePage
         implements InvalidationAwareThumbnailProvider {
 
+    private static final long INVALID_SHOWN_TIME_MS = -1L;
+
     private static @Nullable IncognitoNewTabPageManager sIncognitoNtpManagerForTesting;
     private final Activity mActivity;
     private final Profile mProfile;
@@ -59,6 +65,7 @@ public class IncognitoNewTabPage extends BasicNativePage
     private boolean mIsLoaded;
     private boolean mHasFirstDrawCompleted;
     private boolean mIsDestroyed;
+    private long mLastShownTimeMs = INVALID_SHOWN_TIME_MS;
 
     private EdgeToEdgePadAdjuster mEdgeToEdgePadAdjuster;
 
@@ -102,7 +109,15 @@ public class IncognitoNewTabPage extends BasicNativePage
                 new TabObserver() {
                     @Override
                     public void onShown(Tab tab, @TabSelectionType int type) {
+                        if (mIsLoaded) {
+                            recordIncognitoNtpShown();
+                        }
                         maybeStartPrewarm();
+                    }
+
+                    @Override
+                    public void onHidden(Tab tab, @TabHidingType int type) {
+                        recordIncognitoNtpHidden();
                     }
                 };
         mTab.addObserver(mTabObserver);
@@ -157,6 +172,19 @@ public class IncognitoNewTabPage extends BasicNativePage
         }
     }
 
+    private void recordIncognitoNtpShown() {
+        if (mLastShownTimeMs != INVALID_SHOWN_TIME_MS) return;
+        mLastShownTimeMs = TimeUtils.elapsedRealtimeMillis();
+        RecordUserAction.record("MobileIncognitoNTPShown");
+    }
+
+    private void recordIncognitoNtpHidden() {
+        if (mLastShownTimeMs == INVALID_SHOWN_TIME_MS) return;
+        long timeSpentMs = Math.max(0L, TimeUtils.elapsedRealtimeMillis() - mLastShownTimeMs);
+        mLastShownTimeMs = INVALID_SHOWN_TIME_MS;
+        RecordHistogram.recordMediumTimesHistogram("NewTabPage.Incognito.TimeSpent", timeSpentMs);
+    }
+
     /**
      * @return Whether the NTP has finished loaded.
      */
@@ -172,6 +200,7 @@ public class IncognitoNewTabPage extends BasicNativePage
         assert !ViewCompat.isAttachedToWindow(getView())
                 : "Destroy called before removed from window";
 
+        recordIncognitoNtpHidden();
         mIsDestroyed = true;
         mTab.removeObserver(mTabObserver);
 
@@ -243,7 +272,11 @@ public class IncognitoNewTabPage extends BasicNativePage
 
             @Override
             public void onLoadingComplete() {
+                if (mIsDestroyed) return;
                 mIsLoaded = true;
+                if (!mTab.isHidden()) {
+                    recordIncognitoNtpShown();
+                }
                 maybeStartPrewarm();
             }
         };

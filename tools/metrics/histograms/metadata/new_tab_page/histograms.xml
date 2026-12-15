@@ -1164,6 +1164,17 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="NewTabPage.Incognito.TimeSpent" units="ms"
+    expires_after="2027-12-09">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    Android-only. Records the duration in milliseconds spent viewing an
+    Incognito New Tab Page from when it becomes loaded and visible until the tab
+    is hidden or the page is destroyed.
+  </summary>
+</histogram>
+
 <histogram name="NewTabPage.Launchpad.UserAction" enum="NtpLaunchpadUserAction"
     expires_after="2027-06-01">
   <owner>igoralsky@google.com</owner>

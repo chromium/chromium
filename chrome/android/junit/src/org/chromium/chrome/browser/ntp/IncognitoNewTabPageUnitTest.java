@@ -30,6 +30,7 @@ import android.widget.TextView;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -40,18 +41,22 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.ntp.IncognitoNewTabPageView.IncognitoNewTabPageManager;
 import org.chromium.chrome.browser.preloading.AndroidPrerenderManager;
 import org.chromium.chrome.browser.preloading.AndroidPrerenderManagerJni;
 import org.chromium.chrome.browser.preloading.PreloadingFeatureMap;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -71,6 +76,8 @@ public class IncognitoNewTabPageUnitTest {
 
     @Rule public MockitoRule rule = MockitoJUnit.rule();
 
+    @Rule public FakeTimeTestRule mFakeTimeTestRule = new FakeTimeTestRule();
+
     @Mock NativePageHost mHost;
     @Mock Profile mProfile;
     @Mock TabModelSelector mTabModelSelector;
@@ -80,9 +87,11 @@ public class IncognitoNewTabPageUnitTest {
 
     @Mock EdgeToEdgeController mEdgeToEdgeController;
     @Captor ArgumentCaptor<EdgeToEdgePadAdjuster> mEdgePadAdjusterCaptor;
+    @Captor ArgumentCaptor<TabObserver> mTabObserverCaptor;
 
     private TestActivity mActivity;
     private IncognitoNewTabPage mIncognitoNtp;
+    private UserActionTester mUserActionTester;
     private final SettableMonotonicObservableSupplier<EdgeToEdgeController> mEdgeToEdgeSupplier =
             ObservableSuppliers.createMonotonic();
 
@@ -100,6 +109,12 @@ public class IncognitoNewTabPageUnitTest {
         mIncognitoNtp =
                 new IncognitoNewTabPage(
                         mActivity, mHost, mProfile, mTabModelSelector, mTab, mEdgeToEdgeSupplier);
+        mUserActionTester = new UserActionTester();
+    }
+
+    @After
+    public void tearDown() {
+        mUserActionTester.tearDown();
     }
 
     @Test
@@ -307,14 +322,8 @@ public class IncognitoNewTabPageUnitTest {
         WebContents webContents = mock(WebContents.class);
         doReturn(webContents).when(mTab).getWebContents();
 
-        IncognitoNewTabPage.setIncognitoNtpManagerForTesting(null);
-        IncognitoNewTabPage incognitoNtp =
-                new IncognitoNewTabPage(
-                        mActivity, mHost, mProfile, mTabModelSelector, mTab, mEdgeToEdgeSupplier);
-
-        ArgumentCaptor<TabObserver> tabObserverCaptor = ArgumentCaptor.forClass(TabObserver.class);
-        verify(mTab, atLeastOnce()).addObserver(tabObserverCaptor.capture());
-        TabObserver tabObserver = tabObserverCaptor.getValue();
+        IncognitoNewTabPage incognitoNtp = createPageWithRealManager();
+        TabObserver tabObserver = captureLatestTabObserver();
 
         verify(prerenderManagerJniMock, never()).startPrewarm(any());
 
@@ -351,15 +360,92 @@ public class IncognitoNewTabPageUnitTest {
         AndroidPrerenderManagerJni.setInstanceForTesting(prerenderManagerJniMock);
         doReturn(mock(WebContents.class)).when(mTab).getWebContents();
 
-        IncognitoNewTabPage.setIncognitoNtpManagerForTesting(null);
-        IncognitoNewTabPage incognitoNtp =
-                new IncognitoNewTabPage(
-                        mActivity, mHost, mProfile, mTabModelSelector, mTab, mEdgeToEdgeSupplier);
+        IncognitoNewTabPage incognitoNtp = createPageWithRealManager();
 
         mActivity.setContentView(incognitoNtp.getView());
         incognitoNtp.getView().getViewTreeObserver().dispatchOnDraw();
         assertTrue(incognitoNtp.isLoadedForTests());
         verify(prerenderManagerJniMock, never()).startPrewarm(any());
+    }
+
+    @Test
+    public void testRecordShownAndTimeSpentOnLifecycle() {
+        IncognitoNewTabPage incognitoNtp = createPageWithRealManager();
+        TabObserver tabObserver = captureLatestTabObserver();
+
+        // Showing before loading completes does not record a show.
+        tabObserver.onShown(mTab, TabSelectionType.FROM_USER);
+        assertEquals(0, mUserActionTester.getActionCount("MobileIncognitoNTPShown"));
+
+        // Attaching the visible view triggers onLoadingComplete() and records the first show.
+        mActivity.setContentView(incognitoNtp.getView());
+        assertEquals(1, mUserActionTester.getActionCount("MobileIncognitoNTPShown"));
+        assertEquals(0, mUserActionTester.getActionCount("MobileNTPShown"));
+
+        mFakeTimeTestRule.advanceMillis(5000);
+        HistogramWatcher firstHideWatcher =
+                HistogramWatcher.newSingleRecordWatcher("NewTabPage.Incognito.TimeSpent", 5000);
+        tabObserver.onHidden(mTab, TabHidingType.CHANGED_TABS);
+        firstHideWatcher.assertExpected();
+
+        // Switching back increments the show count once; duplicate onShown is ignored.
+        tabObserver.onShown(mTab, TabSelectionType.FROM_USER);
+        assertEquals(2, mUserActionTester.getActionCount("MobileIncognitoNTPShown"));
+        tabObserver.onShown(mTab, TabSelectionType.FROM_USER);
+        assertEquals(2, mUserActionTester.getActionCount("MobileIncognitoNTPShown"));
+
+        mFakeTimeTestRule.advanceMillis(2000);
+        HistogramWatcher destroyWatcher =
+                HistogramWatcher.newSingleRecordWatcher("NewTabPage.Incognito.TimeSpent", 2000);
+        mActivity.setContentView(new View(mActivity));
+        incognitoNtp.destroy();
+        destroyWatcher.assertExpected();
+    }
+
+    @Test
+    public void testRecordShownDeferredWhenLoadedWhileHidden() {
+        doReturn(true).when(mTab).isHidden();
+        IncognitoNewTabPage incognitoNtp = createPageWithRealManager();
+        TabObserver tabObserver = captureLatestTabObserver();
+
+        HistogramWatcher initialHiddenWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("NewTabPage.Incognito.TimeSpent")
+                        .build();
+        mActivity.setContentView(incognitoNtp.getView());
+        assertTrue(incognitoNtp.isLoadedForTests());
+        assertEquals(0, mUserActionTester.getActionCount("MobileIncognitoNTPShown"));
+        initialHiddenWatcher.assertExpected();
+
+        doReturn(false).when(mTab).isHidden();
+        tabObserver.onShown(mTab, TabSelectionType.FROM_USER);
+        assertEquals(1, mUserActionTester.getActionCount("MobileIncognitoNTPShown"));
+
+        mFakeTimeTestRule.advanceMillis(3000);
+        HistogramWatcher hideWatcher =
+                HistogramWatcher.newSingleRecordWatcher("NewTabPage.Incognito.TimeSpent", 3000);
+        tabObserver.onHidden(mTab, TabHidingType.CHANGED_TABS);
+        hideWatcher.assertExpected();
+
+        // Destroying after hiding does not double-record.
+        HistogramWatcher destroyAfterHideWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("NewTabPage.Incognito.TimeSpent")
+                        .build();
+        mActivity.setContentView(new View(mActivity));
+        incognitoNtp.destroy();
+        destroyAfterHideWatcher.assertExpected();
+    }
+
+    private IncognitoNewTabPage createPageWithRealManager() {
+        IncognitoNewTabPage.setIncognitoNtpManagerForTesting(null);
+        return new IncognitoNewTabPage(
+                mActivity, mHost, mProfile, mTabModelSelector, mTab, mEdgeToEdgeSupplier);
+    }
+
+    private TabObserver captureLatestTabObserver() {
+        verify(mTab, atLeastOnce()).addObserver(mTabObserverCaptor.capture());
+        return mTabObserverCaptor.getValue();
     }
 
     private static MotionEvent createSecondaryMouseClickEvent(float x, float y) {

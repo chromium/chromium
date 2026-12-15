@@ -21874,6 +21874,16 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="MobileIncognitoNTPShown">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded on Android when an Incognito New Tab Page becomes loaded and
+    visible (on initial attach while visible, or when returning to an already
+    loaded Incognito NTP tab). Kept separate from MobileNTPShown.
+  </description>
+</action>
+
 <action name="MobileKeyboardAccessoryOpenPasswordManager">
   <owner>noemies@google.com</owner>
   <description>
