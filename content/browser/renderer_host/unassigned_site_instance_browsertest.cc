@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "content/browser/process_lock.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/site_instance_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
@@ -1135,8 +1136,15 @@ class UnassignedSiteInstanceBfCacheBrowserTest
     // new navigation uses a different SiteInstance (such as a BFCache restore).
     // Disable it so SelectFrameHostForOnResponseStarted takes the replacement
     // path.
-    feature_list_.InitAndDisableFeature(
-        features::kKeepUnassignedSiteInstanceInOriginalBrowsingInstance);
+    //
+    // kPostFastShutdownForNonLiveRenderFrameHosts defers the synchronous
+    // FastShutdown() this test relies on to destroy the NavigationRequest.
+    // TODO(crbug.com/595728446): Revisit when the killswitch is removed.
+    feature_list_.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{
+            features::kKeepUnassignedSiteInstanceInOriginalBrowsingInstance,
+            kPostFastShutdownForNonLiveRenderFrameHosts});
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {

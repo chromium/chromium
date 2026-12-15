@@ -10,7 +10,6 @@
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/metrics_hashes.h"
-#include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -42,8 +41,9 @@
 #include "content/public/browser/dedicated_worker_service.h"
 #include "content/public/browser/disallow_activation_reason.h"
 #include "content/public/browser/navigation_handle.h"
-#include "content/public/browser/render_process_host_observer.h"
+#include "content/public/browser/render_view_host.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -5558,33 +5558,32 @@ class PrioritizingLifecycleTestBrowserClient
   base::OnceClosure on_prioritize_check_;
 };
 
-class RunClosureOnProcessExitObserver : public RenderProcessHostObserver {
+class RunClosureOnRenderViewDeletedObserver : public WebContentsObserver {
  public:
-  RunClosureOnProcessExitObserver(RenderProcessHost* process,
-                                  base::OnceClosure on_exit)
-      : on_exit_(std::move(on_exit)) {
-    observation_.Observe(process);
-  }
+  RunClosureOnRenderViewDeletedObserver(WebContents* web_contents,
+                                        RenderViewHost* target_rvh,
+                                        base::OnceClosure on_deleted)
+      : WebContentsObserver(web_contents),
+        target_rvh_(target_rvh),
+        on_deleted_(std::move(on_deleted)) {}
 
-  bool exited() const { return !on_exit_; }
+  bool deleted() const { return !on_deleted_; }
 
-  // RenderProcessHostObserver:
-  void RenderProcessExited(RenderProcessHost* host,
-                           const ChildProcessTerminationInfo& info) override {
-    observation_.Reset();
-    if (on_exit_) {
-      std::move(on_exit_).Run();
+  // WebContentsObserver:
+  void RenderViewDeleted(RenderViewHost* render_view_host) override {
+    if (render_view_host != target_rvh_) {
+      return;
+    }
+    target_rvh_ = nullptr;
+    Observe(nullptr);
+    if (on_deleted_) {
+      std::move(on_deleted_).Run();
     }
   }
 
-  void RenderProcessHostDestroyed(RenderProcessHost* host) override {
-    observation_.Reset();
-  }
-
  private:
-  base::ScopedObservation<RenderProcessHost, RenderProcessHostObserver>
-      observation_{this};
-  base::OnceClosure on_exit_;
+  raw_ptr<RenderViewHost> target_rvh_;
+  base::OnceClosure on_deleted_;
 };
 
 }  // namespace
@@ -5681,9 +5680,11 @@ IN_PROC_BROWSER_TEST_F(BackForwardCachePrioritizedLifecycleBrowserTest,
 // Regression test for https://crbug.com/590106542: verifies that when
 // `RenderFrameHostManager::CommitPending()` clears cross-BrowsingInstance
 // proxies (`clear_proxies_on_commit`), if deleting an earlier proxy triggers
-// in-place renderer cleanup that synchronously deletes a later proxy in the
-// list, the loop skips the destroyed proxy instead of dereferencing a dangling
-// pointer.
+// a synchronous observer callback that deletes a later proxy in the list, the
+// loop skips the destroyed proxy instead of dereferencing a dangling pointer.
+// The `RenderViewDeleted()` observer below is a stand-in for any code that
+// runs synchronously during proxy deletion; it isn't meant to mirror a
+// specific production path.
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
                        CommitPendingClearProxiesDeletesSiblingProxy) {
   IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
@@ -5729,8 +5730,8 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
 
   // `proxy_hosts()` is an `absl::flat_hash_map` with randomized iteration
   // order. Pick whichever of `group_b` / `group_c` appears first in
-  // `proxy_hosts()` as `first_group` (whose proxy deletion triggers in-place
-  // renderer cleanup), and the other as `second_group`.
+  // `proxy_hosts()` as `first_group` (whose proxy deletion triggers
+  // `RenderViewDeleted()`), and the other as `second_group`.
   //
   // Reserve spare capacity first so that any proxy insertions into `old_bcs`
   // before `CommitPending()` iterates it can't rehash the table and reorder
@@ -5759,26 +5760,16 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
     }
   }
   ASSERT_TRUE(first_group);
-  RenderProcessHost* first_process = first_group->process();
-  const GlobalRoutingID first_proxy_id =
-      old_bcs->GetRenderFrameProxyHost(first_group)->GetGlobalID();
+  RenderFrameProxyHost* first_proxy =
+      old_bcs->GetRenderFrameProxyHost(first_group);
+  RenderViewHost* first_rvh = first_proxy->GetRenderViewHost();
+  const GlobalRoutingID first_proxy_id = first_proxy->GetGlobalID();
   const GlobalRoutingID second_proxy_id =
       old_bcs->GetRenderFrameProxyHost(second_group)->GetGlobalID();
 
-  // 2) Crash `first_process` so `first_popup`'s current RFH in `first_group`
-  // stays non-live (keeping `first_group->active_frame_count() == 1` and
-  // making `first_process->HasOnlyNonLiveRenderFrameHosts()` true). Open
-  // `popup_nav` (`a.com`), start a paused navigation to `second_url` (creating
-  // a speculative RFH in `second_group`), close `second_popup` so that
-  // speculative RFH is the sole active frame in `second_group`, and
-  // re-initialize `first_proxy_id` in `first_process`.
-  {
-    RenderProcessHostWatcher crash_observer(
-        first_process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
-    EXPECT_TRUE(first_process->Shutdown(0));
-    crash_observer.Wait();
-  }
-
+  // 2) Open `popup_nav` (`a.com`), start a paused navigation to `second_url`
+  // (creating a speculative RFH in `second_group`), and close `second_popup`
+  // so that speculative RFH is the sole active frame in `second_group`.
   ShellAddedObserver popup_nav_observer;
   EXPECT_TRUE(ExecJs(shell(), JsReplace("window.open($1);", url_a)));
   Shell* popup_nav = popup_nav_observer.GetShell();
@@ -5798,23 +5789,18 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
     ASSERT_TRUE(second_rfh.WaitUntilRenderFrameDeleted());
   }
 
-  ASSERT_TRUE(first_process->Init());
-  ASSERT_TRUE(RenderFrameProxyHost::FromID(first_proxy_id));
-  RenderFrameProxyHost::FromID(first_proxy_id)
-      ->InitRenderFrameProxy(/*navigation_metrics_token=*/std::nullopt);
-  ASSERT_TRUE(first_process->IsInitializedAndNotDead());
   ASSERT_TRUE(RenderFrameProxyHost::FromID(first_proxy_id));
   ASSERT_TRUE(RenderFrameProxyHost::FromID(second_proxy_id));
 
-  // 3) When deleting `first_proxy_id` destroys `rvh_first`,
-  // `RenderProcessHostImpl::Cleanup()` sees `has_only_non_live_rfhs` and calls
-  // `FastShutdown()`, firing `RenderProcessExited` synchronously. Stopping
-  // `popup_nav` there discards the sole active frame in `second_group` and
-  // synchronously re-enters `DeleteRenderFrameProxyHost(second_group)` while
-  // `CommitPending` is still iterating `removed_proxy_ids`.
+  // 3) Deleting `first_proxy_id` drops the last reference to `first_rvh`,
+  // notifying `WebContentsObserver::RenderViewDeleted()` synchronously.
+  // Stopping `popup_nav` there discards the sole active frame in
+  // `second_group` and synchronously re-enters
+  // `DeleteRenderFrameProxyHost(second_group)` while `CommitPending` is still
+  // iterating `removed_proxy_ids`.
   bool deleted_sibling_proxy_synchronously = false;
-  RunClosureOnProcessExitObserver first_process_exit_observer(
-      first_process, base::BindLambdaForTesting([&]() {
+  RunClosureOnRenderViewDeletedObserver first_rvh_deleted_observer(
+      shell()->web_contents(), first_rvh, base::BindLambdaForTesting([&]() {
         EXPECT_FALSE(old_bcs->GetRenderFrameProxyHost(first_group));
         EXPECT_TRUE(RenderFrameProxyHost::FromID(second_proxy_id));
         popup_nav->web_contents()->Stop();
@@ -5823,7 +5809,7 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
       }));
 
   EXPECT_TRUE(NavigateToURL(shell(), url_coop));
-  EXPECT_TRUE(first_process_exit_observer.exited());
+  EXPECT_TRUE(first_rvh_deleted_observer.deleted());
   EXPECT_TRUE(deleted_sibling_proxy_synchronously);
   EXPECT_FALSE(RenderFrameProxyHost::FromID(first_proxy_id));
   EXPECT_FALSE(RenderFrameProxyHost::FromID(second_proxy_id));

@@ -22,13 +22,16 @@
 #include "base/atomicops.h"
 #include "base/base_switches.h"
 #include "base/byte_size.h"
+#include "base/check.h"
 #include "base/clang_profiling_buildflags.h"
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/id_map.h"
 #include "base/containers/map_util.h"
 #include "base/debug/alias.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/feature.h"
 #include "base/feature_list.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
@@ -43,6 +46,7 @@
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/structured_shared_memory.h"
 #include "base/memory/unsafe_shared_memory_region.h"
+#include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/memory_pressure_source.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/metrics/histogram_base.h"
@@ -313,8 +317,13 @@
 #define MAYBEVLOG DVLOG
 #endif
 
-
 namespace content {
+
+// Killswitch for posting `FastShutdown()` from `Cleanup()` when only non-live
+// `RenderFrameHost`s remain.
+// TODO(crbug.com/595728446): Remove once this has baked sufficiently.
+BASE_FEATURE(kPostFastShutdownForNonLiveRenderFrameHosts,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -4746,10 +4755,48 @@ void RenderProcessHostImpl::Cleanup() {
   // be deleted.
   if (has_only_non_live_rfhs) {
     CHECK(!listeners_.IsEmpty(), base::NotFatalUntil::M152);
+    // Keep `Cleanup()`'s refcount and process-exit preconditions in sync with
+    // `MaybeFastShutdownForNonLiveRenderFrameHosts()`.
+    CHECK(AreAllRefCountsZero());
 
     // No need to terminate the renderer if it is already gone.
-    if (!IsInitializedAndNotDead())
+    if (!IsInitializedAndNotDead()) {
       return;
+    }
+
+    // Post `FastShutdown()` so `RenderProcessExited()` observers do not run
+    // re-entrantly from destructors or ref drops.
+    //
+    // Keep `BrowserContext` teardown (`are_ref_counts_disabled_`) synchronous.
+    // `BrowserContextImpl::NotifyWillBeDestroyed()` shuts down per-context
+    // state right after `DisableRefCounts()`, so `ResetIPC()` needs to have run
+    // by then. A posted task would be too late.
+    //
+    // Unlike full cleanup, this does not set `deleting_soon_`, since the
+    // `RenderProcessHost` itself is not deleted here: it stays alive for its
+    // non-live `RenderFrameHost`s and may be respawned via `Init()` after the
+    // process exits (and `deleting_soon_` signals `DeleteSoon(this)` was
+    // posted, which would trip `CHECK(!deleting_soon_)` in `ProcessDied()` and
+    // refcount methods).
+    if (!are_ref_counts_disabled_ &&
+        base::FeatureList::IsEnabled(
+            kPostFastShutdownForNonLiveRenderFrameHosts)) {
+      TRACE_EVENT(
+          "shutdown",
+          "RenderProcessHostImpl::Cleanup : Defer FastShutdown without full "
+          "cleanup.",
+          ChromeTrackEvent::kRenderProcessHost, *this);
+      // `Cleanup()` can run again (e.g., `RemoveRoute()`) before the task runs.
+      if (!pending_fast_shutdown_for_non_live_rfhs_) {
+        pending_fast_shutdown_for_non_live_rfhs_ = true;
+        GetUIThreadTaskRunner({})->PostNonNestableTask(
+            FROM_HERE,
+            base::BindOnce(&RenderProcessHostImpl::
+                               MaybeFastShutdownForNonLiveRenderFrameHosts,
+                           instance_weak_factory_.GetWeakPtr()));
+      }
+      return;
+    }
 
     TRACE_EVENT("shutdown",
                 "RenderProcessHostImpl::Cleanup : Exit without full cleanup.",
@@ -5992,6 +6039,42 @@ void RenderProcessHostImpl::FastShutdown() {
   ProcessDied(termination_info);
 }
 
+void RenderProcessHostImpl::MaybeFastShutdownForNonLiveRenderFrameHosts() {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK(pending_fast_shutdown_for_non_live_rfhs_);
+  pending_fast_shutdown_for_non_live_rfhs_ = false;
+
+  // `ProcessDied()` invalidates `instance_weak_factory_` before setting
+  // `within_process_died_observer_`.
+  CHECK(!within_process_died_observer_);
+
+  // Re-check all preconditions from `Cleanup()`; keep these checks in sync
+  // with the `has_only_non_live_rfhs` path in `Cleanup()`.
+  if (run_renderer_in_process() || deleting_soon_ ||
+      !IsInitializedAndNotDead()) {
+    return;
+  }
+
+  if (!AreAllRefCountsZero()) {
+    return;
+  }
+
+  if (!GetContentClient()->browser()->ShouldAllowNoLongerUsedProcessToExit() ||
+      !HasOnlyNonLiveRenderFrameHosts()) {
+    return;
+  }
+
+  CHECK(!listeners_.IsEmpty());
+
+  TRACE_EVENT("shutdown",
+              "RenderProcessHostImpl::"
+              "MaybeFastShutdownForNonLiveRenderFrameHosts : Exit without "
+              "full cleanup.",
+              ChromeTrackEvent::kRenderProcessHost, *this);
+
+  FastShutdown();
+}
+
 void RenderProcessHostImpl::ResetIPC() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
   media_interface_proxy_.reset();
@@ -6013,6 +6096,7 @@ void RenderProcessHostImpl::ResetIPC() {
     storage_partition_impl_->UnbindDomStorage(receiver_id);
 
   instance_weak_factory_.InvalidateWeakPtrs();
+  pending_fast_shutdown_for_non_live_rfhs_ = false;
 
   // It's important not to wait for the DeleteTask to delete the channel
   // proxy. Kill it off now. That way, in case the profile is going away, the

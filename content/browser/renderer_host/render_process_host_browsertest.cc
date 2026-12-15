@@ -14,6 +14,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/process/process_metrics.h"
 #include "base/run_loop.h"
@@ -28,6 +29,7 @@
 #include "base/test/gmock_expected_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/hang_watcher.h"
@@ -35,7 +37,10 @@
 #include "build/build_config.h"
 #include "components/services/storage/public/cpp/buckets/bucket_locator.h"
 #include "components/viz/host/gpu_client.h"
+#include "content/browser/renderer_host/frame_tree.h"
+#include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/renderer_host/render_frame_host_manager.h"
 #include "content/browser/renderer_host/render_frame_proxy_host.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/renderer_host/render_process_host_internal_observer.h"
@@ -98,6 +103,7 @@
 #include "third_party/blink/public/common/renderer_process_security_state.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/cache_storage/cache_storage.mojom.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_WIN)
@@ -107,7 +113,6 @@
 #include "base/files/file_util.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "components/app_launch_prefetch/app_launch_prefetch.h"
 #include "mojo/public/cpp/platform/platform_handle_security_util_win.h"
 #include "sandbox/policy/switches.h"
@@ -2042,11 +2047,15 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
   // Navigate the first frame to a different process. This again replaces
   // new_child_rfh0 with a new RFH, now in a different process.
   GURL url_c(embedded_test_server()->GetURL("c.com", "/title1.html"));
+  RenderProcessHostWatcher exit_observer(
+      child_rfh1->GetProcess(),
+      RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
   RenderFrameDeletedObserver rfh_deleted_observer(new_child_rfh0);
   TestFrameNavigationObserver navigation_observer(root->child_at(0));
   EXPECT_TRUE(NavigateToURLFromRenderer(root->child_at(0), url_c));
   navigation_observer.Wait();
   rfh_deleted_observer.WaitUntilDeleted();
+  exit_observer.Wait();
   EXPECT_NE(child_rfh1->GetProcess(),
             root->child_at(0)->current_frame_host()->GetProcess());
 
@@ -2187,6 +2196,235 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
   // was being detached; it should only exit after the detach completes.
   ASSERT_TRUE(nav_observer.released());
   EXPECT_TRUE(nav_observer.process_alive_after_release());
+}
+
+class PostFastShutdownForNonLiveRenderFrameHostsTest
+    : public RenderProcessHostTestBase {
+ public:
+  PostFastShutdownForNonLiveRenderFrameHostsTest() {
+    feature_list_.InitAndEnableFeature(
+        kPostFastShutdownForNonLiveRenderFrameHosts);
+  }
+
+ protected:
+  // Sets up a(b) with a non-live b.com RFH and a live `process_b` kept alive by
+  // a worker refcount.
+  void SetUpProcessWithOnlyNonLiveRenderFrameHost(
+      FrameTreeNode** root,
+      RenderFrameHostImpl** child_rfh,
+      RenderProcessHost** process_b) {
+    ASSERT_TRUE(embedded_test_server()->Start());
+    IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
+
+    GURL initial_url(embedded_test_server()->GetURL(
+        "a.com", "/cross_site_iframe_factory.html?a(b)"));
+    ASSERT_TRUE(NavigateToURL(shell(), initial_url));
+    *root = static_cast<WebContentsImpl*>(shell()->web_contents())
+                ->GetPrimaryFrameTree()
+                .root();
+    *child_rfh = (*root)->child_at(0)->current_frame_host();
+    *process_b = (*child_rfh)->GetProcess();
+    ASSERT_NE((*root)->current_frame_host()->GetProcess(), *process_b);
+
+    {
+      RenderProcessHostWatcher termination_observer(
+          *process_b, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+      (*process_b)->Shutdown(0);
+      termination_observer.Wait();
+    }
+    ASSERT_FALSE((*child_rfh)->IsRenderFrameLive());
+
+    ASSERT_TRUE((*process_b)->Init());
+    (*process_b)->IncrementWorkerRefCount();
+    ASSERT_TRUE((*process_b)->IsInitializedAndNotDead());
+
+    process_exits_ = 0;
+    host_destructions_ = 0;
+    Observe(*process_b);
+  }
+
+  void FlushUIThreadTasks() {
+    base::RunLoop run_loop;
+    GetUIThreadTaskRunner({})->PostTask(FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(PostFastShutdownForNonLiveRenderFrameHostsTest,
+                       DefersFastShutdownUntilPostedTask) {
+  FrameTreeNode* root = nullptr;
+  RenderFrameHostImpl* child_rfh = nullptr;
+  RenderProcessHost* process_b = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpProcessWithOnlyNonLiveRenderFrameHost(
+      &root, &child_rfh, &process_b));
+
+  RenderProcessHostWatcher exit_observer(
+      process_b, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+
+  process_b->DecrementWorkerRefCount();
+  EXPECT_TRUE(process_b->IsInitializedAndNotDead());
+  EXPECT_FALSE(process_b->FastShutdownStarted());
+  EXPECT_FALSE(process_b->IsDeletingSoon());
+  EXPECT_EQ(0, process_exits_);
+
+  exit_observer.Wait();
+  EXPECT_TRUE(exit_observer.did_exit_normally());
+  EXPECT_FALSE(process_b->IsInitializedAndNotDead());
+  EXPECT_TRUE(process_b->FastShutdownStarted());
+  EXPECT_FALSE(process_b->IsDeletingSoon());
+  EXPECT_EQ(1, process_exits_);
+  EXPECT_EQ(0, host_destructions_);
+}
+
+IN_PROC_BROWSER_TEST_F(PostFastShutdownForNonLiveRenderFrameHostsTest,
+                       ReChecksRefCountBeforeFastShutdown) {
+  FrameTreeNode* root = nullptr;
+  RenderFrameHostImpl* child_rfh = nullptr;
+  RenderProcessHost* process_b = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpProcessWithOnlyNonLiveRenderFrameHost(
+      &root, &child_rfh, &process_b));
+
+  process_b->DecrementWorkerRefCount();
+  ASSERT_TRUE(process_b->IsInitializedAndNotDead());
+  process_b->IncrementWorkerRefCount();
+
+  FlushUIThreadTasks();
+  EXPECT_TRUE(process_b->IsInitializedAndNotDead());
+  EXPECT_FALSE(process_b->FastShutdownStarted());
+  EXPECT_EQ(0, process_exits_);
+
+  RenderProcessHostWatcher exit_observer(
+      process_b, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  process_b->DecrementWorkerRefCount();
+  EXPECT_TRUE(process_b->IsInitializedAndNotDead());
+  exit_observer.Wait();
+  EXPECT_TRUE(exit_observer.did_exit_normally());
+  EXPECT_FALSE(process_b->IsInitializedAndNotDead());
+  EXPECT_EQ(1, process_exits_);
+  EXPECT_EQ(0, host_destructions_);
+}
+
+IN_PROC_BROWSER_TEST_F(PostFastShutdownForNonLiveRenderFrameHostsTest,
+                       ReChecksLiveRenderFrameHostBeforeFastShutdown) {
+  FrameTreeNode* root = nullptr;
+  RenderFrameHostImpl* child_rfh = nullptr;
+  RenderProcessHost* process_b = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpProcessWithOnlyNonLiveRenderFrameHost(
+      &root, &child_rfh, &process_b));
+
+  process_b->DecrementWorkerRefCount();
+  ASSERT_TRUE(process_b->IsInitializedAndNotDead());
+
+  std::unique_ptr<WebContents> new_contents = WebContents::Create(
+      WebContents::CreateParams(shell()->web_contents()->GetBrowserContext(),
+                                child_rfh->GetSiteInstance()));
+  auto* new_contents_impl = static_cast<WebContentsImpl*>(new_contents.get());
+  ASSERT_TRUE(new_contents_impl->GetPrimaryFrameTree()
+                  .root()
+                  ->render_manager()
+                  ->InitializeMainRenderFrameForImmediateUse());
+  RenderFrameHostImpl* new_rfh = new_contents_impl->GetPrimaryMainFrame();
+  ASSERT_EQ(new_rfh->GetProcess(), process_b);
+  ASSERT_TRUE(new_rfh->IsRenderFrameLive());
+
+  FlushUIThreadTasks();
+  EXPECT_TRUE(process_b->IsInitializedAndNotDead());
+  EXPECT_FALSE(process_b->FastShutdownStarted());
+  EXPECT_EQ(0, process_exits_);
+
+  RenderProcessHostWatcher exit_observer(
+      process_b, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  new_contents.reset();
+  EXPECT_TRUE(process_b->IsInitializedAndNotDead());
+  exit_observer.Wait();
+  EXPECT_TRUE(exit_observer.did_exit_normally());
+  EXPECT_FALSE(process_b->IsInitializedAndNotDead());
+  EXPECT_EQ(1, process_exits_);
+  EXPECT_EQ(0, host_destructions_);
+}
+
+IN_PROC_BROWSER_TEST_F(PostFastShutdownForNonLiveRenderFrameHostsTest,
+                       ResetIPCClearsPendingFlagAcrossRespawn) {
+  FrameTreeNode* root = nullptr;
+  RenderFrameHostImpl* child_rfh = nullptr;
+  RenderProcessHost* process_b = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpProcessWithOnlyNonLiveRenderFrameHost(
+      &root, &child_rfh, &process_b));
+
+  process_b->DecrementWorkerRefCount();
+  ASSERT_TRUE(process_b->IsInitializedAndNotDead());
+  // Trigger `ProcessDied()`/`ResetIPC()` synchronously while the posted task is
+  // still queued, then respawn and verify the stale task is ignored.
+  ASSERT_TRUE(process_b->FastShutdownIfPossible(
+      /*page_count=*/0, /*skip_unload_handlers=*/true));
+  ASSERT_FALSE(process_b->IsInitializedAndNotDead());
+  ASSERT_EQ(1, process_exits_);
+
+  process_exits_ = 0;
+  ASSERT_TRUE(process_b->Init());
+  ASSERT_TRUE(process_b->IsInitializedAndNotDead());
+  FlushUIThreadTasks();
+  EXPECT_TRUE(process_b->IsInitializedAndNotDead());
+  EXPECT_EQ(0, process_exits_);
+
+  RenderProcessHostWatcher exit_observer(
+      process_b, RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  process_b->IncrementWorkerRefCount();
+  process_b->DecrementWorkerRefCount();
+  EXPECT_TRUE(process_b->IsInitializedAndNotDead());
+  exit_observer.Wait();
+  EXPECT_TRUE(exit_observer.did_exit_normally());
+  EXPECT_FALSE(process_b->IsInitializedAndNotDead());
+  EXPECT_EQ(1, process_exits_);
+  EXPECT_EQ(0, host_destructions_);
+}
+
+IN_PROC_BROWSER_TEST_F(PostFastShutdownForNonLiveRenderFrameHostsTest,
+                       DisableRefCountsRunsFastShutdownSynchronously) {
+  FrameTreeNode* root = nullptr;
+  RenderFrameHostImpl* child_rfh = nullptr;
+  RenderProcessHost* process_b = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpProcessWithOnlyNonLiveRenderFrameHost(
+      &root, &child_rfh, &process_b));
+
+  process_b->DecrementWorkerRefCount();
+  ASSERT_TRUE(process_b->IsInitializedAndNotDead());
+
+  process_b->DisableRefCounts();
+  EXPECT_FALSE(process_b->IsInitializedAndNotDead());
+  EXPECT_TRUE(process_b->FastShutdownStarted());
+  EXPECT_EQ(1, process_exits_);
+  EXPECT_EQ(0, host_destructions_);
+
+  FlushUIThreadTasks();
+  EXPECT_EQ(1, process_exits_);
+}
+
+IN_PROC_BROWSER_TEST_F(PostFastShutdownForNonLiveRenderFrameHostsTest,
+                       FullCleanupCancelsQueuedFastShutdown) {
+  FrameTreeNode* root = nullptr;
+  RenderFrameHostImpl* child_rfh = nullptr;
+  RenderProcessHost* process_b = nullptr;
+  ASSERT_NO_FATAL_FAILURE(SetUpProcessWithOnlyNonLiveRenderFrameHost(
+      &root, &child_rfh, &process_b));
+
+  process_b->DecrementWorkerRefCount();
+  ASSERT_TRUE(process_b->IsInitializedAndNotDead());
+
+  RenderProcessHostWatcher destroy_observer(
+      process_b, RenderProcessHostWatcher::WATCH_FOR_HOST_DESTRUCTION);
+  root->frame_tree().RemoveFrame(root->child_at(0));
+  EXPECT_TRUE(process_b->IsDeletingSoon());
+  EXPECT_EQ(1, process_exits_);
+  EXPECT_EQ(1, host_destructions_);
+
+  destroy_observer.Wait();
+  FlushUIThreadTasks();
+  EXPECT_EQ(1, process_exits_);
+  EXPECT_EQ(1, host_destructions_);
 }
 
 // Test that RenderProcessHostImpl::Cleanup can handle nested deletions of

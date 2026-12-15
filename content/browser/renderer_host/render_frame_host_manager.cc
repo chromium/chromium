@@ -6123,8 +6123,8 @@ void RenderFrameHostManager::CommitPending(
     // Now that opener references are gone in both direction, we can clear the
     // underlying proxies that were used for that purpose. Collect IDs rather
     // than raw pointers: deleting one proxy can synchronously delete other
-    // proxies in the list (e.g. via renderer fast shutdown when a
-    // SiteInstanceGroup's active frame count drops to zero).
+    // proxies in the list (e.g. via `RenderViewDeleted()` observers or full
+    // `RenderProcessHostImpl::Cleanup()`).
     std::vector<GlobalRoutingID> removed_proxy_ids;
     for (auto& it :
          render_frame_host_->browsing_context_state()->proxy_hosts()) {
