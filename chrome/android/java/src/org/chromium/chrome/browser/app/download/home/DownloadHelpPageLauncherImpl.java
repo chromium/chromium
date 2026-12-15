@@ -13,6 +13,7 @@ import androidx.browser.customtabs.CustomTabsIntent;
 
 import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.ServiceImpl;
 import org.chromium.chrome.browser.LaunchIntentDispatcher;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.IncognitoCustomTabIntentDataProvider;
@@ -21,7 +22,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 
 /** Implementation for {@link DownloadHelpPageLauncher}. */
 @NullMarked
-class DownloadHelpPageLauncherImpl implements DownloadHelpPageLauncher {
+public final class DownloadHelpPageLauncherImpl implements DownloadHelpPageLauncher {
     // Whether help pages should be opened in an Incognito CCT.
     private final boolean mIsOffTheRecord;
 
@@ -46,5 +47,14 @@ class DownloadHelpPageLauncherImpl implements DownloadHelpPageLauncher {
         }
         IntentUtils.addTrustedIntentExtras(intent);
         IntentUtils.safeStartActivity(context, intent);
+    }
+
+    /** Factory implementation for {@link DownloadHelpPageLauncher.Factory}. */
+    @ServiceImpl(DownloadHelpPageLauncher.Factory.class)
+    public static final class FactoryImpl implements DownloadHelpPageLauncher.Factory {
+        @Override
+        public DownloadHelpPageLauncher create(Profile profile) {
+            return new DownloadHelpPageLauncherImpl(profile);
+        }
     }
 }

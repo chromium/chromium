@@ -4,15 +4,19 @@
 
 package org.chromium.chrome.browser.app.download.home;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import android.app.Activity;
 import android.content.Context;
 
 import org.chromium.base.Callback;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.download.DownloadMetrics;
 import org.chromium.chrome.browser.download.DownloadStartupUtils;
 import org.chromium.chrome.browser.download.DownloadUtils;
+import org.chromium.chrome.browser.download.home.DownloadHelpPageLauncher;
 import org.chromium.chrome.browser.download.home.DownloadManagerCoordinator;
 import org.chromium.chrome.browser.download.home.DownloadManagerCoordinatorFactory;
 import org.chromium.chrome.browser.download.home.DownloadManagerUiConfig;
@@ -64,6 +68,10 @@ class DownloadManagerCoordinatorFactoryHelper {
                             DownloadMetrics.OpenWithExternalAppsSource.DOWNLOAD_HOME_MENU);
                 };
 
+        DownloadHelpPageLauncher helpPageLauncher =
+                assumeNonNull(ServiceLoaderUtil.maybeCreate(DownloadHelpPageLauncher.Factory.class))
+                        .create(profile);
+
         return DownloadManagerCoordinatorFactory.create(
                 activity,
                 profile.getOriginalProfile(),
@@ -72,7 +80,7 @@ class DownloadManagerCoordinatorFactoryHelper {
                 settingsLaunchHelper,
                 snackbarManager,
                 modalDialogManager,
-                new DownloadHelpPageLauncherImpl(profile),
+                helpPageLauncher,
                 TrackerFactory.getTrackerForProfile(profile),
                 new FaviconProviderImpl(profile),
                 OfflineContentAggregatorFactory.get(),

@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,6 +31,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -38,6 +40,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.download.DownloadStartupUtils;
+import org.chromium.chrome.browser.download.home.DownloadHelpPageLauncher;
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactory;
 import org.chromium.chrome.browser.download.items.OfflineContentAggregatorFactoryJni;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
@@ -169,5 +172,25 @@ public class DownloadPageUnitTest {
         ThreadUtils.runOnUiThreadBlocking(() -> decorView.removeView(downloadPageView));
 
         verify(mMockBackPressManager).removeHandler(mHandlerCaptor.getValue());
+    }
+
+    @Test
+    public void testCreate_UsesDownloadHelpPageLauncherFactory() {
+        DownloadHelpPageLauncher.Factory factory = mock(DownloadHelpPageLauncher.Factory.class);
+        DownloadHelpPageLauncher launcher = mock(DownloadHelpPageLauncher.class);
+        when(factory.create(mProfile)).thenReturn(launcher);
+        ServiceLoaderUtil.setInstanceForTesting(DownloadHelpPageLauncher.Factory.class, factory);
+
+        DownloadPage page =
+                new DownloadPage(
+                        mActivity,
+                        mSnackbarManager,
+                        mModalDialogManager,
+                        mProfile,
+                        mNativePageHost,
+                        mMockBackPressManager);
+
+        verify(factory).create(mProfile);
+        page.destroy();
     }
 }

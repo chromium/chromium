@@ -499,6 +499,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/app/ChromeWindowColorProviderDelegateUnitTest.java",
       "src/org/chromium/chrome/browser/app/appmenu/AppMenuItemThemeUnitTest.java",
       "src/org/chromium/chrome/browser/app/appmenu/AppMenuPropertiesDelegateUnitTest.java",
+      "src/org/chromium/chrome/browser/app/download/home/DownloadHelpPageLauncherImplUnitTest.java",
       "src/org/chromium/chrome/browser/app/download/home/DownloadPageUnitTest.java",
       "src/org/chromium/chrome/browser/app/flags/ChromeCachedFlagsUnitTest.java",
       "src/org/chromium/chrome/browser/app/metrics/LaunchCauseMetricsTest.java",
