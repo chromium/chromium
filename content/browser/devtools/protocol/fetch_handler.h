@@ -31,6 +31,7 @@ class DevToolsAgentHostImpl;
 class DevToolsIOContext;
 class DevToolsURLLoaderInterceptor;
 class StoragePartition;
+struct DevToolsCookieContext;
 struct InterceptedRequestInfo;
 
 namespace protocol {
@@ -59,6 +60,7 @@ class FetchHandler : public DevToolsDomainHandler, public Fetch::Backend {
       const base::UnguessableToken& frame_token,
       bool is_navigation,
       bool is_download,
+      const DevToolsCookieContext& cookie_context,
       network::mojom::URLLoaderFactoryOverride* intercepting_factory,
       mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
           header_client);

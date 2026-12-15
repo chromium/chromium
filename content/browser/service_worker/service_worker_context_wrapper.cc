@@ -61,6 +61,7 @@
 #include "content/public/common/url_constants.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "net/base/isolation_info.h"
 #include "net/base/url_util.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -2024,8 +2025,8 @@ ServiceWorkerContextWrapper::GetLoaderFactoryForBrowserInitiatedRequest(
   if (auto params = devtools_instrumentation::WillCreateURLLoaderFactoryParams::
           ForServiceWorkerMainScript(this, version_id)) {
     params->Run(
-        /*is_navigation=*/true, /*is_download=*/false, factory_builder,
-        factory_override_ptr, &header_client);
+        /*is_navigation=*/true, /*is_download=*/false, {.is_trusted = true},
+        factory_builder, factory_override_ptr, &header_client);
   }
 
   if (enable_orb) {

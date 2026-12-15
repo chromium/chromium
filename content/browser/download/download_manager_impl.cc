@@ -435,7 +435,7 @@ CreatePendingSharedURLLoaderFactory(StoragePartitionImpl* storage_partition,
     devtools_instrumentation::WillCreateURLLoaderFactoryParams::ForFrame(
         static_cast<RenderFrameHostImpl*>(rfh))
         .Run(/*is_navigation=*/true,
-             /*is_download=*/true, factory_builder,
+             /*is_download=*/true, {.is_trusted = true}, factory_builder,
              nullptr /* factory_override */, /*header_client=*/nullptr);
 
     // Also allow the Content embedder to inject itself if it wants to.

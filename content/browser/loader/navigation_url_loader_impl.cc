@@ -91,6 +91,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/features.h"
+#include "net/base/isolation_info.h"
 #include "net/base/load_flags.h"
 #include "net/base/load_timing_info.h"
 #include "net/base/net_errors.h"
@@ -2444,7 +2445,8 @@ NavigationURLLoaderImpl::CreateNetworkLoaderFactory(
       devtools_instrumentation::WillCreateURLLoaderFactoryParams::ForFrame(
           frame_tree_node->current_frame_host());
   devtools_params.Run(/*is_navigation=*/true,
-                      /*is_download=*/false, factory_builder,
+                      /*is_download=*/false, {.is_trusted = true},
+                      factory_builder,
                       /*factory_override=*/nullptr, &header_client);
 
   net::CookieSettingOverrides devtools_cookie_overrides;

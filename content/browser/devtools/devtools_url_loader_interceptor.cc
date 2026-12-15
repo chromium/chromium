@@ -25,6 +25,7 @@
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "base/unguessable_token.h"
+#include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/devtools/protocol/network.h"
 #include "content/browser/devtools/protocol/network_handler.h"
 #include "content/browser/devtools/request_body_collector.h"
@@ -40,9 +41,13 @@
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "mojo/public/cpp/system/data_pipe_drainer.h"
+#include "net/base/isolation_info.h"
 #include "net/base/load_flags.h"
 #include "net/base/mime_sniffer.h"
+#include "net/base/schemeful_site.h"
 #include "net/cookies/cookie_access_result.h"
+#include "net/cookies/cookie_partition_key.h"
+#include "net/cookies/cookie_partition_key_collection.h"
 #include "net/cookies/cookie_util.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
@@ -169,15 +174,18 @@ struct CreateLoaderParameters {
       int32_t request_id,
       uint32_t options,
       network::ResourceRequest request,
+      const DevToolsCookieContext& cookie_context,
       net::MutableNetworkTrafficAnnotationTag traffic_annotation)
       : request_id(request_id),
         options(options),
         request(request),
+        cookie_context(cookie_context),
         traffic_annotation(traffic_annotation) {}
 
   const int32_t request_id;
   const uint32_t options;
   network::ResourceRequest request;
+  const DevToolsCookieContext cookie_context;
   const net::MutableNetworkTrafficAnnotationTag traffic_annotation;
 };
 
@@ -709,6 +717,7 @@ class DevToolsURLLoaderFactoryProxy
       const base::UnguessableToken& frame_token,
       int32_t process_id,
       bool is_download,
+      const DevToolsCookieContext& cookie_context,
       mojo::PendingReceiver<network::mojom::URLLoaderFactory> loader_receiver,
       mojo::PendingRemote<network::mojom::URLLoaderFactory>
           target_factory_remote,
@@ -753,6 +762,7 @@ class DevToolsURLLoaderFactoryProxy
   const base::UnguessableToken frame_token_;
   const int32_t process_id_;
   const bool is_download_;
+  const DevToolsCookieContext cookie_context_;
 
   mojo::Remote<network::mojom::URLLoaderFactory> target_factory_;
   mojo::Remote<network::mojom::TrustedURLLoaderHeaderClient>
@@ -774,6 +784,7 @@ DevToolsURLLoaderFactoryProxy::DevToolsURLLoaderFactoryProxy(
     const base::UnguessableToken& frame_token,
     int32_t process_id,
     bool is_download,
+    const DevToolsCookieContext& cookie_context,
     mojo::PendingReceiver<network::mojom::URLLoaderFactory> loader_receiver,
     mojo::PendingRemote<network::mojom::URLLoaderFactory> target_factory_remote,
     mojo::PendingReceiver<network::mojom::TrustedURLLoaderHeaderClient>
@@ -785,6 +796,7 @@ DevToolsURLLoaderFactoryProxy::DevToolsURLLoaderFactoryProxy(
     : frame_token_(frame_token),
       process_id_(process_id),
       is_download_(is_download),
+      cookie_context_(cookie_context),
       target_factory_(std::move(target_factory_remote)),
       interceptor_(std::move(interceptor)) {
   target_factory_.set_disconnect_handler(
@@ -893,7 +905,7 @@ void DevToolsURLLoaderFactoryProxy::CreateLoaderAndStart(
     return;
   }
   auto creation_params = std::make_unique<CreateLoaderParameters>(
-      request_id, options, request, traffic_annotation);
+      request_id, options, request, cookie_context_, traffic_annotation);
   mojo::PendingRemote<network::mojom::URLLoaderFactory> factory_clone;
   target_factory_->Clone(factory_clone.InitWithNewPipeAndPassReceiver());
   mojo::PendingRemote<network::mojom::CookieManager> cookie_manager_clone;
@@ -1115,6 +1127,7 @@ bool DevToolsURLLoaderInterceptor::CreateProxyForInterception(
     const base::UnguessableToken& frame_token,
     bool is_navigation,
     bool is_download,
+    const DevToolsCookieContext& cookie_context,
     network::mojom::URLLoaderFactoryOverride* intercepting_factory,
     mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
         header_client) {
@@ -1164,7 +1177,7 @@ bool DevToolsURLLoaderInterceptor::CreateProxyForInterception(
   storage_partition->GetNetworkContext()->GetCookieManager(
       cookie_manager.InitWithNewPipeAndPassReceiver());
   new DevToolsURLLoaderFactoryProxy(
-      frame_token, process_id_override, is_download,
+      frame_token, process_id_override, is_download, cookie_context,
       std::move(intercepting_factory->overridden_factory_receiver),
       std::move(target_remote), std::move(header_client_receiver),
       std::move(target_header_client), std::move(cookie_manager),
@@ -1910,21 +1923,23 @@ void InterceptionJob::FetchCookies(base::OnceClosure callback) {
   const network::ResourceRequest& request = create_loader_params_->request;
   CHECK_EQ(request.url, url_chain_.back(), base::NotFatalUntil::M159);
 
-  url::Origin top_frame_origin =
-      request.trusted_params.has_value() &&
-              request.trusted_params->isolation_info.top_frame_origin()
-                  .has_value()
-          ? *request.trusted_params->isolation_info.top_frame_origin()
-          : url::Origin();
+  // Factory isolation info takes precedence (e.g. for shared workers).
+  // Only trusted factories can use per-request isolation info. Non-network
+  // factories may receive renderer requests without going through CORS.
+  const DevToolsCookieContext& context = create_loader_params_->cookie_context;
+  const net::IsolationInfo& isolation_info =
+      context.is_trusted && context.isolation_info.IsEmpty() &&
+              request.trusted_params
+          ? request.trusted_params->isolation_info
+          : context.isolation_info;
+  const url::Origin top_frame_origin =
+      isolation_info.top_frame_origin().value_or(url::Origin());
   bool should_treat_as_first_party =
       GetContentClient()
           ->browser()
           ->ShouldIgnoreSameSiteCookieRestrictionsWhenTopLevel(top_frame_origin,
                                                                request.url);
-  bool is_main_frame_navigation =
-      request.trusted_params.has_value() &&
-      request.trusted_params->isolation_info.request_type() ==
-          net::IsolationInfo::RequestType::kMainFrame;
+  const bool is_main_frame_navigation = isolation_info.IsMainFrameRequest();
   options.set_same_site_cookie_context(
       net::cookie_util::ComputeSameSiteContextForRequest(
           request.method, url_chain_, request.site_for_cookies,
@@ -1933,8 +1948,23 @@ void InterceptionJob::FetchCookies(base::OnceClosure callback) {
           request.destination ==
               network::mojom::RequestDestination::kWebIdentity));
 
+  const std::optional<net::CookiePartitionKey> partition_key =
+      net::CookiePartitionKey::FromNetworkIsolationKey(
+          isolation_info.network_isolation_key(),
+          isolation_info.site_for_cookies(), net::SchemefulSite(request.url),
+          is_main_frame_navigation);
+  if (context.force_disable_partitioned_cookies &&
+      net::CookiePartitionKey::HasNonce(partition_key)) {
+    // Nonced requests cannot use unpartitioned cookies either. GetCookieList
+    // bypasses the network delegate, so an empty collection would allow them.
+    OnGotCookies(std::move(callback), {}, {});
+    return;
+  }
   cookie_manager_->GetCookieList(
-      request.url, options, net::CookiePartitionKeyCollection(),
+      request.url, options,
+      context.force_disable_partitioned_cookies
+          ? net::CookiePartitionKeyCollection()
+          : net::CookiePartitionKeyCollection(partition_key),
       base::BindOnce(&InterceptionJob::OnGotCookies,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
 }

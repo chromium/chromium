@@ -42,6 +42,7 @@ namespace content {
 class InterceptionJob;
 class StoragePartition;
 struct CreateLoaderParameters;
+struct DevToolsCookieContext;
 
 struct CONTENT_EXPORT InterceptedRequestInfo {
   InterceptedRequestInfo();
@@ -221,6 +222,7 @@ class CONTENT_EXPORT DevToolsURLLoaderInterceptor {
       const base::UnguessableToken& frame_token,
       bool is_navigation,
       bool is_download,
+      const DevToolsCookieContext& cookie_context,
       network::mojom::URLLoaderFactoryOverride* intercepting_factory,
       mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
           header_client);

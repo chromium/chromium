@@ -179,13 +179,14 @@ bool FetchHandler::MaybeCreateProxyForInterception(
     const base::UnguessableToken& frame_token,
     bool is_navigation,
     bool is_download,
+    const DevToolsCookieContext& cookie_context,
     network::mojom::URLLoaderFactoryOverride* intercepting_factory,
     mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
         header_client) {
   return interceptor_ &&
          interceptor_->CreateProxyForInterception(
              process_id, storage_partition, frame_token, is_navigation,
-             is_download, intercepting_factory, header_client);
+             is_download, cookie_context, intercepting_factory, header_client);
 }
 
 void FetchHandler::Enable(

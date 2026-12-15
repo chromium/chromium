@@ -1,0 +1,20 @@
+Tests that Fetch interception preserves partitioned cookies when request headers are echoed back.
+Same-site subresource:
+Paused Cookie: unpartitioned=ordinary; partitioned=same-site
+HTTP_COOKIE: unpartitioned=ordinary; partitioned=same-site
+Subresource in A -> B -> A frames:
+Paused Cookie: unpartitioned=ordinary; partitioned=cross-site-ancestor
+HTTP_COOKIE: unpartitioned=ordinary; partitioned=cross-site-ancestor
+SharedWorker main script with sameSiteCookies: none:
+Paused Cookie: unpartitioned=ordinary; partitioned=cross-site-ancestor
+HTTP_COOKIE: unpartitioned=ordinary; partitioned=cross-site-ancestor
+Same-site navigation:
+Paused Cookie: unpartitioned=ordinary; partitioned=same-site
+HTTP_COOKIE: unpartitioned=ordinary; partitioned=same-site
+Cross-site iframe navigation:
+Paused Cookie: unpartitioned=ordinary; partitioned=other-top-level-site
+HTTP_COOKIE: unpartitioned=ordinary; partitioned=other-top-level-site
+Cross-site navigation:
+Paused Cookie: unpartitioned=ordinary; partitioned=same-site
+HTTP_COOKIE: unpartitioned=ordinary; partitioned=same-site
+

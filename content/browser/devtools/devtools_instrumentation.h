@@ -28,6 +28,7 @@
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/global_routing_id.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/base/isolation_info.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "net/filter/source_stream_type.h"
 #include "net/http/http_request_headers.h"
@@ -103,6 +104,13 @@ class StoragePartition;
 class WebContents;
 struct DropData;
 struct SignedExchangeError;
+
+// Factory settings used to reconstruct the Cookie header for Fetch.
+struct DevToolsCookieContext {
+  net::IsolationInfo isolation_info;
+  bool is_trusted = false;
+  bool force_disable_partitioned_cookies = false;
+};
 
 namespace protocol::Audits {
 class InspectorIssue;
@@ -212,6 +220,7 @@ class WillCreateURLLoaderFactoryParams final {
   // Calls devtools hooks so that they can add interceptors.
   bool Run(bool is_navigation,
            bool is_download,
+           const DevToolsCookieContext& cookie_context,
            network::URLLoaderFactoryBuilder& factory_builder,
            network::mojom::URLLoaderFactoryOverridePtr* factory_override,
            mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*

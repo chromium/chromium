@@ -2069,6 +2069,7 @@ bool MaybeCreateProxyForInterception(
     const base::UnguessableToken& frame_token,
     bool is_navigation,
     bool is_download,
+    const DevToolsCookieContext& cookie_context,
     network::mojom::URLLoaderFactoryOverride* agent_override,
     mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
         header_client) {
@@ -2080,7 +2081,7 @@ bool MaybeCreateProxyForInterception(
   for (const auto& handler : std::views::reverse(handlers)) {
     had_interceptors |= handler->MaybeCreateProxyForInterception(
         process_id, storage_partition, frame_token, is_navigation, is_download,
-        agent_override, header_client);
+        cookie_context, agent_override, header_client);
   }
   return had_interceptors;
 }
@@ -2090,6 +2091,7 @@ bool MaybeCreateProxyForInterception(
 bool WillCreateURLLoaderFactoryParams::Run(
     bool is_navigation,
     bool is_download,
+    const DevToolsCookieContext& cookie_context,
     network::URLLoaderFactoryBuilder& factory_builder,
     network::mojom::URLLoaderFactoryOverridePtr* factory_override,
     mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
@@ -2111,13 +2113,15 @@ bool WillCreateURLLoaderFactoryParams::Run(
   bool had_interceptors =
       MaybeCreateProxyForInterception<protocol::FetchHandler>(
           agent_host_, process_id_, storage_partition_, devtools_token_,
-          is_navigation, is_download, handler_override, header_client);
+          is_navigation, is_download, cookie_context, handler_override,
+          header_client);
 
   // TODO(caseq): assure deterministic order of browser agents (or sessions).
   for (auto* browser_agent_host : BrowserDevToolsAgentHost::Instances()) {
     had_interceptors |= MaybeCreateProxyForInterception<protocol::FetchHandler>(
         browser_agent_host, process_id_, storage_partition_, devtools_token_,
-        is_navigation, is_download, handler_override, header_client);
+        is_navigation, is_download, cookie_context, handler_override,
+        header_client);
   }
   if (!had_interceptors) {
     return false;

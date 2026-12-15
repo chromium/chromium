@@ -12,7 +12,9 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/network_service_util.h"
 #include "content/public/common/content_features.h"
+#include "net/base/isolation_info.h"
 #include "net/cookies/cookie_setting_override.h"
+#include "services/network/public/mojom/network_context.mojom.h"
 
 namespace content {
 namespace url_loader_factory {
@@ -301,9 +303,19 @@ template <typename OutType, typename... FinishArgs>
                                            content_client_params);
 
   if (devtools_params) {
+    DevToolsCookieContext cookie_context;
+    if (const network::mojom::URLLoaderFactoryParams* factory_params =
+            terminal_params.factory_params()) {
+      cookie_context.isolation_info = factory_params->isolation_info;
+      cookie_context.is_trusted = factory_params->is_trusted;
+      cookie_context.force_disable_partitioned_cookies =
+          factory_params->cookie_setting_overrides.Has(
+              net::CookieSettingOverride::kForceDisablePartitionedCookies);
+    }
     auto [is_navigation, is_download] = GetIsNavigationAndDownload(type);
     devtools_params->Run(
-        is_navigation, is_download, factory_builder, factory_override_ptr,
+        is_navigation, is_download, cookie_context, factory_builder,
+        factory_override_ptr,
         terminal_params.header_client_option() == HeaderClientOption::kAllow
             ? &header_client
             : nullptr);

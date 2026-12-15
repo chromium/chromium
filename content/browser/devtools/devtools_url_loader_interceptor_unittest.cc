@@ -16,6 +16,7 @@
 #include "base/test/test_future.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
+#include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/public/common/child_process_id_util.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_storage_partition.h"
@@ -28,7 +29,9 @@
 #include "net/base/auth.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
+#include "net/base/isolation_info.h"
 #include "net/cookies/cookie_options.h"
+#include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/cookie_partition_key_collection.h"
 #include "net/http/http_request_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
@@ -44,6 +47,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "services/network/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/origin.h"
 
 namespace content {
 
@@ -61,6 +65,7 @@ class FakeCookieManager : public network::TestCookieManager {
       const net::CookieOptions& cookie_options,
       const net::CookiePartitionKeyCollection& cookie_partition_key_collection,
       GetCookieListCallback callback) override {
+    last_partition_keys_ = cookie_partition_key_collection;
     std::move(callback).Run({}, {});
   }
 
@@ -69,8 +74,14 @@ class FakeCookieManager : public network::TestCookieManager {
     receivers_.Add(this, std::move(receiver));
   }
 
+  const std::optional<net::CookiePartitionKeyCollection>& last_partition_keys()
+      const {
+    return last_partition_keys_;
+  }
+
  private:
   mojo::ReceiverSet<network::mojom::CookieManager> receivers_;
+  std::optional<net::CookiePartitionKeyCollection> last_partition_keys_;
 };
 
 class FakeNetworkContext : public network::TestNetworkContext {
@@ -79,6 +90,8 @@ class FakeNetworkContext : public network::TestNetworkContext {
       mojo::PendingReceiver<network::mojom::CookieManager> receiver) override {
     cookie_manager_.AddReceiver(std::move(receiver));
   }
+
+  const FakeCookieManager& cookie_manager() const { return cookie_manager_; }
 
  private:
   FakeCookieManager cookie_manager_;
@@ -205,11 +218,13 @@ class DevToolsURLLoaderInterceptorTest : public testing::Test {
   void TearDown() override { interceptor_.reset(); }
 
   mojo::Remote<network::mojom::URLLoaderFactory> CreateFactoryForProcess(
-      int process_id) {
+      int process_id,
+      const DevToolsCookieContext& cookie_context = {}) {
     network::mojom::URLLoaderFactoryOverride devtools_override;
     bool created = interceptor_->CreateProxyForInterception(
         process_id, &storage_partition_, base::UnguessableToken::Create(),
-        /*is_navigation=*/false, /*is_download=*/false, &devtools_override,
+        /*is_navigation=*/false, /*is_download=*/false, cookie_context,
+        &devtools_override,
         /*header_client=*/nullptr);
     CHECK(created);
     target_factory_.Clone(
@@ -272,6 +287,25 @@ class DevToolsURLLoaderInterceptorTest : public testing::Test {
     return result;
   }
 
+  std::optional<net::CookiePartitionKeyCollection> InterceptCookieRequest(
+      const DevToolsCookieContext& cookie_context,
+      std::optional<base::UnguessableToken> nonce = std::nullopt) {
+    mojo::Remote<network::mojom::URLLoaderFactory> factory =
+        CreateFactoryForProcess(/*process_id=*/42, cookie_context);
+    network::ResourceRequest request;
+    request.url = GURL("https://example.test/");
+    request.credentials_mode = network::mojom::CredentialsMode::kInclude;
+    request.trusted_params.emplace();
+    request.trusted_params->isolation_info =
+        nonce ? net::IsolationInfo::CreateTransient(nonce)
+              : net::IsolationInfo::CreateForInternalRequest(
+                    url::Origin::Create(request.url));
+    StartedLoader loader =
+        StartAndExpectInterception(factory.get(), /*request_id=*/1,
+                                   network::mojom::kURLLoadOptionNone, request);
+    return network_context_.cookie_manager().last_partition_keys();
+  }
+
  private:
   StartedLoader StartAndExpectInterception(
       network::mojom::URLLoaderFactory* factory,
@@ -303,6 +337,52 @@ class DevToolsURLLoaderInterceptorTest : public testing::Test {
   std::unique_ptr<InterceptedRequestInfo> last_intercepted_info_;
   base::OnceClosure on_intercepted_;
 };
+
+TEST_F(DevToolsURLLoaderInterceptorTest,
+       UntrustedFactoryIgnoresRequestIsolationInfo) {
+  // Non-network factories have no factory parameters and default to untrusted.
+  EXPECT_EQ(InterceptCookieRequest({}), net::CookiePartitionKeyCollection());
+}
+
+TEST_F(DevToolsURLLoaderInterceptorTest,
+       TrustedFactoryUsesRequestIsolationInfo) {
+  const GURL url("https://example.test/");
+  EXPECT_EQ(
+      InterceptCookieRequest({.is_trusted = true}),
+      net::CookiePartitionKeyCollection(
+          net::CookiePartitionKey::FromURLForTesting(
+              url, net::CookiePartitionKey::AncestorChainBit::kSameSite)));
+}
+
+TEST_F(DevToolsURLLoaderInterceptorTest,
+       TrustedFactoryIsolationInfoTakesPrecedenceOverRequest) {
+  // InterceptCookieRequest supplies same-site isolation info for example.test.
+  const GURL factory_url("https://factory.test/");
+  const DevToolsCookieContext context{
+      .isolation_info = net::IsolationInfo::CreateForInternalRequest(
+          url::Origin::Create(factory_url)),
+      .is_trusted = true};
+  EXPECT_EQ(InterceptCookieRequest(context),
+            net::CookiePartitionKeyCollection(
+                net::CookiePartitionKey::FromURLForTesting(
+                    factory_url,
+                    net::CookiePartitionKey::AncestorChainBit::kCrossSite)));
+}
+
+TEST_F(DevToolsURLLoaderInterceptorTest, PrefetchDisablesPartitionedCookies) {
+  // A cross-origin prefetch uses the destination's isolation info for the
+  // HTTP cache only. Still query unpartitioned cookies.
+  EXPECT_EQ(InterceptCookieRequest({.is_trusted = true,
+                                    .force_disable_partitioned_cookies = true}),
+            net::CookiePartitionKeyCollection());
+}
+
+TEST_F(DevToolsURLLoaderInterceptorTest,
+       DisabledPartitionedCookiesWithNonceSkipsLookup) {
+  EXPECT_FALSE(InterceptCookieRequest(
+      {.is_trusted = true, .force_disable_partitioned_cookies = true},
+      base::UnguessableToken::Create()));
+}
 
 // Verifies that a browser-initiated request using a renderer process ID
 // (such as a dedicated worker main script fetch via WorkerScriptFetcher)
@@ -714,8 +794,8 @@ TEST_F(DevToolsURLLoaderInterceptorTest,
   network::mojom::URLLoaderFactoryOverride devtools_override;
   ASSERT_TRUE(interceptor_->CreateProxyForInterception(
       kRendererProcessId, &storage_partition_, base::UnguessableToken::Create(),
-      /*is_navigation=*/true, /*is_download=*/false, &devtools_override,
-      &header_client));
+      /*is_navigation=*/true, /*is_download=*/false, /*cookie_context=*/{},
+      &devtools_override, &header_client));
   ASSERT_TRUE(header_client.is_valid());
 
   target_factory_.Clone(
@@ -1094,8 +1174,8 @@ TEST_F(DevToolsURLLoaderInterceptorTest,
   network::mojom::URLLoaderFactoryOverride override1;
   ASSERT_TRUE(interceptor1->CreateProxyForInterception(
       kRendererProcessId, &storage_partition_, base::UnguessableToken::Create(),
-      /*is_navigation=*/true, /*is_download=*/true, &override1,
-      /*header_client=*/nullptr));
+      /*is_navigation=*/true, /*is_download=*/true, /*cookie_context=*/{},
+      &override1, /*header_client=*/nullptr));
   target_factory_.Clone(std::move(override1.overridden_factory_receiver));
   mojo::Remote<network::mojom::URLLoaderFactory> factory1(
       std::move(override1.overriding_factory));
@@ -1103,8 +1183,8 @@ TEST_F(DevToolsURLLoaderInterceptorTest,
   network::mojom::URLLoaderFactoryOverride override2;
   ASSERT_TRUE(interceptor2->CreateProxyForInterception(
       kRendererProcessId, &storage_partition_, base::UnguessableToken::Create(),
-      /*is_navigation=*/true, /*is_download=*/true, &override2,
-      /*header_client=*/nullptr));
+      /*is_navigation=*/true, /*is_download=*/true, /*cookie_context=*/{},
+      &override2, /*header_client=*/nullptr));
   target_factory_.Clone(std::move(override2.overridden_factory_receiver));
   mojo::Remote<network::mojom::URLLoaderFactory> factory2(
       std::move(override2.overriding_factory));
@@ -1397,13 +1477,15 @@ TEST_F(DevToolsURLLoaderInterceptorTest,
   network::mojom::URLLoaderFactoryOverride devtools_override;
   bool created1 = interceptor1->CreateProxyForInterception(
       kRendererProcessId, &storage_partition_, frame_token,
-      /*is_navigation=*/false, /*is_download=*/false, &devtools_override,
+      /*is_navigation=*/false, /*is_download=*/false, /*cookie_context=*/{},
+      &devtools_override,
       /*header_client=*/nullptr);
   ASSERT_TRUE(created1);
 
   bool created2 = interceptor2->CreateProxyForInterception(
       kRendererProcessId, &storage_partition_, frame_token,
-      /*is_navigation=*/false, /*is_download=*/false, &devtools_override,
+      /*is_navigation=*/false, /*is_download=*/false, /*cookie_context=*/{},
+      &devtools_override,
       /*header_client=*/nullptr);
   ASSERT_TRUE(created2);
 
@@ -1527,13 +1609,15 @@ TEST_F(DevToolsURLLoaderInterceptorTest,
   network::mojom::URLLoaderFactoryOverride devtools_override;
   bool created1 = interceptor1->CreateProxyForInterception(
       kRendererProcessId, &storage_partition_, frame_token,
-      /*is_navigation=*/false, /*is_download=*/false, &devtools_override,
+      /*is_navigation=*/false, /*is_download=*/false, /*cookie_context=*/{},
+      &devtools_override,
       /*header_client=*/nullptr);
   ASSERT_TRUE(created1);
 
   bool created2 = interceptor2->CreateProxyForInterception(
       kRendererProcessId, &storage_partition_, frame_token,
-      /*is_navigation=*/false, /*is_download=*/false, &devtools_override,
+      /*is_navigation=*/false, /*is_download=*/false, /*cookie_context=*/{},
+      &devtools_override,
       /*header_client=*/nullptr);
   ASSERT_TRUE(created2);
 
@@ -1679,13 +1763,15 @@ TEST_F(DevToolsURLLoaderInterceptorTest,
   network::mojom::URLLoaderFactoryOverride devtools_override;
   bool created1 = interceptor1->CreateProxyForInterception(
       kRendererProcessId, &storage_partition_, frame_token,
-      /*is_navigation=*/false, /*is_download=*/false, &devtools_override,
+      /*is_navigation=*/false, /*is_download=*/false, /*cookie_context=*/{},
+      &devtools_override,
       /*header_client=*/nullptr);
   ASSERT_TRUE(created1);
 
   bool created2 = interceptor2->CreateProxyForInterception(
       kRendererProcessId, &storage_partition_, frame_token,
-      /*is_navigation=*/false, /*is_download=*/false, &devtools_override,
+      /*is_navigation=*/false, /*is_download=*/false, /*cookie_context=*/{},
+      &devtools_override,
       /*header_client=*/nullptr);
   ASSERT_TRUE(created2);
 
