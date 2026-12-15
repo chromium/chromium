@@ -5,27 +5,38 @@
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_handler.h"
 
 #include <optional>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 #include "base/base64.h"
+#include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/contextual_search/searchbox_context_data.h"
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_state_manager.h"
+#include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/webui/new_tab_page/composebox/variations/composebox_fieldtrial.h"
 #include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
@@ -42,6 +53,7 @@
 #include "components/contextual_tasks/public/features.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -836,58 +848,457 @@ IN_PROC_BROWSER_TEST_F(
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
+// Expects `handler` to reject an `AddTabContext()` call for `tab_id`.
+void ExpectAddTabContextRejected(WebuiOmniboxHandler& handler, int32_t tab_id) {
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      future;
+  handler.AddTabContext(tab_id, /*delay_upload=*/false,
+                        searchbox::mojom::TabAttachmentSource::kContextMenu,
+                        future.GetCallback());
+  const base::expected<base::UnguessableToken,
+                       contextual_search::ContextUploadErrorType>
+      result = future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(),
+            contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+}
+
 class WebuiOmniboxHandlerBrowserTest
     : public ContextualSearchboxHandlerBrowserTest {
+ public:
+  WebuiOmniboxHandlerBrowserTest() {
+    context_management_feature_.InitAndEnableFeature(
+        omnibox::kContextManagementInComposebox);
+  }
+
  protected:
   void SetUpOnMainThread() override {
     ContextualSearchboxHandlerBrowserTest::SetUpOnMainThread();
 
     omnibox_controller_ = std::make_unique<OmniboxController>(
         std::make_unique<TestOmniboxClient>());
-    omnibox_controller_->SetEditModelForTesting(
-        std::make_unique<testing::NiceMock<MockOmniboxEditModel>>(
-            omnibox_controller_.get()));
+    auto edit_model = std::make_unique<testing::NiceMock<MockOmniboxEditModel>>(
+        omnibox_controller_.get());
+    mock_edit_model_ = edit_model.get();
+    omnibox_controller_->SetEditModelForTesting(std::move(edit_model));
+
+    // Bind `omnibox_handler_` to a dedicated popup WebContents rather than
+    // aliasing the active tab's WebContents.
+    popup_contents_ =
+        CreatePopupWebContentsForBrowser(browser(), omnibox_controller_.get());
 
     omnibox_handler_ = std::make_unique<WebuiOmniboxHandler>(
         mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
         omnibox_page_.BindAndGetRemote(),
         /*metrics_reporter=*/nullptr, omnibox_controller_.get(),
-        browser()->GetProfile(),
-        browser()->GetTabStripModel()->GetActiveWebContents(),
+        browser()->GetProfile(), popup_contents_.get(),
         base::BindLambdaForTesting([&]() { return session_handle_.get(); }));
   }
 
   void TearDownOnMainThread() override {
     omnibox_handler_.reset();
+    if (popup_contents_) {
+      if (auto* helper = OmniboxPopupWebContentsHelper::FromWebContents(
+              popup_contents_.get())) {
+        helper->set_omnibox_controller(nullptr);
+      }
+      webui::SetBrowserWindowInterface(popup_contents_.get(), nullptr);
+      popup_contents_.reset();
+    }
+    mock_edit_model_ = nullptr;
     omnibox_controller_.reset();
     ContextualSearchboxHandlerBrowserTest::TearDownOnMainThread();
   }
 
+  static std::unique_ptr<content::WebContents> CreatePopupWebContentsForBrowser(
+      BrowserWindowInterface* target_browser,
+      OmniboxController* controller) {
+    auto contents = content::WebContents::Create(
+        content::WebContents::CreateParams(target_browser->GetProfile()));
+    webui::SetBrowserWindowInterface(contents.get(), target_browser);
+    OmniboxPopupWebContentsHelper::CreateForWebContents(contents.get());
+    OmniboxPopupWebContentsHelper::FromWebContents(contents.get())
+        ->set_omnibox_controller(controller);
+    return contents;
+  }
+
+  // A `WebuiOmniboxHandler` for `browser`'s profile, bound to its own popup
+  // WebContents that is attached to `browser`. Owns the controller, edit model
+  // and page that the handler depends on, and detaches them when destroyed.
+  class ScopedPopupHandler {
+   public:
+    explicit ScopedPopupHandler(BrowserWindowInterface* browser)
+        : controller_(std::make_unique<TestOmniboxClient>()) {
+      auto edit_model =
+          std::make_unique<testing::NiceMock<MockOmniboxEditModel>>(
+              &controller_);
+      edit_model_ = edit_model.get();
+      controller_.SetEditModelForTesting(std::move(edit_model));
+      popup_contents_ = CreatePopupWebContentsForBrowser(browser, &controller_);
+      handler_ = std::make_unique<WebuiOmniboxHandler>(
+          mojo::PendingReceiver<searchbox::mojom::PageHandler>(),
+          page_.BindAndGetRemote(), /*metrics_reporter=*/nullptr, &controller_,
+          browser->GetProfile(), popup_contents_.get(),
+          base::BindRepeating(
+              []() -> contextual_search::ContextualSearchSessionHandle* {
+                return nullptr;
+              }));
+    }
+
+    ~ScopedPopupHandler() {
+      handler_->DetachFromOmniboxController();
+      OmniboxPopupWebContentsHelper::FromWebContents(popup_contents_.get())
+          ->set_omnibox_controller(nullptr);
+      webui::SetBrowserWindowInterface(popup_contents_.get(), nullptr);
+    }
+
+    WebuiOmniboxHandler& handler() { return *handler_; }
+    testing::NiceMock<MockOmniboxEditModel>& edit_model() {
+      return *edit_model_;
+    }
+
+   private:
+    OmniboxController controller_;
+    raw_ptr<testing::NiceMock<MockOmniboxEditModel>> edit_model_ = nullptr;
+    testing::NiceMock<MockSearchboxPage> page_;
+    std::unique_ptr<content::WebContents> popup_contents_;
+    std::unique_ptr<WebuiOmniboxHandler> handler_;
+  };
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  Profile& CreateSecondaryProfile() {
+    ProfileManager* profile_manager = g_browser_process->profile_manager();
+    return profiles::testing::CreateProfileSync(
+        profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  base::test::ScopedFeatureList context_management_feature_;
   testing::NiceMock<MockSearchboxPage> omnibox_page_;
   std::unique_ptr<OmniboxController> omnibox_controller_;
+  raw_ptr<testing::NiceMock<MockOmniboxEditModel>> mock_edit_model_ = nullptr;
+  std::unique_ptr<content::WebContents> popup_contents_;
   std::unique_ptr<WebuiOmniboxHandler> omnibox_handler_;
 };
 
 IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerBrowserTest,
-                       AddTabContextRejectsTabFromDifferentProfile) {
+                       AddTabContextScopingAcrossProfilesAndWindows) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL bg_url = embedded_test_server()->GetURL("/title2.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), bg_url, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), 2);
+  tabs::TabInterface* same_window_bg_tab =
+      browser()->GetTabStripModel()->GetTabAtIndex(1);
+  ASSERT_TRUE(same_window_bg_tab);
+  ASSERT_NE(same_window_bg_tab, browser()->GetTabStripModel()->GetActiveTab());
+  ASSERT_NE(same_window_bg_tab->GetContents(), popup_contents_.get());
+
   BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
   tabs::TabInterface* incognito_tab =
       incognito_browser->GetTabStripModel()->GetActiveTab();
   ASSERT_TRUE(incognito_tab);
   ASSERT_NE(incognito_tab->GetProfile(), browser()->GetProfile());
 
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  tabs::TabInterface* other_window_tab =
+      second_browser->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(other_window_tab);
+  ASSERT_EQ(other_window_tab->GetProfile(), browser()->GetProfile());
+
+  std::vector<std::pair<std::string_view, int32_t>> rejected_tabs = {
+      {"incognito", incognito_tab->GetHandle().raw_value()},
+      {"other_window", other_window_tab->GetHandle().raw_value()},
+  };
+#if !BUILDFLAG(IS_CHROMEOS)
+  Profile& other_profile = CreateSecondaryProfile();
+  BrowserWindowInterface* other_profile_browser = CreateBrowser(&other_profile);
+  tabs::TabInterface* other_profile_tab =
+      other_profile_browser->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(other_profile_tab);
+  ASSERT_NE(other_profile_tab->GetProfile(), browser()->GetProfile());
+  rejected_tabs.emplace_back("other_profile",
+                             other_profile_tab->GetHandle().raw_value());
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  SearchboxContextData* context_data = SearchboxContextData::From(browser());
+  ASSERT_TRUE(context_data);
+
+  EXPECT_CALL(*mock_edit_model_, OpenAiMode(_)).Times(0);
+  for (const auto& [label, rejected_id] : rejected_tabs) {
+    SCOPED_TRACE(label);
+    ExpectAddTabContextRejected(*omnibox_handler_, rejected_id);
+    EXPECT_FALSE(context_data->TakePendingContext());
+    EXPECT_TRUE(omnibox_handler_->GetSelectedTabIds().empty());
+  }
+  testing::Mock::VerifyAndClearExpectations(mock_edit_model_);
+
+  // Reverse direction: an Incognito handler must reject the parent regular
+  // profile's tab without opening AI Mode or staging regular tab context.
+  {
+    ScopedPopupHandler incognito(incognito_browser);
+    SearchboxContextData* incognito_context_data =
+        SearchboxContextData::From(incognito_browser);
+    ASSERT_TRUE(incognito_context_data);
+
+    EXPECT_CALL(incognito.edit_model(), OpenAiMode(_)).Times(0);
+    ExpectAddTabContextRejected(incognito.handler(),
+                                same_window_bg_tab->GetHandle().raw_value());
+    EXPECT_FALSE(incognito_context_data->TakePendingContext());
+    EXPECT_TRUE(incognito.handler().GetSelectedTabIds().empty());
+    testing::Mock::VerifyAndClearExpectations(&incognito.edit_model());
+  }
+
+  // Positive control: attaching a background tab in the handler's own window
+  // populates full `TabAttachment` metadata, opens AI Mode, and tracks the tab.
+  const int32_t valid_id = same_window_bg_tab->GetHandle().raw_value();
+  EXPECT_CALL(*mock_edit_model_,
+              OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu))
+      .Times(1);
   base::test::TestFuture<base::expected<
       base::UnguessableToken, contextual_search::ContextUploadErrorType>>
-      future;
-  omnibox_handler_->AddTabContext(incognito_tab->GetHandle().raw_value(),
-                                  /*delay_upload=*/false,
-                                  searchbox::mojom::TabAttachmentSource::kOther,
-                                  future.GetCallback());
+      ok_future;
+  omnibox_handler_->AddTabContext(
+      valid_id, /*delay_upload=*/false,
+      searchbox::mojom::TabAttachmentSource::kContextMenu,
+      ok_future.GetCallback());
+  auto ok_result = ok_future.Take();
+  ASSERT_TRUE(ok_result.has_value());
+  EXPECT_FALSE(ok_result.value().is_empty());
+  testing::Mock::VerifyAndClearExpectations(mock_edit_model_);
 
-  auto result = future.Take();
-  ASSERT_FALSE(result.has_value());
-  EXPECT_EQ(result.error(),
-            contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+  auto pending_context = context_data->TakePendingContext();
+  ASSERT_TRUE(pending_context);
+  ASSERT_EQ(pending_context->file_infos.size(), 1u);
+  ASSERT_TRUE(pending_context->file_infos[0]->is_tab_attachment());
+  const auto& attachment = pending_context->file_infos[0]->get_tab_attachment();
+  EXPECT_EQ(attachment->tab_id, valid_id);
+  EXPECT_EQ(attachment->url, bg_url);
+  EXPECT_EQ(attachment->title, "Title Of Awesomeness");
+  EXPECT_EQ(attachment->source,
+            searchbox::mojom::TabAttachmentSource::kContextMenu);
+  EXPECT_THAT(omnibox_handler_->GetSelectedTabIds(),
+              testing::ElementsAre(valid_id));
+}
+
+IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerBrowserTest,
+                       AddTabContextFollowsPopupWindowReattachment) {
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  tabs::TabInterface* first_window_tab =
+      browser()->GetTabStripModel()->GetActiveTab();
+  tabs::TabInterface* second_window_tab =
+      second_browser->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(first_window_tab);
+  ASSERT_TRUE(second_window_tab);
+  const int32_t first_tab_id = first_window_tab->GetHandle().raw_value();
+  const int32_t second_tab_id = second_window_tab->GetHandle().raw_value();
+
+  SearchboxContextData* first_context_data =
+      SearchboxContextData::From(browser());
+  SearchboxContextData* second_context_data =
+      SearchboxContextData::From(second_browser);
+  ASSERT_TRUE(first_context_data);
+  ASSERT_TRUE(second_context_data);
+
+  OmniboxController second_controller(std::make_unique<TestOmniboxClient>());
+  auto second_model = std::make_unique<testing::NiceMock<MockOmniboxEditModel>>(
+      &second_controller);
+  auto* second_edit_model = second_model.get();
+  second_controller.SetEditModelForTesting(std::move(second_model));
+
+  // Detach the pooled popup from `browser()`; both windows' tabs must fail
+  // closed while unattached.
+  omnibox_handler_->DetachFromOmniboxController();
+  OmniboxPopupWebContentsHelper::FromWebContents(popup_contents_.get())
+      ->set_omnibox_controller(nullptr);
+  webui::SetBrowserWindowInterface(popup_contents_.get(), nullptr);
+
+  EXPECT_CALL(*mock_edit_model_, OpenAiMode(_)).Times(0);
+  EXPECT_CALL(*second_edit_model, OpenAiMode(_)).Times(0);
+  for (int32_t tab_id : {first_tab_id, second_tab_id}) {
+    ExpectAddTabContextRejected(*omnibox_handler_, tab_id);
+  }
+  EXPECT_FALSE(first_context_data->TakePendingContext());
+  EXPECT_FALSE(second_context_data->TakePendingContext());
+
+  // Reattach the pooled popup to `second_browser`: `first_window_tab` must now
+  // be rejected, while `second_window_tab` stages into `second_browser`.
+  webui::SetBrowserWindowInterface(popup_contents_.get(), second_browser);
+  OmniboxPopupWebContentsHelper::FromWebContents(popup_contents_.get())
+      ->set_omnibox_controller(&second_controller);
+  omnibox_handler_->AttachToOmniboxController(&second_controller);
+
+  ExpectAddTabContextRejected(*omnibox_handler_, first_tab_id);
+  EXPECT_FALSE(first_context_data->TakePendingContext());
+  EXPECT_FALSE(second_context_data->TakePendingContext());
+  EXPECT_TRUE(omnibox_handler_->GetSelectedTabIds().empty());
+  testing::Mock::VerifyAndClearExpectations(mock_edit_model_);
+  testing::Mock::VerifyAndClearExpectations(second_edit_model);
+
+  EXPECT_CALL(*mock_edit_model_, OpenAiMode(_)).Times(0);
+  EXPECT_CALL(*second_edit_model,
+              OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu))
+      .Times(1);
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      new_win_future;
+  omnibox_handler_->AddTabContext(
+      second_tab_id, /*delay_upload=*/false,
+      searchbox::mojom::TabAttachmentSource::kContextMenu,
+      new_win_future.GetCallback());
+  ASSERT_TRUE(new_win_future.Get().has_value());
+  EXPECT_FALSE(first_context_data->TakePendingContext());
+  auto second_pending = second_context_data->TakePendingContext();
+  ASSERT_TRUE(second_pending);
+  ASSERT_EQ(second_pending->file_infos.size(), 1u);
+  EXPECT_EQ(second_pending->file_infos[0]->get_tab_attachment()->tab_id,
+            second_tab_id);
+  EXPECT_THAT(omnibox_handler_->GetSelectedTabIds(),
+              testing::ElementsAre(second_tab_id));
+
+  omnibox_handler_->DetachFromOmniboxController();
+  OmniboxPopupWebContentsHelper::FromWebContents(popup_contents_.get())
+      ->set_omnibox_controller(nullptr);
+}
+
+class WebuiOmniboxHandlerFullPopupBrowserTest
+    : public WebuiOmniboxHandlerBrowserTest {
+ public:
+  WebuiOmniboxHandlerFullPopupBrowserTest() {
+    full_popup_feature_.InitAndEnableFeature(
+        omnibox::internal::kWebUIOmniboxFullPopup);
+  }
+
+ private:
+  base::test::ScopedFeatureList full_popup_feature_;
+};
+
+IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerFullPopupBrowserTest,
+                       QueryAutocompleteScopingAcrossProfilesAndWindows) {
+  // Open a same-window background tab in `browser()` as a positive control.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), GURL("about:blank"),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  ASSERT_EQ(browser()->GetTabStripModel()->count(), 2);
+  tabs::TabInterface* same_window_bg_tab =
+      browser()->GetTabStripModel()->GetTabAtIndex(1);
+  ASSERT_TRUE(same_window_bg_tab);
+  ASSERT_NE(same_window_bg_tab, browser()->GetTabStripModel()->GetActiveTab());
+  OmniboxViewViews::SetUserTextForTab(same_window_bg_tab->GetContents(),
+                                      u"initial bg text");
+
+  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      incognito_browser, GURL("about:blank"),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  tabs::TabInterface* incognito_tab =
+      incognito_browser->GetTabStripModel()->GetActiveTab();
+  tabs::TabInterface* incognito_bg_tab =
+      incognito_browser->GetTabStripModel()->GetTabAtIndex(1);
+  ASSERT_TRUE(incognito_tab);
+  ASSERT_TRUE(incognito_bg_tab);
+  OmniboxViewViews::SetUserTextForTab(incognito_tab->GetContents(),
+                                      u"initial incognito text");
+  OmniboxViewViews::SetUserTextForTab(incognito_bg_tab->GetContents(),
+                                      u"initial incognito bg");
+
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  tabs::TabInterface* second_window_tab =
+      second_browser->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(second_window_tab);
+  OmniboxViewViews::SetUserTextForTab(second_window_tab->GetContents(),
+                                      u"initial second window");
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  Profile& other_profile = CreateSecondaryProfile();
+  BrowserWindowInterface* other_profile_browser = CreateBrowser(&other_profile);
+  tabs::TabInterface* other_profile_tab =
+      other_profile_browser->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(other_profile_tab);
+  OmniboxViewViews::SetUserTextForTab(other_profile_tab->GetContents(),
+                                      u"initial other profile");
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+  auto query_for_tab = [](WebuiOmniboxHandler& handler, int32_t tab_id,
+                          std::u16string text) {
+    handler.QueryAutocomplete(
+        /*query_id=*/1, tab_id, text,
+        /*prevent_inline_autocomplete=*/false, text.size(),
+        omnibox::SuggestInventory::SUGGEST_INVENTORY_DEFAULT,
+        /*is_on_focus=*/false, /*keyword=*/"",
+        searchbox::mojom::InputMethod::kKeyboard);
+  };
+  auto get_draft =
+      [](tabs::TabInterface* tab) -> std::optional<std::u16string> {
+    auto* state = static_cast<OmniboxState*>(
+        tab->GetContents()->GetUserData(OmniboxTabHelper::kOmniboxStateKey));
+    if (!state) {
+      return std::nullopt;
+    }
+    return state->model_state.user_text;
+  };
+
+  // Attached popup updates a background tab in its own window, while rejecting
+  // Incognito, another profile, and another regular window of the same profile.
+  query_for_tab(*omnibox_handler_, incognito_tab->GetHandle().raw_value(),
+                u"hijacked incognito");
+  query_for_tab(*omnibox_handler_, second_window_tab->GetHandle().raw_value(),
+                u"hijacked win2");
+#if !BUILDFLAG(IS_CHROMEOS)
+  query_for_tab(*omnibox_handler_, other_profile_tab->GetHandle().raw_value(),
+                u"hijacked other profile");
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+  query_for_tab(*omnibox_handler_, same_window_bg_tab->GetHandle().raw_value(),
+                u"updated bg");
+
+  EXPECT_EQ(get_draft(incognito_tab), u"initial incognito text");
+  EXPECT_EQ(get_draft(second_window_tab), u"initial second window");
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_EQ(get_draft(other_profile_tab), u"initial other profile");
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_EQ(get_draft(same_window_bg_tab), u"updated bg");
+
+  // Reverse direction: an Incognito popup handler rejects the parent regular
+  // profile's tab while updating a background tab in its own Incognito window.
+  {
+    ScopedPopupHandler incognito(incognito_browser);
+    query_for_tab(incognito.handler(),
+                  same_window_bg_tab->GetHandle().raw_value(),
+                  u"hijacked regular");
+    query_for_tab(incognito.handler(),
+                  incognito_bg_tab->GetHandle().raw_value(),
+                  u"updated incognito bg");
+    EXPECT_EQ(get_draft(same_window_bg_tab), u"updated bg");
+    EXPECT_EQ(get_draft(incognito_bg_tab), u"updated incognito bg");
+  }
+
+  // Detaching the popup (`current_window == nullptr`) fails closed even for
+  // same-profile tabs.
+  webui::SetBrowserWindowInterface(popup_contents_.get(), nullptr);
+  query_for_tab(*omnibox_handler_, incognito_tab->GetHandle().raw_value(),
+                u"detached incognito");
+  query_for_tab(*omnibox_handler_, second_window_tab->GetHandle().raw_value(),
+                u"detached win2");
+#if !BUILDFLAG(IS_CHROMEOS)
+  query_for_tab(*omnibox_handler_, other_profile_tab->GetHandle().raw_value(),
+                u"detached other profile");
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+  query_for_tab(*omnibox_handler_, same_window_bg_tab->GetHandle().raw_value(),
+                u"detached bg");
+
+  EXPECT_EQ(get_draft(incognito_tab), u"initial incognito text");
+  EXPECT_EQ(get_draft(second_window_tab), u"initial second window");
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_EQ(get_draft(other_profile_tab), u"initial other profile");
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_EQ(get_draft(same_window_bg_tab), u"updated bg");
 }
 
 IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerBrowserTest,
