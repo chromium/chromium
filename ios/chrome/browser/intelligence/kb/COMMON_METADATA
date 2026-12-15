@@ -17,26 +17,6 @@ agentic_review {
     rules: "ios/chrome/browser/intelligence/kb/general/depend-on-granular-feature-targets-in-earlgrey-tests.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?DEPS"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\b(?:include_rules|specific_include_rules)\\s*="
-    content_patterns: "['\\\"][+-]//?[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*['\\\"]"
-    content_patterns: "\\s*['\\\"][+-][a-zA-Z0-9_.-]+"
-    content_patterns: "\\s*['\\\"]![a-zA-Z0-9_.-]+"
-    content_patterns: "(?i)\\bkeep-sorted\\s+(?:start|end)\\b"
-    rules: "ios/chrome/browser/intelligence/kb/general/clean-up-obsolete-deps-include-rules.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?DEPS"
-    path_expression: "ios/chrome/browser/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\b(?:include_rules|specific_include_rules)\\s*="
-    content_patterns: "['\"][+-]//?[\\w.-]+(?:/[\\w.-]+)*['\"]"
-    content_patterns: "\\s*['\"][\\w.-]+\\.(?:cc|mm|cpp|h)['\"]\\s*:"
-    content_patterns: "#\\s*(?:import|include)\\s+[\"<](?:[\\w.-]+/)+(?:coordinator|ui|ui_bundled|model|public)/"
-    rules: "ios/chrome/browser/intelligence/kb/general/scope-deps-include-rules-to-innermost-directory.md"
-  }
-  capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|css|h|html|js|mm|ts)"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "/[/].*\\b[Rr]eturns?\\s+(?:true|YES|false|NO)\\s+(?:if|when|whether|unless|on)\\b"
@@ -45,16 +25,6 @@ agentic_review {
     content_patterns: "(?i)/[/].*\\b(?:if|when|unless)\\s+.*\\b(?:unavailable|uninitialized|initialized|ready|valid|enabled|active|present|empty|null|nil)\\b"
     content_patterns: "\\bif\\s*[(][^)]*!?[a-zA-Z0-9_.:>-]+\\s*(?:&&|\\|\\|)\\s*!?[a-zA-Z0-9_.:>-]+(?:->|\\.)(?:Is|is|has|Has)[A-Za-z0-9_]*\\s*[(]"
     rules: "ios/chrome/browser/intelligence/kb/general/document-fallback-conditions-in-comments.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|js|mm|ts|tsx)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\b(?:virtual\\s+|static\\s+|inline\\s+|constexpr\\s+)*(?:bool|BOOL|boolean)\\s+(?:[A-Za-z0-9_]+::)?(?:[iI]s|[hH]as|[sS]hould|[cC]an|[aA]re)[A-Z_]\\w*\\s*[(]"
-    content_patterns: "\\bif\\s*\\(\\s*!?(?:[A-Za-z0-9_]+[.:]|->)?(?:Can|Is|Has|Should|is|has|can|should)[A-Z]\\w*\\s*\\("
-    content_patterns: "(?:==|!=)\\s*[A-Za-z0-9_:]+\\s*(?:&&|\\|\\|)\\s*\\(?[A-Za-z0-9_.:]+\\s*(?:==|!=)"
-    content_patterns: "(?:&&|\\|\\|)\\s*!?_?[a-zA-Z0-9_]+(?:\\.|->)(?:hidden|enabled|selected|active|valid|empty|loading)\\b"
-    content_patterns: "\\[self\\s+[a-zA-Z0-9_]*(?:Has|Is|Should|Can|has|is|should|can)[A-Za-z0-9_]*\\]"
-    rules: "ios/chrome/browser/intelligence/kb/general/extract-repeated-condition-checks-into-helper.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -81,32 +51,12 @@ agentic_review {
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "/[/].*(?:[`|]\\w+[`|]|@param\\b)"
-    content_patterns: "/[/]\\s*(?:Get|Set|Start|Stop|Return|Determine|Specify|Indicate|Initialize|Observe|Check|Handle|Create|Update)s?\\b"
-    content_patterns: "/[/].*(?:'s|’s)\\s+[A-Z]\\w*"
-    content_patterns: "[-+]\\s*\\([^)]+\\)\\s*\\w+:"
-    content_patterns: "\\b\\w+\\s+[A-Z]\\w*\\([^)]*\\)\\s*(?:const)?\\s*;"
-    rules: "ios/chrome/browser/intelligence/kb/general/align-api-comment-terminology-with-declarations.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\b(?:base::)?ScopedBlockingCall(?:WithBaseSyncPrimitives)?\\b"
     content_patterns: "\\b(?:base::)?BlockingType::(?:WILL_BLOCK|MAY_BLOCK)\\b"
     content_patterns: "\\b(?:base::)?AssertBlockingAllowed\\s*\\("
     content_patterns: "\\b(?:scoped_blocking_call|scoped_blocking_call_internal)\\.h\\b"
     content_patterns: "\\b(?:ComputeAppIdentifierPrefix|GetAccessGroup)\\b"
     rules: "ios/chrome/browser/intelligence/kb/general/annotate-blocking-scopes-with-scoped-blocking-call.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "/[/].*\\b(?:[Ss]hould (?:not|never|always|be)|[Mm]ust (?:not|never|always|be)|[Cc]annot be|[Dd]oes not return|[Ii]nvariants?|[Pp]reconditions?|[Aa]ssumes? that)\\b"
-    content_patterns: "\\b(?:CHECK|DCHECK)(?:_EQ|_NE|_LT|_LE|_GT|_GE)?\\s*[(]"
-    content_patterns: "\\b(?:CHECK|DCHECK)(?:_EQ|_NE)?\\s*[(][^)]*\\b(?:Enabled|Active|Ready|Initialized|Valid)\\b"
-    content_patterns: "\\b(?:CHECK|DCHECK)(?:_EQ|_NE)?\\s*\\([^)]*\\b[a-z0-9_]*(?:scope|mode|variant|type|kind|state|status)[a-z0-9_]*"
-    content_patterns: "\\b[A-Za-z0-9_]*(?:Scope|Mode|Variant|Type|Kind)::k[A-Z]\\w*"
-    rules: "ios/chrome/browser/intelligence/kb/general/assert-invariants-with-check-over-comments.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -162,16 +112,6 @@ agentic_review {
     content_patterns: "\\b(?:std::)?optional<\\s*(?:bool|BOOL)\\s*>"
     content_patterns: "\\bbase::StrongAlias<[A-Za-z0-9_]+,\\s*bool>"
     rules: "ios/chrome/browser/intelligence/kb/general/avoid-boolean-parameters-in-objective-c-methods.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\^\\s*(?:\\([^)]*\\))?\\s*\\{"
-    content_patterns: "\\b(?:base::)?CallbackToBlock\\b"
-    content_patterns: "(?:->|\\.)(?:GetWeakPtr|AsWeakPtr)\\b"
-    content_patterns: "\\b(?:base::)?WeakPtr<[A-Za-z0-9_:]+>"
-    content_patterns: "\\b(?:weakSelf|weak_self)\\.[a-zA-Z0-9_]+"
-    rules: "ios/chrome/browser/intelligence/kb/general/avoid-capturing-this-in-objc-blocks.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -261,16 +201,6 @@ agentic_review {
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\[self\\s+[a-zA-Z0-9_]+:[^\\]]*\\b(?:YES|NO|nil|true|false|nullptr)\\b"
-    content_patterns: "[(,]\\s*(?:const\\s+)?bool\\s+[a-z_]\\w*\\s*=\\s*(?:true|false)"
-    content_patterns: "\\b[A-Za-z0-9_]+(?:Type|Source|Kind|Mode|Scope|Discriminator)\\s+[a-z0-9_]+(?:[,);]|\\s*=)"
-    content_patterns: ":\\s*\\(\\s*[A-Za-z0-9_]+(?:Type|Source|Kind|Mode|Scope|Discriminator)\\s*\\*?\\s*\\)\\s*[a-zA-Z0-9_]+"
-    content_patterns: "[-+]\\s*\\([^)]+\\)\\s*init[A-Z]\\w*:[^;{]*\\(\\s*BOOL\\s*\\)"
-    rules: "ios/chrome/browser/intelligence/kb/general/avoid-invariant-parameters-in-helpers.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\bself\\.[a-zA-Z0-9_]+"
     content_patterns: "\\b_[a-zA-Z0-9_]+\\s*=\\s*"
     content_patterns: "\\[_[a-zA-Z0-9_]+\\s+[a-zA-Z0-9_:]+"
@@ -287,16 +217,6 @@ agentic_review {
     content_patterns: "@selector[(](?:didTap|didSelect|buttonTapped|actionTriggered)[A-Za-z0-9_]*[)]"
     content_patterns: "\\bswitch\\s*[(][a-zA-Z0-9_.*->]*\\b(?:error|Error|Action|State|Type)\\b"
     rules: "ios/chrome/browser/intelligence/kb/general/avoid-notreached-in-ui-action-handlers.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\bTO[D]O\\((?:https?:/[/])?(?:crbug\\.com/|b/)\\d+\\)"
-    content_patterns: "/[/]\\s*TO[D]O\\b.*\\b(?:implement|support|handle|add|feature|allow|logic|async|follow-up|defer|footer|model)\\b"
-    content_patterns: "(?i)/[/].*\\b(?:placeholder|unimplemented|dummy|stub|scaffolding|preparatory|anticipatory|speculative|not yet supported)\\b"
-    content_patterns: "(?i)/[/].*\\b(?:future (?:CL|change|patch|refactoring)|planned in a future|in a follow[- ]up|follow[- ]up CL|deferred to)\\b"
-    content_patterns: "\\b(?:bool|BOOL|boolean)\\s+[a-zA-Z0-9_]+\\s*=\\s*(?:false|NO|False)\\b"
-    rules: "ios/chrome/browser/intelligence/kb/general/avoid-placeholder-variables-for-unimplemented-features.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -347,16 +267,6 @@ agentic_review {
     content_patterns: "\\b(?:base::)?flat_set<\\s*(?:std::)?(?:u8|u16|u32|w)?string(?:_view)?\\s*>"
     content_patterns: "(?:constexpr|const)\\s+char\\s+k[A-Za-z0-9_]+\\[\\]\\s*=\\s*\"[^\"]*,[^\"]*\""
     rules: "ios/chrome/browser/intelligence/kb/general/avoid-runtime-string-splitting-for-static-lists.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\b(?:_[a-zA-Z0-9_]+|[a-zA-Z0-9_]+_)\\s*\\?\\s*(?:_[a-zA-Z0-9_]+|[a-zA-Z0-9_]+_)->"
-    content_patterns: "\\bif\\s*\\(\\s*!?(?:_[a-zA-Z0-9_]+|[a-zA-Z0-9_]+_)\\s*(?:==|!=)\\s*(?:nullptr|nil|NULL)\\s*\\)"
-    content_patterns: "\\b[a-zA-Z0-9_]+_\\s*&&\\s*[a-zA-Z0-9_]+_->"
-    content_patterns: "\\bif\\s*\\(\\s*!?(?:_|m_)?[a-zA-Z0-9_]*(?:_|Model|Service|Client|Manager|Handler|Delegate|Provider|Factory|Coordinator|View)\\s*\\)"
-    content_patterns: "\\bif\\s*\\(\\s*!?\\s*(?:this->)?[a-z0-9_]+_\\s*\\)"
-    rules: "ios/chrome/browser/intelligence/kb/general/avoid-speculative-null-checks-on-invariant-dependencies.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -611,21 +521,6 @@ agentic_review {
     content_patterns: "\\bGetServiceFor(?:Profile|BrowserState)(?:As)?\\b"
     content_patterns: "\\bCreateServiceInstanceFor\\b"
     rules: "ios/chrome/browser/intelligence/kb/chrome/declare-keyed-service-factory-dependencies-with-depends-on.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\[\\[[A-Za-z0-9_]+\\s+alloc\\]"
-    content_patterns: "\\b(?:std::)?(?:make_unique|make_shared)<"
-    content_patterns: "\\bbase::MakeRefCounted<"
-    content_patterns: "\\b(?:ProceduralBlock|[A-Za-z0-9_]+Block)\\s+[a-zA-Z0-9_]+\\s*="
-    content_patterns: "\\b(?:const\\s+)?(?:bool|BOOL)\\s+[a-zA-Z0-9_]+\\s*=\\s*(?:self\\.|_\\w+\\.|\\b\\[)"
-    content_patterns: "\\b[a-zA-Z0-9_]+_\\s*\\([^)]*->"
-    content_patterns: "\\b(?:base::)?WeakPtr<[^>]+>\\s+[a-zA-Z0-9_]+"
-    content_patterns: "[a-zA-Z0-9_]+\\s*\\?\\s*[a-zA-Z0-9_]+->[A-Za-z0-9_]+\\s*\\([^)]*\\)\\s*:"
-    content_patterns: "\\s*(?:const\\s+)?(?:auto|[A-Za-z_][\\w:]*(?:<[^;()]*>)?)\\s+[*&]?[a-z_]\\w*\\s*=\\s*(?:[A-Za-z0-9_]+->|[A-Za-z0-9_]+::)?(?:Get|Find|Lookup|Fetch|Compute|Create|Build)[A-Z]\\w*"
-    content_patterns: "\\s*(?:const\\s+)?std::(?:string|u16string|vector|unique_ptr|shared_ptr|optional)<[^>]+>\\s+[a-z_]\\w*\\s*="
-    rules: "ios/chrome/browser/intelligence/kb/general/defer-branch-specific-instantiation.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -897,41 +792,12 @@ agentic_review {
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "(?:extern\\s+)?NSString\\s*\\*+\\s*(?:const\\s+)?k\\w*(?:Identifier|A11yID|Id)\\b"
-    content_patterns: "(?:inline\\s+|static\\s+)?(?:constexpr|const)\\s+(?:char\\s*(?:\\*|\\[\\])|(?:std::|base::)?(?:string|cstring)_view)\\s+k\\w*"
-    content_patterns: "=\\s*@?\"[A-Za-z0-9_]*(?:Identifier|A11yID|Id|Detent)\""
-    content_patterns: "\\b(?:setA|a)ccessibilityIdentifier\\s*[:=]"
-    rules: "ios/chrome/browser/intelligence/kb/general/name-accessibility-identifiers-by-role.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\bChromeBrowserState\\b"
-    content_patterns: "\\b(?:ChromeBrowserState|ProfileIOS)::FromBrowserState\\b"
-    content_patterns: "\\bProfileIOS\\b[^*&]*[*&]?[ \\t]+[a-zA-Z0-9_]*(?:state|browser_state|browserState)\\b"
-    content_patterns: "\\b(?:web::)?(?:Fake)?BrowserState\\b[^*&]*[*&]?[ \\t]+[a-zA-Z0-9_]*profile\\b"
-    content_patterns: "\\bGetStatePath\\s*[(]"
-    rules: "ios/chrome/browser/intelligence/kb/chrome/name-browser-state-path-as-state-path.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\benum\\s+(?:class\\s+)?[A-Za-z0-9_]*(?:State|Status|Result|Outcome|Availability)\\b"
     content_patterns: "\\b(?:NS_ENUM|NS_CLOSED_ENUM)\\s*\\(\\s*\\w+\\s*,\\s*[A-Za-z0-9_]*(?:State|Status|Result|Outcome|Availability)\\s*\\)"
     content_patterns: "\\benum\\s+class\\s+[A-Za-z0-9_]*(?:Migration|Import|Export|Sync|Download|Upload|Fetch|Update|Operation)\\b"
     content_patterns: "@property\\s*\\([^)]*\\)\\s*[A-Za-z0-9_]*(?:State|Mode|Status)?\\s+[a-zA-Z0-9_]+;"
     content_patterns: "/[/].*\\b(?:[Ss]ee\\s+[`'][A-Za-z0-9_]+(?:State|Status|Result|Outcome)[`']|state\\s+of\\b)"
     rules: "ios/chrome/browser/intelligence/kb/general/name-condition-enums-as-state-not-availability.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "[(,]\\s*(?:void|[A-Za-z0-9_]+[*]?)\\s*[(]\\s*[\\^]"
-    content_patterns: "\\bvoid\\s*[(]\\s*[\\^][^)]*[)]\\s*[(]\\s*(?:void)?\\s*[)]"
-    content_patterns: "[(]\\s*[\\^][^)]*[(]\\s*[\\^]"
-    content_patterns: "\\b(?:base::)?CallbackToBlock\\b"
-    content_patterns: "\\b(?:typedef|using)\\s+[^;]*[(]\\s*[\\^]"
-    rules: "ios/chrome/browser/intelligence/kb/general/name-parameterized-block-types-with-typedef.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -959,26 +825,6 @@ agentic_review {
     content_patterns: "(?i)\\b(?:Bling|Clank|Helios|Glic)\\b"
     content_patterns: "(?i)(?:/[/]|/\\*).*\\b(?:codename|nickname|internal\\s+(?:project|team|name))\\b"
     rules: "ios/chrome/browser/intelligence/kb/general/no-internal-codenames-in-public-code.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\[\\s*super\\s+(?:init(?:With\\w+)?|start|stop|viewDidLoad|view(?:Will|Did)(?:Appear|Disappear)|setUp|tearDown(?:Helper)?|test[A-Z]\\w*)\\b"
-    content_patterns: "\\bappConfigurationForTestCase\\b"
-    content_patterns: "-\\s*\\(instancetype\\)init\\s+NS_DESIGNATED_INITIALIZER\\b"
-    content_patterns: "\\s*-\\s*\\(\\s*void\\s*\\)\\s*(?:start|stop)\\b"
-    content_patterns: "\\bself\\s*=\\s*\\[super\\s+init"
-    rules: "ios/chrome/browser/intelligence/kb/general/omit-no-op-super-method-overrides.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "@interface\\s+\\w+\\s*(?:\\([^)]*\\))?\\s*<"
-    content_patterns: "@interface\\s+\\w+\\s*:\\s*\\w+"
-    content_patterns: "[-+]\\s*\\([^)]+\\)\\s*[a-zA-Z_]\\w*"
-    content_patterns: "<[A-Za-z0-9_]+(?:Commands|Presenter|Delegate|Mutator|Consumer|Observer|DataSource|Handler)>"
-    content_patterns: "#pragma\\s+mark\\s+-\\s+[A-Za-z0-9_]*(?:Presenter|Delegate|Handler|Observer|Consumer|Commands|Mutator)\\b"
-    rules: "ios/chrome/browser/intelligence/kb/general/omit-redundant-protocol-method-declarations.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -1014,16 +860,6 @@ agentic_review {
     content_patterns: "\\s*/[/]\\s*(?:Check|Set|Update|Open|Dismiss|Show|Verify|Create|Configure)\\s+(?:the|a|an|if|whether|that|all)\\b"
     content_patterns: "\\s*/[/]\\s*(?:Checks|Sets|Updates|Opens|Dismisses|Shows|Verifies|Creates|Configures)\\s+(?:the|a|an|if|whether|that|all)\\b"
     rules: "ios/chrome/browser/intelligence/kb/general/phrase-declaration-comments-in-third-person-indicative.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\b(?:if|else\\s+if)\\s*[(][^)]*\\b(?:_?[a-zA-Z0-9_]*(?:mode|type|state|status|reason|kind|action|result)|self\\.[a-zA-Z0-9_]+)\\b\\s*[!=]="
-    content_patterns: "\\b(?:if|else\\s+if)\\s*[(][^)]*[!=]=\\s*(?:[A-Za-z0-9_]+::)*(?:k[A-Z][A-Za-z0-9_]*|[A-Z][a-zA-Z0-9_]+)"
-    content_patterns: "\\bswitch\\s*[(][^)]*\\b(?:_?[a-zA-Z0-9_]*(?:mode|state|type|status|identifier|reason|kind|action|result)|self\\.[a-zA-Z0-9_]+)\\b"
-    content_patterns: "\\bcase\\s+(?:[A-Za-z0-9_]+::)*(?:k[A-Z][A-Za-z0-9_]*|[A-Z][a-zA-Z0-9_]+)\\s*:"
-    content_patterns: "\\breturn\\s+[a-z0-9_.]+\\s*==\\s*(?:[A-Za-z0-9_]+::)?k[A-Z]\\w*"
-    rules: "ios/chrome/browser/intelligence/kb/general/prefer-enum-modes-and-switch-over-ad-hoc-ladders.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -1143,16 +979,6 @@ agentic_review {
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\s*[A-Za-z0-9_]+(?:\\s*<[^>]+>)?\\s*\\*?\\s*_[a-z]\\w*;"
-    content_patterns: "\\s*(?:const\\s+)?[A-Za-z0-9_:]+(?:<[^;]+>)?\\s+(?:\\*|raw_ptr<[^>]+>)?\\s*\\w+_\\s*(?:=\\s*[^;]+)?\\s*;"
-    content_patterns: "\\b(?:base::)?WeakPtrFactory<"
-    content_patterns: "[:,]\\s*\\w+_\\([^)]*\\)"
-    content_patterns: "\\b(?:viewDidLayoutSubviews|layoutSubviews|viewDidLoad)\\b"
-    rules: "ios/chrome/browser/intelligence/kb/general/remove-unused-member-variables-and-teardown.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "//.*`_[a-z][a-zA-Z0-9_]*`"
     content_patterns: "-\\s*\\([^)]+\\)\\s*_[a-z][a-zA-Z0-9_]*"
     content_patterns: "\\b(?:id<[A-Za-z0-9_]+>|[A-Za-z0-9_]+(?:<[^>]+>)?\\s*\\*+)\\s+_[a-z]\\w*\\s*="
@@ -1163,32 +989,12 @@ agentic_review {
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "(?:/[/]|#|--|/\\*)\\s*TO[D]O\\b"
-    content_patterns: "\\bTO[D]O\\((?:https?://)?crbug\\.com/\\d+\\)"
-    content_patterns: "\\bTO[D]O\\b.*\\b(?:refactor|cleanup|obsolete|follow[- ]up|relocate|remain|workaround)\\b"
-    content_patterns: "\\bcrbug\\.com/\\d+\\b"
-    content_patterns: "(?i)/[/]\\s*(?:TO[D]O|FIXME|NOTE)\\b.*\\b(?:workaround|deprecated|legacy|temporary)\\b"
-    rules: "ios/chrome/browser/intelligence/kb/general/retain-incomplete-todos-with-followup-bugs.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\benum\\s+(?:class\\s+)?[A-Za-z0-9_]+"
     content_patterns: "\\b(?:typedef\\s+)?(?:NS_ENUM|NS_CLOSED_ENUM)\\s*[(]"
     content_patterns: "\\s*(?:k[A-Z0-9]\\w*|[A-Z][A-Za-z0-9_]+)\\s*(?:=\\s*[^,;{}]+)?,"
     content_patterns: "\\bswitch\\s*[(][^)]*\\b(?:type|mode|action|style|format|kind|variant|presentation|reason|query|state|status)\\b"
     content_patterns: "\\bNOTREACHED\\s*[(]"
     rules: "ios/chrome/browser/intelligence/kb/general/scope-enums-to-handled-variants.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "[-+]\\s*\\([^)]*\\)\\s*[a-z]\\w*:"
-    content_patterns: "@property\\s*\\([^)]*\\)"
-    content_patterns: "\\b[A-Z]\\w+\\*\\s*(?:agent|coordinator|mediator|manager|helper|handler|controller|service|object)\\s*="
-    content_patterns: "\\b(?:Get|Set|Is|Has|Create|Update|Register|Remove|Handle)(?:Nav|Doc|Mgr|Btn|Ctrl|Cfg|Msg|Pref|Ctx)[A-Z]\\w*\\s*\\("
-    content_patterns: "\\b(?:base::apple::)?ObjCCast(?:Strict)?<"
-    rules: "ios/chrome/browser/intelligence/kb/general/spell-out-objective-c-parameter-names.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
@@ -1378,16 +1184,6 @@ agentic_review {
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm|swift)"
     path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\s*namespace\\s*\\{"
-    content_patterns: "\\s*(?:static\\s+|inline\\s+)?(?:void|bool|auto|[A-Za-z_]\\w*(?:::[A-Za-z_]\\w*)*\\*?)\\s+[A-Za-z0-9_:]+\\s*\\([^)]*\\)\\s*\\{"
-    content_patterns: "[-+]\\s*\\([^)]+\\)\\s*[a-zA-Z0-9_]+"
-    content_patterns: "\\b(?:private\\s+|fileprivate\\s+)?func\\s+[a-zA-Z0-9_]+"
-    content_patterns: "/[/].*\\b(?:single[- ]caller|helper function|inline into|delegate to helper)\\b"
-    rules: "ios/chrome/browser/intelligence/kb/general/avoid-trivial-single-use-helpers.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm|swift)"
-    path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\bif\\s*\\([^)\\n]+\\)\\s*(?:\\{\\s*)?return\\s+(?:true|false|YES|NO)\\b"
     content_patterns: "\\breturn\\s+!?\\w+\\s*&&\\s*[^;\\n]+"
     content_patterns: "\\breturn\\s+[^;\\n]*\\b(?:count|empty|size|length)\\b[^;\\n]*&&"
@@ -1404,16 +1200,6 @@ agentic_review {
     content_patterns: "\\)\\.(?:InSecondsF|InSeconds|InMilliseconds|InMillisecondsF|InMicroseconds)\\s*\\(\\s*\\)"
     content_patterns: "\\b(?:const\\s+)?(?:base::TimeDelta|double|float|int|size_t)\\s+[a-z_]\\w*\\s*=\\s*[A-Z]\\w*\\s*\\([^)]*\\)"
     rules: "ios/chrome/browser/intelligence/kb/general/avoid-naming-local-helpers-identically-to-imported-functions.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:gn|gni)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\s*(?:deps|public_deps)\\s*\\+?="
-    content_patterns: "\\bpublic_deps\\b"
-    content_patterns: "\\b(?:source_set|static_library|shared_library|component|executable)\\s*\\("
-    content_patterns: "\\s*\\\"(?:/[/]|:)[a-zA-Z0-9_/-]+(?::[a-zA-Z0-9_]+)?\\\",?"
-    content_patterns: "\\\"(?::|/[/])[a-zA-Z0-9_/-]*(?:mojom|proto)[a-zA-Z0-9_/-]*\\\""
-    rules: "ios/chrome/browser/intelligence/kb/general/propagate-public-header-dependencies-via-public-deps.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:gn|gni)"
@@ -1468,32 +1254,12 @@ agentic_review {
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:h|mm)"
     path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\b(?:base::)?SysUTF8ToNSString\\s*\\("
-    content_patterns: "\\b(?:base::)?SysNSStringToUTF8\\s*\\("
-    content_patterns: "\\b(?:base::)?SysUTF16ToNSString\\s*\\("
-    content_patterns: "\\b(?:base::)?SysNSStringToUTF16\\s*\\("
-    content_patterns: "\\b(?:l10n_util::)?GetNSString(?:F)?\\s*\\("
-    rules: "ios/chrome/browser/intelligence/kb/general/avoid-redundant-std-string-to-nsstring-conversion.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\bUIVisualEffectView\\b"
     content_patterns: "\\bUIBlurEffect\\b"
     content_patterns: "\\beffectWithStyle:\\s*UIBlurEffectStyle"
     content_patterns: "\\binitWithEffect:\\b"
     content_patterns: "\\bUIBlurEffectStyle(?:System)?\\w*Material\\w*\\b"
     rules: "ios/chrome/browser/intelligence/kb/general/avoid-stacking-visual-effect-views.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\s*@property\\b"
-    content_patterns: "[-+]\\s*\\([a-zA-Z0-9_ *<>:]+\\)\\s*[a-z][A-Za-z0-9_]*(?::|;)"
-    content_patterns: "\\bvirtual\\s+(?:bool|void|[A-Za-z0-9_:]+)\\s+[A-Za-z0-9_]+\\s*[(]"
-    content_patterns: "\\s*@interface\\s+\\w+\\s*\\([A-Za-z0-9_]*\\)"
-    content_patterns: "\\baddTarget:\\s*\\w+\\s+action:@selector\\("
-    rules: "ios/chrome/browser/intelligence/kb/general/avoid-unused-methods-in-public-headers.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:h|mm)"
@@ -1583,16 +1349,6 @@ agentic_review {
     content_patterns: "\\b__weak\\s+id<[A-Za-z0-9_]+(?:Delegate|Provider|Observer|Commands)>"
     content_patterns: "\\bHandlerForProtocol\\s*\\("
     rules: "ios/chrome/browser/intelligence/kb/general/delegate-properties-and-ivars-must-be-weak.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "@protocol\\s+[A-Za-z0-9_]+(?:Delegate|Observer|Observing|Handler|Consumer)\\b"
-    content_patterns: "[-+]\\s*\\([^)]*\\)\\s*[a-z]\\w*(?:Did|Will|Should)[A-Z]\\w*"
-    content_patterns: "[-+]\\s*\\([^)]*\\)\\s*[a-z]\\w*(?:DidChange|DidChangeTo|StateChanged|StatusChanged|DidUpdate):"
-    content_patterns: "\\b[a-zA-Z0-9_]*(?:Handler|Callback|Completion|Block):\\s*[(]"
-    content_patterns: "(?i)/[/]\\s*(?:Called|Invoked|Delegate\\s+(?:protocol\\s+for|to\\s+handle|for\\b))"
-    rules: "ios/chrome/browser/intelligence/kb/general/document-delegate-invocation-context-and-callback-obligation.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:h|mm)"
@@ -1753,16 +1509,6 @@ agentic_review {
     content_patterns: "-\\s*\\(\\s*void\\s*\\)\\s*set[A-Z]\\w*\\s*:\\s*\\([^)]*\\)\\s*\\w+"
     content_patterns: "\\s*(?:BOOL|NSInteger|NSUInteger|CGFloat|[A-Za-z0-9_]+\\s*[*])\\s+_[a-z]\\w*;"
     rules: "ios/chrome/browser/intelligence/kb/general/synthesize-protocol-properties-over-trivial-getters.md"
-  }
-  capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*\\.(?:h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "@property\\s*\\([^)]*\\b(?:strong|assign)\\b[^)]*\\)\\s*(?:NSString|NSArray|NSDictionary|NSSet|NSData|NSIndexSet|NSURLRequest)\\b"
-    content_patterns: "@property\\s*\\([^)]*\\bcopy\\b[^)]*\\)"
-    content_patterns: "-\\s*\\([^)]+\\)\\s*set[A-Z]\\w*:\\s*\\([^)]+\\)\\s*\\w+"
-    content_patterns: "\\b_[a-zA-Z0-9_]+\\s*=\\s*\\[[a-zA-Z0-9_.]+\\s+copy\\]"
-    content_patterns: "\\b_[a-zA-Z0-9_]+\\s*=\\s*[a-zA-Z0-9_]+;"
-    rules: "ios/chrome/browser/intelligence/kb/general/use-copy-for-properties-with-mutable-counterparts.md"
   }
   capability_groups {
     path_expression: "ios/(?:.*/)?[^/]*\\.(?:js|ts)"
@@ -1996,18 +1742,6 @@ agentic_review {
     rules: "ios/chrome/browser/intelligence/kb/general/remove-obsolete-todos-when-reenabling-tests.md"
   }
   capability_groups {
-    path_expression: "ios/(?:.*/)?[^/]*test[^/]*\\.(?:cc|h|mm)"
-    path_expression: "ios/(?:.*/)?test/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression: "ios/(?:.*/)?testing/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "\\b(?:base::test::)?ScopedFeatureList\\b"
-    content_patterns: "\\b(?:scoped_)?feature_list_?\\b"
-    content_patterns: "\\bInit(?:WithFeatures|AndEnableFeature|AndDisableFeature|WithFeatureList)\\b"
-    content_patterns: "\\b(?:base::test::)?TaskEnvironment\\b"
-    content_patterns: "\\bweb::WebTaskEnvironment\\b"
-    rules: "ios/chrome/browser/intelligence/kb/general/remove-unused-scoped-feature-list-in-tests.md"
-  }
-  capability_groups {
     path_expression: "ios/(?:.*/)?about_flags[^/]*"
     path_expression_exclusion: "ios/third_party/.*"
     content_patterns: "\\bFEATURE_(?:WITH_PARAMS_)?VALUE_TYPE\\b"
@@ -2197,16 +1931,6 @@ agentic_review {
     content_patterns: "id<[A-Za-z0-9_]*Commands>\\s+[a-zA-Z0-9_]*(?:Handler|handler)\\b"
     content_patterns: "@property\\s*\\([^)]*\\)\\s*id<[A-Za-z0-9_]*Commands>"
     rules: "ios/chrome/browser/intelligence/kb/chrome/inject-command-handlers-over-pass-through-delegates.md"
-  }
-  capability_groups {
-    path_expression: "ios/chrome/browser/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
-    path_expression_exclusion: "ios/third_party/.*"
-    content_patterns: "[(,]\\s*(?:const\\s+)?(?:Browser|ProfileIOS|BrowserState)\\s*[*&]\\s*[a-z_]\\w*"
-    content_patterns: "\\b(?:raw_ptr|raw_ref|base::WeakPtr|WeakPtr)<\\s*(?:ProfileIOS|Browser|BrowserState)\\s*>"
-    content_patterns: "\\b[A-Za-z0-9_]+::FromBrowser\\s*\\("
-    content_patterns: "\\b[A-Za-z0-9_]*Factory::GetForProfile\\s*\\("
-    content_patterns: "\\b(?:ProfileIOS|Browser)\\s*[*&]\\s*[a-z_]\\w*\\s*="
-    rules: "ios/chrome/browser/intelligence/kb/chrome/keyed-service-inject-dependencies-over-profile.md"
   }
   capability_groups {
     path_expression: "ios/chrome/browser/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
