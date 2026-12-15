@@ -9,21 +9,25 @@ source_set("logging") {
   ]
 
   sources = [
+    "browser_actuator_log_service_impl.cc",
+    "browser_actuator_log_service_impl.h",
     "record_logs_client.cc",
     "record_logs_client.h",
   ]
 
   public_deps = [
     "//base",
+    "//components/browser_actuator/public",
+    "//components/browser_actuator/public/proto:browser_actuator_flow_proto",
+    "//components/browser_actuator/public/proto:logging_service_proto",
+    "//components/signin/public/identity_manager",
     "//net",
     "//url",
   ]
 
   deps = [
     "//components/browser_actuator/internal:features",
-    "//components/browser_actuator/public/proto:logging_service_proto",
     "//components/signin/public/base",
-    "//components/signin/public/identity_manager",
     "//google_apis",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
@@ -33,7 +37,10 @@ source_set("logging") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "record_logs_client_unittest.cc" ]
+  sources = [
+    "browser_actuator_log_service_impl_unittest.cc",
+    "record_logs_client_unittest.cc",
+  ]
 
   deps = [
     ":logging",
@@ -52,6 +59,7 @@ source_set("unit_tests") {
     "//services/network:test_support",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
+    "//testing/gmock",
     "//testing/gtest",
     "//url",
   ]
