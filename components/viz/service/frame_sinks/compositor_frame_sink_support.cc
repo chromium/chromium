@@ -544,10 +544,6 @@ void CompositorFrameSinkSupport::DoReturnResources(
 
 void CompositorFrameSinkSupport::ReceiveFromChild(
     const std::vector<TransferableResource>& resources) {
-  for (auto& [_, manager] : view_transition_token_to_animation_manager_) {
-    manager->ReceiveFromChild(resources);
-  }
-
   surface_resource_holder_.ReceiveFromChild(resources);
 }
 

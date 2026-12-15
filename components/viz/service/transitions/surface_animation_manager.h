@@ -65,7 +65,6 @@ class VIZ_SERVICE_EXPORT SurfaceAnimationManager {
   // Returns false if it is invalid to start the animation phase.
   bool Animate();
 
-  void ReceiveFromChild(const std::vector<TransferableResource>& resources);
   // Refs resources managed by this animation manager and removes handled
   // resources from `resources`.
   void RefResources(std::vector<TransferableResource>& resources);
