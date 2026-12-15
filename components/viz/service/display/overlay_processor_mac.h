@@ -15,10 +15,6 @@
 #include "components/viz/service/display/overlay_processor_interface.h"
 #include "components/viz/service/viz_service_export.h"
 
-namespace cc {
-class DisplayResourceProvider;
-}
-
 namespace viz {
 class VIZ_SERVICE_EXPORT OverlayProcessorMac
     : public OverlayProcessorInterface {

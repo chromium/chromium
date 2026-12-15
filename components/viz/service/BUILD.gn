@@ -316,7 +316,6 @@ viz_component("service") {
     "//third_party/libyuv",
     "//ui/base:ozone_buildflags",
     "//ui/display/types",
-    "//ui/gfx/animation",
     "//ui/gfx/animation/keyframe",
   ]
 

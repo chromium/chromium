@@ -7,29 +7,15 @@
 #include <memory>
 #include <vector>
 
-#include "build/build_config.h"
-#include "components/viz/common/buildflags.h"
-#include "components/viz/common/features.h"
-#include "components/viz/common/viz_utils.h"
 #include "components/viz/service/debugger/viz_debugger.h"
 #include "components/viz/service/display_embedder/image_context_impl.h"
-#include "components/viz/service/display_embedder/output_presenter_gl.h"
-#include "components/viz/service/display_embedder/skia_output_device.h"
-#include "components/viz/service/display_embedder/skia_output_device_buffer_queue.h"
-#include "components/viz/service/display_embedder/skia_output_device_gl.h"
-#include "components/viz/service/display_embedder/skia_output_device_offscreen.h"
-#include "components/viz/service/display_embedder/skia_output_device_webview.h"
-#include "components/viz/service/display_embedder/skia_output_surface_dependency.h"
-#include "components/viz/service/display_embedder/skia_render_copy_results.h"
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/graphite_shared_context.h"
+#include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
-#include "gpu/vulkan/buildflags.h"
-#include "skia/buildflags.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
-#include "third_party/libyuv/include/libyuv/planar_functions.h"
-#include "third_party/skia/include/gpu/graphite/Context.h"
+#include "third_party/skia/include/gpu/ganesh/GrBackendSemaphore.h"
 #include "ui/gfx/color_space.h"
 
 // We only include the functionality for gpu buffer capture iif the visual

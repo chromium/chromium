@@ -64,7 +64,6 @@
 #include "components/viz/service/display/output_surface.h"
 #include "components/viz/service/display/overdraw_tracker.h"
 #include "components/viz/service/display/overlay_candidate_factory.h"
-#include "components/viz/service/display/renderer_utils.h"
 #include "components/viz/service/display/skia_output_surface.h"
 #include "components/viz/service/display/skia_renderer.h"
 #include "components/viz/service/display/software_renderer.h"

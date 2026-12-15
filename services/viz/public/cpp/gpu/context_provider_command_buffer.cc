@@ -49,8 +49,6 @@
 #include "skia/buildflags.h"
 #include "third_party/skia/include/core/SkTraceMemoryDump.h"
 
-class SkDiscardableMemory;
-
 namespace viz {
 
 ContextProviderCommandBuffer::ContextProviderCommandBuffer(

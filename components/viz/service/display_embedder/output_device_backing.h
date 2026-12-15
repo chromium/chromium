@@ -18,10 +18,6 @@
 #include "components/viz/service/viz_service_export.h"
 #include "ui/gfx/geometry/size.h"
 
-namespace base {
-class SharedMemory;
-}
-
 namespace viz {
 
 // Allocates and owns a SharedMemory backing for multiple SoftwareOutputDevices.
