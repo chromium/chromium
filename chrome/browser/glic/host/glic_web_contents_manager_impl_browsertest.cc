@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
@@ -1147,22 +1148,14 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 }
 
-// TODO(crbug.com/597136851): Failing on MSan due to raw WebContents* pointer
-// reuse across reload.
-#if defined(MEMORY_SANITIZER)
-#define MAYBE_PanelOpenRetriesLoadingWhenInErrorState \
-  DISABLED_PanelOpenRetriesLoadingWhenInErrorState
-#else
-#define MAYBE_PanelOpenRetriesLoadingWhenInErrorState \
-  PanelOpenRetriesLoadingWhenInErrorState
-#endif
 IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
-                       MAYBE_PanelOpenRetriesLoadingWhenInErrorState) {
+                       PanelOpenRetriesLoadingWhenInErrorState) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
   PreventDeletionOnClose(instance);
-  content::WebContents* initial_guest = instance->host().web_client_contents();
-  ASSERT_TRUE(initial_guest);
+  ASSERT_TRUE(instance->host().web_client_contents());
+  base::WeakPtr<content::WebContents> initial_guest =
+      instance->host().web_client_contents()->GetWeakPtr();
 
   auto* manager = GetContentsManager(instance);
   ASSERT_TRUE(manager);
@@ -1173,7 +1166,7 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   GlicInstanceImpl* reopened_instance = nullptr;
   ASSERT_OK_AND_ASSIGN(reopened_instance, OpenGlicForActiveTab());
   EXPECT_EQ(instance, reopened_instance);
-  EXPECT_EQ(initial_guest, instance->host().web_client_contents());
+  EXPECT_EQ(initial_guest.get(), instance->host().web_client_contents());
 
   // Put the manager into a transient error state that requires reload on show.
   manager = GetContentsManager(instance);
@@ -1192,9 +1185,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   ASSERT_OK(WaitForGlicClient(instance));
   EXPECT_OK(
       WaitForActiveContentsVisibility(instance, content::Visibility::VISIBLE));
+  EXPECT_FALSE(initial_guest);
   content::WebContents* new_guest = instance->host().web_client_contents();
   EXPECT_TRUE(new_guest);
-  EXPECT_NE(initial_guest, new_guest);
 
   auto* new_manager = GetContentsManager(instance);
   ASSERT_TRUE(new_manager);
@@ -3205,24 +3198,16 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_FALSE(guest->IsBeingCaptured());
 }
 
-// TODO(crbug.com/597136851): Failing on MSan due to raw WebContents* pointer
-// reuse across reload.
-#if defined(MEMORY_SANITIZER)
-#define MAYBE_GuestCaptureHoldReappliedAcrossReload \
-  DISABLED_GuestCaptureHoldReappliedAcrossReload
-#else
-#define MAYBE_GuestCaptureHoldReappliedAcrossReload \
-  GuestCaptureHoldReappliedAcrossReload
-#endif
 IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
-                       MAYBE_GuestCaptureHoldReappliedAcrossReload) {
+                       GuestCaptureHoldReappliedAcrossReload) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   auto* manager = GetContentsManager(instance);
   ASSERT_NE(manager, nullptr);
   auto* actor_task_manager = instance->GetActorTaskManager();
   ASSERT_NE(actor_task_manager, nullptr);
-  content::WebContents* initial_guest = manager->guest_contents();
-  ASSERT_NE(initial_guest, nullptr);
+  ASSERT_NE(manager->guest_contents(), nullptr);
+  base::WeakPtr<content::WebContents> initial_guest =
+      manager->guest_contents()->GetWeakPtr();
 
   actor_task_manager->NotifyActuatingChangedForTesting(true);
   EXPECT_TRUE(initial_guest->IsBeingCaptured());
@@ -3232,9 +3217,9 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   instance->host().Reload();
   auto* reloaded_manager = GetContentsManager(instance);
   ASSERT_NE(reloaded_manager, nullptr);
+  EXPECT_FALSE(initial_guest);
   content::WebContents* reloaded_guest = reloaded_manager->guest_contents();
   ASSERT_NE(reloaded_guest, nullptr);
-  EXPECT_NE(reloaded_guest, initial_guest);
   EXPECT_TRUE(reloaded_guest->IsBeingCaptured());
 
   actor_task_manager->NotifyActuatingChangedForTesting(false);
