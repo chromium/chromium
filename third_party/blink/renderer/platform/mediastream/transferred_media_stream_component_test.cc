@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/mediastream/transferred_media_stream_component.h"
 
+#include <cstdint>
 #include <memory>
 
 #include "base/functional/callback.h"
@@ -41,7 +42,7 @@ class MockMediaStreamComponent
   MOCK_CONST_METHOD0(Clone, MediaStreamComponent*());
   MOCK_CONST_METHOD0(Source, MediaStreamSource*());
   MOCK_CONST_METHOD0(Id, String());
-  MOCK_CONST_METHOD0(UniqueId, int());
+  MOCK_CONST_METHOD0(UniqueId, uint64_t());
   MOCK_CONST_METHOD0(GetSourceType, MediaStreamSource::StreamType());
   MOCK_CONST_METHOD0(GetSourceName, const String&());
   MOCK_CONST_METHOD0(GetReadyState, MediaStreamSource::ReadyState());
@@ -134,6 +135,15 @@ TEST_F(TransferredMediaStreamComponentTest,
   EXPECT_CALL(*observer, SourceChangedCaptureHandle());
 
   transferred_component_->SetImplementation(component_);
+}
+
+TEST_F(TransferredMediaStreamComponentTest, UniqueIdDelegates64BitValue) {
+  EXPECT_EQ(0u, transferred_component_->UniqueId());
+
+  constexpr uint64_t kHigh64BitId = (uint64_t{1} << 32) + 7u;
+  EXPECT_CALL(*component_, UniqueId()).WillOnce(Return(kHigh64BitId));
+  transferred_component_->SetImplementation(component_);
+  EXPECT_EQ(kHigh64BitId, transferred_component_->UniqueId());
 }
 
 }  // namespace blink

@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_PEERCONNECTION_WEBRTC_MEDIA_STREAM_TRACK_ADAPTER_MAP_H_
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 
 #include "base/memory/scoped_refptr.h"
@@ -141,12 +142,12 @@ class MODULES_EXPORT WebRtcMediaStreamTrackAdapterMap
   // The adapter keeps the |webrtc::MediaStreamTrackInterface| alive with ref
   // counting making it safe to use a raw pointer for key.
   using LocalTrackAdapterMap = blink::TwoKeysAdapterMap<
-      int,  // MediaStreamComponent::UniqueId()
+      uint64_t,  // MediaStreamComponent::UniqueId()
       webrtc::MediaStreamTrackInterface*,
       scoped_refptr<blink::WebRtcMediaStreamTrackAdapter>>;
   using RemoteTrackAdapterMap = blink::TwoKeysAdapterMap<
       webrtc::MediaStreamTrackInterface*,
-      int,  // MediaStreamComponent::UniqueId()
+      uint64_t,  // MediaStreamComponent::UniqueId()
       scoped_refptr<blink::WebRtcMediaStreamTrackAdapter>>;
 
   // Invoke on the main thread.

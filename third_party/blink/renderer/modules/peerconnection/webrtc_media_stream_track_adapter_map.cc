@@ -57,7 +57,7 @@ void WebRtcMediaStreamTrackAdapterMap::DisposeAdapterRef(
     base::AutoLock scoped_lock(map->lock_);
     // The adapter is stored in the track adapter map and we have |adapter|,
     // so there must be at least two references to the adapter.
-    DCHECK(!adapter->HasOneRef());
+    CHECK(!adapter->HasOneRef());
     // Using a raw pointer instead of |adapter| allows the reference count to
     // go down to one if this is the last |AdapterRef|.
     blink::WebRtcMediaStreamTrackAdapter* adapter_ptr = adapter.get();
@@ -69,11 +69,11 @@ void WebRtcMediaStreamTrackAdapterMap::DisposeAdapterRef(
       // the primary or secondary key for removal.
       DCHECK(adapter_ptr->is_initialized());
       if (type == AdapterRef::Type::kLocal) {
-        map->local_track_adapters_.EraseByPrimary(
-            adapter_ptr->track()->UniqueId());
+        CHECK(map->local_track_adapters_.EraseByPrimary(
+            adapter_ptr->track()->UniqueId()));
       } else {
-        map->remote_track_adapters_.EraseByPrimary(
-            adapter_ptr->webrtc_track().get());
+        CHECK(map->remote_track_adapters_.EraseByPrimary(
+            adapter_ptr->webrtc_track().get()));
       }
     }
   }

@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/modules/imagecapture/image_capture.h"
 
+#include <cstdint>
+
 #include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
 #include "base/time/time.h"
@@ -641,7 +643,7 @@ class MockMediaStreamComponent
   MOCK_CONST_METHOD0(Clone, MediaStreamComponent*());
   MOCK_CONST_METHOD0(Source, MediaStreamSource*());
   MOCK_CONST_METHOD0(Id, String());
-  MOCK_CONST_METHOD0(UniqueId, int());
+  MOCK_CONST_METHOD0(UniqueId, uint64_t());
   MOCK_CONST_METHOD0(GetSourceType, MediaStreamSource::StreamType());
   MOCK_CONST_METHOD0(GetSourceName, const String&());
   MOCK_CONST_METHOD0(GetReadyState, MediaStreamSource::ReadyState());

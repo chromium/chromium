@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/peerconnection/webrtc_media_stream_track_adapter_map.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -14,6 +15,7 @@
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_run_loop_timeout.h"
@@ -24,10 +26,12 @@
 #include "third_party/blink/renderer/modules/peerconnection/mock_peer_connection_dependency_factory.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_persistent.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_source.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_track.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_component_impl.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_source.h"
+#include "third_party/blink/renderer/platform/mediastream/transferred_media_stream_component.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/io_task_runner_testing_platform_support.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -291,6 +295,178 @@ TEST_F(WebRtcMediaStreamTrackAdapterMapTest,
   RunMessageLoopsUntilIdle();
   EXPECT_EQ(0u, map_->GetLocalTrackCount());
   EXPECT_EQ(nullptr, map_->GetLocalTrackAdapter(track));
+}
+
+namespace {
+
+class ScopedNextComponentUniqueId {
+ public:
+  explicit ScopedNextComponentUniqueId(uint64_t next_id)
+      : previous_id_(
+            MediaStreamComponentImpl::SetNextUniqueIdForTesting(next_id)) {}
+  ~ScopedNextComponentUniqueId() {
+    MediaStreamComponentImpl::SetNextUniqueIdForTesting(previous_id_);
+  }
+
+ private:
+  const uint64_t previous_id_;
+};
+
+}  // namespace
+
+TEST_F(WebRtcMediaStreamTrackAdapterMapTest,
+       LocalTrackAdaptersAcross32BitUniqueIdBoundary) {
+  constexpr uint64_t kStartId = 0xfffffffcULL;
+  constexpr size_t kTrackCount = 16u;
+  ScopedNextComponentUniqueId scoped_id(kStartId);
+
+  std::vector<Persistent<MediaStreamComponent>> tracks;
+  std::vector<std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef>>
+      adapter_refs;
+  tracks.reserve(kTrackCount);
+  adapter_refs.reserve(kTrackCount);
+
+  MediaStreamComponent* base_track = CreateLocalTrack("local_track_0");
+  tracks.push_back(base_track);
+  for (size_t i = 1; i < kTrackCount; ++i) {
+    // Exercise both direct construction and Clone() across the 32-bit boundary.
+    MediaStreamComponent* track =
+        (i % 2 == 1)
+            ? base_track->Clone()
+            : CreateLocalTrack("local_track_" + base::NumberToString(i));
+    tracks.push_back(track);
+  }
+
+  for (size_t i = 0; i < kTrackCount; ++i) {
+    EXPECT_EQ(tracks[i]->UniqueId(), kStartId + i);
+    auto ref = map_->GetOrCreateLocalTrackAdapter(tracks[i].Get());
+    ASSERT_TRUE(ref);
+    ASSERT_TRUE(ref->is_initialized());
+    adapter_refs.push_back(std::move(ref));
+  }
+  EXPECT_EQ(kTrackCount, map_->GetLocalTrackCount());
+
+  // After inserting enough entries to trigger HashMap rehashes across 2^32,
+  // verify primary and secondary lookups on both the main and signaling
+  // threads.
+  for (size_t i = 0; i < kTrackCount; ++i) {
+    auto by_component = map_->GetLocalTrackAdapter(tracks[i].Get());
+    ASSERT_TRUE(by_component);
+    EXPECT_EQ(adapter_refs[i]->GetAdapterForTesting(),
+              by_component->GetAdapterForTesting());
+
+    webrtc::MediaStreamTrackInterface* webrtc_track =
+        adapter_refs[i]->webrtc_track().get();
+    auto by_webrtc = map_->GetLocalTrackAdapter(webrtc_track);
+    ASSERT_TRUE(by_webrtc);
+    EXPECT_EQ(adapter_refs[i]->GetAdapterForTesting(),
+              by_webrtc->GetAdapterForTesting());
+
+    std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef>
+        signaling_lookup;
+    PostCrossThreadTask(
+        *signaling_thread(), FROM_HERE,
+        CrossThreadBindOnce(
+            [](scoped_refptr<WebRtcMediaStreamTrackAdapterMap> map,
+               webrtc::MediaStreamTrackInterface* track,
+               std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef>*
+                   out_ref) { *out_ref = map->GetLocalTrackAdapter(track); },
+            map_, CrossThreadUnretained(webrtc_track),
+            CrossThreadUnretained(&signaling_lookup)));
+    RunMessageLoopsUntilIdle();
+    ASSERT_TRUE(signaling_lookup);
+    EXPECT_EQ(adapter_refs[i]->GetAdapterForTesting(),
+              signaling_lookup->GetAdapterForTesting());
+  }
+
+  adapter_refs.clear();
+  RunMessageLoopsUntilIdle();
+  EXPECT_EQ(0u, map_->GetLocalTrackCount());
+  for (size_t i = 0; i < kTrackCount; ++i) {
+    EXPECT_EQ(nullptr, map_->GetLocalTrackAdapter(tracks[i].Get()));
+  }
+}
+
+TEST_F(WebRtcMediaStreamTrackAdapterMapTest,
+       RemoteTrackAdaptersAcross32BitUniqueIdBoundary) {
+  constexpr uint64_t kStartId = 0xfffffffcULL;
+  constexpr size_t kTrackCount = 16u;
+  ScopedNextComponentUniqueId scoped_id(kStartId);
+
+  std::vector<scoped_refptr<MockWebRtcAudioTrack>> webrtc_tracks;
+  std::vector<std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef>>
+      adapter_refs;
+  webrtc_tracks.reserve(kTrackCount);
+  adapter_refs.reserve(kTrackCount);
+
+  for (size_t i = 0; i < kTrackCount; ++i) {
+    auto webrtc_track =
+        MockWebRtcAudioTrack::Create("remote_track_" + base::NumberToString(i));
+    auto ref = GetOrCreateRemoteTrackAdapter(webrtc_track.get());
+    ASSERT_TRUE(ref);
+    ASSERT_TRUE(ref->is_initialized());
+    EXPECT_EQ(ref->track()->UniqueId(), kStartId + i);
+    webrtc_tracks.push_back(std::move(webrtc_track));
+    adapter_refs.push_back(std::move(ref));
+  }
+  EXPECT_EQ(kTrackCount, map_->GetRemoteTrackCount());
+
+  for (size_t i = 0; i < kTrackCount; ++i) {
+    auto by_component = map_->GetRemoteTrackAdapter(adapter_refs[i]->track());
+    ASSERT_TRUE(by_component);
+    EXPECT_EQ(adapter_refs[i]->GetAdapterForTesting(),
+              by_component->GetAdapterForTesting());
+
+    auto by_webrtc = map_->GetRemoteTrackAdapter(webrtc_tracks[i].get());
+    ASSERT_TRUE(by_webrtc);
+    EXPECT_EQ(adapter_refs[i]->GetAdapterForTesting(),
+              by_webrtc->GetAdapterForTesting());
+  }
+
+  adapter_refs.clear();
+  RunMessageLoopsUntilIdle();
+  EXPECT_EQ(0u, map_->GetRemoteTrackCount());
+  for (size_t i = 0; i < kTrackCount; ++i) {
+    EXPECT_EQ(nullptr, map_->GetRemoteTrackAdapter(webrtc_tracks[i].get()));
+  }
+}
+
+TEST_F(WebRtcMediaStreamTrackAdapterMapTest, InvalidLookupKeysReturnNull) {
+  // An uninitialized TransferredMediaStreamComponent reports UniqueId() == 0.
+  auto* uninitialized_transferred =
+      MakeGarbageCollected<TransferredMediaStreamComponent>(
+          TransferredMediaStreamComponent::TransferredValues{.id = "tx"});
+  ASSERT_EQ(0u, uninitialized_transferred->UniqueId());
+
+  // Verify lookups on empty maps.
+  EXPECT_EQ(nullptr, map_->GetLocalTrackAdapter(uninitialized_transferred));
+  EXPECT_EQ(nullptr, map_->GetRemoteTrackAdapter(uninitialized_transferred));
+  EXPECT_EQ(nullptr,
+            map_->GetLocalTrackAdapter(
+                static_cast<webrtc::MediaStreamTrackInterface*>(nullptr)));
+  EXPECT_EQ(nullptr,
+            map_->GetRemoteTrackAdapter(
+                static_cast<webrtc::MediaStreamTrackInterface*>(nullptr)));
+
+  // Verify lookups on non-empty maps.
+  MediaStreamComponent* local_track = CreateLocalTrack("live_local");
+  auto local_ref = map_->GetOrCreateLocalTrackAdapter(local_track);
+  scoped_refptr<MockWebRtcAudioTrack> remote_webrtc_track =
+      MockWebRtcAudioTrack::Create("live_remote");
+  auto remote_ref = GetOrCreateRemoteTrackAdapter(remote_webrtc_track.get());
+
+  EXPECT_EQ(nullptr, map_->GetLocalTrackAdapter(uninitialized_transferred));
+  EXPECT_EQ(nullptr, map_->GetRemoteTrackAdapter(uninitialized_transferred));
+  EXPECT_EQ(nullptr,
+            map_->GetLocalTrackAdapter(
+                static_cast<webrtc::MediaStreamTrackInterface*>(nullptr)));
+  EXPECT_EQ(nullptr,
+            map_->GetRemoteTrackAdapter(
+                static_cast<webrtc::MediaStreamTrackInterface*>(nullptr)));
+
+  local_ref.reset();
+  remote_ref.reset();
+  RunMessageLoopsUntilIdle();
 }
 
 namespace {
