@@ -873,6 +873,24 @@ TEST_P(FillContentEditableJsTest,
       @"Inner");
 }
 
+// Tests that `getRootEditableElement` stops at `document.body` rather than
+// climbing to `document.documentElement` when `document.designMode` is enabled.
+TEST_P(FillContentEditableJsTest,
+       GetRootEditableElementStopsAtBodyInDesignMode) {
+  LoadHtml(@"<div id='plain'>Plain</div>");
+  ExecuteJavaScript(@"document.designMode = 'on';");
+
+  id is_body = ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('fill_test_api')"
+      @"    .getFunction('getRootEditableElement')("
+      @"        document.getElementById('plain')) === document.body;");
+  if (IsParamFeatureEnabled()) {
+    EXPECT_NSEQ(is_body, @YES);
+  } else {
+    EXPECT_NSEQ(is_body, @NO);
+  }
+}
+
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(FillContentEditableJsTest);
 
 // Sets the feature before WebState setup initializes JavaScript placeholders.

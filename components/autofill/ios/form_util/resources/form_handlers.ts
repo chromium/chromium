@@ -309,6 +309,14 @@ function formActivity(evt: Event): void {
   if (evt.target !== lastFocusedElement && !isRelatedEditable) {
     return;
   }
+  // When the whole document or `<body>` is editable, `document.activeElement`
+  // is already `<body>` even when unfocused, so require `evt.isTrusted` to
+  // prevent synthetic events from emitting form activity.
+  const isWholeDocumentEditable = target === document.body ||
+      target === document.documentElement || document.designMode === 'on';
+  if (isNonFormEditable && isWholeDocumentEditable && !evt.isTrusted) {
+    return;
+  }
   // Clear `lastFocusedElement` once it has genuinely lost focus so subsequent
   // synthetic `blur` events targeting the unfocused element are ignored.
   if (scopeToFocusedField && evt.type === 'blur' &&

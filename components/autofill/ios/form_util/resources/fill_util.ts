@@ -301,9 +301,10 @@ export function isContentEditable(element: Element|null|undefined): boolean {
 }
 
 /**
- * Returns the outermost `contenteditable` ancestor of `element`, or `null` if
- * `element` is not `contenteditable`. Reads `parentElement` via the `Node`
- * prototype getter to protect against `HTMLFormElement` DOM clobbering.
+ * Returns the outermost `contenteditable` ancestor of `element` (stopping at
+ * `document.body`), or `null` if `element` is not `contenteditable`. Reads
+ * `parentElement` via the `Node` prototype getter to protect against
+ * `HTMLFormElement` DOM clobbering.
  */
 export function getRootEditableElement(element: Element|null|undefined):
     Element|null {
@@ -313,7 +314,7 @@ export function getRootEditableElement(element: Element|null|undefined):
   let root = element!;
   let parent: Element|null =
       parentElementGetter ? parentElementGetter.call(root) : root.parentElement;
-  while (parent && isContentEditable(parent)) {
+  while (root !== document.body && parent && isContentEditable(parent)) {
     root = parent;
     parent = parentElementGetter ? parentElementGetter.call(root) :
                                    root.parentElement;

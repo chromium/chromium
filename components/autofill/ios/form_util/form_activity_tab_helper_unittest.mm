@@ -2154,6 +2154,32 @@ TEST_P(FormContentEditableTest, FocusContentEditableSiblingElement) {
   }
 }
 
+// Tests that untrusted synthetic focus events on `<body
+// contenteditable="true">` or `document.designMode = 'on'` do not emit form
+// activity.
+TEST_P(FormContentEditableTest,
+       UntrustedEventOnEditableBodyDoesNotEmitActivity) {
+  LoadHtml(@"<body contenteditable='true' id='body_editable'>Body</body>");
+  ASSERT_FALSE(observer_->form_activity_info());
+
+  ExecuteJavaScript(
+      @"document.body.dispatchEvent(new Event('focus', {bubbles: true}));");
+
+  TestFormActivityObserver* block_observer = observer_.get();
+  EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{
+    return block_observer->form_activity_info() != nullptr;
+  }));
+
+  LoadHtml(@"<div id='plain'>Plain</div>");
+  ExecuteJavaScript(
+      @"document.designMode = 'on';"
+      @"document.getElementById('plain')"
+      @"    .dispatchEvent(new Event('focus', {bubbles: true}));");
+  EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{
+    return block_observer->form_activity_info() != nullptr;
+  }));
+}
+
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(FormContentEditableTest);
 
 // Test fixture verifying the behavior of FormActivityTabHelper when handling
