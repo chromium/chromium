@@ -2172,6 +2172,15 @@ void LensOverlayController::NotifyIsOverlayShowing(bool is_showing) {
   } else {
     results_panel_router->OnOverlayHidden();
   }
+  // The overlay state is not always settled when this is called, so the entry
+  // point controller refreshes the toolbar button asynchronously.
+  if (contextual_tasks::IsContextualTasksPinningV2LensToolbarButtonEnabled()) {
+    if (auto* const entry_point_controller =
+            lens::LensOverlayEntryPointController::From(
+                tab_->GetBrowserWindowInterface())) {
+      entry_point_controller->ScheduleToolbarEntrypointSessionStateUpdate();
+    }
+  }
 }
 
 void LensOverlayController::NotifyPageNavigated() {

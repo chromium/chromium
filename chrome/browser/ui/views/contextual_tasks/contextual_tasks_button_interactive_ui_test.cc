@@ -97,6 +97,8 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/actions/action_id.h"
+#include "ui/base/interaction/polling_state_observer.h"
+#include "ui/base/interaction/state_observer.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -3898,6 +3900,174 @@ IN_PROC_BROWSER_TEST_F(
                     "ContextualTasks.EphemeralToolbarButton.ShownDuration")
                 .empty());
       }));
+}
+
+// Under Pinning V2 with `kContextualTasksPinningV2LensToolbarButton`, the Lens
+// toolbar button is shown ephemerally, and highlighted, while the Lens overlay
+// covers the page.
+class ContextualTasksPinningV2LensToolbarButtonInteractiveTest
+    : public ContextualTasksEphemeralPinButtonRefactorInteractiveTest {
+ public:
+  std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures() override {
+    std::vector<base::test::FeatureRefAndParams> enabled_features =
+        ContextualTasksEphemeralPinButtonRefactorInteractiveTest::
+            GetEnabledFeatures();
+    enabled_features.push_back(
+        {contextual_tasks::kContextualTasksPinningV2LensToolbarButton, {}});
+    return enabled_features;
+  }
+
+  PinnedToolbarActions* pinned_actions() {
+    return ToolbarButtonProvider::From(browser())->GetPinnedToolbarActions();
+  }
+
+  // The Lens toolbar button state can be refreshed from a posted task. Any
+  // such task was posted before the quit closure below, so it has run by the
+  // time the loop exits.
+  auto FlushPostedTasks() {
+    return Do([this]() {
+      base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, run_loop.QuitClosure());
+      run_loop.Run();
+      ResetPinnedToolbarActionsLayoutIfAnimationsDisabled();
+    });
+  }
+
+  // Loads a page that paints into `tab_id`. The Lens overlay only shows once
+  // it has taken a screenshot of the page.
+  auto LoadTestPage(ui::ElementIdentifier tab_id) {
+    return Steps(NavigateWebContents(tab_id, GetTestURL()),
+                 WaitForWebContentsPainted(tab_id));
+  }
+
+  // Opens the Lens overlay and waits until it covers the page. The overlay
+  // takes a screenshot before it shows, so it does not open synchronously.
+  auto OpenLensOverlay() {
+    auto open_overlay = Do([this]() {
+      // Allow the overlay to open without the permission dialog.
+      PrefService* const prefs = browser()->GetProfile()->GetPrefs();
+      prefs->SetBoolean(lens::prefs::kLensSharingPageScreenshotEnabled, true);
+      prefs->SetBoolean(lens::prefs::kLensSharingPageContentEnabled, true);
+      LensSearchController::From(browser()->GetActiveTabInterface())
+          ->OpenLensOverlay(lens::LensOverlayInvocationSource::kAppMenu);
+    });
+    return Steps(std::move(open_overlay),
+                 WaitForShow(LensOverlayController::kOverlayId),
+                 FlushPostedTasks());
+  }
+
+  // Waits until the Lens overlay has finished initializing. A Lens session
+  // whose overlay is still initializing is closed when its tab is backgrounded.
+  auto WaitForLensOverlayInitialized() {
+    DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
+                                        kLensOverlayInitializedState);
+    return Steps(
+        PollState(kLensOverlayInitializedState,
+                  [this]() {
+                    LensOverlayController* const overlay_controller =
+                        LensSearchController::From(
+                            browser()->GetActiveTabInterface())
+                            ->lens_overlay_controller();
+                    return overlay_controller->IsOverlayShowing() &&
+                           !overlay_controller->IsOverlayInitializing();
+                  }),
+        WaitForState(kLensOverlayInitializedState, true),
+        StopObservingState(kLensOverlayInitializedState));
+  }
+
+  auto CloseLensOverlay() {
+    auto close_overlay = Do([this]() {
+      LensSearchController::From(browser()->GetActiveTabInterface())
+          ->CloseLensSync(
+              lens::LensOverlayDismissalSource::kOverlayCloseButton);
+    });
+    return Steps(std::move(close_overlay), FlushPostedTasks());
+  }
+
+  auto CheckLensButtonShown(bool expected) {
+    return CheckResult(
+        [this]() {
+          return pinned_actions()->IsActionPoppedOut(
+              kActionSidePanelShowLensOverlayResults);
+        },
+        expected, "Lens action popped out");
+  }
+
+  auto CheckLensButtonHighlighted(bool expected) {
+    return CheckResult(
+        [this]() {
+          return pinned_actions()->IsActionHighlighted(
+              kActionSidePanelShowLensOverlayResults);
+        },
+        expected, "Lens action highlighted");
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       ShownWhileOverlayShowing) {
+  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+                  LoadTestPage(kFirstTab), CheckLensButtonShown(false),
+                  OpenLensOverlay(), CheckLensButtonShown(true),
+                  CheckLensButtonHighlighted(true), CloseLensOverlay(),
+                  CheckLensButtonShown(false),
+                  CheckLensButtonHighlighted(false));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       FollowsActiveTab) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      LoadTestPage(kFirstTab), AddInstrumentedTab(kSecondTab, GetTestURL()),
+      SelectTab(kTabStripElementId, 0), OpenLensOverlay(),
+      WaitForLensOverlayInitialized(), CheckLensButtonShown(true),
+      // The Lens overlay is not showing on the other tab.
+      SelectTab(kTabStripElementId, 1), FlushPostedTasks(),
+      CheckLensButtonShown(false),
+      // The button comes back with the tab that has the Lens overlay.
+      SelectTab(kTabStripElementId, 0), FlushPostedTasks(),
+      CheckLensButtonShown(true));
+}
+
+// Clicking the Lens toolbar button while the overlay is showing dismisses the
+// overlay, which leaves nothing for the button to show for.
+IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2LensToolbarButtonInteractiveTest,
+                       ClickingButtonDismissesOverlay) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      LoadTestPage(kFirstTab), OpenLensOverlay(),
+      WaitForLensOverlayInitialized(), CheckLensButtonShown(true),
+      PressButton(kPinnedToolbarActionShowSidePanelLensOverlayResultsElementId),
+      WaitForHide(LensOverlayController::kOverlayId), FlushPostedTasks(),
+      CheckLensButtonShown(false));
+}
+
+// With `kContextualTasksPinningV2LensToolbarButton` disabled, the Lens overlay
+// does not show the Lens toolbar button.
+class ContextualTasksPinningV2LensToolbarButtonDisabledInteractiveTest
+    : public ContextualTasksPinningV2LensToolbarButtonInteractiveTest {
+ public:
+  std::vector<base::test::FeatureRefAndParams> GetEnabledFeatures() override {
+    return ContextualTasksEphemeralPinButtonRefactorInteractiveTest::
+        GetEnabledFeatures();
+  }
+
+  std::vector<base::test::FeatureRef> GetDisabledFeatures() override {
+    std::vector<base::test::FeatureRef> disabled_features =
+        ContextualTasksPinningV2LensToolbarButtonInteractiveTest::
+            GetDisabledFeatures();
+    disabled_features.push_back(
+        contextual_tasks::kContextualTasksPinningV2LensToolbarButton);
+    return disabled_features;
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksPinningV2LensToolbarButtonDisabledInteractiveTest,
+    ButtonsUnchanged) {
+  RunTestSequence(SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+                  LoadTestPage(kFirstTab), OpenLensOverlay(),
+                  CheckLensButtonShown(false));
 }
 
 class ContextualTasksWebUIPinnedToolbarSuperGInteractiveTest

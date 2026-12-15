@@ -7,6 +7,7 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -78,6 +79,12 @@ class LensOverlayEntryPointController : public TemplateURLServiceObserver,
   // entrypoints.
   bool IsUrlEduEligible(const GURL& url) const;
 
+  // Asynchronously refreshes whether the toolbar entrypoint is shown and
+  // highlighted for the active tab's Lens overlay. Async because callers
+  // invoke this before the overlay state has settled. No-ops unless
+  // `kContextualTasksPinningV2LensToolbarButton` is enabled.
+  void ScheduleToolbarEntrypointSessionStateUpdate();
+
   // Invokes the entrypoint action.
   static void InvokeAction(tabs::TabInterface* active_tab,
                            const actions::ActionInvocationContext& context);
@@ -97,6 +104,18 @@ class LensOverlayEntryPointController : public TemplateURLServiceObserver,
   // LocationBar::Observer:
   void OnLocationBarFocusChanged() override;
 
+  // Called when the active tab of the browser window changes.
+  void OnActiveTabChanged(BrowserWindowInterface* browser_window_interface);
+
+  // Shows the toolbar entrypoint ephemerally, and highlights it, while the
+  // Lens overlay is showing on the active tab.
+  // No-ops unless `kContextualTasksPinningV2LensToolbarButton` is enabled.
+  void UpdateToolbarEntrypointSessionState();
+
+  // Returns true if the Lens overlay is covering the active tab, or is about
+  // to.
+  bool IsOverlayShowing() const;
+
   // Updates the Lens Overlay page action state.
   void UpdatePageActionState();
   bool ShouldShowPageAction(tabs::TabInterface* active_tab) const;
@@ -113,6 +132,10 @@ class LensOverlayEntryPointController : public TemplateURLServiceObserver,
 
   // Subscription to be notified when the browser window enters fullscreen.
   base::CallbackListSubscription fullscreen_subscription_;
+
+  // Subscription to be notified when the active tab changes. Only set when
+  // `kContextualTasksPinningV2LensToolbarButton` is enabled.
+  base::CallbackListSubscription active_tab_subscription_;
 
   // Observer to check for changes to the users DSE.
   base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>
@@ -135,6 +158,8 @@ class LensOverlayEntryPointController : public TemplateURLServiceObserver,
 
   ui::ScopedUnownedUserData<LensOverlayEntryPointController>
       scoped_unowned_user_data_;
+
+  base::WeakPtrFactory<LensOverlayEntryPointController> weak_ptr_factory_{this};
 };
 
 }  // namespace lens
