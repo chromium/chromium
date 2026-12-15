@@ -110,7 +110,7 @@ class MockQuotaManager : public QuotaManager {
   // Removes a bucket from the canned list of buckets, but doesn't touch
   // anything on disk. The caller must provide `quota_client_types` which
   // specifies the types of QuotaClients which should be removed from this
-  // bucket. Setting the mask to AllQuotaClientTypes() will remove all
+  // bucket. Setting the mask to QuotaClientTypes::All() will remove all
   // clients from the bucket, regardless of type.
   void DeleteBucketData(const BucketLocator& bucket,
                         QuotaClientTypes quota_client_types,

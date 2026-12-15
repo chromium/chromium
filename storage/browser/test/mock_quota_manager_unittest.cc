@@ -7,7 +7,6 @@
 #include <memory>
 #include <set>
 
-#include "base/containers/flat_set.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
@@ -121,7 +120,7 @@ class MockQuotaManagerTest : public testing::Test {
                         QuotaClientTypes quota_client_types) {
     base::RunLoop run_loop;
     manager_->DeleteBucketData(
-        bucket, std::move(quota_client_types),
+        bucket, quota_client_types,
         base::BindOnce(&MockQuotaManagerTest::DeletedBucketData,
                        weak_factory_.GetWeakPtr(), run_loop.QuitClosure()));
     run_loop.Run();
@@ -200,7 +199,7 @@ TEST_F(MockQuotaManagerTest, GetOrCreateBucket) {
 
   // GetOrCreateBucket actually creates buckets associated with all quota client
   // types, so check them all.
-  for (auto client_type : AllQuotaClientTypes()) {
+  for (QuotaClientType client_type : QuotaClientTypes::All()) {
     EXPECT_EQ(manager()->BucketDataCount(client_type), 2);
     EXPECT_TRUE(manager()->BucketHasData(bucket1, client_type));
     EXPECT_TRUE(manager()->BucketHasData(bucket2, client_type));
@@ -241,7 +240,7 @@ TEST_F(MockQuotaManagerTest, GetOrCreateBucketSync) {
 
   // GetOrCreateBucket actually creates buckets associated with all quota client
   // types, so check them all.
-  for (auto client_type : AllQuotaClientTypes()) {
+  for (QuotaClientType client_type : QuotaClientTypes::All()) {
     EXPECT_EQ(manager()->BucketDataCount(client_type), 2);
     EXPECT_TRUE(manager()->BucketHasData(bucket1, client_type));
     EXPECT_TRUE(manager()->BucketHasData(bucket2, client_type));

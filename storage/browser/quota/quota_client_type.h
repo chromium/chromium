@@ -5,29 +5,28 @@
 #ifndef STORAGE_BROWSER_QUOTA_QUOTA_CLIENT_TYPE_H_
 #define STORAGE_BROWSER_QUOTA_QUOTA_CLIENT_TYPE_H_
 
-#include "base/component_export.h"
-#include "base/containers/flat_set.h"
+#include "base/containers/enum_set.h"
 
 namespace storage {
 
 // Identifies storage features for browser data deletion.
 //
 // Values are not expected to be persisted or logged. Enum members may be added,
-// removed, and reordered without warning.
+// removed, and reordered without warning, but values must remain contiguous
+// (with kMinValue/kMaxValue updated accordingly) because this enum is used in a
+// base::EnumSet.
 enum class QuotaClientType {
   kFileSystem = 1,
+  kMinValue = kFileSystem,
   kIndexedDatabase = 2,
   kServiceWorkerCache = 3,
   kServiceWorker = 4,
-  kBackgroundFetch = 5
+  kBackgroundFetch = 5,
+  kMaxValue = kBackgroundFetch,
 };
 
 // Set of QuotaClientType values.
-//
-// TODO(pwnall): Switch to std::bitset, or another type that's cheap to copy.
-using QuotaClientTypes = base::flat_set<QuotaClientType>;
-
-COMPONENT_EXPORT(STORAGE_BROWSER) const QuotaClientTypes& AllQuotaClientTypes();
+using QuotaClientTypes = base::EnumSet<QuotaClientType>;
 
 }  // namespace storage
 

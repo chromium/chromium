@@ -5,6 +5,7 @@
 #ifndef STORAGE_BROWSER_QUOTA_STORAGE_DIRECTORY_UTIL_H_
 #define STORAGE_BROWSER_QUOTA_STORAGE_DIRECTORY_UTIL_H_
 
+#include "base/component_export.h"
 #include "base/files/file_path.h"
 #include "components/services/storage/public/cpp/buckets/bucket_locator.h"
 #include "storage/browser/quota/quota_client_type.h"

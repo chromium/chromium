@@ -576,7 +576,7 @@ class QuotaManagerImpl::BucketDataDeleter {
                     QuotaClientTypes quota_client_types)
       : manager_(manager),
         bucket_(bucket),
-        quota_client_types_(std::move(quota_client_types)) {}
+        quota_client_types_(quota_client_types) {}
 
   ~BucketDataDeleter() {
     // `callbacks_` is non-empty if the deleter gets destroyed before
@@ -591,9 +591,9 @@ class QuotaManagerImpl::BucketDataDeleter {
     callbacks_.push_back(std::move(callback));
   }
 
-  bool Covers(const QuotaClientTypes& quota_client_types) const {
+  bool Covers(QuotaClientTypes quota_client_types) const {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    return std::ranges::includes(quota_client_types_, quota_client_types);
+    return quota_client_types_.HasAll(quota_client_types);
   }
 
   // Returns true if the bucket itself will be deleted from the database when
@@ -623,7 +623,7 @@ class QuotaManagerImpl::BucketDataDeleter {
     for (const auto& client_and_type : manager_->client_types_) {
       mojom::QuotaClient* client = client_and_type.first;
       QuotaClientType client_type = client_and_type.second;
-      if (quota_client_types_.contains(client_type)) {
+      if (quota_client_types_.Has(client_type)) {
         // Delete cached usage.
         usage_tracker->DeleteBucketCache(client_type, bucket_);
 
@@ -766,7 +766,7 @@ class QuotaManagerImpl::BucketSetDataDeleter {
     remaining_buckets_ = buckets.size();
     for (const BucketLocator& bucket : buckets) {
       manager_->DeleteBucketData(
-          bucket, AllQuotaClientTypes(),
+          bucket, QuotaClientTypes::All(),
           base::BindOnce(&BucketSetDataDeleter::DidDeleteBucketData,
                          weak_factory_.GetWeakPtr()));
     }
@@ -810,7 +810,7 @@ class QuotaManagerImpl::StorageCleanupHelper : public QuotaTask {
                        QuotaClientTypes quota_client_types,
                        base::OnceClosure callback)
       : QuotaTask(manager),
-        quota_client_types_(std::move(quota_client_types)),
+        quota_client_types_(quota_client_types),
         callback_(std::move(callback)) {
     CHECK(manager);
     CHECK(callback_);
@@ -822,7 +822,7 @@ class QuotaManagerImpl::StorageCleanupHelper : public QuotaTask {
     for (const auto& client_and_type : manager()->client_types_) {
       mojom::QuotaClient* client = client_and_type.first;
       QuotaClientType client_type = client_and_type.second;
-      if (quota_client_types_.contains(client_type)) {
+      if (quota_client_types_.Has(client_type)) {
         client->PerformStorageCleanup(concurrent.CreateClosure());
       }
     }
@@ -1399,7 +1399,7 @@ void QuotaManagerImpl::DeleteBucketData(const BucketLocator& bucket,
       existing.AppendCompletionCallback(std::move(callback));
       return;
     }
-    if (quota_client_types == AllQuotaClientTypes()) {
+    if (quota_client_types == QuotaClientTypes::All()) {
       existing.MarkPendingBucketDeletion();
     }
     existing.AppendCompletionCallback(base::BindOnce(
@@ -1410,17 +1410,16 @@ void QuotaManagerImpl::DeleteBucketData(const BucketLocator& bucket,
             std::move(callback).Run(blink::mojom::QuotaStatusCode::kUnknown);
             return;
           }
-          manager->DeleteBucketData(bucket, std::move(quota_client_types),
+          manager->DeleteBucketData(bucket, quota_client_types,
                                     std::move(callback));
         },
-        weak_factory_.GetWeakPtr(), bucket, std::move(quota_client_types),
+        weak_factory_.GetWeakPtr(), bucket, quota_client_types,
         std::move(callback)));
     return;
   }
 
   std::unique_ptr<BucketDataDeleter> bucket_deleter =
-      std::make_unique<BucketDataDeleter>(*this, bucket,
-                                          std::move(quota_client_types));
+      std::make_unique<BucketDataDeleter>(*this, bucket, quota_client_types);
   // It's important that the first completion callback delete the
   // `BucketDataDeleter` so that deferred deletions (above) enqueue a new one
   // later.
@@ -1506,8 +1505,8 @@ void QuotaManagerImpl::PerformStorageCleanup(
     base::OnceClosure callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(callback);
-  StorageCleanupHelper* deleter = new StorageCleanupHelper(
-      this, std::move(quota_client_types), std::move(callback));
+  StorageCleanupHelper* deleter =
+      new StorageCleanupHelper(this, quota_client_types, std::move(callback));
   deleter->Start();
 }
 
@@ -2529,7 +2528,7 @@ void QuotaManagerImpl::EvictBucketData(
 
   for (const BucketLocator& bucket : buckets) {
     DeleteBucketData(
-        bucket, AllQuotaClientTypes(),
+        bucket, QuotaClientTypes::All(),
         base::BindOnce(&QuotaManagerImpl::DidEvictBucketData,
                        weak_factory_.GetWeakPtr(), bucket.id, barrier));
   }
@@ -2785,7 +2784,7 @@ void QuotaManagerImpl::RecreateBucketIfNecessary(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (result.has_value() && !IsBucketViable(result.value())) {
     DeleteBucketData(
-        result->ToBucketLocator(), AllQuotaClientTypes(),
+        result->ToBucketLocator(), QuotaClientTypes::All(),
         base::BindOnce(&QuotaManagerImpl::DidDeleteBucketForRecreation,
                        weak_factory_.GetWeakPtr(), params, std::move(callback),
                        result.value()));
@@ -2808,7 +2807,7 @@ void QuotaManagerImpl::DidGetBucketForDeletion(
     return;
   }
 
-  DeleteBucketData(result->ToBucketLocator(), AllQuotaClientTypes(),
+  DeleteBucketData(result->ToBucketLocator(), QuotaClientTypes::All(),
                    std::move(callback));
 }
 
@@ -2850,7 +2849,7 @@ void QuotaManagerImpl::DidGetBuckets(
       kept_buckets.insert(bucket);
     } else if (!bucket.expiration.is_null() &&
                bucket.expiration <= base::Time::Now()) {
-      DeleteBucketData(bucket.ToBucketLocator(), AllQuotaClientTypes(),
+      DeleteBucketData(bucket.ToBucketLocator(), QuotaClientTypes::All(),
                        base::DoNothing());
     }
   }

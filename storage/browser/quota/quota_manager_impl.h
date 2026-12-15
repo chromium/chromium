@@ -308,7 +308,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) QuotaManagerImpl
                             bool enabled);
 
   // Deletes `bucket` data for the specified `quota_client_types`. Pass in
-  // QuotaClientType::AllClients() to remove bucket data for all quota clients.
+  // QuotaClientTypes::All() to remove bucket data for all quota clients.
   //
   // `callback` is always called. If this QuotaManager gets destroyed during
   // deletion, `callback` may be called with a kErrorAbort status.

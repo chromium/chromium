@@ -31,7 +31,7 @@ MockQuotaManager::BucketData::BucketData(const BucketInfo& bucket,
                                          QuotaClientTypes quota_client_types,
                                          base::Time modified)
     : bucket(bucket),
-      quota_client_types(std::move(quota_client_types)),
+      quota_client_types(quota_client_types),
       modified(modified) {}
 
 MockQuotaManager::BucketData::~BucketData() = default;
@@ -76,8 +76,7 @@ void MockQuotaManager::UpdateOrCreateBucket(
 
   const auto create = [&](auto) -> QuotaErrorOr<BucketInfo> {
     BucketInfo bucket = CreateBucket(params);
-    buckets_.emplace_back(bucket, storage::AllQuotaClientTypes(),
-                          base::Time::Now());
+    buckets_.emplace_back(bucket, QuotaClientTypes::All(), base::Time::Now());
     return bucket;
   };
   std::move(callback).Run(FindAndUpdateBucket(params).or_else(create));
@@ -107,8 +106,7 @@ void MockQuotaManager::CreateBucketForTesting(
     base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback) {
   const BucketInitParams params = BucketInitParams(storage_key, bucket_name);
   BucketInfo bucket = CreateBucket(params);
-  buckets_.emplace_back(
-      BucketData(bucket, storage::AllQuotaClientTypes(), base::Time::Now()));
+  buckets_.emplace_back(bucket, QuotaClientTypes::All(), base::Time::Now());
   std::move(callback).Run(std::move(bucket));
 }
 
@@ -233,8 +231,7 @@ bool MockQuotaManager::AddBucket(const BucketInfo& bucket,
                (bucket.name == bucket_data.bucket.name &&
                 bucket.storage_key == bucket_data.bucket.storage_key);
       }));
-  buckets_.emplace_back(
-      BucketData(bucket, std::move(quota_client_types), modified));
+  buckets_.emplace_back(bucket, quota_client_types, modified);
   return true;
 }
 
@@ -248,8 +245,7 @@ BucketInfo MockQuotaManager::CreateBucket(const BucketInitParams& params) {
 bool MockQuotaManager::BucketHasData(const BucketInfo& bucket,
                                      QuotaClientType quota_client) const {
   for (const auto& info : buckets_) {
-    if (info.bucket == bucket &&
-        info.quota_client_types.contains(quota_client)) {
+    if (info.bucket == bucket && info.quota_client_types.Has(quota_client)) {
       return true;
     }
   }
@@ -259,7 +255,7 @@ bool MockQuotaManager::BucketHasData(const BucketInfo& bucket,
 int MockQuotaManager::BucketDataCount(QuotaClientType quota_client) {
   return std::ranges::count_if(
       buckets_, [quota_client](const BucketData& bucket) {
-        return bucket.quota_client_types.contains(quota_client);
+        return bucket.quota_client_types.Has(quota_client);
       });
 }
 
@@ -287,9 +283,7 @@ void MockQuotaManager::DeleteBucketData(const BucketLocator& bucket,
   for (auto current = buckets_.begin(); current != buckets_.end(); ++current) {
     if (current->bucket.id == bucket.id) {
       // Modify the mask: if it's 0 after "deletion", remove the storage key.
-      for (QuotaClientType type : quota_client_types) {
-        current->quota_client_types.erase(type);
-      }
+      current->quota_client_types.RemoveAll(quota_client_types);
       if (current->quota_client_types.empty()) {
         buckets_.erase(current);
       }
@@ -314,7 +308,7 @@ void MockQuotaManager::FindAndDeleteBucketData(const StorageKey& storage_key,
     return;
   }
 
-  DeleteBucketData(result->ToBucketLocator(), AllQuotaClientTypes(),
+  DeleteBucketData(result->ToBucketLocator(), QuotaClientTypes::All(),
                    std::move(callback));
 }
 

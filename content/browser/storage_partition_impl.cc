@@ -466,8 +466,7 @@ void ClearQuotaManagedData(
       std::move(storage_key_matcher),
       storage_key.origin().opaque() ? std::nullopt
                                     : std::make_optional(storage_key),
-      std::move(quota_client_types), perform_storage_cleanup,
-      std::move(callback));
+      quota_client_types, perform_storage_cleanup, std::move(callback));
 
   GetIOThreadTaskRunner({})->PostTask(
       FROM_HERE,
@@ -989,19 +988,19 @@ storage::QuotaClientTypes StoragePartitionImpl::GenerateQuotaClientTypes(
   storage::QuotaClientTypes quota_client_types;
 
   if (remove_mask & StoragePartition::REMOVE_DATA_MASK_FILE_SYSTEMS) {
-    quota_client_types.insert(storage::QuotaClientType::kFileSystem);
+    quota_client_types.Put(storage::QuotaClientType::kFileSystem);
   }
   if (remove_mask & StoragePartition::REMOVE_DATA_MASK_INDEXEDDB) {
-    quota_client_types.insert(storage::QuotaClientType::kIndexedDatabase);
+    quota_client_types.Put(storage::QuotaClientType::kIndexedDatabase);
   }
   if (remove_mask & StoragePartition::REMOVE_DATA_MASK_SERVICE_WORKERS) {
-    quota_client_types.insert(storage::QuotaClientType::kServiceWorker);
+    quota_client_types.Put(storage::QuotaClientType::kServiceWorker);
   }
   if (remove_mask & StoragePartition::REMOVE_DATA_MASK_CACHE_STORAGE) {
-    quota_client_types.insert(storage::QuotaClientType::kServiceWorkerCache);
+    quota_client_types.Put(storage::QuotaClientType::kServiceWorkerCache);
   }
   if (remove_mask & StoragePartition::REMOVE_DATA_MASK_BACKGROUND_FETCH) {
-    quota_client_types.insert(storage::QuotaClientType::kBackgroundFetch);
+    quota_client_types.Put(storage::QuotaClientType::kBackgroundFetch);
   }
   return quota_client_types;
 }

@@ -358,7 +358,7 @@ class QuotaManagerImplTest : public testing::Test {
   QuotaStatusCode DeleteBucketData(const BucketLocator& bucket,
                                    QuotaClientTypes quota_client_types) {
     base::test::TestFuture<QuotaStatusCode> future;
-    quota_manager_impl_->DeleteBucketData(bucket, std::move(quota_client_types),
+    quota_manager_impl_->DeleteBucketData(bucket, quota_client_types,
                                           future.GetCallback());
     return future.Get();
   }
@@ -1179,14 +1179,16 @@ TEST_F(QuotaManagerImplTest, DeleteBucketData_ConcurrentRequests) {
   base::test::TestFuture<QuotaStatusCode> full_2;
   base::test::TestFuture<QuotaErrorOr<BucketInfo>> get_during_full;
   base::test::TestFuture<QuotaErrorOr<BucketInfo>> recreate_during_full;
-  quota_manager_impl_->DeleteBucketData(
-      bucket_a.ToBucketLocator(), AllQuotaClientTypes(), full_1.GetCallback());
+  quota_manager_impl_->DeleteBucketData(bucket_a.ToBucketLocator(),
+                                        QuotaClientTypes::All(),
+                                        full_1.GetCallback());
   quota_manager_impl_->GetBucketById(bucket_a.id,
                                      get_during_full.GetCallback());
   quota_manager_impl_->UpdateOrCreateBucket({storage_key, "bucket_a"},
                                             recreate_during_full.GetCallback());
-  quota_manager_impl_->DeleteBucketData(
-      bucket_a.ToBucketLocator(), AllQuotaClientTypes(), full_2.GetCallback());
+  quota_manager_impl_->DeleteBucketData(bucket_a.ToBucketLocator(),
+                                        QuotaClientTypes::All(),
+                                        full_2.GetCallback());
   EXPECT_THAT(get_during_full.Get(),
               base::test::ErrorIs(QuotaError::kNotFound));
   EXPECT_EQ(full_1.Get(), QuotaStatusCode::kOk);
@@ -1219,7 +1221,7 @@ TEST_F(QuotaManagerImplTest, DeleteBucketData_ConcurrentRequests) {
                                         {QuotaClientType::kFileSystem},
                                         partial.GetCallback());
   quota_manager_impl_->DeleteBucketData(bucket_b.ToBucketLocator(),
-                                        AllQuotaClientTypes(),
+                                        QuotaClientTypes::All(),
                                         full_after_partial.GetCallback());
   quota_manager_impl_->GetBucketById(bucket_b.id,
                                      get_after_full_queued.GetCallback());
@@ -2097,7 +2099,7 @@ TEST_F(QuotaManagerImplTest, EvictBucketDataWithDeletionError) {
     // "http://foo.com/" should not be in the LRU list.
     EXPECT_NE(std::string("http://foo.com/"),
               eviction_bucket->storage_key.origin().GetURL().spec());
-    DeleteBucketData(*eviction_bucket, AllQuotaClientTypes());
+    DeleteBucketData(*eviction_bucket, QuotaClientTypes::All());
   }
 
   // Now the LRU list must be empty.
@@ -2250,7 +2252,7 @@ TEST_F(QuotaManagerImplTest, DeleteBucketNoClients) {
   ASSERT_OK_AND_ASSIGN(auto bucket,
                        CreateBucketForTesting(ToStorageKey("http://foo.com"),
                                               kDefaultBucketName));
-  EXPECT_EQ(DeleteBucketData(bucket.ToBucketLocator(), AllQuotaClientTypes()),
+  EXPECT_EQ(DeleteBucketData(bucket.ToBucketLocator(), QuotaClientTypes::All()),
             QuotaStatusCode::kOk);
 }
 
@@ -2302,10 +2304,10 @@ TEST_F(QuotaManagerImplTest, DeleteBucketDataMultiple) {
   task_environment_.RunUntilIdle();
 
   EXPECT_EQ(
-      DeleteBucketData(foo_bucket.ToBucketLocator(), AllQuotaClientTypes()),
+      DeleteBucketData(foo_bucket.ToBucketLocator(), QuotaClientTypes::All()),
       QuotaStatusCode::kOk);
   EXPECT_EQ(
-      DeleteBucketData(bar_bucket.ToBucketLocator(), AllQuotaClientTypes()),
+      DeleteBucketData(bar_bucket.ToBucketLocator(), QuotaClientTypes::All()),
       QuotaStatusCode::kOk);
 
   EXPECT_THAT(GetBucket(foo_bucket.storage_key, foo_bucket.name),
@@ -2513,12 +2515,12 @@ TEST_F(QuotaManagerImplTest, NotifyAndLRUBucket) {
   EXPECT_EQ("http://a.com:1/",
             eviction_bucket->storage_key.origin().GetURL().spec());
 
-  DeleteBucketData(*eviction_bucket, AllQuotaClientTypes());
+  DeleteBucketData(*eviction_bucket, QuotaClientTypes::All());
   eviction_bucket = GetEvictionBucket();
   EXPECT_EQ("http://a.com/",
             eviction_bucket->storage_key.origin().GetURL().spec());
 
-  DeleteBucketData(*eviction_bucket, AllQuotaClientTypes());
+  DeleteBucketData(*eviction_bucket, QuotaClientTypes::All());
   eviction_bucket = GetEvictionBucket();
   EXPECT_EQ("http://c.com/",
             eviction_bucket->storage_key.origin().GetURL().spec());
@@ -3077,7 +3079,7 @@ TEST_F(QuotaManagerImplTest,
 
   // Delete bucket.
   auto status =
-      DeleteBucketData(bucket.ToBucketLocator(), AllQuotaClientTypes());
+      DeleteBucketData(bucket.ToBucketLocator(), QuotaClientTypes::All());
   RunUntilObserverNotifies();
 
   ASSERT_EQ(status, QuotaStatusCode::kOk);
