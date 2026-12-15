@@ -253,7 +253,8 @@ NSString* GetHttpsOnlyModeErrorPageHtml(web::WebState* web_state,
   return base::SysUTF8ToNSString(error_page_content);
 }
 
-// Returns the Supervised User Error Page Interstitial HTML.
+// Returns the Supervised User Error Page Interstitial HTML, or nil if no error
+// info is stored.
 NSString* GetSupervisedUserErrorPageHTML(web::WebState* web_state,
                                          int64_t navigation_id,
                                          const GURL& url) {
@@ -261,9 +262,15 @@ NSString* GetSupervisedUserErrorPageHTML(web::WebState* web_state,
   SupervisedUserErrorContainer* container =
       SupervisedUserErrorContainer::FromWebState(web_state);
   CHECK(container);
-  std::unique_ptr<SupervisedUserErrorContainer::SupervisedUserErrorInfo>
-      error_info = container->ReleaseSupervisedUserErrorInfo();
-  CHECK(error_info);
+  const SupervisedUserErrorContainer::SupervisedUserErrorInfo* error_info =
+      container->supervised_user_error_info();
+  if (!error_info) {
+    // Returning `nil` shows no error page (per
+    // `web::WebClient::PrepareErrorPage`) when no blocked main-frame info is
+    // stored; blocked iframes are canceled directly rather than hitting this
+    // branch.
+    return nil;
+  }
 
   std::unique_ptr<supervised_user::SupervisedUserInterstitial> interstitial =
       container->CreateSupervisedUserInterstitial(*error_info);

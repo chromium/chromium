@@ -104,7 +104,7 @@ void SupervisedUserErrorContainer::SetSupervisedUserErrorInfo(
 
 std::unique_ptr<supervised_user::SupervisedUserInterstitial>
 SupervisedUserErrorContainer::CreateSupervisedUserInterstitial(
-    SupervisedUserErrorInfo& error_info) {
+    const SupervisedUserErrorInfo& error_info) {
   std::unique_ptr<IOSWebContentHandlerImpl> web_content_handler =
       std::make_unique<IOSWebContentHandlerImpl>(web_state_, commands_handler_,
                                                  error_info.is_main_frame());

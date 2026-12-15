@@ -72,16 +72,18 @@ class SupervisedUserErrorContainer
   void SetSupervisedUserErrorInfo(
       std::unique_ptr<SupervisedUserErrorInfo> error_info);
 
-  // Returns and moves ownership of currently stored info associated with an
-  // error page.
-  std::unique_ptr<SupervisedUserErrorInfo> ReleaseSupervisedUserErrorInfo() {
-    return std::move(supervised_user_error_info_);
+  // Returns the info for the most recent blocked main-frame navigation, or
+  // `nullptr` if no main-frame navigation has been blocked in this `WebState`.
+  // Not cleared when the error page is built, so non-null does not mean an
+  // interstitial is currently shown.
+  const SupervisedUserErrorInfo* supervised_user_error_info() const {
+    return supervised_user_error_info_.get();
   }
 
   // Creates an instance of the SupervisedUserInterstitial from the
   // provided `error_info`.
   std::unique_ptr<supervised_user::SupervisedUserInterstitial>
-  CreateSupervisedUserInterstitial(SupervisedUserErrorInfo& error_info);
+  CreateSupervisedUserInterstitial(const SupervisedUserErrorInfo& error_info);
 
   // Dispatches a supervised user interstitial command to the given
   // `interstitial` for execution.

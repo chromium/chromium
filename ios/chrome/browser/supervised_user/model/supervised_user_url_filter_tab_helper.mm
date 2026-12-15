@@ -48,13 +48,21 @@ void OnURLFilteringDone(
     // Cancel the request if the corresponding `web_state` is destroyed.
     decision = PolicyDecision::Cancel();
   } else if (result.IsBlocked()) {
-    SupervisedUserErrorContainer* container =
-        SupervisedUserErrorContainer::FromWebState(web_state);
-    CHECK(container);
-    container->SetSupervisedUserErrorInfo(
-        std::make_unique<SupervisedUserErrorContainer::SupervisedUserErrorInfo>(
-            result, is_main_frame));
-    decision = CreateSupervisedUserInterstitialErrorDecision();
+    if (is_main_frame) {
+      SupervisedUserErrorContainer* container =
+          SupervisedUserErrorContainer::FromWebState(web_state);
+      CHECK(container);
+      container->SetSupervisedUserErrorInfo(
+          std::make_unique<
+              SupervisedUserErrorContainer::SupervisedUserErrorInfo>(
+              result, /*is_main_frame=*/true));
+      decision = CreateSupervisedUserInterstitialErrorDecision();
+    } else {
+      // Supervised user interstitials are only displayed for main-frame
+      // navigations on iOS. Cancel blocked subframes directly without
+      // overwriting pending main-frame error container state.
+      decision = PolicyDecision::Cancel();
+    }
   }
   std::move(policy_decision_callback).Run(decision);
 }

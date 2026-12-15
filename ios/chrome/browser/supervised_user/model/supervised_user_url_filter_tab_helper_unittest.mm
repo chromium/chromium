@@ -6,6 +6,7 @@
 
 #import "base/memory/scoped_refptr.h"
 #import "base/run_loop.h"
+#import "base/strings/sys_string_conversions.h"
 #import "base/task/single_thread_task_runner.h"
 #import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -39,12 +40,15 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "url/gurl.h"
 
 namespace supervised_user {
 namespace {
 
 const char kTestEmail[] = "test@gmail.com";
 NSString* const kExampleURL = @"http://example.com";
+NSString* const kBlockedMainFrameURL = @"http://blocked-main.example/";
+NSString* const kBlockedSubframeURL = @"http://blocked-subframe.example/";
 
 class SupervisedUserURLFilterTabHelperTest : public PlatformTest {
  protected:
@@ -80,14 +84,16 @@ class SupervisedUserURLFilterTabHelperTest : public PlatformTest {
               is_subject_to_parental_controls);
   }
 
-  // Calls `ShouldAllowRequest()` for a request with the given `url_string`.
-  // Returns true if the URL request is blocked.
-  bool IsURLBlocked(NSString* url_string,
-                    web::FakeWebState* target_web_state = nullptr) {
+  // Calls `ShouldAllowRequest()` for a request with the given `url_string` and
+  // returns its policy decision.
+  web::WebStatePolicyDecider::PolicyDecision ShouldAllowRequestForURL(
+      NSString* url_string,
+      bool target_frame_is_main = true,
+      web::FakeWebState* target_web_state = nullptr) {
     web::FakeWebState* web_state =
         target_web_state ? target_web_state : &web_state_;
     const web::WebStatePolicyDecider::RequestInfo request_info(
-        ui::PageTransition::PAGE_TRANSITION_LINK, /*target_frame_is_main=*/true,
+        ui::PageTransition::PAGE_TRANSITION_LINK, target_frame_is_main,
         /*target_frame_is_cross_origin=*/false,
         /*target_window_is_cross_origin=*/false,
         /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
@@ -109,7 +115,16 @@ class SupervisedUserURLFilterTabHelperTest : public PlatformTest {
     run_loop.Run();
     EXPECT_TRUE(callback_called);
 
-    return request_policy.ShouldCancelNavigation();
+    return request_policy;
+  }
+
+  // Calls `ShouldAllowRequest()` for a request with the given `url_string`.
+  // Returns true if the URL request is blocked.
+  bool IsURLBlocked(NSString* url_string,
+                    web::FakeWebState* target_web_state = nullptr) {
+    return ShouldAllowRequestForURL(url_string, /*target_frame_is_main=*/true,
+                                    target_web_state)
+        .ShouldCancelNavigation();
   }
 
   // Calls `ShouldAllowResponse()` for `url_string` and returns its policy
@@ -150,6 +165,7 @@ class SupervisedUserURLFilterTabHelperTest : public PlatformTest {
   }
 
   TestProfileIOS& profile() { return *profile_; }
+  web::FakeWebState& web_state() { return web_state_; }
 
  private:
   web::WebTaskEnvironment task_environment_;
@@ -256,6 +272,59 @@ TEST_F(SupervisedUserURLFilterTabHelperTest,
   EXPECT_FALSE(IsURLBlocked(@"http://allowed.example/redirect"));
   EXPECT_TRUE(ShouldAllowResponseForURL(@"http://approved.example/target")
                   .ShouldAllowNavigation());
+}
+
+// Tests that a blocked subframe cancels directly without overwriting pending
+// main-frame interstitial state in `SupervisedUserErrorContainer`.
+TEST_F(SupervisedUserURLFilterTabHelperTest,
+       BlockedSubframePreservesMainFrameErrorInfo) {
+  SignIn(kTestEmail, /*is_subject_to_parental_controls=*/true);
+  SupervisedUserTestEnvironment::SetWebFilterType(
+      WebFilterType::kCertainSites, *family_link_settings_service());
+
+  web::WebStatePolicyDecider::PolicyDecision main_frame_decision =
+      ShouldAllowRequestForURL(kBlockedMainFrameURL,
+                               /*target_frame_is_main=*/true);
+  EXPECT_TRUE(main_frame_decision.ShouldCancelNavigation());
+  EXPECT_TRUE(main_frame_decision.ShouldDisplayError());
+  EXPECT_NSEQ(main_frame_decision.GetDisplayError().domain,
+              kSupervisedUserInterstitialErrorDomain);
+
+  web::WebStatePolicyDecider::PolicyDecision subframe_decision =
+      ShouldAllowRequestForURL(kBlockedSubframeURL,
+                               /*target_frame_is_main=*/false);
+  EXPECT_TRUE(subframe_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(subframe_decision.ShouldDisplayError());
+
+  SupervisedUserErrorContainer* container =
+      SupervisedUserErrorContainer::FromWebState(&web_state());
+  ASSERT_TRUE(container);
+  const SupervisedUserErrorContainer::SupervisedUserErrorInfo* pending_info =
+      container->supervised_user_error_info();
+  ASSERT_TRUE(pending_info);
+  EXPECT_TRUE(pending_info->is_main_frame());
+  EXPECT_EQ(pending_info->filtering_result().url,
+            GURL(base::SysNSStringToUTF8(kBlockedMainFrameURL)));
+}
+
+// Tests that a blocked subframe cancels directly without populating
+// `SupervisedUserErrorContainer` when no main-frame block is pending.
+TEST_F(SupervisedUserURLFilterTabHelperTest,
+       BlockedSubframeDoesNotPopulateErrorContainer) {
+  SignIn(kTestEmail, /*is_subject_to_parental_controls=*/true);
+  SupervisedUserTestEnvironment::SetWebFilterType(
+      WebFilterType::kCertainSites, *family_link_settings_service());
+
+  web::WebStatePolicyDecider::PolicyDecision subframe_decision =
+      ShouldAllowRequestForURL(kBlockedSubframeURL,
+                               /*target_frame_is_main=*/false);
+  EXPECT_TRUE(subframe_decision.ShouldCancelNavigation());
+  EXPECT_FALSE(subframe_decision.ShouldDisplayError());
+
+  SupervisedUserErrorContainer* container =
+      SupervisedUserErrorContainer::FromWebState(&web_state());
+  ASSERT_TRUE(container);
+  EXPECT_EQ(container->supervised_user_error_info(), nullptr);
 }
 
 }  // namespace

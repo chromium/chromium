@@ -143,6 +143,51 @@ constexpr char kEnterpriseProxyUrl[] = "https://proxy.example.com/";
 // enterprise proxy error.
 constexpr NSInteger kEnterpriseProxyErrorCode = 1;
 
+// Creates a `FakeWebState` associated with `profile` and attaches the tab
+// helpers required for supervised user interstitial error pages.
+std::unique_ptr<web::FakeWebState> CreateSupervisedUserWebState(
+    ProfileIOS* profile) {
+  auto web_state = std::make_unique<web::FakeWebState>();
+  web_state->SetBrowserState(profile);
+  SupervisedUserErrorContainer::CreateForWebState(web_state.get());
+  security_interstitials::IOSBlockingPageTabHelper::CreateForWebState(
+      web_state.get());
+  return web_state;
+}
+
+// Populates `web_state`'s `SupervisedUserErrorContainer` with a blocked
+// main-frame filtering result for `url`.
+void SetBlockedMainFrameErrorInfo(web::WebState* web_state, const GURL& url) {
+  supervised_user::WebFilteringResult result = {
+      .url = url,
+      .behavior = supervised_user::FilteringBehavior::kBlock,
+      .reason = supervised_user::FilteringBehaviorReason::DEFAULT,
+  };
+  SupervisedUserErrorContainer::FromWebState(web_state)
+      ->SetSupervisedUserErrorInfo(
+          std::make_unique<
+              SupervisedUserErrorContainer::SupervisedUserErrorInfo>(
+              result, /*is_main_frame=*/true));
+}
+
+// Calls `ChromeWebClient::PrepareErrorPage()` on `web_state` for a supervised
+// user interstitial error at `url` and returns the generated HTML.
+NSString* PrepareSupervisedUserErrorPageForWebState(web::WebState* web_state,
+                                                    const GURL& url,
+                                                    int64_t navigation_id = 0) {
+  ChromeWebClient web_client;
+  NSError* error =
+      [NSError errorWithDomain:kSupervisedUserInterstitialErrorDomain
+                          code:kSupervisedUserInterstitialErrorCode
+                      userInfo:nil];
+  base::test::TestFuture<NSString*> future;
+  web_client.PrepareErrorPage(web_state, url, error, /*is_post=*/false,
+                              /*is_off_the_record=*/false,
+                              /*info=*/std::nullopt, navigation_id,
+                              future.GetCallback());
+  return future.Get();
+}
+
 // Prepares a supervised user interstitial error page for `profile` with an
 // optional `parent_access_handler`, returning the generated HTML after tearing
 // down the temporary `WebState` so teardown calls on `parent_access_handler`
@@ -150,38 +195,16 @@ constexpr NSInteger kEnterpriseProxyErrorCode = 1;
 NSString* PrepareSupervisedUserErrorPage(
     ProfileIOS* profile,
     id<ParentAccessCommands> parent_access_handler) {
-  ChromeWebClient web_client;
-  NSError* error =
-      [NSError errorWithDomain:kSupervisedUserInterstitialErrorDomain
-                          code:kSupervisedUserInterstitialErrorCode
-                      userInfo:nil];
-
-  supervised_user::WebFilteringResult filtering_result;
-  filtering_result.url = GURL(kTestUrl);
-  filtering_result.behavior = supervised_user::FilteringBehavior::kBlock;
-  filtering_result.reason = supervised_user::FilteringBehaviorReason::DEFAULT;
-
-  web::FakeWebState web_state;
-  web_state.SetBrowserState(profile);
-  SupervisedUserErrorContainer::CreateForWebState(&web_state);
-  security_interstitials::IOSBlockingPageTabHelper::CreateForWebState(
-      &web_state);
-
-  SupervisedUserErrorContainer* container =
-      SupervisedUserErrorContainer::FromWebState(&web_state);
+  std::unique_ptr<web::FakeWebState> web_state =
+      CreateSupervisedUserWebState(profile);
   if (parent_access_handler) {
-    container->SetParentAccessBottomSheetHandler(parent_access_handler);
+    SupervisedUserErrorContainer::FromWebState(web_state.get())
+        ->SetParentAccessBottomSheetHandler(parent_access_handler);
   }
-  container->SetSupervisedUserErrorInfo(
-      std::make_unique<SupervisedUserErrorContainer::SupervisedUserErrorInfo>(
-          filtering_result, /*is_main_frame=*/true));
-
-  base::test::TestFuture<NSString*> future;
-  web_client.PrepareErrorPage(
-      &web_state, GURL(kTestUrl), error, /*is_post=*/false,
-      /*is_off_the_record=*/false, /*info=*/std::nullopt,
-      /*navigation_id=*/0, future.GetCallback());
-  return future.Get();
+  const GURL blocked_url(kTestUrl);
+  SetBlockedMainFrameErrorInfo(web_state.get(), blocked_url);
+  return PrepareSupervisedUserErrorPageForWebState(web_state.get(),
+                                                   blocked_url);
 }
 
 }  // namespace
@@ -768,6 +791,41 @@ TEST_F(ChromeWebClientTest, PrepareErrorPageForSupervisedUserErrorWithHandler) {
   ASSERT_TRUE(page);
   EXPECT_TRUE([page containsString:@"\"isLocalWebApprovalsEnabled\":true"]);
   EXPECT_OCMOCK_VERIFY(mock_parent_access_handler);
+}
+
+// Tests that `PrepareErrorPage()` returns `nil` without crashing when no
+// supervised user error info is stored.
+TEST_F(ChromeWebClientTest,
+       PrepareErrorPageForSupervisedUserErrorWithoutPendingErrorInfo) {
+  std::unique_ptr<web::FakeWebState> web_state =
+      CreateSupervisedUserWebState(profile());
+  EXPECT_NSEQ(PrepareSupervisedUserErrorPageForWebState(web_state.get(),
+                                                        GURL(kTestUrl)),
+              nil);
+}
+
+// Tests that `PrepareErrorPage()` reads supervised user error info
+// non-destructively so a subsequent lookup still renders the error page.
+TEST_F(ChromeWebClientTest,
+       PrepareErrorPageForSupervisedUserErrorPreservesErrorInfo) {
+  std::unique_ptr<web::FakeWebState> web_state =
+      CreateSupervisedUserWebState(profile());
+  const GURL blocked_url(kTestUrl);
+  SetBlockedMainFrameErrorInfo(web_state.get(), blocked_url);
+
+  for (int64_t navigation_id : {1, 2}) {
+    NSString* page = PrepareSupervisedUserErrorPageForWebState(
+        web_state.get(), blocked_url, navigation_id);
+    ASSERT_TRUE(page);
+    EXPECT_TRUE([page containsString:@"\"isMainFrame\":true"]);
+  }
+
+  SupervisedUserErrorContainer* container =
+      SupervisedUserErrorContainer::FromWebState(web_state.get());
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(container->supervised_user_error_info());
+  EXPECT_EQ(container->supervised_user_error_info()->filtering_result().url,
+            blocked_url);
 }
 
 // Fixture with the enterprise proxy services that the enterprise proxy error
