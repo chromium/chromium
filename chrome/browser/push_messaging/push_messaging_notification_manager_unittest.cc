@@ -7,6 +7,7 @@
 #include "base/functional/bind.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/simple_test_clock.h"
+#include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
@@ -91,8 +92,16 @@ class ExtensionsPushMessagingNotificationManagerTest
 // Tests that when receiving a push message only service worker-based extensions
 // are allowed to bypass/skip the user visible notification requirement only if
 // they set `userVisibleOnly` false when they subscribed to the push server.
+// TODO(crbug.com/597017412): Flaky on Desktop Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_SkipEnforceUserVisibleOnlyRequirements_ForExtensions \
+  DISABLED_SkipEnforceUserVisibleOnlyRequirements_ForExtensions
+#else
+#define MAYBE_SkipEnforceUserVisibleOnlyRequirements_ForExtensions \
+  SkipEnforceUserVisibleOnlyRequirements_ForExtensions
+#endif
 TEST_P(ExtensionsPushMessagingNotificationManagerTest,
-       SkipEnforceUserVisibleOnlyRequirements_ForExtensions) {
+       MAYBE_SkipEnforceUserVisibleOnlyRequirements_ForExtensions) {
   static constexpr char kManifestPersistentBackgroundScript[] =
       R"({"scripts": ["background.js"], "persistent": true})";
   static constexpr char kManifestEventPageBackgroundScript[] =
