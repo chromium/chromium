@@ -918,10 +918,14 @@ class TabStripModel {
                                          int browser_index);
 
   // Returns true if 'CommandToggleSiteMuted' will mute. `context_tab` is the
-  // tab supplied to `ExecuteContextMenuCommand`.
+  // tab supplied to `ExecuteContextMenuCommand`. Considers per-tab mute
+  // overrides (e.g. from extensions, AppleScript, or the tab audio indicator)
+  // in addition to site-level sound settings.
   bool WillContextMenuMuteSites(tabs::TabHandle context_tab);
 
-  // Sets the sound content setting for each site for `tabs`.
+  // Applies `mute` to `tabs`: updates each tab's site sound content setting
+  // when it differs from `mute`, and clears any per-tab mute override on `tabs`
+  // so they follow site-level rules again.
   void SetSitesMuted(const std::vector<tabs::TabHandle>& tabs, bool mute) const;
 
   // Returns true if 'CommandTogglePinned' will pin. `context_tab` is the tab

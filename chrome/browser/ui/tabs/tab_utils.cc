@@ -13,14 +13,38 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 
-bool IsSiteMuted(tabs::TabHandle tab_handle) {
+namespace {
+
+content::WebContents* GetWebContents(tabs::TabHandle tab_handle) {
   tabs::TabInterface* tab = tab_handle.Get();
-  if (!tab) {
+  // Prevent crashes with null WebContents (https://crbug.com/41362347).
+  return tab ? tab->GetContents() : nullptr;
+}
+
+bool HasTabMuteOverride(content::WebContents* web_contents) {
+  if (!web_contents) {
     return false;
   }
-  content::WebContents* web_contents = tab->GetContents();
 
-  // Prevent crashes with null WebContents (https://crbug.com/41362347).
+  switch (GetTabAudioMutedReason(web_contents)) {
+    case TabMutedReason::kNone:
+    case TabMutedReason::kContentSetting:
+    case TabMutedReason::kContentSettingChrome:
+      return false;
+    // Per-tab mute states (extensions via `chrome.tabs`, AppleScript, or the
+    // tab-strip audio indicator) override site-level sound content settings in
+    // `SoundContentSettingObserver`.
+    case TabMutedReason::kExtension:
+    case TabMutedReason::kAudioIndicator:
+    case TabMutedReason::kAppleScript:
+      return true;
+  }
+}
+
+}  // namespace
+
+bool IsSiteMuted(tabs::TabHandle tab_handle) {
+  content::WebContents* web_contents = GetWebContents(tab_handle);
   if (!web_contents) {
     return false;
   }
@@ -43,9 +67,29 @@ bool IsSiteMuted(tabs::TabHandle tab_handle) {
          CONTENT_SETTING_BLOCK;
 }
 
-bool AreAllSitesMuted(const std::vector<tabs::TabHandle>& tabs) {
+bool HasTabMuteOverride(tabs::TabHandle tab_handle) {
+  return HasTabMuteOverride(GetWebContents(tab_handle));
+}
+
+bool IsTabEffectivelyMuted(tabs::TabHandle tab_handle) {
+  content::WebContents* web_contents = GetWebContents(tab_handle);
+  if (!web_contents) {
+    return false;
+  }
+
+  // If a per-tab mute state is set (e.g. via an extension or AppleScript),
+  // surface that tab's actual mute state so the tab menu offers the opposite
+  // action and lets the user clear the per-tab override. Otherwise follow the
+  // site-level setting just like before.
+  if (HasTabMuteOverride(web_contents)) {
+    return web_contents->IsAudioMuted();
+  }
+  return IsSiteMuted(tab_handle);
+}
+
+bool AreAllTabsEffectivelyMuted(const std::vector<tabs::TabHandle>& tabs) {
   for (tabs::TabHandle tab : tabs) {
-    if (!IsSiteMuted(tab)) {
+    if (!IsTabEffectivelyMuted(tab)) {
       return false;
     }
   }

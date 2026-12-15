@@ -45,6 +45,7 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_test_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
@@ -8629,9 +8630,86 @@ TEST_F(TabStripModelTest, ToggleMuteUnmuteMultipleSites) {
   EXPECT_FALSE(IsSiteMuted(tabstrip()->GetTabAtIndex(0)->GetHandle()));
   EXPECT_FALSE(IsSiteMuted(tabstrip()->GetTabAtIndex(1)->GetHandle()));
 
-  // Also test null handles with IsSiteMuted and WillContextMenuMuteSites.
+  // Also test null handles with IsSiteMuted, HasTabMuteOverride,
+  // IsTabEffectivelyMuted, and WillContextMenuMuteSites.
   EXPECT_FALSE(IsSiteMuted(tabs::TabHandle::Null()));
+  EXPECT_FALSE(HasTabMuteOverride(tabs::TabHandle::Null()));
+  EXPECT_FALSE(IsTabEffectivelyMuted(tabs::TabHandle::Null()));
   EXPECT_FALSE(tabstrip()->WillContextMenuMuteSites(tabs::TabHandle::Null()));
+
+  tabstrip()->CloseAllTabs();
+}
+
+TEST_F(TabStripModelTest, ToggleSiteMutedWithPerTabOverride) {
+  GURL url("https://example.com/");
+  HostContentSettingsMap* settings =
+      HostContentSettingsMapFactory::GetForProfile(profile());
+
+  std::unique_ptr<WebContents> contents = CreateWebContents();
+  WebContents* raw_contents = contents.get();
+  content::WebContentsTester::For(raw_contents)->SetLastCommittedURL(url);
+  tabstrip()->AddWebContents(std::move(contents), -1, ui::PAGE_TRANSITION_TYPED,
+                             AddTabTypes::ADD_ACTIVE);
+  const tabs::TabHandle tab = tabstrip()->GetTabAtIndex(0)->GetHandle();
+
+  // Tab muted via AppleScript on an unmuted site: menu flips to unmute, and
+  // toggling clears only the tab override without touching content settings.
+  SetTabAudioMuted(raw_contents, true, TabMutedReason::kAppleScript, "");
+  EXPECT_FALSE(IsSiteMuted(tab));
+  EXPECT_TRUE(HasTabMuteOverride(tab));
+  EXPECT_TRUE(IsTabEffectivelyMuted(tab));
+  EXPECT_FALSE(tabstrip()->WillContextMenuMuteSites(tab));
+
+  tabstrip()->ExecuteContextMenuCommand(0,
+                                        TabStripModel::CommandToggleSiteMuted);
+  EXPECT_FALSE(raw_contents->IsAudioMuted());
+  EXPECT_EQ(GetTabAudioMutedReason(raw_contents),
+            TabMutedReason::kContentSetting);
+  EXPECT_FALSE(HasTabMuteOverride(tab));
+  EXPECT_FALSE(IsSiteMuted(tab));
+  EXPECT_FALSE(IsSiteInContentSettingExceptionList(settings, url,
+                                                   ContentSettingsType::SOUND));
+  EXPECT_TRUE(tabstrip()->WillContextMenuMuteSites(tab));
+
+  // Tab unmuted via extension on a site blocked by default: menu flips to mute,
+  // and toggling clears the tab override without adding a redundant exception.
+  settings->SetDefaultContentSetting(ContentSettingsType::SOUND,
+                                     ContentSetting::CONTENT_SETTING_BLOCK);
+  SetTabAudioMuted(raw_contents, false, TabMutedReason::kExtension, "ext-id");
+  EXPECT_TRUE(IsSiteMuted(tab));
+  EXPECT_TRUE(HasTabMuteOverride(tab));
+  EXPECT_FALSE(IsTabEffectivelyMuted(tab));
+  EXPECT_TRUE(tabstrip()->WillContextMenuMuteSites(tab));
+
+  tabstrip()->ExecuteContextMenuCommand(0,
+                                        TabStripModel::CommandToggleSiteMuted);
+  EXPECT_TRUE(raw_contents->IsAudioMuted());
+  EXPECT_EQ(GetTabAudioMutedReason(raw_contents),
+            TabMutedReason::kContentSetting);
+  EXPECT_FALSE(HasTabMuteOverride(tab));
+  EXPECT_TRUE(IsSiteMuted(tab));
+  EXPECT_FALSE(IsSiteInContentSettingExceptionList(settings, url,
+                                                   ContentSettingsType::SOUND));
+  EXPECT_FALSE(tabstrip()->WillContextMenuMuteSites(tab));
+
+  // For URLs where HostContentSettingsMap cannot store a per-site exception
+  // (e.g. `about:blank`), clearing a per-tab override reconciles the tab with
+  // the actual effective site setting rather than desynchronizing them.
+  settings->SetDefaultContentSetting(ContentSettingsType::SOUND,
+                                     ContentSetting::CONTENT_SETTING_ALLOW);
+  content::WebContentsTester::For(raw_contents)
+      ->SetLastCommittedURL(GURL("about:blank"));
+  SetTabAudioMuted(raw_contents, false, TabMutedReason::kExtension, "ext-id");
+  EXPECT_FALSE(IsSiteMuted(tab));
+  EXPECT_TRUE(tabstrip()->WillContextMenuMuteSites(tab));
+
+  tabstrip()->ExecuteContextMenuCommand(0,
+                                        TabStripModel::CommandToggleSiteMuted);
+  EXPECT_FALSE(IsSiteMuted(tab));
+  EXPECT_FALSE(raw_contents->IsAudioMuted());
+  EXPECT_EQ(GetTabAudioMutedReason(raw_contents),
+            TabMutedReason::kContentSetting);
+  EXPECT_FALSE(HasTabMuteOverride(tab));
 
   tabstrip()->CloseAllTabs();
 }
