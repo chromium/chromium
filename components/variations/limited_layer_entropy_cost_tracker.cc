@@ -21,6 +21,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "components/variations/experiment_group_ids.h"
 #include "components/variations/variations_layers.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace variations {
 namespace {
@@ -170,18 +171,28 @@ LimitedLayerEntropyCostTracker::LimitedLayerEntropyCostTracker(
 
   // Compute the entropy used by each layer member keyed by its memberID.
   entropy_events_by_member_id_.reserve(layer_members.size());
+  absl::flat_hash_set<uint32_t> seen_member_ids;
+  seen_member_ids.reserve(layer_members.size());
   for (const auto& member : layer_members) {
     if (member.id() == kInvalidLayerMemberId) {
       Invalidate();
       return;
     }
-    auto [iterator, inserted] =
-        entropy_events_by_member_id_.emplace(member.id(), EntropyEventList());
-    if (!inserted) {
+    if (!seen_member_ids.insert(member.id()).second) {
       // => Duplicated layer member ID.
       Invalidate();
       return;
     }
+    if (member.slots().empty()) {
+      // Skip members with no slot ranges: no client can match them, and
+      // computing member entropy for 0 slots would hit
+      // `CHECK_GT(numerator, 0u)`. Any study referencing this member will be
+      // rejected in `AddEntropyUsedByStudy()`.
+      continue;
+    }
+    auto [iterator, inserted] =
+        entropy_events_by_member_id_.emplace(member.id(), EntropyEventList());
+    CHECK(inserted);
 
     // Add an entropy event at kMinTimeStamp, representing the initial entropy
     // state of the layer member before any study assignments. I.e., the entropy

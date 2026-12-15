@@ -56,7 +56,7 @@ constexpr int kDanglingLayerMemberReferenceBucket = 8;
 // LimitedEntropySeedRejectionReason::kEmptyLayerReference
 constexpr int kEmptyLayerReferenceBucket = 9;
 // LimitedEntropySeedRejectionReason::kInvalidLayerConfiguration
-[[maybe_unused]] constexpr int kInvalidLayerConfigurationBucket = 10;
+constexpr int kInvalidLayerConfigurationBucket = 10;
 // LimitedEntropySeedRejectionReason::kActiveLowAndLimitedEntropy
 constexpr int kActiveLowAndLimitedEntropyBucket = 11;
 
@@ -480,6 +480,37 @@ TEST_F(LimitedEntropyRandomizationTest, SeedRejection_InvalidSlotBounds) {
                   .is_misconfigured);
   histogram_tester_.ExpectUniqueSample(kSeedRejectionReasonHistogram,
                                        kLayerHasInvalidSlotBoundsBucket, 1);
+}
+
+TEST_F(LimitedEntropyRandomizationTest,
+       SeedAccepted_UnusedLayerMemberWithEmptySlots) {
+  auto test_layer =
+      CreateLayer(kTestLayerId, /*num_slots=*/100, Layer::LIMITED,
+                  {CreateLayerMember(kTestLayerMemberId, {{0, 49}}),
+                   CreateLayerMember(kTestLayerMemberId + 1, {})});
+  auto test_seed = CreateTestSeed(
+      {test_layer}, {CreateTestStudy(CreateExperimentsWithTwoBitsOfEntropy(),
+                                     CreateLayerMemberReference(
+                                         kTestLayerId, {kTestLayerMemberId}))});
+  EXPECT_FALSE(SeedHasMisconfiguredEntropy(client_state_, test_seed,
+                                           kEntropyLimit_10bits)
+                   .is_misconfigured);
+  histogram_tester_.ExpectTotalCount(kSeedRejectionReasonHistogram, 0);
+}
+
+TEST_F(LimitedEntropyRandomizationTest,
+       SeedRejection_StudyReferencingLayerMemberWithEmptySlots) {
+  auto test_layer = CreateLayer(kTestLayerId, /*num_slots=*/100, Layer::LIMITED,
+                                {CreateLayerMember(kTestLayerMemberId, {})});
+  auto test_seed = CreateTestSeed(
+      {test_layer}, {CreateTestStudy(CreateExperimentsWithTwoBitsOfEntropy(),
+                                     CreateLayerMemberReference(
+                                         kTestLayerId, {kTestLayerMemberId}))});
+  EXPECT_TRUE(SeedHasMisconfiguredEntropy(client_state_, test_seed,
+                                          kEntropyLimit_10bits)
+                  .is_misconfigured);
+  histogram_tester_.ExpectUniqueSample(kSeedRejectionReasonHistogram,
+                                       kInvalidLayerConfigurationBucket, 1);
 }
 
 TEST_F(LimitedEntropyRandomizationTest, SeedRejection_NoSlots) {

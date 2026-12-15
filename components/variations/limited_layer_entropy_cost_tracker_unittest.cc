@@ -903,6 +903,37 @@ TEST_F(LimitedLayerEntropyCostTrackerTest,
 }
 
 TEST_F(LimitedLayerEntropyCostTrackerTest,
+       TestAddEntropyUsedByStudy_IgnoresUnusedLayerMemberWithEmptySlots) {
+  auto test_layer = CreateLayer(
+      kTestLayerId, /*num_slots=*/100, /*entropy_mode=*/Layer::LIMITED,
+      {CreateLayerMember(1, {{0, 49}}), CreateLayerMember(2, {})});
+  LimitedLayerEntropyCostTracker limited_entropy_tracker(test_layer, 4);
+  EXPECT_TRUE(limited_entropy_tracker.IsValid());
+
+  auto test_study = CreateTestStudy(
+      CreateExperimentsWithTwoBitsOfEntropy(),
+      CreateLayerMemberReference(kTestLayerId, /*layer_member_ids=*/{1}));
+  EXPECT_TRUE(limited_entropy_tracker.AddEntropyUsedByStudy(test_study));
+  EXPECT_TRUE(limited_entropy_tracker.IsValid());
+  EXPECT_EQ(3.0, limited_entropy_tracker.GetMaxEntropyUsedForTesting());
+}
+
+TEST_F(LimitedLayerEntropyCostTrackerTest,
+       TestAddEntropyUsedByStudy_RejectsStudyReferencingEmptySlotsMember) {
+  auto test_layer = CreateLayer(
+      kTestLayerId, /*num_slots=*/100, /*entropy_mode=*/Layer::LIMITED,
+      {CreateLayerMember(1, {{0, 49}}), CreateLayerMember(2, {})});
+  LimitedLayerEntropyCostTracker limited_entropy_tracker(test_layer, 4);
+  EXPECT_TRUE(limited_entropy_tracker.IsValid());
+
+  auto test_study = CreateTestStudy(
+      CreateExperimentsWithTwoBitsOfEntropy(),
+      CreateLayerMemberReference(kTestLayerId, /*layer_member_ids=*/{2}));
+  EXPECT_FALSE(limited_entropy_tracker.AddEntropyUsedByStudy(test_study));
+  EXPECT_FALSE(limited_entropy_tracker.IsValid());
+}
+
+TEST_F(LimitedLayerEntropyCostTrackerTest,
        TestAddEntropyUsedByStudy_InvalidLayerMemberId) {
   auto test_layer = CreateLayer(
       kTestLayerId, /*num_slots=*/100, /*entropy_mode=*/Layer::LIMITED,
@@ -918,6 +949,21 @@ TEST_F(LimitedLayerEntropyCostTrackerTest,
       {CreateLayerMember(1, {{1, 49}}), CreateLayerMember(1, {{50, 99}})});
   LimitedLayerEntropyCostTracker limited_entropy_tracker(test_layer, 4);
   EXPECT_FALSE(limited_entropy_tracker.IsValid());
+}
+
+TEST_F(LimitedLayerEntropyCostTrackerTest,
+       TestAddEntropyUsedByStudy_DuplicatedLayerMemberIdWithEmptySlots) {
+  const std::vector<Layer::LayerMember> kCases[] = {
+      {CreateLayerMember(1, {}), CreateLayerMember(1, {{0, 49}})},
+      {CreateLayerMember(1, {{0, 49}}), CreateLayerMember(1, {})},
+      {CreateLayerMember(1, {}), CreateLayerMember(1, {})},
+  };
+  for (const auto& members : kCases) {
+    auto test_layer = CreateLayer(kTestLayerId, /*num_slots=*/100,
+                                  /*entropy_mode=*/Layer::LIMITED, members);
+    LimitedLayerEntropyCostTracker limited_entropy_tracker(test_layer, 4);
+    EXPECT_FALSE(limited_entropy_tracker.IsValid());
+  }
 }
 
 TEST_F(LimitedLayerEntropyCostTrackerTest,
