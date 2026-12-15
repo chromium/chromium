@@ -7,6 +7,7 @@
 
 #import "base/memory/weak_ptr.h"
 #import "base/values.h"
+#import "components/policy/core/common/policy_utils.h"
 #import "components/policy/resources/webui/mojom/policy.mojom.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/web/public/webui/web_ui_ios_controller.h"
@@ -29,6 +30,7 @@ class PolicyUI : public web::WebUIIOSController,
 
   static bool ShouldLoadTestPage(ProfileIOS* profile);
   static base::Value GetSchema(ProfileIOS* profile);
+  static policy::utils::PolicySchemaMap GetSchemaMojo(ProfileIOS* profile);
 
   void BindInterface(
       mojo::PendingReceiver<policy::mojom::PolicyPageHandlerFactory> receiver);

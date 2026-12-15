@@ -6,7 +6,8 @@ import {assertNotReached} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {LevelNamesToValues, PolicyLevel, PolicyScope, PolicySource, Presets, ScopeNamesToValues, SourceNamesToValues} from './policy_test_browser_proxy.js';
+import {PolicyLevel, PolicyScope, PolicyValueType} from './../policy.mojom-webui.js';
+import {LevelNamesToValues, PolicySource, Presets, ScopeNamesToValues, SourceNamesToValues} from './policy_test_browser_proxy.js';
 import type {PolicyInfo, PolicySchema} from './policy_test_browser_proxy.js';
 import {getCss} from './policy_test_row.css.js';
 import {getHtml} from './policy_test_row.html.js';
@@ -30,7 +31,7 @@ export class PolicyTestRowElement extends CrLitElement {
       policyNamespace: {type: String},
       policyNames: {type: Array},
       policyName: {type: String},
-      valueType: {type: String},
+      valueType: {type: Number},
       policyValue: {type: String},
       policyPreset: {type: Number},
       policySource: {type: Number},
@@ -50,12 +51,12 @@ export class PolicyTestRowElement extends CrLitElement {
   accessor policyNamespace: string = 'chrome';
   accessor policyNames: string[] = [];
   accessor policyName: string = '';
-  accessor valueType: string = 'string';
+  accessor valueType: PolicyValueType = PolicyValueType.kString;
   accessor policyValue: string = '';
   accessor policyPreset: number = Presets.PRESET_CUSTOM;
   accessor policySource: number = PolicySource.SOURCE_ENTERPRISE_DEFAULT_VAL;
-  accessor policyScope: number = PolicyScope.SCOPE_USER_VAL;
-  accessor policyLevel: number = PolicyLevel.LEVEL_MANDATORY_VAL;
+  accessor policyScope: number = PolicyScope.kUser;
+  accessor policyLevel: number = PolicyLevel.kMandatory;
   accessor presetDisabled: boolean = false;
   accessor nameError: boolean = false;
   accessor valueError: boolean = false;
@@ -189,7 +190,7 @@ export class PolicyTestRowElement extends CrLitElement {
     if (this.isValidPolicyName(ns, this.policyName)) {
       this.valueType = this.schema_[ns]![this.policyName]!;
     } else {
-      this.valueType = 'string';
+      this.valueType = PolicyValueType.kString;
     }
   }
 
@@ -217,7 +218,7 @@ export class PolicyTestRowElement extends CrLitElement {
 
   private setPolicyName_(name: string) {
     this.policyName = name;
-    if (this.valueType === 'boolean') {
+    if (this.valueType === PolicyValueType.kBoolean) {
       this.policyValue = 'true';
     } else {
       this.policyValue = '';
@@ -269,20 +270,20 @@ export class PolicyTestRowElement extends CrLitElement {
       case Presets.PRESET_CBCM:
         this.presetDisabled = true;
         this.policySource = PolicySource.SOURCE_CLOUD_VAL;
-        this.policyScope = PolicyScope.SCOPE_DEVICE_VAL;
-        this.policyLevel = PolicyLevel.LEVEL_MANDATORY_VAL;
+        this.policyScope = PolicyScope.kMachine;
+        this.policyLevel = PolicyLevel.kMandatory;
         break;
       case Presets.PRESET_LOCAL_MACHINE:
         this.presetDisabled = true;
         this.policySource = PolicySource.SOURCE_PLATFORM_VAL;
-        this.policyScope = PolicyScope.SCOPE_DEVICE_VAL;
-        this.policyLevel = PolicyLevel.LEVEL_MANDATORY_VAL;
+        this.policyScope = PolicyScope.kMachine;
+        this.policyLevel = PolicyLevel.kMandatory;
         break;
       case Presets.PRESET_CLOUD_ACCOUNT:
         this.presetDisabled = true;
         this.policySource = PolicySource.SOURCE_CLOUD_VAL;
-        this.policyScope = PolicyScope.SCOPE_USER_VAL;
-        this.policyLevel = PolicyLevel.LEVEL_MANDATORY_VAL;
+        this.policyScope = PolicyScope.kUser;
+        this.policyLevel = PolicyLevel.kMandatory;
         break;
       default:
         break;
@@ -329,7 +330,7 @@ export class PolicyTestRowElement extends CrLitElement {
     this.policyName = initialValues.name;
     this.updateValueType();
 
-    if (this.valueType === 'string') {
+    if (initialValues.rawValue || this.valueType === PolicyValueType.kString) {
       this.policyValue = initialValues.value as string;
     } else {
       this.policyValue = JSON.stringify(initialValues.value);
@@ -337,7 +338,7 @@ export class PolicyTestRowElement extends CrLitElement {
   }
 
   getPolicyValue(): string|number|boolean|unknown[]|object {
-    if (this.valueType === 'string') {
+    if (this.valueType === PolicyValueType.kString) {
       return this.policyValue;
     }
     try {
@@ -345,17 +346,17 @@ export class PolicyTestRowElement extends CrLitElement {
       let expectedType: StringConstructor|BooleanConstructor|NumberConstructor|
           ArrayConstructor|ObjectConstructor = String;
       switch (this.valueType) {
-        case 'boolean':
+        case PolicyValueType.kBoolean:
           expectedType = Boolean;
           break;
-        case 'integer':
-        case 'number':
+        case PolicyValueType.kInteger:
+        case PolicyValueType.kNumber:
           expectedType = Number;
           break;
-        case 'list':
+        case PolicyValueType.kList:
           expectedType = Array;
           break;
-        case 'dictionary':
+        case PolicyValueType.kDictionary:
           expectedType = Object;
           break;
         default:

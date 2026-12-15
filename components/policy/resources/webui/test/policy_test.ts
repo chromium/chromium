@@ -5,11 +5,11 @@
 import '/strings.m.js';
 import './policy_test_table.js';
 
-import {addWebUiListener} from 'chrome://resources/js/cr.js';
 import {getRequiredElement} from 'chrome://resources/js/util.js';
 
+import {PolicyLevel, PolicyScope} from './../policy.mojom-webui.js';
 import type {PolicyInfo, PolicySchema} from './policy_test_browser_proxy.js';
-import {LevelNamesToValues, PolicyLevel, PolicyScope, PolicySource, PolicyTestBrowserProxy, ScopeNamesToValues, SourceNamesToValues} from './policy_test_browser_proxy.js';
+import {LevelNamesToValues, PolicySource, PolicyTestBrowserProxy, ScopeNamesToValues, SourceNamesToValues} from './policy_test_browser_proxy.js';
 import type {PolicyTestTableElement} from './policy_test_table.js';
 
 interface JsonPolicy {
@@ -20,6 +20,9 @@ interface JsonPolicy {
 }
 
 async function initialize() {
+  // Listener must be setup before any `await` calls. Otherwise, the initial
+  // schema update from Mojo may be dropped.
+  PolicyTestBrowserProxy.listenForSchemaUpdated(onSchemaUpdated);
   await initializeTable();
   getRequiredElement('import-policies-file-input')
       .addEventListener('change', uploadPoliciesFile);
@@ -38,7 +41,6 @@ async function initialize() {
     "profileSeparationSettings": 1,
     "profileSeparationDataMigrationSettings": 2
   }`;
-  addWebUiListener('schema-updated', onSchemaUpdated);
   PolicyTestBrowserProxy.listenPoliciesUpdates();
   // Signal to browsertests that async initialization and listener registration
   // have completed.
@@ -152,10 +154,8 @@ function convertToPolicyInfo(
     name: policyName,
     source: Number(SourceNamesToValues[value['source']]) ??
         PolicySource.SOURCE_ENTERPRISE_DEFAULT_VAL,
-    scope: Number(ScopeNamesToValues[value['scope']]) ??
-        PolicyScope.SCOPE_USER_VAL,
-    level: Number(LevelNamesToValues[value['level']]) ??
-        PolicyLevel.LEVEL_MANDATORY_VAL,
+    scope: Number(ScopeNamesToValues[value['scope']]) ?? PolicyScope.kUser,
+    level: Number(LevelNamesToValues[value['level']]) ?? PolicyLevel.kMandatory,
     value: value['value'],
   };
 
@@ -230,6 +230,3 @@ function restartBrowser() {
 }
 
 document.addEventListener('DOMContentLoaded', initialize);
-
-addWebUiListener('schema-updated', onSchemaUpdated);
-PolicyTestBrowserProxy.listenPoliciesUpdates();

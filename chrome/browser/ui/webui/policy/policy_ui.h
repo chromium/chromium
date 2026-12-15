@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "chrome/common/webui_url_constants.h"
+#include "components/policy/core/common/policy_utils.h"
 #include "components/policy/resources/webui/mojom/policy.mojom.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -50,6 +51,7 @@ class PolicyUI : public ui::MojoWebUIController,
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
   static bool ShouldLoadTestPage(Profile* profile);
   static base::Value GetSchema(Profile* profile);
+  static policy::utils::PolicySchemaMap GetSchemaMojo(Profile* profile);
 
  private:
   // policy::mojom::PolicyPageHandlerFactory:

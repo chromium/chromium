@@ -541,6 +541,7 @@ policy::mojom::PolicyGroupsResponsePtr PolicyUIHandler::GetPolicyValuesMojo()
 }
 
 void PolicyUIHandler::SendInitialState(const base::ListValue& args) {
+  SendSchema();
   OnRefreshPoliciesDone();
 }
 
@@ -571,8 +572,12 @@ void PolicyUIHandler::SendSchema() {
     return;
   }
 
-  web_ui()->FireWebUIListener("schema-updated",
-                              PolicyUI::GetSchema(&profile_.get()));
+  if (IsMojoEnabled()) {
+    client_->SchemaUpdated(PolicyUI::GetSchemaMojo(&profile_.get()));
+  } else {
+    web_ui()->FireWebUIListener("schema-updated",
+                                PolicyUI::GetSchema(&profile_.get()));
+  }
 }
 
 base::DictValue PolicyUIHandler::GetStatusValue() const {

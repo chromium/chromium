@@ -4,7 +4,8 @@
 
 import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {PolicyLevel, PolicyScope, PolicySource, Presets} from './policy_test_browser_proxy.js';
+import {PolicyLevel, PolicyScope, PolicyValueType} from './../policy.mojom-webui.js';
+import {PolicySource, Presets} from './policy_test_browser_proxy.js';
 import type {PolicyTestRowElement} from './policy_test_row.js';
 
 export function getHtml(this: PolicyTestRowElement) {
@@ -51,7 +52,7 @@ export function getHtml(this: PolicyTestRowElement) {
 </div>
 <div role="cell">
   <label>$i18n{testTableValue}</label>
-  ${this.valueType === 'boolean' ? html`
+  ${this.valueType === PolicyValueType.kBoolean ? html`
     <select class="value ${this.valueError ? 'error' : ''}"
         .value="${this.policyValue}" @change="${this.onValueChange}"
         @focus="${this.onFocus}">
@@ -59,12 +60,12 @@ export function getHtml(this: PolicyTestRowElement) {
       <option value="false">${this.getBoolOptions()[1]}</option>
     </select>
   ` : html`
-    ${this.valueType === 'integer' ? html`
+    ${this.valueType === PolicyValueType.kInteger ? html`
       <input type="number" class="value ${this.valueError ? 'error' : ''}"
           .value="${this.policyValue}" @input="${this.onValueInput}"
           @focus="${this.onFocus}">
     ` : html`
-      ${this.valueType === 'number' ? html`
+      ${this.valueType === PolicyValueType.kNumber ? html`
         <input type="number" step="any"
             class="value ${this.valueError ? 'error' : ''}"
             .value="${this.policyValue}" @input="${this.onValueInput}"
@@ -145,11 +146,11 @@ export function getHtml(this: PolicyTestRowElement) {
   <label>$i18n{testTableScope}</label>
   <select class="scope" ?disabled="${this.presetDisabled}"
       .value="${String(this.policyScope)}" @change="${this.onScopeChange}">
-    <option id="scopeUser" value="${PolicyScope.SCOPE_USER_VAL}"
+    <option id="scopeUser" value="${PolicyScope.kUser}"
         title="POLICY_SCOPE_USER">
       $i18n{scopeUser}
     </option>
-    <option id="scopeDevice" value="${PolicyScope.SCOPE_DEVICE_VAL}"
+    <option id="scopeDevice" value="${PolicyScope.kMachine}"
         title="POLICY_SCOPE_DEVICE">
       $i18n{scopeDevice}
     </option>
@@ -159,11 +160,11 @@ export function getHtml(this: PolicyTestRowElement) {
   <label>$i18n{testTableLevel}</label>
   <select class="level" ?disabled="${this.presetDisabled}"
       .value="${String(this.policyLevel)}" @change="${this.onLevelChange}">
-    <option id="levelMandatory" value="${PolicyLevel.LEVEL_MANDATORY_VAL}"
+    <option id="levelMandatory" value="${PolicyLevel.kMandatory}"
         title="POLICY_LEVEL_MANDATORY">
       $i18n{levelMandatory}
     </option>
-    <option id="levelRecommended" value="${PolicyLevel.LEVEL_RECOMMENDED_VAL}"
+    <option id="levelRecommended" value="${PolicyLevel.kRecommended}"
         title="POLICY_LEVEL_RECOMMENDED">
       $i18n{levelRecommended}
     </option>

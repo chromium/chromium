@@ -10,6 +10,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/current_thread.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
 #include "build/build_config.h"
@@ -315,6 +316,8 @@ class PolicyTestHandlerTest : public base::test::WithFeatureOverride,
           policy_names,
       policy::mojom::PolicyGroupsResponsePtr policy_values) override {}
 
+  void SchemaUpdated(const policy::utils::PolicySchemaMap& schema) override {}
+
  private:
   content::TestWebUI web_ui_;
 
@@ -440,7 +443,7 @@ IN_PROC_BROWSER_TEST_P(PolicyTestHandlerTest,
                                      GURL(chrome::kChromeUIChromeURLsURL)));
   ASSERT_TRUE(content::NavigateToURL(web_contents(),
                                      GURL(chrome::kChromeUIPolicyTestURL)));
-  base::test::RunUntil([&]() { return GetNumberOfRows() == 2; });
+  ASSERT_TRUE(base::test::RunUntil([&]() { return GetNumberOfRows() == 2; }));
 
   EXPECT_EQ(
       content::EvalJs(web_contents(), revertAppliedPoliciesButtonDisabledJs),
@@ -1032,6 +1035,15 @@ IN_PROC_BROWSER_TEST_P(PolicyTestUITest, GetSchema) {
                 .Set("normal_boolean", "boolean")
                 .Set("normal_number", "number"),
             *schema.GetDict().FindDict(kExtensionId));
+
+  policy::utils::PolicySchemaMap mojo_schema =
+      PolicyUI::GetSchemaMojo(GetProfile());
+  ASSERT_TRUE(mojo_schema.contains(kExtensionId));
+  EXPECT_EQ((policy::utils::PolicyNameToTypeMap{
+                {"normal_boolean", policy::mojom::PolicyValueType::kBoolean},
+                {"normal_number", policy::mojom::PolicyValueType::kNumber},
+            }),
+            mojo_schema.at(kExtensionId));
 }
 
 IN_PROC_BROWSER_TEST_P(PolicyTestUITest, TestExtensionPoliciesIncluded) {
@@ -1149,8 +1161,10 @@ IN_PROC_BROWSER_TEST_P(PolicyTestUITest, TestSchemaChangeReflected) {
   auto* registry = GetProfile()->GetPolicySchemaRegistryService()->registry();
   registry->UnregisterComponent(
       policy::PolicyNamespace(policy::POLICY_DOMAIN_EXTENSIONS, kExtensionId));
-  EXPECT_EQ(base::Value(base::ListValue().Append("Chrome")),
-            content::EvalJs(web_contents(), getNamespacesFromSelect));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(web_contents(), getNamespacesFromSelect) ==
+           base::Value(base::ListValue().Append("Chrome"));
+  }));
 }
 
 IN_PROC_BROWSER_TEST_P(PolicyTestUITest, TestPolicyNameChangesInputType) {

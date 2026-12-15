@@ -8,7 +8,8 @@ import {assert} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {PolicyLevel, PolicyScope, PolicySource} from './policy_test_browser_proxy.js';
+import {PolicyLevel, PolicyScope} from './../policy.mojom-webui.js';
+import {convertLegacySchema, PolicySource} from './policy_test_browser_proxy.js';
 import type {PolicyInfo, PolicySchema} from './policy_test_browser_proxy.js';
 import type {PolicyTestRowElement} from './policy_test_row.js';
 import {getCss} from './policy_test_table.css.js';
@@ -39,37 +40,49 @@ export class PolicyTestTableElement extends CrLitElement {
 
   override connectedCallback() {
     super.connectedCallback();
-    this.setSchema(JSON.parse(loadTimeData.getString('initialSchema')));
+    this.setSchema(convertLegacySchema(
+        JSON.parse(loadTimeData.getString('initialSchema'))));
+  }
+
+  private getRowsFromDom_(rowEls: PolicyTestRowElement[]): PolicyInfo[] {
+    // Read properties directly instead of calling getters (like
+    // getPolicyName or getPolicyValue) to avoid triggering validation side
+    // effects (which highlight empty or unfinished rows in red) or clobbering
+    // unparsable input text during state synchronization.
+    return rowEls.map(row => {
+      return {
+        namespace: row.policyNamespace,
+        name: row.policyName,
+        source: row.policySource,
+        scope: row.policyScope,
+        level: row.policyLevel,
+        value: row.policyValue,
+        rawValue: true,
+      };
+    });
   }
 
   setSchema(schema: PolicySchema) {
     const hadSchema = !!this.schema;
+    const isUpdatePending = this.isUpdatePending;
     this.schema = schema;
 
-    // Filter out rows for now-uninstalled extensions.
-    const rowEls = this.shadowRoot ?
-        Array.from(this.shadowRoot.querySelectorAll('policy-test-row')) :
-        [];
-    const updatedRows: PolicyInfo[] = [];
-    rowEls.forEach(row => {
-      // Read properties directly instead of calling getters (like
-      // getPolicyName) to avoid triggering validation side effects (which
-      // highlight empty rows in red) during state synchronization.
-      const ns = row.policyNamespace;
-      if (ns in schema) {
-        updatedRows.push({
-          namespace: ns,
-          name: row.policyName,
-          source: row.policySource,
-          scope: row.policyScope,
-          level: row.policyLevel,
-          value: row.getPolicyValue(),
-        });
-      }
-    });
+    // Filter out rows for now-uninstalled extensions. If a Lit update is
+    // already pending, `this.rows` is newer than the DOM in `shadowRoot`
+    // (e.g. `initializeTable()` just populated `this.rows`), so filter
+    // `this.rows` directly instead of overwriting it with stale DOM elements.
+    if (isUpdatePending) {
+      this.rows = this.rows.filter(row => row.namespace in schema);
+    } else {
+      const rowEls = this.shadowRoot ?
+          Array.from(this.shadowRoot.querySelectorAll('policy-test-row')) :
+          [];
+      const updatedRows =
+          this.getRowsFromDom_(rowEls).filter(row => row.namespace in schema);
 
-    if (updatedRows.length > 0 || rowEls.length > 0) {
-      this.rows = updatedRows;
+      if (updatedRows.length > 0 || rowEls.length > 0) {
+        this.rows = updatedRows;
+      }
     }
 
     if (!hadSchema && this.rows.length === 0) {
@@ -88,8 +101,8 @@ export class PolicyTestTableElement extends CrLitElement {
       name: '',
       value: '',
       source: PolicySource.SOURCE_ENTERPRISE_DEFAULT_VAL,
-      scope: PolicyScope.SCOPE_USER_VAL,
-      level: PolicyLevel.LEVEL_MANDATORY_VAL,
+      scope: PolicyScope.kUser,
+      level: PolicyLevel.kMandatory,
     };
 
     const rowEls = this.shadowRoot ?
@@ -106,7 +119,10 @@ export class PolicyTestTableElement extends CrLitElement {
         level: Number(lastRowEl.getPolicyAttribute('level')),
       };
     }
-    this.rows = [...this.rows, newRowValues];
+    const existingRows = !this.isUpdatePending && rowEls.length > 0 ?
+        this.getRowsFromDom_(rowEls) :
+        this.rows;
+    this.rows = [...existingRows, newRowValues];
   }
 
   addRow(initialValues: PolicyInfo) {
@@ -142,17 +158,7 @@ export class PolicyTestTableElement extends CrLitElement {
     const index = Number(rowEl.dataset['index']);
     const rowEls =
         Array.from(this.shadowRoot.querySelectorAll('policy-test-row'));
-    // Read properties directly to avoid validation side effects.
-    this.rows = rowEls.map(row => {
-      return {
-        namespace: row.policyNamespace,
-        name: row.policyName,
-        source: row.policySource,
-        scope: row.policyScope,
-        level: row.policyLevel,
-        value: row.getPolicyValue(),
-      };
-    });
+    this.rows = this.getRowsFromDom_(rowEls);
     this.rows.splice(index, 1);
     this.requestUpdate();
   }

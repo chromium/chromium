@@ -7,28 +7,19 @@ import 'chrome://resources/js/ios/web_ui.js';
 
 // </if>
 
-import {sendWithPromise} from 'chrome://resources/js/cr.js';
+import {addWebUiListener, sendWithPromise} from 'chrome://resources/js/cr.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 
 import {BrowserProxy} from './../browser_proxy.js';
+import {PolicyLevel, PolicyScope, PolicyValueType} from './../policy.mojom-webui.js';
 
 const policyPageMojoMigrationEnabled =
     loadTimeData.getBoolean('policyPageMojoMigrationEnabled');
 
 /**
- * Must be kept in sync with the C++ enums of the same names (see
+ * Must be kept in sync with the C++ enum of the same name (see
  * components/policy/core/common/policy_types.h).
  */
-export enum PolicyScope {
-  SCOPE_USER_VAL = 0,
-  SCOPE_DEVICE_VAL = 1,
-}
-
-export enum PolicyLevel {
-  LEVEL_RECOMMENDED_VAL = 0,
-  LEVEL_MANDATORY_VAL = 1,
-}
-
 export enum PolicySource {
   SOURCE_ENTERPRISE_DEFAULT_VAL = 0,
   SOURCE_COMMAND_LINE_VAL = 1,
@@ -47,17 +38,7 @@ export enum Presets {
   PRESET_CLOUD_ACCOUNT,
 }
 
-export type PolicyType =
-    'boolean'|'integer'|'number'|'string'|'list'|'dictionary';
-
-export interface PolicyNamespace {
-  [policyName: string]: PolicyType;
-}
-
-export interface PolicySchema {
-  chrome: PolicyNamespace;
-  [extensionId: string]: PolicyNamespace;
-}
+export type PolicySchema = Record<string, Record<string, PolicyValueType>>;
 
 // Object mapping policy information types to their values.
 export interface PolicyInfo {
@@ -67,14 +48,9 @@ export interface PolicyInfo {
   scope: PolicyScope;
   level: PolicyLevel;
   value: unknown;
-}
-
-// Object mapping details that need to be copied between policy rows to their
-// enum values.
-export interface PresetAtrributes {
-  source: PolicySource;
-  scope: PolicyScope;
-  level: PolicyLevel;
+  // True when `value` is already the raw string from a row's input field
+  // (during DOM state synchronization) rather than a parsed JSON value.
+  rawValue?: boolean;
 }
 
 export const SourceNamesToValues: {[key: string]: PolicySource} = {
@@ -90,14 +66,42 @@ export const SourceNamesToValues: {[key: string]: PolicySource} = {
 };
 
 export const ScopeNamesToValues: {[key: string]: PolicyScope} = {
-  user: PolicyScope.SCOPE_USER_VAL,
-  machine: PolicyScope.SCOPE_DEVICE_VAL,
+  user: PolicyScope.kUser,
+  machine: PolicyScope.kMachine,
 };
 
 export const LevelNamesToValues: {[key: string]: PolicyLevel} = {
-  recommended: PolicyLevel.LEVEL_RECOMMENDED_VAL,
-  mandatory: PolicyLevel.LEVEL_MANDATORY_VAL,
+  recommended: PolicyLevel.kRecommended,
+  mandatory: PolicyLevel.kMandatory,
 };
+
+const LEGACY_TYPE_TO_MOJO_VALUE_TYPE: Record<string, PolicyValueType> = {
+  'boolean': PolicyValueType.kBoolean,
+  'integer': PolicyValueType.kInteger,
+  'number': PolicyValueType.kNumber,
+  'string': PolicyValueType.kString,
+  'list': PolicyValueType.kList,
+  'dictionary': PolicyValueType.kDictionary,
+};
+
+// Converts a string-typed schema (from `initialSchema` loadTimeData or the
+// legacy 'schema-updated' WebUI event) to the Mojo `PolicyValueType` enum map.
+export function convertLegacySchema(
+    legacySchema: Record<string, Record<string, string>>|null): PolicySchema {
+  if (!legacySchema) {
+    return {};
+  }
+  const result: PolicySchema = {};
+  for (const [namespace, policies] of Object.entries(legacySchema)) {
+    const convertedPolicies: Record<string, PolicyValueType> = {};
+    for (const [policyName, policyType] of Object.entries(policies)) {
+      convertedPolicies[policyName] =
+          LEGACY_TYPE_TO_MOJO_VALUE_TYPE[policyType] ?? PolicyValueType.kString;
+    }
+    result[namespace] = convertedPolicies;
+  }
+  return result;
+}
 
 export namespace PolicyTestBrowserProxy {
   export function applyTestPolicies(
@@ -111,8 +115,25 @@ export namespace PolicyTestBrowserProxy {
     }
   }
 
+  export function listenForSchemaUpdated(
+      callback: (schema: PolicySchema) => void) {
+    if (policyPageMojoMigrationEnabled) {
+      BrowserProxy.getInstance().callbackRouter.schemaUpdated.addListener(
+          callback);
+    } else {
+      addWebUiListener(
+          'schema-updated',
+          (schema: Record<string, Record<string, string>>) => {
+            callback(convertLegacySchema(schema));
+          });
+    }
+  }
+
   export function listenPoliciesUpdates() {
-    return sendWithPromise('listenPoliciesUpdates');
+    if (!policyPageMojoMigrationEnabled) {
+      return sendWithPromise('listenPoliciesUpdates');
+    }
+    return Promise.resolve();
   }
 
   export function revertTestPolicies() {

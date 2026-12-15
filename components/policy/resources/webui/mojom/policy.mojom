@@ -75,6 +75,16 @@ enum PolicyLevel {
   kMandatory,
 };
 
+// Value type of a policy in the schema displayed on chrome://policy/test.
+enum PolicyValueType {
+  kBoolean = 0,
+  kInteger,
+  kNumber,
+  kString,
+  kList,
+  kDictionary,
+};
+
 // Scope of a policy. Mirrors `policy::PolicyScope`.
 enum PolicyScope {
   kUser = 0,
@@ -271,6 +281,11 @@ interface PolicyPageClient {
   // See `policy::PolicyValueProvider` for more details.
   PoliciesUpdated(map<string, PolicyGroupNames> policy_names,
                   PolicyGroupsResponse policy_values);
+
+  // Notifies the chrome://policy/test UI about policy schema updates (e.g. when
+  // an extension is installed or uninstalled). `schema` maps namespace name
+  // ("chrome" or an extension ID) to a map of policy name to its value type.
+  SchemaUpdated(map<string, map<string, PolicyValueType>> schema);
 };
 
 // The factory interface used to bootstrap the connection between the
