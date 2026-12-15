@@ -172,6 +172,64 @@ public class TabModelUtils {
     }
 
     /**
+     * Activates the tab at {@code targetVisibleIndex} among non-null tabs in {@code model} that do
+     * not belong to a collapsed tab group. No-ops if {@code targetVisibleIndex} is negative or
+     * greater than or equal to the number of eligible tabs.
+     *
+     * @param model The {@link TabModel} to act on.
+     * @param targetVisibleIndex Zero-based index counting only non-null, non-collapsed tabs.
+     */
+    public static void selectTabByVisibleIndex(TabModel model, int targetVisibleIndex) {
+        int tabCount = model.getCount();
+        if (targetVisibleIndex < 0 || targetVisibleIndex >= tabCount) return;
+
+        int visibleIndex = 0;
+        @Nullable TabGroupId lastGroupId = null;
+        boolean lastGroupCollapsed = false;
+        for (int i = 0; i < tabCount; i++) {
+            @Nullable Tab tab = model.getTabAt(i);
+            if (tab == null) continue;
+            @Nullable TabGroupId tabGroupId = tab.getTabGroupId();
+            if (tabGroupId != null) {
+                if (!Objects.equals(tabGroupId, lastGroupId)) {
+                    lastGroupId = tabGroupId;
+                    lastGroupCollapsed = model.getTabGroupCollapsed(tabGroupId);
+                }
+                if (lastGroupCollapsed) continue;
+            }
+            if (visibleIndex == targetVisibleIndex) {
+                setIndex(model, i);
+                return;
+            }
+            visibleIndex++;
+        }
+    }
+
+    /**
+     * Activates the last non-null tab in {@code model} that does not belong to a collapsed tab
+     * group. No-ops if the model is empty or no eligible tab exists.
+     *
+     * @param model The {@link TabModel} to act on.
+     */
+    public static void selectLastTab(TabModel model) {
+        @Nullable TabGroupId lastCollapsedGroupId = null;
+        for (int i = model.getCount() - 1; i >= 0; i--) {
+            @Nullable Tab tab = model.getTabAt(i);
+            if (tab == null) continue;
+            @Nullable TabGroupId tabGroupId = tab.getTabGroupId();
+            if (tabGroupId != null) {
+                if (Objects.equals(tabGroupId, lastCollapsedGroupId)) continue;
+                if (model.getTabGroupCollapsed(tabGroupId)) {
+                    lastCollapsedGroupId = tabGroupId;
+                    continue;
+                }
+            }
+            setIndex(model, i);
+            return;
+        }
+    }
+
+    /**
      * Returns the most recently visited Tab in the specified TabList that is not in {@code
      * tabsToSkip}.
      *

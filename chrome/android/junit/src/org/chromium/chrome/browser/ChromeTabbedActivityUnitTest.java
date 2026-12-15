@@ -109,6 +109,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -925,6 +926,9 @@ public class ChromeTabbedActivityUnitTest {
         TabModelOrchestrator orchestrator = mock(TabModelOrchestrator.class);
         TabModelSelectorBase tabModelSelector = mock(TabModelSelectorBase.class);
         TabModel tabModel = mock(TabModel.class);
+        Tab tab = mock(Tab.class);
+        when(tab.getUrl()).thenReturn(GURL.emptyGURL());
+        when(tabModel.getTabAt(anyInt())).thenReturn(tab);
         when(orchestrator.getTabModelSelector()).thenReturn(tabModelSelector);
         when(tabModelSelector.getCurrentModel()).thenReturn(tabModel);
         when(tabModel.getCount()).thenReturn(tabCount);

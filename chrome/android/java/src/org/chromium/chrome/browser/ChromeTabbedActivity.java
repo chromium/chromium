@@ -5091,17 +5091,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 || id == R.id.select_tab_7) {
             // Note: we always expect (CTRL or ALT) + [1-9] to be a "go to tab" shortcut and return
             // true from onMenuOrKeyboardAction, even if the tab index is out of range.
-            TabModel currentTabModel = getCurrentTabModel();
-            int targetIndex = getTabIndexForSelectTabAction(id);
-            if (targetIndex >= 0 && targetIndex < currentTabModel.getCount()) {
-                TabModelUtils.setIndex(currentTabModel, targetIndex);
-            }
+            TabModelUtils.selectTabByVisibleIndex(
+                    getCurrentTabModel(), getTabIndexForSelectTabAction(id));
         } else if (id == R.id.select_last_tab) {
-            TabModel currentTabModel = getCurrentTabModel();
-            int tabCount = currentTabModel.getCount();
-            if (tabCount > 0) {
-                TabModelUtils.setIndex(currentTabModel, tabCount - 1);
-            }
+            TabModelUtils.selectLastTab(getCurrentTabModel());
         } else if (id == R.id.toggle_caret_browsing) {
             var profile = assertNonNull(getCurrentTabModel().getProfile());
             if (CaretBrowsingDialog.shouldShowDialogForKeyboardShortcut(profile)) {

@@ -429,6 +429,129 @@ public class TabModelUtilsUnitTest {
         verify(tabModel, never()).index();
     }
 
+    @Test
+    public void testSelectTabByVisibleIndex_skipsCollapsedGroups() {
+        TabGroupId collapsedGroup1 = TabGroupId.generateNew();
+        TabGroupId collapsedGroup2 = TabGroupId.generateNew();
+        TabGroupId expandedGroup = TabGroupId.generateNew();
+
+        // Layout: [0: collapsed1, 1: collapsed1, 2: ungrouped, 3: collapsed2, 4: expanded,
+        //          5: expanded, 6: ungrouped]
+        // Non-collapsed tabs are at model indices 2, 4, 5, 6.
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {
+                            collapsedGroup1,
+                            collapsedGroup1,
+                            null,
+                            collapsedGroup2,
+                            expandedGroup,
+                            expandedGroup,
+                            null
+                        },
+                        List.of(collapsedGroup1, collapsedGroup2));
+
+        assertSelectsTabByVisibleIndex(tabModel, 0, 2);
+        verify(tabModel, times(1)).getTabGroupCollapsed(collapsedGroup1);
+
+        assertSelectsTabByVisibleIndex(tabModel, 1, 4);
+        assertSelectsTabByVisibleIndex(tabModel, 2, 5);
+        verify(tabModel, times(1)).getTabGroupCollapsed(expandedGroup);
+
+        assertSelectsTabByVisibleIndex(tabModel, 3, 6);
+    }
+
+    @Test
+    public void testSelectTabByVisibleIndex_skipsNullTab() {
+        TabModel tabModel = setUpMockTabModel(new TabGroupId[] {null, null, null}, List.of());
+        when(tabModel.getTabAt(1)).thenReturn(null);
+
+        assertSelectsTabByVisibleIndex(tabModel, 0, 0);
+        assertSelectsTabByVisibleIndex(tabModel, 1, 2);
+        assertSelectTabByVisibleIndexNoOp(tabModel, 2);
+    }
+
+    @Test
+    public void testSelectTabByVisibleIndex_outOfRange_noOps() {
+        TabGroupId collapsedGroup = TabGroupId.generateNew();
+        // 1 non-collapsed tab out of 3 total.
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {collapsedGroup, null, collapsedGroup},
+                        List.of(collapsedGroup));
+
+        assertSelectTabByVisibleIndexNoOp(tabModel, 1);
+        assertSelectTabByVisibleIndexNoOp(tabModel, 3);
+        assertSelectTabByVisibleIndexNoOp(tabModel, TabList.INVALID_TAB_INDEX);
+    }
+
+    @Test
+    public void testSelectTabByVisibleIndex_emptyModel_noOps() {
+        TabModel tabModel = setUpMockTabModel(new TabGroupId[0], List.of());
+        assertSelectTabByVisibleIndexNoOp(tabModel, 0);
+    }
+
+    @Test
+    public void testSelectTabByVisibleIndex_allTabsCollapsed_noOps() {
+        TabGroupId collapsedGroup = TabGroupId.generateNew();
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {collapsedGroup, collapsedGroup}, List.of(collapsedGroup));
+
+        assertSelectTabByVisibleIndexNoOp(tabModel, 0);
+        verify(tabModel, times(1)).getTabGroupCollapsed(collapsedGroup);
+    }
+
+    @Test
+    public void testSelectLastTab_skipsCollapsedGroups() {
+        TabGroupId collapsedGroup = TabGroupId.generateNew();
+        TabGroupId expandedGroup = TabGroupId.generateNew();
+
+        // Layout: [0: ungrouped, 1: expanded, 2: collapsed, 3: collapsed]
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {null, expandedGroup, collapsedGroup, collapsedGroup},
+                        List.of(collapsedGroup));
+
+        assertSelectsLastTab(tabModel, 1);
+        verify(tabModel, times(1)).getTabGroupCollapsed(collapsedGroup);
+    }
+
+    @Test
+    public void testSelectLastTab_skipsNullTab() {
+        TabModel tabModel = setUpMockTabModel(new TabGroupId[] {null, null, null}, List.of());
+        when(tabModel.getTabAt(2)).thenReturn(null);
+        assertSelectsLastTab(tabModel, 1);
+
+        TabModel allNullModel = setUpMockTabModel(new TabGroupId[] {null, null}, List.of());
+        when(allNullModel.getTabAt(0)).thenReturn(null);
+        when(allNullModel.getTabAt(1)).thenReturn(null);
+        assertSelectLastTabNoOp(allNullModel);
+    }
+
+    @Test
+    public void testSelectLastTab_singleTab_selectsIndexZero() {
+        TabModel tabModel = setUpMockTabModel(new TabGroupId[] {null}, List.of());
+        assertSelectsLastTab(tabModel, 0);
+    }
+
+    @Test
+    public void testSelectLastTab_emptyModel_noOps() {
+        TabModel tabModel = setUpMockTabModel(new TabGroupId[0], List.of());
+        assertSelectLastTabNoOp(tabModel);
+    }
+
+    @Test
+    public void testSelectLastTab_allTabsCollapsed_noOps() {
+        TabGroupId collapsedGroup = TabGroupId.generateNew();
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {collapsedGroup, collapsedGroup}, List.of(collapsedGroup));
+
+        assertSelectLastTabNoOp(tabModel);
+        verify(tabModel, times(1)).getTabGroupCollapsed(collapsedGroup);
+    }
+
     private static TabModel setUpMockTabModel(
             TabGroupId[] tabGroupIds, List<TabGroupId> collapsedGroups) {
         TabModel tabModel = mock(TabModel.class);
@@ -454,6 +577,32 @@ public class TabModelUtilsUnitTest {
     private static void assertSelectRelativeTabNoOp(TabModel tabModel, boolean forward) {
         clearInvocations(tabModel);
         TabModelUtils.selectRelativeTab(tabModel, forward);
+        verify(tabModel, never()).setIndex(anyInt(), anyInt());
+    }
+
+    private static void assertSelectsTabByVisibleIndex(
+            TabModel tabModel, int targetVisibleIndex, int expectedIndex) {
+        clearInvocations(tabModel);
+        TabModelUtils.selectTabByVisibleIndex(tabModel, targetVisibleIndex);
+        verify(tabModel).setIndex(expectedIndex, TabSelectionType.FROM_USER);
+    }
+
+    private static void assertSelectTabByVisibleIndexNoOp(
+            TabModel tabModel, int targetVisibleIndex) {
+        clearInvocations(tabModel);
+        TabModelUtils.selectTabByVisibleIndex(tabModel, targetVisibleIndex);
+        verify(tabModel, never()).setIndex(anyInt(), anyInt());
+    }
+
+    private static void assertSelectsLastTab(TabModel tabModel, int expectedIndex) {
+        clearInvocations(tabModel);
+        TabModelUtils.selectLastTab(tabModel);
+        verify(tabModel).setIndex(expectedIndex, TabSelectionType.FROM_USER);
+    }
+
+    private static void assertSelectLastTabNoOp(TabModel tabModel) {
+        clearInvocations(tabModel);
+        TabModelUtils.selectLastTab(tabModel);
         verify(tabModel, never()).setIndex(anyInt(), anyInt());
     }
 }
