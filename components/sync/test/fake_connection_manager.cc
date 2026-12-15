@@ -581,7 +581,9 @@ bool FakeConnectionManager::ProcessCommit(
       er->set_response_type(CommitResponse::TRANSIENT_ERROR);
       continue;
     }
-    er->set_response_type(CommitResponse::SUCCESS);
+    if (!omit_commit_response_type_) {
+      er->set_response_type(CommitResponse::SUCCESS);
+    }
     er->set_version(entry.version() + 1);
     if (entry.has_version() && 0 != entry.version()) {
       er->set_id_string(id_string);  // Allows verification.

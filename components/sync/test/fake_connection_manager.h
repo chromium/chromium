@@ -179,6 +179,11 @@ class FakeConnectionManager : public ServerConnectionManager {
   void set_conflict_all_commits(bool value) { conflict_all_commits_ = value; }
   void set_next_new_id(int value) { next_new_id_ = value; }
   void set_conflict_n_commits(int value) { conflict_n_commits_ = value; }
+  // Simulates a protocol violation by omitting `response_type` from `SUCCESS`
+  // commit entry responses.
+  void set_omit_commit_response_type(bool value) {
+    omit_commit_response_type_ = value;
+  }
 
   void set_store_birthday(const std::string& new_birthday) {
     // Multiple threads can set store_birthday_ in our tests, need to lock it to
@@ -307,6 +312,9 @@ class FakeConnectionManager : public ServerConnectionManager {
   // Control of when/if we return conflicts.
   bool conflict_all_commits_ = false;
   int conflict_n_commits_ = 0;
+
+  // When true, omits `response_type` from `SUCCESS` commit entry responses.
+  bool omit_commit_response_type_ = false;
 
   // Commit messages we've sent, and responses we've returned.
   std::vector<std::unique_ptr<sync_pb::CommitMessage>> commit_messages_;

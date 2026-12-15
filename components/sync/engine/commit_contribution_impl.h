@@ -66,6 +66,11 @@ class CommitContributionImpl : public CommitContribution {
   // Generates id for new entities and encrypts entity if needed.
   void AdjustCommitProto(sync_pb::SyncEntity* commit_proto);
 
+  // Validates that all commit response entries for this contribution are
+  // well-formed.
+  bool ValidateCommitResponse(
+      const sync_pb::ClientToServerResponse& response) const;
+
   const DataType type_;
 
   // A callback to inform the object that created this contribution about commit

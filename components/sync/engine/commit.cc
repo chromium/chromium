@@ -64,6 +64,22 @@ SyncCommitError GetSyncCommitError(SyncerError syncer_error) {
   NOTREACHED();
 }
 
+// Returns the higher-priority error between `error1` and `error2`, preferring
+// protocol violations over other errors so callers enter backoff.
+SyncerError GetMostSevereError(SyncerError error1, SyncerError error2) {
+  if (error1.type() == SyncerError::Type::kSuccess) {
+    return error2;
+  }
+  if (error2.type() == SyncerError::Type::kSuccess) {
+    return error1;
+  }
+  if (error1.type() == SyncerError::Type::kProtocolViolationError ||
+      error2.type() == SyncerError::Type::kProtocolViolationError) {
+    return SyncerError::ProtocolViolationError();
+  }
+  return error1;
+}
+
 }  // namespace
 
 Commit::Commit(ContributionMap contributions,
@@ -227,10 +243,7 @@ SyncerError Commit::PostAndProcessResponse(
             SyncProtocolErrorType::CONFLICT) {
       nudge_tracker->RecordCommitConflict(type);
     }
-    if (processing_result.type() == SyncerError::Type::kSuccess &&
-        type_result.type() != SyncerError::Type::kSuccess) {
-      processing_result = type_result;
-    }
+    processing_result = GetMostSevereError(processing_result, type_result);
   }
 
   // Handle bookmarks' special extensions activity stats.

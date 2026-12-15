@@ -10,6 +10,7 @@
 
 #include "base/logging.h"
 #include "base/uuid.h"
+#include "components/sync/base/data_type.h"
 #include "components/sync/base/data_type_histogram.h"
 #include "components/sync/base/passphrase_enums.h"
 #include "components/sync/base/time.h"
@@ -17,6 +18,7 @@
 #include "components/sync/engine/commit_and_get_updates_types.h"
 #include "components/sync/engine/cycle/entity_change_metric_recording.h"
 #include "components/sync/engine/sync_protocol_error.h"
+#include "components/sync/engine/syncer_error.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
 #include "components/sync/protocol/proto_value_conversions.h"
 #include "components/sync/protocol/sync.pb.h"
@@ -136,6 +138,11 @@ void CommitContributionImpl::AddToCommitMessage(
 SyncerError CommitContributionImpl::ProcessCommitResponse(
     const sync_pb::ClientToServerResponse& response,
     StatusController* status) {
+  if (!ValidateCommitResponse(response)) {
+    ProcessCommitFailure(SyncCommitError::kBadServerResponse);
+    return SyncerError::ProtocolViolationError();
+  }
+
   CommitResponseDataList success_response_list;
   FailedCommitResponseDataList error_response_list;
   bool has_invalid_messages = false;
@@ -312,6 +319,19 @@ void CommitContributionImpl::AdjustCommitProto(
   // Always include enough specifics to identify the type. Do this even in
   // deletion requests, where the specifics are otherwise invalid.
   AddDefaultFieldValue(type_, commit_proto->mutable_specifics());
+}
+
+bool CommitContributionImpl::ValidateCommitResponse(
+    const sync_pb::ClientToServerResponse& response) const {
+  for (size_t i = 0; i < commit_requests_.size(); ++i) {
+    const sync_pb::CommitResponse_EntryResponse& entry_response =
+        response.commit().entryresponse(entries_start_index_ + i);
+    if (!entry_response.has_response_type()) {
+      DVLOG(1) << "Server responded without a valid response_type.";
+      return false;
+    }
+  }
+  return true;
 }
 
 }  // namespace syncer

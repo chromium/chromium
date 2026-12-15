@@ -5,6 +5,7 @@
 #include "components/sync/engine/syncer.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <algorithm>
 #include <limits>
@@ -36,6 +37,7 @@
 #include "components/sync/engine/active_devices_invalidation_info.h"
 #include "components/sync/engine/backoff_delay_provider.h"
 #include "components/sync/engine/cancelation_signal.h"
+#include "components/sync/engine/commit_and_get_updates_types.h"
 #include "components/sync/engine/cycle/sync_cycle_context.h"
 #include "components/sync/engine/data_type_activation_response.h"
 #include "components/sync/engine/forwarding_data_type_processor.h"
@@ -81,6 +83,17 @@ sync_pb::EntitySpecifics MakeBookmarkSpecificsToCommit() {
   *specifics.mutable_bookmark()->mutable_unique_position() =
       UniquePosition::InitialPosition(UniquePosition::RandomSuffix()).ToProto();
   return specifics;
+}
+
+void QueueNigoriCommitRequest(MockDataTypeProcessor* processor,
+                              int64_t base_version) {
+  std::unique_ptr<CommitRequestData> request =
+      processor->CommitRequest(ClientTagHash::FromHashed("nigori_tag"),
+                               MakeSpecifics(NIGORI), "nigori_id");
+  request->base_version = base_version;
+  CommitRequestDataList requests;
+  requests.push_back(std::move(request));
+  processor->SetCommitRequest(std::move(requests));
 }
 
 }  // namespace
@@ -1273,6 +1286,81 @@ TEST_P(SyncerTest, ShouldEarlyExitDownloadIfRequested) {
 
   // One update is still pending.
   mock_server_->ClearUpdatesQueue();
+}
+
+TEST_P(SyncerTest, ShouldAbortCommitCycleOnMissingNigoriCommitResponseType) {
+  ConfigureNoGetUpdatesRequired();
+
+  QueueNigoriCommitRequest(GetProcessor(NIGORI), /*base_version=*/10);
+  GetProcessor(BOOKMARKS)->AppendCommitRequest(
+      ClientTagHash::FromHashed("bookmark_tag"),
+      MakeBookmarkSpecificsToCommit(), "bookmark_id");
+
+  // Simulate a server response omitting `response_type`.
+  mock_server_->set_omit_commit_response_type(true);
+  base::HistogramTester histogram_tester;
+
+  // The cycle must abort after the single NIGORI commit without falling through
+  // to BOOKMARKS or acknowledging NIGORI.
+  EXPECT_FALSE(SyncShareNudge());
+  ASSERT_EQ(1U, mock_server_->commit_messages().size());
+  ASSERT_EQ(1, mock_server_->commit_messages()[0]->entries_size());
+  EXPECT_TRUE(
+      mock_server_->commit_messages()[0]->entries(0).specifics().has_nigori());
+  EXPECT_EQ(1, GetProcessor(NIGORI)->GetLocalChangesCallCount());
+  EXPECT_EQ(1U, GetProcessor(NIGORI)->GetNumCommitFailures());
+  EXPECT_EQ(0U, GetProcessor(NIGORI)->GetNumCommitResponses());
+  EXPECT_EQ(
+      SyncerError::Type::kProtocolViolationError,
+      cycle_->status_controller().model_neutral_state().commit_result.type());
+  histogram_tester.ExpectBucketCount(
+      "Sync.CommitResponse.NIGORI",
+      SyncerErrorValueForUma::kProtocolViolationError, 1);
+
+  // Re-queue the unacknowledged NIGORI commit and restore valid responses;
+  // NIGORI must commit first, followed by BOOKMARKS.
+  QueueNigoriCommitRequest(GetProcessor(NIGORI), /*base_version=*/10);
+  mock_server_->set_omit_commit_response_type(false);
+  EXPECT_TRUE(SyncShareNudge());
+  ASSERT_EQ(3U, mock_server_->commit_messages().size());
+  ASSERT_EQ(1, mock_server_->commit_messages()[1]->entries_size());
+  EXPECT_TRUE(
+      mock_server_->commit_messages()[1]->entries(0).specifics().has_nigori());
+  ASSERT_EQ(1, mock_server_->commit_messages()[2]->entries_size());
+  EXPECT_TRUE(mock_server_->commit_messages()[2]
+                  ->entries(0)
+                  .specifics()
+                  .has_bookmark());
+}
+
+TEST_P(SyncerTest, ShouldPreferProtocolViolationOverConflictInMultiTypeCommit) {
+  ConfigureNoGetUpdatesRequired();
+
+  // Queue BOOKMARKS (first in DataType order) and PREFERENCES in one commit
+  // batch. BOOKMARKS receives CONFLICT while PREFERENCES omits `response_type`.
+  GetProcessor(BOOKMARKS)->AppendCommitRequest(
+      ClientTagHash::FromHashed("bookmark_tag"),
+      MakeBookmarkSpecificsToCommit(), "bookmark_id");
+  GetProcessor(PREFERENCES)
+      ->AppendCommitRequest(ClientTagHash::FromHashed("pref_tag"),
+                            MakeSpecifics(PREFERENCES), "pref_id");
+
+  mock_server_->set_conflict_n_commits(1);
+  mock_server_->set_omit_commit_response_type(true);
+  base::HistogramTester histogram_tester;
+
+  EXPECT_FALSE(SyncShareNudge());
+  ASSERT_EQ(1U, mock_server_->commit_messages().size());
+  ASSERT_EQ(2, mock_server_->commit_messages()[0]->entries_size());
+  EXPECT_EQ(1U, GetProcessor(BOOKMARKS)->GetNumCommitResponses());
+  EXPECT_EQ(1U, GetProcessor(PREFERENCES)->GetNumCommitFailures());
+  EXPECT_EQ(0U, GetProcessor(PREFERENCES)->GetNumCommitResponses());
+  EXPECT_EQ(
+      SyncerError::Type::kProtocolViolationError,
+      cycle_->status_controller().model_neutral_state().commit_result.type());
+  histogram_tester.ExpectBucketCount(
+      "Sync.CommitResponse.PREFERENCE",
+      SyncerErrorValueForUma::kProtocolViolationError, 1);
 }
 
 enum {

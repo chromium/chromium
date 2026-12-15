@@ -4,27 +4,35 @@
 
 #include "components/sync/engine/commit_contribution_impl.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
 #include "base/test/mock_callback.h"
 #include "base/test/protobuf_matchers.h"
+#include "base/time/time.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/collaboration_id.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/time.h"
 #include "components/sync/base/unique_position.h"
+#include "components/sync/engine/cycle/status_controller.h"
+#include "components/sync/engine/syncer_error.h"
 #include "components/sync/protocol/attachment.pb.h"
 #include "components/sync/protocol/attachment_metadata.h"
 #include "components/sync/protocol/collaboration_metadata.h"
+#include "components/sync/protocol/data_type_progress_marker.pb.h"
 #include "components/sync/protocol/entity_data.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
 #include "components/sync/protocol/sharing_message_specifics.pb.h"
 #include "components/sync/protocol/sync.pb.h"
 #include "components/sync/protocol/sync_entity.pb.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace syncer {
@@ -71,12 +79,92 @@ EntitySpecifics GenerateBookmarkSpecifics(const std::string& url,
 }
 
 std::unique_ptr<CommitRequestData> CreateCommitRequestData(
-    std::unique_ptr<EntityData> data) {
+    std::unique_ptr<EntityData> data,
+    int64_t base_version = 123) {
   auto request_data = std::make_unique<CommitRequestData>();
   request_data->sequence_number = 2;
-  request_data->base_version = 123;
+  request_data->base_version = base_version;
   request_data->entity = std::move(data);
   return request_data;
+}
+
+// Creates a preference `CommitRequestData` with the given `client_tag_hash`
+// and `base_version`.
+std::unique_ptr<CommitRequestData> CreatePreferenceCommitRequest(
+    const ClientTagHash& client_tag_hash,
+    int64_t base_version) {
+  auto data = std::make_unique<EntityData>();
+  data->client_tag_hash = client_tag_hash;
+  data->specifics = GeneratePreferenceSpecifics(client_tag_hash, kValue);
+  data->creation_time = base::Time::Now();
+  data->modification_time = data->creation_time;
+  data->name = "Name:";
+  return CreateCommitRequestData(std::move(data), base_version);
+}
+
+// Creates a `CommitResponse_EntryResponse` with the given `id`, optional
+// `response_type`, and optional `version`.
+sync_pb::CommitResponse_EntryResponse CreateCommitEntryResponse(
+    std::string_view id,
+    std::optional<CommitResponse::ResponseType> response_type,
+    std::optional<int64_t> version = std::nullopt) {
+  sync_pb::CommitResponse_EntryResponse entry;
+  if (response_type.has_value()) {
+    entry.set_response_type(*response_type);
+  }
+  entry.set_id_string(id);
+  if (version.has_value()) {
+    entry.set_version(*version);
+  }
+  return entry;
+}
+
+// Creates a `CommitContributionImpl` and populates an outgoing commit message
+// so it is ready to process a server response.
+std::unique_ptr<CommitContributionImpl> CreatePreparedContribution(
+    DataType type,
+    CommitRequestDataList requests_data,
+    base::OnceCallback<void(const CommitResponseDataList&,
+                            const FailedCommitResponseDataList&)>
+        on_commit_response_callback,
+    base::OnceCallback<void(SyncCommitError)> on_full_commit_failure_callback =
+        base::NullCallback()) {
+  auto contribution = std::make_unique<CommitContributionImpl>(
+      type, sync_pb::DataTypeContext(), std::move(requests_data),
+      std::move(on_commit_response_callback),
+      std::move(on_full_commit_failure_callback),
+      PassphraseType::kKeystorePassphrase, /*has_more_local_changes=*/false);
+  sync_pb::ClientToServerMessage msg;
+  contribution->AddToCommitMessage(&msg);
+  return contribution;
+}
+
+// Prepares a single-entry `CommitContributionImpl` and processes a
+// single-entry `ClientToServerResponse`.
+SyncerError ProcessSingleEntryCommitResponse(
+    DataType type,
+    std::unique_ptr<EntityData> entity_data,
+    int64_t base_version,
+    std::optional<CommitResponse::ResponseType> response_type,
+    std::optional<int64_t> response_version,
+    StatusController* status,
+    base::OnceCallback<void(const CommitResponseDataList&,
+                            const FailedCommitResponseDataList&)>
+        on_commit_response_callback,
+    base::OnceCallback<void(SyncCommitError)> on_full_commit_failure_callback =
+        base::NullCallback()) {
+  CommitRequestDataList requests_data;
+  requests_data.push_back(
+      CreateCommitRequestData(std::move(entity_data), base_version));
+  std::unique_ptr<CommitContributionImpl> contribution =
+      CreatePreparedContribution(type, std::move(requests_data),
+                                 std::move(on_commit_response_callback),
+                                 std::move(on_full_commit_failure_callback));
+
+  sync_pb::ClientToServerResponse response;
+  *response.mutable_commit()->add_entryresponse() =
+      CreateCommitEntryResponse("server_id", response_type, response_version);
+  return contribution->ProcessCommitResponse(response, status);
 }
 
 }  // namespace
@@ -96,6 +184,16 @@ class CommitContributionImplTest : public testing::Test {
     data->modification_time = data->creation_time;
     data->name = "Name:";
 
+    return data;
+  }
+
+  std::unique_ptr<EntityData> CreateDefaultNigoriEntityData() const {
+    auto data = std::make_unique<EntityData>();
+    data->client_tag_hash = tag();
+    data->specifics.mutable_nigori();
+    data->creation_time = base::Time::Now();
+    data->modification_time = data->creation_time;
+    data->name = "Encryption Keys";
     return data;
   }
 
@@ -475,6 +573,71 @@ TEST_F(CommitContributionImplTest,
   ASSERT_THAT(committed_response_list, SizeIs(1));
   EXPECT_THAT(committed_response_list[0].attachment_modification_time,
               Optional(ProtoTimeToTime(987654321)));
+}
+
+TEST_F(CommitContributionImplTest,
+       ShouldReturnProtocolViolationWhenResponseTypeMissing) {
+  base::MockOnceCallback<void(const CommitResponseDataList&,
+                              const FailedCommitResponseDataList&)>
+      on_commit_response_callback;
+  EXPECT_CALL(on_commit_response_callback, Run).Times(0);
+
+  base::MockOnceCallback<void(SyncCommitError)> on_full_commit_failure_callback;
+  EXPECT_CALL(on_full_commit_failure_callback,
+              Run(SyncCommitError::kBadServerResponse));
+
+  StatusController status;
+  SyncerError error = ProcessSingleEntryCommitResponse(
+      NIGORI, CreateDefaultNigoriEntityData(), /*base_version=*/10,
+      /*response_type=*/std::nullopt, /*response_version=*/200, &status,
+      on_commit_response_callback.Get(), on_full_commit_failure_callback.Get());
+
+  EXPECT_EQ(status.model_neutral_state().num_successful_commits, 0);
+  EXPECT_EQ(error.type(), SyncerError::Type::kProtocolViolationError);
+}
+
+TEST_F(CommitContributionImplTest,
+       ShouldFailWholeContributionWhenAnyEntryHasMissingResponseType) {
+  // Build a 3-entry contribution: one valid update, one that will omit
+  // `response_type`, and one that will receive a CONFLICT.
+  CommitRequestDataList requests_data;
+  requests_data.push_back(CreatePreferenceCommitRequest(
+      ClientTagHash::FromHashed("tag_valid"), /*base_version=*/10));
+  requests_data.push_back(CreatePreferenceCommitRequest(
+      ClientTagHash::FromHashed("tag_missing_type"), /*base_version=*/20));
+  requests_data.push_back(CreatePreferenceCommitRequest(
+      ClientTagHash::FromHashed("tag_conflict"), /*base_version=*/30));
+
+  // The invalid second entry must fail the entire contribution before any entry
+  // is acknowledged or counted in `StatusController`.
+  base::MockOnceCallback<void(const CommitResponseDataList&,
+                              const FailedCommitResponseDataList&)>
+      on_commit_response_callback;
+  EXPECT_CALL(on_commit_response_callback, Run).Times(0);
+
+  base::MockOnceCallback<void(SyncCommitError)> on_full_commit_failure_callback;
+  EXPECT_CALL(on_full_commit_failure_callback,
+              Run(SyncCommitError::kBadServerResponse));
+
+  std::unique_ptr<CommitContributionImpl> contribution =
+      CreatePreparedContribution(PREFERENCES, std::move(requests_data),
+                                 on_commit_response_callback.Get(),
+                                 on_full_commit_failure_callback.Get());
+
+  sync_pb::ClientToServerResponse response;
+  *response.mutable_commit()->add_entryresponse() = CreateCommitEntryResponse(
+      "valid_id", CommitResponse::SUCCESS, /*version=*/11);
+  *response.mutable_commit()->add_entryresponse() = CreateCommitEntryResponse(
+      "missing_type_id", /*response_type=*/std::nullopt, /*version=*/21);
+  *response.mutable_commit()->add_entryresponse() =
+      CreateCommitEntryResponse("conflict_id", CommitResponse::CONFLICT);
+
+  StatusController status;
+  SyncerError error = contribution->ProcessCommitResponse(response, &status);
+
+  EXPECT_EQ(error.type(), SyncerError::Type::kProtocolViolationError);
+  EXPECT_EQ(status.model_neutral_state().num_successful_commits, 0);
+  EXPECT_EQ(status.model_neutral_state().num_server_conflicts, 0);
 }
 
 }  // namespace syncer
