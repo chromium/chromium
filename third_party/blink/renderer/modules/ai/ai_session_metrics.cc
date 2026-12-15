@@ -152,6 +152,9 @@ AISessionCreateResult AISessionCreateRecorder::ObserveModelAvailability(
       start_state_ = AISessionStartState::kUnknownOrUnavailable;
       return AISessionCreateResult::
           kUnavailableModelAdaptationOrDependencyNotAvailable;
+    case ModelAvailabilityCheckResult::kUnavailableMeteredNetwork:
+      start_state_ = AISessionStartState::kUnknownOrUnavailable;
+      return AISessionCreateResult::kDownloadBlocked;
   }
   NOTREACHED();
 }

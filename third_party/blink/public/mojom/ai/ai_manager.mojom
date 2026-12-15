@@ -80,6 +80,9 @@ enum ModelAvailabilityCheckResult {
   kUnavailableInsufficientDiskSpaceForCaches = 22,
   // The requested embedding space is not served by this browser.
   kUnavailableUnsupportedEmbeddingSpace = 23,
+  // The on-device model cannot be downloaded because the device is on a
+  // metered network connection.
+  kUnavailableMeteredNetwork = 24,
 
   // Append new line here
 };

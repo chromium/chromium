@@ -190,7 +190,8 @@ ConvertModelNotSupportedReasonToModelAvailabilityCheckResult(
           kUnavailableInsufficientDiskSpaceForCaches;
     case optimization_guide::mojom::ModelNotSupportedDetailedReason::
         kMeteredNetwork:
-      return blink::mojom::ModelAvailabilityCheckResult::kUnavailableUnknown;
+      return blink::mojom::ModelAvailabilityCheckResult::
+          kUnavailableMeteredNetwork;
     case optimization_guide::mojom::ModelNotSupportedDetailedReason::
         kModelAdaptationNotAvailable:
       return blink::mojom::ModelAvailabilityCheckResult::

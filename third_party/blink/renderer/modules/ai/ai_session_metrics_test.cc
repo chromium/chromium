@@ -704,7 +704,10 @@ INSTANTIATE_TEST_SUITE_P(
             AISessionCreateResult::kUnknown},
         UnavailableMappingCase{mojom::blink::ModelAvailabilityCheckResult::
                                    kUnavailableUnsupportedEmbeddingSpace,
-                               AISessionCreateResult::kInvalidOptions}));
+                               AISessionCreateResult::kInvalidOptions},
+        UnavailableMappingCase{mojom::blink::ModelAvailabilityCheckResult::
+                                   kUnavailableMeteredNetwork,
+                               AISessionCreateResult::kDownloadBlocked}));
 
 TEST_F(AISessionMetricsTest, TranslatorAndLanguageDetectorCreateOutcomes) {
   V8TestingScope scope(KURL("https://example.com"));

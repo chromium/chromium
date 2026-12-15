@@ -365,6 +365,46 @@ TEST_F(AIManagerTest, CanCreate) {
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(AIManagerTest, CanCreateMeteredNetwork) {
+  using blink::mojom::ModelAvailabilityCheckResult;
+
+  auto check_can_create = [](auto fn) {
+    base::test::TestFuture<ModelAvailabilityCheckResult> future;
+    fn(future.GetCallback());
+    return future.Get();
+  };
+
+  fake_broker_->component_state().SetConnectionMetered(true);
+
+  EXPECT_EQ(check_can_create([&](auto cb) {
+              ai_manager_->CanCreateLanguageModel(/*options=*/{},
+                                                  std::move(cb));
+            }),
+            ModelAvailabilityCheckResult::kUnavailableMeteredNetwork);
+  EXPECT_EQ(check_can_create([&](auto cb) {
+              ai_manager_->CanCreateSummarizer(/*options=*/{}, std::move(cb));
+            }),
+            ModelAvailabilityCheckResult::kUnavailableMeteredNetwork);
+  EXPECT_EQ(check_can_create([&](auto cb) {
+              ai_manager_->CanCreateWriter(/*options=*/{}, std::move(cb));
+            }),
+            ModelAvailabilityCheckResult::kUnavailableMeteredNetwork);
+  EXPECT_EQ(check_can_create([&](auto cb) {
+              ai_manager_->CanCreateRewriter(/*options=*/{}, std::move(cb));
+            }),
+            ModelAvailabilityCheckResult::kUnavailableMeteredNetwork);
+
+  fake_broker_->component_state().SetConnectionMetered(false);
+
+  EXPECT_EQ(check_can_create([&](auto cb) {
+              ai_manager_->CanCreateLanguageModel(/*options=*/{},
+                                                  std::move(cb));
+            }),
+            ModelAvailabilityCheckResult::kDownloadable);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 TEST_F(AIManagerTest, CanCreateSpeculativeDecodingSamplingOptions) {
   if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
     GTEST_SKIP() << "On-device execution is not enabled on this platform.";

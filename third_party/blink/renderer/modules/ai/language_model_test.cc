@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/functional/callback_helpers.h"
 #include "base/notreached.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -19,6 +20,7 @@
 #include "third_party/blink/public/mojom/ai/ai_language_model.mojom-blink.h"
 #include "third_party/blink/public/mojom/ai/ai_manager.mojom-blink-test-utils.h"
 #include "third_party/blink/public/mojom/ai/model_streaming_responder.mojom-blink.h"
+#include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/web_v8_value_converter.h"
 #include "third_party/blink/renderer/bindings/core/v8/native_value_traits_impl.h"
@@ -49,6 +51,7 @@
 #include "third_party/blink/renderer/core/dom/abort_controller.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
@@ -57,6 +60,7 @@
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
+#include "third_party/blink/renderer/modules/ai/exception_helpers.h"
 #include "third_party/blink/renderer/modules/ai/language_model_tool_call.h"
 #include "third_party/blink/renderer/modules/ai/language_model_tool_success.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
@@ -168,8 +172,7 @@ class MockAIManager : public mojom::blink::AIManagerInterceptorForTesting {
       mojom::blink::AILanguageModelCreateOptionsPtr options,
       CanCreateLanguageModelCallback callback) override {
     last_can_create_options_ = std::move(options);
-    std::move(callback).Run(
-        mojom::blink::ModelAvailabilityCheckResult::kAvailable);
+    std::move(callback).Run(can_create_result_);
   }
 
   void CreateLanguageModel(
@@ -190,6 +193,8 @@ class MockAIManager : public mojom::blink::AIManagerInterceptorForTesting {
         ->OnResult(std::move(pending_remote), std::move(info));
   }
 
+  mojom::blink::ModelAvailabilityCheckResult can_create_result_ =
+      mojom::blink::ModelAvailabilityCheckResult::kAvailable;
   mojom::blink::AILanguageModelCreateOptionsPtr last_can_create_options_;
   mojom::blink::AILanguageModelCreateOptionsPtr last_create_options_;
   std::unique_ptr<MockAILanguageModel> mock_language_model_;
@@ -531,20 +536,56 @@ class LanguageModelTest : public testing::Test {
     }
   }
 
+  [[nodiscard]] static base::ScopedClosureRunner BindMockAIManager(
+      V8TestingScope& scope,
+      MockAIManager& mock_ai_manager) {
+    const BrowserInterfaceBrokerProxy& broker =
+        scope.GetExecutionContext()->GetBrowserInterfaceBroker();
+    broker.SetBinderForTesting(
+        mojom::blink::AIManager::Name_,
+        BindRepeating(&MockAIManager::Bind, Unretained(&mock_ai_manager)));
+    return base::ScopedClosureRunner(BindOnce(
+        [](const BrowserInterfaceBrokerProxy* broker) {
+          broker->SetBinderForTesting(mojom::blink::AIManager::Name_, {});
+        },
+        Unretained(&broker)));
+  }
+
+  static Vector<String> GetConsoleWarnings(V8TestingScope& scope) {
+    Vector<String> warnings;
+    const ConsoleMessageStorage& storage =
+        scope.GetPage().GetConsoleMessageStorage();
+    for (wtf_size_t i = 0; i < storage.size(); ++i) {
+      const ConsoleMessage* message = storage.at(i);
+      if (message->GetLevel() == mojom::blink::ConsoleMessageLevel::kWarning) {
+        warnings.push_back(message->Message());
+      }
+    }
+    return warnings;
+  }
+
  protected:
   test::TaskEnvironment task_environment_;
   std::unique_ptr<MockAILanguageModel> mock_remote_;
 };
 
 template <typename IDLType>
-DOMExceptionCode GetRejectedExceptionCode(ScriptState* script_state,
-                                          ScriptPromise<IDLType> promise) {
+DOMException* GetRejectedDOMException(ScriptState* script_state,
+                                      ScriptPromise<IDLType> promise) {
   ScriptPromiseTester tester(script_state, promise);
   tester.WaitUntilSettled();
   EXPECT_TRUE(tester.IsRejected());
   auto* dom_exception = V8DOMException::ToWrappable(script_state->GetIsolate(),
                                                     tester.Value().V8Value());
   EXPECT_TRUE(dom_exception);
+  return dom_exception;
+}
+
+template <typename IDLType>
+DOMExceptionCode GetRejectedExceptionCode(ScriptState* script_state,
+                                          ScriptPromise<IDLType> promise) {
+  DOMException* dom_exception =
+      GetRejectedDOMException(script_state, std::move(promise));
   return static_cast<DOMExceptionCode>(dom_exception->code());
 }
 
@@ -2355,6 +2396,59 @@ TEST_F(LanguageModelTest, CreateValidatesToolDeclarations) {
 
   scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
       mojom::blink::AIManager::Name_, {});
+}
+
+TEST_F(LanguageModelTest, MeteredNetworkAvailabilityAndCreateRejection) {
+  ScopedAIPromptAPIForTest scoped_prompt_api(true);
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+
+  MockAIManager mock_ai_manager;
+  mock_ai_manager.can_create_result_ =
+      mojom::blink::ModelAvailabilityCheckResult::kUnavailableMeteredNetwork;
+  base::ScopedClosureRunner unbind_ai_manager =
+      BindMockAIManager(scope, mock_ai_manager);
+
+  // 1. `LanguageModel.availability()` resolves to "unavailable" and logs a
+  // DevTools console warning explaining the metered network block.
+  {
+    auto promise = LanguageModel::availability(
+        script_state, LanguageModelCreateCoreOptions::Create(),
+        ASSERT_NO_EXCEPTION);
+
+    ScriptPromiseTester tester(script_state, promise);
+    tester.WaitUntilSettled();
+    ASSERT_TRUE(tester.IsFulfilled());
+    EXPECT_EQ(tester.ValueAsString(), "unavailable");
+
+    Vector<String> warnings = GetConsoleWarnings(scope);
+    ASSERT_EQ(warnings.size(), 1u);
+    EXPECT_EQ(warnings[0],
+              "The on-device model is not available because the device is on a "
+              "metered network connection.");
+  }
+
+  // 2. `LanguageModel.create()` rejects with `NotSupportedError` and
+  // `kExceptionMessageModelNotAvailable` while logging the detailed metered
+  // network diagnostic as a DevTools console warning.
+  {
+    auto promise = LanguageModel::create(script_state,
+                                         LanguageModelCreateOptions::Create(),
+                                         ASSERT_NO_EXCEPTION);
+
+    DOMException* dom_exception =
+        GetRejectedDOMException(script_state, std::move(promise));
+    ASSERT_TRUE(dom_exception);
+    EXPECT_EQ(static_cast<DOMExceptionCode>(dom_exception->code()),
+              DOMExceptionCode::kNotSupportedError);
+    EXPECT_EQ(dom_exception->message(), kExceptionMessageModelNotAvailable);
+
+    Vector<String> warnings = GetConsoleWarnings(scope);
+    ASSERT_EQ(warnings.size(), 2u);
+    EXPECT_EQ(warnings[1],
+              "The on-device model is not available because the device is on a "
+              "metered network connection.");
+  }
 }
 
 }  // namespace blink
