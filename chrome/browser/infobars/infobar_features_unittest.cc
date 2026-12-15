@@ -57,6 +57,7 @@ TEST_F(InfoBarFeaturesDefaultsTest, LaunchedInfoBarsAreMigratedByDefault) {
       InfoBarDelegate::OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE,
       InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR,
       InfoBarDelegate::EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE,
+      InfoBarDelegate::SESSION_RESTORE_INFOBAR_DELEGATE,
   };
   for (InfoBarDelegate::InfoBarIdentifier id : kLaunched) {
     EXPECT_TRUE(IsInfoBarMigrated(id)) << "InfoBarIdentifier " << id;
@@ -67,7 +68,6 @@ TEST_F(InfoBarFeaturesDefaultsTest, LaunchedInfoBarsAreMigratedByDefault) {
 TEST_F(InfoBarFeaturesDefaultsTest, UnlaunchedInfoBarsAreNotMigratedByDefault) {
   constexpr InfoBarDelegate::InfoBarIdentifier kUnlaunched[] = {
       InfoBarDelegate::THEME_INSTALLED_INFOBAR_DELEGATE,
-      InfoBarDelegate::SESSION_RESTORE_INFOBAR_DELEGATE,
       InfoBarDelegate::STARTUP_LAUNCH_INFOBAR_DELEGATE,
       InfoBarDelegate::TAB_SHARING_INFOBAR_DELEGATE,
       InfoBarDelegate::INSTALLATION_ERROR_INFOBAR_DELEGATE,
