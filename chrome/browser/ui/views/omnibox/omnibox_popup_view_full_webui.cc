@@ -457,12 +457,19 @@ void OmniboxPopupViewFullWebUI::OnTabChanged(content::WebContents* contents) {
   //   it even should.
   //
   // The popup must be visible (`OmniboxPopupState::kFull`) if there is an
-  // active draft or if the omnibox should have visible focus, and the popup is
-  // initialized and ready. Otherwise, keep it closed. If the native omnibox has
-  // focus while the WebUI loads (e.g. on a new NTP),
-  // `LocationBarView::OnFullWebUiOmniboxReady()` opens it once ready.
+  // active draft or if the omnibox should have visible focus. When
+  // `on_ready_callback_` is set (e.g. `LocationBarView`), defer opening until
+  // the handler connects so the native omnibox keeps focus and hands off in
+  // `LocationBarView::OnFullWebUiOmniboxReady()`. Without a ready callback
+  // (e.g. `WebUILocationBar`, which has no editable native omnibox), open the
+  // popup directly while the WebUI loads, matching
+  // `WebUILocationBar::HandleFocusRequestForFullPopup()`, but only in an active
+  // window (not one that is still hidden at startup, or minimized).
+  const bool can_open_popup =
+      IsPopupHandlerReady() ||
+      (!on_ready_callback_ && popup_host()->IsBrowserOrPopupActive());
   const OmniboxPopupState target_popup_state =
-      IsPopupHandlerReady() && can_show_popup &&
+      can_open_popup && can_show_popup &&
               (non_empty_user_input_in_progress || should_focus_popup)
           ? OmniboxPopupState::kFull
           : OmniboxPopupState::kNone;

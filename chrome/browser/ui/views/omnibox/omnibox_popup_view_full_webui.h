@@ -38,7 +38,11 @@ class OmniboxPopupHandler;
 class OmniboxPopupViewFullWebUI : public OmniboxPopupViewWebUI,
                                   public content::WebContentsObserver {
  public:
-  // `on_ready_callback` runs when the WebUI's page handler first connects.
+  // `on_ready_callback` runs when the WebUI's page handler first connects (or
+  // when a loaded page is adopted). When provided, `OnTabChanged()` defers
+  // opening the popup until the handler is ready so the callback can hand focus
+  // off from a native omnibox; when absent, `OnTabChanged()` opens the popup
+  // directly while the WebUI loads if the window is active.
   OmniboxPopupViewFullWebUI(
       OmniboxView* omnibox_view,
       OmniboxController* controller,
