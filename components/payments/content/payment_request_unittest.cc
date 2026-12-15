@@ -11,6 +11,8 @@
 
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
+#include "base/memory/self_deleting.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
@@ -19,6 +21,7 @@
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #include "components/payments/content/mock_content_payment_request_delegate.h"
 #include "components/payments/content/payment_request_display_manager.h"
+#include "components/payments/content/payment_request_spec.h"
 #include "components/payments/core/error_strings.h"
 #include "components/payments/core/features.h"
 #include "components/payments/core/payment_prefs.h"
@@ -38,6 +41,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom-test-utils.h"
 #include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace payments {
 namespace {
@@ -77,6 +82,28 @@ class PaymentRequestTestBase : public content::RenderViewHostTestHarness {
     return delegate;
   }
 
+  // Returns a "secure-payment-confirmation" method that passes validation.
+  static mojom::PaymentMethodDataPtr CreateValidSpcMethodData() {
+    auto spc_method = mojom::PaymentMethodData::New();
+    spc_method->supported_method = "secure-payment-confirmation";
+    spc_method->stringified_data = "{}";
+    spc_method->secure_payment_confirmation =
+        mojom::SecurePaymentConfirmationRequest::New();
+    spc_method->secure_payment_confirmation->credential_ids.push_back(
+        {1, 2, 3, 4});
+    spc_method->secure_payment_confirmation->challenge = {1, 2, 3, 4};
+    spc_method->secure_payment_confirmation->rp_id = "rp.id";
+    spc_method->secure_payment_confirmation->instrument =
+        blink::mojom::PaymentCredentialInstrument::New();
+    spc_method->secure_payment_confirmation->instrument->display_name =
+        "Instrument";
+    spc_method->secure_payment_confirmation->instrument->icon =
+        GURL("https://a.com/icon.png");
+    spc_method->secure_payment_confirmation->payee_origin =
+        url::Origin::Create(GURL("https://merchant.example"));
+    return spc_method;
+  }
+
   mojom::PaymentDetailsPtr CreateDummyDetails() {
     auto details = mojom::PaymentDetails::New();
     details->id = "12345";
@@ -114,25 +141,12 @@ class PaymentRequestValidationTest : public PaymentRequestTestBase,
   bool IsSecurePaymentConfirmationEnabled() const { return GetParam(); }
 
   mojom::PaymentMethodDataPtr CreateSpcMethodData() {
+    if (IsSecurePaymentConfirmationEnabled()) {
+      return CreateValidSpcMethodData();
+    }
     auto spc_method = mojom::PaymentMethodData::New();
     spc_method->supported_method = "secure-payment-confirmation";
     spc_method->stringified_data = "{}";
-    if (IsSecurePaymentConfirmationEnabled()) {
-      spc_method->secure_payment_confirmation =
-          mojom::SecurePaymentConfirmationRequest::New();
-      spc_method->secure_payment_confirmation->credential_ids.push_back(
-          {1, 2, 3, 4});
-      spc_method->secure_payment_confirmation->challenge = {1, 2, 3, 4};
-      spc_method->secure_payment_confirmation->rp_id = "rp.id";
-      spc_method->secure_payment_confirmation->instrument =
-          blink::mojom::PaymentCredentialInstrument::New();
-      spc_method->secure_payment_confirmation->instrument->display_name =
-          "Instrument";
-      spc_method->secure_payment_confirmation->instrument->icon =
-          GURL("https://a.com/icon.png");
-      spc_method->secure_payment_confirmation->payee_origin =
-          url::Origin::Create(GURL("https://merchant.example"));
-    }
     return spc_method;
   }
 
@@ -989,6 +1003,112 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<MojoCallCase>& info) {
       return info.param.name;
     });
+
+// Pins down the places where PaymentRequest treats a Secure Payment
+// Confirmation (SPC) request differently from a normal PaymentRequest (PR)
+// request. Each rule has one test per flow. If one of these tests fails, an SPC
+// rule has changed, which must only happen on purpose.
+class PaymentRequestFlowRulesTest : public PaymentRequestTestBase {
+ protected:
+  PaymentRequestFlowRulesTest() {
+    scoped_features_.InitAndEnableFeature(
+        ::features::kSecurePaymentConfirmation);
+  }
+
+  static std::vector<mojom::PaymentMethodDataPtr> PaymentRequestMethodData() {
+    std::vector<mojom::PaymentMethodDataPtr> method_data;
+    auto method = mojom::PaymentMethodData::New();
+    method->supported_method = "https://example.test/pay";
+    method->stringified_data = "{}";
+    method_data.push_back(std::move(method));
+    return method_data;
+  }
+
+  static std::vector<mojom::PaymentMethodDataPtr>
+  SecurePaymentConfirmationMethodData() {
+    std::vector<mojom::PaymentMethodDataPtr> method_data;
+    method_data.push_back(CreateValidSpcMethodData());
+    return method_data;
+  }
+
+  // Creates a request with `delegate`, bound to `payment_request_`. Returns a
+  // weak pointer, because the request deletes itself.
+  base::WeakPtr<PaymentRequest> CreateRequest(
+      std::unique_ptr<MockContentPaymentRequestDelegate> delegate) {
+    return base::MakeSelfDeleting<PaymentRequest>(
+               std::move(delegate),
+               payment_request_.BindNewPipeAndPassReceiver())
+        ->GetWeakPtr();
+  }
+
+  // Calls Init() with `method_data`, with `client_` as the client.
+  void Init(std::vector<mojom::PaymentMethodDataPtr> method_data) {
+    payment_request_->Init(client_receiver_.BindNewPipeAndPassRemote(),
+                           std::move(method_data), CreateDummyDetails(),
+                           mojom::PaymentOptions::New());
+  }
+
+  // Creates a request for `method_data`, then calls Init(), Show() and
+  // UpdateWith() with a total of `new_total`, in that order, and flushes. The
+  // three calls are sent together, so the request is still showing when
+  // UpdateWith() arrives. Returns the request, which is null if it was torn
+  // down.
+  base::WeakPtr<PaymentRequest> ShowThenUpdateWith(
+      std::vector<mojom::PaymentMethodDataPtr> method_data,
+      const std::string& new_total) {
+    base::WeakPtr<PaymentRequest> request = CreateRequest(CreateMockDelegate());
+    Init(std::move(method_data));
+    payment_request_->Show(/*wait_for_updated_details=*/false,
+                           /*had_user_activation=*/true);
+    auto details = mojom::PaymentDetails::New();
+    details->total = mojom::PaymentItem::New();
+    details->total->label = "Total";
+    details->total->amount = mojom::PaymentCurrencyAmount::New();
+    details->total->amount->currency = "USD";
+    details->total->amount->value = new_total;
+    payment_request_->UpdateWith(std::move(details));
+    payment_request_.FlushForTesting();
+    return request;
+  }
+
+  base::test::ScopedFeatureList scoped_features_;
+  mojo::Remote<mojom::PaymentRequest> payment_request_;
+  testing::NiceMock<MockPaymentRequestClient> client_;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver_{&client_};
+};
+
+// PR accepts updateWith() after the payment details are initialized.
+TEST_F(PaymentRequestFlowRulesTest,
+       PaymentRequestAcceptsUpdateWithAfterDetailsInitialized) {
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  base::WeakPtr<PaymentRequest> request =
+      ShowThenUpdateWith(PaymentRequestMethodData(), "5000.00");
+
+  EXPECT_FALSE(bad_message_observer.got_bad_message());
+  // The PR payment app lookup doesn't finish in this test, so the request
+  // stays alive and showing.
+  ASSERT_TRUE(request);
+  EXPECT_EQ("5000.00", request->spec()->details().total->amount->value);
+}
+
+// SPC rejects updateWith() after the payment details are initialized. The SPC
+// dialog shows a snapshot of the details and doesn't refresh, so otherwise the
+// amount could change after the user has seen it.
+TEST_F(PaymentRequestFlowRulesTest,
+       SecurePaymentConfirmationRejectsUpdateWithAfterDetailsInitialized) {
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  base::WeakPtr<PaymentRequest> request =
+      ShowThenUpdateWith(SecurePaymentConfirmationMethodData(), "5000.00");
+
+  // Check the message, so that a bad message from Init() or Show() can't make
+  // this pass.
+  ASSERT_TRUE(bad_message_observer.got_bad_message());
+  EXPECT_EQ(errors::kSecurePaymentConfirmationUpdateWithNotAllowed,
+            bad_message_observer.WaitForBadMessage());
+  EXPECT_FALSE(request);
+}
 
 class PaymentRequestDiscardTest : public PaymentRequestTestBase {
  protected:

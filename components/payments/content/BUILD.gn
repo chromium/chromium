@@ -312,6 +312,7 @@ source_set("payment_content_unit_tests") {
     "//third_party/blink/public:blink_headers",
     "//third_party/icu",
     "//third_party/libaddressinput:test_support",
+    "//url",
   ]
 
   if (is_chromeos) {
