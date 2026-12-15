@@ -231,14 +231,7 @@ class TabUsageScenarioTrackerBrowserTest : public InProcessBrowserTest {
       test::ScopedPrewarmFeatureList::PrewarmState::kDisabled};
 };
 
-// TODO(crbug.com/590236375): Chronically flaky on Mac.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_BasicNavigations DISABLED_BasicNavigations
-#else
-#define MAYBE_BasicNavigations BasicNavigations
-#endif
-IN_PROC_BROWSER_TEST_F(TabUsageScenarioTrackerBrowserTest,
-                       MAYBE_BasicNavigations) {
+IN_PROC_BROWSER_TEST_F(TabUsageScenarioTrackerBrowserTest, BasicNavigations) {
   // Test with only one visible tab and one top level navigation.
   auto* content0 = browser()->tab_strip_model()->GetWebContentsAt(0);
   EXPECT_TRUE(content::NavigateToURL(
@@ -774,13 +767,8 @@ IN_PROC_BROWSER_TEST_F(TabUsageScenarioTrackerBrowserTest,
             interval_data.source_id_for_longest_visible_origin_duration);
 }
 
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_FullScreenVideoCrash DISABLED_FullScreenVideoCrash
-#else
-#define MAYBE_FullScreenVideoCrash FullScreenVideoCrash
-#endif
 IN_PROC_BROWSER_TEST_F(TabUsageScenarioTrackerBrowserTest,
-                       MAYBE_FullScreenVideoCrash) {
+                       FullScreenVideoCrash) {
   // Play fullscreen video in a tab and make the tab crash, ensure that things
   // are tracked properly.
   auto* contents = browser()->tab_strip_model()->GetWebContentsAt(0);

@@ -6,6 +6,7 @@
 
 #import "base/apple/foundation_util.h"
 #include "base/apple/scoped_objc_class_swizzler.h"
+#include "base/command_line.h"
 #import "base/mac/mac_util.h"
 #import "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
@@ -16,6 +17,7 @@
 #include "content/common/features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/content_browser_test.h"
+#include "ui/base/ui_base_switches.h"
 
 using content::DropData;
 using remote_cocoa::mojom::DraggingInfo;
@@ -399,6 +401,15 @@ class WindowOcclusionBrowserTestMac : public ContentBrowserTest {
     ContentBrowserTest::SetUp();
   }
 
+  void SetUpOnMainThread() override {
+    ContentBrowserTest::SetUpOnMainThread();
+
+    // Occlusion is normally disabled for testing to prevent test flakiness,
+    // but is enabled here because this suite tests occlusion.
+    base::CommandLine::ForCurrentProcess()->RemoveSwitch(
+        switches::kDisableBackgroundingOccludedWindowsForTesting);
+  }
+
   ~WindowOcclusionBrowserTestMac() override {
     [WindowOcclusionCheckerMac resetSharedInstanceForTesting];
   }
@@ -437,10 +448,26 @@ class WindowOcclusionBrowserTestMac : public ContentBrowserTest {
     return false;
   }
 
+  // Waits for scheduled `WindowOcclusionCheckerMac` updates and any resulting
+  // delayed `WebContentsViewCocoa` occlusion updates to complete.
   void WaitForOcclusionUpdate() {
     while ([[WindowOcclusionCheckerMac sharedInstance]
                occlusionStateUpdatesAreScheduledForTesting] ||
            WebContentsAwaitingUpdates()) {
+      WebContentVisibilityUpdateWatcher* watcher =
+          [[WebContentVisibilityUpdateWatcher alloc] init];
+      [watcher waitForOcclusionUpdate:1200];
+    }
+  }
+
+  // Waits for scheduled `WindowOcclusionCheckerMac` updates to complete,
+  // without waiting for delayed `WebContentsViewCocoa` occlusion updates.
+  void WaitForOcclusionCheckerUpdate() {
+    // `WebContentVisibilityUpdateWatcher` quits its `RunLoop` as soon as
+    // `performOcclusionStateUpdates` returns (via
+    // `performOcclusionStateUpdatesSwizzler`).
+    while ([[WindowOcclusionCheckerMac sharedInstance]
+        occlusionStateUpdatesAreScheduledForTesting]) {
       WebContentVisibilityUpdateWatcher* watcher =
           [[WebContentVisibilityUpdateWatcher alloc] init];
       [watcher waitForOcclusionUpdate:1200];
@@ -662,6 +689,49 @@ IN_PROC_BROWSER_TEST_F(WindowOcclusionBrowserTestMac,
   [window_a_ setOccludedForTesting:NO];
   PostNotification(NSWindowDidChangeOcclusionStateNotification, window_a_);
 
+  EXPECT_EQ(WindowAWebContentsVisibility(),
+            remote_cocoa::mojom::Visibility::kVisible);
+}
+
+// Tests that kDisableBackgroundingOccludedWindowsForTesting causes occluded
+// windows to report kVisible synchronously without scheduling a delayed
+// occlusion update.
+IN_PROC_BROWSER_TEST_F(WindowOcclusionBrowserTestMac,
+                       DisableBackgroundingOccludedWindowsForTesting) {
+  base::CommandLine::ForCurrentProcess()->AppendSwitch(
+      switches::kDisableBackgroundingOccludedWindowsForTesting);
+
+  InitWindowA();
+
+  [window_a_ setOccludedForTesting:YES];
+  // Simulate an AppKit occlusion notification with `userInfo:nil`, so it is
+  // handled by `WindowOcclusionCheckerMac`. `WindowOcclusionCheckerMac`
+  // schedules `performOcclusionStateUpdates` with `afterDelay:0`. Do not use
+  // `PostNotification()`, because its `WaitForOcclusionUpdate()` also waits
+  // out `WebContentsViewCocoa`'s 1s delayed occlusion update and would mask
+  // whether one was scheduled.
+  [NSNotificationCenter.defaultCenter
+      postNotificationName:NSWindowDidChangeOcclusionStateNotification
+                    object:window_a_
+                  userInfo:nil];
+  WaitForOcclusionCheckerUpdate();
+
+  // Confirm `window_a_` was actually marked occluded so the checks below do not
+  // pass vacuously, then verify `WebContentsViewCocoa` remapped `kOccluded` to
+  // `kVisible` immediately instead of scheduling the 1s delayed update.
+  ASSERT_TRUE([window_a_ isOccluded]);
+  EXPECT_FALSE([window_a_web_contents_view_cocoa_
+      willSetWebContentsOccludedAfterDelayForTesting]);
+  EXPECT_EQ(WindowAWebContentsVisibility(),
+            remote_cocoa::mojom::Visibility::kVisible);
+
+  [window_a_web_contents_view_cocoa_ setHidden:YES];
+  EXPECT_EQ(WindowAWebContentsVisibility(),
+            remote_cocoa::mojom::Visibility::kHidden);
+
+  [window_a_web_contents_view_cocoa_ setHidden:NO];
+  EXPECT_FALSE([window_a_web_contents_view_cocoa_
+      willSetWebContentsOccludedAfterDelayForTesting]);
   EXPECT_EQ(WindowAWebContentsVisibility(),
             remote_cocoa::mojom::Visibility::kVisible);
 }
