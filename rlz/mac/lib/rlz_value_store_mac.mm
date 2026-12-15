@@ -287,7 +287,7 @@ ScopedRlzValueStoreLock::ScopedRlzValueStoreLock() {
   }
 
   NSMutableDictionary* dict =
-      [NSMutableDictionary dictionaryWithContentsOfURL:plist];
+      [[NSMutableDictionary alloc] initWithContentsOfURL:plist error:nil];
   if (dict) {
     store_.reset(new RlzValueStoreMac(dict, plist.path));
     g_store_object = (RlzValueStoreMac*)store_.get();
