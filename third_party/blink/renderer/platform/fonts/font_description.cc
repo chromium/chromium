@@ -656,30 +656,6 @@ String FontDescription::ToString(Kerning kerning) {
   return "Unknown";
 }
 
-String FontDescription::ToString(FontSelectionValue selection_value) {
-  if (selection_value == kUltraCondensedWidthValue) {
-    return "Ultra-Condensed";
-  } else if (selection_value == kExtraCondensedWidthValue) {
-    return "Extra-Condensed";
-  } else if (selection_value == kCondensedWidthValue) {
-    return "Condensed";
-  } else if (selection_value == kSemiCondensedWidthValue) {
-    return "Semi-Condensed";
-  } else if (selection_value == kNormalWidthValue) {
-    return "Normal";
-  } else if (selection_value == kSemiExpandedWidthValue) {
-    return "Semi-Expanded";
-  } else if (selection_value == kExpandedWidthValue) {
-    return "Expanded";
-  } else if (selection_value == kExtraExpandedWidthValue) {
-    return "Extra-Expanded";
-  } else if (selection_value == kUltraExpandedWidthValue) {
-    return "Ultra-Expanded";
-  }
-
-  return "Unknown";
-}
-
 String FontDescription::ToString(FontVariantCaps variant) {
   switch (variant) {
     case FontVariantCaps::kCapsNormal:

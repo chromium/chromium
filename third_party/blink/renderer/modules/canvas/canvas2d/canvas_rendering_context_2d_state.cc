@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 
 #include "base/check.h"
 #include "base/check_op.h"
@@ -124,6 +123,38 @@ FontSelectionValue CanvasFontStretchToSelectionValue(
       return kExpandedWidthValue;
     case (V8CanvasFontStretch::Enum::kSemiExpanded):
       return kSemiExpandedWidthValue;
+  }
+  NOTREACHED();
+}
+
+V8CanvasFontStretch::Enum SelectionValueToCanvasFontStretch(
+    FontSelectionValue selection_value) {
+  if (selection_value == kUltraCondensedWidthValue) {
+    return V8CanvasFontStretch::Enum::kUltraCondensed;
+  }
+  if (selection_value == kExtraCondensedWidthValue) {
+    return V8CanvasFontStretch::Enum::kExtraCondensed;
+  }
+  if (selection_value == kCondensedWidthValue) {
+    return V8CanvasFontStretch::Enum::kCondensed;
+  }
+  if (selection_value == kSemiCondensedWidthValue) {
+    return V8CanvasFontStretch::Enum::kSemiCondensed;
+  }
+  if (selection_value == kNormalWidthValue) {
+    return V8CanvasFontStretch::Enum::kNormal;
+  }
+  if (selection_value == kSemiExpandedWidthValue) {
+    return V8CanvasFontStretch::Enum::kSemiExpanded;
+  }
+  if (selection_value == kExpandedWidthValue) {
+    return V8CanvasFontStretch::Enum::kExpanded;
+  }
+  if (selection_value == kExtraExpandedWidthValue) {
+    return V8CanvasFontStretch::Enum::kExtraExpanded;
+  }
+  if (selection_value == kUltraExpandedWidthValue) {
+    return V8CanvasFontStretch::Enum::kUltraExpanded;
   }
   NOTREACHED();
 }
@@ -398,13 +429,7 @@ void CanvasRenderingContext2DState::SetFont(
   font_description.SetTextRendering(
       CanvasTextRenderingToTextRenderingMode(text_rendering_mode_));
   font_variant_caps_ = font_description.VariantCaps();
-  std::optional<V8CanvasFontStretch> font_value = V8CanvasFontStretch::Create(
-      FontDescription::ToString(font_description.Stretch()).ToAsciiLower());
-  if (font_value.has_value()) {
-    font_stretch_ = font_value->AsEnum();
-  } else {
-    NOTREACHED();
-  }
+  font_stretch_ = SelectionValueToCanvasFontStretch(font_description.Stretch());
   SetFontInternal(font_description, selector);
 }
 

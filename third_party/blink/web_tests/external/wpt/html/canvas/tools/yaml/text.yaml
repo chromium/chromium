@@ -4637,6 +4637,17 @@
     ctx.fontStretch = "abcd";
     @assert ctx.fontStretch === "ultra-expanded";
 
+- name: 2d.text.drawing.style.fontStretch.change.font.tentative
+  desc: Testing that setting font updates fontStretch
+  code: |
+    // Spec unclear, cf. https://github.com/whatwg/html/issues/8103.
+    for (const stretch of ["ultra-condensed", "extra-condensed", "condensed",
+                           "semi-condensed", "normal", "semi-expanded",
+                           "expanded", "extra-expanded", "ultra-expanded"]) {
+      ctx.font = stretch + " 10px sans-serif";
+      @assert ctx.fontStretch === stretch;
+    }
+
 - name: 2d.text.fontVariantCaps1
   desc: Testing small caps setting in fontVariant
   code: |

@@ -92,8 +92,6 @@ class PLATFORM_EXPORT FontDescription {
   enum Kerning { kAutoKerning, kNormalKerning, kNoneKerning };
   static String ToString(Kerning);
 
-  static String ToString(FontSelectionValue);
-
   enum FontVariantCaps {
     kCapsNormal,
     kSmallCaps,
