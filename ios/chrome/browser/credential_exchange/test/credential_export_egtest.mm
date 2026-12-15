@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #import "base/strings/sys_string_conversions.h"
-#import "base/test/ios/wait_util.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/credential_exchange/public/metrics.h"
@@ -378,20 +377,10 @@ void CheckCredentialExportScreenActionMetric(
   [[EarlGrey selectElementWithMatcher:DownloadCsvMenuAction()]
       performAction:grey_tap()];
 
-  // Wait until the alerts are dismissed.
-  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
-                      grey_accessibilityLabel(l10n_util::GetNSString(
-                          IDS_IOS_EXPORT_PASSWORDS_PREPARING_ALERT_TITLE))];
-
-  // Wait for the activity sheet to be visible.
-  bool activitySheetVisible = base::test::ios::WaitUntilConditionOrTimeout(
-      base::test::ios::kWaitForUIElementTimeout, ^{
-        NSError* error = nil;
-        return [EarlGrey activitySheetPresentWithError:&error];
-      });
-  GREYAssertTrue(activitySheetVisible,
-                 @"Activity sheet did not become visible.");
-
+  // The activity sheet is only presented once the "Preparing passwords…" alert
+  // has been dismissed, so its presence implies the alert is gone.
+  // `verifyActivitySheetVisible` waits for the sheet with EarlGrey's
+  // interaction timeout, which also covers slow serialization on loaded bots.
   [ChromeEarlGrey verifyActivitySheetVisible];
   [ChromeEarlGrey closeActivitySheet];
 
