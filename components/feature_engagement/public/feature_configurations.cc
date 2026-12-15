@@ -1046,11 +1046,12 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
 
   if (kIPHFuseboxPlusButtonHintFeature.name == feature->name) {
     // Shows the IPH callout on the fusebox (+) button for users who have
-    // not yet engaged with the fusebox attachment menu (at most 3 times in
-    // its lifetime, with a 7-day cooldown between impressions).
+    // not yet engaged with the fusebox attachment menu (after a 7-day
+    // availability delay, at most 3 times in its lifetime, with a 7-day
+    // cooldown between impressions).
     FeatureConfig config;
     config.valid = true;
-    config.availability = kAlwaysAvailable;
+    config.availability = Comparator(GREATER_THAN_OR_EQUAL, 7);
     config.session_rate = Comparator(EQUAL, 0);
     config.trigger = EventConfig(
         "fusebox_plus_button_hint_trigger", Comparator(LESS_THAN, 3),
@@ -1963,11 +1964,12 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
   }
   if (kIPHTabPickerSelectTabsFeature.name == feature->name) {
     // Shows an educational callout inside the Tab Picker prompting first-time
-    // users to select one or more tabs to attach to their query (at most 3
-    // times in its lifetime, with a 7-day cooldown between impressions).
+    // users to select one or more tabs to attach to their query (after a 7-day
+    // availability delay, at most 3 times in its lifetime, with a 7-day
+    // cooldown between impressions).
     FeatureConfig config;
     config.valid = true;
-    config.availability = kAlwaysAvailable;
+    config.availability = Comparator(GREATER_THAN_OR_EQUAL, 7);
     config.session_rate = Comparator(EQUAL, 0);
     config.trigger = EventConfig("tab_picker_select_tabs_iph_triggered",
                                  Comparator(LESS_THAN, 3), kMaxStoragePeriod,
