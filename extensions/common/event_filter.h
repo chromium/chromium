@@ -11,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "components/url_matcher/url_matcher.h"
 #include "extensions/common/event_matcher.h"
@@ -75,25 +74,14 @@ class EventFilter {
  private:
   class EventMatcherEntry {
    public:
-    // Adds `condition_sets` to `url_matcher` on construction and removes them
-    // again on destruction. `condition_sets` should be the
-    // URLMatcherConditionSets that match the URL constraints specified by
-    // `event_matcher`.
     EventMatcherEntry(
         std::unique_ptr<EventMatcher> event_matcher,
-        url_matcher::URLMatcher* url_matcher,
-        const url_matcher::URLMatcherConditionSet::Vector& condition_sets);
+        std::vector<base::MatcherStringPattern::ID> condition_set_ids);
 
     EventMatcherEntry(const EventMatcherEntry&) = delete;
     EventMatcherEntry& operator=(const EventMatcherEntry&) = delete;
 
     ~EventMatcherEntry();
-
-    // Prevents the removal of condition sets when this class is destroyed. We
-    // call this in EventFilter's destructor so that we don't do the costly
-    // removal of condition sets when the URLMatcher is going to be destroyed
-    // and clean them up anyway.
-    void DontRemoveConditionSetsInDestructor();
 
     EventMatcher* event_matcher() { return event_matcher_.get(); }
 
@@ -106,7 +94,6 @@ class EventFilter {
     std::unique_ptr<EventMatcher> event_matcher_;
     // The id sets in `url_matcher_` that this EventMatcher owns.
     std::vector<base::MatcherStringPattern::ID> condition_set_ids_;
-    raw_ptr<url_matcher::URLMatcher> url_matcher_;
   };
 
   // Maps from a matcher id to an event matcher entry.

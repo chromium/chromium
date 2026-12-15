@@ -13,7 +13,6 @@
 #include "extensions/common/mojom/event_dispatcher.mojom.h"
 #include "ipc/constants.mojom.h"
 
-using url_matcher::URLMatcher;
 using url_matcher::URLMatcherConditionSet;
 using url_matcher::URLMatcherFactory;
 
@@ -21,37 +20,15 @@ namespace extensions {
 
 EventFilter::EventMatcherEntry::EventMatcherEntry(
     std::unique_ptr<EventMatcher> event_matcher,
-    URLMatcher* url_matcher,
-    const URLMatcherConditionSet::Vector& condition_sets)
-    : event_matcher_(std::move(event_matcher)), url_matcher_(url_matcher) {
-  condition_set_ids_.reserve(condition_sets.size());
-  for (const scoped_refptr<URLMatcherConditionSet>& condition_set :
-       condition_sets) {
-    condition_set_ids_.push_back(condition_set->id());
-  }
-  url_matcher_->AddConditionSets(condition_sets);
-}
+    std::vector<base::MatcherStringPattern::ID> condition_set_ids)
+    : event_matcher_(std::move(event_matcher)),
+      condition_set_ids_(std::move(condition_set_ids)) {}
 
-EventFilter::EventMatcherEntry::~EventMatcherEntry() {
-  url_matcher_->RemoveConditionSets(condition_set_ids_);
-}
-
-void EventFilter::EventMatcherEntry::DontRemoveConditionSetsInDestructor() {
-  condition_set_ids_.clear();
-}
+EventFilter::EventMatcherEntry::~EventMatcherEntry() = default;
 
 EventFilter::EventFilter() : next_id_(0), next_condition_set_id_(0) {}
 
-EventFilter::~EventFilter() {
-  // Normally when an event matcher entry is removed from event_matchers_ it
-  // will remove its condition sets from url_matcher_, but as url_matcher_ is
-  // being destroyed anyway there is no need to do that step here.
-  for (auto& matcher_map : event_matchers_) {
-    for (auto& matcher : matcher_map.second) {
-      matcher.second->DontRemoveConditionSetsInDestructor();
-    }
-  }
-}
+EventFilter::~EventFilter() = default;
 
 EventFilter::MatcherID EventFilter::AddEventMatcher(
     const std::string& event_name,
@@ -62,14 +39,18 @@ EventFilter::MatcherID EventFilter::AddEventMatcher(
   }
 
   MatcherID id = next_id_++;
+  std::vector<base::MatcherStringPattern::ID> condition_set_ids;
+  condition_set_ids.reserve(condition_sets.size());
   for (const scoped_refptr<URLMatcherConditionSet>& condition_set :
        condition_sets) {
+    condition_set_ids.push_back(condition_set->id());
     condition_set_id_to_event_matcher_id_.insert(
         std::make_pair(condition_set->id(), id));
   }
+  url_matcher_.AddConditionSets(condition_sets);
   id_to_event_name_[id] = event_name;
   event_matchers_[event_name][id] = std::make_unique<EventMatcherEntry>(
-      std::move(matcher), &url_matcher_, condition_sets);
+      std::move(matcher), std::move(condition_set_ids));
   return id;
 }
 
@@ -144,16 +125,16 @@ std::string EventFilter::RemoveEventMatcher(
     condition_set_id_to_event_matcher_id_.erase(condition_set_id);
   }
 
-  // EventMatcherEntry's destructor causes the condition set ids to be removed
-  // from `url_matcher_`. This triggers
-  // `URLMatcher::UpdateInternalDatastructures();` which causes performance
+  // Removing condition sets from `url_matcher_` triggers
+  // `URLMatcher::UpdateInternalDatastructures()`, which causes performance
   // problems if `RemoveEventMatcher` is called for many `MatcherID`s in a row.
   // If `condition_sets_for_bulk_removal` is provided, these removals can be
   // executed in batch with a single call to
-  // `URLMatcher::UpdateInternalDatastructures();` instead of N calls.
+  // `URLMatcher::UpdateInternalDatastructures()` instead of N calls.
   if (condition_sets_for_bulk_removal) {
     condition_sets_for_bulk_removal->append_range(condition_set_ids);
-    matcher_it->second->DontRemoveConditionSetsInDestructor();
+  } else {
+    url_matcher_.RemoveConditionSets(condition_set_ids);
   }
   matcher_map.erase(matcher_it);
   if (matcher_map.empty()) {
