@@ -40,6 +40,7 @@ enum class PasswordStoreOperation {
   // Operations that are safe to retry because they are non-modifying and not
   // visible to the user.
   kGetAllLoginsAsync = 0,
+  kMinValue = kGetAllLoginsAsync,
   kGetAutofillableLoginsAsync = 1,
 
   // Obsolete

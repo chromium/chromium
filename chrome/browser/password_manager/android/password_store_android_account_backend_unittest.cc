@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/android/device_info.h"
+#include "base/containers/fixed_flat_set.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
@@ -1937,12 +1938,14 @@ class PasswordStoreAndroidAccountBackendAbleToSaveTest
   }
 
   bool IsRetriableError() {
-    const base::flat_set<AndroidBackendAPIErrorCode> kRetriableErrors = {
-        AndroidBackendAPIErrorCode::kNetworkError,
-        AndroidBackendAPIErrorCode::kApiNotConnected,
-        AndroidBackendAPIErrorCode::kConnectionSuspendedDuringCall,
-        AndroidBackendAPIErrorCode::kReconnectionTimedOut,
-        AndroidBackendAPIErrorCode::kBackendGeneric};
+    static constexpr auto kRetriableErrors =
+        base::MakeFixedFlatSet<AndroidBackendAPIErrorCode>({
+            AndroidBackendAPIErrorCode::kNetworkError,
+            AndroidBackendAPIErrorCode::kApiNotConnected,
+            AndroidBackendAPIErrorCode::kConnectionSuspendedDuringCall,
+            AndroidBackendAPIErrorCode::kReconnectionTimedOut,
+            AndroidBackendAPIErrorCode::kBackendGeneric,
+        });
     return kRetriableErrors.contains(GetAPIErrorCode());
   }
 

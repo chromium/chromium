@@ -15,7 +15,8 @@
 
 #include "base/android/device_info.h"
 #include "base/barrier_callback.h"
-#include "base/containers/flat_set.h"
+#include "base/containers/enum_set.h"
+#include "base/containers/fixed_flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
@@ -305,20 +306,23 @@ void RecordCancelledRetryMetrics(PasswordStoreOperation operation,
 }
 
 bool IsRetriableOperation(PasswordStoreOperation operation) {
-  const base::flat_set<PasswordStoreOperation> kRetriableOperations = {
-      PasswordStoreOperation::kGetAllLoginsAsync,
-      PasswordStoreOperation::kGetAutofillableLoginsAsync,
-  };
-  return kRetriableOperations.contains(operation);
+  static constexpr base::EnumSet<PasswordStoreOperation> kRetriableOperations =
+      {
+          PasswordStoreOperation::kGetAllLoginsAsync,
+          PasswordStoreOperation::kGetAutofillableLoginsAsync,
+      };
+  return kRetriableOperations.Has(operation);
 }
 
 bool IsRetriableApiError(AndroidBackendAPIErrorCode api_error_code) {
-  const base::flat_set<AndroidBackendAPIErrorCode> kRetriableErrors = {
-      AndroidBackendAPIErrorCode::kNetworkError,
-      AndroidBackendAPIErrorCode::kApiNotConnected,
-      AndroidBackendAPIErrorCode::kConnectionSuspendedDuringCall,
-      AndroidBackendAPIErrorCode::kReconnectionTimedOut,
-      AndroidBackendAPIErrorCode::kBackendGeneric};
+  static constexpr auto kRetriableErrors =
+      base::MakeFixedFlatSet<AndroidBackendAPIErrorCode>({
+          AndroidBackendAPIErrorCode::kNetworkError,
+          AndroidBackendAPIErrorCode::kApiNotConnected,
+          AndroidBackendAPIErrorCode::kConnectionSuspendedDuringCall,
+          AndroidBackendAPIErrorCode::kReconnectionTimedOut,
+          AndroidBackendAPIErrorCode::kBackendGeneric,
+      });
   return kRetriableErrors.contains(api_error_code);
 }
 
