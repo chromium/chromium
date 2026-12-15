@@ -10,6 +10,7 @@
 
 #include "base/i18n/rtl.h"
 #include "chrome/browser/actor/ui/actor_overlay_web_view.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/devtools/devtools_contents_resizing_strategy.h"
 #include "chrome/browser/enterprise/data_protection/data_protection_overlay_view.h"
 #include "chrome/browser/glic/browser_ui/context_sharing_border_view.h"
@@ -20,6 +21,7 @@
 #include "chrome/browser/ui/read_anything/read_anything_immersive_overlay_view.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/view_ids.h"
+#include "chrome/browser/ui/views/agents/agent_actuation_overlay_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_capture_border_view.h"
 #include "chrome/browser/ui/views/frame/contents_container_outline.h"
@@ -125,6 +127,15 @@ ContentsContainerView::ContentsContainerView(BrowserView* browser_view)
   read_anything_immersive_overlay_view_ =
       AddChildView(std::move(read_anything_immersive_overlay_view));
 
+  if (base::FeatureList::IsEnabled(features::kAgents) &&
+      browser_view->browser() &&
+      agents::AgentServiceFactory::GetForProfile(browser_view->GetProfile())) {
+    agent_actuation_overlay_view_ =
+        AddChildView(std::make_unique<agents::AgentActuationOverlayView>(
+            browser_view->browser(), contents_view_));
+    agent_actuation_overlay_view_->InsertBeforeInFocusList(contents_view_);
+  }
+
   contents_scrim_view_ = AddChildView(std::make_unique<ScrimView>());
   contents_scrim_view_->layer()->SetName(
       "ContentsContainerView:ContentsScrimView");
@@ -171,6 +182,12 @@ ContentsContainerView::ContentsContainerView(BrowserView* browser_view)
 
 ContentsContainerView::~ContentsContainerView() {
   indigo_overlay_view_ = nullptr;
+  // Destroy agent_actuation_overlay_view_ before contents_view_ so any active
+  // input-event block and focus-behavior override are released cleanly.
+  if (agent_actuation_overlay_view_) {
+    auto agent_overlay = RemoveChildViewT(agent_actuation_overlay_view_);
+    agent_actuation_overlay_view_ = nullptr;
+  }
   // read_anything_immersive_overlay_view_ holds a raw_ptr to
   // contents_view_. We need to make sure we destroy
   // read_anything_immersive_overlay_view_ first to avoid a dangling pointer.
@@ -182,6 +199,10 @@ ContentsContainerView::~ContentsContainerView() {
 
 std::vector<views::View*> ContentsContainerView::GetAccessiblePanes() {
   std::vector<views::View*> accessible_panes;
+  if (agent_actuation_overlay_view_ &&
+      agent_actuation_overlay_view_->GetVisible()) {
+    accessible_panes.push_back(agent_actuation_overlay_view_);
+  }
   if (contents_view_->GetVisible()) {
     accessible_panes.push_back(contents_view_);
   }
@@ -305,6 +326,10 @@ void ContentsContainerView::SetBorderRoundedCornersFrom(
   if (glic_border_) {
     glic_border_->SetRoundedCorners(content_rounded_corners);
   }
+
+  if (agent_actuation_overlay_view_) {
+    agent_actuation_overlay_view_->SetRoundedCorners(content_rounded_corners);
+  }
 }
 
 void ContentsContainerView::UpdateBorderRoundedCorners() {
@@ -315,6 +340,9 @@ void ContentsContainerView::ChildVisibilityChanged(View* child) {
   if ((child == new_tab_footer_view_ || child == devtools_web_view_) &&
       !rounded_corner_radii_.IsEmpty()) {
     UpdateBorderRoundedCorners();
+  }
+  if (child == agent_actuation_overlay_view_) {
+    InvalidateLayout();
   }
 }
 
@@ -554,6 +582,13 @@ views::ProposedLayout ContentsContainerView::CalculateProposedLayout(
     layouts.child_layouts.emplace_back(
         actor_overlay_web_view_.get(), actor_overlay_web_view_->GetVisible(),
         non_devtools_contents_bounds, size_bounds);
+  }
+
+  if (agent_actuation_overlay_view_) {
+    layouts.child_layouts.emplace_back(
+        agent_actuation_overlay_view_.get(),
+        agent_actuation_overlay_view_->GetVisible(), contents_rect,
+        size_bounds);
   }
 
   if (ai_overlay_dialog_view_) {

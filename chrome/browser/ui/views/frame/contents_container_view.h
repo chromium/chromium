@@ -42,6 +42,10 @@ namespace views {
 class WebView;
 }  // namespace views
 
+namespace agents {
+class AgentActuationOverlayView;
+}  // namespace agents
+
 namespace enterprise_data_protection {
 class DataProtectionOverlayView;
 }  // namespace enterprise_data_protection
@@ -82,6 +86,9 @@ class ContentsContainerView : public views::View,
   }
   ActorOverlayWebView* actor_overlay_web_view() {
     return actor_overlay_web_view_;
+  }
+  agents::AgentActuationOverlayView* agent_actuation_overlay_view() {
+    return agent_actuation_overlay_view_;
   }
   ReadAnythingImmersiveOverlayView* read_anything_immersive_overlay_view() {
     return read_anything_immersive_overlay_view_;
@@ -211,6 +218,11 @@ class ContentsContainerView : public views::View,
   // The view that contains the Glic Actor Overlay. The Actor Overlay is a UI
   // overlay that is shown on top of the web contents.
   raw_ptr<ActorOverlayWebView> actor_overlay_web_view_ = nullptr;
+
+  // Content-area actuation overlay (pulsing gradient border, input-blocking
+  // scrim, and Take over / Give task back pill) for Agents.
+  raw_ptr<agents::AgentActuationOverlayView> agent_actuation_overlay_view_ =
+      nullptr;
 
   // Contains glic selection overlay. The overlay renders a static screenshot
   // of the WebContents and is drawn on top of the WebContents.
