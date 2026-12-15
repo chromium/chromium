@@ -969,6 +969,18 @@ TEST_F(
   EXPECT_FALSE(active_actor_task()->should_log_critical_actions);
 }
 
+TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
+       OnActorTaskStateChange_ReadsConversationIdFromTaskSourceInfo) {
+  StartTaskOnTab(actor::TaskSourceInfo(
+      actor::TaskSourceInfo::Client::kGlic,
+      actor::TaskSourceInfo::Conversation{
+          actor::TaskSourceInfo::Conversation::Provider::kGemini,
+          "conversation-123"}));
+
+  ASSERT_TRUE(active_actor_task());
+  EXPECT_EQ(active_actor_task()->conversation_id, "conversation-123");
+}
+
 // Tests that `OnActorTaskStateChange()` on a page without a tab (a headless
 // actor page) only picks up tasks that act on that page.
 TEST_F(ChromeAutofillClientTestWithMockWindow,

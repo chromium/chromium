@@ -1982,11 +1982,22 @@ void ChromeAutofillClient::OnActorTaskStateChange(actor::ActorTask& task) {
     return;
   }
 
+  std::string conversation_id;
+  if (task.source_info().conversation) {
+    switch (task.source_info().conversation->provider) {
+      case actor::TaskSourceInfo::Conversation::Provider::kGemini:
+        conversation_id = task.source_info().conversation->id;
+        break;
+    }
+  } else {
+    conversation_id = task.source_info().id.value_or("");
+  }
+
   // TODO(crbug.com/469428128): Evaluate whether
   // `actor::ActorTask::State::kCreated` state should enable the actor mode.
   GetActorAutofillManager()->OnActorTaskStateChanged(
       ActorAutofillManager::ActorTaskInfo{
-          .conversation_id = task.source_info().id.value_or(""),
+          .conversation_id = std::move(conversation_id),
           .task_id = task_id,
           .is_under_user_control = task.IsUnderUserControl(),
           .should_log_critical_actions =

@@ -51,6 +51,8 @@ struct TaskSourceInfo {
     std::string id;
   };
 
+  explicit TaskSourceInfo(Client type);
+  TaskSourceInfo(Client type, Conversation conversation);
   TaskSourceInfo(Client type, std::optional<SourceDefinedId> id);
   TaskSourceInfo(Client type,
                  std::optional<SourceDefinedId> id,

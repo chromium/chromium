@@ -40,6 +40,17 @@ namespace actor {
 
 namespace {
 
+std::string GetConversationId(const TaskSourceInfo& source_info) {
+  if (source_info.conversation) {
+    switch (source_info.conversation->provider) {
+      case TaskSourceInfo::Conversation::Provider::kGemini:
+        return source_info.conversation->id;
+    }
+    NOTREACHED();
+  }
+  return source_info.id.value_or("");
+}
+
 // Returns the unique form fill action groups requested by `form_req`.
 // Specific filled attributes are intentionally not derived from
 // `requested_data`: the actor never fills forms itself (it only requests
@@ -273,8 +284,8 @@ void ActorCriticalActionLogger::LogAgentSelfReportedAction(
     return;
   }
 
-  LogEntry(*service, action_type, task.source_info().id.value_or(""), task.id(),
-           std::move(metadata), navigation_id);
+  LogEntry(*service, action_type, GetConversationId(task.source_info()),
+           task.id(), std::move(metadata), navigation_id);
   NotifyActionLogged(*profile);
 }
 
@@ -300,7 +311,7 @@ void ActorCriticalActionLogger::LogFormFillActions(
     // on display. Leave metadata empty here as Autofill records the actually
     // filled attributes.
     LogEntry(*service, form_fill_action_group,
-             task.source_info().id.value_or(""), task.id(), /*metadata=*/"",
+             GetConversationId(task.source_info()), task.id(), /*metadata=*/"",
              navigation_id);
   }
   NotifyActionLogged(*profile);

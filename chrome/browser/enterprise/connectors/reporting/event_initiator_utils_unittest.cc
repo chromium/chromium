@@ -1251,6 +1251,25 @@ TEST_F(EventInitiatorUtilsGlicActorTest,
 }
 
 TEST_F(EventInitiatorUtilsGlicActorTest,
+       ActingGlicTaskWithConversationReportsConversationId) {
+  actor::ActorKeyedService* service = actor_service();
+  actor::TaskId task_id = service->CreateTaskForTesting(
+      actor::ui::NewMockUiEventDispatcher(),
+      actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              kConversationId}),
+      &policy_checker_);
+  AddTabToTask(task_id);
+
+  std::optional<BrowserAgentInfo> agent_info =
+      GetActiveGlicActorInitiatorInfo(web_contents_);
+  ASSERT_TRUE(agent_info.has_value());
+  EXPECT_EQ(kConversationId, agent_info->conversation_id());
+}
+
+TEST_F(EventInitiatorUtilsGlicActorTest,
        ExperimentalTriggeringTaskDoesNotReportSourceId) {
   actor::TaskId task_id = StartGlicTask(
       kTriggeringContextId, glic::mojom::FeatureMode::kExperimentalTriggering);

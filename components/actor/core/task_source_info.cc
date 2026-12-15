@@ -12,6 +12,11 @@
 
 namespace actor {
 
+TaskSourceInfo::TaskSourceInfo(Client type) : type(type) {}
+
+TaskSourceInfo::TaskSourceInfo(Client type, Conversation conversation)
+    : TaskSourceInfo(type, std::nullopt, std::move(conversation)) {}
+
 TaskSourceInfo::TaskSourceInfo(Client type, std::optional<SourceDefinedId> id)
     : type(type), id(std::move(id)) {}
 

@@ -5,12 +5,14 @@
 #include "chrome/browser/password_manager/password_manager_critical_action_logger.h"
 
 #include "base/check.h"
+#include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "chrome/browser/actor/actor_critical_action_logger.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/actor/core/task_source_info.h"
 #include "components/critical_actions/core/browser/critical_action_service.h"
 #include "components/critical_actions/core/browser/features.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
@@ -19,6 +21,21 @@
 #include "content/public/browser/web_contents.h"
 
 namespace password_manager {
+
+namespace {
+
+std::string GetConversationId(const actor::TaskSourceInfo& source_info) {
+  if (source_info.conversation) {
+    switch (source_info.conversation->provider) {
+      case actor::TaskSourceInfo::Conversation::Provider::kGemini:
+        return source_info.conversation->id;
+    }
+    NOTREACHED();
+  }
+  return source_info.id.value_or("");
+}
+
+}  // namespace
 
 PasswordManagerCriticalActionLogger::PasswordManagerCriticalActionLogger(
     content::WebContents* web_contents,
@@ -61,7 +78,7 @@ void PasswordManagerCriticalActionLogger::MaybeLogCriticalAction(
       critical_actions::CriticalActionEntry::Builder()
           .SetActionType(action_type)
           .SetActionSource(critical_actions::ActionSource::kPasswordManager)
-          .SetConversationId(task->source_info().id.value_or(""))
+          .SetConversationId(GetConversationId(task->source_info()))
           .SetActorTaskId(task->id().is_null()
                               ? ""
                               : base::NumberToString(task->id().value()))

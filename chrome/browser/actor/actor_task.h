@@ -127,6 +127,11 @@ class ActorTask : public base::SupportsUserData {
     source_info_.id = std::move(id);
   }
 
+  // Sets the conversation associated with the task when it becomes available
+  // after task creation. `conversation.id` must be non-empty, and overwriting
+  // an existing conversation with a different value trips a CHECK.
+  void SetConversation(TaskSourceInfo::Conversation conversation);
+
   glic::mojom::FeatureMode feature_mode() const { return feature_mode_; }
 
   // Returns true if navigations and critical actions performed during the task

@@ -9,6 +9,7 @@
 #include <ostream>
 
 #include "base/barrier_callback.h"
+#include "base/check.h"
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -312,6 +313,14 @@ std::unique_ptr<ActorTask> ActorTask::CreateForTesting(
   return std::make_unique<ActorTask>(base::PassKey<ActorTask>(), service, id,
                                      std::move(ui_event_dispatcher),
                                      source_info, policy_checker, options);
+}
+
+void ActorTask::SetConversation(TaskSourceInfo::Conversation conversation) {
+  CHECK(!conversation.id.empty());
+  CHECK(!source_info_.conversation.has_value() ||
+            source_info_.conversation == conversation,
+        base::NotFatalUntil::M161);
+  source_info_.conversation = std::move(conversation);
 }
 
 ExecutionEngine& ActorTask::GetExecutionEngine() const {

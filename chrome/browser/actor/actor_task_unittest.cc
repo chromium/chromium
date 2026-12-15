@@ -462,6 +462,25 @@ TEST_F(ActorTaskTest, SetSourceIdBackfillsSourceInfo) {
   EXPECT_EQ(task_->source_info().id, "initial-id");
 }
 
+TEST_F(ActorTaskTest, SetConversationPopulatesConversationWhenUnset) {
+  const TaskSourceInfo::Conversation conversation{
+      TaskSourceInfo::Conversation::Provider::kGemini, "conversation-id"};
+
+  task_->SetConversation(conversation);
+
+  EXPECT_EQ(task_->source_info().conversation, conversation);
+}
+
+TEST_F(ActorTaskTest, SetConversationAllowsIdempotentUpdate) {
+  const TaskSourceInfo::Conversation conversation{
+      TaskSourceInfo::Conversation::Provider::kGemini, "conversation-id"};
+
+  task_->SetConversation(conversation);
+  task_->SetConversation(conversation);
+
+  EXPECT_EQ(task_->source_info().conversation, conversation);
+}
+
 TEST_F(ActorTaskTest,
        TaskSurfacesChangedCallbackNotifiesOnTabChangesAndSkipsStopTeardown) {
   EXPECT_CALL(mock_delegate_, OnTabAddedToTask).Times(testing::AnyNumber());

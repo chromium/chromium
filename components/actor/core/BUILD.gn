@@ -121,6 +121,7 @@ source_set("unit_tests") {
     "page_stability_monitor_delegate_unittest.cc",
     "safety_list_manager_unittest.cc",
     "shared_types_unittest.cc",
+    "task_source_info_unittest.cc",
     "tool_declaration_unittest.cc",
   ]
   deps = [

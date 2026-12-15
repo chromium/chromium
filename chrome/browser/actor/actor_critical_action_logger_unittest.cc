@@ -891,6 +891,58 @@ TEST_F(ActorCriticalActionLoggerTest,
       task_id, actor::ActorTask::StoppedReason::kTaskComplete);
 }
 
+TEST_F(ActorCriticalActionLoggerTest,
+       LogsConversationIdFromTaskSourceInfoConversation) {
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kGlic,
+                     TaskSourceInfo::Conversation{
+                         TaskSourceInfo::Conversation::Provider::kGemini,
+                         kConversationId}));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ActorCriticalActionLogger::LogAgentSelfReportedAction(
+      profile(), *task, critical_actions::ActionType::kDownload,
+      /*navigation_id=*/1021);
+  FlushPendingActions(1021);
+
+  auto logged_actions = GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 1u);
+  EXPECT_EQ(logged_actions[0].conversation_id, kConversationId);
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       LogsFormFillConversationIdFromTaskSourceInfoConversation) {
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kGlic,
+                     TaskSourceInfo::Conversation{
+                         TaskSourceInfo::Conversation::Provider::kGemini,
+                         kConversationId}));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  AttemptFormFillingToolRequest::FormFillingRequest sub_req;
+  sub_req.requested_data = autofill::ActorFormFillingRequestedData::kAddress;
+  AttemptFormFillingToolRequest request(CreateActorSurfaceHandle(), {sub_req},
+                                        /*credit_card_opaque_token=*/"",
+                                        /*enqueued_click=*/true);
+  mojom::ActionResultPtr result = MakeOkResult();
+
+  ActorCriticalActionLogger::MaybeLogAction(*task, profile(), request, *result,
+                                            /*navigation_id=*/1022);
+  FlushPendingActions(1022);
+
+  auto logged_actions = GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 1u);
+  EXPECT_EQ(logged_actions[0].conversation_id, kConversationId);
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
 }  // namespace
 
 }  // namespace actor
