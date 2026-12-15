@@ -116,8 +116,6 @@ class ImpressionLimitService : public bookmarks::BaseBookmarkModelObserver,
   // ImpressionLimitService::Observer
   void OnUntracked(const GURL& url);
 
-  const std::set<std::string_view> GetAllowListedPrefs();
-
   raw_ptr<PrefService> pref_service_;
   raw_ptr<history::HistoryService> history_service_;
   raw_ptr<bookmarks::BookmarkModel> bookmark_model_;

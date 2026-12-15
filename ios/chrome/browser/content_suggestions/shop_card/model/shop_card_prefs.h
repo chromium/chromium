@@ -9,7 +9,8 @@ class PrefRegistrySimple;
 
 namespace shop_card_prefs {
 
-extern const char kShopCardPriceDropUrlImpressions[];
+inline constexpr char kShopCardPriceDropUrlImpressions[] =
+    "shop_card.price_drop.url_impressions";
 
 // Registers the prefs associated with the Tips module.
 void RegisterPrefs(PrefRegistrySimple* registry);

@@ -16,19 +16,23 @@ class PrefRegistrySyncable;
 namespace tab_resumption_prefs {
 
 // Pref name that stores the last opened tab URL.
-extern const char kTabResumptionLastOpenedTabURLPref[];
+inline constexpr char kTabResumptionLastOpenedTabURLPref[] =
+    "tab_resumption.last_opened_tab_url";
 
 // Stores impressions for what Tab Resumption cards have
 // been rendered on a per URL basis.
-extern const char kTabResumptionRegularUrlImpressions[];
+inline constexpr char kTabResumptionRegularUrlImpressions[] =
+    "tab_resumption.regular.url_impressions";
 
 // Stores impressions for which Tab Resumption card with price drop
 // has been rendered on a per URL basis.
-extern const char kTabResumptionWithPriceDropUrlImpressions[];
+inline constexpr char kTabResumptionWithPriceDropUrlImpressions[] =
+    "tab_resumption.price_drop.url_impressions";
 
 // Stores impressions for which the Tab resumption card for a price
 // trackabel URL has been rendered on a per URL basis.
-extern const char kTabResumptionWithPriceTrackableUrlImpressions[];
+inline constexpr char kTabResumptionWithPriceTrackableUrlImpressions[] =
+    "tab_resumption.price_trackable.url_impressions";
 
 // Registers the profile prefs associated with the tab resumption tile.
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);

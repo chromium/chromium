@@ -20,15 +20,6 @@ namespace tab_resumption_prefs {
 // The maximum length of the last distant tab URL.
 size_t kMaxLengthTabURL = 2 * 1024;
 
-const char kTabResumptionLastOpenedTabURLPref[] =
-    "tab_resumption.last_opened_tab_url";
-const char kTabResumptionRegularUrlImpressions[] =
-    "tab_resumption.regular.url_impressions";
-const char kTabResumptionWithPriceDropUrlImpressions[] =
-    "tab_resumption.price_drop.url_impressions";
-const char kTabResumptionWithPriceTrackableUrlImpressions[] =
-    "tab_resumption.price_trackable.url_impressions";
-
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterStringPref(kTabResumptionLastOpenedTabURLPref,
                                std::string());

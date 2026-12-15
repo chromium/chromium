@@ -5,12 +5,13 @@
 #import "ios/chrome/browser/content_suggestions/impression_limits/model/impression_limit_service.h"
 
 #include <set>
+#include <string_view>
 
+#include "base/containers/fixed_flat_set.h"
 #include "base/i18n/time_formatting.h"
 #include "base/json/values_util.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -30,6 +31,13 @@ namespace {
 
 const size_t kMaxEntriesPerPreference = 10;
 const size_t kMaxUrlLength = 1024;
+
+constexpr auto kAllowListedPrefs = base::MakeFixedFlatSet<std::string_view>({
+    tab_resumption_prefs::kTabResumptionRegularUrlImpressions,
+    tab_resumption_prefs::kTabResumptionWithPriceDropUrlImpressions,
+    tab_resumption_prefs::kTabResumptionWithPriceTrackableUrlImpressions,
+    shop_card_prefs::kShopCardPriceDropUrlImpressions,
+});
 
 std::string GetUrlKey(GURL url) {
   GURL::Replacements replacements;
@@ -57,7 +65,7 @@ ImpressionLimitService::ImpressionLimitService(
   history_service_observation_.Observe(history_service_.get());
   subscriptions_observation_.Observe(shopping_service_);
   bookmark_model_observation_.Observe(bookmark_model);
-  for (const auto& pref_name : GetAllowListedPrefs()) {
+  for (std::string_view pref_name : kAllowListedPrefs) {
     RemoveEntriesOlderThan30Days(pref_name);
   }
   // Tab Resumption arms did not launch with impression limits. These
@@ -92,7 +100,7 @@ void ImpressionLimitService::OnHistoryDeletions(
     history::HistoryService* history_service,
     const history::DeletionInfo& deletion_info) {
   if (deletion_info.IsAllHistory()) {
-    for (const auto& pref_name : GetAllowListedPrefs()) {
+    for (std::string_view pref_name : kAllowListedPrefs) {
       pref_service_->ClearPref(pref_name);
     }
   } else {
@@ -152,7 +160,7 @@ void ImpressionLimitService::OnUnsubscribe(
 void ImpressionLimitService::LogImpressionForURL(
     const GURL& url,
     const std::string_view& pref_name) {
-  if (!GetAllowListedPrefs().contains(pref_name)) {
+  if (!kAllowListedPrefs.contains(pref_name)) {
     NOTREACHED() << pref_name
                  << " must be registered with ImpressionLimitService";
   }
@@ -188,7 +196,7 @@ void ImpressionLimitService::LogImpressionForURL(
 std::optional<int> ImpressionLimitService::GetImpressionCount(
     const GURL& url,
     const std::string_view& pref_name) {
-  if (!GetAllowListedPrefs().contains(pref_name)) {
+  if (!kAllowListedPrefs.contains(pref_name)) {
     NOTREACHED() << pref_name
                  << " must be registered with ImpressionLimitService";
   }
@@ -207,7 +215,7 @@ std::optional<int> ImpressionLimitService::GetImpressionCount(
 void ImpressionLimitService::LogCardEngagement(
     const GURL& url,
     const std::string_view& pref_name) {
-  if (!GetAllowListedPrefs().contains(pref_name)) {
+  if (!kAllowListedPrefs.contains(pref_name)) {
     NOTREACHED() << pref_name
                  << " must be registered with ImpressionLimitService";
   }
@@ -239,7 +247,7 @@ void ImpressionLimitService::LogCardEngagement(
 bool ImpressionLimitService::HasBeenEngagedWith(
     const GURL& url,
     const std::string_view& pref_name) {
-  if (!GetAllowListedPrefs().contains(pref_name)) {
+  if (!kAllowListedPrefs.contains(pref_name)) {
     NOTREACHED() << pref_name
                  << " must be registered with ImpressionLimitService";
   }
@@ -310,7 +318,7 @@ void ImpressionLimitService::RemoveEntriesBeforeTime(
 
 void ImpressionLimitService::RemoveEntriesForURls(
     std::set<std::string> urls_to_remove) {
-  for (const auto& pref_name : GetAllowListedPrefs()) {
+  for (std::string_view pref_name : kAllowListedPrefs) {
     base::DictValue impressions = pref_service_->GetDict(pref_name).Clone();
 
     for (const auto& url : urls_to_remove) {
@@ -347,13 +355,4 @@ void ImpressionLimitService::OnUntracked(const GURL& url) {
   for (auto& observer : observers_) {
     observer.OnUntracked(url);
   }
-}
-
-const std::set<std::string_view> ImpressionLimitService::GetAllowListedPrefs() {
-  static base::NoDestructor<std::set<std::string_view>> prefs(
-      {tab_resumption_prefs::kTabResumptionRegularUrlImpressions,
-       tab_resumption_prefs::kTabResumptionWithPriceDropUrlImpressions,
-       tab_resumption_prefs::kTabResumptionWithPriceTrackableUrlImpressions,
-       shop_card_prefs::kShopCardPriceDropUrlImpressions});
-  return *prefs;
 }
