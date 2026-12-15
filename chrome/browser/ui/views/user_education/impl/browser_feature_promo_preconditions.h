@@ -8,7 +8,6 @@
 #include <memory>
 
 #include "base/memory/raw_ref.h"
-#include "base/scoped_observation.h"
 #include "base/time/clock.h"
 #include "base/time/default_clock.h"
 #include "base/time/time.h"
@@ -20,11 +19,13 @@
 #include "ui/events/event_observer.h"
 #include "ui/views/event_monitor.h"
 #include "ui/views/view.h"
-#include "ui/views/view_observer.h"
 
-class BrowserView;
 class BrowserWindowInterface;
 class ToolbarController;
+
+namespace views {
+class Widget;
+}
 
 DECLARE_FEATURE_PROMO_PRECONDITION_IDENTIFIER_VALUE(kWindowActivePrecondition);
 DECLARE_FEATURE_PROMO_PRECONDITION_IDENTIFIER_VALUE(
@@ -74,7 +75,7 @@ class ContentNotFullscreenPrecondition
 class OmniboxNotOpenPrecondition
     : public user_education::FeaturePromoPreconditionBase {
  public:
-  explicit OmniboxNotOpenPrecondition(const BrowserView& browser_view);
+  explicit OmniboxNotOpenPrecondition(BrowserWindowInterface& browser);
   ~OmniboxNotOpenPrecondition() override;
 
   // FeaturePromoPreconditionBase:
@@ -82,7 +83,7 @@ class OmniboxNotOpenPrecondition
       user_education::UnownedTypedDataCollection& data) const override;
 
  private:
-  const raw_ref<const BrowserView> browser_view_;
+  const raw_ref<BrowserWindowInterface> browser_;
 };
 
 // Trying to show an IPH when the toolbar is collapsed (Responsive Toolbar) is
@@ -92,7 +93,7 @@ class OmniboxNotOpenPrecondition
 class ToolbarNotCollapsedPrecondition
     : public user_education::FeaturePromoPreconditionBase {
  public:
-  explicit ToolbarNotCollapsedPrecondition(BrowserView& browser_view);
+  explicit ToolbarNotCollapsedPrecondition(BrowserWindowInterface& browser);
   ~ToolbarNotCollapsedPrecondition() override;
 
   // Returns whether the toolbar has overflowed in tests, checking
@@ -107,17 +108,18 @@ class ToolbarNotCollapsedPrecondition
       user_education::UnownedTypedDataCollection& data) const override;
 
  private:
-  const raw_ref<BrowserView> browser_view_;
+  const raw_ref<BrowserWindowInterface> browser_;
 };
 
 // Trying to show an IPH while the browser is closing can cause problems; see
 // https://crbug.com/346461762 for an example. This can also crash unit_tests
 // that use a BrowserWindow but not a browser, so also check if the browser
-// view's widget is closing.
+// widget is closing.
 class BrowserNotClosingPrecondition
     : public user_education::FeaturePromoPreconditionBase {
  public:
-  explicit BrowserNotClosingPrecondition(BrowserView& browser_view);
+  BrowserNotClosingPrecondition(BrowserWindowInterface& browser,
+                                views::Widget& widget);
   ~BrowserNotClosingPrecondition() override;
 
   // FeaturePromoPreconditionBase:
@@ -125,7 +127,8 @@ class BrowserNotClosingPrecondition
       user_education::UnownedTypedDataCollection& data) const override;
 
  private:
-  const raw_ref<BrowserView> browser_view_;
+  const raw_ref<BrowserWindowInterface> browser_;
+  const raw_ref<views::Widget> widget_;
 };
 
 // Certain critical notices do not (yet) use the Product Messaging Service.
@@ -134,7 +137,7 @@ class BrowserNotClosingPrecondition
 class NoCriticalNoticeShowingPrecondition
     : public user_education::FeaturePromoPreconditionBase {
  public:
-  explicit NoCriticalNoticeShowingPrecondition(BrowserView& browser_view);
+  explicit NoCriticalNoticeShowingPrecondition(BrowserWindowInterface& browser);
   ~NoCriticalNoticeShowingPrecondition() override;
 
   // FeaturePromoPreconditionBase:
@@ -142,17 +145,16 @@ class NoCriticalNoticeShowingPrecondition
       user_education::UnownedTypedDataCollection& data) const override;
 
  private:
-  const raw_ref<BrowserView> browser_view_;
+  const raw_ref<BrowserWindowInterface> browser_;
 };
 
 // Don't show heavyweight notices while the user is typing.
 class UserNotActivePrecondition
     : public user_education::FeaturePromoPreconditionBase,
-      public ui::EventObserver,
-      public views::ViewObserver {
+      public ui::EventObserver {
  public:
-  explicit UserNotActivePrecondition(
-      BrowserView& browser_view,
+  UserNotActivePrecondition(
+      views::Widget& widget,
       const user_education::UserEducationTimeProvider& time_provider);
   ~UserNotActivePrecondition() override;
 
@@ -161,21 +163,12 @@ class UserNotActivePrecondition
       user_education::UnownedTypedDataCollection& data) const override;
 
  private:
-  void CreateEventMonitor();
-
   // ui::EventObserver:
   void OnEvent(const ui::Event& event) override;
 
-  // views::ViewObserver:
-  void OnViewAddedToWidget(views::View* observed_view) override;
-  void OnViewIsDeleting(views::View* observed_view) override;
-
-  const raw_ref<BrowserView> browser_view_;
   const raw_ref<const user_education::UserEducationTimeProvider> time_provider_;
   std::unique_ptr<views::EventMonitor> event_monitor_;
   base::Time last_active_time_;
-  base::ScopedObservation<views::View, views::ViewObserver>
-      browser_view_observation_{this};
 };
 
 // Requires that there is no enterprise policy blocking promotions.

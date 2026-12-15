@@ -10,6 +10,7 @@
 #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service.h"
 #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/desktop_browser_window_capabilities.h"
@@ -20,7 +21,6 @@
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_controller.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/user_education/browser_user_education_service.h"
@@ -33,6 +33,7 @@
 #include "components/user_education/webui/help_bubble_handler.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/views/event_monitor.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/interaction/view_subregion_anchor.h"
@@ -113,31 +114,35 @@ ContentNotFullscreenPrecondition::CheckPrecondition(
 }
 
 OmniboxNotOpenPrecondition::OmniboxNotOpenPrecondition(
-    const BrowserView& browser_view)
+    BrowserWindowInterface& browser)
     : FeaturePromoPreconditionBase(kOmniboxNotOpenPrecondition,
                                    "Omnibox is not open"),
-      browser_view_(browser_view) {}
+      browser_(browser) {}
 OmniboxNotOpenPrecondition::~OmniboxNotOpenPrecondition() = default;
 
 user_education::FeaturePromoResult
 OmniboxNotOpenPrecondition::CheckPrecondition(
     user_education::UnownedTypedDataCollection&) const {
-  return browser_view_->GetLocationBar()->GetOmniboxController()->IsPopupOpen()
+  BrowserWindow* const window = BrowserWindow::FromBrowser(&browser_.get());
+  LocationBar* const location_bar = window ? window->GetLocationBar() : nullptr;
+  OmniboxController* const omnibox_controller =
+      location_bar ? location_bar->GetOmniboxController() : nullptr;
+  return omnibox_controller && omnibox_controller->IsPopupOpen()
              ? user_education::FeaturePromoResult::kBlockedByUi
              : user_education::FeaturePromoResult::Success();
 }
 
 ToolbarNotCollapsedPrecondition::ToolbarNotCollapsedPrecondition(
-    BrowserView& browser_view)
+    BrowserWindowInterface& browser)
     : FeaturePromoPreconditionBase(kToolbarNotCollapsedPrecondition,
                                    "Toolbar is not collapsed"),
-      browser_view_(browser_view) {}
+      browser_(browser) {}
 ToolbarNotCollapsedPrecondition::~ToolbarNotCollapsedPrecondition() = default;
 
 user_education::FeaturePromoResult
 ToolbarNotCollapsedPrecondition::CheckPrecondition(
     user_education::UnownedTypedDataCollection&) const {
-  return BrowserElements::From(browser_view_->browser())
+  return BrowserElements::From(&browser_.get())
                  ->GetElement(kToolbarOverflowButtonElementId)
              ? user_education::FeaturePromoResult::kWindowTooSmall
              : user_education::FeaturePromoResult::Success();
@@ -159,27 +164,29 @@ bool ToolbarNotCollapsedPrecondition::IsOverflowedForTesting(
 }
 
 BrowserNotClosingPrecondition::BrowserNotClosingPrecondition(
-    BrowserView& browser_view)
+    BrowserWindowInterface& browser,
+    views::Widget& widget)
     : FeaturePromoPreconditionBase(kBrowserNotClosingPrecondition,
                                    "Browser is not closing"),
-      browser_view_(browser_view) {}
+      browser_(browser),
+      widget_(widget) {}
 BrowserNotClosingPrecondition::~BrowserNotClosingPrecondition() = default;
 
 user_education::FeaturePromoResult
 BrowserNotClosingPrecondition::CheckPrecondition(
     user_education::UnownedTypedDataCollection&) const {
-  if (browser_view_->browser()->capabilities()->IsAttemptingToCloseBrowser() ||
-      browser_view_->GetWidget()->IsClosed()) {
+  if (browser_->capabilities()->IsAttemptingToCloseBrowser() ||
+      widget_->IsClosed()) {
     return user_education::FeaturePromoResult::kBlockedByContext;
   }
   return user_education::FeaturePromoResult::Success();
 }
 
 NoCriticalNoticeShowingPrecondition::NoCriticalNoticeShowingPrecondition(
-    BrowserView& browser_view)
+    BrowserWindowInterface& browser)
     : FeaturePromoPreconditionBase(kNoCriticalNoticeShowingPrecondition,
                                    "No critical notice is showing"),
-      browser_view_(browser_view) {}
+      browser_(browser) {}
 NoCriticalNoticeShowingPrecondition::~NoCriticalNoticeShowingPrecondition() =
     default;
 
@@ -190,10 +197,9 @@ NoCriticalNoticeShowingPrecondition::CheckPrecondition(
   // pending.
   SearchEngineChoiceDialogService* const search_engine_choice_dialog_service =
       SearchEngineChoiceDialogServiceFactory::GetForProfile(
-          browser_view_->GetProfile());
+          browser_->GetProfile());
   if (search_engine_choice_dialog_service &&
-      search_engine_choice_dialog_service->HasPendingDialog(
-          *browser_view_->browser())) {
+      search_engine_choice_dialog_service->HasPendingDialog(*browser_)) {
     return user_education::FeaturePromoResult::kBlockedByUi;
   }
 
@@ -201,30 +207,26 @@ NoCriticalNoticeShowingPrecondition::CheckPrecondition(
 }
 
 UserNotActivePrecondition::UserNotActivePrecondition(
-    BrowserView& browser_view,
+    views::Widget& widget,
     const user_education::UserEducationTimeProvider& time_provider)
     : FeaturePromoPreconditionBase(kUserNotActivePrecondition,
                                    "The user is not actively sending input"),
-      browser_view_(browser_view),
       time_provider_(time_provider) {
-  if (browser_view.GetWidget()) {
-    CreateEventMonitor();
-  } else {
-    browser_view_observation_.Observe(&browser_view);
-  }
+  // Fall back to application-wide event monitoring if there is no native
+  // window, since CreateWindowMonitor() requires a non-null window.
+  views::Widget* const top_level = widget.GetTopLevelWidget();
+  const gfx::NativeWindow native_window =
+      top_level ? top_level->GetNativeWindow() : gfx::NativeWindow();
+  constexpr ui::EventTypeSet kEventTypes = {ui::EventType::kKeyPressed,
+                                            ui::EventType::kKeyReleased};
+  event_monitor_ = native_window
+                       ? views::EventMonitor::CreateWindowMonitor(
+                             this, native_window, kEventTypes)
+                       : views::EventMonitor::CreateApplicationMonitor(
+                             this, gfx::NativeWindow(), kEventTypes);
 }
 
 UserNotActivePrecondition::~UserNotActivePrecondition() = default;
-
-void UserNotActivePrecondition::CreateEventMonitor() {
-  // Note that null is a valid value for the second parameter here; if for
-  // some reason there is no native window it simply falls back to
-  // application-wide event-sniffing, which for this case is better than not
-  // watching events at all.
-  event_monitor_ = views::EventMonitor::CreateWindowMonitor(
-      this, browser_view_->GetWidget()->GetTopLevelWidget()->GetNativeWindow(),
-      {ui::EventType::kKeyPressed, ui::EventType::kKeyReleased});
-}
 
 void UserNotActivePrecondition::OnEvent(const ui::Event& event) {
   // Delay heavyweight IPH for the prescribed amount of time.
@@ -245,16 +247,6 @@ user_education::FeaturePromoResult UserNotActivePrecondition::CheckPrecondition(
   } else {
     return user_education::FeaturePromoResult::Success();
   }
-}
-
-void UserNotActivePrecondition::OnViewAddedToWidget(
-    views::View* observed_view) {
-  browser_view_observation_.Reset();
-  CreateEventMonitor();
-}
-
-void UserNotActivePrecondition::OnViewIsDeleting(views::View* observed_view) {
-  browser_view_observation_.Reset();
 }
 
 EnterprisePolicyNotBlockingPrecondition::

@@ -78,7 +78,7 @@ OmniboxPopupView* WebUIStubLocationBar::GetOmniboxPopupView() {
 }
 
 OmniboxController* WebUIStubLocationBar::GetOmniboxController() {
-  NOTIMPLEMENTED();
+  NOTIMPLEMENTED_LOG_ONCE();
   return nullptr;
 }
 

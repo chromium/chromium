@@ -29,6 +29,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar_controller_util.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_controller.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
@@ -63,6 +64,7 @@
 #include "ui/views/interaction/interaction_test_util_views.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_utils.h"
 #include "url/gurl.h"
 
@@ -286,7 +288,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxNotOpenPreconditionUiTest,
       CheckView(
           kBrowserViewElementId,
           [this](BrowserView* browser_view) {
-            OmniboxNotOpenPrecondition precond(*browser_view);
+            OmniboxNotOpenPrecondition precond(*browser_view->browser());
             return precond.CheckPrecondition(data_);
           },
           user_education::FeaturePromoResult::Success()),
@@ -304,7 +306,7 @@ IN_PROC_BROWSER_TEST_F(OmniboxNotOpenPreconditionUiTest,
       CheckView(
           kBrowserViewElementId,
           [this](BrowserView* browser_view) {
-            OmniboxNotOpenPrecondition precond(*browser_view);
+            OmniboxNotOpenPrecondition precond(*browser_view->browser());
             return precond.CheckPrecondition(data_);
           },
           user_education::FeaturePromoResult::kBlockedByUi));
@@ -329,7 +331,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarNotCollapsedPreconditionUiTest,
       CheckView(
           kBrowserViewElementId,
           [this](BrowserView* browser_view) {
-            ToolbarNotCollapsedPrecondition precond(*browser_view);
+            ToolbarNotCollapsedPrecondition precond(*browser_view->browser());
             return precond.CheckPrecondition(data_);
           },
           user_education::FeaturePromoResult::Success()),
@@ -361,7 +363,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarNotCollapsedPreconditionUiTest,
       CheckView(
           kBrowserViewElementId,
           [this](BrowserView* browser_view) {
-            ToolbarNotCollapsedPrecondition precond(*browser_view);
+            ToolbarNotCollapsedPrecondition precond(*browser_view->browser());
             return precond.CheckPrecondition(data_);
           },
           user_education::FeaturePromoResult::kWindowTooSmall));
@@ -372,23 +374,26 @@ using BrowserNotClosingPreconditionUiTest =
 
 IN_PROC_BROWSER_TEST_F(BrowserNotClosingPreconditionUiTest,
                        BrowserClosingOrNotClosing) {
-  RunTestSequence(WaitForShow(kBrowserViewElementId),
-                  CheckView(
-                      kBrowserViewElementId,
-                      [this](BrowserView* browser_view) {
-                        BrowserNotClosingPrecondition precond(*browser_view);
-                        return precond.CheckPrecondition(data_);
-                      },
-                      user_education::FeaturePromoResult::Success()),
-                  CheckView(
-                      kBrowserViewElementId,
-                      [this](BrowserView* browser_view) {
-                        BrowserNotClosingPrecondition precond(*browser_view);
-                        browser_view->GetWidget()->Close();
-                        return precond.CheckPrecondition(data_);
-                      },
-                      user_education::FeaturePromoResult::kBlockedByContext)
-                      .SetMustRemainVisible(false));
+  RunTestSequence(
+      WaitForShow(kBrowserViewElementId),
+      CheckView(
+          kBrowserViewElementId,
+          [this](BrowserView* browser_view) {
+            BrowserNotClosingPrecondition precond(*browser_view->browser(),
+                                                  *browser_view->GetWidget());
+            return precond.CheckPrecondition(data_);
+          },
+          user_education::FeaturePromoResult::Success()),
+      CheckView(
+          kBrowserViewElementId,
+          [this](BrowserView* browser_view) {
+            BrowserNotClosingPrecondition precond(*browser_view->browser(),
+                                                  *browser_view->GetWidget());
+            browser_view->GetWidget()->Close();
+            return precond.CheckPrecondition(data_);
+          },
+          user_education::FeaturePromoResult::kBlockedByContext)
+          .SetMustRemainVisible(false));
 }
 
 class UserNotActivePreconditionUiTest
@@ -418,8 +423,8 @@ class UserNotActivePreconditionUiTest
 
     auto* const browser_view = BrowserView::GetBrowserViewForBrowser(browser());
     time_provider_.set_clock_for_testing(&test_clock_);
-    precondition_ = std::make_unique<UserNotActivePrecondition>(*browser_view,
-                                                                time_provider_);
+    precondition_ = std::make_unique<UserNotActivePrecondition>(
+        *browser_view->GetWidget(), time_provider_);
     test_clock_.Advance(more_than_activity_time_);
     event_generator_ = std::make_unique<ui::test::EventGenerator>(
         views::GetRootWindow(browser_view->GetWidget()),

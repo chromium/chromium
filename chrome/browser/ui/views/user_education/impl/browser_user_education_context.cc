@@ -23,6 +23,7 @@
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/interaction/view_subregion_anchor.h"
+#include "ui/views/widget/widget.h"
 #include "ui/webui/tracked_element/tracked_element_handler.h"
 #include "ui/webui/tracked_element/tracked_element_web_ui.h"
 
@@ -108,7 +109,7 @@ void BrowserUserEducationContext::CreateSharedPreconditions(
 
   // Hold off showing most promos while the omnibox is open.
   PreconditionPtr ptr =
-      std::make_unique<OmniboxNotOpenPrecondition>(*browser_view_);
+      std::make_unique<OmniboxNotOpenPrecondition>(*browser_view_->browser());
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
@@ -119,23 +120,26 @@ void BrowserUserEducationContext::CreateSharedPreconditions(
             .second);
 
   // Hold off most promos when the toolbar is collapsed.
-  ptr = std::make_unique<ToolbarNotCollapsedPrecondition>(*browser_view_);
+  ptr = std::make_unique<ToolbarNotCollapsedPrecondition>(
+      *browser_view_->browser());
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
   // Do not show promos when the browser is closing.
-  ptr = std::make_unique<BrowserNotClosingPrecondition>(*browser_view_);
+  ptr = std::make_unique<BrowserNotClosingPrecondition>(
+      *browser_view_->browser(), *browser_view_->GetWidget());
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
   // Do not show promos when a critical notice is showing.
-  ptr = std::make_unique<NoCriticalNoticeShowingPrecondition>(*browser_view_);
+  ptr = std::make_unique<NoCriticalNoticeShowingPrecondition>(
+      *browser_view_->browser());
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
   // Ensure that this uses the same time source as the rest of the User
   // Education system, so tests are consistent.
-  ptr = std::make_unique<UserNotActivePrecondition>(*browser_view_,
+  ptr = std::make_unique<UserNotActivePrecondition>(*browser_view_->GetWidget(),
                                                     time_provider);
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
