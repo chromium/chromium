@@ -6,8 +6,6 @@ package org.chromium.components.browser_ui.modaldialog;
 
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
-import static org.chromium.base.test.transit.ViewFinder.waitForView;
-
 import android.app.Activity;
 import android.content.res.Resources;
 
@@ -142,38 +140,6 @@ public class ModalDialogTestUtils {
                             .with(ModalDialogProperties.DIALOG_STYLES, dialogStyles)
                             .build();
                 });
-    }
-
-    /**
-     * Shows a dialog on the specified {@link ModalDialogManager} on the UI thread and waits for it
-     * to be visible.
-     * @param manager The {@link ModalDialogManager} used to show the dialog.
-     * @param model The {@link PropertyModel} for the dialog to show.
-     * @param dialogType The {@link ModalDialogType} of the dialog to show.
-     */
-    public static void showDialog(
-            ModalDialogManager manager, PropertyModel model, @ModalDialogType int dialogType) {
-        showDialog(manager, model, dialogType, true);
-    }
-
-    /**
-     * Shows a dialog on the specified {@link ModalDialogManager} on the UI thread.
-     *
-     * @param manager The {@link ModalDialogManager} used to show the dialog.
-     * @param model The {@link PropertyModel} for the dialog to show.
-     * @param dialogType The {@link ModalDialogType} of the dialog to show.
-     * @param waitForShow Whether to wait for the dialog to be shown. Use false if the enqueued
-     *     dialog is not expected to show immediately.
-     */
-    public static void showDialog(
-            ModalDialogManager manager,
-            PropertyModel model,
-            @ModalDialogType int dialogType,
-            boolean waitForShow) {
-        ThreadUtils.runOnUiThreadBlocking(() -> manager.showDialog(model, dialogType));
-        if (waitForShow) {
-            waitForView(withId(R.id.modal_dialog_view));
-        }
     }
 
     /**
