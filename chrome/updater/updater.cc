@@ -345,6 +345,7 @@ void EnableLoggingByDefault() {
 int UpdaterMain(int argc, const char* const* argv) {
 #if BUILDFLAG(IS_WIN)
   CHECK(EnableSecureDllLoading());
+  CHECK(SetCurrentDirectoryToSystem());
 #endif
 
   // Make the process more resilient to memory allocation issues.

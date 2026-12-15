@@ -13,6 +13,8 @@
 
 #include "chrome/updater/win/installer/installer.h"
 
+#include <windows.h>
+
 #include <shellapi.h>
 #include <shlobj.h>
 #include <stddef.h>
@@ -21,6 +23,7 @@
 #include <string>
 #include <typeinfo>
 
+#include "base/base_paths_win.h"
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/files/file_enumerator.h"
@@ -30,6 +33,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/logging/logging_settings.h"
 #include "base/memory/ref_counted.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
@@ -60,6 +64,7 @@
 #include "chrome/updater/util/util.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/installer/configuration.h"
+#include "chrome/updater/win/installer/exit_code.h"
 #include "chrome/updater/win/installer/installer_constants.h"
 #include "chrome/updater/win/installer/pe_resource.h"
 #include "chrome/updater/win/installer/splash_wnd.h"
@@ -179,20 +184,31 @@ struct Context {
   raw_ptr<PathString> updater_resource_path = nullptr;
 };
 
-// Calls CreateProcess with good default parameters and waits for the process to
-// terminate returning the process exit code. In case of CreateProcess failure,
-// returns a results object with the provided codes as follows:
-// - ERROR_FILE_NOT_FOUND: (file_not_found_code, attributes of setup.exe).
-// - ERROR_PATH_NOT_FOUND: (path_not_found_code, attributes of setup.exe).
-// - Otherwise: (generic_failure_code, CreateProcess error code).
-// In case of error waiting for the process to exit, returns a results object
-// with (WAIT_FOR_PROCESS_FAILED, last error code). Otherwise, returns a results
-// object with the subprocess's exit code.
+// Starts `exe_path` with `cmdline` and %SYSTEM32% as its working directory,
+// and waits for it to exit. Returns:
+// - (`RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS`, last error) if resolving
+//   `DIR_SYSTEM` fails.
+// - (`RUN_SETUP_FAILED_FILE_NOT_FOUND`, attributes of `exe_path`) if
+//   `CreateProcess` fails with `ERROR_FILE_NOT_FOUND`.
+// - (`RUN_SETUP_FAILED_PATH_NOT_FOUND`, attributes of `exe_path`) if
+//   `CreateProcess` fails with `ERROR_PATH_NOT_FOUND`.
+// - (`RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS`, `CreateProcess` error) if
+//   `CreateProcess` fails for another reason.
+// - (`WAIT_FOR_PROCESS_FAILED`, last error) if waiting for the process or
+//   reading its exit code fails.
+// - (`UPDATER_EXIT_CODE`, exit code of the process) otherwise.
 ProcessExitResult RunProcessAndWait(const wchar_t* exe_path, wchar_t* cmdline) {
+  base::FilePath system_dir;
+  if (!base::PathService::Get(base::DIR_SYSTEM, &system_dir)) {
+    return ProcessExitResult(RUN_SETUP_FAILED_COULD_NOT_CREATE_PROCESS,
+                             ::GetLastError());
+  }
+
   STARTUPINFOW si = {sizeof(si)};
   PROCESS_INFORMATION pi = {0};
   if (!::CreateProcess(exe_path, cmdline, nullptr, nullptr, FALSE,
-                       CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+                       CREATE_NO_WINDOW, nullptr, system_dir.value().c_str(),
+                       &si, &pi)) {
     // Split specific failure modes. If the process couldn't be launched because
     // its file/path couldn't be found, report its attributes in ExtraCode1.
     // This will help diagnose the prevalence of launch failures due to Image
@@ -615,6 +631,10 @@ ProcessExitResult InstallerMain(HMODULE module,
 
 int WMain(HMODULE module) {
   CHECK(EnableSecureDllLoading());
+  // Turns off logging to `<exe_dir>\debug.log`, the default destination,
+  // until `InitLogging(scope)` in `InstallerMain()` sets up the updater log.
+  logging::InitLogging({.logging_dest = logging::LOG_NONE});
+  CHECK(SetCurrentDirectoryToSystem());
   InitializeThreadPool("windows-installer");
   bool usage_stats_enable = false;
   std::wstring lang;

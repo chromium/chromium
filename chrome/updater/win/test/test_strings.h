@@ -32,6 +32,12 @@ inline constexpr char kTestExitCode[] = "test-exit-code";
 // Specifies the test name invoking the executable.
 inline constexpr char kTestName[] = "test-name";
 
+// Makes the test process exit with code 1 unless its current directory
+// matches the path given as the switch value. Has no effect with
+// kTestSleepSecondsSwitch.
+inline constexpr char kTestExpectCurrentDirectory[] =
+    "test-expect-current-directory";
+
 }  // namespace updater
 
 #endif  // CHROME_UPDATER_WIN_TEST_TEST_STRINGS_H_

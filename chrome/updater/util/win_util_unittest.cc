@@ -20,6 +20,8 @@
 #include <vector>
 
 #include "base/base_paths.h"
+#include "base/base_paths_win.h"
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
@@ -89,6 +91,26 @@ std::optional<std::wstring> SidInSddlForm(const base::win::Sid& sid) {
   return sddl->substr(2);
 }
 
+// Temporarily switches the current directory to a unique temp dir.
+class ScopedTempCurrentDirectory {
+ public:
+  ScopedTempCurrentDirectory() {
+    CHECK(base::GetCurrentDirectory(&original_dir_));
+    CHECK(temp_dir_.CreateUniqueTempDir());
+    CHECK(base::SetCurrentDirectory(temp_dir_.GetPath()));
+  }
+  ScopedTempCurrentDirectory(const ScopedTempCurrentDirectory&) = delete;
+  ScopedTempCurrentDirectory& operator=(const ScopedTempCurrentDirectory&) =
+      delete;
+  ~ScopedTempCurrentDirectory() {
+    CHECK(base::SetCurrentDirectory(original_dir_));
+  }
+
+ private:
+  base::FilePath original_dir_;
+  base::ScopedTempDir temp_dir_;
+};
+
 }  // namespace
 
 class WinUtilServiceNameTest : public ::testing::TestWithParam<std::string> {
@@ -149,11 +171,17 @@ TEST(WinUtil, ShellExecuteAndWait) {
   EXPECT_THAT(ShellExecuteAndWait(base::FilePath(L"NonExistent.Exe"), {}, {}),
               base::test::ErrorIs(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)));
 
+  base::FilePath system_dir;
+  ASSERT_TRUE(base::PathService::Get(base::DIR_SYSTEM, &system_dir));
+  const ScopedTempCurrentDirectory temp_cwd;
+
+  base::CommandLine test_process_cmd_line = GetTestProcessCommandLine(
+      GetUpdaterScopeForTesting(), test::GetTestName());
+  test_process_cmd_line.AppendSwitchPath(kTestExpectCurrentDirectory,
+                                         system_dir);
   EXPECT_THAT(
-      ShellExecuteAndWait(GetTestProcessCommandLine(GetUpdaterScopeForTesting(),
-                                                    test::GetTestName())
-                              .GetProgram(),
-                          {}, {}),
+      ShellExecuteAndWait(test_process_cmd_line.GetProgram(),
+                          test_process_cmd_line.GetArgumentsString(), {}),
       base::test::ValueIs(DWORD{0}));
 }
 
@@ -161,8 +189,14 @@ TEST(WinUtil, RunElevated) {
   if (!::IsUserAnAdmin()) {
     return;
   }
-  const base::CommandLine test_process_cmd_line = GetTestProcessCommandLine(
+  base::FilePath system_dir;
+  ASSERT_TRUE(base::PathService::Get(base::DIR_SYSTEM, &system_dir));
+  const ScopedTempCurrentDirectory temp_cwd;
+
+  base::CommandLine test_process_cmd_line = GetTestProcessCommandLine(
       GetUpdaterScopeForTesting(), test::GetTestName());
+  test_process_cmd_line.AppendSwitchPath(kTestExpectCurrentDirectory,
+                                         system_dir);
   EXPECT_THAT(RunElevated(test_process_cmd_line.GetProgram(),
                           test_process_cmd_line.GetArgumentsString()),
               base::test::ValueIs(DWORD{0}));
@@ -325,6 +359,19 @@ TEST(WinUtil, GetCOMCallerSid) {
 
 TEST(WinUtil, EnableSecureDllLoading) {
   EXPECT_TRUE(EnableSecureDllLoading());
+}
+
+TEST(WinUtil, SetCurrentDirectoryToSystem) {
+  base::FilePath system_dir;
+  ASSERT_TRUE(base::PathService::Get(base::DIR_SYSTEM, &system_dir));
+  const ScopedTempCurrentDirectory temp_cwd;
+
+  EXPECT_TRUE(SetCurrentDirectoryToSystem());
+  base::FilePath current_dir;
+  ASSERT_TRUE(base::GetCurrentDirectory(&current_dir));
+  EXPECT_TRUE(base::FilePath::CompareEqualIgnoreCase(
+      current_dir.StripTrailingSeparators().value(),
+      system_dir.StripTrailingSeparators().value()));
 }
 
 TEST(WinUtil, EnableProcessHeapMetadataProtection) {

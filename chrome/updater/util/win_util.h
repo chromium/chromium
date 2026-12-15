@@ -355,7 +355,8 @@ REGSAM Wow6432(REGSAM access);
 // empty strings. The function waits until the spawned process has completed.
 // `verb` specifies the action to perform. For instance, the "runas" verb
 // launches an application as administrator with an UAC prompt if UAC is enabled
-// and the parent process is running at medium integrity.
+// and the parent process is running at medium integrity. The spawned process
+// uses %SYSTEM32% as its working directory.
 // Returns the exit code of the process or HRESULT on failure. Returns 0 if the
 // process was created successfully but the exit code is unknown.
 HResultOr<DWORD> ShellExecuteAndWait(const base::FilePath& file_path,
@@ -416,6 +417,9 @@ bool CompareOSVersions(const OSVERSIONINFOEX& os, BYTE oper);
 // This function calls ::SetDefaultDllDirectories to restrict DLL loads to
 // either full paths or %SYSTEM32%.
 [[nodiscard]] bool EnableSecureDllLoading();
+
+// Sets the current working directory to %SYSTEM32%. Returns true on success.
+[[nodiscard]] bool SetCurrentDirectoryToSystem();
 
 // Enables metadata protection in the heap manager. This allows for the process
 // to be terminated immediately when a buffer overflow or illegal heap

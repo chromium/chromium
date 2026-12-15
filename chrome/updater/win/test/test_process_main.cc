@@ -11,6 +11,8 @@
 #include "base/at_exit.h"
 #include "base/check.h"
 #include "base/command_line.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
@@ -77,6 +79,20 @@ int DoMain(const base::CommandLine* command_line) {
 
   if (command_line->HasSwitch(updater::kTestEventToWaitOn)) {
     EventForSwitch(*command_line, updater::kTestEventToWaitOn).Wait();
+  }
+
+  if (command_line->HasSwitch(updater::kTestExpectCurrentDirectory)) {
+    const base::FilePath expected_dir =
+        command_line->GetSwitchValuePath(updater::kTestExpectCurrentDirectory);
+    base::FilePath current_dir;
+    if (!base::GetCurrentDirectory(&current_dir) ||
+        !base::FilePath::CompareEqualIgnoreCase(
+            current_dir.StripTrailingSeparators().value(),
+            expected_dir.StripTrailingSeparators().value())) {
+      LOG(ERROR) << "Expected current directory '" << expected_dir << "', got '"
+                 << current_dir << "'";
+      return 1;
+    }
   }
 
   if (command_line->HasSwitch(updater::kTestExitCode)) {
