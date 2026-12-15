@@ -5,10 +5,13 @@
 #include "chrome/browser/webauthn/gpm/gpm_browser_authenticator.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -20,6 +23,7 @@
 #include "base/strings/string_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/trusted_vault/trusted_vault_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -43,6 +47,10 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "crypto/hash.h"
+#include "crypto/keypair.h"
+#include "crypto/sign.h"
+#include "crypto/test_support.h"
 #include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -399,6 +407,9 @@ class GpmBrowserAuthenticatorBrowserTest : public EnclaveAuthenticatorTestBase {
   }
   ModelObserver* model_observer() { return model_observer_.get(); }
   const std::vector<Step>& observed_steps() const { return observed_steps_; }
+  content::WebContents* active_web_contents() {
+    return browser()->tab_strip_model()->GetActiveWebContents();
+  }
 
  protected:
   webauthn::ScopedLocalUserVerificationOverride local_uv_override_{
@@ -1196,6 +1207,335 @@ IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorAllUsersBrowserTest,
   ASSERT_TRUE(message_queue.WaitForMessage(&script_result));
   EXPECT_EQ(script_result, "\"webauthn: uv=true\"");
   EXPECT_EQ(GetExamplePasskeyCount(), 1u);
+}
+
+class GpmBrowserAuthenticatorP384BrowserTestBase
+    : public GpmBrowserAuthenticatorBrowserTest {
+ protected:
+  static std::optional<crypto::keypair::PublicKey> ParseResultPublicKey(
+      const base::DictValue& result) {
+    const std::optional<std::string_view> spki_b64 = result.FindStr("spkiB64");
+    if (!spki_b64) {
+      return std::nullopt;
+    }
+    const std::optional<std::vector<uint8_t>> spki =
+        base::Base64Decode(*spki_b64);
+    if (!spki) {
+      return std::nullopt;
+    }
+    return crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(*spki);
+  }
+
+  static bool VerifyAssertionSignature(
+      const base::DictValue& result,
+      const crypto::keypair::PublicKey& public_key,
+      crypto::sign::SignatureKind signature_kind) {
+    const std::optional<std::string_view> auth_data_b64 =
+        result.FindStr("authDataB64");
+    const std::optional<std::string_view> client_data_b64 =
+        result.FindStr("clientDataB64");
+    const std::optional<std::string_view> sig_b64 = result.FindStr("sigB64");
+    if (!auth_data_b64 || !client_data_b64 || !sig_b64) {
+      return false;
+    }
+    std::optional<std::vector<uint8_t>> auth_data =
+        base::Base64Decode(*auth_data_b64);
+    const std::optional<std::vector<uint8_t>> client_data =
+        base::Base64Decode(*client_data_b64);
+    const std::optional<std::vector<uint8_t>> signature =
+        base::Base64Decode(*sig_b64);
+    if (!auth_data || !client_data || !signature) {
+      return false;
+    }
+    const std::array<uint8_t, crypto::hash::kSha256Size> client_data_hash =
+        crypto::hash::Sha256(*client_data);
+    std::vector<uint8_t> signed_data = std::move(*auth_data);
+    signed_data.insert(signed_data.end(), client_data_hash.begin(),
+                       client_data_hash.end());
+    return crypto::sign::Verify(signature_kind, public_key, signed_data,
+                                *signature);
+  }
+
+  void AddSyncedP384Passkey() {
+    sync_pb::WebauthnCredentialSpecifics passkey;
+    passkey.set_sync_id(std::string(16, 's'));
+    passkey.set_credential_id(std::string(16, 'c'));
+    passkey.set_rp_id("www.example.com");
+    passkey.set_user_id(std::string(1, '\0'));
+    passkey.set_user_name("foo");
+    passkey.set_creation_time(1);
+    passkey.set_key_version(kSecretVersion);
+    sync_pb::WebauthnCredentialSpecifics_Encrypted encrypted_data;
+    const std::vector<uint8_t> p384_pkcs8 =
+        crypto::test::FixedEcP384PrivateKeyForTesting().ToPrivateKeyInfo();
+    encrypted_data.set_private_key(p384_pkcs8.data(), p384_pkcs8.size());
+    ASSERT_TRUE(
+        webauthn::passkey_model_utils::EncryptWebauthnCredentialSpecificsData(
+            kSecurityDomainSecret, /*device_authorization_key=*/std::nullopt,
+            encrypted_data, &passkey));
+    passkey_model().AddNewPasskeyForTesting(passkey);
+  }
+
+  base::DictValue EvalWebAuthnResult() {
+    const content::EvalJsResult eval_result =
+        content::EvalJs(active_web_contents(), "window.webauthnPromise");
+    EXPECT_TRUE(eval_result.is_dict());
+    return eval_result.is_dict() ? eval_result.ExtractDict().Clone()
+                                 : base::DictValue();
+  }
+
+  void CreateGpmPasskey(std::string_view pub_key_cred_params,
+                        std::string_view user_id = "0") {
+    ASSERT_TRUE(content::ExecJs(
+        active_web_contents(),
+        base::ReplaceStringPlaceholders(
+            kMakeCredentialWithParamsReturnKeyInfo,
+            {std::string(pub_key_cred_params), std::string(user_id)},
+            /*offsets=*/nullptr)));
+    delegate_observer()->WaitForUI();
+    model_observer()->SetStepToObserve(Step::kGPMCreatePasskey);
+    model_observer()->WaitForStep();
+  }
+
+  base::DictValue CreateGpmPasskeyAndEvalResult(
+      std::string_view pub_key_cred_params,
+      std::string_view user_id = "0") {
+    CreateGpmPasskey(pub_key_cred_params, user_id);
+    dialog_model()->OnGPMCreationConfirmed();
+    return EvalWebAuthnResult();
+  }
+
+  void StartGpmAssertion() {
+    ASSERT_TRUE(
+        content::ExecJs(active_web_contents(), kGetAssertionReturnSignature));
+    delegate_observer()->WaitForUI();
+    model_observer()->SetStepToObserve(Step::kSelectPriorityMechanism);
+    model_observer()->WaitForStep();
+  }
+
+  base::DictValue GetGpmAssertionAndEvalResult() {
+    StartGpmAssertion();
+    dialog_model()->OnUserConfirmedPriorityMechanism();
+    return EvalWebAuthnResult();
+  }
+
+ private:
+  static constexpr char kMakeCredentialWithParamsReturnKeyInfo[] = R"((() => {
+    const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+    window.webauthnPromise = navigator.credentials.create({ publicKey: {
+      rp: { name: "www.example.com" },
+      user: { id: new Uint8Array([$2]), name: "foo", displayName: "Foo Bar" },
+      pubKeyCredParams: $1,
+      challenge: new Uint8Array([0]),
+      timeout: 10000,
+      authenticatorSelection: { userVerification: 'required' },
+    }}).then(c => ({
+      ok: true,
+      alg: c.response.getPublicKeyAlgorithm(),
+      spkiB64: toB64(c.response.getPublicKey()),
+    }), e => ({ok: false, error: e.toString()}));
+  })())";
+
+  static constexpr char kGetAssertionReturnSignature[] = R"((() => {
+    const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+    window.webauthnPromise = navigator.credentials.get({ publicKey: {
+      challenge: new Uint8Array([0]),
+      timeout: 10000,
+      userVerification: 'required',
+      allowCredentials: [],
+    }}).then(c => ({
+      ok: true,
+      authDataB64: toB64(c.response.authenticatorData),
+      clientDataB64: toB64(c.response.clientDataJSON),
+      sigB64: toB64(c.response.signature),
+    }), e => ({ok: false, error: e.toString()}));
+  })())";
+};
+
+class GpmBrowserAuthenticatorP384BrowserTest
+    : public GpmBrowserAuthenticatorP384BrowserTestBase {
+ public:
+  GpmBrowserAuthenticatorP384BrowserTest() {
+    p384_feature_list_.InitWithFeatures(
+        {device::kWebAuthnGpmPasskeysP384Create,
+         device::kWebAuthnGpmPasskeysP384Assert},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList p384_feature_list_;
+};
+
+// Creating and asserting an ES384 passkey should produce a P-384 public key
+// and valid ECDSA-SHA384 signature.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorP384BrowserTest,
+                       MakeCredentialAndGetAssertionP384) {
+  StorePasskeysVaultKeys();
+  SetTrustedVaultRecoverable();
+
+  const base::DictValue make_result =
+      CreateGpmPasskeyAndEvalResult("[{type: 'public-key', alg: -35}]");
+  ASSERT_EQ(make_result.FindBool("ok"), true) << make_result.DebugString();
+  EXPECT_EQ(make_result.FindInt("alg"),
+            static_cast<int>(device::CoseAlgorithmIdentifier::kEs384));
+  const std::optional<crypto::keypair::PublicKey> pubkey =
+      ParseResultPublicKey(make_result);
+  ASSERT_TRUE(pubkey);
+  EXPECT_TRUE(pubkey->IsEcP384());
+  delegate_observer()->WaitForDelegateDestruction();
+
+  const base::DictValue get_result = GetGpmAssertionAndEvalResult();
+  ASSERT_EQ(get_result.FindBool("ok"), true) << get_result.DebugString();
+  EXPECT_TRUE(VerifyAssertionSignature(get_result, *pubkey,
+                                       crypto::sign::ECDSA_SHA384));
+}
+
+// Creating passkeys should select the first supported algorithm in the RP's
+// preference order.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorP384BrowserTest,
+                       MakeCredentialPreferenceOrder) {
+  StorePasskeysVaultKeys();
+
+  const struct {
+    std::string_view params;
+    std::string_view user_id;
+    device::CoseAlgorithmIdentifier expected;
+  } kTestCases[] = {
+      {"[{type: 'public-key', alg: -35}, {type: 'public-key', alg: -7}]", "0",
+       device::CoseAlgorithmIdentifier::kEs384},
+      {"[{type: 'public-key', alg: -7}, {type: 'public-key', alg: -35}]", "1",
+       device::CoseAlgorithmIdentifier::kEs256},
+      {"[{type: 'public-key', alg: -257}, {type: 'public-key', alg: -35}, "
+       "{type: 'public-key', alg: -7}]",
+       "2", device::CoseAlgorithmIdentifier::kEs384},
+  };
+
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.params);
+    SetTrustedVaultRecoverable();
+    const base::DictValue result =
+        CreateGpmPasskeyAndEvalResult(test_case.params, test_case.user_id);
+    ASSERT_EQ(result.FindBool("ok"), true) << result.DebugString();
+    EXPECT_EQ(result.FindInt("alg"), static_cast<int>(test_case.expected));
+    delegate_observer()->WaitForDelegateDestruction();
+  }
+}
+
+class GpmBrowserAuthenticatorP384DisabledBrowserTest
+    : public GpmBrowserAuthenticatorP384BrowserTestBase {
+ public:
+  GpmBrowserAuthenticatorP384DisabledBrowserTest() {
+    p384_feature_list_.InitWithFeatures(
+        {device::kWebAuthnGpmPasskeysP384Assert},
+        {device::kWebAuthnGpmPasskeysP384Create});
+  }
+
+ private:
+  base::test::ScopedFeatureList p384_feature_list_;
+};
+
+// Requesting only ES384 while P-384 creation is disabled should show
+// kMissingCapability.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorP384DisabledBrowserTest,
+                       MakeCredentialP384RejectedWhenDisabled) {
+  StorePasskeysVaultKeys();
+  SetTrustedVaultRecoverable();
+
+  CreateGpmPasskey("[{type: 'public-key', alg: -35}]");
+  model_observer()->SetStepToObserve(Step::kMissingCapability);
+  dialog_model()->OnGPMCreationConfirmed();
+  model_observer()->WaitForStep();
+
+  dialog_model()->CancelAuthenticatorRequest();
+  const base::DictValue result = EvalWebAuthnResult();
+  EXPECT_EQ(result.FindBool("ok"), false);
+  EXPECT_THAT(result.FindStr("error"),
+              testing::Optional(testing::HasSubstr("NotAllowedError")));
+  EXPECT_EQ(GetExamplePasskeyCount(), 0u);
+}
+
+// Requesting [-35, -7] while P-384 creation is disabled should fall back to
+// ES256.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorP384DisabledBrowserTest,
+                       MakeCredentialP384FallbackToP256WhenDisabled) {
+  StorePasskeysVaultKeys();
+  SetTrustedVaultRecoverable();
+
+  const base::DictValue result = CreateGpmPasskeyAndEvalResult(
+      "[{type: 'public-key', alg: -35}, {type: 'public-key', alg: -7}]");
+  ASSERT_EQ(result.FindBool("ok"), true) << result.DebugString();
+  EXPECT_EQ(result.FindInt("alg"),
+            static_cast<int>(device::CoseAlgorithmIdentifier::kEs256));
+  const std::optional<crypto::keypair::PublicKey> pubkey =
+      ParseResultPublicKey(result);
+  ASSERT_TRUE(pubkey);
+  EXPECT_TRUE(pubkey->IsEcP256());
+}
+
+// Asserting a pre-existing synced P-384 passkey should succeed even with P-384
+// creation disabled.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorP384DisabledBrowserTest,
+                       GetAssertionP384PasskeyWhenCreateDisabled) {
+  StorePasskeysVaultKeys();
+  AddSyncedP384Passkey();
+
+  const base::DictValue result = GetGpmAssertionAndEvalResult();
+  ASSERT_EQ(result.FindBool("ok"), true) << result.DebugString();
+  EXPECT_TRUE(VerifyAssertionSignature(
+      result, crypto::test::FixedEcP384PublicKeyForTesting(),
+      crypto::sign::ECDSA_SHA384));
+}
+
+class GpmBrowserAuthenticatorP384AssertDisabledBrowserTest
+    : public GpmBrowserAuthenticatorP384BrowserTestBase {
+ public:
+  GpmBrowserAuthenticatorP384AssertDisabledBrowserTest() {
+    p384_feature_list_.InitWithFeatures(
+        {device::kWebAuthnGpmPasskeysP384Create},
+        {device::kWebAuthnGpmPasskeysP384Assert});
+  }
+
+ private:
+  base::test::ScopedFeatureList p384_feature_list_;
+};
+
+// Requesting only ES384 while P-384 assertion is disabled should show
+// kMissingCapability even if P-384 creation is enabled.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorP384AssertDisabledBrowserTest,
+                       MakeCredentialP384RejectedWhenAssertDisabled) {
+  StorePasskeysVaultKeys();
+  SetTrustedVaultRecoverable();
+
+  CreateGpmPasskey("[{type: 'public-key', alg: -35}]");
+  model_observer()->SetStepToObserve(Step::kMissingCapability);
+  dialog_model()->OnGPMCreationConfirmed();
+  model_observer()->WaitForStep();
+
+  dialog_model()->CancelAuthenticatorRequest();
+  const base::DictValue result = EvalWebAuthnResult();
+  EXPECT_EQ(result.FindBool("ok"), false);
+  EXPECT_THAT(result.FindStr("error"),
+              testing::Optional(testing::HasSubstr("NotAllowedError")));
+  EXPECT_EQ(GetExamplePasskeyCount(), 0u);
+}
+
+// Asserting a pre-existing synced P-384 passkey while P-384 assertion is
+// disabled should show kGPMError.
+IN_PROC_BROWSER_TEST_F(GpmBrowserAuthenticatorP384AssertDisabledBrowserTest,
+                       GetAssertionP384PasskeyFailsWhenAssertDisabled) {
+  StorePasskeysVaultKeys();
+  AddSyncedP384Passkey();
+
+  StartGpmAssertion();
+  model_observer()->SetStepToObserve(Step::kGPMError);
+  dialog_model()->OnUserConfirmedPriorityMechanism();
+  model_observer()->WaitForStep();
+
+  dialog_model()->CancelAuthenticatorRequest();
+  const base::DictValue result = EvalWebAuthnResult();
+  EXPECT_EQ(result.FindBool("ok"), false);
+  EXPECT_THAT(result.FindStr("error"),
+              testing::Optional(testing::HasSubstr("NotAllowedError")));
 }
 
 }  // namespace

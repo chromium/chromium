@@ -26,6 +26,7 @@
 #include "base/strings/string_view_util.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "components/sync/protocol/webauthn_credential_specifics.pb.h"
 #include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/webauthn/core/browser/device_authorization/device_authorization_features.h"
@@ -628,8 +629,21 @@ std::optional<std::vector<uint8_t>> GenerateEcSignature(
 }
 
 bool IsSupportedAlgorithm(int32_t algorithm) {
-  return algorithm ==
-         base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256);
+  if (algorithm ==
+      base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256)) {
+    return true;
+  }
+#if !BUILDFLAG(IS_IOS)
+  // TODO(crbug.com/595219682): Wire up P-384 creation on iOS and remove the
+  // buildflag guard.
+  if (algorithm ==
+          base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs384) &&
+      base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Create) &&
+      base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Assert)) {
+    return true;
+  }
+#endif
+  return false;
 }
 
 base::optional_ref<const DeviceAuthorizationKey>

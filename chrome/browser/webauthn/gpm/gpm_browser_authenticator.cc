@@ -5,6 +5,7 @@
 #include "chrome/browser/webauthn/gpm/gpm_browser_authenticator.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <utility>
 
@@ -13,6 +14,7 @@
 #include "base/containers/adapters.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/no_destructor.h"
@@ -32,6 +34,7 @@
 #include "device/fido/ctap_get_assertion_request.h"
 #include "device/fido/ctap_make_credential_request.h"
 #include "device/fido/prf_input.h"
+#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/fido_types.h"
@@ -140,12 +143,13 @@ void GpmBrowserAuthenticator::MakeCredential(
   const auto& make_credential_data =
       std::get<GpmBrowserAuthenticatorRequest::MakeCredential>(request_.data);
 
-  if (std::ranges::none_of(
-          request.public_key_credential_params.public_key_credential_params(),
-          [](const auto& param) {
-            return param.type == device::CredentialType::kPublicKey &&
-                   passkey_model_utils::IsSupportedAlgorithm(param.algorithm);
-          })) {
+  const auto& params =
+      request.public_key_credential_params.public_key_credential_params();
+  const auto alg_it = std::ranges::find_if(params, [](const auto& param) {
+    return param.type == device::CredentialType::kPublicKey &&
+           passkey_model_utils::IsSupportedAlgorithm(param.algorithm);
+  });
+  if (alg_it == params.end()) {
     FIDO_LOG(ERROR) << "No supported algorithm in GPM MakeCredential request";
     std::move(callback).Run(device::MakeCredentialStatus::kNoCommonAlgorithms,
                             std::nullopt);
@@ -176,7 +180,8 @@ void GpmBrowserAuthenticator::MakeCredential(
           /*device_authorization_key=*/std::nullopt,
           passkey_model_utils::ExtensionInputData(request.prf,
                                                   request.prf_input),
-          &extension_output_data, device::CoseAlgorithmIdentifier::kEs256);
+          &extension_output_data,
+          static_cast<device::CoseAlgorithmIdentifier>(alg_it->algorithm));
 
   device::AuthenticatorMakeCredentialResponse response(
       device::FidoTransportProtocol::kInternal,
@@ -272,6 +277,13 @@ void GpmBrowserAuthenticator::GetAssertion(
 
 std::optional<base::span<const int32_t>>
 GpmBrowserAuthenticator::GetAlgorithms() {
+  if (base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Create) &&
+      base::FeatureList::IsEnabled(device::kWebAuthnGpmPasskeysP384Assert)) {
+    static constexpr std::array<int32_t, 2> kSupportedAlgorithms = {
+        base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256),
+        base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs384)};
+    return kSupportedAlgorithms;
+  }
   static constexpr std::array<int32_t, 1> kSupportedAlgorithms = {
       base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256)};
   return kSupportedAlgorithms;
