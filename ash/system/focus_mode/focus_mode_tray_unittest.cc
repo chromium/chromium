@@ -32,6 +32,7 @@
 #include "base/time/time.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/compositor/layer_animator.h"
+#include "ui/compositor/layer_delegate.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/image_button.h"
@@ -102,6 +103,14 @@ class FocusModeTrayTest : public AshTestBase {
 
   ProgressIndicator* GetProgressIndicator() {
     return focus_mode_tray_->progress_indicator_.get();
+  }
+
+  // `ProgressIndicator` caches `progress()` in `UpdateVisualState()`, which
+  // the compositor calls just before painting, so the value is stale until
+  // then.
+  void UpdateProgressIndicator() {
+    static_cast<ui::LayerDelegate*>(GetProgressIndicator())
+        ->UpdateVisualState();
   }
 
   PillButton* GetEndingMomentExtendTimeButton() {
@@ -426,11 +435,13 @@ TEST_F(FocusModeTrayTest, ProgressIndicatorProgresses) {
 
   // Progress one quarter the way through the session should be near 0.25.
   SkipMinutes(10);
+  UpdateProgressIndicator();
   EXPECT_NEAR(0.25, GetProgressIndicator()->progress().value(),
               allowed_difference);
 
   // Progress half way through the session should be near .5.
   SkipMinutes(10);
+  UpdateProgressIndicator();
   EXPECT_NEAR(0.5, GetProgressIndicator()->progress().value(),
               allowed_difference);
 }
