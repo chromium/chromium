@@ -51,6 +51,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/origin.h"
 
 namespace enterprise_net {
 
@@ -98,6 +99,7 @@ class MockDynamicRoutingOverlayObserver
 constexpr char kTestDomain1[] = "domain1.example.com";
 constexpr char kTestDomain2[] = "domain2.example.com";
 constexpr char kTestFailDomain[] = "fail.example.com";
+constexpr char kProxy1Origin[] = "https://proxy1.example.com:443";
 
 // A user agent with characters that must be escaped in the Basic auth username.
 constexpr char kUserAgent[] = "Mozilla/5.0 (iPhone; CPU) CriOS/1.0";
@@ -257,9 +259,21 @@ class EnterpriseProxyServiceTest : public testing::Test {
           return factory->GetSafeWeakWrapper();
         },
         base::Unretained(&test_url_loader_factory_));
+    auto flush_callback = base::BindRepeating(
+        [](EnterpriseProxyServiceTest* test,
+           const std::vector<url::Origin>& origins,
+           base::OnceClosure done_callback) {
+          test->flushed_proxy_origin_batches_.push_back(origins);
+          if (test->defer_flush_completion_) {
+            test->pending_flush_callbacks_.push_back(std::move(done_callback));
+          } else if (done_callback) {
+            std::move(done_callback).Run();
+          }
+        },
+        base::Unretained(this));
     service_ = std::make_unique<EnterpriseProxyService>(
         &pref_service_, auth_service_.get(), std::move(callback), net_log,
-        user_agent_);
+        user_agent_, std::move(flush_callback));
   }
 
   void SetPolicyDomains(const std::vector<std::string>& domain_ids,
@@ -271,15 +285,46 @@ class EnterpriseProxyServiceTest : public testing::Test {
     pref_service_.SetList(kProxyProvisioningDomains, std::move(policy_domains));
   }
 
+  using AuthChallengeFuture =
+      base::test::TestFuture<EnterpriseProxyService::CredentialFetchOutcome,
+                             const std::optional<net::AuthCredentials>&,
+                             const net::NetLogWithSource&>;
+
+  net::AuthChallengeInfo CreateProxyAuthChallengeInfo(
+      std::string_view host = "proxy1.example.com",
+      uint16_t port = 443,
+      std::string_view realm = "",
+      std::string_view scheme = "https") {
+    net::AuthChallengeInfo auth_info;
+    auth_info.is_proxy = true;
+    auth_info.challenger =
+        url::SchemeHostPort(std::string(scheme), std::string(host), port);
+    if (!realm.empty()) {
+      auth_info.realm = std::string(realm);
+    }
+    return auth_info;
+  }
+
+  EnterpriseProxyService::ProxyAuthChallengeMatch Classify(
+      const net::AuthChallengeInfo& auth_info,
+      const GURL& destination_url) {
+    return service_->ClassifyProxyAuthChallenge(auth_info, destination_url,
+                                                nullptr);
+  }
+
+  void SimulatePvdResponse(std::string_view domain, std::string_view pvd_json) {
+    ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+        "https://" + std::string(domain) + "/.well-known/pvd",
+        std::string(pvd_json)));
+  }
+
   void SimulatePvdResponsesAndWait(
       std::initializer_list<std::pair<std::string_view, std::string_view>>
           domain_responses) {
     ASSERT_TRUE(base::test::RunUntil(
         [&]() { return service_->IsRefreshInProgress(); }));
     for (const auto& [domain, json] : domain_responses) {
-      ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
-          "https://" + std::string(domain) + "/.well-known/pvd",
-          std::string(json)));
+      SimulatePvdResponse(domain, json);
     }
     ASSERT_TRUE(base::test::RunUntil(
         [&]() { return !service_->IsRefreshInProgress(); }));
@@ -310,6 +355,23 @@ class EnterpriseProxyServiceTest : public testing::Test {
     update->Set(policy_hash, std::move(cached_domain_dict));
   }
 
+  void ExpectSingleFlushAndClear(
+      std::initializer_list<std::string_view> expected_urls) {
+    std::vector<url::Origin> expected_origins;
+    for (std::string_view url : expected_urls) {
+      expected_origins.push_back(url::Origin::Create(GURL(url)));
+    }
+    ASSERT_EQ(1u, flushed_proxy_origin_batches_.size());
+    EXPECT_THAT(flushed_proxy_origin_batches_[0],
+                testing::UnorderedElementsAreArray(expected_origins));
+    flushed_proxy_origin_batches_.clear();
+  }
+  void CompleteNextDeferredFlush() {
+    ASSERT_FALSE(pending_flush_callbacks_.empty());
+    base::OnceClosure callback = std::move(pending_flush_callbacks_.front());
+    pending_flush_callbacks_.erase(pending_flush_callbacks_.begin());
+    std::move(callback).Run();
+  }
   base::test::TaskEnvironment task_environment_;
   net::RecordingNetLogObserver net_log_observer_;
   std::unique_ptr<net::test::MockNetworkChangeNotifier>
@@ -326,6 +388,9 @@ class EnterpriseProxyServiceTest : public testing::Test {
   std::optional<std::string> user_agent_;
   // Whether the service represents an enterprise isolated mode profile.
   bool is_isolated_mode_ = false;
+  std::vector<std::vector<url::Origin>> flushed_proxy_origin_batches_;
+  bool defer_flush_completion_ = false;
+  std::vector<base::OnceClosure> pending_flush_callbacks_;
 };
 
 TEST_F(EnterpriseProxyServiceTest, InitializesAndRegistersPrefs) {
@@ -1572,28 +1637,6 @@ class EnterpriseProxyServiceAuthChallengeTest
         std::string(json_response));
   }
 
-  net::AuthChallengeInfo CreateProxyAuthChallengeInfo(
-      std::string_view host = "proxy1.example.com",
-      uint16_t port = 443,
-      std::string_view realm = "",
-      std::string_view scheme = "https") {
-    net::AuthChallengeInfo auth_info;
-    auth_info.is_proxy = true;
-    auth_info.challenger =
-        url::SchemeHostPort(std::string(scheme), std::string(host), port);
-    if (!realm.empty()) {
-      auth_info.realm = std::string(realm);
-    }
-    return auth_info;
-  }
-
-  EnterpriseProxyService::ProxyAuthChallengeMatch Classify(
-      const net::AuthChallengeInfo& auth_info,
-      const GURL& destination_url) {
-    return service_->ClassifyProxyAuthChallenge(auth_info, destination_url,
-                                                nullptr);
-  }
-
   void ExpectDecisionHistogram(
       const base::HistogramTester& histogram_tester,
       EnterpriseProxyService::ProxyAuthChallengeMatch::Decision expected) {
@@ -1635,11 +1678,6 @@ class EnterpriseProxyServiceAuthChallengeTest
     EXPECT_EQ("not_applicable", params.FindStr("decision"));
     EXPECT_EQ(expected_failure_reason, params.FindStr("failure_reason"));
   }
-
-  using AuthChallengeFuture =
-      base::test::TestFuture<EnterpriseProxyService::CredentialFetchOutcome,
-                             const std::optional<net::AuthCredentials>&,
-                             const net::NetLogWithSource&>;
 };
 
 TEST_F(EnterpriseProxyServiceAuthChallengeTest, NotProxyChallenge) {
@@ -2481,8 +2519,8 @@ TEST_F(EnterpriseProxyServiceTest, IsolatedModeSkipsPrefCacheReadAndWrite) {
 TEST_F(EnterpriseProxyServiceTest,
        EvictsStaleRoutesAndPrefCacheOnUnauthorizedAccount) {
 #if !BUILDFLAG(IS_CHROMEOS)
-  // 1. Live sign-out clears active routes, evicts the persisted pref cache, and
-  // leaves zero routes on subsequent service startup.
+  // 1. Live sign-out clears active routes, evicts the persisted pref cache,
+  // flushes active proxy state, and leaves zero routes on subsequent startup.
   SetUpPrimaryAccount();
   CreateService();
   SetPolicyDomains({kTestDomain1}, /*use_oauth=*/true);
@@ -2494,6 +2532,7 @@ TEST_F(EnterpriseProxyServiceTest,
   SimulatePvdResponsesAndWait({{kTestDomain1, kValidPvdJson1}});
   EXPECT_EQ(1u, service_->GetDynamicRoutingConfig().routing_rules.size());
   EXPECT_EQ(1u, pref_service_.GetDict(kProvisioningDomainProxyConfigs).size());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
 
   identity_test_env_.ClearPrimaryAccount();
 
@@ -2503,6 +2542,7 @@ TEST_F(EnterpriseProxyServiceTest,
   EXPECT_EQ(ProvisioningDomainProxyConfig::State::kFailedBlocked,
             service_->GetProvisioningDomainConfigs()[0].state);
   EXPECT_TRUE(pref_service_.GetDict(kProvisioningDomainProxyConfigs).empty());
+  ExpectSingleFlushAndClear({kProxy1Origin});
 
   service_.reset();
   CreateService();
@@ -2521,14 +2561,17 @@ TEST_F(EnterpriseProxyServiceTest,
         [&]() { return !service_->IsRefreshInProgress(); }));
     EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
     EXPECT_TRUE(pref_service_.GetDict(kProvisioningDomainProxyConfigs).empty());
+    // Cold startup held traffic paused until the initial refresh failed, so no
+    // proxied connections existed and no spurious flush should fire.
+    EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
   };
 
   // 2. Signed-out startup with leftover disk cache clears stale routes and
-  // evicts the pref cache entry.
+  // evicts the pref cache entry without triggering a spurious startup flush.
   verify_startup_evicts_cache();
 
   // 3. Startup with an unmanaged consumer account similarly evicts leftover
-  // cached routes.
+  // cached routes without triggering a spurious startup flush.
   SetUpPrimaryAccount("user@gmail.com", /*hosted_domain=*/"");
   verify_startup_evicts_cache();
 }
@@ -2555,6 +2598,229 @@ TEST_F(EnterpriseProxyServiceTest,
             service_->GetProvisioningDomainConfigs()[0].state);
   EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
   EXPECT_TRUE(pref_service_.GetDict(kProvisioningDomainProxyConfigs).empty());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       EndpointRemovalsAndConfigChangesFlushOnlyAffectedProxies) {
+  CreateService();
+  SetPolicyDomains({kTestDomain1, kTestDomain2});
+  SimulatePvdResponsesAndWait(
+      {{kTestDomain1, kValidPvdJson1}, {kTestDomain2, kValidPvdJson2}});
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+
+  // 1. Refresh returning identical endpoints does not trigger a flush.
+  service_->ForceRefreshAllConfigs();
+  SimulatePvdResponsesAndWait(
+      {{kTestDomain1, kValidPvdJson1}, {kTestDomain2, kValidPvdJson2}});
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+
+  // 2. Changing only proxy1's extra_headers defers flushing until sibling
+  // domain2 finishes refreshing, then flushes only proxy1, not proxy2.
+  std::string updated_headers_json = kValidPvdJson1;
+  base::ReplaceFirstSubstringAfterOffset(&updated_headers_json, 0,
+                                         "test_client", "updated_client");
+  service_->ForceRefreshAllConfigs();
+  ASSERT_EQ(2, test_url_loader_factory_.NumPending());
+  SimulatePvdResponse(kTestDomain1, updated_headers_json);
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  SimulatePvdResponse(kTestDomain2, kValidPvdJson2);
+  ExpectSingleFlushAndClear({kProxy1Origin});
+
+  // 3. Replacing endpoints on BOTH domains in one refresh batches them into a
+  // single flush after both complete.
+  static constexpr char kProxy2Origin[] = "https://proxy2.example.com:443";
+  service_->ForceRefreshAllConfigs();
+  ASSERT_EQ(2, test_url_loader_factory_.NumPending());
+  SimulatePvdResponse(kTestDomain1, kValidPvdJson1Updated);
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  SimulatePvdResponse(kTestDomain2, kValidPvdJson1);
+  ExpectSingleFlushAndClear({kProxy1Origin, kProxy2Origin});
+
+  // 4. Clearing policy flushes both remaining active proxy endpoints.
+  static constexpr char kProxy1UpdatedOrigin[] =
+      "https://proxy1-updated.example.com:443";
+  SetPolicyDomains({});
+  ExpectSingleFlushAndClear({kProxy1UpdatedOrigin, kProxy1Origin});
+
+  // 5. Removing a SOCKS5 endpoint invokes the flush callback with an empty
+  // origins list so connections are closed without an invalid ClearDataFilter.
+  static constexpr char kSocksPvdJson[] = R"({
+    "identifier": "domain1.example.com",
+    "proxies": [{
+      "protocol": "socks5", "identity": "s", "proxy": "socks.example.com:1080"
+    }],
+    "proxy-match": [{"proxies": ["s"], "domains": ["*.example.com"]}]
+  })";
+  SetPolicyDomains({kTestDomain1});
+  SimulatePvdResponsesAndWait({{kTestDomain1, kSocksPvdJson}});
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+
+  SetPolicyDomains({});
+  ExpectSingleFlushAndClear({});
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       PostRefreshFlushKeepsNetworkPausedUntilFlushCompletes) {
+  CreateService();
+  SetPolicyDomains({kTestDomain1});
+  SimulatePvdResponsesAndWait({{kTestDomain1, kValidPvdJson1}});
+
+  MockObserver observer;
+  service_->AddObserver(&observer);
+  base::HistogramTester histogram_tester;
+
+  // 1. A refresh that mutates proxy headers keeps the network paused until
+  // `FlushProxyStateCallback` completes, deferring concurrent refreshes.
+  std::string updated_headers_json = kValidPvdJson1;
+  base::ReplaceFirstSubstringAfterOffset(&updated_headers_json, 0,
+                                         "test_client", "updated_client");
+
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged()).WillOnce([&]() {
+    EXPECT_TRUE(service_->GetDynamicRoutingConfig().is_update_in_progress);
+  });
+  service_->ForceRefreshAllConfigs();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  defer_flush_completion_ = true;
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged()).Times(0);
+  SimulatePvdResponse(kTestDomain1, updated_headers_json);
+  ExpectSingleFlushAndClear({kProxy1Origin});
+  ASSERT_EQ(1u, pending_flush_callbacks_.size());
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(service_->GetDynamicRoutingConfig().is_update_in_progress);
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.SecureGateway.NetworkPause.Duration", 0);
+
+  // Concurrent refresh requested mid-flush is deferred until flush completes.
+  service_->ForceRefreshAllConfigs();
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Completing the flush starts the deferred refresh while staying paused, and
+  // once that unchanged refresh finishes, the network unpauses synchronously.
+  defer_flush_completion_ = false;
+  CompleteNextDeferredFlush();
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged()).WillOnce([&]() {
+    EXPECT_FALSE(service_->GetDynamicRoutingConfig().is_update_in_progress);
+  });
+  SimulatePvdResponse(kTestDomain1, updated_headers_json);
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  histogram_tester.ExpectTotalCount(
+      "Enterprise.SecureGateway.NetworkPause.Duration", 1);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // 2. Clearing policy dispatches the proxy state flush before notifying
+  // routing observers.
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged()).WillOnce([&]() {
+    EXPECT_EQ(1u, flushed_proxy_origin_batches_.size());
+  });
+  SetPolicyDomains({});
+  ExpectSingleFlushAndClear({kProxy1Origin});
+
+  service_->RemoveObserver(&observer);
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       PostRefreshFlushDefersPolicyUpdateUntilFlushCompletes) {
+  CreateService();
+  SetPolicyDomains({kTestDomain1});
+  SimulatePvdResponsesAndWait({{kTestDomain1, kValidPvdJson1}});
+
+  MockObserver observer;
+  service_->AddObserver(&observer);
+
+  // 1. Updating policy while a post-refresh flush is in flight defers manager
+  // recreation (and initial PvD fetches) until `CloseAllConnections` completes.
+  std::string updated_headers_json = kValidPvdJson1;
+  base::ReplaceFirstSubstringAfterOffset(&updated_headers_json, 0,
+                                         "test_client", "updated_client");
+
+  service_->ForceRefreshAllConfigs();
+  defer_flush_completion_ = true;
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged()).Times(0);
+  SimulatePvdResponse(kTestDomain1, updated_headers_json);
+  ExpectSingleFlushAndClear({kProxy1Origin});
+  ASSERT_EQ(1u, pending_flush_callbacks_.size());
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+
+  SetPolicyDomains({kTestDomain1, kTestDomain2});
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Completing the flush replays the deferred policy update and starts both
+  // initial PvD fetches while staying paused.
+  defer_flush_completion_ = false;
+  CompleteNextDeferredFlush();
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  ASSERT_EQ(2, test_url_loader_factory_.NumPending());
+  SimulatePvdResponsesAndWait(
+      {{kTestDomain1, updated_headers_json}, {kTestDomain2, kValidPvdJson2}});
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+
+  // 2. Clearing policy mid-flush is also deferred until the flush completes,
+  // then flushes the remaining active proxies and notifies observers to unpause
+  // (`is_update_in_progress == false`).
+  service_->ForceRefreshAllConfigs();
+  defer_flush_completion_ = true;
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged()).Times(0);
+  SimulatePvdResponse(kTestDomain1, kValidPvdJson1);
+  SimulatePvdResponse(kTestDomain2, kValidPvdJson2);
+  ExpectSingleFlushAndClear({kProxy1Origin});
+  ASSERT_EQ(1u, pending_flush_callbacks_.size());
+
+  SetPolicyDomains({});
+  EXPECT_TRUE(service_->IsRefreshInProgress());
+  EXPECT_TRUE(service_->GetDynamicRoutingConfig().is_update_in_progress);
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  defer_flush_completion_ = false;
+  static constexpr char kProxy2Origin[] = "https://proxy2.example.com:443";
+  EXPECT_CALL(observer, OnDynamicProxyConfigsStatusChanged()).WillOnce([&]() {
+    EXPECT_FALSE(service_->GetDynamicRoutingConfig().is_update_in_progress);
+    EXPECT_TRUE(service_->GetDynamicRoutingConfig().routing_rules.empty());
+    EXPECT_EQ(1u, flushed_proxy_origin_batches_.size());
+  });
+  CompleteNextDeferredFlush();
+  EXPECT_FALSE(service_->IsRefreshInProgress());
+  ExpectSingleFlushAndClear({kProxy1Origin, kProxy2Origin});
+
+  service_->RemoveObserver(&observer);
+}
+
+TEST_F(EnterpriseProxyServiceTest,
+       ColdStartupTransientFailureSnapshotsDiskRoutesOnUnpause) {
+  SetPolicyDomains({kTestDomain1}, /*use_oauth=*/false);
+  SeedCachedConfigForDomain(kTestDomain1, kValidPvdJson1, /*use_oauth=*/false);
+  CreateService();
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return service_->IsRefreshInProgress(); }));
+
+  // Transient failure leaves the disk-restored route active and unpauses
+  // traffic without triggering a spurious startup flush.
+  while (test_url_loader_factory_.NumPending() > 0) {
+    test_url_loader_factory_.SimulateResponseForPendingRequest(
+        "https://domain1.example.com/.well-known/pvd", "",
+        net::HTTP_INTERNAL_SERVER_ERROR);
+  }
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !service_->IsRefreshInProgress(); }));
+  EXPECT_EQ(1u, service_->GetDynamicRoutingConfig().routing_rules.size());
+  EXPECT_TRUE(flushed_proxy_origin_batches_.empty());
+
+  // Because the route was snapshotted upon unpausing, clearing policy flushes
+  // it.
+  SetPolicyDomains({});
+  ExpectSingleFlushAndClear({kProxy1Origin});
 }
 
 }  // namespace

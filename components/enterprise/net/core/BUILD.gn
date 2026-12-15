@@ -60,6 +60,7 @@ static_library("core") {
       "//components/policy/core/browser",
       "//components/proxy_config:dynamic_routing_overlay_provider",
       "//services/network/public/cpp",
+      "//url",
     ]
     deps = [
       "//components/enterprise/browser/identifiers",
@@ -70,7 +71,6 @@ static_library("core") {
       "//components/strings:components_strings",
       "//net",
       "//ui/base",
-      "//url",
     ]
   }
 }
