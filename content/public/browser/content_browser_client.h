@@ -2927,13 +2927,13 @@ class CONTENT_EXPORT ContentBrowserClient {
   // unsuccessfully.
   virtual void OnKeepaliveRequestFinished();
 
-  // Called for the browser-side lifetime of a fetch keepalive URLLoader. Both
-  // methods receive the same `browser_context` for a given loader. The context
-  // passed to OnFetchKeepAliveRequestDestroyed() may be in destruction
-  // (loaders are torn down with its StoragePartition), so it must only be used
-  // as a lookup key.
-  virtual void OnFetchKeepAliveRequestCreated(BrowserContext& browser_context);
-  virtual void OnFetchKeepAliveRequestDestroyed(
+  // Acquires an optional embedder hold for the active keepalive phase of a
+  // browser-side fetch keepalive URLLoader. The returned ScopedClosureRunner
+  // runs on loader destruction, or earlier when entering a long-lived retry
+  // wait. Because that closure may run during `browser_context` teardown (as
+  // loaders are torn down with its StoragePartition), the closure must not
+  // bind or dereference `browser_context`.
+  virtual base::ScopedClosureRunner AcquireFetchKeepAliveRequestHold(
       BrowserContext& browser_context);
 
   // Called when the user dismissed the XSLT deprecation warning banner with

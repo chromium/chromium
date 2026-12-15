@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
@@ -22,6 +23,7 @@
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/test/test_utils.h"
 #include "content/test/navigation_simulator_impl.h"
@@ -3155,6 +3157,64 @@ TEST_F(KeepAliveURLLoaderServiceRetryTest,
   EXPECT_EQ(loader_service().NumLoadersAttemptingRetryForTesting(
                 /*include_failed_retry=*/false),
             0u);
+}
+
+namespace {
+
+class TokenKeepAliveBrowserClient : public ContentBrowserClient {
+ public:
+  base::ScopedClosureRunner AcquireFetchKeepAliveRequestHold(
+      BrowserContext&) override {
+    ++created_count_;
+    return base::ScopedClosureRunner(
+        base::BindLambdaForTesting([this]() { ++released_count_; }));
+  }
+
+  int created_count() const { return created_count_; }
+  int released_count() const { return released_count_; }
+
+ private:
+  int created_count_ = 0;
+  int released_count_ = 0;
+};
+
+}  // namespace
+
+TEST_F(KeepAliveURLLoaderServiceRetryTest,
+       FetchRetryReleasesKeepAliveTokenOnDisconnectTimeout) {
+  TokenKeepAliveBrowserClient browser_client;
+  ScopedContentBrowserClientSetting client_setting(&browser_client);
+  FakeRemoteURLLoaderFactory renderer_loader_factory;
+  MockReceiverURLLoaderClient renderer_loader_client;
+  BindKeepAliveURLLoaderFactory(renderer_loader_factory);
+
+  auto resource_request = CreateResourceRequest(GURL(kTestRequestUrl));
+  network::FetchRetryOptions options;
+  options.max_attempts = 10;
+  options.max_age = base::Days(1);
+  options.retry_after_unload = true;
+  resource_request.fetch_retry_options = options;
+
+  renderer_loader_factory.CreateLoaderAndStart(
+      resource_request, renderer_loader_client.BindNewPipeAndPassRemote());
+  ASSERT_EQ(loader_service().NumLoadersForTesting(), 1u);
+  EXPECT_EQ(browser_client.created_count(), 1);
+  EXPECT_EQ(browser_client.released_count(), 0);
+
+  // Disconnect and fast forward past the disconnect timeout so the loader
+  // enters FetchRetry wait and releases the token early.
+  renderer_loader_client.ResetReceiver();
+  renderer_loader_factory.reset_remote_url_loader();
+  task_environment()->FastForwardBy(kDisconnectedLoaderTimeoutForTesting);
+  EXPECT_EQ(loader_service().NumLoadersForTesting(), 1u);
+  EXPECT_EQ(browser_client.released_count(), 1);
+
+  // Later destroying the loader must not run the token a second time.
+  loader_service().ClearKeepAliveURLLoaders(base::NullCallback(),
+                                            /*clear_active_loaders=*/false,
+                                            /*clear_inactive_loaders=*/true);
+  EXPECT_EQ(loader_service().NumLoadersForTesting(), 0u);
+  EXPECT_EQ(browser_client.released_count(), 1);
 }
 
 }  // namespace content

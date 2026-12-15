@@ -1711,9 +1711,10 @@ void ContentBrowserClient::OnKeepaliveRequestStarted(BrowserContext*) {}
 
 void ContentBrowserClient::OnKeepaliveRequestFinished() {}
 
-void ContentBrowserClient::OnFetchKeepAliveRequestCreated(BrowserContext&) {}
-
-void ContentBrowserClient::OnFetchKeepAliveRequestDestroyed(BrowserContext&) {}
+base::ScopedClosureRunner
+ContentBrowserClient::AcquireFetchKeepAliveRequestHold(BrowserContext&) {
+  return base::ScopedClosureRunner();
+}
 
 void ContentBrowserClient::SuppressXSLTDeprecationBanner(RenderFrameHost*) {}
 

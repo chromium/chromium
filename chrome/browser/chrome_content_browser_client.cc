@@ -9031,6 +9031,14 @@ void ChromeContentBrowserClient::OnKeepaliveRequestStarted(
   ++num_keepalive_requests_;
   CHECK_GT(num_keepalive_requests_, 0u, base::NotFatalUntil::M163);
 
+  // When both features are enabled, FetchKeepAliveProcessManager handles the
+  // shutdown keepalive and FetchKeepaliveDurationSecondsOnShutdown policy.
+  if (base::FeatureList::IsEnabled(
+          blink::features::kKeepAliveInBrowserMigration) &&
+      base::FeatureList::IsEnabled(features::kKeepAliveBrowserProcessAlive)) {
+    return;
+  }
+
   if (!context) {
     // We somehow failed to associate the request and the BrowserContext. Bail
     // out.
@@ -9074,30 +9082,24 @@ void ChromeContentBrowserClient::OnKeepaliveRequestFinished() {
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-void ChromeContentBrowserClient::OnFetchKeepAliveRequestCreated(
+base::ScopedClosureRunner
+ChromeContentBrowserClient::AcquireFetchKeepAliveRequestHold(
     content::BrowserContext& browser_context) {
 #if !BUILDFLAG(IS_ANDROID)
   if (!base::FeatureList::IsEnabled(features::kKeepAliveBrowserProcessAlive)) {
-    return;
+    return base::ScopedClosureRunner();
+  }
+  Profile* profile = Profile::FromBrowserContext(&browser_context);
+  if (!profile) {
+    return base::ScopedClosureRunner();
   }
   if (!fetch_keepalive_process_manager_) {
     fetch_keepalive_process_manager_ =
         std::make_unique<FetchKeepAliveProcessManager>();
   }
-  fetch_keepalive_process_manager_->OnRequestCreated(
-      *Profile::FromBrowserContext(&browser_context));
-#endif  // !BUILDFLAG(IS_ANDROID)
-}
-
-void ChromeContentBrowserClient::OnFetchKeepAliveRequestDestroyed(
-    content::BrowserContext& browser_context) {
-#if !BUILDFLAG(IS_ANDROID)
-  if (!base::FeatureList::IsEnabled(features::kKeepAliveBrowserProcessAlive)) {
-    return;
-  }
-  CHECK(fetch_keepalive_process_manager_);
-  fetch_keepalive_process_manager_->OnRequestDestroyed(
-      *Profile::FromBrowserContext(&browser_context));
+  return fetch_keepalive_process_manager_->AcquireHoldForRequest(*profile);
+#else
+  return base::ScopedClosureRunner();
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 

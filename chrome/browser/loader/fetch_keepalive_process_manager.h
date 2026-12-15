@@ -7,15 +7,23 @@
 
 #include <stdint.h>
 
+#include <map>
 #include <memory>
 
-#include "base/memory/raw_ptr.h"
+#include "base/callback_list.h"
+#include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/time/time.h"
-#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 
+namespace base {
+class ScopedClosureRunner;
+}  // namespace base
+
+class BrowserWindowInterface;
+class GlobalBrowserCollection;
 class Profile;
 class ScopedKeepAlive;
-class ScopedProfileKeepAlive;
 
 // Keeps the browser process alive while browser-side fetch keepalive /
 // fetchLater loaders are in flight.
@@ -25,48 +33,80 @@ class ScopedProfileKeepAlive;
 // KeepAliveURLLoader so requests survive renderer and page teardown, but the
 // loader still dies with the browser process: on desktop the process may exit
 // once the last window closes, aborting in-flight keepalive/fetchLater
-// requests. This holds a ScopedKeepAlive while any such loader exists. Unlike
-// the legacy timer-based hold in
-// ChromeContentBrowserClient::OnKeepaliveRequestStarted(), this hold is scoped
-// to the loaders' lifetime, which is bounded by KeepAliveURLLoader's own
-// timeout, so shutdown cannot be blocked indefinitely.
+// requests. This holds a restartable ScopedKeepAlive while any eligible profile
+// has in-flight loaders, drops holds on explicit quit, skips Off-the-Record
+// profiles, and enforces FetchKeepaliveDurationSecondsOnShutdown (0 disables
+// holds; 1 to 5 seconds caps holds after a profile's last window closes).
 //
-// Each BrowserContext with in-flight loaders additionally holds a
-// ScopedProfileKeepAlive for its original profile, so a profile is not
-// destroyed -- tearing down its StoragePartition and aborting its loaders --
-// while it still has work in flight.
+// Each held Profile also holds a ScopedProfileKeepAlive so its StoragePartition
+// is not torn down while its loaders are in flight.
 //
 // Desktop only; not built on Android.
-class FetchKeepAliveProcessManager {
+class FetchKeepAliveProcessManager : public BrowserCollectionObserver {
  public:
   FetchKeepAliveProcessManager();
-  ~FetchKeepAliveProcessManager();
+  ~FetchKeepAliveProcessManager() override;
 
   FetchKeepAliveProcessManager(const FetchKeepAliveProcessManager&) = delete;
   FetchKeepAliveProcessManager& operator=(const FetchKeepAliveProcessManager&) =
       delete;
 
-  // Called when a fetch keepalive loader is created for `profile`.
-  void OnRequestCreated(Profile& profile);
-
-  // Called when a previously-created loader for `profile` is destroyed.
-  void OnRequestDestroyed(Profile& profile);
+  // Acquires a hold for a fetch keepalive loader on `profile`. Returns a token
+  // that releases this loader's hold when destroyed or reset, or an empty
+  // runner if skipped (off-the-record profile, explicit quit/shutdown in
+  // progress, or managed FetchKeepaliveDurationSecondsOnShutdown set to 0).
+  base::ScopedClosureRunner AcquireHoldForRequest(Profile& profile);
 
  private:
-  // Per-Profile hold. Keys are only used as identifiers and are never
-  // dereferenced during request destruction -- a profile may already be
-  // partway through destruction when its loaders are torn down with its
-  // StoragePartition. Entries are erased when their loader count drops to zero.
-  struct ProfileHold {
-    uint64_t num_loaders = 0;
-    std::unique_ptr<ScopedProfileKeepAlive> profile_keep_alive;
-  };
+  // Active per-Profile hold. Keyed by `uintptr_t` (never dereferenced) rather
+  // than `raw_ptr<Profile>` so teardown paths where `ScopedProfileKeepAlive`
+  // cannot keep the Profile alive never dangle. `process_keep_alive_` is held
+  // iff `profile_holds_` is non-empty.
+  struct ProfileHold;
+
+  // BrowserCollectionObserver:
+  void OnBrowserCreated(BrowserWindowInterface* browser) override;
+  void OnBrowserClosed(BrowserWindowInterface* browser) override;
+
+  // Releases one loader's hold for `profile_key` when `generation` still
+  // matches the active `ProfileHold`, ignoring stale tokens from holds already
+  // dropped by explicit quit or the shutdown policy timer.
+  void ReleaseHoldForRequest(uintptr_t profile_key, uint64_t generation);
+
+  // Updates `closing_all_browsers_` and drops all active holds when an
+  // explicit browser quit begins.
+  void OnClosingAllBrowsersChanged(bool closing);
+
+  // Enforces `FetchKeepaliveDurationSecondsOnShutdown` once `profile` has no
+  // open browser windows: releases immediately for 0, or starts `hold`'s
+  // policy timer to cap the hold to the configured 1 to 5 second duration.
+  void ApplyManagedShutdownDuration(Profile& profile,
+                                    uintptr_t profile_key,
+                                    ProfileHold& hold);
+
+  // Drops `profile_key`'s active hold and releases `process_keep_alive_` if no
+  // held profiles remain.
+  void ReleaseProfileHold(uintptr_t profile_key);
+
+  // Records hold metrics, stops observing browsers, and releases
+  // `process_keep_alive_`.
+  void ReleaseProcessKeepAlive();
 
   uint64_t num_loaders_ = 0;
+  uint64_t next_generation_ = 0;
   std::unique_ptr<ScopedKeepAlive> process_keep_alive_;
-  absl::flat_hash_map<raw_ptr<Profile>, ProfileHold> profile_holds_;
+  std::map<uintptr_t, ProfileHold> profile_holds_;
   base::TimeTicks hold_started_;
   uint64_t max_concurrent_ = 0;
+  bool closing_all_browsers_ = false;
+
+  // Destroyed before `process_keep_alive_` and `profile_holds_` so
+  // observations unsubscribe first.
+  base::CallbackListSubscription closing_all_browsers_subscription_;
+  base::ScopedObservation<GlobalBrowserCollection, BrowserCollectionObserver>
+      browser_collection_observation_{this};
+
+  base::WeakPtrFactory<FetchKeepAliveProcessManager> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_LOADER_FETCH_KEEPALIVE_PROCESS_MANAGER_H_

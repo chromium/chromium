@@ -25,6 +25,7 @@ source_set("loader") {
       "features.h",
       "fetch_keepalive_process_manager.h",
     ]
+    public_deps += [ "//chrome/browser/ui/browser_window" ]
   }
 }
 
@@ -50,9 +51,13 @@ source_set("impl") {
   if (!is_android) {
     sources += [ "fetch_keepalive_process_manager.cc" ]
     deps += [
+      "//chrome/browser:browser_process",
+      "//chrome/browser:global_features",
+      "//chrome/browser/lifetime",
       "//chrome/browser/profiles/keep_alive",
-      "//chrome/browser/ui/browser_window",
+      "//chrome/common:constants",
       "//components/keep_alive_registry",
+      "//components/prefs",
     ]
   }
 }
@@ -78,6 +83,9 @@ if (!is_android) {
       "//chrome/test:test_support",
       "//components/keep_alive_registry",
       "//components/page_load_metrics/browser",
+      "//components/policy:generated",
+      "//components/policy/core/browser",
+      "//components/policy/core/common:test_support",
     ]
   }
 }
