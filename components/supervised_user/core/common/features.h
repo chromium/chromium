@@ -31,11 +31,6 @@ extern const base::FeatureParam<int> kLocalWebApprovalBottomSheetLoadTimeoutMs;
 BASE_DECLARE_FEATURE(kSupervisedUserVerificationPageOnAndroid);
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-// Uses supervised user strings on the signout dialog.
-BASE_DECLARE_FEATURE(kEnableSupervisedUserVersionSignOutDialog);
-#endif
-
 #if BUILDFLAG(IS_IOS)
 // Hides local web approvals on iOS surfaces where no `ParentAccessCommands`
 // handler is attached.
