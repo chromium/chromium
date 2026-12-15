@@ -6,6 +6,7 @@
 
 #include "base/trace_event/trace_event.h"
 #include "components/variations/net/variations_http_headers.h"
+#include "components/variations/variations_client.h"
 #include "content/browser/devtools/devtools_agent_host_impl.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/devtools/network_service_devtools_observer.h"
@@ -40,12 +41,18 @@ namespace content {
 
 namespace {
 
-bool IsFirstPartyContext(const network::ResourceRequest& resource_request) {
+bool IsFirstPartyContextForPrefetch(const PrefetchRequest& prefetch_request) {
+  network::ResourceRequest dummy_request;
+  dummy_request.is_outermost_main_frame = true;
+  // Renderer-initiated prefetches (e.g. speculation rules) always have a
+  // non-nullopt `referring_origin()`, so assigning it directly avoids treating
+  // them as browser-initiated.
+  dummy_request.request_initiator = prefetch_request.referring_origin();
   // TODO(crbug.com/40135370): Consider passing the Owner if we can get it.
   // However, we really only care about having the owner for requests initiated
   // on the renderer side.
   return variations::IsFirstPartyContext(variations::Owner::kUnknown,
-                                         resource_request);
+                                         dummy_request);
 }
 
 }  // namespace
@@ -213,14 +220,23 @@ void AddVariationsHeaderForPrefetch(
     const PrefetchRequest& prefetch_request,
     bool is_first_party_context_for_variations) {
   CHECK(prefetch_request.browser_context());
+  if (!prefetch_request.should_append_variations_header()) {
+    return;
+  }
+  // Never send `X-Client-Data` for off-the-record contexts (e.g., Incognito or
+  // Guest profiles), or when no `VariationsClient` is available to confirm
+  // non-OTR status, to avoid leaking client experiment state in OTR sessions.
+  if (variations::VariationsClient* variations_client =
+          prefetch_request.browser_context()->GetVariationsClient();
+      !variations_client || variations_client->IsOffTheRecord() ||
+      prefetch_request.browser_context()->IsOffTheRecord()) {
+    return;
+  }
 
   // Add X-Client-Data header with experiment IDs from field trials.
   if (std::optional<std::string> value =
           variations::GetVariationsHeaderValueToAppend(
-              request_url,
-              prefetch_request.browser_context()->IsOffTheRecord()
-                  ? variations::InIncognito::kYes
-                  : variations::InIncognito::kNo,
+              request_url, variations::InIncognito::kNo,
               variations::SignedIn::kNo,
               is_first_party_context_for_variations)) {
     cors_exempt_headers.SetHeaderIfMissing(variations::kClientDataHeader,
@@ -229,29 +245,20 @@ void AddVariationsHeaderForPrefetch(
 }
 
 void UpdateVariationsHeaderForPrefetch(
-    network::ResourceRequest& resource_request,
+    network::HttpRequestHeadersUpdateParams& headers_update_params,
+    const GURL& request_url,
     const PrefetchRequest& prefetch_request) {
-  // Remove `variations::kClientDataHeader` from `resource_request_->headers`,
-  // to keep the existing behavior. While `AddVariationsHeaderForPrefetch()`
-  // adds `variations::kClientDataHeader` to
-  // `resource_request->cors_exempt_headers`, it's also possible that
-  // `variations::kClientDataHeader` is added to `resource_request_->headers`
-  // via `request().additional_headers()`.
-  //
-  // TODO(crbug.com/467177773): The processing of
-  // `variations::kClientDataHeader` is separated from other headers, to keep
-  // the behavior of `variations::kClientDataHeader` during the main fixes for
-  // crbug.com/467177773. The behavior of `variations::kClientDataHeader` should
-  // be fixed together with other related bugs, by e.g. restructuring
-  // `variations::AppendVariationsHeader()` and plumbing the
-  // `variations::kClientDataHeader` removal and modification to
-  // `FollowRedirect()`.
-  // TODO(crbug.com/454082776): Remove `variations::kClientDataHeader` from
-  // `resource_request->cors_exempt_headers`.
-  resource_request.headers.RemoveHeader(variations::kClientDataHeader);
-  AddVariationsHeaderForPrefetch(resource_request.cors_exempt_headers,
-                                 resource_request.url, prefetch_request,
-                                 IsFirstPartyContext(resource_request));
+  if (!prefetch_request.should_append_variations_header()) {
+    return;
+  }
+  // Match `VariationsURLLoaderThrottle::WillRedirectRequest()`: only strip
+  // `X-Client-Data` when redirecting to an ineligible (non-Google or
+  // non-HTTPS) URL, and never attach it on redirects.
+  if (!variations::ShouldAppendVariationsHeader(request_url,
+                                                variations::InIncognito::kNo)) {
+    headers_update_params.removed_headers.push_back(
+        variations::kClientDataHeader);
+  }
 }
 
 // ------------------------------------------------------------------------
@@ -634,6 +641,11 @@ network::HttpRequestHeadersUpdateParams PrepareRedirectHeadersForPrefetch(
                            request_url_origin, prefetch_request);
 
   // ------------------------------------------------------------------------
+  // [2] `X-Client-Data`:
+  UpdateVariationsHeaderForPrefetch(headers_update_params, request_url,
+                                    prefetch_request);
+
+  // ------------------------------------------------------------------------
   // [2] Embedder headers:
   {
     std::vector<std::string> removed_headers;
@@ -854,7 +866,7 @@ std::unique_ptr<network::ResourceRequest> MakeInitialResourceRequestForPrefetch(
   network::HttpRequestHeadersUpdateParams headers_update_params2 =
       PrepareInitialHeadersForPrefetchPhase2(
           resource_request->url, prefetch_request,
-          IsFirstPartyContext(*resource_request));
+          IsFirstPartyContextForPrefetch(prefetch_request));
 
   CHECK(headers_update_params1.removed_headers.empty());
   resource_request->headers.MergeFrom(headers_update_params1.modified_headers);

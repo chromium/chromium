@@ -72,12 +72,6 @@ network::HttpRequestHeadersUpdateParams PrepareRedirectHeadersForPrefetch(
     const PrefetchRequest& prefetch_request,
     bool should_remove_embedder_additional_headers);
 
-// Modifies "X-Client-Data" headers of `resource_request` upon redirect. Must be
-// called after `resource_request.url` is updated.
-void UpdateVariationsHeaderForPrefetch(
-    network::ResourceRequest& resource_request,
-    const PrefetchRequest& prefetch_request);
-
 // ------------------------------------------------------------------------
 // Utilities for constructing `network::ResourceRequest`.
 

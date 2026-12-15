@@ -5,15 +5,19 @@
 #include "content/browser/preloading/prefetch/prefetch_container.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 
 #include "base/byte_size.h"
+#include "base/metrics/field_trial.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "components/variations/net/variations_http_headers.h"
+#include "components/variations/variations_associated_data.h"
+#include "components/variations/variations_client.h"
 #include "components/variations/variations_ids_provider.h"
 #include "content/browser/preloading/prefetch/pre_prefetch_container.h"
 #include "content/browser/preloading/prefetch/prefetch_document_manager.h"
@@ -199,6 +203,41 @@ class PrefetchContainerTest
   PrefetchContainerTest() : PrefetchContainerTestBase(GetParam()) {}
 };
 
+namespace {
+
+class FakeVariationsClient : public variations::VariationsClient {
+ public:
+  explicit FakeVariationsClient(bool is_off_the_record)
+      : is_off_the_record_(is_off_the_record) {}
+
+  bool IsOffTheRecord() const override { return is_off_the_record_; }
+
+  variations::mojom::VariationsHeadersPtr GetVariationsHeaders()
+      const override {
+    return nullptr;
+  }
+
+ private:
+  const bool is_off_the_record_;
+};
+
+class TestBrowserContextWithVariationsClient : public TestBrowserContext {
+ public:
+  explicit TestBrowserContextWithVariationsClient(bool is_off_the_record)
+      : variations_client_(is_off_the_record) {
+    set_is_off_the_record(is_off_the_record);
+  }
+
+  variations::VariationsClient* GetVariationsClient() override {
+    return &variations_client_;
+  }
+
+ private:
+  FakeVariationsClient variations_client_;
+};
+
+}  // namespace
+
 class PrefetchContainerXClientDataHeaderTest
     : public PrefetchContainerTestBase,
       // bool: In incognito or not.
@@ -208,12 +247,16 @@ class PrefetchContainerXClientDataHeaderTest
   PrefetchContainerXClientDataHeaderTest()
       : PrefetchContainerTestBase(std::get<0>(GetParam())) {}
 
+  void TearDown() override {
+    variations::test::ClearAllVariationIDs();
+    PrefetchContainerTestBase::TearDown();
+  }
+
  protected:
   bool IsIncognito() const { return std::get<1>(GetParam()); }
   std::unique_ptr<BrowserContext> CreateBrowserContext() override {
-    auto browser_context = std::make_unique<TestBrowserContext>();
-    browser_context->set_is_off_the_record(IsIncognito());
-    return browser_context;
+    return std::make_unique<TestBrowserContextWithVariationsClient>(
+        IsIncognito());
   }
 };
 
@@ -250,7 +293,7 @@ TEST_P(PrefetchContainerXClientDataHeaderTest,
 }
 
 TEST_P(PrefetchContainerXClientDataHeaderTest,
-       AddHeaderForEligibleRedirectUrlOnlyWhenNotInIncognito) {
+       NeverAddHeaderOnRedirectFromNonEligibleToEligibleUrl) {
   const GURL kTestNonEligibleUrl = GURL("https://non-eligible.com");
   const GURL kTestEligibleUrl = GURL("https://google.com");
 
@@ -267,9 +310,8 @@ TEST_P(PrefetchContainerXClientDataHeaderTest,
       request->cors_exempt_headers.HasHeader(variations::kClientDataHeader));
 
   prefetch_container->SimulatePrefetchRedirectedForTest(kTestEligibleUrl);
-  EXPECT_EQ(
-      request->cors_exempt_headers.HasHeader(variations::kClientDataHeader),
-      !IsIncognito());
+  EXPECT_FALSE(
+      request->cors_exempt_headers.HasHeader(variations::kClientDataHeader));
 }
 
 TEST_P(PrefetchContainerXClientDataHeaderTest,
@@ -317,6 +359,81 @@ TEST_P(PrefetchContainerXClientDataHeaderTest,
   // Make sure it doesn't get overridden.
   EXPECT_EQ(request->headers.GetHeader(variations::kClientDataHeader).value(),
             "test_client_data");
+}
+
+TEST_P(PrefetchContainerXClientDataHeaderTest,
+       StripHeaderOnRedirectFromEligibleToNonEligibleUrl) {
+  const GURL kTestEligibleUrl = GURL("https://google.com");
+  const GURL kTestNonEligibleUrl = GURL("https://non-eligible.com");
+
+  auto prefetch_container =
+      CreateSpeculationRulesPrefetchContainer(kTestEligibleUrl);
+  variations::VariationsIdsProvider::GetInstance()->ForceVariationIdsForTesting(
+      {"1"}, {"2"});
+
+  prefetch_container->SimulatePrefetchEligibleForTest();
+  prefetch_container->SimulatePrefetchStartedForTest();
+  auto* request = prefetch_container->GetResourceRequest();
+  EXPECT_EQ(
+      request->cors_exempt_headers.HasHeader(variations::kClientDataHeader),
+      !IsIncognito());
+
+  prefetch_container->SimulatePrefetchRedirectedForTest(kTestNonEligibleUrl);
+  EXPECT_FALSE(
+      request->cors_exempt_headers.HasHeader(variations::kClientDataHeader));
+  EXPECT_FALSE(request->headers.HasHeader(variations::kClientDataHeader));
+}
+
+TEST_P(PrefetchContainerXClientDataHeaderTest,
+       RendererInitiatedFromNonGoogleUsesNonFirstPartyContext) {
+  const GURL kTestEligibleUrl = GURL("https://google.com");
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://other.com/referrer"));
+
+  variations::AssociateGoogleVariationIDForTesting(
+      variations::GOOGLE_WEB_PROPERTIES_FIRST_PARTY, "FirstPartyPrefetchTrial",
+      "Group", 3300001);
+  if (auto* trial = base::FieldTrialList::CreateFieldTrial(
+          "FirstPartyPrefetchTrial", "Group")) {
+    trial->Activate();
+  }
+  variations::VariationsIdsProvider::GetInstance()->ForceVariationIdsForTesting(
+      {"1"}, {"2"});
+
+  const std::optional<std::string> first_party_header =
+      variations::GetVariationsHeaderValueToAppend(
+          kTestEligibleUrl, variations::InIncognito::kNo,
+          variations::SignedIn::kNo, /*is_first_party_context=*/true);
+  const std::optional<std::string> non_first_party_header =
+      variations::GetVariationsHeaderValueToAppend(
+          kTestEligibleUrl, variations::InIncognito::kNo,
+          variations::SignedIn::kNo, /*is_first_party_context=*/false);
+  ASSERT_NE(first_party_header, non_first_party_header);
+
+  auto request = MakeInitialResourceRequestForPrefetch(
+      *CreateSpeculationRulesPrefetchRequest(kTestEligibleUrl),
+      /*is_decoy=*/false);
+
+  if (IsIncognito()) {
+    EXPECT_FALSE(
+        request->cors_exempt_headers.HasHeader(variations::kClientDataHeader));
+  } else {
+    EXPECT_EQ(
+        request->cors_exempt_headers.GetHeader(variations::kClientDataHeader),
+        non_first_party_header);
+  }
+}
+
+TEST_P(PrefetchContainerTest, NeverAddHeaderWhenVariationsClientIsNull) {
+  const GURL kTestEligibleUrl = GURL("https://google.com");
+  variations::VariationsIdsProvider::GetInstance()->ForceVariationIdsForTesting(
+      {"1"}, {"2"});
+
+  auto prefetch_request = CreateBrowserContextPrefetchRequest(kTestEligibleUrl);
+  auto request = MakeInitialResourceRequestForPrefetch(*prefetch_request,
+                                                       /*is_decoy=*/false);
+  EXPECT_FALSE(
+      request->cors_exempt_headers.HasHeader(variations::kClientDataHeader));
 }
 
 INSTANTIATE_TEST_SUITE_P(
