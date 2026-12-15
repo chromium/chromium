@@ -54,6 +54,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
@@ -66,6 +67,7 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.IncognitoCctCallerId;
+import org.chromium.chrome.browser.browserservices.intents.ColorProvider;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
 import org.chromium.chrome.browser.customtabs.TestCustomTabActivity;
@@ -96,7 +98,62 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.CINNAMON_BUN)
 public class PopupCreatorImplUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    // Minimal fake so TWA/CCT opener regression tests can populate opener metadata without
+    // triggering unused-stubbing failures when PopupCreatorImpl ignores it.
+    private static class FakeBrowserServicesIntentDataProvider
+            extends BrowserServicesIntentDataProvider {
+        private final @ActivityType int mActivityType;
+        private final String mClientPackageName;
+        private final String mUrlToLoad;
+        private final List<String> mTrustedWebActivityAdditionalOrigins;
+        private final Intent mIntent;
+
+        FakeBrowserServicesIntentDataProvider(
+                @ActivityType int activityType,
+                String clientPackageName,
+                String urlToLoad,
+                List<String> trustedWebActivityAdditionalOrigins,
+                Intent intent) {
+            mActivityType = activityType;
+            mClientPackageName = clientPackageName;
+            mUrlToLoad = urlToLoad;
+            mTrustedWebActivityAdditionalOrigins = trustedWebActivityAdditionalOrigins;
+            mIntent = intent;
+        }
+
+        @Override
+        public @ActivityType int getActivityType() {
+            return mActivityType;
+        }
+
+        @Override
+        public String getClientPackageName() {
+            return mClientPackageName;
+        }
+
+        @Override
+        public String getUrlToLoad() {
+            return mUrlToLoad;
+        }
+
+        @Override
+        public List<String> getTrustedWebActivityAdditionalOrigins() {
+            return mTrustedWebActivityAdditionalOrigins;
+        }
+
+        @Override
+        public Intent getIntent() {
+            return mIntent;
+        }
+
+        @Override
+        public ColorProvider getColorProvider() {
+            throw new UnsupportedOperationException();
+        }
+    }
+
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock Tab mTab;
     @Mock ActivityWindowAndroid mWindow;
@@ -141,30 +198,46 @@ public class PopupCreatorImplUnitTest {
         DisplayAndroidManager.setInstanceForTesting(mDisplayAndroidManager);
 
         PopupCreatorImpl.setReparentingTaskForTesting(mReparentingTask);
-        doReturn(true).when(mReparentingTask).begin(any(), any(), any(), nullable(Runnable.class));
         PopupCreatorImpl.setPredictPopupWindowBoundsForTesting(false);
 
+        AndroidTaskUtils.setMoveTaskDelegateForTesting(mMoveTaskDelegate);
+        AndroidTaskUtils.setCanRepositionSelfWindowsForTesting(true);
+    }
+
+    private void setupTab() {
+        doReturn(mActivity).when(mTab).getContext();
+        doReturn(mWindow).when(mTab).getWindowAndroid();
+    }
+
+    private void setupTabForReparenting() {
+        setupTab();
+        doReturn(true).when(mReparentingTask).begin(any(), any(), any(), nullable(Runnable.class));
+    }
+
+    private void setupDefaultDisplayBounds() {
+        setupDefaultDisplayBounds(LOCAL_BOUNDS);
+    }
+
+    private void setupDefaultDisplayBounds(Rect localBounds) {
         doReturn(DISPLAY_ID).when(mDisplay).getDisplayId();
         doReturn(DENSITY).when(mDisplay).getDipScale();
         doReturn(BOUNDS).when(mDisplay).getBounds();
-        doReturn(LOCAL_BOUNDS).when(mDisplay).getLocalBounds();
-        doReturn(mContext).when(mDisplay).getWindowContext();
+        doReturn(localBounds).when(mDisplay).getLocalBounds();
+    }
 
-        doReturn(EXTERNAL_DISPLAY_ID).when(mExternalDisplay).getDisplayId();
-        doReturn(EXTERNAL_DISPLAY_DENSITY).when(mExternalDisplay).getDipScale();
-        doReturn(EXTERNAL_DISPLAY_BOUNDS).when(mExternalDisplay).getBounds();
-        doReturn(EXTERNAL_DISPLAY_LOCAL_BOUNDS).when(mExternalDisplay).getLocalBounds();
-        doReturn(mContext).when(mExternalDisplay).getWindowContext();
-
-        doReturn(mActivity).when(mTab).getContext();
-        doReturn(mWindow).when(mTab).getWindowAndroid();
+    private void setupPopupBoundsPrediction(DisplayAndroid targetDisplay, boolean smallTitleBar) {
+        PopupCreatorImpl.setPredictPopupWindowBoundsForTesting(true);
+        doReturn(DENSITY).when(mDisplay).getDipScale();
         doReturn(mDisplay).when(mWindow).getDisplay();
         doReturn(mInsetObserver).when(mWindow).getInsetObserver();
         doReturn(mWindowInsetsCompat).when(mInsetObserver).getLastRawWindowInsets();
         doReturn(LAST_RAW_WINDOW_INSETS)
                 .when(mWindowInsetsCompat)
                 .getInsets(WindowInsetsCompat.Type.captionBar());
-
+        if (targetDisplay == mExternalDisplay) {
+            doReturn(EXTERNAL_DISPLAY_DENSITY).when(mExternalDisplay).getDipScale();
+        }
+        doReturn(mContext).when(targetDisplay).getWindowContext();
         doReturn(mResources).when(mContext).getResources();
         doReturn(CUSTOM_TABS_CONTROL_CONTAINER_HEIGHT)
                 .when(mResources)
@@ -172,21 +245,23 @@ public class PopupCreatorImplUnitTest {
         doReturn(TOOLBAR_HAIRLINE_HEIGHT)
                 .when(mResources)
                 .getDimensionPixelSize(R.dimen.toolbar_hairline_height);
-        doReturn(CUSTOM_TABS_POPUP_TITLE_BAR_MIN_HEIGHT)
+        doReturn(
+                        smallTitleBar
+                                ? SMALL_POPUP_TITLE_BAR_HEIGHT
+                                : CUSTOM_TABS_POPUP_TITLE_BAR_MIN_HEIGHT)
                 .when(mResources)
                 .getDimensionPixelSize(R.dimen.custom_tabs_popup_title_bar_min_height);
-        doReturn(CUSTOM_TABS_POPUP_TITLE_BAR_TEXT_HEIGHT)
+        doReturn(
+                        smallTitleBar
+                                ? SMALL_POPUP_TITLE_BAR_HEIGHT
+                                : CUSTOM_TABS_POPUP_TITLE_BAR_TEXT_HEIGHT)
                 .when(mResources)
                 .getDimensionPixelSize(R.dimen.custom_tabs_popup_title_bar_text_height);
-
-        AndroidTaskUtils.setMoveTaskDelegateForTesting(mMoveTaskDelegate);
-        AndroidTaskUtils.setCanRepositionSelfWindowsForTesting(true);
-
-        doReturn(mWindow).when(mWebContents).getTopLevelNativeWindow();
     }
 
     @Test
     public void testCreateNewPopupFromWebContents() {
+        setupTabForReparenting();
         TabBuilder.setTabForTesting(mTab);
 
         final WindowFeatures windowFeatures = new WindowFeatures(12, 34, 56, null);
@@ -227,6 +302,7 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testIntentParams() {
+        setupTabForReparenting();
         final WindowFeatures windowFeatures = new WindowFeatures(12, 34, 56, null);
         mPopupCreator.moveTabToNewPopup(mTab, windowFeatures);
 
@@ -255,6 +331,7 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testIntentParams_incognitoOpener() {
+        setupTabForReparenting();
         final WindowFeatures windowFeatures = new WindowFeatures(12, 34, 56, null);
         doReturn(true).when(mTab).isOffTheRecord();
         mPopupCreator.moveTabToNewPopup(mTab, windowFeatures);
@@ -288,14 +365,8 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testIntentParams_twaOpener_doesNotForwardTwaExtras() {
-        BrowserServicesIntentDataProvider provider = mock(BrowserServicesIntentDataProvider.class);
-        mActivity.setIntentDataProvider(provider);
-
-        when(provider.getActivityType()).thenReturn(ActivityType.TRUSTED_WEB_ACTIVITY);
-        when(provider.getClientPackageName()).thenReturn("org.chromium.test.twa");
-        when(provider.getUrlToLoad()).thenReturn("https://example.com/twa");
+        setupTabForReparenting();
         List<String> origins = Arrays.asList("https://trusted.example.com");
-        when(provider.getTrustedWebActivityAdditionalOrigins()).thenReturn(origins);
 
         Intent sourceIntent = new Intent();
         IBinder session = new Binder();
@@ -304,7 +375,13 @@ public class PopupCreatorImplUnitTest {
         sourceIntent.putExtra(CustomTabsIntent.EXTRA_SESSION_ID, sessionId);
         sourceIntent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, true);
         sourceIntent.putExtra("untrusted_extra", "malicious_payload");
-        when(provider.getIntent()).thenReturn(sourceIntent);
+        mActivity.setIntentDataProvider(
+                new FakeBrowserServicesIntentDataProvider(
+                        ActivityType.TRUSTED_WEB_ACTIVITY,
+                        "org.chromium.test.twa",
+                        "https://example.com/twa",
+                        origins,
+                        sourceIntent));
 
         final WindowFeatures windowFeatures = new WindowFeatures(12, 34, 56, null);
         mPopupCreator.moveTabToNewPopup(mTab, windowFeatures);
@@ -350,16 +427,16 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testIntentParams_twaOpener_invalidSessionId() {
-        BrowserServicesIntentDataProvider provider = mock(BrowserServicesIntentDataProvider.class);
-        mActivity.setIntentDataProvider(provider);
-
-        when(provider.getActivityType()).thenReturn(ActivityType.TRUSTED_WEB_ACTIVITY);
-        when(provider.getClientPackageName()).thenReturn("org.chromium.test.twa");
-        when(provider.getUrlToLoad()).thenReturn("https://example.com/twa");
-
+        setupTabForReparenting();
         Intent sourceIntent = new Intent();
         sourceIntent.putExtra(CustomTabsIntent.EXTRA_SESSION_ID, new Intent("malicious_action"));
-        when(provider.getIntent()).thenReturn(sourceIntent);
+        mActivity.setIntentDataProvider(
+                new FakeBrowserServicesIntentDataProvider(
+                        ActivityType.TRUSTED_WEB_ACTIVITY,
+                        "org.chromium.test.twa",
+                        "https://example.com/twa",
+                        /* trustedWebActivityAdditionalOrigins= */ null,
+                        sourceIntent));
 
         final WindowFeatures windowFeatures = new WindowFeatures(12, 34, 56, null);
         mPopupCreator.moveTabToNewPopup(mTab, windowFeatures);
@@ -375,21 +452,21 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testIntentParams_standardCctOpener() {
-        BrowserServicesIntentDataProvider provider = mock(BrowserServicesIntentDataProvider.class);
-        mActivity.setIntentDataProvider(provider);
-
-        when(provider.getActivityType()).thenReturn(ActivityType.CUSTOM_TAB);
-        when(provider.getClientPackageName()).thenReturn("org.chromium.test.cct");
-        when(provider.getUrlToLoad()).thenReturn("https://example.com/cct");
+        setupTabForReparenting();
         List<String> origins = Arrays.asList("https://trusted.example.com");
-        when(provider.getTrustedWebActivityAdditionalOrigins()).thenReturn(origins);
 
         Intent sourceIntent = new Intent();
         IBinder session = new Binder();
         IntentUtils.safePutBinderExtra(sourceIntent, CustomTabsIntent.EXTRA_SESSION, session);
         PendingIntent sessionId = mock(PendingIntent.class);
         sourceIntent.putExtra(CustomTabsIntent.EXTRA_SESSION_ID, sessionId);
-        when(provider.getIntent()).thenReturn(sourceIntent);
+        mActivity.setIntentDataProvider(
+                new FakeBrowserServicesIntentDataProvider(
+                        ActivityType.CUSTOM_TAB,
+                        "org.chromium.test.cct",
+                        "https://example.com/cct",
+                        origins,
+                        sourceIntent));
 
         final WindowFeatures windowFeatures = new WindowFeatures(12, 34, 56, null);
         mPopupCreator.moveTabToNewPopup(mTab, windowFeatures);
@@ -453,6 +530,7 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testActivityOptionsWhenWindowFeaturesDegenerated() {
+        setupTabForReparenting();
         WindowFeatures windowFeatures = new WindowFeatures(null, null, null, 100);
 
         mPopupCreator.moveTabToNewPopup(mTab, windowFeatures);
@@ -489,8 +567,9 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testRequestedBoundsAreClampedToDisplayBounds() {
+        setupTabForReparenting();
         final Rect displayLocalBounds = new Rect(0, 0, 600, 800);
-        doReturn(displayLocalBounds).when(mDisplay).getLocalBounds();
+        setupDefaultDisplayBounds(displayLocalBounds);
         final WindowFeatures windowFeatures =
                 new WindowFeatures(-100, -100, 1000, 1000); // left, top, width, height
         final Rect windowBounds = new Rect(-100, -100, 900, 900); // left, top, right, bottom
@@ -507,7 +586,7 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testPredictPopupWindowBounds_E2EUiMode() {
-        PopupCreatorImpl.setPredictPopupWindowBoundsForTesting(true);
+        setupPopupBoundsPrediction(mDisplay, /* smallTitleBar= */ false);
 
         // The popup header is taller than the caption bar, so it replaces the top inset.
         final int deltaWidthPx = LAST_RAW_WINDOW_INSETS.left + LAST_RAW_WINDOW_INSETS.right;
@@ -524,7 +603,7 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testPredictPopupWindowBoundsCrossDisplays_E2EUiMode() {
-        PopupCreatorImpl.setPredictPopupWindowBoundsForTesting(true);
+        setupPopupBoundsPrediction(mExternalDisplay, /* smallTitleBar= */ false);
 
         // Insets are scaled by the density ratio between displays; resources are not.
         final int deltaWidthPx =
@@ -547,8 +626,7 @@ public class PopupCreatorImplUnitTest {
      */
     @Test
     public void testPredictPopupWindowBounds_E2EUiMode_smallHeader() {
-        PopupCreatorImpl.setPredictPopupWindowBoundsForTesting(true);
-        useSmallPopupTitleBar();
+        setupPopupBoundsPrediction(mDisplay, /* smallTitleBar= */ true);
 
         final int deltaWidthPx = LAST_RAW_WINDOW_INSETS.left + LAST_RAW_WINDOW_INSETS.right;
         final int deltaHeightPx =
@@ -568,8 +646,7 @@ public class PopupCreatorImplUnitTest {
      */
     @Test
     public void testPredictPopupWindowBoundsCrossDisplays_E2EUiMode_smallHeader() {
-        PopupCreatorImpl.setPredictPopupWindowBoundsForTesting(true);
-        useSmallPopupTitleBar();
+        setupPopupBoundsPrediction(mExternalDisplay, /* smallTitleBar= */ true);
 
         // Insets are scaled by the density ratio between displays; resources are not.
         final int deltaWidthPx =
@@ -600,25 +677,20 @@ public class PopupCreatorImplUnitTest {
         return Math.round(px * EXTERNAL_DISPLAY_DENSITY / DENSITY);
     }
 
-    /** Makes the minimal popup header height smaller than the top inset. */
-    private void useSmallPopupTitleBar() {
-        doReturn(SMALL_POPUP_TITLE_BAR_HEIGHT)
-                .when(mResources)
-                .getDimensionPixelSize(R.dimen.custom_tabs_popup_title_bar_min_height);
-        doReturn(SMALL_POPUP_TITLE_BAR_HEIGHT)
-                .when(mResources)
-                .getDimensionPixelSize(R.dimen.custom_tabs_popup_title_bar_text_height);
-    }
-
     @Test
     public void testPopupOnExternalDisplay_E2EUiMode() {
+        setupTabForReparenting();
+        setupPopupBoundsPrediction(mExternalDisplay, /* smallTitleBar= */ false);
+        doReturn(EXTERNAL_DISPLAY_ID).when(mExternalDisplay).getDisplayId();
+        doReturn(EXTERNAL_DISPLAY_BOUNDS).when(mExternalDisplay).getBounds();
+        doReturn(EXTERNAL_DISPLAY_LOCAL_BOUNDS).when(mExternalDisplay).getLocalBounds();
+
         final WindowFeatures windowFeatures =
                 new WindowFeatures(-390, -1350, 300, 400); // left, top, width, height
         final Rect windowBounds = new Rect(-390, -1350, -90, -950); // left, top, right, bottom
 
         doReturn(mExternalDisplay).when(mDisplayAndroidManager).getDisplayMatching(windowBounds);
 
-        PopupCreatorImpl.setPredictPopupWindowBoundsForTesting(true);
         mPopupCreator.moveTabToNewPopup(mTab, windowFeatures);
 
         final ActivityOptions activityOptions = getActivityOptionsPassedToReparentingTask();
@@ -873,6 +945,7 @@ public class PopupCreatorImplUnitTest {
      */
     @Test
     public void testNewActivityHasCorrectSource() {
+        setupTabForReparenting();
         final WindowFeatures windowFeatures = new WindowFeatures(12, 34, 56, null);
         mPopupCreator.moveTabToNewPopup(mTab, windowFeatures);
 
@@ -899,6 +972,7 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testGetPopupLaunchMode_newPopup_noPermission_launchesNonMovableTask() {
+        setupDefaultDisplayBounds();
         AndroidTaskUtils.setCanRepositionSelfWindowsForTesting(false);
         final WindowFeatures windowFeatures = new WindowFeatures(100, 200, 300, 400);
         final Rect windowBounds = new Rect(100, 200, 400, 600);
@@ -918,6 +992,8 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testGetPopupLaunchMode_testHook_launchesNonMovableTask() {
+        setupTabForReparenting();
+        setupDefaultDisplayBounds();
         AndroidTaskUtils.setCanRepositionSelfWindowsForTesting(true);
         PopupCreatorImpl.setSetMovableTaskRequiredForPopupsForTesting(false);
 
@@ -943,6 +1019,7 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testNewPopupInfeasible_retriesWithoutMovableTask() {
+        setupDefaultDisplayBounds();
         AndroidTaskUtils.setCanRepositionSelfWindowsForTesting(true);
         final WindowFeatures windowFeatures = new WindowFeatures(100, 200, 300, 400);
         final Rect windowBounds = new Rect(100, 200, 400, 600);
@@ -1006,6 +1083,7 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testWindowOpenInfeasible_fallsBackToTab_noRetry() {
+        setupDefaultDisplayBounds();
         startFromReparentingTask();
         doThrow(mock(InfeasibleActivityOptionsException.class))
                 .when(mContext)
@@ -1029,6 +1107,7 @@ public class PopupCreatorImplUnitTest {
 
     @Test
     public void testNewPopupInfeasible_retryThrowsUnexpected_propagates() {
+        setupDefaultDisplayBounds();
         final WindowFeatures windowFeatures = new WindowFeatures(100, 200, 300, 400);
         doReturn(mDisplay)
                 .when(mDisplayAndroidManager)
@@ -1061,6 +1140,7 @@ public class PopupCreatorImplUnitTest {
 
     /** Makes the mocked ReparentingTask#begin start the intent via tryStartActivity. */
     private void startFromReparentingTask() {
+        setupTab();
         doAnswer(
                         inv ->
                                 mPopupCreator.tryStartActivity(
