@@ -1,1 +1,2 @@
+mixins: "//agents/knowledge_base/rules/device/COMMON_METADATA"
 mixins: "//chrome/browser/usb/COMMON_METADATA"

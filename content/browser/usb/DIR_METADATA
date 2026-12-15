@@ -1,3 +1,4 @@
+mixins: "//agents/knowledge_base/rules/device/COMMON_METADATA"
 monorail: {
   component: "Blink>USB"
 }
