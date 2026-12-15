@@ -54,6 +54,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
@@ -116,7 +117,6 @@ import org.chromium.components.ukm.UkmRecorder;
 import org.chromium.components.ukm.UkmRecorderJni;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtilsJni;
 import org.chromium.content_public.browser.LoadUrlParams;
-import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.ui.base.KeyEventPreHandleResult;
@@ -136,7 +136,9 @@ public class ChromeActivityUnitTest {
     private static final int INITIAL_SMALLEST_SCREEN_WIDTH_DP = 700;
     private static final int PHONE_SMALLEST_SCREEN_WIDTH_DP = 500;
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     Activity mActivity;
 
     @Mock RootUiCoordinator mRootUiCoordinatorMock;
@@ -530,7 +532,6 @@ public class ChromeActivityUnitTest {
         chromeActivity.getActivityTabProvider().setForTesting(mActivityTab);
         when(mActivityTab.getUrl()).thenReturn(JUnitTestGURLs.GOOGLE_URL);
         WebContents webContents = mock(WebContents.class);
-        when(webContents.getMainFrame()).thenReturn(mock(RenderFrameHost.class));
         when(mActivityTab.getWebContents()).thenReturn(webContents);
         UkmRecorderJni.setInstanceForTesting(mUkmRecorderJniMock);
 
@@ -566,7 +567,6 @@ public class ChromeActivityUnitTest {
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mActivityTab.getUserDataHost()).thenReturn(userDataHost);
         when(mActivityTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
-        when(mWebDistillerUrlUtilsJni.isDistilledPage(any())).thenReturn(false);
 
         assertTrue(
                 chromeActivity.onMenuOrKeyboardAction(
@@ -691,7 +691,6 @@ public class ChromeActivityUnitTest {
         chromeActivity.mAreTabModelsInitialized = true;
 
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mProfile.isOffTheRecord()).thenReturn(false);
 
         when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
         when(mTabModel.getCount()).thenReturn(0);
@@ -715,7 +714,6 @@ public class ChromeActivityUnitTest {
         chromeActivity.mAreTabModelsInitialized = true;
 
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mProfile.isOffTheRecord()).thenReturn(false);
 
         when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
 
@@ -738,7 +736,6 @@ public class ChromeActivityUnitTest {
         TestChromeActivity chromeActivity = new TestChromeActivity();
 
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mProfile.isOffTheRecord()).thenReturn(false);
 
         assertTrue(
                 chromeActivity.onMenuOrKeyboardAction(R.id.preferences_id, /* fromMenu= */ true));
@@ -755,7 +752,6 @@ public class ChromeActivityUnitTest {
         chromeActivity.mIsTablet = false;
 
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mProfile.isOffTheRecord()).thenReturn(false);
 
         assertTrue(
                 chromeActivity.onMenuOrKeyboardAction(R.id.preferences_id, /* fromMenu= */ true));
@@ -774,7 +770,6 @@ public class ChromeActivityUnitTest {
         chromeActivity.mIsTablet = true;
 
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mProfile.isOffTheRecord()).thenReturn(false);
 
         assertTrue(
                 chromeActivity.onMenuOrKeyboardAction(R.id.preferences_id, /* fromMenu= */ true));
@@ -853,7 +848,6 @@ public class ChromeActivityUnitTest {
 
         int tabId = 123;
         Tab targetTab = mock(Tab.class);
-        when(targetTab.getId()).thenReturn(tabId);
 
         when(mTabModelSelector.getModelForTabId(tabId)).thenReturn(mTabModel);
         when(mTabModel.getTabById(tabId)).thenReturn(targetTab);
@@ -937,8 +931,6 @@ public class ChromeActivityUnitTest {
         TestChromeActivity chromeActivity = new TestChromeActivity();
         chromeActivity.mCurrentFocus =
                 ContentView.createContentView(mActivity, /* webContents= */ null);
-        when(mRootUiCoordinatorMock.getExclusiveAccessManager())
-                .thenReturn(mExclusiveAccessManager);
         KeyEvent escDown = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
 
         chromeActivity.dispatchKeyEvent(escDown);
@@ -950,8 +942,6 @@ public class ChromeActivityUnitTest {
     public void testDispatchKeyEvent_EscapeNotForwardedWhenFeatureDisabled() {
         TestChromeActivity chromeActivity = new TestChromeActivity();
         chromeActivity.mCurrentFocus = null;
-        when(mRootUiCoordinatorMock.getExclusiveAccessManager())
-                .thenReturn(mExclusiveAccessManager);
         KeyEvent escDown = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE);
 
         chromeActivity.dispatchKeyEvent(escDown);
@@ -1016,7 +1006,6 @@ public class ChromeActivityUnitTest {
                 ArgumentCaptor.forClass(TabModelSelectorObserver.class);
         verify(mTabModelSelector).addObserver(observerCaptor.capture());
         TabModelSelectorObserver observer = observerCaptor.getValue();
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         observer.onTabStateInitialized();
         ShadowLooper.idleMainLooper();
         assertEquals(1, chromeActivity.mRecreateCount);
@@ -1077,7 +1066,6 @@ public class ChromeActivityUnitTest {
 
         // Verify that the bounce-back cleared mHasDeferredConfigChange so the deferred check does
         // not schedule an observer or recreate.
-        setActivityResourcesConfiguration(chromeActivity, initialConfig);
         chromeActivity.setTabReparentingControllerForTesting(mReparentingController);
         chromeActivity.maybeRecreateForDeferredConfigChangeForTesting();
         ShadowLooper.idleMainLooper();
@@ -1095,7 +1083,6 @@ public class ChromeActivityUnitTest {
         Configuration movedConfig = new Configuration(initialConfig);
         movedConfig.densityDpi = MOVED_DENSITY_DPI;
         chromeActivity.performOnConfigurationChanged(movedConfig);
-        setActivityResourcesConfiguration(chromeActivity, movedConfig);
         chromeActivity.setTabReparentingControllerForTesting(mReparentingController);
         when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
         chromeActivity.maybeRecreateForDeferredConfigChangeForTesting();
