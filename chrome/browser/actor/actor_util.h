@@ -9,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -135,6 +136,18 @@ bool IsAndroidPdfBlockedByEnterprisePolicyForTesting(
 bool IsWebContentsBlockedByEnterprisePolicy(
     const EnterprisePolicyChecker& policy_checker,
     const content::WebContents& web_contents);
+
+// Returns whether background actuation is enabled on Android (always false on
+// other platforms).
+bool IsBackgroundActuationEnabled();
+
+// Returns whether a new headless surface may be created for a HEADLESS task.
+bool SupportsHeadlessSurfaceCreation();
+
+// Overrides `SupportsHeadlessSurfaceCreation()` for the lifetime of the
+// returned `base::AutoReset`.
+[[nodiscard]] base::AutoReset<std::optional<bool>>
+SetSupportsHeadlessSurfaceCreationForTesting(bool supported);
 
 }  // namespace actor
 

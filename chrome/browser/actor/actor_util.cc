@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
+#include "base/check_is_test.h"
 #include "base/files/file_path.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -46,6 +48,8 @@
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/android/jni_android.h"
+#include "chrome/browser/actor/android/jni_headers/ActorUtils_jni.h"
 #include "chrome/browser/android/tab_android.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -431,6 +435,38 @@ bool IsWebContentsBlockedByEnterprisePolicy(
       OriginOrPrecursorIfOpaque(main_frame->GetLastCommittedOrigin());
   return IsUrlWithOriginBlockedByEnterprisePolicy(
       policy_checker, last_committed_url, effective_origin);
+}
+
+namespace {
+std::optional<bool> g_supports_headless_surface_creation_for_testing;
+}  // namespace
+
+bool IsBackgroundActuationEnabled() {
+#if BUILDFLAG(IS_ANDROID)
+  return Java_ActorUtils_isBackgroundActuationEnabled(
+      base::android::AttachCurrentThread());
+#else
+  return false;
+#endif
+}
+
+bool SupportsHeadlessSurfaceCreation() {
+  if (g_supports_headless_surface_creation_for_testing.has_value()) {
+    CHECK_IS_TEST();
+    return *g_supports_headless_surface_creation_for_testing;
+  }
+#if BUILDFLAG(IS_ANDROID)
+  return IsBackgroundActuationEnabled();
+#else
+  return true;
+#endif
+}
+
+base::AutoReset<std::optional<bool>>
+SetSupportsHeadlessSurfaceCreationForTesting(bool supported) {
+  CHECK_IS_TEST();
+  return base::AutoReset<std::optional<bool>>(
+      &g_supports_headless_surface_creation_for_testing, supported);
 }
 
 }  // namespace actor

@@ -39,6 +39,7 @@
 #include "chrome/browser/actor/actor_task_delegate.h"
 #include "chrome/browser/actor/actor_task_metadata.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tab_observation_strategy.h"
 #include "chrome/browser/actor/tools/fake_tool_request.h"
@@ -486,6 +487,7 @@ TEST_F(ActorKeyedServiceAdapterTest, StartTaskFailsWhenAnotherTaskOwnsSurface) {
 
 TEST_F(ActorKeyedServiceAdapterTest,
        StartTaskCreatesHeadlessSurfaceForHeadlessTargetWithoutId) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
   const std::optional<int32_t> tab_ids[] = {std::nullopt, 0};
   for (const std::optional<int32_t>& tab_id : tab_ids) {
     SCOPED_TRACE(testing::PrintToString(tab_id));
@@ -513,6 +515,24 @@ TEST_F(ActorKeyedServiceAdapterTest,
     ASSERT_TRUE(task);
     EXPECT_TRUE(task->IsActingOnActorSurface(handle));
   }
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       StartTaskFailsHeadlessTargetWhenBackgroundActuationDisabled) {
+  auto disallow_headless = SetSupportsHeadlessSurfaceCreationForTesting(false);
+  proto::StartTaskRequest request;
+  proto::TargetSurface* target = request.add_target_surfaces();
+  target->set_execution_mode(proto::TargetSurface::HEADLESS);
+
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+  adapter_.StartTask(request, future.GetCallback());
+
+  const auto& [task_id, response] = future.Get();
+  EXPECT_FALSE(task_id);
+  EXPECT_EQ(response.status(),
+            proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
+  EXPECT_TRUE(response.bound_surfaces().empty());
+  EXPECT_EQ(actor_service_->GetActiveTasksCount(), 0u);
 }
 
 TEST_F(ActorKeyedServiceAdapterTest,
@@ -699,6 +719,7 @@ TEST_F(ActorKeyedServiceAdapterTest, StopTaskReturnsFalseForUnknownTask) {
 }
 
 TEST_F(ActorKeyedServiceAdapterTest, StopTaskDestroysCreatedHeadlessSurface) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
   proto::StartTaskRequest request;
   request.add_target_surfaces()->set_execution_mode(
       proto::TargetSurface::HEADLESS);
@@ -725,6 +746,7 @@ TEST_F(ActorKeyedServiceAdapterTest, StopTaskDestroysCreatedHeadlessSurface) {
 // A's surface is still alive.
 TEST_F(ActorKeyedServiceAdapterTest,
        StopTaskStopsOtherTaskActingOnItsHeadlessSurface) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
   auto start_headless_task = [this] {
     proto::StartTaskRequest request;
     request.add_target_surfaces()->set_execution_mode(

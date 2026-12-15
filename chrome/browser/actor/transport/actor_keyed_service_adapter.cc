@@ -22,6 +22,7 @@
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_options.h"
+#include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
@@ -320,8 +321,16 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
     // the registry lookup below finds no surface.
     if (surface.tab_id() == 0 &&
         surface.execution_mode() == proto::TargetSurface::HEADLESS) {
+      if (!SupportsHeadlessSurfaceCreation()) {
+        response.set_status(
+            proto::StartTaskResponse::STATUS_TARGET_TAB_NOT_FOUND);
+        std::move(callback).Run(TaskId(), std::move(response));
+        return;
+      }
       options.execution_mode = proto::TargetSurface::HEADLESS;
     } else {
+      // Caller specified a target surface (tab or headless); validate it
+      // exists.
       const proto::StartTaskResponse::Status status = ValidateExistingSurface(
           *actor_service_, ActorSurfaceHandle::FromRawValue(surface.tab_id()));
       if (status != proto::StartTaskResponse::STATUS_OK) {

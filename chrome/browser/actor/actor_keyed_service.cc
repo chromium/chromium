@@ -815,7 +815,8 @@ TaskId ActorKeyedService::CreateTaskImpl(
         options.webui_task_options->actuation_tab_id.value());
   }
   if (initial_actor_surface.is_null() &&
-      options.execution_mode == proto::TargetSurface::HEADLESS) {
+      options.execution_mode == proto::TargetSurface::HEADLESS &&
+      SupportsHeadlessSurfaceCreation()) {
     ScopedHeadlessActorSurface headless_surface = CreateHeadlessActorSurface();
     initial_actor_surface = headless_surface.actor_surface_handle();
     task_headless_surfaces_.emplace(task_id, std::move(headless_surface));

@@ -35,6 +35,7 @@
 #include "chrome/browser/actor/actor_task_metadata.h"
 #include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/fake_tool_request.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
@@ -477,6 +478,7 @@ TEST_F(ActorKeyedServiceTest, InitialUnknownSurfaceNotAssociated) {
 
 // A HEADLESS task that has no initial surface gets a new headless surface.
 TEST_F(ActorKeyedServiceTest, HeadlessModeCreatesHeadlessSurface) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
   auto* actor_service = ActorKeyedService::Get(profile());
   ActorTaskOptions options;
   options.execution_mode = proto::TargetSurface::HEADLESS;
@@ -493,9 +495,26 @@ TEST_F(ActorKeyedServiceTest, HeadlessModeCreatesHeadlessSurface) {
   EXPECT_TRUE(task->IsActingOnActorSurface(handle));
 }
 
+TEST_F(ActorKeyedServiceTest,
+       HeadlessModeSkipsSurfaceCreationWhenBackgroundActuationDisabled) {
+  auto disallow_headless = SetSupportsHeadlessSurfaceCreationForTesting(false);
+  auto* actor_service = ActorKeyedService::Get(profile());
+  ActorTaskOptions options;
+  options.execution_mode = proto::TargetSurface::HEADLESS;
+  TaskId id = actor_service->CreateTaskWithOptions(
+      TestTaskSourceInfo(), NoEnterprisePolicyChecker(), ui_state_manager(),
+      std::move(options));
+
+  ActorTask* task = actor_service->GetTask(id);
+  ASSERT_TRUE(task);
+  EXPECT_TRUE(task->GetActorSurfaces().empty());
+  EXPECT_TRUE(task->GetLastActuatedActorSurface().is_null());
+}
+
 // The service destroys the headless surface that it created for a task as
 // soon as the task completes.
 TEST_F(ActorKeyedServiceTest, StoppingTaskDestroysItsHeadlessSurface) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
   auto* actor_service = ActorKeyedService::Get(profile());
   ActorTaskOptions options;
   options.execution_mode = proto::TargetSurface::HEADLESS;

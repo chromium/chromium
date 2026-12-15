@@ -125,11 +125,6 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "chrome/browser/actor/android/jni_headers/ActorUtils_jni.h"
-#endif
-
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #endif
@@ -2451,12 +2446,7 @@ void ExecutionEngine::OnDeferredActionCompletionFinished(
 }
 
 bool ExecutionEngine::SupportsOffscreenTabCreation() const {
-#if BUILDFLAG(IS_ANDROID)
-  return Java_ActorUtils_isBackgroundActuationEnabled(
-      base::android::AttachCurrentThread());
-#else
-  return false;
-#endif
+  return IsBackgroundActuationEnabled();
 }
 
 void ExecutionEngine::OnActionTargetFrameResolved(

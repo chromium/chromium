@@ -30,6 +30,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/fake_tool_request.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
@@ -326,6 +327,7 @@ class ServiceListsTaskObserver : public ActorTaskUiModel::Observer {
 };
 
 TEST_F(ActorTaskUiModelImplTest, ListsTaskWithInitialSurfaceOnceServiceDoes) {
+  auto allow_headless = SetSupportsHeadlessSurfaceCreationForTesting(true);
   ServiceListsTaskObserver observer(service());
   base::ScopedObservation<ActorTaskUiModel, ActorTaskUiModel::Observer>
       observation(&observer);
