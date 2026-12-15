@@ -13,8 +13,6 @@ source_set("side_panel") {
     "actor_task/actor_task_side_panel_coordinator.h",
     "bookmarks/bookmarks_side_panel_coordinator.cc",
     "bookmarks/bookmarks_side_panel_coordinator.h",
-    "comments/comments_side_panel_coordinator.cc",
-    "comments/comments_side_panel_coordinator.h",
     "extensions/extension_side_panel_action_item_util.cc",
     "extensions/extension_side_panel_action_item_util.h",
     "history_clusters/history_clusters_side_panel_controller.cc",
@@ -104,7 +102,6 @@ source_set("side_panel") {
     "//chrome/browser/search",
     "//chrome/browser/search/background",
     "//chrome/browser/search_engines",
-    "//chrome/browser/tab_group_sync:factories",
     "//chrome/browser/themes",
     "//chrome/browser/ui:browser_actions",
     "//chrome/browser/ui:browser_command_controller",
@@ -120,7 +117,6 @@ source_set("side_panel") {
     "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:tabs_public",
-    "//chrome/browser/ui/tabs/saved_tab_groups",
     "//chrome/browser/ui/user_education",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/agents",
@@ -132,7 +128,6 @@ source_set("side_panel") {
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/side_panel/actor_task",
     "//chrome/browser/ui/webui/side_panel/bookmarks",
-    "//chrome/browser/ui/webui/side_panel/comments",
     "//chrome/browser/ui/webui/side_panel/history_clusters",
     "//chrome/browser/ui/webui/side_panel/tabs_from_other_devices",
     "//chrome/browser/ui/webui/top_chrome",
@@ -251,14 +246,11 @@ source_set("interactive_ui_tests") {
   testonly = true
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
   sources = [
-    "comments/comments_side_panel_coordinator_interactive_uitest.cc",
     "extensions/extension_side_panel_interactive_uitest.cc",
     "side_panel_interactive_uitest.cc",
   ]
   deps = [
     ":side_panel",
-    "//chrome/browser/data_sharing",
-    "//chrome/browser/tab_group_sync:factories",
     "//chrome/browser/ui:browser_actions",
     "//chrome/browser/ui/read_anything:prefs",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",

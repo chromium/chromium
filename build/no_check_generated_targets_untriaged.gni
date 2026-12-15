@@ -170,7 +170,6 @@ no_check_generated_targets_untriaged = [
   "//chrome/browser/resources/side_panel/actor_task:resources",
   "//chrome/browser/resources/side_panel/bookmarks:code_cache_resources",
   "//chrome/browser/resources/side_panel/bookmarks:resources",
-  "//chrome/browser/resources/side_panel/comments:resources",
   "//chrome/browser/resources/side_panel/commerce:resources",
   "//chrome/browser/resources/side_panel/customize_chrome:code_cache_resources",
   "//chrome/browser/resources/side_panel/customize_chrome:resources",

@@ -2347,7 +2347,7 @@ IN_PROC_BROWSER_TEST_F(
       CreateBrowserWindowAsync(src_window->GetProfile());
   SetUpSidePanelEntriesForWindow(
       dst_window, /*window_scoped_entry_id=*/std::nullopt,
-      {SidePanelEntryId::kComments}, /*active_tab_index=*/0);
+      {SidePanelEntryId::kReadingList}, /*active_tab_index=*/0);
   auto* dst_coordinator = SidePanelCoordinatorAndroid::From(dst_window);
 
   src_tab_list->MoveTabToWindow(src_tab_list->GetTab(1)->GetHandle(),
@@ -2421,7 +2421,7 @@ IN_PROC_BROWSER_TEST_F(
       CreateBrowserWindowAsync(src_window->GetProfile());
   SetUpSidePanelEntriesForWindow(
       dst_window, /*window_scoped_entry_id=*/std::nullopt,
-      {SidePanelEntryId::kComments}, /*active_tab_index=*/0);
+      {SidePanelEntryId::kReadingList}, /*active_tab_index=*/0);
   auto* dst_coordinator = SidePanelCoordinatorAndroid::From(dst_window);
 
   src_tab_list->MoveTabToWindow(src_tab_list->GetTab(1)->GetHandle(),
@@ -2491,7 +2491,7 @@ IN_PROC_BROWSER_TEST_F(
       CreateBrowserWindowAsync(src_window->GetProfile());
   SetUpSidePanelEntriesForWindow(
       dst_window, /*window_scoped_entry_id=*/std::nullopt,
-      {SidePanelEntryId::kComments}, /*active_tab_index=*/0);
+      {SidePanelEntryId::kReadingList}, /*active_tab_index=*/0);
   auto* dst_coordinator = SidePanelCoordinatorAndroid::From(dst_window);
 
   src_tab_list->MoveTabToWindow(src_tab_list->GetTab(1)->GetHandle(),

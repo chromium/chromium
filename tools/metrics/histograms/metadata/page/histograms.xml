@@ -891,7 +891,6 @@ chromium-metrics-reviews@google.com.
   <variant name=".class-tools-remote-display"/>
   <variant name=".cloud-upload"/>
   <variant name=".color-internals"/>
-  <variant name=".comments-side-panel.top-chrome"/>
   <variant name=".compare"/>
   <variant name=".components"/>
   <variant name=".compose"/>
@@ -1098,7 +1097,6 @@ chromium-metrics-reviews@google.com.
   <variant name=".ActorTaskSidePanel"/>
   <variant name=".AgentsFlyout"/>
   <variant name=".BookmarksSidePanel"/>
-  <variant name=".CommentsSidePanel"/>
   <variant name=".Compose"/>
   <variant name=".ContextualTasks"/>
   <variant name=".CustomizeChrome"/>

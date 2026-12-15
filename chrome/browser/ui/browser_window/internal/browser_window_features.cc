@@ -159,7 +159,6 @@
 #include "chrome/browser/ui/views/sharing/sharing_window_controller.h"
 #include "chrome/browser/ui/views/side_panel/actor_task/actor_task_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/bookmarks/bookmarks_side_panel_coordinator.h"
-#include "chrome/browser/ui/views/side_panel/comments/comments_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/reading_list/reading_list_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
@@ -942,12 +941,6 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
   // TODO(webium): Consider supporting additional side panels beyond reading
   // list and bookmarks.
   if (!webui_browser::IsWebUIBrowserEnabled()) {
-    if (CommentsSidePanelCoordinator::IsSupported()) {
-      comments_side_panel_coordinator_ =
-          GetUserDataFactory().CreateInstance<CommentsSidePanelCoordinator>(
-              *browser, browser);
-    }
-
     history_clusters_side_panel_coordinator_ =
         GetUserDataFactory()
             .CreateInstance<HistoryClustersSidePanelCoordinator>(
@@ -1274,7 +1267,6 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   tabs_from_other_devices_side_panel_coordinator_.reset();
   reading_list_side_panel_coordinator_.reset();
   history_clusters_side_panel_coordinator_.reset();
-  comments_side_panel_coordinator_.reset();
   bookmarks_side_panel_coordinator_.reset();
   if (side_panel_ui_) {
     side_panel_ui_->TearDownPreBrowserWindowDestruction();

@@ -213,7 +213,6 @@
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
-#include "components/collaboration/public/features.h"
 #include "components/collaboration/public/messaging/activity_log.h"
 #include "components/commerce/core/metrics/discounts_metric_collector.h"
 #include "components/content_settings/core/common/features.h"
@@ -714,19 +713,6 @@ void BrowserActions::InitializeSidePanelActions() {
                           : vector_icons::kImageSearchOldIcon,
                       kActionSidePanelShowLens, bwi, false)
           .Build());
-
-  if (base::FeatureList::IsEnabled(
-          collaboration::features::kCollaborationComments)) {
-    root_action_item_->AddChild(
-        SidePanelAction(SidePanelEntryId::kComments,
-                        IDS_COLLABORATION_SHARED_TAB_GROUPS_COMMENTS_TITLE,
-                        IDS_COLLABORATION_SHARED_TAB_GROUPS_COMMENTS_TITLE,
-                        features::IsRoundedIconsEnabled()
-                            ? vector_icons::kChatIcon
-                            : vector_icons::kChatOldIcon,
-                        kActionSidePanelShowComments, bwi, false)
-            .Build());
-  }
 
   if (contextual_tasks::IsContextualTasksUIEnabled()) {
     ui::ImageModel contextual_tasks_image = ui::ImageModel::FromVectorIcon(

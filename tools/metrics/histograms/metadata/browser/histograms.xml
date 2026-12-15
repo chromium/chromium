@@ -57,7 +57,6 @@ chromium-metrics-reviews@google.com.
   <variant name="ActorTask" summary="actor task"/>
   <variant name="Assistant" summary="assistant"/>
   <variant name="Bookmarks" summary="bookmarks"/>
-  <variant name="Comments" summary="comments"/>
   <variant name="Companion" summary="companion"/>
   <variant name="ContextualTasks" summary="contextual tasks"/>
   <variant name="CustomizeChrome" summary="customize chrome"/>

@@ -99,7 +99,6 @@ group("resources") {
       "settings_shared:resources",
       "side_panel/actor_task:resources",
       "side_panel/bookmarks:resources",
-      "side_panel/comments:resources",
       "side_panel/commerce:resources",
       "side_panel/history_clusters:resources",
       "side_panel/read_anything:resources",

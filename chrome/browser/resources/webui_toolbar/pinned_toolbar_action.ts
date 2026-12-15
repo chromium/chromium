@@ -256,8 +256,6 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
         return ContextMenuType.kPinnedActionSidePanelShowMerchantTrust;
       case PinnedToolbarAction.kSendSharedTabGroupFeedback:
         return ContextMenuType.kPinnedActionSendSharedTabGroupFeedback;
-      case PinnedToolbarAction.kSidePanelShowComments:
-        return ContextMenuType.kPinnedActionSidePanelShowComments;
       case PinnedToolbarAction.kShowAiOverlayDialog:
         return ContextMenuType.kPinnedActionShowAiOverlayDialog;
       case PinnedToolbarAction.kTtcToolbar:

@@ -67,7 +67,6 @@ class BrowserWindowZoomObserver;
 class CallToActionLock;
 class ChromeLabsCoordinator;
 class ColorProviderBrowserHelper;
-class CommentsSidePanelCoordinator;
 class ContentsBorderController;
 class ContextHighlightWindowFeature;
 
@@ -353,8 +352,6 @@ class BrowserWindowFeatures {
   std::unique_ptr<BrowserWindowZoomObserver> browser_window_zoom_observer_;
   std::unique_ptr<CallToActionLock> call_to_action_lock_;
   std::unique_ptr<ChromeLabsCoordinator> chrome_labs_coordinator_;
-  std::unique_ptr<CommentsSidePanelCoordinator>
-      comments_side_panel_coordinator_;
 
   // Helper which implements the ContentSettingBubbleModel interface.
   std::unique_ptr<BrowserContentSettingBubbleModelDelegate>

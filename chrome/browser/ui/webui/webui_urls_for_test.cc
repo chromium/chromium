@@ -54,7 +54,6 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://certificate-manager",
       "chrome://chrome-urls",
       "chrome://color-pipeline-internals",
-      "chrome://comments-side-panel.top-chrome",
       "chrome://commerce-internals",
       "chrome://components",
       "chrome://connection-help",

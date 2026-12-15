@@ -811,10 +811,6 @@ void WebUIPinnedToolbarActions::HandleContextMenu(
       action_id = kActionSendSharedTabGroupFeedback;
       break;
     case toolbar_ui_api::mojom::ContextMenuType::
-        kPinnedActionSidePanelShowComments:
-      action_id = kActionSidePanelShowComments;
-      break;
-    case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionShowAiOverlayDialog:
       action_id = kActionShowAiOverlayDialog;
       break;

@@ -51,7 +51,6 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
-#include "components/collaboration/public/features.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/test/browser_test.h"
@@ -1551,21 +1550,7 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
 // Incognito windows share the original profile's pinned actions model. Like the
 // Views toolbar, they must not reorder its pinned actions, by drag and drop or
 // with the keyboard.
-class WebUIPinnedToolbarActionsIncognitoBrowserTest
-    : public WebUIPinnedToolbarActionsBrowserTest {
- public:
-  WebUIPinnedToolbarActionsIncognitoBrowserTest() {
-    // CommentsSidePanelCoordinator, which the base fixture enables, doesn't
-    // support Incognito browsers, as it requires a TabGroupSyncService.
-    feature_list_.InitAndDisableFeature(
-        collaboration::features::kCollaborationComments);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsIncognitoBrowserTest,
+IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
                        DoesNotReorderPinnedActionsFromIncognito) {
   auto* pinned_actions = GetPinnedToolbarActions();
 
