@@ -83,7 +83,7 @@ class NET_EXPORT ReportingContext {
   ReportingContext(const ReportingPolicy& policy,
                    base::Clock* clock,
                    const base::TickClock* tick_clock,
-                   const RandIntCallback& rand_callback,
+                   const RandGeneratorCallback& rand_callback,
                    std::unique_ptr<ReportingUploader> uploader,
                    std::unique_ptr<ReportingDelegate> delegate,
                    ReportingCache::PersistentReportingStore* store);

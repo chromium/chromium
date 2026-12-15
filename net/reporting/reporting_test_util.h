@@ -54,7 +54,7 @@ MATCHER_P(ReportUrlIs, url, "") {
   return arg.url == url;
 }
 
-RandIntCallback TestReportingRandIntCallback();
+RandGeneratorCallback TestReportingRandGeneratorCallback();
 
 // A test implementation of ReportingUploader that holds uploads for tests to
 // examine and complete with a specified outcome.

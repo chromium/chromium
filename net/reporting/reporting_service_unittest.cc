@@ -4,6 +4,7 @@
 
 #include "net/reporting/reporting_service.h"
 
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -11,8 +12,10 @@
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/tick_clock.h"
+#include "base/timer/mock_timer.h"
 #include "base/values.h"
 #include "net/base/features.h"
 #include "net/base/isolation_info.h"
@@ -231,6 +234,42 @@ TEST_P(ReportingServiceTest, ProcessReportToHeader) {
       ReportingEndpointGroupKey(kNak_, kOrigin_, kGroup_,
                                 ReportingTargetType::kDeveloper),
       kEndpoint_));
+}
+
+TEST_P(ReportingServiceTest, ProcessReportToHeaderLargeWeights) {
+  const std::string max_weight =
+      base::NumberToString(std::numeric_limits<int>::max());
+  service()->ProcessReportToHeader(
+      kOrigin_, kNak_,
+      "{\"endpoints\":[{\"url\":\"" + kEndpoint_.spec() +
+          "\",\"weight\":1},{\"url\":\"" + kEndpoint2_.spec() +
+          "\",\"weight\":" + max_weight + "}],\"group\":\"" + kGroup_ +
+          "\",\"max_age\":86400}");
+  service()->QueueReport(kUrl_, std::nullopt, kNak_, kUserAgent_, kGroup_,
+                         kType_, base::DictValue(), 0,
+                         ReportingTargetType::kDeveloper);
+  FinishLoading(true /* load_success */);
+
+  EXPECT_EQ(2u, context()->cache()->GetEndpointCount());
+  ASSERT_EQ(1u, context()->test_uploader()->pending_uploads().size());
+  EXPECT_EQ(kEndpoint_,
+            context()->test_uploader()->pending_uploads()[0]->url());
+  context()->test_uploader()->pending_uploads()[0]->Complete(
+      ReportingUploader::Outcome::SUCCESS);
+
+  // Queue a second report so the deterministic generator draws index 1 and
+  // selects the second endpoint.
+  service()->QueueReport(kUrl_, std::nullopt, kNak_, kUserAgent_, kGroup_,
+                         kType_, base::DictValue(), 0,
+                         ReportingTargetType::kDeveloper);
+  ASSERT_TRUE(context()->test_delivery_timer()->IsRunning());
+  context()->test_delivery_timer()->Fire();
+
+  ASSERT_EQ(1u, context()->test_uploader()->pending_uploads().size());
+  EXPECT_EQ(kEndpoint2_,
+            context()->test_uploader()->pending_uploads()[0]->url());
+  context()->test_uploader()->pending_uploads()[0]->Complete(
+      ReportingUploader::Outcome::SUCCESS);
 }
 
 TEST_P(ReportingServiceTest, ProcessReportingEndpointsHeader) {

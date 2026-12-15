@@ -48,7 +48,7 @@ class NET_EXPORT ReportingDeliveryAgent {
   // Creates a ReportingDeliveryAgent. |context| must outlive the agent.
   static std::unique_ptr<ReportingDeliveryAgent> Create(
       ReportingContext* context,
-      const RandIntCallback& rand_callback);
+      const RandGeneratorCallback& rand_callback);
 
   virtual ~ReportingDeliveryAgent();
 

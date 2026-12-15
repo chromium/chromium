@@ -4,6 +4,8 @@
 
 #include "net/reporting/reporting_test_util.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -91,13 +93,13 @@ void ErasePendingUpload(
 
 }  // namespace
 
-RandIntCallback TestReportingRandIntCallback() {
+RandGeneratorCallback TestReportingRandGeneratorCallback() {
   return base::BindRepeating(
-      [](int* rand_counter, int min, int max) {
-        DCHECK_LE(min, max);
-        return min + ((*rand_counter)++ % (max - min + 1));
+      [](uint64_t* rand_counter, uint64_t range) -> uint64_t {
+        DCHECK_GT(range, 0u);
+        return (*rand_counter)++ % range;
       },
-      base::Owned(std::make_unique<int>(0)));
+      base::Owned(std::make_unique<uint64_t>(0)));
 }
 
 TestReportingUploader::PendingUpload::~PendingUpload() = default;
@@ -176,7 +178,7 @@ TestReportingContext::TestReportingContext(
     : ReportingContext(policy,
                        clock,
                        tick_clock,
-                       TestReportingRandIntCallback(),
+                       TestReportingRandGeneratorCallback(),
                        std::make_unique<TestReportingUploader>(),
                        std::make_unique<TestReportingDelegate>(),
                        store) {

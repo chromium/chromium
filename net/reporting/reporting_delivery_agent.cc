@@ -248,7 +248,7 @@ class ReportingDeliveryAgentImpl : public ReportingDeliveryAgent,
                                    public ReportingCacheObserver {
  public:
   ReportingDeliveryAgentImpl(ReportingContext* context,
-                             const RandIntCallback& rand_callback)
+                             const RandGeneratorCallback& rand_callback)
       : context_(context),
         timer_(std::make_unique<base::OneShotTimer>()),
         endpoint_manager_(
@@ -526,7 +526,7 @@ class ReportingDeliveryAgentImpl : public ReportingDeliveryAgent,
 // static
 std::unique_ptr<ReportingDeliveryAgent> ReportingDeliveryAgent::Create(
     ReportingContext* context,
-    const RandIntCallback& rand_callback) {
+    const RandGeneratorCallback& rand_callback) {
   return std::make_unique<ReportingDeliveryAgentImpl>(context, rand_callback);
 }
 

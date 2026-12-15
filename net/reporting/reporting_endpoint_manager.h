@@ -43,7 +43,7 @@ class NET_EXPORT ReportingEndpointManager {
       const base::TickClock* tick_clock,
       const ReportingDelegate* delegate,
       ReportingCache* cache,
-      const RandIntCallback& rand_callback);
+      const RandGeneratorCallback& rand_callback);
 
   virtual ~ReportingEndpointManager();
 

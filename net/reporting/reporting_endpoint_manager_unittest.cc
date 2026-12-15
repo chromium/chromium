@@ -4,11 +4,17 @@
 
 #include "net/reporting/reporting_endpoint_manager.h"
 
+#include <stdint.h>
+
+#include <limits>
 #include <optional>
 #include <string>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/rand_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
@@ -246,11 +252,27 @@ class ReportingEndpointManagerTest : public testing::Test {
 
     clock_.SetNowTicks(base::TimeTicks());
 
-    endpoint_manager_ = ReportingEndpointManager::Create(
-        &policy_, &clock_, &delegate_, &cache_, TestReportingRandIntCallback());
+    endpoint_manager_ =
+        ReportingEndpointManager::Create(&policy_, &clock_, &delegate_, &cache_,
+                                         TestReportingRandGeneratorCallback());
   }
 
  protected:
+  ReportingEndpoint FindEndpointWithFixedRand(uint64_t expected_range,
+                                              uint64_t fixed_rand_value) {
+    bool called = false;
+    auto manager = ReportingEndpointManager::Create(
+        &policy_, &clock_, &delegate_, &cache_,
+        base::BindLambdaForTesting([&](uint64_t range) -> uint64_t {
+          called = true;
+          EXPECT_EQ(expected_range, range);
+          return fixed_rand_value;
+        }));
+    ReportingEndpoint endpoint = manager->FindEndpointForDelivery(kGroupKey);
+    EXPECT_TRUE(called);
+    return endpoint;
+  }
+
   void SetEndpoint(
       const GURL& endpoint,
       int priority = ReportingEndpoint::EndpointInfo::kDefaultPriority,
@@ -460,9 +482,9 @@ TEST_F(ReportingEndpointManagerTest, Priority) {
   EXPECT_EQ(kPrimaryEndpoint, endpoint3.info.url);
 }
 
-// Note: This test depends on the deterministic mock RandIntCallback set up in
-// TestReportingContext, which returns consecutive integers starting at 0
-// (modulo the requested range, plus the requested minimum).
+// Note: This test depends on the deterministic mock RandGeneratorCallback set
+// up in TestReportingRandGeneratorCallback, which returns consecutive integers
+// starting at 0 (modulo the requested range).
 TEST_F(ReportingEndpointManagerTest, Weight) {
   static const GURL kEndpoint1("https://endpoint1/");
   static const GURL kEndpoint2("https://endpoint2/");
@@ -693,6 +715,232 @@ TEST_F(ReportingEndpointManagerTest, CacheEviction) {
                                              endpoint.info.url, true);
 
   EXPECT_TRUE(endpoint_manager_->FindEndpointForDelivery(kDifferentGroupKey));
+}
+
+TEST_F(ReportingEndpointManagerTest, WeightSumExceedsIntMax) {
+  const GURL kEndpoint1("https://endpoint1/");
+  const GURL kEndpoint2("https://endpoint2/");
+  const GURL kEndpoint3("https://endpoint3/");
+  constexpr int kMaxWeight = std::numeric_limits<int>::max();
+  constexpr uint64_t kExpectedTotalWeight = uint64_t{kMaxWeight} + 1u;
+
+  SetEndpoint(kEndpoint1, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              /*weight=*/1);
+  SetEndpoint(kEndpoint2, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              kMaxWeight);
+
+  // Verify exact boundary selection across the 32-bit signed overflow boundary
+  // ({1, INT_MAX} -> 2^31).
+  ReportingEndpoint endpoint =
+      FindEndpointWithFixedRand(kExpectedTotalWeight, 0u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint1, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight, 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight,
+                                       kExpectedTotalWeight - 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+
+  // Adding another weight-1 endpoint produces total weight 2^31 + 1, where
+  // signed 32-bit `total_weight - 1` previously became negative.
+  SetEndpoint(kEndpoint3, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              /*weight=*/1);
+  constexpr uint64_t kExpectedTotalWeight2 = uint64_t{kMaxWeight} + 2u;
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight2,
+                                       kExpectedTotalWeight2 - 2u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight2,
+                                       kExpectedTotalWeight2 - 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint3, endpoint.info.url);
+}
+
+TEST_F(ReportingEndpointManagerTest, MaxWeights) {
+  const GURL kEndpoint1("https://endpoint1/");
+  const GURL kEndpoint2("https://endpoint2/");
+  constexpr int kMaxWeight = std::numeric_limits<int>::max();
+  constexpr uint64_t kExpectedTotalWeight = 2u * uint64_t{kMaxWeight};
+
+  SetEndpoint(kEndpoint1, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              kMaxWeight);
+  SetEndpoint(kEndpoint2, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              kMaxWeight);
+
+  ReportingEndpoint endpoint =
+      FindEndpointWithFixedRand(kExpectedTotalWeight, 0u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint1, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight,
+                                       uint64_t{kMaxWeight} - 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint1, endpoint.info.url);
+
+  endpoint =
+      FindEndpointWithFixedRand(kExpectedTotalWeight, uint64_t{kMaxWeight});
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight,
+                                       kExpectedTotalWeight - 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+}
+
+TEST_F(ReportingEndpointManagerTest, WeightSumWrapsToZeroIn32Bit) {
+  const GURL kEndpoint1("https://endpoint1/");
+  const GURL kEndpoint2("https://endpoint2/");
+  const GURL kEndpoint3("https://endpoint3/");
+  constexpr int kMaxWeight = std::numeric_limits<int>::max();
+  // 2 * INT_MAX + 2 == 2^32, which would wrap to 0 in 32-bit arithmetic.
+  constexpr uint64_t kExpectedTotalWeight = 2u * uint64_t{kMaxWeight} + 2u;
+
+  SetEndpoint(kEndpoint1, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              kMaxWeight);
+  SetEndpoint(kEndpoint2, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              kMaxWeight);
+  SetEndpoint(kEndpoint3, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              /*weight=*/2);
+
+  ReportingEndpoint endpoint =
+      FindEndpointWithFixedRand(kExpectedTotalWeight, 0u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint1, endpoint.info.url);
+
+  endpoint =
+      FindEndpointWithFixedRand(kExpectedTotalWeight, uint64_t{kMaxWeight});
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight,
+                                       2u * uint64_t{kMaxWeight} - 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight,
+                                       2u * uint64_t{kMaxWeight});
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint3, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight,
+                                       kExpectedTotalWeight - 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint3, endpoint.info.url);
+}
+
+TEST_F(ReportingEndpointManagerTest, ZeroAndLargeWeights) {
+  const GURL kEndpoint1("https://endpoint1/");
+  const GURL kEndpoint2("https://endpoint2/");
+  const GURL kEndpoint3("https://endpoint3/");
+  const GURL kEndpoint4("https://endpoint4/");
+  constexpr int kMaxWeight = std::numeric_limits<int>::max();
+  constexpr uint64_t kExpectedTotalWeight = 2u * uint64_t{kMaxWeight};
+
+  SetEndpoint(kEndpoint1, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              /*weight=*/0);
+  SetEndpoint(kEndpoint2, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              kMaxWeight);
+  SetEndpoint(kEndpoint3, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              kMaxWeight);
+  SetEndpoint(kEndpoint4, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              /*weight=*/0);
+
+  ReportingEndpoint endpoint =
+      FindEndpointWithFixedRand(kExpectedTotalWeight, 0u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight,
+                                       uint64_t{kMaxWeight} - 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+
+  endpoint =
+      FindEndpointWithFixedRand(kExpectedTotalWeight, uint64_t{kMaxWeight});
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint3, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(kExpectedTotalWeight,
+                                       kExpectedTotalWeight - 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint3, endpoint.info.url);
+}
+
+TEST_F(ReportingEndpointManagerTest, LargeWeightsWithPriorityReset) {
+  const GURL kLowPriority1("https://low1/");
+  const GURL kLowPriority2("https://low2/");
+  const GURL kHighPriority1("https://high1/");
+  const GURL kHighPriority2("https://high2/");
+  constexpr int kMaxWeight = std::numeric_limits<int>::max();
+
+  // Lower-priority endpoints whose weights exceed INT_MAX must not pollute
+  // total_weight once higher-priority endpoints replace them.
+  SetEndpoint(kLowPriority1, /*priority=*/20, kMaxWeight);
+  SetEndpoint(kLowPriority2, /*priority=*/20, kMaxWeight);
+  SetEndpoint(kHighPriority1, /*priority=*/10, /*weight=*/2);
+  SetEndpoint(kHighPriority2, /*priority=*/10, /*weight=*/3);
+
+  int high1_count = 0;
+  int high2_count = 0;
+  for (int i = 0; i < 5; ++i) {
+    ReportingEndpoint endpoint =
+        endpoint_manager_->FindEndpointForDelivery(kGroupKey);
+    ASSERT_TRUE(endpoint);
+    if (endpoint.info.url == kHighPriority1) {
+      ++high1_count;
+    } else if (endpoint.info.url == kHighPriority2) {
+      ++high2_count;
+    } else {
+      ADD_FAILURE() << "Unexpected endpoint: " << endpoint.info.url;
+    }
+  }
+  EXPECT_EQ(2, high1_count);
+  EXPECT_EQ(3, high2_count);
+}
+
+TEST_F(ReportingEndpointManagerTest, NegativeWeightTreatedAsZero) {
+  const GURL kEndpoint1("https://endpoint1/");
+  const GURL kEndpoint2("https://endpoint2/");
+  const GURL kEndpoint3("https://endpoint3/");
+
+  // Mutate weight after construction to simulate unexpected stored data without
+  // triggering ReportingEndpoint constructor DCHECKs.
+  ReportingEndpoint negative_endpoint(
+      kGroupKey,
+      ReportingEndpoint::EndpointInfo{
+          kEndpoint1, ReportingEndpoint::EndpointInfo::kDefaultPriority, 0});
+  negative_endpoint.info.weight = -5;
+  cache_.SetEndpoint(negative_endpoint);
+
+  // When combined with a zero-weight endpoint, total weight is 0 and uniform
+  // fallback selects between both endpoints.
+  SetEndpoint(kEndpoint2, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              /*weight=*/0);
+  ReportingEndpoint endpoint = FindEndpointWithFixedRand(2u, 0u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint1, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(2u, 1u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint2, endpoint.info.url);
+
+  // When a positive-weight endpoint is also present, only the positive-weight
+  // endpoint is selected and the negative weight does not reduce total weight.
+  SetEndpoint(kEndpoint3, ReportingEndpoint::EndpointInfo::kDefaultPriority,
+              /*weight=*/5);
+  endpoint = FindEndpointWithFixedRand(5u, 0u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint3, endpoint.info.url);
+
+  endpoint = FindEndpointWithFixedRand(5u, 4u);
+  ASSERT_TRUE(endpoint);
+  EXPECT_EQ(kEndpoint3, endpoint.info.url);
 }
 
 }  // namespace
