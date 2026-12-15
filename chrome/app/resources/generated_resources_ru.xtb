@@ -140,6 +140,7 @@
 <translation id="1137589305610962734">временные данные</translation>
 <translation id="1137673463384776352">Открыть ссылку в приложении "<ph name="APP" />"</translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{Новое уведомление}one{# новое уведомление}few{# новых уведомления}many{# новых уведомлений}other{# нового уведомления}}</translation>
+<translation id="1138691154716715755">В этом месяце</translation>
 <translation id="1140317858355046628">Тогда группа вкладок "<ph name="GROUP_NAME" />" сразу станет недоступна всем пользователям и будет удалена с каждого устройства.</translation>
 <translation id="1140351953533677694">Доступ к Bluetooth- и последовательным устройствам</translation>
 <translation id="1142713751288681188">Тип бумаги</translation>
@@ -3587,6 +3588,7 @@
 <translation id="4864334716800138793">Ваша организация запретила создавать рабочие профили</translation>
 <translation id="4865526064010209178">Выполнение задачи из приложения Gemini ("<ph name="TASK_TITLE" />") в Chrome. Проверьте наличие обновлений в Chrome.</translation>
 <translation id="486635084936119914">Автоматически открывать некоторые типы файлов после скачивания</translation>
+<translation id="4867297348137739678">Последняя неделя</translation>
 <translation id="4868284252360267853">Это диалоговое окно находится не в фокусе. Чтобы это исправить, нажмите Command + Shift + Option + A.</translation>
 <translation id="4869170227080975044">Чтение данных сети ChromeOS</translation>
 <translation id="4870724079713069532">Вы можете открывать и редактировать поддерживаемые файлы в этом приложении из Проводника и других приложений. Указать, какие типы файлов по умолчанию будут открываться в этом приложении, можно в <ph name="BEGIN_LINK" />настройках Windows<ph name="END_LINK" />.</translation>

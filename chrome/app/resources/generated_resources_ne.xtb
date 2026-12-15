@@ -140,6 +140,7 @@
 <translation id="1137589305610962734">अस्थायी डेटा</translation>
 <translation id="1137673463384776352">लिंकलाई <ph name="APP" /> मा खोल्नुहोस्</translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{नयाँ सूचना}other{# वटा नयाँ सूचना}}</translation>
+<translation id="1138691154716715755">यो महिनाको सुरुवातमा</translation>
 <translation id="1140317858355046628">तपाईंले यो ट्याब समूह हटाउनुभयो भने सबै जना तत्कालै "<ph name="GROUP_NAME" />" ट्याब समूहको एक्सेस गुमाउने छन् र यसलाई सबै डिभाइसहरूबाट मेटाइने छ।</translation>
 <translation id="1140351953533677694">तपाईंको ब्लूटूथ र सिरियल डिभाइसहरूको पहुँच गर्नुहोस्</translation>
 <translation id="1142713751288681188">पेपरको प्रकार</translation>
@@ -3585,6 +3586,7 @@
 <translation id="4864334716800138793">तपाईंको सङ्गठनले वर्क प्रोफाइल सेटअप गर्ने सुविधा अफ गरेको छ</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: Chrome मा Gemini एपमार्फत तपाईंको कार्य गरिँदै छ। थप अपडेटहरू प्राप्त गर्न Chrome मा हेर्नुहोस्</translation>
 <translation id="486635084936119914">डाउनलोडपछि निश्चित प्रकारका फाइलहरू स्वतः खोल्नुहोस्</translation>
+<translation id="4867297348137739678">गत हप्ता</translation>
 <translation id="4868284252360267853">हाल यो डायलगमा फोकस गरिएको छैन। यो डायलगमा फोकस गर्न Command-Shift-Option A थिच्नुहोस्।</translation>
 <translation id="4869170227080975044">ChromeOS नेटवर्कसम्बन्धी जानकारी रिड गर्ने</translation>
 <translation id="4870724079713069532">तपाईं यो एप प्रयोग गरी खोल्न तथा सम्पादन गर्न मिल्ने फाइलहरू File Explorer वा अन्य एपमार्फत खोल्न तथा सम्पादन गर्न सक्नुहुन्छ। तपाईं कुन कुन फाइल यो एपमार्फत स्वतः खुल्छ भन्ने कुरा नियन्त्रण गर्न चाहनुहुन्छ भने <ph name="BEGIN_LINK" />Windows का सेटिङ<ph name="END_LINK" />मा जानुहोस्।</translation>

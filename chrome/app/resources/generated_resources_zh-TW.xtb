@@ -140,6 +140,7 @@
 <translation id="1137589305610962734">暫存資料</translation>
 <translation id="1137673463384776352">在「<ph name="APP" />」中開啟連結</translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{新通知}other{# 則新通知}}</translation>
+<translation id="1138691154716715755">本月稍早</translation>
 <translation id="1140317858355046628">如果刪除，所有人將立即無法存取「<ph name="GROUP_NAME" />」分頁群組，而且該群組將從所有裝置中刪除。</translation>
 <translation id="1140351953533677694">存取你的藍牙和序列裝置</translation>
 <translation id="1142713751288681188">紙張類型</translation>
@@ -3581,6 +3582,7 @@
 <translation id="4864334716800138793">貴機構已停用工作資料夾設定</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />：Chrome 正在處理 Gemini 應用程式的任務，請前往 Chrome 查看最新動態</translation>
 <translation id="486635084936119914">下載特定類型的檔案後自動開啟</translation>
+<translation id="4867297348137739678">一週內</translation>
 <translation id="4868284252360267853">這個對話方塊未處於聚焦狀態。按下 Command + Shift + Option + A 鍵即可聚焦這個對話方塊。</translation>
 <translation id="4869170227080975044">讀取 ChromeOS 網路資訊</translation>
 <translation id="4870724079713069532">你可以在檔案總管或其他應用程式中，透過這個應用程式開啟及編輯支援的檔案。如要控管要在這個應用程式預設開啟哪些檔案，請前往 <ph name="BEGIN_LINK" />Windows 設定<ph name="END_LINK" />。</translation>

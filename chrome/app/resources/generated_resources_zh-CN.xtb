@@ -140,6 +140,7 @@
 <translation id="1137589305610962734">临时数据</translation>
 <translation id="1137673463384776352">在<ph name="APP" />中打开链接</translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{新通知}other{# 条新通知}}</translation>
+<translation id="1138691154716715755">本月早些时候</translation>
 <translation id="1140317858355046628">如果删除，所有人将立即失去对标签页分组“<ph name="GROUP_NAME" />”的访问权限，并且该分组将从所有设备中删除。</translation>
 <translation id="1140351953533677694">访问您的蓝牙和串行设备</translation>
 <translation id="1142713751288681188">纸张类型</translation>
@@ -3584,6 +3585,7 @@
 <translation id="4864334716800138793">您的组织已停用工作资料设置</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />：正在 Chrome 中处理您的 Gemini 应用任务。查看 Chrome 以了解更多更新</translation>
 <translation id="486635084936119914">下载特定类型的文件后自动将其打开</translation>
+<translation id="4867297348137739678">上一周</translation>
 <translation id="4868284252360267853">此对话框目前未被聚焦。按 Command+Shift+Option+A 即可聚焦于此对话框。</translation>
 <translation id="4869170227080975044">读取 ChromeOS 网络信息</translation>
 <translation id="4870724079713069532">您可以在“文件资源管理器”或其他应用中，使用此应用打开和编辑支持的文件。若要控制哪些文件默认在此应用中打开，请前往 <ph name="BEGIN_LINK" />Windows 设置<ph name="END_LINK" />。</translation>

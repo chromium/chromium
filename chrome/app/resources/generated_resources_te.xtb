@@ -140,6 +140,7 @@
 <translation id="1137589305610962734">తాత్కాలిక డేటా</translation>
 <translation id="1137673463384776352">లింక్‌ను <ph name="APP" />లో తెరువు</translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{కొత్త నోటిఫికేషన్}other{# కొత్త నోటిఫికేషన్‌లు}}</translation>
+<translation id="1138691154716715755">ఈ నెల ప్రారంభంలో</translation>
 <translation id="1140317858355046628">మీరు దీన్ని తొలగించినట్లయితే, అందరూ వెంటనే "<ph name="GROUP_NAME" />" ట్యాబ్ గ్రూప్‌నకు యాక్సెస్ కోల్పోతారు, ఇంకా ఇది అన్ని పరికరాల నుండి తొలగించబడుతుంది.</translation>
 <translation id="1140351953533677694">మీ బ్లూటూత్‌ను, క్రమానుసార పరికరాలను యాక్సెస్‌ చేయడం</translation>
 <translation id="1142713751288681188">పేపర్ టైప్</translation>
@@ -3599,6 +3600,7 @@
 <translation id="4864334716800138793">వర్క్ ప్రొఫైల్ సెటప్ మీ సంస్థ ద్వారా డిజేబుల్ చేయబడింది</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: Chromeలో మీ Gemini యాప్ టాస్క్‌పై పని చేస్తోంది. మరిన్ని అప్‌డేట్ల కోసం Chromeను చెక్ చేయండి</translation>
 <translation id="486635084936119914">డౌన్‌లోడ్ చేసిన తర్వాత ఆటోమేటిక్‌గా నిర్దిష్ట ఫైల్ రకాలను తెరువు</translation>
+<translation id="4867297348137739678">గత వారం</translation>
 <translation id="4868284252360267853">ప్రస్తుతానికి ఈ డైలాగ్ ఫోకస్ చేయబడలేదు. ఈ డైలాగ్‌ను ఫోకస్ చేయడానికి Command-Shift-A కీని నొక్కండి.</translation>
 <translation id="4869170227080975044">ChromeOS నెట్‌వర్క్ సమాచారాన్ని చదవండి</translation>
 <translation id="4870724079713069532">మీ File Explorer లేదా ఇతర యాప్‌ల నుండి ఈ యాప్‌తో, సపోర్ట్ ఉన్న ఫైల్స్‌ను మీరు తెరవవచ్చు, ఎడిట్ చేయవచ్చు. ఈ యాప్‌లో ఆటోమేటిక్‌గా ఏ ఫైల్స్ తెరుచుకోవాలి అనే దానిని కంట్రోల్ చేయడానికి, <ph name="BEGIN_LINK" />Windows సెట్టింగ్‌లకు<ph name="END_LINK" /> వెళ్లండి.</translation>

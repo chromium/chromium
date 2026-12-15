@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Google レンズで検索</translation>
 <translation id="1090126737595388931">実行中のバックグラウンド アプリはありません</translation>
 <translation id="109038914521989341">このデータをコピーする理由を入力してください。</translation>
+<translation id="1092336815781089546">オフにすると、ページがフォーカス モードに切り替わります</translation>
 <translation id="1094158807129647987">「<ph name="SELECTION" />」について質問</translation>
 <translation id="1095879482467973146">ウェブ上の Google パスワード マネージャー</translation>
 <translation id="1097016918605049747">このページを翻訳できませんでした</translation>
@@ -140,6 +141,7 @@
 <translation id="1137589305610962734">一時データ</translation>
 <translation id="1137673463384776352"><ph name="APP" /> でリンクを開く</translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{新しい通知}other{# 件の新しい通知}}</translation>
+<translation id="1138691154716715755">今月</translation>
 <translation id="1140317858355046628">削除すると、全員が「<ph name="GROUP_NAME" />」タブグループに直ちにアクセスできなくなり、すべてのデバイスから削除されます。</translation>
 <translation id="1140351953533677694">Bluetooth デバイスとシリアル デバイスへのアクセス</translation>
 <translation id="1142713751288681188">用紙の種類</translation>
@@ -1913,6 +1915,7 @@
 <translation id="3088052000289932193">サイトで MIDI が使用されています</translation>
 <translation id="3088325635286126843">名前を変更(&amp;R)...</translation>
 <translation id="3089137131053189723">検索をクリアしました</translation>
+<translation id="3089311951553368322">プロモーションを閉じました</translation>
 <translation id="3093714882666365141">サイトに支払いハンドラのインストールを許可しない</translation>
 <translation id="3094521107841754472">価格が <ph name="PREVIOUS_PRICE" /> から <ph name="CURRENT_PRICE" /> に変更されました。</translation>
 <translation id="3099754485438181407">設定で新しいスタイルをお試しください。いつでも従来のデザインに戻すことができます。</translation>
@@ -2927,6 +2930,7 @@
 <translation id="4135370802895537423">右側のビューでリンクを開く</translation>
 <translation id="4137923333452716643">リーディング モードで表示するテキストを選択</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - HID デバイスに接続中</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> を保持しました</translation>
 <translation id="4146026355784316281">常にシステム ビューアで開く</translation>
 <translation id="4148957013307229264">インストール中...</translation>
 <translation id="4150201353443180367">ディスプレイ</translation>
@@ -3586,6 +3590,7 @@
 <translation id="4864334716800138793">仕事用プロファイルの設定は組織によって無効にされています</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: Chrome で Gemini アプリのタスクを処理しています。Chrome で進捗をご確認ください。</translation>
 <translation id="486635084936119914">ダウンロード後に特定の種類のファイルを自動的に開きます</translation>
+<translation id="4867297348137739678">過去 1 週間</translation>
 <translation id="4868284252360267853">このダイアログは現在フォーカスされていません。このダイアログをフォーカスするには command+shift+option+a キーを押してください。</translation>
 <translation id="4869170227080975044">ChromeOS のネットワーク情報を読み取る</translation>
 <translation id="4870724079713069532">エクスプローラーからこのアプリまたは他のアプリで、サポートされているファイルを開いて編集できます。デフォルトでこのアプリを使用して開くファイルを管理するには、<ph name="BEGIN_LINK" />Windows の設定<ph name="END_LINK" />に移動してください。</translation>
@@ -4498,6 +4503,7 @@
   公開指数（<ph name="PUBLIC_EXPONENT_NUM_BITS" /> ビット）:
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">データの保存を許可する</translation>
+<translation id="5915683862610989323">後でスケジュール設定</translation>
 <translation id="5916664084637901428">オン</translation>
 <translation id="59174027418879706">有効</translation>
 <translation id="5922493635960054020">初めてアクセスするサイトで JavaScript オプティマイザーへのアクセスをブロックします。セーフ ブラウジングが必要です。</translation>
@@ -6007,6 +6013,7 @@
 <translation id="7517292544534877198">Google アカウントのパスワードに Google のデフォルトの暗号化を使用する</translation>
 <translation id="7517959947270534934">現在、ファミリー メンバーはパスワードを受信できません。Chrome を更新してパスワードを同期するようメンバーに依頼してください。</translation>
 <translation id="7518079994230200553">このオプションは現在使用できません。</translation>
+<translation id="7518369641379048523">縦方向のタブ表示に切り替えました</translation>
 <translation id="752021853309481824">すべてのデバイスで保存した情報などを使用するには、<ph name="EMAIL" /> としてログインしてください</translation>
 <translation id="752098910262610337">ショートカットを表示</translation>
 <translation id="7521805955117875767">最近使用していないため、ブックマーク バーは非表示になりました</translation>
@@ -6455,6 +6462,7 @@
 <translation id="803639495237134713">キーボード ショートカットをカスタマイズ</translation>
 <translation id="8036504271468642248">前の文</translation>
 <translation id="8037117027592400564">合成音声で読み上げたすべてのテキストの読み取り</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" /> に切り替えました</translation>
 <translation id="8037357227543935929">確認（デフォルト）</translation>
 <translation id="803771048473350947">ファイル</translation>
 <translation id="8037801708772278989">前回の確認: たった今</translation>

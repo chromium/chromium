@@ -624,6 +624,7 @@ PromptInTab に設定した場合は、ユーザーの認証が期限切れに�
 
 ここで完了予定日を設定しても、バージョンの固定（<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />）、アップデートの無効化（<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />）、リリース チャンネルの設定（<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />）など、他のデバイス アップデートの設定により、移行の開始に必要なアップデートをデバイスで受信できない場合があります。このポリシーは常に適用されることを想定しています。未設定の場合は Google のデフォルト設定が適用されます。これは、このポリシーの値がデバイスの更新ポリシーの処理に影響する可能性があるためです。</translation>
 <translation id="1447252610864877219">Gemini アプリにウェブページでの操作を許可する。</translation>
+<translation id="1448532609997015362">WebRTC の RTP ヘッダー暗号化（cryptex）を有効にする</translation>
 <translation id="1449083855104537880">このポリシーを True に設定した場合、通知領域（システムトレイ）メニューにユーザー補助オプションが表示されます。このポリシーを False に設定した場合、メニューにこのオプションは表示されません。
 
       このポリシーを設定した場合、ユーザーは設定を変更できません。設定しない場合、メニューにユーザー補助オプションは表示されません。ただし、ユーザーは設定ページでこのオプションを表示するよう指定できます。
@@ -1047,6 +1048,15 @@ Virtual Tasks の場合は <ph name="DEFAULT_HANDLERS_FOR_FILE_EXTENSIONS_POLICY
 管理対象デバイスについては、ポリシー <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> が未設定のまま、または無効に設定されている場合、これらのポリシーはブラウザレベルで無視されます。<ph name="PRODUCT_OS_NAME" /> 以外のプラットフォームでは、これらのポリシーは <ph name="PRODUCT_NAME" /> の <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> で登録されたブラウザでのみサポートされます。
 
 管理対象プロファイルについては、ポリシー <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> が未設定のまま、または無効に設定されている場合、これらのポリシーはプロファイル レベルで無視されます。</translation>
+<translation id="167696939740943514">このポリシーでは、WebRTC の RFC 9335（「cryptex」）で定義されている RTP ヘッダー暗号化を制御します。
+
+このポリシーを有効に設定した場合、サイトで rtpHeaderEncryptionPolicy が「disable」に設定されていない限り、WebRTC で RTP ヘッダー暗号化がネゴシエートされます。
+
+このポリシーを無効に設定した場合、サイトで rtpHeaderEncryptionPolicy が「require」に設定されていない限り、WebRTC で RTP ヘッダー暗号化は提供されず、受け入れられません。
+
+このポリシーを設定しない場合、WebRTC の RTP ヘッダー暗号化のデフォルトのロールアウト プロセスによって値が設定されます。
+
+このポリシーは一時的なもので、数回のマイルストーンを経て削除される予定です。</translation>
 <translation id="1678137412645922426">サポートされている場合にユーザー ストレージの暗号化での <ph name="AES_KL_NAME" /> の使用を制御します</translation>
 <translation id="1682063842123336408"><ph name="PLUGIN_VM_NAME" /> のインストールに必要なディスクの空き容量（GB）です。
 
@@ -3871,6 +3881,7 @@ Microsoft Outlook カードには、追加の管理者設定が必要です。Ch
       有効なサイトの URL パターンについて詳しくは、https://chromeenterprise.google/policies/url-patterns をご覧ください。ワイルドカード（<ph name="WILDCARD_VALUE" />）を使用できます。このポリシーでは、オリジンのみが照合されるため、URL パターンのパスは無視されます。
 
       このポリシーでサイトを指定しない場合は、<ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> のポリシーが適用されます。このポリシーでサイトを指定した場合は、ブラウザのデフォルトの権限設定が適用され、ユーザーはサイトごとに権限を選択できます。</translation>
+<translation id="3435774311504119791">WebRTC の RTP ヘッダー暗号化でデフォルト値を使用する</translation>
 <translation id="3435796032110614169">印刷ジョブの履歴の削除を許可します</translation>
 <translation id="3435849940943480491">自動インストールされた拡張機能をアイソレート モードで常に有効にする（無効にすることは不可能）</translation>
 <translation id="3436217793443508863">バッテリーでの使用中、ユーザー入力が行われなくなってから画面をロックするまでの時間（ミリ秒）</translation>
@@ -9975,6 +9986,7 @@ EphemeralNetworkPolicies 機能がデフォルトで有効になると、この�
 このポリシーを未設定のままにした場合、<ph name="PASSWORD_MANAGER_NAME" /> はすべてのドメインで使用できます。
 
 有効な <ph name="URL_LABEL" /> パターンについて詳しくは、https://support.google.com/chrome/a?p=url_blocklist_filter_format をご覧ください。</translation>
+<translation id="7350486684289471921">WebRTC の RTP ヘッダー暗号化を有効にする</translation>
 <translation id="7357148531287978404">オーディオ入力を無効にする</translation>
 <translation id="7358299261566939984">ServiceWorkerAutoPreload を有効にする</translation>
 <translation id="7358359585412734876"><ph name="LACROS_NAME" /> を有効にする</translation>
@@ -10352,6 +10364,7 @@ URL パターンは、<ph name="WEB_PRINTING_BLOCKED_FOR_URLS_POLICY_NAME" /> �
 <translation id="7635106595080609261">このポリシーを有効に設定するか未設定のままにした場合、Chrome およびユーザーはファイル選択ダイアログを表示できます。
 
       このポリシーを無効に設定した場合、ユーザーがファイル選択ダイアログを表示する操作（ブックマークの読み込み、ファイルのアップロード、リンクの保存など）を行うと、代わりにメッセージが表示され、ユーザーがファイル選択ダイアログで [キャンセル] をクリックした操作と同じ結果になります。</translation>
+<translation id="7636125652726482842">WebRTC の RTP ヘッダー暗号化を無効にする</translation>
 <translation id="7637522465980672147">フェイスナビを有効にする</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">システム通知の使用を許可する</translation>

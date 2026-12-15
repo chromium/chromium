@@ -140,6 +140,7 @@
 <translation id="1137589305610962734">ទិន្នន័យ​បណ្ដោះអាសន្ន</translation>
 <translation id="1137673463384776352">បើក​តំណ​នៅក្នុង <ph name="APP" /></translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{ការជូនដំណឹងថ្មី}other{ការជូនដំណឹងថ្មីៗ #}}</translation>
+<translation id="1138691154716715755">ដើម​ខែ​នេះ</translation>
 <translation id="1140317858355046628">ប្រសិនបើ​អ្នកលុបវា អ្នកគ្រប់គ្នា​នឹង​បាត់បង់​សិទ្ធិចូលប្រើ​ក្រុមផ្ទាំង "<ph name="GROUP_NAME" />" ភ្លាមៗ ហើយ​វានឹង​ត្រូវបានលុប​ចេញពី​ឧបករណ៍​ទាំងអស់។</translation>
 <translation id="1140351953533677694">ចូលប្រើឧបករណ៍ប៊្លូធូស និងសេរ៊ីរបស់អ្នក</translation>
 <translation id="1142713751288681188">ប្រភេទក្រដាស</translation>
@@ -3598,6 +3599,7 @@
 <translation id="4864334716800138793">ការរៀបចំ​កម្រងព័ត៌មានការងារត្រូវបានបិទដោយស្ថាប័នរបស់អ្នក</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />៖ កំពុងបំពេញកិច្ចការកម្មវិធី Gemini របស់អ្នកនៅក្នុង Chrome។ ពិនិត្យមើល Chrome ដើម្បីទទួលបានព័ត៌មានថ្មីៗបន្ថែមទៀត</translation>
 <translation id="486635084936119914">បើក​ប្រភេទឯកសារជាក់លាក់ដោយស្វ័យប្រវត្តិ បន្ទាប់ពីទាញយករួចហើយ</translation>
+<translation id="4867297348137739678">សប្ដាហ៍​មុន</translation>
 <translation id="4868284252360267853">បច្ចុប្បន្ន ប្រអប់នេះ​មិនត្រូវបានផ្ដោតទេ។ សូមចុច "Command-Shift-Option A" ដើម្បីផ្ដោតលើ​ប្រអប់នេះ។</translation>
 <translation id="4869170227080975044">អាន​ព័ត៌មានអំពី​បណ្ដាញ ChromeOS</translation>
 <translation id="4870724079713069532">អ្នកអាចបើក និងកែឯកសារដែលអាចប្រើបានជាមួយកម្មវិធីនេះពី File Explorer ឬកម្មវិធីផ្សេងទៀត។ ដើម្បីគ្រប់គ្រងថាឯកសារណាខ្លះដែលបើកនៅក្នុងកម្មវិធីតាមលំនាំដើម សូមចូលទៅកាន់<ph name="BEGIN_LINK" />ការកំណត់ Windows<ph name="END_LINK" />។</translation>

@@ -96,6 +96,7 @@
 <translation id="1086486568852410168">Google Lens-р хайх</translation>
 <translation id="1090126737595388931">Ямар ч үндсэн апп ажиллаагүй байна.</translation>
 <translation id="109038914521989341">Энэ өгөгдлийг хуулах шалтгаан оруулна уу:</translation>
+<translation id="1092336815781089546">Хуудсаа Төвлөрөх горим руу сэлгэхийн тулд унтраана уу</translation>
 <translation id="1094158807129647987">“<ph name="SELECTION" />”-н тухай асуух</translation>
 <translation id="1095879482467973146">Веб дээрх Google Password Manager</translation>
 <translation id="1097016918605049747">Энэ хуудсыг орчуулах боломжгүй байна</translation>
@@ -141,6 +142,7 @@
 <translation id="1137589305610962734">түр зуурын өгөгдөл</translation>
 <translation id="1137673463384776352">Холбоосыг <ph name="APP" />-д нээх</translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{Шинэ мэдэгдэл}other{# шинэ мэдэгдэл}}</translation>
+<translation id="1138691154716715755">Энэ сарын эхээр</translation>
 <translation id="1140317858355046628">Хэрэв та бүлгийг устгавал хүн бүр "<ph name="GROUP_NAME" />" табын бүлэгт хандах эрхээ тэр даруй алдах бөгөөд тус бүлгийг бүх төхөөрөмжөөс устгана.</translation>
 <translation id="1140351953533677694">Bluetooth болон Цуваа төхөөрөмжүүд рүүгээ нэвтэр</translation>
 <translation id="1142713751288681188">Цаасны төрөл</translation>
@@ -1931,6 +1933,7 @@
 <translation id="3088052000289932193">Сайт MIDI-г ашиглаж байна</translation>
 <translation id="3088325635286126843">&amp; Дахин нэр өгөх...</translation>
 <translation id="3089137131053189723">Хайлтыг устгасан</translation>
+<translation id="3089311951553368322">Сурталчилгааг хаасан</translation>
 <translation id="3093714882666365141">Сайтуудад төлбөр хариуцагч суулгахыг бүү зөвшөөр</translation>
 <translation id="3094521107841754472">Үнэ <ph name="PREVIOUS_PRICE" />-с <ph name="CURRENT_PRICE" /> болж өөрчлөгдсөн.</translation>
 <translation id="3099754485438181407">Тохиргооноос шинэ загварыг туршиж үзнэ үү. Та хүссэн үедээ сонгодог харагдац руу буцаж сэлгэх боломжтой.</translation>
@@ -2944,6 +2947,7 @@
 <translation id="4135370802895537423">Холбоосыг баруун талын харагдах байдалд нээх</translation>
 <translation id="4137923333452716643">Та уншлагын горимд нээхийг хүсэж буй текстээ тодруулна уу</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - HID төхөөрөмж холбогдлоо</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" />-г үлдээсэн</translation>
 <translation id="4146026355784316281">Системийн харагчтэй үргэлж хамт нээж байх</translation>
 <translation id="4148957013307229264">Суулгаж байна...</translation>
 <translation id="4150201353443180367">Дэлгэц</translation>
@@ -3605,6 +3609,7 @@
 <translation id="4864334716800138793">Ажлын профайлын тохируулгыг танай байгууллагаас идэвхгүй болгосон</translation>
 <translation id="4865526064010209178"><ph name="TASK_TITLE" />: Chrome-д таны Gemini-тай харилцдаг аппын даалгавар дээр ажиллаж байна. Илүү олон шинэчлэлт авах бол Chrome-г шалгана уу</translation>
 <translation id="486635084936119914">Татаж авсны дараа тодорхой файлын хэлбэрийг автоматаар нээх</translation>
+<translation id="4867297348137739678">Өнгөрсөн долоо хоног</translation>
 <translation id="4868284252360267853">Энэ харилцаг яриаг одоогоор сонгоогүй байна. Энэ харилцан яриаг сонгохын тулд Command-Shift-Option дээр дарна уу.</translation>
 <translation id="4869170227080975044">ChromeOS-н сүлжээний мэдээллийг унших</translation>
 <translation id="4870724079713069532">Та File Explorer-с энэ аппаар эсвэл бусад аппаар дэмжигдсэн файлуудыг нээх болон засах боломжтой. Энэ аппад өгөгдмөлөөр аль файлуудыг нээхийг хянахын тулд <ph name="BEGIN_LINK" />Windows-н тохиргоо<ph name="END_LINK" /> руу очно уу.</translation>
@@ -4519,6 +4524,7 @@
 Нийтийн жишиг (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> бит): 
 <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Өгөгдөл хадгалахыг зөвшөөрөх</translation>
+<translation id="5915683862610989323">Дараа дахин эхлүүлэх хуваарь гаргах</translation>
 <translation id="5916664084637901428">Асаах</translation>
 <translation id="59174027418879706">Идэвхжсэн</translation>
 <translation id="5922493635960054020">Шинээр зочилсон сайт дээр JavaScript-н оновчтой болгогчид хандах эрхийг блоклоно уу. Аюулгүй хөтөч шаарддаг</translation>
@@ -6033,6 +6039,7 @@
 <translation id="7517292544534877198">Google Бүртгэлийнхээ нууц үгнүүдэд Google-н өгөгдмөл шифрлэлтийг ашиглах</translation>
 <translation id="7517959947270534934">Танай гэр бүлийн гишүүн одоогоор нууц үгнүүд хүлээн авах боломжгүй байна. Түүнээс Chrome-г шинэчилж, нууц үгнүүдээ синк хийхийг хүснэ үү.</translation>
 <translation id="7518079994230200553">Энэ сонголт одоогоор боломжгүй байна.</translation>
+<translation id="7518369641379048523">Босоо таб руу сэлгэсэн</translation>
 <translation id="752021853309481824">Хадгалсан мэдээлэл болон бусад зүйлээ бүх төхөөрөмж дээрээ авахын тулд <ph name="EMAIL" />-р нэвтэрнэ үү</translation>
 <translation id="752098910262610337">Товчлол харуулах</translation>
 <translation id="7521805955117875767">Та сүүлийн үед хавчуургын хэсгийг ашиглаагүй тул үүнийг нуусан</translation>
@@ -6482,6 +6489,7 @@
 <translation id="803639495237134713">Гарын товчлолыг тусгайлан өөрчлөх</translation>
 <translation id="8036504271468642248">Өмнөх өгүүлбэр</translation>
 <translation id="8037117027592400564">Нэгтгэсэн яриаг ашиглан яригдсан бүх текстийг унш</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" /> руу сэлгэсэн</translation>
 <translation id="8037357227543935929">Асуух (өгөгдмөл)</translation>
 <translation id="803771048473350947">Файл</translation>
 <translation id="8037801708772278989">Дөнгөж сая шалгасан</translation>
