@@ -4,10 +4,6 @@
 
 package org.chromium.chrome.browser.tabmodel;
 
-import static org.chromium.build.NullUtil.assumeNonNull;
-
-import androidx.annotation.VisibleForTesting;
-
 import org.jni_zero.JniPtr;
 
 import org.chromium.base.Callback;
@@ -62,6 +58,7 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
         TabCreator getIncognitoTabCreator();
     }
 
+    private final IncognitoTabModelDelegate mDelegate;
     private final ObserverList<TabModelObserver> mObservers = new ObserverList<>();
     private final ObserverList<IncognitoTabModelObserver> mIncognitoObservers =
             new ObserverList<>();
@@ -111,7 +108,6 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
                 }
             };
 
-    private @Nullable IncognitoTabModelDelegate mDelegate;
     private long mNativeAndroidBrowserWindow;
     private TabModelInternal mDelegateModel;
     private int mCountOfAddingOrClosingTabs;
@@ -124,7 +120,12 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
         mDelegate = tabModelCreator;
         mDelegateModel = EmptyTabModel.getInstance(true);
         mDelegateModelCurrentTabSupplierObserver = mCurrentTabSupplier::set;
-        mDelegateModelForegroundTabsSupplierObserver = mForegroundTabsSupplier::set;
+        mDelegateModelForegroundTabsSupplierObserver =
+                tabs -> {
+                    if (!mForegroundTabsSupplier.get().equals(tabs)) {
+                        mForegroundTabsSupplier.set(tabs);
+                    }
+                };
         mDelegateModelTabCountSupplierObserver = mTabCountSupplier::set;
     }
 
@@ -133,7 +134,7 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
         ThreadUtils.assertOnUiThread();
         if (!(mDelegateModel instanceof EmptyTabModel)) return;
 
-        mDelegateModel = assumeNonNull(mDelegate).createTabModel();
+        mDelegateModel = mDelegate.createTabModel();
         if (mNativeAndroidBrowserWindow != 0) {
             mDelegateModel.associateWithBrowserWindow(mNativeAndroidBrowserWindow);
         }
@@ -174,26 +175,19 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
             observer.didBecomeEmpty();
         }
 
-        destroyDelegateModel();
+        mDelegateModel
+                .getCurrentTabSupplier()
+                .removeObserver(mDelegateModelCurrentTabSupplierObserver);
+        mDelegateModel
+                .getForegroundTabsSupplier()
+                .removeObserver(mDelegateModelForegroundTabsSupplierObserver);
+        mDelegateModel.getTabCountSupplier().removeObserver(mDelegateModelTabCountSupplierObserver);
+        mDelegateModel.destroy();
         mCurrentTabSupplier.set(null);
         mForegroundTabsSupplier.set(Collections.emptyList());
         mTabCountSupplier.set(0);
-    }
 
-    private @TabDestroyStatus int destroyDelegateModel() {
-        if (mDelegateModel == EmptyTabModel.getInstance(true)) {
-            return TabDestroyStatus.NO_SHUTDOWN;
-        }
-        TabModelInternal delegateModel = mDelegateModel;
         mDelegateModel = EmptyTabModel.getInstance(true);
-        delegateModel
-                .getCurrentTabSupplier()
-                .removeObserver(mDelegateModelCurrentTabSupplierObserver);
-        delegateModel
-                .getForegroundTabsSupplier()
-                .removeObserver(mDelegateModelForegroundTabsSupplierObserver);
-        delegateModel.getTabCountSupplier().removeObserver(mDelegateModelTabCountSupplierObserver);
-        return delegateModel.destroy();
     }
 
     private boolean isEmpty() {
@@ -343,23 +337,7 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
 
     @Override
     public @TabDestroyStatus int destroy() {
-        mActive = false;
-        @TabDestroyStatus int status = destroyDelegateModel();
-        mDelegate = null;
-        mCurrentTabSupplier.destroy();
-        mForegroundTabsSupplier.destroy();
-        mTabCountSupplier.destroy();
-        mObservers.clear();
-        mIncognitoObservers.clear();
-        mTabGroupObservers.clear();
-        return status;
-    }
-
-    @VisibleForTesting
-    boolean hasObserversForTesting() {
-        return !mObservers.isEmpty()
-                || !mIncognitoObservers.isEmpty()
-                || !mTabGroupObservers.isEmpty();
+        return mDelegateModel.destroy();
     }
 
     @Override
@@ -414,7 +392,7 @@ class IncognitoTabModelImpl implements IncognitoTabModelInternal {
 
     @Override
     public TabCreator getTabCreator() {
-        return assumeNonNull(mDelegate).getIncognitoTabCreator();
+        return mDelegate.getIncognitoTabCreator();
     }
 
     @Override

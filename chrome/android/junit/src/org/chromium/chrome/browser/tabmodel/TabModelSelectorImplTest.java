@@ -15,7 +15,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
@@ -617,53 +616,6 @@ public class TabModelSelectorImplTest {
         int observerCount = normalTab.getObservers().size();
         mTabModelSelector.destroy();
         assertEquals(observerCount - 1, normalTab.getObservers().size());
-    }
-
-    @Test
-    public void testDestroyClearsTabModelSupplierAndObservers() {
-        TabModelSelectorObserver selectorObserver = mock(TabModelSelectorObserver.class);
-        IncognitoTabModelObserver incognitoObserver = mock(IncognitoTabModelObserver.class);
-        Callback<TabModel> supplierObserver = (tabModel) -> {};
-        Callback<Tab> currentTabObserver = (tab) -> {};
-        Callback<List<Tab>> foregroundTabsObserver = (tabs) -> {};
-        Callback<Integer> tabCountObserver = (count) -> {};
-        mTabModelSelector.addObserver(selectorObserver);
-        mTabModelSelector.addIncognitoTabModelObserver(incognitoObserver);
-        mTabModelSelector
-                .getCurrentTabModelSupplier()
-                .addSyncObserverAndPostIfNonNull(supplierObserver);
-        mTabModelSelector
-                .getCurrentTabSupplier()
-                .addSyncObserverAndPostIfNonNull(currentTabObserver);
-        mTabModelSelector
-                .getForegroundTabsSupplier()
-                .addSyncObserverAndPostIfNonNull(foregroundTabsObserver);
-        mTabModelSelector
-                .getCurrentModelTabCountSupplier()
-                .addSyncObserverAndPostIfNonNull(tabCountObserver);
-        mTabModelSelector.selectModel(/* incognito= */ true);
-        assertEquals(
-                mTabModelSelector.getModel(/* incognito= */ true),
-                mTabModelSelector.getCurrentTabModelSupplier().get());
-
-        mTabModelSelector.destroy();
-
-        verify(selectorObserver).onDestroyed();
-        assertNull(
-                "TabModelSupplier should release retained TabModel on destroy",
-                mTabModelSelector.getCurrentTabModelSupplier().get());
-        assertFalse(currentTabModelSupplierHasObservers());
-        assertFalse(mTabModelSelector.getCurrentTabSupplier().hasObservers());
-        assertFalse(mTabModelSelector.getForegroundTabsSupplier().hasObservers());
-        assertFalse(mTabModelSelector.getCurrentModelTabCountSupplier().hasObservers());
-        assertTrue(mTabModelSelector.getModels().isEmpty());
-
-        // Observers should have been cleared on destroy so subsequent notifications do not fire.
-        clearInvocations(selectorObserver);
-        mTabModelSelector.destroy();
-        verify(selectorObserver, never()).onDestroyed();
-        mTabModelSelector.wasFirstTabCreated();
-        verify(incognitoObserver, never()).wasFirstTabCreated();
     }
 
     @Test

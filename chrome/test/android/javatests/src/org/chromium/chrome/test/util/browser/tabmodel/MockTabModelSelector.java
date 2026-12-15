@@ -80,7 +80,7 @@ public class MockTabModelSelector extends TabModelSelectorBase {
      */
     public void initializeTabModels(
             TabModelInternal normalModel, IncognitoTabModelInternal incognitoModel) {
-        destroyTabModels();
+        destroy();
         initialize(normalModel, incognitoModel);
     }
 
