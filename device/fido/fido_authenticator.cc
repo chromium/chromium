@@ -188,6 +188,10 @@ AuthenticatorType FidoAuthenticator::GetType() const {
   return AuthenticatorType::kOther;
 }
 
+bool FidoAuthenticator::IsVirtual() const {
+  return false;
+}
+
 cablev2::FidoTunnelDevice* FidoAuthenticator::GetTunnelDevice() {
   return nullptr;
 }

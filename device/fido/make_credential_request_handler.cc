@@ -5,13 +5,17 @@
 #include "device/fido/make_credential_request_handler.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
 
 #include "base/barrier_closure.h"
 #include "base/containers/enum_set.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
@@ -26,6 +30,7 @@
 #include "device/fido/fido_discovery_factory.h"
 #include "device/fido/filter.h"
 #include "device/fido/make_credential_task.h"
+#include "device/fido/public/cose_algorithm_bitfield.h"
 #include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_transport_protocol.h"
@@ -226,6 +231,32 @@ void ReportMakeCredentialResponseTransport(
   if (transport) {
     base::UmaHistogramEnumeration(
         "WebAuthentication.MakeCredentialResponseTransport", *transport);
+  }
+}
+
+void RecordSecurityKeySupportedAlgorithms(FidoAuthenticator* authenticator) {
+  if (authenticator->IsVirtual() ||
+      authenticator->GetType() != AuthenticatorType::kOther) {
+    return;
+  }
+
+  const std::optional<base::span<const int32_t>> algorithms =
+      authenticator->GetAlgorithms();
+  if (!algorithms) {
+    base::UmaHistogramSparse(
+        "WebAuthentication.MakeCredential."
+        "SecurityKeySupportedAlgorithmsBitfield",
+        0);
+    return;
+  }
+  base::UmaHistogramSparse(
+      "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithmsBitfield",
+      CoseAlgorithmsToBitfield(*algorithms));
+  for (int32_t algorithm :
+       base::flat_set<int32_t>(algorithms->begin(), algorithms->end())) {
+    base::UmaHistogramSparse(
+        "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithms",
+        algorithm);
   }
 }
 
@@ -453,6 +484,8 @@ void MakeCredentialRequestHandler::DispatchRequest(
           allow_platform_authenticator_for_cross_platform_request_)) {
     return;
   }
+
+  RecordSecurityKeySupportedAlgorithms(authenticator);
 
   const std::string authenticator_name = authenticator->GetDisplayName();
   switch (fido_filter::Evaluate(

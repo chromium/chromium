@@ -1162,6 +1162,38 @@ chromium-metrics-reviews@google.com.
   <summary>Records the result of a make credential request.</summary>
 </histogram>
 
+<histogram
+    name="WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithms"
+    enum="WebAuthenticationCoseAlgorithm" expires_after="2027-12-08">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records each COSE algorithm identifier advertised in authenticatorGetInfo
+    (or ES256 for U2F keys) when dispatching a WebAuthn make credential request
+    to a connected security key. Recorded even if the security key is not
+    ultimately used (e.g. if another authenticator fulfills the request or the
+    request is cancelled). One sample is emitted per unique supported algorithm;
+    nothing is recorded for CTAP2.0 keys that omit the algorithms field.
+    Excludes virtual authenticators and is not recorded on Windows.
+  </summary>
+</histogram>
+
+<histogram
+    name="WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithmsBitfield"
+    units="bitfield" expires_after="2027-12-08">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records a bitfield snapshot of all known COSE algorithms advertised by a
+    connected security key when dispatching a WebAuthn make credential request.
+    Recorded even if the security key is not ultimately used (e.g. if another
+    authenticator fulfills the request or the request is cancelled). Recorded as
+    0 for CTAP2.0 keys that omit the algorithms field in authenticatorGetInfo.
+    Excludes virtual authenticators and is not recorded on Windows. See
+    device/fido/public/cose_algorithm_bitfield.h for bit definitions.
+  </summary>
+</histogram>
+
 <histogram name="WebAuthentication.MakeCredentialResponseTransport"
     enum="WebAuthenticationFidoTransport" expires_after="2027-11-17">
   <owner>kenrb@chromium.org</owner>

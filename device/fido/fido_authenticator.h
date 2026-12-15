@@ -337,6 +337,10 @@ class COMPONENT_EXPORT(DEVICE_FIDO) FidoAuthenticator {
   // GetType returns the type of the authenticator.
   virtual AuthenticatorType GetType() const;
 
+  // Returns true if this is a virtual authenticator (e.g. from DevTools or
+  // WebDriver).
+  virtual bool IsVirtual() const;
+
   // Returns this object, as a tunnel device, or null if this object isn't of
   // the correct type.
   virtual cablev2::FidoTunnelDevice* GetTunnelDevice();

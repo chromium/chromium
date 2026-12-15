@@ -28,6 +28,7 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDeviceAuthenticator
       const CtapGetAssertionRequest& request,
       const CtapGetAssertionOptions& options,
       GetPlatformCredentialInfoForRequestCallback callback) override;
+  bool IsVirtual() const override;
 };
 
 }  // namespace device

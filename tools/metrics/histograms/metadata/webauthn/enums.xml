@@ -542,6 +542,19 @@ chromium-metrics-reviews@google.com.
   <int value="8" label="Canceled"/>
 </enum>
 
+<enum name="WebAuthenticationCoseAlgorithm">
+  <int value="-257" label="RS256"/>
+  <int value="-50" label="ML-DSA-87"/>
+  <int value="-49" label="ML-DSA-65"/>
+  <int value="-48" label="ML-DSA-44"/>
+  <int value="-37" label="PS256"/>
+  <int value="-36" label="ES512"/>
+  <int value="-35" label="ES384"/>
+  <int value="-8" label="EdDSA"/>
+  <int value="-7" label="ES256"/>
+  <int value="0" label="Unknown"/>
+</enum>
+
 <!-- LINT.IfChange(WebAuthenticationCredentialRequestResult) -->
 
 <enum name="WebAuthenticationCredentialRequestResult">

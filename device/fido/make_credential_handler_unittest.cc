@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -43,6 +44,7 @@
 #include "device/fido/make_credential_task.h"
 #include "device/fido/mock_fido_device.h"
 #include "device/fido/public/authenticator_selection_criteria.h"
+#include "device/fido/public/cose_algorithm_bitfield.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/fido_types.h"
@@ -51,6 +53,7 @@
 #include "device/fido/public/public_key_credential_user_entity.h"
 #include "device/fido/virtual_ctap2_device.h"
 #include "device/fido/virtual_fido_device.h"
+#include "device/fido/virtual_fido_device_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -323,15 +326,15 @@ TEST_F(FidoMakeCredentialHandlerTest, CrossPlatformAttachment) {
 
   // kHybrid is not enabled by default as it needs special setup in the
   // discovery factory.
-  ExpectAllowedTransportsForRequestAre(request_handler.get(), {
-    FidoTransportProtocol::kNearFieldCommunication,
+  ExpectAllowedTransportsForRequestAre(
+      request_handler.get(),
+      {FidoTransportProtocol::kNearFieldCommunication,
 #if BUILDFLAG(IS_CHROMEOS)
-        // CrOS tries to instantiate a platform authenticator for cross-platform
-        // requests if enabled via enterprise policy.
-        FidoTransportProtocol::kInternal,
+       // CrOS tries to instantiate a platform authenticator for cross-platform
+       // requests if enabled via enterprise policy.
+       FidoTransportProtocol::kInternal,
 #endif
-        FidoTransportProtocol::kUsbHumanInterfaceDevice
-  });
+       FidoTransportProtocol::kUsbHumanInterfaceDevice});
 }
 
 TEST_F(FidoMakeCredentialHandlerTest, PlatformAttachment) {
@@ -817,21 +820,20 @@ TEST_F(FidoMakeCredentialHandlerTest, DeviceFailsImmediately) {
       DeviceTransactPtr(
           IsCtap2Command(CtapRequestCommand::kAuthenticatorMakeCredential), _))
       .WillOnce(::testing::DoAll(
-          ::testing::WithArg<1>(
-              [this](FidoDevice::DeviceCallback& callback) {
-                std::vector<uint8_t> response = {static_cast<uint8_t>(
-                    CtapDeviceResponseCode::kCtap2ErrInvalidCBOR)};
-                base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-                    FROM_HERE,
-                    base::BindOnce(std::move(callback), std::move(response)));
+          ::testing::WithArg<1>([this](FidoDevice::DeviceCallback& callback) {
+            std::vector<uint8_t> response = {static_cast<uint8_t>(
+                CtapDeviceResponseCode::kCtap2ErrInvalidCBOR)};
+            base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+                FROM_HERE,
+                base::BindOnce(std::move(callback), std::move(response)));
 
-                auto working_device =
-                    MockFidoDevice::MakeCtapWithGetInfoExpectation();
-                working_device->ExpectCtap2CommandAndRespondWith(
-                    CtapRequestCommand::kAuthenticatorMakeCredential,
-                    test_data::kTestMakeCredentialResponse);
-                discovery()->AddDevice(std::move(working_device));
-              }),
+            auto working_device =
+                MockFidoDevice::MakeCtapWithGetInfoExpectation();
+            working_device->ExpectCtap2CommandAndRespondWith(
+                CtapRequestCommand::kAuthenticatorMakeCredential,
+                test_data::kTestMakeCredentialResponse);
+            discovery()->AddDevice(std::move(working_device));
+          }),
           ::testing::Return(0)));
 
   auto request_handler = CreateMakeCredentialHandler();
@@ -886,6 +888,148 @@ TEST_F(FidoMakeCredentialHandlerTest, ReportTransportMetric) {
   histograms.ExpectUniqueSample(kResponseTransportHistogram,
                                 FidoTransportProtocol::kUsbHumanInterfaceDevice,
                                 1);
+}
+
+TEST_F(FidoMakeCredentialHandlerTest, ReportSecurityKeySupportedAlgorithms) {
+  constexpr char kBitfieldHistogram[] =
+      "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithmsBitfield";
+  constexpr char kAlgorithmsHistogram[] =
+      "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithms";
+  constexpr int32_t kEs256 =
+      static_cast<int32_t>(CoseAlgorithmIdentifier::kEs256);
+  constexpr int32_t kMlDsa44 =
+      static_cast<int32_t>(CoseAlgorithmIdentifier::kMlDsa44);
+  constexpr int32_t kMlDsa65 =
+      static_cast<int32_t>(CoseAlgorithmIdentifier::kMlDsa65);
+  constexpr int32_t kUnknownAlg = 99999;
+
+  struct TestCase {
+    bool is_u2f = false;
+    FidoTransportProtocol transport =
+        FidoTransportProtocol::kUsbHumanInterfaceDevice;
+    std::optional<std::vector<int32_t>> device_algorithms;
+    MakeCredentialStatus expected_status = MakeCredentialStatus::kSuccess;
+    std::optional<int32_t> expected_bitfield;
+    std::vector<int32_t> expected_algorithms;
+  };
+  const TestCase kCases[] = {
+      // CTAP2 key advertising classical, PQ, and unknown algorithms.
+      {
+          .device_algorithms =
+              std::vector<int32_t>{kEs256, kEs256, kMlDsa44, kUnknownAlg},
+          .expected_bitfield = kCoseAlgorithmBitEs256 |
+                               kCoseAlgorithmBitMlDsa44 |
+                               kCoseAlgorithmBitUnknown,
+          .expected_algorithms = {kEs256, kMlDsa44, kUnknownAlg},
+      },
+      // CTAP2.0 key omitting the algorithms field in GetInfo.
+      {
+          .device_algorithms = std::nullopt,
+          .expected_bitfield = 0,
+          .expected_algorithms = {},
+      },
+      // CTAP2 key with no common algorithms still records on touch.
+      {
+          .device_algorithms = std::vector<int32_t>{kMlDsa65},
+          .expected_status = MakeCredentialStatus::kNoCommonAlgorithms,
+          .expected_bitfield = kCoseAlgorithmBitMlDsa65,
+          .expected_algorithms = {kMlDsa65},
+      },
+      // U2F security key implicitly supports ES256.
+      {
+          .is_u2f = true,
+          .expected_bitfield = kCoseAlgorithmBitEs256,
+          .expected_algorithms = {kEs256},
+      },
+      // Hybrid (kPhone) authenticator is not a security key; do not record.
+      {
+          .transport = FidoTransportProtocol::kHybrid,
+          .device_algorithms = std::vector<int32_t>{kEs256},
+          .expected_bitfield = std::nullopt,
+          .expected_algorithms = {},
+      },
+  };
+
+  for (const auto& test_case : kCases) {
+    base::HistogramTester histograms;
+    future_.Clear();
+    fake_discovery_factory_ =
+        std::make_unique<test::FakeFidoDiscoveryFactory>();
+    auto request_handler = CreateMakeCredentialHandler();
+    discovery()->WaitForCallToStartAndSimulateSuccess();
+
+    std::unique_ptr<MockFidoDevice> device;
+    if (test_case.is_u2f) {
+      device = MockFidoDevice::MakeU2fWithGetInfoExpectation();
+      device->ExpectRequestAndRespondWith(
+          test_data::kU2fRegisterCommandApdu,
+          test_data::kApduEncodedNoErrorRegisterResponse);
+    } else {
+      AuthenticatorGetInfoResponse get_info(
+          {ProtocolVersion::kCtap2}, {Ctap2Version::kCtap2_1},
+          std::array<uint8_t, kAaguidLength>{});
+      get_info.algorithms = test_case.device_algorithms;
+      std::vector<uint8_t> encoded_info =
+          AuthenticatorGetInfoResponse::EncodeToCBOR(get_info);
+      encoded_info.insert(
+          encoded_info.begin(),
+          static_cast<uint8_t>(CtapDeviceResponseCode::kSuccess));
+
+      device = MockFidoDevice::MakeCtapWithGetInfoExpectation(encoded_info);
+      device->SetDeviceTransport(test_case.transport);
+      if (test_case.expected_status == MakeCredentialStatus::kSuccess) {
+        device->ExpectCtap2CommandAndRespondWith(
+            CtapRequestCommand::kAuthenticatorMakeCredential,
+            test_data::kTestMakeCredentialResponse);
+      } else {
+        device->ExpectCtap2CommandAndRespondWith(
+            CtapRequestCommand::kAuthenticatorSelection,
+            std::array<uint8_t, 1>{
+                static_cast<uint8_t>(CtapDeviceResponseCode::kSuccess)});
+      }
+    }
+    discovery()->AddDevice(std::move(device));
+
+    EXPECT_TRUE(future().Wait());
+    EXPECT_EQ(test_case.expected_status, std::get<0>(future().Get()));
+
+    if (test_case.expected_bitfield) {
+      histograms.ExpectUniqueSample(kBitfieldHistogram,
+                                    *test_case.expected_bitfield, 1);
+    } else {
+      histograms.ExpectTotalCount(kBitfieldHistogram, 0);
+    }
+    histograms.ExpectTotalCount(kAlgorithmsHistogram,
+                                test_case.expected_algorithms.size());
+    for (int32_t alg : test_case.expected_algorithms) {
+      histograms.ExpectBucketCount(kAlgorithmsHistogram, alg, 1);
+    }
+  }
+}
+
+TEST_F(FidoMakeCredentialHandlerTest,
+       DoesNotReportVirtualAuthenticatorSupportedAlgorithms) {
+  base::HistogramTester histograms;
+  test::VirtualFidoDeviceFactory virtual_device_factory;
+  PublicKeyCredentialRpEntity rp(test_data::kRelyingPartyId);
+  PublicKeyCredentialUserEntity user(base::ToVector(test_data::kUserId), "nia",
+                                     std::nullopt);
+  PublicKeyCredentialParams credential_params(
+      std::vector<PublicKeyCredentialParams::CredentialInfo>(1));
+  CtapMakeCredentialRequest request(test_data::kClientDataJson, std::move(rp),
+                                    std::move(user),
+                                    std::move(credential_params));
+  MakeCredentialRequestHandler request_handler(
+      &virtual_device_factory, {},
+      {FidoTransportProtocol::kUsbHumanInterfaceDevice}, std::move(request),
+      MakeCredentialOptions(), future_.GetCallback());
+  EXPECT_TRUE(future().Wait());
+  EXPECT_EQ(MakeCredentialStatus::kSuccess, std::get<0>(future().Get()));
+  histograms.ExpectTotalCount(
+      "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithmsBitfield",
+      0);
+  histograms.ExpectTotalCount(
+      "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithms", 0);
 }
 
 #if BUILDFLAG(IS_WIN)

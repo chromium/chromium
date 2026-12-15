@@ -93,4 +93,8 @@ void VirtualFidoDeviceAuthenticator::GetPlatformCredentialInfoForRequest(
   std::move(callback).Run(std::move(credentials), has_credentials);
 }
 
+bool VirtualFidoDeviceAuthenticator::IsVirtual() const {
+  return true;
+}
+
 }  // namespace device
