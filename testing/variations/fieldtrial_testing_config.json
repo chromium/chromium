@@ -16123,6 +16123,25 @@
             ]
         }
     ],
+    "PartialLowEndModeExcludeCanvasFontCache": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "params": {
+                        "exclude-canvas-font-cache": "true"
+                    },
+                    "enable_features": [
+                        "PartialLowEndModeOnMidRangeDevices"
+                    ]
+                }
+            ]
+        }
+    ],
     "PartitionAllocAdjustSizeWhenInForegroundAndroid": [
         {
             "platforms": [
