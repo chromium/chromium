@@ -663,7 +663,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.Navigation.HttpResponseCode"
-    enum="HttpResponseCode" expires_after="2027-03-21">
+    enum="HttpResponseCode" expires_after="2027-06-13">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1324,7 +1324,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.SidePanel.TimeToFirstContentfulPaint"
-    units="ms" expires_after="2027-04-11">
+    units="ms" expires_after="2027-06-13">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1336,7 +1336,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.SidePanel.TimeToHandshakeComplete" units="ms"
-    expires_after="2027-04-11">
+    expires_after="2027-06-13">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1486,7 +1486,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.TabChange.UserAction{ActionType}"
-    enum="Boolean" expires_after="2027-04-11">
+    enum="Boolean" expires_after="2027-06-13">
   <owner>sophiechang@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1565,7 +1565,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="ContextualTasks.TabPicker.UnboundedPresentationResult"
     enum="ContextualTasksTabPickerUnboundedPresentationResult"
-    expires_after="2027-03-07">
+    expires_after="2027-06-13">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1577,7 +1577,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.TabPicker.UserAction{ActionType}"
-    enum="Boolean" expires_after="2027-03-07">
+    enum="Boolean" expires_after="2027-06-13">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1807,7 +1807,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.{EntrypointType}.UserAction{ActionType}"
-    enum="Boolean" expires_after="2027-04-11">
+    enum="Boolean" expires_after="2027-06-13">
   <owner>sophiechang@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>

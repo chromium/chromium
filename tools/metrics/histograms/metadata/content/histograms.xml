@@ -129,7 +129,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Content.SharedWorker.WebSocket.DoesRequireCrossSiteRequestForCookies"
-    enum="Boolean" expires_after="2027-04-10">
+    enum="Boolean" expires_after="2027-06-13">
   <owner>yyanagisawa@chromium.org</owner>
   <owner>wanderview@chromium.org</owner>
   <summary>
@@ -825,7 +825,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ContentSuggestions.{FeedType}.LoadStreamStatus.BackgroundRefresh"
-    enum="FeedLoadStreamStatus" expires_after="2027-04-11">
+    enum="FeedLoadStreamStatus" expires_after="2027-06-13">
   <owner>jianli@chromium.org</owner>
   <owner>feed@chromium.org</owner>
   <summary>

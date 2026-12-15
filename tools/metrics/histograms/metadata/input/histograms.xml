@@ -124,7 +124,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Input.FirstGestureScrollUpdate.DeltaY" units="pixels"
-    expires_after="2027-04-11">
+    expires_after="2027-06-13">
   <owner>anandrv@google.com</owner>
   <owner>clank-performance-team@google.com</owner>
   <owner>input-dev@chromium.org</owner>

@@ -56,7 +56,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="SmartSelection.Invocation.ByEntryPoint"
-    enum="SmartSelectionEntryPoint" expires_after="2027-04-14">
+    enum="SmartSelectionEntryPoint" expires_after="2027-06-13">
   <owner>schwering@google.com</owner>
   <owner>jkeitel@google.com</owner>
   <summary>

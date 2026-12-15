@@ -395,7 +395,7 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 </histogram>
 
 <histogram name="ChromeOS.Settings.Display.{DisplayType}"
-    enum="DisplaySettingsType" expires_after="2027-04-11">
+    enum="DisplaySettingsType" expires_after="2027-06-13">
   <owner>zhangwenyu@google.com</owner>
   <owner>cros-device-enablement@google.com</owner>
   <summary>
@@ -931,7 +931,7 @@ incoming reviews. Googlers can read more about this at go/gwsq-gerrit.
 </histogram>
 
 <histogram name="ChromeOS.Settings.SearchResultSettingSelected"
-    enum="OsSetting" expires_after="2027-04-11">
+    enum="OsSetting" expires_after="2027-06-13">
   <owner>agawronska@google.com</owner>
   <owner>khorimoto@chromium.org</owner>
   <owner>cros-settings@google.com</owner>
