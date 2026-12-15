@@ -261,8 +261,9 @@ void LogoServiceImpl::GetLogo(LogoCallbacks callbacks,
       template_url_service_->search_terms_data());
   if (is_google_) {
     // Note: Ideally the Google doodle URL would be specified in
-    // prepopulated_engines.json, but there is some custom logic in
-    // `GetGoogleDoodleURL()` that can't be represented in the static file.
+    // third_party/search_engines_data/resources/definitions/prepopulated_engines.json,
+    // but there is some custom logic in `GetGoogleDoodleURL()` that can't be
+    // represented in the static file.
     base_url =
         GURL(template_url_service_->search_terms_data().GoogleBaseURLValue());
     if (base_url.SchemeIs(url::kHttpScheme)) {

@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 // This file is used by json_to_struct.py to generate prepopulated_engines.h/cc.
-// See prepopulated_engines.json for details.
+// See resources/definitions/prepopulated_engines.json for details.
 
 {
   "type_name": "PrepopulatedEngine",
@@ -126,7 +126,8 @@
     // and Spanish), we must use two different unique IDs (and different
     // keywords).
     //
-    // See prepopulated_engines.json for the list of available IDs.
+    // See resources/definitions/prepopulated_engines.json for the list of
+    // available IDs.
     { "field": "id", "type": "int" },
 
     // Field indicating that this entry's `id` (`TemplateURL::prepopulate_id`)

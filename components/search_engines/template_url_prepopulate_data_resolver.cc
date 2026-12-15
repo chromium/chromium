@@ -133,7 +133,9 @@ Resolver::ComputeDatabaseUpdateRequirements(
 
   if (keywords_metadata.builtin_keyword_data_version <
       current_metadata.data_version) {
-    // The built-in data from `prepopulated_engines.json` has been updated.
+    // The built-in data from
+    // third_party/search_engines_data/resources/definitions/prepopulated_engines.json
+    // has been updated.
     return current_metadata;
   }
 

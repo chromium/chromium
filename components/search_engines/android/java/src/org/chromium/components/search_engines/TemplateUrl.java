@@ -96,7 +96,7 @@ public class TemplateUrl {
 
     /**
      * @return The template URL of the search engine. The format can be looked up in
-     *     prepopulated_engines.json.
+     *     third_party/search_engines_data/resources/definitions/prepopulated_engines.json.
      */
     public String getURL() {
         return TemplateUrlJni.get().getURL(mTemplateUrlPtr);
@@ -111,7 +111,7 @@ public class TemplateUrl {
 
     /**
      * @return The new Tab URL of the search engine. The format can be looked up in
-     *     prepopulated_engines.json.
+     *     third_party/search_engines_data/resources/definitions/prepopulated_engines.json.
      */
     public String getNewTabURL() {
         return TemplateUrlJni.get().getNewTabURL(mTemplateUrlPtr);

@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// This file is used by json_to_struct.py to generate prepopulated_engines.h/cc.
-// See prepopulated_engines.json for details.
+// This file is used by json_to_struct.py to generate regional_settings.h/cc.
+// See resources/definitions/regional_settings.json for details.
 
 {
   "type_name": "RegionalSettings",

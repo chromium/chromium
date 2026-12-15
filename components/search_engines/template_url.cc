@@ -942,10 +942,12 @@ bool TemplateURLRef::ParseParameter(size_t start,
   } else if (parameter == "google:iOSSearchLanguage") {
     // TODO(b/343792225): Do not remove this.
     // The google:iOSSearchLanguage parameter does not appear in any template
-    // URL in components/search_engines/prepopulated_engines.json. However,
-    // template URLs may be served from other sources so even though the value
-    // is no longer required, the parameter still needs to be handled. Doing
-    // nothing here will result in simply removing the parameter from the URL.
+    // URL in
+    // third_party/search_engines_data/resources/definitions/prepopulated_engines.json.
+    // However, template URLs may be served from other sources so even though
+    // the value is no longer required, the parameter still needs to be
+    // handled. Doing nothing here will result in simply removing the
+    // parameter from the URL.
   } else if (parameter == "google:contextualSearchVersion") {
     replacements->push_back(
         Replacement(GOOGLE_CONTEXTUAL_SEARCH_VERSION, start));
@@ -1015,8 +1017,9 @@ bool TemplateURLRef::ParseParameter(size_t start,
       url->insert(start, "1");
     }
   } else {
-    // Despite Chrome normally relying on prepopulated_engines.json file, there
-    // are other mechanisms that can supply overrides - see:
+    // Despite Chrome normally relying on
+    // third_party/search_engines_data/resources/definitions/prepopulated_engines.json,
+    // there are other mechanisms that can supply overrides - see:
     // http://cs/search?q=google:acceptedSuggestion
     // The use of these parameters - and Template URLs - was further confirmed
     // by collecting additional data with the help of the crash/ service.
