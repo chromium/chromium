@@ -1595,6 +1595,40 @@ source_set("tab_modal_dialog_host_impl") {
   ]
 }
 
+if (is_chromeos) {
+  source_set("browser_view_tab_scrubber_target") {
+    public = [ "browser_view_tab_scrubber_target.h" ]
+    public_deps = [
+      "//base",
+      "//chrome/browser/ui/tabs",
+      "//ui/gfx/geometry",
+    ]
+  }
+
+  source_set("browser_view_tab_scrubber_target_impl") {
+    sources = [ "browser_view_tab_scrubber_target.cc" ]
+    public_deps = [ ":browser_view_tab_scrubber_target" ]
+    deps = [
+      ":base_tab_strip_region_view",
+      ":browser_view_header",
+      ":frame",
+      "//base",
+      "//base:i18n",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/tabs",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/views/tabs:tab",
+      "//chrome/browser/ui/views/tabs:tab_strip",
+      "//chrome/browser/ui/views/tabs:tab_style_views",
+      "//chrome/browser/ui/views/tabs/common",
+      "//chrome/browser/ui/views/tabs/common:impl",
+      "//components/tabs:public",
+      "//ui/gfx/geometry",
+      "//ui/views",
+    ]
+  }
+}
+
 source_set("find_bar_owner_views") {
   public = [ "find_bar_owner_views.h" ]
   public_deps = [

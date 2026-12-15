@@ -156,6 +156,8 @@ class AgentWindowController;
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(IS_CHROMEOS)
+class TabScrubberTarget;
+
 namespace ash::boca {
 class OnTaskLockedController;
 }  // namespace ash::boca
@@ -550,6 +552,7 @@ class BrowserWindowFeatures {
 #if BUILDFLAG(IS_CHROMEOS)
   std::unique_ptr<chromeos::LockedStateController> locked_state_controller_;
   std::unique_ptr<ash::boca::OnTaskLockedController> on_task_locked_controller_;
+  std::unique_ptr<TabScrubberTarget> tab_scrubber_target_;
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if !BUILDFLAG(IS_CHROMEOS)

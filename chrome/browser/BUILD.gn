@@ -3711,6 +3711,8 @@ source_set("browser") {
       "//chrome/browser/ui/views/frame:browser_native_widget_ash_impl",
       "//chrome/browser/ui/views/frame:browser_native_widget_factory_chromeos",
       "//chrome/browser/ui/views/frame:browser_view_ash",
+      "//chrome/browser/ui/views/frame:browser_view_tab_scrubber_target",
+      "//chrome/browser/ui/views/frame:browser_view_tab_scrubber_target_impl",
       "//chrome/browser/ui/views/frame:immersive_mode_controller_chromeos",
       "//chrome/browser/ui/views/frame:picture_in_picture_browser_frame_view_ash",
       "//chrome/browser/ui/views/frame:top_controls_slide_controller_chromeos",

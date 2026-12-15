@@ -247,6 +247,8 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+#include "chrome/browser/ui/tabs/tab_scrubber_target.h"
+#include "chrome/browser/ui/views/frame/browser_view_tab_scrubber_target.h"
 #endif
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -967,6 +969,14 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
           *browser, browser, browser->GetTabStripModel(),
           browser->GetSessionID(), browser->GetType());
 
+#if BUILDFLAG(IS_CHROMEOS)
+  if (browser_view) {
+    tab_scrubber_target_ =
+        GetUserDataFactory().CreateInstance<BrowserViewTabScrubberTarget>(
+            *browser, *browser_view);
+  }
+#endif
+
   if (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL ||
       browser->GetType() == BrowserWindowInterface::Type::TYPE_APP ||
       browser->GetType() == BrowserWindowInterface::Type::TYPE_POPUP ||
@@ -1264,6 +1274,9 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   // The controller borrows the registry owned by the service.
   toast_controller_.reset();
   toast_service_.reset();
+#if BUILDFLAG(IS_CHROMEOS)
+  tab_scrubber_target_.reset();
+#endif
   synced_window_delegate_.reset();
   skills_ui_window_controller_.reset();
   tabs_from_other_devices_side_panel_coordinator_.reset();
