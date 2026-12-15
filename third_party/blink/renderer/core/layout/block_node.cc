@@ -483,7 +483,8 @@ const LayoutResult* BlockNode::Layout(
        cache_status == LayoutCacheStatus::kNeedsSimplifiedLayout) &&
       needed_layout &&
       constraint_space.CacheSlot() == LayoutResultCacheSlot::kLayout &&
-      box_->HasBrokenSpine() && !ChildLayoutBlockedByDisplayLock()) {
+      box_->HasBrokenSpine() && !ChildLayoutBlockedByDisplayLock() &&
+      !DisableLayoutSideEffectsScope::IsDisabled()) {
     // If we're not guaranteed to discard the old fragment (which we're only
     // guaranteed to do if we have decided to perform full layout), we need to
     // clone the result to pick the most recent fragments from the LayoutBox
@@ -850,6 +851,7 @@ void BlockNode::FinishRepeatableRoot() const {
 
 void BlockNode::SealScrollMarkerGroupForLayout() const {
   DCHECK(box_->IsScrollMarkerGroup());
+  DCHECK(!DisableLayoutSideEffectsScope::IsDisabled());
 
   // A scroll-marker-group is usually a box sibling of its originating scroller
   // element (except if this is the root node, in which case it's a child of its
@@ -866,6 +868,16 @@ void BlockNode::SealScrollMarkerGroupForLayout() const {
 }
 
 void BlockNode::PrepareForLayout() const {
+  // TODO(layout-dev) Can UpdateMarkerTextIfNeeded call be moved
+  // somewhere else? List items need up-to-date markers before layout.
+  if (IsListItem()) {
+    To<LayoutListItem>(box_.Get())->UpdateMarkerTextIfNeeded();
+  }
+
+  if (DisableLayoutSideEffectsScope::IsDisabled()) {
+    return;
+  }
+
   auto* block = DynamicTo<LayoutBlock>(box_.Get());
   if (block && block->IsScrollContainer()) {
     DCHECK(block->GetScrollableArea());
@@ -897,11 +909,6 @@ void BlockNode::PrepareForLayout() const {
       PopulateScrollMarkerGroup(BlockNode(scroller_box));
     }
   }
-
-  // TODO(layoutng) Can UpdateMarkerTextIfNeeded call be moved
-  // somewhere else? List items need up-to-date markers before layout.
-  if (IsListItem())
-    To<LayoutListItem>(box_.Get())->UpdateMarkerTextIfNeeded();
 }
 
 void BlockNode::FinishLayout(
@@ -1469,6 +1476,7 @@ bool BlockNode::IsCustomLayoutLoaded() const {
 
 void BlockNode::PopulateScrollMarkerGroup(const BlockNode& scroller) const {
   DCHECK(box_->IsScrollMarkerGroup());
+  DCHECK(!DisableLayoutSideEffectsScope::IsDisabled());
   LayoutBox* scroller_box = scroller.GetLayoutBox();
 
   StyleEngine::AttachScrollMarkersScope scope(GetDocument().GetStyleEngine());
@@ -1504,6 +1512,7 @@ void BlockNode::PopulateScrollMarkerGroup(const BlockNode& scroller) const {
 }
 
 void BlockNode::HandleScrollMarkerGroup() const {
+  DCHECK(!DisableLayoutSideEffectsScope::IsDisabled());
   BlockNode group_node = GetScrollMarkerGroup();
   if (!group_node) {
     return;
