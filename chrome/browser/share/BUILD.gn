@@ -145,7 +145,6 @@ if (is_android) {
     deps = [
       "//base:base_java",
       "//build/android:build_java",
-      "//chrome/browser/preferences:java",
       "//chrome/browser/profiles/android:java",
       "//chrome/browser/tab:java",
       "//chrome/browser/ui/android/pdf:pdf_utils_java",

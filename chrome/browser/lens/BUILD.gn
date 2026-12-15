@@ -46,7 +46,6 @@ if (is_android) {
       "//base:base_java",
       "//base:service_loader_java",
       "//build/android:build_java",
-      "//chrome/browser/contextmenu:java",
       "//chrome/browser/tabmodel:java",
       "//chrome/browser/tips/android:java_resources",
       "//chrome/browser/tips/android:public_java",

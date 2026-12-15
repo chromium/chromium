@@ -53,7 +53,6 @@ if (is_android) {
     sources = [ "android/java/src/org/chromium/chrome/browser/segmentation_platform/client_util/HomeModulesRankingHelper.java" ]
 
     deps = [
-      ":factory_java",
       "//base:base_java",
       "//build/android:build_java",
       "//chrome/browser/flags:java",

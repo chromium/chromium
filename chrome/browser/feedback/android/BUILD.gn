@@ -89,7 +89,6 @@ android_library("java") {
     "//components/user_prefs/android:java",
     "//components/variations/android:variations_java",
     "//content/public/android:content_java",
-    "//net/android:net_java",
     "//third_party/android_deps:guava_android_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/jni_zero:jni_zero_java",

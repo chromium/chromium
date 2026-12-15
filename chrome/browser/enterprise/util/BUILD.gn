@@ -22,7 +22,6 @@ android_library("java") {
     "//chrome/browser/prefs/android:java",
     "//chrome/browser/profiles/android:java",
     "//chrome/browser/tab:java",
-    "//components/policy/android:policy_java",
     "//components/prefs/android:java",
     "//content/public/android:content_java",
     "//google_apis/gaia/android:java",

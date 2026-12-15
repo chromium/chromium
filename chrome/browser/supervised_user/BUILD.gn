@@ -558,7 +558,6 @@ if (is_android) {
       "//components/browser_ui/widget/android:java",
       "//components/signin/public/android:java",
       "//components/url_formatter/android:url_formatter_java",
-      "//google_apis/gaia/android:java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/androidx:androidx_appcompat_appcompat_java",
       "//third_party/jni_zero:jni_zero_java",
@@ -600,10 +599,8 @@ if (is_android) {
       ":supervised_user_metrics_java",
       "//base:base_java",
       "//build/android:build_java",
-      "//chrome/browser/profiles/android:java",
       "//chrome/browser/signin/services/android:java",
       "//chrome/browser/ui/android/strings:ui_strings_grd",
-      "//components/signin/public/android:java",
       "//third_party/androidx:androidx_appcompat_appcompat_java",
       "//third_party/jni_zero:jni_zero_java",
       "//ui/android:ui_java",
@@ -648,7 +645,6 @@ if (is_android) {
     deps = [
       "//base:base_java",
       "//build/android:build_java",
-      "//chrome/browser/profiles/android:java",
       "//third_party/jni_zero:jni_zero_java",
     ]
   }

@@ -14,10 +14,8 @@ android_library("java") {
   deps = [
     "//base:base_java",
     "//build/android:build_java",
-    "//chrome/browser/flags:java",
     "//chrome/browser/tab:java",
     "//components/browser_ui/widget/android:java",
-    "//components/cached_flags:java",
     "//ui/android:ui_java",
   ]
 }

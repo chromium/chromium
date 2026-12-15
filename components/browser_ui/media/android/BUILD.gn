@@ -37,7 +37,6 @@ android_library("java") {
     "//components/browser_ui/notifications/android:java",
     "//components/cached_flags:java",
     "//components/favicon/android:java",
-    "//components/url_formatter/android:url_formatter_java",
     "//content/public/android:content_java",
     "//services/media_session/public/cpp/android:media_session_java",
     "//services/media_session/public/mojom:mojom_java",

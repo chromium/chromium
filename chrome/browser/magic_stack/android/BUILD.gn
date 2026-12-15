@@ -42,7 +42,6 @@ android_library("java") {
     "//components/browser_ui/styles/android:java",
     "//components/browser_ui/widget/android:java",
     "//components/browser_ui/widget/android:java_resources",
-    "//components/cached_flags:java",
     "//components/prefs/android:java",
     "//components/segmentation_platform/public:public_java",
     "//components/user_prefs/android:java",

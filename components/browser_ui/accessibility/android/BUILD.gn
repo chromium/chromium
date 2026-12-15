@@ -69,7 +69,6 @@ android_library("lib_java") {
     "//components/browser_ui/site_settings/android:java",
     "//components/browser_ui/styles/android:java",
     "//components/browser_ui/widget/android:java",
-    "//components/cached_flags:java",
     "//components/prefs/android:java",
     "//components/user_prefs/android:java",
     "//components/web_distiller/core/android:web_distiller_core_java",

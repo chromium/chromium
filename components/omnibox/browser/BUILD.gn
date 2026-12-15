@@ -644,7 +644,6 @@ if (is_android) {
     ]
     deps = [
       ":java_resources",
-      "//chrome/browser/flags:java",
       "//components/browser_ui/styles/android:java_resources",
       "//components/embedder_support/android:util_java",
       "//components/security_state/core:security_state_enums_java",
@@ -677,9 +676,6 @@ if (is_android) {
       "//components/browser_ui/settings/android:java",
       "//components/browser_ui/styles/android:java_resources",
       "//components/browser_ui/widget/android:java",
-      "//components/cached_flags:java",
-      "//components/embedder_support/android:util_java",
-      "//components/omnibox/common:features_java",
       "//components/search_engines/android:java",
       "//third_party/android_deps:protobuf_lite_runtime_java",
       "//third_party/androidx:androidx_annotation_annotation_java",

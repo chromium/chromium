@@ -79,7 +79,6 @@ if (is_android) {
 
     deps = [
       "//base:base_java",
-      "//net/android:net_java",
       "//third_party/jni_zero:jni_zero_java",
     ]
   }

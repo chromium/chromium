@@ -20,8 +20,6 @@ android_library("java") {
     "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",
     "//components/embedder_support/android:util_java",
-    "//components/prefs/android:java",
-    "//components/user_prefs/android:java",
     "//content/public/android:content_full_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//url:gurl_java",

@@ -85,7 +85,6 @@ android_library("price_tracking_bottom_sheet_java") {
     "//components/browser_ui/notifications/android:utils_java",
     "//components/browser_ui/styles/android:java",
     "//components/commerce/core/android:core_java",
-    "//components/signin/public/android:java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/androidx:androidx_core_core_java",
     "//ui/android:ui_java",

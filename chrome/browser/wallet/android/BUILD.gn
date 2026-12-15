@@ -55,7 +55,6 @@ android_library("java") {
   resources_package = "org.chromium.chrome.browser.wallet"
   deps = [
     "//base:base_java",
-    "//chrome/browser/flags:java",
     "//chrome/browser/tab:java",
     "//content/public/android:content_java",
     "//third_party/jni_zero:jni_zero_java",

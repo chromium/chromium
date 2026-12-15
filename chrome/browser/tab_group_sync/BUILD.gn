@@ -169,14 +169,11 @@ if (is_android) {
     deps = [
       "//base:base_java",
       "//build/android:build_java",
-      "//chrome/browser/flags:java",
       "//chrome/browser/profiles/android:java",
-      "//components/saved_tab_groups/internal:java",
       "//components/saved_tab_groups/public:java",
       "//content/public/android:content_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/jni_zero:jni_zero_java",
-      "//url:url_java",
     ]
   }
 
@@ -203,10 +200,8 @@ if (is_android) {
     ]
 
     deps = [
-      ":features_java",
       "//base:base_java",
       "//build/android:build_java",
-      "//chrome/browser/flags:java",
       "//chrome/browser/preferences:java",
       "//chrome/browser/profiles/android:java",
       "//chrome/browser/tab:java",
@@ -234,7 +229,6 @@ if (is_android) {
 
     deps = [
       "//base:base_java",
-      "//chrome/browser/flags:java",
       "//chrome/browser/profiles/android:java",
       "//third_party/jni_zero:jni_zero_java",
     ]
