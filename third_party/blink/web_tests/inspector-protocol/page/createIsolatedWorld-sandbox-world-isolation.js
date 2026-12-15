@@ -38,12 +38,24 @@
                         'previousSibling', 'nextSibling', 'childNodes']) {
       trapGetter(Node.prototype, name);
     }
+    for (const name
+             of ['tagName', 'id', 'className', 'shadowRoot', 'children']) {
+      trapGetter(Element.prototype, name);
+    }
     for (const name of ['hasAttribute', 'getAttribute', 'getAttributeNames',
-                        'querySelector', 'querySelectorAll']) {
+                        'querySelector', 'querySelectorAll', 'closest',
+                        'matches', 'getBoundingClientRect']) {
       trapMethod(Element.prototype, name);
     }
+    trapGetter(Document.prototype, 'children');
     for (const name of ['querySelector', 'querySelectorAll']) {
       trapMethod(Document.prototype, name);
+    }
+    const originalInputValue =
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+            .get;
+    for (const name of ['value', 'checked']) {
+      trapGetter(HTMLInputElement.prototype, name);
     }
 
     window.events = [];
@@ -62,7 +74,7 @@
       characterData: true,
     });
     window.snapshot = () => document.documentElement.outerHTML + '|' +
-        document.getElementById('input').value;
+        originalInputValue.call(document.getElementById('input'));
     window.initialSnapshot = snapshot();
     traps.length = 0;
   });
@@ -213,7 +225,9 @@
         Object.getPrototypeOf(value) === proto;
     const ok = value => value === null ||
         ['string', 'number', 'boolean'].includes(typeof value) || isNode(value) ||
-        (Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype && value.every(ok));
+        (Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype && value.every(ok)) ||
+        (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype &&
+         Object.isFrozen(value) && Object.values(value).every(v => typeof v === 'number'));
     const nodes = [document, ...document.querySelectorAll('*')];
     for (const node of [...nodes]) {
       nodes.push(...node.getChildNodes().filter(child => !nodes.includes(child)));

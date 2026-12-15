@@ -5,6 +5,9 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_NODE_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_NODE_H_
 
+#include <optional>
+
+#include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
@@ -32,13 +35,21 @@ class SandboxWorldNode final : public ScriptWrappable {
   String nodeName(ExceptionState&) const;
   String nodeValue(ExceptionState&) const;
   String textContent(ExceptionState&) const;
+  String tagName(ExceptionState&) const;
+  String id(ExceptionState&) const;
+  String className(ExceptionState&) const;
 
   SandboxWorldNode* parentNode(ExceptionState&) const;
   SandboxWorldNode* firstChild(ExceptionState&) const;
   SandboxWorldNode* lastChild(ExceptionState&) const;
   SandboxWorldNode* previousSibling(ExceptionState&) const;
   SandboxWorldNode* nextSibling(ExceptionState&) const;
+  SandboxWorldNode* shadowRoot(ExceptionState&) const;
+  HeapVector<Member<SandboxWorldNode>> children(ExceptionState&) const;
   HeapVector<Member<SandboxWorldNode>> getChildNodes(ExceptionState&) const;
+
+  String value(ExceptionState&) const;
+  std::optional<bool> checked(ExceptionState&) const;
 
   bool hasAttribute(const String& name, ExceptionState&) const;
   String getAttribute(const String& name, ExceptionState&) const;
@@ -48,6 +59,9 @@ class SandboxWorldNode final : public ScriptWrappable {
                                   ExceptionState&) const;
   HeapVector<Member<SandboxWorldNode>> querySelectorAll(const String& selectors,
                                                         ExceptionState&) const;
+  SandboxWorldNode* closest(const String& selectors, ExceptionState&) const;
+  bool matches(const String& selectors, ExceptionState&) const;
+  ScriptValue getBoundingClientRect(ScriptState*, ExceptionState&) const;
 
   // Drops the reference to the node. SandboxWorldContext calls this function
   // when the world is destroyed. Each member throws after that point, see

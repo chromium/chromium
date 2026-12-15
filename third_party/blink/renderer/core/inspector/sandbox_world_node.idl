@@ -16,13 +16,21 @@
     [RaisesException] readonly attribute DOMString nodeName;
     [RaisesException] readonly attribute DOMString? nodeValue;
     [RaisesException] readonly attribute DOMString? textContent;
+    [RaisesException] readonly attribute DOMString? tagName;
+    [RaisesException] readonly attribute DOMString id;
+    [RaisesException] readonly attribute DOMString className;
 
     [RaisesException] readonly attribute SandboxWorldNode? parentNode;
     [RaisesException] readonly attribute SandboxWorldNode? firstChild;
     [RaisesException] readonly attribute SandboxWorldNode? lastChild;
     [RaisesException] readonly attribute SandboxWorldNode? previousSibling;
     [RaisesException] readonly attribute SandboxWorldNode? nextSibling;
+    [RaisesException] readonly attribute SandboxWorldNode? shadowRoot;
+    [RaisesException] readonly attribute FrozenArray<SandboxWorldNode> children;
     [RaisesException] sequence<SandboxWorldNode> getChildNodes();
+
+    [RaisesException] readonly attribute DOMString? value;
+    [RaisesException] readonly attribute boolean? checked;
 
     [RaisesException] boolean hasAttribute(DOMString name);
     [RaisesException] DOMString? getAttribute(DOMString name);
@@ -30,4 +38,7 @@
 
     [RaisesException] SandboxWorldNode? querySelector(DOMString selectors);
     [RaisesException] sequence<SandboxWorldNode> querySelectorAll(DOMString selectors);
+    [RaisesException] SandboxWorldNode? closest(DOMString selectors);
+    [RaisesException] boolean matches(DOMString selectors);
+    [RaisesException, CallWith=ScriptState] any getBoundingClientRect();
 };

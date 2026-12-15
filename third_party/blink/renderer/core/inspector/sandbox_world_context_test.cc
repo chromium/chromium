@@ -235,4 +235,118 @@ TEST_F(SandboxWorldContextTest, DestroyedWorldDropsNodes) {
   EXPECT_EQ("object", Run(context, "typeof saved"));
 }
 
+TEST_F(SandboxWorldContextTest, SandboxWorldNodeDomAndLayoutPrimitives) {
+  SetBodyInnerHTML(
+      "<style>"
+      "  #box { display: block; width: 120px; height: 40px; }"
+      "</style>"
+      "<section id='outer' class='card primary'>"
+      "  text-node"
+      "  <div id='box' class='inner active'><span>hi</span></div>"
+      "</section>"
+      "<div id='host'></div>"
+      "<input id='name' value='initial'>"
+      "<input id='secret' type='password' value='hunter2'>"
+      "<input id='cb' type='checkbox' checked>"
+      "<input id='radio' type='radio' checked>"
+      "<textarea id='bio'>notes</textarea>"
+      "<select id='plan'><option value='free'>Free</option>"
+      "<option value='pro' selected>Pro</option></select>");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    document.getElementById('name').value = 'Ada';
+    document.getElementById('bio').value = 'edited';
+    const host = document.getElementById('host');
+    host.attachShadow({mode: 'closed'}).innerHTML = '<span>shadow</span>';
+    'setup';
+  )JS"));
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ(
+      "box:inner active:DIV:true:1:DIV:true:true:false:TypeError:TypeError:"
+      "shadow:Ada:null:null:null:true:true:null:edited:pro:true:true:"
+      "120:40:true:true:true:true",
+      Run(context, R"JS(
+    const outer = document.querySelector('#outer');
+    const box = document.querySelector('#box');
+    const span = document.querySelector('span');
+    const secret = document.querySelector('#secret');
+    const rect = box.getBoundingClientRect();
+    let closestErr = 'none';
+    try { box.closest('!!!'); } catch (e) { closestErr = e.name; }
+    let matchesErr = 'none';
+    try { box.matches('!!!'); } catch (e) { matchesErr = e.name; }
+    [
+      box.id,
+      box.className,
+      box.tagName,
+      Object.isFrozen(outer.children),
+      outer.children.length,
+      outer.children[0].tagName,
+      span.closest('.card') === outer,
+      box.matches('div.inner.active'),
+      box.matches('section'),
+      closestErr,
+      matchesErr,
+      document.querySelector('#host').shadowRoot.textContent,
+      document.querySelector('#name').value,
+      String(secret.value),
+      String(secret.getAttribute('value')),
+      String(secret.getAttribute('VALUE')),
+      document.querySelector('#cb').checked,
+      document.querySelector('#radio').checked,
+      String(document.querySelector('#name').checked),
+      document.querySelector('#bio').value,
+      document.querySelector('#plan').value,
+      Object.getPrototypeOf(rect) === Object.prototype,
+      Object.isFrozen(rect),
+      rect.width,
+      rect.height,
+      rect.left === rect.x,
+      rect.top === rect.y,
+      rect.right === rect.x + rect.width,
+      rect.bottom === rect.y + rect.height,
+    ].join(':');
+  )JS"));
+
+  // Non-element nodes (document and text nodes) return null/empty/false for
+  // element-only members.
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      const text = document.querySelector('#outer').firstChild;
+      return String(
+        document.tagName === null &&
+        document.id === '' &&
+        document.className === '' &&
+        document.shadowRoot === null &&
+        document.children.length === 1 &&
+        document.value === null &&
+        document.checked === null &&
+        document.closest('div') === null &&
+        document.matches('div') === false &&
+        document.getBoundingClientRect() === null &&
+        text.nodeType === 3 &&
+        text.tagName === null &&
+        text.id === '' &&
+        text.className === '' &&
+        text.shadowRoot === null &&
+        text.children.length === 0 &&
+        text.value === null &&
+        text.checked === null &&
+        text.closest('div') === null &&
+        text.matches('div') === false &&
+        text.getBoundingClientRect() === null
+      );
+    })();
+  )JS"));
+}
+
 }  // namespace blink

@@ -4,14 +4,25 @@
 
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 
+#include "third_party/blink/public/mojom/forms/form_control_type.mojom-blink.h"
 #include "third_party/blink/renderer/core/dom/container_node.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/node.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/static_node_list.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_select_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "v8/include/v8-object.h"
+#include "v8/include/v8-primitive.h"
 
 namespace blink {
 
@@ -58,6 +69,38 @@ String SandboxWorldNode::textContent(ExceptionState& exception_state) const {
   return node_->textContent();
 }
 
+String SandboxWorldNode::tagName(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  return element ? element->tagName() : String();
+}
+
+String SandboxWorldNode::id(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return g_empty_string;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return g_empty_string;
+  }
+  const AtomicString& value = element->GetIdAttribute();
+  return value.IsNull() ? g_empty_string : String(value);
+}
+
+String SandboxWorldNode::className(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return g_empty_string;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return g_empty_string;
+  }
+  const AtomicString& value = element->GetClassAttribute();
+  return value.IsNull() ? g_empty_string : String(value);
+}
+
 SandboxWorldNode* SandboxWorldNode::parentNode(
     ExceptionState& exception_state) const {
   if (!CheckWorldIsAlive(exception_state)) {
@@ -98,6 +141,31 @@ SandboxWorldNode* SandboxWorldNode::nextSibling(
   return context_->Wrap(node_->nextSibling());
 }
 
+SandboxWorldNode* SandboxWorldNode::shadowRoot(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  return element ? context_->Wrap(element->AuthorShadowRoot()) : nullptr;
+}
+
+HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::children(
+    ExceptionState& exception_state) const {
+  HeapVector<Member<SandboxWorldNode>> result;
+  if (!CheckWorldIsAlive(exception_state)) {
+    return result;
+  }
+  auto* container = DynamicTo<ContainerNode>(node_.Get());
+  if (!container) {
+    return result;
+  }
+  for (Element& child : ElementTraversal::ChildrenOf(*container)) {
+    result.push_back(context_->Wrap(&child));
+  }
+  return result;
+}
+
 HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::getChildNodes(
     ExceptionState& exception_state) const {
   HeapVector<Member<SandboxWorldNode>> result;
@@ -108,6 +176,43 @@ HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::getChildNodes(
     result.push_back(context_->Wrap(child));
   }
   return result;
+}
+
+String SandboxWorldNode::value(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  if (auto* input = DynamicTo<HTMLInputElement>(node_.Get())) {
+    if (input->FormControlType() ==
+        mojom::blink::FormControlType::kInputPassword) {
+      return String();
+    }
+    return input->Value();
+  }
+  if (auto* textarea = DynamicTo<HTMLTextAreaElement>(node_.Get())) {
+    return textarea->Value();
+  }
+  if (auto* select = DynamicTo<HTMLSelectElement>(node_.Get())) {
+    return select->Value();
+  }
+  return String();
+}
+
+std::optional<bool> SandboxWorldNode::checked(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* input = DynamicTo<HTMLInputElement>(node_.Get());
+  if (!input) {
+    return std::nullopt;
+  }
+  mojom::blink::FormControlType type = input->FormControlType();
+  if (type != mojom::blink::FormControlType::kInputCheckbox &&
+      type != mojom::blink::FormControlType::kInputRadio) {
+    return std::nullopt;
+  }
+  return input->Checked();
 }
 
 bool SandboxWorldNode::hasAttribute(const String& name,
@@ -125,7 +230,17 @@ String SandboxWorldNode::getAttribute(const String& name,
     return String();
   }
   auto* element = DynamicTo<Element>(node_.Get());
-  return element ? element->getAttribute(AtomicString(name)) : String();
+  if (!element) {
+    return String();
+  }
+  if (auto* input = DynamicTo<HTMLInputElement>(element)) {
+    if (input->FormControlType() ==
+            mojom::blink::FormControlType::kInputPassword &&
+        EqualIgnoringAsciiCase(name, "value")) {
+      return String();
+    }
+  }
+  return element->getAttribute(AtomicString(name));
 }
 
 Vector<String> SandboxWorldNode::getAttributeNames(
@@ -193,6 +308,81 @@ HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::querySelectorAll(
 
 void SandboxWorldNode::Detach() {
   node_ = nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::closest(
+    const String& selectors,
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return nullptr;
+  }
+  DummyExceptionStateForTesting selector_exception_state;
+  Element* match =
+      element->closest(AtomicString(selectors), selector_exception_state);
+  if (selector_exception_state.HadException()) {
+    exception_state.ThrowTypeError(selector_exception_state.Message());
+    return nullptr;
+  }
+  return context_->Wrap(match);
+}
+
+bool SandboxWorldNode::matches(const String& selectors,
+                               ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return false;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return false;
+  }
+  DummyExceptionStateForTesting selector_exception_state;
+  bool result =
+      element->matches(AtomicString(selectors), selector_exception_state);
+  if (selector_exception_state.HadException()) {
+    exception_state.ThrowTypeError(selector_exception_state.Message());
+    return false;
+  }
+  return result;
+}
+
+ScriptValue SandboxWorldNode::getBoundingClientRect(
+    ScriptState* script_state,
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return ScriptValue();
+  }
+  v8::Isolate* isolate = script_state->GetIsolate();
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return ScriptValue::CreateNull(isolate);
+  }
+  element->GetDocument().UpdateStyleAndLayoutForNode(
+      element, DocumentUpdateReason::kInspector);
+  gfx::RectF rect = element->GetBoundingClientRectNoLifecycleUpdate();
+
+  v8::Local<v8::Context> ctx = script_state->GetContext();
+  v8::Local<v8::Object> obj = v8::Object::New(isolate);
+  auto set_num = [&](const char* name, double val) -> bool {
+    return obj
+        ->CreateDataProperty(ctx, V8AtomicString(isolate, name),
+                             v8::Number::New(isolate, val))
+        .FromMaybe(false);
+  };
+  if (!set_num("x", rect.x()) || !set_num("y", rect.y()) ||
+      !set_num("width", rect.width()) || !set_num("height", rect.height()) ||
+      !set_num("top", rect.y()) || !set_num("right", rect.right()) ||
+      !set_num("bottom", rect.bottom()) || !set_num("left", rect.x())) {
+    return ScriptValue();
+  }
+  if (!obj->SetIntegrityLevel(ctx, v8::IntegrityLevel::kFrozen)
+           .FromMaybe(false)) {
+    return ScriptValue();
+  }
+  return ScriptValue(isolate, obj);
 }
 
 v8::Local<v8::Value> SandboxWorldNode::Wrap(ScriptState* script_state) {

@@ -37,7 +37,9 @@ Each member of each sandbox world node returns a primitive, a sandbox world node
         Object.getPrototypeOf(value) === proto;
     const ok = value => value === null ||
         ['string', 'number', 'boolean'].includes(typeof value) || isNode(value) ||
-        (Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype && value.every(ok));
+        (Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype && value.every(ok)) ||
+        (typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype &&
+         Object.isFrozen(value) && Object.values(value).every(v => typeof v === 'number'));
     const nodes = [document, ...document.querySelectorAll('*')];
     for (const node of [...nodes]) {
       nodes.push(...node.getChildNodes().filter(child => !nodes.includes(child)));
@@ -58,7 +60,7 @@ Each member of each sandbox world node returns a primitive, a sandbox world node
       }
     }
     return {nodes: nodes.length, members: Object.getOwnPropertyNames(proto).length, bad};
-  })() => {"nodes":10,"members":15,"bad":[]}
+  })() => {"nodes":10,"members":25,"bad":[]}
 Main world state: {
     bodyHasExpando : false
     domUnchanged : true
@@ -105,7 +107,7 @@ Write attempts do not change the main world:
     Object.prototype.sandboxPollution = 'sandbox';
     globalThis.sandboxGlobal = 'sandbox';
     return {strictWritesThatThrew, strictWritesThatDidNotThrow, definePropertyCallsThatThrew};
-  })() => {"strictWritesThatThrew":90,"strictWritesThatDidNotThrow":0,"definePropertyCallsThatThrew":10}
+  })() => {"strictWritesThatThrew":160,"strictWritesThatDidNotThrow":0,"definePropertyCallsThatThrew":10}
 document.querySelector('#target').textContent => "hello world"
 Object.getOwnPropertyNames(document.querySelector('#target')) => []
 Main world state: {
