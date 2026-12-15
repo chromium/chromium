@@ -229,7 +229,7 @@ std::optional<std::string> PreferredAppsList::FindPreferredAppForIntent(
       }
       // If the match level is identical to the current best match level, break
       // the tie by using the URL prefix match length (longer URL scope wins).
-      if (longest_prefix_match_enabled_ && match_level == best_match_level) {
+      if (match_level == best_match_level) {
         if (match_length < best_match_length) {
           continue;
         }
@@ -260,7 +260,7 @@ std::optional<std::string> PreferredAppsList::FindPreferredAppForIntent(
       match_length = apps_util::IntentFilterUrlMatchLength(
           candidate->intent_filter, *intent->url);
     }
-    if (longest_prefix_match_enabled_ && match_level == best_match_level) {
+    if (match_level == best_match_level) {
       if (match_length < best_match_length) {
         continue;
       }

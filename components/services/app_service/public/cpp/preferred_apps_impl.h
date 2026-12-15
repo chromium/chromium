@@ -76,9 +76,6 @@ class PreferredAppsImpl : public PreferredAppsList::Delegate {
   bool IsWebAppInExtendedScope(const GURL& url,
                                const std::string& app_id) const override;
 
-  void SetLongestPrefixMatchEnabled(bool enabled) {
-    preferred_apps_list_.SetLongestPrefixMatchEnabled(enabled);
-  }
 #if BUILDFLAG(IS_CHROMEOS)
   void SetProtocolLinkPreference(const std::string& app_id,
                                  IntentFilterPtr protocol_link_filter);

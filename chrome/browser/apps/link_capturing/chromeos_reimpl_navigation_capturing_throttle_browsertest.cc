@@ -8,12 +8,10 @@
 
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/apps/app_service/app_registry_cache_waiter.h"
 #include "chrome/browser/apps/intent_helper/preferred_apps_test_util.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/policy/chrome_policy_blocklist_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -63,12 +61,7 @@ constexpr char kSourceHost[] = "source.example";
 class ChromeOsReimplNavigationCapturingThrottleBrowserTest
     : public web_app::WebAppBrowserTestBase {
  public:
-  ChromeOsReimplNavigationCapturingThrottleBrowserTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(
-            apps::test::LinkCapturingFeatureVersion::kV2DefaultOn),
-        {});
-  }
+  ChromeOsReimplNavigationCapturingThrottleBrowserTest() = default;
   ~ChromeOsReimplNavigationCapturingThrottleBrowserTest() override = default;
 
   void SetUpOnMainThread() override {
@@ -203,7 +196,6 @@ class ChromeOsReimplNavigationCapturingThrottleBrowserTest
 
   webapps::AppId app_id_;
   GURL extended_scope_;
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // Regression test for https://crbug.com/569008661: Verify that when a

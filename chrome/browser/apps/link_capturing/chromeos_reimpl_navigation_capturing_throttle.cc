@@ -51,7 +51,6 @@
 #include "content/public/browser/frame_type.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "net/base/schemeful_site.h"
 #include "services/network/public/mojom/referrer_policy.mojom-shared.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
@@ -339,10 +338,6 @@ bool ShouldThrottleCaptureNavigation(
 // static
 bool ChromeOsReimplNavigationCapturingThrottle::MaybeCreateAndAdd(
     content::NavigationThrottleRegistry& registry) {
-  if (!base::FeatureList::IsEnabled(::features::kPwaNavigationCapturing)) {
-    return false;
-  }
-
   auto& handle = registry.GetNavigationHandle();
   content::WebContents* contents = handle.GetWebContents();
   Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());

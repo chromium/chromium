@@ -35,7 +35,6 @@
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/common/content_features.h"
 #include "extensions/common/constants.h"
 #include "mojo/public/cpp/bindings/struct_ptr.h"
 #include "storage/browser/file_system/file_system_url.h"
@@ -309,11 +308,9 @@ AppIdsToLaunchForUrl::~AppIdsToLaunchForUrl() = default;
 AppIdsToLaunchForUrl FindAppIdsToLaunchForUrl(AppServiceProxy* proxy,
                                               const GURL& url) {
   // Navigation Capturing also enables launching of browser-tab apps.
-  bool exclude_browser_tab_apps =
-      !base::FeatureList::IsEnabled(features::kPwaNavigationCapturing);
   AppIdsToLaunchForUrl result;
-  result.candidates =
-      proxy->GetAppIdsForUrl(url, /*exclude_browsers=*/true, exclude_browser_tab_apps);
+  result.candidates = proxy->GetAppIdsForUrl(
+      url, /*exclude_browsers=*/true, /*exclude_browser_tab_apps=*/false);
   if (result.candidates.empty()) {
     return result;
   }

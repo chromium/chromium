@@ -13,7 +13,6 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_is_test.h"
-#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -24,7 +23,6 @@
 #include "chrome/browser/apps/app_service/publisher_host.h"
 #include "chrome/browser/apps/app_service/publisher_host_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "components/services/app_service/public/cpp/app_launch_params.h"
@@ -126,8 +124,6 @@ AppServiceProxyBase::AppServiceProxyBase(
       profile_(profile) {
   preferred_apps_impl_ = std::make_unique<apps::PreferredAppsImpl>(
       this, profile ? profile->GetPath() : base::FilePath());
-  preferred_apps_impl_->SetLongestPrefixMatchEnabled(
-      apps::features::IsNavigationCapturingOnByDefault());
 }
 
 AppServiceProxyBase::~AppServiceProxyBase() = default;
@@ -148,8 +144,6 @@ void AppServiceProxyBase::ReinitializeForTesting(
       this, profile ? profile->GetPath() : base::FilePath(),
       std::move(read_completed_for_testing),
       std::move(write_completed_for_testing));
-  preferred_apps_impl_->SetLongestPrefixMatchEnabled(
-      apps::features::IsNavigationCapturingOnByDefault());
 
   publishers_.clear();
   Initialize();
@@ -617,8 +611,7 @@ void AppServiceProxyBase::SetSupportedLinksPreference(
   // as preferred if a non-web app (such as an ARC app) or a System Web App
   // already captures the same link space. Abort designation if a conflicting
   // non-web/system app is currently preferred.
-  if (apps::features::IsNavigationCapturingOnByDefault() &&
-      IsNonSystemWebapp(app_id)) {
+  if (IsNonSystemWebapp(app_id)) {
     base::flat_set<std::string> overlapping_apps =
         preferred_apps_impl_->preferred_apps_list().FindPreferredAppsForFilters(
             app_id, all_link_filters);
@@ -760,9 +753,6 @@ bool AppServiceProxyBase::QueryConflict(const std::string& first_app_id,
                                         const IntentFilterPtr& first_filter,
                                         const std::string& second_app_id,
                                         const IntentFilterPtr& second_filter) {
-  if (!apps::features::IsNavigationCapturingOnByDefault()) {
-    return true;
-  }
   // If both apps are non-system Web Apps, we check if their scopes match
   // exactly. If they don't match exactly (e.g., one is nested inside the
   // other), then we return false (meaning no conflict, they are allowed to
@@ -780,11 +770,6 @@ bool AppServiceProxyBase::QueryConflict(const std::string& first_app_id,
 bool AppServiceProxyBase::IsWebAppInExtendedScope(
     const GURL& url,
     const std::string& app_id) const {
-  // Do not "enable" comparison of scope extensions if navigation capturing is
-  // not on-by-default.
-  if (!apps::features::IsNavigationCapturingOnByDefault()) {
-    return false;
-  }
   // If needed, this code could instead be a method on the apps::AppPublisher
   // interface, which is a better delegation of responsibilities, but it seems
   // fine to have it here so this complexity doesn't have to be exposed to the

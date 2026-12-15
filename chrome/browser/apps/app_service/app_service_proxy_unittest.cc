@@ -13,11 +13,9 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/app_service/publishers/app_publisher.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/web_app.h"
@@ -35,7 +33,6 @@
 #include "components/services/app_service/public/cpp/intent_test_util.h"
 #include "components/services/app_service/public/cpp/intent_util.h"
 #include "components/services/app_service/public/cpp/preferred_app.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/geometry/size.h"
@@ -436,14 +433,6 @@ TEST_F(AppServiceProxyTest, ReinitializeClearsCache) {
 
 class AppServiceProxyPreferredAppsTest : public AppServiceProxyTest {
  public:
-  AppServiceProxyPreferredAppsTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{features::kPwaNavigationCapturing,
-          {{features::kNavigationCapturingDefaultState.name,
-            "reimpl_default_on"}}}},
-        {});
-  }
-
   void SetUp() override {
     AppServiceProxyTest::SetUp();
 
@@ -471,9 +460,6 @@ class AppServiceProxyPreferredAppsTest : public AppServiceProxyTest {
   PreferredAppsImpl* PreferredAppsImpl() {
     return proxy()->preferred_apps_impl_.get();
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 TEST_F(AppServiceProxyPreferredAppsTest, UpdatedOnUninstall) {

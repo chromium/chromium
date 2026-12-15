@@ -57,10 +57,6 @@ class PreferredAppsList : public PreferredAppsListHandle {
   void Init();
   void Init(PreferredApps preferred_apps);
 
-  void SetLongestPrefixMatchEnabled(bool enabled) {
-    longest_prefix_match_enabled_ = enabled;
-  }
-
   // Add a preferred app for an |intent_filter|, and returns a group of
   // |app_ids| that is no longer preferred app of their corresponding
   // |intent_filters|.
@@ -104,7 +100,6 @@ class PreferredAppsList : public PreferredAppsListHandle {
   // PreferredAppsList instance, which guarantees that the delegate will outlive
   // this list and therefore the pointer will never dangle.
   raw_ptr<Delegate> delegate_ = nullptr;
-  bool longest_prefix_match_enabled_ = false;
   bool initialized_ = false;
 };
 
