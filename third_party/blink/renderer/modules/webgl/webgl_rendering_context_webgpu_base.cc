@@ -108,7 +108,7 @@ namespace {
 // Helper template for validating WebGL objects for is* queries.
 template <typename T>
 bool ValidateIsObject(WebGLRenderingContextWebGPUBase* context, T* object) {
-  if (!object || !object->Validate(context)) {
+  if (context->IsLost() || !object || !object->Validate(context)) {
     return false;
   }
   // Programs and Shaders are exempt from deletion checks because GLES spec
@@ -271,6 +271,30 @@ bool IsTexImageSourceType(GLenum type) {
     case GL_UNSIGNED_INT_2_10_10_10_REV:
       return true;
 
+    default:
+      return false;
+  }
+}
+
+bool IsValidFramebufferTarget(GLenum target, bool is_webgl2) {
+  switch (target) {
+    case GL_FRAMEBUFFER:
+      return true;
+    case GL_DRAW_FRAMEBUFFER:
+    case GL_READ_FRAMEBUFFER:
+      return is_webgl2;
+    default:
+      return false;
+  }
+}
+
+bool IsDisallowedRenderbufferFormat(GLenum internalformat, bool is_webgl2) {
+  switch (internalformat) {
+    case GL_DEPTH_COMPONENT32_OES:
+      return true;
+    case GL_DEPTH24_STENCIL8:
+    case GL_DEPTH_COMPONENT24:
+      return !is_webgl2;
     default:
       return false;
   }
@@ -1080,9 +1104,16 @@ void WebGLRenderingContextWebGPUBase::bindFramebuffer(
   }
 }
 
-void WebGLRenderingContextWebGPUBase::bindRenderbuffer(GLenum target,
-                                                       WebGLRenderbuffer*) {
-  NOTIMPLEMENTED();
+void WebGLRenderingContextWebGPUBase::bindRenderbuffer(
+    GLenum target,
+    WebGLRenderbuffer* renderbuffer) {
+  if (IsLost() || !ValidateNullableObject("bindRenderbuffer", renderbuffer)) {
+    return;
+  }
+
+  RETURN_IF_GL_ERROR(
+      GLFN(driver_, glBindRenderbufferEXT)(target, ObjectOrZero(renderbuffer)));
+  renderbuffer_binding_ = renderbuffer;
 }
 
 void WebGLRenderingContextWebGPUBase::bindTexture(GLenum target,
@@ -1305,8 +1336,10 @@ WebGLProgram* WebGLRenderingContextWebGPUBase::createProgram() {
 }
 
 WebGLRenderbuffer* WebGLRenderingContextWebGPUBase::createRenderbuffer() {
-  NOTIMPLEMENTED();
-  return nullptr;
+  if (IsLost()) {
+    return nullptr;
+  }
+  return MakeGarbageCollected<WebGLRenderbuffer>(this);
 }
 
 WebGLShader* WebGLRenderingContextWebGPUBase::createShader(GLenum type) {
@@ -1374,8 +1407,18 @@ void WebGLRenderingContextWebGPUBase::deleteProgram(WebGLProgram* program) {
   DeleteObject(program);
 }
 
-void WebGLRenderingContextWebGPUBase::deleteRenderbuffer(WebGLRenderbuffer*) {
-  NOTIMPLEMENTED();
+void WebGLRenderingContextWebGPUBase::deleteRenderbuffer(
+    WebGLRenderbuffer* renderbuffer) {
+  if (!DeleteObject(renderbuffer)) {
+    return;
+  }
+
+  if (renderbuffer == renderbuffer_binding_) {
+    GLFN(driver_, glBindRenderbufferEXT)(GL_RENDERBUFFER, 0);
+    renderbuffer_binding_ = nullptr;
+  }
+
+  RemoveAttachmentFromBoundFramebuffers(renderbuffer);
 }
 
 void WebGLRenderingContextWebGPUBase::deleteShader(WebGLShader* shader) {
@@ -1399,15 +1442,7 @@ void WebGLRenderingContextWebGPUBase::deleteTexture(WebGLTexture* texture) {
     }
   }
 
-  if (draw_framebuffer_binding_) {
-    draw_framebuffer_binding_->RemoveAttachmentFromBoundFramebuffer(
-        GL_FRAMEBUFFER, texture);
-  }
-  if (read_framebuffer_binding_ &&
-      read_framebuffer_binding_ != draw_framebuffer_binding_) {
-    read_framebuffer_binding_->RemoveAttachmentFromBoundFramebuffer(
-        GL_READ_FRAMEBUFFER, texture);
-  }
+  RemoveAttachmentFromBoundFramebuffers(texture);
 }
 
 void WebGLRenderingContextWebGPUBase::depthFunc(GLenum func) {
@@ -1499,8 +1534,38 @@ void WebGLRenderingContextWebGPUBase::framebufferRenderbuffer(
     GLenum target,
     GLenum attachment,
     GLenum renderbuffertarget,
-    WebGLRenderbuffer*) {
-  NOTIMPLEMENTED();
+    WebGLRenderbuffer* renderbuffer) {
+  if (IsLost() ||
+      !ValidateNullableObject("framebufferRenderbuffer", renderbuffer)) {
+    return;
+  }
+
+  // ANGLE binds an internal non-zero default_framebuffer_, so reject modifying
+  // it here (and validate target first so invalid targets still emit
+  // INVALID_ENUM).
+  //
+  // TODO(crbug.com/413078308): Remove this guard once ANGLE's WebGL
+  // compatibility mode handles default framebuffers/objects directly.
+  if (!IsValidFramebufferTarget(target, IsWebGL2())) {
+    InsertGLError(GL_INVALID_ENUM, "framebufferRenderbuffer", "invalid target");
+    return;
+  }
+
+  WebGLFramebuffer* framebuffer = GetBoundFramebuffer(target);
+  if (!framebuffer || !framebuffer->HasObject()) {
+    InsertGLError(GL_INVALID_OPERATION, "framebufferRenderbuffer",
+                  "no framebuffer bound");
+    return;
+  }
+
+  RETURN_IF_GL_ERROR(GLFN(driver_, glFramebufferRenderbufferEXT)(
+      target, attachment, renderbuffertarget, ObjectOrZero(renderbuffer)));
+
+  // TODO(crbug.com/413078308): Update WebGLFramebuffer attachment tracking
+  // without re-issuing glFramebufferRenderbuffer (and its WebGL 1
+  // depth/stencil emulation).
+  framebuffer->SetAttachmentForBoundFramebuffer(target, attachment,
+                                                renderbuffer);
 }
 
 void WebGLRenderingContextWebGPUBase::framebufferTexture2D(
@@ -1794,6 +1859,10 @@ ScriptValue WebGLRenderingContextWebGPUBase::getParameter(
     case GL_CURRENT_PROGRAM:
       return WebGLAny(script_state, program_binding_.Get());
 
+    // WebGLRenderbuffer:
+    case GL_RENDERBUFFER_BINDING:
+      return WebGLAny(script_state, renderbuffer_binding_);
+
     // WebGLTexture:
     case GL_TEXTURE_BINDING_2D:
       return WebGLAny(script_state,
@@ -1869,7 +1938,6 @@ ScriptValue WebGLRenderingContextWebGPUBase::getParameter(
     case GL_DRAW_BUFFER13:
     case GL_DRAW_BUFFER14:
     case GL_DRAW_BUFFER15:
-    case GL_RENDERBUFFER_BINDING:
     case GL_TIMESTAMP_EXT:
     case GL_VERTEX_ARRAY_BINDING:
     case WebGLDebugRendererInfo::kUnmaskedRendererWebgl:
@@ -2120,11 +2188,45 @@ String WebGLRenderingContextWebGPUBase::getProgramInfoLog(
 }
 
 ScriptValue WebGLRenderingContextWebGPUBase::getRenderbufferParameter(
-    ScriptState*,
+    ScriptState* script_state,
     GLenum target,
     GLenum pname) {
-  NOTIMPLEMENTED();
-  return {};
+  if (IsLost()) {
+    return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
+
+  // Validate pnames here so ANGLE-internal parameters such as
+  // GL_RESOURCE_INITIALIZED_ANGLE aren't exposed to JS.
+  switch (pname) {
+    case GL_RENDERBUFFER_WIDTH:
+    case GL_RENDERBUFFER_HEIGHT:
+    case GL_RENDERBUFFER_INTERNAL_FORMAT:
+    case GL_RENDERBUFFER_RED_SIZE:
+    case GL_RENDERBUFFER_GREEN_SIZE:
+    case GL_RENDERBUFFER_BLUE_SIZE:
+    case GL_RENDERBUFFER_ALPHA_SIZE:
+    case GL_RENDERBUFFER_DEPTH_SIZE:
+    case GL_RENDERBUFFER_STENCIL_SIZE:
+    case GL_RENDERBUFFER_SAMPLES: {
+      GLint value = 0;
+      RETURN_IF_GL_ERROR(GLFN(driver_, glGetRenderbufferParameterivRobustANGLE)(
+                             target, pname, 1, nullptr, &value),
+                         ScriptValue::CreateNull(script_state->GetIsolate()));
+      if (pname == GL_RENDERBUFFER_INTERNAL_FORMAT) {
+        // ANGLE reports DEPTH24_STENCIL8 for the WebGL DEPTH_STENCIL format.
+        //
+        // TODO(crbug.com/413078308): Remove once ANGLE's WebGL compatibility
+        // mode reports GL_DEPTH_STENCIL back (see RenderbufferStorage TODO).
+        CHECK(renderbuffer_binding_);
+        return WebGLAny(script_state, renderbuffer_binding_->InternalFormat());
+      }
+      return WebGLAny(script_state, value);
+    }
+    default:
+      InsertGLError(GL_INVALID_ENUM, "getRenderbufferParameter",
+                    "invalid parameter name");
+      return ScriptValue::CreateNull(script_state->GetIsolate());
+  }
 }
 
 ScriptValue WebGLRenderingContextWebGPUBase::getShaderParameter(
@@ -2580,7 +2682,7 @@ void WebGLRenderingContextWebGPUBase::renderbufferStorage(GLenum target,
                                                           GLenum internalformat,
                                                           GLsizei width,
                                                           GLsizei height) {
-  NOTIMPLEMENTED();
+  RenderbufferStorage(target, internalformat, width, height);
 }
 
 void WebGLRenderingContextWebGPUBase::sampleCoverage(GLfloat value,
@@ -3701,7 +3803,7 @@ void WebGLRenderingContextWebGPUBase::renderbufferStorageMultisample(
     GLenum internalformat,
     GLsizei width,
     GLsizei height) {
-  NOTIMPLEMENTED();
+  RenderbufferStorage(target, internalformat, width, height, samples);
 }
 
 void WebGLRenderingContextWebGPUBase::texImage2D(GLenum target,
@@ -5532,6 +5634,7 @@ void WebGLRenderingContextWebGPUBase::Trace(Visitor* visitor) const {
   visitor->Trace(uniform_buffer_binding_);
 
   visitor->Trace(program_binding_);
+  visitor->Trace(renderbuffer_binding_);
   visitor->Trace(bound_vertex_array_object_);
   visitor->Trace(default_vertex_array_object_);
 
@@ -6013,7 +6116,7 @@ bool WebGLRenderingContextWebGPUBase::ValidateProgramOrShader(
 }
 
 bool WebGLRenderingContextWebGPUBase::DeleteObject(WebGLObject* object) {
-  if (!object) {
+  if (IsLost() || !object) {
     return false;
   }
   if (!object->Validate(this)) {
@@ -6124,6 +6227,92 @@ WebGLFramebuffer* WebGLRenderingContextWebGPUBase::GetBoundFramebuffer(
     default:
       return nullptr;
   }
+}
+
+void WebGLRenderingContextWebGPUBase::RemoveAttachmentFromBoundFramebuffers(
+    WebGLObject* attachment) {
+  if (draw_framebuffer_binding_) {
+    if (!IsWebGL2()) {
+      // WebGLFramebuffer::CommitWebGL1DepthStencilIfConsistent skips the GL
+      // detach when conflicting depth/stencil attachments remain, so detach
+      // from ANGLE explicitly here.
+      //
+      // TODO(crbug.com/413078308): Simplify this once
+      // WebGLRenderingContextWebGPUBase is the only WebGL rendering context
+      // implementation left.
+      for (GLenum point : {
+               GL_DEPTH_ATTACHMENT,
+               GL_STENCIL_ATTACHMENT,
+               GL_DEPTH_STENCIL_ATTACHMENT,
+           }) {
+        if (draw_framebuffer_binding_->GetAttachmentObject(point) ==
+            attachment) {
+          GLFN(driver_, glFramebufferRenderbufferEXT)(GL_FRAMEBUFFER, point,
+                                                      GL_RENDERBUFFER, 0);
+        }
+      }
+    }
+    draw_framebuffer_binding_->RemoveAttachmentFromBoundFramebuffer(
+        GL_FRAMEBUFFER, attachment);
+  }
+  if (read_framebuffer_binding_ &&
+      read_framebuffer_binding_ != draw_framebuffer_binding_) {
+    read_framebuffer_binding_->RemoveAttachmentFromBoundFramebuffer(
+        GL_READ_FRAMEBUFFER, attachment);
+  }
+}
+
+void WebGLRenderingContextWebGPUBase::RenderbufferStorage(
+    GLenum target,
+    GLenum internalformat,
+    GLsizei width,
+    GLsizei height,
+    std::optional<GLsizei> samples) {
+  if (IsLost()) {
+    return;
+  }
+
+  // ANGLE keeps OES_packed_depth_stencil, OES_depth24, and OES_depth32 enabled
+  // in WebGL 1 compatibility mode, and OES_depth32 in WebGL 2 compatibility
+  // mode, so reject those non-WebGL internalformats here.
+  //
+  // TODO(crbug.com/413078308): Reject these in ANGLE's WebGL compatibility mode
+  // and remove this check.
+  if (IsDisallowedRenderbufferFormat(internalformat, IsWebGL2())) {
+    InsertGLError(
+        GL_INVALID_ENUM,
+        samples ? "renderbufferStorageMultisample" : "renderbufferStorage",
+        "invalid internalformat");
+    return;
+  }
+
+  // DEPTH_STENCIL is the WebGL 1.0 depth stencil format, kept in WebGL 2.0. It
+  // isn't an OpenGL ES sized format, and isn't multisampled.
+  //
+  // TODO(crbug.com/413078308): Fix ANGLE's WebGL compatibility mode so
+  // Context::getConvertedRenderbufferFormat also handles WebGL 2 and
+  // GL_RENDERBUFFER_INTERNAL_FORMAT reports GL_DEPTH_STENCIL back instead of
+  // GL_DEPTH24_STENCIL8, then remove this workaround and SetInternalFormat().
+  GLenum gl_internalformat = internalformat;
+  if (internalformat == GL_DEPTH_STENCIL) {
+    if (samples.value_or(0) > 0) {
+      InsertGLError(GL_INVALID_OPERATION, "renderbufferStorageMultisample",
+                    "internalformat invalid for samples > 0");
+      return;
+    }
+    gl_internalformat = GL_DEPTH24_STENCIL8;
+  }
+
+  if (samples) {
+    RETURN_IF_GL_ERROR(GLFN(driver_, glRenderbufferStorageMultisample)(
+        target, *samples, gl_internalformat, width, height));
+  } else {
+    RETURN_IF_GL_ERROR(GLFN(driver_, glRenderbufferStorageEXT)(
+        target, gl_internalformat, width, height));
+  }
+
+  CHECK(renderbuffer_binding_);
+  renderbuffer_binding_->SetInternalFormat(internalformat);
 }
 
 String WebGLRenderingContextWebGPUBase::GetGLString(GLenum name) const {

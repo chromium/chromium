@@ -7,6 +7,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
@@ -1446,6 +1447,15 @@ class MODULES_EXPORT WebGLRenderingContextWebGPUBase
 
   WebGLFramebuffer* GetBoundFramebuffer(GLenum target) const;
 
+  // Removes non-null `attachment` from any currently bound framebuffers.
+  void RemoveAttachmentFromBoundFramebuffers(WebGLObject* attachment);
+
+  void RenderbufferStorage(GLenum target,
+                           GLenum internalformat,
+                           GLsizei width,
+                           GLsizei height,
+                           std::optional<GLsizei> samples = std::nullopt);
+
   String GetGLString(GLenum name) const;
   // Helpers for getParameter.
   ScriptValue GetBooleanParameter(ScriptState*, GLenum pname);
@@ -1517,6 +1527,7 @@ class MODULES_EXPORT WebGLRenderingContextWebGPUBase
   Member<WebGLBuffer> uniform_buffer_binding_;
 
   Member<WebGLProgram> program_binding_;
+  Member<WebGLRenderbuffer> renderbuffer_binding_;
 
   // WebGL-specific pixel store parameters, set with pixelStorei. The standard
   // pixel store parameters are kept by ANGLE.
