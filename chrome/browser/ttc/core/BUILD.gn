@@ -266,6 +266,8 @@ source_set("impl") {
       "hotl/soda_hotl_installer.h",
       "hotl/soda_hotl_speech_recognizer.cc",
       "hotl/soda_hotl_speech_recognizer.h",
+      "speech/soda_speech_installer.cc",
+      "speech/soda_speech_installer.h",
     ]
     deps += [
       "//chrome/browser/speech",
@@ -479,6 +481,7 @@ source_set("unit_tests") {
     sources += [
       "hotl/soda_hotl_installer_unittest.cc",
       "hotl/soda_hotl_speech_recognizer_unittest.cc",
+      "speech/soda_speech_installer_unittest.cc",
     ]
     deps += [
       "//chrome/browser:browser_process",
@@ -618,6 +621,7 @@ source_set("browser_tests") {
     "//chrome/browser/translate:test_support",
     "//chrome/browser/ttc/app:public",
     "//chrome/common",
+    "//chrome/services/speech/buildflags",
     "//chrome/test:test_support",
     "//chrome/test/base:browser_test_waiters",
     "//chrome/test/base:chrome_test_utils",
@@ -656,6 +660,12 @@ source_set("browser_tests") {
     "//ui/gfx/geometry",
     "//url",
   ]
+  if (enable_speech_service) {
+    deps += [
+      "//components/soda",
+      "//components/soda:utils",
+    ]
+  }
   if (is_android) {
     deps += [ "//chrome/browser/ttc/android:browser_tests" ]
   }

@@ -90,6 +90,7 @@
 #include "chrome/common/actor/actor_constants.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/services/speech/buildflags/buildflags.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface_handle.h"
@@ -153,6 +154,11 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/actor/core/task_source_info.h"
 #include "ui/base/base_window.h"
+#endif
+
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+#include "components/soda/soda_installer.h"
+#include "components/soda/soda_util.h"
 #endif
 
 namespace ttc {
@@ -3914,6 +3920,18 @@ class ToolControllerGetPointerSpeechCaptureBrowserTest
         {{"speech_capture", "true"},
          {"speech_lag", "0ms"},
          {"capture_timeout", CaptureTimeoutParam()}});
+  }
+
+  void SetUpOnMainThread() override {
+    ToolControllerGetPointerBrowserTest::SetUpOnMainThread();
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+    if (speech::IsOnDeviceSpeechRecognitionSupported()) {
+      if (speech::SodaInstaller* soda_installer =
+              speech::SodaInstaller::GetInstance()) {
+        soda_installer->NeverDownloadSodaForTesting();
+      }
+    }
+#endif
   }
 
  protected:

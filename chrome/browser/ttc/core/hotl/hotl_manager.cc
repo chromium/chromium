@@ -30,9 +30,6 @@ HotlManager::HotlManager(SessionController& session_controller,
                          Conversation& conversation)
     : session_controller_(session_controller), conversation_(conversation) {
   session_observation_.Observe(&session_controller);
-#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
-  hotl::PrecacheSodaForHotl(CHECK_DEREF(session_controller_->GetProfile()));
-#endif
 }
 
 HotlManager::~HotlManager() = default;

@@ -47,6 +47,7 @@
 #include "chrome/browser/ttc/core/ttc_page_context_monitor.h"
 #include "chrome/browser/ttc/core/voice_focused_contents_tracker.h"
 #include "chrome/browser/ttc/core/warning_codes.h"
+#include "chrome/services/speech/buildflags/buildflags.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
@@ -68,6 +69,10 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+#include "chrome/browser/ttc/core/speech/soda_speech_installer.h"
+#endif  // BUILDFLAG(ENABLE_SPEECH_SERVICE)
 
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
@@ -186,6 +191,9 @@ SessionControllerImpl::SessionControllerImpl(
           base::Unretained(this)));
     }
   }
+#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
+  PrecacheSodaForTtc(CHECK_DEREF(service.profile()));
+#endif  // BUILDFLAG(ENABLE_SPEECH_SERVICE)
   voice_focused_contents_tracker_observation_.Observe(
       voice_focused_contents_tracker_.get());
 

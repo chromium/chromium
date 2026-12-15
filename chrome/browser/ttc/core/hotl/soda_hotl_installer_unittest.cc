@@ -235,9 +235,8 @@ TEST_F(SodaHotlInstallerTest, PrecachesUpdatedLanguageOnRecognizerStart) {
   const std::string locale = GetHotlRecognitionLanguage(profile_);
   EXPECT_EQ(locale, "es-ES");
 
-  EXPECT_CALL(mock_soda_installer_,
-              InstallSoda(g_browser_process->local_state()))
-      .Times(1);
+  // Binary is already installed; only the new language pack is installed.
+  EXPECT_CALL(mock_soda_installer_, InstallSoda(testing::_)).Times(0);
   EXPECT_CALL(mock_soda_installer_,
               InstallLanguage(std::string_view("es-ES"),
                               g_browser_process->local_state()))
