@@ -19,6 +19,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/system/sys_info.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/simple_test_clock.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/task_environment.h"
@@ -37,6 +38,8 @@
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/variations/active_field_trials.h"
+#include "components/variations/hashing.h"
+#include "components/webui/flags/flags_ui_switches.h"
 #include "services/network/test/test_shared_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/chrome_user_metrics_extension.pb.h"
@@ -430,6 +433,36 @@ TEST_F(MetricsLogTest, BasicRecord) {
   expected.mutable_time_log_closed()->CopyFrom(parsed.time_log_closed());
 
   EXPECT_EQ(expected.SerializeAsString(), encoded);
+}
+
+// Verifies that the system profile omits filtered switches from
+// `command_line_key_hash` while recording other switches.
+TEST_F(MetricsLogTest, CommandLineKeyHash) {
+  constexpr char kDummySwitch[] = "dummy-unfiltered-switch";
+  base::test::ScopedCommandLine scoped_command_line;
+  base::CommandLine* command_line = scoped_command_line.GetProcessCommandLine();
+  command_line->AppendSwitch(kDummySwitch);
+  command_line->AppendSwitch(switches::kFlagSwitchesBegin);
+  command_line->AppendSwitch(switches::kFlagSwitchesEnd);
+
+  MetricsLog log(kClientId, kSessionId, MetricsLog::INITIAL_STABILITY_LOG,
+                 &client_);
+  std::string encoded;
+  // Don't set the close_time param since this is an initial stability log.
+  log.FinalizeLog(/*truncate_events=*/false, client_.GetVersionString(),
+                  /*close_time=*/std::nullopt, &encoded);
+  ChromeUserMetricsExtension uma_proto;
+  ASSERT_TRUE(uma_proto.ParseFromString(encoded));
+
+  bool found_dummy_switch = false;
+  for (const auto hash : uma_proto.system_profile().command_line_key_hash()) {
+    EXPECT_NE(variations::HashName(switches::kFlagSwitchesBegin), hash);
+    EXPECT_NE(variations::HashName(switches::kFlagSwitchesEnd), hash);
+    if (hash == variations::HashName(kDummySwitch)) {
+      found_dummy_switch = true;
+    }
+  }
+  EXPECT_TRUE(found_dummy_switch);
 }
 
 TEST_F(MetricsLogTest, FinalizeLog) {

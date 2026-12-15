@@ -676,6 +676,7 @@ if (!is_cronet_build) {
       "//components/sync/base",
       "//components/variations",
       "//components/variations:test_support",
+      "//components/webui/flags:switches",
       "//extensions/buildflags",
       "//mojo/public/cpp/base:protobuf_support",
       "//mojo/public/cpp/bindings",

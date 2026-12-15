@@ -785,7 +785,6 @@ source_set("platform_browser_tests") {
 
   sources = [
     "cloned_install_client_id_reset_browsertest.cc",
-    "metrics_log_browsertest.cc",
     "sampled_out_client_id_saved_browsertest.cc",
     "startup_metrics_browsertest.cc",
     "tab_stats/tab_stats_tracker_browsertest.cc",
