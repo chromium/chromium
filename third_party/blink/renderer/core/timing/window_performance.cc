@@ -39,15 +39,10 @@
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
-#include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
-#include "base/strings/strcat.h"
 #include "base/time/time.h"
-#include "base/trace_event/common/trace_event_common.h"
 #include "base/trace_event/trace_event.h"
-#include "base/trace_event/trace_id_helper.h"
-#include "base/tracing/protos/chrome_track_event.pbzero.h"
 #include "cc/base/features.h"
 #include "components/viz/common/frame_timing_details.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -136,7 +131,6 @@
 #include "third_party/blink/renderer/platform/wtf/hash_traits.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
-#include "third_party/perfetto/include/perfetto/tracing/track.h"
 
 namespace blink {
 
@@ -223,19 +217,6 @@ AtomicString SameOriginAttribution(Frame* observer_frame,
   return SameOriginKeyword();
 }
 
-base::TimeDelta TotalNonOverlappingProcessingDuration(
-    base::span<const Member<PerformanceEventTiming>> range) {
-  base::TimeDelta processing_duration;
-  for (const auto& entry : range) {
-    const auto& reporting_info = *entry->GetEventTimingReportingInfo();
-    if (!reporting_info.is_processing_fully_nested_in_another_event) {
-      processing_duration += reporting_info.processing_end_time -
-                             reporting_info.processing_start_time;
-    }
-  }
-  return processing_duration;
-}
-
 bool ShouldLogEvent(const Event& event) {
   return event.type() == event_type_names::kPointerdown ||
          event.type() == event_type_names::kPointerup ||
@@ -266,43 +247,6 @@ void HandleInputDelay(LocalDOMWindow* window,
 }  // namespace
 
 constexpr size_t kDefaultVisibilityStateEntrySize = 50;
-
-const char kHistogramEventCreationTimeToProcessingStartPerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventCreationTimeToProcessingStart";
-const char kHistogramEventQueueTimeToProcessingStartPerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventQueueTimeToProcessingStart";
-const char kHistogramEventCreationTimeToEventQueueTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventCreationTimeToEventQueueTime";
-
-const char
-    kHistogramFirstProcessingStartToLastProcessingEndPerAnimationFrame[] =
-        "Blink.Responsiveness.PerAnimationFrame."
-        "FirstProcessingStartToLastProcessingEnd";
-const char kHistogramTotalUnaccountedEventProcessingTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame."
-    "TotalUnaccountedEventProcessingTime";
-
-const char kHistogramProcessingEndToRenderStartTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.ProcessingEndToRenderStartTime";
-const char kHistogramRenderStartTimeToCommitTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.RenderStartTimeToCommitTime";
-const char kHistogramCommitToPresentationTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.CommitToPresentationTime";
-const char kHistogramProcessingEndToPresentationTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.ProcessingEndToPresentationTime";
-
-const char kHistogramEventQueueTimeToCommitPerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventQueueTimeToCommit";
-const char kHistogramEventCreationToPresentationTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventCreationToPresentationTime";
-const char kHistogramEventCreationToLastProcessingEndPerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventCreationToLastProcessingEnd."
-    "NoFramePresented";
-
-const char kHistogramBothInteractionTypes[] = ".Both";
-const char kHistogramKeyboardInteractionTypes[] = ".Keyboard";
-const char kHistogramTapOrClickInteractionTypes[] = ".TapOrClick";
-const char kHistogramAllInteractionTypes[] = ".All";
 
 base::TimeTicks WindowPerformance::GetTimeOrigin(LocalDOMWindow* window) {
   DocumentLoader* loader = window->GetFrame()->Loader().GetDocumentLoader();
@@ -1006,17 +950,6 @@ void WindowPerformance::FlushEventTimingsOnPageHidden() {
   ReportAllPendingEventTimingsOnPageHidden();
 }
 
-void ReportPerAnimationFrameHistograms(std::string_view histogram_name,
-                                       std::string_view histogram_suffix,
-                                       base::TimeDelta sample) {
-  base::UmaHistogramCustomTimes(
-      base::StrCat({histogram_name, histogram_suffix}), sample,
-      base::Milliseconds(1), base::Seconds(60), 50);
-  base::UmaHistogramCustomTimes(
-      base::StrCat({histogram_name, kHistogramAllInteractionTypes}), sample,
-      base::Milliseconds(1), base::Seconds(60), 50);
-}
-
 // At visibility change, we report event timings of current pending events. The
 // registered presentation callback, when invoked, would be ignored.
 void WindowPerformance::ReportAllPendingEventTimingsOnPageHidden() {
@@ -1050,14 +983,10 @@ void WindowPerformance::TryFlushEventTimingQueue() {
   InteractiveDetector* interactive_detector =
       InteractiveDetector::From(*(DomWindow()->document()));
 
-  bool tracing_enabled = TRACE_EVENT_CATEGORY_ENABLED("latency");
-
   while (!event_timing_entries_.empty()) {
     auto all_entries = base::span(event_timing_entries_);
     uint64_t frame_index =
         all_entries[0]->GetEventTimingReportingInfo()->frame_index;
-    perfetto::NamedTrack parent_track("EventTimingsByAnimationFrame",
-                                      frame_index);
 
     const auto end_of_frame_it =
         std::ranges::find_if_not(all_entries, [frame_index](const auto& entry) {
@@ -1074,42 +1003,10 @@ void WindowPerformance::TryFlushEventTimingQueue() {
       break;
     }
 
-    auto* first_event_reporting_info =
-        frame_entries.front()->GetEventTimingReportingInfo();
-    auto* last_event_reporting_info =
-        frame_entries.back()->GetEventTimingReportingInfo();
-    const auto& first_event_creation_time =
-        first_event_reporting_info->creation_time;
-    const auto& first_event_enqueued_to_main_thread_time =
-        first_event_reporting_info->enqueued_to_main_thread_time;
-    const auto& first_event_processing_start =
-        first_event_reporting_info->processing_start_time;
-    const auto& last_event_processing_end_time =
-        last_event_reporting_info->processing_end_time;
-    const auto& last_event_render_start_time =
-        last_event_reporting_info->render_start_time;
-    const auto& last_event_commit_finish_time =
-        last_event_reporting_info->commit_finish_time;
-    const auto& last_event_presentation_time =
-        last_event_reporting_info->presentation_time;
-    const auto& frame_end_time = !last_event_commit_finish_time.is_null()
-                                     ? last_event_commit_finish_time
-                                     : last_event_reporting_info->fallback_time;
-
-    if (tracing_enabled) {
-      auto flowid = perfetto::Flow::ProcessScoped(frame_index);
-
-      TRACE_EVENT_BEGIN("latency", "EventsInAnimationFrame", parent_track,
-                        first_event_processing_start, flowid);
-
-      TRACE_EVENT_INSTANT("latency", "FirstEventCreation", parent_track,
-                          first_event_creation_time, flowid);
-    }
+    responsiveness_metrics_->BeginAnimationFrameTracing(frame_index,
+                                                        *frame_entries.front());
 
     // Report all the events in this frame
-    bool had_interaction_in_animation_frame = false;
-    bool had_key_interaction = false;
-    bool had_click_tap_interaction = false;
     // Map to keep track of the primary event for each unique creation time.
     HeapHashMap<int64_t, Member<PerformanceEventTiming>,
                 IntWithZeroKeyHashTraits<int64_t>>
@@ -1125,116 +1022,11 @@ void WindowPerformance::TryFlushEventTimingQueue() {
           add_result.stored_value->value.Get();
 
       FlushEventTiming(interactive_detector, entry, primary_entry);
-
-      if (entry->GetInteractionIdInfo() !=
-          PerformanceTimelineEntryIdInfo::kNone) {
-        had_interaction_in_animation_frame = true;
-        if (entry->GetEventTimingReportingInfo()->key_code.has_value()) {
-          had_key_interaction = true;
-        }
-        if (entry->GetEventTimingReportingInfo()->pointer_id.has_value()) {
-          had_click_tap_interaction = true;
-        }
-      }
     }
 
-    if (tracing_enabled) {
-      auto flowid = perfetto::Flow::ProcessScoped(frame_index);
-
-      TRACE_EVENT_END("latency", parent_track, frame_end_time);
-
-      if (!last_event_presentation_time.is_null()) {
-        TRACE_EVENT_INSTANT("latency", "EventPresentation", parent_track,
-                            last_event_presentation_time, flowid);
-      }
-
-      auto it = std::ranges::find_if(frame_entries, [](const auto& entry) {
-        return !entry->GetEventTimingReportingInfo()->fallback_time.is_null();
-      });
-      if (it != frame_entries.end()) {
-        TRACE_EVENT_INSTANT("latency", "EventFallbackTime", parent_track,
-                            (*it)->GetEventTimingReportingInfo()->fallback_time,
-                            flowid);
-      }
-    }
-
-    // Report INP breakdown metrics into UMA per animation frame.
-    // Input delay breakdown.
-    if (had_interaction_in_animation_frame) {
-      std::string_view histogram_suffix;
-      if (had_click_tap_interaction && had_key_interaction) {
-        histogram_suffix = kHistogramBothInteractionTypes;
-      } else if (had_key_interaction) {
-        histogram_suffix = kHistogramKeyboardInteractionTypes;
-      } else {
-        histogram_suffix = kHistogramTapOrClickInteractionTypes;
-      }
-      ReportPerAnimationFrameHistograms(
-          kHistogramEventCreationTimeToProcessingStartPerAnimationFrame,
-          histogram_suffix,
-          first_event_processing_start - first_event_creation_time);
-      ReportPerAnimationFrameHistograms(
-          kHistogramEventCreationTimeToEventQueueTimePerAnimationFrame,
-          histogram_suffix,
-          first_event_enqueued_to_main_thread_time - first_event_creation_time);
-      ReportPerAnimationFrameHistograms(
-          kHistogramEventQueueTimeToProcessingStartPerAnimationFrame,
-          histogram_suffix,
-          first_event_processing_start -
-              first_event_enqueued_to_main_thread_time);
-
-      // Event Processing duration breakdown.
-      base::TimeDelta total_processing_duration =
-          last_event_processing_end_time - first_event_processing_start;
-      ReportPerAnimationFrameHistograms(
-          kHistogramFirstProcessingStartToLastProcessingEndPerAnimationFrame,
-          histogram_suffix, total_processing_duration);
-
-      base::TimeDelta total_accountable_processing_duration =
-          TotalNonOverlappingProcessingDuration(frame_entries);
-      base::TimeDelta total_unaccountable_processing_duration =
-          total_processing_duration - total_accountable_processing_duration;
-      ReportPerAnimationFrameHistograms(
-          kHistogramTotalUnaccountedEventProcessingTimePerAnimationFrame,
-          histogram_suffix, total_unaccountable_processing_duration);
-
-      // Presentation delay breakdown.
-      if (!last_event_presentation_time.is_null() &&
-          !last_event_commit_finish_time.is_null() &&
-          !last_event_render_start_time.is_null()) {
-        ReportPerAnimationFrameHistograms(
-            kHistogramProcessingEndToRenderStartTimePerAnimationFrame,
-            histogram_suffix,
-            last_event_render_start_time - last_event_processing_end_time);
-        ReportPerAnimationFrameHistograms(
-            kHistogramRenderStartTimeToCommitTimePerAnimationFrame,
-            histogram_suffix,
-            last_event_commit_finish_time - last_event_render_start_time);
-        ReportPerAnimationFrameHistograms(
-            kHistogramCommitToPresentationTimePerAnimationFrame,
-            histogram_suffix,
-            last_event_presentation_time - last_event_commit_finish_time);
-        ReportPerAnimationFrameHistograms(
-            kHistogramProcessingEndToPresentationTimePerAnimationFrame,
-            histogram_suffix,
-            last_event_presentation_time - last_event_processing_end_time);
-
-        // Overall durations
-        ReportPerAnimationFrameHistograms(
-            kHistogramEventQueueTimeToCommitPerAnimationFrame, histogram_suffix,
-            last_event_commit_finish_time -
-                first_event_enqueued_to_main_thread_time);
-        ReportPerAnimationFrameHistograms(
-            kHistogramEventCreationToPresentationTimePerAnimationFrame,
-            histogram_suffix,
-            last_event_presentation_time - first_event_creation_time);
-      } else {
-        ReportPerAnimationFrameHistograms(
-            kHistogramEventCreationToLastProcessingEndPerAnimationFrame,
-            histogram_suffix,
-            last_event_processing_end_time - first_event_creation_time);
-      }
-    }
+    responsiveness_metrics_->EndAnimationFrameTracing(frame_index,
+                                                      frame_entries);
+    responsiveness_metrics_->ReportAnimationFrameHistograms(frame_entries);
 
     // Remove reported EventData objects.
     event_timing_entries_.EraseAt(
@@ -1329,72 +1121,8 @@ void WindowPerformance::ReportEventTimingToPerformanceTimeline(
     AddToEventTimingBuffer(*entry);
   }
 
-  bool latency_tracing_enabled = TRACE_EVENT_CATEGORY_ENABLED("latency");
-  bool devtools_tracing_enabled =
-      TRACE_EVENT_CATEGORY_ENABLED("devtools.timeline");
-
-  if (latency_tracing_enabled || devtools_tracing_enabled) {
-    auto* entryInfo = entry->GetEventTimingReportingInfo();
-    perfetto::NamedTrack parent_track("EventTimingsByAnimationFrame",
-                                      entryInfo->frame_index);
-    auto flow_id = perfetto::Flow::FromPointer(primary_entry);
-
-    if (entry == primary_entry) {
-      TRACE_EVENT_INSTANT("latency", "EventCreation", parent_track,
-                          entryInfo->creation_time, flow_id);
-      auto enqueued_to_main_thread_time =
-          entryInfo->enqueued_to_main_thread_time;
-      if (!enqueued_to_main_thread_time.is_null()) {
-        TRACE_EVENT_INSTANT("latency", "EventEnqueuedToMainThread",
-                            parent_track, enqueued_to_main_thread_time,
-                            flow_id);
-      } else {
-        // TODO(crbug.com/422215352): Add a Histogram to report the event name
-        // when `enqueued_to_main_thread_time` is null.  All events should have
-        // this timestamp set-- but we're not observing some forms of event
-        // dispatch for which we support EventTiming.  This might be due to IME.
-      }
-    }
-
-    TRACE_EVENT_BEGIN(
-        "latency", "EventProcessing", parent_track,
-        entryInfo->processing_start_time, flow_id, "fallback_reason",
-        PerformanceEventTiming::FallbackReasonToString(
-            entryInfo->fallback_reason),
-        "fallback_time", entryInfo->fallback_time,
-        [&](perfetto::EventContext ctx) {
-          auto* event = ctx.event<perfetto::protos::pbzero::ChromeTrackEvent>();
-          auto* data = event->set_event_timing();
-          entry->SetPerfettoData(DomWindow()->GetFrame(), data,
-                                 GetTimeOriginInternal());
-        });
-    TRACE_EVENT_END("latency", parent_track, entryInfo->processing_end_time);
-
-    if (entry == primary_entry) {
-      TRACE_EVENT_INSTANT("latency", "EventEndTime", parent_track,
-                          entry->GetEndTime(), flow_id);
-
-      // Add EventTimingMeasurementComplete trace event to report when Event
-      // Timing was measured and reported to the Performance Timeline. This
-      // helps track the delay between frame presentation and timeline
-      // reporting.
-      TRACE_EVENT_INSTANT(
-          "latency", "EventTimingMeasurementComplete", parent_track,
-          base::TimeTicks::Now(),
-          perfetto::TerminatingFlow::FromPointer(primary_entry));
-    }
-
-    // TODO(sullivan): Remove these events when DevTools migrates to the above
-    // perfetto events.
-    unsigned hash = GetHash(entry->name());
-    AddFloatToHash(hash, entry->startTime());
-    TRACE_EVENT_BEGIN("devtools.timeline", "EventTiming",
-                      perfetto::Track::Global(hash), entryInfo->creation_time,
-                      "data", entry->ToTracedValue(DomWindow()->GetFrame()));
-
-    TRACE_EVENT_END("devtools.timeline", perfetto::Track::Global(hash),
-                    entry->GetEndTime());
-  }
+  responsiveness_metrics_->ReportEventTimingTracing(
+      DomWindow(), GetTimeOriginInternal(), *entry, primary_entry);
 }
 
 void WindowPerformance::ApplyContextMenuFallbackToPendingEvents(

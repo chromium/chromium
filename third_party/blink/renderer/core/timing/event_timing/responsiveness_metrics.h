@@ -7,12 +7,14 @@
 
 #include <optional>
 
+#include "base/containers/span.h"
 #include "base/time/time.h"
 #include "third_party/blink/public/common/responsiveness_metrics/user_interaction_latency.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_timeline_entry_id_generator.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
@@ -33,6 +35,27 @@ class CORE_EXPORT ResponsivenessMetrics
   void ReportToMetrics(LocalDOMWindow* window,
                        PerformanceTimelineEntryIdInfo navigation_id,
                        const PerformanceEventTiming& entry);
+
+  // Records Perfetto and DevTools trace events for an individual Event Timing
+  // entry as it is reported to the Performance Timeline.
+  void ReportEventTimingTracing(
+      LocalDOMWindow* window,
+      base::TimeTicks time_origin,
+      PerformanceEventTiming& entry,
+      const PerformanceEventTiming* primary_entry) const;
+
+  // Emits Perfetto trace markers bracketing a flushed animation frame group of
+  // Event Timing entries.
+  void BeginAnimationFrameTracing(
+      uint64_t frame_index,
+      const PerformanceEventTiming& first_entry) const;
+  void EndAnimationFrameTracing(
+      uint64_t frame_index,
+      base::span<const Member<PerformanceEventTiming>> frame_entries) const;
+
+  // Reports per-animation-frame INP breakdown histograms into UMA.
+  void ReportAnimationFrameHistograms(
+      base::span<const Member<PerformanceEventTiming>> frame_entries) const;
 
   // Lifecycle and Testing
   void Reset();
