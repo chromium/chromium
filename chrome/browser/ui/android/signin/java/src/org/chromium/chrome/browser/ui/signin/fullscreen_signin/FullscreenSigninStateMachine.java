@@ -10,6 +10,7 @@ import androidx.annotation.IntDef;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.NotifyForcedSigninScreenShown;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.NotifyInitialLoadCompleted;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordLoadCompleted;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordSigninFunnelEvent;
@@ -57,11 +58,27 @@ final class FullscreenSigninStateMachine {
 
         /** Whether sign-in is supported. Needs native and policies loaded. */
         boolean isSigninSupported();
+
+        /** Whether sign-in is forced by policy. Needs native and policies loaded. */
+        boolean isSigninForcedByPolicy();
+
+        /**
+         * Whether the enterprise management notice should be shown. Needs native and policies
+         * loaded.
+         */
+        boolean shouldShowEnterpriseManagementNotice();
+
+        /** Whether any sync data type is managed by policy. Needs native and policies loaded. */
+        boolean isSyncDataManaged();
     }
 
     private final ExternalState mExternalState;
     private @Phase int mPhase = Phase.LOADING;
     private @Nullable CoreAccountId mSelectedAccountId;
+    private boolean mIsSigninSupported;
+    private boolean mIsSigninForcedByPolicy;
+    private boolean mShouldShowEnterpriseManagementNotice;
+    private boolean mIsSyncDataManaged;
 
     FullscreenSigninStateMachine(ExternalState externalState) {
         mExternalState = externalState;
@@ -75,6 +92,42 @@ final class FullscreenSigninStateMachine {
     /** The selected account's ID, or null while loading or if there are no accounts. */
     @Nullable CoreAccountId getSelectedAccountId() {
         return mSelectedAccountId;
+    }
+
+    /** Whether sign-in is supported. Only valid once loading has finished. */
+    boolean isSigninSupported() {
+        assert mPhase != Phase.LOADING;
+        return mIsSigninSupported;
+    }
+
+    /** Whether sign-in is forced by policy. Only valid once loading has finished. */
+    boolean isSigninForcedByPolicy() {
+        assert mPhase != Phase.LOADING;
+        return mIsSigninForcedByPolicy;
+    }
+
+    /** Whether the dismiss button should be hidden. Only valid once loading has finished. */
+    boolean shouldHideDismissButton() {
+        assert mPhase != Phase.LOADING;
+        return mIsSigninForcedByPolicy || !mIsSigninSupported;
+    }
+
+    /**
+     * Whether the enterprise management notice should be shown. Only valid once loading has
+     * finished.
+     */
+    boolean shouldShowEnterpriseManagementNotice() {
+        assert mPhase != Phase.LOADING;
+        return mShouldShowEnterpriseManagementNotice;
+    }
+
+    /**
+     * Whether any sync data type is managed by policy, or false when sign-in isn't supported. Only
+     * valid once loading has finished.
+     */
+    boolean isSyncDataManaged() {
+        assert mPhase != Phase.LOADING;
+        return mIsSyncDataManaged;
     }
 
     /** Updates the state for {@code event} and returns its effects in order. */
@@ -118,19 +171,27 @@ final class FullscreenSigninStateMachine {
         // TODO(crbug.com/579875669): Track readiness per event once FullscreenSigninMediatorLegacy
         // is removed (live checks match legacy, so changing this shifts
         // MobileFre.SlowestLoadPoint).
-        // Non-null accountIds also guarantees native is initialized (required by
-        // isSigninSupported() below).
         List<CoreAccountId> accountIds = mExternalState.getAccountIdsIfLoaded();
         if (accountIds == null
                 || !mExternalState.isChildAccountStatusLoaded()
                 || !mExternalState.arePoliciesLoaded()) {
             return false;
         }
-        // Sign-in support is checked only now: policies can disallow sign-in, and they've only been
-        // applied once they've loaded.
+
+        // Native (guaranteed by non-null accountIds) and policies are both ready here.
+        mIsSigninSupported = mExternalState.isSigninSupported();
+        mIsSigninForcedByPolicy = mExternalState.isSigninForcedByPolicy();
+        mShouldShowEnterpriseManagementNotice =
+                mExternalState.shouldShowEnterpriseManagementNotice();
+        mIsSyncDataManaged = mIsSigninSupported && mExternalState.isSyncDataManaged();
+
         setPhase(Phase.READY);
         updateSelectedAccount(accountIds);
-        if (mExternalState.isSigninSupported()) {
+
+        if (mIsSigninForcedByPolicy) {
+            effects.add(NotifyForcedSigninScreenShown.INSTANCE);
+        }
+        if (mIsSigninSupported) {
             effects.add(
                     new RecordSigninFunnelEvent(
                             mSelectedAccountId != null

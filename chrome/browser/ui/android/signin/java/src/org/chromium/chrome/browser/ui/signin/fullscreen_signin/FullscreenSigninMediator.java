@@ -19,8 +19,12 @@ import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
+import org.chromium.chrome.browser.sync.SyncServiceFactory;
+import org.chromium.chrome.browser.ui.signin.ForcedSigninController;
+import org.chromium.chrome.browser.ui.signin.ForcedSigninStatusProvider;
 import org.chromium.chrome.browser.ui.signin.R;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninCoordinator.Delegate;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.NotifyForcedSigninScreenShown;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.NotifyInitialLoadCompleted;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordLoadCompleted;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEffect.RecordSigninFunnelEvent;
@@ -37,10 +41,13 @@ import org.chromium.components.signin.SigninFeatures;
 import org.chromium.components.signin.base.AccountInfo;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
+import org.chromium.components.sync.SyncService;
+import org.chromium.components.sync.UserSelectableType;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.util.TokenHolder;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -86,6 +93,10 @@ class FullscreenSigninMediator
     private FullscreenSigninConfig mConfig;
     // Created once native is ready. Provides the account list and the selected account's data.
     private @Nullable ProfileDataCache mProfileDataCache;
+    // Cached when acquiring the forced sign-in token so destroy() can release it without
+    // re-querying the profile supplier.
+    private @Nullable ForcedSigninStatusProvider mForcedSigninStatusProvider;
+    private int mForcedSigninToken = TokenHolder.INVALID_TOKEN;
     // Events dispatched while another event is being handled, in order.
     private final ArrayDeque<FullscreenSigninEvent> mPendingEvents = new ArrayDeque<>();
     private boolean mIsDispatching;
@@ -109,8 +120,7 @@ class FullscreenSigninMediator
                         this::onSelectedAccountClicked,
                         this::onContinueAsClicked,
                         this::onDismissClicked,
-                        ExternalAuthUtils.getInstance().canUseGooglePlayServices()
-                                && !mConfig.shouldDisableSignin,
+                        isSigninSupportedBeforeNative(),
                         mConfig.logoId,
                         mContext.getString(R.string.fre_welcome),
                         mConfig.subtitle,
@@ -140,6 +150,11 @@ class FullscreenSigninMediator
             mProfileDataCache.removeObserver(mProfileDataCacheObserver);
             mProfileDataCache = null;
         }
+        if (mForcedSigninStatusProvider != null) {
+            mForcedSigninStatusProvider.hideForcedSigninScreen(mForcedSigninToken);
+            mForcedSigninStatusProvider = null;
+            mForcedSigninToken = TokenHolder.INVALID_TOKEN;
+        }
         mDestroyed = true;
     }
 
@@ -163,7 +178,13 @@ class FullscreenSigninMediator
     // TODO(crbug.com/486190792): Remove once FREStringChanges feature is launched.
     @Override
     public void setConfig(FullscreenSigninConfig config) {
+        if (mDestroyed) return;
+        // Fields not re-rendered by render() must stay fixed across setConfig().
+        assert config.dismissText.equals(mConfig.dismissText);
+        assert config.logoId == mConfig.logoId;
+        assert config.shouldDisableSignin == mConfig.shouldDisableSignin;
         mConfig = config;
+        render();
     }
 
     @Override
@@ -271,6 +292,13 @@ class FullscreenSigninMediator
                         .getChildAccountStatusSupplier()
                         .onAvailable(ignored -> onChildAccountStatusAvailable());
             }
+            case NotifyForcedSigninScreenShown _ -> {
+                assert mForcedSigninStatusProvider == null;
+                ForcedSigninStatusProvider provider =
+                        ForcedSigninStatusProvider.getForProfile(getOriginalProfile());
+                mForcedSigninToken = provider.showForcedSigninScreen();
+                mForcedSigninStatusProvider = provider;
+            }
             case RecordSigninFunnelEvent e ->
                     SigninMetricsUtils.logSigninFunnelEvent(mAccessPoint, e.funnelEvent);
             case NotifyInitialLoadCompleted _ -> mDelegate.onInitialLoadCompleted();
@@ -295,22 +323,67 @@ class FullscreenSigninMediator
     }
 
     private void render() {
-        // An account is only selected once loading has finished. Set before hiding the spinner so
-        // the binder sees the selected account when transitioning to the loaded screen.
+        assert !mDestroyed;
+        assert !mIsHandling;
+        // Loading-phase properties are initialized in the model and don't change until load ends.
+        if (mStateMachine.getPhase() == Phase.LOADING) return;
+        mModel.set(
+                FullscreenSigninProperties.IS_SIGNIN_SUPPORTED, mStateMachine.isSigninSupported());
+        mModel.set(
+                FullscreenSigninProperties.SHOW_ENTERPRISE_MANAGEMENT_NOTICE,
+                mStateMachine.shouldShowEnterpriseManagementNotice());
+        mModel.set(
+                FullscreenSigninProperties.SHOULD_HIDE_DISMISS_BUTTON,
+                mStateMachine.shouldHideDismissButton());
         CoreAccountId selectedAccountId = mStateMachine.getSelectedAccountId();
         mModel.set(
                 FullscreenSigninProperties.BOTTOM_GROUP_ACCOUNT_DATA,
                 selectedAccountId == null
                         ? null
                         : assertNonNull(mProfileDataCache).getById(selectedAccountId));
-        // Shown until loading has finished.
-        mModel.set(
-                FullscreenSigninProperties.SHOW_INITIAL_LOAD_PROGRESS_SPINNER,
-                mStateMachine.getPhase() != Phase.READY);
+        mModel.set(FullscreenSigninProperties.TITLE_STRING, getTitle());
+        mModel.set(FullscreenSigninProperties.SUBTITLE_STRING, getSubtitle());
+        // Always set last so TransitionManager animates into the populated screen.
+        mModel.set(FullscreenSigninProperties.SHOW_INITIAL_LOAD_PROGRESS_SPINNER, false);
+    }
+
+    private String getTitle() {
+        if (mStateMachine.isSigninForcedByPolicy()) {
+            return mContext.getString(R.string.signin_fre_title_signin_forced_by_policy);
+        }
+        if (!mStateMachine.isSigninSupported()) {
+            return mContext.getString(R.string.fre_welcome);
+        }
+        return mConfig.title;
+    }
+
+    private @Nullable String getSubtitle() {
+        if (!mStateMachine.isSigninSupported()) {
+            return null;
+        }
+        if (mStateMachine.isSigninForcedByPolicy()) {
+            return mContext.getString(R.string.signin_fre_subtitle_signin_forced_by_policy);
+        }
+        if (mStateMachine.shouldShowEnterpriseManagementNotice()) {
+            return null;
+        }
+        if (mStateMachine.isSyncDataManaged()) {
+            return mContext.getString(R.string.signin_fre_subtitle_without_sync);
+        }
+        return mConfig.subtitle;
+    }
+
+    private boolean isSigninSupportedBeforeNative() {
+        return ExternalAuthUtils.getInstance().canUseGooglePlayServices()
+                && !mConfig.shouldDisableSignin;
     }
 
     private Profile getOriginalProfile() {
         return assertNonNull(mDelegate.getProfileSupplier().get()).getOriginalProfile();
+    }
+
+    private boolean hasPolicies() {
+        return assertNonNull(mDelegate.getPolicyLoadListener().get());
     }
 
     // FullscreenSigninStateMachine.ExternalState implementation.
@@ -348,9 +421,38 @@ class FullscreenSigninMediator
     public boolean isSigninSupported() {
         assert mDelegate.getNativeInitializationPromise().isFulfilled();
         assert arePoliciesLoaded();
-        return ExternalAuthUtils.getInstance().canUseGooglePlayServices()
-                && UserPrefs.get(getOriginalProfile()).getBoolean(Pref.SIGNIN_ALLOWED)
-                && !mConfig.shouldDisableSignin;
+        return isSigninSupportedBeforeNative()
+                && UserPrefs.get(getOriginalProfile()).getBoolean(Pref.SIGNIN_ALLOWED);
+    }
+
+    @Override
+    public boolean isSigninForcedByPolicy() {
+        assert mDelegate.getNativeInitializationPromise().isFulfilled();
+        return hasPolicies() && ForcedSigninController.isForcedSigninPolicyEnabled();
+    }
+
+    @Override
+    public boolean shouldShowEnterpriseManagementNotice() {
+        assert mDelegate.getNativeInitializationPromise().isFulfilled();
+        return hasPolicies() && mDelegate.shouldDisplayManagementNoticeOnManagedDevices();
+    }
+
+    @Override
+    public boolean isSyncDataManaged() {
+        assert mDelegate.getNativeInitializationPromise().isFulfilled();
+        assert arePoliciesLoaded();
+        SyncService syncService = SyncServiceFactory.getForProfile(getOriginalProfile());
+        if (syncService == null) {
+            return false;
+        }
+        for (int typeId = UserSelectableType.FIRST_TYPE;
+                typeId <= UserSelectableType.LAST_TYPE;
+                typeId++) {
+            if (syncService.isTypeManagedByPolicy(typeId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void onSelectedAccountClicked() {

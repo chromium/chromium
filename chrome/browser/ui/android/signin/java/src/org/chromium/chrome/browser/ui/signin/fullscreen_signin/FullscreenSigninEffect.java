@@ -21,6 +21,13 @@ sealed interface FullscreenSigninEffect {
         private SubscribeToLoadInputs() {}
     }
 
+    /** Calls {@code ForcedSigninStatusProvider.showForcedSigninScreen()}. */
+    final class NotifyForcedSigninScreenShown implements FullscreenSigninEffect {
+        static final NotifyForcedSigninScreenShown INSTANCE = new NotifyForcedSigninScreenShown();
+
+        private NotifyForcedSigninScreenShown() {}
+    }
+
     /** Calls {@code SigninMetricsUtils.logSigninFunnelEvent(accessPoint, funnelEvent)}. */
     final class RecordSigninFunnelEvent implements FullscreenSigninEffect {
         public final @SigninFunnelEvent int funnelEvent;
