@@ -36,10 +36,8 @@ namespace {
 
 bool MessageTypeExpectsAck(sharing_message::MessageType message_type) {
   switch (message_type) {
-    // TODO(crbug.com/585389233): Return false for
-    // `DESKTOP_TO_MOBILE_PROMO_PUSH_NOTIFICATION` as well, since iOS push
-    // messages do not expect an ack.
     case sharing_message::SEND_TAB_TO_SELF_PUSH_NOTIFICATION:
+    case sharing_message::DESKTOP_TO_MOBILE_PROMO_PUSH_NOTIFICATION:
       return false;
     default:
       return true;

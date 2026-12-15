@@ -1414,12 +1414,17 @@ TEST_F(SharingMessageSenderTest,
   testing::Mock::VerifyAndClearExpectations(&mock_callback);
   testing::Mock::VerifyAndClearExpectations(mock_sharing_channel_sender_);
 
-  // Promo pushes are not blocked by an explicit passphrase and should be
-  // dispatched once Sync becomes active without failing `mock_callback`.
+  // Promo pushes are not blocked by an explicit passphrase and should succeed
+  // once Sync becomes active without waiting for an ack.
   sync_pb::UnencryptedSharingMessage actual_sent_message;
-  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kSuccessful,
+                                 /*response=*/IsNull()));
   EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
-      .WillOnce(MoveArg<1>(&actual_sent_message));
+      .WillOnce(testing::DoAll(
+          MoveArg<1>(&actual_sent_message),
+          base::test::RunOnceCallback<2>(SharingSendMessageResult::kSuccessful,
+                                         kSenderMessageID,
+                                         SharingChannelType::kIosPush)));
   test_sync_service_.SetIsUsingExplicitPassphrase(true);
   test_sync_service_.SetMaxTransportState(
       syncer::SyncService::TransportState::ACTIVE);
@@ -1428,4 +1433,32 @@ TEST_F(SharingMessageSenderTest,
   ASSERT_TRUE(actual_sent_message.has_desktop_to_mobile_promo_message());
   EXPECT_EQ(1,
             actual_sent_message.desktop_to_mobile_promo_message().promo_type());
+}
+
+// Tests that desktop-to-mobile promo push notifications complete immediately on
+// send without waiting for an ack and record the success histogram.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_DesktopToMobilePromoSuccess) {
+  base::HistogramTester histogram_tester;
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_desktop_to_mobile_promo_message();
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kSuccessful,
+                                 /*response=*/IsNull()));
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .WillOnce(base::test::RunOnceCallback<2>(
+          SharingSendMessageResult::kSuccessful, kSenderMessageID,
+          SharingChannelType::kIosPush));
+
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(message), mock_callback.Get());
+
+  histogram_tester.ExpectUniqueSample("Sharing.SendMessageResult.IosPush",
+                                      SharingSendMessageResult::kSuccessful, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Sharing.SendMessageResult.DESKTOP_TO_MOBILE_PROMO_PUSH_NOTIFICATION",
+      SharingSendMessageResult::kSuccessful, 1);
 }
