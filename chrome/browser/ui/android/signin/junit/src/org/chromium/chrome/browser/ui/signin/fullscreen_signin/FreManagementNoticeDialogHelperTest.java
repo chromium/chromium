@@ -41,6 +41,7 @@ import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtilsJni;
 import org.chromium.chrome.browser.ui.signin.ConfirmManagedSyncDataDialogCoordinator;
 import org.chromium.components.signin.base.CoreAccountInfo;
+import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.signin.metrics.SigninAccessPoint;
 import org.chromium.components.signin.metrics.SigninFunnelEvent;
 import org.chromium.google_apis.gaia.GaiaId;
@@ -58,6 +59,7 @@ public class FreManagementNoticeDialogHelperTest {
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.LENIENT);
 
     @Mock private SigninManager mSigninManager;
+    @Mock private IdentityManager mIdentityManager;
     @Mock private SigninFlowTimestampsLogger mTimestampLogger;
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private FullscreenSigninCoordinator.Delegate mHost;
@@ -74,6 +76,7 @@ public class FreManagementNoticeDialogHelperTest {
     @Before
     public void setUp() {
         SigninMetricsUtilsJni.setInstanceForTesting(mSigninMetricsUtilsJniMock);
+        when(mSigninManager.getIdentityManager()).thenReturn(mIdentityManager);
         when(mSigninManager.extractDomainName(mCoreAccountInfo.getEmail()))
                 .thenReturn("domain.com");
 
@@ -361,6 +364,22 @@ public class FreManagementNoticeDialogHelperTest {
         inOrder.verify(mSigninManager).setUserAcceptedAccountManagement(true);
         inOrder.verify(mSigninManager).setUserAcceptedAccountManagement(false);
         verify(mModalDialogManager, never()).showDialog(any(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE)
+    public void testNewNotice_SigninAbortedWithAnotherAccountSignedIn_KeepsAcceptance() {
+        mIsAccountManaged = true;
+        when(mIdentityManager.hasPrimaryAccount()).thenReturn(true);
+        respondToHostNotice(/* accept= */ true);
+        respondToSignin(/* succeed= */ false);
+
+        checkAccountManagementAndSignIn();
+
+        assertFalse(mSignInCompleted);
+        assertTrue(mSignInAborted);
+        verify(mSigninManager).setUserAcceptedAccountManagement(true);
+        verify(mSigninManager, never()).setUserAcceptedAccountManagement(false);
     }
 
     @Test

@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
@@ -178,6 +179,167 @@ public class SigninManagerImplTest {
         verify(callback).onSignInAborted();
         verify(callback, never()).onSignInComplete();
         assertNull(mSigninTestRule.getPrimaryAccount());
+    }
+
+    @Test
+    @MediumTest
+    public void testSigninAbortsWhenSigninDisallowedByPref() {
+        mSigninTestRule.addAccount(TestAccounts.MANAGED_ACCOUNT);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        UserPrefs.get(mActivityTestRule.getProfile(false))
+                                .setBoolean(Pref.SIGNIN_ALLOWED, false));
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Signin.SigninAbortedAccessPoint", SigninAccessPoint.WEB_SIGNIN)
+                        // Recorded when the account is registered for user policy.
+                        .expectNoRecords(
+                                "Signin.Android.AccountManagementAcceptedBeforeUserPolicyFetch")
+                        .build();
+
+        SigninManager.SignInCallback callback = mock(SigninManager.SignInCallback.class);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mSigninManager.signin(
+                                TestAccounts.MANAGED_ACCOUNT,
+                                SigninAccessPoint.WEB_SIGNIN,
+                                callback));
+
+        verify(callback).onSignInAborted();
+        verify(callback, never()).onSignInComplete();
+        histogramWatcher.assertExpected();
+        assertNull(mSigninTestRule.getPrimaryAccount());
+
+        // No sign-in was left in progress.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    UserPrefs.get(mActivityTestRule.getProfile(false))
+                            .setBoolean(Pref.SIGNIN_ALLOWED, true);
+                    assertTrue(mSigninManager.isSigninAllowed());
+                });
+    }
+
+    @Test
+    @MediumTest
+    public void testSigninAbortsWhenAlreadySignedIn() {
+        mSigninTestRule.addAccountThenSignin(TestAccounts.ACCOUNT1);
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT2);
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Signin.SigninAbortedAccessPoint", SigninAccessPoint.WEB_SIGNIN);
+        SigninManagerImpl.Natives natives = SigninManagerImplJni.get();
+        SigninManagerImplJni.setInstanceForTesting(mNativeMock);
+
+        SigninManager.SignInCallback callback = mock(SigninManager.SignInCallback.class);
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            mSigninManager.signin(
+                                    TestAccounts.ACCOUNT2, SigninAccessPoint.WEB_SIGNIN, callback));
+        } finally {
+            SigninManagerImplJni.setInstanceForTesting(natives);
+        }
+
+        verify(callback).onSignInAborted();
+        verify(callback, never()).onSignInComplete();
+        histogramWatcher.assertExpected();
+        // No user policy was fetched for the new account, and the signed-in account's user policy
+        // was left in place.
+        verify(mNativeMock, never()).fetchAndApplyCloudPolicy(anyLong(), any(), any());
+        verify(mNativeMock, never()).stopApplyingCloudPolicy(anyLong());
+        assertEquals(TestAccounts.ACCOUNT1.getId(), mSigninTestRule.getPrimaryAccount().getId());
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testSigninAbortedAfterPolicyFetchStopsApplyingCloudPolicy() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var storage = new FakeProfileAttributesStorage();
+                    storage.setPrimaryAccountIds(List.of(TestAccounts.ACCOUNT1.getId()));
+                    ProfileAttributesStorage.setInstanceForTesting(storage);
+                });
+        SigninManagerImpl.Natives natives = SigninManagerImplJni.get();
+        SigninManagerImplJni.setInstanceForTesting(mNativeMock);
+
+        SigninManager.SignInCallback callback = mock(SigninManager.SignInCallback.class);
+        ArgumentCaptor<Runnable> policyCallback = ArgumentCaptor.forClass(Runnable.class);
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () ->
+                            mSigninManager.signin(
+                                    TestAccounts.ACCOUNT1, SigninAccessPoint.WEB_SIGNIN, callback));
+            verify(mNativeMock)
+                    .fetchAndApplyCloudPolicy(anyLong(), any(), policyCallback.capture());
+            // The account is the primary account of another profile, so sign-in aborts once the
+            // policy step finishes.
+            ThreadUtils.runOnUiThreadBlocking(policyCallback.getValue());
+        } finally {
+            SigninManagerImplJni.setInstanceForTesting(natives);
+        }
+
+        verify(callback).onSignInAborted();
+        verify(callback, never()).onSignInComplete();
+        verify(mNativeMock).stopApplyingCloudPolicy(anyLong());
+        assertNull(mSigninTestRule.getPrimaryAccount());
+    }
+
+    @Test
+    @MediumTest
+    public void testSigninAbortsWhenGooglePlayServicesMissing() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mExternalAuthUtils.setGooglePlayServicesMissing(true);
+
+        SigninManager.SignInCallback callback = mock(SigninManager.SignInCallback.class);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mSigninManager.signin(
+                                TestAccounts.ACCOUNT1, SigninAccessPoint.WEB_SIGNIN, callback));
+
+        verify(callback).onSignInAborted();
+        verify(callback, never()).onSignInComplete();
+        assertNull(mSigninTestRule.getPrimaryAccount());
+    }
+
+    @Test
+    @MediumTest
+    public void testConcurrentSigninThrows() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT2);
+        SigninManagerImpl.Natives natives = SigninManagerImplJni.get();
+        // The mock doesn't run the policy callback, so the first sign-in stays in progress.
+        SigninManagerImplJni.setInstanceForTesting(mNativeMock);
+
+        SigninManager.SignInCallback firstCallback = mock(SigninManager.SignInCallback.class);
+        SigninManager.SignInCallback secondCallback = mock(SigninManager.SignInCallback.class);
+        ArgumentCaptor<Runnable> policyCallback = ArgumentCaptor.forClass(Runnable.class);
+        try {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        mSigninManager.signin(
+                                TestAccounts.ACCOUNT1, SigninAccessPoint.WEB_SIGNIN, firstCallback);
+                        assertThrows(
+                                IllegalStateException.class,
+                                () ->
+                                        mSigninManager.signin(
+                                                TestAccounts.ACCOUNT2,
+                                                SigninAccessPoint.WEB_SIGNIN,
+                                                secondCallback));
+                    });
+            verify(mNativeMock)
+                    .fetchAndApplyCloudPolicy(anyLong(), any(), policyCallback.capture());
+        } finally {
+            SigninManagerImplJni.setInstanceForTesting(natives);
+        }
+        verifyNoInteractions(secondCallback);
+
+        // The first sign-in is unaffected and completes once its policy step finishes.
+        ThreadUtils.runOnUiThreadBlocking(policyCallback.getValue());
+        verify(firstCallback).onSignInComplete();
+        assertEquals(TestAccounts.ACCOUNT1.getId(), mSigninTestRule.getPrimaryAccount().getId());
     }
 
     @Test

@@ -187,8 +187,12 @@ final class FreManagementNoticeDialogHelper {
                     @Override
                     public void onSignInAborted() {
                         recordFREEvent(FRESigninEvents.SIGNIN_ABORTED_MANAGED);
-                        // If signin is aborted, we need to clear the account management acceptance.
-                        signinManager.setUserAcceptedAccountManagement(false);
+                        // If signin is aborted, we need to clear the account management acceptance,
+                        // unless another account was signed in meanwhile, since the acceptance may
+                        // now be that account's.
+                        if (!signinManager.getIdentityManager().hasPrimaryAccount()) {
+                            signinManager.setUserAcceptedAccountManagement(false);
+                        }
                         super.onSignInAborted();
                     }
 

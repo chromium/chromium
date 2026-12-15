@@ -148,6 +148,10 @@ public interface SigninManager {
      * <p>- Wait for accounts to be seeded. - Complete sign-in with the native IdentityManager. -
      * Call the callback if provided.
      *
+     * <p>Throws if another sign-in is in progress. If sign-in isn't allowed for another reason (see
+     * {@link #isSigninAllowed()}), the sign-in is aborted, and {@link
+     * SignInCallback#onSignInAborted()} may be called before this method returns.
+     *
      * @param coreAccountInfo The {@link CoreAccountInfo} to sign in to.
      * @param accessPoint {@link SigninAccessPoint} that initiated the sign-in flow.
      * @param callback Optional callback for when the sign-in process is finished.

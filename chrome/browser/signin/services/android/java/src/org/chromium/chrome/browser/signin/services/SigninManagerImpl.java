@@ -234,8 +234,12 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
 
     @Override
     public boolean isSigninAllowed() {
-        return mSignInState == null
-                && mPrefService.getBoolean(Pref.SIGNIN_ALLOWED)
+        return mSignInState == null && isSigninAllowedIgnoringSigninInProgress();
+    }
+
+    /** Whether sign-in is allowed, not counting a sign-in that is already in progress. */
+    private boolean isSigninAllowedIgnoringSigninInProgress() {
+        return mPrefService.getBoolean(Pref.SIGNIN_ALLOWED)
                 && mIdentityManager.getPrimaryAccountInfo() == null
                 && isSigninSupported(/* requireUpdatedPlayServices= */ false);
     }
@@ -373,22 +377,22 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
         if (signInState == null) {
             throw new IllegalArgumentException("SigninState shouldn't be null!");
         }
-        if (!isSigninAllowed()) {
-            throw new IllegalStateException(
-                    String.format(
-                            "Sign-in isn't allowed!\n"
-                                    + "  mSignInState: %s\n"
-                                    + "  Pref.SIGNIN_ALLOWED: %s\n"
-                                    + "  Signed-in account: %s",
-                            mSignInState,
-                            mPrefService.getBoolean(Pref.SIGNIN_ALLOWED),
-                            mIdentityManager.getPrimaryAccountInfo()));
+        if (mSignInState != null) {
+            throw new IllegalStateException("Concurrent sign-ins are not allowed");
         }
 
         // The mSignInState must be updated prior to the async processing below, as this indicates
         // that a signin operation is in progress and prevents other sign in operations from being
         // started until this one completes (see {@link isOperationInProgress()}).
         mSignInState = signInState;
+
+        // Sign-in can become disallowed after the caller checked isSigninAllowed(), for example
+        // when policy disables it or another flow signs in first, so abort instead of throwing.
+        if (!isSigninAllowedIgnoringSigninInProgress()) {
+            Log.w(TAG, "Sign-in isn't allowed, aborting signin");
+            abortSignIn();
+            return;
+        }
 
         // Retrieve the primary account and use it to seed and reload all accounts.
         if (!mAccountManagerFacade.getAccounts().isFulfilled()) {
@@ -401,6 +405,7 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
         notifySignInAllowedChanged();
 
         Log.d(TAG, "Checking if account has policy management enabled");
+        mSignInState.mAppliedCloudPolicy = true;
         fetchAndApplyCloudPolicy(
                 mSignInState.mCoreAccountInfo, this::finishSignInAfterPolicyEnforced);
     }
@@ -554,7 +559,9 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
 
         signInState.mCallback.onSignInAborted();
 
-        stopApplyingCloudPolicy();
+        if (signInState.mAppliedCloudPolicy) {
+            stopApplyingCloudPolicy();
+        }
 
         Log.d(TAG, "Signin flow aborted.");
         notifySignInAllowedChanged();
@@ -678,6 +685,9 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
         private final @SigninAccessPoint Integer mAccessPoint;
         private final CoreAccountInfo mCoreAccountInfo;
         final SignInCallback mCallback;
+
+        /** Whether this sign-in fetched and applied the account's cloud policy. */
+        private boolean mAppliedCloudPolicy;
 
         /**
          * State for the sign-in flow that doesn't enable sync.
