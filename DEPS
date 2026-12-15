@@ -2292,7 +2292,7 @@ deps = {
     Var('chromium_git') + '/external/github.com/jk-jeon/dragonbox.git' + '@' + 'beeeef91cf6fef89a4d4ba5e95d47ca64ccb3a44',
 
   'src/third_party/eigen3/src':
-    Var('chromium_git') + '/external/gitlab.com/libeigen/eigen.git' + '@' + '2dc2565ae3efadbc9b7f14cea08043d79b0e1596',
+    Var('chromium_git') + '/external/gitlab.com/libeigen/eigen.git' + '@' + '40a3dc16462f2c8a2b8f0a2d6be59ac399e182c8',
 
   'src/third_party/emoji-metadata/src': {
     'url': Var('chromium_git') + '/external/github.com/googlefonts/emoji-metadata' + '@' + '173b9b26e8fcbcbe64e1ecbf073a21a96b95c6b1',
