@@ -894,11 +894,11 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
             int systemTopInset, boolean consumeTopInset, @LayoutType int layoutType) {
         Tab tab = mActiveTabSupplier.get();
         if (tab == null
-                // When swipe the toolbar inside NTP, currentTab == null. So the
-                // EdgeToEdgeLayoutCoordinator will add the top padding.
-                // We need to notify the observer of ToolbarPositionController to remove the top
-                // padding.
-                && layoutType != LayoutType.TOOLBAR_SWIPE) {
+                // When swiping the toolbar inside NTP or entering the Hub (where currentTab is
+                // null and top insets are no longer consumed for the NTP), the root view or top
+                // scalp handles the status bar inset, so clear the toolbar's top padding.
+                && layoutType != LayoutType.TOOLBAR_SWIPE
+                && !(layoutType == LayoutType.HUB && !consumeTopInset)) {
             return false;
         }
         // When top edge-to-edge is enabled, consumeTopInset is also true on opted-in web pages

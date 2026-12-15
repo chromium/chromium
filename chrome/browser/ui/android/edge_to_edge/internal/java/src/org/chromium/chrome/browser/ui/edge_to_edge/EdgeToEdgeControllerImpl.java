@@ -182,6 +182,11 @@ public class EdgeToEdgeControllerImpl
     private boolean mConsumeTopInset;
     private boolean mIsDrawingFullTopEdgeToEdge;
     private boolean mIsConsumingSideDisplayCutout;
+    // Tracks whether the Hub layout is showing or transitioning. Initialized on LayoutManager
+    // attachment and updated on onStartedShowing/onFinishedShowing, then cleared in
+    // onFinishedHiding(LayoutType.HUB) before LayoutManager#getActiveLayoutType() switches to
+    // LayoutType.BROWSING so the synchronous retriggerOnApplyWindowInsets() sees the cleared state
+    // (explaining why this cannot be replaced with mLayoutManager.getActiveLayoutType() == HUB).
     private boolean mIsTabSwitcherShowing;
     private boolean mStatusIndicatorVisible;
     private @Nullable HomepageStateListener mHomepageStateListener;
@@ -303,6 +308,7 @@ public class EdgeToEdgeControllerImpl
         mLayoutManager = layoutManagerSupplier.get();
         if (mLayoutManager != null) {
             mLayoutManager.addObserver(this);
+            mIsTabSwitcherShowing = mLayoutManager.getActiveLayoutType() == LayoutType.HUB;
         }
 
         mFullscreenManager = fullscreenManager;
@@ -435,6 +441,12 @@ public class EdgeToEdgeControllerImpl
         if (!EdgeToEdgeUtils.isEdgelessTopInsetSupported(mActivity) || mStatusIndicatorVisible) {
             return false;
         }
+        // Suppress top edge-to-edge while Hub is showing (including Hub transitions) so
+        // HubContainerView does not receive top-inset padding while root top padding is retained.
+        // onFinishedHiding(LayoutType.HUB) clears this flag and retriggers insets atomically.
+        if (mIsTabSwitcherShowing) {
+            return false;
+        }
         return isPageOptedIntoTopEdgeToEdge(tab);
     }
 
@@ -530,18 +542,16 @@ public class EdgeToEdgeControllerImpl
         @LayoutType
         int activeLayoutType =
                 mLayoutManager != null ? mLayoutManager.getActiveLayoutType() : LayoutType.NONE;
-        // Skip notifying top observers when in the Hub with a null tab (crbug.com/491888405) so
-        // the toolbar does not lose its top padding when closing the last tab in the Hub.
-        boolean shouldNotifyTopObservers =
-                mCurrentTab != null || activeLayoutType != LayoutType.HUB;
-        if (shouldNotifyTopObservers) {
-            for (var observer : mTopInsetObservers) {
-                observer.onToEdgeChange(mSystemInsets.top, isDrawingToTopEdge(), activeLayoutType);
-            }
-            boolean shouldPadTop = shouldPadTopAdjusters();
-            for (var adjuster : mPadAdjusters) {
-                adjuster.overrideTopInset(shouldPadTop ? mSystemInsets.top : 0);
-            }
+        // Notify top inset observers even in the Hub with a null tab so ToolbarPositionController
+        // can clear stale NTP top padding when entering the Hub (preventing double top-inset
+        // padding on the toolbar/profile icon during Hub transitions) while keeping pad adjusters
+        // synchronized.
+        for (var observer : mTopInsetObservers) {
+            observer.onToEdgeChange(mSystemInsets.top, isDrawingToTopEdge(), activeLayoutType);
+        }
+        boolean shouldPadTop = shouldPadTopAdjusters();
+        for (var adjuster : mPadAdjusters) {
+            adjuster.overrideTopInset(shouldPadTop ? mSystemInsets.top : 0);
         }
     }
 
@@ -683,21 +693,24 @@ public class EdgeToEdgeControllerImpl
 
     @Override
     public void onStartedShowing(int layoutType) {
-        drawToBottomEdge(mIsPageOptedIntoBottomEdgeToEdge, false);
+        boolean wasTabSwitcherShowing = mIsTabSwitcherShowing;
+        mIsTabSwitcherShowing = layoutType == LayoutType.HUB;
+        if (wasTabSwitcherShowing != mIsTabSwitcherShowing) {
+            drawToEdge(mIsPageOptedIntoTopEdgeToEdge, mIsPageOptedIntoBottomEdgeToEdge);
+        } else {
+            drawToBottomEdge(mIsPageOptedIntoBottomEdgeToEdge, false);
+        }
     }
 
     @Override
     public void onFinishedShowing(int layoutType) {
-        if (layoutType == LayoutType.HUB) {
-            mIsTabSwitcherShowing = true;
-        } else {
-            mIsTabSwitcherShowing = false;
-        }
+        mIsTabSwitcherShowing = layoutType == LayoutType.HUB;
     }
 
     @Override
     public void onFinishedHiding(int layoutType) {
         if (layoutType == LayoutType.HUB) {
+            mIsTabSwitcherShowing = false;
             // Retrigger window insets when exiting Hub to ensure insets are accurately applied.
             // If performance issues arise from retriggering on every Hub exit, consider tracking
             // whether the transition is specifically to a tab with top edge-to-edge support.
@@ -761,16 +774,26 @@ public class EdgeToEdgeControllerImpl
 
     private void updateLayoutStateProvider(
             @Nullable LayoutManager newValue, @Nullable LayoutManager oldValue) {
+        if (newValue == mLayoutManager) return;
         if (oldValue != null) {
             oldValue.removeObserver(this);
         }
         if (newValue != null) {
             newValue.addObserver(this);
         }
+        boolean wasTabSwitcherShowing = mIsTabSwitcherShowing;
+        mIsTabSwitcherShowing =
+                newValue != null && newValue.getActiveLayoutType() == LayoutType.HUB;
         mLayoutManager = newValue;
-        drawToBottomEdge(
-                EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(mCurrentTab),
-                /* changedWindowState= */ false);
+        if (wasTabSwitcherShowing != mIsTabSwitcherShowing) {
+            drawToEdge(
+                    mIsPageOptedIntoTopEdgeToEdge,
+                    EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(mCurrentTab));
+        } else {
+            drawToBottomEdge(
+                    EdgeToEdgeUtils.isPageOptedIntoBottomEdgeToEdge(mCurrentTab),
+                    /* changedWindowState= */ false);
+        }
     }
 
     private void drawToEdge() {
@@ -795,7 +818,7 @@ public class EdgeToEdgeControllerImpl
                         pageOptedIntoBottomEdgeToEdge, /* changedWindowState= */ false);
         applyEdgeStateChanges(topEdgeChanged || bottomEdgeChanged);
         // Only retrigger when the top edge-to-edge state changes to avoid unnecessary retriggers.
-        if (topEdgeChanged && !mIsTabSwitcherShowing && mInsetObserver != null) {
+        if (topEdgeChanged && mInsetObserver != null) {
             mInsetObserver.retriggerOnApplyWindowInsets();
         }
     }

@@ -1819,7 +1819,7 @@ public class EdgeToEdgeControllerTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET)
-    public void testOnApplyWindowInsets_Top_TabSwitcher_ReturnEarly() {
+    public void testOnApplyWindowInsets_Top_TabSwitcher_NotifiesObservers() {
         clearInvocations(mTopInsetObserver);
 
         when(mLayoutManager.getActiveLayoutType()).thenReturn(LayoutType.HUB);
@@ -1828,9 +1828,9 @@ public class EdgeToEdgeControllerTest {
         mEdgeToEdgeControllerImpl.handleWindowInsets(mView, SYSTEM_BARS_WINDOW_INSETS);
 
         assertFalse(mEdgeToEdgeControllerImpl.isDrawingToTopEdge());
-        // Verify that notifyObservers() is NOT called when the tab switcher is showing with null
-        // tab.
-        verify(mTopInsetObserver, never()).onToEdgeChange(anyInt(), anyBoolean(), anyInt());
+        // Verify that notifyTopInsetObservers() notifies observers in the Hub even with a null tab
+        // so the toolbar can clear stale NTP top padding when entering the Hub.
+        verify(mTopInsetObserver).onToEdgeChange(eq(TOP_INSET), eq(false), eq(LayoutType.HUB));
     }
 
     @Test
@@ -2609,6 +2609,242 @@ public class EdgeToEdgeControllerTest {
         // Finish hiding Hub
         mEdgeToEdgeControllerImpl.onFinishedHiding(LayoutType.HUB);
         verify(mInsetObserver).retriggerOnApplyWindowInsets();
+    }
+
+    private Tab createCustomNtpTab() {
+        Tab tab =
+                createMockTab(
+                        JUnitTestGURLs.NTP_URL,
+                        /* isNativePage= */ true,
+                        /* supportsTopEdgeToEdge= */ true);
+        when(tab.getNativePage().supportsEdgeToEdgeOnBottom()).thenReturn(true);
+        return tab;
+    }
+
+    private void showHub() {
+        when(mLayoutManager.getActiveLayoutType()).thenReturn(LayoutType.HUB);
+        mEdgeToEdgeControllerImpl.onStartedShowing(LayoutType.HUB);
+        mEdgeToEdgeControllerImpl.onFinishedShowing(LayoutType.HUB);
+    }
+
+    private EdgeToEdgeControllerImpl createControllerWithLayoutManagerSupplier(
+            SettableMonotonicObservableSupplier<LayoutManager> layoutManagerSupplier) {
+        return new EdgeToEdgeControllerImpl(
+                mActivity,
+                mWindowAndroid,
+                mTabProvider,
+                mOsWrapper,
+                mEdgeToEdgeManager,
+                mBrowserControlsStateProvider,
+                layoutManagerSupplier,
+                mFullscreenManager,
+                /* sideUiStateProviderSupplier= */ null);
+    }
+
+    private void assertTopEdgeState(boolean isDrawingToTopEdge, MockPadAdjuster padAdjuster) {
+        assertEquals(isDrawingToTopEdge, mEdgeToEdgeControllerImpl.isDrawingToTopEdge());
+        assertEquals(
+                isDrawingToTopEdge, mEdgeToEdgeControllerImpl.tabShouldDrawFullTopEdgeToEdge());
+        padAdjuster.checkInsets(
+                /* expectedTop= */ isDrawingToTopEdge ? TOP_INSET : 0,
+                /* expectedBottom= */ BOTTOM_INSET);
+        assertEquals(
+                isDrawingToTopEdge ? 0 : TOP_INSET,
+                mEdgeToEdgeControllerImpl.getAppliedContentViewPaddingForTesting().top);
+    }
+
+    @Test
+    @EnableFeatures(EDGE_TO_EDGE_TOP_INSET_REFACTOR_ONLY)
+    public void testTopInset_HubToNtpTransition_defersTopEdgeUntilHubHidden() {
+        MockPadAdjuster hubPadAdjuster = new MockPadAdjuster();
+        mEdgeToEdgeControllerImpl.registerAdjuster(hubPadAdjuster);
+        showHub();
+
+        Tab customNtpTab = createCustomNtpTab();
+        clearInvocations(mInsetObserver, mTopInsetObserver);
+
+        // Switching to customized NTP while Hub is showing defers top edge-to-edge.
+        mTabProvider.set(customNtpTab);
+        assertTopEdgeState(/* isDrawingToTopEdge= */ false, hubPadAdjuster);
+        verify(mInsetObserver, never()).retriggerOnApplyWindowInsets();
+
+        // Mid-animation inset dispatches also leave status bars unconsumed.
+        WindowInsetsCompat midResult =
+                mEdgeToEdgeControllerImpl.handleWindowInsets(mView, SYSTEM_BARS_WINDOW_INSETS);
+        assertEquals(TOP_INSET, midResult.getInsets(WindowInsetsCompat.Type.statusBars()).top);
+
+        // Finishing Hub hide clears Hub state and applies top edge-to-edge atomically.
+        clearInvocations(mInsetObserver, mTopInsetObserver);
+        mEdgeToEdgeControllerImpl.onFinishedHiding(LayoutType.HUB);
+        verify(mInsetObserver).retriggerOnApplyWindowInsets();
+        assertTopEdgeState(/* isDrawingToTopEdge= */ true, hubPadAdjuster);
+        verify(mTopInsetObserver, atLeastOnce()).onToEdgeChange(eq(TOP_INSET), eq(true), anyInt());
+        assertEquals(
+                Insets.NONE,
+                mEdgeToEdgeControllerImpl
+                        .handleWindowInsets(mView, SYSTEM_BARS_WINDOW_INSETS)
+                        .getInsets(WindowInsetsCompat.Type.statusBars()));
+
+        // Subsequent tab switches before onFinishedShowing(BROWSING) update top edge immediately.
+        Tab webTab =
+                createMockTab(
+                        JUnitTestGURLs.URL_1,
+                        /* isNativePage= */ false,
+                        /* supportsTopEdgeToEdge= */ false);
+        mTabProvider.set(webTab);
+        assertTopEdgeState(/* isDrawingToTopEdge= */ false, hubPadAdjuster);
+        mTabProvider.set(customNtpTab);
+        assertTopEdgeState(/* isDrawingToTopEdge= */ true, hubPadAdjuster);
+    }
+
+    @Test
+    @EnableFeatures(EDGE_TO_EDGE_TOP_INSET_REFACTOR_ONLY)
+    public void testTopInset_NtpToHubTransition_suppressesOnStartedShowingAndInterruptedShrink() {
+        MockPadAdjuster hubPadAdjuster = new MockPadAdjuster();
+        mEdgeToEdgeControllerImpl.registerAdjuster(hubPadAdjuster);
+        when(mLayoutManager.getActiveLayoutType()).thenReturn(LayoutType.BROWSING);
+        Tab customNtpTab = createCustomNtpTab();
+        mTabProvider.set(customNtpTab);
+        assertTopEdgeState(/* isDrawingToTopEdge= */ true, hubPadAdjuster);
+
+        // Entering Hub suppresses top edge-to-edge on onStartedShowing before tab clears to null.
+        clearInvocations(mInsetObserver, mTopInsetObserver);
+        when(mLayoutManager.getActiveLayoutType()).thenReturn(LayoutType.HUB);
+        mEdgeToEdgeControllerImpl.onStartedShowing(LayoutType.HUB);
+        assertTopEdgeState(/* isDrawingToTopEdge= */ false, hubPadAdjuster);
+        verify(mInsetObserver).retriggerOnApplyWindowInsets();
+        verify(mTopInsetObserver, atLeastOnce())
+                .onToEdgeChange(eq(TOP_INSET), eq(false), eq(LayoutType.HUB));
+
+        // Clearing active tab to null and immediately re-selecting NTP (interrupted shrink before
+        // onFinishedShowing(HUB)) must neither retrigger nor prematurely re-enable top E2E.
+        clearInvocations(mInsetObserver);
+        mTabProvider.set(null);
+        mTabProvider.set(customNtpTab);
+        verify(mInsetObserver, never()).retriggerOnApplyWindowInsets();
+        assertTopEdgeState(/* isDrawingToTopEdge= */ false, hubPadAdjuster);
+
+        // Finishing Hub hide restores top edge-to-edge.
+        mEdgeToEdgeControllerImpl.onFinishedHiding(LayoutType.HUB);
+        verify(mInsetObserver).retriggerOnApplyWindowInsets();
+        assertTopEdgeState(/* isDrawingToTopEdge= */ true, hubPadAdjuster);
+    }
+
+    @Test
+    @EnableFeatures(EDGE_TO_EDGE_TOP_INSET_REFACTOR_ONLY)
+    public void testTopInset_HubStartedShowingBrowsing_activatesTopEdgeWithoutFinishedHiding() {
+        MockPadAdjuster hubPadAdjuster = new MockPadAdjuster();
+        mEdgeToEdgeControllerImpl.registerAdjuster(hubPadAdjuster);
+        showHub();
+        mTabProvider.set(createCustomNtpTab());
+        assertTopEdgeState(/* isDrawingToTopEdge= */ false, hubPadAdjuster);
+
+        clearInvocations(mInsetObserver, mTopInsetObserver);
+        when(mLayoutManager.getActiveLayoutType()).thenReturn(LayoutType.BROWSING);
+        mEdgeToEdgeControllerImpl.onStartedShowing(LayoutType.BROWSING);
+        verify(mInsetObserver).retriggerOnApplyWindowInsets();
+        assertTopEdgeState(/* isDrawingToTopEdge= */ true, hubPadAdjuster);
+        verify(mTopInsetObserver, atLeastOnce())
+                .onToEdgeChange(eq(TOP_INSET), eq(true), eq(LayoutType.BROWSING));
+    }
+
+    @Test
+    @EnableFeatures(EDGE_TO_EDGE_TOP_INSET_REFACTOR_ONLY)
+    public void testTopInset_ConstructorInitializedInHub_suppressesTopEdgeAndIgnoresDuplicate() {
+        mEdgeToEdgeControllerImpl.destroy();
+        when(mLayoutManager.getActiveLayoutType()).thenReturn(LayoutType.HUB);
+        SettableMonotonicObservableSupplier<LayoutManager> hubLayoutManagerSupplier =
+                ObservableSuppliers.createMonotonic();
+        hubLayoutManagerSupplier.set(mLayoutManager);
+        clearInvocations(mLayoutManager, mInsetObserver);
+
+        mEdgeToEdgeControllerImpl =
+                createControllerWithLayoutManagerSupplier(hubLayoutManagerSupplier);
+        MockPadAdjuster hubPadAdjuster = new MockPadAdjuster();
+        mEdgeToEdgeControllerImpl.registerAdjuster(hubPadAdjuster);
+
+        clearInvocations(mInsetObserver);
+        mTabProvider.set(createCustomNtpTab());
+        assertTopEdgeState(/* isDrawingToTopEdge= */ false, hubPadAdjuster);
+        verify(mInsetObserver, never()).retriggerOnApplyWindowInsets();
+
+        // Exiting Hub before the posted supplier callback runs must not double-register the
+        // observer or re-set Hub suppression when the looper drains.
+        mEdgeToEdgeControllerImpl.onFinishedHiding(LayoutType.HUB);
+        assertTopEdgeState(/* isDrawingToTopEdge= */ true, hubPadAdjuster);
+        ShadowLooper.idleMainLooper();
+        verify(mLayoutManager, times(1)).addObserver(mEdgeToEdgeControllerImpl);
+        mEdgeToEdgeControllerImpl.handleWindowInsets(mView, SYSTEM_BARS_WINDOW_INSETS);
+        assertTopEdgeState(/* isDrawingToTopEdge= */ true, hubPadAdjuster);
+    }
+
+    @Test
+    @EnableFeatures(EDGE_TO_EDGE_TOP_INSET_REFACTOR_ONLY)
+    public void testTopInset_DelayedLayoutManagerInHub_suppressesTopEdgeUntilHubHidden() {
+        mEdgeToEdgeControllerImpl.destroy();
+        SettableMonotonicObservableSupplier<LayoutManager> delayedLayoutManagerSupplier =
+                ObservableSuppliers.createMonotonic();
+        mEdgeToEdgeControllerImpl =
+                createControllerWithLayoutManagerSupplier(delayedLayoutManagerSupplier);
+        MockPadAdjuster hubPadAdjuster = new MockPadAdjuster();
+        mEdgeToEdgeControllerImpl.registerAdjuster(hubPadAdjuster);
+
+        mTabProvider.set(createCustomNtpTab());
+        assertTopEdgeState(/* isDrawingToTopEdge= */ true, hubPadAdjuster);
+
+        // Delivering a LayoutManager already in HUB suppresses top edge-to-edge immediately.
+        when(mLayoutManager.getActiveLayoutType()).thenReturn(LayoutType.HUB);
+        clearInvocations(mInsetObserver);
+        delayedLayoutManagerSupplier.set(mLayoutManager);
+        verify(mInsetObserver).retriggerOnApplyWindowInsets();
+        assertTopEdgeState(/* isDrawingToTopEdge= */ false, hubPadAdjuster);
+
+        mEdgeToEdgeControllerImpl.onFinishedHiding(LayoutType.HUB);
+        assertTopEdgeState(/* isDrawingToTopEdge= */ true, hubPadAdjuster);
+    }
+
+    @Test
+    @EnableFeatures(EDGE_TO_EDGE_TOP_INSET_WITH_TOP_E2E)
+    public void testTopInset_HubShowing_topEdgeToEdge_updatesPadAdjustersAndDefersFullTopEdge() {
+        MockPadAdjuster hubPadAdjuster = new MockPadAdjuster();
+        mEdgeToEdgeControllerImpl.registerAdjuster(hubPadAdjuster);
+        mTabProvider.set(null);
+        showHub();
+        hubPadAdjuster.checkInsets(
+                /* expectedTop= */ TOP_INSET, /* expectedBottom= */ BOTTOM_INSET);
+
+        // Inset changes while Hub has a null active tab still update pad adjusters.
+        WindowInsetsCompat landscapeInsets =
+                new WindowInsetsCompat.Builder()
+                        .setInsets(
+                                WindowInsetsCompat.Type.statusBars(),
+                                Insets.of(0, TOP_INSET_LANDSCAPE, 0, 0))
+                        .setInsets(
+                                WindowInsetsCompat.Type.navigationBars(),
+                                Insets.of(0, 0, 0, BOTTOM_INSET_LANDSCAPE))
+                        .setInsets(WindowInsetsCompat.Type.systemBars(), SYSTEM_INSETS_LANDSCAPE)
+                        .build();
+        WindowInsetsCompat hubResult =
+                mEdgeToEdgeControllerImpl.handleWindowInsets(mView, landscapeInsets);
+        assertEquals(Insets.NONE, hubResult.getInsets(WindowInsetsCompat.Type.statusBars()));
+        hubPadAdjuster.checkInsets(
+                /* expectedTop= */ TOP_INSET_LANDSCAPE,
+                /* expectedBottom= */ BOTTOM_INSET_LANDSCAPE);
+
+        // Switching to a customized NTP in Hub defers full top edge-to-edge until Hub finishes
+        // hiding.
+        clearInvocations(mInsetObserver);
+        mTabProvider.set(createCustomNtpTab());
+        assertFalse(mEdgeToEdgeControllerImpl.isDrawingToTopEdge());
+        assertFalse(mEdgeToEdgeControllerImpl.tabShouldDrawFullTopEdgeToEdge());
+        verify(mInsetObserver, never()).retriggerOnApplyWindowInsets();
+
+        clearInvocations(mChangeObserver, mInsetObserver);
+        mEdgeToEdgeControllerImpl.onFinishedHiding(LayoutType.HUB);
+        verify(mInsetObserver).retriggerOnApplyWindowInsets();
+        assertTrue(mEdgeToEdgeControllerImpl.isDrawingToTopEdge());
+        assertTrue(mEdgeToEdgeControllerImpl.tabShouldDrawFullTopEdgeToEdge());
+        verify(mChangeObserver, atLeastOnce()).onToEdgeChange(anyInt(), anyBoolean(), anyBoolean());
     }
 
     @Test

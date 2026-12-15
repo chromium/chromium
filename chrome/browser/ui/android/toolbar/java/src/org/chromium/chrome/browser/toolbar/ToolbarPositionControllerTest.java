@@ -49,6 +49,7 @@ import org.chromium.base.ResettersForTesting;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
+import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -340,8 +341,8 @@ public class ToolbarPositionControllerTest {
     private final SettableNonNullObservableSupplier<Integer> mKeyboardHeightSupplier =
             ObservableSuppliers.createNonNull(0);
     private SettableNonNullObservableSupplier<Profile> mProfileSupplier;
-    private final SettableMonotonicObservableSupplier<Tab> mActivityTabSupplier =
-            ObservableSuppliers.createMonotonic();
+    private final SettableNullableObservableSupplier<Tab> mActivityTabSupplier =
+            ObservableSuppliers.createNullable();
     private final SettableMonotonicObservableSupplier<EdgeToEdgeController>
             mEdgeToEdgeControllerSupplier = ObservableSuppliers.createMonotonic();
     private HistogramWatcher mStartupExpectation;
@@ -1199,6 +1200,37 @@ public class ToolbarPositionControllerTest {
         assertTrue(result);
         assertEquals(topInset, mToolbarLayout.getEdgeToEdgeTopPadding());
         assertEquals(topInset, mToolbarLayout.getPaddingTop());
+    }
+
+    @Test
+    public void testOnToEdgeChange_NullTab_HubClearsTopPadding() {
+        mActivityTabSupplier.set(mock(Tab.class));
+        int topInset = 50;
+
+        assertTrue(
+                mController.onToEdgeChange(
+                        topInset, /* consumeTopInset= */ true, LayoutType.BROWSING));
+        assertEquals(topInset, mToolbarLayout.getEdgeToEdgeTopPadding());
+        assertEquals(topInset, mToolbarLayout.getPaddingTop());
+
+        mActivityTabSupplier.set(null);
+        assertTrue(
+                mController.onToEdgeChange(topInset, /* consumeTopInset= */ false, LayoutType.HUB));
+        assertEquals(0, mToolbarLayout.getEdgeToEdgeTopPadding());
+        assertEquals(0, mToolbarLayout.getPaddingTop());
+    }
+
+    @Test
+    public void testOnToEdgeChange_NullTab_HubDoesNotConsumeTopInset() {
+        // mActivityTabSupplier is not set, so the active tab is null.
+        int topInset = 50;
+
+        boolean result =
+                mController.onToEdgeChange(topInset, /* consumeTopInset= */ true, LayoutType.HUB);
+
+        assertFalse(result);
+        assertEquals(0, mToolbarLayout.getEdgeToEdgeTopPadding());
+        assertEquals(0, mToolbarLayout.getPaddingTop());
     }
 
     @Test

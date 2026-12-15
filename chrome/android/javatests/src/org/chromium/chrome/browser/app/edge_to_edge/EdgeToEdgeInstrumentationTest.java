@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.app.edge_to_edge;
 
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -47,6 +48,9 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.compositor.layouts.Layout.Orientation;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.hub.HubContainerView;
+import org.chromium.chrome.browser.layouts.LayoutStateProvider.LayoutStateObserver;
+import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.ntp.NewTabPage;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManager;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType;
@@ -68,6 +72,7 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
 import org.chromium.chrome.test.util.ActivityTestUtils;
@@ -84,6 +89,7 @@ import org.chromium.ui.test.util.RenderTestRule.Component;
 import org.chromium.ui.test.util.RenderTestRule.Corpus;
 
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicReference;
 
 @RunWith(ChromeJUnit4ClassRunner.class)
 @DoNotBatch(reason = "Testing startup behavior")
@@ -806,6 +812,111 @@ public class EdgeToEdgeInstrumentationTest {
                             ntp.getNewTabPageCoordinator()
                                     .getCurrentNtpFakeSearchBoxTransitionStartOffset(),
                             is(expectedBaseStartOffset + systemTopInset));
+                });
+    }
+
+    /**
+     * Verifies that exiting the Tab Switcher (Hub) into a customized-background NTP under the
+     * refactor-only top inset configuration keeps HubContainerView's topMargin at 0 while the root
+     * content view retains system top padding during the Hub hide transition, and applies top
+     * edge-to-edge once Hub finishes hiding.
+     */
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TOP_INSET + ":enable_top_edge_to_edge/false")
+    public void testTopInset_hubToCustomNtpDoesNotDoublePadDuringHide() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        NtpCustomizationConfigManager.getInstance()
+                                .onBackgroundDataChanged(
+                                        mActivity,
+                                        new NtpBackgroundDataColor(
+                                                mActivity,
+                                                PlatformType.ANDROID,
+                                                NtpThemeColorId.NTP_COLORS_BLUE,
+                                                /* isChromeColorDailyRefreshEnabled= */ false),
+                                        /* shouldNotifySyncedThemeManager= */ false));
+
+        RegularNewTabPageStation ntpPage = mPage.loadNativeNtp();
+        int systemTopInset =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mEdgeToEdgeController.getSystemTopInsetPx());
+        assertTrue("Expected positive status bar top inset on phone", systemTopInset > 0);
+
+        View contentView = ThreadUtils.runOnUiThreadBlocking(() -> mActivity.getContentView());
+        View toolbarView =
+                ThreadUtils.runOnUiThreadBlocking(() -> mActivity.findViewById(R.id.toolbar));
+
+        // 1. Customized NTP draws to top edge: root content view has no top padding, toolbar does.
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(mEdgeToEdgeController.isDrawingToTopEdge(), is(true));
+                    Criteria.checkThat(contentView.getPaddingTop(), is(0));
+                    Criteria.checkThat(toolbarView.getPaddingTop(), is(systemTopInset));
+                });
+
+        // 2. Enter Hub: root content view restores top padding and HubContainerView has 0 margin.
+        RegularTabSwitcherStation tabSwitcher = ntpPage.openRegularTabSwitcher();
+        HubContainerView hubContainerView =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                mActivity
+                                        .getHubManagerSupplierForTesting()
+                                        .get()
+                                        .getHubController()
+                                        .getContainerView());
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(mActivity.getActivityTabProvider().get(), nullValue());
+                    Criteria.checkThat(mEdgeToEdgeController.isDrawingToTopEdge(), is(false));
+                    Criteria.checkThat(contentView.getPaddingTop(), is(systemTopInset));
+                    Criteria.checkThat(toolbarView.getPaddingTop(), is(0));
+                    Criteria.checkThat(
+                            ((MarginLayoutParams) hubContainerView.getLayoutParams()).topMargin,
+                            is(0));
+                });
+
+        // 3. Verify Hub hide start keeps root top padding active and HubContainerView/toolbar
+        // unpadded even after ActivityTabProvider switches to the NTP.
+        AtomicReference<Runnable> verifyHideState = new AtomicReference<>();
+        LayoutStateObserver observer =
+                new LayoutStateObserver() {
+                    @Override
+                    public void onStartedHiding(@LayoutType int layoutType) {
+                        if (layoutType != LayoutType.HUB) return;
+                        boolean activeTabNonNull = mActivity.getActivityTabProvider().get() != null;
+                        boolean drawingToTopEdge = mEdgeToEdgeController.isDrawingToTopEdge();
+                        int hubTopMargin =
+                                ((MarginLayoutParams) hubContainerView.getLayoutParams()).topMargin;
+                        int contentPaddingTop = contentView.getPaddingTop();
+                        int toolbarPaddingTop = toolbarView.getPaddingTop();
+                        verifyHideState.set(
+                                () -> {
+                                    assertTrue(activeTabNonNull);
+                                    assertFalse(drawingToTopEdge);
+                                    assertEquals(0, hubTopMargin);
+                                    assertEquals(systemTopInset, contentPaddingTop);
+                                    assertEquals(0, toolbarPaddingTop);
+                                });
+                    }
+                };
+        ThreadUtils.runOnUiThreadBlocking(() -> mActivity.getLayoutManager().addObserver(observer));
+        try {
+            tabSwitcher.selectTabAtIndex(0, RegularNewTabPageStation.newNativeNtpBuilder());
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> mActivity.getLayoutManager().removeObserver(observer));
+        }
+
+        assertNotNull("Expected onStartedHiding(HUB) to fire.", verifyHideState.get());
+        verifyHideState.get().run();
+
+        // 4. After Hub finishes hiding, customized NTP draws to the top edge again.
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(mEdgeToEdgeController.isDrawingToTopEdge(), is(true));
+                    Criteria.checkThat(contentView.getPaddingTop(), is(0));
+                    Criteria.checkThat(toolbarView.getPaddingTop(), is(systemTopInset));
                 });
     }
 }
