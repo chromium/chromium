@@ -331,9 +331,6 @@ bool IsFullscreenNextIAEnabled() {
 @property(nonatomic, assign, getter=isDismissingModal) BOOL dismissingModal;
 // Whether a new tab animation is occurring.
 @property(nonatomic, assign, getter=isInNewTabAnimation) BOOL inNewTabAnimation;
-// Whether BVC prefers to hide the status bar. This value is used to determine
-// the response from the `prefersStatusBarHidden` method.
-@property(nonatomic, assign) BOOL hideStatusBar;
 // A block to be run when the `tabWasAdded:` method completes the animation
 // for the presentation of a new tab. Can be used to record performance metrics.
 @property(nonatomic, strong, nullable)
@@ -605,14 +602,6 @@ bool IsFullscreenNextIAEnabled() {
   }
   _inNewTabAnimation = inNewTabAnimation;
   [self updateBroadcastState];
-}
-
-- (void)setHideStatusBar:(BOOL)hideStatusBar {
-  if (_hideStatusBar == hideStatusBar) {
-    return;
-  }
-  _hideStatusBar = hideStatusBar;
-  [self setNeedsStatusBarAppearanceUpdate];
 }
 
 - (NSArray<HeaderDefinition*>*)headerViews {
@@ -1225,10 +1214,6 @@ bool IsFullscreenNextIAEnabled() {
   [super viewWillDisappear:animated];
 }
 
-- (BOOL)prefersStatusBarHidden {
-  return self.hideStatusBar || [super prefersStatusBarHidden];
-}
-
 // Called when in the foreground and the OS needs more memory. Release as much
 // as possible.
 - (void)didReceiveMemoryWarning {
@@ -1356,8 +1341,6 @@ bool IsFullscreenNextIAEnabled() {
             viewControllerToPresent);
     if ([navController.topViewController
             isKindOfClass:[PromoStyleViewController class]]) {
-      self.hideStatusBar = YES;
-
       // Load view from Launch Screen and add it to window.
       NSBundle* mainBundle = base::apple::FrameworkBundle();
       UIStoryboard* storyboard =
@@ -1381,12 +1364,10 @@ bool IsFullscreenNextIAEnabled() {
       [launchScreenView layoutIfNeeded];
 
       // Replace the completion handler sent to the superclass with one which
-      // removes `launchScreenView` and resets the status bar. If `completion`
-      // exists, it is called from within the new completion handler.
-      __weak BrowserViewController* weakSelf = self;
+      // removes `launchScreenView`. If `completion` exists, it is called from
+      // within the new completion handler.
       finalCompletionHandler = ^{
         [launchScreenView removeFromSuperview];
-        weakSelf.hideStatusBar = NO;
         if (completion) {
           completion();
         }
