@@ -925,10 +925,13 @@ VaapiVideoDecoder::AllocateCustomFrame(VideoPixelFormat format,
       break;
     }
     case PIXEL_FORMAT_ARGB: {
+      // Do not pass kVideoProcessWrite here: Intel media-driver only allocates
+      // linear (TILING_NONE) ARGB surfaces when the VPP write hint is absent,
+      // and Linux X11 DRI3 1-copy imports require linear buffers
+      // (crbug.com/406006668, crbug.com/593460343).
       surface = vaapi_wrapper_->CreateVASurfaceWithUsageHints(
           VA_RT_FORMAT_RGB32, coded_size,
-          {VaapiWrapper::SurfaceUsageHint::kGeneric,
-           VaapiWrapper::SurfaceUsageHint::kVideoProcessWrite});
+          {VaapiWrapper::SurfaceUsageHint::kGeneric});
       break;
     }
     default: {
