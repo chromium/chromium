@@ -1089,6 +1089,15 @@
       status: "stable",
     },
     {
+      // Killswitch for blocking dangling-markup HTTP(S) URLs in
+      // RemoteFrame::Navigate() and CreateNewWindow(), and moving the existing
+      // check earlier in FrameLoader::StartNavigation().
+      // See https://crbug.com/574905103. Enabled in M161, can be removed in
+      // M164.
+      name: "BlockDanglingMarkupInRemoteAndNewWindow",
+      status: "stable",
+    },
+    {
       name: "BlockingFocusWithoutUserActivation",
       status: "stable",
       origin_trial_feature_name: "BlockingFocusWithoutUserActivation",

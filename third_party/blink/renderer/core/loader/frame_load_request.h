@@ -194,6 +194,10 @@ struct CORE_EXPORT FrameLoadRequest {
 
   bool CanDisplay(const KURL&) const;
 
+  // Returns true and records a deprecation if the request targets an HTTP(S)
+  // URL flagged as potentially dangling markup.
+  bool IsBlockedByDanglingMarkup() const;
+
   void SetInitiatorFrameToken(const LocalFrameToken& token) {
     initiator_frame_token_ = token;
   }

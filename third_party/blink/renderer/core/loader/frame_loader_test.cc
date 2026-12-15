@@ -17,16 +17,21 @@
 #include "third_party/blink/public/web/web_view.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_mouse_event_init.h"
 #include "third_party/blink/renderer/core/events/mouse_event.h"
+#include "third_party/blink/renderer/core/frame/deprecation/deprecation.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/policy_container.h"
+#include "third_party/blink/renderer/core/frame/remote_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/web_feature.h"
+#include "third_party/blink/renderer/core/frame/web_remote_frame_impl.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/loader/frame_load_request.h"
 #include "third_party/blink/renderer/core/page/chrome_client_impl.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/testing/fake_remote_frame_host.h"
 #include "third_party/blink/renderer/core/testing/mock_policy_container_host.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
@@ -45,6 +50,13 @@ class FrameLoaderSimTest : public SimTest {
     SimTest::SetUp();
     WebView().MainFrameViewWidget()->UpdateAllLifecyclePhases(
         DocumentUpdateReason::kTest);
+  }
+
+ protected:
+  void ClearDanglingMarkupDeprecation() {
+    GetDocument().ClearUseCounterForTesting(
+        WebFeature::kCanRequestURLHTTPContainingNewline);
+    GetDocument().GetPage()->GetDeprecation().ClearSuppression();
   }
 };
 
@@ -352,6 +364,95 @@ TEST_F(FrameLoaderSimTest, DirectLaunchSchemeTargetBlankBlocked) {
 
   SchemeRegistry::RemoveURLSchemeAsDirectLaunchForTest(kScheme);
 }
+
+namespace {
+
+// Regression test for crbug.com/574905103.
+TEST_F(FrameLoaderSimTest, DanglingMarkupCreateNewWindowBlocked) {
+  SimRequest main_request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_request.Complete("<!DOCTYPE html>");
+  ASSERT_FALSE(GetDocument().IsUseCounted(
+      WebFeature::kCanRequestURLHTTPContainingNewline));
+
+  LocalFrame* frame = GetDocument().GetFrame();
+  FrameLoadRequest blocked_request(
+      frame->DomWindow(),
+      ResourceRequest(KURL("https://example.com/dest?\n<input")));
+  EXPECT_EQ(frame->Tree()
+                .FindOrCreateFrameForNavigation(blocked_request,
+                                                AtomicString("_blank"))
+                .frame,
+            nullptr);
+  EXPECT_TRUE(GetDocument().IsUseCounted(
+      WebFeature::kCanRequestURLHTTPContainingNewline));
+
+  ClearDanglingMarkupDeprecation();
+  FrameLoadRequest allowed_request(
+      frame->DomWindow(),
+      ResourceRequest(KURL("https://example.com/dest?safe=1")));
+  EXPECT_NE(frame->Tree()
+                .FindOrCreateFrameForNavigation(allowed_request,
+                                                AtomicString("_blank"))
+                .frame,
+            nullptr);
+  EXPECT_FALSE(GetDocument().IsUseCounted(
+      WebFeature::kCanRequestURLHTTPContainingNewline));
+}
+
+class OpenURLTrackingRemoteFrameHost : public FakeRemoteFrameHost {
+ public:
+  void OpenURL(mojom::blink::OpenURLParamsPtr params) override {
+    open_url_count_++;
+  }
+
+  int OpenURLCount() const { return open_url_count_; }
+
+ private:
+  int open_url_count_ = 0;
+};
+
+// Regression test for crbug.com/574905103.
+TEST_F(FrameLoaderSimTest, DanglingMarkupRemoteFrameNavigationBlocked) {
+  SimRequest main_request("https://example.com/test.html", "text/html");
+  SimRequest subframe_request("https://example.com/subframe.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_request.Complete("<!DOCTYPE html><iframe src='subframe.html'></iframe>");
+  subframe_request.Complete("<!DOCTYPE html>");
+
+  OpenURLTrackingRemoteFrameHost remote_frame_host;
+  WebRemoteFrameImpl* remote_frame = frame_test_helpers::CreateRemote();
+  WebFrame* child_frame = MainFrame().FirstChild();
+  ASSERT_NE(child_frame, nullptr);
+  frame_test_helpers::SwapRemoteFrame(
+      child_frame, remote_frame, remote_frame_host.BindNewAssociatedRemote());
+  ASSERT_EQ(remote_frame_host.OpenURLCount(), 0);
+  ASSERT_FALSE(GetDocument().IsUseCounted(
+      WebFeature::kCanRequestURLHTTPContainingNewline));
+
+  FrameLoadRequest blocked_request(
+      GetDocument().domWindow(),
+      ResourceRequest(KURL("https://example.com/dest?\n<input")));
+  remote_frame->GetFrame()->Navigate(blocked_request,
+                                     WebFrameLoadType::kStandard);
+  remote_frame_host.FlushForTesting();
+  EXPECT_EQ(remote_frame_host.OpenURLCount(), 0);
+  EXPECT_TRUE(GetDocument().IsUseCounted(
+      WebFeature::kCanRequestURLHTTPContainingNewline));
+
+  ClearDanglingMarkupDeprecation();
+  FrameLoadRequest allowed_request(
+      GetDocument().domWindow(),
+      ResourceRequest(KURL("https://example.com/dest?safe=1")));
+  remote_frame->GetFrame()->Navigate(allowed_request,
+                                     WebFrameLoadType::kStandard);
+  remote_frame_host.FlushForTesting();
+  EXPECT_EQ(remote_frame_host.OpenURLCount(), 1);
+  EXPECT_FALSE(GetDocument().IsUseCounted(
+      WebFeature::kCanRequestURLHTTPContainingNewline));
+}
+
+}  // namespace
 
 class UserGestureNavigationTestWebFrameClient
     : public frame_test_helpers::TestWebFrameClient {

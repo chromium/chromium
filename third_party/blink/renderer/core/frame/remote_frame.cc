@@ -72,6 +72,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher_properties.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
@@ -210,6 +211,12 @@ void RemoteFrame::Navigate(FrameLoadRequest& frame_request,
         mojom::blink::ConsoleMessageSource::kSecurity,
         mojom::blink::ConsoleMessageLevel::kError,
         StrCat({"Not allowed to load local resource: ", url.ElidedString()})));
+    return;
+  }
+
+  if (RuntimeEnabledFeatures::
+          BlockDanglingMarkupInRemoteAndNewWindowEnabled() &&
+      frame_request.IsBlockedByDanglingMarkup()) {
     return;
   }
 

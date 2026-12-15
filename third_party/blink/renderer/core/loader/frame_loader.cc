@@ -139,6 +139,7 @@
 #include "third_party/blink/renderer/platform/network/http_parsers.h"
 #include "third_party/blink/renderer/platform/network/mime/mime_type_registry.h"
 #include "third_party/blink/renderer/platform/network/network_utils.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/runtime_feature_state/runtime_feature_state_override_context.h"
 #include "third_party/blink/renderer/platform/scheduler/public/frame_scheduler.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
@@ -860,6 +861,12 @@ void FrameLoader::StartNavigation(FrameLoadRequest& request,
     return;
   }
 
+  if (RuntimeEnabledFeatures::
+          BlockDanglingMarkupInRemoteAndNewWindowEnabled() &&
+      request.IsBlockedByDanglingMarkup()) {
+    return;
+  }
+
   // If we're navigating and there's still a text fragment permission token on
   // the document loader, it means this navigation didn't try to invoke a text
   // fragment. In this case, we want to propagate this to the next document to
@@ -911,10 +918,9 @@ void FrameLoader::StartNavigation(FrameLoadRequest& request,
                       origin_window, request.GetFrameType());
 
   DCHECK(Client()->HasWebView());
-  // Check for non-escaped new lines in the url.
-  if (url.PotentiallyDanglingMarkup() && url.ProtocolIsInHttpFamily()) {
-    Deprecation::CountDeprecation(
-        origin_window, WebFeature::kCanRequestURLHTTPContainingNewline);
+  if (!RuntimeEnabledFeatures::
+          BlockDanglingMarkupInRemoteAndNewWindowEnabled() &&
+      request.IsBlockedByDanglingMarkup()) {
     return;
   }
 

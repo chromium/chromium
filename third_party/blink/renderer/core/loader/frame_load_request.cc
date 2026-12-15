@@ -13,9 +13,11 @@
 #include "third_party/blink/renderer/bindings/core/v8/capture_source_location.h"
 #include "third_party/blink/renderer/core/events/current_input_event.h"
 #include "third_party/blink/renderer/core/fileapi/public_url_manager.h"
+#include "third_party/blink/renderer/core/frame/deprecation/deprecation.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/policy_container.h"
+#include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/script_tools/script_tool_context.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
@@ -25,6 +27,7 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_info.h"
 #include "third_party/blink/renderer/platform/scheduler/public/task_attribution_tracker.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
@@ -160,6 +163,16 @@ bool FrameLoadRequest::CanDisplay(const KURL& url) const {
   DCHECK(!origin_window_ || origin_window_->GetSecurityOrigin() ==
                                 resource_request_.RequestorOrigin());
   return resource_request_.CanDisplay(url);
+}
+
+bool FrameLoadRequest::IsBlockedByDanglingMarkup() const {
+  const KURL& url = resource_request_.Url();
+  if (url.PotentiallyDanglingMarkup() && url.ProtocolIsInHttpFamily()) {
+    Deprecation::CountDeprecation(
+        origin_window_, WebFeature::kCanRequestURLHTTPContainingNewline);
+    return true;
+  }
+  return false;
 }
 
 const LocalFrameToken* FrameLoadRequest::GetInitiatorFrameToken() const {
