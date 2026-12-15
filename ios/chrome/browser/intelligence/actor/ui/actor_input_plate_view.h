@@ -13,7 +13,7 @@
 @protocol ActorInputPlateViewDelegate <NSObject>
 
 // Called when the user submits non-whitespace `text` (trimmed of leading and
-// trailing whitespace). The plate's text is cleared before this is called.
+// trailing whitespace). The plate is cleared before this is called.
 - (void)actorInputPlateView:(ActorInputPlateView*)inputPlateView
                 didSendText:(NSString*)text;
 
@@ -29,13 +29,19 @@
 // The text currently typed by the user.
 @property(nonatomic, copy, readonly) NSString* text;
 
+// Placeholder text displayed when the input is empty (trimmed of leading and
+// trailing whitespace). Setting `nil`, an empty string, or a whitespace-only
+// string restores the default localized placeholder.
+@property(nonatomic, copy) NSString* placeholder;
+
 // Designated initializer.
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)initWithFrame:(CGRect)frame NS_UNAVAILABLE;
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 
-// Clears the typed text without notifying the delegate.
+// Clears the typed text and restores the default placeholder without notifying
+// the delegate.
 - (void)clear;
 
 @end

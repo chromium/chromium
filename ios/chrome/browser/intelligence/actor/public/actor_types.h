@@ -170,21 +170,13 @@ PerformActionsResult MakePerformActionsResult(mojom::ActionResultCode code);
 // Callback for when a set of actions finishes execution.
 using PerformActionsCallback = base::OnceCallback<void(PerformActionsResult)>;
 
-// Asks the user to confirm before the task continues.
+// Asks the user to confirm before the task continues and waits for their
+// response.
 struct ConfirmationInterrupt {
-  ConfirmationInterrupt();
-  ConfirmationInterrupt(const ConfirmationInterrupt&);
-  ConfirmationInterrupt& operator=(const ConfirmationInterrupt&);
-  ConfirmationInterrupt(ConfirmationInterrupt&&) noexcept;
-  ConfirmationInterrupt& operator=(ConfirmationInterrupt&&) noexcept;
-  ~ConfirmationInterrupt();
-
-  // Prompt title. Required.
-  std::string title;
-  // Prompt subtitle. Optional; not shown when empty.
-  std::string subtitle;
-  // Label of the confirming button. Required.
-  std::string button_text;
+  // Confirmation question shown to the user. Required.
+  std::string message;
+  // Suggested reply shown as a hint to the user. Optional; empty when unset.
+  std::string suggested_response;
 };
 
 // Asks the user a question and waits for a typed answer.
@@ -206,9 +198,7 @@ using InterruptRequest = std::
 
 // How the user answered an interrupt.
 enum class InterruptResponse {
-  // The user confirmed a `ConfirmationInterrupt`.
-  kConfirmed,
-  // The user answered a `ClarificationInterrupt`.
+  // The user answered a `ConfirmationInterrupt` or `ClarificationInterrupt`.
   kAnswered,
   // The user completed a `TakeoverInterrupt` and gave control back.
   kTakeoverCompleted,
@@ -221,10 +211,8 @@ enum class InterruptResponse {
 // TODO(crbug.com/590286157): Tie interrupt replies to each request kind.
 class InterruptReply {
  public:
-  // Returns a reply for a confirmed `ConfirmationInterrupt`.
-  static InterruptReply Confirmed();
-  // Returns a reply for an answered `ClarificationInterrupt`. `answer` must
-  // be non-empty.
+  // Returns a reply for an answered `ConfirmationInterrupt` or
+  // `ClarificationInterrupt`. `answer` must be non-empty.
   static InterruptReply Answered(std::string answer);
   // Returns a reply for a completed `TakeoverInterrupt`.
   static InterruptReply TakeoverCompleted();

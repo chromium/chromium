@@ -188,9 +188,6 @@ namespace {
 // Id of a task that the tests never create.
 constexpr ActorTaskId kUnknownTaskId(999);
 
-// Confirm button label of the test confirmations.
-constexpr char kTestButtonText[] = "Continue";
-
 // Primary account signed in by default, and the account switched to.
 constexpr char kPrimaryAccountEmail[] = "primary@gmail.com";
 constexpr char kOtherAccountEmail[] = "other@gmail.com";
@@ -267,12 +264,9 @@ MakeTaskWentAwayInterruptCallback(
       std::move(record), std::move(label));
 }
 
-// Builds a minimal confirmation interrupt titled `title`.
-ConfirmationInterrupt MakeConfirmationInterrupt(std::string title) {
-  ConfirmationInterrupt request;
-  request.title = std::move(title);
-  request.button_text = kTestButtonText;
-  return request;
+// Builds a minimal confirmation interrupt with `message`.
+ConfirmationInterrupt MakeConfirmationInterrupt(std::string message) {
+  return ConfirmationInterrupt{.message = std::move(message)};
 }
 
 class ObservingFakeWebState : public web::FakeWebState {
@@ -490,16 +484,14 @@ class ActorServiceTest : public PlatformTest {
     return future.Take();
   }
 
-  // Asks the user of `task_id` to confirm `title`; `future` gets the result.
+  // Asks the user of `task_id` to confirm `message`; `future` gets the result.
   void RequestConfirmation(ActorService* service,
                            ActorTaskId task_id,
-                           std::string_view title,
+                           std::string_view message,
                            InterruptFuture& future) {
-    ConfirmationInterrupt confirmation;
-    confirmation.title = std::string(title);
-    confirmation.button_text = kTestButtonText;
-    service->InterruptTask(task_id, std::move(confirmation),
-                           future.GetCallback());
+    service->InterruptTask(
+        task_id, ConfirmationInterrupt{.message = std::string(message)},
+        future.GetCallback());
   }
 
   void SwapTask(ActorService* service,
@@ -2622,17 +2614,17 @@ TEST_F(ActorServiceTest, SetTaskInterventionDelegateAndInterruptTask) {
       [&]() { return delegate.requestConfirmationCalled; }));
 
   EXPECT_EQ(task->GetState(), ActorTaskState::kWaitingOnUser);
-  EXPECT_NSEQ(@"Please confirm", delegate.confirmationTitle);
-  EXPECT_EQ(nil, delegate.confirmationSubtitle);
-  EXPECT_NSEQ(@"Continue", delegate.confirmationButtonText);
+  EXPECT_NSEQ(@"Please confirm", delegate.confirmationMessage);
+  EXPECT_EQ(nil, delegate.confirmationSuggestedResponse);
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
   EXPECT_FALSE(future.IsReady());
 
   // Confirm the prompt.
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   ASSERT_TRUE(future.Get().has_value());
-  EXPECT_EQ(InterruptResponse::kConfirmed,
+  EXPECT_EQ(InterruptResponse::kAnswered,
             future.Get().value().reply.response());
+  EXPECT_EQ("Yes", future.Get().value().reply.answer());
   EXPECT_EQ(nullptr, future.Get().value().observation);
   EXPECT_EQ(task->GetState(), ActorTaskState::kReflecting);
 }
@@ -2659,11 +2651,12 @@ TEST_F(ActorServiceTest, InterruptTaskRepliesObservationOfTab) {
   RequestConfirmation(service, task_id, "Please confirm", future);
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.requestConfirmationCalled; }));
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
 
   ASSERT_TRUE(future.Get().has_value());
-  EXPECT_EQ(InterruptResponse::kConfirmed,
+  EXPECT_EQ(InterruptResponse::kAnswered,
             future.Get().value().reply.response());
+  EXPECT_EQ("Yes", future.Get().value().reply.answer());
   ASSERT_NE(nullptr, future.Get().value().observation);
   EXPECT_EQ(fake_web_state_ptr->GetUniqueIdentifier(),
             future.Get().value().observation->tab_id);
@@ -2792,7 +2785,7 @@ TEST_F(ActorServiceMockTimeTest, InterruptTaskStoppedDuringObservation) {
   RequestConfirmation(service, task_id, "Please confirm", future);
   FlushCurrentSequence();
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   FlushCurrentSequence();
   ASSERT_TRUE(HasPendingObservation(service));
 
@@ -2821,7 +2814,7 @@ TEST_F(ActorServiceTest, InterruptTaskStoppedBeforeAnswerDelivered) {
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.hasPendingUserIntervention; }));
   // Queue the stop behind the posted answer.
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
 
   ASSERT_FALSE(future.Get().has_value());
@@ -2848,7 +2841,7 @@ TEST_F(ActorServiceMockTimeTest,
   RequestConfirmation(service, task_id, "Please confirm", future);
   FlushCurrentSequence();
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   FlushCurrentSequence();
   ASSERT_TRUE(HasPendingObservation(service));
 
@@ -2885,13 +2878,12 @@ TEST_F(ActorServiceTest, InterruptTaskBeforeFirstAct) {
       [&]() { return delegate.requestConfirmationCalled; }));
 
   EXPECT_EQ(task->GetState(), ActorTaskState::kWaitingOnUser);
-  EXPECT_NSEQ(@"Please confirm before starting", delegate.confirmationTitle);
-  EXPECT_NSEQ(@"Continue", delegate.confirmationButtonText);
+  EXPECT_NSEQ(@"Please confirm before starting", delegate.confirmationMessage);
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
 
   // Resolving the confirmation resumes the task to kReflecting once the posted
   // completion runs, from which it can perform its first actions.
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   ASSERT_TRUE(future.Get().has_value());
   EXPECT_EQ(task->GetState(), ActorTaskState::kReflecting);
 
@@ -2926,10 +2918,11 @@ TEST_F(ActorServiceTest,
   EXPECT_TRUE(HasTask(service, task_id));
   EXPECT_EQ(0, observer.stoppedCount);
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   ASSERT_TRUE(future.Get().has_value());
-  EXPECT_EQ(InterruptResponse::kConfirmed,
+  EXPECT_EQ(InterruptResponse::kAnswered,
             future.Get().value().reply.response());
+  EXPECT_EQ("Yes", future.Get().value().reply.answer());
 
   service->RemoveTaskLifecycleObserver(observer);
 }
@@ -2974,8 +2967,8 @@ TEST_F(ActorServiceTest, InterruptTaskRejectedWithoutDelegate) {
 }
 
 // Tests that `InterruptTask` replies `kTaskRejected` to a confirmation missing
-// button text, leaving the task in its current state.
-TEST_F(ActorServiceTest, InterruptTaskRejectedWithoutButtonText) {
+// a message, leaving the task in its current state.
+TEST_F(ActorServiceTest, InterruptTaskRejectedWithoutMessage) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
@@ -2984,10 +2977,8 @@ TEST_F(ActorServiceTest, InterruptTaskRejectedWithoutButtonText) {
       [[FakeActorTaskInterventionDelegate alloc] init];
   service->SetTaskInterventionDelegate(task_id, delegate);
 
-  ConfirmationInterrupt confirmation;
-  confirmation.title = "Please confirm";
   InterruptFuture future;
-  service->InterruptTask(task_id, std::move(confirmation),
+  service->InterruptTask(task_id, ConfirmationInterrupt{},
                          future.GetCallback());
 
   ASSERT_FALSE(future.Get().has_value());
@@ -3017,13 +3008,13 @@ TEST_F(ActorServiceTest, InterruptTaskRejectedWhileAnotherIsPending) {
   EXPECT_EQ(InterventionError::kTaskRejected, second.Get().error());
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.requestConfirmationCalled; }));
-  EXPECT_NSEQ(@"First", delegate.confirmationTitle);
+  EXPECT_NSEQ(@"First", delegate.confirmationMessage);
   EXPECT_FALSE(first.IsReady());
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   ASSERT_TRUE(first.Get().has_value());
-  EXPECT_EQ(InterruptResponse::kConfirmed,
-            first.Get().value().reply.response());
+  EXPECT_EQ(InterruptResponse::kAnswered, first.Get().value().reply.response());
+  EXPECT_EQ("Yes", first.Get().value().reply.answer());
 }
 
 // Tests that a stop issued from the intervention delegate callback stops the
@@ -3052,7 +3043,7 @@ TEST_F(ActorServiceTest, InterruptTaskHandlesReentrantStopTask) {
       base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
   EXPECT_TRUE(delegate.requestConfirmationCalled);
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   FlushCurrentSequence();
 }
 
@@ -3082,7 +3073,7 @@ TEST_F(ActorServiceTest, StopTaskWhileInterruptedRepliesTaskWentAway) {
   ASSERT_TRUE(
       base::test::RunUntil([&]() { return observer.stoppedCount == 1; }));
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   FlushCurrentSequence();
   EXPECT_FALSE(HasTask(service, task_id));
 
@@ -3134,9 +3125,9 @@ TEST_F(ActorServiceTest, StopTaskOverridesPostedDelegateError) {
 
   [delegate
       failUserInterventionWithError:InterventionDelegateError::kUnsupported];
-  // Runs `OnInterruptConfirmationResolved` (which posts `kDelegateUnsupported`
-  // to `ActorService::OnInterruptCompleted`), then `StopTask` runs before that
-  // posted reply is delivered.
+  // Runs `OnInterruptAnswered` (which posts `kDelegateUnsupported` to
+  // `ActorService::DeliverTaskReply`), then `StopTask` runs before that posted
+  // reply is delivered.
   service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
 
   ASSERT_FALSE(future.Get().has_value());
@@ -3160,7 +3151,7 @@ TEST_F(ActorServiceTest, ShutdownDropsPendingInterruptReply) {
       [&]() { return delegate.requestConfirmationCalled; }));
   service->Shutdown();
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   FlushCurrentSequence();
   EXPECT_FALSE(future.IsReady());
 }
@@ -3220,7 +3211,7 @@ TEST_F(ActorServiceTest, InterruptTaskStoppedFromObserverRepliesTaskWentAway) {
 
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
   const size_t state_count = observer.states.size();
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   FlushCurrentSequence();
   EXPECT_EQ(state_count, observer.states.size());
   EXPECT_FALSE(HasTask(service, task_id));
@@ -4152,7 +4143,7 @@ TEST_F(ActorServiceTest,
   RequestConfirmation(service, task_id, "Confirm", interrupt_future);
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.requestConfirmationCalled; }));
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   ASSERT_TRUE(interrupt_future.Get().has_value());
 
   ActorTask* raw_task = GetTask(service, task_id);

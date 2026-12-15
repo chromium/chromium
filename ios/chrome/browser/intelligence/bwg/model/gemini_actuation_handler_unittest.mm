@@ -127,10 +127,6 @@ NSString* const kTestChatMessage = @"Start task";
 NSString* const kTestSessionID = @"session_id";
 NSString* const kTestConversationID = @"conversation_id";
 
-// Mirrors `kConfirmationUserResponse` in `gemini_actuation_handler.mm`.
-// TODO(crbug.com/573515833): Use the localized resource when localized.
-NSString* const kExpectedUserResponse = @"Yes, I confirm.";
-
 // Mirrors `kTakeoverCompletedUserResponse` in `gemini_actuation_handler.mm`.
 NSString* const kExpectedTakeoverUserResponse = @"Give back task";
 
@@ -347,27 +343,36 @@ class GeminiActuationHandlerTest : public PlatformTest {
     return CreateYieldRequest(GeminiYieldReason::kClarification, message);
   }
 
-  // Returns a `kConfirmation` yield request carrying `message`.
-  GeminiActuationRequest* CreateConfirmationRequest(NSString* message) {
-    return CreateYieldRequest(GeminiYieldReason::kConfirmation, message);
+  // Returns a `kConfirmation` yield request carrying `message` and optional
+  // `suggested_responses`.
+  GeminiActuationRequest* CreateConfirmationRequest(
+      NSString* message,
+      NSArray<NSString*>* suggested_responses = nil) {
+    GeminiActuationRequest* request =
+        CreateYieldRequest(GeminiYieldReason::kConfirmation, message);
+    request.yieldAction.suggestedResponses = suggested_responses;
+    return request;
   }
 
   // Registers a fake intervention delegate for `task_id` and dispatches a
-  // `kConfirmation` yield request carrying `message`. The request stays pending
-  // until the returned delegate's completion handler runs.
+  // `kConfirmation` yield request carrying `message` and optional
+  // `suggested_responses`. The request stays pending until the returned
+  // delegate's completion handler runs.
   FakeActorTaskInterventionDelegate* DispatchConfirmationRequest(
       GeminiActuationHandler* handler,
       actor::ActorTaskId task_id,
       NSString* message,
-      base::test::TestFuture<GeminiActuationResponse*>& future) {
+      base::test::TestFuture<GeminiActuationResponse*>& future,
+      NSArray<NSString*>* suggested_responses = nil) {
     FakeActorTaskInterventionDelegate* delegate =
         [[FakeActorTaskInterventionDelegate alloc] init];
     actor_service_->SetTaskInterventionDelegate(task_id, delegate);
-    [handler dispatchActuationRequest:CreateConfirmationRequest(message)
+    [handler dispatchActuationRequest:CreateConfirmationRequest(
+                                          message, suggested_responses)
                       completionBlock:GetCompletionBlock(future)];
     // Wait until the prompt is shown or the request is answered.
     EXPECT_TRUE(base::test::RunUntil([&]() {
-      return delegate.requestConfirmationCalled || future.IsReady();
+      return delegate.hasPendingUserIntervention || future.IsReady();
     }));
     return delegate;
   }
@@ -395,12 +400,14 @@ class GeminiActuationHandlerTest : public PlatformTest {
     });
   }
 
-  // Verifies that `response` reports an accepted confirmation along with an
-  // observation of the fixture's WebState.
-  void ExpectConfirmedResponse(GeminiActuationResponse* response) {
+  // Verifies that `response` reports an answered interrupt with
+  // `expected_user_response` along with an observation of the fixture's
+  // WebState.
+  void ExpectAnsweredResponse(GeminiActuationResponse* response,
+                              NSString* expected_user_response) {
     ASSERT_NE(nil, response);
     EXPECT_EQ(actor::mojom::ActionResultCode::kOk, response.resultCode);
-    EXPECT_NSEQ(kExpectedUserResponse, response.userResponse);
+    EXPECT_NSEQ(expected_user_response, response.userResponse);
     ASSERT_NE(nil, response.serializedActionsResult);
     optimization_guide::proto::ActionsResult actions_result;
     ASSERT_TRUE(actions_result.ParseFromArray(
@@ -1026,8 +1033,9 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_EQ(actions_result.index_of_failed_action(), 0);
 }
 
-// Tests that a `kConfirmation` yield prompts the user through the intervention
-// delegate and resolves with the user's acceptance and a tab observation.
+// Tests that a `kConfirmation` yield asks the user through the confirmation
+// delegate flow without a suggested response when none are sent, and resolves
+// with the user's typed answer and a tab observation.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Yield_Confirmation) {
   GeminiActuationHandler* handler = CreateHandler();
@@ -1038,16 +1046,68 @@ TEST_F(GeminiActuationHandlerTest,
       handler, task_id, kConfirmationMessage, future);
 
   EXPECT_TRUE(delegate.requestConfirmationCalled);
-  EXPECT_NSEQ(@"Input needed", delegate.confirmationTitle);
-  EXPECT_NSEQ(kConfirmationMessage, delegate.confirmationSubtitle);
-  EXPECT_NSEQ(@"Continue", delegate.confirmationButtonText);
+  EXPECT_NSEQ(kConfirmationMessage, delegate.confirmationMessage);
+  EXPECT_EQ(nil, delegate.confirmationSuggestedResponse);
+  EXPECT_FALSE(delegate.hasPendingClarification);
   // The request stays pending until the user answers.
   EXPECT_FALSE(future.IsReady());
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes, buy it"];
 
-  ExpectConfirmedResponse(future.Get());
+  ExpectAnsweredResponse(future.Get(), @"Yes, buy it");
+}
+
+// Tests that a `kConfirmation` yield with a single non-empty suggested response
+// forwards the trimmed suggestion.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchGeminiActuationRequest_Yield_Confirmation_SuggestedResponse) {
+  GeminiActuationHandler* handler = CreateHandler();
+  actor::ActorTaskId task_id = CreateTask(handler);
+
+  base::test::TestFuture<GeminiActuationResponse*> future;
+  FakeActorTaskInterventionDelegate* delegate =
+      DispatchConfirmationRequest(handler, task_id, kConfirmationMessage,
+                                  future, @[ @"  Yes, buy tickets\n" ]);
+
+  EXPECT_NSEQ(kConfirmationMessage, delegate.confirmationMessage);
+  EXPECT_NSEQ(@"Yes, buy tickets", delegate.confirmationSuggestedResponse);
+  ASSERT_TRUE(delegate.hasPendingUserIntervention);
+
+  [delegate runConfirmationCompletionWithAnswer:@"Go ahead"];
+
+  ExpectAnsweredResponse(future.Get(), @"Go ahead");
+}
+
+// Tests that a `kConfirmation` yield drops `suggestedResponses` (`nil`) when it
+// is empty, blank, or has multiple entries.
+TEST_F(
+    GeminiActuationHandlerTest,
+    DispatchGeminiActuationRequest_Yield_Confirmation_InvalidSuggestedResponses) {
+  NSArray<NSArray<NSString*>*>* invalid_cases = @[
+    @[],
+    @[ @"" ],
+    @[ @" \t\n " ],
+    @[ @"Yes, confirm", @"No, cancel" ],
+  ];
+  for (NSUInteger i = 0; i < invalid_cases.count; ++i) {
+    SCOPED_TRACE(i);
+    NSArray<NSString*>* suggested_responses = invalid_cases[i];
+    GeminiActuationHandler* handler = CreateHandler();
+    actor::ActorTaskId task_id = CreateTask(handler);
+
+    base::test::TestFuture<GeminiActuationResponse*> future;
+    FakeActorTaskInterventionDelegate* delegate = DispatchConfirmationRequest(
+        handler, task_id, kConfirmationMessage, future, suggested_responses);
+
+    EXPECT_NSEQ(kConfirmationMessage, delegate.confirmationMessage);
+    EXPECT_EQ(nil, delegate.confirmationSuggestedResponse);
+    ASSERT_TRUE(delegate.hasPendingUserIntervention);
+
+    [delegate runConfirmationCompletionWithAnswer:@"Yes"];
+    ExpectAnsweredResponse(future.Get(), @"Yes");
+    [handler disconnect];
+  }
 }
 
 // Tests that a `kConfirmation` yield with no message is rejected with
@@ -1066,6 +1126,7 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_EQ(actor::mojom::ActionResultCode::kArgumentsInvalid,
             response.resultCode);
   EXPECT_FALSE(delegate.requestConfirmationCalled);
+  EXPECT_FALSE(delegate.hasPendingUserIntervention);
   EXPECT_NE(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
@@ -1105,7 +1166,7 @@ TEST_F(GeminiActuationHandlerTest,
   browser_->GetWebStateList()->CloseWebStateAt(
       0, WebStateList::ClosingReason::kUserAction);
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
 
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
@@ -1156,7 +1217,7 @@ TEST_F(GeminiActuationHandlerTest,
                                         completionBlock:follow_up_completion];
                }];
   ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return delegate.requestConfirmationCalled; }));
+      [&]() { return delegate.hasPendingUserIntervention; }));
 
   actor_service_->StopTask(task_id,
                            actor::ActorTaskStoppedReason::kStoppedByUser);
@@ -1185,9 +1246,9 @@ TEST_F(GeminiActuationHandlerTest,
   ASSERT_EQ(nil, weak_handler);
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
 
-  ExpectConfirmedResponse(future.Get());
+  ExpectAnsweredResponse(future.Get(), @"Yes");
 }
 
 // Tests that a confirmation held through a user pause is answered `kOk` with
@@ -1350,9 +1411,9 @@ TEST_F(GeminiActuationHandlerTest,
 
   EXPECT_FALSE(future1.IsReady());
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
 
-  ExpectConfirmedResponse(future1.Get());
+  ExpectAnsweredResponse(future1.Get(), @"Yes");
 }
 
 // Tests that a second confirmation dispatched while one is pending is rejected
@@ -1379,13 +1440,14 @@ TEST_F(
 
   EXPECT_FALSE(future1.IsReady());
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
 
-  ExpectConfirmedResponse(future1.Get());
+  ExpectAnsweredResponse(future1.Get(), @"Yes");
 }
 
 // Tests that a `kClarification` yield asks the user through the intervention
-// delegate and resolves with the user's answer and a tab observation.
+// delegate without routing through confirmation, and resolves with the user's
+// answer and a tab observation.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Yield_Clarification) {
   GeminiActuationHandler* handler = CreateHandler();
@@ -1394,14 +1456,17 @@ TEST_F(GeminiActuationHandlerTest,
       [[FakeActorTaskInterventionDelegate alloc] init];
   actor_service_->SetTaskInterventionDelegate(task_id, delegate);
 
+  GeminiActuationRequest* request =
+      CreateClarificationRequest(kClarificationMessage);
+  request.yieldAction.suggestedResponses = @[ @"Ignored suggestion" ];
   base::test::TestFuture<GeminiActuationResponse*> future;
-  [handler
-      dispatchActuationRequest:CreateClarificationRequest(kClarificationMessage)
-               completionBlock:GetCompletionBlock(future)];
+  [handler dispatchActuationRequest:request
+                    completionBlock:GetCompletionBlock(future)];
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.hasPendingClarification || future.IsReady(); }));
 
   EXPECT_NSEQ(kClarificationMessage, delegate.clarificationMessage);
+  EXPECT_FALSE(delegate.requestConfirmationCalled);
   // The request stays pending until the user answers.
   EXPECT_FALSE(future.IsReady());
   ASSERT_TRUE(delegate.hasPendingClarification);
@@ -1592,9 +1657,7 @@ TEST_F(GeminiActuationHandlerTest,
 
   // Park the task in `kWaitingOnUser` through the service directly, without a
   // request from the handler.
-  actor::ConfirmationInterrupt confirmation;
-  confirmation.title = "Please confirm.";
-  confirmation.button_text = "Continue";
+  actor::ConfirmationInterrupt confirmation{.message = "Please confirm."};
   actor_service_->InterruptTask(task_id, std::move(confirmation),
                                 base::DoNothing());
   ASSERT_TRUE(base::test::RunUntil(

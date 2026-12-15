@@ -138,9 +138,7 @@ class ActorProfileAgentTest : public PlatformTest {
   // and waits until the interrupt requested the user's confirmation.
   void InterruptTask(actor::ActorTaskId task_id) {
     service()->SetTaskInterventionDelegate(task_id, intervention_delegate_);
-    actor::ConfirmationInterrupt confirmation;
-    confirmation.title = "Please confirm";
-    confirmation.button_text = "Continue";
+    actor::ConfirmationInterrupt confirmation{.message = "Please confirm"};
     service()->InterruptTask(task_id, std::move(confirmation),
                              base::DoNothing());
     ASSERT_TRUE(base::test::RunUntil(

@@ -9,11 +9,13 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/util/chrome_button.h"
+#import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "ui/base/l10n/l10n_util.h"
 
 @interface FakeActuationInterventionViewDelegate
     : NSObject <ActuationInterventionViewDelegate>
@@ -335,6 +337,33 @@ TEST_F(ActuationInterventionViewTest, TestTextInputClearedOnNewIntervention) {
   EXPECT_FALSE(InputPlateSendButton().enabled);
   EXPECT_TRUE(InputPlate().isFirstResponder);
   EXPECT_NSEQ(delegate_.submittedText, nil);
+}
+
+// Tests that a text input intervention applies its custom placeholder and
+// resets to the default placeholder when reconfigured without one.
+TEST_F(ActuationInterventionViewTest, TestTextInputPlaceholderAndReset) {
+  NSString* default_placeholder =
+      l10n_util::GetNSString(IDS_IOS_ACTOR_INPUT_PLATE_PLACEHOLDER);
+
+  [view_ configureWithData:[ActuationInterventionData
+                               inputItemWithPlaceholder:@"Yes, confirm"]];
+  UITextField* text_field = InputPlateTextField();
+  ASSERT_NE(text_field, nil);
+  EXPECT_NSEQ(text_field.placeholder, @"Yes, confirm");
+
+  ActuationInterventionData* empty_placeholder_data =
+      [ActuationInterventionData inputItemWithPlaceholder:@""];
+  EXPECT_EQ(empty_placeholder_data.placeholder, nil);
+  [view_ configureWithData:empty_placeholder_data];
+  EXPECT_NSEQ(text_field.placeholder, default_placeholder);
+
+  [view_ configureWithData:[ActuationInterventionData
+                               inputItemWithPlaceholder:@"Yes, submit"]];
+  EXPECT_NSEQ(text_field.placeholder, @"Yes, submit");
+  [view_ configureWithData:[ActuationInterventionData
+                               rowItemWithActions:@[ Action(@"Done") ]]];
+  [view_ configureWithData:[ActuationInterventionData inputItem]];
+  EXPECT_NSEQ(text_field.placeholder, default_placeholder);
 }
 
 }  // namespace

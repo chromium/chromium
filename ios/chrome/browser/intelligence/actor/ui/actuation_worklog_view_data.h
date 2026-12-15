@@ -234,6 +234,10 @@ enum class InterventionActionIdentifier : NSInteger {
 @property(nonatomic, copy, readonly)
     NSArray<ActuationInterventionAction*>* actions;
 
+// Optional placeholder text (used if `type == kInput`). Normalizes empty
+// strings to `nil`, in which case the input uses a default placeholder.
+@property(nonatomic, copy, readonly) NSString* placeholder;
+
 - (instancetype)init NS_UNAVAILABLE;
 
 #pragma mark - Factory Constructors
@@ -252,8 +256,13 @@ enum class InterventionActionIdentifier : NSInteger {
 + (instancetype)columnItemWithActions:
     (NSArray<ActuationInterventionAction*>*)actions;
 
-// Creates an intervention with a text input for the user's answer.
+// Creates an intervention with a text input for the user's answer, using the
+// default placeholder.
 + (instancetype)inputItem;
+
+// Creates an intervention with a text input for the user's answer and an
+// optional `placeholder`.
++ (instancetype)inputItemWithPlaceholder:(NSString*)placeholder;
 
 @end
 

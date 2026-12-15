@@ -778,12 +778,11 @@ void TtcActuationHandler::OnTaskStopped(actor::ActorTaskId task_id) {
 }
 
 - (void)actorTask:(actor::ActorTaskId)taskID
-    requestUserInterventionWithTitle:(NSString*)title
-                            subtitle:(NSString*)subtitle
-                          buttonText:(NSString*)buttonText
-                            callback:(ActorConfirmationCallback)callback {
+    requestConfirmationWithMessage:(NSString*)message
+                 suggestedResponse:(NSString*)suggestedResponse
+                          callback:(ActorConfirmationCallback)callback {
   CHECK(callback);
-  callback(base::ok());
+  callback(base::unexpected(actor::InterventionDelegateError::kUnsupported));
 }
 
 - (void)actorTask:(actor::ActorTaskId)taskID

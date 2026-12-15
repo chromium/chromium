@@ -28,6 +28,11 @@ const float kShadowOpacity = 0.1;
 const CGFloat kShadowRadius = 8.0;
 const CGSize kShadowOffset = {0.0, 2.0};
 
+// Returns the default localized placeholder for the input plate.
+NSString* DefaultPlaceholder() {
+  return l10n_util::GetNSString(IDS_IOS_ACTOR_INPUT_PLATE_PLACEHOLDER);
+}
+
 // Returns `text` without leading and trailing whitespace.
 NSString* TrimmedText(NSString* text) {
   return [text
@@ -60,10 +65,20 @@ NSString* TrimmedText(NSString* text) {
   return _textField.text;
 }
 
+- (void)setPlaceholder:(NSString*)placeholder {
+  NSString* trimmed = TrimmedText(placeholder);
+  _textField.placeholder = trimmed.length > 0 ? trimmed : DefaultPlaceholder();
+}
+
+- (NSString*)placeholder {
+  return _textField.placeholder;
+}
+
 #pragma mark - Public
 
 - (void)clear {
   _textField.text = nil;
+  self.placeholder = nil;
   [self updateSendButtonState];
 }
 
@@ -116,8 +131,7 @@ NSString* TrimmedText(NSString* text) {
       UIContentSizeCategoryAccessibilityLarge;
   _textField.textColor = [UIColor colorNamed:kTextPrimaryColor];
   _textField.textAlignment = NSTextAlignmentNatural;
-  _textField.placeholder =
-      l10n_util::GetNSString(IDS_IOS_ACTOR_INPUT_PLATE_PLACEHOLDER);
+  _textField.placeholder = DefaultPlaceholder();
   _textField.returnKeyType = UIReturnKeySend;
   [_textField addTarget:self
                  action:@selector(updateSendButtonState)

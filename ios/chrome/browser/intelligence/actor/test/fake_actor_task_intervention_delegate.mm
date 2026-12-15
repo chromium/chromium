@@ -9,9 +9,8 @@
 
 @interface FakeActorTaskInterventionDelegate ()
 @property(nonatomic, readwrite) BOOL requestConfirmationCalled;
-@property(nonatomic, readwrite, copy) NSString* confirmationTitle;
-@property(nonatomic, readwrite, copy) NSString* confirmationSubtitle;
-@property(nonatomic, readwrite, copy) NSString* confirmationButtonText;
+@property(nonatomic, readwrite, copy) NSString* confirmationMessage;
+@property(nonatomic, readwrite, copy) NSString* confirmationSuggestedResponse;
 @property(nonatomic, readwrite) BOOL selectFromSuggestionsCalled;
 @property(nonatomic, readwrite, copy)
     NSArray<ActorFormSuggestion*>* promptedSuggestions;
@@ -64,11 +63,11 @@
   self.requestConfirmationCalled = NO;
 }
 
-- (void)runUserInterventionCompletion {
-  if (_confirmationCallback) {
-    ActorConfirmationCallback callback = _confirmationCallback;
-    _confirmationCallback = nil;
-    callback(base::ok());
+- (void)runConfirmationCompletionWithAnswer:(NSString*)answer {
+  ActorConfirmationCallback callback = _confirmationCallback;
+  _confirmationCallback = nil;
+  if (callback) {
+    callback(answer);
     if (self.onUserInterventionCompleted) {
       self.onUserInterventionCompleted();
     }
@@ -188,22 +187,21 @@
 #pragma mark - ActorTaskInterventionDelegate
 
 - (void)actorTask:(actor::ActorTaskId)taskID
-    requestUserInterventionWithTitle:(NSString*)title
-                            subtitle:(NSString*)subtitle
-                          buttonText:(NSString*)buttonText
-                            callback:(ActorConfirmationCallback)callback {
+    requestConfirmationWithMessage:(NSString*)message
+                 suggestedResponse:(NSString*)suggestedResponse
+                          callback:(ActorConfirmationCallback)callback {
+  CHECK(callback);
   self.requestConfirmationCalled = YES;
-  self.confirmationTitle = title;
-  self.confirmationSubtitle = subtitle;
-  self.confirmationButtonText = buttonText;
+  self.confirmationMessage = message;
+  self.confirmationSuggestedResponse = suggestedResponse;
   _confirmationCallback = [callback copy];
 
   if (self.onUserInterventionRequested) {
     self.onUserInterventionRequested();
   }
 
-  if (self.autoConfirmInterventions) {
-    [self runUserInterventionCompletion];
+  if (self.autoConfirmationAnswer) {
+    [self runConfirmationCompletionWithAnswer:self.autoConfirmationAnswer];
   }
 }
 

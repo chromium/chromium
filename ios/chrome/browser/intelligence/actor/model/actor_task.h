@@ -411,9 +411,6 @@ class ActorTask : public web::WebStateObserver,
   // Shows the `confirmation` prompt via the intervention delegate.
   void ShowInterruptConfirmation(const ConfirmationInterrupt& confirmation);
 
-  // Handles the user confirming, or the delegate failing with an error.
-  void OnInterruptConfirmationResolved(InterventionDelegateResult<void> result);
-
   // Handles `Interrupt()` for a `ClarificationInterrupt`.
   void InterruptFor(
       const ClarificationInterrupt& clarification,
@@ -422,9 +419,9 @@ class ActorTask : public web::WebStateObserver,
   // Asks the `clarification` question via the intervention delegate.
   void ShowInterruptClarification(const ClarificationInterrupt& clarification);
 
-  // Handles the user's answer, or the delegate failing with an error.
-  void OnInterruptClarificationResolved(
-      InterventionDelegateResult<NSString*> result);
+  // Handles the user's answer to a confirmation or clarification interrupt, or
+  // the delegate failing with an error.
+  void OnInterruptAnswered(InterventionDelegateResult<NSString*> result);
 
   // Handles `Interrupt()` for a `TakeoverInterrupt`.
   void InterruptFor(

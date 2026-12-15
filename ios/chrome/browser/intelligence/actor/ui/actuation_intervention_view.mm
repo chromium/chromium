@@ -54,7 +54,7 @@ using intelligence::actor::kSpacingSmall;
   _cardView.hidden = YES;
   _buttonStack.hidden = YES;
   _inputPlateView.hidden = YES;
-  // Text typed for a previous intervention must not answer this one.
+  // Text and placeholder from a previous intervention must not carry over.
   [_inputPlateView clear];
   [self removeActionButtons];
 
@@ -79,6 +79,7 @@ using intelligence::actor::kSpacingSmall;
       case ActuationInterventionType::kInput:
         // TODO(crbug.com/578069792): Restore the "Answer" button when tapping
         // outside an empty plate.
+        _inputPlateView.placeholder = data.placeholder;
         _inputPlateView.hidden = NO;
         break;
     }

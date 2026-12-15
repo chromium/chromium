@@ -195,7 +195,7 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
                        title:(NSString*)title
                     subtitle:(NSString*)subtitle
                      actions:(NSArray<ActuationInterventionAction*>*)actions
-    NS_DESIGNATED_INITIALIZER;
+                 placeholder:(NSString*)placeholder NS_DESIGNATED_INITIALIZER;
 
 @end
 
@@ -204,19 +204,23 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
 - (instancetype)initWithType:(ActuationInterventionType)type
                        title:(NSString*)title
                     subtitle:(NSString*)subtitle
-                     actions:(NSArray<ActuationInterventionAction*>*)actions {
+                     actions:(NSArray<ActuationInterventionAction*>*)actions
+                 placeholder:(NSString*)placeholder {
   switch (type) {
     case ActuationInterventionType::kCard:
       CHECK(title);
       CHECK_EQ(actions.count, 1u);
+      CHECK(!placeholder);
       break;
     case ActuationInterventionType::kRow:
       CHECK_GT(actions.count, 0u);
       CHECK_LE(actions.count, kMaxRowActionCount);
+      CHECK(!placeholder);
       break;
     case ActuationInterventionType::kColumn:
       CHECK_GT(actions.count, 0u);
       CHECK_LE(actions.count, kMaxColumnActionCount);
+      CHECK(!placeholder);
       break;
     case ActuationInterventionType::kInput:
       CHECK_EQ(actions.count, 0u);
@@ -229,6 +233,7 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
     _title = [title copy];
     _subtitle = [subtitle copy];
     _actions = [actions copy];
+    _placeholder = placeholder.length > 0 ? [placeholder copy] : nil;
   }
   return self;
 }
@@ -243,7 +248,8 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
       initWithType:ActuationInterventionType::kCard
              title:title
           subtitle:subtitle
-           actions:@[ action ]];
+           actions:@[ action ]
+       placeholder:nil];
 }
 
 + (instancetype)rowItemWithActions:
@@ -252,7 +258,8 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
       initWithType:ActuationInterventionType::kRow
              title:nil
           subtitle:nil
-           actions:actions];
+           actions:actions
+       placeholder:nil];
 }
 
 + (instancetype)columnItemWithActions:
@@ -261,15 +268,21 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
       initWithType:ActuationInterventionType::kColumn
              title:nil
           subtitle:nil
-           actions:actions];
+           actions:actions
+       placeholder:nil];
 }
 
 + (instancetype)inputItem {
+  return [self inputItemWithPlaceholder:nil];
+}
+
++ (instancetype)inputItemWithPlaceholder:(NSString*)placeholder {
   return [[ActuationInterventionData alloc]
       initWithType:ActuationInterventionType::kInput
              title:nil
           subtitle:nil
-           actions:@[]];
+           actions:@[]
+       placeholder:placeholder];
 }
 
 @end

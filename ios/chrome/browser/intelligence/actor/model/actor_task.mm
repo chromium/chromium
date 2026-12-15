@@ -601,8 +601,7 @@ void ActorTask::CancelWaitingOnUser() {
 void ActorTask::InterruptFor(
     const ConfirmationInterrupt& confirmation,
     InterventionResultCallback<InterruptTaskResult> on_response) {
-  if (confirmation.title.empty() || confirmation.button_text.empty() ||
-      !intervention_delegate_) {
+  if (confirmation.message.empty() || !intervention_delegate_) {
     ActorTaskOperation::PostInterruptReply(
         std::move(on_response),
         base::unexpected(InterventionError::kTaskRejected));
@@ -617,27 +616,17 @@ void ActorTask::ShowInterruptConfirmation(
   ActorConfirmationCallback callback =
       base::CallbackToBlock(EnterWaitingOnUserWithCallback(
           ActorTaskState::kWaitingOnUser, ActorTaskState::kReflecting,
-          &ActorTask::OnInterruptConfirmationResolved));
+          &ActorTask::OnInterruptAnswered));
 
-  NSString* subtitle = confirmation.subtitle.empty()
-                           ? nil
-                           : base::SysUTF8ToNSString(confirmation.subtitle);
+  NSString* suggested_response =
+      confirmation.suggested_response.empty()
+          ? nil
+          : base::SysUTF8ToNSString(confirmation.suggested_response);
   [intervention_delegate_ actorTask:task_id_
-      requestUserInterventionWithTitle:base::SysUTF8ToNSString(
-                                           confirmation.title)
-                              subtitle:subtitle
-                            buttonText:base::SysUTF8ToNSString(
-                                           confirmation.button_text)
-                              callback:callback];
-}
-
-void ActorTask::OnInterruptConfirmationResolved(
-    InterventionDelegateResult<void> result) {
-  if (!result.has_value()) {
-    ResolveInterrupt(base::unexpected(ToInterventionError(result.error())));
-    return;
-  }
-  ResolveInterrupt(InterruptReply::Confirmed());
+      requestConfirmationWithMessage:base::SysUTF8ToNSString(
+                                         confirmation.message)
+                   suggestedResponse:suggested_response
+                            callback:callback];
 }
 
 void ActorTask::InterruptFor(
@@ -658,14 +647,14 @@ void ActorTask::ShowInterruptClarification(
   ActorClarificationCallback callback =
       base::CallbackToBlock(EnterWaitingOnUserWithCallback(
           ActorTaskState::kWaitingOnUser, ActorTaskState::kReflecting,
-          &ActorTask::OnInterruptClarificationResolved));
+          &ActorTask::OnInterruptAnswered));
   [intervention_delegate_ actorTask:task_id_
       requestClarificationWithMessage:base::SysUTF8ToNSString(
                                           clarification.message)
                              callback:callback];
 }
 
-void ActorTask::OnInterruptClarificationResolved(
+void ActorTask::OnInterruptAnswered(
     InterventionDelegateResult<NSString*> result) {
   if (!result.has_value()) {
     ResolveInterrupt(base::unexpected(ToInterventionError(result.error())));

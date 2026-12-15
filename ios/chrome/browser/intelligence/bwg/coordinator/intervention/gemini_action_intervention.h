@@ -27,13 +27,6 @@ using GeminiInterventionActionHandler = void (^)(InterventionActionIdentifier);
                      handler:(GeminiInterventionActionHandler)handler
     NS_DESIGNATED_INITIALIZER;
 
-// Card showing `title` and `subtitle`, with a button labeled `buttonText` that
-// calls `completion`.
-- (instancetype)initCardWithTitle:(NSString*)title
-                         subtitle:(NSString*)subtitle
-                       buttonText:(NSString*)buttonText
-                       completion:(ProceduralBlock)completion;
-
 // Card of the task titled `taskTitle` paused by the user, with a button calling
 // `resumeHandler`. The worklog shows that the task is paused, then that it
 // continues once resumed from the card.

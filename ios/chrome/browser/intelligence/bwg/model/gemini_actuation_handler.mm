@@ -79,24 +79,11 @@ namespace {
 // The MIME type for PNG screenshots.
 constexpr char kPNGMimeType[] = "image/png";
 
-// Returned to the SDK as the user's answer once a confirmation prompt has been
-// accepted. Acceptance is the only answer the prompt can report for now.
-// TODO(crbug.com/573515833): Localize the string.
-NSString* const kConfirmationUserResponse = @"Yes, I confirm.";
-
 // Returned to the SDK as the user's response once the user resumes after
 // taking over browser control.
 // TODO(crbug.com/573515833): Get the string approved and decide whether it
 // should be localized.
 NSString* const kTakeoverCompletedUserResponse = @"Give back task";
-
-// Title of confirmation prompts.
-// TODO(crbug.com/573515833): Localize the title.
-constexpr char kConfirmationTitle[] = "Input needed";
-
-// Label of the confirming button of confirmation prompts.
-// TODO(crbug.com/573515833): Localize the button text.
-constexpr char kConfirmationButtonText[] = "Continue";
 
 // Returns `message` without leading and trailing whitespace, or nil when
 // `message` is nil.
@@ -104,6 +91,16 @@ NSString* TrimmedMessage(NSString* message) {
   return [message
       stringByTrimmingCharactersInSet:[NSCharacterSet
                                           whitespaceAndNewlineCharacterSet]];
+}
+
+// Returns the trimmed suggested response when `suggested_responses` contains a
+// single non-empty entry, or nil otherwise.
+NSString* SuggestedResponseFromYield(NSArray<NSString*>* suggested_responses) {
+  if (suggested_responses.count != 1) {
+    return nil;
+  }
+  NSString* trimmed = TrimmedMessage(suggested_responses.firstObject);
+  return trimmed.length > 0 ? trimmed : nil;
 }
 
 // Populates a TabObservation proto with data from a PageContext.
@@ -241,9 +238,6 @@ GeminiActuationResponse* MakeObservedInterruptResponse(
 GeminiActuationResponse* MakeInterruptTaskResponse(
     const actor::InterruptTaskResult& result) {
   switch (result.reply.response()) {
-    case actor::InterruptResponse::kConfirmed:
-      return MakeObservedInterruptResponse(kConfirmationUserResponse,
-                                           result.observation.get());
     case actor::InterruptResponse::kAnswered:
       return MakeObservedInterruptResponse(
           base::SysUTF8ToNSString(result.reply.answer()),
@@ -903,8 +897,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
       std::move(actionsCallback));
 }
 
-// Asks the user to confirm `yieldAction.messageToUser` and answers with their
-// choice.
+// Prompts the user to confirm `yieldAction.messageToUser` with an optional
+// suggested response and answers with their typed reply.
 - (void)handleConfirmationYieldWithTaskID:(actor::ActorTaskId)taskID
                               yieldAction:(GeminiYieldAction*)yieldAction
                           completionBlock:
@@ -920,17 +914,20 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  actor::ConfirmationInterrupt confirmation;
-  confirmation.title = kConfirmationTitle;
-  confirmation.subtitle = base::SysNSStringToUTF8(messageToUser);
-  confirmation.button_text = kConfirmationButtonText;
+  actor::ConfirmationInterrupt confirmation{
+      .message = base::SysNSStringToUTF8(messageToUser)};
+  NSString* suggestedResponse =
+      SuggestedResponseFromYield(yieldAction.suggestedResponses);
+  if (suggestedResponse.length > 0) {
+    confirmation.suggested_response =
+        base::SysNSStringToUTF8(suggestedResponse);
+  }
   [self interruptTaskWithID:taskID
                     request:std::move(confirmation)
             completionBlock:completionBlock];
 }
 
-// Asks the user `yieldAction.messageToUser` and answers with their typed
-// answer.
+// Asks the user `yieldAction.messageToUser` and answers with their typed reply.
 - (void)handleClarificationYieldWithTaskID:(actor::ActorTaskId)taskID
                                yieldAction:(GeminiYieldAction*)yieldAction
                            completionBlock:
@@ -946,8 +943,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  actor::ClarificationInterrupt clarification;
-  clarification.message = base::SysNSStringToUTF8(messageToUser);
+  actor::ClarificationInterrupt clarification{
+      .message = base::SysNSStringToUTF8(messageToUser)};
   [self interruptTaskWithID:taskID
                     request:std::move(clarification)
             completionBlock:completionBlock];

@@ -16,6 +16,10 @@
 @class ActuationWorklogEntry;
 @class ActuationWorklogItem;
 
+// Receives the user's non-empty text reply to an answer intervention.
+using GeminiInterventionAnswerCallback =
+    void (^)(actor::InterventionDelegateResult<NSString*>);
+
 // Pending intervention of a Gemini actor task: what the worklog shows for it
 // and how it handles the user's answers. Created with the class constructors
 // below, which hide the implementing subclasses; subclasses add their initial
@@ -27,13 +31,6 @@
 // if the intervention stays pending, after calling `changeHandler` if it
 // changed.
 @interface GeminiIntervention : NSObject
-
-// Card showing `title` and `subtitle`, with a button labeled `buttonText` that
-// calls `completion`.
-+ (GeminiIntervention*)cardWithTitle:(NSString*)title
-                            subtitle:(NSString*)subtitle
-                          buttonText:(NSString*)buttonText
-                          completion:(ProceduralBlock)completion;
 
 // Card of the task titled `taskTitle` paused by the user, with a button calling
 // `resumeHandler`.
@@ -48,9 +45,11 @@
                            callback:
                                (ActorNavigationConfirmationCallback)callback;
 
-// Question answered with a text reply sent to `callback`.
-+ (GeminiIntervention*)clarificationWithCallback:
-    (ActorClarificationCallback)callback;
+// Prompt answered with a text reply sent to `callback`. `placeholder`, if
+// non-empty, replaces the default input placeholder.
++ (GeminiIntervention*)answerWithPlaceholder:(NSString*)placeholder
+                                    callback:(GeminiInterventionAnswerCallback)
+                                                 callback;
 
 // Selection among the non-empty `suggestions`, sending the user's choice to
 // `callback`. Returns `nil` if the first suggestion is unsupported.

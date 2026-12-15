@@ -390,12 +390,9 @@ class ActorTaskTest : public PlatformTest {
 
   void SetTaskState(ActorTaskState state) { task_->SetState(state); }
 
-  // Returns a request prompting the user to confirm `title`.
-  static InterruptRequest MakeConfirmation(std::string_view title) {
-    ConfirmationInterrupt confirmation;
-    confirmation.title = std::string(title);
-    confirmation.button_text = "Continue";
-    return confirmation;
+  // Returns a request prompting the user to confirm `message`.
+  static InterruptRequest MakeConfirmation(std::string_view message) {
+    return ConfirmationInterrupt{.message = std::string(message)};
   }
 
   // Returns a request asking the user `message`.
@@ -481,7 +478,7 @@ class ActorTaskTest : public PlatformTest {
     task_->Interrupt(MakeConfirmation("Confirm"), future.GetCallback());
     FlushCurrentSequence();
     ASSERT_TRUE(delegate.hasPendingUserIntervention);
-    [delegate runUserInterventionCompletion];
+    [delegate runConfirmationCompletionWithAnswer:@"Yes"];
     FlushCurrentSequence();
     ASSERT_TRUE(HasPendingObservation());
     ASSERT_FALSE(future.IsReady());
@@ -1320,10 +1317,11 @@ TEST_F(ActorTaskTest, ActWhileInterruptPendingIsRejected) {
             rejected_results[0].tool_result.code());
   EXPECT_EQ(ActorTaskState::kWaitingOnUser, task_->GetState());
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   ASSERT_TRUE(interrupt_result.Get().has_value());
-  EXPECT_EQ(InterruptResponse::kConfirmed,
+  EXPECT_EQ(InterruptResponse::kAnswered,
             interrupt_result.Get().value().reply.response());
+  EXPECT_EQ("Yes", interrupt_result.Get().value().reply.answer());
 
   std::vector<std::unique_ptr<ActorToolRequest>> actions;
   actions.push_back(MakeSuccessfulActorToolRequest());
@@ -2144,9 +2142,8 @@ TEST_F(ActorTaskTest, InterruptWaitingUserConfirmationFromActing) {
   EXPECT_EQ(helper->GetControlState(),
             actor::ActorControlState::kActorControlled);
   EXPECT_TRUE(delegate.requestConfirmationCalled);
-  EXPECT_NSEQ(delegate.confirmationTitle, @"Please confirm purchase");
-  EXPECT_EQ(delegate.confirmationSubtitle, nil);
-  EXPECT_NSEQ(delegate.confirmationButtonText, @"Continue");
+  EXPECT_NSEQ(delegate.confirmationMessage, @"Please confirm purchase");
+  EXPECT_EQ(delegate.confirmationSuggestedResponse, nil);
 }
 
 // Test that interrupting a reflecting task for user confirmation transitions
@@ -2165,8 +2162,8 @@ TEST_F(ActorTaskTest, InterruptWaitingUserConfirmationFromReflecting) {
 
   EXPECT_EQ(task_->GetState(), ActorTaskState::kWaitingOnUser);
   EXPECT_TRUE(delegate.requestConfirmationCalled);
-  EXPECT_NSEQ(delegate.confirmationTitle, @"Please review details");
-  EXPECT_EQ(delegate.confirmationSubtitle, nil);
+  EXPECT_NSEQ(delegate.confirmationMessage, @"Please review details");
+  EXPECT_EQ(delegate.confirmationSuggestedResponse, nil);
 }
 
 // Tests that interrupting a task in non-executing states is rejected.
@@ -2196,8 +2193,8 @@ TEST_F(ActorTaskTest, InterruptRejectedWhenNotExecuting) {
   EXPECT_FALSE(delegate.requestConfirmationCalled);
 }
 
-// Tests that confirming a user confirmation interrupt transitions the task back
-// to `kReflecting` and replies `kConfirmed`.
+// Tests that answering a user confirmation interrupt transitions the task back
+// to `kReflecting` and replies `kAnswered` with the answer.
 TEST_F(ActorTaskTest, ResolveConfirmationResumesToReflecting) {
   FakeActorTaskInterventionDelegate* delegate =
       [[FakeActorTaskInterventionDelegate alloc] init];
@@ -2211,13 +2208,14 @@ TEST_F(ActorTaskTest, ResolveConfirmationResumesToReflecting) {
       [&]() { return delegate.hasPendingUserIntervention; }));
   EXPECT_EQ(task_->GetState(), ActorTaskState::kWaitingOnUser);
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes, confirm"];
   EXPECT_FALSE(response.IsReady());
 
   EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
   ASSERT_TRUE(response.Get<1>().has_value());
   EXPECT_EQ(response.Get<1>().value().reply.response(),
-            InterruptResponse::kConfirmed);
+            InterruptResponse::kAnswered);
+  EXPECT_EQ(response.Get<1>().value().reply.answer(), "Yes, confirm");
 }
 
 // Tests that resolving an interrupt on a controlled tab transitions to
@@ -2237,7 +2235,7 @@ TEST_F(ActorTaskTest, ResolveInterruptTransitionsToReflectingBeforeObserving) {
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.hasPendingUserIntervention; }));
 
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   ASSERT_TRUE(response.Get().has_value());
   ASSERT_NE(nullptr, response.Get().value().observation);
 
@@ -2278,7 +2276,7 @@ TEST_F(ActorTaskTest, StopWhileInterruptedIgnoresSubsequentCompletion) {
   EXPECT_EQ(response.Get().error(), InterventionError::kTaskWentAway);
 
   // Invoke completion block after task was stopped.
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   FlushCurrentSequence();
 
   EXPECT_EQ(task_->GetState(), ActorTaskState::kCancelled);
@@ -2398,7 +2396,7 @@ TEST_F(ActorTaskTest, PauseWhileConfirmingRepliesPausedAndResumedOnResume) {
   EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
 
   // A confirmation answered after the pause is ignored.
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   FlushCurrentSequence();
   EXPECT_FALSE(response.IsReady());
   EXPECT_EQ(ActorTaskState::kPausedByUser, task_->GetState());
@@ -2584,9 +2582,9 @@ TEST_F(ActorTaskTest, InterruptWithoutDelegateIsRejected) {
   EXPECT_FALSE(observer.didChangeStateCalled);
 }
 
-// Tests that interrupting for user confirmation with an empty title is
+// Tests that interrupting for user confirmation with an empty message is
 // rejected and leaves the task running.
-TEST_F(ActorTaskTest, InterruptWithEmptyConfirmationTitleIsRejected) {
+TEST_F(ActorTaskTest, InterruptWithEmptyConfirmationMessageIsRejected) {
   SetTaskState(ActorTaskState::kActing);
 
   FakeActorTaskUpdatesObserver* observer =
@@ -2608,25 +2606,22 @@ TEST_F(ActorTaskTest, InterruptWithEmptyConfirmationTitleIsRejected) {
   EXPECT_FALSE(delegate.requestConfirmationCalled);
 }
 
-// Tests that the confirmation subtitle is passed to the intervention delegate
-// when set.
-TEST_F(ActorTaskTest, InterruptPassesConfirmationSubtitle) {
+// Tests that the confirmation suggested response is passed to the intervention
+// delegate when set.
+TEST_F(ActorTaskTest, InterruptPassesConfirmationSuggestedResponse) {
   FakeActorTaskInterventionDelegate* delegate =
       [[FakeActorTaskInterventionDelegate alloc] init];
   task_->SetInterventionDelegate(delegate);
   SetTaskState(ActorTaskState::kActing);
 
-  ConfirmationInterrupt confirmation;
-  confirmation.title = "Title";
-  confirmation.subtitle = "Subtitle";
-  confirmation.button_text = "Buy";
-  task_->Interrupt(std::move(confirmation), base::DoNothing());
+  task_->Interrupt(ConfirmationInterrupt{.message = "Confirm booking?",
+                                         .suggested_response = "Yes, book it"},
+                   base::DoNothing());
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return delegate.requestConfirmationCalled; }));
 
-  EXPECT_NSEQ(delegate.confirmationTitle, @"Title");
-  EXPECT_NSEQ(delegate.confirmationSubtitle, @"Subtitle");
-  EXPECT_NSEQ(delegate.confirmationButtonText, @"Buy");
+  EXPECT_NSEQ(delegate.confirmationMessage, @"Confirm booking?");
+  EXPECT_NSEQ(delegate.confirmationSuggestedResponse, @"Yes, book it");
 }
 
 // Tests that interrupting an acting task for clarification transitions it to
@@ -2815,7 +2810,7 @@ TEST_F(ActorTaskTest, InterruptWaitingUserClarificationSyncResolution) {
 TEST_F(ActorTaskTest, InterruptWaitingUserConfirmationSyncResolution) {
   FakeActorTaskInterventionDelegate* delegate =
       [[FakeActorTaskInterventionDelegate alloc] init];
-  delegate.autoConfirmInterventions = YES;
+  delegate.autoConfirmationAnswer = @"Yes";
   ActorTask* task = task_.get();
   __block std::optional<ActorTaskState> state_after_completion;
   delegate.onUserInterventionCompleted = ^{
@@ -2829,6 +2824,10 @@ TEST_F(ActorTaskTest, InterruptWaitingUserConfirmationSyncResolution) {
                    RecordStateOnResponse(response));
 
   EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
+  ASSERT_TRUE(response.Get<1>().has_value());
+  EXPECT_EQ(response.Get<1>().value().reply.response(),
+            InterruptResponse::kAnswered);
+  EXPECT_EQ(response.Get<1>().value().reply.answer(), "Yes");
   EXPECT_EQ(state_after_completion, ActorTaskState::kWaitingOnUser);
 }
 
@@ -3620,15 +3619,14 @@ TEST_F(ActorTaskTest, InterruptWaitingUserConfirmationFromInit) {
   EXPECT_EQ(task_->GetState(), ActorTaskState::kWaitingOnUser);
   EXPECT_EQ(observer.oldState, ActorTaskState::kInit);
   EXPECT_EQ(observer.newState, ActorTaskState::kWaitingOnUser);
-  EXPECT_NSEQ(delegate.confirmationTitle, @"Please confirm before starting");
-  EXPECT_EQ(delegate.confirmationSubtitle, nil);
-  EXPECT_NSEQ(delegate.confirmationButtonText, @"Continue");
+  EXPECT_NSEQ(delegate.confirmationMessage, @"Please confirm before starting");
+  EXPECT_EQ(delegate.confirmationSuggestedResponse, nil);
   ASSERT_TRUE(delegate.hasPendingUserIntervention);
 
   // Resolving resumes into kReflecting rather than back into kInit: a task
   // which yielded before acting still has to reflect before issuing its first
   // actions.
-  [delegate runUserInterventionCompletion];
+  [delegate runConfirmationCompletionWithAnswer:@"Yes"];
   EXPECT_EQ(response.Get<0>(), ActorTaskState::kReflecting);
 
   // The task remains actionable after the yield.
@@ -3664,7 +3662,7 @@ TEST_F(ActorTaskTest, InterruptRejectedWhenAlreadyWaitingOnUser) {
 
   EXPECT_EQ(task_->GetState(), ActorTaskState::kWaitingOnUser);
   EXPECT_FALSE(delegate.requestConfirmationCalled);
-  EXPECT_NSEQ(delegate.confirmationTitle, @"Please confirm the purchase");
+  EXPECT_NSEQ(delegate.confirmationMessage, @"Please confirm the purchase");
   EXPECT_FALSE(first.IsReady());
 }
 
@@ -4941,8 +4939,9 @@ TEST_F(ActorTaskTest, ConcurrentOperationsRejectedDuringInterruptObservation) {
   const InterventionResult<InterruptTaskResult>& first_result =
       first_future.Get();
   ASSERT_TRUE(first_result.has_value());
-  EXPECT_EQ(InterruptResponse::kConfirmed,
+  EXPECT_EQ(InterruptResponse::kAnswered,
             first_result.value().reply.response());
+  EXPECT_EQ("Yes", first_result.value().reply.answer());
   ASSERT_NE(nullptr, first_result.value().observation);
   EXPECT_EQ(fake_web_state->GetUniqueIdentifier(),
             first_result.value().observation->tab_id);

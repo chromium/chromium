@@ -52,44 +52,32 @@ NSString* const kResumeTaskButtonText = @"Resume task";
   return self;
 }
 
-- (instancetype)initCardWithTitle:(NSString*)title
-                         subtitle:(NSString*)subtitle
-                       buttonText:(NSString*)buttonText
-                       completion:(ProceduralBlock)completion {
-  CHECK(completion);
-  // Shown as the user's response once tapped.
-  CHECK_GT(buttonText.length, 0u);
+- (instancetype)initTaskPausedCardWithTaskTitle:(NSString*)taskTitle
+                                  resumeHandler:(ProceduralBlock)resumeHandler {
+  CHECK(resumeHandler);
+  // TODO(crbug.com/578069792): Show the input plate to send a message.
   ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
       initWithIdentifier:InterventionActionIdentifier::kContinue
-                   title:buttonText];
+                   title:kResumeTaskButtonText];
   ActuationInterventionData* data =
-      [ActuationInterventionData cardItemWithTitle:title
-                                          subtitle:subtitle
+      [ActuationInterventionData cardItemWithTitle:kTaskPausedCardTitle
+                                          subtitle:taskTitle
                                             action:action];
   GeminiInterventionActionHandler handler =
       ^(InterventionActionIdentifier actionIdentifier) {
         CHECK_EQ(actionIdentifier, InterventionActionIdentifier::kContinue);
-        completion();
+        resumeHandler();
       };
-  return [self initWithData:data pendingItem:nil handler:handler];
-}
-
-- (instancetype)initTaskPausedCardWithTaskTitle:(NSString*)taskTitle
-                                  resumeHandler:(ProceduralBlock)resumeHandler {
-  // TODO(crbug.com/578069792): Show the input plate to send a message.
-  self = [self initCardWithTitle:kTaskPausedCardTitle
-                        subtitle:taskTitle
-                      buttonText:kResumeTaskButtonText
-                      completion:resumeHandler];
+  // The pause and resume show as task progress rather than as a prompt and
+  // the user's response.
+  self = [self initWithData:data
+                pendingItem:ActuationWorklogItemForTaskPaused()
+                    handler:handler];
   if (self) {
-    // The pause and resume show as task progress rather than as a prompt and
-    // the user's response.
-    _pendingItem = ActuationWorklogItemForTaskPaused();
     _answerItem = ActuationWorklogItemForTaskContinues();
   }
   return self;
 }
-
 - (instancetype)
     initNavigationConfirmationWithDomain:(NSString*)domain
                                 callback:(ActorNavigationConfirmationCallback)

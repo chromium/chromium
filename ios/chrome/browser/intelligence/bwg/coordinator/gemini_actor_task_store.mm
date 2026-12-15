@@ -211,17 +211,12 @@ bool IsActuationActive(actor::ActorTaskState state) {
 }
 
 - (void)actorTask:(actor::ActorTaskId)taskID
-    requestUserInterventionWithTitle:(NSString*)title
-                            subtitle:(NSString*)subtitle
-                          buttonText:(NSString*)buttonText
-                            callback:(ActorConfirmationCallback)callback {
-  CHECK(callback);
-  [self startIntervention:[GeminiIntervention cardWithTitle:title
-                                                   subtitle:subtitle
-                                                 buttonText:buttonText
-                                                 completion:^{
-                                                   callback(base::ok());
-                                                 }]];
+    requestConfirmationWithMessage:(NSString*)message
+                 suggestedResponse:(NSString*)suggestedResponse
+                          callback:(ActorConfirmationCallback)callback {
+  [self requestAnswerWithMessage:message
+                     placeholder:suggestedResponse
+                        callback:callback];
 }
 
 - (void)actorTask:(actor::ActorTaskId)taskID
@@ -237,11 +232,7 @@ bool IsActuationActive(actor::ActorTaskState state) {
 - (void)actorTask:(actor::ActorTaskId)taskID
     requestClarificationWithMessage:(NSString*)message
                            callback:(ActorClarificationCallback)callback {
-  CHECK(callback);
-  CHECK(!_pendingIntervention, base::NotFatalUntil::M165);
-  [self appendHelpNeededMessage:message];
-  [self startIntervention:[GeminiIntervention
-                              clarificationWithCallback:callback]];
+  [self requestAnswerWithMessage:message placeholder:nil callback:callback];
 }
 
 - (void)actorTask:(actor::ActorTaskId)taskID
@@ -336,6 +327,18 @@ bool IsActuationActive(actor::ActorTaskState state) {
       addObject:[[ActuationWorklogEntry alloc]
                     initWithItem:item
                             chip:ActuationWorklogChipForToolType(toolType)]];
+}
+
+// Appends `message` to the worklog and starts an answer intervention with an
+// optional input `placeholder`.
+- (void)requestAnswerWithMessage:(NSString*)message
+                     placeholder:(NSString*)placeholder
+                        callback:(GeminiInterventionAnswerCallback)callback {
+  CHECK(callback);
+  CHECK(!_pendingIntervention, base::NotFatalUntil::M165);
+  [self appendHelpNeededMessage:message];
+  [self startIntervention:[GeminiIntervention answerWithPlaceholder:placeholder
+                                                           callback:callback]];
 }
 
 // Appends a labeled freeform help-needed item for `message` unless it repeats

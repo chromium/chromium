@@ -8,21 +8,11 @@
 #import "base/notreached.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_action_intervention.h"
-#import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_clarification_intervention.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_answer_intervention.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_suggestions_intervention.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_takeover_intervention.h"
 
 @implementation GeminiIntervention
-
-+ (GeminiIntervention*)cardWithTitle:(NSString*)title
-                            subtitle:(NSString*)subtitle
-                          buttonText:(NSString*)buttonText
-                          completion:(ProceduralBlock)completion {
-  return [[GeminiActionIntervention alloc] initCardWithTitle:title
-                                                    subtitle:subtitle
-                                                  buttonText:buttonText
-                                                  completion:completion];
-}
 
 + (GeminiIntervention*)taskPausedCardWithTaskTitle:(NSString*)taskTitle
                                      resumeHandler:
@@ -41,9 +31,11 @@
                                   callback:callback];
 }
 
-+ (GeminiIntervention*)clarificationWithCallback:
-    (ActorClarificationCallback)callback {
-  return [[GeminiClarificationIntervention alloc] initWithCallback:callback];
++ (GeminiIntervention*)answerWithPlaceholder:(NSString*)placeholder
+                                    callback:(GeminiInterventionAnswerCallback)
+                                                 callback {
+  return [[GeminiAnswerIntervention alloc] initWithPlaceholder:placeholder
+                                                      callback:callback];
 }
 
 + (GeminiIntervention*)

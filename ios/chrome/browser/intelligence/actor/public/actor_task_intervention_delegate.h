@@ -24,9 +24,9 @@ struct SuggestionSelection {
 
 }  // namespace actor
 
-// Receives the result of a confirmation prompt.
+// Receives the user's non-empty response to a confirmation prompt.
 using ActorConfirmationCallback =
-    void (^)(actor::InterventionDelegateResult<void>);
+    void (^)(actor::InterventionDelegateResult<NSString*>);
 
 // Receives the user's non-empty answer to a clarification question.
 using ActorClarificationCallback =
@@ -65,16 +65,15 @@ using ActorTakeoverCallback = void (^)(actor::InterventionDelegateResult<void>);
     selectFromSuggestions:(NSArray<ActorFormSuggestion*>*)suggestions
                  callback:(ActorSuggestionSelectionCallback)callback;
 
-// Prompts the user with an intervention card containing a title,
-// subtitle, and action button text. `callback` must be non-nil and runs at
-// most once: when the user confirms the action to resume the task, or with an
-// error if the card cannot be shown. To abort, the user should stop the
-// execution.
+// Prompts the user to confirm with `message` and waits for a typed response.
+// `suggestedResponse`, if non-empty, suggests a response to the user.
+// `callback` must be non-nil and runs at most once: with the user's non-empty
+// response, or with an error if the prompt cannot be shown. To abort, the user
+// should stop the execution.
 - (void)actorTask:(actor::ActorTaskId)taskID
-    requestUserInterventionWithTitle:(NSString*)title
-                            subtitle:(NSString*)subtitle
-                          buttonText:(NSString*)buttonText
-                            callback:(ActorConfirmationCallback)callback;
+    requestConfirmationWithMessage:(NSString*)message
+                 suggestedResponse:(NSString*)suggestedResponse
+                          callback:(ActorConfirmationCallback)callback;
 
 // Prompts the user to confirm or decline navigating to `domain`. `callback`
 // must be non-nil and runs at most once: with `true` if the user taps

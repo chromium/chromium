@@ -6,8 +6,8 @@ source_set("intervention") {
   sources = [
     "gemini_action_intervention.h",
     "gemini_action_intervention.mm",
-    "gemini_clarification_intervention.h",
-    "gemini_clarification_intervention.mm",
+    "gemini_answer_intervention.h",
+    "gemini_answer_intervention.mm",
     "gemini_intervention.h",
     "gemini_intervention.mm",
     "gemini_suggestions_intervention.h",

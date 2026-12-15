@@ -68,23 +68,7 @@ PerformActionsResult MakePerformActionsResult(mojom::ActionResultCode code) {
   return result;
 }
 
-// ConfirmationInterrupt.
-ConfirmationInterrupt::ConfirmationInterrupt() = default;
-ConfirmationInterrupt::ConfirmationInterrupt(const ConfirmationInterrupt&) =
-    default;
-ConfirmationInterrupt& ConfirmationInterrupt::operator=(
-    const ConfirmationInterrupt&) = default;
-ConfirmationInterrupt::ConfirmationInterrupt(ConfirmationInterrupt&&) noexcept =
-    default;
-ConfirmationInterrupt& ConfirmationInterrupt::operator=(
-    ConfirmationInterrupt&&) noexcept = default;
-ConfirmationInterrupt::~ConfirmationInterrupt() = default;
-
 // InterruptReply.
-InterruptReply InterruptReply::Confirmed() {
-  return InterruptReply(InterruptResponse::kConfirmed, std::string());
-}
-
 InterruptReply InterruptReply::Answered(std::string answer) {
   CHECK(!answer.empty());
   return InterruptReply(InterruptResponse::kAnswered, std::move(answer));

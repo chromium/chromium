@@ -19,9 +19,13 @@
 @interface FakeActorTaskInterventionDelegate
     : NSObject <ActorTaskInterventionDelegate>
 
-// When set to YES, automatically invokes the callback immediately upon
-// receiving a user intervention request. Defaults to NO.
+// When set to YES, automatically confirms navigation confirmation requests
+// immediately. Defaults to NO.
 @property(nonatomic, assign) BOOL autoConfirmInterventions;
+
+// When non-nil, automatically invokes the callback with this answer immediately
+// upon receiving a confirmation request. Defaults to nil.
+@property(nonatomic, copy) NSString* autoConfirmationAnswer;
 
 // When non-nil, automatically invokes the callback with this answer immediately
 // upon receiving a clarification request. Defaults to nil.
@@ -55,14 +59,14 @@
 // executed.
 @property(nonatomic, copy) ProceduralBlock onUserTakeoverCompleted;
 
-// Whether `requestUserInterventionWithTitle:...` was called.
+// Whether `requestConfirmationWithMessage:...` was called.
 @property(nonatomic, readonly) BOOL requestConfirmationCalled;
 
-// The title, subtitle and button text received in the last user intervention
-// request.
-@property(nonatomic, readonly) NSString* confirmationTitle;
-@property(nonatomic, readonly) NSString* confirmationSubtitle;
-@property(nonatomic, readonly) NSString* confirmationButtonText;
+// The message and optional suggested response received in the last
+// `actorTask:requestConfirmationWithMessage:suggestedResponse:callback:` call,
+// or nil if unset or never called.
+@property(nonatomic, copy, readonly) NSString* confirmationMessage;
+@property(nonatomic, copy, readonly) NSString* confirmationSuggestedResponse;
 
 // Whether an unhandled user intervention callback is currently pending.
 @property(nonatomic, readonly) BOOL hasPendingUserIntervention;
@@ -91,8 +95,8 @@
 @property(nonatomic, readonly) BOOL hasPendingNavigationConfirmation;
 
 // The message received in the last
-// `actorTask:requestClarificationWithMessage:callback:` call, or nil if it was
-// never called.
+// `actorTask:requestClarificationWithMessage:callback:` call, or nil if never
+// called.
 @property(nonatomic, readonly) NSString* clarificationMessage;
 
 // Whether an unhandled clarification callback is currently pending.
@@ -116,8 +120,8 @@
 // Resets `requestConfirmationCalled` to NO.
 - (void)resetRequestConfirmationCalled;
 
-// Invokes the stored user intervention callback and clears it.
-- (void)runUserInterventionCompletion;
+// Invokes the stored confirmation callback with `answer` and clears it.
+- (void)runConfirmationCompletionWithAnswer:(NSString*)answer;
 
 // Invokes the stored user intervention callback with `error` and clears it.
 - (void)failUserInterventionWithError:(actor::InterventionDelegateError)error;

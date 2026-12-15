@@ -147,9 +147,7 @@ using enum actor::ToolType;
 
 // Title of the tasks created by the tests.
 constexpr char kTaskTitle[] = "Task Title";
-constexpr char kConfirmationTitle[] = "Input needed";
 constexpr char kConfirmationMessage[] = "Please confirm";
-constexpr char kConfirmationButtonText[] = "Continue";
 constexpr char kClarificationMessage[] = "Which size?";
 constexpr char kTakeoverMessage[] = "Enter payment details";
 
@@ -256,10 +254,7 @@ class GeminiActorTaskStoreTest : public PlatformTest {
   // `std::nullopt` while it awaits the user's answer.
   std::optional<actor::InterventionResult<actor::InterruptTaskResult>>
   RequestConfirmation(actor::ActorTaskId task_id) {
-    actor::ConfirmationInterrupt confirmation;
-    confirmation.title = kConfirmationTitle;
-    confirmation.subtitle = kConfirmationMessage;
-    confirmation.button_text = kConfirmationButtonText;
+    actor::ConfirmationInterrupt confirmation{.message = kConfirmationMessage};
     base::test::TestFuture<
         actor::InterventionResult<actor::InterruptTaskResult>>
         result;
@@ -585,34 +580,43 @@ TEST_F(GeminiActorTaskStoreTest, ObserverRegistration) {
   EXPECT_EQ(lateObserver.updateCount, 1u);
 }
 
-// Tests the user intervention flow, logging the tapped button as the user's
-// response.
-TEST_F(GeminiActorTaskStoreTest, UserInterventionFlow) {
+// Tests that a confirmation request appends its message, reveals an input with
+// the suggested response as placeholder, logs the reply as the user's response,
+// and resolves with the user's reply.
+TEST_F(GeminiActorTaskStoreTest, ConfirmationInterventionFlow) {
   AttachAndRegister();
-  __block BOOL completion_called = NO;
+  __block NSString* answered_reply = nil;
   [store_ actorTask:task_id_
-      requestUserInterventionWithTitle:@"Intervention Title"
-                              subtitle:@"Intervention Subtitle"
-                            buttonText:@"Continue"
-                              callback:^(actor::InterventionDelegateResult<void>
-                                             result) {
-                                EXPECT_TRUE(result.has_value());
-                                completion_called = YES;
-                              }];
+      requestConfirmationWithMessage:@"Confirm purchase?"
+                   suggestedResponse:@"Yes, buy it"
+                            callback:^(
+                                actor::InterventionDelegateResult<NSString*>
+                                    result) {
+                              ASSERT_TRUE(result.has_value());
+                              answered_reply = result.value();
+                            }];
 
+  EXPECT_EQ(observer_.items.lastObject.style,
+            ActuationWorklogItemStyle::kLabeledFreeform);
+  EXPECT_NSEQ(observer_.items.lastObject.subtitle, @"Confirm purchase?");
   ASSERT_NE(observer_.intervention, nil);
-  EXPECT_NSEQ(observer_.intervention.title, @"Intervention Title");
-  EXPECT_NSEQ(observer_.intervention.subtitle, @"Intervention Subtitle");
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kRow);
   ASSERT_EQ(observer_.intervention.actions.count, 1u);
   ActuationInterventionAction* action =
       observer_.intervention.actions.firstObject;
-  EXPECT_NSEQ(action.title, @"Continue");
-  EXPECT_FALSE(completion_called);
+  EXPECT_EQ(action.identifier, InterventionActionIdentifier::kAnswer);
+  EXPECT_EQ(answered_reply, nil);
 
   [store_ resolveInterventionWithAction:action];
-  EXPECT_TRUE(completion_called);
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kInput);
+  EXPECT_NSEQ(observer_.intervention.placeholder, @"Yes, buy it");
+  EXPECT_EQ(answered_reply, nil);
+
+  [store_ resolveIntervention:observer_.intervention withReply:@"Yes"];
+  EXPECT_NSEQ(answered_reply, @"Yes");
   EXPECT_EQ(observer_.intervention, nil);
-  ExpectUserResponseItem(observer_.items.lastObject, @"Continue");
+  ExpectUserResponseItem(observer_.items.lastObject, @"Yes");
 }
 
 // Tests that replacing or disconnecting an intervention discards the pending
@@ -630,18 +634,17 @@ TEST_F(GeminiActorTaskStoreTest, UserInterventionCancellation) {
 
   __block BOOL intervention_completion_called = NO;
   [store_ actorTask:task_id_
-      requestUserInterventionWithTitle:@"Title"
-                              subtitle:@"Subtitle"
-                            buttonText:@"Continue"
-                              callback:^(actor::InterventionDelegateResult<void>
-                                             result) {
-                                intervention_completion_called = YES;
-                              }];
+      requestNavigationConfirmationForDomain:@"example.com"
+                                    callback:^(
+                                        actor::InterventionDelegateResult<bool>
+                                            result) {
+                                      intervention_completion_called = YES;
+                                    }];
   EXPECT_FALSE(suggestions_completion_called);
   EXPECT_EQ(observer_.suggestions, nil);
   EXPECT_EQ(observer_.selectedSuggestionIndex, NSNotFound);
   EXPECT_EQ(observer_.suggestionsItem, nil);
-  EXPECT_NSEQ(observer_.intervention.title, @"Title");
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kRow);
 
   [store_ disconnect];
   EXPECT_FALSE(intervention_completion_called);
@@ -949,21 +952,21 @@ TEST_F(GeminiActorTaskStoreTest, CancelSuggestionSelection) {
   EXPECT_EQ(observer_.items.count, item_count + 1);
 }
 
-// Tests that cancelling a suggestion selection leaves a pending user
+// Tests that cancelling a suggestion selection leaves a pending confirmation
 // intervention untouched.
 TEST_F(GeminiActorTaskStoreTest,
        CancelSuggestionSelectionKeepsUserIntervention) {
   AttachAndRegister();
-  __block BOOL completion_called = NO;
+  __block NSString* answered_reply = nil;
   [store_ actorTask:task_id_
-      requestUserInterventionWithTitle:@"Title"
-                              subtitle:@"Subtitle"
-                            buttonText:@"Continue"
-                              callback:^(actor::InterventionDelegateResult<void>
-                                             result) {
-                                EXPECT_TRUE(result.has_value());
-                                completion_called = YES;
-                              }];
+      requestConfirmationWithMessage:@"Confirm?"
+                   suggestedResponse:nil
+                            callback:^(
+                                actor::InterventionDelegateResult<NSString*>
+                                    result) {
+                              ASSERT_TRUE(result.has_value());
+                              answered_reply = result.value();
+                            }];
   ActuationInterventionData* intervention = observer_.intervention;
   ASSERT_NE(intervention, nil);
 
@@ -972,7 +975,8 @@ TEST_F(GeminiActorTaskStoreTest,
   EXPECT_EQ(observer_.intervention, intervention);
   [store_
       resolveInterventionWithAction:observer_.intervention.actions.firstObject];
-  EXPECT_TRUE(completion_called);
+  [store_ resolveIntervention:observer_.intervention withReply:@"Yes"];
+  EXPECT_NSEQ(answered_reply, @"Yes");
 }
 
 // Tests that a synchronously loaded credential favicon is displayed on the
@@ -1088,25 +1092,51 @@ TEST_F(GeminiActorTaskStoreTest,
   EXPECT_EQ(observer_.items[item_count - 1], second_item);
 }
 
-// Tests that a confirmation interrupt is surfaced as an intervention card and
-// that tapping its button logs it as the user's response and resumes the task.
-TEST_F(GeminiActorTaskStoreTest, ConfirmationInterruptShowsInterventionCard) {
+// Tests that a confirmation interrupt appends its message to the worklog, shows
+// an "Answer" button that reveals an input with the suggested response as
+// placeholder, logs the reply as the user's response, and resumes the task with
+// the typed reply.
+TEST_F(GeminiActorTaskStoreTest,
+       ConfirmationInterruptAppendsMessageAndShowsInput) {
   AttachAndRegister();
-  ASSERT_EQ(RequestConfirmation(task_id_), std::nullopt);
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      result;
+  actor_service_->InterruptTask(
+      task_id_,
+      actor::ConfirmationInterrupt{.message = kConfirmationMessage,
+                                   .suggested_response = "Yes, confirm"},
+      result.GetCallback());
+  actor::FlushCurrentSequence();
 
+  EXPECT_FALSE(result.IsReady());
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
-  ASSERT_NE(observer_.intervention, nil);
-  EXPECT_NSEQ(observer_.intervention.title, @(kConfirmationTitle));
-  EXPECT_NSEQ(observer_.intervention.subtitle, @(kConfirmationMessage));
+  ActuationWorklogItem* message_item = observer_.items.lastObject;
+  EXPECT_EQ(message_item.style, ActuationWorklogItemStyle::kLabeledFreeform);
+  EXPECT_NSEQ(
+      message_item.title,
+      l10n_util::GetNSString(IDS_IOS_GEMINI_ACTUATION_CLARIFICATION_TITLE));
+  EXPECT_NSEQ(message_item.subtitle, @(kConfirmationMessage));
+  ActuationInterventionData* answer_row = observer_.intervention;
+  ASSERT_NE(answer_row, nil);
+  EXPECT_EQ(answer_row.type, ActuationInterventionType::kRow);
+  ASSERT_EQ(answer_row.actions.count, 1u);
+  EXPECT_EQ(answer_row.actions.firstObject.identifier,
+            InterventionActionIdentifier::kAnswer);
 
-  [store_
-      resolveInterventionWithAction:observer_.intervention.actions.firstObject];
+  [store_ resolveInterventionWithAction:answer_row.actions.firstObject];
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kInput);
+  EXPECT_NSEQ(observer_.intervention.placeholder, @"Yes, confirm");
+
+  [store_ resolveIntervention:observer_.intervention withReply:@"Go ahead"];
   EXPECT_EQ(observer_.intervention, nil);
-  ExpectUserResponseItem(observer_.items.lastObject,
-                         @(kConfirmationButtonText));
+  ExpectUserResponseItem(observer_.items.lastObject, @"Go ahead");
   // The intervention completion is posted back to the task.
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
-  actor::FlushCurrentSequence();
+  ASSERT_TRUE(result.Get().has_value());
+  EXPECT_EQ(result.Get().value().reply.response(),
+            actor::InterruptResponse::kAnswered);
+  EXPECT_EQ(result.Get().value().reply.answer(), "Go ahead");
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kReflecting);
 }
 
@@ -1139,10 +1169,59 @@ TEST_F(GeminiActorTaskStoreTest,
 
   ASSERT_NE(observer_.intervention, nil);
   EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kInput);
+  EXPECT_EQ(observer_.intervention.placeholder, nil);
   EXPECT_EQ(observer_.items.lastObject, question);
   actor::FlushCurrentSequence();
   EXPECT_FALSE(result.IsReady());
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
+}
+
+// Tests that a confirmation interrupt's suggested response becomes the input
+// placeholder and is not inherited by a subsequent clarification interrupt.
+TEST_F(GeminiActorTaskStoreTest,
+       ConfirmationSuggestedResponsePassedToInputAndReset) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      first_result;
+  actor_service_->InterruptTask(
+      task_id_,
+      actor::ConfirmationInterrupt{.message = "Proceed with order?",
+                                   .suggested_response = "Yes, place order"},
+      first_result.GetCallback());
+  actor::FlushCurrentSequence();
+  ASSERT_NE(observer_.intervention, nil);
+
+  [store_
+      resolveInterventionWithAction:observer_.intervention.actions.firstObject];
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kInput);
+  EXPECT_NSEQ(observer_.intervention.placeholder, @"Yes, place order");
+
+  [store_ resolveIntervention:observer_.intervention withReply:@"Yes"];
+  ASSERT_TRUE(first_result.Get().has_value());
+
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      second_result;
+  RequestClarification(task_id_, second_result);
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kInput);
+  EXPECT_EQ(observer_.intervention.placeholder, nil);
+
+  [store_ resolveIntervention:observer_.intervention withReply:@"Medium"];
+  ASSERT_TRUE(second_result.Get().has_value());
+
+  [store_ actorTask:task_id_
+      requestConfirmationWithMessage:@"Confirm again?"
+                   suggestedResponse:@""
+                            callback:^(
+                                actor::InterventionDelegateResult<NSString*>
+                                    result){
+                            }];
+  [store_
+      resolveInterventionWithAction:observer_.intervention.actions.firstObject];
+  ASSERT_NE(observer_.intervention, nil);
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kInput);
+  EXPECT_EQ(observer_.intervention.placeholder, nil);
 }
 
 // Tests that answering a clarification clears the input, keeps the question in
@@ -1307,25 +1386,24 @@ TEST_F(GeminiActorTaskStoreTest, QuestionRepeatedAfterResumeFromCardAppends) {
   EXPECT_NSEQ(observer_.items.lastObject.subtitle, @(kClarificationMessage));
 }
 
-// Tests that a reply for a pending non-input intervention (e.g. a card) is
-// ignored and leaves the card pending.
+// Tests that a reply for a pending non-input intervention is ignored and leaves
+// it pending.
 TEST_F(GeminiActorTaskStoreTest, AnswerForOtherInterventionIsIgnored) {
   AttachAndRegister();
   __block bool completion_called = false;
   [store_ actorTask:task_id_
-      requestUserInterventionWithTitle:@"Title"
-                              subtitle:nil
-                            buttonText:@"Continue"
-                              callback:^(actor::InterventionDelegateResult<void>
-                                             result) {
-                                completion_called = true;
-                              }];
-  ActuationInterventionData* card = observer_.intervention;
+      requestNavigationConfirmationForDomain:@"example.com"
+                                    callback:^(
+                                        actor::InterventionDelegateResult<bool>
+                                            result) {
+                                      completion_called = true;
+                                    }];
+  ActuationInterventionData* intervention = observer_.intervention;
 
-  [store_ resolveIntervention:card withReply:@"Medium"];
+  [store_ resolveIntervention:intervention withReply:@"Medium"];
 
-  EXPECT_EQ(observer_.intervention, card);
-  [store_ resolveInterventionWithAction:card.actions.firstObject];
+  EXPECT_EQ(observer_.intervention, intervention);
+  [store_ resolveInterventionWithAction:intervention.actions.firstObject];
   EXPECT_TRUE(completion_called);
 }
 
@@ -1402,29 +1480,31 @@ TEST_F(GeminiActorTaskStoreTest, ClarificationCancellation) {
                                      result) {
                                first_completion_called = true;
                              }];
+  ASSERT_GT(observer_.items.count, 0u);
   ActuationWorklogItem* first_question = observer_.items.lastObject;
+  const NSUInteger first_question_index = observer_.items.count - 1;
   [store_
       resolveInterventionWithAction:observer_.intervention.actions.firstObject];
   ActuationInterventionData* first_input = observer_.intervention;
   ASSERT_EQ(first_input.type, ActuationInterventionType::kInput);
 
-  // A card intervention replaces the pending clarification and drops its
+  // Another intervention replaces the pending clarification and drops its
   // completion without invoking it.
   [store_ actorTask:task_id_
-      requestUserInterventionWithTitle:@"Title"
-                              subtitle:@"Subtitle"
-                            buttonText:@"Continue"
-                              callback:^(actor::InterventionDelegateResult<void>
-                                             result){
-                              }];
+      requestNavigationConfirmationForDomain:@"example.com"
+                                    callback:^(
+                                        actor::InterventionDelegateResult<bool>
+                                            result){
+                                    }];
   EXPECT_FALSE(first_completion_called);
-  EXPECT_EQ(observer_.items.lastObject, first_question);
-  EXPECT_NSEQ(observer_.intervention.title, @"Title");
+  ASSERT_GT(observer_.items.count, first_question_index);
+  EXPECT_EQ(observer_.items[first_question_index], first_question);
+  EXPECT_EQ(observer_.intervention.type, ActuationInterventionType::kRow);
   [store_ resolveIntervention:first_input withReply:@"Medium"];
   EXPECT_FALSE(first_completion_called);
 
-  // Resolving the card allows a new clarification, which `-disconnect` drops
-  // without invoking its completion.
+  // Resolving the replacement allows a new clarification, which `-disconnect`
+  // drops without invoking its completion.
   [store_
       resolveInterventionWithAction:observer_.intervention.actions.firstObject];
   ASSERT_EQ(observer_.intervention, nil);
@@ -1911,12 +1991,12 @@ TEST_F(GeminiActorTaskStoreTest, StopTaskCancelsTask) {
   EXPECT_EQ(observer.state, kCancelled);
 }
 
-// Tests that pausing the task while a confirmation is pending replaces its card
-// with the paused card.
+// Tests that pausing the task while a confirmation is pending replaces its
+// intervention with the paused card.
 TEST_F(GeminiActorTaskStoreTest, PauseTaskWhileConfirmingShowsResumeCard) {
   AttachAndRegister();
   ASSERT_EQ(RequestConfirmation(task_id_), std::nullopt);
-  ASSERT_NSEQ(observer_.intervention.title, @(kConfirmationTitle));
+  ASSERT_EQ(observer_.intervention.type, ActuationInterventionType::kRow);
   ASSERT_NSEQ(HeaderPrimaryItemIdentifier(),
               kActuationHeaderPauseItemIdentifier);
 
