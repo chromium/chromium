@@ -351,6 +351,40 @@ export namespace Session {
   );
 }
 export namespace Session {
+  export const CapabilityResponseSchema: z.ZodLazy<
+    z.ZodIntersection<
+      z.ZodObject<{
+        acceptInsecureCerts: z.ZodBoolean;
+        browserName: z.ZodString;
+        browserVersion: z.ZodString;
+        platformName: z.ZodString;
+        setWindowRect: z.ZodBoolean;
+        userAgent: z.ZodString;
+        proxy: z.ZodOptional<typeof Session.ProxyConfigurationSchema>;
+        unhandledPromptBehavior: z.ZodOptional<
+          typeof Session.UserPromptHandlerSchema
+        >;
+        webSocketUrl: z.ZodOptional<z.ZodString>;
+      }>,
+      typeof ExtensibleSchema
+    >
+  > = z.lazy(() =>
+    z
+      .object({
+        acceptInsecureCerts: z.boolean(),
+        browserName: z.string(),
+        browserVersion: z.string(),
+        platformName: z.string(),
+        setWindowRect: z.boolean(),
+        userAgent: z.string(),
+        proxy: Session.ProxyConfigurationSchema.optional(),
+        unhandledPromptBehavior: Session.UserPromptHandlerSchema.optional(),
+        webSocketUrl: z.string().optional(),
+      })
+      .and(ExtensibleSchema),
+  );
+}
+export namespace Session {
   export const ProxyConfigurationSchema: z.ZodLazy<
     z.ZodUnion<
       readonly [
@@ -616,39 +650,12 @@ export namespace Session {
   export const NewResultSchema: z.ZodLazy<
     z.ZodObject<{
       sessionId: z.ZodString;
-      capabilities: z.ZodIntersection<
-        z.ZodObject<{
-          acceptInsecureCerts: z.ZodBoolean;
-          browserName: z.ZodString;
-          browserVersion: z.ZodString;
-          platformName: z.ZodString;
-          setWindowRect: z.ZodBoolean;
-          userAgent: z.ZodString;
-          proxy: z.ZodOptional<typeof Session.ProxyConfigurationSchema>;
-          unhandledPromptBehavior: z.ZodOptional<
-            typeof Session.UserPromptHandlerSchema
-          >;
-          webSocketUrl: z.ZodOptional<z.ZodString>;
-        }>,
-        typeof ExtensibleSchema
-      >;
+      capabilities: typeof Session.CapabilityResponseSchema;
     }>
   > = z.lazy(() =>
     z.object({
       sessionId: z.string(),
-      capabilities: z
-        .object({
-          acceptInsecureCerts: z.boolean(),
-          browserName: z.string(),
-          browserVersion: z.string(),
-          platformName: z.string(),
-          setWindowRect: z.boolean(),
-          userAgent: z.string(),
-          proxy: Session.ProxyConfigurationSchema.optional(),
-          unhandledPromptBehavior: Session.UserPromptHandlerSchema.optional(),
-          webSocketUrl: z.string().optional(),
-        })
-        .and(ExtensibleSchema),
+      capabilities: Session.CapabilityResponseSchema,
     }),
   );
 }
@@ -1244,6 +1251,7 @@ export namespace BrowsingContext {
           readonly [typeof BrowsingContext.BrowsingContextSchema, z.ZodNull]
         >
       >;
+      title: z.ZodOptional<z.ZodString>;
     }>
   > = z.lazy(() =>
     z.object({
@@ -1259,6 +1267,7 @@ export namespace BrowsingContext {
       parent: z
         .union([BrowsingContext.BrowsingContextSchema, z.null()])
         .optional(),
+      title: z.string().optional(),
     }),
   );
 }
@@ -2150,13 +2159,29 @@ export namespace BrowsingContext {
   export const ContextCreatedSchema: z.ZodLazy<
     z.ZodObject<{
       method: z.ZodLiteral<'browsingContext.contextCreated'>;
-      params: typeof BrowsingContext.InfoSchema;
+      params: typeof BrowsingContext.ContextCreatedParametersSchema;
     }>
   > = z.lazy(() =>
     z.object({
       method: z.literal('browsingContext.contextCreated'),
-      params: BrowsingContext.InfoSchema,
+      params: BrowsingContext.ContextCreatedParametersSchema,
     }),
+  );
+}
+export namespace BrowsingContext {
+  export const ContextCreatedParametersSchema: z.ZodLazy<
+    z.ZodIntersection<
+      typeof BrowsingContext.BaseInfoSchema,
+      z.ZodObject<{
+        hasPlannedNavigation: z.ZodBoolean;
+      }>
+    >
+  > = z.lazy(() =>
+    BrowsingContext.BaseInfoSchema.and(
+      z.object({
+        hasPlannedNavigation: z.boolean(),
+      }),
+    ),
   );
 }
 export namespace BrowsingContext {
@@ -4812,22 +4837,22 @@ export namespace Script {
   );
 }
 export namespace Script {
-  export const EvaluateResultSchema: z.ZodLazy<
+  export const EvaluationResultSchema: z.ZodLazy<
     z.ZodUnion<
       readonly [
-        typeof Script.EvaluateResultSuccessSchema,
-        typeof Script.EvaluateResultExceptionSchema,
+        typeof Script.EvaluationResultSuccessSchema,
+        typeof Script.EvaluationResultExceptionSchema,
       ]
     >
   > = z.lazy(() =>
     z.union([
-      Script.EvaluateResultSuccessSchema,
-      Script.EvaluateResultExceptionSchema,
+      Script.EvaluationResultSuccessSchema,
+      Script.EvaluationResultExceptionSchema,
     ]),
   );
 }
 export namespace Script {
-  export const EvaluateResultSuccessSchema: z.ZodLazy<
+  export const EvaluationResultSuccessSchema: z.ZodLazy<
     z.ZodObject<{
       type: z.ZodLiteral<'success'>;
       result: typeof Script.RemoteValueSchema;
@@ -4842,7 +4867,7 @@ export namespace Script {
   );
 }
 export namespace Script {
-  export const EvaluateResultExceptionSchema: z.ZodLazy<
+  export const EvaluationResultExceptionSchema: z.ZodLazy<
     z.ZodObject<{
       type: z.ZodLiteral<'exception'>;
       exceptionDetails: typeof Script.ExceptionDetailsSchema;
@@ -6025,8 +6050,8 @@ export namespace Script {
 }
 export namespace Script {
   export const CallFunctionResultSchema: z.ZodLazy<
-    typeof Script.EvaluateResultSchema
-  > = z.lazy(() => Script.EvaluateResultSchema);
+    typeof Script.EvaluationResultSchema
+  > = z.lazy(() => Script.EvaluationResultSchema);
 }
 export namespace Script {
   export const EvaluateSchema: z.ZodLazy<
@@ -6063,6 +6088,11 @@ export namespace Script {
       userActivation: z.boolean().default(false).optional(),
     }),
   );
+}
+export namespace Script {
+  export const EvaluateResultSchema: z.ZodLazy<
+    typeof Script.EvaluationResultSchema
+  > = z.lazy(() => Script.EvaluationResultSchema);
 }
 export namespace Script {
   export const GetRealmsSchema: z.ZodLazy<

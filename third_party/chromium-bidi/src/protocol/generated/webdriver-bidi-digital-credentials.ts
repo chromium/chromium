@@ -43,6 +43,8 @@ export namespace DigitalCredentials {
     };
   };
 }
+export type DigitalCredentialsCommand =
+  DigitalCredentials.SetVirtualWalletBehavior;
 export namespace DigitalCredentials {
   export type SetVirtualWalletBehavior = {
     method: 'digitalCredentials.setVirtualWalletBehavior';

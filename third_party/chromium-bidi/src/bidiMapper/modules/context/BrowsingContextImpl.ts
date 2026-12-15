@@ -209,6 +209,9 @@ export class BrowsingContextImpl {
             value: {
               type: 'event',
               method: ChromiumBidi.BrowsingContext.EventNames.ContextCreated,
+              // TODO: Populate `hasPlannedNavigation`
+              // (https://github.com/w3c/webdriver-bidi/pull/1151). Cast keeps
+              // the wire payload unchanged until it is implemented.
               params: {
                 ...context.serializeToBidiValue(),
                 // Hack to provide the initial URL of the context, as it can be changed
@@ -216,7 +219,7 @@ export class BrowsingContextImpl {
                 // fully paused in MPArch session (https://crbug.com/372842894).
                 // TODO: remove once https://crbug.com/372842894 is addressed.
                 url,
-              },
+              } as BrowsingContext.ContextCreatedParameters,
             },
           };
         },

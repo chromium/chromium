@@ -400,7 +400,11 @@ export class BrowsingContextProcessor {
         {
           type: 'event',
           method: ChromiumBidi.BrowsingContext.EventNames.ContextCreated,
-          params: context.serializeToBidiValue(),
+          // TODO: Populate `hasPlannedNavigation`
+          // (https://github.com/w3c/webdriver-bidi/pull/1151). Cast keeps the
+          // wire payload unchanged until it is implemented.
+          params:
+            context.serializeToBidiValue() as BrowsingContext.ContextCreatedParameters,
         },
         context.id,
       );

@@ -51,6 +51,9 @@ export namespace DigitalCredentials {
     }),
   );
 }
+export const DigitalCredentialsCommandSchema: z.ZodLazy<
+  typeof DigitalCredentials.SetVirtualWalletBehaviorSchema
+> = z.lazy(() => DigitalCredentials.SetVirtualWalletBehaviorSchema);
 export namespace DigitalCredentials {
   export const SetVirtualWalletBehaviorSchema: z.ZodLazy<
     z.ZodObject<{

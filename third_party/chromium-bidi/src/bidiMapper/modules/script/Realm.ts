@@ -630,11 +630,12 @@ export abstract class Realm {
     );
   }
 
+  // Returns `script.EvaluationResultException` per the renamed spec type.
   async #getExceptionResult(
     exceptionDetails: Protocol.Runtime.ExceptionDetails,
     lineOffset: number,
     resultOwnership: Script.ResultOwnership,
-  ): Promise<Script.EvaluateResultException> {
+  ): Promise<Script.EvaluationResultException> {
     return {
       exceptionDetails: await this.#serializeCdpExceptionDetails(
         exceptionDetails,
