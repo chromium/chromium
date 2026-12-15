@@ -32,14 +32,15 @@
   // change this if the heuristics change.
   await helper.startTracing();
   await session.evaluateAsync(async frameId => {
-    function waitUntilIdle() {
-      return new Promise(resolve => window.requestIdleCallback(resolve));
-    }
     const url = 'http://localhost:8000/devtools/resources/v8-cache-script.js';
     const iframeWindow = document.getElementById(frameId).contentWindow;
     await iframeWindow.loadScript(url);
     await iframeWindow.loadScript(url);
-    await waitUntilIdle();
+  }, frameId);
+  await helper.waitUntilIdle();
+  await session.evaluateAsync(async frameId => {
+    const url = 'http://localhost:8000/devtools/resources/v8-cache-script.js';
+    const iframeWindow = document.getElementById(frameId).contentWindow;
     await iframeWindow.loadScript(url);
   }, frameId);
   await helper.stopTracingAndPrint();

@@ -1810,6 +1810,10 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kUsePersistentCacheForCodeCache);
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kUseZstdForParkableStrings);
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE_PARAM(int, kZstdCompressionLevel);
 
+// Defers Visit-2 V8 code cache serialization in Window contexts to main-thread
+// idle tasks after HTML parsing finishes.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kV8IdleCodeCacheProduction);
+
 // Feature flag for driving decoding with the Metronome by VSyncs instead of by
 // timer.
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kVSyncDecoding);

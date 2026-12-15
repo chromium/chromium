@@ -2339,6 +2339,8 @@ BASE_FEATURE_PARAM(int,
                    "compression_level",
                    1);
 
+BASE_FEATURE(kV8IdleCodeCacheProduction, base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kVSyncDecoding, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kVSyncDecodingHiddenOccludedTickDuration,

@@ -9,9 +9,12 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/tracing/trace_event_analyzer.h"
 #include "base/test/tracing/trace_test_utils.h"
+#include "base/time/time.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/page/v8_compile_hints_histograms.h"
+#include "third_party/blink/public/mojom/frame/lifecycle.mojom-blink.h"
+#include "third_party/blink/public/mojom/v8_cache_options.mojom-blink.h"
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/renderer/bindings/core/v8/referrer_script_info.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_cache_consumer_client.h"
@@ -21,19 +24,25 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_code_cache.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_local_compile_hints_producer.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/loader/resource/script_resource.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/loader/fetch/cached_metadata.h"
 #include "third_party/blink/renderer/platform/loader/fetch/script_cached_metadata_handler.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/cached_metadata_handler.h"
 #include "third_party/blink/renderer/platform/loader/fetch/webui_bundled_cached_metadata_handler.h"
+#include "third_party/blink/renderer/platform/scheduler/public/main_thread_scheduler.h"
+#include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/scheme_registry.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
@@ -50,6 +59,12 @@ class V8ScriptRunnerTest : public testing::Test {
   V8ScriptRunnerTest() = default;
   ~V8ScriptRunnerTest() override = default;
 
+ protected:
+  explicit V8ScriptRunnerTest(
+      base::test::TaskEnvironment::TimeSource time_source)
+      : task_environment_(time_source) {}
+
+ public:
   void SetUp() override {
     // To trick various layers of caching, increment a counter for each
     // test and use it in Code() and Url().
@@ -64,6 +79,28 @@ class V8ScriptRunnerTest : public testing::Test {
   }
   String DifferentCode() const {
     return Format("a = function() {{ 1 + 12; }} // {:01000d}\n", counter_);
+  }
+  static ScriptEvaluationResult RunClassicScript(
+      ScriptState* script_state,
+      ClassicScript* classic_script) {
+    // Explicitly enable code caching because size-optimized Fuchsia builds map
+    // kDefault to kNone in V8CodeCache::GetCompileOptions.
+    if (auto* window =
+            DynamicTo<LocalDOMWindow>(ExecutionContext::From(script_state));
+        window && window->GetFrame()) {
+      window->GetFrame()->GetSettings()->SetV8CacheOptions(
+          mojom::blink::V8CacheOptions::kCode);
+    }
+    return V8ScriptRunner::CompileAndRunScript(
+        script_state, classic_script,
+        ExecuteScriptPolicy::kExecuteScriptWhenScriptsDisabled,
+        V8ScriptRunner::RethrowErrorsOption::DoNotRethrow());
+  }
+  static void RunIdleTasks() {
+    ThreadScheduler::Current()
+        ->ToMainThreadScheduler()
+        ->StartIdlePeriodForTesting();
+    test::RunPendingTasks();
   }
   KURL Url() const { return KURL(StrCat({url_, String::Number(counter_)})); }
   unsigned TagForCodeCache(CachedMetadataHandler* cache_handler) const {
@@ -1140,6 +1177,261 @@ TEST_F(V8ScriptRunnerTest,
   histogram_tester.ExpectUniqueSample(
       v8_compile_hints::kLocalCompileHintsGeneratedHistogram,
       v8_compile_hints::LocalCompileHintsGenerated::kFinal, 1);
+}
+
+class V8IdleCodeCacheProductionTest : public V8ScriptRunnerTest {
+ public:
+  V8IdleCodeCacheProductionTest() = default;
+
+  void SetUp() override {
+    V8ScriptRunnerTest::SetUp();
+    feature_list_.InitAndEnableFeature(features::kV8IdleCodeCacheProduction);
+  }
+
+ protected:
+  explicit V8IdleCodeCacheProductionTest(
+      base::test::TaskEnvironment::TimeSource time_source)
+      : V8ScriptRunnerTest(time_source) {}
+
+  ClassicScript* CreateWarmScript(V8TestingScope& scope) {
+    ClassicScript* classic_script =
+        CreateScript(CreateResource(scope.GetIsolate(), Utf8Encoding()));
+    SetCacheTimeStamp(ExecutionContext::GetCodeCacheHostFromContext(
+                          scope.GetExecutionContext()),
+                      classic_script->CacheHandler());
+    return classic_script;
+  }
+};
+
+// Verifies Visit-2 warm scripts serialize synchronously when idle code cache
+// production is explicitly disabled.
+TEST_F(V8ScriptRunnerTest,
+       IdleCodeCacheProductionDisabledSerializesSynchronously) {
+  feature_list_.InitAndDisableFeature(features::kV8IdleCodeCacheProduction);
+  V8TestingScope scope;
+  ClassicScript* classic_script =
+      CreateScript(CreateResource(scope.GetIsolate(), Utf8Encoding()));
+  CachedMetadataHandler* cache_handler = classic_script->CacheHandler();
+  SetCacheTimeStamp(ExecutionContext::GetCodeCacheHostFromContext(
+                        scope.GetExecutionContext()),
+                    cache_handler);
+
+  ScriptEvaluationResult result =
+      RunClassicScript(scope.GetScriptState(), classic_script);
+
+  EXPECT_EQ(result.GetResultType(),
+            ScriptEvaluationResult::ResultType::kSuccess);
+  EXPECT_TRUE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+}
+
+// Verifies Visit-1 cold scripts write only the timestamp and do not serialize
+// bytecode during idle.
+TEST_F(V8IdleCodeCacheProductionTest,
+       IdleCodeCacheProductionLeavesVisit1ColdScriptUntouched) {
+  V8TestingScope scope;
+  ClassicScript* classic_script =
+      CreateScript(CreateResource(scope.GetIsolate(), Utf8Encoding()));
+  CachedMetadataHandler* cache_handler = classic_script->CacheHandler();
+
+  ScriptEvaluationResult result =
+      RunClassicScript(scope.GetScriptState(), classic_script);
+  RunIdleTasks();
+
+  EXPECT_EQ(result.GetResultType(),
+            ScriptEvaluationResult::ResultType::kSuccess);
+  EXPECT_TRUE(cache_handler->GetCachedMetadata(
+      TagForTimeStamp(cache_handler), CachedMetadataHandler::kAllowUnchecked));
+  EXPECT_FALSE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+}
+
+// Verifies warm Visit-2 scripts defer code cache production off the critical
+// path until idle rather than serializing synchronously after execution.
+TEST_F(V8IdleCodeCacheProductionTest,
+       IdleCodeCacheProductionDefersWarmProduceCacheToIdle) {
+  V8TestingScope scope;
+  ClassicScript* classic_script = CreateWarmScript(scope);
+  CachedMetadataHandler* cache_handler = classic_script->CacheHandler();
+
+  ScriptEvaluationResult result =
+      RunClassicScript(scope.GetScriptState(), classic_script);
+
+  EXPECT_EQ(result.GetResultType(),
+            ScriptEvaluationResult::ResultType::kSuccess);
+  EXPECT_FALSE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+
+  RunIdleTasks();
+
+  EXPECT_TRUE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+}
+
+// Verifies pending idle callbacks exit safely without serializing if the owning
+// window context is destroyed before idle runs.
+TEST_F(V8IdleCodeCacheProductionTest,
+       IdleCodeCacheProductionIgnoresDestroyedContextBeforeIdle) {
+  Persistent<CachedMetadataHandler> cache_handler;
+  {
+    V8TestingScope scope;
+    ClassicScript* classic_script = CreateWarmScript(scope);
+    cache_handler = classic_script->CacheHandler();
+
+    ASSERT_EQ(RunClassicScript(scope.GetScriptState(), classic_script)
+                  .GetResultType(),
+              ScriptEvaluationResult::ResultType::kSuccess);
+  }
+
+  RunIdleTasks();
+
+  EXPECT_FALSE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+}
+
+// Verifies pending idle serialization is cleared when the execution context
+// enters BFCache before the process-global idle callback runs.
+TEST_F(V8IdleCodeCacheProductionTest,
+       IdleCodeCacheProductionClearsPendingInBFCache) {
+  V8TestingScope scope;
+  ClassicScript* classic_script = CreateWarmScript(scope);
+  CachedMetadataHandler* cache_handler = classic_script->CacheHandler();
+
+  ASSERT_EQ(
+      RunClassicScript(scope.GetScriptState(), classic_script).GetResultType(),
+      ScriptEvaluationResult::ResultType::kSuccess);
+  scope.GetExecutionContext()->SetIsInBackForwardCache(true);
+
+  RunIdleTasks();
+
+  EXPECT_FALSE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+}
+
+// Verifies pending scripts are cleared if execution pauses before idle runs.
+TEST_F(V8IdleCodeCacheProductionTest,
+       IdleCodeCacheProductionClearsPendingWhenPaused) {
+  V8TestingScope scope;
+  ClassicScript* classic_script = CreateWarmScript(scope);
+  CachedMetadataHandler* cache_handler = classic_script->CacheHandler();
+
+  ASSERT_EQ(
+      RunClassicScript(scope.GetScriptState(), classic_script).GetResultType(),
+      ScriptEvaluationResult::ResultType::kSuccess);
+  scope.GetExecutionContext()->SetLifecycleState(
+      mojom::blink::FrameLifecycleState::kPaused);
+
+  RunIdleTasks();
+
+  EXPECT_FALSE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+}
+
+class V8IdleCodeCacheProductionMockTimeTest
+    : public V8IdleCodeCacheProductionTest {
+ protected:
+  V8IdleCodeCacheProductionMockTimeTest()
+      : V8IdleCodeCacheProductionTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+};
+
+// Verifies idle serialization defers while HTML parsing is active and runs once
+// parsing finishes after the deferral timer fires.
+TEST_F(V8IdleCodeCacheProductionMockTimeTest, DefersWhileDocumentIsParsing) {
+  V8TestingScope scope;
+  Document& document = scope.GetDocument();
+  document.SetParsingState(Document::kParsing);
+  ClassicScript* classic_script = CreateWarmScript(scope);
+  CachedMetadataHandler* cache_handler = classic_script->CacheHandler();
+
+  ASSERT_EQ(
+      RunClassicScript(scope.GetScriptState(), classic_script).GetResultType(),
+      ScriptEvaluationResult::ResultType::kSuccess);
+  RunIdleTasks();
+  EXPECT_FALSE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+  document.SetParsingState(Document::kFinishedParsing);
+  task_environment_.FastForwardBy(base::Milliseconds(200));
+  RunIdleTasks();
+
+  EXPECT_TRUE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+}
+
+// Verifies pending scripts are dropped if HTML parsing exceeds the maximum
+// parse-deferral retry bound (50 x 200ms).
+TEST_F(V8IdleCodeCacheProductionMockTimeTest,
+       DropsPendingAfterMaxParseDeferRetries) {
+  V8TestingScope scope;
+  Document& document = scope.GetDocument();
+  document.SetParsingState(Document::kParsing);
+  ClassicScript* classic_script = CreateWarmScript(scope);
+  CachedMetadataHandler* cache_handler = classic_script->CacheHandler();
+
+  ASSERT_EQ(
+      RunClassicScript(scope.GetScriptState(), classic_script).GetResultType(),
+      ScriptEvaluationResult::ResultType::kSuccess);
+  for (int i = 0; i <= 50; ++i) {
+    RunIdleTasks();
+    task_environment_.FastForwardBy(base::Milliseconds(200));
+  }
+  document.SetParsingState(Document::kFinishedParsing);
+  RunIdleTasks();
+
+  EXPECT_FALSE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+}
+
+// Verifies pending parse-deferral callbacks are invalidated when the owning
+// context is destroyed before the timer fires.
+TEST_F(V8IdleCodeCacheProductionMockTimeTest,
+       ClearsPendingParseTimerOnContextDestroyed) {
+  V8TestingScope scope;
+  Document& document = scope.GetDocument();
+  document.SetParsingState(Document::kParsing);
+  ClassicScript* classic_script = CreateWarmScript(scope);
+  CachedMetadataHandler* cache_handler = classic_script->CacheHandler();
+
+  ASSERT_EQ(
+      RunClassicScript(scope.GetScriptState(), classic_script).GetResultType(),
+      ScriptEvaluationResult::ResultType::kSuccess);
+  RunIdleTasks();
+  scope.GetExecutionContext()->NotifyContextDestroyed();
+  document.SetParsingState(Document::kFinishedParsing);
+  task_environment_.FastForwardBy(base::Milliseconds(200));
+
+  RunIdleTasks();
+
+  EXPECT_FALSE(V8CodeCache::HasCodeCache(
+      cache_handler, CachedMetadataHandler::kAllowUnchecked));
+}
+
+// Verifies Visit-2 scripts fall back to synchronous serialization when the
+// pending idle queue reaches its capacity limit instead of being dropped.
+TEST_F(V8IdleCodeCacheProductionMockTimeTest, FallsBackToSyncWhenQueueFull) {
+  V8TestingScope scope;
+  Document& document = scope.GetDocument();
+  document.SetParsingState(Document::kParsing);
+  for (int i = 0; i < 128; ++i) {
+    counter_++;
+    ClassicScript* queued_script = CreateWarmScript(scope);
+    ASSERT_EQ(
+        RunClassicScript(scope.GetScriptState(), queued_script).GetResultType(),
+        ScriptEvaluationResult::ResultType::kSuccess);
+    ASSERT_FALSE(V8CodeCache::HasCodeCache(
+        queued_script->CacheHandler(), CachedMetadataHandler::kAllowUnchecked));
+  }
+  counter_++;
+  ClassicScript* overflow_script = CreateWarmScript(scope);
+  CachedMetadataHandler* overflow_handler = overflow_script->CacheHandler();
+
+  ScriptEvaluationResult result =
+      RunClassicScript(scope.GetScriptState(), overflow_script);
+
+  EXPECT_EQ(result.GetResultType(),
+            ScriptEvaluationResult::ResultType::kSuccess);
+  EXPECT_TRUE(V8CodeCache::HasCodeCache(
+      overflow_handler, CachedMetadataHandler::kAllowUnchecked));
 }
 
 }  // namespace
