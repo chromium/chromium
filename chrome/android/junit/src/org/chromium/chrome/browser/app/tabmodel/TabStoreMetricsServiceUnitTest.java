@@ -12,13 +12,13 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -47,21 +47,25 @@ import java.util.Map;
 /** Unit tests for {@link TabStoreMetricsService}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabStoreMetricsServiceUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile1;
     @Mock private Profile mProfile2;
     @Mock private Profile mOriginalProfile1;
     @Mock private Profile mOriginalProfile2;
 
-    @Before
-    public void setUp() {
+    private WindowMetricsTracker getDefaultTracker() {
         when(mProfile1.getOriginalProfile()).thenReturn(mOriginalProfile1);
-        when(mProfile2.getOriginalProfile()).thenReturn(mOriginalProfile2);
+        return TabStoreMetricsService.getForBucket(
+                new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
     }
 
     @Test
     public void testGetForBucket() {
+        when(mProfile1.getOriginalProfile()).thenReturn(mOriginalProfile1);
+        when(mProfile2.getOriginalProfile()).thenReturn(mOriginalProfile2);
+
         MetricsBucket bucket1 = new MetricsBucket(mProfile1, "WinTag1", TabOrchestratorType.TABBED);
         WindowMetricsTracker tracker1 = TabStoreMetricsService.getForBucket(bucket1);
         assertNotNull("Tracker should not be null", tracker1);
@@ -93,9 +97,7 @@ public class TabStoreMetricsServiceUnitTest {
 
     @Test
     public void testRecordDiffMetrics_Equal() {
-        WindowMetricsTracker tracker =
-                TabStoreMetricsService.getForBucket(
-                        new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
+        WindowMetricsTracker tracker = getDefaultTracker();
 
         List<TabCreationData> authFrozen = new ArrayList<>();
         List<TabCreationData> authNew = new ArrayList<>();
@@ -114,9 +116,7 @@ public class TabStoreMetricsServiceUnitTest {
 
     @Test
     public void testRecordDiffMetrics_AuthoritativeHigher() {
-        WindowMetricsTracker tracker =
-                TabStoreMetricsService.getForBucket(
-                        new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
+        WindowMetricsTracker tracker = getDefaultTracker();
 
         List<TabCreationData> authFrozen = new ArrayList<>();
         authFrozen.add(new TabCreationData(1, "http://url1.com", 1000L, false, null));
@@ -142,9 +142,7 @@ public class TabStoreMetricsServiceUnitTest {
 
     @Test
     public void testRecordDiffMetrics_ShadowHigher() {
-        WindowMetricsTracker tracker =
-                TabStoreMetricsService.getForBucket(
-                        new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
+        WindowMetricsTracker tracker = getDefaultTracker();
 
         List<TabCreationData> authFrozen = new ArrayList<>();
         List<TabCreationData> authNew = new ArrayList<>();
@@ -172,9 +170,7 @@ public class TabStoreMetricsServiceUnitTest {
 
     @Test
     public void testRecordDiffMetrics_UrlMismatch_AuthoritativeNewer() {
-        WindowMetricsTracker tracker =
-                TabStoreMetricsService.getForBucket(
-                        new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
+        WindowMetricsTracker tracker = getDefaultTracker();
 
         List<TabCreationData> authFrozen = new ArrayList<>();
         authFrozen.add(new TabCreationData(1, "http://url-auth.com", 2000L, false, null));
@@ -204,9 +200,7 @@ public class TabStoreMetricsServiceUnitTest {
 
     @Test
     public void testHasCountPref() {
-        WindowMetricsTracker tracker =
-                TabStoreMetricsService.getForBucket(
-                        new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
+        WindowMetricsTracker tracker = getDefaultTracker();
 
         assertFalse(tracker.hasCountPref(TabStoreMetricsService.TAB_COUNT_KEY_SUFFIX));
         assertFalse(tracker.hasCountPref(TabStoreMetricsService.GROUP_COUNT_KEY_SUFFIX));
@@ -229,9 +223,7 @@ public class TabStoreMetricsServiceUnitTest {
 
     @Test
     public void testRecordDiffMetrics_DirectCountRecording() {
-        WindowMetricsTracker tracker =
-                TabStoreMetricsService.getForBucket(
-                        new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
+        WindowMetricsTracker tracker = getDefaultTracker();
 
         TabGroupId groupId1 = TabGroupId.fromRawToken(new Token(10L, 20L));
         TabGroupId groupId2 = TabGroupId.fromRawToken(new Token(30L, 40L));
@@ -289,9 +281,7 @@ public class TabStoreMetricsServiceUnitTest {
 
     @Test
     public void testRecordDiffMetrics_NewlyMigratedUser_NoDeltaSpike() {
-        WindowMetricsTracker tracker =
-                TabStoreMetricsService.getForBucket(
-                        new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
+        WindowMetricsTracker tracker = getDefaultTracker();
 
         List<TabCreationData> authFrozen = new ArrayList<>();
         authFrozen.add(new TabCreationData(1, "http://url1.com", 1000L, false, null));
@@ -321,6 +311,8 @@ public class TabStoreMetricsServiceUnitTest {
 
     @Test
     public void testClearTabStoreCounts() {
+        when(mProfile1.getOriginalProfile()).thenReturn(mOriginalProfile1);
+        when(mProfile2.getOriginalProfile()).thenReturn(mOriginalProfile2);
         when(mProfile1.isOffTheRecord()).thenReturn(false);
         when(mProfile2.isOffTheRecord()).thenReturn(true);
 
@@ -380,9 +372,7 @@ public class TabStoreMetricsServiceUnitTest {
 
     @Test
     public void testRecordDiffMetrics_RegularFallbackTabCount_Filtered() {
-        WindowMetricsTracker tracker =
-                TabStoreMetricsService.getForBucket(
-                        new MetricsBucket(mProfile1, "WinTag", TabOrchestratorType.TABBED));
+        WindowMetricsTracker tracker = getDefaultTracker();
 
         List<TabCreationData> authFrozen = new ArrayList<>();
         List<TabCreationData> authNew = new ArrayList<>();
