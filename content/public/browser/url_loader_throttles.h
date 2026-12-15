@@ -27,7 +27,10 @@ class NavigationUIData;
 class WebContents;
 
 // Wrapper around ContentBrowserClient::CreateURLLoaderThrottles which inserts
-// additional content specific throttles.
+// additional content specific throttles. Set `include_variations_throttle` to
+// false for credential-omitted internal fetches (such as Signed Exchange
+// certificate fetches) that must not attach `X-Client-Data` or record
+// variations header histograms.
 CONTENT_EXPORT
 std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
 CreateContentBrowserURLLoaderThrottles(
@@ -36,7 +39,8 @@ CreateContentBrowserURLLoaderThrottles(
     const base::RepeatingCallback<WebContents*()>& wc_getter,
     NavigationUIData* navigation_ui_data,
     FrameTreeNodeId frame_tree_node_id,
-    std::optional<int64_t> navigation_id);
+    std::optional<int64_t> navigation_id,
+    bool include_variations_throttle = true);
 
 // Wrapper around `ContentBrowserClient::CreateURLLoaderThrottlesForKeepAlive()`
 // which inserts additional content specific throttles for handling fetch

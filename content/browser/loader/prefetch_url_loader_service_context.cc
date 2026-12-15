@@ -385,12 +385,15 @@ std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
 PrefetchURLLoaderServiceContext::CreateURLLoaderThrottles(
     const network::ResourceRequest& request,
     FrameTreeNodeId frame_tree_node_id) {
+  // This getter is only used by `PrefetchURLLoader` for Signed Exchange
+  // certificate fetches (`SignedExchangePrefetchHandler`), which omit
+  // credentials and must not attach `X-Client-Data`.
   return CreateContentBrowserURLLoaderThrottles(
       request, browser_context_,
       base::BindRepeating(&WebContents::FromFrameTreeNodeId,
                           frame_tree_node_id),
       nullptr /* navigation_ui_data */, frame_tree_node_id,
-      /*navigation_id=*/std::nullopt);
+      /*navigation_id=*/std::nullopt, /*include_variations_throttle=*/false);
 }
 
 }  // namespace content

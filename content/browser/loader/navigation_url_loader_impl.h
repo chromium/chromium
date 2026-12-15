@@ -269,7 +269,7 @@ class CONTENT_EXPORT NavigationURLLoaderImpl
       network::mojom::URLResponseHeadPtr* response);
 
   std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
-  CreateURLLoaderThrottles();
+  CreateURLLoaderThrottles(bool include_variations_throttle = true);
 
   std::unique_ptr<SignedExchangeRequestHandler>
   CreateSignedExchangeRequestHandler(

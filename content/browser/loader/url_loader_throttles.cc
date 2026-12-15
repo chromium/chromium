@@ -43,16 +43,19 @@ CreateContentBrowserURLLoaderThrottles(
     const base::RepeatingCallback<WebContents*()>& wc_getter,
     NavigationUIData* navigation_ui_data,
     FrameTreeNodeId frame_tree_node_id,
-    std::optional<int64_t> navigation_id) {
+    std::optional<int64_t> navigation_id,
+    bool include_variations_throttle) {
   std::vector<std::unique_ptr<blink::URLLoaderThrottle>> throttles =
       GetContentClient()->browser()->CreateURLLoaderThrottles(
           request, browser_context, wc_getter, navigation_ui_data,
           frame_tree_node_id, navigation_id);
-  // TODO(crbug.com/40135370): Consider whether we want to use the WebContents
-  // to determine the value for variations::Owner. Alternatively, this is the
-  // browser side, and we might be fine with Owner::kUnknown.
-  variations::VariationsURLLoaderThrottle::AppendThrottleIfNeeded(
-      browser_context->GetVariationsClient(), &throttles);
+  if (include_variations_throttle) {
+    // TODO(crbug.com/40135370): Consider whether we want to use the WebContents
+    // to determine the value for variations::Owner. Alternatively, this is the
+    // browser side, and we might be fine with Owner::kUnknown.
+    variations::VariationsURLLoaderThrottle::AppendThrottleIfNeeded(
+        browser_context->GetVariationsClient(), &throttles);
+  }
 
   ClientHintsControllerDelegate* client_hint_delegate =
       browser_context->GetClientHintsControllerDelegate();

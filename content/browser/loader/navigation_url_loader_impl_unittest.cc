@@ -24,6 +24,9 @@
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "components/variations/net/variations_http_headers.h"
+#include "components/variations/variations.mojom.h"
+#include "components/variations/variations_client.h"
 #include "content/browser/loader/navigation_loader_interceptor.h"
 #include "content/browser/loader/navigation_url_loader.h"
 #include "content/browser/renderer_host/document_associated_data.h"
@@ -37,6 +40,7 @@
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/navigation_ui_data.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/url_loader_throttles.h"
 #include "content/public/common/buildflags.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -3453,6 +3457,79 @@ TEST_F(NavigationURLLoaderImplTest,
   EXPECT_FALSE(restarted.headers.HasHeader("X-Throttle-Regular"));
   EXPECT_FALSE(restarted.cors_exempt_headers.HasHeader("X-Client-Data"));
   EXPECT_EQ("1", restarted.headers.GetHeader("X-Initial"));
+}
+
+namespace {
+
+class FakeVariationsClientForThrottleTest
+    : public variations::VariationsClient {
+ public:
+  bool IsOffTheRecord() const override { return false; }
+
+  variations::mojom::VariationsHeadersPtr GetVariationsHeaders()
+      const override {
+    auto headers = variations::mojom::VariationsHeaders::New();
+    headers->headers_map[variations::mojom::GoogleWebVisibility::ANY] =
+        "test-any";
+    headers->headers_map[variations::mojom::GoogleWebVisibility::FIRST_PARTY] =
+        "test-first-party";
+    return headers;
+  }
+};
+
+class VariationsTestBrowserContext : public TestBrowserContext {
+ public:
+  variations::VariationsClient* GetVariationsClient() override {
+    return &variations_client_;
+  }
+
+ private:
+  FakeVariationsClientForThrottleTest variations_client_;
+};
+
+}  // namespace
+
+TEST_F(NavigationURLLoaderImplTest,
+       CreateContentBrowserURLLoaderThrottlesOmitsVariationsThrottle) {
+  VariationsTestBrowserContext browser_context;
+  auto wc_getter =
+      base::BindRepeating([]() -> WebContents* { return nullptr; });
+
+  auto run_throttles = [&](bool include_variations_throttle) {
+    network::ResourceRequest request;
+    request.url = GURL("https://www.google.com/cert.cbor");
+    request.method = "GET";
+    request.credentials_mode = network::mojom::CredentialsMode::kOmit;
+
+    auto throttles = CreateContentBrowserURLLoaderThrottles(
+        request, &browser_context, wc_getter, /*navigation_ui_data=*/nullptr,
+        FrameTreeNodeId(), /*navigation_id=*/std::nullopt,
+        include_variations_throttle);
+    for (const auto& throttle : throttles) {
+      bool defer = false;
+      throttle->WillStartRequest(&request, &defer);
+    }
+    return request;
+  };
+
+  {
+    base::HistogramTester histograms;
+    network::ResourceRequest request =
+        run_throttles(/*include_variations_throttle=*/true);
+    EXPECT_TRUE(
+        request.cors_exempt_headers.HasHeader(variations::kClientDataHeader));
+    histograms.ExpectTotalCount("Variations.Headers.RequestContextCategory", 1);
+  }
+
+  {
+    base::HistogramTester histograms;
+    network::ResourceRequest request =
+        run_throttles(/*include_variations_throttle=*/false);
+    EXPECT_FALSE(
+        request.cors_exempt_headers.HasHeader(variations::kClientDataHeader));
+    EXPECT_FALSE(request.headers.HasHeader(variations::kClientDataHeader));
+    histograms.ExpectTotalCount("Variations.Headers.RequestContextCategory", 0);
+  }
 }
 
 }  // namespace content

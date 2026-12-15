@@ -2136,13 +2136,14 @@ bool NavigationURLLoaderImpl::MaybeCreateLoaderForResponse(
 }
 
 std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
-NavigationURLLoaderImpl::CreateURLLoaderThrottles() {
+NavigationURLLoaderImpl::CreateURLLoaderThrottles(
+    bool include_variations_throttle) {
   TRACE_EVENT("navigation", "NavigationURLLoaderImpl::CreateURLLoaderThrottles",
               perfetto::Flow::FromPointer(this));
   auto throttles = CreateContentBrowserURLLoaderThrottles(
       resource_request(), browser_context_, web_contents_getter_,
       navigation_ui_data_.get(), frame_tree_node_id_,
-      request_info_->navigation_id);
+      request_info_->navigation_id, include_variations_throttle);
   throttles.push_back(std::make_unique<NavigationTimingThrottle>(
       resource_request().is_outermost_main_frame, loader_creation_time_));
   return throttles;
@@ -2156,12 +2157,15 @@ NavigationURLLoaderImpl::CreateSignedExchangeRequestHandler(
   // unretained `this`, because the passed callback will be used by a
   // SignedExchangeHandler which is indirectly owned by `this` until its
   // header is verified and parsed, that's where the getter is used.
+  // Omit VariationsURLLoaderThrottle because Signed Exchange certificate
+  // fetches omit credentials and must not attach X-Client-Data.
   return std::make_unique<SignedExchangeRequestHandler>(
       GetURLLoaderOptions(request_info.is_outermost_main_frame),
       request_info.frame_tree_node_id, request_info.devtools_navigation_token,
       std::move(url_loader_factory),
       base::BindRepeating(&NavigationURLLoaderImpl::CreateURLLoaderThrottles,
-                          base::Unretained(this)),
+                          base::Unretained(this),
+                          /*include_variations_throttle=*/false),
       GetContentClient()->browser()->GetAcceptLangs(browser_context_));
 }
 
