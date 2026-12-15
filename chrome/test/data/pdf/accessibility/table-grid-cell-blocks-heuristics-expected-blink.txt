@@ -1,0 +1,49 @@
+pdfRoot name='PDF document containing 1 page' restriction=readOnly
+++region name='Page 1' restriction=readOnly isPageBreakingObject=true
+++++paragraph restriction=readOnly
+++++++staticText name='Grid table cells can hold more than one block of text. The cells below show two paragraphs, a bulleted list, a wrapped plain paragraph, and a numbered list. ' restriction=readOnly
+++++++++inlineTextBox name='Grid table cells can hold more than one ' restriction=readOnly
+++++++++inlineTextBox name='block of text. The cells below show two ' restriction=readOnly
+++++++++inlineTextBox name='paragraphs, a bulleted list, a wrapped ' restriction=readOnly
+++++++++inlineTextBox name='plain paragraph, and a numbered list. ' restriction=readOnly
+++++table restriction=readOnly
+++++++row restriction=readOnly
+++++++++cell restriction=readOnly
+++++++++++paragraph restriction=readOnly
+++++++++++++staticText name='First paragraph wraps here. ' restriction=readOnly
+++++++++++++++inlineTextBox name='First paragraph ' restriction=readOnly
+++++++++++++++inlineTextBox name='wraps here. ' restriction=readOnly
+++++++++++paragraph restriction=readOnly
+++++++++++++staticText name='Second paragraph. ' restriction=readOnly
+++++++++++++++inlineTextBox name='Second paragraph. ' restriction=readOnly
+++++++++cell restriction=readOnly
+++++++++++list restriction=readOnly
+++++++++++++listItem restriction=readOnly
+++++++++++++++listMarker name='• ' restriction=readOnly
+++++++++++++++staticText name='Apples ' restriction=readOnly
+++++++++++++++++inlineTextBox name='Apples ' restriction=readOnly
+++++++++++++listItem restriction=readOnly
+++++++++++++++listMarker name='• ' restriction=readOnly
+++++++++++++++staticText name='Pears ' restriction=readOnly
+++++++++++++++++inlineTextBox name='Pears ' restriction=readOnly
+++++++row restriction=readOnly
+++++++++cell restriction=readOnly
+++++++++++staticText name='One paragraph that wraps. ' restriction=readOnly
+++++++++++++inlineTextBox name='One paragraph ' restriction=readOnly
+++++++++++++inlineTextBox name='that wraps. ' restriction=readOnly
+++++++++cell restriction=readOnly
+++++++++++paragraph restriction=readOnly
+++++++++++++staticText name='Steps: ' restriction=readOnly
+++++++++++++++inlineTextBox name='Steps: ' restriction=readOnly
+++++++++++list restriction=readOnly
+++++++++++++listItem restriction=readOnly
+++++++++++++++listMarker name='1. ' restriction=readOnly
+++++++++++++++staticText name='First ' restriction=readOnly
+++++++++++++++++inlineTextBox name='First ' restriction=readOnly
+++++++++++++listItem restriction=readOnly
+++++++++++++++listMarker name='2. ' restriction=readOnly
+++++++++++++++staticText name='Second ' restriction=readOnly
+++++++++++++++++inlineTextBox name='Second ' restriction=readOnly
+++++paragraph restriction=readOnly
+++++++staticText name='Trailing text.' restriction=readOnly
+++++++++inlineTextBox name='Trailing text.' restriction=readOnly

@@ -1,0 +1,111 @@
+%PDF-1.7
+% ò¤ô
+1 0 obj <<
+  /Type /Catalog
+  /Pages 2 0 R
+>>
+endobj
+2 0 obj <<
+  /Type /Pages
+  /MediaBox [0 0 300 300]
+  /Count 1
+  /Kids [3 0 R]
+>>
+endobj
+3 0 obj <<
+  /Type /Page
+  /Parent 2 0 R
+  /Resources <<
+    /Font <<
+      /F1 4 0 R
+    >>
+  >>
+  /Contents 5 0 R
+>>
+endobj
+4 0 obj <<
+  /Type /Font
+  /Subtype /Type1
+  /BaseFont /Times-Roman
+  /Encoding /WinAnsiEncoding
+>>
+endobj
+5 0 obj <<
+  /Length 1285
+>>
+stream
+% Four intro lines with 14pt spacing, so the page's paragraph spacing
+% threshold comes from body text.
+BT
+/F1 12 Tf
+1 0 0 1 20 258 Tm
+(Grid table cells can hold more than one) Tj
+1 0 0 1 20 244 Tm
+(block of text. The cells below show two) Tj
+1 0 0 1 20 230 Tm
+(paragraphs, a bulleted list, a wrapped) Tj
+1 0 0 1 20 216 Tm
+(plain paragraph, and a numbered list.) Tj
+ET
+% 2x2 grid.
+0 0 0 RG
+1 w
+20 200 m 280 200 l S
+20 120 m 280 120 l S
+20 60 m 280 60 l S
+20 60 m 20 200 l S
+150 60 m 150 200 l S
+280 60 m 280 200 l S
+% Row 0 emitted interleaved across columns: cell (0, 0) has a wrapped paragraph,
+% a 28pt gap, and a second paragraph; cell (0, 1) has a bulleted list.
+BT
+/F1 12 Tf
+1 0 0 1 25 184 Tm
+(First paragraph) Tj
+1 0 0 1 155 184 Tm
+(\225 Apples) Tj
+1 0 0 1 25 170 Tm
+(wraps here.) Tj
+1 0 0 1 155 170 Tm
+(\225 Pears) Tj
+1 0 0 1 25 142 Tm
+(Second paragraph.) Tj
+ET
+% Row 1 emitted interleaved across columns: cell (1, 0) has one wrapped
+% paragraph that stays plain static text; cell (1, 1) has an intro paragraph
+% followed by a numbered list.
+BT
+/F1 12 Tf
+1 0 0 1 25 104 Tm
+(One paragraph) Tj
+1 0 0 1 155 104 Tm
+(Steps:) Tj
+1 0 0 1 25 90 Tm
+(that wraps.) Tj
+1 0 0 1 155 90 Tm
+(1. First) Tj
+1 0 0 1 155 76 Tm
+(2. Second) Tj
+ET
+BT
+/F1 12 Tf
+1 0 0 1 20 35 Tm
+(Trailing text.) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000068 00000 n 
+0000000157 00000 n 
+0000000283 00000 n 
+0000000390 00000 n 
+trailer <<
+  /Root 1 0 R
+  /Size 6
+>>
+startxref
+1729
+%%EOF
