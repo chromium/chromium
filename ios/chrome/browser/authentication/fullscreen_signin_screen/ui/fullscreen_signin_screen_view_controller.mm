@@ -122,7 +122,8 @@ NSString* const kCollaborationSigninHeaderBackground =
         case SigninScreenConsumerScreenIntentWelcomeAndSignin:
         case SigninScreenConsumerScreenIntentWelcomeWithoutUMAAndSignin:
           // Use in the context of the FRE dialog.
-          self.titleText = [self FRESignInHeaderText];
+          self.titleText =
+              l10n_util::GetNSString(IDS_IOS_FIRST_RUN_SIGNIN_TITLE_1);
           _defaultSubtitleText =
               self.syncEnabled
                   ? l10n_util::GetNSString(
@@ -307,16 +308,6 @@ NSString* const kCollaborationSigninHeaderBackground =
 
 #pragma mark - Private
 
-// Generates the promo sign-in header string.
-- (NSString*)promoSignInHeaderText {
-  return l10n_util::GetNSString(IDS_IOS_UNO_UPGRADE_PROMO_SIGNIN_TITLE_1);
-}
-
-// Generates the FRE sign-in header string.
-- (NSString*)FRESignInHeaderText {
-  return l10n_util::GetNSString(IDS_IOS_FIRST_RUN_SIGNIN_TITLE_1);
-}
-
 // Generates the footer string.
 - (void)generateDisclaimer {
   NSMutableArray<NSString*>* array = [NSMutableArray array];
@@ -417,7 +408,8 @@ NSString* const kCollaborationSigninHeaderBackground =
     }
     case SigninContextStyle::kDefault: {
       // Use in the context of the fullscreen sign-in promo dialog.
-      self.titleText = [self promoSignInHeaderText];
+      self.titleText =
+          l10n_util::GetNSString(IDS_IOS_UNO_UPGRADE_PROMO_SIGNIN_TITLE_1);
       _defaultSubtitleText =
           self.syncEnabled
               ? l10n_util::GetNSString(
