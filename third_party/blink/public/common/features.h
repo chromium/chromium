@@ -444,6 +444,11 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kDevToolsAllowInterestForcing);
 // Enables the DevTools 'Application > Application > Ads' panel.
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kDevToolsAdsPanel);
 
+// Gates browser-authoritative CDP Page.Frame construction and typed Mojo Page
+// lifecycle and navigation events. See https://crbug.com/595134705.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
+    kDevToolsBrowserAuthoritativePageEvents);
+
 // TODO(https://crbug.com/1201109): temporary flag to disable new ArrayBuffer
 // size limits, so that tests can be written against code receiving these
 // buffers. Remove when the bindings code instituting these limits is removed.
