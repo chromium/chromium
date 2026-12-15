@@ -12,12 +12,14 @@ found in the LICENSE file.
     <dimen name="button_group_small_radius">8dp</dimen>
     <dimen name="modal_dialog_bottom_spacer_height">16dp</dimen>
     <dimen name="modal_dialog_button_bar_bottom_padding">20dp</dimen>
+    <dimen name="modal_dialog_button_bar_bottom_padding_desktop">16dp</dimen>
     <dimen name="modal_dialog_button_bar_horizontal_padding">24dp</dimen>
     <dimen name="modal_dialog_button_bar_spacing">12dp</dimen>
     <dimen name="modal_dialog_button_bar_top_padding">16dp</dimen>
     <dimen name="modal_dialog_button_group_padding">18dp</dimen>
     <dimen name="modal_dialog_button_with_icon_start_padding">12dp</dimen>
     <dimen name="modal_dialog_button_with_icon_text_padding">8dp</dimen>
+    <dimen name="modal_dialog_content_padding_desktop">20dp</dimen>
     <dimen name="modal_dialog_footer_horizontal_padding">24dp</dimen>
     <dimen name="modal_dialog_footer_top_margin">6dp</dimen>
     <dimen name="modal_dialog_footer_vertical_padding">16dp</dimen>

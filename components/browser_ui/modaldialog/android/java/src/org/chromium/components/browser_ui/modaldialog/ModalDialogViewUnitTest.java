@@ -741,6 +741,16 @@ public class ModalDialogViewUnitTest {
         assertContentPadding(/* sidePadding= */ 24, /* titleTopPadding= */ 24, /* bottom= */ 20);
     }
 
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
+    public void testContentPadding_Desktop() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        mDialogView = inflateDialogView();
+
+        assertContentPadding(/* sidePadding= */ 20, /* titleTopPadding= */ 20, /* bottom= */ 16);
+    }
+
     /**
      * Checks the padding, in dp, around the content of a newly inflated dialog. {@code bottom} is
      * the bottom padding of the button bar.
@@ -795,6 +805,16 @@ public class ModalDialogViewUnitTest {
     @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
     public void testCloseButtonBox_Phone_ScrollableTitle() {
         assertCloseButtonBox(/* titleScrollable= */ true, /* topInset= */ 14, /* endInset= */ 12);
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
+    public void testCloseButtonBox_Desktop() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        mDialogView = inflateDialogView();
+
+        assertCloseButtonBox(/* titleScrollable= */ false, /* topInset= */ 10, /* endInset= */ 8);
     }
 
     /**

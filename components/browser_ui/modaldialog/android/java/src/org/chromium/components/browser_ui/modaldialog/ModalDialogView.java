@@ -109,6 +109,9 @@ public class ModalDialogView extends BoundedLinearLayout implements View.OnClick
     private int mHorizontalMargin = NOT_SPECIFIED;
     private int mVerticalMargin = NOT_SPECIFIED;
 
+    // Padding around the content on desktop, or NOT_SPECIFIED to keep the padding from the layout.
+    private int mDesktopContentPadding = NOT_SPECIFIED;
+
     /** Constructor for inflating from XML. */
     public ModalDialogView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -205,6 +208,14 @@ public class ModalDialogView extends BoundedLinearLayout implements View.OnClick
 
         if (ModalDialogFeatureMap.sModalDialogUiPolish.isEnabled()) {
             applyTitleAndButtonBarSpacing();
+        }
+        if (ModalDialogFeatureMap.isDesktopUiEnabled(getContext())) {
+            mDesktopContentPadding =
+                    getResources()
+                            .getDimensionPixelSize(R.dimen.modal_dialog_content_padding_desktop);
+            mTitleDefaultHorizontalPadding = mDesktopContentPadding;
+            mTitleDefaultTopPadding = mDesktopContentPadding;
+            applyDesktopPadding();
         }
 
         updateContentVisibility();
@@ -632,6 +643,7 @@ public class ModalDialogView extends BoundedLinearLayout implements View.OnClick
                                     false);
             paragraphView.setText(paragraphText);
             UiUtils.maybeSetLinkMovementMethod(paragraphView);
+            maybeApplyDesktopPadding(paragraphView);
             mMessageParagraphsContainer.addView(paragraphView);
         }
         updateContentVisibility();
@@ -675,6 +687,7 @@ public class ModalDialogView extends BoundedLinearLayout implements View.OnClick
             itemView.setCompoundDrawablesRelativeWithIntrinsicBounds(
                     item.getIcon(), null, null, null);
             itemView.setOnClickListener((v) -> item.getCallback().run());
+            maybeApplyDesktopPadding(itemView);
             mMenuItemsContainer.addView(itemView);
         }
         updateContentVisibility();
@@ -1002,6 +1015,39 @@ public class ModalDialogView extends BoundedLinearLayout implements View.OnClick
         params.height = size;
         params.setMarginEnd(endMargin);
         icon.setLayoutParams(params);
+    }
+
+    /**
+     * Applies the tighter desktop spacing to the rows below the title. The title row takes its
+     * padding from {@link #updateContentVisibility}.
+     */
+    private void applyDesktopPadding() {
+        int padding = mDesktopContentPadding;
+        setHorizontalPadding(mButtonGroup, padding);
+        setHorizontalPadding(mFooterMessageView, padding);
+
+        MarginLayoutParams checkboxParams = (MarginLayoutParams) mCheckboxView.getLayoutParams();
+        checkboxParams.setMarginStart(padding);
+        checkboxParams.setMarginEnd(padding);
+        mCheckboxView.setLayoutParams(checkboxParams);
+
+        mButtonBar.setPaddingRelative(
+                padding,
+                mButtonBar.getPaddingTop(),
+                padding,
+                getResources()
+                        .getDimensionPixelSize(
+                                R.dimen.modal_dialog_button_bar_bottom_padding_desktop));
+    }
+
+    /** Applies the desktop horizontal padding to a row added after inflation, if needed. */
+    private void maybeApplyDesktopPadding(View view) {
+        if (mDesktopContentPadding == NOT_SPECIFIED) return;
+        setHorizontalPadding(view, mDesktopContentPadding);
+    }
+
+    private static void setHorizontalPadding(View view, int padding) {
+        view.setPaddingRelative(padding, view.getPaddingTop(), padding, view.getPaddingBottom());
     }
 
     public static void disableButtonTapProtectionForTesting() {
