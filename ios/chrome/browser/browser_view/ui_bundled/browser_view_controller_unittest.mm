@@ -11,6 +11,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/memory/raw_ptr.h"
+#import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/commerce/core/mock_shopping_service.h"
 #import "components/content_settings/core/browser/host_content_settings_map.h"
@@ -107,6 +108,7 @@
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/browser/url_loading/model/new_tab_animation_tab_helper.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/chrome/browser/web/model/web_state_update_browser_agent.h"
 #import "ios/chrome/browser/web_state_list/model/web_usage_enabler/web_usage_enabler_browser_agent.h"
@@ -114,6 +116,7 @@
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/block_cleanup_test.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/public/provider/chrome/browser/voice_search/voice_search_controller.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
@@ -417,6 +420,9 @@ class BrowserViewControllerTest : public BlockCleanupTest {
     dependencies.sceneHandler = mock_application_handler_;
     dependencies.ntpCoordinator = NTPCoordinator_;
     dependencies.isOffTheRecord = browser_->GetProfile()->IsOffTheRecord();
+    voice_search_controller_ =
+        OCMProtocolMock(@protocol(VoiceSearchController));
+    dependencies.voiceSearchController = voice_search_controller_;
 
     bvc_ = [[BrowserViewController alloc]
         initWithBrowserContentViewController:container_
@@ -462,6 +468,7 @@ class BrowserViewControllerTest : public BlockCleanupTest {
     window_.rootViewController = nil;
     [[bvc_ view] removeFromSuperview];
     [bvc_ shutdown];
+    [voice_search_controller_ stopMocking];
     [bookmarks_coordinator_ stop];
     [toolbar_coordinator_ stop];
     [popup_menu_coordinator_ stop];
@@ -562,6 +569,7 @@ class BrowserViewControllerTest : public BlockCleanupTest {
   raw_ptr<TabUsageRecorderBrowserAgent> tab_usage_recorder_browser_agent_;
   TestSafeAreaProvider* safe_area_provider_;
   id mock_application_handler_;
+  id voice_search_controller_;
 };
 
 TEST_F(BrowserViewControllerTest, TestWebStateSelected) {
@@ -619,6 +627,32 @@ TEST_F(BrowserViewControllerTest, didInsertWebStateWithoutAnimation) {
         ->DisableNewTabAnimation();
     InsertWebState(std::move(web_state));
   });
+}
+
+// Tests that a Voice Search started during the new tab animation starts, with
+// its entry point, once the animation finishes.
+TEST_F(BrowserViewControllerTest, VoiceSearchStartsAfterNewTabAnimation) {
+  // The new tab animation only runs on the phone form factor.
+  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET) {
+    GTEST_SKIP() << "New tab animation only runs on phone form factor.";
+  }
+  __block int start_count = 0;
+  OCMStub([voice_search_controller_
+              startRecognitionOnViewController:bvc_
+                                      webState:static_cast<web::WebState*>(
+                                                   [OCMArg anyPointer])
+                                    entryPoint:VoiceSearchEntryPoint::kWidget])
+      .andDo(^(NSInvocation*) {
+        ++start_count;
+      });
+
+  InsertWebState(CreateWebState());
+  [bvc_ startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kWidget];
+  EXPECT_EQ(0, start_count);
+
+  EXPECT_TRUE(base::test::RunUntil(^{
+    return start_count == 1;
+  }));
 }
 
 // Tests that presenting incognito authentication dismisses presented state and

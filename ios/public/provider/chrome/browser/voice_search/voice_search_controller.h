@@ -7,6 +7,8 @@
 
 #import <UIKit/UIKit.h>
 
+enum class VoiceSearchEntryPoint;
+
 namespace web {
 class WebState;
 }
@@ -55,6 +57,19 @@ class WebState;
 
 // Whether the Text To Speech audio is currently playing.
 @property(nonatomic, readonly) BOOL audioPlaying;
+
+@optional
+
+// Same as `-startRecognitionOnViewController:webState:`, attributing the
+// attempt to `entryPoint` for metrics. Callers should use this method when the
+// controller responds to it.
+// TODO(crbug.com/571185104): Make this required once all providers implement
+// it. `-startRecognitionOnViewController:webState:` remains until legacy Voice
+// Search is removed (crbug.com/549858749) so stopping TTS playback does not
+// count as an attempt.
+- (void)startRecognitionOnViewController:(UIViewController*)viewController
+                                webState:(web::WebState*)webState
+                              entryPoint:(VoiceSearchEntryPoint)entryPoint;
 
 @end
 

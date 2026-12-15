@@ -236,6 +236,7 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_params.h"
+#import "ios/chrome/browser/voice/model/voice_search_metrics_constants.h"
 #import "ios/chrome/browser/voice/model/voice_search_navigations_tab_helper.h"
 #import "ios/chrome/browser/voice/ui_bundled/text_to_speech_playback_controller.h"
 #import "ios/chrome/browser/voice/ui_bundled/text_to_speech_playback_controller_factory.h"
@@ -1817,13 +1818,13 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   [_voiceSearchController prepareToAppear];
 }
 
-- (void)startVoiceSearch {
+- (void)startVoiceSearchFromEntryPoint:(VoiceSearchEntryPoint)entryPoint {
   id<SceneCommands> sceneHandler =
       HandlerForProtocol(self.browser->GetCommandDispatcher(), SceneCommands);
   [sceneHandler stopAllVoiceSearch];
 
   if (!IsVoiceSearchEvolutionPhase1Enabled()) {
-    [_viewController startVoiceSearch];
+    [_viewController startVoiceSearchFromEntryPoint:entryPoint];
     return;
   }
 
@@ -1835,8 +1836,13 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   __weak __typeof(self) weakSelf = self;
   [self hideComposeboxImmediately:NO
                        completion:^{
-                         [weakSelf startVoiceSearchCoordinator];
+                         [weakSelf startVoiceSearchCoordinatorFromEntryPoint:
+                                       entryPoint];
                        }];
+}
+
+- (void)startVoiceSearch {
+  [self startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kOther];
 }
 
 - (void)stopVoiceSearch {
@@ -1846,19 +1852,21 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     return;
   }
 
-  if (!_voiceSearchController.audioPlaying) {
-    return;
-  }
-
-  // Calling showVoiceSearch stops TTS audio if it is playing.
-  [_viewController startVoiceSearch];
+  [_viewController stopLegacyVoiceSearchAudio];
 }
 
 #pragma mark - Voice Search helpers
 
-// Starts the Voice Search coordinator on the browser view.
-- (void)startVoiceSearchCoordinator {
+// Starts the Voice Search coordinator on the browser view, attributed to
+// `entryPoint`.
+- (void)startVoiceSearchCoordinatorFromEntryPoint:
+    (VoiceSearchEntryPoint)entryPoint {
+  if (!self.started) {
+    return;
+  }
   [self stopVoiceSearchCoordinator];
+  // TODO(crbug.com/571185104): Pass `entryPoint` to the 4-arg
+  // `CreateVoiceSearchCoordinator()` overload once all providers implement it.
   _voiceSearchCoordinator = ios::provider::CreateVoiceSearchCoordinator(
       self.viewController, self.browser, self);
   [_voiceSearchCoordinator start];
@@ -2909,7 +2917,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   if (!self.started) {
     return;
   }
-  [self startVoiceSearch];
+  [self startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kRetrySnackbar];
 }
 
 @end
