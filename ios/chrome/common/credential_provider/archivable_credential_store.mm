@@ -10,92 +10,110 @@
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/files/file_path.h"
+#import "base/logging.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
-#import "ios/chrome/common/credential_provider/archivable_credential.h"
 
-@interface ArchivableCredentialStore ()
+// Persistence backend for `ArchivableCredentialStore` that coordinates file
+// reads and atomic writes independently of the store instance lifetime.
+@interface ArchivableCredentialStoragePersistence
+    : NSObject <CredentialStoragePersistence>
 
-// The fileURL to the disk file.
-@property(nonatomic, strong) NSURL* fileURL;
-
-// The NSFileCoordinator instance used for inter-process locking.
-@property(nonatomic, strong, readonly) NSFileCoordinator* fileCoordinator;
+// Initializes the persistence backend using `fileURL` on disk.
+- (instancetype)initWithFileURL:(NSURL*)fileURL NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 
-@implementation ArchivableCredentialStore
+@implementation ArchivableCredentialStoragePersistence {
+  // File URL where archived credentials are read from and atomically written
+  // to; always a non-`nil` file URL when created by
+  // `ArchivableCredentialStore`.
+  NSURL* _fileURL;
+  // File coordinator serializing cross-process reads and writes to `_fileURL`;
+  // always non-`nil` after initialization.
+  NSFileCoordinator* _fileCoordinator;
+}
 
 #pragma mark - Public
 
 - (instancetype)initWithFileURL:(NSURL*)fileURL {
   self = [super init];
   if (self) {
-    CHECK(fileURL.isFileURL) << "URL must be a file URL.";
     _fileURL = fileURL;
     _fileCoordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
   }
   return self;
 }
 
-#pragma mark - CredentialStore
+#pragma mark - CredentialStoragePersistence
 
-- (void)saveDataWithCompletion:(void (^)(NSError* error))completion {
-  __weak __typeof(self) weakSelf = self;
-  dispatch_barrier_async(self.workingQueue, ^{
-    if (weakSelf) {
-      [weakSelf saveDataWithCompletionBlockBody:completion];
-    } else if (completion) {
-      NSError* error =
-          [[NSError alloc] initWithDomain:@""
-                                     code:0
-                                 userInfo:@{
-                                   NSLocalizedDescriptionKey :
-                                       @"ArchivableCredentialStore is nil."
-                                 }];
-      completion(error);
-    }
-  });
-}
-
-#pragma mark - Subclassing
-
-// Loads the store from disk.
 - (NSMutableDictionary<NSString*, ArchivableCredential*>*)loadStorage {
-#if !defined(NDEBUG)
-  dispatch_assert_queue(self.workingQueue);
-#endif  // !defined(NDEBUG)
-
-  if (!self.fileURL) {
-    return [[NSMutableDictionary alloc] init];
-  }
-
   __block NSMutableDictionary<NSString*, ArchivableCredential*>*
       resultDictionary = nil;
   NSError* error = nil;
 
-  __weak __typeof(self) weakSelf = self;
-  [self.fileCoordinator
-      coordinateReadingItemAtURL:self.fileURL
+  [_fileCoordinator
+      coordinateReadingItemAtURL:_fileURL
                          options:NSFileCoordinatorReadingWithoutChanges
                            error:&error
                       byAccessor:^(NSURL* newURL) {
-                        resultDictionary = [weakSelf loadStorageAtURL:newURL];
+                        resultDictionary =
+                            [ArchivableCredentialStoragePersistence
+                                loadStorageAtURL:newURL];
                       }];
 
   // File system errors do happen and are out of our control, so errors are
-  // handled gracefully without crashing here. This is for debugging purposes
-  // only.
-  DCHECK(!error) << base::SysNSStringToUTF8(error.description);
+  // handled gracefully without crashing here.
+  DLOG_IF(WARNING, error) << base::SysNSStringToUTF8(error.description);
 
   return resultDictionary;
 }
 
+- (NSError*)saveArchivedData:(NSData*)archivedData {
+  NSError* coordinatorError = nil;
+  __block NSError* writeError = nil;
+
+  // Make sure the file URL's directory exists.
+  // Note that even though we're creating a directory, not deleting it, the
+  // NSFileCoordinatorWritingForDeleting option can be used to guard directory
+  // structure changes.
+  [_fileCoordinator
+      coordinateWritingItemAtURL:_fileURL.URLByDeletingLastPathComponent
+                         options:NSFileCoordinatorWritingForDeleting
+                           error:&coordinatorError
+                      byAccessor:^(NSURL* newDirectoryURL) {
+                        [ArchivableCredentialStoragePersistence
+                            createDirectoryIfNecessary:newDirectoryURL
+                                                 error:&writeError];
+                      }];
+
+  NSError* effectiveError = coordinatorError ? coordinatorError : writeError;
+  if (effectiveError) {
+    return effectiveError;
+  }
+
+  // Write the archived data to the provided file URL. This may create a new
+  // file or replace an existing file.
+  [_fileCoordinator
+      coordinateWritingItemAtURL:_fileURL
+                         options:NSFileCoordinatorWritingForReplacing
+                           error:&coordinatorError
+                      byAccessor:^(NSURL* newURL) {
+                        [ArchivableCredentialStoragePersistence
+                            writeArchivedData:archivedData
+                                        toURL:newURL
+                                        error:&writeError];
+                      }];
+
+  return coordinatorError ? coordinatorError : writeError;
+}
+
 #pragma mark - Private
 
-// Loads the storage at the given file URL. This is a block protected by a
-// `coordinateReadingItemAtURL` call.
-- (NSMutableDictionary<NSString*, ArchivableCredential*>*)loadStorageAtURL:
+// Loads the storage at the given file URL. This is called inside a coordinated
+// `coordinateReadingItemAtURL:` block.
++ (NSMutableDictionary<NSString*, ArchivableCredential*>*)loadStorageAtURL:
     (NSURL*)fileURL {
   NSError* error = nil;
   NSData* data = [NSData dataWithContentsOfURL:fileURL options:0 error:&error];
@@ -106,97 +124,27 @@
     }
 
     DUMP_WILL_BE_NOTREACHED() << error.localizedDescription;
-    // There was an error accessing the file, so return nil to attempt to open
-    // the file again next time MemoryCredentialStore::memoryStorage is called.
+    // There was an error accessing the file, so return nil to retry loading the
+    // file on the next storage access.
     return nil;
   }
-  NSSet* classes =
-      [NSSet setWithObjects:[ArchivableCredential class],
-                            [NSMutableDictionary class], [NSString class], nil];
-  NSMutableDictionary<NSString*, ArchivableCredential*>* dictionary =
-      [NSKeyedUnarchiver unarchivedObjectOfClasses:classes
-                                          fromData:data
-                                             error:&error];
-  // On error, return an empty dictionary. This is for debugging purposes only.
-  DCHECK(!error) << base::SysNSStringToUTF8(error.description);
   // On error, the file may contain bad data, so return an empty dictionary to
   // avoid trying to unarchive the same bad data again.
-  return dictionary ?: [[NSMutableDictionary alloc] init];
+  return [MemoryCredentialStore unarchiveStorageFromData:data];
 }
 
-// Body of the `saveDataWithCompletion`'s block. Body was extracted so that the
-// `self`/`weak self` management is easier. `saveDataWithCompletion` takes the
-// responsibility of calling `saveDataWithCompletionBlockBody` on a weak
-// version of `self`. There is therefore no need to use a weak reference
-// everywhere in the method here.
-- (void)saveDataWithCompletionBlockBody:(void (^)(NSError* error))completion {
-  // There are odd crashes during shutdown which appear to only be possible if
-  // the object no longer exists. Even though this should never happen, this
-  // check adds extra safety to avoid accessing released memory.
-  // See http://crbug.com/40914898 for details.
-  if (!self) {
+// Writes `archivedData` atomically to `fileURL` and excludes it from backups.
++ (void)writeArchivedData:(NSData*)archivedData
+                    toURL:(NSURL*)fileURL
+                    error:(NSError**)outError {
+  NSError* error = nil;
+  if (![archivedData writeToURL:fileURL
+                        options:NSDataWritingAtomic
+                          error:&error]) {
+    *outError = error;
     return;
   }
-
-  auto executeCompletionIfPresent = ^(NSError* error) {
-    if (completion) {
-      dispatch_async(dispatch_get_main_queue(), ^{
-        completion(error);
-      });
-    }
-  };
-
-  __block NSError* error = nil;
-  NSData* data = [NSKeyedArchiver archivedDataWithRootObject:self.memoryStorage
-                                       requiringSecureCoding:YES
-                                                       error:&error];
-  // On error, return early. This is for debugging purposes only.
-  DCHECK(!error) << base::SysNSStringToUTF8(error.description);
-  if (error) {
-    executeCompletionIfPresent(error);
-    return;
-  }
-
-  // Make sure the file URL's directory exists.
-  // Note that even though we're creating a directory, not deleting it, the
-  // NSFileCoordinatorWritingForDeleting option can be used to guard directory
-  // structure changes.
-  [self.fileCoordinator
-      coordinateWritingItemAtURL:self.fileURL.URLByDeletingLastPathComponent
-                         options:NSFileCoordinatorWritingForDeleting
-                           error:&error
-                      byAccessor:^(NSURL* newDirectoryURL) {
-                        [ArchivableCredentialStore
-                            createDirectoryIfNecessary:newDirectoryURL
-                                                 error:&error];
-                      }];
-
-  // On error, return early. This is for debugging purposes only.
-  DCHECK(!error) << base::SysNSStringToUTF8(error.description);
-  if (error) {
-    executeCompletionIfPresent(error);
-    return;
-  }
-
-  // Write the archived data to the provided file URL. This may create a new
-  // file or replace an existing file.
-  [self.fileCoordinator
-      coordinateWritingItemAtURL:self.fileURL
-                         options:NSFileCoordinatorWritingForReplacing
-                           error:&error
-                      byAccessor:^(NSURL* newURL) {
-                        if ([data writeToURL:newURL
-                                     options:NSDataWritingAtomic
-                                       error:&error]) {
-                          base::apple::SetBackupExclusion(
-                              base::apple::NSURLToFilePath(newURL));
-                        }
-                      }];
-
-  // On error, still call completion block. This is for debugging purposes only.
-  DCHECK(!error) << base::SysNSStringToUTF8(error.description);
-
-  executeCompletionIfPresent(error);
+  base::apple::SetBackupExclusion(base::apple::NSURLToFilePath(fileURL));
 }
 
 // Creates a directory if it doesn't exist yet. Propagates unexpected errors.
@@ -211,6 +159,19 @@
     return;
   }
   base::apple::SetBackupExclusion(base::apple::NSURLToFilePath(directoryURL));
+}
+
+@end
+
+@implementation ArchivableCredentialStore
+
+#pragma mark - Public
+
+- (instancetype)initWithFileURL:(NSURL*)fileURL {
+  CHECK(fileURL.isFileURL) << "URL must be a file URL.";
+  ArchivableCredentialStoragePersistence* persistence =
+      [[ArchivableCredentialStoragePersistence alloc] initWithFileURL:fileURL];
+  return [super initWithPersistence:persistence];
 }
 
 @end

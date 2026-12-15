@@ -4,76 +4,64 @@
 
 #import "ios/chrome/common/credential_provider/user_defaults_credential_store.h"
 
-#import "base/check.h"
-#import "base/strings/sys_string_conversions.h"
-#import "ios/chrome/common/credential_provider/archivable_credential.h"
+// Persistence backend for `UserDefaultsCredentialStore` that reads and writes
+// archived credential data independently of the store instance lifetime.
+@interface UserDefaultsCredentialStoragePersistence
+    : NSObject <CredentialStoragePersistence>
 
-@interface UserDefaultsCredentialStore ()
+// Initializes the persistence backend storing archived data at `key` inside
+// `userDefaults`.
+- (instancetype)initWithUserDefaults:(NSUserDefaults*)userDefaults
+                                 key:(NSString*)key NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
-@property(nonatomic, strong) NSUserDefaults* userDefaults;
-@property(nonatomic, copy) NSString* key;
 @end
 
-@implementation UserDefaultsCredentialStore
+@implementation UserDefaultsCredentialStoragePersistence {
+  // `NSUserDefaults` suite storing the archived credential blob.
+  NSUserDefaults* _userDefaults;
+  // Copied `NSUserDefaults` key under which the archived credential data is
+  // stored.
+  NSString* _key;
+}
+
+#pragma mark - Public
 
 - (instancetype)initWithUserDefaults:(NSUserDefaults*)userDefaults
                                  key:(NSString*)key {
   self = [super init];
   if (self) {
     _userDefaults = userDefaults;
-    _key = key;
+    _key = [key copy];
   }
   return self;
 }
 
-#pragma mark - CredentialStore
-
-- (void)saveDataWithCompletion:(void (^)(NSError* error))completion {
-  dispatch_barrier_async(self.workingQueue, ^{
-    auto executeCompletionIfPresent = ^(NSError* error) {
-      if (completion) {
-        dispatch_async(dispatch_get_main_queue(), ^{
-          completion(error);
-        });
-      }
-    };
-
-    NSError* error = nil;
-    NSData* data =
-        [NSKeyedArchiver archivedDataWithRootObject:self.memoryStorage
-                              requiringSecureCoding:YES
-                                              error:&error];
-    DCHECK(!error) << base::SysNSStringToUTF8(error.description);
-    if (error) {
-      executeCompletionIfPresent(error);
-      return;
-    }
-
-    [self.userDefaults setObject:data forKey:self.key];
-    executeCompletionIfPresent(nil);
-  });
-}
-
-#pragma mark - Subclassing
+#pragma mark - CredentialStoragePersistence
 
 - (NSMutableDictionary<NSString*, ArchivableCredential*>*)loadStorage {
-#if !defined(NDEBUG)
-  dispatch_assert_queue(self.workingQueue);
-#endif  // !defined(NDEBUG)
-  NSData* data = [self.userDefaults dataForKey:self.key];
-  if (!data) {
-    return [[NSMutableDictionary alloc] init];
-  }
-  NSError* error = nil;
-  NSSet* classes =
-      [NSSet setWithObjects:[ArchivableCredential class],
-                            [NSMutableDictionary class], [NSString class], nil];
-  NSMutableDictionary<NSString*, ArchivableCredential*>* dictionary =
-      [NSKeyedUnarchiver unarchivedObjectOfClasses:classes
-                                          fromData:data
-                                             error:&error];
-  DCHECK(!error) << base::SysNSStringToUTF8(error.description);
-  return dictionary;
+  NSData* data = [_userDefaults dataForKey:_key];
+  return [MemoryCredentialStore unarchiveStorageFromData:data];
+}
+
+- (NSError*)saveArchivedData:(NSData*)archivedData {
+  [_userDefaults setObject:archivedData forKey:_key];
+  return nil;
+}
+
+@end
+
+@implementation UserDefaultsCredentialStore
+
+#pragma mark - Public
+
+- (instancetype)initWithUserDefaults:(NSUserDefaults*)userDefaults
+                                 key:(NSString*)key {
+  UserDefaultsCredentialStoragePersistence* persistence =
+      [[UserDefaultsCredentialStoragePersistence alloc]
+          initWithUserDefaults:userDefaults
+                           key:key];
+  return [super initWithPersistence:persistence];
 }
 
 @end

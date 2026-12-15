@@ -21,6 +21,8 @@
 // will be unexpected. In general `fileURL` can be a temp file for testing, or a
 // shared resource path in order to be used in an extension.
 - (instancetype)initWithFileURL:(NSURL*)fileURL NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithPersistence:
+    (id<CredentialStoragePersistence>)persistence NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
 
 @end

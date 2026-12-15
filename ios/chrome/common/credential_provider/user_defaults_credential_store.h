@@ -19,6 +19,8 @@
 // Initializes the store. `userDefaults` is where the store will be persisted.
 - (instancetype)initWithUserDefaults:(NSUserDefaults*)userDefaults
                                  key:(NSString*)key NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithPersistence:
+    (id<CredentialStoragePersistence>)persistence NS_UNAVAILABLE;
 - (instancetype)init NS_UNAVAILABLE;
 
 @end
