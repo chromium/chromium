@@ -91,7 +91,8 @@ public interface SettingsNavigation {
         SettingsFragment.TABS,
         SettingsFragment.THEME,
         SettingsFragment.TRACING,
-        SettingsFragment.TRACING_CATEGORIES
+        SettingsFragment.TRACING_CATEGORIES,
+        SettingsFragment.TTC
     })
     @Retention(RetentionPolicy.SOURCE)
     @interface SettingsFragment {
@@ -168,6 +169,7 @@ public interface SettingsNavigation {
         int THEME = 70;
         int TRACING = 71;
         int TRACING_CATEGORIES = 72;
+        int TTC = 73; // Talk to Chrome settings.
     }
 
     /**

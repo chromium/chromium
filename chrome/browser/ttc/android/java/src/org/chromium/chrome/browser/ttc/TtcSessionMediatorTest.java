@@ -413,6 +413,16 @@ public class TtcSessionMediatorTest {
     }
 
     @Test
+    public void testSettingsOpensTtcSettings() {
+        SettingsNavigationFactory.setInstanceForTesting(mSettingsNavigation);
+        createMediator();
+
+        View view = new View(ApplicationProvider.getApplicationContext());
+        mModel.get(TtcSessionProperties.ON_SETTINGS_CLICK_LISTENER).onClick(view);
+        verify(mSettingsNavigation).startSettings(view.getContext(), SettingsFragment.TTC);
+    }
+
+    @Test
     public void testPinnedToToolbarFollowsToolbarShortcut() {
         ChromeSharedPreferences.getInstance().removeKey(ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED);
         ChromeSharedPreferences.getInstance().removeKey(ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS);

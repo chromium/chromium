@@ -69,6 +69,7 @@ import org.chromium.chrome.browser.toolbar.settings.AddressBarSettingsFragment;
 import org.chromium.chrome.browser.tracing.settings.DeveloperSettings;
 import org.chromium.chrome.browser.tracing.settings.TracingCategoriesSettings;
 import org.chromium.chrome.browser.tracing.settings.TracingSettings;
+import org.chromium.chrome.browser.ttc.settings.TtcSettings;
 import org.chromium.components.browser_ui.accessibility.AccessibilitySettings;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.site_settings.AllSiteSettings;
@@ -190,6 +191,7 @@ public class SettingsNavigationImpl implements SettingsNavigation {
             case SettingsFragment.THEME:
             case SettingsFragment.TRACING:
             case SettingsFragment.TRACING_CATEGORIES:
+            case SettingsFragment.TTC:
                 break;
         }
         return new Bundle();
@@ -435,6 +437,8 @@ public class SettingsNavigationImpl implements SettingsNavigation {
                 return TracingSettings.class;
             case SettingsFragment.TRACING_CATEGORIES:
                 return TracingCategoriesSettings.class;
+            case SettingsFragment.TTC:
+                return TtcSettings.class;
         }
         assert false;
         return null;

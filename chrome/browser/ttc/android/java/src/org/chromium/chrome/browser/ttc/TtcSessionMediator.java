@@ -154,15 +154,20 @@ class TtcSessionMediator
                                         ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED,
                                         ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS),
                                 unused -> updatePinnedToToolbar());
-        // Unless settings open in a tab (SettingsInTab), they open as a SettingsActivity over this
-        // window, which stops it, so the window tracker ends the session if no other window shows
-        // it.
+        // Both menu items below open settings. Unless settings open in a tab (SettingsInTab), they
+        // open as a SettingsActivity over this window, which stops it, so the window tracker ends
+        // the session unless another browser window is visible.
         // TODO(crbug.com/596140652): Keep the session alive while Chrome's settings show.
         mModel.set(
                 TtcSessionProperties.ON_PIN_TO_TOOLBAR_CLICK_LISTENER,
                 v ->
                         SettingsNavigationFactory.createSettingsNavigation()
                                 .startSettings(v.getContext(), SettingsFragment.ADAPTIVE_TOOLBAR));
+        mModel.set(
+                TtcSessionProperties.ON_SETTINGS_CLICK_LISTENER,
+                v ->
+                        SettingsNavigationFactory.createSettingsNavigation()
+                                .startSettings(v.getContext(), SettingsFragment.TTC));
         // Before observing the profile, so that the entry point's observers hear about the button
         // once, when the service state is known.
         mEntryPoint.setToggleHandler(this::toggleSession);

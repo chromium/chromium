@@ -52,6 +52,7 @@ public class TtcVoicePlateViewTest {
 
     @Mock private View.OnClickListener mOnClickListener;
     @Mock private View.OnClickListener mOnPinToToolbarClickListener;
+    @Mock private View.OnClickListener mOnSettingsClickListener;
 
     private Activity mActivity;
     private TtcVoicePlateView mPlate;
@@ -159,10 +160,11 @@ public class TtcVoicePlateViewTest {
     @Test
     public void testMenuItems() {
         mPlate.setOnPinToToolbarClickListener(mOnPinToToolbarClickListener);
+        mPlate.setOnSettingsClickListener(mOnSettingsClickListener);
         mPlate.setOnCloseClickListener(mOnClickListener);
 
         ModelList items = mPlate.createMenuItems();
-        assertEquals(3, items.size());
+        assertEquals(4, items.size());
         assertMenuItem(
                 items.get(0),
                 R.string.ttc_overflow_menu_pin,
@@ -171,6 +173,11 @@ public class TtcVoicePlateViewTest {
         assertEquals(ListItemType.DIVIDER, items.get(1).type);
         assertMenuItem(
                 items.get(2),
+                R.string.ttc_overflow_menu_settings,
+                R.drawable.ic_settings_24dp,
+                mOnSettingsClickListener);
+        assertMenuItem(
+                items.get(3),
                 R.string.ttc_overflow_menu_close,
                 R.drawable.btn_close,
                 mOnClickListener);
@@ -180,6 +187,8 @@ public class TtcVoicePlateViewTest {
         menu.clickItemForTesting(0);
         verify(mOnPinToToolbarClickListener).onClick(any());
         menu.clickItemForTesting(2);
+        verify(mOnSettingsClickListener).onClick(any());
+        menu.clickItemForTesting(3);
         verify(mOnClickListener).onClick(any());
     }
 

@@ -39,6 +39,7 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.download.settings.DownloadSettings;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment;
+import org.chromium.chrome.browser.ttc.settings.TtcSettings;
 import org.chromium.components.browser_ui.settings.EmbeddableSettingsPage;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.embedder_support.util.UrlConstants;
@@ -117,6 +118,18 @@ public class SettingsNavigationImplTest {
         assertEquals(
                 intent.getStringExtra(SettingsIntentUtil.EXTRA_SHOW_FRAGMENT),
                 FinancialAccountsManagementFragment.class.getName());
+    }
+
+    @Test
+    public void testCreateSettingsIntent_ttc() {
+        Intent intent =
+                mSettingsNavigationImpl.createSettingsIntent(
+                        mContext,
+                        SettingsNavigation.SettingsFragment.TTC,
+                        /* fragmentArgs= */ null);
+        assertEquals(
+                intent.getStringExtra(SettingsIntentUtil.EXTRA_SHOW_FRAGMENT),
+                TtcSettings.class.getName());
     }
 
     @Test

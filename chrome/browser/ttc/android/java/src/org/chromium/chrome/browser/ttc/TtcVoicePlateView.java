@@ -39,9 +39,9 @@ import org.chromium.ui.widget.AnchoredPopupWindow.HorizontalOrientation;
 /**
  * The large-screen TTC voice plate: a floating pill with the session's waveform, a button to mute
  * the microphone, a debug-only button to save the session's trace, and a menu button whose menu
- * pins TTC to the toolbar or ends the session. It's a {@link FloatingPillView}, which its owner
- * shows in the window's floating pill container on the bottom edge of the toolbar, next to e.g.
- * auto browse's "Take over task" button.
+ * pins TTC to the toolbar, opens its settings or ends the session. It's a {@link FloatingPillView},
+ * which its owner shows in the window's floating pill container on the bottom edge of the toolbar,
+ * next to e.g. auto browse's "Take over task" button.
  */
 @NullMarked
 class TtcVoicePlateView {
@@ -53,6 +53,7 @@ class TtcVoicePlateView {
     private final ListMenuHost mMenuHost;
     private View.@Nullable OnClickListener mOnPinToToolbarClickListener;
     private boolean mPinnedToToolbar;
+    private View.@Nullable OnClickListener mOnSettingsClickListener;
     private View.@Nullable OnClickListener mOnCloseClickListener;
 
     /** Inflates the voice plate, hidden and without a parent. */
@@ -154,6 +155,11 @@ class TtcVoicePlateView {
         items.add(BasicListMenu.buildMenuDivider(/* isIncognito= */ false));
         items.add(
                 createMenuItem(
+                        R.string.ttc_overflow_menu_settings,
+                        R.drawable.ic_settings_24dp,
+                        mOnSettingsClickListener));
+        items.add(
+                createMenuItem(
                         R.string.ttc_overflow_menu_close,
                         R.drawable.btn_close,
                         mOnCloseClickListener));
@@ -244,6 +250,11 @@ class TtcVoicePlateView {
     /** Sets whether the menu offers to unpin TTC from the toolbar, rather than pin it. */
     void setPinnedToToolbar(boolean pinned) {
         mPinnedToToolbar = pinned;
+    }
+
+    /** Sets the listener of the menu's "Settings" item. */
+    void setOnSettingsClickListener(View.@Nullable OnClickListener listener) {
+        mOnSettingsClickListener = listener;
     }
 
     /** Sets the listener of the menu's item that ends the session. */

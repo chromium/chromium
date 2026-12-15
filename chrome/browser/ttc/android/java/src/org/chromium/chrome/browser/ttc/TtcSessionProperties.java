@@ -64,6 +64,13 @@ class TtcSessionProperties {
             new WritableObjectPropertyKey<>();
 
     /**
+     * Click listener for the voice plate's "Settings" menu item, set by the mediator. It opens the
+     * TTC settings.
+     */
+    static final WritableObjectPropertyKey<View.OnClickListener> ON_SETTINGS_CLICK_LISTENER =
+            new WritableObjectPropertyKey<>();
+
+    /**
      * Whether TTC is pinned to the toolbar, i.e. chosen as the toolbar shortcut, which the voice
      * plate's menu item offers to change.
      */
@@ -86,6 +93,7 @@ class TtcSessionProperties {
         ON_SAVE_TRACE_CLICK_LISTENER,
         ON_PIN_TO_TOOLBAR_CLICK_LISTENER,
         PINNED_TO_TOOLBAR,
+        ON_SETTINGS_CLICK_LISTENER,
         WAVEFORM_MODE
     };
 }

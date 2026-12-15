@@ -230,6 +230,9 @@ public class TtcSessionCoordinatorTest {
         clickVoicePlateMenuItem(plate, R.string.ttc_overflow_menu_pin);
         verify(mSettingsNavigation).startSettings(any(), eq(SettingsFragment.ADAPTIVE_TOOLBAR));
 
+        clickVoicePlateMenuItem(plate, R.string.ttc_overflow_menu_settings);
+        verify(mSettingsNavigation).startSettings(any(), eq(SettingsFragment.TTC));
+
         clickVoicePlateMenuItem(plate, R.string.ttc_overflow_menu_close);
         verify(mService).endSession();
     }

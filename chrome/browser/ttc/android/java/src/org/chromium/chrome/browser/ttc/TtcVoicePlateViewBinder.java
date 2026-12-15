@@ -10,6 +10,7 @@ import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_CLICK_LIST
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_PAUSE_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_PIN_TO_TOOLBAR_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_SAVE_TRACE_CLICK_LISTENER;
+import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_SETTINGS_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.PAUSE_ENABLED;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.PINNED_TO_TOOLBAR;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.STATUS_TEXT_RES_ID;
@@ -36,6 +37,8 @@ class TtcVoicePlateViewBinder {
             view.setOnPauseClickListener(model.get(ON_PAUSE_CLICK_LISTENER));
         } else if (key == ON_PIN_TO_TOOLBAR_CLICK_LISTENER) {
             view.setOnPinToToolbarClickListener(model.get(ON_PIN_TO_TOOLBAR_CLICK_LISTENER));
+        } else if (key == ON_SETTINGS_CLICK_LISTENER) {
+            view.setOnSettingsClickListener(model.get(ON_SETTINGS_CLICK_LISTENER));
         } else if (key == PINNED_TO_TOOLBAR) {
             view.setPinnedToToolbar(model.get(PINNED_TO_TOOLBAR));
         } else if (key == ON_SAVE_TRACE_CLICK_LISTENER) {
