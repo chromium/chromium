@@ -31,20 +31,16 @@ export class ScreenshotBitmapBrowserProxyImpl implements
     ScreenshotBitmapBrowserProxy {
   private screenshot?: ImageBitmap;
   private isSidePanelOpenOnScreenshot: boolean = false;
-  private screenshotListenerId: number;
-  private onOverlayReshownListenerId: number;
   private callbacks: ScreenshotReceivedCallback[] = [];
   private onOverlayReshownCallbacks: Map<number, OverlayReshownCallback> =
       new Map();
   private nextCallbackId: number = 0;
 
   constructor() {
-    this.screenshotListenerId = SelectionOverlayBaseHandler.getInstance()
-                                    .addScreenshotDataReceivedListener(
-                                        this.screenshotDataReceived.bind(this));
-    this.onOverlayReshownListenerId =
-        SelectionOverlayBaseHandler.getInstance().addOnOverlayReshownListener(
-            this.onOverlayReshown.bind(this));
+    SelectionOverlayBaseHandler.getInstance().addScreenshotDataReceivedListener(
+        this.screenshotDataReceived.bind(this));
+    SelectionOverlayBaseHandler.getInstance().addOnOverlayReshownListener(
+        this.onOverlayReshown.bind(this));
   }
 
   static getInstance(): ScreenshotBitmapBrowserProxy {

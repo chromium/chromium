@@ -200,7 +200,7 @@ export class ObjectLayerElement extends CrLitElement {
       loadTimeData.getBoolean('enableDebuggingMode');
 
   private eventTracker_: EventTracker = new EventTracker();
-  private context: CanvasRenderingContext2D;
+  private context: CanvasRenderingContext2D|null = null;
   // The last post selection made. Updated by events from the post selection
   // layer.
   private lastPostSelection: PostSelectionBoundingBox|null = null;
@@ -265,6 +265,7 @@ export class ObjectLayerElement extends CrLitElement {
         changedPrivateProperties.has('canvasWidth') ||
         changedPrivateProperties.has('canvasHeight')) {
       // Changing the canvas width or height resets the transform matrix.
+      assert(this.context);
       this.context.setTransform(
           window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
     }
@@ -315,6 +316,7 @@ export class ObjectLayerElement extends CrLitElement {
     }
 
     this.clearAndCancelAnimation();
+    assert(this.context);
     this.drawObject(this.context, object);
     this.focusShimmer(object);
     this.fire<CursorData>('set-cursor', {cursor: CursorType.POINTER});
@@ -350,6 +352,7 @@ export class ObjectLayerElement extends CrLitElement {
           fill: 'forwards',
         }));
     this.fadeOutTimeoutIds.push(setTimeout(() => {
+      assert(this.context);
       this.clearCanvas(this.context);
     }, CURSOR_FADE_OUT_TRANSITION_DURATION));
     unfocusShimmer(this, ShimmerControlRequester.SEGMENTATION);
@@ -602,6 +605,7 @@ export class ObjectLayerElement extends CrLitElement {
     }
     this.fadeOutAnimations = [];
 
+    assert(this.context);
     this.clearCanvas(this.context);
     for (let i = 0; i < this.fadeOutTimeoutIds.length; i++) {
       clearTimeout(this.fadeOutTimeoutIds[i]);

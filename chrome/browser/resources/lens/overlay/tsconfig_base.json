@@ -1,6 +1,7 @@
 {
-  "extends": "../../../../../tools/typescript/tsconfig_base_mixed.json",
+  "extends": "../../../../../tools/typescript/tsconfig_base_lit.json",
   "compilerOptions": {
+    "noUncheckedIndexedAccess": false,
     "typeRoots": ["../../../../../third_party/node/node_modules/@types"],
     "types": ["dom-speech-recognition"]
   }

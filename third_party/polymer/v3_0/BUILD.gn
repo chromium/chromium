@@ -106,22 +106,17 @@ if (enable_webui_generate_code_cache) {
 }
 
 ts_library("library") {
-  visibility = [
-    # Lit has officially being declared as the preferred framework (over
-    # Polymer) for new Desktop WebUI code, see [1] and [2]
-    #
-    # [1] https://chromium.googlesource.com/chromium/src/+/HEAD/styleguide/web/web.md#Lit
-    # [2] https://chromium.googlesource.com/chromium/src/+/HEAD/styleguide/web/web.md#Polymer
-    # [2] https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/webui_using_lit.md
+  # Lit has officially being declared as the preferred framework (over
+  # Polymer) for new Desktop WebUI code, see [1] and [2]
+  #
+  # [1] https://chromium.googlesource.com/chromium/src/+/HEAD/styleguide/web/web.md#Lit
+  # [2] https://chromium.googlesource.com/chromium/src/+/HEAD/styleguide/web/web.md#Polymer
+  # [2] https://chromium.googlesource.com/chromium/src/+/HEAD/docs/webui/webui_using_lit.md
 
-    # Use Lit instead of Polymer (see //third_party/lit/v3_0:build_ts). Consult
-    # with //ui/webui/PLATFORM_OWNERS or g/chrome-webui if you think there is a
-    # strong reason to use Polymer.
-
-    "//chrome/browser/resources/lens/overlay:build_ts",
-    "//chrome/browser/resources/lens/shared:build_ts",
-    "//chrome/test/data/webui/lens:build_ts",
-  ]
+  # Use Lit instead of Polymer (see //third_party/lit/v3_0:build_ts). Consult
+  # with //ui/webui/PLATFORM_OWNERS or g/chrome-webui if you think there is a
+  # strong reason to use Polymer.
+  visibility = []
 
   if (is_chromeos) {
     visibility += [
