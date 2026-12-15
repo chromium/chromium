@@ -10,10 +10,13 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
+#include "base/notreached.h"
 #include "base/observer_list.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
@@ -395,6 +398,13 @@ void ChromePasswordProtectionService::Shutdown() {
   if (pref_change_registrar_)
     pref_change_registrar_->RemoveAll();
   scoped_observation_.Reset();
+  log_password_capture_timer_.Stop();
+  task_tracker_.TryCancelAll();
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  PasswordProtectionService::weak_ptr_factory_.InvalidateWeakPtrs();
+  InvalidateWeakPtrsAndCancelTasks();
+  CancelPendingRequests();
+  CancelWarningRequests();
 }
 
 void ChromePasswordProtectionService::RequestFinished(
@@ -477,49 +487,98 @@ void ChromePasswordProtectionService::ShowModalWarning(
             (password_type.account_type() ==
              ReusedPasswordAccountType::SAVED_PASSWORD),
         base::NotFatalUntil::M162);
+  scoped_refptr<PasswordProtectionRequest> request_holder(request);
   PasswordProtectionRequestContent* request_content =
       static_cast<PasswordProtectionRequestContent*>(request);
   content::WebContents* raw_web_contents = request_content->web_contents();
-  if (!raw_web_contents) {
+  if (!raw_web_contents || raw_web_contents->IsBeingDestroyed()) {
+    request->set_is_modal_warning_showing(false);
     return;
   }
   base::WeakPtr<content::WebContents> web_contents =
       raw_web_contents->GetWeakPtr();
   RequestOutcome outcome = request->request_outcome();
   // Don't show warning again if there is already a modal warning showing.
+  // Leave `is_modal_warning_showing` unchanged so a concurrent pending request
+  // for this WebContents remains tracked in `warning_requests_` until the
+  // existing modal warning is dismissed.
   if (IsModalWarningShowingInWebContents(web_contents.get())) {
     return;
   }
+  if (password_type.account_type() !=
+          ReusedPasswordAccountType::SAVED_PASSWORD &&
+      password_type.account_type() != ReusedPasswordAccountType::GMAIL &&
+      password_type.account_type() != ReusedPasswordAccountType::GSUITE &&
+      password_type.account_type() !=
+          ReusedPasswordAccountType::NON_GAIA_ENTERPRISE) {
+    request->set_is_modal_warning_showing(false);
+    return;
+  }
+
+  // Mark the warning active and register `request` in `warning_requests_`
+  // before ExitFullscreen() and dialog creation so navigation deferral,
+  // duplicate-modal checks, and synchronous dismissal during nested run loops
+  // observe consistent state.
+  request->set_is_modal_warning_showing(true);
+  MaybeTrackWarningRequest(request);
+
+  base::WeakPtr<ChromePasswordProtectionService> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
 
   // Exit fullscreen if this |web_contents| is showing in fullscreen mode.
-  if (web_contents->IsFullscreen())
+  if (web_contents->IsFullscreen()) {
     web_contents->ExitFullscreen(true);
-  // On MacOS, displaying a modal triggers a nested run loop where WebContents
-  // could have been destroyed. So, if WebContents was destroyed, return early.
-  if (!web_contents) {
+  }
+  if (!weak_this) {
+    request->set_is_modal_warning_showing(false);
+    return;
+  }
+  // Exiting fullscreen or displaying a modal on macOS can spin a nested run
+  // loop where WebContents may have been destroyed.
+  if (!web_contents || web_contents->IsBeingDestroyed()) {
+    request->set_is_modal_warning_showing(false);
+    RemoveWarningRequest(request);
+    return;
+  }
+  if (request->is_canceled() || !request->is_modal_warning_showing()) {
+    request->set_is_modal_warning_showing(false);
+    RemoveWarningRequest(request);
     return;
   }
 
 #if BUILDFLAG(IS_ANDROID)
   (new PasswordReuseControllerAndroid(
        web_contents.get(), this, profile_->GetPrefs(), password_type,
-       base::BindOnce(&ChromePasswordProtectionService::OnUserAction,
-                      weak_ptr_factory_.GetWeakPtr(), web_contents,
-                      password_type, outcome, verdict_type, verdict_token,
-                      WarningUIType::MODAL_DIALOG)))
+       base::BindOnce(&ChromePasswordProtectionService::OnUserAction, weak_this,
+                      web_contents, password_type, outcome, verdict_type,
+                      verdict_token, WarningUIType::MODAL_DIALOG)))
       ->ShowDialog();
 #else   // !BUILDFLAG(IS_ANDROID)
   ShowPasswordReuseModalWarningDialog(
       web_contents.get(), this, password_type,
-      base::BindOnce(&ChromePasswordProtectionService::OnUserAction,
-                     weak_ptr_factory_.GetWeakPtr(), web_contents,
-                     password_type, outcome, verdict_type, verdict_token,
-                     WarningUIType::MODAL_DIALOG));
+      base::BindOnce(&ChromePasswordProtectionService::OnUserAction, weak_this,
+                     web_contents, password_type, outcome, verdict_type,
+                     verdict_token, WarningUIType::MODAL_DIALOG));
 #endif  // BUILDFLAG(IS_ANDROID)
 
+  if (!weak_this) {
+    request->set_is_modal_warning_showing(false);
+    return;
+  }
   // If web_contents was destroyed during the nested run loop (e.g. on Mac),
-  // we must not proceed.
-  if (!web_contents) {
+  // clean up and return.
+  if (!web_contents || web_contents->IsBeingDestroyed()) {
+    request->set_is_modal_warning_showing(false);
+    RemoveWarningRequest(request);
+    return;
+  }
+
+  // If the dialog was synchronously dismissed before ShowDialog() returned,
+  // OnUserAction() already cleared `is_modal_warning_showing` and removed
+  // `request` from `warning_requests_`; do not record post-warning state.
+  if (request->is_canceled() || !request->is_modal_warning_showing()) {
+    request->set_is_modal_warning_showing(false);
+    RemoveWarningRequest(request);
     return;
   }
 
@@ -540,7 +599,7 @@ void ChromePasswordProtectionService::ShowModalWarning(
                                                password_type, verdict_token);
       break;
     default:
-      return;
+      NOTREACHED();
   }
 }
 
@@ -1917,6 +1976,9 @@ bool ChromePasswordProtectionService::UserClickedThroughSBInterstitial(
   PasswordProtectionRequestContent* request_content =
       static_cast<PasswordProtectionRequestContent*>(request);
   content::WebContents* web_contents = request_content->web_contents();
+  if (!web_contents) {
+    return false;
+  }
   SBThreatType current_threat_type;
   if (!ui_manager_->IsUrlAllowlistedOrPendingForWebContents(
           web_contents->GetLastCommittedURL().GetWithEmptyPath(),

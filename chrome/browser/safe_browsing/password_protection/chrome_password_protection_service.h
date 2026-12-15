@@ -465,6 +465,8 @@ class ChromePasswordProtectionService
                            VerifyGetPingNotSentReason);
   FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
                            VerifyPageLoadToken);
+  FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
+                           ShutdownInvalidatesWeakPtrsAndStopsTimerAndTasks);
   // Browser tests
   FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceBrowserTest,
                            VerifyCheckGaiaPasswordChange);

@@ -109,8 +109,12 @@ class PasswordProtectionServiceBase : public history::HistoryServiceObserver {
       ReusedPasswordAccountType password_type,
       LoginReputationClientResponse::VerdictType verdict_type);
 
-  // Shows modal warning dialog on the current |web_contents| and pass the
-  // |verdict_token| to callback of this dialog.
+  // Shows modal warning dialog on the current `web_contents` and pass the
+  // `verdict_token` to callback of this dialog.
+  // `request->is_modal_warning_showing()` is set to true prior to this call;
+  // implementations may reset it to false if no modal warning remains open on
+  // the target tab (for example, if the WebContents is null or destroyed before
+  // the dialog can be displayed).
   virtual void ShowModalWarning(
       PasswordProtectionRequest* request,
       LoginReputationClientResponse::VerdictType verdict_type,
@@ -250,6 +254,11 @@ class PasswordProtectionServiceBase : public history::HistoryServiceObserver {
     return pending_requests_;
   }
 
+  std::set<scoped_refptr<PasswordProtectionRequest>>&
+  get_warning_requests_for_testing() {
+    return warning_requests_;
+  }
+
  protected:
   friend class PasswordProtectionRequest;
   friend class PasswordProtectionRequestContent;
@@ -263,7 +272,9 @@ class PasswordProtectionServiceBase : public history::HistoryServiceObserver {
                    ReusedPasswordAccountType password_type);
 
   // Called by a PasswordProtectionRequest instance when it finishes to remove
-  // itself from |requests_|.
+  // itself from `pending_requests_` and, if a modal warning is showing, track
+  // it in `warning_requests_`. Retains a strong reference to `request` until
+  // completion.
   virtual void RequestFinished(
       PasswordProtectionRequest* request,
       RequestOutcome outcome,
@@ -276,9 +287,20 @@ class PasswordProtectionServiceBase : public history::HistoryServiceObserver {
   // Sanitize referrer chain by only keeping origin information of all URLs.
   virtual void SanitizeReferrerChain(ReferrerChain* referrer_chain) = 0;
 
-  // Cancels all requests in |requests_|, empties it, and releases references to
-  // the requests.
+  // Cancels all requests in `pending_requests_`, empties it, and releases
+  // references to the requests.
   void CancelPendingRequests();
+
+  // Cancels all requests in `warning_requests_`, empties it, and releases
+  // references to the requests.
+  void CancelWarningRequests();
+
+  // Inserts `request` into `warning_requests_` if it finished from
+  // `pending_requests_` and its modal warning state is active.
+  void MaybeTrackWarningRequest(PasswordProtectionRequest* request);
+
+  // Invalidates `weak_factory_` and cancels pending tasks in `tracker_`.
+  void InvalidateWeakPtrsAndCancelTasks();
 
   // Removes `request` from `warning_requests_` if present.
   void RemoveWarningRequest(PasswordProtectionRequest* request);

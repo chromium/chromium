@@ -308,6 +308,7 @@ void PasswordProtectionService::RemoveWarningRequestsByWebContents(
     PasswordProtectionRequestContent* request_content =
         static_cast<PasswordProtectionRequestContent*>(it->get());
     if (request_content->web_contents() == web_contents) {
+      request_content->set_is_modal_warning_showing(false);
       request_content->ResumeDeferredNavigations();
       it = warning_requests_.erase(it);
     } else {
@@ -318,6 +319,9 @@ void PasswordProtectionService::RemoveWarningRequestsByWebContents(
 
 bool PasswordProtectionService::IsModalWarningShowingInWebContents(
     content::WebContents* web_contents) {
+  if (!web_contents) {
+    return false;
+  }
   for (const auto& request : warning_requests_) {
     PasswordProtectionRequestContent* request_content =
         static_cast<PasswordProtectionRequestContent*>(request.get());

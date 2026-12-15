@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
@@ -15,11 +16,14 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/cancelable_task_tracker.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/enterprise/connectors/reporting/realtime_reporting_client.h"
 #include "chrome/browser/enterprise/connectors/reporting/realtime_reporting_client_factory.h"
@@ -506,6 +510,11 @@ class ChromePasswordProtectionServiceTest
 
   signin::IdentityTestEnvironment* identity_test_env() {
     return identity_test_env_profile_adaptor_->identity_test_env();
+  }
+
+  base::CancelableTaskTracker* GetBaseTaskTracker() {
+    PasswordProtectionServiceBase* base_service = service_.get();
+    return &base_service->tracker_;
   }
 
  protected:
@@ -1889,6 +1898,45 @@ TEST_F(ChromePasswordProtectionServiceTest, VerifyPageLoadToken) {
   auto request = std::make_unique<LoginReputationClientRequest>();
   service_->FillUserPopulation(GURL("https:www.example.com/"), request.get());
   ASSERT_EQ(1, request->population().page_load_tokens_size());
+}
+
+TEST_F(ChromePasswordProtectionServiceTest,
+       ShutdownInvalidatesWeakPtrsAndStopsTimerAndTasks) {
+  service_->SetLogPasswordCaptureTimer(base::Minutes(5));
+  EXPECT_TRUE(service_->log_password_capture_timer_.IsRunning());
+
+  service_->task_tracker_.PostTask(
+      base::SequencedTaskRunner::GetCurrentDefault().get(), FROM_HERE,
+      base::DoNothing());
+  GetBaseTaskTracker()->PostTask(
+      base::SequencedTaskRunner::GetCurrentDefault().get(), FROM_HERE,
+      base::DoNothing());
+  EXPECT_TRUE(service_->task_tracker_.HasTrackedTasks());
+  EXPECT_TRUE(GetBaseTaskTracker()->HasTrackedTasks());
+
+  base::WeakPtr<ChromePasswordProtectionService> weak_chrome =
+      service_->weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<PasswordProtectionService> weak_content =
+      service_->PasswordProtectionService::weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<PasswordProtectionServiceBase> weak_base =
+      service_->GetWeakPtr();
+  ASSERT_TRUE(weak_chrome);
+  ASSERT_TRUE(weak_content);
+  ASSERT_TRUE(weak_base);
+
+  PrepareRequest(LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+                 PasswordType::SAVED_PASSWORD, /*is_warning_showing=*/false);
+
+  service_->Shutdown();
+
+  EXPECT_FALSE(weak_chrome);
+  EXPECT_FALSE(weak_content);
+  EXPECT_FALSE(weak_base);
+  EXPECT_FALSE(service_->log_password_capture_timer_.IsRunning());
+  EXPECT_FALSE(service_->task_tracker_.HasTrackedTasks());
+  EXPECT_FALSE(GetBaseTaskTracker()->HasTrackedTasks());
+  EXPECT_TRUE(service_->get_pending_requests_for_testing().empty());
+  EXPECT_TRUE(service_->get_warning_requests_for_testing().empty());
 }
 
 namespace {

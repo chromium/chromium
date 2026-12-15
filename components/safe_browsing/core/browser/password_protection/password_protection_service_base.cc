@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
@@ -95,9 +96,9 @@ PasswordProtectionServiceBase::PasswordProtectionServiceBase(
 }
 
 PasswordProtectionServiceBase::~PasswordProtectionServiceBase() {
-  weak_factory_.InvalidateWeakPtrs();
-  tracker_.TryCancelAll();
+  InvalidateWeakPtrsAndCancelTasks();
   CancelPendingRequests();
+  CancelWarningRequests();
   history_service_observation_.Reset();
 }
 
@@ -164,6 +165,21 @@ void PasswordProtectionServiceBase::RequestFinished(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(request);
 
+  // Hold a strong reference to `request` for the entire method and erase it
+  // from `pending_requests_` before any out-calls that may synchronously
+  // destroy the WebContents and cancel the request.
+  scoped_refptr<PasswordProtectionRequest> request_holder(request);
+  base::WeakPtr<PasswordProtectionServiceBase> weak_this = GetWeakPtr();
+  const bool was_pending = pending_requests_.erase(request_holder) > 0;
+  if (outcome == RequestOutcome::CANCELED) {
+    request->state_ = PasswordProtectionRequest::RequestState::kCanceled;
+  } else if (!request->is_canceled()) {
+    request->state_ =
+        was_pending
+            ? PasswordProtectionRequest::RequestState::kFinishedFromPending
+            : PasswordProtectionRequest::RequestState::kFinished;
+  }
+
   bool warning_shown = false;
   if (response) {
     ReusedPasswordAccountType password_type =
@@ -174,19 +190,45 @@ void PasswordProtectionServiceBase::RequestFinished(
                    password_type, *response, base::Time::Now());
     }
 
-    if (ShouldShowModalWarning(request->trigger_type(), password_type,
+    if (!request->is_canceled() &&
+        ShouldShowModalWarning(request->trigger_type(), password_type,
                                response->verdict_type())) {
       username_for_last_shown_warning_ = request->username();
       reused_password_account_type_for_last_shown_warning_ = password_type;
       saved_passwords_matching_domains_ = request->matching_domains();
+      request->set_is_modal_warning_showing(true);
       ShowModalWarning(request, response->verdict_type(),
                        response->verdict_token(), password_type);
-      request->set_is_modal_warning_showing(true);
-      warning_shown = true;
+      if (!weak_this) {
+        request->set_is_modal_warning_showing(false);
+        return;
+      }
+      // ShowModalWarning(), synchronous modal dismissal, or WebContents
+      // teardown may clear `is_modal_warning_showing` or cancel `request` if
+      // no modal warning remained open.
+      if (request->is_canceled() || !request->is_modal_warning_showing()) {
+        request->set_is_modal_warning_showing(false);
+        warning_requests_.erase(request_holder);
+      } else {
+        warning_shown = true;
+      }
     }
   }
 
+  // If `request` finished from `pending_requests_` with an active modal
+  // warning, ensure it is tracked in `warning_requests_` before resuming
+  // navigations.
+  if (request->state_ ==
+          PasswordProtectionRequest::RequestState::kFinishedFromPending &&
+      request->is_modal_warning_showing()) {
+    warning_requests_.insert(request_holder);
+  }
+
   ResumeDeferredNavigationsIfNeeded(request);
+  if (!weak_this) {
+    request->set_is_modal_warning_showing(false);
+    return;
+  }
 
   // If the request is canceled, the PasswordProtectionServiceBase is already
   // partially destroyed, and we won't be able to log accurate metrics.
@@ -220,18 +262,6 @@ void PasswordProtectionServiceBase::RequestFinished(
           request->matching_reused_credentials());
     }
   }
-
-  // Remove request from |pending_requests_| list. If it triggers warning, add
-  // it into the |warning_requests_| list.
-  for (auto it = pending_requests_.begin(); it != pending_requests_.end();
-       it++) {
-    if (it->get() == request) {
-      if (request->is_modal_warning_showing())
-        warning_requests_.insert(std::move(request));
-      pending_requests_.erase(it);
-      break;
-    }
-  }
 }
 
 void PasswordProtectionServiceBase::CancelPendingRequests() {
@@ -242,6 +272,32 @@ void PasswordProtectionServiceBase::CancelPendingRequests() {
     pending_requests_.erase(pending_requests_.begin());
     request->Cancel(false);
   }
+}
+
+void PasswordProtectionServiceBase::CancelWarningRequests() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  while (!warning_requests_.empty()) {
+    scoped_refptr<PasswordProtectionRequest> request =
+        *warning_requests_.begin();
+    warning_requests_.erase(warning_requests_.begin());
+    request->Cancel(false);
+  }
+}
+
+void PasswordProtectionServiceBase::MaybeTrackWarningRequest(
+    PasswordProtectionRequest* request) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (request->state_ ==
+          PasswordProtectionRequest::RequestState::kFinishedFromPending &&
+      request->is_modal_warning_showing()) {
+    warning_requests_.emplace(request);
+  }
+}
+
+void PasswordProtectionServiceBase::InvalidateWeakPtrsAndCancelTasks() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  weak_factory_.InvalidateWeakPtrs();
+  tracker_.TryCancelAll();
 }
 
 void PasswordProtectionServiceBase::RemoveWarningRequest(

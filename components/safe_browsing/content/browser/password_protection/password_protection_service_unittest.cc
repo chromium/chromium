@@ -332,6 +332,7 @@ class PasswordProtectionServiceTest : public ::testing::Test {
    public:
     using NiceMock<MockPasswordProtectionService>::NiceMock;
     using PasswordProtectionService::RemoveWarningRequestsByWebContents;
+    using PasswordProtectionServiceBase::MaybeTrackWarningRequest;
   };
 
   size_t GetNumberOfDeferredNavigations() {
@@ -396,6 +397,142 @@ TEST_F(PasswordProtectionServiceTest,
 }
 
 TEST_F(PasswordProtectionServiceTest,
+       WebContentsDestroyedDuringShowModalWarning) {
+  std::unique_ptr<TestModalWarningService> service =
+      CreateModalWarningService();
+  std::unique_ptr<content::WebContents> test_web_contents =
+      CreateTestWebContentsInstance();
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {kSavedDomain, GURL(kSavedDomain), u"username"}};
+
+  service->StartRequestForTesting(
+      test_web_contents.get(), GURL(kTargetUrl), GURL(), GURL(), kUserName,
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(1u, service->get_pending_requests_for_testing().size());
+
+  // Hold only a raw pointer and WeakPtr so `pending_requests_` remains the sole
+  // owner, matching PasswordProtectionRequest::OnURLLoaderComplete().
+  PasswordProtectionRequest* raw_request =
+      service->get_pending_requests_for_testing().begin()->get();
+  base::WeakPtr<PasswordProtectionRequest> weak_request =
+      raw_request->AsWeakPtr();
+
+  EXPECT_CALL(*service, ShowModalWarning(raw_request, _, _, _))
+      .WillOnce([&](PasswordProtectionRequest*,
+                    LoginReputationClientResponse::VerdictType,
+                    const std::string&,
+                    ReusedPasswordAccountType) { test_web_contents.reset(); });
+  EXPECT_CALL(*service,
+              MaybeReportPasswordReuseDetected(GURL(kTargetUrl), kUserName,
+                                               PasswordType::SAVED_PASSWORD,
+                                               /*is_phishing_url=*/true,
+                                               /*warning_shown=*/false, _))
+      .Times(1);
+  EXPECT_CALL(*service, PersistPhishedSavedPasswordCredential(credentials))
+      .Times(1);
+
+  base::HistogramTester histograms;
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  raw_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                  std::move(response));
+
+  EXPECT_FALSE(weak_request);
+  EXPECT_TRUE(service->get_pending_requests_for_testing().empty());
+  EXPECT_TRUE(service->get_warning_requests_for_testing().empty());
+  histograms.ExpectUniqueSample(kAnyPasswordEntryRequestOutcomeHistogram,
+                                RequestOutcome::SUCCEEDED, 1);
+}
+
+TEST_F(PasswordProtectionServiceTest,
+       SynchronousModalDismissalClearsWarningRequest) {
+  std::unique_ptr<TestModalWarningService> service =
+      CreateModalWarningService();
+  std::unique_ptr<content::WebContents> test_web_contents =
+      CreateTestWebContentsInstance();
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {kSavedDomain, GURL(kSavedDomain), u"username"}};
+
+  service->StartRequestForTesting(
+      test_web_contents.get(), GURL(kTargetUrl), GURL(), GURL(), kUserName,
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(1u, service->get_pending_requests_for_testing().size());
+
+  PasswordProtectionRequest* raw_request =
+      service->get_pending_requests_for_testing().begin()->get();
+  base::WeakPtr<PasswordProtectionRequest> weak_request =
+      raw_request->AsWeakPtr();
+
+  EXPECT_CALL(*service, ShowModalWarning(raw_request, _, _, _))
+      .WillOnce([&](PasswordProtectionRequest*,
+                    LoginReputationClientResponse::VerdictType,
+                    const std::string&, ReusedPasswordAccountType) {
+        service->MaybeTrackWarningRequest(raw_request);
+        service->RemoveWarningRequestsByWebContents(test_web_contents.get());
+      });
+  EXPECT_CALL(*service,
+              MaybeReportPasswordReuseDetected(GURL(kTargetUrl), kUserName,
+                                               PasswordType::SAVED_PASSWORD,
+                                               /*is_phishing_url=*/true,
+                                               /*warning_shown=*/false, _))
+      .Times(1);
+  EXPECT_CALL(*service, PersistPhishedSavedPasswordCredential(credentials))
+      .Times(1);
+
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  raw_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                  std::move(response));
+
+  EXPECT_FALSE(weak_request);
+  EXPECT_TRUE(service->get_pending_requests_for_testing().empty());
+  EXPECT_TRUE(service->get_warning_requests_for_testing().empty());
+}
+
+TEST_F(PasswordProtectionServiceTest, ServiceDestroyedDuringShowModalWarning) {
+  std::unique_ptr<TestModalWarningService> service =
+      CreateModalWarningService();
+  std::unique_ptr<content::WebContents> test_web_contents =
+      CreateTestWebContentsInstance();
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {kSavedDomain, GURL(kSavedDomain), u"username"}};
+
+  service->StartRequestForTesting(
+      test_web_contents.get(), GURL(kTargetUrl), GURL(), GURL(), kUserName,
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(1u, service->get_pending_requests_for_testing().size());
+
+  PasswordProtectionRequest* raw_request =
+      service->get_pending_requests_for_testing().begin()->get();
+  base::WeakPtr<PasswordProtectionRequest> weak_request =
+      raw_request->AsWeakPtr();
+
+  EXPECT_CALL(*service, ShowModalWarning(raw_request, _, _, _))
+      .WillOnce([&](PasswordProtectionRequest*,
+                    LoginReputationClientResponse::VerdictType,
+                    const std::string&, ReusedPasswordAccountType) {
+        test_web_contents.reset();
+        service.reset();
+      });
+
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  raw_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                  std::move(response));
+  EXPECT_EQ(nullptr, service);
+  EXPECT_FALSE(weak_request);
+}
+
+TEST_F(PasswordProtectionServiceTest,
        WebContentsDestroyedDuringOtpVerdictCallback) {
   std::unique_ptr<TestModalWarningService> service =
       CreateModalWarningService();
@@ -436,9 +573,70 @@ TEST_F(PasswordProtectionServiceTest,
   EXPECT_TRUE(callback_invoked);
   EXPECT_FALSE(weak_request);
   EXPECT_TRUE(service->get_pending_requests_for_testing().empty());
+  EXPECT_TRUE(service->get_warning_requests_for_testing().empty());
   histograms.ExpectUniqueSample(
       kOneTimePasswordFieldDetectedRequestOutcomeHistogram,
       RequestOutcome::SUCCEEDED, 1);
+}
+
+TEST_F(PasswordProtectionServiceTest,
+       ModalWarningShownSurvivesTimeoutAndClearsOnWebContentsDestroyed) {
+  std::unique_ptr<TestModalWarningService> service =
+      CreateModalWarningService();
+  std::unique_ptr<content::WebContents> test_web_contents =
+      CreateTestWebContentsInstance();
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {kSavedDomain, GURL(kSavedDomain), u"username"}};
+
+  service->StartRequestForTesting(
+      test_web_contents.get(), GURL(kTargetUrl), GURL(), GURL(), kUserName,
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(1u, service->get_pending_requests_for_testing().size());
+
+  PasswordProtectionRequest* raw_request =
+      service->get_pending_requests_for_testing().begin()->get();
+  base::WeakPtr<PasswordProtectionRequest> weak_request =
+      raw_request->AsWeakPtr();
+
+  EXPECT_CALL(*service, ShowModalWarning(raw_request, _, _, _)).Times(1);
+  EXPECT_CALL(*service,
+              MaybeReportPasswordReuseDetected(GURL(kTargetUrl), kUserName,
+                                               PasswordType::SAVED_PASSWORD,
+                                               /*is_phishing_url=*/true,
+                                               /*warning_shown=*/true, _))
+      .Times(1);
+  EXPECT_CALL(*service, PersistPhishedSavedPasswordCredential(credentials))
+      .Times(1);
+
+  base::HistogramTester histograms;
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  raw_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                  std::move(response));
+
+  ASSERT_TRUE(weak_request);
+  EXPECT_TRUE(weak_request->is_modal_warning_showing());
+  EXPECT_TRUE(service->get_pending_requests_for_testing().empty());
+  ASSERT_EQ(1u, service->get_warning_requests_for_testing().size());
+
+  // Advancing past the 10-second request timeout must not re-finish or evict
+  // a request that has already completed and is showing a modal warning.
+  EXPECT_CALL(*service, MaybeReportPasswordReuseDetected(_, _, _, _, _, _))
+      .Times(0);
+  task_environment_.FastForwardBy(base::Seconds(15));
+  ASSERT_TRUE(weak_request);
+  EXPECT_EQ(1u, service->get_warning_requests_for_testing().size());
+  histograms.ExpectUniqueSample(kAnyPasswordEntryRequestOutcomeHistogram,
+                                RequestOutcome::SUCCEEDED, 1);
+
+  // Closing the WebContents while the modal warning is open removes the
+  // request from `warning_requests_` and releases its last reference.
+  test_web_contents.reset();
+  EXPECT_FALSE(weak_request);
+  EXPECT_TRUE(service->get_warning_requests_for_testing().empty());
 }
 
 TEST_F(PasswordProtectionServiceTest,

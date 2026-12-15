@@ -184,9 +184,11 @@ class PasswordProtectionRequest
   enum class RequestState {
     kPending,
     kFinished,
+    kFinishedFromPending,
     kCanceled,
   };
 
+  friend class PasswordProtectionServiceBase;
   friend base::RefCountedDeleteOnSequence<PasswordProtectionRequest>;
   friend base::DeleteHelper<PasswordProtectionRequest>;
 
