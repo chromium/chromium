@@ -9,6 +9,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/trace_event/trace_event.h"
+#include "build/build_config.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "third_party/angle/src/gpu_info_util/SystemInfo.h"
 #include "ui/gfx/extension_set.h"
@@ -40,9 +41,17 @@ enum class MetalFamilyMac {
 };
 
 MetalFamilyMac GetMetalFamilyMac(id<MTLDevice> device) {
+#if defined(ARCH_CPU_ARM64)
+  // MTLGPUFamilyMac2 is deprecated in favor of MTLGPUFamilyApple7 in macOS 27.
+  // Every Apple Silicon GPU supports both families.
+  if ([device supportsFamily:MTLGPUFamilyApple7]) {
+    return MetalFamilyMac::kMac2;
+  }
+#else
   if ([device supportsFamily:MTLGPUFamilyMac2]) {
     return MetalFamilyMac::kMac2;
   }
+#endif
   return MetalFamilyMac::kMac1;
 }
 
