@@ -6,6 +6,7 @@ package org.chromium.webapk.shell_apk.h2o;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -21,11 +22,11 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
-import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -126,13 +127,13 @@ public final class SplashActivityTest {
 
         // ActivityController#visible() attaches the activity to the window.
         splashActivityController.create(null).visible().resume();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
         assertNotNull(mShadowApplication.getNextStartedActivity());
         assertFalse(splashActivityController.get().isFinishing());
 
         splashActivityController.get().onActivityResult(0, 0, null);
         splashActivityController.pause().resume();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
         assertTrue(splashActivityController.get().isFinishing());
     }
 
@@ -151,7 +152,7 @@ public final class SplashActivityTest {
         splashActivityController.create(new Bundle()).visible();
         splashActivityController.get().onActivityResult(0, 0, null);
         splashActivityController.resume();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
         assertNull(mShadowApplication.getNextStartedActivity());
         assertTrue(splashActivityController.get().isFinishing());
     }
@@ -172,12 +173,12 @@ public final class SplashActivityTest {
         splashActivityController.create(new Bundle()).visible();
         // Dialog shown, LaunchHostBrowserSelector callback called after Activity#onResume()
         splashActivityController.resume();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
         assertNotNull(mLaunchHostBrowserSelectorCallback);
         mLaunchHostBrowserSelectorCallback.onBrowserSelected(
                 new PackageNameAndComponentName(BROWSER_PACKAGE_NAME), /* dialogShown= */ true);
         mLaunchHostBrowserSelectorCallback = null;
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
         assertNotNull(mShadowApplication.getNextStartedActivity());
         assertFalse(splashActivityController.get().isFinishing());
     }
@@ -196,9 +197,10 @@ public final class SplashActivityTest {
         setAppTaskTopActivity(splashActivityController.get().getTaskId(), new Activity());
 
         splashActivityController.create(new Bundle()).visible().resume();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
         assertNull(mShadowApplication.getNextStartedActivity());
         assertFalse(splashActivityController.get().isFinishing());
+        assertFalse(splashActivityController.get().hasScreenshotForTesting());
     }
 
     // Test that SplashActivity does not finish itself when:
@@ -216,7 +218,7 @@ public final class SplashActivityTest {
         splashActivityController.newIntent(new Intent());
         splashActivityController.get().onActivityResult(0, 0, null);
         splashActivityController.resume();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
 
         assertNotNull(mShadowApplication.getNextStartedActivity());
         assertFalse(splashActivityController.get().isFinishing());
@@ -236,7 +238,7 @@ public final class SplashActivityTest {
         splashActivityController.get().onActivityResult(0, 0, null);
         splashActivityController.newIntent(new Intent());
         splashActivityController.resume();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
 
         assertNotNull(mShadowApplication.getNextStartedActivity());
         assertFalse(splashActivityController.get().isFinishing());
@@ -335,63 +337,35 @@ public final class SplashActivityTest {
     }
 
     /**
-     * Test that on Android S+, when the OS does not invoke SplashScreen.OnExitAnimationListener
-     * (e.g. warm start or launch from another activity in the same app), SplashActivity falls back
-     * to its OnGlobalLayoutListener and launches the host browser without hanging.
+     * Test that on Android S+, SplashActivity screenshots its own splash view and launches the host
+     * browser right after its first layout, without waiting for the OS splash screen.
      */
     @Test
     @Config(sdk = android.os.Build.VERSION_CODES.S)
-    public void testAndroidSWarmStartWithoutExitAnimationDoesNotHang() {
+    public void testAndroidSLaunchesWithoutWaitingForOsSplashScreen() {
         ActivityController<SplashActivity> splashActivityController =
                 Robolectric.buildActivity(SplashActivity.class, new Intent());
         setAppTaskTopActivity(
                 splashActivityController.get().getTaskId(), splashActivityController.get());
 
         splashActivityController.create(null).visible().resume();
-        // On the initial layout pass before the fallback timeout elapses, SplashActivity waits
-        // for OnExitAnimationListener so it does not preempt the OS starting window callback.
+        // Robolectric never calls the OS splash screen's exit animation listener, and
+        // runAllBackgroundAndUi() only runs non-delayed tasks, so the launch must wait for neither.
         RobolectricUtil.runAllBackgroundAndUi();
-        assertNull(mShadowApplication.getNextStartedActivity());
-
-        // Once the fallback timeout elapses without OnExitAnimationListener firing, SplashActivity
-        // screenshots its own splash view and launches the host browser.
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
-        assertNotNull(mShadowApplication.getNextStartedActivity());
-        assertFalse(splashActivityController.get().isFinishing());
-    }
-
-    /**
-     * Test that on Android S+, when the OS splash screen callback fires before the fallback
-     * timeout, SplashActivity uses the OS screenshot and launches the host browser only once.
-     */
-    @Test
-    @Config(sdk = android.os.Build.VERSION_CODES.S)
-    public void testAndroidSOsSplashScreenshotUsedWhenCallbackBeatsTimeout() {
-        ActivityController<SplashActivity> splashActivityController =
-                Robolectric.buildActivity(SplashActivity.class, new Intent());
-        setAppTaskTopActivity(
-                splashActivityController.get().getTaskId(), splashActivityController.get());
-
-        splashActivityController.create(null).visible().resume();
-        // Layout is done and the fallback is pending, but has not fired yet.
-        RobolectricUtil.runAllBackgroundAndUi();
-        assertNull(mShadowApplication.getNextStartedActivity());
-
-        // The OS screenshot's logical size differs from the bitmap size (downscaled) and from
-        // SplashActivity's content view size.
-        splashActivityController
-                .get()
-                .onAndroidSSplashScreenShown(
-                        new SplashUtils.Screenshot(
-                                Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888), 123, 456));
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
 
         assertNotNull(mShadowApplication.getNextStartedActivity());
         assertNull(mShadowApplication.getNextStartedActivity());
+
+        // The screenshot covers SplashActivity's splash view.
+        ViewGroup contentView = splashActivityController.get().findViewById(android.R.id.content);
+        View splashView = contentView.getChildAt(0);
         SharedPreferences prefs =
                 WebApkSharedPreferences.getPrefs(ApplicationProvider.getApplicationContext());
-        assertEquals(123, prefs.getInt(WebApkSharedPreferences.PREF_SPLASH_WIDTH, -1));
-        assertEquals(456, prefs.getInt(WebApkSharedPreferences.PREF_SPLASH_HEIGHT, -1));
+        assertEquals(
+                splashView.getWidth(), prefs.getInt(WebApkSharedPreferences.PREF_SPLASH_WIDTH, -1));
+        assertEquals(
+                splashView.getHeight(),
+                prefs.getInt(WebApkSharedPreferences.PREF_SPLASH_HEIGHT, -1));
         assertFalse(splashActivityController.get().hasScreenshotForTesting());
     }
 
@@ -409,23 +383,16 @@ public final class SplashActivityTest {
                 splashActivityController.get().getTaskId(), splashActivityController.get());
 
         splashActivityController.create(null).visible().resume();
-        splashActivityController
-                .get()
-                .onAndroidSSplashScreenShown(
-                        new SplashUtils.Screenshot(
-                                Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888), 123, 456));
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
 
         assertNotNull(mShadowApplication.getNextStartedActivity());
-        assertNull(mShadowApplication.getNextStartedActivity());
-        SharedPreferences prefs =
-                WebApkSharedPreferences.getPrefs(ApplicationProvider.getApplicationContext());
-        assertEquals(123, prefs.getInt(WebApkSharedPreferences.PREF_SPLASH_WIDTH, -1));
-        assertEquals(456, prefs.getInt(WebApkSharedPreferences.PREF_SPLASH_HEIGHT, -1));
-        assertFalse(splashActivityController.get().hasScreenshotForTesting());
+        ViewGroup contentView = splashActivityController.get().findViewById(android.R.id.content);
+        View splashView = contentView.getChildAt(0);
+        int initialWidth = splashView.getWidth();
+        int initialHeight = splashView.getHeight();
 
-        // Simulate a freeform window resize.
-        splashActivityController.get().getWindow().setLayout(600, 800);
+        // Simulate a freeform window resize to dimensions distinct from the initial layout.
+        splashActivityController.get().getWindow().setLayout(612, 834);
 
         splashActivityController.pause();
         splashActivityController.newIntent(new Intent());
@@ -434,12 +401,10 @@ public final class SplashActivityTest {
 
         assertNotNull(mShadowApplication.getNextStartedActivity());
         assertNull(mShadowApplication.getNextStartedActivity());
-        View splashView = splashActivityController.get().findViewById(android.R.id.content);
-        assertNotNull(splashView);
-        assertTrue(splashView.getWidth() > 0);
-        assertTrue(splashView.getHeight() > 0);
-        assertTrue(splashView.getWidth() != 123);
-        assertTrue(splashView.getHeight() != 456);
+        assertNotEquals(initialWidth, splashView.getWidth());
+        assertNotEquals(initialHeight, splashView.getHeight());
+        SharedPreferences prefs =
+                WebApkSharedPreferences.getPrefs(ApplicationProvider.getApplicationContext());
         assertEquals(
                 splashView.getWidth(), prefs.getInt(WebApkSharedPreferences.PREF_SPLASH_WIDTH, -1));
         assertEquals(
@@ -465,33 +430,6 @@ public final class SplashActivityTest {
         }
 
         assertFalse(splashActivityController.get().hasScreenshotForTesting());
-    }
-
-    /**
-     * Test that on Android S+, no fallback is scheduled if the OS splash screen callback fires
-     * before SplashActivity's first layout.
-     */
-    @Test
-    @Config(sdk = android.os.Build.VERSION_CODES.S)
-    public void testAndroidSOsSplashCallbackBeforeLayoutSkipsFallback() {
-        ActivityController<SplashActivity> splashActivityController =
-                Robolectric.buildActivity(SplashActivity.class, new Intent());
-        setAppTaskTopActivity(
-                splashActivityController.get().getTaskId(), splashActivityController.get());
-
-        splashActivityController.create(null);
-        splashActivityController
-                .get()
-                .onAndroidSSplashScreenShown(
-                        new SplashUtils.Screenshot(
-                                Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888), 123, 456));
-        splashActivityController.visible().resume();
-        RobolectricUtil.runAllBackgroundAndUi();
-        assertFalse(splashActivityController.get().hasPendingSplashFallbackForTesting());
-
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
-        assertNotNull(mShadowApplication.getNextStartedActivity());
-        assertNull(mShadowApplication.getNextStartedActivity());
     }
 
     /**
@@ -532,14 +470,9 @@ public final class SplashActivityTest {
         setAppTaskTopActivity(
                 splashActivityController.get().getTaskId(), splashActivityController.get());
 
+        // visible() runs the first layout and resume() starts encoding the screenshot. Do not run
+        // the encoding task yet.
         splashActivityController.create(null).visible().resume();
-        RobolectricUtil.runAllBackgroundAndUi();
-        // The OS screenshot starts the encoding task. Do not run it yet.
-        splashActivityController
-                .get()
-                .onAndroidSSplashScreenShown(
-                        new SplashUtils.Screenshot(
-                                Bitmap.createBitmap(10, 20, Bitmap.Config.ARGB_8888), 123, 456));
         assertTrue(RobolectricUtil.getPausedExecutor().hasQueuedTasks());
         assertNull(mShadowApplication.getNextStartedActivity());
 
@@ -547,7 +480,7 @@ public final class SplashActivityTest {
         splashActivityController.pause();
         splashActivityController.newIntent(new Intent());
         splashActivityController.resume();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
 
         assertNotNull(mShadowApplication.getNextStartedActivity());
         assertNull(mShadowApplication.getNextStartedActivity());
@@ -594,6 +527,13 @@ public final class SplashActivityTest {
 
         assertEquals(Color.TRANSPARENT, controller.get().getWindow().getStatusBarColor());
         assertFalse(usesDarkStatusBarIcons(controller.get()));
+
+        // WebAPKs minted without -night resources inflate a light splash background in dark mode.
+        // Status bar icons must follow that view background rather than system night mode.
+        ViewGroup contentView = controller.get().findViewById(android.R.id.content);
+        contentView.getChildAt(0).setBackgroundColor(Color.WHITE);
+        controller.get().updateStatusBar(metadata);
+        assertTrue(usesDarkStatusBarIcons(controller.get()));
     }
 
     /** Test that pre-Android S, the status bar uses the theme color. */
@@ -626,7 +566,7 @@ public final class SplashActivityTest {
         setAppTaskTopActivity(
                 splashActivityController.get().getTaskId(), splashActivityController.get());
         splashActivityController.create(null).visible().resume();
-        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        RobolectricUtil.runAllBackgroundAndUi();
 
         ShadowActivity.IntentForResult launch =
                 shadowOf(splashActivityController.get()).getNextStartedActivityForResult();

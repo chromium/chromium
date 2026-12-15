@@ -8,12 +8,12 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.robolectric.Robolectric.setupActivity;
 
 import android.app.Activity;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.AdaptiveIconDrawable;
@@ -22,6 +22,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.window.SplashScreen;
 import android.window.SplashScreenView;
@@ -30,12 +31,12 @@ import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
 import org.chromium.webapk.shell_apk.R;
-
-import java.util.concurrent.atomic.AtomicReference;
 
 /** Unit tests for {@link SplashUtils}. */
 @RunWith(RobolectricTestRunner.class)
@@ -68,6 +69,12 @@ public final class SplashUtilsUnitTest {
         // on the splash background.
         Assert.assertTrue(iconView.getDrawable() instanceof AdaptiveIconDrawable);
         AdaptiveIconDrawable icon = (AdaptiveIconDrawable) iconView.getDrawable();
+        int expectedIntrinsicSize =
+                Math.round(
+                        SplashUtilsForS.STARTING_SURFACE_DEFAULT_ICON_SIZE_DP
+                                * testActivity.getResources().getDisplayMetrics().density);
+        Assert.assertEquals(expectedIntrinsicSize, icon.getIntrinsicWidth());
+        Assert.assertEquals(expectedIntrinsicSize, icon.getIntrinsicHeight());
         Assert.assertTrue(icon.getForeground() instanceof InsetDrawable);
         InsetDrawable foreground = (InsetDrawable) icon.getForeground();
         Assert.assertTrue(foreground.getDrawable() instanceof BitmapDrawable);
@@ -108,6 +115,9 @@ public final class SplashUtilsUnitTest {
         Assert.assertEquals(
                 Color.parseColor("#202020"),
                 SplashUtilsForS.getBackgroundColor(new View(testActivity), testActivity));
+        Assert.assertEquals(
+                Color.parseColor("#202020"),
+                SplashUtilsForS.getBackgroundColor(null, testActivity));
     }
 
     /** Test that {@code @drawable/os_splash_icon} insets the template's non-maskable icon. */
@@ -154,8 +164,89 @@ public final class SplashUtilsUnitTest {
     }
 
     /**
-     * Test that SplashUtils#screenshotView() restores the icon's translation after drawing a
-     * full-window screenshot, so the on-screen splash view does not move.
+     * Test that SplashUtilsForS#createSplashView() translates the icon to the center of the root
+     * view when the splash view is inset inside a parent container (e.g. below a desktop caption
+     * bar).
+     */
+    @Test
+    @Config(sdk = 31)
+    public void testCreateSplashViewForSCentersIconInRootView() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        Activity testActivity = controller.get();
+        testActivity.setTheme(R.style.SplashTheme);
+        controller.create();
+        testActivity.getWindow().setDecorFitsSystemWindows(false);
+
+        View splashView = SplashUtilsForS.createSplashView(testActivity);
+        View iconView = splashView.findViewById(R.id.splashscreen_icon_view);
+
+        // Nest splashView inside an unpadded container inside the padded parent so splashView's
+        // own (left, top) stays (0, 0), matching SplashActivity#setContentView() inside an inset
+        // content container.
+        FrameLayout contentContainer = new FrameLayout(testActivity);
+        contentContainer.addView(
+                splashView,
+                new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT));
+
+        FrameLayout parent = new FrameLayout(testActivity);
+        parent.setPadding(0, 100, 0, 0);
+        parent.addView(
+                contentContainer,
+                new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT));
+        testActivity.setContentView(parent);
+        controller.visible();
+
+        // Attach to window so View#getLocationOnScreen() reflects child offsets in DecorView.
+        // Window center is (50, 150); inset splashView occupies y=[100, 300] with center (50, 200).
+        View decorView = testActivity.getWindow().getDecorView();
+        decorView.measure(
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        decorView.layout(0, 0, 100, 300);
+
+        Assert.assertEquals(0f, iconView.getTranslationX(), 0f);
+        Assert.assertEquals(-50f, iconView.getTranslationY(), 0f);
+
+        // Asymmetric horizontal and vertical insets: window center is (100, 150); splashView
+        // occupies x=[60, 180], y=[100, 300] with center (120, 200).
+        parent.setPadding(60, 100, 20, 0);
+        decorView.measure(
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        decorView.layout(0, 0, 200, 300);
+
+        Assert.assertEquals(-20f, iconView.getTranslationX(), 0f);
+        Assert.assertEquals(-50f, iconView.getTranslationY(), 0f);
+    }
+
+    @Test
+    @Config(sdk = 31)
+    @SuppressWarnings("DoNotMock") // TODO(567604165): Remove mocking of Views / Activities
+    public void testSkipSplashScreenExitAnimationRemovesSplashScreenView() {
+        Activity realActivity = setupActivity(Activity.class);
+        Activity spyActivity = spy(realActivity);
+        SplashScreen mockSplashScreen = mock(SplashScreen.class);
+        doReturn(mockSplashScreen).when(spyActivity).getSplashScreen();
+
+        SplashUtilsForS.skipSplashScreenExitAnimation(spyActivity);
+
+        ArgumentCaptor<SplashScreen.OnExitAnimationListener> listenerCaptor =
+                ArgumentCaptor.forClass(SplashScreen.OnExitAnimationListener.class);
+        verify(mockSplashScreen).setOnExitAnimationListener(listenerCaptor.capture());
+
+        SplashScreenView mockSplashScreenView = mock(SplashScreenView.class);
+        listenerCaptor.getValue().onSplashScreenExit(mockSplashScreenView);
+        verify(mockSplashScreenView).remove();
+    }
+
+    /**
+     * Test that SplashUtils#screenshotView() zeroes the icon's translation while drawing a
+     * full-window screenshot and restores it afterward, so the icon is not offset twice in the
+     * screenshot and the on-screen splash view does not move.
      */
     @Test
     @Config(sdk = 31)
@@ -166,7 +257,16 @@ public final class SplashUtilsUnitTest {
                 View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
         view.layout(0, 0, 100, 200);
-        View iconView = view.findViewById(R.id.splashscreen_icon_view);
+        ImageView iconView = view.findViewById(R.id.splashscreen_icon_view);
+        float[] drawnTranslation = {Float.NaN, Float.NaN};
+        iconView.setImageDrawable(
+                new ColorDrawable() {
+                    @Override
+                    public void draw(Canvas canvas) {
+                        drawnTranslation[0] = iconView.getTranslationX();
+                        drawnTranslation[1] = iconView.getTranslationY();
+                    }
+                });
         iconView.setTranslationX(12f);
         iconView.setTranslationY(-34f);
 
@@ -177,137 +277,49 @@ public final class SplashUtilsUnitTest {
                         SplashContentProvider.MAX_TRANSFER_SIZE_BYTES);
 
         Assert.assertNotNull(bitmap);
+        Assert.assertEquals(0f, drawnTranslation[0], 0f);
+        Assert.assertEquals(0f, drawnTranslation[1], 0f);
         Assert.assertEquals(12f, iconView.getTranslationX(), 0f);
         Assert.assertEquals(-34f, iconView.getTranslationY(), 0f);
     }
 
-    @Test
-    @Config(sdk = 31)
-    @SuppressWarnings("DoNotMock") // TODO(567604165): Remove mocking of Views / Activities
-    public void testListenForSplashScreenRemovesSplashScreenView() {
-        Activity realActivity = setupActivity(Activity.class);
-        Activity spyActivity = spy(realActivity);
-        SplashScreen mockSplashScreen = mock(SplashScreen.class);
-        doReturn(mockSplashScreen).when(spyActivity).getSplashScreen();
-
-        AtomicReference<SplashUtils.Screenshot> capturedScreenshot = new AtomicReference<>();
-        SplashUtilsForS.listenForSplashScreen(spyActivity, capturedScreenshot::set);
-
-        ArgumentCaptor<SplashScreen.OnExitAnimationListener> listenerCaptor =
-                ArgumentCaptor.forClass(SplashScreen.OnExitAnimationListener.class);
-        verify(mockSplashScreen).setOnExitAnimationListener(listenerCaptor.capture());
-
-        // The mock's getIconView() returns null, which exercises the fallback that screenshots
-        // the shell's own splash view.
-        SplashScreenView mockSplashScreenView = mock(SplashScreenView.class);
-        when(mockSplashScreenView.getContext()).thenReturn(realActivity);
-        when(mockSplashScreenView.getWidth()).thenReturn(100);
-        when(mockSplashScreenView.getHeight()).thenReturn(100);
-
-        listenerCaptor.getValue().onSplashScreenExit(mockSplashScreenView);
-
-        SplashUtils.Screenshot screenshot = capturedScreenshot.get();
-        Assert.assertNotNull(screenshot);
-        Assert.assertNotNull(screenshot.bitmap);
-        Assert.assertEquals(100, screenshot.width);
-        Assert.assertEquals(100, screenshot.height);
-        verify(mockSplashScreenView).remove();
-    }
-
     /**
-     * Test that the window bounds are used for the screenshot size if the OS hands over a {@link
-     * SplashScreenView} that has not been laid out yet.
+     * Test that SplashUtils#screenshotView() zeroes the icon's translation before drawing, returns
+     * null, and still restores the icon's translation when drawing throws OutOfMemoryError.
      */
     @Test
     @Config(sdk = 31)
-    @SuppressWarnings("DoNotMock") // TODO(567604165): Remove mocking of Views / Activities
-    public void testListenForSplashScreenUsesWindowBoundsBeforeLayout() {
-        Activity realActivity = setupActivity(Activity.class);
-        Activity spyActivity = spy(realActivity);
-        SplashScreen mockSplashScreen = mock(SplashScreen.class);
-        doReturn(mockSplashScreen).when(spyActivity).getSplashScreen();
+    public void testScreenshotViewOutOfMemoryRestoresIconTranslation() {
+        Activity testActivity = setupActivity(Activity.class);
+        View view = SplashUtilsForS.createSplashView(testActivity);
+        view.measure(
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 100, 200);
+        ImageView iconView = view.findViewById(R.id.splashscreen_icon_view);
+        float[] drawnTranslation = {Float.NaN, Float.NaN};
+        iconView.setImageDrawable(
+                new ColorDrawable() {
+                    @Override
+                    public void draw(Canvas canvas) {
+                        drawnTranslation[0] = iconView.getTranslationX();
+                        drawnTranslation[1] = iconView.getTranslationY();
+                        throw new OutOfMemoryError();
+                    }
+                });
+        iconView.setTranslationX(12f);
+        iconView.setTranslationY(-34f);
 
-        AtomicReference<SplashUtils.Screenshot> capturedScreenshot = new AtomicReference<>();
-        SplashUtilsForS.listenForSplashScreen(spyActivity, capturedScreenshot::set);
+        Bitmap bitmap =
+                SplashUtils.screenshotView(
+                        view,
+                        /* fullWindow= */ true,
+                        SplashContentProvider.MAX_TRANSFER_SIZE_BYTES);
 
-        ArgumentCaptor<SplashScreen.OnExitAnimationListener> listenerCaptor =
-                ArgumentCaptor.forClass(SplashScreen.OnExitAnimationListener.class);
-        verify(mockSplashScreen).setOnExitAnimationListener(listenerCaptor.capture());
-
-        // The mock's getWidth() and getHeight() return 0, like a view that has not been laid out.
-        SplashScreenView mockSplashScreenView = mock(SplashScreenView.class);
-        when(mockSplashScreenView.getContext()).thenReturn(realActivity);
-
-        listenerCaptor.getValue().onSplashScreenExit(mockSplashScreenView);
-
-        Rect windowBounds = realActivity.getWindowManager().getCurrentWindowMetrics().getBounds();
-        Assert.assertTrue(windowBounds.width() > 1);
-        Assert.assertTrue(windowBounds.height() > 1);
-
-        SplashUtils.Screenshot screenshot = capturedScreenshot.get();
-        Assert.assertNotNull(screenshot);
-        Assert.assertNotNull(screenshot.bitmap);
-        Assert.assertEquals(windowBounds.width(), screenshot.width);
-        Assert.assertEquals(windowBounds.height(), screenshot.height);
-    }
-
-    /**
-     * Test that without enough memory for the screenshot, the launch goes ahead without one and the
-     * OS splash screen is still removed.
-     */
-    @Test
-    @Config(sdk = 31)
-    @SuppressWarnings("DoNotMock") // TODO(567604165): Remove mocking of Views / Activities
-    public void testListenForSplashScreenWithoutMemoryForScreenshot() {
-        AtomicReference<SplashUtils.Screenshot> capturedScreenshot = new AtomicReference<>();
-        SplashScreen.OnExitAnimationListener exitListener =
-                registerExitAnimationListener(capturedScreenshot::set);
-
-        SplashScreenView mockSplashScreenView = mock(SplashScreenView.class);
-        when(mockSplashScreenView.getRootView()).thenThrow(new OutOfMemoryError());
-
-        exitListener.onSplashScreenExit(mockSplashScreenView);
-
-        SplashUtils.Screenshot screenshot = capturedScreenshot.get();
-        Assert.assertNotNull(screenshot);
-        Assert.assertNull(screenshot.bitmap);
-        verify(mockSplashScreenView).remove();
-    }
-
-    /** Test that the OS splash screen is removed even if the listener throws. */
-    @Test
-    @Config(sdk = 31)
-    @SuppressWarnings("DoNotMock") // TODO(567604165): Remove mocking of Views / Activities
-    public void testListenForSplashScreenRemovesSplashScreenViewIfListenerThrows() {
-        SplashScreen.OnExitAnimationListener exitListener =
-                registerExitAnimationListener(
-                        screenshot -> {
-                            throw new IllegalStateException();
-                        });
-
-        SplashScreenView mockSplashScreenView = mock(SplashScreenView.class);
-        when(mockSplashScreenView.getContext()).thenReturn(setupActivity(Activity.class));
-        when(mockSplashScreenView.getWidth()).thenReturn(100);
-        when(mockSplashScreenView.getHeight()).thenReturn(100);
-
-        Assert.assertThrows(
-                IllegalStateException.class,
-                () -> exitListener.onSplashScreenExit(mockSplashScreenView));
-        verify(mockSplashScreenView).remove();
-    }
-
-    /** Calls listenForSplashScreen() and returns the exit animation listener that it registers. */
-    @SuppressWarnings("DoNotMock") // TODO(567604165): Remove mocking of Views / Activities
-    private static SplashScreen.OnExitAnimationListener registerExitAnimationListener(
-            SplashUtilsForS.SplashscreenShownListener listener) {
-        Activity spyActivity = spy(setupActivity(Activity.class));
-        SplashScreen mockSplashScreen = mock(SplashScreen.class);
-        doReturn(mockSplashScreen).when(spyActivity).getSplashScreen();
-        SplashUtilsForS.listenForSplashScreen(spyActivity, listener);
-
-        ArgumentCaptor<SplashScreen.OnExitAnimationListener> listenerCaptor =
-                ArgumentCaptor.forClass(SplashScreen.OnExitAnimationListener.class);
-        verify(mockSplashScreen).setOnExitAnimationListener(listenerCaptor.capture());
-        return listenerCaptor.getValue();
+        Assert.assertNull(bitmap);
+        Assert.assertEquals(0f, drawnTranslation[0], 0f);
+        Assert.assertEquals(0f, drawnTranslation[1], 0f);
+        Assert.assertEquals(12f, iconView.getTranslationX(), 0f);
+        Assert.assertEquals(-34f, iconView.getTranslationY(), 0f);
     }
 }

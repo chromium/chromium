@@ -29,7 +29,7 @@ public class SplashUtils {
     private static final int MAX_SIZE_ENCODE_PNG = 1024 * 1024;
 
     /** Helper class for the return type of {@link #createScaledBitmapAndCanvas}. */
-    static class BitmapAndCanvas {
+    private static class BitmapAndCanvas {
         public final Bitmap bitmap;
         public final Canvas canvas;
 
@@ -93,7 +93,12 @@ public class SplashUtils {
         int height = view.getHeight();
         if (width == 0 || height == 0) return null;
 
-        BitmapAndCanvas pair = createScaledBitmapAndCanvas(width, height, maxSizeBytes);
+        BitmapAndCanvas pair;
+        try {
+            pair = createScaledBitmapAndCanvas(width, height, maxSizeBytes);
+        } catch (OutOfMemoryError e) {
+            return null;
+        }
 
         // On Android S+, SplashUtilsForS#createSplashView translates the icon within the content
         // view so it aligns with the full-window DecorView center on screen.
@@ -112,16 +117,23 @@ public class SplashUtils {
             iconView.setTranslationX(0f);
             iconView.setTranslationY(0f);
         }
-        view.draw(pair.canvas);
-        if (iconView != null) {
-            iconView.setTranslationX(oldTranslationX);
-            iconView.setTranslationY(oldTranslationY);
+        boolean outOfMemory = false;
+        try {
+            view.draw(pair.canvas);
+        } catch (OutOfMemoryError e) {
+            outOfMemory = true;
+        } finally {
+            if (iconView != null) {
+                iconView.setTranslationX(oldTranslationX);
+                iconView.setTranslationY(oldTranslationY);
+            }
         }
-        return pair.bitmap;
+        return outOfMemory ? null : pair.bitmap;
     }
 
     /** Creates a Bitmap of at most {@code maxSizeBytes} with an attached Canvas to draw on it. */
-    static BitmapAndCanvas createScaledBitmapAndCanvas(int width, int height, int maxSizeBytes) {
+    private static BitmapAndCanvas createScaledBitmapAndCanvas(
+            int width, int height, int maxSizeBytes) {
         float scale = Math.min(1f, ((float) maxSizeBytes) / (4 * width * height));
         width = Math.round(width * scale);
         height = Math.round(height * scale);

@@ -4,13 +4,9 @@
 
 package org.chromium.webapk.shell_apk.h2o;
 
-import static org.chromium.webapk.shell_apk.h2o.SplashUtils.createScaledBitmapAndCanvas;
-
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Paint;
-import android.graphics.Rect;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -18,6 +14,7 @@ import android.os.Build.VERSION_CODES;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ImageView;
+import android.window.SplashScreenView;
 
 import androidx.annotation.RequiresApi;
 
@@ -29,124 +26,25 @@ import org.chromium.webapk.shell_apk.WebApkUtils;
 /** Contains splash screen related utility methods that require Android S APIs. */
 @NullMarked
 class SplashUtilsForS {
+    /**
+     * Matches Android's {@code starting_surface_default_icon_size} (108dp), the size at which
+     * WMShell's {@code ImmobileIconDrawable} pre-rasterizes the splash icon before scaling it to
+     * the 192dp icon view.
+     */
+    static final int STARTING_SURFACE_DEFAULT_ICON_SIZE_DP = 108;
+
     private SplashUtilsForS() {}
 
-    /** A listener for the Android S+ splash screen. */
-    public interface SplashscreenShownListener {
-        /**
-         * Called once the splash screen has been shown and a screenshot has been created. {@link
-         * android.window.SplashScreenView#remove()} is called right after this returns.
-         */
-        void onSplashScreenShown(SplashUtils.Screenshot screenshot);
-    }
-
-    /** Registers a listener for the Android S splash screen. */
-    @RequiresApi(api = VERSION_CODES.S)
-    public static void listenForSplashScreen(
-            Activity activity, SplashscreenShownListener listener) {
-        activity.getSplashScreen()
-                .setOnExitAnimationListener(
-                        splashView -> {
-                            try {
-                                Resources resources = activity.getResources();
-                                int backgroundColor =
-                                        WebApkUtils.inDarkMode(activity)
-                                                ? WebApkUtils.getColor(
-                                                        resources,
-                                                        R.color.dark_background_color_non_empty)
-                                                : WebApkUtils.getColor(
-                                                        resources,
-                                                        R.color.background_color_non_empty);
-                                SplashUtils.Screenshot screenshot;
-                                try {
-                                    screenshot =
-                                            screenshotSplashScreenView(
-                                                    splashView,
-                                                    splashView.getIconView(),
-                                                    backgroundColor,
-                                                    SplashContentProvider.MAX_TRANSFER_SIZE_BYTES);
-                                } catch (OutOfMemoryError e) {
-                                    // Launch without a screenshot rather than crash.
-                                    screenshot = new SplashUtils.Screenshot(null, 0, 0);
-                                }
-                                listener.onSplashScreenShown(screenshot);
-                            } finally {
-                                splashView.remove();
-                            }
-                        });
-    }
-
     /**
-     * Renders a screenshot of the passed-in Android S {@link android.window.SplashScreenView}
-     * suitable for Chrome to display for a seamless WebAPK shell-to-Chrome transition.
+     * Removes the Android S+ OS splash screen as soon as the OS hands it over to {@code activity},
+     * instead of letting the OS play its default exit animation.
      *
-     * <p>The screenshot spans the full window, including the system and caption bar regions, so the
-     * root window bounds are used. If the view has not finished layout yet, the window bounds from
-     * {@link android.view.WindowManager} are used.
-     *
-     * <p>When {@code iconView} is valid, it is drawn at its offset relative to the window bounds so
-     * that non-origin freeform desktop windows remain properly centered. If the OS starting window
-     * omits {@code iconView} or provides it before layout ({@code 0x0}), this method falls back to
-     * inflating and screenshotting the shell's own splash view via {@link
-     * SplashUtils#createAndImmediatelyScreenshotSplashView}.
-     *
-     * @return The screenshot together with the logical size of the area that it covers.
+     * <p>Call this before {@code activity} first resumes (e.g. from onCreate()): the activity tells
+     * the window manager whether it handles the exit when it resumes.
      */
     @RequiresApi(api = VERSION_CODES.S)
-    private static SplashUtils.Screenshot screenshotSplashScreenView(
-            View splashView, @Nullable View iconView, int backgroundColor, int maxSizeBytes) {
-        View boundsView = splashView;
-        View rootView = splashView.getRootView();
-        if (rootView != null && rootView.getWidth() > 0 && rootView.getHeight() > 0) {
-            boundsView = rootView;
-        }
-        int width = boundsView.getWidth();
-        int height = boundsView.getHeight();
-        if (width <= 0 || height <= 0) {
-            // The OS can hand over the SplashScreenView before it has been laid out. Use the
-            // Activity's window bounds instead.
-            Context context = splashView.getContext();
-            if (context instanceof Activity) {
-                Rect bounds =
-                        ((Activity) context)
-                                .getWindowManager()
-                                .getCurrentWindowMetrics()
-                                .getBounds();
-                width = bounds.width();
-                height = bounds.height();
-            }
-        }
-        width = Math.max(1, width);
-        height = Math.max(1, height);
-
-        // On warm launches, rapid restarts, or desktop windowing, WindowManager can provide a
-        // starting window with a null iconView or before layout finishes (0x0). In that case,
-        // screenshot our own splash view so we don't display a blank splash screen without an
-        // icon.
-        if (iconView == null || iconView.getWidth() <= 0 || iconView.getHeight() <= 0) {
-            return new SplashUtils.Screenshot(
-                    SplashUtils.createAndImmediatelyScreenshotSplashView(
-                            splashView.getContext(), width, height, maxSizeBytes),
-                    width,
-                    height);
-        }
-
-        // Instead of taking a screenshot of the splash view and cutting it down to size, we found
-        // it easier to create a canvas of the correct size, fill it with the background color and
-        // then just draw the app icon in the appropriate place.
-        SplashUtils.BitmapAndCanvas pair = createScaledBitmapAndCanvas(width, height, maxSizeBytes);
-
-        Paint paint = new Paint();
-        paint.setColor(backgroundColor);
-        pair.canvas.drawRect(0, 0, width, height, paint);
-
-        int[] iconLoc = new int[2];
-        int[] boundsLoc = new int[2];
-        iconView.getLocationOnScreen(iconLoc);
-        boundsView.getLocationOnScreen(boundsLoc);
-        pair.canvas.translate(iconLoc[0] - boundsLoc[0], iconLoc[1] - boundsLoc[1]);
-        iconView.draw(pair.canvas);
-        return new SplashUtils.Screenshot(pair.bitmap, width, height);
+    static void skipSplashScreenExitAnimation(Activity activity) {
+        activity.getSplashScreen().setOnExitAnimationListener(SplashScreenView::remove);
     }
 
     /**
@@ -163,8 +61,8 @@ class SplashUtilsForS {
      * approximation of the Android S splash screen instead (which is good enough since the user
      * will never see them side by side).
      *
-     * <p>In addition, this view is also used by {@link SplashActivity} during launch while
-     * selecting and launching the host browser.
+     * <p>In addition, {@link SplashActivity} shows this view during launch while selecting and
+     * launching the host browser, and sends a screenshot of it to the host browser.
      *
      * <p>Once attached to a window, the icon is centered on the full window (including the system
      * and caption bar regions) so that it matches the OS starting window, even if this view is
@@ -178,9 +76,28 @@ class SplashUtilsForS {
             // Mask the icon like the OS starting window does so that it doesn't change when this
             // view replaces that window. AdaptiveIconDrawable paints transparent pixels black, so
             // fill its background layer with the view's background.
+            //
+            // WMShell's ImmobileIconDrawable pre-rasterizes the splash icon at
+            // starting_surface_default_icon_size (108dp) and scales it to the 192dp icon view.
+            // Override the intrinsic size to 108dp so ImageView's FIT_CENTER matrix applies the
+            // same 108dp bounds (and InsetDrawable integer truncation) before scaling to 192dp.
+            int defaultIconSize =
+                    Math.round(
+                            STARTING_SURFACE_DEFAULT_ICON_SIZE_DP
+                                    * context.getResources().getDisplayMetrics().density);
             imageView.setImageDrawable(
                     new AdaptiveIconDrawable(
-                            new ColorDrawable(getBackgroundColor(view, context)), icon));
+                            new ColorDrawable(getBackgroundColor(view, context)), icon) {
+                        @Override
+                        public int getIntrinsicWidth() {
+                            return defaultIconSize;
+                        }
+
+                        @Override
+                        public int getIntrinsicHeight() {
+                            return defaultIconSize;
+                        }
+                    });
         }
         if (imageView != null) {
             view.addOnLayoutChangeListener(
@@ -221,8 +138,8 @@ class SplashUtilsForS {
      * WebApkUtils#inDarkMode}: WebAPKs minted without the -night resources show a light splash
      * screen even in dark mode.
      */
-    static int getBackgroundColor(View view, Context context) {
-        Drawable background = view.getBackground();
+    static int getBackgroundColor(@Nullable View view, Context context) {
+        Drawable background = view != null ? view.getBackground() : null;
         if (background instanceof ColorDrawable) {
             return ((ColorDrawable) background).getColor();
         }
