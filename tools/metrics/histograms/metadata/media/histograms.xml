@@ -8066,7 +8066,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="Media.ScreenCaptureKit.SCContentSharingPicker.SessionEvent"
     enum="ScreenCaptureKitSCContentSharingPickerSessionEvent"
-    expires_after="2027-01-04">
+    expires_after="2028-01-04">
   <owner>tovep@chromium.org</owner>
   <owner>kron@chromium.org</owner>
   <owner>brandstrom@chromium.org</owner>
@@ -8096,7 +8096,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Media.ScreenCaptureKit.SCContentSharingPicker.StopAudioEvent"
-    enum="SCContentSharingPickerStopAudioEvent" expires_after="2027-01-04">
+    enum="SCContentSharingPickerStopAudioEvent" expires_after="2028-01-04">
   <owner>tovep@chromium.org</owner>
   <owner>kron@chromium.org</owner>
   <owner>brandstrom@chromium.org</owner>
