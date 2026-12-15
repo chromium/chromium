@@ -22,6 +22,7 @@ import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -29,6 +30,7 @@ import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.content_public.browser.ContentFeatureMap;
 import org.chromium.content_public.common.ContentFeatures;
+import org.chromium.ui.base.UiAndroidFeatureList;
 import org.chromium.ui.dragdrop.DragAndDropBrowserDelegate;
 import org.chromium.ui.dragdrop.DragAndDropPermissionsUtils;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.UrlIntentSource;
@@ -51,6 +53,7 @@ public class ChromeDragAndDropBrowserDelegate implements DragAndDropBrowserDeleg
     private static @Nullable Item sItemWithPendingIntentForTesting;
     private static boolean sDefinedItemWithPendingIntentForTesting;
     private static boolean sClipDataItemBuilderNotFound;
+    private static boolean sHasSetClearCachedDataInterval;
     private final Supplier<@Nullable Activity> mActivitySupplier;
     private final boolean mSupportDropInChrome;
     private final boolean mSupportAnimatedImageDragShadow;
@@ -69,13 +72,7 @@ public class ChromeDragAndDropBrowserDelegate implements DragAndDropBrowserDeleg
         mSupportAnimatedImageDragShadow =
                 ChromeFeatureList.isEnabled(ChromeFeatureList.ANIMATED_IMAGE_DRAG_SHADOW);
 
-        int delay =
-                ContentFeatureMap.getInstance()
-                        .getFieldTrialParamByFeatureAsInt(
-                                ContentFeatures.TOUCH_DRAG_AND_CONTEXT_MENU,
-                                PARAM_CLEAR_CACHE_DELAYED_MS,
-                                DropDataProviderImpl.DEFAULT_CLEAR_CACHED_DATA_INTERVAL_MS);
-        DropDataProviderUtils.setClearCachedDataIntervalMs(delay);
+        updateClearCachedDataInterval();
     }
 
     @Override
@@ -207,6 +204,31 @@ public class ChromeDragAndDropBrowserDelegate implements DragAndDropBrowserDeleg
         return null;
     }
 
+    private static void updateClearCachedDataInterval() {
+        if (!UiAndroidFeatureList.sClankStartupOptimizationsUiAndroid.isEnabled()) {
+            DropDataProviderUtils.setClearCachedDataIntervalMs(getClearCachedDataIntervalMs());
+            return;
+        }
+        ThreadUtils.assertOnUiThread();
+        if (sHasSetClearCachedDataInterval) {
+            return;
+        }
+        int delay = getClearCachedDataIntervalMs();
+        if (delay == DropDataProviderImpl.DEFAULT_CLEAR_CACHED_DATA_INTERVAL_MS
+                || DropDataProviderUtils.setClearCachedDataIntervalMs(delay)) {
+            sHasSetClearCachedDataInterval = true;
+            ResettersForTesting.register(() -> sHasSetClearCachedDataInterval = false);
+        }
+    }
+
+    private static int getClearCachedDataIntervalMs() {
+        return ContentFeatureMap.getInstance()
+                .getFieldTrialParamByFeatureAsInt(
+                        ContentFeatures.TOUCH_DRAG_AND_CONTEXT_MENU,
+                        PARAM_CLEAR_CACHE_DELAYED_MS,
+                        DropDataProviderImpl.DEFAULT_CLEAR_CACHED_DATA_INTERVAL_MS);
+    }
+
     /** Sets the ClipData.Item with a PendingIntent for testing purposes. */
     public static void setClipDataItemWithPendingIntentForTesting(Item item) {
         sItemWithPendingIntentForTesting = item;
@@ -216,5 +238,9 @@ public class ChromeDragAndDropBrowserDelegate implements DragAndDropBrowserDeleg
                     sDefinedItemWithPendingIntentForTesting = false;
                     sItemWithPendingIntentForTesting = null;
                 });
+    }
+
+    static void resetClearCachedDataIntervalForTesting() {
+        sHasSetClearCachedDataInterval = false;
     }
 }

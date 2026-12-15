@@ -68,6 +68,9 @@ UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kCheckIntentCallerPermission);
 UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(
     kCheckLocalNetworkPermissionRevokedCompat);
 
+// Enables Clank startup optimizations in //ui/android.
+UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kClankStartupOptimizationsUiAndroid);
+
 // Controls defense against Confused Deputy clipboard URI exfiltration.
 UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kClipboardConfusedDeputyDefenseText);
 UI_ANDROID_EXPORT BASE_DECLARE_FEATURE(kClipboardConfusedDeputyDefenseImages);

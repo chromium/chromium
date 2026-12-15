@@ -45,6 +45,10 @@ public class UiAndroidFeatureList {
             newMutableFlagWithSafeDefault(
                     UiAndroidFeatures.CHECK_LOCAL_NETWORK_PERMISSION_REVOKED_COMPAT, true);
 
+    public static final MutableFlagWithSafeDefault sClankStartupOptimizationsUiAndroid =
+            newMutableFlagWithSafeDefault(
+                    UiAndroidFeatures.CLANK_STARTUP_OPTIMIZATIONS_UI_ANDROID, false);
+
     public static final MutableFlagWithSafeDefault sDropDataProviderOwnershipCheck =
             newMutableFlagWithSafeDefault(
                     UiAndroidFeatures.DROP_DATA_PROVIDER_OWNERSHIP_CHECK, true);

@@ -29,6 +29,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &ui::kCachedGestureNavMetrics,
     &ui::kCheckIntentCallerPermission,
     &ui::kCheckLocalNetworkPermissionRevokedCompat,
+    &ui::kClankStartupOptimizationsUiAndroid,
     &ui::kClipboardConfusedDeputyDefenseText,
     &ui::kClipboardConfusedDeputyDefenseImages,
     &ui::kClipboardConfusedDeputyDefenseFiles,
