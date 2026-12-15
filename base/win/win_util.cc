@@ -911,7 +911,6 @@ bool IsDeviceUsedAsATablet(std::string* reason) {
     }
   }
 
-  // PlatformRoleSlate was added in Windows 8+.
   POWER_PLATFORM_ROLE role = GetPlatformRole();
   bool is_tablet = false;
   if (role == PlatformRoleMobile || role == PlatformRoleSlate) {

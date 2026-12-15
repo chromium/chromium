@@ -179,7 +179,6 @@ BASE_EXPORT bool QueryDeviceConvertibility();
 
 // Return true if the device is physically used as a tablet independently of
 // Windows tablet mode. It checks if the device:
-// - Is running Windows 8 or newer,
 // - Has a touch digitizer,
 // - Is not docked,
 // - Has a supported rotation sensor,
@@ -239,9 +238,9 @@ BASE_EXPORT bool IsDeviceJoinedToAzureAD();
 BASE_EXPORT bool IsDeviceRegisteredWithManagement();
 
 // Returns true if the current process can make USER32 or GDI32 calls such as
-// CreateWindow and CreateDC. Windows 8 and above allow the kernel component
-// of these calls to be disabled (also known as win32k lockdown) which can
-// cause undefined behaviour such as crashes. Process environments such as Low
+// CreateWindow and CreateDC. Windows allows the kernel component of these calls
+// to be disabled (also known as win32k lockdown) which can cause undefined
+// behaviour such as crashes. Process environments such as Low
 // Privilege AppContainer (LPAC) on a window station or desktop lacking LPAC
 // access can also prevent USER32 or GDI32 from initializing. This function can
 // be used to guard areas of code using these calls and provide a fallback path

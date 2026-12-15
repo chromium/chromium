@@ -96,8 +96,8 @@ std::wstring GetTargetForDefaultAppsSettings(std::wstring_view protocol) {
 namespace base::win {
 
 bool LaunchDefaultAppsSettingsModernDialog(std::wstring_view protocol) {
-  // The appModelId looks arbitrary but it is the same in Win8 and Win10. There
-  // is no easy way to retrieve the appModelId from the registry.
+  // The appModelId looks arbitrary, and there is no easy way to retrieve it
+  // from the registry.
   static constexpr wchar_t kControlPanelAppModelId[] =
       L"windows.immersivecontrolpanel_cw5n1h2txyewy"
       L"!microsoft.windows.immersivecontrolpanel";
