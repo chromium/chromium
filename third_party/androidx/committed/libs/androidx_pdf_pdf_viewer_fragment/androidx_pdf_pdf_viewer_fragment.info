@@ -10,6 +10,10 @@ has_r_text_file = true
 is_manifest_empty = true
 manifest_package = "androidx.pdf.viewer.fragment"
 resources = [
+  "res/drawable/ic_thumbnail_back.xml",
+  "res/drawable/pdf_thumbnail_bg.xml",
+  "res/drawable/pdf_thumbnail_selected_border.xml",
+  "res/layout/pdf_thumbnail_item.xml",
   "res/layout/pdf_viewer_fragment.xml",
   "res/layout/saving_progress_overlay.xml",
   "res/values/values.xml"
