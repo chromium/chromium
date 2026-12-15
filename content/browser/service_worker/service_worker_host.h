@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "base/feature.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/supports_user_data.h"
@@ -44,6 +45,13 @@
 #include "url/origin.h"
 
 namespace content {
+
+// Kill-switch for suppressing CookieChangeCause::EXPLICIT notifications on a
+// service worker's RestrictedCookieManager change listeners. The suppression
+// lives in the ServiceWorkerHost-scoped RestrictedCookieManager proxy, so it
+// has no effect while kScopeServiceWorkerRestrictedCookieManager is disabled.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(
+    kServiceWorkerIgnoreExplicitCookieDeletions);
 
 class ServiceWorkerContainerHostForServiceWorker;
 class ServiceWorkerContextCore;

@@ -15,6 +15,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/read_only_shared_memory_region.h"
+#include "base/notreached.h"
 #include "content/browser/broadcast_channel/broadcast_channel_provider.h"
 #include "content/browser/broadcast_channel/broadcast_channel_service.h"
 #include "content/browser/buckets/bucket_manager.h"
@@ -48,10 +49,12 @@
 #include "net/base/schemeful_site.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_access_result.h"
+#include "net/cookies/cookie_change_dispatcher.h"
 #include "net/cookies/cookie_inclusion_status.h"
 #include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/storage_access_api/status.h"
+#include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/restricted_cookie_manager.mojom.h"
 #include "storage/browser/blob/blob_url_store_impl.h"
 #include "third_party/blink/public/common/features.h"
@@ -62,10 +65,80 @@
 
 namespace content {
 
+BASE_FEATURE(kServiceWorkerIgnoreExplicitCookieDeletions,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 namespace {
 
+// Disabling this bypasses ServiceWorkerRestrictedCookieManager, which also
+// disables the kServiceWorkerIgnoreExplicitCookieDeletions mitigation.
 BASE_FEATURE(kScopeServiceWorkerRestrictedCookieManager,
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Returns whether a cookie change with `cause` should be forwarded to a
+// Service Worker's RestrictedCookieManager change listener.
+//
+// The switch is intentionally exhaustive (no `default:`), so adding a new
+// net::CookieChangeCause forces an explicit decision here.
+bool ShouldDispatchChangeToServiceWorker(net::CookieChangeCause cause) {
+  switch (cause) {
+    case net::CookieChangeCause::INSERTED:
+    case net::CookieChangeCause::INSERTED_NO_VALUE_CHANGE_OVERWRITE:
+    case net::CookieChangeCause::UNKNOWN_DELETION:
+    case net::CookieChangeCause::EXPIRED:
+    case net::CookieChangeCause::EVICTED:
+    // Script and Set-Cookie deletions overwrite the cookie with an
+    // already-expired one.
+    case net::CookieChangeCause::EXPIRED_OVERWRITE:
+    case net::CookieChangeCause::OVERWRITE:
+    case net::CookieChangeCause::INSERTED_NO_CHANGE_OVERWRITE:
+      return true;
+
+    // Out-of-band deletions (Clear Browsing Data, site settings, session-only
+    // cleanup, DevTools, extensions, WebView CookieManager) and Clear-Site-Data
+    // emit EXPLICIT. Do not forward them to Service Workers, so surviving
+    // workers cannot recover tracking identifiers from deleted cookie names or
+    // recreate cleared cookies.
+    // TODO(crbug.com/594518606): EXPLICIT doesn't say who initiated the
+    // deletion, so site-initiated Clear-Site-Data is suppressed too. Only
+    // suppress user-initiated clears once they can be told apart.
+    case net::CookieChangeCause::EXPLICIT:
+      return false;
+  }
+  NOTREACHED();
+}
+
+// Proxies CookieChangeListener notifications to a Service Worker while
+// suppressing CookieChangeCause::EXPLICIT deletions.
+class ServiceWorkerCookieChangeListener final
+    : public network::mojom::CookieChangeListener {
+ public:
+  explicit ServiceWorkerCookieChangeListener(
+      mojo::PendingRemote<network::mojom::CookieChangeListener> client)
+      : client_(std::move(client)) {}
+
+  ServiceWorkerCookieChangeListener(const ServiceWorkerCookieChangeListener&) =
+      delete;
+  ServiceWorkerCookieChangeListener& operator=(
+      const ServiceWorkerCookieChangeListener&) = delete;
+
+  ~ServiceWorkerCookieChangeListener() override = default;
+
+  void SetClientDisconnectHandler(base::OnceClosure handler) {
+    client_.set_disconnect_handler(std::move(handler));
+  }
+
+  // network::mojom::CookieChangeListener:
+  void OnCookieChange(const net::CookieChangeInfo& change) override {
+    if (!ShouldDispatchChangeToServiceWorker(change.cause)) {
+      return;
+    }
+    client_->OnCookieChange(change);
+  }
+
+ private:
+  mojo::Remote<network::mojom::CookieChangeListener> client_;
+};
 
 bool IsCookieDomainValid(const GURL& url,
                          const net::CanonicalCookie* cookie,
@@ -198,9 +271,28 @@ class ServiceWorkerRestrictedCookieManager final
       std::move(callback).Run();
       return;
     }
+    if (!base::FeatureList::IsEnabled(
+            kServiceWorkerIgnoreExplicitCookieDeletions)) {
+      backend_->AddChangeListener(
+          url, site_for_cookies, top_frame_origin, storage_access_api_status,
+          std::move(listener),
+          mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback)));
+      return;
+    }
+
+    mojo::PendingRemote<network::mojom::CookieChangeListener> proxy_remote;
+    auto proxy = std::make_unique<ServiceWorkerCookieChangeListener>(
+        std::move(listener));
+    ServiceWorkerCookieChangeListener* raw_proxy = proxy.get();
+    mojo::ReceiverId listener_id = change_listeners_.Add(
+        std::move(proxy), proxy_remote.InitWithNewPipeAndPassReceiver());
+    raw_proxy->SetClientDisconnectHandler(base::BindOnce(
+        &ServiceWorkerRestrictedCookieManager::OnChangeListenerDisconnected,
+        weak_factory_.GetWeakPtr(), listener_id));
+
     backend_->AddChangeListener(
         url, site_for_cookies, top_frame_origin, storage_access_api_status,
-        std::move(listener),
+        std::move(proxy_remote),
         mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback)));
   }
 
@@ -282,13 +374,21 @@ class ServiceWorkerRestrictedCookieManager final
     receiver_set.ReportBadMessage(error);
   }
 
+  void OnChangeListenerDisconnected(mojo::ReceiverId listener_id) {
+    change_listeners_.Remove(listener_id);
+  }
+
   const url::Origin origin_;
   const std::optional<net::CookiePartitionKey> cookie_partition_key_;
   mojo::Remote<network::mojom::RestrictedCookieManager> backend_;
+  mojo::UniqueReceiverSet<network::mojom::CookieChangeListener>
+      change_listeners_;
   // Safe because `receiver_set_` (owned by `ServiceWorkerHost`) owns `this`.
   const raw_ref<
       mojo::UniqueReceiverSet<network::mojom::RestrictedCookieManager>>
       receiver_set_;
+  base::WeakPtrFactory<ServiceWorkerRestrictedCookieManager> weak_factory_{
+      this};
 };
 
 }  // namespace

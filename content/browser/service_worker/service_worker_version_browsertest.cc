@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <memory>
@@ -24,6 +25,7 @@
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/ref_counted.h"
 #include "base/metrics/statistics_recorder.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -32,6 +34,7 @@
 #include "base/task/task_traits.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
 #include "base/thread_annotations.h"
@@ -48,6 +51,7 @@
 #include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/child_process_host.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/global_routing_id.h"
@@ -58,6 +62,7 @@
 #include "content/public/common/result_codes.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/browsing_data_remover_test_util.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_content_browser_client.h"
 #include "content/public/test/content_browser_test_utils.h"
@@ -89,10 +94,12 @@
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
+#include "services/network/public/mojom/restricted_cookie_manager.mojom-test-utils.h"
 #include "services/network/public/mojom/restricted_cookie_manager.mojom.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "storage/browser/test/blob_test_utils.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/service_worker/embedded_worker_status.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
 #include "third_party/blink/public/common/service_worker/service_worker_type_converters.h"
@@ -2063,6 +2070,11 @@ class HoldingRestrictedCookieManagerContentBrowserClient
 
   void ResetHeldReceiver() { held_receiver_.reset(); }
 
+  mojo::PendingReceiver<network::mojom::RestrictedCookieManager>
+  TakeHeldReceiver() {
+    return std::move(held_receiver_);
+  }
+
  private:
   mojo::PendingReceiver<network::mojom::RestrictedCookieManager> held_receiver_;
   base::OnceClosure bind_quit_closure_;
@@ -2918,5 +2930,353 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerUpdateCheckOrbBrowserTest,
 INSTANTIATE_TEST_SUITE_P(All,
                          ServiceWorkerUpdateCheckOrbBrowserTest,
                          testing::Bool());
+
+namespace {
+
+// Owns a ServiceWorkerHost and a RestrictedCookieManager bound through the
+// host's BrowserInterfaceBroker, as a starting service worker would.
+class ServiceWorkerHostCookieManager {
+ public:
+  ServiceWorkerHostCookieManager(
+      ServiceWorkerVersion& version,
+      base::WeakPtr<ServiceWorkerContextCore> context,
+      ChildProcessId process_id)
+      : host_(std::make_unique<ServiceWorkerHost>(
+            provider_info_->host_remote.InitWithNewEndpointAndPassReceiver(),
+            version,
+            std::move(context))) {
+    host_->CompleteStartWorkerPreparation(
+        process_id, broker_.BindNewPipeAndPassReceiver(),
+        interface_provider_.InitWithNewPipeAndPassRemote());
+    broker_->GetInterface(cookie_manager_.BindNewPipeAndPassReceiver());
+  }
+
+  mojo::Remote<network::mojom::RestrictedCookieManager>& cookie_manager() {
+    return cookie_manager_;
+  }
+
+  // Registers `listener` for cookie changes at `url`. Returns whether the
+  // registration completed.
+  [[nodiscard]] bool AddChangeListener(const GURL& url,
+                                       TestCookieChangeListener& listener) {
+    const url::Origin origin = url::Origin::Create(url);
+    base::test::TestFuture<void> future;
+    cookie_manager_->AddChangeListener(
+        url, net::SiteForCookies::FromOrigin(origin), origin,
+        net::StorageAccessApiStatus::kNone, listener.BindNewPipeAndPassRemote(),
+        future.GetCallback());
+    return future.Wait();
+  }
+
+ private:
+  blink::mojom::ServiceWorkerProviderInfoForStartWorkerPtr provider_info_ =
+      blink::mojom::ServiceWorkerProviderInfoForStartWorker::New();
+  std::unique_ptr<ServiceWorkerHost> host_;
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker_;
+  mojo::PendingReceiver<service_manager::mojom::InterfaceProvider>
+      interface_provider_;
+  mojo::Remote<network::mojom::RestrictedCookieManager> cookie_manager_;
+};
+
+// Fake RestrictedCookieManager backend that only supports AddChangeListener().
+// It keeps the CookieChangeListener remote it receives, so tests can observe
+// when the caller cancels the subscription by closing the pipe.
+class ChangeListenerCapturingRestrictedCookieManager
+    : public network::mojom::RestrictedCookieManagerInterceptorForTesting {
+ public:
+  explicit ChangeListenerCapturingRestrictedCookieManager(
+      mojo::PendingReceiver<network::mojom::RestrictedCookieManager> receiver)
+      : receiver_(this, std::move(receiver)) {}
+
+  mojo::Remote<network::mojom::CookieChangeListener>& listener() {
+    return listener_;
+  }
+
+  // network::mojom::RestrictedCookieManager:
+  void AddChangeListener(
+      const GURL& url,
+      const net::SiteForCookies& site_for_cookies,
+      const url::Origin& top_frame_origin,
+      net::StorageAccessApiStatus storage_access_api_status,
+      mojo::PendingRemote<network::mojom::CookieChangeListener> listener,
+      AddChangeListenerCallback callback) override {
+    listener_.Bind(std::move(listener));
+    std::move(callback).Run();
+  }
+
+ private:
+  // network::mojom::RestrictedCookieManagerInterceptorForTesting:
+  network::mojom::RestrictedCookieManager* GetForwardingInterface() override {
+    NOTREACHED();
+  }
+
+  mojo::Receiver<network::mojom::RestrictedCookieManager> receiver_;
+  mojo::Remote<network::mojom::CookieChangeListener> listener_;
+};
+
+}  // namespace
+
+// Verifies that ServiceWorkerHost's RestrictedCookieManager suppresses
+// CookieChangeCause::EXPLICIT deletions (both bulk DeleteCookies and
+// single-cookie DeleteCanonicalCookie) while still forwarding web-initiated
+// EXPIRED_OVERWRITE deletions.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerVersionBrowserTest,
+                       RestrictedCookieManagerIgnoresExplicitDeletions) {
+  StartServerAndNavigateToSetup();
+  SetUpRegistration("/service_worker/worker.js");
+
+  BrowserContext* browser_context =
+      shell()->web_contents()->GetBrowserContext();
+  StoragePartition* partition = browser_context->GetDefaultStoragePartition();
+  const GURL scope_url = embedded_test_server()->GetURL("/service_worker/");
+
+  ASSERT_TRUE(SetCookie(browser_context, scope_url, "bulk_cookie=1; path=/"));
+  ASSERT_TRUE(SetCookie(browser_context, scope_url, "single_cookie=2; path=/"));
+  ASSERT_TRUE(SetCookie(browser_context, scope_url, "web_cookie=3; path=/"));
+
+  ServiceWorkerHostCookieManager worker_host(
+      *version_, wrapper()->context()->AsWeakPtr(),
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess()->GetID());
+  TestCookieChangeListener change_listener;
+  ASSERT_TRUE(worker_host.AddChangeListener(scope_url, change_listener));
+
+  // 1. Bulk explicit deletion (Clear Browsing Data path).
+  {
+    auto filter = network::mojom::CookieDeletionFilter::New();
+    filter->cookie_name = "bulk_cookie";
+    base::test::TestFuture<uint32_t> delete_future;
+    partition->GetCookieManagerForBrowserProcess()->DeleteCookies(
+        std::move(filter), delete_future.GetCallback());
+    EXPECT_EQ(1u, delete_future.Get());
+  }
+
+  // 2. Single-cookie explicit deletion (Site Settings / Page Info path).
+  {
+    net::CookieList cookies = GetBrowserCookiesSync(partition, scope_url);
+    auto it = std::ranges::find(cookies, "single_cookie",
+                                &net::CanonicalCookie::Name);
+    ASSERT_NE(cookies.end(), it);
+    base::test::TestFuture<bool> delete_future;
+    partition->GetCookieManagerForBrowserProcess()->DeleteCanonicalCookie(
+        *it, delete_future.GetCallback());
+    EXPECT_TRUE(delete_future.Get());
+  }
+
+  // 3. Web-initiated deletion (EXPIRED_OVERWRITE) also flushes the ordered
+  // CookieChangeListener pipe so any earlier EXPLICIT event would precede it.
+  ASSERT_TRUE(
+      SetCookie(browser_context, scope_url, "web_cookie=; max-age=0; path=/"));
+  change_listener.WaitForChange();
+
+  ASSERT_EQ(1u, change_listener.changes().size());
+  EXPECT_EQ("web_cookie", change_listener.changes()[0].cookie.Name());
+  EXPECT_EQ(net::CookieChangeCause::EXPIRED_OVERWRITE,
+            change_listener.changes()[0].cause);
+}
+
+// Verifies that when a service worker closes its CookieChangeListener pipe,
+// ServiceWorkerHost's RestrictedCookieManager closes the listener pipe it
+// registered with the backend, which cancels the backend subscription, while
+// the RestrictedCookieManager stays connected.
+IN_PROC_BROWSER_TEST_F(
+    ServiceWorkerVersionBrowserTest,
+    RestrictedCookieManagerClosesBackendListenerOnClientDisconnect) {
+  StartServerAndNavigateToSetup();
+  SetUpRegistration("/service_worker/worker.js");
+
+  HoldingRestrictedCookieManagerContentBrowserClient browser_client;
+  ServiceWorkerHostCookieManager worker_host(
+      *version_, wrapper()->context()->AsWeakPtr(),
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess()->GetID());
+  browser_client.WaitForBind();
+  ChangeListenerCapturingRestrictedCookieManager backend(
+      browser_client.TakeHeldReceiver());
+
+  auto change_listener = std::make_unique<TestCookieChangeListener>();
+  ASSERT_TRUE(worker_host.AddChangeListener(
+      embedded_test_server()->GetURL("/service_worker/"), *change_listener));
+  ASSERT_TRUE(backend.listener().is_connected());
+
+  base::RunLoop backend_listener_disconnect_loop;
+  backend.listener().set_disconnect_handler(
+      backend_listener_disconnect_loop.QuitClosure());
+  change_listener.reset();
+  backend_listener_disconnect_loop.Run();
+
+  worker_host.cookie_manager().FlushForTesting();
+  EXPECT_TRUE(worker_host.cookie_manager().is_connected());
+}
+
+class ServiceWorkerRestrictedCookieManagerExplicitDeletionsDisabledTest
+    : public ServiceWorkerVersionBrowserTest {
+ public:
+  ServiceWorkerRestrictedCookieManagerExplicitDeletionsDisabledTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        kServiceWorkerIgnoreExplicitCookieDeletions);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Verifies that disabling kServiceWorkerIgnoreExplicitCookieDeletions restores
+// legacy delivery of CookieChangeCause::EXPLICIT notifications to workers.
+IN_PROC_BROWSER_TEST_F(
+    ServiceWorkerRestrictedCookieManagerExplicitDeletionsDisabledTest,
+    DispatchesExplicitDeletionsWhenFeatureDisabled) {
+  StartServerAndNavigateToSetup();
+  SetUpRegistration("/service_worker/worker.js");
+
+  BrowserContext* browser_context =
+      shell()->web_contents()->GetBrowserContext();
+  StoragePartition* partition = browser_context->GetDefaultStoragePartition();
+  const GURL scope_url = embedded_test_server()->GetURL("/service_worker/");
+
+  ASSERT_TRUE(SetCookie(browser_context, scope_url, "bulk_cookie=1; path=/"));
+
+  ServiceWorkerHostCookieManager worker_host(
+      *version_, wrapper()->context()->AsWeakPtr(),
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess()->GetID());
+  TestCookieChangeListener change_listener;
+  ASSERT_TRUE(worker_host.AddChangeListener(scope_url, change_listener));
+
+  base::test::TestFuture<uint32_t> delete_future;
+  partition->GetCookieManagerForBrowserProcess()->DeleteCookies(
+      network::mojom::CookieDeletionFilter::New(), delete_future.GetCallback());
+  EXPECT_EQ(1u, delete_future.Get());
+
+  change_listener.WaitForChange();
+  ASSERT_EQ(1u, change_listener.changes().size());
+  EXPECT_EQ("bulk_cookie", change_listener.changes()[0].cookie.Name());
+  EXPECT_EQ(net::CookieChangeCause::EXPLICIT,
+            change_listener.changes()[0].cause);
+}
+
+// End-to-end regression test for b/567004843: Clear Browsing Data must not
+// deliver deleted cookie names to a surviving Service Worker's
+// cookieStore 'change' listener, while leaving Window listeners unchanged.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerVersionBrowserTest,
+                       ClearBrowsingDataDoesNotLeakCookieNameToServiceWorker) {
+  embedded_test_server()->RegisterRequestHandler(base::BindLambdaForTesting(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != "/service_worker/cbd_cookie_change_sw.js") {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("text/javascript");
+        response->set_content(R"(
+          self.addEventListener('install', e => self.skipWaiting());
+          const deleted = [];
+          const sentinelDeleted = Promise.withResolvers();
+          self.cookieStore.addEventListener('change', event => {
+            for (const cookie of event.deleted) {
+              deleted.push(cookie.name);
+              if (cookie.name === 'sentinel') {
+                sentinelDeleted.resolve();
+              }
+              if (cookie.name.startsWith('rand_')) {
+                self.cookieStore.set({
+                  name: cookie.name,
+                  value: 'recovered',
+                  expires: Date.now() + 86400000,
+                  path: '/',
+                }).catch(() => {});
+              }
+            }
+          });
+          self.addEventListener('activate', e => e.waitUntil((async () => {
+            await clients.claim();
+            // Flush the SW's RestrictedCookieManager pipe so AddChangeListener
+            // is registered before navigator.serviceWorker.ready resolves.
+            await self.cookieStore.getAll();
+          })()));
+          // Replies with the deleted cookie names once the sentinel deletion
+          // has been observed.
+          self.addEventListener('message', event => {
+            event.waitUntil(sentinelDeleted.promise.then(() => {
+              event.ports[0].postMessage(deleted);
+            }));
+          });
+        )");
+        return response;
+      }));
+
+  StartServerAndNavigateToSetup();
+
+  ASSERT_EQ("ready", EvalJs(shell(), R"(
+    (async () => {
+      window.windowDeleted = [];
+      window.windowSentinelDeleted = Promise.withResolvers();
+      window.cookieStore.addEventListener('change', event => {
+        for (const cookie of event.deleted) {
+          window.windowDeleted.push(cookie.name);
+          if (cookie.name === 'sentinel') {
+            window.windowSentinelDeleted.resolve();
+          }
+        }
+      });
+
+      const reg = await navigator.serviceWorker.register(
+          '/service_worker/cbd_cookie_change_sw.js',
+          {scope: '/service_worker/'});
+      await navigator.serviceWorker.ready;
+      window.sw = reg.active;
+
+      await window.cookieStore.set({
+        name: 'rand_tracking_id',
+        value: '1',
+        expires: Date.now() + 3600000,
+        path: '/',
+      });
+      return 'ready';
+    })();
+  )"));
+
+  BrowserContext* browser_context =
+      shell()->web_contents()->GetBrowserContext();
+  StoragePartition* partition = browser_context->GetDefaultStoragePartition();
+  const GURL worker_url = embedded_test_server()->GetURL("/service_worker/");
+  ASSERT_EQ(1u, GetBrowserCookiesSync(partition, worker_url).size());
+  ASSERT_EQ("rand_tracking_id=1", EvalJs(shell(), "document.cookie"));
+
+  // Clear cookies while the Service Worker survives (time-range CBD scenario).
+  BrowsingDataRemover* remover = browser_context->GetBrowsingDataRemover();
+  BrowsingDataRemoverCompletionObserver completion_observer(remover);
+  remover->RemoveAndReply(
+      base::Time(), base::Time::Max(), BrowsingDataRemover::DATA_TYPE_COOKIES,
+      BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB, &completion_observer);
+  completion_observer.BlockUntilCompletion();
+
+  // Flush both the Window and Service Worker CookieChangeListener pipes with a
+  // web-initiated deletion sentinel. Each pipe is ordered, so once a listener
+  // observes the sentinel deletion, it has observed any earlier deletion.
+  EXPECT_EQ("ok", EvalJs(shell(), R"(
+    (async () => {
+      await window.cookieStore.set({name: 'sentinel', value: '1', path: '/'});
+      await window.cookieStore.delete({name: 'sentinel', path: '/'});
+
+      const [swDeleted] = await Promise.all([
+        new Promise(resolve => {
+          const channel = new MessageChannel();
+          channel.port1.onmessage = e => resolve(e.data);
+          window.sw.postMessage('get', [channel.port2]);
+        }),
+        window.windowSentinelDeleted.promise,
+      ]);
+      if (swDeleted.includes('rand_tracking_id')) {
+        return 'sw leaked rand_tracking_id';
+      }
+      if (!window.windowDeleted.includes('rand_tracking_id')) {
+        return 'window missing rand_tracking_id';
+      }
+      return 'ok';
+    })();
+  )"));
+
+  EXPECT_THAT(GetBrowserCookiesSync(partition, worker_url), testing::IsEmpty());
+  EXPECT_EQ("", EvalJs(shell(), "document.cookie"));
+}
 
 }  // namespace content
