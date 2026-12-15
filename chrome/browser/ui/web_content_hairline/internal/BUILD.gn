@@ -31,6 +31,7 @@ android_library("java") {
     "android/java/src/org/chromium/chrome/browser/ui/web_content_hairline/WebContentHairlineContainer.java",
     "android/java/src/org/chromium/chrome/browser/ui/web_content_hairline/WebContentHairlineCoordinatorFactory.java",
     "android/java/src/org/chromium/chrome/browser/ui/web_content_hairline/WebContentHairlineCoordinatorImpl.java",
+    "android/java/src/org/chromium/chrome/browser/ui/web_content_hairline/WebContentPaneFrameView.java",
   ]
 
   deps = [
@@ -42,9 +43,11 @@ android_library("java") {
     "//chrome/browser/tabmodel:java",
     "//chrome/browser/ui/side_ui/public:java",
     "//chrome/browser/ui/web_content_hairline/public:java",
+    "//components/browser_ui/styles/android:java",
     "//components/cached_flags:java",
     "//third_party/android_deps:com_google_errorprone_error_prone_annotations_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
+    "//ui/android:ui_java_resources",
   ]
 
   resources_package = "org.chromium.chrome.browser.ui.web_content_hairline"
@@ -57,6 +60,7 @@ robolectric_library("junit") {
     "android/java/src/org/chromium/chrome/browser/ui/web_content_hairline/WebContentHairlineContainerTest.java",
     "android/java/src/org/chromium/chrome/browser/ui/web_content_hairline/WebContentHairlineCoordinatorImplTest.java",
     "android/java/src/org/chromium/chrome/browser/ui/web_content_hairline/WebContentPaneFrameSpecTest.java",
+    "android/java/src/org/chromium/chrome/browser/ui/web_content_hairline/WebContentPaneFrameViewTest.java",
   ]
   deps = [
     ":java",
@@ -68,8 +72,12 @@ robolectric_library("junit") {
     "//chrome/browser/tabmodel:java",
     "//chrome/browser/ui/side_ui/public:java",
     "//chrome/browser/ui/web_content_hairline/public:java",
+    "//components/browser_ui/styles/android:java",
+    "//components/browser_ui/theme/android:java_resources",
+    "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
+    "//ui/android:ui_java_resources",
     "//ui/android:ui_java_test_support",
   ]
 }

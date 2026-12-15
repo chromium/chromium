@@ -1,0 +1,322 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+package org.chromium.chrome.browser.ui.web_content_hairline;
+
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.widget.FrameLayout;
+
+import androidx.annotation.ColorInt;
+import androidx.annotation.DimenRes;
+import androidx.annotation.Px;
+import androidx.annotation.VisibleForTesting;
+
+import com.google.errorprone.annotations.DoNotMock;
+
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.ui.web_content_hairline.WebContentPaneFrameSpec.OutlineStyle;
+import org.chromium.components.browser_ui.styles.ChromeColors;
+import org.chromium.components.browser_ui.styles.IncognitoColors;
+import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+
+import java.util.Objects;
+
+/**
+ * Canvas-drawn overlay frame for a single WebContents pane. Draws exterior surface corner masks (to
+ * visually round the rectangular WebContents surface) and crisp anti-aliased hairline/outline
+ * strokes per {@link WebContentPaneFrameSpec}.
+ *
+ * <p>TODO(crbug.com/590252841): Host the Split View mini-toolbar as a child of this {@link
+ * FrameLayout} so exterior corner masks and strokes paint over child overlays.
+ */
+@NullMarked
+@DoNotMock
+/* package */ final class WebContentPaneFrameView extends FrameLayout {
+
+    private final Paint mStrokePaint;
+    private final Paint mSurfaceMaskPaint;
+    private final Paint mRailMaskPaint;
+    private final Path mCornerMaskPath = new Path();
+
+    private @Nullable WebContentPaneFrameSpec mSpec;
+    private boolean mIsIncognito;
+
+    /* package */ WebContentPaneFrameView(Context context) {
+        super(context);
+        setWillNotDraw(false);
+        setClickable(false);
+        setFocusable(false);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        setMotionEventSplittingEnabled(false);
+
+        mStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mStrokePaint.setStyle(Paint.Style.STROKE);
+        mStrokePaint.setStrokeJoin(Paint.Join.MITER);
+        mStrokePaint.setStrokeCap(Paint.Cap.BUTT);
+
+        mSurfaceMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mSurfaceMaskPaint.setStyle(Paint.Style.FILL);
+
+        mRailMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        mRailMaskPaint.setStyle(Paint.Style.FILL);
+
+        updateStrokeWidth();
+        updateColors();
+    }
+
+    /* package */ void applySpec(@Nullable WebContentPaneFrameSpec spec) {
+        if (Objects.equals(mSpec, spec)) return;
+        @OutlineStyle int oldStyle = getCurrentOutlineStyle();
+        mSpec = spec;
+        if (oldStyle != getCurrentOutlineStyle()) {
+            updateStrokeWidth();
+            updateStrokeColor();
+        }
+        invalidate();
+    }
+
+    /* package */ void setIncognitoState(boolean isIncognito) {
+        if (mIsIncognito == isIncognito) return;
+        mIsIncognito = isIncognito;
+        updateColors();
+    }
+
+    @Override
+    protected void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        updateStrokeWidth();
+        updateColors();
+    }
+
+    // Paint exterior corner masks and strokes directly on Canvas after children rather than using
+    // per-corner XML drawables or ViewOutlineProvider: this overlay sits above sibling WebContents
+    // SurfaceViews and native pages, so its interior must stay transparent while asymmetric
+    // per-corner radii, dual surface/rail mask tokens, and partial-edge mitered strokes render in a
+    // single pass over any child overlays.
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        super.dispatchDraw(canvas);
+        float width = getWidth();
+        float height = getHeight();
+        if (mSpec == null || mSpec.isEmpty() || width <= 0f || height <= 0f) {
+            return;
+        }
+
+        // Proportionally clamp radii if the view is momentarily smaller than adjacent corner radii.
+        float tl = mSpec.getTopLeftRadiusPx();
+        float tr = mSpec.getTopRightRadiusPx();
+        float bl = mSpec.getBottomLeftRadiusPx();
+        float br = mSpec.getBottomRightRadiusPx();
+        float radiusScale = 1f;
+        if (tl + tr > width) radiusScale = Math.min(radiusScale, width / (tl + tr));
+        if (bl + br > width) radiusScale = Math.min(radiusScale, width / (bl + br));
+        if (tl + bl > height) radiusScale = Math.min(radiusScale, height / (tl + bl));
+        if (tr + br > height) radiusScale = Math.min(radiusScale, height / (tr + br));
+        if (radiusScale < 1f) {
+            tl *= radiusScale;
+            tr *= radiusScale;
+            bl *= radiusScale;
+            br *= radiusScale;
+        }
+
+        // Paint exterior corner masks first so the hairline/outline stroke sits cleanly on top.
+        drawExteriorCornerMasks(
+                canvas,
+                width,
+                height,
+                tl,
+                tr,
+                bl,
+                br,
+                mSpec.shouldUseRailSurfaceForBottomLeft(),
+                /* suppressBottomEndCorner= */ false);
+    }
+
+    @VisibleForTesting
+    /* package */ void drawExteriorCornerMasks(
+            Canvas canvas,
+            @Px float width,
+            @Px float height,
+            @Px float topLeftRadius,
+            @Px float topRightRadius,
+            @Px float bottomLeftRadius,
+            @Px float bottomRightRadius,
+            boolean useRailSurfaceForBottomLeft,
+            boolean suppressBottomEndCorner) {
+        boolean isRtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        drawCornerMask(
+                canvas,
+                mCornerMaskPath,
+                /* cornerX= */ 0f,
+                /* cornerY= */ 0f,
+                /* arcLeft= */ 0f,
+                /* arcTop= */ 0f,
+                topLeftRadius,
+                /* startAngle= */ 270f,
+                mSurfaceMaskPaint);
+        drawCornerMask(
+                canvas,
+                mCornerMaskPath,
+                /* cornerX= */ width,
+                /* cornerY= */ 0f,
+                /* arcLeft= */ width - 2f * topRightRadius,
+                /* arcTop= */ 0f,
+                topRightRadius,
+                /* startAngle= */ 0f,
+                mSurfaceMaskPaint);
+        if (!(suppressBottomEndCorner && isRtl)) {
+            Paint bottomLeftPaint =
+                    useRailSurfaceForBottomLeft ? mRailMaskPaint : mSurfaceMaskPaint;
+            drawCornerMask(
+                    canvas,
+                    mCornerMaskPath,
+                    /* cornerX= */ 0f,
+                    /* cornerY= */ height,
+                    /* arcLeft= */ 0f,
+                    /* arcTop= */ height - 2f * bottomLeftRadius,
+                    bottomLeftRadius,
+                    /* startAngle= */ 180f,
+                    bottomLeftPaint);
+        }
+        if (!(suppressBottomEndCorner && !isRtl)) {
+            drawCornerMask(
+                    canvas,
+                    mCornerMaskPath,
+                    /* cornerX= */ width,
+                    /* cornerY= */ height,
+                    /* arcLeft= */ width - 2f * bottomRightRadius,
+                    /* arcTop= */ height - 2f * bottomRightRadius,
+                    bottomRightRadius,
+                    /* startAngle= */ 90f,
+                    mSurfaceMaskPaint);
+        }
+    }
+
+    private static void drawCornerMask(
+            Canvas canvas,
+            Path outPath,
+            float cornerX,
+            float cornerY,
+            float arcLeft,
+            float arcTop,
+            float radius,
+            float startAngle,
+            Paint paint) {
+        if (radius <= 0f) return;
+        outPath.rewind();
+        outPath.moveTo(cornerX, cornerY);
+        float arcDiameter = 2f * radius;
+        outPath.arcTo(
+                arcLeft,
+                arcTop,
+                arcLeft + arcDiameter,
+                arcTop + arcDiameter,
+                startAngle,
+                -90f,
+                /* forceMoveTo= */ false);
+        outPath.close();
+        canvas.drawPath(outPath, paint);
+    }
+
+    private @OutlineStyle int getCurrentOutlineStyle() {
+        return mSpec != null ? mSpec.getOutlineStyle() : OutlineStyle.DEFAULT;
+    }
+
+    private void updateStrokeWidth() {
+        @DimenRes
+        int widthRes =
+                getCurrentOutlineStyle() == OutlineStyle.SPLIT_HIGHLIGHTED
+                        ? R.dimen.web_content_pane_highlighted_outline_width
+                        : R.dimen.web_content_pane_outline_width;
+        float strokeWidth = getResources().getDimension(widthRes);
+        if (mStrokePaint.getStrokeWidth() != strokeWidth) {
+            mStrokePaint.setStrokeWidth(strokeWidth);
+            invalidate();
+        }
+    }
+
+    private void updateColors() {
+        Context context = getContext();
+        boolean changed = false;
+        @ColorInt int surfaceColor = ChromeColors.getDefaultBgColor(context, mIsIncognito);
+        if (mSurfaceMaskPaint.getColor() != surfaceColor) {
+            mSurfaceMaskPaint.setColor(surfaceColor);
+            changed = true;
+        }
+        @ColorInt
+        int railColor =
+                mIsIncognito
+                        ? context.getColor(R.color.tab_strip_tablet_bg_incognito)
+                        : SemanticColorUtils.getColorSurfaceContainerHighest(context);
+        if (mRailMaskPaint.getColor() != railColor) {
+            mRailMaskPaint.setColor(railColor);
+            changed = true;
+        }
+        if (changed) {
+            invalidate();
+        }
+        updateStrokeColor();
+    }
+
+    private void updateStrokeColor() {
+        @ColorInt
+        int strokeColor = resolveStrokeColor(getContext(), getCurrentOutlineStyle(), mIsIncognito);
+        if (mStrokePaint.getColor() != strokeColor) {
+            mStrokePaint.setColor(strokeColor);
+            invalidate();
+        }
+    }
+
+    private static @ColorInt int resolveStrokeColor(
+            Context context, @OutlineStyle int outlineStyle, boolean isIncognito) {
+        switch (outlineStyle) {
+            case OutlineStyle.SPLIT_ACTIVE:
+                return isIncognito
+                        ? context.getColor(R.color.hairline_stroke_color_light)
+                        : SemanticColorUtils.getColorOutline(context);
+            case OutlineStyle.SPLIT_INACTIVE:
+                return isIncognito
+                        ? context.getColor(R.color.divider_color_light)
+                        : SemanticColorUtils.getColorOutlineVariant(context);
+            case OutlineStyle.SPLIT_HIGHLIGHTED:
+                return IncognitoColors.getColorPrimary(context, isIncognito);
+            case OutlineStyle.DEFAULT:
+            default:
+                return IncognitoColors.getDividerLineBgColor(context, isIncognito);
+        }
+    }
+
+    // ============================================================================================
+    // Testing methods
+    // ============================================================================================
+
+    /* package */ @Nullable WebContentPaneFrameSpec getSpecForTesting() {
+        return mSpec;
+    }
+
+    /* package */ @ColorInt
+    int getStrokeColorForTesting() {
+        return mStrokePaint.getColor();
+    }
+
+    /* package */ @Px
+    float getStrokeWidthForTesting() {
+        return mStrokePaint.getStrokeWidth();
+    }
+
+    /* package */ @ColorInt
+    int getSurfaceMaskColorForTesting() {
+        return mSurfaceMaskPaint.getColor();
+    }
+
+    /* package */ @ColorInt
+    int getRailMaskColorForTesting() {
+        return mRailMaskPaint.getColor();
+    }
+}
