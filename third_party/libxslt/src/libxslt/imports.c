@@ -12,6 +12,7 @@
 #define IN_LIBXSLT
 #include "libxslt.h"
 
+#include <limits.h>
 #include <string.h>
 
 #include <libxml/xmlmemory.h>
@@ -46,6 +47,19 @@
 static void xsltFixImportedCompSteps(xsltStylesheetPtr master,
 			xsltStylesheetPtr style) {
     xsltStylesheetPtr res;
+
+    if ((master == NULL) || (style == NULL))
+	return;
+    if ((style->extrasNr < 0) || (master->extrasNr < 0) ||
+	(style->extrasNr > (int)(INT_MAX / sizeof(xsltRuntimeExtra)) - 100) ||
+	(master->extrasNr >
+	 (int)(INT_MAX / sizeof(xsltRuntimeExtra)) - 100 - style->extrasNr)) {
+	xsltTransformError(NULL, master, NULL,
+		"xsltFixImportedCompSteps: maximum number of extras exceeded\n");
+	master->errors++;
+	return;
+    }
+
     xmlHashScan(style->templatesHash, xsltNormalizeCompSteps, master);
     master->extrasNr += style->extrasNr;
     for (res = style->imports; res != NULL; res = res->next) {

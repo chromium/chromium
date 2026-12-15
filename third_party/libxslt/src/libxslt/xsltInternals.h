@@ -254,6 +254,13 @@ struct _xsltRuntimeExtra {
  * Macro used to define extra information stored in the context
  */
 #define	XSLT_RUNTIME_EXTRA(ctxt, nr, typ) (ctxt)->extras[(nr)].val.typ
+/**
+ * XSLT_MAX_EXTRAS:
+ *
+ * Macro used to determine the maximum number of extra information
+ * stored in the context
+ */
+#define XSLT_MAX_EXTRAS ((int) (INT_MAX / sizeof(xsltRuntimeExtra)))
 
 /**
  * xsltTemplate:

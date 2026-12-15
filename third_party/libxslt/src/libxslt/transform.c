@@ -646,13 +646,20 @@ xsltNewTransformContext(xsltStylesheetPtr style, xmlDocPtr doc) {
     /*
      * Initialize the extras array
      */
+    if ((style->extrasNr < 0) ||
+	(style->extrasNr > XSLT_MAX_EXTRAS - 20)) {
+	xmlGenericError(xmlGenericErrorContext,
+		"xsltNewTransformContext: out of memory\n");
+	goto internal_err;
+    }
     if (style->extrasNr != 0) {
 	cur->extrasMax = style->extrasNr + 20;
 	cur->extras = (xsltRuntimeExtraPtr)
-	    xmlMalloc(cur->extrasMax * sizeof(xsltRuntimeExtra));
+	    xmlMalloc((size_t) cur->extrasMax * sizeof(xsltRuntimeExtra));
 	if (cur->extras == NULL) {
 	    xmlGenericError(xmlGenericErrorContext,
 		    "xsltNewTransformContext: out of memory\n");
+	    cur->extrasMax = 0;
 	    goto internal_err;
 	}
 	cur->extrasNr = style->extrasNr;
@@ -740,7 +747,7 @@ xsltFreeTransformContext(xsltTransformContextPtr ctxt) {
 	xmlFree(ctxt->varsTab);
     if (ctxt->profTab != NULL)
 	xmlFree(ctxt->profTab);
-    if ((ctxt->extrasNr > 0) && (ctxt->extras != NULL)) {
+    if (ctxt->extras != NULL) {
 	int i;
 
 	for (i = 0;i < ctxt->extrasNr;i++) {

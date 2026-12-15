@@ -394,50 +394,54 @@ bool XSLTProcessor::TransformToString(Node* source_node,
 
     xsltTransformContextPtr transform_context =
         xsltNewTransformContext(sheet, source_doc);
-    RegisterXSLTExtensions(transform_context,
-                           source_node->GetExecutionContext());
+    if (transform_context) {
+      RegisterXSLTExtensions(transform_context,
+                             source_node->GetExecutionContext());
 
-    xsltSecurityPrefsPtr security_prefs = xsltNewSecurityPrefs();
-    // Read permissions are checked by docLoaderFunc.
-    CHECK_EQ(0, xsltSetSecurityPrefs(security_prefs, XSLT_SECPREF_WRITE_FILE,
-                                     xsltSecurityForbid));
-    CHECK_EQ(0,
-             xsltSetSecurityPrefs(security_prefs, XSLT_SECPREF_CREATE_DIRECTORY,
+      xsltSecurityPrefsPtr security_prefs = xsltNewSecurityPrefs();
+      // Read permissions are checked by docLoaderFunc.
+      CHECK_EQ(0, xsltSetSecurityPrefs(security_prefs, XSLT_SECPREF_WRITE_FILE,
+                                       xsltSecurityForbid));
+      CHECK_EQ(
+          0, xsltSetSecurityPrefs(security_prefs, XSLT_SECPREF_CREATE_DIRECTORY,
                                   xsltSecurityForbid));
-    CHECK_EQ(0, xsltSetSecurityPrefs(security_prefs, XSLT_SECPREF_WRITE_NETWORK,
-                                     xsltSecurityForbid));
-    CHECK_EQ(0, xsltSetCtxtSecurityPrefs(security_prefs, transform_context));
+      CHECK_EQ(0,
+               xsltSetSecurityPrefs(security_prefs, XSLT_SECPREF_WRITE_NETWORK,
+                                    xsltSecurityForbid));
+      CHECK_EQ(0, xsltSetCtxtSecurityPrefs(security_prefs, transform_context));
 
-    // <http://bugs.webkit.org/show_bug.cgi?id=16077>: XSLT processor
-    // <xsl:sort> algorithm only compares by code point.
-    xsltSetCtxtSortFunc(transform_context, XsltUnicodeSortFunction);
+      // <http://bugs.webkit.org/show_bug.cgi?id=16077>: XSLT processor
+      // <xsl:sort> algorithm only compares by code point.
+      xsltSetCtxtSortFunc(transform_context, XsltUnicodeSortFunction);
 
-    // This is a workaround for a bug in libxslt.
-    // The bug has been fixed in version 1.1.13, so once we ship that this
-    // can be removed.
-    if (!transform_context->globalVars)
-      transform_context->globalVars = xmlHashCreate(20);
+      // This is a workaround for a bug in libxslt.
+      // The bug has been fixed in version 1.1.13, so once we ship that this
+      // can be removed.
+      if (!transform_context->globalVars) {
+        transform_context->globalVars = xmlHashCreate(20);
+      }
 
-    Vector<char*> params = XsltParamArrayFromParameterMap(parameters_);
-    xsltQuoteUserParams(
-        transform_context,
-        static_cast<const char**>(static_cast<void*>(params.data())));
-    xmlDocPtr result_doc = xsltApplyStylesheetUser(
-        sheet, source_doc, nullptr, nullptr, nullptr, transform_context);
+      Vector<char*> params = XsltParamArrayFromParameterMap(parameters_);
+      xsltQuoteUserParams(
+          transform_context,
+          static_cast<const char**>(static_cast<void*>(params.data())));
+      xmlDocPtr result_doc = xsltApplyStylesheetUser(
+          sheet, source_doc, nullptr, nullptr, nullptr, transform_context);
 
-    xsltFreeTransformContext(transform_context);
-    xsltFreeSecurityPrefs(security_prefs);
-    FreeXsltParamArray(params);
+      xsltFreeTransformContext(transform_context);
+      xsltFreeSecurityPrefs(security_prefs);
+      FreeXsltParamArray(params);
 
-    if (should_free_source_doc)
-      xmlFreeDoc(source_doc);
-
-    success = SaveResultToString(result_doc, sheet, result_string);
-    if (success) {
-      mime_type = ResultMIMEType(result_doc, sheet);
-      result_encoding = (char*)result_doc->encoding;
+      success = SaveResultToString(result_doc, sheet, result_string);
+      if (success) {
+        mime_type = ResultMIMEType(result_doc, sheet);
+        result_encoding = (char*)result_doc->encoding;
+      }
+      xmlFreeDoc(result_doc);
     }
-    xmlFreeDoc(result_doc);
+    if (should_free_source_doc) {
+      xmlFreeDoc(source_doc);
+    }
   }
 
   sheet->method = orig_method;
