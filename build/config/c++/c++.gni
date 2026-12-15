@@ -52,14 +52,6 @@ declare_args() {
   # implementations in compiler-rt are outdated, so avoid building them in this
   # case.
   use_llvm_libatomic = !is_apple
-
-  # Unified modules controls whether we unify sysroot, libc++, and builtins
-  # into a single module.
-  use_unified_system_module = true
-}
-
-if (enable_strict_deps) {
-  assert(use_unified_system_module, "strict deps requires unified modules")
 }
 
 use_custom_libcxx =

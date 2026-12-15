@@ -1,5 +1,4 @@
 import("//build/config/c++/c++.gni")
-import("//build/config/c++/modules.gni")
 import("//build/config/chrome_build.gni")
 import("//build/config/compiler/compiler.gni")
 import("//build/config/dcheck_always_on.gni")
