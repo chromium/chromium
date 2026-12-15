@@ -5724,13 +5724,16 @@ TEST(AXTreeTest, NewRootCannotBeCreatedAsChild) {
   };
 
   // Case 1: `root_id` names a new node (1002) that is added as a child of an
-  // existing node (1001).
-  {
+  // existing node (1001), covering both the single-child fast path and the
+  // multi-child sorted `binary_search` branch.
+  for (const std::vector<AXNodeID>& child_ids :
+       {std::vector<AXNodeID>{1002}, std::vector<AXNodeID>{1004, 1002, 1003}}) {
+    SCOPED_TRACE(IntVectorToString(child_ids));
     AXTree tree(initial_state);
     AXTreeUpdate new_root_as_child_update;
     new_root_as_child_update.root_id = 1002;
     new_root_as_child_update.nodes = {
-        make_node(1001, ax::mojom::Role::kGenericContainer, {1002}),
+        make_node(1001, ax::mojom::Role::kGenericContainer, child_ids),
     };
 #if AX_FAIL_FAST_BUILD()
     EXPECT_DEATH_IF_SUPPORTED(
@@ -6196,6 +6199,61 @@ TEST(AXTreeTest, UnserializeMoveReplacesRoot) {
   EXPECT_EQ(nullptr, tree.GetFromId(1));
   EXPECT_THAT(observer.last_atomic_update_change_ids(),
               testing::UnorderedElementsAre(100, 101));
+}
+
+TEST(AXTreeTest, DeleteOldChildrenFastPathsAndScratchReuse) {
+  auto make_node = [](AXNodeID id, ax::mojom::Role role,
+                      std::vector<AXNodeID> children) {
+    AXNodeData d;
+    d.id = id;
+    d.role = role;
+    d.child_ids = std::move(children);
+    return d;
+  };
+
+  AXTreeUpdate init;
+  init.root_id = 1;
+  init.nodes = {
+      make_node(1, ax::mojom::Role::kRootWebArea, {3, 5, 10}),
+      make_node(3, ax::mojom::Role::kGenericContainer, {4}),
+      make_node(4, ax::mojom::Role::kStaticText, {}),
+      make_node(5, ax::mojom::Role::kGenericContainer, {6, 7, 8}),
+      make_node(6, ax::mojom::Role::kStaticText, {}),
+      make_node(7, ax::mojom::Role::kStaticText, {}),
+      make_node(8, ax::mojom::Role::kStaticText, {}),
+      make_node(10, ax::mojom::Role::kGenericContainer, {11, 12, 13, 14}),
+      make_node(11, ax::mojom::Role::kStaticText, {}),
+      make_node(12, ax::mojom::Role::kStaticText, {}),
+      make_node(13, ax::mojom::Role::kStaticText, {}),
+      make_node(14, ax::mojom::Role::kStaticText, {}),
+  };
+  AXTree tree;
+  ASSERT_TRUE(tree.Unserialize(std::move(init))) << tree.error();
+
+  // Exercise DeleteOldChildren across 0-child (node 3), 1-child (node 5), and
+  // two consecutive multi-child updates on node 10 with overlapping child IDs
+  // ({11, 12, 13, 14} -> {14, 12, 13} -> {14, 13}) so any stale ID left in
+  // `scratch_new_child_ids` would prevent child 12 from being deleted.
+  AXTreeUpdate update;
+  update.nodes = {
+      make_node(10, ax::mojom::Role::kGenericContainer, {14, 12, 13}),
+      make_node(10, ax::mojom::Role::kGenericContainer, {14, 13}),
+      make_node(5, ax::mojom::Role::kGenericContainer, {7}),
+      make_node(3, ax::mojom::Role::kGenericContainer, {}),
+  };
+  ASSERT_TRUE(tree.Unserialize(std::move(update))) << tree.error();
+
+  EXPECT_EQ(nullptr, tree.GetFromId(4));
+  EXPECT_EQ(nullptr, tree.GetFromId(6));
+  EXPECT_EQ(nullptr, tree.GetFromId(8));
+  EXPECT_EQ(nullptr, tree.GetFromId(11));
+  EXPECT_EQ(nullptr, tree.GetFromId(12));
+  EXPECT_EQ(0u, tree.GetFromId(3)->GetChildCount());
+  ASSERT_EQ(1u, tree.GetFromId(5)->GetChildCount());
+  EXPECT_EQ(7, tree.GetFromId(5)->children()[0]->id());
+  ASSERT_EQ(2u, tree.GetFromId(10)->GetChildCount());
+  EXPECT_EQ(14, tree.GetFromId(10)->children()[0]->id());
+  EXPECT_EQ(13, tree.GetFromId(10)->children()[1]->id());
 }
 
 }  // namespace ui

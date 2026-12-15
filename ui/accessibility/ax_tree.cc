@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <numeric>
 #include <tuple>
 #include <utility>
@@ -17,8 +18,8 @@
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/containers/adapters.h"
-#include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
+#include "base/containers/span.h"
 #include "base/debug/crash_logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -32,7 +33,6 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/timer/elapsed_timer.h"
 #include "components/crash/core/common/crash_key.h"
-#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "ui/accessibility/ax_enums.mojom.h"
@@ -344,6 +344,10 @@ struct PendingStructureChanges {
   // whenever a node will be destroyed or cleared via node_id_to_clear.
   bool node_exists;
 
+  // Keep track of whether this node has already been notified via
+  // `OnNodeDataWillChange` during this update.
+  bool notified_attributes_will_change = false;
+
   // Keep track of the parent id for this node as of the last pending
   // update that was processed.
   std::optional<AXNodeID> parent_node_id;
@@ -415,7 +419,7 @@ struct AXTreeUpdateState {
     DCHECK_EQ(AXTreePendingStructureStatus::kComputing, pending_update_status)
         << "This method should only be called while computing pending changes, "
            "before updates are made to the tree.";
-    PendingStructureChanges* data = GetPendingStructureChanges(node_id);
+    const PendingStructureChanges* data = GetPendingStructureChanges(node_id);
     return data && data->NeedsLastKnownData();
   }
 
@@ -424,11 +428,13 @@ struct AXTreeUpdateState {
     DCHECK_EQ(AXTreePendingStructureStatus::kComputing, pending_update_status)
         << "This method should only be called while computing pending changes, "
            "before updates are made to the tree.";
-    PendingStructureChanges* data = GetOrCreatePendingStructureChanges(node_id);
-    CHECK(!data->parent_node_id ||
-              ShouldPendingNodeExistInTree(*data->parent_node_id),
+    // Copy `parent_node_id` before calling `ShouldPendingNodeExistInTree()`,
+    // which may insert into `node_id_to_pending_data` and rehash the map.
+    std::optional<AXNodeID> parent_node_id =
+        GetOrCreatePendingStructureChanges(node_id)->parent_node_id;
+    CHECK(!parent_node_id || ShouldPendingNodeExistInTree(*parent_node_id),
           base::NotFatalUntil::M163);
-    return data->parent_node_id;
+    return parent_node_id;
   }
 
   // Returns true if this node should exist in the tree.
@@ -445,7 +451,7 @@ struct AXTreeUpdateState {
         << "This method should only be called while computing pending changes, "
            "before updates are made to the tree.";
     static base::NoDestructor<AXNodeData> empty_data;
-    PendingStructureChanges* data = GetPendingStructureChanges(node_id);
+    const PendingStructureChanges* data = GetPendingStructureChanges(node_id);
     return (data && data->last_known_data) ? *data->last_known_data
                                            : *empty_data;
   }
@@ -473,8 +479,10 @@ struct AXTreeUpdateState {
     DCHECK_EQ(AXTreePendingStructureStatus::kComplete, pending_update_status)
         << "This method should not be called before pending changes have "
            "finished computing.";
-    if (PendingStructureChanges* data = GetPendingStructureChanges(node_id))
+    if (const PendingStructureChanges* data =
+            GetPendingStructureChanges(node_id)) {
       return data->destroy_subtree_count;
+    }
     return 0;
   }
 
@@ -511,8 +519,10 @@ struct AXTreeUpdateState {
     DCHECK_EQ(AXTreePendingStructureStatus::kComplete, pending_update_status)
         << "This method should not be called before pending changes have "
            "finished computing.";
-    if (PendingStructureChanges* data = GetPendingStructureChanges(node_id))
+    if (const PendingStructureChanges* data =
+            GetPendingStructureChanges(node_id)) {
       return data->destroy_node_count;
+    }
     return 0;
   }
 
@@ -560,8 +570,10 @@ struct AXTreeUpdateState {
     DCHECK_EQ(AXTreePendingStructureStatus::kComplete, pending_update_status)
         << "This method should not be called before pending changes have "
            "finished computing.";
-    if (PendingStructureChanges* data = GetPendingStructureChanges(node_id))
+    if (const PendingStructureChanges* data =
+            GetPendingStructureChanges(node_id)) {
       return data->create_node_count;
+    }
     return 0;
   }
 
@@ -637,13 +649,27 @@ struct AXTreeUpdateState {
     }
   }
 
+  // Marks `node_id` as notified for `OnNodeDataWillChange` and returns true if
+  // this is the first time for this update.
+  bool MarkAttributesWillChangeNotified(AXNodeID node_id) {
+    DCHECK_EQ(AXTreePendingStructureStatus::kComplete, pending_update_status)
+        << "This method should not be called before pending changes have "
+           "finished computing.";
+    PendingStructureChanges* data = GetPendingStructureChanges(node_id);
+    CHECK(data);
+    if (data->notified_attributes_will_change) {
+      return false;
+    }
+    data->notified_attributes_will_change = true;
+    return true;
+  }
+
   // Moves `node`'s `AXNodeData` into `old_node_id_to_data` if none is already
   // held.
   void SaveOldDataForNode(AXNode* node) {
-    auto [iter, inserted] =
-        old_node_id_to_data.try_emplace(node->id(), nullptr);
+    auto [iter, inserted] = old_node_id_to_data.try_emplace(node->id());
     if (inserted) {
-      iter->second = std::make_unique<AXNodeData>(node->TakeData());
+      iter->second = node->TakeData();
     }
   }
 
@@ -688,13 +714,19 @@ struct AXTreeUpdateState {
   absl::flat_hash_set<AXNodeID> reparenting_node_ids;
 
   // Maps between a node id and its pending update information.
-  absl::flat_hash_map<AXNodeID, std::unique_ptr<PendingStructureChanges>>
+  absl::flat_hash_map<AXNodeID, PendingStructureChanges>
       node_id_to_pending_data;
 
   // Maps between a node id and the data it owned before being updated.
   // We need to keep this around in order to correctly fire post-update events.
-  absl::flat_hash_map<AXNodeID, std::unique_ptr<AXNodeData>>
-      old_node_id_to_data;
+  absl::flat_hash_map<AXNodeID, AXNodeData> old_node_id_to_data;
+
+  // Reusable scratch buffers for child ID deduplication/diffing in
+  // `ComputePendingChangesToNode()` and `DeleteOldChildren()`, avoiding
+  // per-node `base::flat_set` / `std::vector` heap allocations.
+  std::vector<AXNodeID> scratch_new_child_ids;
+  std::vector<AXNodeID> scratch_old_child_ids;
+  std::vector<AXNodeID> scratch_diff_child_ids;
 
   // Node IDs from `pending_tree_update->nodes` captured before `UpdateNode()`
   // potentially moves individual `AXNodeData` entries out of the update.
@@ -722,21 +754,26 @@ struct AXTreeUpdateState {
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
 
  private:
-  PendingStructureChanges* GetPendingStructureChanges(AXNodeID node_id) const {
+  PendingStructureChanges* GetPendingStructureChanges(AXNodeID node_id) {
     auto iter = node_id_to_pending_data.find(node_id);
-    return (iter != node_id_to_pending_data.cend()) ? iter->second.get()
-                                                    : nullptr;
+    return (iter != node_id_to_pending_data.end()) ? &iter->second : nullptr;
+  }
+
+  const PendingStructureChanges* GetPendingStructureChanges(
+      AXNodeID node_id) const {
+    auto iter = node_id_to_pending_data.find(node_id);
+    return (iter != node_id_to_pending_data.cend()) ? &iter->second : nullptr;
   }
 
   PendingStructureChanges* GetOrCreatePendingStructureChanges(
       AXNodeID node_id) {
-    auto [iter, inserted] =
-        node_id_to_pending_data.try_emplace(node_id, nullptr);
-    if (inserted) {
-      iter->second =
-          std::make_unique<PendingStructureChanges>(tree->GetFromId(node_id));
+    auto iter = node_id_to_pending_data.find(node_id);
+    if (iter != node_id_to_pending_data.end()) {
+      return &iter->second;
     }
-    return iter->second.get();
+    auto [inserted_iter, inserted] =
+        node_id_to_pending_data.try_emplace(node_id, tree->GetFromId(node_id));
+    return &inserted_iter->second;
   }
 
   // We need to hold onto a reference to the AXTree so that we can
@@ -1244,11 +1281,12 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
                          << update.ToString(true).substr(0, 1000);
 #endif
 
-  event_data_ = std::make_unique<AXEvent>();
-  event_data_->event_from = update.event_from;
-  event_data_->event_from_action = update.event_from_action;
-  event_data_->event_intents = update.event_intents;
-  absl::Cleanup clear_event_data = [this] { event_data_.reset(); };
+  AXEvent event_data;
+  event_data.event_from = update.event_from;
+  event_data.event_from_action = update.event_from_action;
+  event_data.event_intents = update.event_intents;
+  base::AutoReset<raw_ptr<const AXEvent>> reset_event_data(&event_data_,
+                                                           &event_data);
 
   AXTreeUpdateState update_state(*this, update);
   const AXNodeID old_root_id = root_ ? root_->id() : kInvalidAXNodeID;
@@ -1287,12 +1325,12 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
   // Notify observers of subtrees and nodes that are about to be destroyed or
   // reparented, this must be done before applying any updates to the tree.
   for (const auto& [node_id, data] : update_state.node_id_to_pending_data) {
-    if (data->DoesNodeExpectSubtreeOrNodeWillBeDestroyed()) {
+    if (data.DoesNodeExpectSubtreeOrNodeWillBeDestroyed()) {
       if (AXNode* node = GetFromId(node_id)) {
-        if (data->DoesNodeExpectSubtreeWillBeDestroyed()) {
+        if (data.DoesNodeExpectSubtreeWillBeDestroyed()) {
           NotifySubtreeWillBeReparentedOrDeleted(node, &update_state);
         }
-        if (data->DoesNodeExpectNodeWillBeDestroyed()) {
+        if (data.DoesNodeExpectNodeWillBeDestroyed()) {
           NotifyNodeWillBeReparentedOrDeleted(*node, update_state);
         }
       }
@@ -1319,7 +1357,7 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
   // is iterating in reverse order so that we only notify once per node id, and
   // so that we only notify the initial node data against the final node data,
   // unless the node is a new root.
-  absl::flat_hash_set<AXNodeID> notified_node_attributes_will_change;
+  size_t existing_nodes_to_update = 0;
   for (const auto& new_data : update_state.pending_tree_update->nodes) {
     const bool is_new_root =
         update_state.root_will_be_created && new_data.id == update.root_id;
@@ -1328,10 +1366,13 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
     }
 
     AXNode* node = GetFromId(new_data.id);
+    if (node) {
+      ++existing_nodes_to_update;
+    }
 
     // For performance, skip text deletion/insertion events on ignored nodes.
     if (node && !new_data.IsIgnored() && !node->data().IsIgnored() &&
-        notified_node_attributes_will_change.insert(new_data.id).second) {
+        update_state.MarkAttributesWillChangeNotified(new_data.id)) {
       if (new_data.HasIntListAttribute(
               ax::mojom::IntListAttribute::kTextOperationStartOffsets)) {
         CHECK(new_data.HasIntListAttribute(
@@ -1405,6 +1446,16 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
     // the `OnTreeDataChanged` event until after the tree has finished updating.
     if (update_state.new_tree_data)
       data_ = update.tree_data;
+
+    // Pre-reserve inline `AXNodeData` slots before `node_id_to_clear` (which
+    // may save old data for reparented nodes via `DestroyNodeAndSubtree()`) and
+    // `UpdateNode()` run. Cap by unique pending node count to avoid
+    // over-reserving on merged updates with duplicate node IDs.
+    const size_t old_data_reserve_count = std::min(
+        existing_nodes_to_update, update_state.node_id_to_pending_data.size());
+    if (old_data_reserve_count > 0) {
+      update_state.old_node_id_to_data.reserve(old_data_reserve_count);
+    }
 
     // Handle |node_id_to_clear| before applying ordinary node updates.
     // We distinguish between updating the root, e.g. changing its children or
@@ -1485,24 +1536,27 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
     // and invalidate their table info if so.  We have to walk up the
     // ancestry of every node that was updated potentially, so keep track of
     // ids that were checked to eliminate duplicate work.
-    absl::flat_hash_set<AXNodeID> table_ids_checked;
-    for (AXNodeID node_id : update_state.updated_node_ids) {
-      AXNode* node = GetFromId(node_id);
-      while (node) {
-        if (table_ids_checked.find(node->id()) != table_ids_checked.end())
-          break;
-        // Remove any table infos.
-        if (AXTableInfo* info =
-                base::FindPtrOrNull(table_info_map_, node->id())) {
-          info->Invalidate();
+    if (!table_info_map_.empty()) {
+      absl::flat_hash_set<AXNodeID> table_ids_checked;
+      table_ids_checked.reserve(update_nodes_count);
+      for (AXNodeID node_id : update_state.updated_node_ids) {
+        AXNode* node = GetFromId(node_id);
+        while (node) {
+          if (!table_ids_checked.insert(node->id()).second) {
+            break;
+          }
+          // Remove any table infos.
+          if (AXTableInfo* info =
+                  base::FindPtrOrNull(table_info_map_, node->id())) {
+            info->Invalidate();
 #if defined(AX_EXTRA_MAC_NODES)
-          // It will emit children changed notification on mac to make sure that
-          // extra mac accessibles are recreated.
-          changes.emplace_back(node, AXTreeObserver::NODE_CHANGED);
+            // It will emit children changed notification on mac to make sure
+            // that extra mac accessibles are recreated.
+            changes.emplace_back(node, AXTreeObserver::NODE_CHANGED);
 #endif
+          }
+          node = node->parent();
         }
-        table_ids_checked.insert(node->id());
-        node = node->parent();
       }
     }
 
@@ -1554,10 +1608,15 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
     // Clear cached information in `AXComputedNodeData` for every node that has
     // been changed in any way, including because of changes to one of its
     // descendants.
-    absl::flat_hash_set<AXNodeID> cleared_computed_node_data_ids;
-    for (AXNodeID node_id : update_state.node_data_changed_ids) {
-      for (AXNode* node = GetFromId(node_id); node; node = node->parent()) {
-        if (cleared_computed_node_data_ids.insert(node->id()).second) {
+    if (!update_state.node_data_changed_ids.empty()) {
+      absl::flat_hash_set<AXNodeID> cleared_computed_node_data_ids;
+      cleared_computed_node_data_ids.reserve(
+          update_state.node_data_changed_ids.size());
+      for (AXNodeID node_id : update_state.node_data_changed_ids) {
+        for (AXNode* node = GetFromId(node_id); node; node = node->parent()) {
+          if (!cleared_computed_node_data_ids.insert(node->id()).second) {
+            break;
+          }
           node->ClearComputedNodeData();
         }
       }
@@ -1568,21 +1627,26 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
     // If the node is ignored, we must update from an unignored ancestor.
     // TODO(alexs) Look into removing this loop and adding unignored ancestors
     // at the same place we add ids to updated_unignored_cached_values_ids.
-    absl::flat_hash_set<AXNodeID> updated_unignored_cached_values_ids;
-    for (AXNodeID node_id :
-         update_state.invalidate_unignored_cached_values_ids) {
-      AXNode* unignored_ancestor = GetUnignoredAncestorFromId(node_id);
-      if (unignored_ancestor &&
-          updated_unignored_cached_values_ids.insert(unignored_ancestor->id())
-              .second) {
-        unignored_ancestor->UpdateUnignoredCachedValues();
-        // If the node was ignored, then it's unignored ancestor need to be
-        // considered part of the changed node list, allowing properties such as
-        // hypertext to be recomputed.
-        if (unignored_ancestor->id() != node_id &&
-            visited_observer_changes.emplace(unignored_ancestor->id()).second) {
-          changes.emplace_back(unignored_ancestor,
-                               AXTreeObserver::NODE_CHANGED);
+    if (!update_state.invalidate_unignored_cached_values_ids.empty()) {
+      absl::flat_hash_set<AXNodeID> updated_unignored_cached_values_ids;
+      updated_unignored_cached_values_ids.reserve(
+          update_state.invalidate_unignored_cached_values_ids.size());
+      for (AXNodeID node_id :
+           update_state.invalidate_unignored_cached_values_ids) {
+        AXNode* unignored_ancestor = GetUnignoredAncestorFromId(node_id);
+        if (unignored_ancestor &&
+            updated_unignored_cached_values_ids.insert(unignored_ancestor->id())
+                .second) {
+          unignored_ancestor->UpdateUnignoredCachedValues();
+          // If the node was ignored, then it's unignored ancestor need to be
+          // considered part of the changed node list, allowing properties such
+          // as hypertext to be recomputed.
+          if (unignored_ancestor->id() != node_id &&
+              visited_observer_changes.emplace(unignored_ancestor->id())
+                  .second) {
+            changes.emplace_back(unignored_ancestor,
+                                 AXTreeObserver::NODE_CHANGED);
+          }
         }
       }
     }
@@ -1641,7 +1705,7 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
             node, update_state,
             update_state.old_tree_data ? &update_state.old_tree_data.value()
                                        : nullptr,
-            *it->second,
+            it->second,
             update_state.new_tree_data ? &update_state.new_tree_data.value()
                                        : nullptr,
             node->data());
@@ -1942,33 +2006,49 @@ bool AXTree::ComputePendingChangesToNode(const AXNodeData& new_data,
     update_state->pending_root_id = new_data.id;
   }
 
-  // Create a set of new child ids so we can use it to find the nodes that
-  // have been added and removed. Returns false if a duplicate is found.
-  base::flat_set<AXNodeID> new_child_id_set(new_data.child_ids);
-  if (new_child_id_set.size() != new_data.child_ids.size()) {
-    ACCESSIBILITY_TREE_UNSERIALIZE_ERROR_HISTOGRAM(
-        AXTreeUnserializeError::kDuplicateChild);
-    RecordError(
-        *update_state,
-        base::StrCat({"Node ", base::NumberToString(new_data.id), " has ",
-                      base::NumberToString(new_data.child_ids.size() -
-                                           new_child_id_set.size()),
-                      " duplicate child ids"}));
-    return false;
+  // Check for duplicate child IDs and validate that a newly created root is not
+  // listed as a child. Fast-path the common 0- and 1-child cases to avoid
+  // sorting or touching scratch buffers; otherwise reuse
+  // `scratch_new_child_ids`.
+  std::vector<AXNodeID>& new_child_ids_sorted =
+      update_state->scratch_new_child_ids;
+  const bool has_multiple_new_children = new_data.child_ids.size() > 1;
+  if (has_multiple_new_children) {
+    new_child_ids_sorted.assign(new_data.child_ids.begin(),
+                                new_data.child_ids.end());
+    std::sort(new_child_ids_sorted.begin(), new_child_ids_sorted.end());
+    auto unique_end =
+        std::unique(new_child_ids_sorted.begin(), new_child_ids_sorted.end());
+    if (unique_end != new_child_ids_sorted.end()) {
+      const size_t duplicate_count = static_cast<size_t>(
+          std::distance(unique_end, new_child_ids_sorted.end()));
+      ACCESSIBILITY_TREE_UNSERIALIZE_ERROR_HISTOGRAM(
+          AXTreeUnserializeError::kDuplicateChild);
+      RecordError(*update_state,
+                  base::StrCat({"Node ", base::NumberToString(new_data.id),
+                                " has ", base::NumberToString(duplicate_count),
+                                " duplicate child ids"}));
+      return false;
+    }
   }
 
   // A newly created root node cannot have a parent, so it must not appear in
   // any node's `child_ids`.
-  if (update_state->root_will_be_created &&
-      new_child_id_set.contains(update_state->pending_tree_update->root_id)) {
-    ACCESSIBILITY_TREE_UNSERIALIZE_ERROR_HISTOGRAM(
-        AXTreeUnserializeError::kCreationPendingForChild);
-    RecordError(*update_state,
-                base::StrCat({"Node ",
-                              base::NumberToString(
-                                  update_state->pending_tree_update->root_id),
-                              " is the new root and cannot be a child"}));
-    return false;
+  if (update_state->root_will_be_created && !new_data.child_ids.empty()) {
+    const AXNodeID pending_root_id = update_state->pending_tree_update->root_id;
+    const bool contains_new_root =
+        has_multiple_new_children
+            ? std::binary_search(new_child_ids_sorted.begin(),
+                                 new_child_ids_sorted.end(), pending_root_id)
+            : (new_data.child_ids[0] == pending_root_id);
+    if (contains_new_root) {
+      ACCESSIBILITY_TREE_UNSERIALIZE_ERROR_HISTOGRAM(
+          AXTreeUnserializeError::kCreationPendingForChild);
+      RecordError(*update_state,
+                  base::StrCat({"Node ", base::NumberToString(pending_root_id),
+                                " is the new root and cannot be a child"}));
+      return false;
+    }
   }
 
   // Get the existing node in the tree.
@@ -1996,7 +2076,9 @@ bool AXTree::ComputePendingChangesToNode(const AXNodeData& new_data,
       cleared_via_node_id_to_clear = true;
     }
 
-    for (AXNodeID child_id : new_child_id_set) {
+    const std::vector<AXNodeID>& children_to_create =
+        has_multiple_new_children ? new_child_ids_sorted : new_data.child_ids;
+    for (AXNodeID child_id : children_to_create) {
       // If a |child_id| is already pending for creation, then it must be a
       // duplicate entry in the tree.
       update_state->invalidate_unignored_cached_values_ids.insert(child_id);
@@ -2052,13 +2134,37 @@ bool AXTree::ComputePendingChangesToNode(const AXNodeData& new_data,
     return true;
   }
 
-  // Create a set of old child ids so we can use it to find the nodes that
-  // have been added and removed.
-  base::flat_set<AXNodeID> old_child_ids_sorted(old_data.child_ids);
-  base::flat_set<AXNodeID> new_child_ids_sorted(new_child_id_set.cbegin(),
-                                                new_child_id_set.cend());
+  // Fast path: when child IDs are completely unchanged, skip sorting and
+  // symmetric-difference computation.
+  if (old_data.child_ids == new_data.child_ids) {
+    if (update_state->HasIgnoredChanged(new_data)) {
+      update_state->invalidate_unignored_cached_values_ids.insert(new_data.id);
+      update_state->InvalidateParentNodeUnignoredCacheValues(new_data.id);
+    }
+    update_state->SetLastKnownPendingNodeData(&new_data);
+    return true;
+  }
 
-  std::vector<AXNodeID> create_or_destroy_ids;
+  // Reuse scratch buffers for sorted old/new child IDs and their symmetric
+  // difference so per-node diffing performs zero heap allocations once warmed.
+  if (!has_multiple_new_children) {
+    new_child_ids_sorted.assign(new_data.child_ids.begin(),
+                                new_data.child_ids.end());
+  }
+  std::vector<AXNodeID>& old_child_ids_sorted =
+      update_state->scratch_old_child_ids;
+  old_child_ids_sorted.assign(old_data.child_ids.begin(),
+                              old_data.child_ids.end());
+  if (old_child_ids_sorted.size() > 1) {
+    std::sort(old_child_ids_sorted.begin(), old_child_ids_sorted.end());
+    old_child_ids_sorted.erase(
+        std::unique(old_child_ids_sorted.begin(), old_child_ids_sorted.end()),
+        old_child_ids_sorted.end());
+  }
+
+  std::vector<AXNodeID>& create_or_destroy_ids =
+      update_state->scratch_diff_child_ids;
+  create_or_destroy_ids.clear();
   std::set_symmetric_difference(
       old_child_ids_sorted.cbegin(), old_child_ids_sorted.cend(),
       new_child_ids_sorted.cbegin(), new_child_ids_sorted.cend(),
@@ -2075,7 +2181,8 @@ bool AXTree::ComputePendingChangesToNode(const AXNodeData& new_data,
   }
 
   for (AXNodeID child_id : create_or_destroy_ids) {
-    if (new_child_id_set.contains(child_id)) {
+    if (std::binary_search(new_child_ids_sorted.cbegin(),
+                           new_child_ids_sorted.cend(), child_id)) {
       // This is a serious error - nodes should never be reparented without
       // first being removed from the tree. If a node exists in the tree already
       // then adding it to a new parent would mean stealing the node from its
@@ -2199,16 +2306,34 @@ bool AXTree::UpdateNode(const AXNodeData& src,
 
   update_state->node_data_changed_ids.insert(node->id());
 
-  // First, delete nodes that used to be children of this node but aren't
-  // anymore.
-  DeleteOldChildren(node, node_data.child_ids, update_state);
+  // Fast path: if existing children already match `node_data.child_ids` in
+  // exact order, skip child deletion, vector allocation, and `SwapChildren()`.
+  const auto& existing_children = node->children();
+  bool children_unchanged =
+      existing_children.size() == node_data.child_ids.size();
+  if (children_unchanged) {
+    for (size_t i = 0; i < existing_children.size(); ++i) {
+      if (existing_children[i]->id() != node_data.child_ids[i] ||
+          existing_children[i]->index_in_parent() != i) {
+        children_unchanged = false;
+        break;
+      }
+    }
+  }
 
-  // Now build a new children vector, reusing nodes when possible,
-  // and swap it in.
-  std::vector<raw_ptr<AXNode, DanglingUntriaged>> new_children;
-  bool success = CreateNewChildVector(node, node_data.child_ids, &new_children,
-                                      update_state);
-  node->SwapChildren(&new_children);
+  bool success = true;
+  if (!children_unchanged) {
+    // First, delete nodes that used to be children of this node but aren't
+    // anymore.
+    DeleteOldChildren(node, node_data.child_ids, update_state);
+
+    // Now build a new children vector, reusing nodes when possible,
+    // and swap it in.
+    std::vector<raw_ptr<AXNode, DanglingUntriaged>> new_children;
+    success = CreateNewChildVector(node, node_data.child_ids, &new_children,
+                                   update_state);
+    node->SwapChildren(&new_children);
+  }
 
   // Update the root of the tree if needed.
   if (is_new_root) {
@@ -2624,16 +2749,16 @@ bool AXTree::ValidatePendingChangesComplete(
     bool has_pending_changes = false;
     for (const auto& [pending_id, data] :
          update_state.node_id_to_pending_data) {
-      if (data->DoesNodeExpectAnyStructureChanges()) {
-        if (data->DoesNodeExpectSubtreeWillBeDestroyed()) {
+      if (data.DoesNodeExpectAnyStructureChanges()) {
+        if (data.DoesNodeExpectSubtreeWillBeDestroyed()) {
           base::StrAppend(&destroy_subtree_ids,
                           {" ", base::NumberToString(pending_id)});
         }
-        if (data->DoesNodeExpectNodeWillBeDestroyed()) {
+        if (data.DoesNodeExpectNodeWillBeDestroyed()) {
           base::StrAppend(&destroy_node_ids,
                           {" ", base::NumberToString(pending_id)});
         }
-        if (data->DoesNodeExpectNodeWillBeCreated()) {
+        if (data.DoesNodeExpectNodeWillBeCreated()) {
           base::StrAppend(&create_node_ids,
                           {" ", base::NumberToString(pending_id)});
         }
@@ -2742,16 +2867,39 @@ void AXTree::DeleteOldChildren(AXNode* node,
                                const std::vector<AXNodeID>& new_child_ids,
                                AXTreeUpdateState* update_state) {
   CHECK(GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
-  // Create a set of child ids in |src| for fast lookup, we know the set does
-  // not contain duplicate entries already, because that was handled when
-  // populating |update_state| with information about all of the expected
-  // changes to be applied.
-  base::flat_set<AXNodeID> new_child_id_set(new_child_ids);
+  if (node->children().empty()) {
+    return;
+  }
+  if (new_child_ids.empty()) {
+    for (AXNode* child : node->children()) {
+      DestroySubtree(child, update_state);
+    }
+    return;
+  }
+  if (new_child_ids.size() == 1) {
+    const AXNodeID kept_child_id = new_child_ids[0];
+    for (AXNode* child : node->children()) {
+      if (child->id() != kept_child_id) {
+        DestroySubtree(child, update_state);
+      }
+    }
+    return;
+  }
+
+  // Reuse `scratch_new_child_ids` for sorted child ID lookup so deleting old
+  // children does not allocate a `base::flat_set` per node. `DestroySubtree()`
+  // does not touch `scratch_new_child_ids`.
+  std::vector<AXNodeID>& sorted_new_child_ids =
+      update_state->scratch_new_child_ids;
+  sorted_new_child_ids.assign(new_child_ids.begin(), new_child_ids.end());
+  std::sort(sorted_new_child_ids.begin(), sorted_new_child_ids.end());
 
   // Delete the old children.
   for (AXNode* child : node->children()) {
-    if (!new_child_id_set.contains(child->id()))
+    if (!std::binary_search(sorted_new_child_ids.begin(),
+                            sorted_new_child_ids.end(), child->id())) {
       DestroySubtree(child, update_state);
+    }
   }
 }
 

@@ -298,7 +298,7 @@ class AX_EXPORT AXTree {
   bool HasPaginationSupport() const;
 
   // Event metadata while applying a tree update during unserialization.
-  AXEvent* event_data() const { return event_data_.get(); }
+  const AXEvent* event_data() const { return event_data_.get(); }
 
   // Notify the delegate that the tree manager for |previous_tree_id| will be
   // removed from the AXTreeManagerMap. Because we sometimes remove the tree
@@ -584,7 +584,7 @@ class AX_EXPORT AXTree {
   int unserialize_count_ = 0;
 #endif
 
-  std::unique_ptr<AXEvent> event_data_;
+  raw_ptr<const AXEvent> event_data_ = nullptr;
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
   std::unique_ptr<ExtraAnnouncementNodes> extra_announcement_nodes_ = nullptr;
