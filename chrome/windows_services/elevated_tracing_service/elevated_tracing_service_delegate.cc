@@ -15,13 +15,16 @@
 #include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/message_loop/message_pump_type.h"
+#include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
+#include "base/thread_annotations.h"
 #include "chrome/common/win/eventlog_messages.h"
 #include "chrome/install_static/install_util.h"
 #include "chrome/windows_services/elevated_tracing_service/session_registry.h"
 #include "chrome/windows_services/elevated_tracing_service/system_tracing_session.h"
+#include "chrome/windows_services/elevated_tracing_service/tracing_service_idl.h"
 #include "mojo/core/embedder/embedder.h"
 #include "services/tracing/public/cpp/trace_startup.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
@@ -30,7 +33,10 @@ namespace elevated_tracing_service {
 
 namespace {
 
-// A class factory for SystemTracingSession.
+// A single-use class factory for SystemTracingSession. `CreateInstance()` may
+// be invoked concurrently on arbitrary COM MTA RPC threads; `lock_` guards
+// `instance_created_` while `task_runner_` and `session_registry_` are
+// initialized once before class registration.
 class SystemTracingSessionClassFactory : public Microsoft::WRL::ClassFactory<> {
  public:
   SystemTracingSessionClassFactory() = default;
@@ -61,6 +67,9 @@ class SystemTracingSessionClassFactory : public Microsoft::WRL::ClassFactory<> {
       module.DecrementObjectCount();
     };
 
+    if (!ppvObject) {
+      return E_POINTER;
+    }
     *ppvObject = nullptr;
 
     if (pUnkOuter != nullptr) {
@@ -71,16 +80,34 @@ class SystemTracingSessionClassFactory : public Microsoft::WRL::ClassFactory<> {
       return CO_E_SERVER_STOPPING;
     }
 
+    // Admit at most one successfully created SystemTracingSession over the
+    // lifetime of this service process so a second un-activated proxy cannot
+    // pin WRL's module count.
+    base::AutoLock lock(lock_);
+    if (instance_created_) {
+      return kErrorSessionInProgress;
+    }
+
     Microsoft::WRL::ComPtr<IUnknown> unknown;
     HRESULT hr = Microsoft::WRL::MakeAndInitialize<SystemTracingSession>(
         &unknown, task_runner_, session_registry_);
-    return SUCCEEDED(hr) ? unknown.CopyTo(riid, ppvObject) : hr;
+    if (FAILED(hr)) {
+      return hr;
+    }
+
+    hr = unknown.CopyTo(riid, ppvObject);
+    if (SUCCEEDED(hr)) {
+      instance_created_ = true;
+    }
+    return hr;
   }
 
  private:
   // The task runner to be used for general main-thread processing.
   scoped_refptr<base::SequencedTaskRunner> task_runner_;
   scoped_refptr<SessionRegistry> session_registry_;
+  base::Lock lock_;
+  bool instance_created_ GUARDED_BY(lock_) = false;
 };
 
 }  // namespace

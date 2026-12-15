@@ -7,6 +7,7 @@
 #include <objbase.h>
 
 #include <stdint.h>
+#include <wrl/client.h>
 
 #include <utility>
 
@@ -30,6 +31,7 @@
 #include "chrome/install_static/install_util.h"
 #include "chrome/windows_services/elevated_tracing_service/elevated_tracing_service_delegate.h"
 #include "chrome/windows_services/elevated_tracing_service/session_registry.h"
+#include "chrome/windows_services/elevated_tracing_service/tracing_service_idl.h"
 #include "chrome/windows_services/service_program/service.h"
 #include "chrome/windows_services/service_program/test_support/scoped_mock_context.h"
 #include "mojo/public/cpp/platform/platform_channel.h"
@@ -131,6 +133,69 @@ TEST_F(SystemTracingSessionTest, NoAggregation) {
                                dummy_outer->CastToUnknown(),
                                CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&unknown)),
             CLASS_E_NOAGGREGATION);
+}
+
+// Tests that the class factory creates at most one SystemTracingSession over
+// its lifetime, without consuming that slot on failed activations.
+TEST_F(SystemTracingSessionTest, SingleUseClassFactory) {
+  // Hold a server process reference before calling CoGetClassObject() so the
+  // process count cannot drop to zero (either during same-apartment loopback
+  // unmarshaling inside CoGetClassObject(), or after a failed activation or
+  // instance release) and suspend the registered class object.
+  ::CoAddRefServerProcess();
+  absl::Cleanup release_server_process = [] { ::CoReleaseServerProcess(); };
+
+  Microsoft::WRL::ComPtr<IClassFactory> factory;
+  ASSERT_HRESULT_SUCCEEDED(
+      ::CoGetClassObject(install_static::GetTracingServiceClsid(),
+                         CLSCTX_LOCAL_SERVER, nullptr, IID_PPV_ARGS(&factory)));
+
+  // Failed activations must not consume the single-use slot. Call
+  // CreateInstance() directly so COM cannot reject aggregation or query the
+  // interface out-of-band before reaching the factory.
+  {
+    auto dummy_outer = Microsoft::WRL::Make<DummyOuter>();
+    ASSERT_TRUE(bool(dummy_outer));
+    Microsoft::WRL::ComPtr<IUnknown> unknown;
+    ASSERT_EQ(factory->CreateInstance(dummy_outer->CastToUnknown(),
+                                      IID_PPV_ARGS(&unknown)),
+              CLASS_E_NOAGGREGATION);
+  }
+  ASSERT_EQ(factory->CreateInstance(nullptr, IID_IUnknown, nullptr), E_POINTER);
+  {
+    Microsoft::WRL::ComPtr<IClassFactory> unsupported;
+    ASSERT_EQ(factory->CreateInstance(nullptr, IID_PPV_ARGS(&unsupported)),
+              E_NOINTERFACE);
+  }
+
+  // The first valid activation succeeds. Request IUnknown because local-server
+  // activation marshals the requested interface via CObjServer::CreateInstance
+  // even within the same apartment, and ISystemTraceSession has no registered
+  // proxy/stub in this test fixture.
+  Microsoft::WRL::ComPtr<IUnknown> unknown;
+  ASSERT_HRESULT_SUCCEEDED(
+      ::CoCreateInstance(install_static::GetTracingServiceClsid(), nullptr,
+                         CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&unknown)));
+  Microsoft::WRL::ComPtr<ISystemTraceSession> trace_session;
+  ASSERT_HRESULT_SUCCEEDED(unknown.As(&trace_session));
+  unknown.Reset();
+
+  // A second activation is refused even before AcceptInvitation() is called.
+  Microsoft::WRL::ComPtr<IUnknown> second;
+  EXPECT_EQ(
+      ::CoCreateInstance(install_static::GetTracingServiceClsid(), nullptr,
+                         CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&second)),
+      kErrorSessionInProgress);
+  EXPECT_FALSE(second);
+
+  // Releasing the first instance does not allow creating another from the same
+  // factory.
+  trace_session.Reset();
+  EXPECT_EQ(
+      ::CoCreateInstance(install_static::GetTracingServiceClsid(), nullptr,
+                         CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&second)),
+      kErrorSessionInProgress);
+  EXPECT_FALSE(second);
 }
 
 // Tests that AcceptInvitation returns E_INVALIDARG as appropriate.

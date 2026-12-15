@@ -142,9 +142,10 @@ void TestOnlyOneInvitation() {
   }
 }
 
-// Tests that a second session is refused while a first is active.
+// Tests that a second session is refused at activation time both before and
+// after the first session is activated.
 void TestOnlyOneSession() {
-  // Create a session and activate it by sending an invitation.
+  // Create a session.
   Microsoft::WRL::ComPtr<IUnknown> unknown;
   ASSERT_HRESULT_SUCCEEDED(::CoCreateInstance(
       elevated_tracing_service::kTestSystemTracingSessionClsid, nullptr,
@@ -153,6 +154,13 @@ void TestOnlyOneSession() {
   Microsoft::WRL::ComPtr<ISystemTraceSession> trace_session;
   ASSERT_HRESULT_SUCCEEDED(unknown.As(&trace_session));
   unknown.Reset();
+
+  // A second client is refused even before the first session calls
+  // AcceptInvitation().
+  ASSERT_EQ(::CoCreateInstance(
+                elevated_tracing_service::kTestSystemTracingSessionClsid,
+                nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&unknown)),
+            kErrorSessionInProgress);
 
   ASSERT_HRESULT_SUCCEEDED(::CoSetProxyBlanket(
       trace_session.Get(), RPC_C_AUTHN_DEFAULT, RPC_C_AUTHZ_DEFAULT,
@@ -179,32 +187,10 @@ void TestOnlyOneSession() {
                                    channel.TakeLocalEndpoint());
   }
 
-  // Now a second client is refused.
-  ASSERT_HRESULT_SUCCEEDED(::CoCreateInstance(
-      elevated_tracing_service::kTestSystemTracingSessionClsid, nullptr,
-      CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&unknown)));
-
-  Microsoft::WRL::ComPtr<ISystemTraceSession> trace_session2;
-  ASSERT_HRESULT_SUCCEEDED(unknown.As(&trace_session2));
-  unknown.Reset();
-
-  ASSERT_HRESULT_SUCCEEDED(::CoSetProxyBlanket(
-      trace_session2.Get(), RPC_C_AUTHN_DEFAULT, RPC_C_AUTHZ_DEFAULT,
-      COLE_DEFAULT_PRINCIPAL, RPC_C_AUTHN_LEVEL_PKT_PRIVACY,
-      RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_DYNAMIC_CLOAKING));
-
-  mojo::PlatformChannel channel;
-  mojo::OutgoingInvitation invitation;
-  invitation.set_extra_flags(MOJO_SEND_INVITATION_FLAG_ELEVATED);
-  mojo::ScopedMessagePipeHandle pipe2 =
-      invitation.AttachMessagePipe(/*name=*/0);
-
-  auto remote_endpoint = channel.TakeRemoteEndpoint();
-  DWORD pid = base::kNullProcessId;
-  ASSERT_EQ(trace_session2->AcceptInvitation(
-                base::win::HandleToUint32(
-                    remote_endpoint.platform_handle().GetHandle().get()),
-                &pid),
+  // A second client is still refused while the first session is active.
+  ASSERT_EQ(::CoCreateInstance(
+                elevated_tracing_service::kTestSystemTracingSessionClsid,
+                nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&unknown)),
             kErrorSessionInProgress);
 }
 
