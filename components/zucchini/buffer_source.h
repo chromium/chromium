@@ -28,7 +28,7 @@ namespace zucchini {
 class BufferSource : public ConstBufferView {
  public:
   // LEB128 info: http://dwarfstd.org/doc/dwarf-2.0.0.pdf , Section 7.6.
-  enum : size_t { kMaxLeb128Size = 5 };
+  static constexpr size_t kMaxLeb128Size = 5;
 
   static BufferSource FromRange(const_iterator first, const_iterator last) {
     return BufferSource(ConstBufferView::FromRange(first, last));

@@ -49,7 +49,7 @@ struct Instruction {
   uint8_t variant = 1;
 };
 
-constexpr Instruction kByteCode[] = {
+inline constexpr auto kByteCode = std::to_array<Instruction>({
     {0x00, 1, FormatId::x},
     {0x01, 1, FormatId::x},
     {0x02, 2, FormatId::x},
@@ -118,7 +118,7 @@ constexpr Instruction kByteCode[] = {
     {0xFD, 3, FormatId::c},
     {0xFE, 2, FormatId::c},
     {0xFF, 2, FormatId::c},
-};
+});
 
 // Supported by MSVC, g++, and clang++. Ensures no gaps in packing.
 #pragma pack(push, 1)
@@ -236,29 +236,29 @@ struct CodeItem {
 
 // Number of valid type codes for map_item elements in map_list.
 // See: https://source.android.com/devices/tech/dalvik/dex-format#type-codes
-constexpr uint32_t kMaxItemListSize = 21;
+inline constexpr uint32_t kMaxItemListSize = 21;
 
-constexpr uint16_t kTypeHeaderItem = 0x0000;
-constexpr uint16_t kTypeStringIdItem = 0x0001;
-constexpr uint16_t kTypeTypeIdItem = 0x0002;
-constexpr uint16_t kTypeProtoIdItem = 0x0003;
-constexpr uint16_t kTypeFieldIdItem = 0x0004;
-constexpr uint16_t kTypeMethodIdItem = 0x0005;
-constexpr uint16_t kTypeClassDefItem = 0x0006;
-constexpr uint16_t kTypeCallSiteIdItem = 0x0007;
-constexpr uint16_t kTypeMethodHandleItem = 0x0008;
-constexpr uint16_t kTypeMapList = 0x1000;
-constexpr uint16_t kTypeTypeList = 0x1001;
-constexpr uint16_t kTypeAnnotationSetRefList = 0x1002;
-constexpr uint16_t kTypeAnnotationSetItem = 0x1003;
-constexpr uint16_t kTypeClassDataItem = 0x2000;
-constexpr uint16_t kTypeCodeItem = 0x2001;
-constexpr uint16_t kTypeStringDataItem = 0x2002;
-constexpr uint16_t kTypeDebugInfoItem = 0x2003;
-constexpr uint16_t kTypeAnnotationItem = 0x2004;
-constexpr uint16_t kTypeEncodedArrayItem = 0x2005;
-constexpr uint16_t kTypeAnnotationsDirectoryItem = 0x2006;
-constexpr uint16_t kTypeHiddenApiClassDataItem = 0xF000;
+inline constexpr uint16_t kTypeHeaderItem = 0x0000;
+inline constexpr uint16_t kTypeStringIdItem = 0x0001;
+inline constexpr uint16_t kTypeTypeIdItem = 0x0002;
+inline constexpr uint16_t kTypeProtoIdItem = 0x0003;
+inline constexpr uint16_t kTypeFieldIdItem = 0x0004;
+inline constexpr uint16_t kTypeMethodIdItem = 0x0005;
+inline constexpr uint16_t kTypeClassDefItem = 0x0006;
+inline constexpr uint16_t kTypeCallSiteIdItem = 0x0007;
+inline constexpr uint16_t kTypeMethodHandleItem = 0x0008;
+inline constexpr uint16_t kTypeMapList = 0x1000;
+inline constexpr uint16_t kTypeTypeList = 0x1001;
+inline constexpr uint16_t kTypeAnnotationSetRefList = 0x1002;
+inline constexpr uint16_t kTypeAnnotationSetItem = 0x1003;
+inline constexpr uint16_t kTypeClassDataItem = 0x2000;
+inline constexpr uint16_t kTypeCodeItem = 0x2001;
+inline constexpr uint16_t kTypeStringDataItem = 0x2002;
+inline constexpr uint16_t kTypeDebugInfoItem = 0x2003;
+inline constexpr uint16_t kTypeAnnotationItem = 0x2004;
+inline constexpr uint16_t kTypeEncodedArrayItem = 0x2005;
+inline constexpr uint16_t kTypeAnnotationsDirectoryItem = 0x2006;
+inline constexpr uint16_t kTypeHiddenApiClassDataItem = 0xF000;
 
 // map_item
 struct MapItem {

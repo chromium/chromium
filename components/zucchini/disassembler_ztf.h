@@ -5,8 +5,8 @@
 #ifndef COMPONENTS_ZUCCHINI_DISASSEMBLER_ZTF_H_
 #define COMPONENTS_ZUCCHINI_DISASSEMBLER_ZTF_H_
 
+#include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 
 #include <memory>
 #include <optional>
@@ -73,7 +73,7 @@ namespace zucchini {
 //   If a reference is to be written that would overwrite a '\n' character it is
 //   ignored as this would break all other line values.
 
-enum : size_t { kMaxDigitCount = 3 };
+inline constexpr size_t kMaxDigitCount = 3;
 
 // Helper class for translating among offset_t, ztf::LineCol and
 // ztf::DeltaLineCol.

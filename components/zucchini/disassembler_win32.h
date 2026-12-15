@@ -30,10 +30,10 @@ struct Win32X86Traits {
   static constexpr uint16_t kVersion = 1;
   static constexpr Bitness kBitness = kBit32;
   static constexpr ExecutableType kExeType = kExeTypeWin32X86;
-  enum : uint16_t { kMagic = 0x10B };
-  enum : uint16_t { kRelocType = 3 };
-  enum : uint32_t { kVAWidth = 4 };
-  static const char kExeTypeString[];
+  static constexpr uint16_t kMagic = 0x10B;
+  static constexpr uint16_t kRelocType = 3;
+  static constexpr uint32_t kVAWidth = 4;
+  static constexpr char kExeTypeString[] = "Windows PE x86";
 
   using ImageOptionalHeader = pe::ImageOptionalHeader;
   using RelFinder = Rel32FinderX86;
@@ -44,10 +44,10 @@ struct Win32X64Traits {
   static constexpr uint16_t kVersion = 1;
   static constexpr Bitness kBitness = kBit64;
   static constexpr ExecutableType kExeType = kExeTypeWin32X64;
-  enum : uint16_t { kMagic = 0x20B };
-  enum : uint16_t { kRelocType = 10 };
-  enum : uint32_t { kVAWidth = 8 };
-  static const char kExeTypeString[];
+  static constexpr uint16_t kMagic = 0x20B;
+  static constexpr uint16_t kRelocType = 10;
+  static constexpr uint32_t kVAWidth = 8;
+  static constexpr char kExeTypeString[] = "Windows PE x64";
 
   using ImageOptionalHeader = pe::ImageOptionalHeader64;
   using RelFinder = Rel32FinderX64;

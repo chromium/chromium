@@ -139,50 +139,6 @@ bool IsExecSection(const typename TRAITS::Elf_Shdr& section) {
 
 }  // namespace
 
-/******** Elf32Traits ********/
-
-// static
-constexpr Bitness Elf32Traits::kBitness;
-constexpr elf::FileClass Elf32Traits::kIdentificationClass;
-
-/******** Elf32IntelTraits ********/
-
-// static
-constexpr ExecutableType Elf32IntelTraits::kExeType;
-const char Elf32IntelTraits::kExeTypeString[] = "ELF x86";
-constexpr elf::MachineArchitecture Elf32IntelTraits::kMachineValue;
-constexpr uint32_t Elf32IntelTraits::kRelType;
-
-/******** ElfAArch32Traits ********/
-
-// static
-constexpr ExecutableType ElfAArch32Traits::kExeType;
-const char ElfAArch32Traits::kExeTypeString[] = "ELF ARM";
-constexpr elf::MachineArchitecture ElfAArch32Traits::kMachineValue;
-constexpr uint32_t ElfAArch32Traits::kRelType;
-
-/******** Elf64Traits ********/
-
-// static
-constexpr Bitness Elf64Traits::kBitness;
-constexpr elf::FileClass Elf64Traits::kIdentificationClass;
-
-/******** Elf64IntelTraits ********/
-
-// static
-constexpr ExecutableType Elf64IntelTraits::kExeType;
-const char Elf64IntelTraits::kExeTypeString[] = "ELF x64";
-constexpr elf::MachineArchitecture Elf64IntelTraits::kMachineValue;
-constexpr uint32_t Elf64IntelTraits::kRelType;
-
-/******** ElfAArch64Traits ********/
-
-// static
-constexpr ExecutableType ElfAArch64Traits::kExeType;
-const char ElfAArch64Traits::kExeTypeString[] = "ELF ARM64";
-constexpr elf::MachineArchitecture ElfAArch64Traits::kMachineValue;
-constexpr uint32_t ElfAArch64Traits::kRelType;
-
 /******** DisassemblerElf ********/
 
 // static.

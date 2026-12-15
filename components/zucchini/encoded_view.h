@@ -32,8 +32,8 @@ namespace zucchini {
 // - The projected values for "old" and "new" are used to build the equivalence
 //   map.
 
-constexpr size_t kReferencePaddingProjection = 256;
-constexpr size_t kBaseReferenceProjection = 257;
+inline constexpr size_t kReferencePaddingProjection = 256;
+inline constexpr size_t kBaseReferenceProjection = 257;
 
 // A Range (providing begin and end iterators) that adapts ImageIndex to make
 // image data appear as an Encoded Image, that is encoded data under a higher

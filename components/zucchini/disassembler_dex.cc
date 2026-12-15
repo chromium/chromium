@@ -5,6 +5,7 @@
 #include "components/zucchini/disassembler_dex.h"
 
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 #include <algorithm>
@@ -14,6 +15,7 @@
 #include <set>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -24,6 +26,7 @@
 #include "base/strings/stringprintf.h"
 #include "components/zucchini/buffer_source.h"
 #include "components/zucchini/buffer_view.h"
+#include "components/zucchini/image_utils.h"
 #include "components/zucchini/io_utils.h"
 #include "components/zucchini/type_dex.h"
 #include "third_party/abseil-cpp/absl/strings/ascii.h"
@@ -752,10 +755,10 @@ class CachedItemListReferenceReader : public ReferenceReader {
 // CachedReferenceListReferenceReader::Mapper,
 // InstructionReferenceReader::Mapper, and ItemReferenceReader::Mapper.
 template <typename INT>
-static offset_t ReadTargetIndex(ConstBufferView image,
-                                const dex::MapItem& target_map_item,
-                                size_t target_item_size,
-                                offset_t location) {
+offset_t ReadTargetIndex(ConstBufferView image,
+                         const dex::MapItem& target_map_item,
+                         size_t target_item_size,
+                         offset_t location) {
   static_assert(sizeof(INT) <= sizeof(offset_t),
                 "INT may not fit into offset_t.");
   const offset_t unsafe_idx = image.read<INT>(location);
@@ -784,13 +787,12 @@ static offset_t ReadTargetIndex(ConstBufferView image,
 // As of DEX version 39 MethodHandleType values for FieldId and MethodId each
 // form one consecutive block of values. If this changes, then the interface to
 // this function will need to be redesigned.
-static offset_t ReadMethodHandleFieldOrMethodId(
-    ConstBufferView image,
-    const dex::MapItem& target_map_item,
-    size_t target_item_size,
-    dex::MethodHandleType min_type,
-    dex::MethodHandleType max_type,
-    offset_t location) {
+offset_t ReadMethodHandleFieldOrMethodId(ConstBufferView image,
+                                         const dex::MapItem& target_map_item,
+                                         size_t target_item_size,
+                                         dex::MethodHandleType min_type,
+                                         dex::MethodHandleType max_type,
+                                         offset_t location) {
   dex::MethodHandleItem method_handle_item =
       image.read<dex::MethodHandleItem>(location);
 
@@ -823,7 +825,7 @@ static offset_t ReadMethodHandleFieldOrMethodId(
 // sentinel) if valid, or kInvalidOffset otherwise. This is compatible with
 // CachedReferenceListReferenceReader::Mapper,
 // InstructionReferenceReader::Mapper, and ItemReferenceReader::Mapper.
-static offset_t ReadTargetOffset32(ConstBufferView image, offset_t location) {
+offset_t ReadTargetOffset32(ConstBufferView image, offset_t location) {
   const offset_t unsafe_target =
       static_cast<offset_t>(image.read<uint32_t>(location));
   // Skip and don't validate kDexSentinelOffset as it is indicative of an
@@ -866,10 +868,10 @@ class ReferenceWriterAdaptor : public ReferenceWriter {
 // FieldIdItem), translates |ref.target| to item index, and writes the result to
 // |ref.location| as |INT|.
 template <typename INT>
-static void WriteTargetIndex(const dex::MapItem& target_map_item,
-                             size_t target_item_size,
-                             Reference ref,
-                             MutableBufferView image) {
+void WriteTargetIndex(const dex::MapItem& target_map_item,
+                      size_t target_item_size,
+                      Reference ref,
+                      MutableBufferView image) {
   const size_t unsafe_idx =
       (ref.target - target_map_item.offset) / target_item_size;
   // Verify that index is within bound.

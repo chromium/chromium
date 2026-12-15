@@ -14,6 +14,7 @@
 
 #include "base/containers/span.h"
 #include "components/zucchini/buffer_view.h"
+#include "components/zucchini/disassembler.h"
 #include "components/zucchini/type_dex.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -99,7 +100,7 @@ TEST(DisassemblerDexTest, ReferenceGroups) {
 }
 
 TEST(DisassemblerDexTest, CodeItemParserInvalidInputsRejected) {
-  const std::array<uint16_t, 2> kReturnVoidInsns = {0x000E, 0x0000};
+  static constexpr std::array<uint16_t, 2> kReturnVoidInsns = {0x000E, 0x0000};
 
   // Positive baseline: valid code_item with no tries parses cleanly.
   EXPECT_TRUE(Disassembler::Make<DisassemblerDex>(ConstBufferView(

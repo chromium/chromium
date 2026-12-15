@@ -27,7 +27,8 @@ namespace zucchini {
 // Header for a Zucchini patch, found at the beginning of an ensemble patch.
 struct PatchHeader {
   // Magic signature at the beginning of a Zucchini patch file.
-  enum : uint32_t { kMagic = 'Z' | ('u' << 8) | ('c' << 16) | ('c' << 24) };
+  static constexpr uint32_t kMagic =
+      'Z' | ('u' << 8) | ('c' << 16) | ('c' << 24);
 
   uint32_t magic = 0;
   uint16_t major_version = kInvalidVersion;

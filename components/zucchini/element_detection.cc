@@ -4,6 +4,8 @@
 
 #include "components/zucchini/element_detection.h"
 
+#include <stddef.h>
+
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -38,7 +40,7 @@ namespace zucchini {
 namespace {
 
 // Impose a minimal program size to eliminate pathological cases.
-enum : size_t { kMinProgramSize = 16 };
+constexpr size_t kMinProgramSize = 16;
 
 }  // namespace
 
@@ -48,31 +50,34 @@ enum : size_t { kMinProgramSize = 16 };
 base::span<const DisassemblerVersionInfo> GetSupportedDisassemblers() {
   // DisassemblerNoOp::GetExeTypeString() returns "(Unknown)" for fallback
   // detection output; use a clearer label for -info.
-  static const auto kDisassemblers = std::to_array<DisassemblerVersionInfo>({
-      {kExeTypeNoOp, "No-op (raw)", DisassemblerNoOp::kVersion},
+  static constexpr auto kDisassemblers =
+      std::to_array<DisassemblerVersionInfo>({
+          {kExeTypeNoOp, "No-op (raw)", DisassemblerNoOp::kVersion},
 #if BUILDFLAG(ENABLE_WIN)
-      {kExeTypeWin32X86, Win32X86Traits::kExeTypeString,
-       DisassemblerWin32X86::kVersion},
-      {kExeTypeWin32X64, Win32X64Traits::kExeTypeString,
-       DisassemblerWin32X64::kVersion},
+          {kExeTypeWin32X86, Win32X86Traits::kExeTypeString,
+           DisassemblerWin32X86::kVersion},
+          {kExeTypeWin32X64, Win32X64Traits::kExeTypeString,
+           DisassemblerWin32X64::kVersion},
 #endif  // BUILDFLAG(ENABLE_WIN)
 #if BUILDFLAG(ENABLE_ELF)
-      {kExeTypeElfX86, Elf32IntelTraits::kExeTypeString,
-       DisassemblerElfX86::kVersion},
-      {kExeTypeElfX64, Elf64IntelTraits::kExeTypeString,
-       DisassemblerElfX64::kVersion},
-      {kExeTypeElfAArch32, ElfAArch32Traits::kExeTypeString,
-       DisassemblerElfAArch32::kVersion},
-      {kExeTypeElfAArch64, ElfAArch64Traits::kExeTypeString,
-       DisassemblerElfAArch64::kVersion},
+          {kExeTypeElfX86, Elf32IntelTraits::kExeTypeString,
+           DisassemblerElfX86::kVersion},
+          {kExeTypeElfX64, Elf64IntelTraits::kExeTypeString,
+           DisassemblerElfX64::kVersion},
+          {kExeTypeElfAArch32, ElfAArch32Traits::kExeTypeString,
+           DisassemblerElfAArch32::kVersion},
+          {kExeTypeElfAArch64, ElfAArch64Traits::kExeTypeString,
+           DisassemblerElfAArch64::kVersion},
 #endif  // BUILDFLAG(ENABLE_ELF)
 #if BUILDFLAG(ENABLE_DEX)
-      {kExeTypeDex, DisassemblerDex::kExeTypeString, DisassemblerDex::kVersion},
+          {kExeTypeDex, DisassemblerDex::kExeTypeString,
+           DisassemblerDex::kVersion},
 #endif  // BUILDFLAG(ENABLE_DEX)
 #if BUILDFLAG(ENABLE_ZTF)
-      {kExeTypeZtf, DisassemblerZtf::kExeTypeString, DisassemblerZtf::kVersion},
+          {kExeTypeZtf, DisassemblerZtf::kExeTypeString,
+           DisassemblerZtf::kVersion},
 #endif  // BUILDFLAG(ENABLE_ZTF)
-  });
+      });
   return base::span<const DisassemblerVersionInfo>(kDisassemblers);
 }
 

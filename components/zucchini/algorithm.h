@@ -122,9 +122,9 @@ constexpr std::make_unsigned_t<T> GetUnsignedBits(T v) {
 // same int type as |v|.
 template <typename T>
 constexpr T SignExtend(int pos, T v) {
-  int kNumBits = sizeof(T) * 8;
-  int kShift = kNumBits - 1 - pos;
-  return static_cast<std::make_signed_t<T>>(v << kShift) >> kShift;
+  constexpr int kNumBits = sizeof(T) * 8;
+  int shift = kNumBits - 1 - pos;
+  return static_cast<std::make_signed_t<T>>(v << shift) >> shift;
 }
 
 // Optimized version where |pos| becomes a template parameter.

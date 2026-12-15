@@ -17,13 +17,14 @@ namespace pe {
 #pragma pack(push, 1)
 
 // IMAGE_NUMBEROF_DIRECTORY_ENTRIES
-constexpr size_t kImageNumberOfDirectoryEntries = 16;
+inline constexpr size_t kImageNumberOfDirectoryEntries = 16;
 
 // IMAGE_FILE_BASE_RELOCATION_TABLE
-constexpr size_t kIndexOfBaseRelocationTable = 5;
+inline constexpr size_t kIndexOfBaseRelocationTable = 5;
 
-constexpr uint32_t kImageScnMemExecute = 0x20000000;  // IMAGE_SCN_MEM_EXECUTE
-constexpr uint32_t kImageScnMemRead = 0x40000000;     // IMAGE_SCN_MEM_READ
+inline constexpr uint32_t kImageScnMemExecute =
+    0x20000000;  // IMAGE_SCN_MEM_EXECUTE
+inline constexpr uint32_t kImageScnMemRead = 0x40000000;  // IMAGE_SCN_MEM_READ
 
 // IMAGE_DOS_HEADER
 struct ImageDOSHeader {
@@ -180,10 +181,8 @@ static_assert(sizeof(RelocHeader) == 8, "RelocHeader size should be 8 bytes");
 // Constants and offsets gleaned from WINNT.h and various articles on the
 // format of Windows PE executables.
 
-constexpr char const* kTextSectionName = ".text";
-
 // Bitfield with characteristics usually associated with code sections.
-const uint32_t kCodeCharacteristics =
+inline constexpr uint32_t kCodeCharacteristics =
     pe::kImageScnMemExecute | pe::kImageScnMemRead;
 
 }  // namespace zucchini

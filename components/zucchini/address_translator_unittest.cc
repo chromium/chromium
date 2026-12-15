@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/format_macros.h"
 #include "base/strings/stringprintf.h"
@@ -387,7 +388,7 @@ TEST(AddressTranslatorTest, OverlapFromComment) {
 TEST(AddressTranslatorTest, Overlap) {
   using AT = AddressTranslator;
   constexpr auto OK = AT::kSuccess;
-  constexpr const char* unit_str1 = "....AAA.......|.....aaa......";
+  static constexpr char kUnitStr1[] = "....AAA.......|.....aaa......";
 
   std::vector<TwoUnitOverlapTester::TestCase> test_cases = {
       //....AAA.......|.....aaa......   The first Unit. NOLINT
@@ -442,7 +443,7 @@ TEST(AddressTranslatorTest, Overlap) {
       {"....!.........|..........!...", OK},  // Forgiving!
   };
 
-  TwoUnitOverlapTester::RunTest(unit_str1, test_cases);
+  TwoUnitOverlapTester::RunTest(kUnitStr1, test_cases);
 }
 
 TEST(AddressTranslatorTest, OverlapOffsetMultiple) {
@@ -471,7 +472,7 @@ TEST(AddressTranslatorTest, OverlapDangling) {
   using AT = AddressTranslator;
   constexpr auto OK = AT::kSuccess;
   // First Unit has dangling offsets at
-  constexpr const char* unit_str1 = "....AAA.......|.....aaaaaa...";
+  static constexpr char kUnitStr1[] = "....AAA.......|.....aaaaaa...";
 
   std::vector<TwoUnitOverlapTester::TestCase> test_cases = {
       //....AAA.......|.....aaaaaa...   The first Unit. NOLINT
@@ -498,7 +499,7 @@ TEST(AddressTranslatorTest, OverlapDangling) {
       {"......BB......|bb............", AT::kErrorBadOverlap},
   };
 
-  TwoUnitOverlapTester::RunTest(unit_str1, test_cases);
+  TwoUnitOverlapTester::RunTest(kUnitStr1, test_cases);
 }
 
 // Tests implementation since algorithm is tricky.

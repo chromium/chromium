@@ -17,7 +17,8 @@
 
 namespace zucchini {
 
-constexpr double kMismatchFatal = -std::numeric_limits<double>::infinity();
+inline constexpr double kMismatchFatal =
+    -std::numeric_limits<double>::infinity();
 
 class EncodedView;
 class EquivalenceSource;

@@ -8,8 +8,10 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <initializer_list>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "testing/gtest/include/gtest/gtest.h"
@@ -26,7 +28,7 @@ using ustring = std::vector<unsigned char>;
 
 constexpr uint16_t kNumChar = 256;
 
-ustring MakeUnsignedString(const std::string& str) {
+ustring MakeUnsignedString(std::string_view str) {
   return {str.begin(), str.end()};
 }
 
@@ -194,7 +196,9 @@ void TestSuffixSort(ustring test_str) {
   }
 }
 
-constexpr const char* test_strs[] = {
+namespace {
+
+constexpr auto kTestStrs = std::to_array<std::string_view>({
     "",
     "a",
     "aa",
@@ -215,16 +219,18 @@ constexpr const char* test_strs[] = {
     "9876543210123456789",
     "aababcabcdabcdeabcdefabcdefg",
     "asdhklgalksdjghalksdjghalksdjgh",
-};
+});
+
+}  // namespace
 
 TEST(SuffixSortTest, NaiveSuffixSort) {
-  for (const std::string& test_str : test_strs) {
+  for (std::string_view test_str : kTestStrs) {
     TestSuffixSort<NaiveSuffixSort>(MakeUnsignedString(test_str));
   }
 }
 
 TEST(SuffixSortTest, InducedSuffixSortSort) {
-  for (const std::string& test_str : test_strs) {
+  for (std::string_view test_str : kTestStrs) {
     TestSuffixSort<InducedSuffixSort>(MakeUnsignedString(test_str));
   }
 }
@@ -323,7 +329,7 @@ TEST(SuffixArrayTest, LowerBound) {
 }
 
 TEST(SuffixArrayTest, LowerBoundExact) {
-  for (const std::string& test_str : test_strs) {
+  for (std::string_view test_str : kTestStrs) {
     ustring test_ustr = MakeUnsignedString(test_str);
 
     std::vector<size_t> suffix_array =

@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <deque>
 #include <iterator>
 #include <string>
@@ -19,6 +20,7 @@
 #include "base/format_macros.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/stringprintf.h"
+#include "components/zucchini/address_translator.h"
 #include "components/zucchini/arm_utils.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler_elf.h"
@@ -28,14 +30,14 @@
 namespace zucchini {
 
 TEST(Abs32GapFinderTest, All) {
-  const size_t kRegionTotal = 99;
+  constexpr size_t kRegionTotal = 99;
   std::vector<uint8_t> buffer(kRegionTotal);
   ConstBufferView image(buffer.data(), buffer.size());
 
   // Common test code that returns the resulting segments as a string.
   auto run_test = [&](size_t rlo, size_t rhi,
                       std::deque<offset_t> abs32_locations,
-                      std::ptrdiff_t abs32_width) -> std::string {
+                      ptrdiff_t abs32_width) -> std::string {
     CHECK_LE(rlo, kRegionTotal);
     CHECK_LE(rhi, kRegionTotal);
     CHECK(std::is_sorted(abs32_locations.begin(), abs32_locations.end()));
@@ -145,7 +147,7 @@ AddressTranslator GetTrivialTranslator(size_t size) {
 }  // namespace
 
 TEST(Rel32FinderTest, Scan) {
-  const size_t kRegionTotal = 99;
+  constexpr size_t kRegionTotal = 99;
   std::vector<uint8_t> buffer(kRegionTotal);
   ConstBufferView image(buffer.data(), buffer.size());
   AddressTranslator translator(GetTrivialTranslator(image.size()));
@@ -306,14 +308,25 @@ TEST(Rel32FinderX86Test, Integrated) {
 }
 
 TEST(Rel32FinderX86Test, Accept) {
-  constexpr uint8_t data[] = {
-      0xB9, 0x00, 0x00, 0x00, 0xE9,  // 00: mov   E9000000
-      0xE8, 0x00, 0x00, 0x00, 0xE9,  // 05: call  E900000A
-      0xE8, 0x00, 0x00, 0x00, 0xE9,  // 0A: call  E900000F
-  };
+  static constexpr auto kData = std::to_array<uint8_t>({
+      0xB9,
+      0x00,
+      0x00,
+      0x00,
+      0xE9,  // 00: mov   E9000000
+      0xE8,
+      0x00,
+      0x00,
+      0x00,
+      0xE9,  // 05: call  E900000A
+      0xE8,
+      0x00,
+      0x00,
+      0x00,
+      0xE9,  // 0A: call  E900000F
+  });
 
-  ConstBufferView image =
-      ConstBufferView::FromRange(std::begin(data), std::end(data));
+  ConstBufferView image(kData);
 
   auto next_location = [](Rel32FinderX86& rel_finder) -> offset_t {
     EXPECT_TRUE(rel_finder.FindNext());

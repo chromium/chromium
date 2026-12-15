@@ -81,19 +81,19 @@ struct Elf32Traits {
 
 struct Elf32IntelTraits : public Elf32Traits {
   static constexpr ExecutableType kExeType = kExeTypeElfX86;
-  static const char kExeTypeString[];
+  static constexpr char kExeTypeString[] = "ELF x86";
   static constexpr elf::MachineArchitecture kMachineValue = elf::EM_386;
   static constexpr uint32_t kRelType = elf::R_386_RELATIVE;
-  enum : uint32_t { kVAWidth = 4 };
+  static constexpr uint32_t kVAWidth = 4;
   using Rel32FinderUse = Rel32FinderX86;
 };
 
 struct ElfAArch32Traits : public Elf32Traits {
   static constexpr ExecutableType kExeType = kExeTypeElfAArch32;
-  static const char kExeTypeString[];
+  static constexpr char kExeTypeString[] = "ELF ARM";
   static constexpr elf::MachineArchitecture kMachineValue = elf::EM_ARM;
   static constexpr uint32_t kRelType = elf::R_ARM_RELATIVE;
-  enum : uint32_t { kVAWidth = 4 };
+  static constexpr uint32_t kVAWidth = 4;
   using Rel32Translator = AArch32Rel32Translator;
   using Rel32FinderUse = Rel32FinderAArch32;
 };
@@ -112,21 +112,21 @@ struct Elf64Traits {
 // Architecture-specific definitions.
 struct Elf64IntelTraits : public Elf64Traits {
   static constexpr ExecutableType kExeType = kExeTypeElfX64;
-  static const char kExeTypeString[];
+  static constexpr char kExeTypeString[] = "ELF x64";
   static constexpr elf::MachineArchitecture kMachineValue = elf::EM_X86_64;
   static constexpr uint32_t kRelType = elf::R_X86_64_RELATIVE;
-  enum : uint32_t { kVAWidth = 8 };
+  static constexpr uint32_t kVAWidth = 8;
   using Rel32FinderUse = Rel32FinderX64;
 };
 
 struct ElfAArch64Traits : public Elf64Traits {
   static constexpr ExecutableType kExeType = kExeTypeElfAArch64;
-  static const char kExeTypeString[];
+  static constexpr char kExeTypeString[] = "ELF ARM64";
   static constexpr elf::MachineArchitecture kMachineValue = elf::EM_AARCH64;
   // TODO(huangs): See if R_AARCH64_GLOB_DAT and R_AARCH64_JUMP_SLOT should be
   // used.
   static constexpr uint32_t kRelType = elf::R_AARCH64_RELATIVE;
-  enum : uint32_t { kVAWidth = 8 };
+  static constexpr uint32_t kVAWidth = 8;
   using Rel32Translator = AArch64Rel32Translator;
   using Rel32FinderUse = Rel32FinderAArch64;
 };

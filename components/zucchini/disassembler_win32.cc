@@ -58,20 +58,6 @@ bool IsWin32CodeSection(const pe::ImageSectionHeader& section) {
 
 }  // namespace
 
-/******** Win32X86Traits ********/
-
-// static
-constexpr Bitness Win32X86Traits::kBitness;
-constexpr ExecutableType Win32X86Traits::kExeType;
-const char Win32X86Traits::kExeTypeString[] = "Windows PE x86";
-
-/******** Win32X64Traits ********/
-
-// static
-constexpr Bitness Win32X64Traits::kBitness;
-constexpr ExecutableType Win32X64Traits::kExeType;
-const char Win32X64Traits::kExeTypeString[] = "Windows PE x64";
-
 /******** DisassemblerWin32 ********/
 
 // static.

@@ -17,7 +17,7 @@ typedef int16_t dim_t;
 // A exclusive upper bound on number of lines and/or columns. Throughout the ZTF
 // code a dimension (dim) refers to a block of 1-3 digits which contain a line
 // or column number.
-enum : size_t { kMaxDimValue = 1000 };
+inline constexpr size_t kMaxDimValue = 1000;
 
 enum SignChar : uint8_t {
   kMinus = '-',

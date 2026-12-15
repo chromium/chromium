@@ -25,32 +25,32 @@ namespace {
 
 // "Clean slate" |code|s for branch instruction encodings with |disp| = 0, and
 // if applicable, |cond| = 0.
-uint32_t kCleanSlateB_A1 = 0x0A000000;    // A24.
-uint32_t kCleanSlateBL_A1 = 0x0B000000;   // A24.
-uint32_t kCleanSlateBLX_A2 = 0xFA000000;  // A24.
-uint16_t kCleanSlateB_T1 = 0xD000;        // T8.
-uint16_t kCleanSlateB_T2 = 0xE000;        // T11.
-uint32_t kCleanSlateB_T3 = 0xF0008000;    // T20.
+constexpr uint32_t kCleanSlateB_A1 = 0x0A000000;    // A24.
+constexpr uint32_t kCleanSlateBL_A1 = 0x0B000000;   // A24.
+constexpr uint32_t kCleanSlateBLX_A2 = 0xFA000000;  // A24.
+constexpr uint16_t kCleanSlateB_T1 = 0xD000;        // T8.
+constexpr uint16_t kCleanSlateB_T2 = 0xE000;        // T11.
+constexpr uint32_t kCleanSlateB_T3 = 0xF0008000;    // T20.
 // For T24 encodings, |disp| = 0 means J1 = J2 = 1, so include 0x00002800.
-uint32_t kCleanSlateB_T4 = 0xF0009000 | 0x00002800;    // T24.
-uint32_t kCleanSlateBL_T1 = 0xF000D000 | 0x00002800;   // T24.
-uint32_t kCleanSlateBLX_T2 = 0xF000C000 | 0x00002800;  // T24.
+constexpr uint32_t kCleanSlateB_T4 = 0xF0009000 | 0x00002800;    // T24.
+constexpr uint32_t kCleanSlateBL_T1 = 0xF000D000 | 0x00002800;   // T24.
+constexpr uint32_t kCleanSlateBLX_T2 = 0xF000C000 | 0x00002800;  // T24.
 
 // For AArch64.
-uint32_t kCleanSlate64TBZw = 0x36000000;   // Immd14.
-uint32_t kCleanSlate64TBZz = 0xB6000000;   // Immd14.
-uint32_t kCleanSlate64TBNZw = 0x37000000;  // Immd14.
-uint32_t kCleanSlate64TBNZz = 0xB7000000;  // Immd14.
-uint32_t kCleanSlate64Bcond = 0x54000000;  // Immd19.
-uint32_t kCleanSlate64CBZw = 0x34000000;   // Immd19.
-uint32_t kCleanSlate64CBZz = 0xB4000000;   // Immd19.
-uint32_t kCleanSlate64CBNZw = 0x35000000;  // Immd19.
-uint32_t kCleanSlate64CBNZz = 0xB5000000;  // Immd19.
-uint32_t kCleanSlate64B = 0x14000000;      // Immd26.
-uint32_t kCleanSlate64BL = 0x94000000;     // Immd26.
+constexpr uint32_t kCleanSlate64TBZw = 0x36000000;   // Immd14.
+constexpr uint32_t kCleanSlate64TBZz = 0xB6000000;   // Immd14.
+constexpr uint32_t kCleanSlate64TBNZw = 0x37000000;  // Immd14.
+constexpr uint32_t kCleanSlate64TBNZz = 0xB7000000;  // Immd14.
+constexpr uint32_t kCleanSlate64Bcond = 0x54000000;  // Immd19.
+constexpr uint32_t kCleanSlate64CBZw = 0x34000000;   // Immd19.
+constexpr uint32_t kCleanSlate64CBZz = 0xB4000000;   // Immd19.
+constexpr uint32_t kCleanSlate64CBNZw = 0x35000000;  // Immd19.
+constexpr uint32_t kCleanSlate64CBNZz = 0xB5000000;  // Immd19.
+constexpr uint32_t kCleanSlate64B = 0x14000000;      // Immd26.
+constexpr uint32_t kCleanSlate64BL = 0x94000000;     // Immd26.
 
 // Special case: Cond = 0xE => AL.
-uint32_t kCleanSlateBAL_A1 = kCleanSlateB_A1 | (0xE << 28);  //
+constexpr uint32_t kCleanSlateBAL_A1 = kCleanSlateB_A1 | (0xEU << 28);
 
 // Test helper: Extracts |components| from |value| (may be |code| or |disp|)
 // based on |pattern|. Also performs consistency checks. On success, writes to
@@ -71,9 +71,9 @@ uint32_t kCleanSlateBAL_A1 = kCleanSlateB_A1 | (0xE << 28);  //
 //   * If repeated, consistency check is applied (must be identical).
 // * If a variable's first letter is lowercase, then it spans multiple bits.
 //   * These need not be contiguous, but order is preserved (big-endian).
-static bool SplitBits(const std::string& pattern,
-                      uint32_t value,
-                      std::map<std::string, uint32_t>* components) {
+bool SplitBits(const std::string& pattern,
+               uint32_t value,
+               std::map<std::string, uint32_t>* components) {
   CHECK(components);
 
   // Split |pattern| into |token_list|.

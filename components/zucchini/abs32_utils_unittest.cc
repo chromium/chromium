@@ -4,6 +4,7 @@
 
 #include "components/zucchini/abs32_utils.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <algorithm>
@@ -14,6 +15,7 @@
 
 #include "base/numerics/safe_conversions.h"
 #include "components/zucchini/address_translator.h"
+#include "components/zucchini/buffer_view.h"
 #include "components/zucchini/image_utils.h"
 #include "components/zucchini/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -447,8 +449,8 @@ TEST(Abs32UtilsTest, Win32Write64) {
 }
 
 TEST(Abs32UtilsTest, RemoveUntranslatableAbs32) {
-  Bitness kBitness = kBit32;
-  uint64_t kImageBase = 0x2BCD0000;
+  constexpr Bitness kBitness = kBit32;
+  constexpr uint64_t kImageBase = 0x2BCD0000;
 
   // Valid RVAs: [0x00001A00, 0x00001A28) and [0x00003A00, 0x00004000).
   // Valid AVAs: [0x2BCD1A00, 0x2BCD1A28) and [0x2BCD3A00, 0x2BCD4000).
@@ -468,18 +470,18 @@ TEST(Abs32UtilsTest, RemoveUntranslatableAbs32) {
       "FF FF FF FF  FF FF FF FF");
   MutableBufferView image(data.data(), data.size());
 
-  const offset_t kAbs1 = 0x04;  // a:2BCD3A0B = r:3A0B = o:3B
-  const offset_t kAbs2 = 0x0B;  // a:2BCD3A04 = r:3A04 = o:34
-  const offset_t kAbs3 = 0x10;  // a:2BCD3FFF = r:3FFF (dangling)
-  const offset_t kAbs4 = 0x14;  // a:2BCD1A14 = r:1A14 = o:18
-  const offset_t kAbs5 = 0x26;  // a:2BCD1A1E = r:1A1E = o:22
-  const offset_t kAbs6 = 0x30;  // a:2BCD3A10 = r:3A10 = 0x40
-  const offset_t kAbs7 = 0x44;  // a:2BCD1A28 = r:1A28 (bad: sentinel)
-  const offset_t kAbs8 = 0x48;  // a:2BCD0000 = r:0000 (bad: not covered)
-  const offset_t kAbs9 = 0x4C;  // a:2BCD1A27 = r:1A27 = 0x2B
-  const offset_t kAbsA = 0x50;  // a:2BCD39FF (bad: not covered)
-  const offset_t kAbsB = 0x54;  // a:00000000 (bad: underflow)
-  const offset_t kAbsC = 0x58;  // a:2BCD1A18 = r:1A18 = 0x1C
+  constexpr offset_t kAbs1 = 0x04;  // a:2BCD3A0B = r:3A0B = o:3B
+  constexpr offset_t kAbs2 = 0x0B;  // a:2BCD3A04 = r:3A04 = o:34
+  constexpr offset_t kAbs3 = 0x10;  // a:2BCD3FFF = r:3FFF (dangling)
+  constexpr offset_t kAbs4 = 0x14;  // a:2BCD1A14 = r:1A14 = o:18
+  constexpr offset_t kAbs5 = 0x26;  // a:2BCD1A1E = r:1A1E = o:22
+  constexpr offset_t kAbs6 = 0x30;  // a:2BCD3A10 = r:3A10 = 0x40
+  constexpr offset_t kAbs7 = 0x44;  // a:2BCD1A28 = r:1A28 (bad: sentinel)
+  constexpr offset_t kAbs8 = 0x48;  // a:2BCD0000 = r:0000 (bad: not covered)
+  constexpr offset_t kAbs9 = 0x4C;  // a:2BCD1A27 = r:1A27 = 0x2B
+  constexpr offset_t kAbsA = 0x50;  // a:2BCD39FF (bad: not covered)
+  constexpr offset_t kAbsB = 0x54;  // a:00000000 (bad: underflow)
+  constexpr offset_t kAbsC = 0x58;  // a:2BCD1A18 = r:1A18 = 0x1C
 
   std::deque<offset_t> locations = {kAbs1, kAbs2, kAbs3, kAbs4, kAbs5, kAbs6,
                                     kAbs7, kAbs8, kAbs9, kAbsA, kAbsB, kAbsC};
