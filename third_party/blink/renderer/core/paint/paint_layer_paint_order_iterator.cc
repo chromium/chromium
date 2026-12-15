@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/paint/paint_layer_paint_order_iterator.h"
 
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
+#include "third_party/blink/renderer/core/layout/layout_html_canvas.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_stacking_node.h"
 
@@ -162,14 +163,16 @@ CanvasDrawnElementPaintOrderReverseIterator::
     : canvas_(&canvas), current_(canvas.HitTestableDescendants().rbegin()) {}
 
 PaintLayer* CanvasDrawnElementPaintOrderReverseIterator::Next() {
+  LayoutObject* canvas_layout = canvas_->GetLayoutObject();
+  if (!canvas_layout) {
+    return nullptr;
+  }
   while (current_ != canvas_->HitTestableDescendants().rend()) {
     Element* element = *(current_++);
-    if (element->CanvasForDrawing() == canvas_) {
-      if (auto* obj =
-              DynamicTo<LayoutBoxModelObject>(element->GetLayoutObject())) {
-        if (auto* layer = obj->Layer()) {
-          return layer;
-        }
+    if (auto* obj = DynamicTo<LayoutBoxModelObject>(element->GetLayoutObject());
+        obj && obj->CanvasForDrawingLayoutObject() == canvas_layout) {
+      if (auto* layer = obj->Layer()) {
+        return layer;
       }
     }
   }

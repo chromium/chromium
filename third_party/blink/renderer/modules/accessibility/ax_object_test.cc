@@ -3363,6 +3363,133 @@ TEST_F(AccessibilityTest, NestedCanvasIsInCanvasSubtreeWithoutCanvasTransform) {
   EXPECT_TRUE(child->IsInCanvasSubtreeWithoutCanvasTransform());
 }
 
+TEST_F(AccessibilityTest, TopLayerInCanvasSubtreeHasRelativeBounds) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <canvas content=drawable width="200" height="200">
+      <div id="popover_drawable" drawable popover="manual"
+           style="display: block; width: 60px; height: 40px;">
+        <div id="popover_child" style="width: 30px; height: 20px;"></div>
+      </div>
+      <div id="popover_host" popover="manual"
+           style="display: block; width: 60px; height: 40px;">
+        <div id="nested_drawable" drawable style="width: 40px; height: 30px;">
+          <div id="nested_drawable_child" style="width: 20px; height: 10px;"></div>
+        </div>
+      </div>
+    </canvas>
+    <canvas id="top_canvas" content=drawable popover="manual" width="200" height="200">
+      <div id="top_canvas_child" style="width: 30px; height: 20px;"></div>
+    </canvas>
+  )HTML");
+
+  auto* popover = To<HTMLElement>(GetElementById("popover_drawable"));
+  auto* popover_child = GetElementById("popover_child");
+  auto* popover_host = To<HTMLElement>(GetElementById("popover_host"));
+  auto* top_canvas = To<HTMLElement>(GetElementById("top_canvas"));
+  auto* top_canvas_child = GetElementById("top_canvas_child");
+  popover->SetCanvasTransform(gfx::Transform::MakeTranslation(10, 20));
+  UpdateAllLifecyclePhasesForTest();
+
+  AXObject* ax_popover = GetAXObjectByElementId("popover_drawable");
+  AXObject* ax_popover_child = GetAXObjectByElementId("popover_child");
+  ASSERT_TRUE(ax_popover);
+  ASSERT_TRUE(ax_popover_child);
+
+  // While closed with a canvas transform, the drawable and its child have
+  // canvas transforms so they are not hidden.
+  EXPECT_FALSE(ax_popover->IsInCanvasSubtreeWithoutCanvasTransform());
+  EXPECT_FALSE(ax_popover_child->IsInCanvasSubtreeWithoutCanvasTransform());
+
+  // While open in the top layer, GetUsedCanvasTransform() is null, but they
+  // escaped the canvas into the top layer so they must still report bounds.
+  popover->showPopover(ASSERT_NO_EXCEPTION);
+  popover_host->showPopover(ASSERT_NO_EXCEPTION);
+  top_canvas->showPopover(ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+
+  ax_popover = GetAXObjectByElementId("popover_drawable");
+  ax_popover_child = GetAXObjectByElementId("popover_child");
+  ASSERT_TRUE(ax_popover);
+  ASSERT_TRUE(ax_popover_child);
+
+  EXPECT_FALSE(popover->GetUsedCanvasTransform());
+  EXPECT_FALSE(ax_popover->IsInCanvasSubtreeWithoutCanvasTransform());
+  EXPECT_FALSE(ax_popover_child->IsInCanvasSubtreeWithoutCanvasTransform());
+
+  AXObject* container = nullptr;
+  gfx::RectF bounds;
+  gfx::Transform unused_transform;
+  ax_popover->GetRelativeBounds(&container, bounds, unused_transform);
+  EXPECT_TRUE(container);
+  EXPECT_FALSE(bounds.IsEmpty());
+
+  // A [drawable] descendant (without a canvas transform) inside an open
+  // top-layer ancestor also escaped the canvas and must report bounds.
+  AXObject* ax_nested_drawable = GetAXObjectByElementId("nested_drawable");
+  AXObject* ax_nested_drawable_child =
+      GetAXObjectByElementId("nested_drawable_child");
+  ASSERT_TRUE(ax_nested_drawable);
+  ASSERT_TRUE(ax_nested_drawable_child);
+  EXPECT_FALSE(ax_nested_drawable->IsInCanvasSubtreeWithoutCanvasTransform());
+  EXPECT_FALSE(
+      ax_nested_drawable_child->IsInCanvasSubtreeWithoutCanvasTransform());
+  container = nullptr;
+  bounds = gfx::RectF();
+  ax_nested_drawable->GetRelativeBounds(&container, bounds, unused_transform);
+  EXPECT_TRUE(container);
+  EXPECT_FALSE(bounds.IsEmpty());
+
+  // A child of a top-layer <canvas> without a canvas transform is still inside
+  // that canvas and should report empty bounds.
+  AXObject* ax_top_canvas_child = GetAXObjectByElementId("top_canvas_child");
+  ASSERT_TRUE(ax_top_canvas_child);
+  EXPECT_TRUE(ax_top_canvas_child->IsInCanvasSubtreeWithoutCanvasTransform());
+  EXPECT_TRUE(popover_child->GetLayoutObject());
+  EXPECT_TRUE(top_canvas_child->GetLayoutObject());
+}
+
+TEST_F(AccessibilityTest, NestedCanvasTextAndTransformInCanvasSubtree) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  SetBodyInnerHTML(R"HTML(
+    <canvas id="outer" content=drawable width="200" height="200">
+      <canvas id="inner_popover" content=drawable popover="manual" width="100" height="100">hello</canvas>
+      <canvas id="inner_drawn" drawable content=drawable width="100" height="100">
+        <div id="undrawn_child" style="width: 20px; height: 20px;"></div>
+      </canvas>
+    </canvas>
+  )HTML");
+
+  auto* inner_popover = To<HTMLElement>(GetElementById("inner_popover"));
+  auto* inner_drawn = To<HTMLElement>(GetElementById("inner_drawn"));
+  inner_drawn->SetCanvasTransform(gfx::Transform::MakeTranslation(10, 20));
+  inner_popover->showPopover(ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+
+  // The nested <canvas popover> itself escaped `outer` into the top layer.
+  AXObject* ax_inner_popover = GetAXObjectByElementId("inner_popover");
+  ASSERT_TRUE(ax_inner_popover);
+  EXPECT_FALSE(ax_inner_popover->IsInCanvasSubtreeWithoutCanvasTransform());
+
+  // A direct Text child of a top-layer <canvas content=drawable> is still
+  // inside that canvas and has no canvas transform.
+  Node* text_node = inner_popover->firstChild();
+  ASSERT_TRUE(text_node);
+  AXObject* ax_text =
+      MakeGarbageCollected<AXNodeObject>(text_node, GetAXObjectCache());
+  EXPECT_TRUE(ax_text->IsInCanvasSubtreeWithoutCanvasTransform());
+  ax_text->Detach();
+
+  // `inner_drawn` has a canvas transform in `outer`, so `inner_drawn` itself
+  // is not hidden, but its undrawn child has no transform in `inner_drawn`.
+  AXObject* ax_inner_drawn = GetAXObjectByElementId("inner_drawn");
+  AXObject* ax_undrawn_child = GetAXObjectByElementId("undrawn_child");
+  ASSERT_TRUE(ax_inner_drawn);
+  ASSERT_TRUE(ax_undrawn_child);
+  EXPECT_FALSE(ax_inner_drawn->IsInCanvasSubtreeWithoutCanvasTransform());
+  EXPECT_TRUE(ax_undrawn_child->IsInCanvasSubtreeWithoutCanvasTransform());
+}
+
 TEST_F(AccessibilityTest, DynamicScrollHeightUpdatesScrollMax) {
   SetBodyInnerHTML(R"HTML(
     <div id="container" style="overflow: scroll; width: 200px; height: 50px;">

@@ -535,7 +535,7 @@
     },
     // True for any ComputedStyle in the flat-tree subtree of an HTML canvas
     // element (excluding that <canvas> element itself, and crossing rendered
-    // LocalFrame boundaries).
+    // LocalFrame boundaries), including non-drawable and top-layer elements.
     {
       name: "IsInCanvasSubtree",
       inherited: true,
