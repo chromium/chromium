@@ -173,6 +173,12 @@ void VerifySaveNewEntityFlow() {
     // Also need to enable the feature flag for wallet private passes.
     config.features_enabled.push_back(
         autofill::features::kAutofillAiWalletPrivatePasses);
+
+    // CI devices and simulators have no passcode configured, so disable the
+    // reauth requirement that would otherwise delete the seeded private Wallet
+    // passport on EntityDataManager reload.
+    config.features_enabled.push_back(
+        autofill::features::debug::kAutofillAiDisableReauthRequirement);
   }
 
   return config;
