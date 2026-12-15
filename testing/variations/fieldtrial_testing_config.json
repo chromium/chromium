@@ -15901,11 +15901,7 @@
         {
             "platforms": [
                 "android",
-                "android_desktop",
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
+                "android_desktop"
             ],
             "experiments": [
                 {
