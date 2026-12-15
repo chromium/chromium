@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -24,6 +25,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -52,6 +54,9 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/download/public/common/download_item.h"
+#include "components/javascript_dialogs/app_modal_dialog_controller.h"
+#include "components/javascript_dialogs/app_modal_dialog_queue.h"
+#include "components/javascript_dialogs/app_modal_dialog_view.h"
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/browser/browser_policy_connector_base.h"
@@ -607,10 +612,13 @@ class UnloadControllerDownloadBrowserTest : public InProcessBrowserTest {
   void TearDownOnMainThread() override {
     // Cancel the stalled download so that browser teardown is not blocked on
     // another download warning.
-    content::DownloadManager::DownloadVector downloads;
-    browser()->GetProfile()->GetDownloadManager()->GetAllDownloads(&downloads);
-    for (download::DownloadItem* download : downloads) {
-      download->Cancel(/*user_cancel=*/true);
+    if (!GlobalBrowserCollection::GetInstance()->IsEmpty() && browser()) {
+      content::DownloadManager::DownloadVector downloads;
+      browser()->GetProfile()->GetDownloadManager()->GetAllDownloads(
+          &downloads);
+      for (download::DownloadItem* download : downloads) {
+        download->Cancel(/*user_cancel=*/true);
+      }
     }
     InProcessBrowserTest::TearDownOnMainThread();
   }
@@ -674,4 +682,104 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerDownloadBrowserTest,
   EXPECT_EQ(download::DownloadItem::IN_PROGRESS, downloads[0]->GetState());
 }
 
+IN_PROC_BROWSER_TEST_F(UnloadControllerDownloadBrowserTest,
+                       DownloadWarningNotifiesCloseCancelledOnlyOnCancel) {
+  ASSERT_NO_FATAL_FAILURE(CreateStalledDownload());
+
+  std::vector<BrowserWindowInterface::ClosingStatus> cancelled_statuses;
+  base::CallbackListSubscription subscription =
+      browser()->RegisterBrowserCloseCancelled(base::BindLambdaForTesting(
+          [&](BrowserWindowInterface* bwi,
+              BrowserWindowInterface::ClosingStatus status) {
+            cancelled_statuses.push_back(status);
+          }));
+
+  views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey(),
+                                       "DownloadInProgressDialogView");
+  chrome::CloseWindow(browser());
+  views::Widget* const dialog = waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(dialog);
+
+  // Opening the warning dialog must not prematurely notify kDeniedByUser.
+  EXPECT_TRUE(cancelled_statuses.empty());
+
+  dialog->widget_delegate()->AsDialogDelegate()->CancelDialog();
+  EXPECT_THAT(cancelled_statuses,
+              testing::ElementsAre(
+                  BrowserWindowInterface::ClosingStatus::kDeniedByUser));
+}
+
+IN_PROC_BROWSER_TEST_F(UnloadControllerDownloadBrowserTest,
+                       DownloadWarningDoesNotNotifyCloseCancelledOnAccept) {
+  ASSERT_NO_FATAL_FAILURE(CreateStalledDownload());
+
+  std::vector<BrowserWindowInterface::ClosingStatus> cancelled_statuses;
+  base::CallbackListSubscription subscription =
+      browser()->RegisterBrowserCloseCancelled(base::BindLambdaForTesting(
+          [&](BrowserWindowInterface* bwi,
+              BrowserWindowInterface::ClosingStatus status) {
+            cancelled_statuses.push_back(status);
+          }));
+
+  views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey(),
+                                       "DownloadInProgressDialogView");
+  ui_test_utils::BrowserDestroyedObserver browser_destroyed(browser());
+  chrome::CloseWindow(browser());
+  views::Widget* const dialog = waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(dialog);
+  EXPECT_TRUE(cancelled_statuses.empty());
+
+  dialog->widget_delegate()->AsDialogDelegate()->AcceptDialog();
+  browser_destroyed.Wait();
+  EXPECT_TRUE(cancelled_statuses.empty());
+}
+
 #endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_CHROMEOS)
+
+using UnloadControllerCloseCancelledBrowserTest = InProcessBrowserTest;
+
+IN_PROC_BROWSER_TEST_F(UnloadControllerCloseCancelledBrowserTest,
+                       BeforeUnloadCancelNotifiesBrowserCloseCancelled) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(contents);
+  ASSERT_TRUE(content::ExecJs(
+      contents, "window.onbeforeunload = function() { return 'stay'; };"));
+  content::PrepContentsForBeforeUnloadTest(contents);
+  base::ScopedClosureRunner clear_beforeunload(base::BindOnce(
+      [](base::WeakPtr<content::WebContents> wc) {
+        if (wc) {
+          EXPECT_TRUE(
+              content::ExecJs(wc.get(), "window.onbeforeunload = null;"));
+        }
+      },
+      contents->GetWeakPtr()));
+
+  std::vector<BrowserWindowInterface::ClosingStatus> cancelled_statuses;
+  base::CallbackListSubscription subscription =
+      browser()->RegisterBrowserCloseCancelled(base::BindLambdaForTesting(
+          [&](BrowserWindowInterface* bwi,
+              BrowserWindowInterface::ClosingStatus status) {
+            cancelled_statuses.push_back(status);
+          }));
+
+  chrome::CloseWindow(browser());
+
+  auto* dialog_queue = javascript_dialogs::AppModalDialogQueue::GetInstance();
+  ASSERT_TRUE(base::test::RunUntil(
+      [dialog_queue]() { return dialog_queue->HasActiveDialog(); }));
+  javascript_dialogs::AppModalDialogController* dialog =
+      dialog_queue->active_dialog();
+  ASSERT_TRUE(dialog);
+  ASSERT_TRUE(dialog->is_before_unload_dialog());
+  dialog->view()->CancelAppModalDialog();
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return std::ranges::contains(
+        cancelled_statuses,
+        BrowserWindowInterface::ClosingStatus::kDeniedByUser);
+  }));
+}

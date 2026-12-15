@@ -4638,6 +4638,8 @@ views::CloseRequestResult BrowserView::OnWindowCloseRequested() {
   // You cannot close a frame for which there is an active originating drag
   // session.
   if (tab_strip_view() && !tab_strip_view()->IsTabStripCloseable()) {
+    UnloadController::From(browser_)->NotifyWindowCloseCancelled(
+        BrowserWindowInterface::ClosingStatus::kDeniedByUser);
     return views::CloseRequestResult::kCannotClose;
   }
 

@@ -128,8 +128,6 @@ bool UnloadController::HandleBeforeClose() {
   if (MaybeWarnBeforeClosing(base::BindOnce(
           &UnloadController::FinishWarnBeforeClosing, GetWeakPtr())) ==
       UnloadController::WarnBeforeClosingResult::kDoNotClose) {
-    NotifyWindowCloseCancelled(
-        BrowserWindowInterface::ClosingStatus::kDeniedByUser);
     return false;
   }
 
@@ -473,6 +471,8 @@ bool UnloadController::BeforeUnloadFired(content::WebContents* contents,
   if (!proceed) {
     CancelWindowClose();
     contents->SetClosedByUserGesture(false);
+    NotifyWindowCloseCancelled(
+        BrowserWindowInterface::ClosingStatus::kDeniedByUser);
     return false;
   }
 
@@ -568,6 +568,8 @@ void UnloadController::ResetBeforeUnloadForShutdown() {
     return;
   }
   CancelWindowClose();
+  NotifyWindowCloseCancelled(
+      BrowserWindowInterface::ClosingStatus::kDeniedByUser);
 }
 
 bool UnloadController::TabsNeedBeforeUnloadFired() const {
@@ -1299,6 +1301,9 @@ void UnloadController::FinishWarnBeforeClosing(WarnBeforeClosingResult result) {
       // Reset UnloadController::is_attempting_to_close_browser_ so that we
       // don't prompt every time any tab is closed. http://crbug.com/40336263
       CancelWindowClose();
+      NotifyWindowCloseCancelled(
+          BrowserWindowInterface::ClosingStatus::kDeniedByUser);
+      break;
   }
 }
 
