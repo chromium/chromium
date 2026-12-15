@@ -78,7 +78,11 @@ public class SimulatedDisplayRuleScopeTest {
     private static final Description CLASS_SCOPE =
             Description.createSuiteDescription(SimulatedDisplayRuleScopeTest.class);
 
-    /** The overlay setting of a leftover display, without its unique id. */
+    /**
+     * The overlay setting of a leftover display, without its unique id. The resolution and density
+     * are arbitrary valid values (large enough to contain {@link #WINDOW_BOUNDS}), not specifically
+     * meaningful.
+     */
     private static final String LEFTOVER_OVERLAY_PREFIX = "1280x720/213,external,unique_id=";
 
     /** Unique id of a leftover display that never hosts a window. */
@@ -404,10 +408,9 @@ public class SimulatedDisplayRuleScopeTest {
         return false;
     }
 
-    /** Returns the id of the display the activity's window is on, or null if it is not attached. */
+    /** Returns the id of the display the activity is on, or null if none. */
     private static @Nullable Integer getDisplayId(Activity activity) {
-        // View#getDisplay() rather than Activity#getDisplay(), which needs API 30.
-        Display display = activity.getWindow().getDecorView().getDisplay();
+        Display display = activity.getDisplay();
         return display == null ? null : display.getDisplayId();
     }
 
