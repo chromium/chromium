@@ -764,7 +764,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     assertTrue(!!handle);
 
     // Drag the resize handle 2 columns right and 1/3 of a row down (cells are
-    // 312x276px with 8px gaps).
+    // 312x360px with 8px gaps).
     const rect = cardA.getBoundingClientRect();
     const startX = rect.right - 4;
     const startY = rect.bottom - 4;
@@ -786,7 +786,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       bubbles: true,
       composed: true,
       clientX: startX + 640,
-      clientY: startY + 100,
+      clientY: startY + 130,
       pointerId: 1,
     }));
     await flushAnimationFrame();
@@ -796,7 +796,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     assertEquals(3, grid.moduleInstances[0]!.colSpan);
     assertEquals(2, grid.moduleInstances[0]!.rowSpan);
     assertNearPx(3 * 312 + 2 * 8, cardA.getBoundingClientRect().width);
-    assertNearPx(2 * 276 + 8, cardA.getBoundingClientRect().height);
+    assertNearPx(2 * 360 + 8, cardA.getBoundingClientRect().height);
     assertFalse(cardA.hasAttribute('drag-floating'));
     assertFalse(!!grid.shadowRoot.querySelector('.drag-placeholder'));
 
@@ -805,7 +805,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       bubbles: true,
       composed: true,
       clientX: startX + 640,
-      clientY: startY + 100,
+      clientY: startY + 130,
       pointerId: 1,
     }));
     await waitForDrop(grid);
@@ -830,7 +830,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     const cardA = getCard(grid, 'a');
     const rectA = cardA.getBoundingClientRect();
     assertNearPx(2 * 312 + 8, rectA.width);
-    assertNearPx(276, rectA.height);
+    assertNearPx(360, rectA.height);
     // `a` and `b` fill the first row, so `c` wraps onto a second one.
     assertDeepEquals([['a', 'c'], [], ['b']], grid.renderedColumns);
     assertEquals(2, getDistinctRowTops(grid).length);
@@ -1814,7 +1814,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
             cardA.shadowRoot.querySelector<HTMLElement>('#resizeHandle');
         assertTrue(!!handle);
 
-        // Grow `a` from 1x1 to 1x2 (rows are 276px tall with 8px gap).
+        // Grow `a` from 1x1 to 1x2 (rows are 360px tall with 8px gap).
         const rect = cardA.getBoundingClientRect();
         const startX = rect.right - 4;
         const startY = rect.bottom - 4;
@@ -1835,7 +1835,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
           bubbles: true,
           composed: true,
           clientX: startX,
-          clientY: startY + 284,
+          clientY: startY + 368,
           pointerId: 1,
         }));
         await microtasksFinished();
@@ -1850,7 +1850,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
           bubbles: true,
           composed: true,
           clientX: startX,
-          clientY: startY + 284,
+          clientY: startY + 368,
           pointerId: 1,
         }));
         await waitForDrop(grid);

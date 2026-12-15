@@ -35,7 +35,7 @@ import {getHtml} from './widget_platform.html.js';
 
 export const GRID_GAP_WIDTH = 8;
 export const GRID_NARROW_COLUMN_WIDTH = 312;
-export const GRID_ROW_HEIGHT = 276;
+export const GRID_ROW_HEIGHT = 360;
 
 const MARGIN_WIDTH = 48;
 

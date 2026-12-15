@@ -27,7 +27,7 @@
   display: grid;
   gap: var(--ntp-grid-gap, 8px);
   grid-auto-flow: row;
-  grid-auto-rows: var(--ntp-grid-row-height, 276px);
+  grid-auto-rows: var(--ntp-grid-row-height, 360px);
   grid-template-columns:
       repeat(var(--ntp-grid-cols, 1), var(--ntp-grid-column-width, 312px));
   justify-content: center;
