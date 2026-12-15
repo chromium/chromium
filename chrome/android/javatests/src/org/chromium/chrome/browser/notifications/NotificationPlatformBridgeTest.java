@@ -44,6 +44,7 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -53,6 +54,8 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.browser.TabTitleObserver;
 import org.chromium.components.browser_ui.notifications.MockNotificationManagerProxy.NotificationEntry;
@@ -64,6 +67,8 @@ import org.chromium.components.site_engagement.SiteEngagementService;
 import org.chromium.components.url_formatter.SchemeDisplay;
 import org.chromium.components.url_formatter.UrlFormatter;
 import org.chromium.components.user_prefs.UserPrefs;
+import org.chromium.content_public.browser.test.util.JavaScriptUtils;
+import org.chromium.ui.test.util.DeviceRestriction;
 import org.chromium.url.GURL;
 
 import java.net.URL;
@@ -118,11 +123,14 @@ public class NotificationPlatformBridgeTest {
     // where a suspicious content warning was shown.
     private static final int SUSPICIOUS_WARNING_ONE_TAP_UNSUBSCRIBE_EVENT = 3;
 
+    private WebPageStation mFirstWindow;
+
     @Before
     public void setUp() {
-        mActivityTestRule.startOnNtp();
+        RegularNewTabPageStation ntp = mActivityTestRule.startOnNtp();
         SiteEngagementService.setParamValuesForTesting();
-        mActivityTestRule.loadUrl(mPermissionTestRule.getURL(NOTIFICATION_TEST_PAGE));
+        mFirstWindow =
+                ntp.loadWebPageProgrammatically(mPermissionTestRule.getURL(NOTIFICATION_TEST_PAGE));
     }
 
     @SuppressWarnings("MissingFail")
@@ -235,6 +243,35 @@ public class NotificationPlatformBridgeTest {
         // Notifications permission should now be granted, and showing should succeed.
         Assert.assertEquals("\"granted\"", runJavaScript("Notification.permission"));
         showAndGetNotification("MyNotification", "{}");
+    }
+
+    /**
+     * Verifies that granting notification permission in one profile does not grant it in another
+     * profile.
+     */
+    @Test
+    @LargeTest
+    @Feature({"Browser", "Notifications"})
+    @MinAndroidSdkLevel(
+            value = Build.VERSION_CODES.S,
+            reason = "Multi-instance singleInstancePerTask requires API 31+")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @Features.EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisabledTest(message = "crbug.com/590138463: Notification permission leaks across profiles.")
+    public void testPermissionGrantedDoesNotLeakAcrossProfiles() throws Exception {
+        mNotificationTestRule.setNotificationContentSettingForOrigin(
+                ContentSetting.ALLOW, mPermissionTestRule.getOrigin());
+
+        RegularNewTabPageStation secondWindow =
+                mFirstWindow.openNewWindowInNewProfileFast("Secondary");
+        WebPageStation secondPage =
+                secondWindow.loadWebPageProgrammatically(
+                        mPermissionTestRule.getURL(NOTIFICATION_TEST_PAGE));
+
+        Assert.assertEquals(
+                "\"default\"",
+                JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                        secondPage.webContentsElement.value(), "Notification.permission"));
     }
 
     /**
