@@ -5,6 +5,8 @@
 #ifndef IOS_WEB_CONTENT_NAVIGATION_CONTENT_NAVIGATION_CONTEXT_H_
 #define IOS_WEB_CONTENT_NAVIGATION_CONTENT_NAVIGATION_CONTEXT_H_
 
+#import <optional>
+
 #import "base/memory/raw_ptr.h"
 #import "base/memory/raw_ref.h"
 #import "content/public/browser/navigation_handle_user_data.h"
@@ -38,6 +40,7 @@ class ContentNavigationContext
   NSError* GetError() const override;
   net::HttpResponseHeaders* GetResponseHeaders() const override;
   bool IsRendererInitiated() const override;
+  std::optional<NavigationType> GetNavigationType() const override;
   HttpsUpgradeType GetFailedHttpsUpgradeType() const override;
 
  private:

@@ -26,6 +26,28 @@ int64_t CreateUniqueContextId() {
   return unique_id_counter.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
+// Returns the `NavigationType` that corresponds to `wk_navigation_type`.
+std::optional<NavigationType> NavigationTypeFromWKNavigationType(
+    WKNavigationType wk_navigation_type) {
+  switch (wk_navigation_type) {
+    case WKNavigationTypeLinkActivated:
+      return NavigationType::kLinkActivated;
+    case WKNavigationTypeFormSubmitted:
+      return NavigationType::kFormSubmitted;
+    case WKNavigationTypeBackForward:
+      return NavigationType::kBackForward;
+    case WKNavigationTypeReload:
+      return NavigationType::kReload;
+    case WKNavigationTypeFormResubmitted:
+      return NavigationType::kFormResubmitted;
+    case WKNavigationTypeOther:
+      return NavigationType::kOther;
+  }
+  // An iOS version newer than the SDK that Chrome was built with may report a
+  // navigation type that this switch doesn't handle, whose meaning is unknown.
+  return std::nullopt;
+}
+
 }  // namespace
 
 // static
@@ -108,6 +130,10 @@ bool NavigationContextImpl::IsRendererInitiated() const {
   return is_renderer_initiated_;
 }
 
+std::optional<NavigationType> NavigationContextImpl::GetNavigationType() const {
+  return navigation_type_;
+}
+
 void NavigationContextImpl::SetUrl(const GURL& url) {
   url_ = url;
 }
@@ -155,11 +181,7 @@ void NavigationContextImpl::SetNavigationItemUniqueID(int unique_id) {
 
 void NavigationContextImpl::SetWKNavigationType(
     WKNavigationType wk_navigation_type) {
-  wk_navigation_type_ = wk_navigation_type;
-}
-
-WKNavigationType NavigationContextImpl::GetWKNavigationType() const {
-  return wk_navigation_type_;
+  navigation_type_ = NavigationTypeFromWKNavigationType(wk_navigation_type);
 }
 
 bool NavigationContextImpl::IsLoadingErrorPage() const {

@@ -5,6 +5,8 @@
 #ifndef IOS_WEB_PUBLIC_TEST_FAKES_FAKE_NAVIGATION_CONTEXT_H_
 #define IOS_WEB_PUBLIC_TEST_FAKES_FAKE_NAVIGATION_CONTEXT_H_
 
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #import "ios/web/public/navigation/navigation_context.h"
@@ -36,6 +38,7 @@ class FakeNavigationContext : public NavigationContext {
   NSError* GetError() const override;
   net::HttpResponseHeaders* GetResponseHeaders() const override;
   bool IsRendererInitiated() const override;
+  std::optional<NavigationType> GetNavigationType() const override;
   HttpsUpgradeType GetFailedHttpsUpgradeType() const override;
 
   // Setters for navigation context data members.
@@ -51,6 +54,7 @@ class FakeNavigationContext : public NavigationContext {
   void SetResponseHeaders(
       const scoped_refptr<net::HttpResponseHeaders>& response_headers);
   void SetIsRendererInitiated(bool renderer_initiated);
+  void SetNavigationType(std::optional<NavigationType> navigation_type);
 
  private:
   raw_ptr<WebState> web_state_;
@@ -65,6 +69,7 @@ class FakeNavigationContext : public NavigationContext {
   __strong NSError* error_ = nil;
   scoped_refptr<net::HttpResponseHeaders> response_headers_;
   bool renderer_initiated_ = false;
+  std::optional<NavigationType> navigation_type_;
 };
 
 }  // namespace web

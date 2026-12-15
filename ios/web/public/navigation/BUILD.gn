@@ -23,6 +23,7 @@ source_set("navigation") {
     "navigation_context.h",
     "navigation_item.h",
     "navigation_manager.h",
+    "navigation_type.h",
     "navigation_util.h",
     "referrer.h",
     "reload_type.h",

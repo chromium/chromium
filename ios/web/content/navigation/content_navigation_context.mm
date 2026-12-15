@@ -6,6 +6,7 @@
 
 #import "base/notreached.h"
 #import "content/public/browser/navigation_handle.h"
+#import "content/public/browser/reload_type.h"
 #import "net/base/net_errors.h"
 
 namespace web {
@@ -164,6 +165,31 @@ net::HttpResponseHeaders* ContentNavigationContext::GetResponseHeaders() const {
 
 bool ContentNavigationContext::IsRendererInitiated() const {
   return handle_->IsRendererInitiated();
+}
+
+std::optional<NavigationType> ContentNavigationContext::GetNavigationType()
+    const {
+  // Only report the type of navigations that the page starts.
+  if (!handle_->IsRendererInitiated()) {
+    return std::nullopt;
+  }
+  // Reloading or traversing to an entry that was loaded with POST resubmits its
+  // form.
+  if (handle_->GetReloadType() != content::ReloadType::NONE) {
+    return handle_->IsPost() ? NavigationType::kFormResubmitted
+                             : NavigationType::kReload;
+  }
+  if (handle_->IsHistory()) {
+    return handle_->IsPost() ? NavigationType::kFormResubmitted
+                             : NavigationType::kBackForward;
+  }
+  if (handle_->IsFormSubmission()) {
+    return NavigationType::kFormSubmitted;
+  }
+  if (handle_->WasInitiatedByLinkClick()) {
+    return NavigationType::kLinkActivated;
+  }
+  return NavigationType::kOther;
 }
 
 HttpsUpgradeType ContentNavigationContext::GetFailedHttpsUpgradeType() const {

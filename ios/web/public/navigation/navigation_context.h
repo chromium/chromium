@@ -7,7 +7,10 @@
 
 #import <Foundation/Foundation.h>
 
+#include <optional>
+
 #include "ios/web/public/navigation/https_upgrade_type.h"
+#include "ios/web/public/navigation/navigation_type.h"
 #include "ui/base/page_transition_types.h"
 
 class GURL;
@@ -92,6 +95,16 @@ class NavigationContext {
   //  * redirect via the <meta http-equiv="refresh"> tag
   //  * using window.history.pushState
   virtual bool IsRendererInitiated() const = 0;
+
+  // Returns the type of the action that started this navigation, as reported
+  // by WebKit, or `std::nullopt` if it isn't known. It is known for
+  // renderer-initiated navigations to a new document, such as link clicks, form
+  // submissions, and navigations that a script starts. It isn't known for
+  // navigations started through `NavigationManager`, even if they are marked
+  // as renderer-initiated. Unlike `GetPageTransition()`, this distinguishes a
+  // link click from a navigation that a script starts after a user
+  // interaction.
+  virtual std::optional<NavigationType> GetNavigationType() const = 0;
 
   // Gets the type of the HTTPS upgrade if the current navigation was upgraded
   // to HTTPS and failed to load. Otherwise, returns kNone. For example, if

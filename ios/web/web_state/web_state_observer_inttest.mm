@@ -2,7 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <map>
 #import <memory>
+#import <optional>
 #import <string>
 
 #import "base/apple/foundation_util.h"
@@ -517,6 +519,34 @@ ACTION_P6(VerifyPostFinishedContext,
   EXPECT_EQ(url, item->GetURL());
 }
 
+// Verifies correctness of `NavigationContext` (`arg1`) for renderer-initiated
+// new page navigation passed to `DidStartNavigation`.
+ACTION_P4(VerifyRendererInitiatedPageStartedContext,
+          web_state,
+          url,
+          transition,
+          navigation_type) {
+  NavigationContext* context = arg1;
+  ASSERT_TRUE(context);
+  EXPECT_EQ(web_state, arg0);
+  EXPECT_EQ(web_state, context->GetWebState());
+  EXPECT_EQ(url, context->GetUrl());
+  ui::PageTransition actual_transition = context->GetPageTransition();
+  EXPECT_TRUE(PageTransitionCoreTypeIs(transition, actual_transition))
+      << "Got unexpected transition: " << actual_transition;
+  EXPECT_FALSE(context->IsSameDocument());
+  EXPECT_TRUE(context->IsRendererInitiated());
+  EXPECT_EQ(navigation_type, context->GetNavigationType());
+}
+
+// Verifies that `NavigationContext` (`arg1`) passed to `DidStartNavigation`
+// reports `navigation_type`, which is a `NavigationType` or `std::nullopt`.
+ACTION_P(VerifyNavigationType, navigation_type) {
+  ASSERT_TRUE(arg1);
+  EXPECT_EQ(std::optional<NavigationType>(navigation_type),
+            arg1->GetNavigationType());
+}
+
 // Verifies correctness of `NavigationContext` (`arg1`) for same page navigation
 // passed to `DidFinishNavigation`. Stores `NavigationContext` in `context`
 // pointer.
@@ -826,6 +856,7 @@ using base::test::ios::WaitUntilConditionOrTimeout;
 using net::test_server::EmbeddedTestServer;
 using test::WaitForWebViewContainingText;
 using ::testing::_;
+using ::testing::DoAll;
 using ::testing::Return;
 using ::testing::StrictMock;
 
@@ -1845,9 +1876,11 @@ TEST_F(WebStateObserverTest, RendererInitiatedPostNavigation) {
           RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
   EXPECT_CALL(observer_, DidStartLoading(web_state()));
   EXPECT_CALL(observer_, DidStartNavigation(web_state(), _))
-      .WillOnce(VerifyPostStartedContext(
-          web_state(), action, /*has_user_gesture=*/false, &context, &nav_id,
-          /*renderer_initiated=*/true));
+      .WillOnce(DoAll(VerifyPostStartedContext(web_state(), action,
+                                               /*has_user_gesture=*/false,
+                                               &context, &nav_id,
+                                               /*renderer_initiated=*/true),
+                      VerifyNavigationType(NavigationType::kFormSubmitted)));
   EXPECT_CALL(*decider_, ShouldAllowResponse(
                              _, ResponseInfoMatch(expected_response_info), _))
       .WillOnce(
@@ -1864,6 +1897,148 @@ TEST_F(WebStateObserverTest, RendererInitiatedPostNavigation) {
                                "document.getElementById('form').submit();");
   ASSERT_TRUE(WaitForWebViewContainingText(web_state(),
                                            ::testing::kTestFormFieldValue));
+}
+
+// Tests that a link click and a back navigation started by JavaScript report
+// their navigation types.
+TEST_F(WebStateObserverTest, RendererInitiatedLinkAndBackNavigation) {
+  const GURL url = test_server_->GetURL("/links.html");
+  const GURL link_url = test_server_->GetURL(kTestPageURL);
+
+  // Perform new page navigation.
+  EXPECT_CALL(observer_, DidStartLoading(web_state()));
+  const WebStatePolicyDecider::RequestInfo expected_request_info(
+      ui::PageTransition::PAGE_TRANSITION_TYPED,
+      /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::ResponseInfo expected_response_info(
+      /*for_main_frame=*/true);
+  EXPECT_CALL(*decider_, MockShouldAllowRequest(
+                             _, RequestInfoMatch(expected_request_info), _))
+      .WillOnce(
+          RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
+  EXPECT_CALL(observer_, DidStartNavigation(web_state(), _));
+  EXPECT_CALL(*decider_, ShouldAllowResponse(
+                             _, ResponseInfoMatch(expected_response_info), _))
+      .WillOnce(
+          RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
+  EXPECT_CALL(observer_, DidFinishNavigation(web_state(), _));
+  EXPECT_CALL(observer_, DidStopLoading(web_state()));
+  EXPECT_CALL(observer_,
+              PageLoaded(web_state(), PageLoadCompletionStatus::SUCCESS));
+  ASSERT_TRUE(LoadUrl(url));
+
+  // Tap the link.
+  const WebStatePolicyDecider::RequestInfo link_request_info(
+      ui::PageTransition::PAGE_TRANSITION_LINK,
+      /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/true, /*user_tapped_recently=*/true);
+  EXPECT_CALL(*decider_,
+              MockShouldAllowRequest(_, RequestInfoMatch(link_request_info), _))
+      .WillOnce(
+          RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
+  EXPECT_CALL(observer_, DidStartLoading(web_state()));
+  EXPECT_CALL(observer_, DidStartNavigation(web_state(), _))
+      .WillOnce(VerifyRendererInitiatedPageStartedContext(
+          web_state(), link_url, ui::PageTransition::PAGE_TRANSITION_LINK,
+          NavigationType::kLinkActivated));
+  EXPECT_CALL(*decider_, ShouldAllowResponse(
+                             _, ResponseInfoMatch(expected_response_info), _))
+      .WillOnce(
+          RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
+  EXPECT_CALL(observer_, DidChangeBackForwardState(web_state()));
+  EXPECT_CALL(observer_, DidFinishNavigation(web_state(), _));
+  EXPECT_CALL(observer_, DidStopLoading(web_state()));
+  EXPECT_CALL(observer_,
+              PageLoaded(web_state(), PageLoadCompletionStatus::SUCCESS));
+  bool link_url_loaded = ExecuteBlockAndWaitForLoad(link_url, ^{
+    EXPECT_TRUE(test::TapWebViewElementWithId(web_state(), "normal-link"));
+  });
+  ASSERT_TRUE(link_url_loaded);
+
+  // Go back using JavaScript. WebKit updates the back-forward list before it
+  // asks the policy deciders, so `DidChangeBackForwardState` comes first.
+  EXPECT_CALL(observer_, DidChangeBackForwardState(web_state())).Times(2);
+  EXPECT_CALL(*decider_, MockShouldAllowRequest(_, _, _))
+      .WillOnce(
+          RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
+  EXPECT_CALL(observer_, DidStartLoading(web_state()));
+  EXPECT_CALL(observer_, DidStartNavigation(web_state(), _))
+      .WillOnce(VerifyNavigationType(NavigationType::kBackForward));
+  EXPECT_CALL(observer_, DidFinishNavigation(web_state(), _));
+  EXPECT_CALL(observer_, DidStopLoading(web_state()));
+  EXPECT_CALL(observer_,
+              PageLoaded(web_state(), PageLoadCompletionStatus::SUCCESS));
+  ASSERT_TRUE(ExecuteBlockAndWaitForLoad(url, ^{
+    web::test::ExecuteJavaScript(web_state(), "history.back();");
+  }));
+}
+
+// Tests that a navigation that a script starts after a user tap reports
+// `NavigationType::kOther`, even though its page transition is the same as for
+// a link click.
+TEST_F(WebStateObserverTest, RendererInitiatedScriptNavigation) {
+  const GURL url = test_server_->GetURL("/links.html");
+  const GURL script_url = test_server_->GetURL(kTestPageURL);
+
+  // Perform new page navigation.
+  EXPECT_CALL(observer_, DidStartLoading(web_state()));
+  const WebStatePolicyDecider::RequestInfo expected_request_info(
+      ui::PageTransition::PAGE_TRANSITION_TYPED,
+      /*target_frame_is_main=*/true, /*target_frame_is_cross_origin=*/false,
+      /*target_window_is_cross_origin=*/false,
+      /*is_user_initiated=*/false, /*user_tapped_recently=*/false);
+  const WebStatePolicyDecider::ResponseInfo expected_response_info(
+      /*for_main_frame=*/true);
+  EXPECT_CALL(*decider_, MockShouldAllowRequest(
+                             _, RequestInfoMatch(expected_request_info), _))
+      .WillOnce(
+          RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
+  EXPECT_CALL(observer_, DidStartNavigation(web_state(), _));
+  EXPECT_CALL(*decider_, ShouldAllowResponse(
+                             _, ResponseInfoMatch(expected_response_info), _))
+      .WillOnce(
+          RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
+  EXPECT_CALL(observer_, DidFinishNavigation(web_state(), _));
+  EXPECT_CALL(observer_, DidStopLoading(web_state()));
+  EXPECT_CALL(observer_,
+              PageLoaded(web_state(), PageLoadCompletionStatus::SUCCESS));
+  ASSERT_TRUE(LoadUrl(url));
+
+  // Add a button that navigates using JavaScript, like a checkout page that
+  // sends the order with XHR and then opens a confirmation page.
+  web::test::ExecuteJavaScript(
+      web_state(),
+      "var button = document.createElement('button');"
+      "button.onclick = function() { window.location.href = '/pony.html'; };"
+      "document.body.appendChild(button);"
+      "button.id = 'script-navigation-button';");
+
+  // Tap the button.
+  EXPECT_CALL(*decider_, MockShouldAllowRequest(_, _, _))
+      .WillOnce(
+          RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
+  EXPECT_CALL(observer_, DidStartLoading(web_state()));
+  EXPECT_CALL(observer_, DidStartNavigation(web_state(), _))
+      .WillOnce(VerifyRendererInitiatedPageStartedContext(
+          web_state(), script_url, ui::PageTransition::PAGE_TRANSITION_LINK,
+          NavigationType::kOther));
+  EXPECT_CALL(*decider_, ShouldAllowResponse(
+                             _, ResponseInfoMatch(expected_response_info), _))
+      .WillOnce(
+          RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
+  EXPECT_CALL(observer_, DidChangeBackForwardState(web_state()));
+  EXPECT_CALL(observer_, DidFinishNavigation(web_state(), _));
+  EXPECT_CALL(observer_, DidStopLoading(web_state()));
+  EXPECT_CALL(observer_,
+              PageLoaded(web_state(), PageLoadCompletionStatus::SUCCESS));
+  bool script_url_loaded = ExecuteBlockAndWaitForLoad(script_url, ^{
+    EXPECT_TRUE(
+        test::TapWebViewElementWithId(web_state(), "script-navigation-button"));
+  });
+  ASSERT_TRUE(script_url_loaded);
 }
 
 // Tests successful reload of a page returned for post request.
@@ -1938,10 +2113,14 @@ TEST_F(WebStateObserverTest, ReloadPostNavigation) {
       .WillOnce(
           RunOnceCallback<2>(WebStatePolicyDecider::PolicyDecision::Allow()));
 
+  // Navigations started through `NavigationManager` don't report a navigation
+  // type.
   EXPECT_CALL(observer_, DidStartNavigation(web_state(), _))
-      .WillOnce(VerifyPostStartedContext(
-          web_state(), action, /*has_user_gesture=*/true, &context, &nav_id,
-          /*reload_is_renderer_initiated=*/false));
+      .WillOnce(DoAll(
+          VerifyPostStartedContext(web_state(), action,
+                                   /*has_user_gesture=*/true, &context, &nav_id,
+                                   /*renderer_initiated=*/false),
+          VerifyNavigationType(std::nullopt)));
   EXPECT_CALL(*decider_, ShouldAllowResponse(
                              _, ResponseInfoMatch(expected_response_info), _))
       .WillOnce(
@@ -1949,7 +2128,7 @@ TEST_F(WebStateObserverTest, ReloadPostNavigation) {
   EXPECT_CALL(observer_, DidFinishNavigation(web_state(), _))
       .WillOnce(VerifyPostFinishedContext(
           web_state(), action, /*has_user_gesture=*/true, &context, &nav_id,
-          /*reload_is_renderer_initiated=*/false));
+          /*renderer_initiated=*/false));
   EXPECT_CALL(observer_, DidStopLoading(web_state()));
   EXPECT_CALL(observer_,
               PageLoaded(web_state(), PageLoadCompletionStatus::SUCCESS));
@@ -3117,6 +3296,122 @@ TEST_F(WebStateObserverTest, LoadData) {
   web_state()->LoadData([html dataUsingEncoding:NSUTF8StringEncoding],
                         @"text/html", data_url);
   EXPECT_TRUE(test::WaitForWebViewContainingText(web_state(), "foo"));
+}
+
+// Records the navigation type of each navigation to a new document.
+class NavigationTypeRecorder : public WebStateObserver {
+ public:
+  // Returns whether a navigation to `url` started.
+  bool HasStartedNavigation(const GURL& url) const {
+    return navigation_types_.contains(url);
+  }
+
+  // Returns the navigation type of the last navigation to `url` that started,
+  // or `std::nullopt` if none started or if its type isn't known.
+  std::optional<NavigationType> GetNavigationType(const GURL& url) const {
+    auto it = navigation_types_.find(url);
+    if (it == navigation_types_.end()) {
+      return std::nullopt;
+    }
+    return it->second;
+  }
+
+  // WebStateObserver:
+  void DidStartNavigation(WebState* web_state,
+                          NavigationContext* context) override {
+    if (!context->IsSameDocument()) {
+      navigation_types_[context->GetUrl()] = context->GetNavigationType();
+    }
+  }
+
+ private:
+  std::map<GURL, std::optional<NavigationType>> navigation_types_;
+};
+
+// Test fixture that records the navigation type of each navigation. It doesn't
+// use `WebStateObserverTest`'s strict mocks because the callbacks of an
+// interrupted navigation depend on WebKit's timing.
+class WebStateObserverNavigationTypeTest : public WebIntTest {
+ protected:
+  void SetUp() override {
+    WebIntTest::SetUp();
+    scoped_observation_.Observe(web_state());
+    RegisterDefaultHandlers(&test_server_);
+    test_server_.ServeFilesFromSourceDirectory(
+        base::FilePath("ios/testing/data/http_server_files/"));
+    ASSERT_TRUE(test_server_.Start());
+  }
+
+  void TearDown() override {
+    scoped_observation_.Reset();
+    WebIntTest::TearDown();
+  }
+
+  // Starts a navigation that never receives a response, so it doesn't commit.
+  void StartHungNavigation() {
+    const GURL hung_url = test_server_.GetURL("/hung");
+    web::test::ExecuteJavaScript(web_state(),
+                                 "window.location.href = '/hung';");
+    ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, ^{
+      return recorder_.HasStartedNavigation(hung_url);
+    }));
+  }
+
+  NavigationTypeRecorder recorder_;
+  base::ScopedObservation<WebState, WebStateObserver> scoped_observation_{
+      &recorder_};
+  EmbeddedTestServer test_server_;
+};
+
+// Tests that a link click that interrupts a navigation that hasn't committed
+// reports `NavigationType::kLinkActivated`.
+TEST_F(WebStateObserverNavigationTypeTest, LinkClickInterruptingNavigation) {
+  const GURL link_url = test_server_.GetURL(kTestPageURL);
+  ASSERT_TRUE(LoadUrl(test_server_.GetURL("/links.html")));
+  ASSERT_NO_FATAL_FAILURE(StartHungNavigation());
+
+  bool link_url_loaded = ExecuteBlockAndWaitForLoad(link_url, ^{
+    EXPECT_TRUE(test::TapWebViewElementWithId(web_state(), "normal-link"));
+  });
+  ASSERT_TRUE(link_url_loaded);
+  EXPECT_EQ(NavigationType::kLinkActivated,
+            recorder_.GetNavigationType(link_url));
+}
+
+// Tests that a click on a link to another site, which WebKit can load in a new
+// web content process, reports `NavigationType::kLinkActivated` when it
+// interrupts a navigation that hasn't committed.
+TEST_F(WebStateObserverNavigationTypeTest,
+       CrossSiteLinkClickInterruptingNavigation) {
+  const GURL link_url = test_server_.GetURL("localhost", kTestPageURL);
+  ASSERT_TRUE(LoadUrl(test_server_.GetURL("/links.html")));
+  web::test::ExecuteJavaScript(web_state(),
+                               "var link = document.createElement('a');"
+                               "link.href = '" +
+                                   link_url.spec() +
+                                   "';"
+                                   "document.body.appendChild(link);"
+                                   "link.id = 'cross-site-link';");
+  ASSERT_NO_FATAL_FAILURE(StartHungNavigation());
+
+  bool link_url_loaded = ExecuteBlockAndWaitForLoad(link_url, ^{
+    EXPECT_TRUE(test::TapWebViewElementWithId(web_state(), "cross-site-link"));
+  });
+  ASSERT_TRUE(link_url_loaded);
+  EXPECT_EQ(NavigationType::kLinkActivated,
+            recorder_.GetNavigationType(link_url));
+}
+
+// Tests that a navigation that `NavigationManager` starts doesn't report a
+// navigation type, even if it is marked as renderer-initiated.
+TEST_F(WebStateObserverNavigationTypeTest,
+       RendererInitiatedLoadThroughNavigationManager) {
+  const GURL url = test_server_.GetURL(kTestPageURL);
+  NavigationManager::WebLoadParams params(url);
+  params.is_renderer_initiated = true;
+  ASSERT_TRUE(LoadWithParams(params));
+  ASSERT_TRUE(recorder_.HasStartedNavigation(url));
+  EXPECT_FALSE(recorder_.GetNavigationType(url).has_value());
 }
 
 }  // namespace web

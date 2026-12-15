@@ -251,7 +251,10 @@ using web::wk_navigation_util::kReferrerHeaderName;
                sameDocumentNavigation:sameDocumentNavigation
                        hasUserGesture:hasUserGesture
                     rendererInitiated:rendererInitiated];
-  context->SetWKNavigationType(navigationType);
+  // Only record the type that WebKit reported for this navigation.
+  if (self.navigationHandler.pendingNavigationInfo) {
+    context->SetWKNavigationType(navigationType);
+  }
   return context;
 }
 
@@ -563,7 +566,6 @@ using web::wk_navigation_util::kReferrerHeaderName;
   } else {
     // `didCommitNavigation:` may not be called for fast navigation, so update
     // the navigation type now as it is already known.
-    navigationContext->SetWKNavigationType(WKNavigationTypeBackForward);
     navigationContext->SetMimeType(holder->mime_type());
     holder->set_navigation_type(WKNavigationTypeBackForward);
     navigation =

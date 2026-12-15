@@ -1894,7 +1894,7 @@ CrFullscreenState CrFullscreenStateFromWKFullscreenState(
   // It is OK, but very brittle, to call `didFinishNavigation:` here because the
   // gating condition is mutually exclusive with the condition below. A planned
   // refactoring was abandoned. See crbug.com/41359661 for context.
-  if (newContext->GetWKNavigationType() == WKNavigationTypeBackForward) {
+  if (newContext->GetNavigationType() == web::NavigationType::kBackForward) {
     [self didFinishNavigation:newContext.get()];
   }
 }

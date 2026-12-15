@@ -8,6 +8,7 @@
 #import <WebKit/WebKit.h>
 
 #include <memory>
+#include <optional>
 
 #import "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -57,6 +58,7 @@ class NavigationContextImpl : public NavigationContext {
   NSError* GetError() const override;
   net::HttpResponseHeaders* GetResponseHeaders() const override;
   bool IsRendererInitiated() const override;
+  std::optional<NavigationType> GetNavigationType() const override;
 
   NavigationContextImpl(const NavigationContextImpl&) = delete;
   NavigationContextImpl& operator=(const NavigationContextImpl&) = delete;
@@ -80,9 +82,9 @@ class NavigationContextImpl : public NavigationContext {
   int GetNavigationItemUniqueID() const;
   void SetNavigationItemUniqueID(int unique_id);
 
-  // Optional WKNavigationType of the associated navigation in WKWebView.
+  // Sets the type of the `WKNavigationAction` that started the associated
+  // navigation in WKWebView, which `GetNavigationType()` returns.
   void SetWKNavigationType(WKNavigationType wk_navigation_type);
-  WKNavigationType GetWKNavigationType() const;
 
   // true if this navigation context is a -[WKWebView loadHTMLString:baseURL:]
   // navigation used to load Error page into web view. IsLoadingErrorPage() and
@@ -139,7 +141,7 @@ class NavigationContextImpl : public NavigationContext {
   scoped_refptr<net::HttpResponseHeaders> response_headers_;
   bool is_renderer_initiated_ = false;
   int navigation_item_unique_id_ = -1;
-  WKNavigationType wk_navigation_type_ = WKNavigationTypeOther;
+  std::optional<NavigationType> navigation_type_;
   bool is_loading_error_page_ = false;
   bool is_loading_html_string_ = false;
   NSString* mime_type_ = nil;

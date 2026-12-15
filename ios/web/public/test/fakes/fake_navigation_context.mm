@@ -65,6 +65,10 @@ bool FakeNavigationContext::IsRendererInitiated() const {
   return renderer_initiated_;
 }
 
+std::optional<NavigationType> FakeNavigationContext::GetNavigationType() const {
+  return navigation_type_;
+}
+
 web::HttpsUpgradeType FakeNavigationContext::GetFailedHttpsUpgradeType() const {
   return web::HttpsUpgradeType::kNone;
 }
@@ -112,6 +116,11 @@ void FakeNavigationContext::SetResponseHeaders(
 
 void FakeNavigationContext::SetIsRendererInitiated(bool renderer_initiated) {
   renderer_initiated_ = renderer_initiated;
+}
+
+void FakeNavigationContext::SetNavigationType(
+    std::optional<NavigationType> navigation_type) {
+  navigation_type_ = navigation_type;
 }
 
 }  // namespace web
