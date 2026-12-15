@@ -261,6 +261,15 @@ IN_PROC_BROWSER_TEST_F(ActorToolAgnosticBrowserTest,
 // works.
 IN_PROC_BROWSER_TEST_F(ActorToolAgnosticBrowserTest,
                        InvokeToolCrossSiteSubframeWithCoordinateTarget) {
+#if BUILDFLAG(IS_LINUX)
+  // TODO(crbug.com/465305046): Investigate how the rounded windows feature
+  // affects the hit test.
+  // Rounded corners of restored windows make viz hit testing of the main
+  // frame asynchronous, so coordinates can't be routed synchronously to
+  // cross-process subframes. Go fullscreen, as page_tool_toctou_popup
+  // browser tests do on ChromeOS.
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+#endif
   const GURL url = embedded_https_test_server().GetURL(
       "a.com", "/actor/positioned_iframe_no_scroll.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url));

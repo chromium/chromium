@@ -86,7 +86,7 @@ class PageToolToctouPopupBypassTest : public ActorToolsTest {
 
   gfx::Point SetUpAttackAndSwap(tabs::TabInterface* tab) {
     WebContents* wc = tab->GetContents();
-#if BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
     // On ChromeOS, Ash window decorations (caption bar and window borders)
     // overlap the WebContents view area. This causes the main browser window
     // surface to be aggregated in Viz with the 'Ask' flag (due to
@@ -95,7 +95,10 @@ class PageToolToctouPopupBypassTest : public ActorToolsTest {
     // an 'Ask' region, and fails to route coordinates to cross-process
     // subframes. Forcing the window to fullscreen removes these decorations and
     // the 'Ask' flag, allowing synchronous hit-testing to successfully traverse
-    // child FrameSinks.
+    // child FrameSinks. On Linux, the rounded corners of restored windows clip
+    // the WebContents and add IrregularClip in the same way.
+    // TODO(crbug.com/465305046): Investigate how the rounded windows feature
+    // affects the hit test on Linux.
     BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
     if (browser && !browser->GetWindow()->IsFullscreen()) {
       ui_test_utils::ToggleFullscreenModeAndWait(browser);

@@ -1018,12 +1018,14 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest, RoundedCornersForSplitView) {
       // Add a regular tab to the tab strip
       AddInstrumentedTab(kSecondTab, GURL(chrome::kChromeUISettingsURL), 2),
       WaitForActiveTabChange(2),
-      // Ensure the active contents web view doesn't have rounded corners.
+      // Ensure the active contents web view no longer has the split view
+      // rounded corners. It still follows the window's corners, which are
+      // rounded at the bottom on Linux.
       CheckView(kMultiContentsViewElementId,
                 [](MultiContentsView* multi_contents_view) -> bool {
                   return multi_contents_view->GetActiveContentsView()
-                      ->GetBackgroundRadii()
-                      .IsEmpty();
+                             ->GetBackgroundRadii() ==
+                         multi_contents_view->GetBackgroundRadii();
                 }));
 }
 #endif

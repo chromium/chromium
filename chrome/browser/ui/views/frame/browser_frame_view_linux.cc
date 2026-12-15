@@ -152,7 +152,11 @@ gfx::RoundedCornersF BrowserFrameViewLinux::GetRestoredCornerRadiiDip() const {
   }
   const float radius = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
       views::Emphasis::kHigh);
-  return gfx::RoundedCornersF(radius, radius, 0, 0);
+  // Without a client-drawn shadow, the frame paints a solid border around the
+  // client view. Rounding the client view's bottom corners would leave
+  // transparent holes inside that border, so keep them square.
+  const float bottom_radius = ShouldDrawRestoredFrameShadow() ? radius : 0;
+  return gfx::RoundedCornersF(radius, radius, bottom_radius, bottom_radius);
 }
 
 int BrowserFrameViewLinux::GetTranslucentTopAreaHeight() const {

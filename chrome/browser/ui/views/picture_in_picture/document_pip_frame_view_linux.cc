@@ -195,7 +195,10 @@ gfx::RoundedCornersF DocumentPipFrameViewLinux::GetCornerRadiiDip() const {
   }
   const float radius = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
       views::Emphasis::kHigh);
-  return gfx::RoundedCornersF(radius, radius, 0, 0);
+  // Without a client-drawn shadow, the bottom corners stay square to match
+  // the solid frame border.
+  const float bottom_radius = supports_client_frame_shadow_ ? radius : 0;
+  return gfx::RoundedCornersF(radius, radius, bottom_radius, bottom_radius);
 }
 
 BEGIN_METADATA(DocumentPipFrameViewLinux)

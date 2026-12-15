@@ -24,6 +24,10 @@
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/vector2d.h"
 
+#if BUILDFLAG(IS_LINUX)
+#include "chrome/test/base/ui_test_utils.h"
+#endif
+
 #if BUILDFLAG(IS_CHROMEOS)
 #include "base/test/scoped_feature_list.h"
 #include "chromeos/constants/chromeos_features.h"
@@ -236,6 +240,15 @@ IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(ActorDragAndReleaseToolBrowserTest,
                        DragAndReleaseTool_CrossOriginSubframe) {
+#if BUILDFLAG(IS_LINUX)
+  // TODO(crbug.com/465305046): Investigate how the rounded windows feature
+  // affects the hit test.
+  // Rounded corners of restored windows make viz hit testing of the main
+  // frame asynchronous, so coordinates can't be routed synchronously to
+  // cross-process subframes. Go fullscreen, as page_tool_toctou_popup
+  // browser tests do on ChromeOS.
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+#endif
   const GURL url = embedded_https_test_server().GetURL(
       "example.com", "/actor/positioned_iframe_no_scroll.html");
   ASSERT_TRUE(content::NavigateToURL(web_contents(), url));

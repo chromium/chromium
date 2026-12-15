@@ -1463,6 +1463,10 @@ TEST_F(DocumentPipFrameViewTest, RefreshesFrameOnThemeChange) {
   ASSERT_TRUE(frame);
   auto* widget = frame->GetWidget();
   const gfx::Insets classic_insets = frame->RestoredMirroredFrameBorderInsets();
+  // The classic frame rounds its bottom corners only when the platform
+  // supports a client-drawn shadow, and the scrim follows them.
+  const float classic_bottom_radius =
+      frame->GetRestoredClipRegion().radii(SkRRect::kLowerLeft_Corner).x();
   base::HistogramTester histogram_tester;
 
   auto* contents = views::AsViewClass<DocumentPipContentsView>(
@@ -1506,10 +1510,11 @@ TEST_F(DocumentPipFrameViewTest, RefreshesFrameOnThemeChange) {
   widget->ThemeChanged();
   ASSERT_EQ(frame, widget->non_client_view()->frame_view());
   EXPECT_EQ(classic_insets, frame->RestoredMirroredFrameBorderInsets());
-  EXPECT_TRUE(contents->dialog_scrim_for_testing()
-                  ->layer()
-                  ->rounded_corner_radii()
-                  .IsEmpty());
+  EXPECT_EQ(SkVector::Make(classic_bottom_radius, classic_bottom_radius),
+            frame->GetRestoredClipRegion().radii(SkRRect::kLowerLeft_Corner));
+  EXPECT_EQ(
+      gfx::RoundedCornersF(0, 0, classic_bottom_radius, classic_bottom_radius),
+      contents->dialog_scrim_for_testing()->layer()->rounded_corner_radii());
   histogram_tester.ExpectTotalCount(
       "Media.DocumentPictureInPicture.CloseReason", 0);
 }
@@ -1567,8 +1572,19 @@ TEST_F(DocumentPipFrameViewTest, LinuxClassicFrameWithShadow) {
 
   gfx::RectF expected_clip(frame->GetLocalBounds());
   expected_clip.Inset(gfx::InsetsF(border));
-  EXPECT_EQ(expected_clip,
-            gfx::SkRectToRectF(frame->GetRestoredClipRegion().rect()));
+  const SkRRect clip = frame->GetRestoredClipRegion();
+  EXPECT_EQ(expected_clip, gfx::SkRectToRectF(clip.rect()));
+  // With a client-drawn shadow, all four corners are rounded.
+  const int radius = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
+      views::Emphasis::kHigh);
+  EXPECT_EQ(SkVector::Make(radius, radius),
+            clip.radii(SkRRect::kUpperLeft_Corner));
+  EXPECT_EQ(SkVector::Make(radius, radius),
+            clip.radii(SkRRect::kUpperRight_Corner));
+  EXPECT_EQ(SkVector::Make(radius, radius),
+            clip.radii(SkRRect::kLowerLeft_Corner));
+  EXPECT_EQ(SkVector::Make(radius, radius),
+            clip.radii(SkRRect::kLowerRight_Corner));
 }
 #endif
 

@@ -55,6 +55,10 @@
 #include "ui/gfx/geometry/point_f.h"
 #include "url/gurl.h"
 
+#if BUILDFLAG(IS_LINUX)
+#include "chrome/test/base/ui_test_utils.h"
+#endif
+
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) && !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"  // nogncheck
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"  // nogncheck
@@ -520,6 +524,15 @@ class ActorFileUploadToolToctouBrowserTest
 // ClickTool fails.
 IN_PROC_BROWSER_TEST_F(ActorFileUploadToolToctouBrowserTest,
                        RejectsCoordinateToctouAndCleansUpInterceptor) {
+#if BUILDFLAG(IS_LINUX)
+  // TODO(crbug.com/465305046): Investigate how the rounded windows feature
+  // affects the hit test.
+  // Rounded corners of restored windows make viz hit testing of the main
+  // frame asynchronous, so coordinates can't be routed synchronously to
+  // cross-process subframes. Go fullscreen, as page_tool_toctou_popup
+  // browser tests do on ChromeOS.
+  ui_test_utils::ToggleFullscreenModeAndWait(browser());
+#endif
   ASSERT_TRUE(content::NavigateToURL(
       web_contents(),
       embedded_https_test_server().GetURL("example.com", kPageWithFileInput)));

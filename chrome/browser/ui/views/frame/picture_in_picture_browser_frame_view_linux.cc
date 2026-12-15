@@ -253,5 +253,9 @@ PictureInPictureBrowserFrameViewLinux::GetRestoredCornerRadiiDip() const {
   }
   const float radius_dip = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
       views::Emphasis::kHigh);
-  return gfx::RoundedCornersF(radius_dip, radius_dip, 0, 0);
+  // Without a client-drawn shadow, the bottom corners stay square to match
+  // the solid frame border.
+  const float bottom_radius_dip = ShouldDrawFrameShadow() ? radius_dip : 0;
+  return gfx::RoundedCornersF(radius_dip, radius_dip, bottom_radius_dip,
+                              bottom_radius_dip);
 }

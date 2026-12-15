@@ -534,8 +534,12 @@ IN_PROC_BROWSER_TEST_F(NtpRealboxInteractiveTest, RealboxMultilineInputTest) {
       AddInstrumentedTab(kNtpElementId, chrome::ChromeUINewTabURLAsGURL()),
       // Wait for Realbox to render.
       WaitForElementToRender(kNtpElementId, kRealboxInput),
-      // Click on Realbox input.
+      // Click on Realbox input and wait for it to gain focus: the click may be
+      // hit tested asynchronously, so key presses could otherwise reach the
+      // page before it.
       ClickElement(kNtpElementId, kRealboxInput),
+      WaitForJsConditionAt(kNtpElementId, kRealboxInput,
+                           "(el) => el.matches(':focus')"),
       // Type 'a' into Realbox input.
       SendKeyPress(kNtpElementId, ui::VKEY_A),
       // Press Shift + Enter to add a newline.
@@ -720,8 +724,12 @@ IN_PROC_BROWSER_TEST_P(NtpRealboxSubmitInteractiveTest,
       // multiline mode and to prevent flakiness.
       // The most recently seeded result appears first in the dropdown.
       SeedSearchboxResult("aimode"), SeedSearchboxResult("a"),
-      // Type into the realbox and wait for a verbatim match to appear.
+      // Type into the realbox and wait for a verbatim match to appear. Wait
+      // for the click to focus the realbox first: the click may be hit tested
+      // asynchronously, so the key press could otherwise reach the page first.
       ClickElement(kNtpElementId, kRealboxInput),
+      WaitForJsConditionAt(kNtpElementId, kRealboxInput,
+                           "(el) => el.matches(':focus')"),
       SendKeyPress(kNtpElementId, ui::VKEY_A),
       WaitForVerbatimMatch(kNtpElementId, kRealboxMatch, "a"),
       // Click the match or press enter depending on the test parameter.
@@ -1217,8 +1225,12 @@ IN_PROC_BROWSER_TEST_F(NtpRealboxDefaultExperienceInteractiveTest,
       // Check focus is lost
       CheckJsResultAt(kNtpElementId, kRealboxInput,
                       "(el) => !el.matches(':focus')"),
-      // Click on realbox and press ‘ESC’ button
+      // Click on realbox and press ‘ESC’ button. Wait for the click to focus
+      // the realbox first: the click may be hit tested asynchronously, so
+      // the key press could otherwise reach the page before it.
       ClickElement(kNtpElementId, kRealboxInput),
+      WaitForJsConditionAt(kNtpElementId, kRealboxInput,
+                           "(el) => el.matches(':focus')"),
       SendKeyPress(kNtpElementId, ui::VKEY_ESCAPE),
       // Verify: Text inside realbox is cleared, but the focus remains.
       // Also verify that the dropdown is closed.

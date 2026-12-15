@@ -29,6 +29,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "third_party/skia/include/core/SkRRect.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tree_host_platform.h"
 #include "ui/base/models/menu_model.h"
@@ -38,10 +39,12 @@
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/switches.h"
 #include "ui/ozone/public/ozone_switches.h"
 #include "ui/platform_window/platform_window.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -179,6 +182,43 @@ IN_PROC_BROWSER_TEST_F(BrowserDesktopWindowTreeHostLinuxTest,
   ASSERT_FALSE(widget->IsMaximized());
   EXPECT_GT(frame_border_width(), 0);
 
+  CloseBrowserSynchronously(pip_browser);
+}
+
+// Without client-drawn frame shadows (e.g. on X11 window managers that don't
+// support _GTK_FRAME_EXTENTS), classic frames draw a solid border and keep
+// their bottom corners square so that rounding the client view doesn't leave
+// transparent holes inside the border.
+IN_PROC_BROWSER_TEST_F(BrowserDesktopWindowTreeHostLinuxTest,
+                       ClassicFrameBottomCornersSquareWithoutFrameShadow) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUseCustomChromeFrame,
+                                                  true);
+  ASSERT_TRUE(views::Widget::IsWindowCompositingSupported());
+  ASSERT_FALSE(platform_window()->CanSetDecorationInsets());
+
+  auto check_frame = [](BrowserFrameView* frame_view) {
+    const gfx::RoundedCornersF radii = frame_view->GetWindowRoundedCorners();
+    EXPECT_EQ(0, radii.lower_right());
+    EXPECT_EQ(0, radii.lower_left());
+    const SkRRect clip = frame_view->GetRestoredClipRegion();
+    EXPECT_EQ(SkVector::Make(0, 0), clip.radii(SkRRect::kLowerLeft_Corner));
+    EXPECT_EQ(SkVector::Make(0, 0), clip.radii(SkRRect::kLowerRight_Corner));
+  };
+
+  auto* frame_view = views::AsViewClass<BrowserFrameViewLinux>(
+      browser_view()->browser_widget()->GetFrameView());
+  ASSERT_TRUE(frame_view);
+  EXPECT_GT(frame_view->GetWindowRoundedCorners().upper_left(), 0);
+  check_frame(frame_view);
+
+  BrowserWindowInterface* pip_browser =
+      CreateBrowserWindow(BrowserWindowCreateParams::CreateForPictureInPicture(
+          "", /*trusted_source=*/false, browser()->GetProfile(),
+          /*user_gesture=*/true));
+  pip_browser->GetWindow()->Show();
+  check_frame(BrowserView::GetBrowserViewForBrowser(pip_browser)
+                  ->browser_widget()
+                  ->GetFrameView());
   CloseBrowserSynchronously(pip_browser);
 }
 
