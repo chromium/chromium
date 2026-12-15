@@ -2006,6 +2006,12 @@ void DistributeTableBlockSizeToSections(LayoutUnit border_block_spacing,
         tbody_percent_sections_size += section.block_size;
       }
     }
+
+    // Saturated LayoutUnit arithmetic may cause remaining_deficit to become
+    // negative. There's nothing useful we can do about this apart from
+    // preventing it from becoming negative.
+    remaining_deficit = remaining_deficit.ClampNegativeToZero();
+
     auto& last_section = sections->at(percent_sections.back());
     last_section.block_size += remaining_deficit;
     DCHECK_GE(last_section.block_size, LayoutUnit());
@@ -2066,6 +2072,12 @@ void DistributeTableBlockSizeToSections(LayoutUnit border_block_spacing,
       section.needs_redistribution = true;
       remaining_deficit -= delta;
     }
+
+    // Saturated LayoutUnit arithmetic may cause remaining_deficit to become
+    // negative. There's nothing useful we can do about this apart from
+    // preventing it from becoming negative.
+    remaining_deficit = remaining_deficit.ClampNegativeToZero();
+
     auto& last_section = sections->at(sections_to_grow->back());
     last_section.block_size += remaining_deficit;
     DCHECK_GE(last_section.block_size, LayoutUnit());
