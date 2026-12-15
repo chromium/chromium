@@ -818,8 +818,8 @@ bool IOSChromeMetricsServiceClient::ShouldStartUpFast() const {
   return IsFirstRun();
 }
 
-bool IOSChromeMetricsServiceClient::ShouldResetClientIdsOnClonedInstall() {
-  return metrics_state_manager_->ShouldResetClientIdsOnClonedInstall();
+bool IOSChromeMetricsServiceClient::ShouldResetUkmClientIdOnClonedInstall() {
+  return metrics_state_manager_->ShouldResetUkmClientIdOnClonedInstall();
 }
 
 base::CallbackListSubscription

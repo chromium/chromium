@@ -116,6 +116,7 @@ void ClonedInstallDetector::SaveMachineId(PrefService* local_state,
       detected_this_session_ = true;
 
       local_state->SetBoolean(prefs::kMetricsResetIds, true);
+      local_state->SetBoolean(prefs::kMetricsResetUkmClientId, true);
       local_state->SetInt64(prefs::kSessionStartTimestampForLastClonedDetection,
                             check_initiated_timestamp.ToTimeT());
 
@@ -133,17 +134,39 @@ void ClonedInstallDetector::SaveMachineId(PrefService* local_state,
 }
 
 bool ClonedInstallDetector::ShouldResetClientIds(PrefService* local_state) {
-  // The existence of the pref indicates that it has been set when we saved the
-  // MachineId and thus we need to update the member variable for this session
-  // and clear the pref for future runs. We shouldn't clear the pref multiple
-  // times because it may have been cloned again.
-  if (!should_reset_client_ids_ &&
-      local_state->HasPrefPath(prefs::kMetricsResetIds)) {
-    should_reset_client_ids_ = local_state->GetBoolean(prefs::kMetricsResetIds);
-    local_state->ClearPref(prefs::kMetricsResetIds);
+  // Only check and consume `prefs::kMetricsResetIds` once per session, before
+  // any mid-session clone detection can set it for the next session. We
+  // shouldn't clear the pref multiple times because the install may be cloned
+  // again during this session.
+  if (!should_reset_client_ids_.has_value()) {
+    if (detected_this_session_) {
+      should_reset_client_ids_ = false;
+    } else if (local_state->HasPrefPath(prefs::kMetricsResetIds)) {
+      should_reset_client_ids_ =
+          local_state->GetBoolean(prefs::kMetricsResetIds);
+      local_state->ClearPref(prefs::kMetricsResetIds);
+      if (*should_reset_client_ids_) {
+        // Persist a dedicated UKM reset flag so UKM still resets its client ID
+        // even if UKM is inactive during this session and only initializes in a
+        // later session.
+        local_state->SetBoolean(prefs::kMetricsResetUkmClientId, true);
+      }
+    } else {
+      should_reset_client_ids_ = false;
+    }
   }
 
-  return should_reset_client_ids_;
+  return *should_reset_client_ids_;
+}
+
+bool ClonedInstallDetector::ShouldResetUkmClientId(PrefService* local_state) {
+  if (local_state->HasPrefPath(prefs::kMetricsResetUkmClientId)) {
+    should_reset_ukm_client_id_ =
+        local_state->GetBoolean(prefs::kMetricsResetUkmClientId);
+    local_state->ClearPref(prefs::kMetricsResetUkmClientId);
+  }
+
+  return should_reset_ukm_client_id_;
 }
 
 bool ClonedInstallDetector::ClonedInstallDetectedInCurrentSession() const {
@@ -177,6 +200,7 @@ void ClonedInstallDetector::SetMachineIdProviderForTesting(
 // static
 void ClonedInstallDetector::RegisterPrefs(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(prefs::kMetricsResetIds, false);
+  registry->RegisterBooleanPref(prefs::kMetricsResetUkmClientId, false);
   registry->RegisterIntegerPref(prefs::kMetricsMachineId, 0);
   registry->RegisterIntegerPref(prefs::kClonedResetCount, 0);
   registry->RegisterInt64Pref(prefs::kFirstClonedResetTimestamp, 0);

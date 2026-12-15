@@ -64,7 +64,7 @@ class TestMetricsServiceClient : public MetricsServiceClient {
   bool IsReportingPolicyManaged() override;
   EnableMetricsDefault GetMetricsReportingDefaultState() override;
   std::string GetAppPackageNameIfLoggable() override;
-  bool ShouldResetClientIdsOnClonedInstall() override;
+  bool ShouldResetUkmClientIdOnClonedInstall() override;
   MetricsLogStore::StorageLimits GetStorageLimits() const override;
   bool IsMetricsDebugDataAllowed() const override;
 
@@ -90,8 +90,8 @@ class TestMetricsServiceClient : public MetricsServiceClient {
   void set_enable_default(EnableMetricsDefault enable_default) {
     enable_default_ = enable_default;
   }
-  void set_should_reset_client_ids_on_cloned_install(bool state) {
-    should_reset_client_ids_on_cloned_install_ = state;
+  void set_should_reset_ukm_client_id_on_cloned_install(bool state) {
+    should_reset_ukm_client_id_on_cloned_install_ = state;
   }
   void set_max_ongoing_log_size_bytes(size_t bytes) {
     storage_limits_.ongoing_log_queue_limits.max_log_size_bytes = bytes;
@@ -122,7 +122,7 @@ class TestMetricsServiceClient : public MetricsServiceClient {
   bool reporting_is_managed_ = false;
   bool is_extended_stable_channel_ = false;
   EnableMetricsDefault enable_default_ = EnableMetricsDefault::DEFAULT_UNKNOWN;
-  bool should_reset_client_ids_on_cloned_install_ = false;
+  bool should_reset_ukm_client_id_on_cloned_install_ = false;
   bool metrics_debug_data_allowed_ = true;
   MetricsLogStore::StorageLimits storage_limits_ =
       MetricsServiceClient::GetStorageLimits();

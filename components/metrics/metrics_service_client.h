@@ -200,8 +200,10 @@ class MetricsServiceClient {
   // HMAC-SHA256 signature of an uploaded log.
   virtual std::string GetUploadSigningKey();
 
-  // Checks if the cloned install detector says that client ids should be reset.
-  virtual bool ShouldResetClientIdsOnClonedInstall();
+  // Checks if the cloned install detector says that the UKM client id should be
+  // reset. Consumes the UKM-specific cloned-install reset pref and should only
+  // be called by UkmService.
+  virtual bool ShouldResetUkmClientIdOnClonedInstall();
 
   virtual base::CallbackListSubscription AddOnClonedInstallDetectedCallback(
       base::OnceClosure callback);

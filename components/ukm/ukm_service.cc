@@ -329,7 +329,7 @@ void UkmService::Initialize() {
   initialize_started_ = true;
 
   DCHECK_EQ(0, report_count_);
-  if (client_->ShouldResetClientIdsOnClonedInstall()) {
+  if (client_->ShouldResetUkmClientIdOnClonedInstall()) {
     ResetClientState(ResetReason::kClonedInstall);
   } else {
     client_id_ = LoadOrGenerateAndStoreClientId(pref_service_);
@@ -526,12 +526,19 @@ void UkmService::ResetClientState(ResetReason reason) {
 void UkmService::OnClonedInstallDetected() {
   DVLOG(DebuggingLogLevel::Rare)
       << "OnClonedInstallDetected. UKM logs will be purged.";
-  // Purge all logs, as they may come from a previous install. Unfortunately,
-  // since the cloned install detector works asynchronously, it is possible that
-  // this is called after logs were already sent. However, practically speaking,
-  // this should not happen, since logs are only sent late into the session.
-  reporting_service_.ukm_log_store()->Purge();
-  NotifyLogsCleared();
+  // Purge all logs and in-memory recordings, as they may come from a previous
+  // install. Unfortunately, since the cloned install detector works
+  // asynchronously, it is possible that this is called after logs were already
+  // sent. However, practically speaking, this should not happen, since logs are
+  // only sent late into the session.
+  Purge();
+  if (initialize_started_) {
+    // Consume the pending UKM reset pref and reset the UKM client ID
+    // immediately so post-detection recordings in this session do not reuse
+    // the cloned ID.
+    client_->ShouldResetUkmClientIdOnClonedInstall();
+    ResetClientState(ResetReason::kClonedInstall);
+  }
 }
 
 void UkmService::NotifyLogsCleared() {

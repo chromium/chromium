@@ -521,6 +521,10 @@ bool MetricsStateManager::ShouldResetClientIdsOnClonedInstall() {
   return cloned_install_detector_.ShouldResetClientIds(local_state_);
 }
 
+bool MetricsStateManager::ShouldResetUkmClientIdOnClonedInstall() {
+  return cloned_install_detector_.ShouldResetUkmClientId(local_state_);
+}
+
 base::CallbackListSubscription
 MetricsStateManager::AddOnClonedInstallDetectedCallback(
     base::OnceClosure callback) {

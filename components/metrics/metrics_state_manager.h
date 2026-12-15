@@ -168,8 +168,13 @@ class MetricsStateManager final {
   // should not be called more than once.
   void CheckForClonedInstall();
 
-  // Checks if the cloned install detector says that client ids should be reset.
+  // Checks if the cloned install detector says that UMA client ids should be
+  // reset.
   bool ShouldResetClientIdsOnClonedInstall();
+
+  // Checks if the cloned install detector says that the UKM client id should be
+  // reset.
+  bool ShouldResetUkmClientIdOnClonedInstall();
 
   // Wrapper around ClonedInstallDetector::AddOnClonedInstallDetectedCallback().
   base::CallbackListSubscription AddOnClonedInstallDetectedCallback(

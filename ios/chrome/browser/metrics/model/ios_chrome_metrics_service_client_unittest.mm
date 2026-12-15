@@ -395,7 +395,8 @@ TEST_F(IOSChromeMetricsServiceClientTest,
 }
 
 // Verifies that when `ukm::kUkmFeature` is enabled, a cloned install resets the
-// UKM client ID on initialization and purges persisted UKM logs when detected.
+// UKM client ID on initialization and purges both persisted logs and in-memory
+// recordings when detected.
 TEST_F(IOSChromeMetricsServiceClientTest,
        ClonedInstallResetsUkmClientIdAndPurgesLogs) {
   base::test::ScopedFeatureList local_feature_list;
@@ -411,6 +412,8 @@ TEST_F(IOSChromeMetricsServiceClientTest,
   metrics_state_manager_ = metrics::MetricsStateManager::Create(
       &prefs_, &enabled_state_provider_, std::wstring(), base::FilePath());
   metrics_state_manager_->InstantiateFieldTrialList();
+  EXPECT_FALSE(prefs_.GetBoolean(metrics::prefs::kMetricsResetIds));
+  EXPECT_TRUE(prefs_.GetBoolean(metrics::prefs::kMetricsResetUkmClientId));
 
   std::unique_ptr<IOSChromeMetricsServiceClient> client =
       IOSChromeMetricsServiceClient::Create(metrics_state_manager_.get(),
@@ -421,24 +424,30 @@ TEST_F(IOSChromeMetricsServiceClientTest,
   ukm::UkmTestHelper ukm_test_helper(ukm_service);
 
   // Enabling UKM initializes it, which should reset the UKM client ID via
-  // ShouldResetClientIdsOnClonedInstall().
+  // ShouldResetUkmClientIdOnClonedInstall().
   ukm_test_helper.SetMsbbConsent();
   ukm_service->EnableReporting();
-  EXPECT_NE(kInitialUkmClientId, ukm_service->client_id());
-  EXPECT_FALSE(prefs_.GetBoolean(metrics::prefs::kMetricsResetIds));
+  uint64_t post_init_client_id = ukm_service->client_id();
+  EXPECT_NE(kInitialUkmClientId, post_init_client_id);
+  EXPECT_FALSE(prefs_.GetBoolean(metrics::prefs::kMetricsResetUkmClientId));
 
-  // Record a source into a persisted log.
+  // Record a source into a persisted log and another source in memory.
   ukm_test_helper.RecordSourceForTesting(ukm::UkmRecorder::GetNewSourceID());
   ukm_test_helper.BuildAndStoreLog();
   ASSERT_TRUE(ukm_test_helper.HasUnsentLogs());
+  ukm_test_helper.RecordSourceForTesting(ukm::UkmRecorder::GetNewSourceID());
 
-  // Trigger cloned install detection and verify persisted logs are purged via
-  // AddOnClonedInstallDetectedCallback().
+  // Trigger cloned install detection and verify both persisted logs and
+  // in-memory recordings are purged via AddOnClonedInstallDetectedCallback().
   static constexpr char kTestRawId[] = "test";
   static constexpr int kTestHashedId = 2216819;
   prefs_.SetInteger(metrics::prefs::kMetricsMachineId, kTestHashedId + 1);
   metrics_state_manager_->cloned_install_detector_for_testing()
       ->SaveMachineIdForTesting(&prefs_, kTestRawId);
 
+  EXPECT_FALSE(ukm_test_helper.HasUnsentLogs());
+  EXPECT_NE(post_init_client_id, ukm_service->client_id());
+  EXPECT_FALSE(prefs_.GetBoolean(metrics::prefs::kMetricsResetUkmClientId));
+  ukm_test_helper.BuildAndStoreLog();
   EXPECT_FALSE(ukm_test_helper.HasUnsentLogs());
 }

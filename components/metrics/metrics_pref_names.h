@@ -107,6 +107,11 @@ inline constexpr char kMetricsOngoingLogsMetadata[] =
 inline constexpr char kMetricsResetIds[] =
     "user_experience_metrics.reset_metrics_ids";
 
+// Boolean that indicates a cloned install has been detected and the UKM client
+// id should be reset when UKM next initializes.
+inline constexpr char kMetricsResetUkmClientId[] =
+    "user_experience_metrics.reset_ukm_client_id";
+
 #if BUILDFLAG(IS_ANDROID)
 // Boolean that determines whether to use the new sampling trial
 // "PostFREFixMetricsAndCrashSampling" and feature "PostFREFixMetricsReporting"

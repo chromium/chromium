@@ -120,8 +120,8 @@ std::string TestMetricsServiceClient::GetAppPackageNameIfLoggable() {
   return "test app";
 }
 
-bool TestMetricsServiceClient::ShouldResetClientIdsOnClonedInstall() {
-  return should_reset_client_ids_on_cloned_install_;
+bool TestMetricsServiceClient::ShouldResetUkmClientIdOnClonedInstall() {
+  return should_reset_ukm_client_id_on_cloned_install_;
 }
 
 MetricsLogStore::StorageLimits TestMetricsServiceClient::GetStorageLimits()

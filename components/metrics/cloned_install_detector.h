@@ -5,6 +5,9 @@
 #ifndef COMPONENTS_METRICS_CLONED_INSTALL_DETECTOR_H_
 #define COMPONENTS_METRICS_CLONED_INSTALL_DETECTOR_H_
 
+#include <optional>
+#include <string>
+
 #include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
@@ -63,9 +66,18 @@ class ClonedInstallDetector {
   // Updates cloned install info fields in |local_state| on reset.
   void RecordClonedInstallInfo(PrefService* local_state);
 
-  // Returns true for the whole session if we detected a cloned install during
-  // the construction of a client id.
+  // Returns true for the whole session if a cloned install was detected in a
+  // previous session and UMA client IDs should be reset in this session.
+  // Consumes `prefs::kMetricsResetIds` at most once per session and persists
+  // `prefs::kMetricsResetUkmClientId` when true so UKM also resets.
   bool ShouldResetClientIds(PrefService* local_state);
+
+  // Returns true if UKM should reset its client ID due to a cloned install.
+  // Consumes `prefs::kMetricsResetUkmClientId` (set on clone detection in
+  // SaveMachineId(), or migrated from legacy `prefs::kMetricsResetIds` in
+  // ShouldResetClientIds()), allowing UKM to reset mid-session or in a later
+  // session without consuming `prefs::kMetricsResetIds`.
+  bool ShouldResetUkmClientId(PrefService* local_state);
 
   // Returns true for the whole session if we detect a cloned install this
   // session.
@@ -111,9 +123,11 @@ class ClonedInstallDetector {
   // Indicates that we detected a cloned install during the current session.
   bool detected_this_session_ = false;
 
-  // Indicates that we detected a cloned install during the construction of a
-  // client id and should reset client ids as a result.
-  bool should_reset_client_ids_ = false;
+  // Cached result of checking `prefs::kMetricsResetIds` for this session.
+  std::optional<bool> should_reset_client_ids_;
+
+  // Cached result of checking `prefs::kMetricsResetUkmClientId` once set.
+  bool should_reset_ukm_client_id_ = false;
 
   base::OnceClosureList callback_list_;
 

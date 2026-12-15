@@ -399,9 +399,9 @@ TEST_F(UkmServiceTest, ClientIdClonedInstall) {
   UkmService service(&prefs_, &client_,
                      std::make_unique<MockDemographicMetricsProvider>());
 
-  EXPECT_FALSE(client_.ShouldResetClientIdsOnClonedInstall());
-  client_.set_should_reset_client_ids_on_cloned_install(true);
-  EXPECT_TRUE(client_.ShouldResetClientIdsOnClonedInstall());
+  EXPECT_FALSE(client_.ShouldResetUkmClientIdOnClonedInstall());
+  client_.set_should_reset_ukm_client_id_on_cloned_install(true);
+  EXPECT_TRUE(client_.ShouldResetUkmClientIdOnClonedInstall());
 
   uint64_t original_id = prefs_.GetUint64(prefs::kUkmClientId);
   service.Initialize();
@@ -2075,7 +2075,8 @@ TEST_F(UkmServiceTest, PruneOldSources) {
   EXPECT_EQ(ids[4], proto_report.sources(2).id());
 }
 
-// Verifies that when a cloned install is detected, logs are purged.
+// Verifies that when a cloned install is detected, both persisted logs and
+// in-memory recordings are purged.
 TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
   TestMetricsServiceClientWithClonedInstallDetector client;
   UkmService service(&prefs_, &client,
@@ -2083,7 +2084,15 @@ TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
   metrics::MetricsServiceObserver logs_observer(
       metrics::MetricsServiceObserver::MetricsServiceType::UKM);
   service.AddLogsObserver(&logs_observer);
+  TestRecordingHelper recorder(&service);
   service.Initialize();
+  task_runner_->RunUntilIdle();
+  service.UpdateRecording({UkmConsentType::MSBB});
+
+  // Record in-memory data that has not been flushed into a log yet.
+  SourceId id = GetAllowlistedSourceId(0);
+  recorder.UpdateSourceURL(id, GURL("https://google.com/foobar"));
+  TestEvent1(id).Record(&service);
 
   // Store various logs.
   metrics::UnsentLogStore* test_log_store =
@@ -2108,9 +2117,10 @@ TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
   static constexpr int kTestHashedId = 2216819;
 
   // Save a machine id that will not cause a clone to be detected.
+  uint64_t original_client_id = service.client_id();
   prefs_.SetInteger(metrics::prefs::kMetricsMachineId, kTestHashedId);
   cloned_install_detector->SaveMachineIdForTesting(&prefs_, kTestRawId);
-  // Verify that the logs are still present.
+  // Verify that the logs and client ID are still unchanged.
   EXPECT_TRUE(test_log_store->has_staged_log());
   EXPECT_TRUE(test_log_store->has_unsent_logs());
   EXPECT_EQ(logs_observer.logs_for_testing()->size(), 2U);
@@ -2118,11 +2128,13 @@ TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
                  .GetDict()
                  .FindString("purge_count"),
             "0");
+  EXPECT_EQ(original_client_id, service.client_id());
 
   // Save a machine id that will cause a clone to be detected.
   prefs_.SetInteger(metrics::prefs::kMetricsMachineId, kTestHashedId + 1);
   cloned_install_detector->SaveMachineIdForTesting(&prefs_, kTestRawId);
-  // Verify that the logs were purged and log observers were notified.
+  // Verify that the logs were purged, log observers were notified, and the UKM
+  // client ID was reset immediately.
   EXPECT_FALSE(test_log_store->has_staged_log());
   EXPECT_FALSE(test_log_store->has_unsent_logs());
   EXPECT_TRUE(logs_observer.logs_for_testing()->empty());
@@ -2130,6 +2142,11 @@ TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
                  .GetDict()
                  .FindString("purge_count"),
             "1");
+  EXPECT_NE(original_client_id, service.client_id());
+
+  // Verify that in-memory recordings were also purged.
+  service.Flush(metrics::MetricsLogsEventManager::CreateReason::kUnknown);
+  EXPECT_FALSE(test_log_store->has_unsent_logs());
 
   service.RemoveLogsObserver(&logs_observer);
 }

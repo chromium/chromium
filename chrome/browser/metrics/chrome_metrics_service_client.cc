@@ -1577,8 +1577,8 @@ std::string ChromeMetricsServiceClient::GetUploadSigningKey() {
   return decoded_key;
 }
 
-bool ChromeMetricsServiceClient::ShouldResetClientIdsOnClonedInstall() {
-  return metrics_service_->ShouldResetClientIdsOnClonedInstall();
+bool ChromeMetricsServiceClient::ShouldResetUkmClientIdOnClonedInstall() {
+  return metrics_state_manager_->ShouldResetUkmClientIdOnClonedInstall();
 }
 
 base::CallbackListSubscription

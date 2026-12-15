@@ -49,27 +49,85 @@ TEST(ClonedInstallDetectorTest, DetectClone) {
   detector.SaveMachineId(&prefs, check_requested_time, kTestRawId);
 
   EXPECT_TRUE(prefs.GetBoolean(prefs::kMetricsResetIds));
-  EXPECT_TRUE(detector.ShouldResetClientIds(&prefs));
+  EXPECT_TRUE(prefs.GetBoolean(prefs::kMetricsResetUkmClientId));
+  // Detection happens mid-session; kMetricsResetIds must not be consumed until
+  // the next session.
+  EXPECT_FALSE(detector.ShouldResetClientIds(&prefs));
+  EXPECT_TRUE(prefs.GetBoolean(prefs::kMetricsResetIds));
   EXPECT_EQ(
       check_requested_time.ToTimeT(),
       prefs.GetInt64(prefs::kSessionStartTimestampForLastClonedDetection));
+
+  // In the next session, a new detector consumes the pref and returns true.
+  ClonedInstallDetector next_session_detector;
+  EXPECT_TRUE(next_session_detector.ShouldResetClientIds(&prefs));
+  EXPECT_FALSE(prefs.GetBoolean(prefs::kMetricsResetIds));
+  EXPECT_TRUE(prefs.GetBoolean(prefs::kMetricsResetUkmClientId));
 }
 
 TEST(ClonedInstallDetectorTest, ShouldResetClientIds) {
   TestingPrefServiceSimple prefs;
   ClonedInstallDetector::RegisterPrefs(prefs.registry());
 
+  // Session 1: no reset at startup, then clone detected mid-session.
   ClonedInstallDetector detector;
   EXPECT_FALSE(detector.ShouldResetClientIds(&prefs));
+  EXPECT_FALSE(detector.ShouldResetUkmClientId(&prefs));
 
-  // Save a machine id that will cause a clone to be detected.
   prefs.SetInteger(prefs::kMetricsMachineId, kTestHashedId + 1);
   detector.SaveMachineId(&prefs, base::Time::Now(), kTestRawId);
 
-  // Multiple different services may call into the cloned install detector, it
-  // needs to continue supporting giving the same answer more than once
-  EXPECT_TRUE(detector.ShouldResetClientIds(&prefs));
-  EXPECT_TRUE(detector.ShouldResetClientIds(&prefs));
+  // Calling ShouldResetClientIds() later in Session 1 must not consume
+  // kMetricsResetIds.
+  EXPECT_FALSE(detector.ShouldResetClientIds(&prefs));
+  EXPECT_TRUE(prefs.GetBoolean(prefs::kMetricsResetIds));
+
+  // Calling ShouldResetUkmClientId() mid-session in Session 1 returns true and
+  // consumes kMetricsResetUkmClientId without touching kMetricsResetIds.
+  EXPECT_TRUE(detector.ShouldResetUkmClientId(&prefs));
+  EXPECT_TRUE(detector.ShouldResetUkmClientId(&prefs));
+  EXPECT_FALSE(prefs.GetBoolean(prefs::kMetricsResetUkmClientId));
+  EXPECT_TRUE(prefs.GetBoolean(prefs::kMetricsResetIds));
+
+  // Session 2: multiple calls to ShouldResetClientIds() /
+  // ShouldResetUkmClientId() consistently return true for the whole session.
+  ClonedInstallDetector next_session_detector;
+  EXPECT_TRUE(next_session_detector.ShouldResetClientIds(&prefs));
+  EXPECT_TRUE(next_session_detector.ShouldResetClientIds(&prefs));
+  EXPECT_FALSE(prefs.GetBoolean(prefs::kMetricsResetIds));
+
+  EXPECT_TRUE(next_session_detector.ShouldResetUkmClientId(&prefs));
+  EXPECT_TRUE(next_session_detector.ShouldResetUkmClientId(&prefs));
+  EXPECT_FALSE(prefs.GetBoolean(prefs::kMetricsResetUkmClientId));
+}
+
+TEST(ClonedInstallDetectorTest, UkmResetsInLaterSessionWhenInactive) {
+  TestingPrefServiceSimple prefs;
+  ClonedInstallDetector::RegisterPrefs(prefs.registry());
+
+  // Session 1: clone detected.
+  prefs.SetInteger(prefs::kMetricsMachineId, kTestHashedId + 1);
+  ClonedInstallDetector session1_detector;
+  session1_detector.SaveMachineIdForTesting(&prefs, kTestRawId);
+  EXPECT_TRUE(prefs.GetBoolean(prefs::kMetricsResetIds));
+
+  // Session 2: UMA resets, but UKM is inactive and never calls
+  // ShouldResetUkmClientId().
+  ClonedInstallDetector session2_detector;
+  EXPECT_TRUE(session2_detector.ShouldResetClientIds(&prefs));
+  EXPECT_FALSE(prefs.GetBoolean(prefs::kMetricsResetIds));
+  EXPECT_TRUE(prefs.GetBoolean(prefs::kMetricsResetUkmClientId));
+
+  // Session 3: UMA does not reset again, while UKM activates and resets.
+  ClonedInstallDetector session3_detector;
+  EXPECT_FALSE(session3_detector.ShouldResetClientIds(&prefs));
+  EXPECT_TRUE(session3_detector.ShouldResetUkmClientId(&prefs));
+  EXPECT_FALSE(prefs.GetBoolean(prefs::kMetricsResetUkmClientId));
+
+  // Session 4: neither UMA nor UKM resets.
+  ClonedInstallDetector session4_detector;
+  EXPECT_FALSE(session4_detector.ShouldResetClientIds(&prefs));
+  EXPECT_FALSE(session4_detector.ShouldResetUkmClientId(&prefs));
 }
 
 TEST(ClonedInstallDetectorTest, ClonedInstallDetectedInCurrentSession) {
@@ -84,11 +142,12 @@ TEST(ClonedInstallDetectorTest, ClonedInstallDetectedInCurrentSession) {
   prefs.SetInteger(prefs::kMetricsMachineId, kTestHashedId + 1);
   detector.SaveMachineId(&prefs, base::Time::Now(), kTestRawId);
 
-  // Ensure that the current session call returns true both before things are
-  // modified by ShouldResetClientIds and after
+  // Ensure that the current session call returns true both before and after
+  // ShouldResetClientIds() is called, without consuming kMetricsResetIds.
   EXPECT_TRUE(detector.ClonedInstallDetectedInCurrentSession());
-  EXPECT_TRUE(detector.ShouldResetClientIds(&prefs));
+  EXPECT_FALSE(detector.ShouldResetClientIds(&prefs));
   EXPECT_TRUE(detector.ClonedInstallDetectedInCurrentSession());
+  EXPECT_TRUE(prefs.GetBoolean(prefs::kMetricsResetIds));
 }
 
 TEST(ClonedInstallDetectorTest, ClonedInstallDetectedCallback) {

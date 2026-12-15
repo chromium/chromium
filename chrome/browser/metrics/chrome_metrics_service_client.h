@@ -138,7 +138,7 @@ class ChromeMetricsServiceClient
   std::string GetUploadSigningKey() override;
   static void SetNotificationListenerSetupFailedForTesting(
       bool simulate_failure);
-  bool ShouldResetClientIdsOnClonedInstall() override;
+  bool ShouldResetUkmClientIdOnClonedInstall() override;
   base::CallbackListSubscription AddOnClonedInstallDetectedCallback(
       base::OnceClosure callback) override;
 #if BUILDFLAG(IS_CHROMEOS)
