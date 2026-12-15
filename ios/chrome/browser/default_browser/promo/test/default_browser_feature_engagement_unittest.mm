@@ -2,10 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <optional>
+
 #import "base/functional/callback_helpers.h"
 #import "base/test/simple_test_clock.h"
 #import "base/test/task_environment.h"
+#import "components/feature_engagement/public/configuration.h"
 #import "components/feature_engagement/public/event_constants.h"
+#import "components/feature_engagement/public/feature_configurations.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "components/feature_engagement/test/scoped_iph_feature_list.h"
@@ -470,6 +474,82 @@ TEST_F(DefaultBrowserFeatureEngagementTest,
   test_clock_.Advance(base::Days(7));
   EXPECT_TRUE(tracker->WouldTriggerHelpUI(
       feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature));
+}
+
+// Tests that the blue dot promo respects the 21-day cooldown after
+// `kIOSFirstRunComplete` even when `kIOSDefaultBrowserFREShown` was not fired.
+TEST_F(DefaultBrowserFeatureEngagementTest,
+       BlueDotOverflowMenuFeatureFirstRunCompleteCooldown) {
+  std::unique_ptr<feature_engagement::Tracker> tracker = CreateAndInitTracker();
+  SatisfyChromeOpenCondition(tracker.get());
+
+  tracker->NotifyEvent(feature_engagement::events::kIOSFirstRunComplete);
+  EXPECT_FALSE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature));
+
+  test_clock_.Advance(base::Days(20));
+  EXPECT_FALSE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature));
+
+  test_clock_.Advance(base::Days(1));
+  EXPECT_TRUE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature));
+}
+
+// Tests that when the First Run default browser promo is deferred, the blue dot
+// promo stays blocked through both the initial First Run cooldown and the
+// 21-day cooldown after the deferred default browser promo is shown.
+TEST_F(DefaultBrowserFeatureEngagementTest,
+       BlueDotOverflowMenuFeatureDeferredFREShownCooldown) {
+  std::unique_ptr<feature_engagement::Tracker> tracker = CreateAndInitTracker();
+  SatisfyChromeOpenCondition(tracker.get());
+
+  // First Run completes without showing the default browser promo.
+  tracker->NotifyEvent(feature_engagement::events::kIOSFirstRunComplete);
+  EXPECT_FALSE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature));
+
+  // Deferred default browser promo is shown on day 7.
+  test_clock_.Advance(base::Days(7));
+  tracker->NotifyEvent(feature_engagement::events::kIOSDefaultBrowserFREShown);
+  EXPECT_FALSE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature));
+
+  // Day 21: First Run cooldown elapsed, but deferred promo cooldown remains.
+  test_clock_.Advance(base::Days(14));
+  EXPECT_FALSE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature));
+
+  // Day 27: 20 days after the deferred promo; still blocked.
+  test_clock_.Advance(base::Days(6));
+  EXPECT_FALSE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature));
+
+  // Day 28: 21 days after the deferred promo; now eligible.
+  test_clock_.Advance(base::Days(1));
+  EXPECT_TRUE(tracker->WouldTriggerHelpUI(
+      feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature));
+}
+
+// Tests that the blue dot promo keeps feature-level profile storage while
+// reading both First Run cooldown events from on-device storage.
+TEST_F(DefaultBrowserFeatureEngagementTest,
+       BlueDotOverflowMenuFeatureFirstRunCooldownUsesDeviceStorage) {
+  std::optional<feature_engagement::FeatureConfig> config =
+      feature_engagement::GetClientSideFeatureConfig(
+          &feature_engagement::kIPHiOSDefaultBrowserOverflowMenuBadgeFeature);
+  ASSERT_TRUE(config.has_value());
+  EXPECT_EQ(config->storage_type, feature_engagement::StorageType::PROFILE);
+  EXPECT_TRUE(config->event_configs.contains(feature_engagement::EventConfig(
+      feature_engagement::events::kIOSDefaultBrowserFREShown,
+      feature_engagement::Comparator(feature_engagement::EQUAL, 0),
+      /*window=*/21, /*storage=*/360,
+      feature_engagement::StorageType::DEVICE)));
+  EXPECT_TRUE(config->event_configs.contains(feature_engagement::EventConfig(
+      feature_engagement::events::kIOSFirstRunComplete,
+      feature_engagement::Comparator(feature_engagement::EQUAL, 0),
+      /*window=*/21, /*storage=*/360,
+      feature_engagement::StorageType::DEVICE)));
 }
 
 // Test that blue dot keeps necessary cooldown period from default browser

@@ -3054,9 +3054,16 @@ std::optional<FeatureConfig> GetClientSideFeatureConfig(
     config.event_configs.insert(EventConfig("default_browser_promo_shown",
                                             Comparator(EQUAL, 0), /*window=*/14,
                                             /*storage=*/360));
-    config.event_configs.insert(EventConfig(events::kIOSDefaultBrowserFREShown,
-                                            Comparator(EQUAL, 0), /*window=*/21,
-                                            /*storage=*/360));
+    // Read First Run cooldown events from device storage so they apply across
+    // profiles, and gate on `kIOSFirstRunComplete` in addition to
+    // `kIOSDefaultBrowserFREShown` so clients whose initial default browser
+    // promo was skipped or deferred still wait 21 days.
+    config.event_configs.insert(EventConfig(
+        events::kIOSDefaultBrowserFREShown, Comparator(EQUAL, 0), /*window=*/21,
+        /*storage=*/360, StorageType::DEVICE));
+    config.event_configs.insert(EventConfig(
+        events::kIOSFirstRunComplete, Comparator(EQUAL, 0), /*window=*/21,
+        /*storage=*/360, StorageType::DEVICE));
     config.event_configs.insert(
         EventConfig(events::kDefaultBrowserPromosGroupTrigger,
                     Comparator(EQUAL, 0), /*window=*/14, /*storage=*/360));
