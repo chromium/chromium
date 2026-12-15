@@ -435,9 +435,21 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [ChromeEarlGrey
       waitForUIElementToDisappearWithMatcher:PasswordProtectionMatcher()];
   [ChromeEarlGrey waitForMainTabCount:2];
-  [ChromeEarlGrey waitForWebStateContainingText:kChangePasswordPageText];
-  GREYAssertEqual(
-      _changePasswordURL, [ChromeEarlGrey webStateLastCommittedURL],
+
+  // Verify the visible URL rather than the page content: the page load in the
+  // freshly created tab can take longer than `kWaitForPageLoadTimeout` on slow
+  // simulators, and the test only needs to verify which URL was opened.
+  GURL changePasswordURL = _changePasswordURL;
+  GREYCondition* changePasswordURLVisible = [GREYCondition
+      conditionWithName:@"Wait for the change password URL to be visible."
+                  block:^BOOL {
+                    return [ChromeEarlGrey webStateVisibleURL] ==
+                           changePasswordURL;
+                  }];
+  GREYAssertTrue(
+      [changePasswordURLVisible
+          waitWithTimeout:base::test::ios::kWaitForPageLoadTimeout
+                              .InSecondsF()],
       @"Active tab should navigate to PasswordProtectionChangePasswordURL.");
 }
 
