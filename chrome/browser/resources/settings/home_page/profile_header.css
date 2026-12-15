@@ -1,0 +1,62 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=../settings_shared_lit.css.js
+ * #include=settings-shared-lit
+ * #css_wrapper_metadata_end */
+
+:host {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+#header {
+  height: 116px;
+  max-width: 680px;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+#avatar {
+  border-radius: var(--profile-icon-border-radius);
+  height: 104px;
+  left: 50%;
+  object-fit: cover;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 104px;
+}
+
+#accountInfo {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  min-height: 45px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+  width: 100%;
+}
+
+#name {
+  align-items: center;
+  color: var(--cr-primary-text-color);
+  display: flex;
+  font-size: 24px;
+  font-weight: 500;
+  justify-content: center;
+  line-height: 32px;
+  margin: 0;
+  min-height: 45px;
+  padding: 0;
+  width: 100%;
+}

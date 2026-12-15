@@ -9,7 +9,7 @@ import type {DefaultBrowserInfo} from 'chrome://settings/settings.js';
 import {DefaultBrowserBrowserProxyImpl} from 'chrome://settings/settings.js';
 // </if>
 import type {CrLinkRowElement, SettingsHomePageElement} from 'chrome://settings/settings.js';
-import {loadTimeData, OpenWindowProxyImpl, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
+import {loadTimeData, OpenWindowProxyImpl, ProfileInfoBrowserProxyImpl, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 import {isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -18,6 +18,7 @@ import {simulateSyncStatus} from './sync_test_util.js';
 // <if expr="not is_chromeos">
 import {TestDefaultBrowserBrowserProxy} from './test_default_browser_browser_proxy.js';
 // </if>
+import {TestProfileInfoBrowserProxy} from './test_profile_info_browser_proxy.js';
 import {TestSyncBrowserProxy} from './test_sync_browser_proxy.js';
 // clang-format on
 
@@ -34,6 +35,7 @@ const defaultBrowserInfo: DefaultBrowserInfo = {
 suite('HomePage', function() {
   let homePage: SettingsHomePageElement;
   let openWindowProxy: TestOpenWindowProxy;
+  let profileInfoBrowserProxy: TestProfileInfoBrowserProxy;
   let syncBrowserProxy: TestSyncBrowserProxy;
   // <if expr="not is_chromeos">
   let defaultBrowserProxy: TestDefaultBrowserBrowserProxy;
@@ -59,6 +61,9 @@ suite('HomePage', function() {
     DefaultBrowserBrowserProxyImpl.setInstance(defaultBrowserProxy);
     // </if>
 
+    profileInfoBrowserProxy = new TestProfileInfoBrowserProxy();
+    ProfileInfoBrowserProxyImpl.setInstance(profileInfoBrowserProxy);
+
     syncBrowserProxy = new TestSyncBrowserProxy();
     syncBrowserProxy.testSyncStatus = {
       signedInState: SignedInState.SIGNED_OUT,
@@ -70,6 +75,7 @@ suite('HomePage', function() {
     homePage = document.createElement('settings-home-page');
     document.body.appendChild(homePage);
 
+    await profileInfoBrowserProxy.whenCalled('getProfileInfo');
     await syncBrowserProxy.whenCalled('getSyncStatus');
     // <if expr="not is_chromeos">
     await defaultBrowserProxy.whenCalled('requestDefaultBrowserState');
@@ -88,6 +94,20 @@ suite('HomePage', function() {
     document.documentElement.toggleAttribute('settings-refresh-2026', false);
     resetPageVisibilityForTesting();
     resetRouterForTesting();
+  });
+
+  test('ProfileHeaderOrderAndData', function() {
+    const profileHeader = homePage.shadowRoot.querySelector('profile-header');
+    const chipRow =
+        homePage.shadowRoot.querySelector<HTMLElement>('#quickActionChips');
+    assertTrue(!!profileHeader);
+    assertTrue(!!chipRow);
+
+    const children = Array.from(homePage.shadowRoot.children);
+    assertTrue(children.indexOf(profileHeader) < children.indexOf(chipRow));
+    assertEquals(
+        profileInfoBrowserProxy.fakeProfileInfo.name,
+        profileHeader.$.name.textContent.trim());
   });
 
   test('QuickActionChips', async function() {

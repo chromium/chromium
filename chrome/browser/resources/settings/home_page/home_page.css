@@ -8,6 +8,11 @@
  * #include=settings-shared-lit
  * #css_wrapper_metadata_end */
 
+profile-header {
+  margin-bottom: 24px;
+  margin-top: 24px;
+}
+
 #quickActionChips {
   display: flex;
   flex-wrap: wrap;

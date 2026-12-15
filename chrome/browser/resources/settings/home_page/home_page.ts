@@ -10,6 +10,7 @@ import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 // </if>
 import '../icons.html.js';
 import '../settings_page/settings_section.js';
+import './profile_header.js';
 import './quick_action_chip.js';
 
 import type {SyncBrowserProxy, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
