@@ -105,6 +105,7 @@ class OmniboxEverywhereRegionSelectOverlay {
   const SkBitmap& GetBitmapForWidgetForTesting(size_t widget_index) const;
 
  private:
+  class OverlayFocusTraversable;
   friend class RegionSelectAccessView;
   friend class RegionSelectOverlayView;
 
@@ -190,6 +191,10 @@ class OmniboxEverywhereRegionSelectOverlay {
   // Whether a selection is limited to the display that it starts on.
   const bool confine_selection_to_display_;
   std::vector<DisplaySliceInfo> display_slices_;
+  // Links `widgets_` and `access_widgets_` into a single Tab cycle via
+  // `Widget::SetFocusTraversableParent()`. Declared before the widget vectors
+  // so it outlives them during teardown.
+  std::unique_ptr<OverlayFocusTraversable> focus_traversable_;
   // The widgets that show a screenshot, in the order of `display_slices_`.
   std::vector<std::unique_ptr<views::Widget>> widgets_;
   // The widgets on the displays that have to be shared first.

@@ -34,7 +34,9 @@
 #include "ui/display/screen.h"
 #include "ui/display/test/test_screen.h"
 #include "ui/events/event.h"
+#include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -47,6 +49,7 @@
 #include "ui/views/controls/label.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/style/platform_style.h"
 #include "ui/views/test/views_drawing_test_utils.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
@@ -54,6 +57,10 @@
 
 #if defined(USE_AURA)
 #include "ui/aura/window.h"
+#endif
+
+#if BUILDFLAG(IS_MAC)
+#include "ui/base/test/scoped_fake_full_keyboard_access.h"
 #endif
 
 #if BUILDFLAG(IS_WIN)
@@ -175,23 +182,32 @@ class OmniboxEverywhereRegionSelectOverlayTest : public ChromeViewsTestBase {
     return bitmap;
   }
 
-  void SimulateMouseDrag(views::View* view,
-                         const gfx::Point& start,
-                         const gfx::Point& end) {
+  void StartMouseDrag(views::View* view,
+                      const gfx::Point& start,
+                      const gfx::Point& current) {
     ui::MouseEvent press(ui::EventType::kMousePressed, start, start,
                          base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
                          ui::EF_LEFT_MOUSE_BUTTON);
     view->OnMousePressed(press);
 
-    ui::MouseEvent drag(ui::EventType::kMouseDragged, end, end,
+    ui::MouseEvent drag(ui::EventType::kMouseDragged, current, current,
                         base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
                         ui::EF_LEFT_MOUSE_BUTTON);
     view->OnMouseDragged(drag);
+  }
 
+  void ReleaseMouseDrag(views::View* view, const gfx::Point& end) {
     ui::MouseEvent release(ui::EventType::kMouseReleased, end, end,
                            base::TimeTicks::Now(), ui::EF_LEFT_MOUSE_BUTTON,
                            ui::EF_LEFT_MOUSE_BUTTON);
     view->OnMouseReleased(release);
+  }
+
+  void SimulateMouseDrag(views::View* view,
+                         const gfx::Point& start,
+                         const gfx::Point& end) {
+    StartMouseDrag(view, start, end);
+    ReleaseMouseDrag(view, end);
   }
 
   void SimulateMouseClick(views::View* view, const gfx::Point& point) {
@@ -229,6 +245,63 @@ class OmniboxEverywhereRegionSelectOverlayTest : public ChromeViewsTestBase {
         ->GetUniqueViewAs<views::Button>(
             OmniboxEverywhereRegionSelectOverlay::kCloseButtonElementId,
             views::ElementTrackerViews::GetContextForWidget(widget));
+  }
+
+  // Dispatches a key event through `widget`'s `FocusManager` before falling
+  // through to `Widget::OnKeyEvent()`, matching real native widget dispatch so
+  // `SkipDefaultKeyEventProcessing()` and accelerators are exercised.
+  void SendKeyEvent(views::Widget* widget,
+                    ui::KeyboardCode key_code,
+                    int flags = ui::EF_NONE,
+                    ui::EventType type = ui::EventType::kKeyPressed) {
+    ui::KeyEvent event(type, key_code, flags);
+    if (!widget->GetFocusManager()->OnKeyEvent(event)) {
+      return;
+    }
+    widget->OnKeyEvent(&event);
+  }
+
+  // Verifies Tab cycles forward through `expected_order` and wraps back to
+  // `expected_order[0]`, and Shift+Tab traverses the exact reverse order.
+  void ExpectTabFocusCycle(const std::vector<views::View*>& expected_order) {
+    ASSERT_FALSE(expected_order.empty());
+    const size_t count = expected_order.size();
+    views::View* current = expected_order[0];
+    ASSERT_TRUE(current->HasFocus());
+    ASSERT_TRUE(current->GetWidget()->IsActive());
+
+    auto step = [&](views::View* next, bool reverse) {
+      SendKeyEvent(current->GetWidget(), ui::VKEY_TAB,
+                   reverse ? ui::EF_SHIFT_DOWN : ui::EF_NONE);
+      EXPECT_FALSE(current->HasFocus());
+      EXPECT_TRUE(next->GetWidget()->IsActive());
+      EXPECT_TRUE(next->HasFocus());
+      current = next;
+    };
+
+    for (size_t i = 1; i <= count; ++i) {
+      step(expected_order[i % count], /*reverse=*/false);
+    }
+    for (size_t i = count; i > 0; --i) {
+      step(expected_order[i - 1], /*reverse=*/true);
+    }
+  }
+
+  void ExpectDragIgnoresTab(
+      views::View* dragging_view,
+      views::View* other_focusable,
+      const base::test::TestFuture<const RegionSelectDisplaysResult&>& future) {
+    views::Widget* widget = dragging_view->GetWidget();
+    auto expect_pinned = [&]() {
+      EXPECT_FALSE(future.IsReady());
+      EXPECT_TRUE(dragging_view->HasFocus());
+      EXPECT_FALSE(other_focusable->HasFocus());
+    };
+    expect_pinned();
+    SendKeyEvent(widget, ui::VKEY_TAB);
+    expect_pinned();
+    SendKeyEvent(widget, ui::VKEY_TAB, ui::EF_SHIFT_DOWN);
+    expect_pinned();
   }
 
   views::Button* GetShareButton(views::Widget* access_widget) {
@@ -2015,6 +2088,239 @@ TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
       close_button->GetMirroredBounds(),
       gfx::Rect(kExpectedCloseButtonHorizontalMargin, kExpectedCloseButtonTop,
                 kExpectedCloseButtonSize, kExpectedCloseButtonSize));
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_TabTraversesFocusBetweenOverlayAndAccessButtons) {
+  SetDisplays({display::Display(1, gfx::Rect(100, 100, 800, 600)),
+               display::Display(2, gfx::Rect(900, 100, 800, 600)),
+               display::Display(3, gfx::Rect(1700, 100, 800, 600))});
+
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorRED));
+
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
+      params, future.GetCallback(), GetContext());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 2u);
+
+  views::Widget* screenshot_widget = overlay->widgets_for_testing()[0].get();
+  views::Widget* access_widget_0 =
+      overlay->access_widgets_for_testing()[0].get();
+  views::Widget* access_widget_1 =
+      overlay->access_widgets_for_testing()[1].get();
+  views::Button* screenshot_close = GetCloseButton(screenshot_widget);
+  views::Button* share_0 = GetShareButton(access_widget_0);
+  views::Button* close_0 = GetCloseButton(access_widget_0);
+  views::Button* share_1 = GetShareButton(access_widget_1);
+  views::Button* close_1 = GetCloseButton(access_widget_1);
+  ASSERT_TRUE(screenshot_close);
+  ASSERT_TRUE(share_0);
+  ASSERT_TRUE(close_0);
+  ASSERT_TRUE(share_1);
+  ASSERT_TRUE(close_1);
+
+  ExpectTabFocusCycle({screenshot_widget->GetContentsView(), screenshot_close,
+                       share_0, close_0, share_1, close_1});
+}
+
+#if BUILDFLAG(IS_MAC)
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_TabReachesAccessButtonWithoutFullKeyboardAccess) {
+  ui::test::ScopedFakeFullKeyboardAccess::GetInstance()
+      ->set_full_keyboard_access_state(false);
+
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = CreateOverlayWithBubble(future.GetCallback());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+
+  views::Widget* screenshot_widget = overlay->widgets_for_testing()[0].get();
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  views::Button* share_button = GetShareButton(access_widget);
+  ASSERT_TRUE(share_button);
+
+  // Without Full Keyboard Access, Tab and Shift+Tab skip ACCESSIBLE_ONLY close
+  // buttons and traverse directly between the overlay and the share button.
+  ExpectTabFocusCycle({screenshot_widget->GetContentsView(), share_button});
+}
+#endif  // BUILDFLAG(IS_MAC)
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_SpaceActivatesFocusedAccessButton) {
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = CreateOverlayWithBubble(future.GetCallback());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+
+  views::Widget* screenshot_widget = overlay->widgets_for_testing()[0].get();
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  views::Button* screenshot_close = GetCloseButton(screenshot_widget);
+  views::Button* share_button = GetShareButton(access_widget);
+  ASSERT_TRUE(screenshot_close);
+  ASSERT_TRUE(share_button);
+
+  SendKeyEvent(screenshot_widget, ui::VKEY_TAB);
+  ASSERT_TRUE(screenshot_close->HasFocus());
+  SendKeyEvent(screenshot_widget, ui::VKEY_TAB);
+  ASSERT_TRUE(share_button->HasFocus());
+
+  SendKeyEvent(access_widget, ui::VKEY_SPACE);
+  if (views::PlatformStyle::kKeyClickActionOnSpace ==
+      views::Button::KeyClickAction::kOnKeyRelease) {
+    EXPECT_FALSE(future.IsReady());
+    SendKeyEvent(access_widget, ui::VKEY_SPACE, ui::EF_NONE,
+                 ui::EventType::kKeyReleased);
+  }
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get().outcome, Outcome::kShareDisplayRequested);
+  EXPECT_TRUE(future.Get().bitmap.empty());
+  EXPECT_TRUE(overlay->widgets_for_testing().empty());
+  EXPECT_TRUE(overlay->access_widgets_for_testing().empty());
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_ReturnActivatesFocusedAccessButton) {
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = CreateOverlayWithBubble(future.GetCallback());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  views::Button* share_button = GetShareButton(access_widget);
+  ASSERT_TRUE(share_button);
+
+  // Return must not trigger sharing when the access widget is active without
+  // the share button focused (e.g. after clicking the dimmed scrim).
+  access_widget->Activate();
+  SendKeyEvent(access_widget, ui::VKEY_RETURN);
+  EXPECT_FALSE(future.IsReady());
+
+  SendKeyEvent(access_widget, ui::VKEY_TAB);
+  ASSERT_TRUE(share_button->HasFocus());
+
+#if BUILDFLAG(IS_MAC)
+  // On macOS, Return while the close button is focused must not trigger Share.
+  views::Button* access_close = GetCloseButton(access_widget);
+  ASSERT_TRUE(access_close);
+  SendKeyEvent(access_widget, ui::VKEY_TAB);
+  ASSERT_TRUE(access_close->HasFocus());
+  SendKeyEvent(access_widget, ui::VKEY_RETURN);
+  EXPECT_FALSE(future.IsReady());
+
+  SendKeyEvent(access_widget, ui::VKEY_TAB, ui::EF_SHIFT_DOWN);
+  ASSERT_TRUE(share_button->HasFocus());
+#endif  // BUILDFLAG(IS_MAC)
+
+  SendKeyEvent(access_widget, ui::VKEY_RETURN);
+
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get().outcome, Outcome::kShareDisplayRequested);
+  EXPECT_TRUE(future.Get().bitmap.empty());
+  EXPECT_TRUE(overlay->widgets_for_testing().empty());
+  EXPECT_TRUE(overlay->access_widgets_for_testing().empty());
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_TabIgnoredWhileDraggingSelection) {
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = CreateOverlayWithBubble(future.GetCallback());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 1u);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+
+  views::Widget* screenshot_widget = overlay->widgets_for_testing()[0].get();
+  views::Widget* access_widget = overlay->access_widgets_for_testing()[0].get();
+  views::View* overlay_view = screenshot_widget->GetContentsView();
+  views::Button* screenshot_close = GetCloseButton(screenshot_widget);
+  views::Button* share_button = GetShareButton(access_widget);
+  ASSERT_TRUE(overlay_view);
+  ASSERT_TRUE(screenshot_close);
+  ASSERT_TRUE(share_button);
+
+  // Move focus onto the close button first so hiding it on drag start would
+  // bounce activation to `access_widget` if `OnMousePressed()` did not reclaim
+  // focus first.
+  SendKeyEvent(screenshot_widget, ui::VKEY_TAB);
+  ASSERT_TRUE(screenshot_close->HasFocus());
+
+  StartMouseDrag(overlay_view, gfx::Point(10, 10), gfx::Point(60, 60));
+  EXPECT_TRUE(screenshot_widget->IsActive());
+  ExpectDragIgnoresTab(overlay_view, share_button, future);
+  EXPECT_TRUE(screenshot_widget->IsActive());
+
+  ReleaseMouseDrag(overlay_view, gfx::Point(60, 60));
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get().outcome, Outcome::kSelected);
+  EXPECT_FALSE(future.Get().bitmap.empty());
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_TabIgnoredWhileDraggingOnSecondaryDisplay) {
+  SetDisplays({display::Display(1, gfx::Rect(100, 100, 800, 600)),
+               display::Display(2, gfx::Rect(900, 100, 800, 600)),
+               display::Display(3, gfx::Rect(1700, 100, 800, 600))});
+  SetCursorScreenPoint(gfx::Point(200, 200));
+
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorRED));
+  params.screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
+
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
+      params, future.GetCallback(), GetContext());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 2u);
+  ASSERT_EQ(overlay->access_widgets_for_testing().size(), 1u);
+
+  views::View* secondary_view =
+      overlay->widgets_for_testing()[1]->GetContentsView();
+  views::Button* share_button =
+      GetShareButton(overlay->access_widgets_for_testing()[0].get());
+  ASSERT_TRUE(secondary_view);
+  ASSERT_TRUE(share_button);
+
+  StartMouseDrag(secondary_view, gfx::Point(10, 10), gfx::Point(60, 60));
+  ExpectDragIgnoresTab(secondary_view, share_button, future);
+
+  ReleaseMouseDrag(secondary_view, gfx::Point(60, 60));
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(future.Get().outcome, Outcome::kSelected);
+  EXPECT_EQ(future.Get().bitmap.getColor(0, 0), SK_ColorBLUE);
+}
+
+TEST_F(OmniboxEverywhereRegionSelectOverlayTest,
+       ForDisplays_TabTraversesAcrossMultipleSharedDisplays) {
+  SetDisplays({display::Display(1, gfx::Rect(100, 100, 800, 600)),
+               display::Display(2, gfx::Rect(900, 100, 800, 600))});
+  SetCursorScreenPoint(gfx::Point(200, 200));
+
+  RegionSelectDisplaysParams params;
+  params.screenshots.emplace(1, CreateTestBitmap(800, 600, SK_ColorRED));
+  params.screenshots.emplace(2, CreateTestBitmap(800, 600, SK_ColorBLUE));
+
+  base::test::TestFuture<const RegionSelectDisplaysResult&> future;
+  auto overlay = OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
+      params, future.GetCallback(), GetContext());
+  ASSERT_TRUE(overlay);
+  ASSERT_EQ(overlay->widgets_for_testing().size(), 2u);
+  EXPECT_TRUE(overlay->access_widgets_for_testing().empty());
+
+  views::Widget* widget_0 = overlay->widgets_for_testing()[0].get();
+  views::Widget* widget_1 = overlay->widgets_for_testing()[1].get();
+  views::Button* close_0 = GetCloseButton(widget_0);
+  views::Button* close_1 = GetCloseButton(widget_1);
+  ASSERT_TRUE(close_0);
+  ASSERT_TRUE(close_1);
+
+  ExpectTabFocusCycle({widget_0->GetContentsView(), close_0,
+                       widget_1->GetContentsView(), close_1});
 }
 
 }  // namespace omnibox_everywhere

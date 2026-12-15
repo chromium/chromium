@@ -248,6 +248,9 @@ if (is_mac || is_win) {
       "//ui/views:test_support",
       "//ui/views/controls/webview",
     ]
+    if (is_mac) {
+      deps += [ "//ui/base:test_support" ]
+    }
     if (is_win) {
       deps += [
         "//chrome/browser/status_icons:test_support",

@@ -82,6 +82,8 @@
 #include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/focus/focus_manager.h"
+#include "ui/views/focus/focus_search.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/delegating_layout_manager.h"
 #include "ui/views/layout/flex_layout.h"
@@ -108,6 +110,9 @@
 #include "ui/wm/core/window_animations.h"
 #endif
 
+// TODO(crbug.com/591837497): Split this file (and its unit tests) into a
+// `region_select/` subdirectory with separate files for the coordinator,
+// shared overlay view, unshared access view, and cropping helpers.
 namespace omnibox_everywhere {
 
 namespace {
@@ -142,6 +147,35 @@ constexpr float kGlifGradientWashAlpha = 0.18f;
 constexpr int kMinSelectionSize = 10;
 
 constexpr int kAccessToastIconImageSize = 16;
+
+// Button for the unshared-display toast CTA so Return activates it when focused
+// on all platforms (including macOS where
+// `PlatformStyle::kReturnClicksFocusedControl` is false), without installing a
+// widget-wide default-button Return accelerator.
+class ShareScreenButton : public views::MdTextButton {
+  METADATA_HEADER(ShareScreenButton, views::MdTextButton)
+
+ public:
+  ShareScreenButton(PressedCallback callback, const std::u16string& text)
+      : views::MdTextButton(std::move(callback), text) {
+    // Allow keyboard focus on macOS even when Full Keyboard Access is disabled.
+    SetFocusBehavior(FocusBehavior::ALWAYS);
+  }
+
+  ShareScreenButton(const ShareScreenButton&) = delete;
+  ShareScreenButton& operator=(const ShareScreenButton&) = delete;
+  ~ShareScreenButton() override = default;
+
+  KeyClickAction GetKeyClickActionForEvent(const ui::KeyEvent& event) override {
+    if (event.key_code() == ui::VKEY_RETURN) {
+      return KeyClickAction::kOnKeyPress;
+    }
+    return views::MdTextButton::GetKeyClickActionForEvent(event);
+  }
+};
+
+BEGIN_METADATA(ShareScreenButton)
+END_METADATA
 
 // Pill-shaped top toast shown on displays that have not been shared yet.
 // Follows the widget's light/dark `ui::ColorProvider` tokens.
@@ -192,7 +226,7 @@ class AccessToastView : public views::View {
         views::FlexSpecification(views::LayoutOrientation::kHorizontal,
                                  views::MinimumFlexSizeRule::kScaleToZero));
 
-    auto* share_button = AddChildView(std::make_unique<views::MdTextButton>(
+    auto* share_button = AddChildView(std::make_unique<ShareScreenButton>(
         std::move(on_share_clicked),
         l10n_util::GetStringUTF16(
             IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_SHARE_SCREEN_BUTTON)));
@@ -594,8 +628,6 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(OmniboxEverywhereRegionSelectOverlay,
 // a region of it can be selected. There is no screenshot to show, so this dims
 // the desktop and shows a top-centered toast pill with a button that asks to
 // share the display. Only the share and close buttons respond to clicks.
-// TODO(crbug.com/575410002): Add keyboard focus traversal to the share button
-// on unshared displays.
 class RegionSelectAccessView : public views::View,
                                public views::LayoutDelegate {
   METADATA_HEADER(RegionSelectAccessView, views::View)
@@ -784,6 +816,8 @@ class RegionSelectOverlayView : public views::View,
 
   int64_t display_id() const { return display_.id(); }
 
+  bool is_dragging() const { return is_dragging_; }
+
   const SkBitmap& bitmap_for_testing() const { return bitmap_; }
 
   void AddedToWidget() override {
@@ -878,6 +912,10 @@ class RegionSelectOverlayView : public views::View,
   bool OnMousePressed(const ui::MouseEvent& event) override {
     if (event.IsOnlyLeftMouseButton()) {
       is_dragging_ = true;
+      // Move focus onto `this` before hiding `close_button_` so
+      // `View::SetVisible(false)` does not bounce focus to another widget and
+      // Tab suppression applies on secondary shared displays too.
+      RequestFocus();
       drag_start_screen_ = GetScreenPointForEvent(event);
       if (cursor_chip_) {
         cursor_chip_->SetVisible(false);
@@ -927,6 +965,10 @@ class RegionSelectOverlayView : public views::View,
         break;
       case ui::EventType::kGestureScrollBegin:
         is_dragging_ = true;
+        // Move focus onto `this` before hiding `close_button_` so
+        // `View::SetVisible(false)` does not bounce focus to another widget and
+        // Tab suppression applies on secondary shared displays too.
+        RequestFocus();
         drag_start_screen_ = GetScreenPointForEvent(*event);
         if (cursor_chip_) {
           cursor_chip_->SetVisible(false);
@@ -1084,6 +1126,137 @@ class RegionSelectOverlayView : public views::View,
 BEGIN_METADATA(RegionSelectOverlayView)
 END_METADATA
 
+// Links the overlay's separate top-level display widgets into a single Tab
+// focus cycle via `Widget::SetFocusTraversableParent()`.
+class OmniboxEverywhereRegionSelectOverlay::OverlayFocusTraversable
+    : public views::FocusTraversable,
+      public views::FocusSearch {
+ public:
+  explicit OverlayFocusTraversable(
+      const OmniboxEverywhereRegionSelectOverlay& coordinator)
+      : views::FocusSearch(/*root=*/nullptr,
+                           /*cycle=*/false,
+                           /*accessibility_mode=*/false),
+        coordinator_(coordinator) {}
+
+  OverlayFocusTraversable(const OverlayFocusTraversable&) = delete;
+  OverlayFocusTraversable& operator=(const OverlayFocusTraversable&) = delete;
+  ~OverlayFocusTraversable() override = default;
+
+  // views::FocusTraversable:
+  views::FocusSearch* GetFocusSearch() override { return this; }
+  views::FocusTraversable* GetFocusTraversableParent() override {
+    return nullptr;
+  }
+  views::View* GetFocusTraversableParentView() override { return nullptr; }
+
+  // views::FocusSearch:
+  views::View* FindNextFocusableView(
+      views::View* starting_view,
+      SearchDirection search_direction,
+      TraversalDirection traversal_direction,
+      StartingViewPolicy check_starting_view,
+      AnchoredDialogPolicy can_go_into_anchored_dialog,
+      views::FocusTraversable** focus_traversable,
+      views::View** focus_traversable_view) override {
+    *focus_traversable = nullptr;
+    *focus_traversable_view = nullptr;
+
+    // Suppress cross-widget traversal while any display is mid-drag (its close
+    // button is already hidden, so returning nullptr keeps Tab pinned on the
+    // dragging view).
+    const bool is_dragging =
+        std::ranges::any_of(coordinator_->widgets_, [](const auto& widget) {
+          if (!widget || widget->IsClosed()) {
+            return false;
+          }
+          const auto* overlay_view =
+              views::AsViewClass<RegionSelectOverlayView>(
+                  widget->GetContentsView());
+          return overlay_view && overlay_view->is_dragging();
+        });
+    if (is_dragging) {
+      return nullptr;
+    }
+
+    const views::Widget* source_widget =
+        starting_view ? starting_view->GetWidget() : nullptr;
+    if (!source_widget) {
+      return nullptr;
+    }
+
+    std::vector<views::Widget*> widgets;
+    widgets.reserve(coordinator_->widgets_.size() +
+                    coordinator_->access_widgets_.size());
+    for (const auto& widget : coordinator_->widgets_) {
+      if (widget && !widget->IsClosed() && widget->IsVisible()) {
+        widgets.push_back(widget.get());
+      }
+    }
+    for (const auto& widget : coordinator_->access_widgets_) {
+      if (widget && !widget->IsClosed() && widget->IsVisible()) {
+        widgets.push_back(widget.get());
+      }
+    }
+    if (widgets.size() < 2) {
+      return nullptr;
+    }
+
+    const auto it = std::ranges::find(widgets, source_widget);
+    if (it == widgets.end()) {
+      return nullptr;
+    }
+
+    const size_t count = widgets.size();
+    const size_t current_index = static_cast<size_t>(it - widgets.begin());
+    const bool reverse = search_direction == SearchDirection::kBackwards;
+
+    for (size_t step = 1; step < count; ++step) {
+      const size_t candidate_index =
+          reverse ? (current_index + count - step) % count
+                  : (current_index + step) % count;
+      views::Widget* candidate = widgets[candidate_index];
+      views::FocusTraversable* traversable = candidate->GetFocusTraversable();
+      if (!traversable || !traversable->GetFocusSearch() ||
+          !candidate->GetContentsView()) {
+        continue;
+      }
+      views::FocusTraversable* ignored_traversable = nullptr;
+      views::View* ignored_view = nullptr;
+      views::View* next = traversable->GetFocusSearch()->FindNextFocusableView(
+          /*starting_view=*/nullptr, search_direction,
+          TraversalDirection::kDown, StartingViewPolicy::kCheckStartingView,
+          AnchoredDialogPolicy::kSkipAnchoredDialog, &ignored_traversable,
+          &ignored_view);
+      if (next) {
+        // When entering a focusable contents view backwards (e.g.
+        // `RegionSelectOverlayView`), `RootView`'s `FocusSearch` stops at the
+        // contents view without descending into its children (such as
+        // `close_button_`). Search its subtree backwards so Shift+Tab mirrors
+        // forward Tab order.
+        if (reverse && next == candidate->GetContentsView() &&
+            !next->children().empty()) {
+          views::FocusSearch contents_search(next, /*cycle=*/false,
+                                             /*accessibility_mode=*/false);
+          if (views::View* descendant = contents_search.FindNextFocusableView(
+                  /*starting_view=*/nullptr, search_direction,
+                  TraversalDirection::kDown,
+                  StartingViewPolicy::kCheckStartingView,
+                  AnchoredDialogPolicy::kSkipAnchoredDialog,
+                  &ignored_traversable, &ignored_view)) {
+            return descendant;
+          }
+        }
+        return next;
+      }
+    }
+    return nullptr;
+  }
+
+ private:
+  const raw_ref<const OmniboxEverywhereRegionSelectOverlay> coordinator_;
+};
+
 // static
 std::unique_ptr<OmniboxEverywhereRegionSelectOverlay>
 OmniboxEverywhereRegionSelectOverlay::Create(const SkBitmap& screenshot,
@@ -1123,7 +1296,8 @@ OmniboxEverywhereRegionSelectOverlay::OmniboxEverywhereRegionSelectOverlay(
     RegionSelectDisplaysCallback callback,
     bool confine_selection_to_display)
     : callback_(std::move(callback)),
-      confine_selection_to_display_(confine_selection_to_display) {}
+      confine_selection_to_display_(confine_selection_to_display),
+      focus_traversable_(std::make_unique<OverlayFocusTraversable>(*this)) {}
 
 OmniboxEverywhereRegionSelectOverlay::~OmniboxEverywhereRegionSelectOverlay() {
   auto callback = std::move(callback_);
@@ -1390,6 +1564,8 @@ OmniboxEverywhereRegionSelectOverlay::CreateWidgetForDisplay(
 #endif
 
   widget->SetContentsView(std::move(contents_view));
+  widget->SetFocusTraversableParent(focus_traversable_.get());
+  widget->SetFocusTraversableParentView(widget->GetRootView());
 
   return widget;
 }
@@ -1545,6 +1721,15 @@ void OmniboxEverywhereRegionSelectOverlay::OnShareDisplayRequested() {
 
 void OmniboxEverywhereRegionSelectOverlay::ResetWidgets() {
   weak_factory_.InvalidateWeakPtrs();
+  auto detach_focus_traversable =
+      [](const std::vector<std::unique_ptr<views::Widget>>& widgets) {
+        for (const auto& widget : widgets) {
+          if (widget && widget->GetRootView()) {
+            widget->SetFocusTraversableParent(nullptr);
+            widget->SetFocusTraversableParentView(nullptr);
+          }
+        }
+      };
   auto hide_widgets =
       [](const std::vector<std::unique_ptr<views::Widget>>& widgets) {
         for (const auto& widget : widgets) {
@@ -1555,6 +1740,8 @@ void OmniboxEverywhereRegionSelectOverlay::ResetWidgets() {
           }
         }
       };
+  detach_focus_traversable(widgets_);
+  detach_focus_traversable(access_widgets_);
   hide_widgets(widgets_);
   hide_widgets(access_widgets_);
   widgets_.clear();
