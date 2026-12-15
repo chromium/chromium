@@ -186,7 +186,7 @@ struct Agent {
   extensions::ExtensionId extension_id;
   ui::ImageModel icon = GetPlaceholderIcon();
   std::u16string title;
-  // The website opened when the user left-clicks the agent.
+  // The agent's homepage URL derived from its manifest (if any).
   GURL website_url;
   std::vector<Conversation> conversations;
   std::vector<Shortcut> shortcuts;

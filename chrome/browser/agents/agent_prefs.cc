@@ -4,12 +4,64 @@
 
 #include "chrome/browser/agents/agent_prefs.h"
 
+#include <algorithm>
+
 #include "components/pref_registry/pref_registry_syncable.h"
+#include "components/prefs/pref_service.h"
 
 namespace agents::prefs {
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(kAgentsAutoApprovePermissions, false);
+  registry->RegisterIntegerPref(kAgentsEntryPointPosition,
+                                static_cast<int>(kDefaultEntryPointPosition));
+  registry->RegisterIntegerPref(kAgentsLeftClickAction,
+                                static_cast<int>(kDefaultLeftClickAction));
+  registry->RegisterIntegerPref(kAgentsHoverBehavior,
+                                static_cast<int>(kDefaultHoverBehavior));
+  registry->RegisterIntegerPref(kAgentsHoverDelayMs, kDefaultHoverDelayMs);
+}
+
+EntryPointPosition GetEntryPointPosition(const PrefService* prefs) {
+  if (!prefs) {
+    return kDefaultEntryPointPosition;
+  }
+  const int value = prefs->GetInteger(kAgentsEntryPointPosition);
+  if (value < 0 || value > static_cast<int>(EntryPointPosition::kMaxValue)) {
+    return kDefaultEntryPointPosition;
+  }
+  return static_cast<EntryPointPosition>(value);
+}
+
+LeftClickAction GetLeftClickAction(const PrefService* prefs) {
+  if (!prefs) {
+    return kDefaultLeftClickAction;
+  }
+  const int value = prefs->GetInteger(kAgentsLeftClickAction);
+  if (value < 0 || value > static_cast<int>(LeftClickAction::kMaxValue)) {
+    return kDefaultLeftClickAction;
+  }
+  return static_cast<LeftClickAction>(value);
+}
+
+HoverBehavior GetHoverBehavior(const PrefService* prefs) {
+  if (!prefs) {
+    return kDefaultHoverBehavior;
+  }
+  const int value = prefs->GetInteger(kAgentsHoverBehavior);
+  if (value < 0 || value > static_cast<int>(HoverBehavior::kMaxValue)) {
+    return kDefaultHoverBehavior;
+  }
+  return static_cast<HoverBehavior>(value);
+}
+
+base::TimeDelta GetHoverDelay(const PrefService* prefs) {
+  if (!prefs) {
+    return base::Milliseconds(kDefaultHoverDelayMs);
+  }
+  const int delay_ms =
+      std::clamp(prefs->GetInteger(kAgentsHoverDelayMs), 0, kMaxHoverDelayMs);
+  return base::Milliseconds(delay_ms);
 }
 
 }  // namespace agents::prefs

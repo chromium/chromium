@@ -45,6 +45,8 @@ class AgentTabStripButton : public TabStripControlButton,
   void OnThemeChanged() override;
   void OnMouseEntered(const ui::MouseEvent& event) override;
   void OnMouseExited(const ui::MouseEvent& event) override;
+  bool OnMousePressed(const ui::MouseEvent& event) override;
+  void OnGestureEvent(ui::GestureEvent* event) override;
 
  protected:
   // TabStripControlButton:
@@ -56,7 +58,7 @@ class AgentTabStripButton : public TabStripControlButton,
   gfx::Rect GetStatusOverlayBounds() const override;
   ui::ColorId GetStatusOverlayHaloColorId() override;
 
-  void ButtonPressed();
+  void ButtonPressed(const ui::Event& event);
   bool ShouldApplyCustomThemeFallback() const;
   void ApplyThemeColorIds();
 

@@ -1,0 +1,83 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/agents/agent_prefs.h"
+
+#include "base/time/time.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "testing/gtest/include/gtest/gtest.h"
+
+namespace agents::prefs {
+namespace {
+
+class AgentPrefsTest : public testing::Test {
+ protected:
+  AgentPrefsTest() { RegisterProfilePrefs(prefs_.registry()); }
+
+  sync_preferences::TestingPrefServiceSyncable prefs_;
+};
+
+TEST_F(AgentPrefsTest, RegistersExpectedDefaults) {
+  EXPECT_FALSE(prefs_.GetBoolean(kAgentsAutoApprovePermissions));
+  EXPECT_EQ(kDefaultEntryPointPosition, GetEntryPointPosition(&prefs_));
+  EXPECT_EQ(kDefaultLeftClickAction, GetLeftClickAction(&prefs_));
+  EXPECT_EQ(kDefaultHoverBehavior, GetHoverBehavior(&prefs_));
+  EXPECT_EQ(base::Milliseconds(kDefaultHoverDelayMs), GetHoverDelay(&prefs_));
+}
+
+TEST_F(AgentPrefsTest, NullPrefsReturnsDefaults) {
+  EXPECT_EQ(kDefaultEntryPointPosition, GetEntryPointPosition(nullptr));
+  EXPECT_EQ(kDefaultLeftClickAction, GetLeftClickAction(nullptr));
+  EXPECT_EQ(kDefaultHoverBehavior, GetHoverBehavior(nullptr));
+  EXPECT_EQ(base::Milliseconds(kDefaultHoverDelayMs), GetHoverDelay(nullptr));
+}
+
+TEST_F(AgentPrefsTest, EnumGettersValidateRangeAndFallbackToDefaults) {
+  prefs_.SetInteger(kAgentsEntryPointPosition,
+                    static_cast<int>(EntryPointPosition::kLeftOfOmnibox));
+  EXPECT_EQ(EntryPointPosition::kLeftOfOmnibox, GetEntryPointPosition(&prefs_));
+  prefs_.SetInteger(kAgentsEntryPointPosition, -1);
+  EXPECT_EQ(kDefaultEntryPointPosition, GetEntryPointPosition(&prefs_));
+  prefs_.SetInteger(kAgentsEntryPointPosition,
+                    static_cast<int>(EntryPointPosition::kMaxValue) + 1);
+  EXPECT_EQ(kDefaultEntryPointPosition, GetEntryPointPosition(&prefs_));
+
+  prefs_.SetInteger(kAgentsLeftClickAction,
+                    static_cast<int>(LeftClickAction::kChatAboutCurrentTab));
+  EXPECT_EQ(LeftClickAction::kChatAboutCurrentTab, GetLeftClickAction(&prefs_));
+  prefs_.SetInteger(kAgentsLeftClickAction, -5);
+  EXPECT_EQ(kDefaultLeftClickAction, GetLeftClickAction(&prefs_));
+  prefs_.SetInteger(kAgentsLeftClickAction,
+                    static_cast<int>(LeftClickAction::kMaxValue) + 1);
+  EXPECT_EQ(kDefaultLeftClickAction, GetLeftClickAction(&prefs_));
+
+  prefs_.SetInteger(kAgentsHoverBehavior,
+                    static_cast<int>(HoverBehavior::kOpenFlyoutPermanent));
+  EXPECT_EQ(HoverBehavior::kOpenFlyoutPermanent, GetHoverBehavior(&prefs_));
+  prefs_.SetInteger(kAgentsHoverBehavior, -1);
+  EXPECT_EQ(kDefaultHoverBehavior, GetHoverBehavior(&prefs_));
+  prefs_.SetInteger(kAgentsHoverBehavior,
+                    static_cast<int>(HoverBehavior::kMaxValue) + 1);
+  EXPECT_EQ(kDefaultHoverBehavior, GetHoverBehavior(&prefs_));
+}
+
+TEST_F(AgentPrefsTest, HoverDelayClampsToValidRange) {
+  prefs_.SetInteger(kAgentsHoverDelayMs, -100);
+  EXPECT_EQ(base::Milliseconds(0), GetHoverDelay(&prefs_));
+
+  prefs_.SetInteger(kAgentsHoverDelayMs, 0);
+  EXPECT_EQ(base::Milliseconds(0), GetHoverDelay(&prefs_));
+
+  prefs_.SetInteger(kAgentsHoverDelayMs, 450);
+  EXPECT_EQ(base::Milliseconds(450), GetHoverDelay(&prefs_));
+
+  prefs_.SetInteger(kAgentsHoverDelayMs, kMaxHoverDelayMs);
+  EXPECT_EQ(base::Milliseconds(kMaxHoverDelayMs), GetHoverDelay(&prefs_));
+
+  prefs_.SetInteger(kAgentsHoverDelayMs, kMaxHoverDelayMs + 500);
+  EXPECT_EQ(base::Milliseconds(kMaxHoverDelayMs), GetHoverDelay(&prefs_));
+}
+
+}  // namespace
+}  // namespace agents::prefs

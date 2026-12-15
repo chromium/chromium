@@ -12,8 +12,8 @@
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
-#include "chrome/browser/agents/agent_window_controller.h"
 #include "chrome/browser/themes/theme_helper.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -27,7 +27,11 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "content/public/browser/page_navigator.h"
+#include "components/prefs/pref_service.h"
+#include "components/sessions/content/session_tab_helper.h"
+#include "components/tabs/public/mock_tab_interface.h"
+#include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -71,6 +75,8 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
   void SetUp() override {
     ChromeViewsTestBase::SetUp();
     profile_ = std::make_unique<TestingProfile>();
+    ON_CALL(browser_, GetProfile())
+        .WillByDefault(testing::Return(profile_.get()));
     service_ = std::make_unique<AgentService>(profile_.get());
     Agent agent_a(kExtensionIdA);
     agent_a.title = u"Agent A";
@@ -213,31 +219,128 @@ TEST_F(AgentToolbarButtonsContainerTest, SpacesButtons) {
       GetButton(container, 1)->x() - GetButton(container, 0)->bounds().right());
 }
 
-TEST_F(AgentToolbarButtonsContainerTest, ClickOpensAgentWebsite) {
-  AgentWindowController window_controller(browser_, *service_);
+class TestActionObserver : public AgentService::Observer {
+ public:
+  void OnAgentsChanged() override {}
+  void OnFlyoutAction(const extensions::ExtensionId& extension_id,
+                      const AgentService::FlyoutAction& action) override {
+    last_extension_id_ = extension_id;
+    last_action_ = action;
+  }
+
+  const extensions::ExtensionId& last_extension_id() const {
+    return last_extension_id_;
+  }
+  const std::optional<AgentService::FlyoutAction>& last_action() const {
+    return last_action_;
+  }
+
+ private:
+  extensions::ExtensionId last_extension_id_;
+  std::optional<AgentService::FlyoutAction> last_action_;
+};
+
+TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesNewFullScreenChat) {
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsLeftClickAction,
+      static_cast<int>(prefs::LeftClickAction::kNewFullScreenChat));
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
 
-  EXPECT_CALL(browser_, OpenURL(testing::Field(&content::OpenURLParams::url,
-                                               GURL("https://a.example/")),
-                                _));
+  TestActionObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> obs(&observer);
+  obs.Observe(service_.get());
+
   views::test::ButtonTestApi(GetButton(container, 0))
       .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
                                   gfx::Point(), ui::EventTimeForNow(), 0, 0));
   EXPECT_FALSE(container->flyout_for_testing().IsShowing());
+  EXPECT_EQ(kExtensionIdA, observer.last_extension_id());
+  ASSERT_TRUE(observer.last_action().has_value());
+  EXPECT_EQ(AgentService::FlyoutAction::Type::kNewConversation,
+            observer.last_action()->type);
 }
 
-TEST_F(AgentToolbarButtonsContainerTest, HoverStartsAndExitStopsFlyoutTimer) {
+TEST_F(AgentToolbarButtonsContainerTest, ClickDispatchesChatAboutCurrentTab) {
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsLeftClickAction,
+      static_cast<int>(prefs::LeftClickAction::kChatAboutCurrentTab));
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  sessions::SessionTabHelper::CreateForWebContents(web_contents.get(),
+                                                   base::NullCallback());
+  const SessionID expected_tab_id =
+      sessions::SessionTabHelper::IdForTab(web_contents.get());
+  ASSERT_TRUE(expected_tab_id.is_valid());
+
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(web_contents.get()));
+  ON_CALL(browser_, GetActiveTabInterface())
+      .WillByDefault(testing::Return(&mock_tab));
+
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+
+  TestActionObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> obs(&observer);
+  obs.Observe(service_.get());
+
+  views::test::ButtonTestApi(GetButton(container, 0))
+      .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
+                                  gfx::Point(), ui::EventTimeForNow(), 0, 0));
+  EXPECT_FALSE(container->flyout_for_testing().IsShowing());
+  EXPECT_EQ(kExtensionIdA, observer.last_extension_id());
+  ASSERT_TRUE(observer.last_action().has_value());
+  EXPECT_EQ(AgentService::FlyoutAction::Type::kChatAboutTab,
+            observer.last_action()->type);
+  EXPECT_EQ(expected_tab_id.id(), observer.last_action()->tab_id);
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, SetFlyoutArrowUpdatesControllerArrow) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_EQ(views::BubbleBorder::TOP_RIGHT,
+            container->flyout_for_testing().arrow());
+  container->SetFlyoutArrow(views::BubbleBorder::TOP_LEFT);
+  EXPECT_EQ(views::BubbleBorder::TOP_LEFT,
+            container->flyout_for_testing().arrow());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, HoverRespectsHoverBehaviorPref) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   AgentToolbarButton* button = GetButton(container, 0);
   if (!widget_->IsActive()) {
     GTEST_SKIP() << "The test widget isn't active on this platform.";
   }
 
+  // Default hover behavior is Off, so hovering does not start the timer.
+  button->OnMouseEntered(ui::MouseEvent(ui::EventType::kMouseEntered,
+                                        gfx::Point(), gfx::Point(),
+                                        ui::EventTimeForNow(), 0, 0));
+  EXPECT_FALSE(button->IsShowFlyoutTimerRunningForTesting());
+
+  // Enabling hover behavior starts the flyout timer and exit stops it.
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsHoverBehavior,
+      static_cast<int>(prefs::HoverBehavior::kOpenFlyoutNotPersistent));
   button->OnMouseEntered(ui::MouseEvent(ui::EventType::kMouseEntered,
                                         gfx::Point(), gfx::Point(),
                                         ui::EventTimeForNow(), 0, 0));
   EXPECT_TRUE(button->IsShowFlyoutTimerRunningForTesting());
 
+  button->OnMouseExited(ui::MouseEvent(ui::EventType::kMouseExited,
+                                       gfx::Point(), gfx::Point(),
+                                       ui::EventTimeForNow(), 0, 0));
+  EXPECT_FALSE(button->IsShowFlyoutTimerRunningForTesting());
+
+  // Permanent hover behavior also starts the flyout timer.
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsHoverBehavior,
+      static_cast<int>(prefs::HoverBehavior::kOpenFlyoutPermanent));
+  button->OnMouseEntered(ui::MouseEvent(ui::EventType::kMouseEntered,
+                                        gfx::Point(), gfx::Point(),
+                                        ui::EventTimeForNow(), 0, 0));
+  EXPECT_TRUE(button->IsShowFlyoutTimerRunningForTesting());
   button->OnMouseExited(ui::MouseEvent(ui::EventType::kMouseExited,
                                        gfx::Point(), gfx::Point(),
                                        ui::EventTimeForNow(), 0, 0));
@@ -304,22 +407,31 @@ TEST_F(AgentToolbarButtonsContainerTest, ActiveSidePanelSurvivesButtonRebuild) {
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, ClickClosesSidePanelWhenActive) {
-  AgentWindowController window_controller(browser_, *service_);
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsLeftClickAction,
+      static_cast<int>(prefs::LeftClickAction::kChatAboutCurrentTab));
   MockSidePanelUI side_panel_ui(browser_.GetUnownedUserDataHost());
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+
+  TestActionObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> obs(&observer);
+  obs.Observe(service_.get());
 
   container->SetActiveSidePanelExtensionId(kExtensionIdA);
   ASSERT_TRUE(GetButton(container, 0)->is_side_panel_active());
 
   EXPECT_CALL(side_panel_ui, Close(_, _));
-  EXPECT_CALL(browser_, OpenURL(_, _)).Times(0);
   views::test::ButtonTestApi(GetButton(container, 0))
       .NotifyClick(ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(),
                                   gfx::Point(), ui::EventTimeForNow(), 0, 0));
+  EXPECT_FALSE(observer.last_action().has_value());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,
        ClickClearsUnseenCompletedConversations) {
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsLeftClickAction,
+      static_cast<int>(prefs::LeftClickAction::kNewFullScreenChat));
   Agent::Conversation finished;
   finished.id = "done";
   finished.title = u"Done";
@@ -404,6 +516,9 @@ TEST_F(AgentToolbarButtonsContainerTest,
   EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
 
   // Clicking the button clears unseen completed notifications back to idle.
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsLeftClickAction,
+      static_cast<int>(prefs::LeftClickAction::kNewFullScreenChat));
   views::test::ButtonTestApi(button_a).NotifyClick(
       ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
                      ui::EventTimeForNow(), 0, 0));
@@ -679,7 +794,6 @@ TEST_F(AgentToolbarButtonsContainerTest,
       gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
   gfx::ScopedAnimationDurationScaleMode normal_animations(
       gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
-  AgentWindowController window_controller(browser_, *service_);
   MockSidePanelUI side_panel_ui(browser_.GetUnownedUserDataHost());
   AgentToolbarButtonsContainer* container =
       CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
@@ -687,8 +801,9 @@ TEST_F(AgentToolbarButtonsContainerTest,
       views::AsViewClass<AgentTabStripButton>(container->children()[0]);
   ASSERT_TRUE(button_a);
 
-  // When a side panel highlight remains active across click handling,
-  // NotifyClick must not clobber ACTIVATED with ACTION_TRIGGERED.
+  // Even under the default kOpenFlyout left-click action, clicking an active
+  // side-panel button closes the side panel, and NotifyClick must not clobber
+  // ACTIVATED with ACTION_TRIGGERED while the highlight remains active.
   container->SetActiveSidePanelExtensionId(kExtensionIdA);
   ASSERT_TRUE(button_a->is_side_panel_active());
   ASSERT_EQ(
@@ -696,7 +811,6 @@ TEST_F(AgentToolbarButtonsContainerTest,
       views::InkDrop::Get(button_a)->GetInkDrop()->GetTargetInkDropState());
 
   EXPECT_CALL(side_panel_ui, Close(_, _));
-  EXPECT_CALL(browser_, OpenURL(_, _)).Times(0);
   views::test::ButtonTestApi(button_a).NotifyClick(
       ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
                      ui::EventTimeForNow(), 0, 0));
@@ -704,12 +818,14 @@ TEST_F(AgentToolbarButtonsContainerTest,
       views::InkDropState::ACTIVATED,
       views::InkDrop::Get(button_a)->GetInkDrop()->GetTargetInkDropState());
 
-  // When no side panel is active, clicking opens the agent website and plays
-  // the standard tab strip button ripple. On platforms without ink drop ripples
+  // When no side panel is active, clicking with a non-flyout action plays the
+  // standard tab strip button ripple. On platforms without ink drop ripples
   // (macOS), the zero-duration ACTION_TRIGGERED ripple immediately settles to
   // HIDDEN.
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsLeftClickAction,
+      static_cast<int>(prefs::LeftClickAction::kChatAboutCurrentTab));
   container->SetActiveSidePanelExtensionId(std::nullopt);
-  EXPECT_CALL(browser_, OpenURL(_, _));
   views::test::ButtonTestApi(button_a).NotifyClick(
       ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
                      ui::EventTimeForNow(), 0, 0));
@@ -718,7 +834,27 @@ TEST_F(AgentToolbarButtonsContainerTest,
                                         : views::InkDropState::HIDDEN,
       views::InkDrop::Get(button_a)->GetInkDrop()->GetTargetInkDropState());
 
-  // Hover starts the flyout timer and hiding the container cancels it.
+  // When a flyout's anchor highlight is active (without an active side panel),
+  // NotifyClick must preserve ACTIVATED instead of firing ACTION_TRIGGERED.
+  {
+    auto flyout_highlight = button_a->AddAnchorHighlight();
+    ASSERT_FALSE(button_a->is_side_panel_active());
+    ASSERT_EQ(
+        views::InkDropState::ACTIVATED,
+        views::InkDrop::Get(button_a)->GetInkDrop()->GetTargetInkDropState());
+    views::test::ButtonTestApi(button_a).NotifyClick(
+        ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                       ui::EventTimeForNow(), 0, 0));
+    EXPECT_EQ(
+        views::InkDropState::ACTIVATED,
+        views::InkDrop::Get(button_a)->GetInkDrop()->GetTargetInkDropState());
+  }
+
+  // Hover starts the flyout timer when enabled and hiding the container
+  // cancels it.
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsHoverBehavior,
+      static_cast<int>(prefs::HoverBehavior::kOpenFlyoutNotPersistent));
   ui::MouseEvent enter(ui::EventType::kMouseEntered, gfx::Point(), gfx::Point(),
                        ui::EventTimeForNow(), 0, 0);
   button_a->OnMouseEntered(enter);

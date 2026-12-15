@@ -86,9 +86,41 @@ void AgentToolbarButtonsContainer::UpdateButtonBorders(
   PreferredSizeChanged();
 }
 
-void AgentToolbarButtonsContainer::ShowFlyout(AgentButtonBase* button) {
+void AgentToolbarButtonsContainer::SetFlyoutArrow(
+    views::BubbleBorder::Arrow arrow) {
+  flyout_.SetArrow(arrow);
+}
+
+void AgentToolbarButtonsContainer::ShowFlyout(AgentButtonBase* button,
+                                              bool persistent) {
   agent_service_->MarkConversationsSeen(button->extension_id());
-  flyout_.ShowForHover(button->GetLabelButton(), button->extension_id());
+  if (persistent) {
+    flyout_.Show(button->GetLabelButton(), button->extension_id());
+  } else {
+    flyout_.ShowForHover(button->GetLabelButton(), button->extension_id());
+  }
+}
+
+void AgentToolbarButtonsContainer::ToggleFlyout(AgentButtonBase* button) {
+  if (flyout_.IsShowing() && flyout_.extension_id() == button->extension_id() &&
+      !flyout_.is_showing_for_hover()) {
+    CloseFlyout();
+    return;
+  }
+  ShowFlyout(button, /*persistent=*/true);
+}
+
+bool AgentToolbarButtonsContainer::IsPersistentFlyoutShowingOrRecentlyDismissed(
+    const extensions::ExtensionId& extension_id) const {
+  return (flyout_.IsShowing() && flyout_.extension_id() == extension_id &&
+          !flyout_.is_showing_for_hover()) ||
+         flyout_.WasRecentlyClosedByDeactivation(extension_id);
+}
+
+void AgentToolbarButtonsContainer::NotifyFlyoutAction(
+    const extensions::ExtensionId& extension_id,
+    const AgentService::FlyoutAction& action) {
+  agent_service_->NotifyFlyoutAction(extension_id, action);
 }
 
 void AgentToolbarButtonsContainer::MarkConversationsSeen(

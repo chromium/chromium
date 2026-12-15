@@ -150,14 +150,28 @@ void AgentTabStripButton::OnMouseExited(const ui::MouseEvent& event) {
   HandleMouseExited();
 }
 
+bool AgentTabStripButton::OnMousePressed(const ui::MouseEvent& event) {
+  HandlePressStarted();
+  return TabStripControlButton::OnMousePressed(event);
+}
+
+void AgentTabStripButton::OnGestureEvent(ui::GestureEvent* event) {
+  if (event->type() == ui::EventType::kGestureTapDown) {
+    HandlePressStarted();
+  }
+  TabStripControlButton::OnGestureEvent(event);
+}
+
 void AgentTabStripButton::NotifyClick(const ui::Event& event) {
   views::LabelButton::NotifyClick(event);
   // Skip TabStripControlButton's post-click ACTION_TRIGGERED ripple when the
-  // side panel anchor highlight is active, since ACTION_TRIGGERED transitions
-  // the ink drop back to HIDDEN and clears the ACTIVATED state.
-  if (!is_side_panel_active()) {
-    views::InkDrop::Get(this)->GetInkDrop()->AnimateToState(
-        views::InkDropState::ACTION_TRIGGERED);
+  // button already has an active anchor highlight (e.g., from an open side
+  // panel or flyout), since ACTION_TRIGGERED transitions the ink drop back to
+  // HIDDEN and clears the ACTIVATED state.
+  views::InkDrop* ink_drop = views::InkDrop::Get(this)->GetInkDrop();
+  if (!is_side_panel_active() &&
+      ink_drop->GetTargetInkDropState() != views::InkDropState::ACTIVATED) {
+    ink_drop->AnimateToState(views::InkDropState::ACTION_TRIGGERED);
   }
 }
 
@@ -173,8 +187,8 @@ ui::ColorId AgentTabStripButton::GetStatusOverlayHaloColorId() {
   return GetBackgroundColor();
 }
 
-void AgentTabStripButton::ButtonPressed() {
-  HandleButtonPressed();
+void AgentTabStripButton::ButtonPressed(const ui::Event& event) {
+  HandleButtonPressed(event);
 }
 
 bool AgentTabStripButton::ShouldApplyCustomThemeFallback() const {

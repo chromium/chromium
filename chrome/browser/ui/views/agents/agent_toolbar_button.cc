@@ -79,6 +79,18 @@ void AgentToolbarButton::OnMouseExited(const ui::MouseEvent& event) {
   HandleMouseExited();
 }
 
+bool AgentToolbarButton::OnMousePressed(const ui::MouseEvent& event) {
+  HandlePressStarted();
+  return ToolbarButton::OnMousePressed(event);
+}
+
+void AgentToolbarButton::OnGestureEvent(ui::GestureEvent* event) {
+  if (event->type() == ui::EventType::kGestureTapDown) {
+    HandlePressStarted();
+  }
+  ToolbarButton::OnGestureEvent(event);
+}
+
 void AgentToolbarButton::UpdateAgentIcon() {
   UpdateIcon();
 }
@@ -91,8 +103,8 @@ ui::ColorId AgentToolbarButton::GetStatusOverlayHaloColorId() {
   return kColorToolbar;
 }
 
-void AgentToolbarButton::ButtonPressed() {
-  HandleButtonPressed();
+void AgentToolbarButton::ButtonPressed(const ui::Event& event) {
+  HandleButtonPressed(event);
 }
 
 BEGIN_METADATA(AgentToolbarButton)

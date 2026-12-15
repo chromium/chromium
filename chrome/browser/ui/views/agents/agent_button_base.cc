@@ -19,11 +19,16 @@
 #include "base/time/time.h"
 #include "cc/paint/paint_flags.h"
 #include "chrome/browser/agents/agent.h"
-#include "chrome/browser/agents/agent_window_controller.h"
+#include "chrome/browser/agents/agent_prefs.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/sessions/content/session_tab_helper.h"
+#include "components/tabs/public/tab_interface.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
 #include "third_party/skia/include/core/SkRect.h"
@@ -33,6 +38,7 @@
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
+#include "ui/events/event.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/linear_animation.h"
 #include "ui/gfx/canvas.h"
@@ -454,38 +460,99 @@ void AgentButtonBase::HandleMouseEntered() {
   if (!widget || !widget->IsActive()) {
     return;
   }
-  show_flyout_timer_.Start(FROM_HERE, kHoverDelay, this,
-                           &AgentButtonBase::ShowFlyout);
+  const PrefService* prefs = GetPrefs();
+  if (prefs::GetHoverBehavior(prefs) == prefs::HoverBehavior::kOff) {
+    return;
+  }
+  const base::TimeDelta delay = prefs::GetHoverDelay(prefs);
+  if (delay.is_zero()) {
+    ShowFlyoutForHover();
+    return;
+  }
+  show_flyout_timer_.Start(FROM_HERE, delay, this,
+                           &AgentButtonBase::ShowFlyoutForHover);
 }
 
 void AgentButtonBase::HandleMouseExited() {
   show_flyout_timer_.Stop();
 }
 
-void AgentButtonBase::HandleButtonPressed() {
+void AgentButtonBase::HandlePressStarted() {
   show_flyout_timer_.Stop();
-  container_->CloseFlyout();
-  container_->MarkConversationsSeen(extension_id_);
+  suppress_next_flyout_toggle_ =
+      container_->IsPersistentFlyoutShowingOrRecentlyDismissed(extension_id_);
+}
+
+void AgentButtonBase::HandleButtonPressed(const ui::Event& event) {
+  const bool suppress_toggle =
+      std::exchange(suppress_next_flyout_toggle_, false);
+  show_flyout_timer_.Stop();
   if (is_side_panel_active()) {
+    container_->CloseFlyout();
+    container_->MarkConversationsSeen(extension_id_);
     if (SidePanelUI* side_panel_ui = SidePanelUI::From(browser_)) {
       side_panel_ui->Close();
       return;
     }
   }
-  if (AgentWindowController* controller =
-          AgentWindowController::From(browser_)) {
-    controller->OpenAgentWebsite(extension_id_);
+  switch (prefs::GetLeftClickAction(GetPrefs())) {
+    case prefs::LeftClickAction::kOpenFlyout:
+      if (suppress_toggle && (event.IsMouseEvent() || event.IsGestureEvent())) {
+        container_->CloseFlyout();
+        return;
+      }
+      container_->ToggleFlyout(this);
+      return;
+    case prefs::LeftClickAction::kNewFullScreenChat:
+      container_->CloseFlyout();
+      container_->MarkConversationsSeen(extension_id_);
+      container_->NotifyFlyoutAction(
+          extension_id_,
+          {.type = AgentService::FlyoutAction::Type::kNewConversation});
+      return;
+    case prefs::LeftClickAction::kChatAboutCurrentTab: {
+      container_->CloseFlyout();
+      container_->MarkConversationsSeen(extension_id_);
+      std::optional<int> tab_id;
+      if (tabs::TabInterface* tab =
+              browser_ ? browser_->GetActiveTabInterface() : nullptr) {
+        const SessionID session_id =
+            sessions::SessionTabHelper::IdForTab(tab->GetContents());
+        if (session_id.is_valid()) {
+          tab_id = session_id.id();
+        }
+      }
+      container_->NotifyFlyoutAction(
+          extension_id_,
+          {.type = AgentService::FlyoutAction::Type::kChatAboutTab,
+           .tab_id = tab_id});
+      return;
+    }
   }
 }
 
-void AgentButtonBase::ShowFlyout() {
+const PrefService* AgentButtonBase::GetPrefs() const {
+  Profile* profile = browser_ ? browser_->GetProfile() : nullptr;
+  return profile ? profile->GetPrefs() : nullptr;
+}
+
+void AgentButtonBase::ShowFlyoutForHover() {
   // The hosting container hides the agent buttons when switching locations or
-  // running out of space. Don't anchor a flyout to a button that isn't drawn.
+  // running out of space, and the window may have lost focus while the hover
+  // delay timer was running. Don't show a flyout if the button isn't drawn or
+  // its window is no longer active.
   views::LabelButton* button = GetLabelButton();
-  if (!button->IsDrawn() || button->bounds().IsEmpty()) {
+  views::Widget* widget = button->GetWidget();
+  if (!widget || !widget->IsActive() || !button->IsDrawn() ||
+      button->bounds().IsEmpty()) {
     return;
   }
-  container_->ShowFlyout(this);
+  const prefs::HoverBehavior behavior = prefs::GetHoverBehavior(GetPrefs());
+  if (behavior == prefs::HoverBehavior::kOff) {
+    return;
+  }
+  container_->ShowFlyout(this, /*persistent=*/behavior ==
+                                   prefs::HoverBehavior::kOpenFlyoutPermanent);
 }
 
 }  // namespace agents

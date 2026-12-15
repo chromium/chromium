@@ -14,6 +14,7 @@
 #include "net/base/url_util.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/bubble/bubble_border.h"
+#include "ui/views/mouse_constants.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
@@ -74,6 +75,7 @@ void AgentFlyoutBubbleController::ShowImpl(
     // The agent is part of the WebUI URL, so each agent needs its own bubble
     // manager.
     Close();
+    bubble_widget_observation_.Reset();
     extension_id_ = extension_id;
     bubble_manager_observation_.Reset();
     bubble_manager_ = WebUIBubbleManager::Create<AgentsFlyoutUI>(
@@ -81,11 +83,33 @@ void AgentFlyoutBubbleController::ShowImpl(
     bubble_manager_observation_.Observe(bubble_manager_.get());
   }
   if (IsShowing()) {
+    // Promoting a hover flyout to persistent stops mouse-exit dismissal and
+    // activates the bubble so standard click-outside / Escape dismissal works.
+    if (showing_for_hover_ && !for_hover) {
+      StopWatchingHover();
+      showing_for_hover_ = false;
+      if (views::Widget* widget = GetBubbleWidget()) {
+        widget->widget_delegate()->SetCanActivate(true);
+        if (widget->IsVisible()) {
+          widget->Activate();
+        }
+      }
+    }
     return;
   }
   StopWatchingHover();
+  bubble_widget_observation_.Reset();
+  // Finalize any already-closing bubble synchronously so reshowing right after
+  // an async close does not get rejected by WebUIBubbleManager::ShowBubble().
+  if (views::Widget* widget = GetBubbleWidget(); widget && widget->IsClosed()) {
+    widget->CloseNow();
+  }
+  last_deactivation_close_time_ = base::TimeTicks();
+  last_deactivation_close_extension_id_.reset();
   showing_for_hover_ = for_hover;
-  bubble_manager_->ShowBubble(anchor, views::BubbleBorder::TOP_RIGHT);
+  if (!bubble_manager_->ShowBubble(anchor, arrow_)) {
+    return;
+  }
   if (!for_hover) {
     return;
   }
@@ -105,9 +129,32 @@ void AgentFlyoutBubbleController::Close() {
   }
 }
 
+void AgentFlyoutBubbleController::SetArrow(views::BubbleBorder::Arrow arrow) {
+  if (arrow_ == arrow) {
+    return;
+  }
+  Close();
+  arrow_ = arrow;
+}
+
 bool AgentFlyoutBubbleController::IsShowing() const {
   views::Widget* widget = GetBubbleWidget();
   return widget && !widget->IsClosed();
+}
+
+bool AgentFlyoutBubbleController::WasRecentlyClosedByDeactivation(
+    const extensions::ExtensionId& extension_id) const {
+  if (!showing_for_hover_ && extension_id_ == extension_id) {
+    if (views::Widget* widget = GetBubbleWidget();
+        widget && widget->IsClosed() &&
+        widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
+      return true;
+    }
+  }
+  return last_deactivation_close_extension_id_ == extension_id &&
+         !last_deactivation_close_time_.is_null() &&
+         (base::TimeTicks::Now() - last_deactivation_close_time_) <
+             views::kMinimumTimeBetweenButtonClicks;
 }
 
 void AgentFlyoutBubbleController::MouseMovedOutOfHost() {
@@ -119,8 +166,28 @@ void AgentFlyoutBubbleController::MouseMovedOutOfHost() {
   }
 }
 
+void AgentFlyoutBubbleController::OnWidgetClosing(views::Widget* widget) {
+  if (!showing_for_hover_ &&
+      widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
+    last_deactivation_close_time_ = base::TimeTicks::Now();
+    last_deactivation_close_extension_id_ = extension_id_;
+  }
+}
+
+void AgentFlyoutBubbleController::OnWidgetDestroying(views::Widget* widget) {
+  if (!showing_for_hover_ &&
+      widget->closed_reason() == views::Widget::ClosedReason::kLostFocus) {
+    last_deactivation_close_time_ = base::TimeTicks::Now();
+    last_deactivation_close_extension_id_ = extension_id_;
+  }
+  bubble_widget_observation_.Reset();
+}
+
 void AgentFlyoutBubbleController::BeforeBubbleWidgetShowed(
     views::Widget* widget) {
+  if (!bubble_widget_observation_.IsObservingSource(widget)) {
+    bubble_widget_observation_.Observe(widget);
+  }
   // This runs before the bubble shows, including when the bubble manager
   // shows cached contents synchronously, so a hover never activates the
   // flyout.

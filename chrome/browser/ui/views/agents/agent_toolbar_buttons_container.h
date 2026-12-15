@@ -16,6 +16,7 @@
 #include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/views/bubble/bubble_border.h"
 #include "ui/views/view.h"
 
 class BrowserWindowInterface;
@@ -58,11 +59,31 @@ class AgentToolbarButtonsContainer : public views::View,
   // tab strip buttons so they align with TabStripGlicButton.
   void UpdateButtonBorders(const gfx::Insets& border_insets);
 
+  // Sets the bubble arrow alignment used by the flyout bubble.
+  void SetFlyoutArrow(views::BubbleBorder::Arrow arrow);
+
   // Shows the flyout for `button`'s agent, anchored to `button`, replacing any
   // other agent's flyout, and marks that agent's completed conversations seen.
-  // The flyout doesn't take focus, and closes when the pointer leaves both
-  // `button` and the flyout.
-  void ShowFlyout(AgentButtonBase* button);
+  // When `persistent` is false, the flyout doesn't take focus and closes when
+  // the pointer leaves both `button` and the flyout. When `persistent` is true,
+  // it stays open until explicitly dismissed.
+  void ShowFlyout(AgentButtonBase* button, bool persistent = false);
+
+  // Toggles the persistent flyout for `button`'s agent. If a hover flyout is
+  // currently showing for this agent, promotes it to persistent instead of
+  // closing it.
+  void ToggleFlyout(AgentButtonBase* button);
+
+  // Returns whether a persistent flyout is currently showing for
+  // `extension_id`, or was just dismissed by losing focus (e.g. on mouse press
+  // over the anchor button).
+  bool IsPersistentFlyoutShowingOrRecentlyDismissed(
+      const extensions::ExtensionId& extension_id) const;
+
+  // Forwards a flyout action (such as starting a new conversation or chatting
+  // about the active tab) to the agent's extension.
+  void NotifyFlyoutAction(const extensions::ExtensionId& extension_id,
+                          const AgentService::FlyoutAction& action);
 
   // Marks all unseen completed conversations for `extension_id` as seen.
   void MarkConversationsSeen(const extensions::ExtensionId& extension_id);

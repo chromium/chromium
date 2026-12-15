@@ -19,11 +19,16 @@
 #include "ui/views/controls/button/button.h"
 
 class BrowserWindowInterface;
+class PrefService;
 
 namespace gfx {
 class Insets;
 class Rect;
 }  // namespace gfx
+
+namespace ui {
+class Event;
+}  // namespace ui
 
 namespace views {
 class LabelButton;
@@ -41,9 +46,6 @@ class AgentToolbarButtonsContainer;
 // badge overlay.
 class AgentButtonBase {
  public:
-  // How long the pointer must rest on the button before the flyout shows.
-  static constexpr base::TimeDelta kHoverDelay = base::Milliseconds(300);
-
   AgentButtonBase(BrowserWindowInterface* browser,
                   const Agent& agent,
                   AgentToolbarButtonsContainer& container);
@@ -88,7 +90,8 @@ class AgentButtonBase {
   void ScheduleStatusOverlayPaint();
   void HandleMouseEntered();
   void HandleMouseExited();
-  void HandleButtonPressed();
+  void HandlePressStarted();
+  void HandleButtonPressed(const ui::Event& event);
 
   virtual void UpdateAgentIcon() = 0;
   // Returns the bounds within `GetLabelButton()` over which the status overlay
@@ -105,7 +108,8 @@ class AgentButtonBase {
  private:
   class StatusOverlayView;
 
-  void ShowFlyout();
+  const PrefService* GetPrefs() const;
+  void ShowFlyoutForHover();
 
   const raw_ptr<BrowserWindowInterface> browser_;
   const extensions::ExtensionId extension_id_;
@@ -117,6 +121,7 @@ class AgentButtonBase {
   base::OneShotTimer show_flyout_timer_;
   std::optional<views::Button::ScopedAnchorHighlight>
       side_panel_anchor_highlight_;
+  bool suppress_next_flyout_toggle_ = false;
 };
 
 }  // namespace agents

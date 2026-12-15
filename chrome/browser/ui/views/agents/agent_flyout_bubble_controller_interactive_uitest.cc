@@ -10,24 +10,38 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/view_ids.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/bubble/bubble_border.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
 namespace agents {
 namespace {
 
 constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+constexpr char kSecondExtensionId[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 // Tests the hover flyout with real pointer input and window activation, which
 // browser_tests can't control.
@@ -45,7 +59,8 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
   views::View* anchor() { return browser_view()->GetViewByID(VIEW_ID_TOOLBAR); }
 
   views::Widget* GetBubbleWidget(AgentFlyoutBubbleController& controller) {
-    return controller.bubble_manager_for_testing()->GetBubbleWidget();
+    WebUIBubbleManager* manager = controller.bubble_manager_for_testing();
+    return manager ? manager->GetBubbleWidget() : nullptr;
   }
 
   // Rests the pointer on the anchor and shows the flyout for a hover, as the
@@ -71,6 +86,23 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
         GetBubbleWidget(controller)->GetWindowBoundsInScreen().Contains(point));
     return point;
   }
+
+#if !BUILDFLAG(IS_MAC)
+  // Moves the pointer outside `button` first and ensures the browser window is
+  // active before moving onto `button`, guaranteeing a genuine mouse-enter
+  // transition even when a prior test or repeat iteration left the cursor
+  // parked on `button`.
+  void MovePointerToHover(views::View* button) {
+    const gfx::Rect window = browser_view()->GetBoundsInScreen();
+    const gfx::Point outside(window.right() - 20, window.bottom() - 20);
+    ASSERT_FALSE(button->GetBoundsInScreen().Contains(outside));
+    ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(outside));
+    ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+    ASSERT_TRUE(browser_view()->GetWidget()->IsActive());
+    ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+        button->GetBoundsInScreen().CenterPoint()));
+  }
+#endif  // !BUILDFLAG(IS_MAC)
 
   void Wait(base::TimeDelta delay) {
     base::RunLoop run_loop;
@@ -149,6 +181,248 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   ASSERT_TRUE(
       ui_test_utils::SendMouseEventsSync(ui_controls::LEFT, ui_controls::UP));
 }
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       ClickToOpenAndClickToClosePersistentFlyout) {
+  AgentService* service =
+      AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  Agent agent(kExtensionId);
+  agent.title = u"Test Agent";
+  agent.icon = Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(agent)});
+  views::test::RunScheduledLayout(browser_view());
+
+  AgentToolbarButtonsContainer* container =
+      browser_view()->toolbar()->agent_buttons_container_for_testing();
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(container->GetVisible());
+  ASSERT_EQ(1u, container->children().size());
+  auto* button =
+      views::AsViewClass<AgentToolbarButton>(container->children()[0]);
+  ASSERT_TRUE(button);
+
+  AgentFlyoutBubbleController& flyout = container->flyout_for_testing();
+  ASSERT_FALSE(flyout.IsShowing());
+
+  // First click opens a persistent flyout.
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      button->GetBoundsInScreen().CenterPoint()));
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return flyout.IsShowing() && widget && widget->IsVisible() &&
+           widget->IsActive();
+  }));
+  EXPECT_FALSE(flyout.is_showing_for_hover());
+  EXPECT_TRUE(GetBubbleWidget(flyout)->CanActivate());
+
+  // Wait longer than kMinimumTimeBetweenButtonClicks, then click again. Even
+  // though mouse-down deactivates and closes the bubble before mouse-up runs
+  // NotifyClick, the second click must leave the flyout closed rather than
+  // reopening it.
+  Wait(base::Milliseconds(150));
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  EXPECT_FALSE(flyout.IsShowing());
+  ASSERT_TRUE(base::test::RunUntil([&] { return !GetBubbleWidget(flyout); }));
+  Wait(base::Milliseconds(150));
+  EXPECT_FALSE(flyout.IsShowing());
+
+  // A third click after closing reopens the persistent flyout.
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return flyout.IsShowing() && widget && widget->IsVisible();
+  }));
+  EXPECT_FALSE(flyout.is_showing_for_hover());
+  EXPECT_TRUE(GetBubbleWidget(flyout)->CanActivate());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       ClickSecondAgentSwitchesPersistentFlyout) {
+  AgentService* service =
+      AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  Agent agent_a(kExtensionId);
+  agent_a.title = u"Agent A";
+  agent_a.icon = Agent::GetPlaceholderIcon();
+  Agent agent_b(kSecondExtensionId);
+  agent_b.title = u"Agent B";
+  agent_b.icon = Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(agent_a), std::move(agent_b)});
+  views::test::RunScheduledLayout(browser_view());
+
+  AgentToolbarButtonsContainer* container =
+      browser_view()->toolbar()->agent_buttons_container_for_testing();
+  ASSERT_TRUE(container);
+  ASSERT_EQ(2u, container->children().size());
+  auto* button_a =
+      views::AsViewClass<AgentToolbarButton>(container->children()[0]);
+  auto* button_b =
+      views::AsViewClass<AgentToolbarButton>(container->children()[1]);
+  ASSERT_TRUE(button_a);
+  ASSERT_TRUE(button_b);
+
+  AgentFlyoutBubbleController& flyout = container->flyout_for_testing();
+
+  // Open the first agent's persistent flyout.
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      button_a->GetBoundsInScreen().CenterPoint()));
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return flyout.IsShowing() && widget && widget->IsVisible() &&
+           widget->IsActive();
+  }));
+  EXPECT_EQ(button_a, GetBubbleWidget(flyout)
+                          ->widget_delegate()
+                          ->AsBubbleDialogDelegate()
+                          ->GetAnchorView());
+
+  // Clicking the second agent's button while the first agent's persistent
+  // flyout is open deactivates the first flyout, but per-extension filtering
+  // in WasRecentlyClosedByDeactivation() must allow the second agent's flyout
+  // to open immediately.
+  Wait(base::Milliseconds(150));
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      button_b->GetBoundsInScreen().CenterPoint()));
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return flyout.IsShowing() && widget && widget->IsVisible() &&
+           widget->widget_delegate()
+                   ->AsBubbleDialogDelegate()
+                   ->GetAnchorView() == button_b;
+  }));
+  EXPECT_FALSE(flyout.is_showing_for_hover());
+  EXPECT_TRUE(GetBubbleWidget(flyout)->CanActivate());
+}
+
+// TODO(crbug.com/503006742): Synthetic mouse moves on macOS do not generate
+// mouseEntered: events for subviews (see ui_controls_mac.mm). Mac hover
+// behavior is covered by AgentToolbarButtonsContainerTest in unit_tests.
+#if !BUILDFLAG(IS_MAC)
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       HoverZeroDelayPromotesOnClickAndSetArrowClosesFlyout) {
+  AgentService* service =
+      AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  Agent agent(kExtensionId);
+  agent.title = u"Test Agent";
+  agent.icon = Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(agent)});
+  views::test::RunScheduledLayout(browser_view());
+
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      prefs::kAgentsHoverBehavior,
+      static_cast<int>(prefs::HoverBehavior::kOpenFlyoutNotPersistent));
+  prefs->SetInteger(prefs::kAgentsHoverDelayMs, 0);
+
+  AgentToolbarButtonsContainer* container =
+      browser_view()->toolbar()->agent_buttons_container_for_testing();
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(container->GetVisible());
+  auto* button =
+      views::AsViewClass<AgentToolbarButton>(container->children()[0]);
+  ASSERT_TRUE(button);
+
+  AgentFlyoutBubbleController& flyout = container->flyout_for_testing();
+  ASSERT_NO_FATAL_FAILURE(MovePointerToHover(button));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return flyout.IsShowing() && widget && widget->IsVisible();
+  }));
+  EXPECT_TRUE(flyout.is_showing_for_hover());
+  EXPECT_FALSE(GetBubbleWidget(flyout)->CanActivate());
+
+  // Clicking promotes the open hover flyout to persistent instead of closing.
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  EXPECT_TRUE(flyout.IsShowing());
+  EXPECT_FALSE(flyout.is_showing_for_hover());
+  EXPECT_TRUE(GetBubbleWidget(flyout)->CanActivate());
+
+  // Moving the pointer away keeps the promoted flyout open.
+  const gfx::Point outside = GetPointOutside(flyout);
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(outside));
+  Wait(base::Milliseconds(500));
+  EXPECT_TRUE(flyout.IsShowing());
+
+  // Clicking outside dismisses the promoted persistent flyout.
+  ASSERT_TRUE(ui_test_utils::SendMouseEventsSync(
+      ui_controls::LEFT, ui_controls::DOWN | ui_controls::UP));
+  EXPECT_TRUE(base::test::RunUntil([&] { return !flyout.IsShowing(); }));
+
+  // Reopen the flyout, change the arrow (which starts an async close), and
+  // immediately reshow before the closing widget finishes destroying to
+  // exercise the synchronous CloseNow() path and verify the new arrow.
+  flyout.Show(button, kExtensionId);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return flyout.IsShowing() && widget && widget->IsVisible();
+  }));
+  container->SetFlyoutArrow(views::BubbleBorder::TOP_LEFT);
+  EXPECT_EQ(views::BubbleBorder::TOP_LEFT, flyout.arrow());
+  EXPECT_FALSE(flyout.IsShowing());
+  flyout.Show(button, kExtensionId);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return flyout.IsShowing() && widget && widget->IsVisible();
+  }));
+  EXPECT_EQ(views::BubbleBorder::TOP_LEFT, GetBubbleWidget(flyout)
+                                               ->widget_delegate()
+                                               ->AsBubbleDialogDelegate()
+                                               ->arrow());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       HoverPermanentOpensPersistentFlyout) {
+  AgentService* service =
+      AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  Agent agent(kExtensionId);
+  agent.title = u"Test Agent";
+  agent.icon = Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(agent)});
+  views::test::RunScheduledLayout(browser_view());
+
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      prefs::kAgentsHoverBehavior,
+      static_cast<int>(prefs::HoverBehavior::kOpenFlyoutPermanent));
+  prefs->SetInteger(prefs::kAgentsHoverDelayMs, 0);
+
+  AgentToolbarButtonsContainer* container =
+      browser_view()->toolbar()->agent_buttons_container_for_testing();
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(container->GetVisible());
+  auto* button =
+      views::AsViewClass<AgentToolbarButton>(container->children()[0]);
+  ASSERT_TRUE(button);
+
+  AgentFlyoutBubbleController& flyout = container->flyout_for_testing();
+  ASSERT_NO_FATAL_FAILURE(MovePointerToHover(button));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return flyout.IsShowing() && widget && widget->IsVisible();
+  }));
+  EXPECT_FALSE(flyout.is_showing_for_hover());
+  EXPECT_TRUE(GetBubbleWidget(flyout)->CanActivate());
+
+  // Moving the pointer outside keeps the permanent hover flyout open.
+  const gfx::Rect window = browser_view()->GetBoundsInScreen();
+  ASSERT_TRUE(ui_test_utils::SendMouseMoveSync(
+      gfx::Point(window.right() - 20, window.bottom() - 20)));
+  Wait(base::Milliseconds(500));
+  EXPECT_TRUE(flyout.IsShowing());
+}
+#endif  // !BUILDFLAG(IS_MAC)
 
 }  // namespace
 }  // namespace agents
