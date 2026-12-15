@@ -25,6 +25,8 @@ public abstract class DeviceFeatureList {
             "BatteryStatusManagerBroadcastReceiverInBackground";
     public static final String ANDROID_UNKNOWN_GAMEPAD_EXTRA_AXES =
             "AndroidUnknownGamepadExtraAxes";
+    public static final String ANDROID_UNKNOWN_GAMEPAD_EXTRA_BUTTONS =
+            "AndroidUnknownGamepadExtraButtons";
 
     public static final String GMS_CORE_FAIL_CLOSED_ON_PRECISE_LEAK =
             "GmsCoreFailClosedOnPreciseLeak";

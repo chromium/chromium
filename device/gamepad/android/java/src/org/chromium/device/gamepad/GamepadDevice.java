@@ -106,9 +106,9 @@ class GamepadDevice {
     // Array of values for all buttons of the gamepad. All button values must be
     // linearly normalized to the range [0.0 .. 1.0]. 0.0 should correspond to
     // a neutral, unpressed state and 1.0 should correspond to a pressed state.
-    // Allocate enough room for all Standard Gamepad buttons plus two extra
-    // buttons.
-    private final float[] mButtonsValues = new float[MAX_BUTTON_INDEX + 2];
+    // Sized to fit all mapped buttons, including extra buttons beyond the
+    // canonical Standard Gamepad buttons.
+    private final float[] mButtonsValues;
 
     // When the user agent recognizes the attached inputDevice, it is recommended
     // that it be remapped to a canonical ordering when possible. Devices that are
@@ -161,6 +161,10 @@ class GamepadDevice {
 
         mMappings = GamepadMappings.getMappings(inputDevice, mAxes, buttons);
         mAxisValues = new float[mMappings.getAxesLength()];
+        // mapToStandardGamepad() writes every canonical index, so the array must be at
+        // least CanonicalButtonIndex.COUNT even when the exposed length is shorter (e.g.
+        // when the device has no META button).
+        mButtonsValues = new float[Math.max(mMappings.getButtonsLength(), MAX_BUTTON_INDEX)];
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             VibratorManager vibratorManager = inputDevice.getVibratorManager();

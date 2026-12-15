@@ -47,7 +47,10 @@ import org.chromium.device.DeviceFeatureList;
 
 /** Unit tests for {@link GamepadList}. */
 @RunWith(BaseRobolectricTestRunner.class)
-@EnableFeatures(DeviceFeatureList.ANDROID_UNKNOWN_GAMEPAD_EXTRA_AXES)
+@EnableFeatures({
+    DeviceFeatureList.ANDROID_UNKNOWN_GAMEPAD_EXTRA_AXES,
+    DeviceFeatureList.ANDROID_UNKNOWN_GAMEPAD_EXTRA_BUTTONS
+})
 @Config(
         sdk = BaseRobolectricTestRunner.MAX_SDK,
         shadows = GamepadListTest.ShadowInputDeviceNoVibrator.class)

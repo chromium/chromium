@@ -33,6 +33,12 @@ BASE_FEATURE(kClaimDuplicateGamepadsProductIdentifier,
 // gamepads with unknown mappings, instead of dropping them or letting
 // multiple input axes alias the same canonical axis.
 BASE_FEATURE(kAndroidUnknownGamepadExtraAxes, base::FEATURE_ENABLED_BY_DEFAULT);
+
+// On Android, expose buttons without a standard mapping (e.g. BUTTON_C,
+// BUTTON_Z) as extra buttons for gamepads with unknown mappings, instead of
+// collecting them and never surfacing them to the Gamepad API.
+BASE_FEATURE(kAndroidUnknownGamepadExtraButtons,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_WIN)

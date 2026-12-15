@@ -659,6 +659,14 @@ abstract class GamepadMappings {
     }
 
     private static class UnknownGamepadMappings extends GamepadMappings {
+        // Keycodes that {@link UnknownGamepadMappings#mapToStandardGamepad} never writes to a
+        // canonical button index. When the AndroidUnknownGamepadExtraButtons feature is enabled,
+        // any of these keycodes present on the device is appended as an extra button beyond the
+        // canonical Standard Gamepad buttons.
+        private static final int[] EXTRA_BUTTON_KEYCODES = {
+            KeyEvent.KEYCODE_BUTTON_C, KeyEvent.KEYCODE_BUTTON_Z
+        };
+
         private int mLeftTriggerAxis = -1;
         private int mRightTriggerAxis = -1;
         private int mRightStickXAxis = -1;
@@ -672,8 +680,39 @@ abstract class GamepadMappings {
         private final int[] mExtraAxisIndices;
         private final int mAxesLength;
 
+        // Button keycodes collected but not consumed by any canonical mapping. Extra button i
+        // is exposed at index CanonicalButtonIndex.COUNT + i.
+        private final int[] mExtraButtons;
+        private final int mButtonsLength;
+
         UnknownGamepadMappings(int[] axes, BitSet buttons) {
             mHasMetaButton = buttons.get(KeyEvent.KEYCODE_BUTTON_MODE);
+
+            // Collect present-but-unmapped buttons as extras. When extras are present,
+            // index CanonicalButtonIndex.META is reserved whether or not the device has
+            // a mode button so extras always occupy contiguous indices starting at
+            // CanonicalButtonIndex.COUNT.
+            List<Integer> extraButtons = new ArrayList<>();
+            if (DeviceFeatureMap.isEnabled(
+                    DeviceFeatureList.ANDROID_UNKNOWN_GAMEPAD_EXTRA_BUTTONS)) {
+                for (int keycode : EXTRA_BUTTON_KEYCODES) {
+                    if (buttons.get(keycode)) {
+                        extraButtons.add(keycode);
+                    }
+                }
+            }
+            mExtraButtons = new int[extraButtons.size()];
+            for (int i = 0; i < mExtraButtons.length; i++) {
+                mExtraButtons[i] = extraButtons.get(i);
+            }
+            if (mExtraButtons.length == 0) {
+                mButtonsLength =
+                        mHasMetaButton
+                                ? CanonicalButtonIndex.COUNT
+                                : CanonicalButtonIndex.COUNT - 1;
+            } else {
+                mButtonsLength = CanonicalButtonIndex.COUNT + mExtraButtons.length;
+            }
 
             if (!DeviceFeatureMap.isEnabled(DeviceFeatureList.ANDROID_UNKNOWN_GAMEPAD_EXTRA_AXES)) {
                 // Legacy mapping logic: only the canonical axes are exposed, the last input
@@ -840,7 +879,7 @@ abstract class GamepadMappings {
 
         @Override
         public int getButtonsLength() {
-            return mHasMetaButton ? CanonicalButtonIndex.COUNT : CanonicalButtonIndex.COUNT - 1;
+            return mButtonsLength;
         }
 
         @Override
@@ -884,6 +923,10 @@ abstract class GamepadMappings {
 
             for (int i = 0; i < mExtraAxes.length; i++) {
                 mappedAxes[mExtraAxisIndices[i]] = rawAxes[mExtraAxes[i]];
+            }
+
+            for (int i = 0; i < mExtraButtons.length; i++) {
+                mappedButtons[CanonicalButtonIndex.COUNT + i] = rawButtons[mExtraButtons[i]];
             }
         }
     }

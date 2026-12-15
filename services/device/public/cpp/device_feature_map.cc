@@ -27,6 +27,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kSensorsAllowAskBlockPermissionModel,
     &kBatteryStatusManagerBroadcastReceiverInBackground,
     &kAndroidUnknownGamepadExtraAxes,
+    &kAndroidUnknownGamepadExtraButtons,
     &device::features::kGmsCoreFailClosedOnPreciseLeak};
 
 // static
