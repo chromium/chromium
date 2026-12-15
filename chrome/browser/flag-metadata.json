@@ -3955,6 +3955,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "enable-device-bound-sessions-dse-prewarmer-sticky",
+    "owners": [ "alexilin@chromium.org", "dbsc-chrome-team@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "enable-device-bound-sessions-for-single-sign-on",
     "owners": [ "jdoerrie@chromium.org", "alexilin@chromium.org", "ahijazi@chromium.org" ],
     "expiry_milestone": 170

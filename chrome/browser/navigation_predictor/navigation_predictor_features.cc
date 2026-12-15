@@ -19,19 +19,16 @@ BASE_FEATURE(kDeviceBoundSessionsDsePrewarmer,
 #endif
 );
 
-// See `DsePrewarmerLifetime` for the description of the modes.
-constexpr base::FeatureParam<DsePrewarmerLifetime>::Option
-    kDeviceBoundSessionsDsePrewarmerModeOptions[] = {
-        {DsePrewarmerLifetime::kFollowPreconnector, "follow-preconnector"},
-        {DsePrewarmerLifetime::kStickyRespectingPrefs,
-         "sticky-respecting-prefs"},
-        {DsePrewarmerLifetime::kSticky, "sticky"},
-};
-BASE_FEATURE_ENUM_PARAM(DsePrewarmerLifetime,
-                        kDeviceBoundSessionsDsePrewarmerMode,
-                        &kDeviceBoundSessionsDsePrewarmer,
-                        DsePrewarmerLifetime::kFollowPreconnector,
-                        &kDeviceBoundSessionsDsePrewarmerModeOptions);
+// When enabled alongside `kDeviceBoundSessionsDsePrewarmer`, the DSE prewarmer
+// ignores temporary preconnector conditions: it is created immediately on
+// `StartPreconnecting()` (without waiting for the startup delay or foreground
+// visibility), and it is kept when preconnecting is skipped or the preconnector
+// is stopped. User settings (search suggestions, preloading, and network
+// prediction prefs/policies) are respected at creation time only. The prewarmer
+// is rebuilt when the DSE URL changes to another preconnect-eligible HTTPS
+// engine; otherwise, the previous DSE's prewarmer is kept.
+BASE_FEATURE(kDeviceBoundSessionsDsePrewarmerSticky,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 // A holdback that prevents the preconnect to measure benefit of the feature.
 BASE_FEATURE(kNavigationPredictorPreconnectHoldback,

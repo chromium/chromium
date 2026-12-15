@@ -257,8 +257,8 @@ class SearchEnginePreconnector
   bool MaybeCreateDeviceBoundSessionPrewarmer(const GURL& prewarm_url,
                                               bool is_startup);
 
-  // Creates the prewarmer for the current DSE if the prewarmer mode is sticky
-  // and, depending on the mode, the user settings allow it.
+  // Creates the prewarmer for the current DSE if sticky mode is enabled and
+  // user settings allow it.
   void MaybeCreateStickyDeviceBoundSessionPrewarmer(bool is_startup);
 #endif
 

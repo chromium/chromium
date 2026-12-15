@@ -3569,20 +3569,6 @@ const FeatureEntry::FeatureVariation
          kStandardBoundSessionCredentialsFederatedSessionsForDevelopers,
          nullptr}};
 
-const FeatureEntry::FeatureParam
-    kDeviceBoundSessionsDsePrewarmerStickyRespectingPrefsParams[] = {
-        {"DeviceBoundSessionsDsePrewarmerMode", "sticky-respecting-prefs"}};
-
-const FeatureEntry::FeatureParam
-    kDeviceBoundSessionsDsePrewarmerStickyParams[] = {
-        {"DeviceBoundSessionsDsePrewarmerMode", "sticky"}};
-
-const FeatureEntry::FeatureVariation
-    kDeviceBoundSessionsDsePrewarmerVariations[] = {
-        {"- Sticky, respecting prefs",
-         kDeviceBoundSessionsDsePrewarmerStickyRespectingPrefsParams, nullptr},
-        {"- Sticky", kDeviceBoundSessionsDsePrewarmerStickyParams, nullptr}};
-
 // Variations on pre-warming delays.
 const FeatureEntry::FeatureParam kGlicWarmingDelay20s[] = {
     {"glic-warming-delay-ms", "20000"}};
@@ -10005,9 +9991,12 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kEnableDeviceBoundSessionsDsePrewarmerName,
      flag_descriptions::kEnableDeviceBoundSessionsDsePrewarmerDescription,
      kOsMac | kOsWin | kOsLinux,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(features::kDeviceBoundSessionsDsePrewarmer,
-                                    kDeviceBoundSessionsDsePrewarmerVariations,
-                                    "DeviceBoundSessionsDsePrewarmer")},
+     FEATURE_VALUE_TYPE(features::kDeviceBoundSessionsDsePrewarmer)},
+    {"enable-device-bound-sessions-dse-prewarmer-sticky",
+     flag_descriptions::kEnableDeviceBoundSessionsDsePrewarmerStickyName,
+     flag_descriptions::kEnableDeviceBoundSessionsDsePrewarmerStickyDescription,
+     kOsMac | kOsWin | kOsLinux,
+     FEATURE_VALUE_TYPE(features::kDeviceBoundSessionsDsePrewarmerSticky)},
     {"enable-standard-device-bound-session-credentials-federated-sessions",
      flag_descriptions::
          kEnableStandardBoundSessionCredentialsFederatedSessionsName,

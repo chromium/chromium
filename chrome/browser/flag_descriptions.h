@@ -8524,6 +8524,14 @@ inline constexpr char kEnableDeviceBoundSessionsDsePrewarmerName[] =
 inline constexpr char kEnableDeviceBoundSessionsDsePrewarmerDescription[] =
     "Enables preemptive refreshes for sessions registered in the same site "
     "as the default search engine when the user is not actively navigating.";
+inline constexpr char kEnableDeviceBoundSessionsDsePrewarmerStickyName[] =
+    "Sticky Device Bound Session Credentials Prewarmer";
+inline constexpr char
+    kEnableDeviceBoundSessionsDsePrewarmerStickyDescription[] =
+        "Keeps the Device Bound Session Credentials Prewarmer for Default "
+        "Search Engine alive across preconnector stops while respecting user "
+        "settings. Requires #enable-device-bound-sessions-dse-prewarmer to be "
+        "enabled.";
 inline constexpr char
     kEnableStandardBoundSessionCredentialsFederatedSessionsName[] =
         "Device Bound Session Credentials (Standard) - Federated Registrations";

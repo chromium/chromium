@@ -133,8 +133,11 @@ base::TimeDelta GetPreconnectInitialRetryInterval() {
 }
 
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
-features::DsePrewarmerLifetime GetDsePrewarmerLifetime() {
-  return features::kDeviceBoundSessionsDsePrewarmerMode.Get();
+bool IsDsePrewarmerSticky() {
+  return base::FeatureList::IsEnabled(
+             features::kDeviceBoundSessionsDsePrewarmer) &&
+         base::FeatureList::IsEnabled(
+             features::kDeviceBoundSessionsDsePrewarmerSticky);
 }
 #endif
 
@@ -290,23 +293,19 @@ bool SearchEnginePreconnector::MaybeCreateDeviceBoundSessionPrewarmer(
 
 void SearchEnginePreconnector::MaybeCreateStickyDeviceBoundSessionPrewarmer(
     bool is_startup) {
-  switch (GetDsePrewarmerLifetime()) {
-    case features::DsePrewarmerLifetime::kFollowPreconnector:
-      return;
-    case features::DsePrewarmerLifetime::kStickyRespectingPrefs:
-      // Same settings checks as in `PreconnectDSE()`. They are only applied
-      // at creation time: a later change of these settings doesn't destroy
-      // an existing prewarmer.
-      if (!base::FeatureList::IsEnabled(features::kPreconnectToSearch) ||
-          !Profile::FromBrowserContext(browser_context_)
-               ->GetPrefs()
-               ->GetBoolean(prefs::kSearchSuggestEnabled) ||
-          !IsPreconnectEnabled()) {
-        return;
-      }
-      break;
-    case features::DsePrewarmerLifetime::kSticky:
-      break;
+  if (!IsDsePrewarmerSticky()) {
+    return;
+  }
+
+  // Same settings checks as in `PreconnectDSE()`. They are only applied
+  // at creation time: a later change of these settings doesn't destroy
+  // an existing prewarmer.
+  if (!base::FeatureList::IsEnabled(features::kPreconnectToSearch) ||
+      !Profile::FromBrowserContext(browser_context_)
+           ->GetPrefs()
+           ->GetBoolean(prefs::kSearchSuggestEnabled) ||
+      !IsPreconnectEnabled()) {
+    return;
   }
   MaybeCreateDeviceBoundSessionPrewarmer(GetDefaultSearchEngineOriginURL(),
                                          is_startup);
@@ -316,9 +315,8 @@ void SearchEnginePreconnector::MaybeCreateStickyDeviceBoundSessionPrewarmer(
 void SearchEnginePreconnector::StopPreconnecting() {
   preconnector_started_ = false;
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
-  // In sticky modes, the prewarmer is kept when the preconnector is stopped.
-  if (GetDsePrewarmerLifetime() ==
-      features::DsePrewarmerLifetime::kFollowPreconnector) {
+  // In sticky mode, the prewarmer is kept when the preconnector is stopped.
+  if (!IsDsePrewarmerSticky()) {
     device_bound_session_prewarmer_.reset();
   }
 #endif
@@ -332,7 +330,7 @@ void SearchEnginePreconnector::StartPreconnecting(bool with_startup_delay) {
   timer_.Stop();
 
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
-  // In sticky modes, the prewarmer doesn't wait for the startup delay.
+  // In sticky mode, the prewarmer doesn't wait for the startup delay.
   MaybeCreateStickyDeviceBoundSessionPrewarmer(
       /*is_startup=*/with_startup_delay);
 #endif
@@ -359,12 +357,11 @@ void SearchEnginePreconnector::PreconnectDSE(bool is_startup) {
   CHECK(!timer_.IsRunning(), base::NotFatalUntil::M161);
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
   absl::Cleanup reset_prewarmer = [this] {
-    // In sticky modes, the prewarmer is kept when preconnecting is skipped.
+    // In sticky mode, the prewarmer is kept when preconnecting is skipped.
     // It is still rebuilt below when the DSE URL changes to another
     // preconnect-eligible HTTPS engine; otherwise, the previous DSE's
     // prewarmer is kept.
-    if (GetDsePrewarmerLifetime() ==
-        features::DsePrewarmerLifetime::kFollowPreconnector) {
+    if (!IsDsePrewarmerSticky()) {
       device_bound_session_prewarmer_.reset();
     }
   };
