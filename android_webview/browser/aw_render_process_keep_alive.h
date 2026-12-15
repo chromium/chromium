@@ -25,7 +25,7 @@ class AwRenderProcessKeepAlive : public base::SupportsUserData::Data {
 
   ~AwRenderProcessKeepAlive() override;
 
-  void AddAwContents();
+  void AddAwContents(bool has_isolated_sites);
   void RemoveAwContents();
 
   bool kept_alive() const { return kept_alive_; }
@@ -40,6 +40,7 @@ class AwRenderProcessKeepAlive : public base::SupportsUserData::Data {
 
   int aw_contents_count_ = 0;
   bool kept_alive_ = false;
+  bool marked_used_for_default_shard_ = false;
   base::TimeTicks keep_alive_start_time_;
 };
 

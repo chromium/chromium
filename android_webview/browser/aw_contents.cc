@@ -393,8 +393,11 @@ void AwContents::UpdateAwRenderProcessAssociation() {
   }
 
   if (rph) {
+    AwBrowserContext* browser_context =
+        AwBrowserContext::FromWebContents(web_contents_.get());
     AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(rph)
-        ->AddAwContents();
+        ->AddAwContents(browser_context &&
+                        browser_context->has_isolated_sites());
   }
 
   associated_rph_id_ = new_id;

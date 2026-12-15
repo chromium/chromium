@@ -321,6 +321,8 @@ class AwBrowserContext : public content::BrowserContext,
   // RenderProcessHost has not already been used by this profile.
   bool CanConfigureSiteIsolationPolicy(JNIEnv* env) const;
 
+  bool has_isolated_sites() const { return has_isolated_sites_; }
+
   // Returns if an origin is allowed to use APIs that require
   // CrossOriginIsolated. Checks if the origin matches any rule set by
   // AwBrowserContext#SetCrossOriginIsolatedAllowList()
@@ -408,6 +410,7 @@ class AwBrowserContext : public content::BrowserContext,
       cross_origin_allow_list_matcher_;
 
   bool site_isolation_configured_ = false;
+  bool has_isolated_sites_ = false;
 
   base::WeakPtrFactory<AwBrowserContext> weak_method_factory_{this};
 };

@@ -128,6 +128,14 @@ public class SelectedSiteIsolationTest {
                 });
     }
 
+    // Loads `url` in a new WebView and returns the ID of its main frame's renderer process.
+    private int loadInNewWebView(String url) throws Throwable {
+        TestAwContentsClient contentsClient = new TestAwContentsClient();
+        AwContents awContents = createAwContents(contentsClient);
+        mActivityTestRule.loadUrlSync(awContents, contentsClient.getOnPageFinishedHelper(), url);
+        return getMainFrameProcessIdOnUiThread(awContents);
+    }
+
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
@@ -244,6 +252,121 @@ public class SelectedSiteIsolationTest {
             int aboutBlankPid = getMainFrameProcessIdOnUiThread(aboutBlankAwContents);
             Assert.assertEquals(unisolatedPid, aboutBlankPid);
             Assert.assertEquals(2, RenderProcessHostUtils.getCurrentRenderProcessCount());
+        }
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testSeparateRenderers_newWebViewsShareRenderers() throws Throwable {
+        try (TestWebServer webServer = TestWebServer.start()) {
+            String isolatedOrigin = webServer.setServerHost("isolated.test");
+            String unisolatedOrigin = isolatedOrigin.replace("isolated.test", "unisolated.test");
+
+            configureIsolatedSitesOnUiThread(Set.of("http://isolated.test"));
+
+            String html = "<html><body>Hello</body></html>";
+            String isolatedUrl = webServer.setResponse("/isolated.html", html, null);
+            String unisolatedUrl =
+                    webServer
+                            .setResponse("/unisolated.html", html, null)
+                            .replace(isolatedOrigin, unisolatedOrigin);
+
+            TestAwContentsClient contentsClient = new TestAwContentsClient();
+            AwContents firstAwContents = createAwContents(contentsClient);
+            mActivityTestRule.loadUrlSync(
+                    firstAwContents, contentsClient.getOnPageFinishedHelper(), isolatedUrl);
+            int isolatedProcessId = getMainFrameProcessIdOnUiThread(firstAwContents);
+
+            mActivityTestRule.destroyAwContentsOnMainSync(firstAwContents);
+            Assert.assertEquals(isolatedProcessId, loadInNewWebView(isolatedUrl));
+            Assert.assertEquals(isolatedProcessId, loadInNewWebView(isolatedUrl));
+
+            int unisolatedProcessId = loadInNewWebView(unisolatedUrl);
+            Assert.assertNotEquals(isolatedProcessId, unisolatedProcessId);
+            Assert.assertEquals(isolatedProcessId, loadInNewWebView(isolatedUrl));
+            Assert.assertEquals(unisolatedProcessId, loadInNewWebView(unisolatedUrl));
+            Assert.assertEquals(2, RenderProcessHostUtils.getCurrentRenderProcessCount());
+        }
+    }
+
+    // Tests that new WebViews don't start extra renderers when they leave their initial unused
+    // host for the isolated renderer, or when destroyed before loading.
+    // getCurrentRenderProcessCount() only counts started processes, and
+    // WebViewInitRendererDuringWebContentsCreation is disabled (matching production) so unused
+    // hosts aren't started in the constructor before navigation or destruction.
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({"disable-features=WebViewInitRendererDuringWebContentsCreation"})
+    public void testSeparateRenderers_newWebViewsDontStartUnusedRenderers() throws Throwable {
+        try (TestWebServer webServer = TestWebServer.start()) {
+            String isolatedOrigin = webServer.setServerHost("isolated.test");
+            String unisolatedOrigin = isolatedOrigin.replace("isolated.test", "unisolated.test");
+            configureIsolatedSitesOnUiThread(Set.of("http://isolated.test"));
+            String html = "<html><body>Hello</body></html>";
+            String isolatedUrl = webServer.setResponse("/isolated.html", html, null);
+
+            TestAwContentsClient firstClient = new TestAwContentsClient();
+            AwContents firstAwContents = createAwContents(firstClient);
+            mActivityTestRule.loadUrlSync(
+                    firstAwContents, firstClient.getOnPageFinishedHelper(), isolatedUrl);
+            int isolatedProcessId = getMainFrameProcessIdOnUiThread(firstAwContents);
+
+            // Destroying the isolated WebView keeps its started renderer alive for reuse.
+            mActivityTestRule.destroyAwContentsOnMainSync(firstAwContents);
+            Assert.assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
+
+            // Without releasing the swapped-off unstarted host, the next WebView would reuse and
+            // start it via kEnsureExistingRendererAlive, raising the count to 2.
+            for (int i = 0; i < 3; i++) {
+                Assert.assertEquals(isolatedProcessId, loadInNewWebView(isolatedUrl));
+                Assert.assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
+            }
+
+            // Destroying a WebView that never navigated also releases its unstarted host.
+            mActivityTestRule.destroyAwContentsOnMainSync(
+                    createAwContents(new TestAwContentsClient()));
+            Assert.assertEquals(isolatedProcessId, loadInNewWebView(isolatedUrl));
+            Assert.assertEquals(1, RenderProcessHostUtils.getCurrentRenderProcessCount());
+
+            // An unisolated main frame with an isolated iframe starts the unisolated renderer and
+            // reuses the existing isolated renderer for the iframe.
+            String mainHtml =
+                    "<html><body><iframe src=\"" + isolatedUrl + "\"></iframe></body></html>";
+            String unisolatedWithIframeUrl =
+                    webServer
+                            .setResponse("/unisolated_with_iframe.html", mainHtml, null)
+                            .replace(isolatedOrigin, unisolatedOrigin);
+            TestAwContentsClient iframeClient = new TestAwContentsClient();
+            AwContents iframeAwContents = createAwContents(iframeClient);
+            mActivityTestRule.loadUrlSync(
+                    iframeAwContents,
+                    iframeClient.getOnPageFinishedHelper(),
+                    unisolatedWithIframeUrl);
+            Assert.assertNotEquals(
+                    isolatedProcessId, getMainFrameProcessIdOnUiThread(iframeAwContents));
+            Assert.assertEquals(
+                    isolatedProcessId, getIframeProcessIdOnUiThread(iframeAwContents, isolatedUrl));
+            Assert.assertEquals(2, RenderProcessHostUtils.getCurrentRenderProcessCount());
+        }
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({"disable-features=WebViewReuseIsolatedSiteRenderer"})
+    public void testSeparateRenderers_killSwitchDisabled() throws Throwable {
+        try (TestWebServer webServer = TestWebServer.start()) {
+            webServer.setServerHost("isolated.test");
+            configureIsolatedSitesOnUiThread(Set.of("http://isolated.test"));
+            String isolatedUrl =
+                    webServer.setResponse(
+                            "/isolated.html", "<html><body>Hello</body></html>", null);
+
+            int firstPid = loadInNewWebView(isolatedUrl);
+            int secondPid = loadInNewWebView(isolatedUrl);
+            Assert.assertNotEquals(firstPid, secondPid);
         }
     }
 
