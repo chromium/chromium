@@ -95,7 +95,6 @@ constexpr char kUninstalledExtensionId[] = "ponmlkjihgfedcbaponmlkjihgfedcba";
 constexpr char kExtensionName[] = "Test Extension";
 constexpr char kExtensionVersion[] = "1.2.3";
 constexpr char kConversationId[] = "test-conversation-id";
-constexpr char kTriggeringContextId[] = "test-triggering-context-id";
 constexpr char kDownloadUrl[] = "https://example.com/file.zip";
 
 // A download item whose request initiator and download source can be set.
@@ -1134,22 +1133,23 @@ class EventInitiatorUtilsGlicActorTest : public testing::Test {
         actor::ActorKeyedService::Get(&profile_));
   }
 
-  // Starts a Glic task with the given source ID and feature mode, acting on
+  // Starts a Glic task with the given conversation ID, acting on
   // `web_contents_`.
-  actor::TaskId StartGlicTask(std::optional<std::string> source_id,
-                              glic::mojom::FeatureMode feature_mode =
-                                  glic::mojom::FeatureMode::kActuation) {
-    actor::ActorTaskOptions options;
-    options.webui_task_options = actor::webui::mojom::TaskOptions::New();
-    options.webui_task_options->feature_mode = feature_mode;
+  actor::TaskId StartGlicTask(std::optional<std::string> conversation_id) {
     // `ActorKeyedServiceFake` hides the base class overload that takes a task
     // source, so call it through the base class.
     actor::ActorKeyedService* service = actor_service();
-    actor::TaskId task_id = service->CreateTaskForTesting(
-        actor::ui::NewMockUiEventDispatcher(),
-        actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                              std::move(source_id)),
-        &policy_checker_, std::move(options));
+    actor::TaskSourceInfo source_info =
+        conversation_id.has_value()
+            ? actor::TaskSourceInfo(
+                  actor::TaskSourceInfo::Client::kGlic,
+                  actor::TaskSourceInfo::Conversation{
+                      actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                      std::move(*conversation_id)})
+            : actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic);
+    actor::TaskId task_id =
+        service->CreateTaskForTesting(actor::ui::NewMockUiEventDispatcher(),
+                                      std::move(source_info), &policy_checker_);
     AddTabToTask(task_id);
     return task_id;
   }
@@ -1241,7 +1241,7 @@ TEST_F(EventInitiatorUtilsGlicActorTest, NonGlicTaskReturnsNullopt) {
 
 TEST_F(EventInitiatorUtilsGlicActorTest,
        TaskWithoutConversationIdLeavesItUnset) {
-  actor::TaskId task_id = StartGlicTask(/*source_id=*/std::nullopt);
+  actor::TaskId task_id = StartGlicTask(/*conversation_id=*/std::nullopt);
 
   std::optional<BrowserAgentInfo> agent_info =
       GetActiveGlicActorInitiatorInfo(web_contents_);
@@ -1251,35 +1251,15 @@ TEST_F(EventInitiatorUtilsGlicActorTest,
 }
 
 TEST_F(EventInitiatorUtilsGlicActorTest,
-       ActingGlicTaskWithConversationReportsConversationId) {
-  actor::ActorKeyedService* service = actor_service();
-  actor::TaskId task_id = service->CreateTaskForTesting(
-      actor::ui::NewMockUiEventDispatcher(),
-      actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kGlic,
-          actor::TaskSourceInfo::Conversation{
-              actor::TaskSourceInfo::Conversation::Provider::kGemini,
-              kConversationId}),
-      &policy_checker_);
+       TaskWithLegacySourceIdOnlyLeavesConversationIdUnset) {
+  actor::TaskId task_id =
+      actor_service()->CreateTaskForTesting(actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic, "legacy-conversation-id"));
   AddTabToTask(task_id);
 
   std::optional<BrowserAgentInfo> agent_info =
       GetActiveGlicActorInitiatorInfo(web_contents_);
   ASSERT_TRUE(agent_info.has_value());
-  EXPECT_EQ(kConversationId, agent_info->conversation_id());
-}
-
-TEST_F(EventInitiatorUtilsGlicActorTest,
-       ExperimentalTriggeringTaskDoesNotReportSourceId) {
-  actor::TaskId task_id = StartGlicTask(
-      kTriggeringContextId, glic::mojom::FeatureMode::kExperimentalTriggering);
-
-  std::optional<BrowserAgentInfo> agent_info =
-      GetActiveGlicActorInitiatorInfo(web_contents_);
-  ASSERT_TRUE(agent_info.has_value());
-  EXPECT_EQ(BrowserAgentInfo::AGENT_TYPE_GEMINI_IN_CHROME,
-            agent_info->agent_type());
-  EXPECT_EQ(base::NumberToString(task_id.value()), agent_info->task_id());
   EXPECT_TRUE(agent_info->conversation_id().empty());
 }
 

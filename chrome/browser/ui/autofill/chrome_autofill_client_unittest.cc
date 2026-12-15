@@ -934,8 +934,11 @@ class ChromeAutofillClientActorCriticalActionLoggingTest
 // are logged as critical actions.
 TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
        OnActorTaskStateChange_GlicTaskLogsCriticalActions) {
-  StartTaskOnTab(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                       "conversation-123"));
+  StartTaskOnTab(actor::TaskSourceInfo(
+      actor::TaskSourceInfo::Client::kGlic,
+      actor::TaskSourceInfo::Conversation{
+          actor::TaskSourceInfo::Conversation::Provider::kGemini,
+          "conversation-123"}));
 
   ASSERT_TRUE(active_actor_task());
   EXPECT_TRUE(active_actor_task()->should_log_critical_actions);
@@ -946,8 +949,8 @@ TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
 // actions, while the tab stays in actor mode.
 TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
        OnActorTaskStateChange_UnsupportedTaskSourceDoesNotLogCriticalActions) {
-  StartTaskOnTab(actor::TaskSourceInfo(
-      actor::TaskSourceInfo::Client::kExperimentalActor, std::nullopt));
+  StartTaskOnTab(
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kExperimentalActor));
 
   ASSERT_TRUE(active_actor_task());
   EXPECT_FALSE(active_actor_task()->should_log_critical_actions);
@@ -961,8 +964,11 @@ TEST_F(
     OnActorTaskStateChange_SkipHistoryRecordingDisablesCriticalActionLogging) {
   actor::ActorTaskOptions options;
   options.skip_history_recording = true;
-  StartTaskOnTab(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                       "conversation-123"),
+  StartTaskOnTab(actor::TaskSourceInfo(
+                     actor::TaskSourceInfo::Client::kGlic,
+                     actor::TaskSourceInfo::Conversation{
+                         actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                         "conversation-123"}),
                  std::move(options));
 
   ASSERT_TRUE(active_actor_task());
@@ -979,6 +985,15 @@ TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
 
   ASSERT_TRUE(active_actor_task());
   EXPECT_EQ(active_actor_task()->conversation_id, "conversation-123");
+}
+
+TEST_F(ChromeAutofillClientActorCriticalActionLoggingTest,
+       OnActorTaskStateChange_IgnoresLegacySourceId) {
+  StartTaskOnTab(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
+                                       "legacy-conversation-id"));
+
+  ASSERT_TRUE(active_actor_task());
+  EXPECT_TRUE(active_actor_task()->conversation_id.empty());
 }
 
 // Tests that `OnActorTaskStateChange()` on a page without a tab (a headless

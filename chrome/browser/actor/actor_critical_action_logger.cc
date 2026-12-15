@@ -48,7 +48,7 @@ std::string GetConversationId(const TaskSourceInfo& source_info) {
     }
     NOTREACHED();
   }
-  return source_info.id.value_or("");
+  return "";
 }
 
 // Returns the unique form fill action groups requested by `form_req`.

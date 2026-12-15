@@ -1124,8 +1124,11 @@ TEST_F(GlicActivityListBubbleControllerActivityHubTest,
 
   actor::TaskId task_id =
       fake_actor_service->CreateTaskWithSourceInfoForTesting(
-          actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                "conv_elicit"));
+          actor::TaskSourceInfo(
+              actor::TaskSourceInfo::Client::kGlic,
+              actor::TaskSourceInfo::Conversation{
+                  actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                  "conv_elicit"}));
   fake_actor_service->GetTask(task_id)->Interrupt(
       /*retain_user_control=*/false,
       actor::ActorTask::InterruptReason::kWaitingUserConfirmation);

@@ -626,8 +626,11 @@ IN_PROC_BROWSER_TEST_F(GlicPrivateApiFullyEnabledTest,
       actor::ActorKeyedService::Get(profile());
   ASSERT_TRUE(actor_service);
   actor::TaskId task_id = actor_service->CreateTask(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                            "test_conversation_id"),
+      actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "test_conversation_id"}),
       actor::NoEnterprisePolicyChecker());
   actor::ActorTask* task = actor_service->GetTask(task_id);
   ASSERT_TRUE(task);
@@ -655,8 +658,11 @@ IN_PROC_BROWSER_TEST_F(GlicPrivateApiFullyEnabledTest,
       actor::ActorKeyedService::Get(profile());
   ASSERT_TRUE(actor_service);
   actor::TaskId task_id = actor_service->CreateTask(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                            "test_conversation_id"),
+      actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "test_conversation_id"}),
       actor::NoEnterprisePolicyChecker());
   actor::ActorTask* task = actor_service->GetTask(task_id);
   ASSERT_TRUE(task);

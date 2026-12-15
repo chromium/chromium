@@ -148,9 +148,11 @@ class PasswordManagerCriticalActionLoggerTest
   }
 
   actor::TaskId StartActorTask(
-      const actor::TaskSourceInfo& source_info =
-          actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                "conversation-123"),
+      const actor::TaskSourceInfo& source_info = actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conversation-123"}),
       actor::ActorTaskOptions options = {}) {
     auto* actor_service = static_cast<actor::ActorKeyedServiceFake*>(
         actor::ActorKeyedService::Get(profile()));
@@ -274,11 +276,31 @@ TEST_F(PasswordManagerCriticalActionLoggerTest,
 }
 
 TEST_F(PasswordManagerCriticalActionLoggerTest,
+       IgnoresLegacySourceIdWhenConversationIsUnset) {
+  StartActorTask(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
+                                       "legacy-conversation-id"));
+
+  critical_actions::CriticalActionEntry recorded_entry;
+  EXPECT_CALL(*mock_service(), AddCriticalActionWithNavigationId)
+      .WillOnce(SaveArg<0>(&recorded_entry));
+
+  logger()->MaybeLogCriticalAction(
+      critical_actions::ActionType::kGooglePasswordManager,
+      password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
+          web_contents()->GetPrimaryMainFrame()));
+
+  EXPECT_TRUE(recorded_entry.conversation_id.empty());
+}
+
+TEST_F(PasswordManagerCriticalActionLoggerTest,
        DoesNotLogCriticalActionWhenSkipHistoryRecordingIsTrue) {
   actor::ActorTaskOptions options;
   options.skip_history_recording = true;
-  StartActorTask(actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                                       "conversation-123"),
+  StartActorTask(actor::TaskSourceInfo(
+                     actor::TaskSourceInfo::Client::kGlic,
+                     actor::TaskSourceInfo::Conversation{
+                         actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                         "conversation-123"}),
                  std::move(options));
 
   EXPECT_CALL(*mock_service(), AddCriticalActionWithNavigationId).Times(0);

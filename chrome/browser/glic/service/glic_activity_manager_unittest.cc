@@ -1567,8 +1567,12 @@ TEST_F(GlicUnifiedActivityManagerTest,
                  .title = "Trip Planner",
                  .preview_snippet = "Working..."});
 
-  TaskId task_id = actor_service()->CreateTaskWithSourceInfoForTesting(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, "conv_1"));
+  TaskId task_id =
+      actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_1"}));
   actor_service()->GetTask(task_id)->SetState(actor::ActorTask::State::kActing);
   OnActorTaskStateUpdate(task_id);
 
@@ -1627,13 +1631,21 @@ TEST_F(GlicUnifiedActivityManagerTest,
                  .title = "Trip Planner",
                  .is_currently_visible = true});
 
-  TaskId task_1 = actor_service()->CreateTaskWithSourceInfoForTesting(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, "conv_1"));
+  TaskId task_1 =
+      actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_1"}));
   actor_service()->StopTaskForTesting(
       task_1, actor::ActorTask::StoppedReason::kTaskComplete);
 
-  TaskId task_2 = actor_service()->CreateTaskWithSourceInfoForTesting(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, "conv_1"));
+  TaskId task_2 =
+      actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_1"}));
   actor_service()->GetTask(task_2)->SetState(actor::ActorTask::State::kActing);
   OnActorTaskStateUpdate(task_2);
 
@@ -1666,8 +1678,12 @@ TEST_F(GlicUnifiedActivityManagerTest,
   manager()->OnInstanceConversationRegistered(instance);
 
   // Completed actuation from turn 1.
-  TaskId task_1 = actor_service()->CreateTaskWithSourceInfoForTesting(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, "conv_1"));
+  TaskId task_1 =
+      actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_1"}));
   actor_service()->StopTaskForTesting(
       task_1, actor::ActorTask::StoppedReason::kTaskComplete);
   ASSERT_EQ(manager()->activities().size(), 1u);
@@ -1686,8 +1702,12 @@ TEST_F(GlicUnifiedActivityManagerTest,
   EXPECT_EQ(items[0]->state, GlicActivityState::kInProgress);
 
   // An active actuation is NOT detached by OnInstanceResponseStarted.
-  TaskId task_2 = actor_service()->CreateTaskWithSourceInfoForTesting(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, "conv_1"));
+  TaskId task_2 =
+      actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_1"}));
   actor_service()->GetTask(task_2)->SetState(actor::ActorTask::State::kActing);
   OnActorTaskStateUpdate(task_2);
   manager()->OnInstanceResponseStarted(instance);
@@ -1709,16 +1729,17 @@ TEST_F(GlicUnifiedActivityManagerTest,
   ON_CALL(instance, IsShowing()).WillByDefault(testing::Return(false));
 
   // Task created before conversation ID is registered.
-  TaskId task_id =
-      actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kGlic, std::nullopt));
+  TaskId task_id = actor_service()->CreateTaskWithSourceInfoForTesting(
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic));
   actor_service()->GetTask(task_id)->SetState(actor::ActorTask::State::kActing);
   OnActorTaskStateUpdate(task_id);
 
-  // Backfill source ID on task (as
+  // Backfill conversation on task (as
   // GlicActorTaskManager::OnConversationRegistered does) before notifying
   // OnInstanceConversationRegistered.
-  actor_service()->GetTask(task_id)->SetSourceId("conv_late");
+  actor_service()->GetTask(task_id)->SetConversation(
+      actor::TaskSourceInfo::Conversation{
+          actor::TaskSourceInfo::Conversation::Provider::kGemini, "conv_late"});
   ON_CALL(instance, conversation_id())
       .WillByDefault(testing::Return("conv_late"));
   ON_CALL(instance, conversation_title())
@@ -1743,8 +1764,12 @@ TEST_F(GlicUnifiedActivityManagerTest,
                     .is_currently_visible = true});
 
   // Stop the task immediately without running any prior active-state update.
-  TaskId task_id = actor_service()->CreateTaskWithSourceInfoForTesting(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, "conv_fast"));
+  TaskId task_id =
+      actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_fast"}));
   actor_service()->StopTaskForTesting(
       task_id, actor::ActorTask::StoppedReason::kTaskComplete);
 
@@ -1777,7 +1802,10 @@ TEST_F(GlicUnifiedActivityManagerTest,
   // first-turn confirmation elicitation.
   TaskId task_id =
       actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kGlic, "conv_elicit"));
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_elicit"}));
   actor_service()->GetTask(task_id)->Interrupt(
       /*retain_user_control=*/false,
       actor::ActorTask::InterruptReason::kWaitingUserConfirmation);
@@ -1824,7 +1852,10 @@ TEST_F(GlicUnifiedActivityManagerTest,
 
   TaskId stale_task_id =
       actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kGlic, "conv_late_update"));
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_late_update"}));
   actor_service()->StopTaskForTesting(
       stale_task_id, actor::ActorTask::StoppedReason::kTaskComplete);
 
@@ -1854,7 +1885,10 @@ TEST_F(GlicUnifiedActivityManagerTest,
        DetachingTaskWithoutConversationTitleClearsTitle) {
   TaskId task_id =
       actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kGlic, "conv_untitled"));
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_untitled"}));
   actor_service()->GetTask(task_id)->SetState(actor::ActorTask::State::kActing);
   OnActorTaskStateUpdate(task_id);
 
@@ -1880,9 +1914,8 @@ TEST_F(GlicUnifiedActivityManagerTest,
        MigratingStaleStandaloneTaskOverNewerTaskNotifiesNudgeAndAlerts) {
   // Older task initially tracked standalone (no conversation ID yet) in a
   // needs-attention state.
-  TaskId older_task_id =
-      actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kGlic, std::nullopt));
+  TaskId older_task_id = actor_service()->CreateTaskWithSourceInfoForTesting(
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic));
   actor_service()
       ->GetTask(older_task_id)
       ->SetState(actor::ActorTask::State::kWaitingOnUser);
@@ -1893,7 +1926,10 @@ TEST_F(GlicUnifiedActivityManagerTest,
   // Newer task already attached to the conversation.
   TaskId newer_task_id =
       actor_service()->CreateTaskWithSourceInfoForTesting(actor::TaskSourceInfo(
-          actor::TaskSourceInfo::Client::kGlic, "conv_newer"));
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv_newer"}));
   actor_service()
       ->GetTask(newer_task_id)
       ->SetState(actor::ActorTask::State::kActing);
@@ -1917,7 +1953,11 @@ TEST_F(GlicUnifiedActivityManagerTest,
   // Backfilling the older task's conversation ID erases its standalone entry
   // and discards it in favor of newer_task_id; observers must still be
   // notified so nudge state and bubble rows stay in sync.
-  actor_service()->GetTask(older_task_id)->SetSourceId("conv_newer");
+  actor_service()
+      ->GetTask(older_task_id)
+      ->SetConversation(actor::TaskSourceInfo::Conversation{
+          actor::TaskSourceInfo::Conversation::Provider::kGemini,
+          "conv_newer"});
   OnActorTaskStateUpdate(older_task_id);
 
   EXPECT_EQ(manager()->activities().size(), 1u);

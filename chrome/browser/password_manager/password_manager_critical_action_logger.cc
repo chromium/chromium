@@ -32,7 +32,7 @@ std::string GetConversationId(const actor::TaskSourceInfo& source_info) {
     }
     NOTREACHED();
   }
-  return source_info.id.value_or("");
+  return "";
 }
 
 }  // namespace

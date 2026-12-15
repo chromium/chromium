@@ -96,7 +96,10 @@ IN_PROC_BROWSER_TEST_F(ActorTaskAndroidBrowserTest,
                                        glic::GlicPinTrigger::kTabPicker));
 
   TaskId task_id = actor_keyed_service()->CreateTask(
-      TaskSourceInfo(TaskSourceInfo::Client::kGlic, "conv-123"),
+      TaskSourceInfo(
+          TaskSourceInfo::Client::kGlic,
+          TaskSourceInfo::Conversation{
+              TaskSourceInfo::Conversation::Provider::kGemini, "conv-123"}),
       NoEnterprisePolicyChecker());
   ActorTask* task = actor_keyed_service()->GetTask(task_id);
   ASSERT_TRUE(task);

@@ -1989,8 +1989,6 @@ void ChromeAutofillClient::OnActorTaskStateChange(actor::ActorTask& task) {
         conversation_id = task.source_info().conversation->id;
         break;
     }
-  } else {
-    conversation_id = task.source_info().id.value_or("");
   }
 
   // TODO(crbug.com/469428128): Evaluate whether

@@ -89,7 +89,10 @@ class ActorCriticalActionLoggerTest : public ChromeRenderViewHostTestHarness {
   // logged.
   TaskId CreateGlicTask(ActorTaskOptions options = {}) {
     return actor_service().CreateTaskForTesting(
-        TaskSourceInfo(TaskSourceInfo::Client::kGlic, kConversationId),
+        TaskSourceInfo(TaskSourceInfo::Client::kGlic,
+                       TaskSourceInfo::Conversation{
+                           TaskSourceInfo::Conversation::Provider::kGemini,
+                           kConversationId}),
         std::move(options));
   }
 
@@ -938,6 +941,26 @@ TEST_F(ActorCriticalActionLoggerTest,
   auto logged_actions = GetLoggedActions();
   ASSERT_EQ(logged_actions.size(), 1u);
   EXPECT_EQ(logged_actions[0].conversation_id, kConversationId);
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       IgnoresLegacySourceIdWhenConversationIsUnset) {
+  TaskId task_id = actor_service().CreateTaskWithSourceInfoForTesting(
+      TaskSourceInfo(TaskSourceInfo::Client::kGlic, "legacy-conversation-id"));
+  ActorTask* task = actor_service().GetTask(task_id);
+  ASSERT_TRUE(task);
+
+  ActorCriticalActionLogger::LogAgentSelfReportedAction(
+      profile(), *task, critical_actions::ActionType::kDownload,
+      /*navigation_id=*/1023);
+  FlushPendingActions(1023);
+
+  auto logged_actions = GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 1u);
+  EXPECT_TRUE(logged_actions[0].conversation_id.empty());
 
   actor_service().StopTaskForTesting(
       task_id, actor::ActorTask::StoppedReason::kTaskComplete);

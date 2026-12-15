@@ -3704,8 +3704,11 @@ class ChromePasswordManagerClientEnterpriseLoginTest
         actor::ActorKeyedService::Get(profile());
     actor::TaskId task_id = actor_service->CreateTaskForTesting(
         actor::ui::NewMockUiEventDispatcher(),
-        actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                              kConversationId),
+        actor::TaskSourceInfo(
+            actor::TaskSourceInfo::Client::kGlic,
+            actor::TaskSourceInfo::Conversation{
+                actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                kConversationId}),
         &policy_checker_);
     actor_service->GetTask(task_id)->AddActorSurface(
         actor::ActorSurfaceHandle::From(mock_tab_.GetHandle()),

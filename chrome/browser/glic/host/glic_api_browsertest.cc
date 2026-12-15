@@ -6180,8 +6180,11 @@ IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testGetActuationLocalityState) {
       actor::ActorKeyedService::Get(GetProfile());
   ASSERT_TRUE(actor_service);
   actor::TaskId task1_id = actor_service->CreateTask(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                            "conv-locality"),
+      actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv-locality"}),
       actor::NoEnterprisePolicyChecker());
   actor::ActorTask* task1 = actor_service->GetTask(task1_id);
   ASSERT_TRUE(task1);
@@ -6233,8 +6236,11 @@ IN_PROC_BROWSER_TEST_P(GlicApiActorTest, testGetActuationLocalityState) {
   // locality updates to `OTHER_LOCAL_TAB` + `tab_b` via
   // `AddTaskSurfacesChangedCallback()` without needing `Pause()`.
   actor::TaskId task2_id = actor_service->CreateTask(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                            "conv-locality"),
+      actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "conv-locality"}),
       actor::NoEnterprisePolicyChecker());
   actor::ActorTask* task2 = actor_service->GetTask(task2_id);
   ASSERT_TRUE(task2);

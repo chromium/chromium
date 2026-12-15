@@ -823,7 +823,10 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
           NoEnterprisePolicyChecker()));
   ActorTask* glic_task =
       actor_keyed_service()->GetTask(actor_keyed_service()->CreateTask(
-          TaskSourceInfo(TaskSourceInfo::Client::kGlic, "glic-conversation"),
+          TaskSourceInfo(TaskSourceInfo::Client::kGlic,
+                         TaskSourceInfo::Conversation{
+                             TaskSourceInfo::Conversation::Provider::kGemini,
+                             "glic-conversation"}),
           NoEnterprisePolicyChecker()));
   ActorTask* other_task =
       actor_keyed_service()->GetTask(actor_keyed_service()->CreateTask(

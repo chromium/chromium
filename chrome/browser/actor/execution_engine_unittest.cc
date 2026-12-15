@@ -1539,7 +1539,9 @@ class ExecutionEngineCriticalActionTest : public ExecutionEngineTest {
   const TaskSourceInfo& GetTaskSourceInfo() const override {
     // Critical actions are only logged for tasks created by Glic.
     static base::NoDestructor<TaskSourceInfo> glic_source_info(
-        TaskSourceInfo::Client::kGlic, "conversation");
+        TaskSourceInfo::Client::kGlic,
+        TaskSourceInfo::Conversation{
+            TaskSourceInfo::Conversation::Provider::kGemini, "conversation"});
     return *glic_source_info;
   }
 

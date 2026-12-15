@@ -744,8 +744,11 @@ IN_PROC_BROWSER_TEST_F(GlicMessagingFullyEnabledBrowserTest,
   // Active Gemini `ActorTask` without a `GlicInstance` reports true for an
   // exact conversation ID match and flips to false once stopped.
   actor::TaskId task_id = actor_service->CreateTask(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                            "c_actor_only_conv"),
+      actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "c_actor_only_conv"}),
       actor::NoEnterprisePolicyChecker());
   actor::ActorTask* task = actor_service->GetTask(task_id);
   ASSERT_TRUE(task);
@@ -876,8 +879,11 @@ IN_PROC_BROWSER_TEST_F(
       actor::ActorKeyedService::Get(profile());
   ASSERT_TRUE(actor_service);
   actor::TaskId task_id = actor_service->CreateTask(
-      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                            "c_actor_only_conv"),
+      actor::TaskSourceInfo(
+          actor::TaskSourceInfo::Client::kGlic,
+          actor::TaskSourceInfo::Conversation{
+              actor::TaskSourceInfo::Conversation::Provider::kGemini,
+              "c_actor_only_conv"}),
       actor::NoEnterprisePolicyChecker());
   actor::ActorTask* task = actor_service->GetTask(task_id);
   ASSERT_TRUE(task);

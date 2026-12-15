@@ -19,7 +19,6 @@
 #include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/enterprise/connectors/reporting/extension_actor_attribution_metrics.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/common/glic_enums.mojom.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_source.h"
@@ -436,16 +435,6 @@ std::optional<BrowserAgentInfo> GetActiveGlicActorInitiatorInfo(
       case actor::TaskSourceInfo::Conversation::Provider::kGemini:
         agent_info.set_conversation_id(conversation->id);
         break;
-    }
-  } else {
-    // For tasks started from a Gemini in Chrome conversation, the source ID is
-    // the conversation ID. Experimental triggering stores a triggering context
-    // ID there instead, which is not reported.
-    const std::optional<std::string>& source_id = task->source_info().id;
-    if (task->feature_mode() !=
-            glic::mojom::FeatureMode::kExperimentalTriggering &&
-        source_id.has_value() && !source_id->empty()) {
-      agent_info.set_conversation_id(*source_id);
     }
   }
   return agent_info;

@@ -13,6 +13,7 @@
 #include "base/auto_reset.h"
 #include "base/check_is_test.h"
 #include "base/files/file_path.h"
+#include "base/notreached.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -123,12 +124,7 @@ glic::GlicInstance* GetGlicInstanceForTask(const ActorTask& task) {
         return coordinator.GetInstanceForConversationId(
             source_info.conversation->id);
     }
-  }
-  // TODO(crbug.com/589839707): Remove once tasks are created via the actuation
-  // transport and set `conversation` instead.
-  if (source_info.type == TaskSourceInfo::Client::kGlic && source_info.id &&
-      !source_info.id->empty()) {
-    return coordinator.GetInstanceForConversationId(*source_info.id);
+    NOTREACHED();
   }
   return nullptr;
 }

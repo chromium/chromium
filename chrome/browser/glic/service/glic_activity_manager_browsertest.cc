@@ -473,8 +473,11 @@ IN_PROC_BROWSER_TEST_F(GlicActivityManagerBrowserTest,
     actor::ActorKeyedService* actor_service =
         actor::ActorKeyedService::Get(GetProfile());
     return actor_service->CreateTaskWithOptions(
-        actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
-                              "conv_actuate"),
+        actor::TaskSourceInfo(
+            actor::TaskSourceInfo::Client::kGlic,
+            actor::TaskSourceInfo::Conversation{
+                actor::TaskSourceInfo::Conversation::Provider::kGemini,
+                "conv_actuate"}),
         actor::NoEnterprisePolicyChecker(),
         actor::ui::ActorUiStateManager::Get(GetProfile()), std::move(options));
   };

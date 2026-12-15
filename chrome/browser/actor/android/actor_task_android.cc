@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
+#include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/android/tab_android.h"
@@ -70,21 +71,19 @@ std::optional<std::string> ActorTaskAndroid::GetGlicConversationId() {
     return std::nullopt;
   }
   const TaskSourceInfo& source_info = task_->source_info();
-  std::optional<std::string> conversation_id;
-  if (source_info.conversation) {
-    switch (source_info.conversation->provider) {
-      case TaskSourceInfo::Conversation::Provider::kGemini:
-        conversation_id = source_info.conversation->id;
-        break;
-    }
-  } else if (source_info.type == TaskSourceInfo::Client::kGlic) {
-    conversation_id = source_info.id;
-  }
-  if (!conversation_id || conversation_id->empty() ||
-      !base::IsStringUTF8(*conversation_id)) {
+  if (!source_info.conversation) {
     return std::nullopt;
   }
-  return conversation_id;
+  switch (source_info.conversation->provider) {
+    case TaskSourceInfo::Conversation::Provider::kGemini: {
+      const std::string& conversation_id = source_info.conversation->id;
+      if (conversation_id.empty() || !base::IsStringUTF8(conversation_id)) {
+        return std::nullopt;
+      }
+      return conversation_id;
+    }
+  }
+  NOTREACHED();
 }
 
 std::string ActorTaskAndroid::GetCurrentActionName() {

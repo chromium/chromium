@@ -110,23 +110,17 @@ ActiveTaskMap GetActiveTasksForProfile(Profile* profile) {
 
 std::optional<std::string> GetGeminiConversationId(
     const actor::TaskSourceInfo& source_info) {
-  if (source_info.conversation) {
-    switch (source_info.conversation->provider) {
-      case actor::TaskSourceInfo::Conversation::Provider::kGemini:
-        if (!source_info.conversation->id.empty()) {
-          return source_info.conversation->id;
-        }
-        return std::nullopt;
-    }
-    NOTREACHED();
+  if (!source_info.conversation) {
+    return std::nullopt;
   }
-  // TODO(crbug.com/589839707): Remove once tasks are created via the
-  // actuation transport and set `conversation` instead.
-  if (source_info.type == actor::TaskSourceInfo::Client::kGlic &&
-      source_info.id.has_value() && !source_info.id->empty()) {
-    return *source_info.id;
+  switch (source_info.conversation->provider) {
+    case actor::TaskSourceInfo::Conversation::Provider::kGemini:
+      if (!source_info.conversation->id.empty()) {
+        return source_info.conversation->id;
+      }
+      return std::nullopt;
   }
-  return std::nullopt;
+  NOTREACHED();
 }
 
 tabs::TabInterface* FindActiveGeminiActuationTab(
