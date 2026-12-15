@@ -32,8 +32,10 @@
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkImage.h"
+#include "third_party/skia/include/core/SkImageInfo.h"
 #include "third_party/skia/include/core/SkSurface.h"
 #include "third_party/skia/include/encode/SkPngRustEncoder.h"
+#include "ui/gfx/geometry/skia_conversions.h"
 
 namespace blink {
 
@@ -148,24 +150,40 @@ CanvasAsyncBlobCreator::CanvasAsyncBlobCreator(
     CHECK(skia_image_);
     CHECK(!skia_image_->isTextureBacked());
 
+    const SkColorInfo& src_color_info = skia_image_->imageInfo().colorInfo();
     const SkColorInfo target_color_info =
-        ImageEncoderUtils::GetColorInfoForEncoder(
-            skia_image_->imageInfo().colorInfo(), image_->GetHdrMetadata());
+        ImageEncoderUtils::GetColorInfoForEncoder(src_color_info,
+                                                  image_->GetHdrMetadata());
+    const bool needs_orientation = !image_->HasDefaultOrientation();
     // It is more efficient to do alpha un-multiplication inside the decoder.
     // https://crbug.com/557350372
-    if (target_color_info.makeAlphaType(skia_image_->imageInfo().alphaType()) !=
-        skia_image_->imageInfo().colorInfo()) {
+    const SkColorInfo preserved_alpha_color_info =
+        target_color_info.makeAlphaType(src_color_info.alphaType());
+    const bool needs_color_conversion =
+        preserved_alpha_color_info != src_color_info;
+    if (needs_color_conversion || needs_orientation) {
+      const SkColorInfo dst_color_info = needs_color_conversion
+                                             ? target_color_info
+                                             : preserved_alpha_color_info;
       SkBitmap bitmap;
-      if (bitmap.tryAllocPixels(SkImageInfo::Make(skia_image_->dimensions(),
-                                                  target_color_info)) &&
-          skia_image_->readPixels(bitmap.pixmap(), 0, 0)) {
+      if (bitmap.tryAllocPixels(SkImageInfo::Make(
+              gfx::SizeToSkISize(image_->PreferredDisplaySize()),
+              dst_color_info)) &&
+          image_->ReadPixelsWithOrientation(bitmap.pixmap())) {
         bitmap.setImmutable();
         skia_image_ = bitmap.asImage();
+      } else if (needs_orientation) {
+        // Color-conversion-only failures gracefully degrade by encoding the
+        // unconverted `skia_image_` (losing linear-F16 precision or clipping
+        // HDR values above SDR white). Orientation failures cannot degrade
+        // gracefully because they would emit a wrongly rotated image (and
+        // swapped dimensions), so fail encoding explicitly instead.
+        skia_image_ = nullptr;
       }
     }
 
     // If image is lazy decoded, call readPixels() to trigger decoding.
-    if (skia_image_->isLazyGenerated()) {
+    if (skia_image_ && skia_image_->isLazyGenerated()) {
       SkImageInfo info = SkImageInfo::MakeN32Premul(1, 1);
       // MakeN32Premul uses the kN32_SkColorType, which has 8 bytes per pixel.
       // Sadly the compiler can't determine that automatically.
@@ -175,7 +193,7 @@ CanvasAsyncBlobCreator::CanvasAsyncBlobCreator(
       skia_image_->readPixels(info, pixel, info.minRowBytes(), 0, 0);
     }
 
-    if (skia_image_->peekPixels(&src_data_)) {
+    if (skia_image_ && skia_image_->peekPixels(&src_data_)) {
       static_bitmap_image_loaded_ = true;
 
       // Ensure that the size of the to-be-encoded-image does not pass the

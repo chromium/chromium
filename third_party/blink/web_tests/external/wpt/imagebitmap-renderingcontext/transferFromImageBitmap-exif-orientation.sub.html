@@ -48,6 +48,28 @@ function assertCanvasPixelsMatch(actualCtx, expectedCtx, width, height) {
   }
 }
 
+async function assertExportedImageMatches(
+    src, refCtx, expectedWidth, expectedHeight, label) {
+  const exportedImg = await loadImage(src);
+  assert_equals(exportedImg.naturalWidth, expectedWidth, `${label} width`);
+  assert_equals(exportedImg.naturalHeight, expectedHeight, `${label} height`);
+  const exportCanvas = document.createElement("canvas");
+  exportCanvas.width = expectedWidth;
+  exportCanvas.height = expectedHeight;
+  const exportCtx = exportCanvas.getContext("2d");
+  exportCtx.drawImage(exportedImg, 0, 0);
+  assertCanvasPixelsMatch(exportCtx, refCtx, expectedWidth, expectedHeight);
+}
+
+async function assertExportedBlobMatches(
+    t, blob, refCtx, expectedWidth, expectedHeight, label) {
+  assert_not_equals(blob, null, `${label} blob`);
+  const url = URL.createObjectURL(blob);
+  t.add_cleanup(() => URL.revokeObjectURL(url));
+  await assertExportedImageMatches(
+      url, refCtx, expectedWidth, expectedHeight, label);
+}
+
 for (const orientation of ORIENTATIONS) {
   promise_test(async t => {
     const img = await loadImage(`${CROSS_ORIGIN_BASE}/squares_${orientation}.jpg`);
@@ -136,7 +158,7 @@ for (const orientation of ORIENTATIONS) {
     assertCanvasPixelsMatch(actualCtx, refCtx, expectedWidth, expectedHeight);
   }, `Same-origin OffscreenCanvas placeholder renders oriented pixels for EXIF orientation ${orientation}`);
 
-  promise_test(async () => {
+  promise_test(async t => {
     const img = await loadImage(`${SAME_ORIGIN_BASE}/squares_${orientation}.jpg`);
     const expectedWidth = img.naturalWidth;
     const expectedHeight = img.naturalHeight;
@@ -159,7 +181,28 @@ for (const orientation of ORIENTATIONS) {
     const actualCtx = actualCanvas.getContext("2d");
     actualCtx.drawImage(canvas, 0, 0);
     assertCanvasPixelsMatch(actualCtx, refCtx, expectedWidth, expectedHeight);
-  }, `Same-origin bitmaprenderer canvas drawImage renders oriented pixels for EXIF orientation ${orientation}`);
+
+    // Export via toDataURL, toBlob, and OffscreenCanvas.convertToBlob must also
+    // preserve oriented dimensions and pixels.
+    await assertExportedImageMatches(
+        canvas.toDataURL("image/png"), refCtx, expectedWidth, expectedHeight,
+        "toDataURL");
+
+    const blob =
+        await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    await assertExportedBlobMatches(
+        t, blob, refCtx, expectedWidth, expectedHeight, "toBlob");
+
+    const offscreenBitmap = await createImageBitmap(img);
+    t.add_cleanup(() => offscreenBitmap.close());
+    const offscreen = new OffscreenCanvas(10, 10);
+    offscreen.getContext("bitmaprenderer")
+        .transferFromImageBitmap(offscreenBitmap);
+    const offscreenBlob = await offscreen.convertToBlob({type: "image/png"});
+    await assertExportedBlobMatches(
+        t, offscreenBlob, refCtx, expectedWidth, expectedHeight,
+        "convertToBlob");
+  }, `Same-origin bitmaprenderer canvas drawImage, toDataURL, toBlob, and convertToBlob render oriented pixels for EXIF orientation ${orientation}`);
 }
 </script>
 </body>

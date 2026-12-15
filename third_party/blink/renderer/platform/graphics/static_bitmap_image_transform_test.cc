@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/graphics/static_bitmap_image_transform.h"
 
+#include <memory>
 #include <utility>
 
 #include "base/containers/span.h"
@@ -17,11 +18,13 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/graphics/accelerated_static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
+#include "third_party/blink/renderer/platform/graphics/image_data_buffer.h"
 #include "third_party/blink/renderer/platform/graphics/image_orientation.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_image.h"
 #include "third_party/blink/renderer/platform/graphics/skia/skia_utils.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_test_utils.h"
 #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
+#include "third_party/blink/renderer/platform/image-encoders/image_encoder_utils.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/core/SkImage.h"
@@ -29,6 +32,7 @@
 #include "third_party/skia/include/core/SkPixmap.h"
 #include "third_party/skia/include/core/SkRect.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
+#include "third_party/skia/include/core/SkSize.h"
 #include "ui/gfx/skia_span_util.h"
 
 namespace blink {
@@ -331,6 +335,30 @@ TEST_F(StaticBitmapImageTransformTest,
   EXPECT_EQ(dst_opaque_pixel[0], 200u);
   EXPECT_EQ(dst_opaque_pixel[1], 100u);
   EXPECT_EQ(dst_opaque_pixel[2], 50u);
+}
+
+// Tests that `ImageDataBuffer::Create` applies EXIF orientation to a
+// `StaticBitmapImage` so pixel buffers have oriented dimensions and corners.
+TEST_F(StaticBitmapImageTransformTest, ImageDataBufferRespectsOrientation) {
+  auto image = CreateFourQuadrantImage(
+      8, 4, ImageOrientationEnum::kOriginRightTop, kPremul_SkAlphaType);
+  std::unique_ptr<ImageDataBuffer> buffer = ImageDataBuffer::Create(image);
+  ASSERT_TRUE(buffer);
+
+  const SkColorInfo expected_color_info =
+      ImageEncoderUtils::GetColorInfoForEncoder(
+          image->PaintImageForCurrentFrame().GetSkImageInfo().colorInfo(),
+          image->GetHdrMetadata());
+  const SkImageInfo expected_info =
+      SkImageInfo::Make(SkISize::Make(4, 8), expected_color_info);
+  ASSERT_EQ(buffer->PixelData().size(), expected_info.computeMinByteSize());
+
+  SkPixmap pixmap(expected_info, buffer->PixelData().data(),
+                  expected_info.minRowBytes());
+  EXPECT_EQ(pixmap.getColor(0, 0), SK_ColorBLUE);
+  EXPECT_EQ(pixmap.getColor(3, 0), SK_ColorRED);
+  EXPECT_EQ(pixmap.getColor(0, 7), SK_ColorYELLOW);
+  EXPECT_EQ(pixmap.getColor(3, 7), SK_ColorGREEN);
 }
 
 }  // namespace

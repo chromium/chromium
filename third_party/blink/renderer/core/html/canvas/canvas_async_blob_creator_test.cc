@@ -12,11 +12,17 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/graphics/image_orientation.h"
 #include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkImage.h"
 #include "third_party/skia/include/core/SkImageInfo.h"
+#include "third_party/skia/include/core/SkPixmap.h"
+#include "third_party/skia/include/core/SkRect.h"
 #include "third_party/skia/include/core/SkSurface.h"
 
 namespace blink {
@@ -287,6 +293,36 @@ TEST_F(CanvasAsyncBlobCreatorTest, NoConversionForSrgbPremul) {
       image, kMimeTypePng, &GetDocument());
   // The SkImage should not have been reallocated or converted.
   EXPECT_EQ(GetSkiaImage(async_blob_creator), original_sk_image);
+}
+
+// Tests that `CanvasAsyncBlobCreator` applies EXIF orientation when given a
+// `StaticBitmapImage` with non-default orientation.
+TEST_F(CanvasAsyncBlobCreatorTest, RespectsOrientationForNonDefaultImage) {
+  SkBitmap bitmap;
+  bitmap.allocPixels(SkImageInfo::MakeN32Premul(8, 4));
+  bitmap.erase(SK_ColorRED, SkIRect::MakeXYWH(0, 0, 4, 2));
+  bitmap.erase(SK_ColorGREEN, SkIRect::MakeXYWH(4, 0, 4, 2));
+  bitmap.erase(SK_ColorBLUE, SkIRect::MakeXYWH(0, 2, 4, 2));
+  bitmap.erase(SK_ColorYELLOW, SkIRect::MakeXYWH(4, 2, 4, 2));
+  bitmap.setImmutable();
+  scoped_refptr<StaticBitmapImage> image =
+      UnacceleratedStaticBitmapImage::Create(
+          SkImages::RasterFromBitmap(bitmap),
+          ImageOrientationEnum::kOriginRightTop);
+
+  auto* async_blob_creator = MakeGarbageCollected<MockCanvasAsyncBlobCreator>(
+      image, kMimeTypePng, &GetDocument());
+  sk_sp<SkImage> encoded_source = GetSkiaImage(async_blob_creator);
+  ASSERT_TRUE(encoded_source);
+  EXPECT_EQ(encoded_source->width(), 4);
+  EXPECT_EQ(encoded_source->height(), 8);
+
+  SkPixmap pixmap;
+  ASSERT_TRUE(encoded_source->peekPixels(&pixmap));
+  EXPECT_EQ(pixmap.getColor(0, 0), SK_ColorBLUE);
+  EXPECT_EQ(pixmap.getColor(3, 0), SK_ColorRED);
+  EXPECT_EQ(pixmap.getColor(0, 7), SK_ColorYELLOW);
+  EXPECT_EQ(pixmap.getColor(3, 7), SK_ColorGREEN);
 }
 
 }  // namespace blink

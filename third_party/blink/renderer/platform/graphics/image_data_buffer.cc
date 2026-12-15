@@ -41,7 +41,10 @@
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/skia/include/core/SkData.h"
 #include "third_party/skia/include/core/SkImage.h"
+#include "third_party/skia/include/core/SkImageInfo.h"
 #include "third_party/skia/include/core/SkSurface.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/hdr_metadata.h"
 #include "ui/gfx/skia_span_util.h"
 
@@ -73,12 +76,13 @@ ImageDataBuffer::ImageDataBuffer(scoped_refptr<StaticBitmapImage> image) {
                                                 hdr_metadata_);
 
   if (target_color_info != paint_image_info.colorInfo() ||
-      paint_image.IsTextureBacked() || paint_image.IsLazyGenerated()) {
+      paint_image.IsTextureBacked() || paint_image.IsLazyGenerated() ||
+      !image->HasDefaultOrientation()) {
     // Unpremul is handled upfront, using readPixels, which will correctly clamp
     // premul color values that would otherwise cause overflows in the skia
     // encoder unpremul logic.
-    const SkImageInfo info =
-        SkImageInfo::Make(paint_image_info.dimensions(), target_color_info);
+    const SkImageInfo info = SkImageInfo::Make(
+        gfx::SizeToSkISize(image->PreferredDisplaySize()), target_color_info);
     const size_t row_bytes = info.minRowBytes();
     size_t size = info.computeByteSize(row_bytes);
     if (SkImageInfo::ByteSizeOverflowed(size))
@@ -89,7 +93,7 @@ ImageDataBuffer::ImageDataBuffer(scoped_refptr<StaticBitmapImage> image) {
     // enabled.
     sk_sp<SkData> data = SkData::MakeZeroInitialized(size);
     pixmap_ = {info, data->writable_data(), info.minRowBytes()};
-    if (!paint_image.readPixels(pixmap_, 0, 0)) {
+    if (!image->ReadPixelsWithOrientation(pixmap_)) {
       pixmap_.reset();
       return;
     }
