@@ -31,6 +31,7 @@ virtual/unbounded-element-disabled/wpt_internal/*
 # Blocklisted tests fail unexpectedly on headless shell for at least one
 # platform, so continue running them on content shell.
 external/wpt/background-fetch/abort.https.window.html
+external/wpt/background-fetch/cors.https.window.html
 external/wpt/background-fetch/fetch.https.window.html
 external/wpt/background-fetch/fetch-uploads.https.window.html
 external/wpt/background-fetch/match.https.window.html
