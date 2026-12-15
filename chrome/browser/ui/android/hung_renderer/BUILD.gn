@@ -1,0 +1,45 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/android/rules.gni")
+
+android_library("java") {
+  sources = [ "java/src/org/chromium/chrome/browser/ui/hung_renderer/HungRendererDialog.java" ]
+  deps = [
+    ":java_resources",
+    "//build/android:build_java",
+    "//ui/android:ui_no_recycler_view_java",
+    "//ui/android:ui_utils_java",
+  ]
+  resources_package = "org.chromium.chrome.browser.ui.hung_renderer"
+}
+
+android_resources("java_resources") {
+  sources = [
+    "java/res/layout/hung_renderer_dialog_row.xml",
+    "java/res/layout/hung_renderer_dialog_view.xml",
+    "java/res/values/dimens.xml",
+  ]
+  deps = [
+    "//components/browser_ui/styles/android:java_resources",
+    "//ui/android:ui_java_resources",
+  ]
+}
+
+robolectric_library("junit") {
+  testonly = true
+  resources_package = "org.chromium.chrome.browser.ui.hung_renderer"
+  sources = [ "junit/src/org/chromium/chrome/browser/ui/hung_renderer/HungRendererDialogUnitTest.java" ]
+  deps = [
+    ":java",
+    ":java_resources",
+    "//base:base_junit_test_support",
+    "//components/browser_ui/theme/android:java_resources",
+    "//testing/android/junit:junit_test_support",
+    "//third_party/junit",
+    "//third_party/mockito:mockito_java",
+    "//ui/android:ui_no_recycler_view_java",
+    "//ui/android:ui_utils_java",
+  ]
+}
