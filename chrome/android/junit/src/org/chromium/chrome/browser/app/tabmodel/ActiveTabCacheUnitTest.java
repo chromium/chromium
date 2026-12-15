@@ -21,6 +21,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.android.util.concurrent.PausedExecutorService;
 
 import org.chromium.base.ContextUtils;
@@ -42,7 +43,8 @@ import java.nio.ByteBuffer;
 /** Unit tests for {@link ActiveTabCache}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ActiveTabCacheUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final String WINDOW_TAG = "window_tag";
     private static final String CACHE_DIR_NAME = "active_tabs";
@@ -371,7 +373,6 @@ public class ActiveTabCacheUnitTest {
         tabState.contentsState = mock(WebContentsState.class);
         ByteBuffer buffer = ByteBuffer.allocateDirect(10);
         when(tabState.contentsState.buffer()).thenReturn(buffer);
-        when(tabState.contentsState.version()).thenReturn(2);
         return tabState;
     }
 }
