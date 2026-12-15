@@ -2968,6 +2968,274 @@ TEST_P(PrefetchServiceAlwaysMakeDecoyRequestTest, RedirectDecoyRequest) {
   EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
 }
 
+TEST_P(PrefetchServiceAlwaysMakeDecoyRequestTest,
+       InitialDecoyStoppedOnNonUserStateIneligibleRedirect) {
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  ASSERT_TRUE(SetCookie(GURL("https://example.com"), "testing"));
+
+  MakePrefetchOnMainFrame(GURL("https://example.com"));
+
+  VerifyCommonRequestState(GURL("https://example.com"),
+                           {.use_prefetch_proxy = true});
+  VerifyFollowRedirectParams(0);
+
+  // An ineligible redirect unrelated to user state stops even an initial decoy.
+  MakeSingleRedirectAndWait(GURL("http://redirect.com"));
+  VerifyFollowRedirectParams(0);
+
+  ExpectPrefetchNoNetErrorOrResponseReceived(/*is_eligible=*/true);
+
+  NavigateInitiatedByRenderer(GURL("https://example.com"));
+  EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
+  ExpectCorrectUkmLogs({.outcome = PreloadingTriggeringOutcome::kUnspecified});
+}
+
+TEST_P(PrefetchServiceAlwaysMakeDecoyRequestTest,
+       RedirectDecoyStoppedOnNonUserStateIneligibleRedirect) {
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  service_worker_context_->AddRegistrationToRegisteredStorageKeys(
+      blink::StorageKey::CreateFromStringForTesting("https://redirect.com"));
+  service_worker_context_->AddServiceWorkerScope(
+      GURL("https://redirect.com"),
+      ServiceWorkerCapability::SERVICE_WORKER_WITH_FETCH_HANDLER);
+
+  MakePrefetchOnMainFrame(GURL("https://example.com"));
+
+  VerifyCommonRequestState(GURL("https://example.com"),
+                           {.use_prefetch_proxy = true});
+  VerifyFollowRedirectParams(0);
+
+  // Hop 1 is ineligible due to a Service Worker, so the prefetch becomes a
+  // decoy (with `PrefetchStatus::kPrefetchNotFinishedInTime` already set) and
+  // follows the redirect.
+  MakeSingleRedirectAndWait(GURL("https://redirect.com"));
+  VerifyFollowRedirectParams(1);
+
+  // Hop 2 is ineligible for a reason unrelated to user state, so the decoy must
+  // stop without following the redirect.
+  MakeSingleRedirectAndWait(GURL("http://non-https.com"));
+  VerifyFollowRedirectParams(1);
+
+  ExpectPrefetchNoNetErrorOrResponseReceived(/*is_eligible=*/true);
+
+  NavigateInitiatedByRenderer(GURL("https://example.com"));
+  EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
+  ExpectCorrectUkmLogs({.outcome = PreloadingTriggeringOutcome::kRunning});
+}
+
+TEST_P(PrefetchServiceAlwaysMakeDecoyRequestTest,
+       InitialDecoyContinuesOnUserStateIneligibleRedirect) {
+  auto mock_delegate =
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>();
+  // Decoy decision is made on the initial request; the subsequent user-state
+  // ineligible redirect should continue via `IsDecoy()` without re-consulting
+  // user settings.
+  EXPECT_CALL(*mock_delegate, DisableDecoysBasedOnUserSettings)
+      .Times(1)
+      .WillOnce(testing::Return(false));
+  MakePrefetchService(std::move(mock_delegate));
+
+  ASSERT_TRUE(SetCookie(GURL("https://example.com"), "testing"));
+  service_worker_context_->AddRegistrationToRegisteredStorageKeys(
+      blink::StorageKey::CreateFromStringForTesting("https://redirect.com"));
+  service_worker_context_->AddServiceWorkerScope(
+      GURL("https://redirect.com"),
+      ServiceWorkerCapability::SERVICE_WORKER_WITH_FETCH_HANDLER);
+
+  MakePrefetchOnMainFrame(GURL("https://example.com"));
+  VerifyCommonRequestState(GURL("https://example.com"),
+                           {.use_prefetch_proxy = true});
+
+  MakeSingleRedirectAndWait(GURL("https://redirect.com"));
+  VerifyFollowRedirectParams(1);
+
+  MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
+                      /*use_prefetch_proxy=*/true,
+                      {{"X-Testing", "Hello World"}}, kHTMLBody);
+  ExpectPrefetchFailedBeforeResponseReceived(
+      PrefetchStatus::kPrefetchIsPrivacyDecoy);
+
+  NavigateInitiatedByRenderer(GURL("https://example.com"));
+  EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
+}
+
+TEST_P(PrefetchServiceAlwaysMakeDecoyRequestTest,
+       InitialDecoyContinuesAsDecoyOnEligibleRedirect) {
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  ASSERT_TRUE(SetCookie(GURL("https://example.com"), "testing"));
+
+  MakePrefetchOnMainFrame(GURL("https://example.com"));
+  VerifyCommonRequestState(GURL("https://example.com"),
+                           {.use_prefetch_proxy = true});
+
+  MakeSingleRedirectAndWait(GURL("https://redirect.com"));
+  VerifyFollowRedirectParams(1);
+
+  MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
+                      /*use_prefetch_proxy=*/true,
+                      {{"X-Testing", "Hello World"}}, kHTMLBody);
+  ExpectPrefetchFailedBeforeResponseReceived(
+      PrefetchStatus::kPrefetchIsPrivacyDecoy);
+
+  NavigateInitiatedByRenderer(GURL("https://example.com"));
+  EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
+}
+
+TEST_P(PrefetchServiceAlwaysMakeDecoyRequestTest,
+       NoDecoyRequestWhenBlockedByConnectionAllowlist) {
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  PrefetchServiceInjectedEligibilityCheckFuture eligibility_check_future(
+      prefetch_service());
+
+  MakePrefetchOnMainFrame(GURL("https://example.com"));
+  eligibility_check_future->Take().Run(
+      PreloadingEligibility::kBlockedByConnectionAllowlist);
+  task_environment()->RunUntilIdle();
+
+  EXPECT_EQ(RequestCount(), 0);
+  ExpectPrefetchNotEligible(
+      PreloadingEligibility::kBlockedByConnectionAllowlist);
+
+  NavigateInitiatedByRenderer(GURL("https://example.com"));
+  EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
+}
+
+// A non-decoy prefetch whose redirect is blocked by Connection-Allowlist stops
+// without becoming a decoy (instead of hitting `NOTREACHED()`).
+TEST_P(PrefetchServiceAlwaysMakeDecoyRequestTest,
+       NoDecoyOnRedirectBlockedByConnectionAllowlist) {
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  MakePrefetchOnMainFrame(GURL("https://example.com"));
+
+  VerifyCommonRequestState(GURL("https://example.com"),
+                           {.use_prefetch_proxy = true});
+  VerifyFollowRedirectParams(0);
+
+  // Inject the eligibility of the redirect only.
+  PrefetchServiceInjectedEligibilityCheckFuture
+      redirect_eligibility_check_callback_future(prefetch_service());
+  MakeSingleRedirectAndWait(GURL("https://redirect.com"));
+  redirect_eligibility_check_callback_future->Take().Run(
+      PreloadingEligibility::kBlockedByConnectionAllowlist);
+  task_environment()->RunUntilIdle();
+  VerifyFollowRedirectParams(0);
+
+  ExpectPrefetchFailedBeforeResponseReceived(
+      PrefetchStatus::kPrefetchFailedIneligibleRedirect);
+
+  NavigateInitiatedByRenderer(GURL("https://example.com"));
+  EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
+}
+
+// An initial decoy whose redirect is blocked by Connection-Allowlist stops
+// instead of continuing as a decoy (or hitting `NOTREACHED()`).
+TEST_P(PrefetchServiceAlwaysMakeDecoyRequestTest,
+       InitialDecoyStoppedOnRedirectBlockedByConnectionAllowlist) {
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  ASSERT_TRUE(SetCookie(GURL("https://example.com"), "testing"));
+
+  MakePrefetchOnMainFrame(GURL("https://example.com"));
+
+  VerifyCommonRequestState(GURL("https://example.com"),
+                           {.use_prefetch_proxy = true});
+  VerifyFollowRedirectParams(0);
+
+  // Inject the eligibility of the redirect only.
+  PrefetchServiceInjectedEligibilityCheckFuture
+      redirect_eligibility_check_callback_future(prefetch_service());
+  MakeSingleRedirectAndWait(GURL("https://redirect.com"));
+  redirect_eligibility_check_callback_future->Take().Run(
+      PreloadingEligibility::kBlockedByConnectionAllowlist);
+  task_environment()->RunUntilIdle();
+  VerifyFollowRedirectParams(0);
+
+  ExpectPrefetchNoNetErrorOrResponseReceived(/*is_eligible=*/true);
+
+  NavigateInitiatedByRenderer(GURL("https://example.com"));
+  EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
+  ExpectCorrectUkmLogs({.outcome = PreloadingTriggeringOutcome::kUnspecified});
+}
+
+// When `kPrefetchStopDecoyOnNonUserStateIneligibleRedirect` is disabled, an
+// initial decoy continues as a decoy even on a non-user-state ineligible
+// redirect (matching the pre-fix behavior).
+TEST_P(
+    PrefetchServiceAlwaysMakeDecoyRequestTest,
+    InitialDecoyContinuesOnNonUserStateIneligibleRedirectWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList disable_kill_switch;
+  disable_kill_switch.InitAndDisableFeature(
+      features::kPrefetchStopDecoyOnNonUserStateIneligibleRedirect);
+
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  ASSERT_TRUE(SetCookie(GURL("https://example.com"), "testing"));
+
+  MakePrefetchOnMainFrame(GURL("https://example.com"));
+
+  VerifyCommonRequestState(GURL("https://example.com"),
+                           {.use_prefetch_proxy = true});
+  VerifyFollowRedirectParams(0);
+
+  MakeSingleRedirectAndWait(GURL("http://redirect.com"));
+  VerifyFollowRedirectParams(1);
+
+  MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
+                      /*use_prefetch_proxy=*/true,
+                      {{"X-Testing", "Hello World"}}, kHTMLBody);
+  ExpectPrefetchFailedBeforeResponseReceived(
+      PrefetchStatus::kPrefetchIsPrivacyDecoy);
+
+  NavigateInitiatedByRenderer(GURL("https://example.com"));
+  EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
+}
+
+// Even when `kPrefetchStopDecoyOnNonUserStateIneligibleRedirect` is disabled,
+// a non-decoy prefetch whose redirect is blocked by Connection-Allowlist still
+// stops without becoming a decoy or hitting `NOTREACHED()`.
+TEST_P(PrefetchServiceAlwaysMakeDecoyRequestTest,
+       NoDecoyOnRedirectBlockedByConnectionAllowlistWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList disable_kill_switch;
+  disable_kill_switch.InitAndDisableFeature(
+      features::kPrefetchStopDecoyOnNonUserStateIneligibleRedirect);
+
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  MakePrefetchOnMainFrame(GURL("https://example.com"));
+
+  VerifyCommonRequestState(GURL("https://example.com"),
+                           {.use_prefetch_proxy = true});
+  VerifyFollowRedirectParams(0);
+
+  // Inject the eligibility of the redirect only.
+  PrefetchServiceInjectedEligibilityCheckFuture
+      redirect_eligibility_check_callback_future(prefetch_service());
+  MakeSingleRedirectAndWait(GURL("https://redirect.com"));
+  redirect_eligibility_check_callback_future->Take().Run(
+      PreloadingEligibility::kBlockedByConnectionAllowlist);
+  task_environment()->FastForwardBy(base::TimeDelta());
+  VerifyFollowRedirectParams(0);
+
+  ExpectPrefetchFailedBeforeResponseReceived(
+      PrefetchStatus::kPrefetchFailedIneligibleRedirect);
+
+  NavigateInitiatedByRenderer(GURL("https://example.com"));
+  EXPECT_FALSE(GetPrefetchToServe(GURL("https://example.com")));
+}
+
 class PrefetchServiceIncognitoTest
     : public PrefetchServiceTestBase,
       public WithPrefetchRearchParam,

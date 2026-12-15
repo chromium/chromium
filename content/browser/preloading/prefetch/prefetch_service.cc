@@ -125,6 +125,7 @@ bool ShouldConsiderDecoyRequestForStatus(PreloadingEligibility eligibility) {
     case PreloadingEligibility::kSameSiteCrossOriginPrefetchRequiredProxy:
     case PreloadingEligibility::kSchemeIsNotHttps:
     case PreloadingEligibility::kCrossOrigin:
+    case PreloadingEligibility::kBlockedByConnectionAllowlist:
       // These statuses don't relate to any user state, so don't send a decoy
       // request.
       return false;
@@ -1346,13 +1347,22 @@ void PrefetchService::OnGotEligibilityForRedirect(
                            ? PrefetchRedirectResult::kSuccessRedirectFollowed
                            : PrefetchRedirectResult::kFailedIneligible);
 
-  // If the redirect is ineligible, the prefetch may change into a decoy.
-  const bool is_decoy =
-      params.IsProxyRequired() &&
-      ShouldConsiderDecoyRequestForStatus(eligibility) &&
-      PrefetchServiceSendDecoyRequestForIneligblePrefetch(
-          delegate_ ? delegate_->DisableDecoysBasedOnUserSettings() : false);
-  prefetch_container->SetIsDecoy(prefetch_container->IsDecoy() || is_decoy);
+  // If the redirect is ineligible because of user state, the prefetch may
+  // change into a decoy, or continue as a decoy if an earlier hop already made
+  // it a decoy. A decoy exists only to hide user state, so an ineligibility
+  // that does not relate to user state (e.g. `kBlockedByConnectionAllowlist`)
+  // stops the prefetch even if it is already a decoy.
+  const bool can_continue_as_decoy =
+      (prefetch_container->IsDecoy() &&
+       (!base::FeatureList::IsEnabled(
+            features::kPrefetchStopDecoyOnNonUserStateIneligibleRedirect) ||
+        ShouldConsiderDecoyRequestForStatus(eligibility))) ||
+      (ShouldConsiderDecoyRequestForStatus(eligibility) &&
+       params.IsProxyRequired() &&
+       PrefetchServiceSendDecoyRequestForIneligblePrefetch(
+           delegate_ ? delegate_->DisableDecoysBasedOnUserSettings() : false));
+  prefetch_container->SetIsDecoy(prefetch_container->IsDecoy() ||
+                                 can_continue_as_decoy);
 
   // Inform the prefetch container of the result of the eligibility check
   prefetch_container->OnEligibilityCheckComplete(eligibility);
@@ -1360,9 +1370,9 @@ void PrefetchService::OnGotEligibilityForRedirect(
   auto streaming_url_loader = prefetch_container->GetStreamingURLLoader();
   CHECK(streaming_url_loader);
 
-  // If the redirect is not eligible and the prefetch is not a decoy, then stop
-  // the prefetch.
-  if (!eligible && !prefetch_container->IsDecoy()) {
+  // If the redirect is not eligible and the prefetch cannot continue as a
+  // decoy, then stop the prefetch.
+  if (!eligible && !can_continue_as_decoy) {
     CHECK(scheduler_->IsInActiveSet(*prefetch_container));
 
     // Remove first as it requires that `PrefetchContainer` is available.
