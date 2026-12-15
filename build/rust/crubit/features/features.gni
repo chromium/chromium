@@ -14,6 +14,8 @@
 # * go/crubit/team/release#howto [Google-internal link]
 # * https://docs.google.com/presentation/d/16OLCqvapHrbgBNRt0q9WcBHc2fQKCL8fMlPQNr5wF8w/edit?usp=sharing
 
+import("//build/toolchain/toolchain.gni")
+
 # Crubit features that Chromium enables globally (see
 # `crubit_globally_enabled_features` below) before upstream Crubit does (i.e.
 # features that are not in Crubit's `SUPPORTED_FEATURES` - see below).
@@ -56,14 +58,6 @@ crubit_globally_enabled_features = [
   # `const T*`).
   "iterator_item_references",
 
-  # `nonnull_smart_pointers` makes Crubit treat C++ smart pointers (e.g.
-  # `std::unique_ptr<T>`) as nullable, unless they are annotated as non-null.
-  # `rust_api_from_cpp` represents nullable smart pointers as
-  # `cc_std::std::Nullable<...>` (e.g. `Nullable<unique_ptr<T>>`), and
-  # `cpp_api_from_rust` represents bare Rust smart pointers (e.g.
-  # `cc_std::std::unique_ptr<T>`) as `_Nonnull` C++ smart pointers.
-  "nonnull_smart_pointers",
-
   # `param_name_insensitive_operator_lookup` makes `rust_api_from_cpp` find a
   # related C++ operator (e.g. `operator==` for `operator!=`) even if the names
   # of their C++ parameters differ.
@@ -78,3 +72,15 @@ crubit_globally_enabled_features = [
   "template_instantiation",
 ]
 crubit_globally_enabled_features += crubit_fast_tracked_features
+
+# TODO(crbug.com/596911547): Remove next time we roll Crubit (past
+# 3071f61998c4).
+if (!rust_force_head_revision) {
+  # `nonnull_smart_pointers` makes Crubit treat C++ smart pointers (e.g.
+  # `std::unique_ptr<T>`) as nullable, unless they are annotated as non-null.
+  # `rust_api_from_cpp` represents nullable smart pointers as
+  # `cc_std::std::Nullable<...>` (e.g. `Nullable<unique_ptr<T>>`), and
+  # `cpp_api_from_rust` represents bare Rust smart pointers (e.g.
+  # `cc_std::std::unique_ptr<T>`) as `_Nonnull` C++ smart pointers.
+  crubit_globally_enabled_features += [ "nonnull_smart_pointers" ]
+}
