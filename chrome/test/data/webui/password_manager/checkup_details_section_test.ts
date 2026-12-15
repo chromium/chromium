@@ -43,48 +43,49 @@ suite('CheckupDetailsSectionTest', function() {
   });
 
   [CheckupSubpage.COMPROMISED, CheckupSubpage.REUSED, CheckupSubpage.WEAK]
-      .forEach(
-          type => test(`Title shown correctly for ${type}`, async function() {
-            Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
-            passwordManager.data.insecureCredentials = [
-              makeInsecureCredential({
-                types: [
-                  CompromiseType.LEAKED,
-                  CompromiseType.REUSED,
-                  CompromiseType.WEAK,
-                ],
-              }),
-              makeInsecureCredential({
-                types: [
-                  CompromiseType.PHISHED,
-                  CompromiseType.REUSED,
-                  CompromiseType.WEAK,
-                ],
-              }),
-            ];
+      .forEach(type => {
+        test(`Title shown correctly for ${type}`, async function() {
+          Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
+          passwordManager.data.insecureCredentials = [
+            makeInsecureCredential({
+              types: [
+                CompromiseType.LEAKED,
+                CompromiseType.REUSED,
+                CompromiseType.WEAK,
+              ],
+            }),
+            makeInsecureCredential({
+              types: [
+                CompromiseType.PHISHED,
+                CompromiseType.REUSED,
+                CompromiseType.WEAK,
+              ],
+            }),
+          ];
 
-            const section = document.createElement('checkup-details-section');
-            document.body.appendChild(section);
-            await passwordManager.whenCalled('getInsecureCredentials');
-            const params = await pluralString.whenCalled('getPluralString');
-            await microtasksFinished();
+          const section = document.createElement('checkup-details-section');
+          document.body.appendChild(section);
+          await passwordManager.whenCalled('getInsecureCredentials');
+          const params = await pluralString.whenCalled('getPluralString');
+          await microtasksFinished();
 
-            assertEquals(type + 'Passwords', params.messageName);
-            assertEquals(2, params.itemCount);
+          assertEquals(type + 'Passwords', params.messageName);
+          assertEquals(2, params.itemCount);
 
-            if (type === CheckupSubpage.COMPROMISED) {
-              // getPluralString() should be called 2 times: 1 for page title,
-              // and 1 more for page subtitle.
-              assertEquals(2, pluralString.getCallCount('getPluralString'));
-            } else {
-              assertEquals(
-                  loadTimeData.getString(`${type}PasswordsTitle`),
-                  section.$.subtitle.textContent.trim());
-            }
+          if (type === CheckupSubpage.COMPROMISED) {
+            // getPluralString() should be called 2 times: 1 for page title,
+            // and 1 more for page subtitle.
+            assertEquals(2, pluralString.getCallCount('getPluralString'));
+          } else {
             assertEquals(
-                loadTimeData.getString(`${type}PasswordsDescription`),
-                section.$.description.textContent.trim());
-          }));
+                loadTimeData.getString(`${type}PasswordsTitle`),
+                section.$.subtitle.textContent.trim());
+          }
+          assertEquals(
+              loadTimeData.getString(`${type}PasswordsDescription`),
+              section.$.description.textContent.trim());
+        });
+      });
 
   test('Compromised issues shown correctly', async function() {
     Router.getInstance().navigateTo(
@@ -292,9 +293,10 @@ suite('CheckupDetailsSectionTest', function() {
       makeInsecureCredential(
           {url: 'super.secure.com', username: 'admin', id: 4}),
     ];
-    passwordManager.data.groups = insecurePasswords.map(
-        entry => createCredentialGroup(
-            {name: entry.affiliatedDomains[0]!.name, credentials: [entry]}));
+    passwordManager.data.groups = insecurePasswords.map(entry => {
+      return createCredentialGroup(
+          {name: entry.affiliatedDomains[0]!.name, credentials: [entry]});
+    });
     passwordManager.data.credentialWithReusedPassword = [
       {entries: insecurePasswords.slice(0, 3).sort(() => Math.random() - 0.5)},
       {entries: insecurePasswords.slice(3, 5).sort(() => Math.random() - 0.5)},
@@ -519,176 +521,177 @@ suite('CheckupDetailsSectionTest', function() {
   });
 
   [CheckupSubpage.COMPROMISED, CheckupSubpage.REUSED, CheckupSubpage.WEAK]
-      .forEach(
-          type => test(`Change password click for ${type}`, async function() {
-            Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
+      .forEach(type => {
+        test(`Change password click for ${type}`, async function() {
+          Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
 
-            const insecureCredential = makeInsecureCredential({
-              id: Math.floor(Math.random() * 1000),
-              url: 'test.com',
-              username: 'viking',
-              types: [
-                CompromiseType.LEAKED,
-                CompromiseType.WEAK,
-                CompromiseType.REUSED,
-              ],
-            });
-            passwordManager.data.insecureCredentials = [insecureCredential];
-            passwordManager.data.credentialWithReusedPassword =
-                [{entries: [insecureCredential]}];
+          const insecureCredential = makeInsecureCredential({
+            id: Math.floor(Math.random() * 1000),
+            url: 'test.com',
+            username: 'viking',
+            types: [
+              CompromiseType.LEAKED,
+              CompromiseType.WEAK,
+              CompromiseType.REUSED,
+            ],
+          });
+          passwordManager.data.insecureCredentials = [insecureCredential];
+          passwordManager.data.credentialWithReusedPassword =
+              [{entries: [insecureCredential]}];
 
-            const section = document.createElement('checkup-details-section');
-            document.body.appendChild(section);
-            await passwordManager.whenCalled('getInsecureCredentials');
-            if (type === CheckupSubpage.REUSED) {
-              await passwordManager.whenCalled(
-                  'getCredentialsWithReusedPassword');
-            }
-            await pluralString.whenCalled('getPluralString');
-            await microtasksFinished();
+          const section = document.createElement('checkup-details-section');
+          document.body.appendChild(section);
+          await passwordManager.whenCalled('getInsecureCredentials');
+          if (type === CheckupSubpage.REUSED) {
+            await passwordManager.whenCalled(
+                'getCredentialsWithReusedPassword');
+          }
+          await pluralString.whenCalled('getPluralString');
+          await microtasksFinished();
 
-            const listItemElements =
-                section.shadowRoot.querySelectorAll('checkup-list-item');
-            assertEquals(1, listItemElements.length);
-            assertTrue(!!listItemElements[0]);
-            assertTrue(isVisible(listItemElements[0]));
+          const listItemElements =
+              section.shadowRoot.querySelectorAll('checkup-list-item');
+          assertEquals(1, listItemElements.length);
+          assertTrue(!!listItemElements[0]);
+          assertTrue(isVisible(listItemElements[0]));
 
 
-            // Verify that 'Already change password?' link is hidden.
-            const alreadyChange =
-                listItemElements[0].shadowRoot.querySelector<HTMLElement>(
-                    '#alreadyChanged');
-            assertTrue(!!alreadyChange);
-            assertTrue(alreadyChange.hidden);
+          // Verify that 'Already change password?' link is hidden.
+          const alreadyChange =
+              listItemElements[0].shadowRoot.querySelector<HTMLElement>(
+                  '#alreadyChanged');
+          assertTrue(!!alreadyChange);
+          assertTrue(alreadyChange.hidden);
 
-            const changePassword =
-                listItemElements[0].shadowRoot.querySelector<HTMLElement>(
-                    '#changePasswordButton');
-            assertTrue(!!changePassword);
+          const changePassword =
+              listItemElements[0].shadowRoot.querySelector<HTMLElement>(
+                  '#changePasswordButton');
+          assertTrue(!!changePassword);
 
-            changePassword.click();
-            const url = await openWindowProxy.whenCalled('openUrl');
-            assertEquals(url, insecureCredential.changePasswordUrl);
-            await microtasksFinished();
+          changePassword.click();
+          const url = await openWindowProxy.whenCalled('openUrl');
+          assertEquals(url, insecureCredential.changePasswordUrl);
+          await microtasksFinished();
 
-            // Verify that 'Already change password?' link is visible.
-            assertFalse(alreadyChange.hidden);
-          }));
-
-  [CheckupSubpage.COMPROMISED, CheckupSubpage.REUSED, CheckupSubpage.WEAK]
-      .forEach(
-        type => test(
-          `Automated change password click for ${type}`, async function () {
-            Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
-
-            const insecureCredential = makeInsecureCredential({
-              id: 42,
-              url: 'test.com',
-              username: 'viking',
-              types: [
-                CompromiseType.LEAKED,
-                CompromiseType.WEAK,
-                CompromiseType.REUSED,
-              ],
-              isAutomaticPasswordChangeSupported: true,
-            });
-            passwordManager.data.insecureCredentials = [insecureCredential];
-            passwordManager.data.credentialWithReusedPassword =
-                [{entries: [insecureCredential]}];
-
-            const section = document.createElement('checkup-details-section');
-            document.body.appendChild(section);
-            await passwordManager.whenCalled('getInsecureCredentials');
-            if (type === CheckupSubpage.REUSED) {
-              await passwordManager.whenCalled(
-                  'getCredentialsWithReusedPassword');
-            }
-            await pluralString.whenCalled('getPluralString');
-            await microtasksFinished();
-
-            const listItemElements =
-                section.shadowRoot.querySelectorAll('checkup-list-item');
-            assertEquals(1, listItemElements.length);
-            assertTrue(!!listItemElements[0]);
-            assertTrue(isVisible(listItemElements[0]));
-
-            // Verify that standard 'Change password' button is hidden.
-            const changePassword =
-                listItemElements[0].shadowRoot.querySelector<HTMLElement>(
-                    '#changePasswordButton');
-            assertFalse(!!changePassword);
-
-            // Verify that 'Already change password?' link is hidden.
-            const alreadyChange =
-                listItemElements[0].shadowRoot.querySelector<HTMLElement>(
-                    '#alreadyChanged');
-            assertTrue(!!alreadyChange);
-            assertTrue(alreadyChange.hidden);
-
-            const autoChangePassword =
-                listItemElements[0].shadowRoot.querySelector<HTMLElement>(
-                    '#autoChangePasswordButton');
-            assertTrue(!!autoChangePassword);
-            assertTrue(autoChangePassword.classList.contains('tonal-button'));
-
-            // Verify ARIA label is set.
-            assertTrue(!!autoChangePassword.getAttribute('aria-label'));
-
-            autoChangePassword.click();
-            const id =
-                await passwordManager.whenCalled('requestChangePassword');
-            assertEquals(insecureCredential.id, id);
-          }));
+          // Verify that 'Already change password?' link is visible.
+          assertFalse(alreadyChange.hidden);
+        });
+      });
 
   [CheckupSubpage.COMPROMISED, CheckupSubpage.REUSED, CheckupSubpage.WEAK]
-      .forEach(
-          type => test(`Change password in app for ${type}`, async function() {
-            Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
+      .forEach(type => {
+        test(`Automated change password click for ${type}`, async function() {
+          Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
 
-            const insecureCredential = makeInsecureCredential({
-              url: 'test.com',
-              username: 'viking',
-              types: [
-                CompromiseType.LEAKED,
-                CompromiseType.WEAK,
-                CompromiseType.REUSED,
-              ],
-            });
-            insecureCredential.changePasswordUrl = undefined;
-            passwordManager.data.insecureCredentials = [insecureCredential];
-            passwordManager.data.credentialWithReusedPassword =
-                [{entries: [insecureCredential]}];
+          const insecureCredential = makeInsecureCredential({
+            id: 42,
+            url: 'test.com',
+            username: 'viking',
+            types: [
+              CompromiseType.LEAKED,
+              CompromiseType.WEAK,
+              CompromiseType.REUSED,
+            ],
+            isAutomaticPasswordChangeSupported: true,
+          });
+          passwordManager.data.insecureCredentials = [insecureCredential];
+          passwordManager.data.credentialWithReusedPassword =
+              [{entries: [insecureCredential]}];
 
-            const section = document.createElement('checkup-details-section');
-            document.body.appendChild(section);
-            await passwordManager.whenCalled('getInsecureCredentials');
-            if (type === CheckupSubpage.REUSED) {
-              await passwordManager.whenCalled(
-                  'getCredentialsWithReusedPassword');
-            }
-            await pluralString.whenCalled('getPluralString');
-            await microtasksFinished();
+          const section = document.createElement('checkup-details-section');
+          document.body.appendChild(section);
+          await passwordManager.whenCalled('getInsecureCredentials');
+          if (type === CheckupSubpage.REUSED) {
+            await passwordManager.whenCalled(
+                'getCredentialsWithReusedPassword');
+          }
+          await pluralString.whenCalled('getPluralString');
+          await microtasksFinished();
 
-            const listItemElements =
-                section.shadowRoot.querySelectorAll('checkup-list-item');
-            assertEquals(1, listItemElements.length);
-            assertTrue(!!listItemElements[0]);
-            assertTrue(isVisible(listItemElements[0]));
+          const listItemElements =
+              section.shadowRoot.querySelectorAll('checkup-list-item');
+          assertEquals(1, listItemElements.length);
+          assertTrue(!!listItemElements[0]);
+          assertTrue(isVisible(listItemElements[0]));
 
-            // Verify that 'Change password' button is hidden.
-            const changePassword = listItemElements[0].shadowRoot.querySelector(
-                '#changePasswordButton');
-            assertFalse(!!changePassword);
+          // Verify that standard 'Change password' button is hidden.
+          const changePassword =
+              listItemElements[0].shadowRoot.querySelector<HTMLElement>(
+                  '#changePasswordButton');
+          assertFalse(!!changePassword);
 
-            const changeInAppString =
-                listItemElements[0].shadowRoot.querySelector(
-                    '#changePasswordInApp');
-            assertTrue(!!changeInAppString);
-            assertTrue(isVisible(changeInAppString));
-            assertEquals(
-                loadTimeData.getString('changePasswordInApp'),
-                changeInAppString.textContent?.trim());
-          }));
+          // Verify that 'Already change password?' link is hidden.
+          const alreadyChange =
+              listItemElements[0].shadowRoot.querySelector<HTMLElement>(
+                  '#alreadyChanged');
+          assertTrue(!!alreadyChange);
+          assertTrue(alreadyChange.hidden);
+
+          const autoChangePassword =
+              listItemElements[0].shadowRoot.querySelector<HTMLElement>(
+                  '#autoChangePasswordButton');
+          assertTrue(!!autoChangePassword);
+          assertTrue(autoChangePassword.classList.contains('tonal-button'));
+
+          // Verify ARIA label is set.
+          assertTrue(!!autoChangePassword.getAttribute('aria-label'));
+
+          autoChangePassword.click();
+          const id = await passwordManager.whenCalled('requestChangePassword');
+          assertEquals(insecureCredential.id, id);
+        });
+      });
+
+  [CheckupSubpage.COMPROMISED, CheckupSubpage.REUSED, CheckupSubpage.WEAK]
+      .forEach(type => {
+        test(`Change password in app for ${type}`, async function() {
+          Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
+
+          const insecureCredential = makeInsecureCredential({
+            url: 'test.com',
+            username: 'viking',
+            types: [
+              CompromiseType.LEAKED,
+              CompromiseType.WEAK,
+              CompromiseType.REUSED,
+            ],
+          });
+          insecureCredential.changePasswordUrl = undefined;
+          passwordManager.data.insecureCredentials = [insecureCredential];
+          passwordManager.data.credentialWithReusedPassword =
+              [{entries: [insecureCredential]}];
+
+          const section = document.createElement('checkup-details-section');
+          document.body.appendChild(section);
+          await passwordManager.whenCalled('getInsecureCredentials');
+          if (type === CheckupSubpage.REUSED) {
+            await passwordManager.whenCalled(
+                'getCredentialsWithReusedPassword');
+          }
+          await pluralString.whenCalled('getPluralString');
+          await microtasksFinished();
+
+          const listItemElements =
+              section.shadowRoot.querySelectorAll('checkup-list-item');
+          assertEquals(1, listItemElements.length);
+          assertTrue(!!listItemElements[0]);
+          assertTrue(isVisible(listItemElements[0]));
+
+          // Verify that 'Change password' button is hidden.
+          const changePassword = listItemElements[0].shadowRoot.querySelector(
+              '#changePasswordButton');
+          assertFalse(!!changePassword);
+
+          const changeInAppString =
+              listItemElements[0].shadowRoot.querySelector(
+                  '#changePasswordInApp');
+          assertTrue(!!changeInAppString);
+          assertTrue(isVisible(changeInAppString));
+          assertEquals(
+              loadTimeData.getString('changePasswordInApp'),
+              changeInAppString.textContent?.trim());
+        });
+      });
 
   test('Edit action button works', async function() {
     Router.getInstance().navigateTo(
@@ -979,68 +982,67 @@ suite('CheckupDetailsSectionTest', function() {
   });
 
   [CheckupSubpage.COMPROMISED, CheckupSubpage.REUSED, CheckupSubpage.WEAK]
-      .forEach(
-          type => test(
-              `Automated change password cancel button visibility and click for
+      .forEach(type => {
+        test(
+            `Automated change password cancel button visibility and click for
                    ${type}`,
-              async function() {
-                Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
+            async function() {
+              Router.getInstance().navigateTo(Page.CHECKUP_DETAILS, type);
 
-                const insecureCredential = makeInsecureCredential({
-                  id: 42,
-                  url: 'test.com',
-                  username: 'viking',
-                  types: [
-                    CompromiseType.LEAKED,
-                    CompromiseType.WEAK,
-                    CompromiseType.REUSED,
-                  ],
-                  isAutomaticPasswordChangeSupported: true,
-                });
-                passwordManager.data.insecureCredentials = [insecureCredential];
-                passwordManager.data.credentialWithReusedPassword =
-                    [{entries: [insecureCredential]}];
+              const insecureCredential = makeInsecureCredential({
+                id: 42,
+                url: 'test.com',
+                username: 'viking',
+                types: [
+                  CompromiseType.LEAKED,
+                  CompromiseType.WEAK,
+                  CompromiseType.REUSED,
+                ],
+                isAutomaticPasswordChangeSupported: true,
+              });
+              passwordManager.data.insecureCredentials = [insecureCredential];
+              passwordManager.data.credentialWithReusedPassword =
+                  [{entries: [insecureCredential]}];
 
-                const section =
-                    document.createElement('checkup-details-section');
-                document.body.appendChild(section);
-                await passwordManager.whenCalled('getInsecureCredentials');
-                if (type === CheckupSubpage.REUSED) {
-                  await passwordManager.whenCalled(
-                      'getCredentialsWithReusedPassword');
-                }
-                await microtasksFinished();
+              const section = document.createElement('checkup-details-section');
+              document.body.appendChild(section);
+              await passwordManager.whenCalled('getInsecureCredentials');
+              if (type === CheckupSubpage.REUSED) {
+                await passwordManager.whenCalled(
+                    'getCredentialsWithReusedPassword');
+              }
+              await microtasksFinished();
 
-                const listItemElements =
-                    section.shadowRoot.querySelectorAll('checkup-list-item');
-                assertEquals(1, listItemElements.length);
-                const listItem = listItemElements[0]!;
+              const listItemElements =
+                  section.shadowRoot.querySelectorAll('checkup-list-item');
+              assertEquals(1, listItemElements.length);
+              const listItem = listItemElements[0]!;
 
-                // Initially idle, cancel button should not exist.
-                assertFalse(!!listItem.shadowRoot.querySelector(
-                    '#cancelAutoChangeButton'));
+              // Initially idle, cancel button should not exist.
+              assertFalse(!!listItem.shadowRoot.querySelector(
+                  '#cancelAutoChangeButton'));
 
-                // Set state to active.
-                listItem.passwordChangeState =
-                    PasswordAutomaticChangeState.kChangingPassword;
-                await microtasksFinished();
+              // Set state to active.
+              listItem.passwordChangeState =
+                  PasswordAutomaticChangeState.kChangingPassword;
+              await microtasksFinished();
 
-                const cancelButton =
-                    listItem.shadowRoot.querySelector<HTMLElement>(
-                        '#cancelAutoChangeButton');
-                assertTrue(!!cancelButton);
-                assertTrue(isVisible(cancelButton));
+              const cancelButton =
+                  listItem.shadowRoot.querySelector<HTMLElement>(
+                      '#cancelAutoChangeButton');
+              assertTrue(!!cancelButton);
+              assertTrue(isVisible(cancelButton));
 
-                // Click cancel.
-                cancelButton.click();
-                const id =
-                    await passwordManager.whenCalled('stopPasswordChange');
-                assertEquals(insecureCredential.id, id);
-                listItem.passwordChangeState =
-                    PasswordAutomaticChangeState.kInactive;
-                await microtasksFinished();
+              // Click cancel.
+              cancelButton.click();
+              const id = await passwordManager.whenCalled('stopPasswordChange');
+              assertEquals(insecureCredential.id, id);
+              listItem.passwordChangeState =
+                  PasswordAutomaticChangeState.kInactive;
+              await microtasksFinished();
 
-                // Cancel button should be hidden.
-                assertFalse(isVisible(cancelButton));
-              }));
+              // Cancel button should be hidden.
+              assertFalse(isVisible(cancelButton));
+            });
+      });
 });

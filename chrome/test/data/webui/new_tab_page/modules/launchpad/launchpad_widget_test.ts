@@ -2481,9 +2481,10 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
             'ntp-launchpad-task-item'));
         assertEquals(tasks.length, items.length);
 
-        const initialAutoBrowseButtons = items.map(
-            item => item.shadowRoot.querySelector<HTMLElement>(
-                '#autoBrowseButton')!);
+        const initialAutoBrowseButtons = items.map(item => {
+          return item.shadowRoot.querySelector<HTMLElement>(
+              '#autoBrowseButton')!;
+        });
         const initialMoreButtons = items.map(item => item.$.moreActionsButton);
 
         // Wide NTP width (728px): horizontal flex layout with 180px CTA cap.

@@ -81,10 +81,10 @@ suite('NewTabPageVoiceSearchOverlayTest', () => {
 
     windowProxy = installMock(WindowProxy);
     windowProxy.setResultFor('setTimeout', 0);
-    installMock(
-        PageHandlerRemote,
-        (mock: PageHandlerRemote) => newTabPageProxyFactory.setInstance(
-            newTabPageProxyFactory.createForTest(mock).instance));
+    installMock(PageHandlerRemote, (mock: PageHandlerRemote) => {
+      newTabPageProxyFactory.setInstance(
+          newTabPageProxyFactory.createForTest(mock).instance);
+    });
 
     metrics = fakeMetricsPrivate();
 

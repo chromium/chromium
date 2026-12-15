@@ -54,22 +54,21 @@ customElements.define(NavigationTestElement.is, NavigationTestElement);
  * @param n Indicates the desired number of profiles.
  */
 function generateProfilesList(n: number): ProfileState[] {
-  return Array(n)
-      .fill(0)
-      .map((_x, i) => i % 2 === 0)
-      .map((sync, i) => ({
-             profilePath: `profilePath${i}`,
-             localProfileName: `profile${i}`,
-             isSyncing: sync,
-             needsSignin: false,
-             gaiaName: sync ? `User${i}` : '',
-             userName: sync ? `User${i}@gmail.com` : '',
-             avatarIcon: `AvatarUrl-${i}`,
-             avatarBadge: i % 4 === 0 ? 'cr:domain' : '',
-             profileCardButtonLabel: '',
-             hasEnterpriseLabel: false,
-             hasAvatarRing: i % 3 === 0,
-           }));
+  return Array(n).fill(0).map((_x, i) => i % 2 === 0).map((sync, i) => {
+    return {
+      profilePath: `profilePath${i}`,
+      localProfileName: `profile${i}`,
+      isSyncing: sync,
+      needsSignin: false,
+      gaiaName: sync ? `User${i}` : '',
+      userName: sync ? `User${i}@gmail.com` : '',
+      avatarIcon: `AvatarUrl-${i}`,
+      avatarBadge: i % 4 === 0 ? 'cr:domain' : '',
+      profileCardButtonLabel: '',
+      hasEnterpriseLabel: false,
+      hasAvatarRing: i % 3 === 0,
+    };
+  });
 }
 
 suite('ProfilePickerMainViewTest', function() {

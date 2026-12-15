@@ -611,10 +611,11 @@ suite('AppTest', () => {
     ];
 
     const checkIdsVisibility = (sourceTabType: NewTabPageType) => {
-      idsControlledByIsSourceTabFirstPartyNtp.forEach(
-          id => assertEquals(
-              sourceTabType === NewTabPageType.kFirstPartyWebUI,
-              !!customizeChromeApp.shadowRoot.querySelector(id)));
+      idsControlledByIsSourceTabFirstPartyNtp.forEach(id => {
+        assertEquals(
+            sourceTabType === NewTabPageType.kFirstPartyWebUI,
+            !!customizeChromeApp.shadowRoot.querySelector(id));
+      });
       idsNotControlledByIsSourceTabFirstPartyNtp.forEach(
           id => assertTrue(!!customizeChromeApp.shadowRoot.querySelector(id)));
     };

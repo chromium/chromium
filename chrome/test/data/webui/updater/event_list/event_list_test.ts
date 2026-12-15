@@ -128,10 +128,10 @@ suite('EventListElement', () => {
     element.messages = messages;
     await microtasksFinished();
 
-    return whenCheck(
-        element,
-        () => element.shadowRoot.querySelector(
-                  '.events-with-parse-errors-label') !== null);
+    return whenCheck(element, () => {
+      return element.shadowRoot.querySelector(
+                 '.events-with-parse-errors-label') !== null;
+    });
   });
 
   test('handles events without dates', async () => {
@@ -149,10 +149,10 @@ suite('EventListElement', () => {
     element.messages = messages;
     await microtasksFinished();
 
-    return whenCheck(
-        element,
-        () => element.shadowRoot.querySelector(
-                  '.events-without-dates-label') !== null);
+    return whenCheck(element, () => {
+      return element.shadowRoot.querySelector('.events-without-dates-label') !==
+          null;
+    });
   });
 
   test('filters events', async () => {

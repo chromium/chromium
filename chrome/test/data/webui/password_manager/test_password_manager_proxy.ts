@@ -457,10 +457,12 @@ export class TestPasswordManagerProxy extends TestBrowserProxy implements
 
   revokeActorLoginPermission(site: ActorLoginPermission) {
     this.methodCalled('revokeActorLoginPermission', site);
-    this.data.actorLoginPermissions = this.data.actorLoginPermissions.filter(
-        s =>
-            !(s.domainInfo.signonRealm === site.domainInfo.signonRealm &&
-              s.username === site.username));
+    this.data.actorLoginPermissions =
+        this.data.actorLoginPermissions.filter(s => {
+          return !(
+              s.domainInfo.signonRealm === site.domainInfo.signonRealm &&
+              s.username === site.username);
+        });
   }
 
   requestChangePassword(id: number): void {

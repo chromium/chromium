@@ -160,30 +160,32 @@ suite('CheckupSectionTest', function() {
    {state: PasswordCheckState.OFFLINE, message: 'checkupErrorOffline'},
    {state: PasswordCheckState.SIGNED_OUT, message: 'checkupErrorSignedOut'},
    {state: PasswordCheckState.OTHER_ERROR, message: 'checkupErrorGeneric'}]
-      .forEach(status => test(`Error state ${status.state}`, async function() {
-                 passwordManager.data.checkStatus = makePasswordCheckStatus(
-                     {state: status.state, lastCheck: 'One week ago'});
+      .forEach(status => {
+        test(`Error state ${status.state}`, async function() {
+          passwordManager.data.checkStatus = makePasswordCheckStatus(
+              {state: status.state, lastCheck: 'One week ago'});
 
-                 const section = document.createElement('checkup-section');
-                 document.body.appendChild(section);
-                 await microtasksFinished();
+          const section = document.createElement('checkup-section');
+          document.body.appendChild(section);
+          await microtasksFinished();
 
-                 assertTrue(isVisible(section.$.checkupResult));
-                 assertFalse(isVisible(section.$.refreshButton));
-                 assertTrue(isVisible(section.$.checkupStatusSubLabel));
-                 assertEquals(
-                     passwordManager.data.checkStatus.elapsedTimeSinceLastCheck,
-                     section.$.checkupStatusSubLabel.textContent.trim());
-                 assertTrue(isVisible(section.$.retryButton));
-                 assertFalse(isVisible(section.$.spinner));
-                 assertEquals(
-                     section.i18n('compromisedRowWithError'),
-                     section.$.compromisedRow.label);
-                 assertEquals(
-                     section.i18n(
-                         status.message, section.i18n('localPasswordManager')),
-                     section.$.compromisedRow.subLabel);
-               }));
+          assertTrue(isVisible(section.$.checkupResult));
+          assertFalse(isVisible(section.$.refreshButton));
+          assertTrue(isVisible(section.$.checkupStatusSubLabel));
+          assertEquals(
+              passwordManager.data.checkStatus.elapsedTimeSinceLastCheck,
+              section.$.checkupStatusSubLabel.textContent.trim());
+          assertTrue(isVisible(section.$.retryButton));
+          assertFalse(isVisible(section.$.spinner));
+          assertEquals(
+              section.i18n('compromisedRowWithError'),
+              section.$.compromisedRow.label);
+          assertEquals(
+              section.i18n(
+                  status.message, section.i18n('localPasswordManager')),
+              section.$.compromisedRow.subLabel);
+        });
+      });
 
   test('Start check', async function() {
     passwordManager.data.checkStatus =
@@ -276,57 +278,57 @@ suite('CheckupSectionTest', function() {
   });
 
   [CheckupSubpage.COMPROMISED, CheckupSubpage.REUSED, CheckupSubpage.WEAK]
-      .forEach(
-          type => test(
-              `clicking ${type} row navigates to details page`,
-              async function() {
-                passwordManager.data.checkStatus =
-                    makePasswordCheckStatus({state: PasswordCheckState.IDLE});
+      .forEach(type => {
+        test(
+            `clicking ${type} row navigates to details page`, async function() {
+              passwordManager.data.checkStatus =
+                  makePasswordCheckStatus({state: PasswordCheckState.IDLE});
 
-                passwordManager.data.insecureCredentials =
-                    [makeInsecureCredential({
-                      types: [
-                        CompromiseType.LEAKED,
-                        CompromiseType.REUSED,
-                        CompromiseType.WEAK,
-                      ],
-                    })];
+              passwordManager.data.insecureCredentials =
+                  [makeInsecureCredential({
+                    types: [
+                      CompromiseType.LEAKED,
+                      CompromiseType.REUSED,
+                      CompromiseType.WEAK,
+                    ],
+                  })];
 
-                const section = document.createElement('checkup-section');
-                document.body.appendChild(section);
-                await passwordManager.whenCalled('getInsecureCredentials');
-                await passwordManager.whenCalled('getPasswordCheckStatus');
-                await microtasksFinished();
+              const section = document.createElement('checkup-section');
+              document.body.appendChild(section);
+              await passwordManager.whenCalled('getInsecureCredentials');
+              await passwordManager.whenCalled('getPasswordCheckStatus');
+              await microtasksFinished();
 
-                section.$[`${type}Row`].click();
+              section.$[`${type}Row`].click();
 
-                assertEquals(
-                    Page.CHECKUP_DETAILS,
-                    Router.getInstance().currentRoute.page);
-                assertEquals(type, Router.getInstance().currentRoute.details);
-              }));
+              assertEquals(
+                  Page.CHECKUP_DETAILS, Router.getInstance().currentRoute.page);
+              assertEquals(type, Router.getInstance().currentRoute.details);
+            });
+      });
 
 
   [CheckupSubpage.COMPROMISED, CheckupSubpage.REUSED, CheckupSubpage.WEAK]
-      .forEach(
-          type => test(
-              `clicking ${type} row has no effect if no issues`,
-              async function() {
-                passwordManager.data.checkStatus =
-                    makePasswordCheckStatus({state: PasswordCheckState.IDLE});
-                passwordManager.data.insecureCredentials = [];
+      .forEach(type => {
+        test(
+            `clicking ${type} row has no effect if no issues`,
+            async function() {
+              passwordManager.data.checkStatus =
+                  makePasswordCheckStatus({state: PasswordCheckState.IDLE});
+              passwordManager.data.insecureCredentials = [];
 
-                const section = document.createElement('checkup-section');
-                document.body.appendChild(section);
-                await passwordManager.whenCalled('getInsecureCredentials');
-                await passwordManager.whenCalled('getPasswordCheckStatus');
-                await microtasksFinished();
+              const section = document.createElement('checkup-section');
+              document.body.appendChild(section);
+              await passwordManager.whenCalled('getInsecureCredentials');
+              await passwordManager.whenCalled('getPasswordCheckStatus');
+              await microtasksFinished();
 
-                section.$[`${type}Row`].click();
+              section.$[`${type}Row`].click();
 
-                assertEquals(
-                    Page.CHECKUP, Router.getInstance().currentRoute.page);
-              }));
+              assertEquals(
+                  Page.CHECKUP, Router.getInstance().currentRoute.page);
+            });
+      });
 
   test('Start check automatically', async function() {
     const newParams = new URLSearchParams();

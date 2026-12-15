@@ -26,10 +26,12 @@ suite('SafetyHubModule', function() {
   const opensInNewTabString = 'opens in new tab';
   let testElement: SettingsSafetyHubModuleElement;
 
-  const mockData = [1, 2, 3, 4].map(i => ({
-                                      origin: `https://www.example${i}.com:443`,
-                                      detail: `Detail ${i}`,
-                                    }));
+  const mockData = [1, 2, 3, 4].map(i => {
+    return {
+      origin: `https://www.example${i}.com:443`,
+      detail: `Detail ${i}`,
+    };
+  });
 
   function getEntries() {
     return testElement.shadowRoot.querySelectorAll('.site-entry');

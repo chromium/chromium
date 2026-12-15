@@ -518,11 +518,12 @@ suite('SettingsMenuRefresh2026', () => {
       'chrome://extensions',
       '/help',
     ];
-    const getMenuHrefs = () =>
-        Array
-            .from(settingsMenu.shadowRoot.querySelectorAll<HTMLAnchorElement>(
-                'cr-menu-selector a[role=menuitem]'))
-            .map(link => link.getAttribute('href'));
+    const getMenuHrefs = () => {
+      return Array
+          .from(settingsMenu.shadowRoot.querySelectorAll<HTMLAnchorElement>(
+              'cr-menu-selector a[role=menuitem]'))
+          .map(link => link.getAttribute('href'));
+    };
     assertDeepEquals(baseHrefs, getMenuHrefs());
 
     const homeItem =

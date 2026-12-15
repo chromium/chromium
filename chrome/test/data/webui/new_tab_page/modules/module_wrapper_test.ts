@@ -22,10 +22,10 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    handler = installMock(
-        PageHandlerRemote,
-        (mock: PageHandlerRemote) => newTabPageProxyFactory.setInstance(
-            newTabPageProxyFactory.createForTest(mock).instance));
+    handler = installMock(PageHandlerRemote, (mock: PageHandlerRemote) => {
+      newTabPageProxyFactory.setInstance(
+          newTabPageProxyFactory.createForTest(mock).instance);
+    });
     metrics = fakeMetricsPrivate();
     windowProxy = installMock(WindowProxy);
     // TODO(crbug.com/592754522): Stub ariaNotify() so force-accessibility

@@ -68,10 +68,12 @@ suite('DiscoverSkillsPage', function() {
       fullSkillsMap[category] = skills.map(createSkill);
     }
 
-    const topicsInfoList = (topicsList ?? []).map(topic => ({
-                                                    categoryName: topic,
-                                                    displayName: topic,
-                                                  }));
+    const topicsInfoList = (topicsList ?? []).map(topic => {
+      return {
+        categoryName: topic,
+        displayName: topic,
+      };
+    });
 
     callbackRouterRemote.update1PSkills({
       skillMap: fullSkillsMap,

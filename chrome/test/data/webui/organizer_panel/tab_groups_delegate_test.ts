@@ -302,17 +302,19 @@ suite('TabGroupsDelegateTest', () => {
   test('calls showContextMenu on action button click', async () => {
     const items = await delegate.getItems();
     const button = document.createElement('button');
-    button.getBoundingClientRect = () => ({
-      x: 10,
-      y: 20,
-      width: 30,
-      height: 40,
-      top: 20,
-      right: 40,
-      bottom: 60,
-      left: 10,
-      toJSON: () => {},
-    });
+    button.getBoundingClientRect = () => {
+      return {
+        x: 10,
+        y: 20,
+        width: 30,
+        height: 40,
+        top: 20,
+        right: 40,
+        bottom: 60,
+        left: 10,
+        toJSON: () => {},
+      };
+    };
 
     delegate.onItemActionButtonClicked(items[0]!, button);
 

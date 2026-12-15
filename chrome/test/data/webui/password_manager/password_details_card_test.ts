@@ -209,56 +209,53 @@ suite('PasswordDetailsCardTest', function() {
   [chrome.passwordsPrivate.PasswordStoreSet.DEVICE_AND_ACCOUNT,
    chrome.passwordsPrivate.PasswordStoreSet.DEVICE,
    chrome.passwordsPrivate.PasswordStoreSet.ACCOUNT]
-      .forEach(
-          store => test(
-              `delete multi store password from ${store} `, async function() {
-                const password = createPasswordEntry({
-                  url: 'test.com',
-                  username: 'vik',
-                  id: 0,
-                });
-                password.affiliatedDomains = [
-                  createAffiliatedDomain('test.com'),
-                  createAffiliatedDomain('m.test.com'),
-                ];
-                password.storedIn =
-                    chrome.passwordsPrivate.PasswordStoreSet.DEVICE_AND_ACCOUNT;
+      .forEach(store => {
+        test(`delete multi store password from ${store} `, async function() {
+          const password = createPasswordEntry({
+            url: 'test.com',
+            username: 'vik',
+            id: 0,
+          });
+          password.affiliatedDomains = [
+            createAffiliatedDomain('test.com'),
+            createAffiliatedDomain('m.test.com'),
+          ];
+          password.storedIn =
+              chrome.passwordsPrivate.PasswordStoreSet.DEVICE_AND_ACCOUNT;
 
-                const card = await createCardElement(password);
+          const card = await createCardElement(password);
 
-                assertTrue(isVisible(card.$.deleteButton));
+          assertTrue(isVisible(card.$.deleteButton));
 
-                card.$.deleteButton.click();
-                await microtasksFinished();
+          card.$.deleteButton.click();
+          await microtasksFinished();
 
-                // Verify that password was not deleted immediately.
-                assertEquals(
-                    0, passwordManager.getCallCount('removeCredential'));
+          // Verify that password was not deleted immediately.
+          assertEquals(0, passwordManager.getCallCount('removeCredential'));
 
-                const deleteDialog = card.shadowRoot.querySelector(
-                    'multi-store-delete-password-dialog');
-                assertTrue(!!deleteDialog);
-                assertTrue(deleteDialog.$.dialog.open);
+          const deleteDialog = card.shadowRoot.querySelector(
+              'multi-store-delete-password-dialog');
+          assertTrue(!!deleteDialog);
+          assertTrue(deleteDialog.$.dialog.open);
 
-                assertTrue(deleteDialog.$.removeFromAccountCheckbox.checked);
-                assertTrue(deleteDialog.$.removeFromDeviceCheckbox.checked);
+          assertTrue(deleteDialog.$.removeFromAccountCheckbox.checked);
+          assertTrue(deleteDialog.$.removeFromDeviceCheckbox.checked);
 
-                if (store === chrome.passwordsPrivate.PasswordStoreSet.DEVICE) {
-                  deleteDialog.$.removeFromAccountCheckbox.click();
-                  await microtasksFinished();
-                } else if (
-                    store ===
-                    chrome.passwordsPrivate.PasswordStoreSet.ACCOUNT) {
-                  deleteDialog.$.removeFromDeviceCheckbox.click();
-                  await microtasksFinished();
-                }
-                deleteDialog.$.removeButton.click();
+          if (store === chrome.passwordsPrivate.PasswordStoreSet.DEVICE) {
+            deleteDialog.$.removeFromAccountCheckbox.click();
+            await microtasksFinished();
+          } else if (
+              store === chrome.passwordsPrivate.PasswordStoreSet.ACCOUNT) {
+            deleteDialog.$.removeFromDeviceCheckbox.click();
+            await microtasksFinished();
+          }
+          deleteDialog.$.removeButton.click();
 
-                const params =
-                    await passwordManager.whenCalled('removeCredential');
-                assertEquals(password.id, params.id);
-                assertEquals(store, params.fromStores);
-              }));
+          const params = await passwordManager.whenCalled('removeCredential');
+          assertEquals(password.id, params.id);
+          assertEquals(store, params.fromStores);
+        });
+      });
 
   test('delete disabled when no store selected', async function() {
     const password = createPasswordEntry({

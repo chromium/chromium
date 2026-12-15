@@ -38,18 +38,18 @@ export function whenAttributeIs(
  */
 export function whenCheck(
     target: HTMLElement, check: () => boolean): Promise<void> {
-  return check() ?
-      Promise.resolve() :
-      new Promise(resolve => new MutationObserver((_list, observer) => {
-                               if (check()) {
-                                 observer.disconnect();
-                                 resolve();
-                               }
-                             }).observe(target, {
-        attributes: true,
-        childList: true,
-        subtree: true,
-      }));
+  return check() ? Promise.resolve() : new Promise(resolve => {
+    new MutationObserver((_list, observer) => {
+      if (check()) {
+        observer.disconnect();
+        resolve();
+      }
+    }).observe(target, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+  });
 }
 
 /**

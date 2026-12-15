@@ -690,15 +690,17 @@ suite('SkillsWebviewBridgeTest', () => {
     window.dispatchEvent(dataSaveEvent);
 
     // Verify histograms
-    const frameworkMetric = recordedHistograms.find(
-        h => h.name ===
-            getLoadingStageHistogramName(LoadingStage.GUEST_FRAMEWORK));
+    const frameworkMetric = recordedHistograms.find(h => {
+      return h.name ===
+          getLoadingStageHistogramName(LoadingStage.GUEST_FRAMEWORK);
+    });
     assertTrue(!!frameworkMetric);
     assertEquals(123, frameworkMetric.value);
 
-    const webClientMetric = recordedHistograms.find(
-        h => h.name ===
-            getLoadingStageHistogramName(LoadingStage.GUEST_WEB_CLIENT));
+    const webClientMetric = recordedHistograms.find(h => {
+      return h.name ===
+          getLoadingStageHistogramName(LoadingStage.GUEST_WEB_CLIENT);
+    });
     assertTrue(!!webClientMetric);
     assertEquals(456, webClientMetric.value);
 

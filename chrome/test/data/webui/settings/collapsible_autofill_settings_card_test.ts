@@ -343,13 +343,16 @@ suite('CollapsibleAutofillSettingsCard', function() {
         expandButton.click();
         await microtasksFinished();
 
-        const getLoggingBullet = () =>
-            card.shadowRoot.querySelector<SettingsAiLoggingInfoBulletElement>(
-                '#enterpriseInfoBullet');
-        const getPolicyIcon = () =>
-            card.$.optInToggle.shadowRoot
-                .querySelector<CrPolicyPrefIndicatorElement>(
-                    'cr-policy-pref-indicator');
+        const getLoggingBullet = () => {
+          return card.shadowRoot
+              .querySelector<SettingsAiLoggingInfoBulletElement>(
+                  '#enterpriseInfoBullet');
+        };
+        const getPolicyIcon = () => {
+          return card.$.optInToggle.shadowRoot
+              .querySelector<CrPolicyPrefIndicatorElement>(
+                  'cr-policy-pref-indicator');
+        };
 
         // Initial state: Policy `ALLOW`.
         assertTrue(card.$.optInToggle.checked);
@@ -390,10 +393,11 @@ suite('CollapsibleAutofillSettingsCard', function() {
         expandButton.click();
         await microtasksFinished();
 
-        const getPolicyIcon = () =>
-            card.$.optInToggle.shadowRoot
-                .querySelector<CrPolicyPrefIndicatorElement>(
-                    'cr-policy-pref-indicator');
+        const getPolicyIcon = () => {
+          return card.$.optInToggle.shadowRoot
+              .querySelector<CrPolicyPrefIndicatorElement>(
+                  'cr-policy-pref-indicator');
+        };
 
         // Initial state: Policy `ALLOW`.
         assertTrue(card.$.optInToggle.checked);

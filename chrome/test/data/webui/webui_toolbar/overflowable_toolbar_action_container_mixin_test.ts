@@ -102,11 +102,11 @@ class TestDynamicOverflowableToolbarActionContainerElement extends
 
   override render() {
     return html`
-      ${
-        this.items.map(
-            item => item === 'divider' ?
-                html`<dummy-divider id="divider"></dummy-divider>` :
-                html`<dummy-icon id="${item}"></dummy-icon>`)}
+      ${this.items.map(item => {
+      return item === 'divider' ?
+          html`<dummy-divider id="divider"></dummy-divider>` :
+          html`<dummy-icon id="${item}"></dummy-icon>`;
+    })}
     `;
   }
 

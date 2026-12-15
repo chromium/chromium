@@ -217,9 +217,10 @@ suite('LiveCaptionSection', function() {
     await microtasksFinished();
 
     const defaultLabel = loadTimeData.getString('defaultLanguageLabel');
-    const getMoreButtons = () =>
-        liveCaptionSection.shadowRoot.querySelectorAll<HTMLElement>(
-            'cr-icon-button.icon-more-vert');
+    const getMoreButtons = () => {
+      return liveCaptionSection.shadowRoot.querySelectorAll<HTMLElement>(
+          'cr-icon-button.icon-more-vert');
+    };
     let moreButtons = getMoreButtons();
 
     const englishButton = moreButtons[0]!;

@@ -388,12 +388,14 @@ suite('AppLineFocus', () => {
 
           // Simulate a non-empty selection change.
           selectionController.hasSelection = () => true;
-          selectionController.getCurrentSelectionStart = (): ContentPosition =>
-              ({
-                node: document.body,
-                offset: 2,
-                source: ContentPositionSource.SELECTION,
-              });
+          selectionController.getCurrentSelectionStart =
+              (): ContentPosition => {
+                return {
+                  node: document.body,
+                  offset: 2,
+                  source: ContentPositionSource.SELECTION,
+                };
+              };
 
           document.dispatchEvent(new Event('selectionchange'));
           await microtasksFinished();
@@ -433,11 +435,13 @@ suite('AppLineFocus', () => {
       await microtasksFinished();
 
       selectionController.hasSelection = () => true;
-      selectionController.getCurrentSelectionStart = (): ContentPosition => ({
-        node: document.body,
-        offset: 2,
-        source: ContentPositionSource.SELECTION,
-      });
+      selectionController.getCurrentSelectionStart = (): ContentPosition => {
+        return {
+          node: document.body,
+          offset: 2,
+          source: ContentPositionSource.SELECTION,
+        };
+      };
       document.dispatchEvent(new Event('selectionchange'));
       await microtasksFinished();
 

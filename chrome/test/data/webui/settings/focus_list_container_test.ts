@@ -20,14 +20,16 @@ class TestFocusListContainerHostElement extends CrLitElement {
       <button id="outsideButton">Outside</button>
       <settings-focus-list-container id="list"
           .focusSelector="${this.focusSelector}">
-        ${this.items.map(item => this.focusSelector ? html`
+        ${this.items.map(item => {
+          return this.focusSelector ? html`
           <div class="list-item">
             <span>${item}</span>
             <cr-icon-button class="icon-clear"></cr-icon-button>
           </div>
         ` : html`
           <cr-checkbox>${item}</cr-checkbox>
-        `)}
+        `;
+        })}
       </settings-focus-list-container>
     `;
     // clang-format on

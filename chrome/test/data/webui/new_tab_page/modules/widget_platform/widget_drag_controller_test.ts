@@ -538,8 +538,10 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
         getActiveColumnCount: () => 2,
         getColumnWidth: () => COLUMN_WIDTH,
         getGapWidth: () => GAP_WIDTH,
-        getCardSpans: () => new Map(
-            keys.map(key => [key, spans.get(key) ?? {colSpan: 1, rowSpan: 1}])),
+        getCardSpans: () => {
+          return new Map(keys.map(
+              key => [key, spans.get(key) ?? {colSpan: 1, rowSpan: 1}]));
+        },
         getRowHeight: () => ROW_HEIGHT,
         getUpdateComplete: () => Promise.resolve(true),
         onDragStateChanged: (state: DragState) => {

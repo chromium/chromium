@@ -1387,10 +1387,12 @@ suite('NewTabPageModulesModulesV2Test', () => {
       });
       moduleRegistry.setResultFor(
           'initializeWidgetPlatformModules',
-          enabledDescriptors.map(descriptor => ({
-                                   descriptor,
-                                   elements: [createElement()],
-                                 })));
+          enabledDescriptors.map(descriptor => {
+            return {
+              descriptor,
+              elements: [createElement()],
+            };
+          }));
 
       const modulesElement = document.createElement('ntp-modules');
       document.body.style.width = `${SAMPLE_SCREEN_WIDTH}px`;
@@ -1398,16 +1400,20 @@ suite('NewTabPageModulesModulesV2Test', () => {
       widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
         activePresetId: 'productivity',
         layout: [
-          ...enabledDescriptors.map(d => ({
-                                      moduleId: d.id,
-                                      size: {colSpan: 1, rowSpan: 1},
-                                      enabled: true,
-                                    })),
-          ...disabledDescriptors.map(d => ({
-                                       moduleId: d.id,
-                                       size: {colSpan: 1, rowSpan: 1},
-                                       enabled: false,
-                                     })),
+          ...enabledDescriptors.map(d => {
+            return {
+              moduleId: d.id,
+              size: {colSpan: 1, rowSpan: 1},
+              enabled: true,
+            };
+          }),
+          ...disabledDescriptors.map(d => {
+            return {
+              moduleId: d.id,
+              size: {colSpan: 1, rowSpan: 1},
+              enabled: false,
+            };
+          }),
         ],
         previewing: false,
         browseWidgetsDismissed: false,
@@ -1725,11 +1731,13 @@ suite('NewTabPageModulesModulesV2Test', () => {
         } = {}) {
       widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
         activePresetId: options.activePresetId ?? 'productivity',
-        layout: layout.map(item => ({
-                             moduleId: item.moduleId,
-                             size: item.size ?? {colSpan: 1, rowSpan: 1},
-                             enabled: item.enabled,
-                           })),
+        layout: layout.map(item => {
+          return {
+            moduleId: item.moduleId,
+            size: item.size ?? {colSpan: 1, rowSpan: 1},
+            enabled: item.enabled,
+          };
+        }),
         previewing: options.previewing ?? false,
         browseWidgetsDismissed: options.browseWidgetsDismissed ?? false,
       });

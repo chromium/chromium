@@ -1956,11 +1956,13 @@ suite('OmniboxComposeboxTest', () => {
     const mockDataTransfer = {
       files: files,
       types: ['Files', 'text/plain'],
-      items: files.map(f => ({
-                         kind: 'file',
-                         type: f.type,
-                         getAsFile: () => f,
-                       })),
+      items: files.map(f => {
+        return {
+          kind: 'file',
+          type: f.type,
+          getAsFile: () => f,
+        };
+      }),
       effectAllowed: 'all',
       dropEffect: 'copy',
       getData: () => '',
@@ -4243,10 +4245,11 @@ suite('OmniboxComposeboxDynamicAimFulfillmentTest', () => {
     const glow = omniboxComposebox.shadowRoot.querySelector<HTMLElement>(
         '#animatedSearchElement');
     assertTrue(!!glow);
-    return glow.shadowRoot!.getAnimations().some(
-        animation => animation instanceof CSSAnimation &&
-            animation.animationName === 'gradient-spin-expand' &&
-            animation.playState === 'running');
+    return glow.shadowRoot!.getAnimations().some(animation => {
+      return animation instanceof CSSAnimation &&
+          animation.animationName === 'gradient-spin-expand' &&
+          animation.playState === 'running';
+    });
   }
 
   test('switching to AI Mode plays the inner glow', async () => {

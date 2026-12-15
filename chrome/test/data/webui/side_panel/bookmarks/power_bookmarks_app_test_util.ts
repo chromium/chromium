@@ -110,9 +110,10 @@ export function getBookmarksInList(
   const items = listItems.map(item => item.bookmark);
   const elements = app.$.bookmarksList.shadowRoot.querySelectorAll(
       `#${listEl.id} power-bookmark-row`);
-  const firstSecondaryIndex = Array.from(elements).findIndex(
-      el => (el as PowerBookmarkRowElement).rowHeading ===
-          loadTimeData.getString('secondaryFilterHeading'));
+  const firstSecondaryIndex = Array.from(elements).findIndex(el => {
+    return (el as PowerBookmarkRowElement).rowHeading ===
+        loadTimeData.getString('secondaryFilterHeading');
+  });
   if (listIndex === 0) {
     return firstSecondaryIndex > -1 ? items.slice(0, firstSecondaryIndex) :
                                       items;

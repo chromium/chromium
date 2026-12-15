@@ -243,14 +243,11 @@ suite('TabDiscardExceptionsDialog', function() {
 
   function assertRulesListEquals(
       dialog: ExceptionTabbedAddDialogElement, rules: string[]) {
-    const actual =
-        [
-          ...dialog.$.list.$.list.querySelectorAll('cr-checkbox:not([hidden])'),
-        ]
-            .map(
-                entry => entry.querySelector('.checkbox-label')
-                             ?.textContent?.trim() ??
-                    '');
+    const actual = [
+      ...dialog.$.list.$.list.querySelectorAll('cr-checkbox:not([hidden])'),
+    ].map(entry => {
+      return entry.querySelector('.checkbox-label')?.textContent?.trim() ?? '';
+    });
     assertDeepEquals(rules, actual);
   }
 

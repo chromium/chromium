@@ -60,10 +60,10 @@ suite('NewTabPageModulesMostRelevantTabResumptionModuleTest', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    handler = installMock(
-        PageHandlerRemote,
-        mock => MostRelevantTabResumptionProxyImpl.setInstance(
-            new MostRelevantTabResumptionProxyImpl(mock)));
+    handler = installMock(PageHandlerRemote, mock => {
+      MostRelevantTabResumptionProxyImpl.setInstance(
+          new MostRelevantTabResumptionProxyImpl(mock));
+    });
     metrics = fakeMetricsPrivate();
   });
 

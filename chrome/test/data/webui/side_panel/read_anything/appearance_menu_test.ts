@@ -95,9 +95,11 @@ suite('AppearanceMenuElement', () => {
         group => group.eventName === ToolbarEvent.THEME));
 
     // When forced-colors is enabled, the theme submenu is hidden.
-    window.matchMedia = (query: string) => ({
-      matches: query === '(forced-colors: active)',
-    } as MediaQueryList);
+    window.matchMedia = (query: string) => {
+      return {
+        matches: query === '(forced-colors: active)',
+      } as MediaQueryList;
+    };
 
     appearanceMenu.open(document.body);
     await microtasksFinished();
@@ -110,9 +112,11 @@ suite('AppearanceMenuElement', () => {
         group => group.eventName === ToolbarEvent.THEME));
 
     // When forced-colors is disabled again, the theme submenu is visible again.
-    window.matchMedia = () => ({
-      matches: false,
-    } as MediaQueryList);
+    window.matchMedia = () => {
+      return {
+        matches: false,
+      } as MediaQueryList;
+    };
 
     appearanceMenu.open(document.body);
     await microtasksFinished();

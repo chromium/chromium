@@ -343,11 +343,13 @@ suite('OnDeviceAiPage', function() {
   });
 
   test('deleting focused model moves focus to next model', async function() {
-    const createThirdModel = () => createGemmaCapability({
-      id: 3,
-      category: OnDeviceModelCategory.PROOFREADING,
-      categoryTitle: 'Proofreading',
-    });
+    const createThirdModel = () => {
+      return createGemmaCapability({
+        id: 3,
+        category: OnDeviceModelCategory.PROOFREADING,
+        categoryTitle: 'Proofreading',
+      });
+    };
     testBrowserProxy.reset();
     testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse([
       createGemmaCapability({id: 1}),
@@ -546,11 +548,13 @@ suite('OnDeviceAiPage', function() {
   test(
       'deleting one of multiple matching models keeps search filter',
       async function() {
-        const createSecondMatch = () => createGemmaCapability({
-          id: 3,
-          category: OnDeviceModelCategory.PROOFREADING,
-          categoryTitle: 'Proofreading',
-        });
+        const createSecondMatch = () => {
+          return createGemmaCapability({
+            id: 3,
+            category: OnDeviceModelCategory.PROOFREADING,
+            categoryTitle: 'Proofreading',
+          });
+        };
         testBrowserProxy.reset();
         testBrowserProxy.setGetOnDeviceAiCapabilitiesResponse([
           createGemmaCapability({id: 1}),

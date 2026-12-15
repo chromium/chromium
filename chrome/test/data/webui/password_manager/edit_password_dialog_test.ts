@@ -273,35 +273,34 @@ suite('EditPasswordDialogTest', function() {
    {oldNote: 'some note', newNote: 'different note', expectedMetricBucket: 2},
    {oldNote: 'some note', newNote: '', expectedMetricBucket: 3},
    {oldNote: 'same note', newNote: 'same note', expectedMetricBucket: 4}]
-      .forEach(
-          testCase =>
-              test('changePasswordWithNotesForMetrics', async function() {
-                const password = createPasswordEntry({
-                  id: 1,
-                  url: 'test.com',
-                  username: 'username',
-                  password: 'password69',
-                });
-                password.affiliatedDomains =
-                    [createAffiliatedDomain('test.com')];
-                password.note = testCase.oldNote;
-                const dialog = document.createElement('edit-password-dialog');
-                dialog.credential = password;
-                document.body.appendChild(dialog);
-                await microtasksFinished();
+      .forEach(testCase => {
+        test('changePasswordWithNotesForMetrics', async function() {
+          const password = createPasswordEntry({
+            id: 1,
+            url: 'test.com',
+            username: 'username',
+            password: 'password69',
+          });
+          password.affiliatedDomains = [createAffiliatedDomain('test.com')];
+          password.note = testCase.oldNote;
+          const dialog = document.createElement('edit-password-dialog');
+          dialog.credential = password;
+          document.body.appendChild(dialog);
+          await microtasksFinished();
 
-                // Enter website
-                dialog.$.passwordInput.value = 'sTroNgPA$$wOrD';
-                dialog.$.passwordNote.value = testCase.newNote;
-                await microtasksFinished();
+          // Enter website
+          dialog.$.passwordInput.value = 'sTroNgPA$$wOrD';
+          dialog.$.passwordNote.value = testCase.newNote;
+          await microtasksFinished();
 
-                assertFalse(dialog.$.saveButton.disabled);
-                dialog.$.saveButton.click();
+          assertFalse(dialog.$.saveButton.disabled);
+          dialog.$.saveButton.click();
 
-                assertEquals(
-                    1,
-                    metricsTracker.count(
-                        'PasswordManager.PasswordNoteActionInSettings2',
-                        testCase.expectedMetricBucket));
-              }));
+          assertEquals(
+              1,
+              metricsTracker.count(
+                  'PasswordManager.PasswordNoteActionInSettings2',
+                  testCase.expectedMetricBucket));
+        });
+      });
 });

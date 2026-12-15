@@ -715,10 +715,10 @@ suite('AppContent', () => {
       await microtasksFinished();
 
       const img = app.$.container.querySelector('img')!;
-      await whenCheck(
-          app.$.container,
-          () => img.classList.contains(
-              ReadabilityImageClassifier.FULL_WIDTH_CLASS));
+      await whenCheck(app.$.container, () => {
+        return img.classList.contains(
+            ReadabilityImageClassifier.FULL_WIDTH_CLASS);
+      });
       return img;
     }
 

@@ -644,9 +644,11 @@ suite('GlicButtonTest', function() {
     element.style.setProperty('--color-toolbar', toolbarColor);
 
     const chip = element.$.button;
-    const bgColor = () => getComputedStyle(chip)
-                              .getPropertyValue('--toolbar-chip-bg-color')
-                              .trim();
+    const bgColor = () => {
+      return getComputedStyle(chip)
+          .getPropertyValue('--toolbar-chip-bg-color')
+          .trim();
+    };
     assertFalse(chip.hasAttribute('match-toolbar-style'));
     assertEquals(glicBgColor, bgColor());
 

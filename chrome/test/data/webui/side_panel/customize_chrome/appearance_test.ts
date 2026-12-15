@@ -780,10 +780,11 @@ suite('AppearanceTest', () => {
     ];
 
     const checkIdsVisibility = (sourceTabType: NewTabPageType) => {
-      idsControlledByIsSourceTabFirstPartyNtp.forEach(
-          id => assertEquals(
-              sourceTabType === NewTabPageType.kFirstPartyWebUI,
-              !!appearanceElement.shadowRoot.querySelector(id)));
+      idsControlledByIsSourceTabFirstPartyNtp.forEach(id => {
+        assertEquals(
+            sourceTabType === NewTabPageType.kFirstPartyWebUI,
+            !!appearanceElement.shadowRoot.querySelector(id));
+      });
       idsNotControlledByIsSourceTabFirstPartyNtp.forEach(
           id => assertTrue(!!appearanceElement.shadowRoot.querySelector(id)));
     };

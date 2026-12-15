@@ -39,13 +39,15 @@ suite('CrSettingsSafetyHubUnusedSitePermissionsTest', function() {
 
   const mockData =
       [1, 2, 3, 4]
-          .map(i => ({
-                 origin: `https://www.example${i}.com:443`,
-                 permissions: permissions.slice(0, i),
-                 expiration:
-                     '13317004800000000',  // Represents 2023-01-01T00:00:00.
-                 revocationType: PermissionsRevocationType.UNUSED_PERMISSIONS,
-               }))
+          .map(i => {
+            return {
+              origin: `https://www.example${i}.com:443`,
+              permissions: permissions.slice(0, i),
+              expiration:
+                  '13317004800000000',  // Represents 2023-01-01T00:00:00.
+              revocationType: PermissionsRevocationType.UNUSED_PERMISSIONS,
+            };
+          })
           .concat([
             {
               origin: 'https://www.example5.com:443',

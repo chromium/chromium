@@ -1652,15 +1652,15 @@ suite('OmniboxEverywhereOmniboxTest', () => {
   test('profile button virtual focus placement and picker gating', async () => {
     const defaultMatch = createSearchMatch({allowedToBeDefaultMatch: true});
     const match = createSearchMatch();
-    const getStates = (matches: AutocompleteMatch[]) =>
-        omnibox.getAvailableSelections(createAutocompleteResult({matches}))
-            .map(s => [s.line, s.state]);
+    const getStates = (matches: AutocompleteMatch[]) => {
+      return omnibox.getAvailableSelections(createAutocompleteResult({matches}))
+          .map(s => [s.line, s.state]);
+    };
 
     // Omitted when the profile picker is disabled.
-    assertFalse(getStates([defaultMatch])
-                    .some(
-                        ([, state]) => state ===
-                            SelectionLineState.kFocusedButtonProfile));
+    assertFalse(getStates([defaultMatch]).some(([, state]) => {
+      return state === SelectionLineState.kFocusedButtonProfile;
+    }));
 
     await createOmniboxWithProfilePicker();
     const profile = [-1, SelectionLineState.kFocusedButtonProfile];
@@ -1919,9 +1919,11 @@ suite('OmniboxEverywhereOmniboxTest', () => {
       async () => {
         const inputEl = omnibox.$.input.inputElement;
         const lensPlaceholder = omnibox.$.lensPlaceholder;
-        const getPlaceholderAnimations = (targetInput: HTMLElement = inputEl) =>
-            (targetInput.closest('#mirrorContainer') ?? targetInput)
-                .getAnimations();
+        const getPlaceholderAnimations =
+            (targetInput: HTMLElement = inputEl) => {
+              return (targetInput.closest('#mirrorContainer') ?? targetInput)
+                  .getAnimations();
+            };
         const advanceToNextPlaceholder =
             async (targetInput: HTMLElement = inputEl) => {
           for (let i = 0; i < 3; i++) {
@@ -3464,10 +3466,11 @@ suite('OmniboxEverywhereAppTest', () => {
           removeListener: () => {},
         }) as unknown as MediaQueryList &
             {matches: boolean};
-        window.matchMedia = (query: string) =>
-            query === '(prefers-color-scheme: dark)' ?
-            mediaQuery :
-            originalMatchMedia.call(window, query);
+        window.matchMedia = (query: string) => {
+          return query === '(prefers-color-scheme: dark)' ?
+              mediaQuery :
+              originalMatchMedia.call(window, query);
+        };
         try {
           document.body.innerHTML = window.trustedTypes!.emptyHTML;
           const themedApp = document.createElement('omnibox-everywhere-app');
@@ -4569,17 +4572,18 @@ suite('OmniboxEverywhereAppTest', () => {
         document.body.appendChild(dynamicApp);
         await microtasksFinished();
 
-        const testTiles = Array.from(
-            {length: 5}, (_, i) => ({
-                           title: `Site ${i}`,
-                           titleDirection: TextDirection.LEFT_TO_RIGHT,
-                           url: `https://site${i}.example/`,
-                           source: 0,
-                           titleSource: 0,
-                           isQueryTile: false,
-                           allowUserEdit: false,
-                           allowUserDelete: false,
-                         }));
+        const testTiles = Array.from({length: 5}, (_, i) => {
+          return {
+            title: `Site ${i}`,
+            titleDirection: TextDirection.LEFT_TO_RIGHT,
+            url: `https://site${i}.example/`,
+            source: 0,
+            titleSource: 0,
+            isQueryTile: false,
+            allowUserEdit: false,
+            allowUserDelete: false,
+          };
+        });
         mvRemote.setMostVisitedInfo({
           customLinksEnabled: false,
           enterpriseShortcutsEnabled: false,
@@ -5820,10 +5824,11 @@ suite('OmniboxEverywhereAppTest', () => {
           assertEquals('false', dropdownTrigger.getAttribute('aria-expanded'));
 
           let resolveDropdown: () => void;
-          testProxy.handler.showHotkeyDropdown = () =>
-              new Promise<void>((resolve) => {
-                resolveDropdown = resolve;
-              });
+          testProxy.handler.showHotkeyDropdown = () => {
+            return new Promise<void>((resolve) => {
+              resolveDropdown = resolve;
+            });
+          };
 
           dropdownTrigger.click();
           await microtasksFinished();
@@ -6436,12 +6441,14 @@ suite('OmniboxEverywhereProfileIconTest', () => {
   test(
       'focusing overflowing profile items scrolls list into view', async () => {
         await createProfileIcon(true);
-        testEverywherePage.updateOtherEligibleProfilesForSwitch(Array.from(
-            {length: 10}, (_, i) => ({
-                            id: `0000000000000000000000000000000${i}`,
-                            name: `Profile ${i + 1}`,
-                            avatarUrl: 'chrome://theme/IDR_PROFILE_AVATAR_28',
-                          })));
+        testEverywherePage.updateOtherEligibleProfilesForSwitch(
+            Array.from({length: 10}, (_, i) => {
+              return {
+                id: `0000000000000000000000000000000${i}`,
+                name: `Profile ${i + 1}`,
+                avatarUrl: 'chrome://theme/IDR_PROFILE_AVATAR_28',
+              };
+            }));
         await microtasksFinished();
 
         profileIcon.$.profileContainer.click();
@@ -7429,11 +7436,13 @@ suite('OmniboxEverywhereContextMenuTest', () => {
 
         let stoppedTracks = 0;
         const fakeStream = {
-          getTracks: () => [{
-            stop: () => {
-              stoppedTracks++;
-            },
-          }],
+          getTracks: () => {
+            return [{
+              stop: () => {
+                stoppedTracks++;
+              },
+            }];
+          },
         } as unknown as MediaStream;
 
         try {
@@ -7467,20 +7476,24 @@ suite('OmniboxEverywhereContextMenuTest', () => {
 
         let staleStopped = 0;
         const staleStream = {
-          getTracks: () => [{
-            stop: () => {
-              staleStopped++;
-            },
-          }],
+          getTracks: () => {
+            return [{
+              stop: () => {
+                staleStopped++;
+              },
+            }];
+          },
         } as unknown as MediaStream;
 
         let activeStopped = 0;
         const activeStream = {
-          getTracks: () => [{
-            stop: () => {
-              activeStopped++;
-            },
-          }],
+          getTracks: () => {
+            return [{
+              stop: () => {
+                activeStopped++;
+              },
+            }];
+          },
         } as unknown as MediaStream;
 
         window.AudioContext =

@@ -86,10 +86,11 @@ suite('ReloadButtonTest', function() {
 
     reloadButton = document.createElement('reload-button');
     reloadButton.matches =
-        ((selector: string) => selector === ':hover' ?
-             false :
-             Element.prototype.matches.call(reloadButton, selector)) as
-        typeof reloadButton.matches;
+        ((selector: string) => {
+          return selector === ':hover' ?
+              false :
+              Element.prototype.matches.call(reloadButton, selector);
+        }) as typeof reloadButton.matches;
     document.body.appendChild(reloadButton);
     await reloadButton.updateComplete;
   });

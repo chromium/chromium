@@ -650,9 +650,10 @@ suite('Logger', () => {
       assertTrue(!!pMetric);
       assertEquals(30, pMetric[1]);
 
-      const ratioMetric = countCalls.find(
-          args => args[0] ===
-              'Accessibility.ReadAnything.Pdf.HeadingToParagraphRatio');
+      const ratioMetric = countCalls.find(args => {
+        return args[0] ===
+            'Accessibility.ReadAnything.Pdf.HeadingToParagraphRatio';
+      });
       assertTrue(!!ratioMetric);
       assertNotEquals(0, ratioMetric[1]);
     });
@@ -671,9 +672,12 @@ suite('Logger', () => {
     logger.logDistilledPageStructure(container);
 
     const booleanMetrics1 = metrics.getArgs('recordBoolean');
-    const inReadingModeMetric1 = booleanMetrics1.find(
-        (args: [string, boolean]) => args[0] ===
-            'Accessibility.ReadAnything.PageStructure.EnglishKeyPointsInReadingMode');
+    const inReadingModeMetric1 = booleanMetrics1.find((args: [
+                                                        string, boolean
+                                                      ]) => {
+      return args[0] ===
+          'Accessibility.ReadAnything.PageStructure.EnglishKeyPointsInReadingMode';
+    });
     assertTrue(!!inReadingModeMetric1);
     assertEquals(false, inReadingModeMetric1[1]);
 
@@ -693,16 +697,20 @@ suite('Logger', () => {
 
     // Verify true because of 'the bottom line'
     const booleanMetrics2 = metrics.getArgs('recordBoolean');
-    const inReadingModeMetric2 = booleanMetrics2.find(
-        (args: [string, boolean]) => args[0] ===
-            'Accessibility.ReadAnything.PageStructure.EnglishKeyPointsInReadingMode');
+    const inReadingModeMetric2 = booleanMetrics2.find((args: [
+                                                        string, boolean
+                                                      ]) => {
+      return args[0] ===
+          'Accessibility.ReadAnything.PageStructure.EnglishKeyPointsInReadingMode';
+    });
     assertTrue(!!inReadingModeMetric2);
     assertEquals(true, inReadingModeMetric2[1]);
 
     // Verify OnPage is also logged
-    const onPageMetric = booleanMetrics2.find(
-        (args: [string, boolean]) => args[0] ===
-            'Accessibility.ReadAnything.PageStructure.EnglishKeyPointsOnPage');
+    const onPageMetric = booleanMetrics2.find((args: [string, boolean]) => {
+      return args[0] ===
+          'Accessibility.ReadAnything.PageStructure.EnglishKeyPointsOnPage';
+    });
     assertTrue(!!onPageMetric);
     assertEquals(true, onPageMetric[1]);
   });

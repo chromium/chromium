@@ -1541,9 +1541,10 @@ suite('Extensions', function() {
     const requestAccessButton = Array
                                     .from(container.shadowRoot.querySelectorAll(
                                         'webui-toolbar-extension'))
-                                    .find(
-                                        el => el.getAttribute('data-key') ===
-                                            'ExtensionsRequestAccessButton');
+                                    .find(el => {
+                                      return el.getAttribute('data-key') ===
+                                          'ExtensionsRequestAccessButton';
+                                    });
     assertTrue(!!requestAccessButton);
 
     // The request access button isn't an extension action.

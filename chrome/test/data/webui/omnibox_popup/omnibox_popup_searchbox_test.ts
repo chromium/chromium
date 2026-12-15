@@ -3260,9 +3260,11 @@ suite('OmniboxPopupSearchboxTest', function() {
  // hides the AIM button while the AIM button has focus.
  [{
    name: 'SetFocusFalse',
-   action: () => callbackRouter.setFocus(
-       /*isFocused=*/ false, /*queryZps=*/ false, /*selectAll=*/ false,
-       /*showFullUrl=*/ false),
+   action: () => {
+     callbackRouter.setFocus(
+         /*isFocused=*/ false, /*queryZps=*/ false, /*selectAll=*/ false,
+         /*showFullUrl=*/ false);
+   },
  },
   {
     name: 'ClearPopup',
@@ -3557,9 +3559,11 @@ suite('OmniboxPopupSearchboxTest', function() {
  // the next focus session requests it again.
  [{
    name: 'SetFocusFalse',
-   action: () => callbackRouter.setFocus(
-       /*isFocused=*/ false, /*queryZps=*/ false, /*selectAll=*/ false,
-       /*showFullUrl=*/ false),
+   action: () => {
+     callbackRouter.setFocus(
+         /*isFocused=*/ false, /*queryZps=*/ false, /*selectAll=*/ false,
+         /*showFullUrl=*/ false);
+   },
  },
   {
     name: 'ClearPopup',
@@ -3567,11 +3571,13 @@ suite('OmniboxPopupSearchboxTest', function() {
   },
   {
     name: 'UnfocusedInputState',
-    action: () => callbackRouter.setInputState(createDefaultOmniboxInputState({
-      sequenceNumber: 2,
-      tabId: 2,
-      isTabSwitch: true,
-    })),
+    action: () => {
+      callbackRouter.setInputState(createDefaultOmniboxInputState({
+        sequenceNumber: 2,
+        tabId: 2,
+        isTabSwitch: true,
+      }));
+    },
   },
  ].forEach(({name, action}) => {
    test(`AimHintRequestedAgainAfter${name}`, async () => {

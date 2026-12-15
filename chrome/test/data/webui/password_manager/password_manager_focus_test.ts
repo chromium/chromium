@@ -118,53 +118,53 @@ suite('PasswordManagerAppTest', function() {
       });
 
   [CheckupSubpage.COMPROMISED, CheckupSubpage.REUSED, CheckupSubpage.WEAK]
-      .forEach(
-          type => test(
-              `Focus stays on ${type} row when navigating from details page`,
-              async function() {
-                Router.getInstance().navigateTo(Page.CHECKUP);
-                passwordManager.data.checkStatus =
-                    makePasswordCheckStatus({state: PasswordCheckState.IDLE});
-                passwordManager.data.insecureCredentials =
-                    [makeInsecureCredential({
-                      types: [
-                        CompromiseType.LEAKED,
-                        CompromiseType.REUSED,
-                        CompromiseType.WEAK,
-                      ],
-                    })];
+      .forEach(type => {
+        test(
+            `Focus stays on ${type} row when navigating from details page`,
+            async function() {
+              Router.getInstance().navigateTo(Page.CHECKUP);
+              passwordManager.data.checkStatus =
+                  makePasswordCheckStatus({state: PasswordCheckState.IDLE});
+              passwordManager.data.insecureCredentials =
+                  [makeInsecureCredential({
+                    types: [
+                      CompromiseType.LEAKED,
+                      CompromiseType.REUSED,
+                      CompromiseType.WEAK,
+                    ],
+                  })];
 
-                const app = document.createElement('password-manager-app');
-                document.body.appendChild(app);
-                app.setNarrowForTesting(false);
-                await microtasksFinished();
+              const app = document.createElement('password-manager-app');
+              document.body.appendChild(app);
+              app.setNarrowForTesting(false);
+              await microtasksFinished();
 
-                const listRow = app.$.checkup.$[`${type}Row`];
-                listRow.click();
-                await microtasksFinished();
-                await microtasksFinished();
+              const listRow = app.$.checkup.$[`${type}Row`];
+              listRow.click();
+              await microtasksFinished();
+              await microtasksFinished();
 
-                // Verify that checkup details page is shown with back button
-                // focused.
-                assertEquals(
-                    Page.CHECKUP_DETAILS,
-                    Router.getInstance().currentRoute.page);
-                const checkupDetailsPage =
-                    app.shadowRoot.querySelector('checkup-details-section');
-                assertTrue(!!checkupDetailsPage);
-                assertEquals(app.shadowRoot.activeElement, checkupDetailsPage);
-                assertEquals(
-                    checkupDetailsPage.shadowRoot.activeElement,
-                    checkupDetailsPage.$.backButton);
+              // Verify that checkup details page is shown with back button
+              // focused.
+              assertEquals(
+                  Page.CHECKUP_DETAILS, Router.getInstance().currentRoute.page);
+              const checkupDetailsPage =
+                  app.shadowRoot.querySelector('checkup-details-section');
+              assertTrue(!!checkupDetailsPage);
+              assertEquals(app.shadowRoot.activeElement, checkupDetailsPage);
+              assertEquals(
+                  checkupDetailsPage.shadowRoot.activeElement,
+                  checkupDetailsPage.$.backButton);
 
-                checkupDetailsPage.$.backButton.click();
-                await microtasksFinished();
+              checkupDetailsPage.$.backButton.click();
+              await microtasksFinished();
 
-                // Verify that checkup page is opened and the correct row is
-                // focused.
-                assertEquals(
-                    Page.CHECKUP, Router.getInstance().currentRoute.page);
-                assertEquals(app.shadowRoot.activeElement, app.$.checkup);
-                assertEquals(app.$.checkup.shadowRoot.activeElement, listRow);
-              }));
+              // Verify that checkup page is opened and the correct row is
+              // focused.
+              assertEquals(
+                  Page.CHECKUP, Router.getInstance().currentRoute.page);
+              assertEquals(app.shadowRoot.activeElement, app.$.checkup);
+              assertEquals(app.$.checkup.shadowRoot.activeElement, listRow);
+            });
+      });
 });

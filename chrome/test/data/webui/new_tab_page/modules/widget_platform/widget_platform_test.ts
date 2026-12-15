@@ -17,10 +17,10 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    installMock(
-        PageHandlerRemote,
-        (mock: PageHandlerRemote) => newTabPageProxyFactory.setInstance(
-            newTabPageProxyFactory.createForTest(mock).instance));
+    installMock(PageHandlerRemote, (mock: PageHandlerRemote) => {
+      newTabPageProxyFactory.setInstance(
+          newTabPageProxyFactory.createForTest(mock).instance);
+    });
 
     // Use reduced motion by default so drops settle deterministically without
     // timing-sensitive sleeps and FLIP transforms do not skew geometry checks.
@@ -90,11 +90,13 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     const cards =
         Array.from(grid.shadowRoot.querySelectorAll<HTMLElement>('.grid-item'));
     return cards
-        .map((card, index) => ({
-               key: card.dataset['moduleId'] ?? '',
-               order: Number(getComputedStyle(card).order),
-               index,
-             }))
+        .map((card, index) => {
+          return {
+            key: card.dataset['moduleId'] ?? '',
+            order: Number(getComputedStyle(card).order),
+            index,
+          };
+        })
         .sort((a, b) => a.order - b.order || a.index - b.index)
         .map(item => item.key);
   }
@@ -109,9 +111,10 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
           emitted.push(e.detail.moduleIds);
           if (apply) {
             const order = e.detail.moduleIds;
-            grid.moduleInstances = [...grid.moduleInstances].sort(
-                (a, b) => order.indexOf(a.descriptor.id) -
-                    order.indexOf(b.descriptor.id));
+            grid.moduleInstances = [...grid.moduleInstances].sort((a, b) => {
+              return order.indexOf(a.descriptor.id) -
+                  order.indexOf(b.descriptor.id);
+            });
           }
         });
     return emitted;
@@ -1059,9 +1062,10 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
 
         // Once the parent applies the new order, inline `order` styles clear.
         const order = emitted[0]!;
-        grid.moduleInstances = [...grid.moduleInstances].sort(
-            (a, b) => order.indexOf(a.descriptor.id) -
-                order.indexOf(b.descriptor.id));
+        grid.moduleInstances = [...grid.moduleInstances].sort((a, b) => {
+          return order.indexOf(a.descriptor.id) -
+              order.indexOf(b.descriptor.id);
+        });
         await microtasksFinished();
         assertDeepEquals(['b', 'a', 'c'], getVisualOrder(grid));
         assertEquals('', getCard(grid, 'a').style.order);

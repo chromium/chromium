@@ -1488,8 +1488,11 @@ suite('ContactInfoPageUiTest', function() {
   test('FetchConsentSlowFailureReturnsImmediately', async function() {
     loadTimeData.overrideValues({autofillGmailOtpFillingEnabled: true});
     const autofillManager = new TestAutofillManager();
-    autofillManager.fetchUserDataProcessingConsent = () => new Promise(
-        (_, reject) => setTimeout(() => reject(new Error('Slow error')), 200));
+    autofillManager.fetchUserDataProcessingConsent = () => {
+      return new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('Slow error')), 200);
+      });
+    };
 
     const {page} = await createContactInfoPageForGmailOtpFilling({
       gmailOtpFilling: false,
@@ -2575,8 +2578,10 @@ suite('ContactInfoPageAddressTests', function() {
     await microtasksFinished();
 
     const addressList = page.$.addressList;
-    const getIcon = () => addressList.children[0]!.querySelector<HTMLElement>(
-        '#address-row-icon');
+    const getIcon = () => {
+      return addressList.children[0]!.querySelector<HTMLElement>(
+          '#address-row-icon');
+    };
 
     const iconName1 = getIcon()!.getAttribute('icon');
     assertFalse(
@@ -2620,8 +2625,10 @@ suite('ContactInfoPageAddressTests', function() {
     await microtasksFinished();
 
     const addressList = page.$.addressList;
-    const getIcon = () => addressList.children[0]!.querySelector<HTMLElement>(
-        '#address-row-icon');
+    const getIcon = () => {
+      return addressList.children[0]!.querySelector<HTMLElement>(
+          '#address-row-icon');
+    };
     const iconName = getIcon()!.getAttribute('icon');
     assertFalse(
         !!iconName && iconName.includes('cloud-off'),

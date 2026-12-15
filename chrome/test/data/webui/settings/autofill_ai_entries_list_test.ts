@@ -518,51 +518,47 @@ suite('AutofillAiEntriesListUiTest', function() {
     {confirmed: false, title: 'RemoveEntityInstanceCancelled'},
   ];
 
-  removeEntityInstanceParams.forEach(
-      (params) => test(params.title, async function() {
-        await createEntriesList();
-        entityDataManager.setGetEntityInstanceByGuidResponse(
-            testEntityInstance);
+  removeEntityInstanceParams.forEach((params) => {
+    test(params.title, async function() {
+      await createEntriesList();
+      entityDataManager.setGetEntityInstanceByGuidResponse(testEntityInstance);
 
-        const actionMenuButton =
-            entityInstancesListElement.querySelector<HTMLElement>(
-                '#moreButton');
-        assertTrue(!!actionMenuButton);
-        actionMenuButton.click();
+      const actionMenuButton =
+          entityInstancesListElement.querySelector<HTMLElement>('#moreButton');
+      assertTrue(!!actionMenuButton);
+      actionMenuButton.click();
+      await microtasksFinished();
+
+      const deleteButton = entriesList.shadowRoot.querySelector<HTMLElement>(
+          '#menuRemoveEntityInstance');
+
+      assertTrue(!!deleteButton);
+      deleteButton.click();
+      await microtasksFinished();
+
+      const removeEntityInstanceDialog =
+          entriesList.shadowRoot
+              .querySelector<SettingsSimpleConfirmationDialogElement>(
+                  '#removeEntityInstanceDialog');
+      assertTrue(!!removeEntityInstanceDialog);
+      assertEquals(
+          'Delete driver\'s license', removeEntityInstanceDialog.titleText);
+
+      if (params.confirmed) {
+        removeEntityInstanceDialog.$.confirm.click();
+        const guid = await entityDataManager.whenCalled('removeEntityInstance');
         await microtasksFinished();
 
-        const deleteButton = entriesList.shadowRoot.querySelector<HTMLElement>(
-            '#menuRemoveEntityInstance');
-
-        assertTrue(!!deleteButton);
-        deleteButton.click();
+        assertEquals(1, entityDataManager.getCallCount('removeEntityInstance'));
+        assertEquals('d70b5bb7-49a6-4276-b4b7-b014dacdc9e6', guid);
+      } else {
+        removeEntityInstanceDialog.$.cancel.click();
         await microtasksFinished();
 
-        const removeEntityInstanceDialog =
-            entriesList.shadowRoot
-                .querySelector<SettingsSimpleConfirmationDialogElement>(
-                    '#removeEntityInstanceDialog');
-        assertTrue(!!removeEntityInstanceDialog);
-        assertEquals(
-            'Delete driver\'s license', removeEntityInstanceDialog.titleText);
-
-        if (params.confirmed) {
-          removeEntityInstanceDialog.$.confirm.click();
-          const guid =
-              await entityDataManager.whenCalled('removeEntityInstance');
-          await microtasksFinished();
-
-          assertEquals(
-              1, entityDataManager.getCallCount('removeEntityInstance'));
-          assertEquals('d70b5bb7-49a6-4276-b4b7-b014dacdc9e6', guid);
-        } else {
-          removeEntityInstanceDialog.$.cancel.click();
-          await microtasksFinished();
-
-          assertEquals(
-              0, entityDataManager.getCallCount('removeEntityInstance'));
-        }
-      }));
+        assertEquals(0, entityDataManager.getCallCount('removeEntityInstance'));
+      }
+    });
+  });
 
   interface AddOrEditDialogParams {
     // True if the user is adding an entity instance, false if the user is
@@ -577,70 +573,71 @@ suite('AutofillAiEntriesListUiTest', function() {
     {add: false, title: 'EditEntityInstanceDialogOpenAndConfirm'},
   ];
 
-  addOrEditEntityInstanceDialogParams.forEach(
-      (params) => test(params.title, async function() {
-        await createEntriesList();
-        if (params.add) {
-          // Open the add entity instance dialog.
-          const addButton = entriesList.shadowRoot.querySelector<HTMLElement>(
-              '#addEntityInstance');
-          assertTrue(!!addButton);
-          addButton.click();
-          await microtasksFinished();
-
-          const addSpecificEntityTypeButton =
-              entriesList.shadowRoot.querySelector<HTMLElement>(
-                  '#addSpecificEntityType');
-          assertTrue(!!addSpecificEntityTypeButton);
-          addSpecificEntityTypeButton.click();
-          await microtasksFinished();
-        } else {
-          // Open the edit entity instance dialog.
-          entityDataManager.setGetEntityInstanceByGuidResponse(
-              testEntityInstance);
-
-          const actionMenuButton =
-              entityInstancesListElement.querySelector<HTMLElement>(
-                  '#moreButton');
-          assertTrue(!!actionMenuButton);
-          actionMenuButton.click();
-          await microtasksFinished();
-
-          const editButton = entriesList.shadowRoot.querySelector<HTMLElement>(
-              '#menuEditEntityInstance');
-
-          assertTrue(!!editButton);
-          editButton.click();
-          await microtasksFinished();
-        }
-
-        // Check that the dialog is populated with the correct entity instance
-        // information.
-        const addOrEditEntityInstanceDialog =
-            entriesList.shadowRoot
-                .querySelector<SettingsAutofillAiAddOrEditDialogElement>(
-                    '#addOrEditEntityInstanceDialog');
-        assertTrue(!!addOrEditEntityInstanceDialog);
-        if (params.add) {
-          assertDeepEquals(
-              testEntityTypes[0],
-              addOrEditEntityInstanceDialog.entityInstance!.type);
-          assertEquals(
-              0,
-              addOrEditEntityInstanceDialog.entityInstance!.attributeInstances
-                  .length);
-          await microtasksFinished();
-        } else {
-          assertDeepEquals(
-              testEntityInstance, addOrEditEntityInstanceDialog.entityInstance);
-        }
-
-        // Simulate the dialog was confirmed.
-        addOrEditEntityInstanceDialog.fire(
-            'autofill-ai-add-or-edit-done', testEntityInstance);
-
+  addOrEditEntityInstanceDialogParams.forEach((params) => {
+    test(params.title, async function() {
+      await createEntriesList();
+      if (params.add) {
+        // Open the add entity instance dialog.
+        const addButton = entriesList.shadowRoot.querySelector<HTMLElement>(
+            '#addEntityInstance');
+        assertTrue(!!addButton);
+        addButton.click();
         await microtasksFinished();
-      }));
+
+        const addSpecificEntityTypeButton =
+            entriesList.shadowRoot.querySelector<HTMLElement>(
+                '#addSpecificEntityType');
+        assertTrue(!!addSpecificEntityTypeButton);
+        addSpecificEntityTypeButton.click();
+        await microtasksFinished();
+      } else {
+        // Open the edit entity instance dialog.
+        entityDataManager.setGetEntityInstanceByGuidResponse(
+            testEntityInstance);
+
+        const actionMenuButton =
+            entityInstancesListElement.querySelector<HTMLElement>(
+                '#moreButton');
+        assertTrue(!!actionMenuButton);
+        actionMenuButton.click();
+        await microtasksFinished();
+
+        const editButton = entriesList.shadowRoot.querySelector<HTMLElement>(
+            '#menuEditEntityInstance');
+
+        assertTrue(!!editButton);
+        editButton.click();
+        await microtasksFinished();
+      }
+
+      // Check that the dialog is populated with the correct entity instance
+      // information.
+      const addOrEditEntityInstanceDialog =
+          entriesList.shadowRoot
+              .querySelector<SettingsAutofillAiAddOrEditDialogElement>(
+                  '#addOrEditEntityInstanceDialog');
+      assertTrue(!!addOrEditEntityInstanceDialog);
+      if (params.add) {
+        assertDeepEquals(
+            testEntityTypes[0],
+            addOrEditEntityInstanceDialog.entityInstance!.type);
+        assertEquals(
+            0,
+            addOrEditEntityInstanceDialog.entityInstance!.attributeInstances
+                .length);
+        await microtasksFinished();
+      } else {
+        assertDeepEquals(
+            testEntityInstance, addOrEditEntityInstanceDialog.entityInstance);
+      }
+
+      // Simulate the dialog was confirmed.
+      addOrEditEntityInstanceDialog.fire(
+          'autofill-ai-add-or-edit-done', testEntityInstance);
+
+      await microtasksFinished();
+    });
+  });
 
   test('AddButtonShowsEntityInstancesList', async function() {
     await createEntriesList();

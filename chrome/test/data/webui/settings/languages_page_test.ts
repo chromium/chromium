@@ -299,12 +299,14 @@ suite('LanguagesPage', function() {
       // Translate target language disabled.
       const targetLanguageCode = languageHelper.languages!.translateTarget;
       assertTrue(!!targetLanguageCode);
-      assertTrue(languageHelper.languages!.enabled.some(
-          l => convertLanguageCodeForTranslate(l.language.code) ===
-              targetLanguageCode));
-      assertTrue(languageHelper.languages!.enabled.some(
-          l => convertLanguageCodeForTranslate(l.language.code) !==
-              targetLanguageCode));
+      assertTrue(languageHelper.languages!.enabled.some(l => {
+        return convertLanguageCodeForTranslate(l.language.code) ===
+            targetLanguageCode;
+      }));
+      assertTrue(languageHelper.languages!.enabled.some(l => {
+        return convertLanguageCodeForTranslate(l.language.code) !==
+            targetLanguageCode;
+      }));
 
       const listItems =
           languagesPage.$.languagesSection.querySelectorAll<HTMLElement>(
