@@ -403,6 +403,13 @@ void LayerTreeImpl::UpdateScrollbarGeometries(const ScrollNode& scroll_node) {
       scrollbar->SetClipLayerLength(bounds_size.height());
       scrollbar->SetScrollLayerLength(scrolling_size.height());
     }
+    if (scrollbar->is_overlay_scrollbar() &&
+        scrollbar->GetScrollbarAnimator() != LayerTreeSettings::NO_ANIMATOR &&
+        !scrollbar->CanScrollOrientation() &&
+        scrollbar->OverlayScrollbarOpacity() > 0.f) {
+      scrollbar->SetOverlayScrollbarLayerOpacityAnimated(
+          0.f, /*fade_out_animation=*/false);
+    }
     if (is_viewport_scrollbar) {
       scrollbar->SetVerticalAdjust(
           property_trees_.inner_viewport_container_bounds_delta().y());
@@ -908,6 +915,17 @@ void LayerTreeImpl::PullPropertyTreesFrom(
     } else {
       MoveChangeTrackingToLayers();
     }
+  }
+
+  // In commit-to-active-tree mode there is no pending tree, so
+  // ActivateSyncTree() skips its pending-tree sync path. Preserve live
+  // compositor-controlled overlay scrollbar opacities in
+  // commit_state.property_trees before SetPropertyTrees() copies them over
+  // (matching ActivateSyncTree()). Blink never drives overlay scrollbar effect
+  // opacity from the main thread and always commits 1.0 so scrollbar layer
+  // updates still run.
+  if (IsActiveTree()) {
+    host_impl_->PushScrollbarOpacitiesFromActiveTo(commit_state.property_trees);
   }
 
   SetPropertyTrees(commit_state.property_trees,
@@ -1518,7 +1536,7 @@ void LayerTreeImpl::SetPageScaleOnActiveTree(float active_page_scale) {
     base::debug::DumpWithoutCrashing();
   }
   if (page_scale_factor()->SetCurrent(clamped_page_scale))
-    DidUpdatePageScale();
+    DidUpdatePageScale(/*page_scale_changed=*/true);
 }
 
 void LayerTreeImpl::PushPageScaleFromMainThread(float page_scale_factor,
@@ -1534,12 +1552,14 @@ void LayerTreeImpl::SetPageScaleFactorAndLimitsForDisplayTree(
     float min_page_scale_factor,
     float max_page_scale_factor) {
   DCHECK(settings().trees_in_viz_in_viz_process);
-  bool changed_page_scale = page_scale_factor_->SetCurrent(page_scale_factor);
-  changed_page_scale |= SetPageScaleFactorLimits(min_page_scale_factor,
-                                                 max_page_scale_factor, true);
+  const bool changed_page_scale =
+      page_scale_factor_->SetCurrent(page_scale_factor);
+  const bool changed_limits =
+      SetPageScaleFactorLimits(min_page_scale_factor, max_page_scale_factor,
+                               /*limits_set=*/true);
 
-  if (changed_page_scale) {
-    DidUpdatePageScale();
+  if (changed_page_scale || changed_limits) {
+    DidUpdatePageScale(changed_page_scale);
   }
 }
 
@@ -1548,10 +1568,10 @@ void LayerTreeImpl::PushPageScaleFactorAndLimits(const float* page_scale_factor,
                                                  float max_page_scale_factor,
                                                  bool limits_set) {
   DCHECK(page_scale_factor || IsActiveTree());
-  bool changed_page_scale = false;
-
-  changed_page_scale |= SetPageScaleFactorLimits(
+  const float previous_page_scale = current_page_scale_factor();
+  const bool changed_limits = SetPageScaleFactorLimits(
       min_page_scale_factor, max_page_scale_factor, limits_set);
+  bool changed_page_scale = false;
 
   if (page_scale_factor) {
     DCHECK(!IsActiveTree() || !host_impl_->pending_tree());
@@ -1563,8 +1583,10 @@ void LayerTreeImpl::PushPageScaleFactorAndLimits(const float* page_scale_factor,
     changed_page_scale |= page_scale_factor_->PushPendingToActive();
   }
 
-  if (changed_page_scale)
-    DidUpdatePageScale();
+  if (changed_page_scale || changed_limits) {
+    DidUpdatePageScale(IsActiveTree() &&
+                       current_page_scale_factor() != previous_page_scale);
+  }
 }
 
 void LayerTreeImpl::SetBrowserControlsParams(
@@ -1683,24 +1705,27 @@ bool LayerTreeImpl::SetPageScaleFactorLimits(float min_page_scale_factor,
   return true;
 }
 
-void LayerTreeImpl::DidUpdatePageScale() {
+void LayerTreeImpl::DidUpdatePageScale(bool page_scale_changed) {
   if (IsActiveTree()) {
-    page_scale_factor()->SetCurrent(
+    page_scale_changed |= page_scale_factor()->SetCurrent(
         ClampPageScaleFactorToLimits(current_page_scale_factor()));
 
     // Ensure the other trees are kept in sync.
     if (host_impl_->pending_tree())
-      host_impl_->pending_tree()->DidUpdatePageScale();
+      host_impl_->pending_tree()->DidUpdatePageScale(page_scale_changed);
     if (host_impl_->recycle_tree())
-      host_impl_->recycle_tree()->DidUpdatePageScale();
+      host_impl_->recycle_tree()->DidUpdatePageScale(page_scale_changed);
 
-    if (settings().scrollbar_flash_once_after_scroll_update) {
-      host_impl_->OnPageScaleUpdated();
-    } else if (auto* scroll_node = host_impl_->OuterViewportScrollNode()) {
-      if (ScrollbarAnimationController* controller =
-              host_impl_->ScrollbarAnimationControllerForElementId(
-                  scroll_node->element_id))
-        controller->DidScrollUpdate();
+    if (page_scale_changed) {
+      if (settings().scrollbar_flash_once_after_scroll_update) {
+        host_impl_->OnPageScaleUpdated();
+      } else if (auto* scroll_node = host_impl_->OuterViewportScrollNode()) {
+        if (ScrollbarAnimationController* controller =
+                host_impl_->ScrollbarAnimationControllerForElementId(
+                    scroll_node->element_id)) {
+          controller->DidScrollUpdate();
+        }
+      }
     }
   }
 
@@ -1792,7 +1817,7 @@ void LayerTreeImpl::SetExternalPageScaleFactor(
     return;
 
   external_page_scale_factor_ = external_page_scale_factor;
-  DidUpdatePageScale();
+  DidUpdatePageScale(/*page_scale_changed=*/true);
 }
 
 SyncedScale* LayerTreeImpl::page_scale_factor() {
@@ -2567,14 +2592,27 @@ void LayerTreeImpl::RegisterScrollbar(ScrollbarLayerImplBase* scrollbar_layer) {
       scrollbar_layer->GetScrollbarAnimator();
   if (IsActiveTree() && scrollbar_layer->is_overlay_scrollbar() &&
       animator != LayerTreeSettings::NO_ANIMATOR) {
-    // Fluent overlay scrollbars are invisible until the DidRequestShow gets
-    // called.
-    if (scrollbar_layer->IsFluentOverlayScrollbarEnabled()) {
-      scrollbar_layer->SetOverlayScrollbarLayerOpacityAnimated(
-          0.f, /*fade_out_animation=*/false);
+    if (ScrollbarAnimationController* controller =
+            host_impl_->ScrollbarAnimationControllerForElementId(
+                scroll_element_id)) {
+      controller->DidRegisterScrollbar(scrollbar_layer);
+    } else {
+      const bool is_inner_viewport_scrollbar =
+          InnerViewportScrollNode() &&
+          scroll_element_id == InnerViewportScrollNode()->element_id;
+      // Fluent overlay scrollbars and VisualViewport's
+      // SolidColorScrollbarLayers on the inner viewport start invisible until
+      // explicitly shown (their main-thread effect nodes keep opacity 1 so
+      // LayerTreeHost::DoUpdateLayers() runs Update()).
+      if (scrollbar_layer->IsFluentOverlayScrollbarEnabled() ||
+          (animator == LayerTreeSettings::ANDROID_OVERLAY &&
+           is_inner_viewport_scrollbar)) {
+        scrollbar_layer->SetOverlayScrollbarLayerOpacityAnimated(
+            0.f, /*fade_out_animation=*/false);
+      }
+      host_impl_->RegisterScrollbarAnimationController(
+          scroll_element_id, scrollbar_layer->Opacity(), animator);
     }
-    host_impl_->RegisterScrollbarAnimationController(
-        scroll_element_id, scrollbar_layer->Opacity(), animator);
   }
 }
 

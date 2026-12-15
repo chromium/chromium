@@ -1,9 +1,42 @@
 <head>
   <title>Overlay Scrollbars test.</title>
+  <script src="../../resources/gesture-util.js"></script>
 </head>
 <body>
-<div style="width: 200px; height: 200px; border: 1px solid; background-color:teal; overflow:scroll;">
+<div id="scroller" style="width: 200px; height: 200px; border: 1px solid; background-color:teal; overflow:scroll;">
   <div style="width: 800px; height: 800px;"></div>
 </div>
 <div style="width: 1000px; height: 1000px;"></div>
+<script>
+  if (window.testRunner) {
+    testRunner.waitUntilDone();
+  }
+  // Fluent overlay scrollbars stay hidden until user-scrolled (programmatic
+  // scrollTo does not trigger cc::ScrollbarAnimationController). Wheel-scroll
+  // with precise deltas and return to (0, 0) to reveal them without waiting on
+  // smooth-scroll animations.
+  async function revealOverlayScrollbars(target, point) {
+    await Promise.all([
+      waitForScrollendEvent(target),
+      smoothScrollWithXY(1, 1, point.x, point.y, GestureSourceType.MOUSE_INPUT,
+                         SPEED_INSTANT, /*precise_scrolling_deltas=*/true),
+    ]);
+    await Promise.all([
+      waitForScrollendEvent(target),
+      smoothScrollWithXY(-1, -1, point.x, point.y,
+                         GestureSourceType.MOUSE_INPUT, SPEED_INSTANT,
+                         /*precise_scrolling_deltas=*/true),
+    ]);
+  }
+  window.onload = async () => {
+    await waitForCompositorCommit();
+    await revealOverlayScrollbars(
+        document.getElementById('scroller'), { x: 100, y: 100 });
+    await revealOverlayScrollbars(document, { x: 300, y: 300 });
+    await waitForCompositorCommit();
+    if (window.testRunner) {
+      testRunner.notifyDone();
+    }
+  };
+</script>
 </body>

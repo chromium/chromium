@@ -143,20 +143,25 @@ class FakeResourceTrackingUIResourceManager : public UIResourceManager {
   int total_ui_resource_deleted_ = 0;
 };
 
+LayerTreeSettings MakeScrollbarLayerTestSettings(
+    LayerTreeSettings::ScrollbarAnimator animator,
+    bool enable_fluent_overlay_scrollbar = false,
+    bool commit_to_active_tree = false) {
+  LayerTreeSettings settings;
+  settings.commit_to_active_tree = commit_to_active_tree;
+  settings.single_thread_proxy_scheduler = false;
+  settings.use_zero_copy = true;
+  settings.scrollbar_animator = animator;
+  settings.scrollbar_fade_delay = base::Milliseconds(20);
+  settings.scrollbar_fade_duration = base::Milliseconds(20);
+  settings.enable_fluent_overlay_scrollbar = enable_fluent_overlay_scrollbar;
+  return settings;
+}
+
 class BaseScrollbarLayerTest : public testing::Test {
  public:
-  explicit BaseScrollbarLayerTest(LayerTreeSettings::ScrollbarAnimator animator,
-                                  bool enable_fluent_overlay_scrollbar = false,
-                                  bool commit_to_active_tree = false) {
-    layer_tree_settings_.commit_to_active_tree = commit_to_active_tree;
-    layer_tree_settings_.single_thread_proxy_scheduler = false;
-    layer_tree_settings_.use_zero_copy = true;
-    layer_tree_settings_.scrollbar_animator = animator;
-    layer_tree_settings_.scrollbar_fade_delay = base::Milliseconds(20);
-    layer_tree_settings_.scrollbar_fade_duration = base::Milliseconds(20);
-    layer_tree_settings_.enable_fluent_overlay_scrollbar =
-        enable_fluent_overlay_scrollbar;
-
+  explicit BaseScrollbarLayerTest(const LayerTreeSettings& settings)
+      : layer_tree_settings_(settings) {
     animation_host_ = AnimationHost::CreateForTesting(ThreadInstance::kMain);
 
     LayerTreeHost::InitParams params;
@@ -196,15 +201,39 @@ class BaseScrollbarLayerTest : public testing::Test {
 class CommitToActiveTreeScrollbarLayerTest : public BaseScrollbarLayerTest {
  public:
   CommitToActiveTreeScrollbarLayerTest()
-      : BaseScrollbarLayerTest(LayerTreeSettings::ANDROID_OVERLAY,
-                               /*enable_fluent_overlay_scrollbar=*/false,
-                               /*commit_to_active_tree=*/true) {}
+      : BaseScrollbarLayerTest(MakeScrollbarLayerTestSettings(
+            LayerTreeSettings::ANDROID_OVERLAY,
+            /*enable_fluent_overlay_scrollbar=*/false,
+            /*commit_to_active_tree=*/true)) {}
+};
+
+class FluentCommitToActiveTreeScrollbarLayerTest
+    : public BaseScrollbarLayerTest {
+ public:
+  FluentCommitToActiveTreeScrollbarLayerTest()
+      : BaseScrollbarLayerTest(CreateSettings()) {}
+
+ private:
+  static LayerTreeSettings CreateSettings() {
+    LayerTreeSettings settings =
+        MakeScrollbarLayerTestSettings(LayerTreeSettings::ANDROID_OVERLAY,
+                                       /*enable_fluent_overlay_scrollbar=*/true,
+                                       /*commit_to_active_tree=*/true);
+    settings.use_layer_lists = true;
+    settings.enable_fluent_scrollbar = true;
+    settings.scrollbar_fade_delay = base::TimeDelta::Max();
+    settings.scrollbar_fade_duration = base::TimeDelta();
+    settings.scrollbar_thinning_duration = base::TimeDelta();
+    settings.idle_thickness_scale = 0.4f;
+    return settings;
+  }
 };
 
 class ScrollbarLayerTest : public BaseScrollbarLayerTest {
  public:
   ScrollbarLayerTest()
-      : BaseScrollbarLayerTest(LayerTreeSettings::ANDROID_OVERLAY) {}
+      : BaseScrollbarLayerTest(MakeScrollbarLayerTestSettings(
+            LayerTreeSettings::ANDROID_OVERLAY)) {}
 };
 
 class AuraScrollbarLayerTest : public BaseScrollbarLayerTest,
@@ -212,8 +241,9 @@ class AuraScrollbarLayerTest : public BaseScrollbarLayerTest,
  public:
   explicit AuraScrollbarLayerTest(
       bool enable_fluent_overlay_scrollbar = GetParam())
-      : BaseScrollbarLayerTest(LayerTreeSettings::AURA_OVERLAY,
-                               enable_fluent_overlay_scrollbar) {}
+      : BaseScrollbarLayerTest(
+            MakeScrollbarLayerTestSettings(LayerTreeSettings::AURA_OVERLAY,
+                                           enable_fluent_overlay_scrollbar)) {}
 };
 
 class FakeNinePatchThumbScrollbar : public FakeScrollbar {
@@ -1193,9 +1223,9 @@ TEST_F(ScrollbarLayerTest, SolidColorScrollbarNotTreatedAsFluentOverlay) {
   CopyProperties(scroll_layer, scrollbar_layer);
   CreateEffectNode(scrollbar_layer);
 
-  // Registering a SolidColorScrollbarLayerImpl (used by mock overlay
-  // scrollbars, VisualViewport, and mobile emulation) must not treat it as a
-  // Fluent overlay scrollbar or zero its opacity.
+  // Registering a non-viewport SolidColorScrollbarLayerImpl (used by mock
+  // overlay scrollbars and mobile emulation) must not treat it as a Fluent
+  // overlay scrollbar or zero its opacity.
   scrollbar_layer->SetScrollElementId(scroll_layer->element_id());
   impl.host_impl()->active_tree()->UpdateAllScrollbarGeometriesForTesting();
 
@@ -1262,6 +1292,345 @@ TEST_F(ScrollbarLayerTest, DynamicFluentOverlayScrollbarUsesAuraAnimator) {
   ASSERT_TRUE(controller);
   controller->WillUpdateScroll();
   EXPECT_EQ(1.f, scrollbar_layer->Opacity());
+}
+
+TEST_F(ScrollbarLayerTest, FluentOverlayScrollbarDoesNotFlashOnResize) {
+  LayerTreeSettings settings = CommitToPendingTreeLayerListSettings();
+  settings.scrollbar_animator = LayerTreeSettings::ANDROID_OVERLAY;
+  settings.enable_fluent_scrollbar = true;
+  settings.enable_fluent_overlay_scrollbar = true;
+  settings.scrollbar_fade_delay = base::TimeDelta::Max();
+  settings.scrollbar_fade_duration = base::TimeDelta();
+  settings.scrollbar_thinning_duration = base::TimeDelta();
+  settings.idle_thickness_scale = 0.4f;
+
+  LayerTreeImplTestBase impl(settings);
+
+  LayerImpl* scroll_layer = impl.AddLayerInActiveTree<LayerImpl>();
+  scroll_layer->SetElementId(LayerIdToElementIdForTesting(scroll_layer->id()));
+  scroll_layer->SetBounds(gfx::Size(500, 500));
+
+  auto create_scrollbar = [&](ScrollbarOrientation orientation) {
+    auto* layer = impl.AddLayerInActiveTree<PaintedScrollbarLayerImpl>(
+        orientation, /*is_left_side_vertical_scrollbar=*/false,
+        /*is_overlay=*/true);
+    CopyProperties(scroll_layer, layer);
+    CreateEffectNode(layer);
+    return layer;
+  };
+
+  CopyProperties(impl.root_layer(), scroll_layer);
+  CreateTransformNode(scroll_layer);
+  CreateScrollNode(scroll_layer, gfx::Size(100, 100));
+
+  ScrollbarLayerImplBase* horizontal_scrollbar =
+      create_scrollbar(ScrollbarOrientation::kHorizontal);
+  ScrollbarLayerImplBase* vertical_scrollbar =
+      create_scrollbar(ScrollbarOrientation::kVertical);
+
+  horizontal_scrollbar->SetScrollElementId(scroll_layer->element_id());
+  vertical_scrollbar->SetScrollElementId(scroll_layer->element_id());
+  EXPECT_EQ(0.f, horizontal_scrollbar->Opacity());
+  EXPECT_EQ(0.f, vertical_scrollbar->Opacity());
+  EXPECT_FLOAT_EQ(0.4f, horizontal_scrollbar->thumb_thickness_scale_factor());
+  EXPECT_FLOAT_EQ(0.4f, vertical_scrollbar->thumb_thickness_scale_factor());
+
+  // Initial layout and subsequent container/content resizes must not flash
+  // Fluent overlay scrollbars.
+  impl.host_impl()->active_tree()->UpdateAllScrollbarGeometriesForTesting();
+  impl.host_impl()->active_tree()->HandleScrollbarShowRequests();
+  EXPECT_EQ(0.f, horizontal_scrollbar->Opacity());
+  EXPECT_EQ(0.f, vertical_scrollbar->Opacity());
+
+  horizontal_scrollbar->SetClipLayerLength(200.f);
+  horizontal_scrollbar->SetScrollLayerLength(1000.f);
+  vertical_scrollbar->SetClipLayerLength(200.f);
+  vertical_scrollbar->SetScrollLayerLength(1000.f);
+  impl.host_impl()->active_tree()->HandleScrollbarShowRequests();
+  EXPECT_EQ(0.f, horizontal_scrollbar->Opacity());
+  EXPECT_EQ(0.f, vertical_scrollbar->Opacity());
+
+  // Explicit scroll updates still reveal both scrollbars.
+  ScrollbarAnimationController* controller =
+      impl.host_impl()->ScrollbarAnimationControllerForElementId(
+          scroll_layer->element_id());
+  ASSERT_TRUE(controller);
+  controller->DidScrollUpdate();
+  EXPECT_EQ(1.f, horizontal_scrollbar->Opacity());
+  EXPECT_EQ(1.f, vertical_scrollbar->Opacity());
+
+  // Registering a replacement scrollbar while the controller is visible must
+  // sync its opacity and thinning scale to the live controller state.
+  ScrollbarLayerImplBase* replacement_horizontal =
+      create_scrollbar(ScrollbarOrientation::kHorizontal);
+  replacement_horizontal->SetScrollElementId(scroll_layer->element_id());
+  EXPECT_EQ(1.f, replacement_horizontal->Opacity());
+  EXPECT_FLOAT_EQ(0.4f, replacement_horizontal->thumb_thickness_scale_factor());
+
+  // Shrinking content so an orientation is no longer scrollable must hide that
+  // scrollbar.
+  ScrollNode& scroll_node = impl.host_impl()
+                                ->active_tree()
+                                ->property_trees()
+                                ->scroll_tree_mutable()
+                                .MutableNode(scroll_layer->scroll_tree_index());
+  scroll_node.bounds = gfx::Size(100, 500);
+  impl.host_impl()->active_tree()->UpdateAllScrollbarGeometriesForTesting();
+  EXPECT_EQ(0.f, replacement_horizontal->Opacity());
+  EXPECT_EQ(1.f, vertical_scrollbar->Opacity());
+
+  // A newly registered non-scrollable orientation while the controller is
+  // visible must also end up hidden once geometries update.
+  ScrollbarLayerImplBase* non_scrollable_horizontal =
+      create_scrollbar(ScrollbarOrientation::kHorizontal);
+  non_scrollable_horizontal->SetScrollElementId(scroll_layer->element_id());
+  impl.host_impl()->active_tree()->UpdateAllScrollbarGeometriesForTesting();
+  EXPECT_EQ(0.f, non_scrollable_horizontal->Opacity());
+  EXPECT_FLOAT_EQ(0.4f,
+                  non_scrollable_horizontal->thumb_thickness_scale_factor());
+}
+
+TEST_F(ScrollbarLayerTest, PageScaleLimitsChangeDoesNotFlashOverlayScrollbars) {
+  LayerTreeSettings settings = CommitToPendingTreeLayerListSettings();
+  settings.scrollbar_animator = LayerTreeSettings::ANDROID_OVERLAY;
+  settings.enable_fluent_scrollbar = true;
+  settings.enable_fluent_overlay_scrollbar = true;
+  settings.scrollbar_fade_delay = base::TimeDelta::Max();
+  settings.scrollbar_fade_duration = base::TimeDelta();
+  settings.scrollbar_thinning_duration = base::TimeDelta();
+  settings.idle_thickness_scale = 0.4f;
+
+  LayerTreeImplTestBase impl(settings);
+  impl.root_layer()->SetBounds(gfx::Size(100, 100));
+  SetupViewport(impl.root_layer(), gfx::Size(100, 100), gfx::Size(500, 500));
+  LayerTreeImpl* active_tree = impl.host_impl()->active_tree();
+  const ScrollNode* outer_scroll = active_tree->OuterViewportScrollNode();
+  ASSERT_TRUE(outer_scroll);
+
+  auto add_scrollbar = [&](ScrollbarOrientation orientation) {
+    auto* layer = impl.AddLayerInActiveTree<PaintedScrollbarLayerImpl>(
+        orientation, /*is_left_side_vertical_scrollbar=*/false,
+        /*is_overlay=*/true);
+    CopyProperties(impl.root_layer(), layer);
+    CreateEffectNode(layer);
+    layer->SetScrollElementId(outer_scroll->element_id);
+    return layer;
+  };
+
+  // Under CommitToActiveTree, an unreflected impl pinch delta causes
+  // PushMainToPending() to return true even when PushPendingToActive() leaves
+  // the active page scale unchanged. That must not flash hidden scrollbars.
+  active_tree->page_scale_factor()->SetCurrent(2.f);
+  EXPECT_FLOAT_EQ(2.f, active_tree->current_page_scale_factor());
+
+  ScrollbarLayerImplBase* horizontal_scrollbar =
+      add_scrollbar(ScrollbarOrientation::kHorizontal);
+  EXPECT_EQ(0.f, horizontal_scrollbar->Opacity());
+
+  // Updating page scale limits and pushing an unreflected main-thread scale
+  // without changing the active scale must not mark the viewport scrollbar
+  // controller visible.
+  active_tree->PushPageScaleFromMainThread(1.f, 0.25f, 4.f,
+                                           /*limits_set=*/true);
+  EXPECT_FLOAT_EQ(2.f, active_tree->current_page_scale_factor());
+  ScrollbarAnimationController* controller =
+      impl.host_impl()->ScrollbarAnimationControllerForElementId(
+          outer_scroll->element_id);
+  ASSERT_TRUE(controller);
+  EXPECT_TRUE(controller->ScrollbarsHidden());
+
+  // A vertical scrollbar registered on a subsequent commit must therefore
+  // remain hidden rather than inheriting a stale visible opacity.
+  ScrollbarLayerImplBase* vertical_scrollbar =
+      add_scrollbar(ScrollbarOrientation::kVertical);
+  active_tree->UpdateAllScrollbarGeometriesForTesting();
+  EXPECT_EQ(0.f, horizontal_scrollbar->Opacity());
+  EXPECT_EQ(0.f, vertical_scrollbar->Opacity());
+
+  // Tightening page scale limits enough to clamp the current scale counts as a
+  // scale change and reveals the viewport scrollbars.
+  active_tree->PushPageScaleFromMainThread(1.f, 2.5f, 4.f,
+                                           /*limits_set=*/true);
+  EXPECT_FLOAT_EQ(2.5f, active_tree->current_page_scale_factor());
+  EXPECT_FALSE(controller->ScrollbarsHidden());
+  EXPECT_EQ(1.f, horizontal_scrollbar->Opacity());
+  EXPECT_EQ(1.f, vertical_scrollbar->Opacity());
+}
+
+TEST_F(FluentCommitToActiveTreeScrollbarLayerTest,
+       CommitToActiveTreePreservesOverlayScrollbarOpacity) {
+  scoped_refptr<Layer> root = Layer::Create();
+  root->SetBounds(gfx::Size(100, 100));
+  layer_tree_host_->SetRootLayer(root);
+  SetupRootProperties(root.get());
+
+  scoped_refptr<Layer> scroll_layer = Layer::Create();
+  scroll_layer->SetElementId(LayerIdToElementIdForTesting(scroll_layer->id()));
+  scroll_layer->SetBounds(gfx::Size(500, 500));
+  root->AddChild(scroll_layer);
+  CopyProperties(root.get(), scroll_layer.get());
+  CreateTransformNode(scroll_layer.get());
+  ScrollNode& scroll_node =
+      CreateScrollNode(scroll_layer.get(), gfx::Size(100, 100));
+
+  auto make_fluent_scrollbar = [&](ScrollbarOrientation orientation) {
+    auto fake = base::MakeRefCounted<FakeScrollbar>();
+    fake->set_is_overlay(true);
+    fake->set_orientation(orientation);
+    fake->set_thumb_size(gfx::Size(9, 50));
+    fake->set_track_rect(gfx::Rect(0, 0, 15, 100));
+    auto layer = PaintedScrollbarLayer::Create(std::move(fake));
+    layer->SetElementId(LayerIdToElementIdForTesting(layer->id()));
+    layer->SetScrollElementId(scroll_layer->element_id());
+    root->AddChild(layer);
+    CopyProperties(scroll_layer.get(), layer.get());
+    CreateEffectNode(layer.get()).opacity = 1.f;
+    return layer;
+  };
+
+  auto h_scrollbar = make_fluent_scrollbar(ScrollbarOrientation::kHorizontal);
+  auto v_scrollbar = make_fluent_scrollbar(ScrollbarOrientation::kVertical);
+
+  layer_tree_host_->CommitToActiveTree();
+
+  auto* h_impl = static_cast<ScrollbarLayerImplBase*>(
+      layer_tree_host_->active_tree()->LayerById(h_scrollbar->id()));
+  auto* v_impl = static_cast<ScrollbarLayerImplBase*>(
+      layer_tree_host_->active_tree()->LayerById(v_scrollbar->id()));
+  ASSERT_TRUE(h_impl);
+  ASSERT_TRUE(v_impl);
+  EXPECT_EQ(0.f, h_impl->Opacity());
+  EXPECT_EQ(0.f, v_impl->Opacity());
+  EXPECT_FLOAT_EQ(0.4f, h_impl->thumb_thickness_scale_factor());
+  EXPECT_FLOAT_EQ(0.4f, v_impl->thumb_thickness_scale_factor());
+
+  // A subsequent commit directly to the active tree must preserve the hidden
+  // active-tree opacity rather than clobbering it with main-thread opacity 1.0.
+  scroll_node.bounds = gfx::Size(600, 600);
+  layer_tree_host_->property_trees()->set_changed(true);
+  layer_tree_host_->CommitToActiveTree();
+
+  EXPECT_EQ(0.f, h_impl->Opacity());
+  EXPECT_EQ(0.f, v_impl->Opacity());
+}
+
+TEST(InnerViewportScrollbarLayerTest,
+     SolidColorScrollbarStartsHiddenAndUpdatesColor) {
+  for (bool commit_to_active_tree : {false, true}) {
+    SCOPED_TRACE(commit_to_active_tree);
+    LayerTreeSettings settings = MakeScrollbarLayerTestSettings(
+        LayerTreeSettings::ANDROID_OVERLAY,
+        /*enable_fluent_overlay_scrollbar=*/false, commit_to_active_tree);
+    settings.use_layer_lists = true;
+    settings.scrollbar_fade_delay = base::TimeDelta::Max();
+    settings.scrollbar_fade_duration = base::TimeDelta();
+
+    FakeLayerTreeHostDelegate client;
+    StubLayerTreeHostSingleThreadDelegate single_thread_delegate;
+    TestTaskGraphRunner task_graph_runner;
+    auto animation_host =
+        AnimationHost::CreateForTesting(ThreadInstance::kMain);
+    LayerTreeHost::InitParams params;
+    params.client = &client;
+    params.settings = &settings;
+    params.task_graph_runner = &task_graph_runner;
+    params.mutator_host = animation_host.get();
+
+    auto host = std::make_unique<FakeLayerTreeHost>(
+        &client, std::move(params), CompositorMode::SINGLE_THREADED);
+    host->InitializeSingleThreaded(
+        &single_thread_delegate,
+        base::SingleThreadTaskRunner::GetCurrentDefault());
+    host->SetVisible(true);
+    client.SetLayerTreeHost(host.get());
+
+    scoped_refptr<Layer> root = Layer::Create();
+    root->SetBounds(gfx::Size(100, 100));
+    host->SetRootLayer(root);
+    SetupRootProperties(root.get());
+    SetupViewport(root.get(), gfx::Size(100, 100), gfx::Size(100, 500));
+    const ScrollNode& inner_scroll = host->property_trees()->scroll_tree().Node(
+        host->viewport_property_ids().inner_scroll);
+
+    auto h_fake =
+        CreateSolidColorScrollbar(ScrollbarOrientation::kHorizontal, 7, 0);
+    auto v_fake =
+        CreateSolidColorScrollbar(ScrollbarOrientation::kVertical, 7, 0);
+    h_fake->set_thumb_color(SkColors::kRed);
+    v_fake->set_thumb_color(SkColors::kRed);
+
+    auto make_layer = [&](scoped_refptr<FakeScrollbar> fake,
+                          const gfx::Size& bounds) {
+      auto layer = SolidColorScrollbarLayer::Create(std::move(fake));
+      layer->SetIsDrawable(true);
+      layer->SetBounds(bounds);
+      layer->SetElementId(LayerIdToElementIdForTesting(layer->id()));
+      layer->SetScrollElementId(inner_scroll.element_id);
+      root->AddChild(layer);
+      CopyProperties(root.get(), layer.get());
+      // Main-thread VisualViewport scrollbar effect nodes keep opacity 1 so
+      // DoUpdateLayers() invokes SolidColorScrollbarLayer::Update().
+      CreateEffectNode(layer.get()).opacity = 1.f;
+      return layer;
+    };
+
+    auto h_layer = make_layer(h_fake, gfx::Size(93, 7));
+    auto v_layer = make_layer(v_fake, gfx::Size(7, 93));
+    host->SetPageScaleFactorAndLimits(1.f, 0.5f, 4.f);
+
+    auto commit_and_activate = [&]() {
+      host->UpdateLayers();
+      if (commit_to_active_tree) {
+        host->CommitToActiveTree();
+      } else {
+        host->host_impl()->CreatePendingTree();
+        host->CommitToPendingTree();
+        host->host_impl()->ActivateSyncTree();
+      }
+    };
+
+    commit_and_activate();
+
+    auto* h_impl = static_cast<SolidColorScrollbarLayerImpl*>(
+        host->active_tree()->LayerById(h_layer->id()));
+    auto* v_impl = static_cast<SolidColorScrollbarLayerImpl*>(
+        host->active_tree()->LayerById(v_layer->id()));
+    ASSERT_TRUE(h_impl);
+    ASSERT_TRUE(v_impl);
+    EXPECT_EQ(0.f, h_impl->Opacity());
+    EXPECT_EQ(0.f, v_impl->Opacity());
+    EXPECT_EQ(SkColors::kRed, v_impl->color());
+
+    // Subsequent commit while hidden preserves hidden opacity and still pulls
+    // updated thumb colors via Update().
+    v_fake->set_thumb_color(SkColors::kGreen);
+    v_fake->set_thumb_needs_repaint(true);
+    v_layer->SetNeedsDisplay();
+    commit_and_activate();
+    EXPECT_EQ(0.f, h_impl->Opacity());
+    EXPECT_EQ(0.f, v_impl->Opacity());
+    EXPECT_EQ(SkColors::kGreen, v_impl->color());
+
+    // Scrolling reveals the scrollable vertical scrollbar with its live color.
+    ScrollbarAnimationController* controller =
+        host->host_impl()->ScrollbarAnimationControllerForElementId(
+            inner_scroll.element_id);
+    ASSERT_TRUE(controller);
+    controller->DidScrollUpdate();
+    EXPECT_EQ(0.f, h_impl->Opacity());
+    EXPECT_EQ(1.f, v_impl->Opacity());
+    EXPECT_EQ(SkColors::kGreen, v_impl->color());
+
+    // Subsequent commit while visible preserves active opacity and propagates
+    // thumb color changes.
+    v_fake->set_thumb_color(SkColors::kBlue);
+    v_fake->set_thumb_needs_repaint(true);
+    v_layer->SetNeedsDisplay();
+    commit_and_activate();
+    EXPECT_EQ(0.f, h_impl->Opacity());
+    EXPECT_EQ(1.f, v_impl->Opacity());
+    EXPECT_EQ(SkColors::kBlue, v_impl->color());
+  }
 }
 
 TEST_F(ScrollbarLayerTest, ScrollbarPositionUsesRoundedScrollOffset) {
@@ -1345,12 +1714,14 @@ TEST_P(AuraScrollbarLayerTest, ScrollbarLayerCreateAfterSetScrollable) {
 
   EXPECT_TRUE(host_impl->ScrollbarAnimationControllerForElementId(
       scroll_layer->element_id()));
+  // Fluent overlay scrollbars stay hidden on initial layout rather than
+  // flashing on registration.
   EXPECT_EQ(host_impl->active_tree()
                 ->property_trees()
                 ->effect_tree()
                 .Node(scrollbar_layer->effect_tree_index())
                 .opacity,
-            1.f);
+            layer_tree_settings_.enable_fluent_overlay_scrollbar ? 0.f : 1.f);
 }
 
 class ScrollbarLayerSolidColorThumbTest : public testing::Test {

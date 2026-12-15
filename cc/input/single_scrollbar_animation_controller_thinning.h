@@ -55,6 +55,7 @@ class CC_EXPORT SingleScrollbarAnimationControllerThinning {
 
   void DidScrollUpdate();
   void DidRequestShow();
+  void DidRegisterScrollbar(ScrollbarLayerImplBase* scrollbar);
 
   void DidMouseDown();
   void DidMouseUp();

@@ -6,6 +6,8 @@
 
 #include <algorithm>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/ptr_util.h"
 #include "base/time/time.h"
 #include "cc/base/math_util.h"
@@ -312,6 +314,7 @@ float SingleScrollbarAnimationControllerThinning::
 
 void SingleScrollbarAnimationControllerThinning::UpdateThumbThicknessScale() {
   StopAnimation();
+  thickness_change_ = AnimationChange::kNone;
   ApplyThumbThicknessScale(CurrentForcedThumbThicknessScale());
 }
 
@@ -319,6 +322,16 @@ void SingleScrollbarAnimationControllerThinning::DidRequestShow() {
   if (thickness_change_ == AnimationChange::kNone) {
     UpdateThumbThicknessScale();
   }
+}
+
+void SingleScrollbarAnimationControllerThinning::DidRegisterScrollbar(
+    ScrollbarLayerImplBase* scrollbar) {
+  CHECK(scrollbar->is_overlay_scrollbar());
+  CHECK_EQ(scrollbar->orientation(), orientation_);
+  const float scale = thickness_change_ == AnimationChange::kIncrease
+                          ? idle_thickness_scale_
+                          : CurrentForcedThumbThicknessScale();
+  scrollbar->SetThumbThicknessScaleFactor(scale);
 }
 
 void SingleScrollbarAnimationControllerThinning::ApplyThumbThicknessScale(

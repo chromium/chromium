@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/time/time.h"
@@ -228,6 +229,17 @@ void ScrollbarAnimationController::DidRequestShow() {
   if (need_thinning_animation_) {
     vertical_controller_->DidRequestShow();
     horizontal_controller_->DidRequestShow();
+  }
+}
+
+void ScrollbarAnimationController::DidRegisterScrollbar(
+    ScrollbarLayerImplBase* scrollbar) {
+  CHECK(scrollbar->is_overlay_scrollbar());
+  scrollbar->SetOverlayScrollbarLayerOpacityAnimated(
+      opacity_, /*fade_out_animation=*/false);
+  if (need_thinning_animation_) {
+    GetScrollbarAnimationController(scrollbar->orientation())
+        .DidRegisterScrollbar(scrollbar);
   }
 }
 

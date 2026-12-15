@@ -23,8 +23,25 @@
 
     testRunner.waitUntilDone();
 
+    // Fluent overlay scrollbars stay hidden until scrolled and ignore hover
+    // while hidden. Wheel-scroll with precise deltas and return to (0, 0) to
+    // reveal them without smooth-scroll animation overhead.
+    await waitForCompositorCommit();
+    await Promise.all([
+      waitForScrollendEvent(document),
+      smoothScrollWithXY(0, 1, 100, 100, GestureSourceType.MOUSE_INPUT,
+                         SPEED_INSTANT, /*precise_scrolling_deltas=*/true),
+    ]);
+    await Promise.all([
+      waitForScrollendEvent(document),
+      smoothScrollWithXY(0, -1, 100, 100, GestureSourceType.MOUSE_INPUT,
+                         SPEED_INSTANT, /*precise_scrolling_deltas=*/true),
+    ]);
+    await waitForCompositorCommit();
+
     const { x, y } = verticalThumb(document.documentElement);
     await mouseMoveTo(x, y);
+    await waitForCompositorCommit();
     testRunner.notifyDone();
   };
 </script>

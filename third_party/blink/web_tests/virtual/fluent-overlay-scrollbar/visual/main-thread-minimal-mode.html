@@ -36,3 +36,21 @@
 <div class="scrollable rtl">
   <div class="content"></div>
 </div>
+<script>
+  window.onload = async () => {
+    if (window.testRunner) {
+      testRunner.waitUntilDone();
+    }
+    // Fluent overlay scrollbars stay hidden until scrolled. Scroll and restore
+    // offset so minimal-mode thumbs are visible at (0, 0).
+    await waitForCompositorCommit();
+    for (const scroller of document.querySelectorAll('.scrollable')) {
+      scroller.scrollTop = 1;
+      scroller.scrollTop = 0;
+    }
+    await waitForCompositorCommit();
+    if (window.testRunner) {
+      testRunner.notifyDone();
+    }
+  };
+</script>

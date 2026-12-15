@@ -685,6 +685,86 @@ TEST_F(SingleScrollbarAnimationControllerThinningAuraTest,
                   scrollbar_layer_->thumb_thickness_scale_factor());
 }
 
+TEST_F(SingleScrollbarAnimationControllerThinningAuraTest,
+       DidRegisterScrollbarSyncsThicknessScale) {
+  // Idle (kNone): a newly registered scrollbar gets idle_thickness_scale.
+  scrollbar_layer_->SetThumbThicknessScaleFactor(1.f);
+  scrollbar_controller_->DidRegisterScrollbar(scrollbar_layer_);
+  EXPECT_FLOAT_EQ(ui::kOverlayScrollbarIdleThicknessScale,
+                  scrollbar_layer_->thumb_thickness_scale_factor());
+
+  // kIncrease queued by hovering near thumb: a newly registered scrollbar
+  // starts at idle_thickness_scale so it expands smoothly instead of snapping
+  // to 1.0 before the animation ticks.
+  scrollbar_controller_->DidMouseMove(NearScrollbar(0, 0));
+  scrollbar_layer_->SetThumbThicknessScaleFactor(1.f);
+  scrollbar_controller_->DidRegisterScrollbar(scrollbar_layer_);
+  EXPECT_FLOAT_EQ(ui::kOverlayScrollbarIdleThicknessScale,
+                  scrollbar_layer_->thumb_thickness_scale_factor());
+
+  // Once the thickening animation finishes, a newly registered scrollbar gets
+  // the expanded 1.0 thickness scale.
+  base::TimeTicks time;
+  time += base::Seconds(1);
+  scrollbar_controller_->Animate(time);
+  time += kThinningDuration;
+  scrollbar_controller_->Animate(time);
+  EXPECT_FLOAT_EQ(1.f, scrollbar_layer_->thumb_thickness_scale_factor());
+  scrollbar_layer_->SetThumbThicknessScaleFactor(
+      ui::kOverlayScrollbarIdleThicknessScale);
+  scrollbar_controller_->DidRegisterScrollbar(scrollbar_layer_);
+  EXPECT_FLOAT_EQ(1.f, scrollbar_layer_->thumb_thickness_scale_factor());
+
+  // kDecrease queued by mouse leave while expanded: a newly registered
+  // scrollbar gets idle_thickness_scale once the animation settles.
+  scrollbar_controller_->DidMouseLeave();
+  scrollbar_controller_->Animate(time);
+  time += kThinningDuration;
+  scrollbar_controller_->Animate(time);
+  EXPECT_FLOAT_EQ(ui::kOverlayScrollbarIdleThicknessScale,
+                  scrollbar_layer_->thumb_thickness_scale_factor());
+  scrollbar_layer_->SetThumbThicknessScaleFactor(1.f);
+  scrollbar_controller_->DidRegisterScrollbar(scrollbar_layer_);
+  EXPECT_FLOAT_EQ(ui::kOverlayScrollbarIdleThicknessScale,
+                  scrollbar_layer_->thumb_thickness_scale_factor());
+
+  // kDecrease queued by mouse leave while already idle: a newly registered
+  // scrollbar must stay at idle_thickness_scale instead of popping to 1.0.
+  scrollbar_controller_->DidMouseLeave();
+  scrollbar_layer_->SetThumbThicknessScaleFactor(1.f);
+  scrollbar_controller_->DidRegisterScrollbar(scrollbar_layer_);
+  EXPECT_FLOAT_EQ(ui::kOverlayScrollbarIdleThicknessScale,
+                  scrollbar_layer_->thumb_thickness_scale_factor());
+}
+
+TEST_P(SingleScrollbarAnimationControllerThinningTest,
+       UpdateTickmarksClearsPendingThicknessChange) {
+  // Queue a kIncrease animation, then interrupt it via
+  // UpdateTickmarksVisibility (which calls UpdateThumbThicknessScale).
+  scrollbar_controller_->DidMouseMove(NearScrollbar(0, 0));
+  scrollbar_controller_->UpdateTickmarksVisibility(true);
+  EXPECT_FLOAT_EQ(1.f, scrollbar_layer_->thumb_thickness_scale_factor());
+
+  // UpdateThumbThicknessScale() snapped the thumb to 1.f and must clear the
+  // pending kIncrease state, so a newly registered scrollbar also gets 1.f
+  // rather than idle_thickness_scale.
+  scrollbar_layer_->SetThumbThicknessScaleFactor(
+      ui::kOverlayScrollbarIdleThicknessScale);
+  scrollbar_controller_->DidRegisterScrollbar(scrollbar_layer_);
+  EXPECT_FLOAT_EQ(1.f, scrollbar_layer_->thumb_thickness_scale_factor());
+
+  // For Fluent scrollbars, DidMouseLeave() skips queueing kDecrease when
+  // already expanded (thickness_change_ == kNone), so clearing tickmarks and
+  // calling DidRequestShow() must restore idle_thickness_scale.
+  if (GetParam()) {
+    scrollbar_controller_->DidMouseLeave();
+    scrollbar_controller_->UpdateTickmarksVisibility(false);
+    scrollbar_controller_->DidRequestShow();
+    EXPECT_FLOAT_EQ(ui::kOverlayScrollbarIdleThicknessScale,
+                    scrollbar_layer_->thumb_thickness_scale_factor());
+  }
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          SingleScrollbarAnimationControllerThinningTest,
                          Bool());

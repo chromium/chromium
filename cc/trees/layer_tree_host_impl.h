@@ -481,6 +481,11 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
   ScrollbarAnimationController* ScrollbarAnimationControllerForElementId(
       ElementId scroll_element_id) const;
 
+  // Copy any scrollbar opacity values already in the active tree to
+  // |target_property_trees|, because the active tree value always takes
+  // precedence for overlay scrollbars across commits and activations.
+  void PushScrollbarOpacitiesFromActiveTo(PropertyTrees& target_property_trees);
+
   // Flashes scrollbars when the page scale is updated.
   void OnPageScaleUpdated();
 
@@ -1038,10 +1043,6 @@ class CC_EXPORT LayerTreeHostImpl : public TileManagerClient,
   void SetContextVisibility(bool is_visible);
 
   void ShowScrollbarsForImplScroll(ElementId element_id);
-
-  // Copy any opacity values already in the active tree to the pending
-  // tree, because the active tree value always takes precedence for scrollbars.
-  void PushScrollbarOpacitiesFromActiveToPending();
 
   // Pushes state for image animations and checkerboarded images from the
   // pending to active tree. This is called during activation when a pending

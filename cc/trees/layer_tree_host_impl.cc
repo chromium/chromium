@@ -4050,7 +4050,8 @@ void LayerTreeHostImpl::SetExternalPinchGestureActive(bool active) {
   }
 }
 
-void LayerTreeHostImpl::PushScrollbarOpacitiesFromActiveToPending() {
+void LayerTreeHostImpl::PushScrollbarOpacitiesFromActiveTo(
+    PropertyTrees& target_property_trees) {
   if (!active_tree()) {
     return;
   }
@@ -4062,21 +4063,15 @@ void LayerTreeHostImpl::PushScrollbarOpacitiesFromActiveToPending() {
                   ->effect_tree()
                   .FindNodeFromElementId(scrollbar->element_id())) {
         if (EffectNode* target_effect_node =
-                pending_tree()
-                    ->property_trees()
-                    ->effect_tree_mutable()
+                target_property_trees.effect_tree_mutable()
                     .MutableFindNodeFromElementId(scrollbar->element_id())) {
-          DCHECK(target_effect_node);
           float source_opacity = source_effect_node->opacity;
           float target_opacity = target_effect_node->opacity;
           if (source_opacity == target_opacity) {
             continue;
           }
           target_effect_node->opacity = source_opacity;
-          pending_tree()
-              ->property_trees()
-              ->effect_tree_mutable()
-              .set_needs_update(true);
+          target_property_trees.effect_tree_mutable().set_needs_update(true);
         }
       }
     }
@@ -4111,7 +4106,7 @@ void LayerTreeHostImpl::ActivateSyncTree() {
       active_tree_->set_needs_full_tree_sync(true);
     }
 
-    PushScrollbarOpacitiesFromActiveToPending();
+    PushScrollbarOpacitiesFromActiveTo(*pending_tree_->property_trees());
     pending_tree_->PushPropertyTreesTo(active_tree_.get());
     active_tree_->lifecycle().AdvanceTo(
         LayerTreeLifecycle::kSyncedPropertyTrees);
@@ -5480,9 +5475,7 @@ void LayerTreeHostImpl::RegisterScrollbarAnimationController(
     ElementId scroll_element_id,
     float scrollbar_opacity,
     LayerTreeSettings::ScrollbarAnimator animator) {
-  if (ScrollbarAnimationControllerForElementId(scroll_element_id)) {
-    return;
-  }
+  CHECK(!ScrollbarAnimationControllerForElementId(scroll_element_id));
 
   scrollbar_animation_controllers_[scroll_element_id] =
       active_tree_->CreateScrollbarAnimationController(

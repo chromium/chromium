@@ -87,6 +87,10 @@ class CC_EXPORT ScrollbarAnimationController {
   // Called when we want to show the scrollbars.
   void DidRequestShow();
 
+  // Syncs a newly registered scrollbar's opacity and thinning scale to this
+  // controller's current state.
+  void DidRegisterScrollbar(ScrollbarLayerImplBase* scrollbar);
+
   void UpdateTickmarksVisibility(bool show);
 
   // These methods are public for testing.

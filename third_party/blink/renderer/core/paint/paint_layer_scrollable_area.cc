@@ -677,7 +677,11 @@ gfx::Vector2d PaintLayerScrollableArea::MaximumScrollOffsetInt() const {
 }
 
 void PaintLayerScrollableArea::VisibleSizeChanged() {
-  ShowNonMacOverlayScrollbars();
+  // Fluent overlay scrollbars match Mac and do not flash on initial layout or
+  // resize.
+  if (!GetPageScrollbarTheme().UsesFluentOverlayScrollbars()) {
+    ShowNonMacOverlayScrollbars();
+  }
   if (AXObjectCache* cache =
           GetLayoutBox()->GetDocument().ExistingAXObjectCache()) {
     cache->HandleScrollDimensionsChanged(GetLayoutBox());

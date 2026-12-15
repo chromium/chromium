@@ -8,12 +8,14 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "cc/input/scroll_snap_data.h"
 #include "cc/input/snap_selection_strategy.h"
 #include "cc/layers/picture_layer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/platform/web_runtime_features.h"
 #include "third_party/blink/renderer/core/animation/scroll_timeline.h"
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
@@ -39,6 +41,7 @@
 #include "third_party/blink/renderer/platform/heap/process_heap.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "ui/display/screen_info.h"
+#include "ui/native_theme/features/native_theme_features.h"
 
 using testing::_;
 
@@ -3054,6 +3057,73 @@ TEST_P(PaintLayerScrollableAreaTest,
                             cc::ScrollSourceType::kNone);
   // A programmatic scroll should show the non-composited overlay scrollbars
   // in the canvas layout subtree.
+  EXPECT_FALSE(scroller->ScrollbarsHiddenIfOverlay());
+}
+
+class ScopedFluentOverlayScrollbars {
+  STACK_ALLOCATED();
+
+ public:
+  explicit ScopedFluentOverlayScrollbars(const Page& page)
+      : non_mock_overlay_scrollbars_(/*use_mock_overlay_scrollbars=*/false),
+        previous_fluent_(page.GetScrollbarTheme().UsesFluentScrollbars()) {
+    // Enable the native feature before instantiating the process-global
+    // ScrollbarThemeFluent overlay singleton so it caches Fluent timings.
+    feature_list_.InitAndEnableFeature(::features::kOverlayScrollbar);
+    WebRuntimeFeatures::EnableOverlayScrollbars(true);
+    WebRuntimeFeatures::EnableFluentScrollbars(true);
+    Page::UsesOverlayScrollbarsChanged();
+  }
+
+  ~ScopedFluentOverlayScrollbars() {
+    // Detach Fluent scrollbars while the Fluent overlay theme is still active
+    // before restoring global settings and mock overlay scrollbars.
+    Page::UsesOverlayScrollbarsChanged();
+    WebRuntimeFeatures::EnableFluentScrollbars(previous_fluent_);
+    WebRuntimeFeatures::EnableOverlayScrollbars(false);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  ScopedMockOverlayScrollbars non_mock_overlay_scrollbars_;
+  const bool previous_fluent_;
+};
+
+TEST_P(PaintLayerScrollableAreaTest,
+       NonCompositedFluentOverlayScrollbarHiddenOnResize) {
+  if (!ui::IsFluentScrollbarEnabled()) {
+    GTEST_SKIP();
+  }
+  ScopedFluentOverlayScrollbars scoped_fluent_overlay(GetPage());
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+  SetBodyInnerHTML(R"HTML(
+    <canvas id="canvas" style="width: 200px; height: 200px" content=drawable>
+      <div id="scroller" drawable style="width: 100px; height: 100px; overflow: scroll">
+        <div style="width: 200px; height: 200px; background: white"></div>
+      </div>
+    </canvas>
+  )HTML");
+
+  auto* scroller = GetLayoutBoxByElementId("scroller")->GetScrollableArea();
+  ASSERT_TRUE(scroller);
+  ASSERT_TRUE(scroller->GetPageScrollbarTheme().UsesFluentOverlayScrollbars());
+
+  // Initial layout and container resize must not flash Fluent overlay
+  // scrollbars.
+  EXPECT_TRUE(scroller->ScrollbarsHiddenIfOverlay());
+
+  GetDocument()
+      .getElementById(AtomicString("scroller"))
+      ->setAttribute(
+          html_names::kStyleAttr,
+          AtomicString("width: 120px; height: 120px; overflow: scroll"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(scroller->ScrollbarsHiddenIfOverlay());
+
+  // Explicit scrolling still reveals the overlay scrollbars.
+  scroller->SetScrollOffset(ScrollOffset(10, 10),
+                            mojom::blink::ScrollType::kProgrammatic,
+                            cc::ScrollSourceType::kNone);
   EXPECT_FALSE(scroller->ScrollbarsHiddenIfOverlay());
 }
 

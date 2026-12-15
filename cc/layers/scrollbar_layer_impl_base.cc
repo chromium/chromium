@@ -126,7 +126,10 @@ void ScrollbarLayerImplBase::SetClipLayerLength(float clip_layer_length) {
   clip_layer_length_ = clip_layer_length;
   property_changed_for_other_reasons_ = true;
   NoteLayerPropertyChanged();
-  if (GetScrollbarAnimator() == LayerTreeSettings::AURA_OVERLAY) {
+  if (GetScrollbarAnimator() == LayerTreeSettings::AURA_OVERLAY &&
+      // Fluent overlay scrollbars match Mac and do not flash on initial layout
+      // or container resize.
+      !IsFluentOverlayScrollbarEnabled()) {
     layer_tree_impl()->RequestShowScrollbars(scroll_element_id_);
   }
 }

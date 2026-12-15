@@ -928,7 +928,7 @@ class CC_EXPORT LayerTreeImpl {
   bool SetPageScaleFactorLimits(float min_page_scale_factor,
                                 float max_page_scale_factor,
                                 bool limits_set);
-  void DidUpdatePageScale();
+  void DidUpdatePageScale(bool page_scale_changed);
   void PushBrowserControls(const float* top_controls_shown_ratio,
                            const float* bottom_controls_shown_ratio);
   bool ClampTopControlsShownRatio();
