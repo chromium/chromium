@@ -76,6 +76,10 @@ class COMPONENT_EXPORT(UI_BASE_INTERACTION) ElementTrackerAndroidProxy {
   // Returns the default context for testing.
   virtual ui::ElementContext GetDefaultContextForTesting() const = 0;
 
+  // See `ElementTrackerAndroid::ForceElementVisibilityForTesting()`.
+  [[nodiscard]] virtual base::ScopedClosureRunner
+  ForceElementVisibilityForTesting(ui::ElementIdentifier id) = 0;
+
   void set_delegate(Delegate* delegate) {
     CHECK(!delegate || !delegate_);
     delegate_ = delegate;
@@ -143,6 +147,13 @@ class COMPONENT_EXPORT(UI_BASE_INTERACTION) ElementTrackerAndroid
   // otherwise. On reset, clears out the proxy and all existing elements.
   [[nodiscard]] ScopedDelegateHandle SetProxyForTesting(
       internal::ElementTrackerAndroidProxy& proxy);
+
+  // For the purpose of testing on different form factors with different
+  // visibility rules, allows certain core tests where elements exist but are
+  // hidden by default to run anyway. USE SPARINGLY AND ONLY WHEN ABSOLUTELY
+  // NECESSARY.
+  [[nodiscard]] base::ScopedClosureRunner ForceElementVisibilityForTesting(
+      ui::ElementIdentifier id);
 
   // Called by the JNI proxy when it's instantiated to install itself.
   // No proxy should be already set.

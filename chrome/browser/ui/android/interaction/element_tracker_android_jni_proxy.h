@@ -7,6 +7,7 @@
 
 #include <string_view>
 
+#include "base/functional/callback_helpers.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker_android.h"
 #include "ui/gfx/geometry/rect.h"
@@ -25,6 +26,8 @@ class ElementTrackerAndroidJniProxy
       ui::ElementIdentifier native_identifier,
       std::string_view secondary_identifier) const override;
   ui::ElementContext GetDefaultContextForTesting() const override;
+  [[nodiscard]] base::ScopedClosureRunner ForceElementVisibilityForTesting(
+      ui::ElementIdentifier id) override;
 
   // Returns a default context for elements; in this implementation, there is
   // only one context for elements regardless of activity.

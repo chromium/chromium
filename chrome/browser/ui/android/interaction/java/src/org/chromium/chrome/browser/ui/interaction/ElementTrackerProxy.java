@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.ui.interaction;
 import android.graphics.Rect;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
@@ -148,5 +149,13 @@ public class ElementTrackerProxy implements ElementTrackerListener {
             @JniType("std::string") String nativeId,
             @JniType("std::string_view") String secondaryId) {
         return ElementTracker.getInstance().getElementBoundsInScreen(nativeId, secondaryId);
+    }
+
+    @CalledByNativeForTesting
+    public static void setForceElementVisibilityForTesting(
+            @JniType("std::string") String nativeId, boolean forceVisible) {
+        ElementTracker.getInstance()
+                .setForceElementVisibilityForTesting( // IN-TEST
+                        nativeId, forceVisible);
     }
 }

@@ -38,6 +38,7 @@ public class ElementTracker
     private final Map<TrackedElement, @Nullable ViewTreeObserver> mRegisteredElements;
     private final Map<ViewTreeObserver, Set<TrackedElement>> mViewTreeObservers;
     private final ObserverList<ElementTrackerListener> mListeners;
+    private final Map<String, Integer> mForceVisibility;
 
     // Set of elements which are being registered or unregistered.
     // Re-entrancy on the same element during registration/unregistration is prohibited.
@@ -74,6 +75,7 @@ public class ElementTracker
         mRegisteredElements = new HashMap<>();
         mViewTreeObservers = new HashMap<>();
         mListeners = new ObserverList<>();
+        mForceVisibility = new HashMap<>();
         mRegisteringUnregistering = new HashSet<>();
     }
 
@@ -83,7 +85,10 @@ public class ElementTracker
      */
     private void maybeUpdateVisibility(TrackedElement element, boolean isInTree) {
         final boolean wasVisible = element.isVisible();
-        final boolean isVisible = isInTree && element.computeFrameworkVisibility();
+        final boolean isVisible =
+                isInTree
+                        && (mForceVisibility.containsKey(element.getNativeIdentifier())
+                                || element.computeFrameworkVisibility());
         if (isVisible != wasVisible) {
             element.setVisible(isVisible);
             notifyVisibilityChanged(element, isVisible);
@@ -327,6 +332,42 @@ public class ElementTracker
         }
         for (ElementTrackerListener listener : mListeners) {
             listener.onTrackedElementCustomEvent(element, event);
+        }
+    }
+
+    /**
+     * Forces (or removes forcing of) visibility for elements with the given identifier for testing
+     * purposes. Used to ensure that certain basic tests run on all form factors, even if certain
+     * buttons would be hidden by default.
+     */
+    public void setForceElementVisibilityForTesting(String nativeIdentifier, boolean forceVisible) {
+        assert mForceVisibility != null;
+        if (forceVisible) {
+            Integer count = mForceVisibility.get(nativeIdentifier);
+            if (count == null) {
+                count = 0;
+            }
+            mForceVisibility.put(nativeIdentifier, count + 1);
+        } else {
+            Integer count = mForceVisibility.get(nativeIdentifier);
+            if (count == null) {
+                throw new IllegalStateException(
+                        String.format(
+                                "Attempted to decrement force-visibility count for %s but count was"
+                                        + " already zero.",
+                                nativeIdentifier));
+            }
+            if (count <= 1) {
+                mForceVisibility.remove(nativeIdentifier);
+            } else {
+                mForceVisibility.put(nativeIdentifier, count - 1);
+            }
+        }
+        for (TrackedElement el : new ArrayList<>(mRegisteredElements.keySet())) {
+            if (nativeIdentifier.equals(el.getNativeIdentifier())
+                    && mRegisteredElements.containsKey(el)) {
+                maybeUpdateVisibility(el);
+            }
         }
     }
 

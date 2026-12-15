@@ -4,10 +4,14 @@
 
 #include "ui/base/interaction/element_tracker_android.h"
 
+#include "base/strings/stringprintf.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/test/base/android/android_browser_test.h"
 #include "content/public/test/browser_test.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/interactive_test.h"
+
+namespace ui {
 
 class ElementTrackerAndroidBrowserTest : public AndroidBrowserTest,
                                          public ui::test::InteractiveTestApi {
@@ -18,18 +22,88 @@ class ElementTrackerAndroidBrowserTest : public AndroidBrowserTest,
   void SetUpOnMainThread() override {
     AndroidBrowserTest::SetUpOnMainThread();
     private_test_impl().DoTestSetUp();
+
+    private_test_impl().SetDefaultContext(
+        ElementTrackerAndroid::GetInstance()->GetDefaultContextForTesting(),
+        nullptr);
   }
 
   void TearDownOnMainThread() override {
     private_test_impl().DoTestTearDown();
     AndroidBrowserTest::TearDownOnMainThread();
   }
+
+  bool IsVisible(ui::ElementIdentifier id) {
+    return ElementTracker::GetElementTracker()->IsElementVisible(
+        id, private_test_impl().default_context());
+  }
+
+  auto CheckVisible(ui::ElementIdentifier id, bool expected) {
+    auto step = expected ? WaitForShow(id) : WaitForHide(id);
+    step.SetDescription(base::StringPrintf("CheckVisible(%s, %d)",
+                                           id.GetName().c_str(), expected));
+    return step;
+  }
 };
 
 IN_PROC_BROWSER_TEST_F(ElementTrackerAndroidBrowserTest,
                        CanWaitForAndroidElement) {
-  const auto default_context =
-      ui::ElementTrackerAndroid::GetInstance()->GetDefaultContextForTesting();
-
-  RunTestSequenceInContext(default_context, WaitForShow(kLocationBarElementId));
+  RunTestSequence(WaitForShow(kLocationBarElementId));
 }
+
+IN_PROC_BROWSER_TEST_F(ElementTrackerAndroidBrowserTest,
+                       ForceElementVisibilityForTesting) {
+  // This is an element that should be visible in most/all configurations. Wait
+  // for it to be visible in order to ensure that initial events have been sent.
+  RunTestSequence(WaitForShow(kLocationBarElementId));
+
+  // The initial values of visibility may be different on different platforms.
+  const bool initial_back_visibility = IsVisible(kToolbarBackButtonElementId);
+  const bool initial_menu_visibility =
+      IsVisible(kToolbarAppMenuButtonElementId);
+
+  {
+    const auto scope1 =
+        ElementTrackerAndroid::GetInstance()->ForceElementVisibilityForTesting(
+            kToolbarBackButtonElementId);
+
+    RunTestSequence(
+        CheckVisible(kToolbarBackButtonElementId, true),
+        CheckVisible(kToolbarAppMenuButtonElementId, initial_menu_visibility));
+
+    {
+      // Verify the same element can be requested twice.
+      const auto scope2 =
+          ElementTrackerAndroid::GetInstance()
+              ->ForceElementVisibilityForTesting(kToolbarBackButtonElementId);
+
+      RunTestSequence(CheckVisible(kToolbarBackButtonElementId, true),
+                      CheckVisible(kToolbarAppMenuButtonElementId,
+                                   initial_menu_visibility));
+
+      {
+        // Nest a different element.
+        const auto scope3 = ElementTrackerAndroid::GetInstance()
+                                ->ForceElementVisibilityForTesting(
+                                    kToolbarAppMenuButtonElementId);
+
+        RunTestSequence(CheckVisible(kToolbarBackButtonElementId, true),
+                        CheckVisible(kToolbarAppMenuButtonElementId, true));
+      }
+
+      RunTestSequence(CheckVisible(kToolbarBackButtonElementId, true),
+                      CheckVisible(kToolbarAppMenuButtonElementId,
+                                   initial_menu_visibility));
+    }
+
+    RunTestSequence(
+        CheckVisible(kToolbarBackButtonElementId, true),
+        CheckVisible(kToolbarAppMenuButtonElementId, initial_menu_visibility));
+  }
+
+  RunTestSequence(
+      CheckVisible(kToolbarBackButtonElementId, initial_back_visibility),
+      CheckVisible(kToolbarAppMenuButtonElementId, initial_menu_visibility));
+}
+
+}  // namespace ui

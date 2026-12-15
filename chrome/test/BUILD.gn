@@ -776,6 +776,7 @@ if (is_android) {
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui/android/autofill:browser_tests",
       "//chrome/browser/ui/android/hats:browser_tests",
+      "//chrome/browser/ui/android/interaction",
       "//chrome/browser/ui/android/interaction:android_browsertests",
       "//chrome/browser/ui/autofill",
       "//chrome/browser/ui/browser_window",

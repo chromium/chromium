@@ -230,4 +230,32 @@ public class ElementTrackerTest {
                         .getElementBoundsInScreen(
                                 el1.getNativeIdentifier(), el1.getSecondaryIdentifier()));
     }
+
+    @Test
+    public void forceElementVisibilityForTesting() {
+        ElementTracker.getInstance().addElementTrackerListener(mListener);
+        TestTrackedElement el1 =
+                new TestTrackedElement(
+                        NATIVE_ID,
+                        SECONDARY_ID,
+                        /* initiallyAttached= */ true,
+                        /* initiallyVisible= */ false);
+        verify(mListener).onTrackedElementRegistered(el1);
+        assertEquals(
+                null,
+                ElementTracker.getInstance()
+                        .getElement(NATIVE_ID, SECONDARY_ID, /* requireVisible= */ true));
+        ElementTracker.getInstance().setForceElementVisibilityForTesting(NATIVE_ID, true);
+        verify(mListener).onTrackedElementVisibilityChanged(el1, true);
+        assertEquals(
+                el1,
+                ElementTracker.getInstance()
+                        .getElement(NATIVE_ID, SECONDARY_ID, /* requireVisible= */ true));
+        ElementTracker.getInstance().setForceElementVisibilityForTesting(NATIVE_ID, false);
+        verify(mListener).onTrackedElementVisibilityChanged(el1, false);
+        assertEquals(
+                null,
+                ElementTracker.getInstance()
+                        .getElement(NATIVE_ID, SECONDARY_ID, /* requireVisible= */ true));
+    }
 }

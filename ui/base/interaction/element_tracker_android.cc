@@ -14,6 +14,7 @@
 #include "base/check.h"
 #include "base/containers/map_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/no_destructor.h"
 #include "base/types/pass_key.h"
@@ -149,6 +150,13 @@ ElementTrackerAndroid::SetProxyForTesting(
         tracker->element_data_.clear();
       },
       base::Unretained(this)));
+}
+
+base::ScopedClosureRunner
+ElementTrackerAndroid::ForceElementVisibilityForTesting(
+    ui::ElementIdentifier id) {
+  CHECK_NE(nullptr, proxy_);
+  return proxy_->ForceElementVisibilityForTesting(id);  // IN-TEST
 }
 
 ElementTrackerAndroid::ElementTrackerAndroid() = default;

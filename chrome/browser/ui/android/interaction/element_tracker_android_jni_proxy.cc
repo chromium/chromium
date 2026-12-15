@@ -11,6 +11,8 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -18,10 +20,10 @@
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/interaction/element_tracker_android.h"
 #include "ui/gfx/android/rect_jni_conversion.h"
+#include "ui/gfx/geometry/rect.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/interaction/jni/ElementTrackerProxy_jni.h"
-#include "ui/gfx/geometry/rect.h"
 
 namespace {
 
@@ -88,6 +90,21 @@ gfx::Rect ElementTrackerAndroidJniProxy::GetScreenBounds(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return ui::Java_ElementTrackerProxy_getElementBoundsInScreen(
       env, native_identifier.GetName(), secondary_identifier);
+}
+
+base::ScopedClosureRunner
+ElementTrackerAndroidJniProxy::ForceElementVisibilityForTesting(
+    ui::ElementIdentifier id) {
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  ui::Java_ElementTrackerProxy_setForceElementVisibilityForTesting(  // IN-TEST
+      env, id.GetName(), true);
+  return base::ScopedClosureRunner(base::BindOnce(
+      [](ui::ElementIdentifier id) {
+        JNIEnv* env = jni_zero::AttachCurrentThread();
+        ui::Java_ElementTrackerProxy_setForceElementVisibilityForTesting(  // IN-TEST
+            env, id.GetName(), false);
+      },
+      id));
 }
 
 ui::ElementContext ElementTrackerAndroidJniProxy::GetDefaultContextForTesting()

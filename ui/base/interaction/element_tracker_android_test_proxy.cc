@@ -10,6 +10,7 @@
 
 #include "base/check.h"
 #include "base/containers/map_util.h"
+#include "base/functional/callback_helpers.h"
 
 namespace ui::test {
 
@@ -70,6 +71,12 @@ gfx::Rect ElementTrackerAndroidTestProxy::GetScreenBounds(
 ui::ElementContext ElementTrackerAndroidTestProxy::GetDefaultContextForTesting()
     const {
   return default_context_;
+}
+
+base::ScopedClosureRunner
+ElementTrackerAndroidTestProxy::ForceElementVisibilityForTesting(
+    ui::ElementIdentifier id) {
+  return base::ScopedClosureRunner();
 }
 
 }  // namespace ui::test
