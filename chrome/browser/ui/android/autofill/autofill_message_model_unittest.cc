@@ -51,7 +51,7 @@ TEST(AutofillMessageModelTest, VerifySaveCardFailureAttributes) {
 
   SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams ui_params =
       SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
-          CreateForSaveCardFailure(/*is_for_save_and_fill=*/false);
+          CreateForSaveCardFailure();
 
   std::unique_ptr<AutofillMessageModel> message_model =
       AutofillMessageModel::CreateForSaveCardFailure();
@@ -77,7 +77,7 @@ TEST(AutofillMessageModelTest,
 
   SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams ui_params =
       SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
-          CreateForSaveCardFailure(/*is_for_save_and_fill=*/false);
+          CreateForSaveCardFailure();
 
   std::unique_ptr<AutofillMessageModel> message_model =
       AutofillMessageModel::CreateForSaveCardFailure();

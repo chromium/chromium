@@ -202,30 +202,7 @@ TEST(SavePaymentMethodAndVirtualCardEnrollConfirmationUiParamsTest,
      VerifyAttributesForSaveCardFailure) {
   SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams ui_params =
       SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
-          CreateForSaveCardFailure(/*is_for_save_and_fill=*/false);
-
-  EXPECT_FALSE(ui_params.is_success);
-  EXPECT_FALSE(ui_params.should_display_wallet_logo);
-  EXPECT_EQ(ui_params.title_text,
-            l10n_util::GetStringUTF16(
-                IDS_AUTOFILL_SAVE_CARD_CONFIRMATION_FAILURE_TITLE_TEXT));
-  EXPECT_EQ(
-      ui_params.description_text,
-      l10n_util::GetStringUTF16(
-          IDS_AUTOFILL_SAVE_CARD_TO_WALLET_CONFIRMATION_FAILURE_DESCRIPTION_TEXT));
-  EXPECT_EQ(
-      ui_params.failure_ok_button_text,
-      l10n_util::GetStringUTF16(
-          IDS_AUTOFILL_SAVE_CARD_AND_VIRTUAL_CARD_ENROLL_CONFIRMATION_BUTTON_TEXT));
-}
-
-// Verify that SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
-// attributes are correctly set for Save and Fill save card upload failure.
-TEST(SavePaymentMethodAndVirtualCardEnrollConfirmationUiParamsTest,
-     VerifyAttributesForSaveCardFailure_SaveAndFill) {
-  SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams ui_params =
-      SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
-          CreateForSaveCardFailure(/*is_for_save_and_fill=*/true);
+          CreateForSaveCardFailure();
 
   EXPECT_FALSE(ui_params.is_success);
   EXPECT_FALSE(ui_params.should_display_wallet_logo);

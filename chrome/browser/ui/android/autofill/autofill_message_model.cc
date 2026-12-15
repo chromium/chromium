@@ -54,7 +54,7 @@ std::unique_ptr<AutofillMessageModel>
 AutofillMessageModel::CreateForSaveCardFailure() {
   SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams ui_params =
       SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
-          CreateForSaveCardFailure(/*is_for_save_and_fill=*/false);
+          CreateForSaveCardFailure();
 
   std::unique_ptr<messages::MessageWrapper> message =
       std::make_unique<messages::MessageWrapper>(

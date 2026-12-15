@@ -340,19 +340,6 @@ IN_PROC_BROWSER_TEST_P(SaveCardConfirmationBubbleViewsInteractiveUiTest,
             nullptr);
 }
 
-IN_PROC_BROWSER_TEST_P(SaveCardConfirmationBubbleViewsInteractiveUiTest,
-                       ShowFailureBubbleView_TitleIcon_SaveAndFill) {
-  ShowBubble(/*card_saved=*/false, /*is_for_save_and_fill=*/true);
-
-  EXPECT_NE(BubbleView(), nullptr);
-  EXPECT_EQ(BubbleView()->GetBubbleFrameView()->GetHeaderViewForTesting(),
-            nullptr);
-
-  EXPECT_EQ(BubbleView()->GetBubbleFrameView()->title()->GetViewByID(
-                DialogViewId::BUBBLE_TITLE_ICON),
-            nullptr);
-}
-
 INSTANTIATE_TEST_SUITE_P(
     ,
     SaveCardConfirmationBubbleViewsInteractiveUiTest,

@@ -289,7 +289,7 @@ void SaveCardBubbleControllerImpl::ShowConfirmationBubbleView(
         card_saved ? SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
                          CreateForSaveCardSuccess(is_for_save_and_fill)
                    : SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
-                         CreateForSaveCardFailure(is_for_save_and_fill);
+                         CreateForSaveCardFailure();
   }
   on_confirmation_closed_callback_ = std::move(on_confirmation_closed_callback);
 

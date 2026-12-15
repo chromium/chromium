@@ -154,7 +154,7 @@ SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
 // static
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
-    CreateForSaveCardFailure(bool is_for_save_and_fill) {
+    CreateForSaveCardFailure() {
   // A failed card upload falls back to saving the card locally on the device,
   // so the Google Wallet logo is not shown.
   return SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams(

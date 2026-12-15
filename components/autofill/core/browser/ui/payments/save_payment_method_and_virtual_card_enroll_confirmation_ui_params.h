@@ -53,7 +53,7 @@ struct SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams {
   static SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
   CreateForChurnedUsersAcceptanceSuccess(base::RepeatingClosure link_callback);
   static SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
-  CreateForSaveCardFailure(bool is_for_save_and_fill);
+  CreateForSaveCardFailure();
   static SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
   CreateForVirtualCardFailure(const std::u16string card_label);
   static SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
