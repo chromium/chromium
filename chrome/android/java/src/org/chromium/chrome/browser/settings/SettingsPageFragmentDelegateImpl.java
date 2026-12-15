@@ -20,6 +20,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewGroup.LayoutParams;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
@@ -55,6 +56,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.settings.PreferenceUpdateObserver;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+import org.chromium.components.browser_ui.util.ToolbarUtils;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.ActivityResultTracker;
@@ -255,6 +257,7 @@ public class SettingsPageFragmentDelegateImpl
         // Set the "Settings" label. The icon is updated in OnHeaderLayoutUpdated(), after layout
         // has determined whether settings is one-column or two-column.
         mToolbar.setTitle(R.string.settings);
+        disableTitleHorizontalScrolling(mToolbar);
 
         // Set up Help Menu on Toolbar.
         updateOptionsMenu();
@@ -809,6 +812,20 @@ public class SettingsPageFragmentDelegateImpl
         updateNavigationIcon();
         updateOptionsMenu();
         updateBackPressState();
+    }
+
+    /**
+     * Stops the toolbar title from positioning its text with a horizontal scroll offset.
+     *
+     * <p>A single-line {@link TextView} positions RTL text by scrolling a very wide layout, by an
+     * offset that depends on the view's width. That offset goes stale when the side UI (vertical
+     * tabs, side panel) resizes the view with an animation while the title changes, leaving the
+     * title shifted and clipped. See crbug.com/597249934. Without horizontal scrolling no offset is
+     * needed; the title is still limited to one line and ellipsized.
+     */
+    private static void disableTitleHorizontalScrolling(Toolbar toolbar) {
+        TextView titleView = assumeNonNull(ToolbarUtils.getTitleTextView(toolbar));
+        titleView.setHorizontallyScrolling(false);
     }
 
     private void updateOptionsMenu() {

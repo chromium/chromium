@@ -45,6 +45,7 @@ import android.content.res.Resources;
 import android.graphics.Rect;
 import android.os.Build;
 import android.provider.Settings;
+import android.text.Layout;
 import android.transition.ChangeBounds;
 import android.transition.Transition;
 import android.transition.TransitionListenerAdapter;
@@ -55,6 +56,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.StringRes;
+import androidx.appcompat.widget.Toolbar;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.espresso.Espresso;
@@ -75,12 +77,14 @@ import org.junit.runner.RunWith;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.PackageManagerUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
+import org.chromium.base.test.util.TestAnimations.EnableAnimations;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.autofill.settings.AndroidPaymentAppsFragment;
@@ -101,8 +105,10 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.util.ActivityTestUtils;
+import org.chromium.components.browser_ui.settings.EmbeddableSettingsPage;
 import org.chromium.components.browser_ui.site_settings.SiteSettings;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+import org.chromium.components.browser_ui.util.ToolbarUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.LocalizationUtils;
@@ -1478,6 +1484,15 @@ public class SettingsPageTest {
      * ended.
      */
     private void resizeSettingsContainerWithChangeBounds(int width) {
+        resizeSettingsContainerWithChangeBounds(width, () -> {});
+    }
+
+    /**
+     * Same as {@link #resizeSettingsContainerWithChangeBounds(int)}, but also runs {@code
+     * duringResize} on the UI thread once the transition has captured the views' current bounds, so
+     * that the changes it makes are animated by the same transition as the resize.
+     */
+    private void resizeSettingsContainerWithChangeBounds(int width, Runnable duringResize) {
         AtomicBoolean transitionEnded = new AtomicBoolean();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -1504,6 +1519,7 @@ public class SettingsPageTest {
                                             });
                     ViewGroup sceneRoot = (ViewGroup) settingsActivity.getRootView();
                     TransitionManager.beginDelayedTransition(sceneRoot, transition);
+                    duringResize.run();
                 });
         setSettingsContainerWidth(width);
         CriteriaHelper.pollUiThread(transitionEnded::get, "ChangeBounds transition should end.");
@@ -1527,6 +1543,122 @@ public class SettingsPageTest {
                             "Query field scroll offset should match its width " + when,
                             queryEdit.getScrollX(),
                             scrollX);
+                });
+    }
+
+    /**
+     * Regression test for crbug.com/597249934. In RTL, the toolbar title was drawn shifted away
+     * from the back button and clipped when it changed while the side UI (vertical tab strip / side
+     * panel) resized the settings container, e.g. when switching between horizontal and vertical
+     * tabs moved settings from two-column to single-column layout.
+     *
+     * <p>Animations are enabled because the bug needs the resize to be animated: with animations
+     * off, the transition jumps to the final bounds before the title computes its scroll offset.
+     */
+    @Test
+    @MediumTest
+    @EnableAnimations
+    @Restriction({
+        DeviceFormFactor.ONLY_TABLET,
+        DeviceRestriction.RESTRICTION_TYPE_NON_AUTO,
+    })
+    public void testToolbarTitleAlignmentOnContainerResized_Rtl() {
+        mFinishActivity = true;
+        ensureActivityOrientation(Configuration.ORIENTATION_PORTRAIT);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    LocalizationUtils.setRtlForTesting(true);
+                    var activity = mActivityTestRule.getActivity();
+                    Configuration config =
+                            new Configuration(activity.getResources().getConfiguration());
+                    config.setLayoutDirection(new Locale("ar"));
+                    activity.getResources()
+                            .updateConfiguration(
+                                    config, activity.getResources().getDisplayMetrics());
+                    activity.getWindow()
+                            .getDecorView()
+                            .setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                });
+
+        mActivityTestRule.loadUrl("chrome-native://settings/");
+        waitForView(withId(R.id.search_box));
+
+        // Skip test if portrait mode happens to be wide enough for two-column mode, where the
+        // toolbar title is always "Settings" rather than the title of the current page.
+        boolean isSingleColumn =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            var hostFragment =
+                                    SettingsHostFragment.get(mActivityTestRule.getActivity());
+                            return hostFragment != null
+                                    && !hostFragment.isTwoColumnSettingsVisible();
+                        });
+        Assume.assumeTrue("Test requires single-column mode in portrait.", isSingleColumn);
+
+        // Open a subpage. Its title is shown in the toolbar.
+        var matcher =
+                allOf(
+                        withId(R.id.recycler_view),
+                        hasDescendant(withText(R.string.prefs_privacy_security)));
+        waitForView(matcher)
+                .performViewAction(
+                        scrollTo(hasDescendant(withText(R.string.prefs_privacy_security))));
+        waitForView(withText(R.string.prefs_privacy_security)).click();
+        waitForView(withText(R.string.clear_browsing_data_title));
+
+        // The test device runs in English, so the page titles are LTR text. Use RTL titles
+        // (Arabic "Settings" and "Tab position") so the title is laid out RTL as in the bug.
+        final String shortTitle = "الإعدادات";
+        final String longTitle = "موضع علامة التبويب";
+        @SuppressWarnings("unchecked")
+        var pageTitle =
+                (SettableMonotonicObservableSupplier<String>)
+                        ((EmbeddableSettingsPage) getSettingsMainFragment()).getPageTitle();
+        ThreadUtils.runOnUiThreadBlocking(() -> pageTitle.set(shortTitle));
+        waitForView(withText(shortTitle), isDescendantOfA(withId(R.id.action_bar)));
+
+        // Simulate opening the side panel (shrinking the container width) while the title changes
+        // to a longer one.
+        final int narrowWidth =
+                Math.min(800, getViewScreenBounds(R.id.settings_activity).width() - 200);
+        resizeSettingsContainerWithChangeBounds(narrowWidth, () -> pageTitle.set(longTitle));
+        assertToolbarTitleFlushWithRightEdge(longTitle, "after shrinking the container");
+
+        // Simulate closing the side panel (restoring the container width) while the title changes
+        // back to the shorter one.
+        resizeSettingsContainerWithChangeBounds(
+                ViewGroup.LayoutParams.MATCH_PARENT, () -> pageTitle.set(shortTitle));
+        assertToolbarTitleFlushWithRightEdge(shortTitle, "after restoring the container");
+    }
+
+    /**
+     * Asserts that the toolbar title shows {@code expectedTitle}, and that the text is drawn inside
+     * the title view and ends flush with its right edge, as RTL text should. Text that is drawn at
+     * a stale horizontal offset ends short of the right edge, leaving a gap, or is clipped by it.
+     */
+    private void assertToolbarTitleFlushWithRightEdge(String expectedTitle, String when) {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Toolbar toolbar = mActivityTestRule.getActivity().findViewById(R.id.action_bar);
+                    TextView titleView = ToolbarUtils.getTitleTextView(toolbar);
+                    assertNotNull(titleView);
+                    assertEquals(expectedTitle, titleView.getText().toString());
+
+                    // Where the text is drawn, in the coordinates of the title view.
+                    Layout layout = titleView.getLayout();
+                    assertNotNull(layout);
+                    int offset = titleView.getCompoundPaddingLeft() - titleView.getScrollX();
+                    int textLeft = (int) Math.floor(layout.getLineLeft(0)) + offset;
+                    int textRight = (int) Math.ceil(layout.getLineRight(0)) + offset;
+
+                    assertEquals(
+                            "Toolbar title should end at the right edge of its view " + when,
+                            titleView.getWidth() - titleView.getCompoundPaddingRight(),
+                            textRight);
+                    assertTrue(
+                            "Toolbar title should not be clipped on the left " + when,
+                            textLeft >= titleView.getCompoundPaddingLeft());
                 });
     }
 
