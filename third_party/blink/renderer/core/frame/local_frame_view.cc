@@ -2527,6 +2527,7 @@ void LocalFrameView::DryRunPaintingForPrerender() {
     // unlikely to reach here, just to avoid race conditions.
     return;
   }
+  BlinkLifecycleScopeWillBeScriptForbidden forbid_script;
   std::optional<PaintController> paint_controller;
   PaintTree(PaintBenchmarkMode::kNormal, paint_controller);
   return;
@@ -4961,6 +4962,8 @@ void LocalFrameView::PaintOutsideOfLifecycle(GraphicsContext& context,
   DCHECK(PaintOutsideOfLifecycleIsAllowed(context, *this));
 
   UpdateAllLifecyclePhasesExceptPaint(DocumentUpdateReason::kPrinting);
+
+  BlinkLifecycleScopeWillBeScriptForbidden forbid_script;
 
   SCOPED_UMA_AND_UKM_TIMER(GetMetricsAggregator(),
                            LocalFrameMetricsAggregator::kPaint);

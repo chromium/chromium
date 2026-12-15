@@ -1083,7 +1083,9 @@
       status: "stable",
     },
     {
+      // Kill switch for https://crbug.com/594315946 and https://crbug.com/40055486.
       name: "BlinkLifecycleScriptForbidden",
+      status: "stable",
     },
     {
       name: "BlinkRuntimeCallStats",
