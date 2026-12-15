@@ -258,11 +258,12 @@ class AgentService : public KeyedService,
 
   // Asynchronously checks whether an API-initiated navigation in `tab` from
   // `source` to `destination` is allowed by the active tasks that include `tab`
-  // in `allowed_write_tabs` (and `GetAutoApprovePermissions()` for `http(s)`
-  // destinations). Non-`http(s)` schemes other than `about:blank` are always
-  // blocked. Returns false asynchronously if actuation on `tab` is paused by
-  // the user, if `features::kAgentsOriginGating` is disabled, or after
-  // `Shutdown()`.
+  // in `allowed_write_tabs` (or, for `http(s)` destinations, by an active
+  // tab-scoped side panel for one of those agents or
+  // `GetAutoApprovePermissions()`). Non-`http(s)` schemes other than
+  // `about:blank` are always blocked. Returns false asynchronously if actuation
+  // on `tab` is paused by the user, if `features::kAgentsOriginGating` is
+  // disabled, or after `Shutdown()`.
   void IsNavigationAllowed(tabs::TabHandle tab,
                            const GURL& source,
                            const GURL& destination,
@@ -300,7 +301,8 @@ class AgentService : public KeyedService,
       const extensions::ExtensionId& extension_id,
       std::string_view conversation_id);
   // Origin-gating predicate checking whether the destination origin is in
-  // `allowed_origins` of any active task granting write access to the tab.
+  // `allowed_origins` of any active task granting write access to the tab, or
+  // whether the tab has that agent's tab-scoped side panel active.
   origin_gating::Decision EvaluateTaskAllowedOrigins(
       origin_gating::GatingDecisionContext* context,
       const origin_gating::GateableEvent& event) const;

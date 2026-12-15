@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -29,6 +30,12 @@
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/origin_gating/origin_gating_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
+#include "chrome/browser/ui/side_panel/side_panel_registry.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
 #include "components/origin_gating/core/decision.h"
@@ -147,6 +154,43 @@ void PruneStandaloneTabs(Agent::Conversation& conversation) {
   base::EraseIf(conversation.standalone_tabs, [&](tabs::TabHandle tab) {
     return tab == tabs::TabHandle::Null() || !allowed_write_tabs.contains(tab);
   });
+}
+
+// Returns true if `handle` is a live tab in a normal, non-closing window with
+// `extension_id`'s tab-scoped side panel active. For the active tab, the panel
+// must also be showing in `SidePanelUI`. An inactive tab keeps its tab-scoped
+// entry active in `SidePanelRegistry` while backgrounded, so navigating the
+// side-panel tab still works if the user switches away.
+// TODO(crbug.com/593046030): Replace with co-browse tab authorization once and
+// if that API lands.
+// TODO(crbug.com/595634851): Handle the close animation
+// (`IsSidePanelEntryShowing()` and `GetActiveEntry()` stay set until it ends).
+bool HasActiveTabScopedSidePanel(const extensions::ExtensionId& extension_id,
+                                 tabs::TabHandle handle) {
+  tabs::TabInterface* tab = handle.Get();
+  if (!tab) {
+    return false;
+  }
+  // TODO(crbug.com/597119501): Handle null browser and side panel objects on
+  // Desktop Android instead of CHECKing.
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  CHECK(browser);
+  if (browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+      browser->IsDeleteScheduled()) {
+    return false;
+  }
+  const SidePanelEntryKey entry_key(SidePanelEntryId::kExtension, extension_id);
+  if (tab->IsActivated()) {
+    const SidePanelUI* side_panel_ui = SidePanelUI::From(browser);
+    CHECK(side_panel_ui);
+    if (!side_panel_ui->IsSidePanelEntryShowing(entry_key, /*for_tab=*/true)) {
+      return false;
+    }
+  }
+  SidePanelRegistry* registry = SidePanelRegistry::From(tab);
+  CHECK(registry);
+  std::optional<SidePanelEntry*> active_entry = registry->GetActiveEntry();
+  return active_entry.has_value() && (*active_entry)->key() == entry_key;
 }
 
 }  // namespace
@@ -782,8 +826,11 @@ origin_gating::Decision AgentService::EvaluateTaskAllowedOrigins(
       }
       const Agent::Conversation::Permissions& permissions =
           conversation.active_task->permissions;
-      if (permissions.allowed_write_tabs.contains(tab) &&
-          permissions.allowed_origins.contains(destination)) {
+      if (!permissions.allowed_write_tabs.contains(tab)) {
+        continue;
+      }
+      if (permissions.allowed_origins.contains(destination) ||
+          HasActiveTabScopedSidePanel(agent.extension_id, tab)) {
         return origin_gating::Decision::kAllowed;
       }
     }
