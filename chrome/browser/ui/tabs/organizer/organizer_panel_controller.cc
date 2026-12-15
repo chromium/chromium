@@ -26,6 +26,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
+#include "chrome/browser/ui/tabs/organizer/organizer_panel_host_delegate.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_prefs.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
@@ -141,37 +142,70 @@ DEFINE_USER_DATA(OrganizerPanelController);
 // Handles the work of moving the panel view around to the correct host based on
 // browser state. This will normally be in the organizer tray view or the
 // vertical tab strip region view.
-class OrganizerPanelController::PanelViewManager {
+class OrganizerPanelController::PanelViewManager
+    : public OrganizerPanelHostDelegate {
  public:
   PanelViewManager(OrganizerPanelController& controller,
                    BrowserWindowInterface& browser)
-      : controller_(controller), browser_(browser) {
-    if (auto* const state_controller =
-            tabs::VerticalTabStripStateController::From(&*browser_)) {
-      auto callback =
-          base::BindRepeating(&PanelViewManager::OnVerticalTabStripModeChanged,
-                              base::Unretained(this));
-      tab_strip_subscriptions_.emplace_back(
-          state_controller->RegisterOnModeChanged(
-              base::IgnoreArgs<tabs::VerticalTabStripStateController*>(
-                  callback)));
-      tab_strip_subscriptions_.emplace_back(
-          state_controller->RegisterOnCollapseChanged(
-              base::IgnoreArgs<tabs::VerticalTabStripCollapseState>(callback)));
-      tab_strip_subscriptions_.emplace_back(
-          state_controller->RegisterOnExpandOnHoverEnabledChanged(
-              base::IgnoreArgs<bool>(callback)));
+      : controller_(controller), browser_(browser) {}
+  ~PanelViewManager() override = default;
+
+  // OrganizerPanelHostDelegate:
+  OrganizerPanelLocation GetCurrentLocation() const override {
+    return current_location_;
+  }
+
+  bool UpdateHostLocation(OrganizerPanelLocation preferred_location) override {
+    if (!panel_view_) {
+      return false;
+    }
+
+    CHECK_NE(OrganizerPanelLocation::kNone, preferred_location)
+        << "No new host to move panel to.";
+    if (current_location_ == preferred_location) {
+      return false;
+    }
+
+    // Determine where the panel currently is.
+    auto* const current_host = OrganizerPanelHost::FromView(panel_view_.view());
+    CHECK(current_host) << "No current host to move panel from.";
+    DCHECK_EQ(
+        OrganizerPanelHost::GetHostForLocation(*browser_, current_location_),
+        current_host)
+        << "Sanity check failed: Current host is not expected host.";
+
+    // Find the new host.
+    auto* const desired_host =
+        OrganizerPanelHost::GetHostForLocation(*browser_, preferred_location);
+    CHECK(desired_host) << "Browser has no panel host.";
+    CHECK_NE(desired_host, current_host)
+        << "Location changed but host remained the same.";
+
+    // Move the panel.
+    current_location_ = preferred_location;
+    desired_host->SetOrganizerPanelView(current_host->TakeOrganizerPanelView());
+    return true;
+  }
+
+  bool CanAttachWebContents() const override {
+    return registered_panel_view_ != nullptr;
+  }
+
+  void AttachWebContents(content::WebContents* web_contents) override {
+    if (registered_panel_view_) {
+      registered_panel_view_->AttachWebContents(web_contents);
     }
   }
 
-  void OnVerticalTabStripModeChanged() {
-    if (UpdatePanelViewHost()) {
-      if (controller_->IsOrganizerPanelVisible()) {
-        controller_->SetOrganizerVisible(false, /*immediate=*/true);
-      } else {
-        controller_->NotifyStateChanged();
-      }
-    }
+  void RegisterPanelView(OrganizerPanelView* panel_view) {
+    CHECK(!registered_panel_view_);
+    registered_panel_view_ = panel_view;
+  }
+
+  void UnregisterPanelView(OrganizerPanelView* panel_view) {
+    CHECK_EQ(registered_panel_view_, panel_view);
+    registered_panel_view_->AttachWebContents(nullptr);
+    registered_panel_view_ = nullptr;
   }
 
   std::unique_ptr<views::View> SetPanelView(
@@ -186,45 +220,6 @@ class OrganizerPanelController::PanelViewManager {
     }
     return old_panel;
   }
-
-  // Maybe moves the panel between hosts if the desired host has changed.
-  // Returns true if changed, false otherwise.
-  bool UpdatePanelViewHost() {
-    if (!panel_view_) {
-      return false;
-    }
-
-    // Determine where the panel should go.
-    const auto new_location =
-        OrganizerPanelHost::GetPreferredLocation(*browser_);
-    CHECK_NE(OrganizerPanelLocation::kNone, new_location)
-        << "No new host to move panel to.";
-    if (current_location_ == new_location) {
-      return false;
-    }
-
-    // Determine where the panel currently is.
-    auto* const current_host = OrganizerPanelHost::FromView(panel_view_.view());
-    CHECK(current_host) << "No current host to move panel from.";
-    DCHECK_EQ(
-        OrganizerPanelHost::GetHostForLocation(*browser_, current_location_),
-        current_host)
-        << "Sanity check failed: Current host is not expected host.";
-
-    // Find the new host.
-    auto* const desired_host =
-        OrganizerPanelHost::GetHostForLocation(*browser_, new_location);
-    CHECK(desired_host) << "Browser has no panel host.";
-    CHECK_NE(desired_host, current_host)
-        << "Location changed but host remained the same.";
-
-    // Move the panel.
-    current_location_ = new_location;
-    desired_host->SetOrganizerPanelView(current_host->TakeOrganizerPanelView());
-    return true;
-  }
-
-  OrganizerPanelLocation current_location() const { return current_location_; }
 
  private:
   // Removes the panel view from its current host.
@@ -257,8 +252,8 @@ class OrganizerPanelController::PanelViewManager {
 
   const raw_ref<OrganizerPanelController> controller_;
   const raw_ref<BrowserWindowInterface> browser_;
-  std::vector<base::CallbackListSubscription> tab_strip_subscriptions_;
   views::ViewTracker panel_view_;
+  raw_ptr<OrganizerPanelView> registered_panel_view_ = nullptr;
   OrganizerPanelLocation current_location_ = OrganizerPanelLocation::kNone;
 };
 
@@ -273,6 +268,23 @@ OrganizerPanelController::OrganizerPanelController(
                                 *this) {
   UpdateOrganizerActionItem();
 
+  if (auto* const state_controller =
+          tabs::VerticalTabStripStateController::From(&*browser_window_)) {
+    auto callback = base::BindRepeating(
+        &OrganizerPanelController::OnVerticalTabStripModeChanged,
+        base::Unretained(this));
+    tab_strip_subscriptions_.emplace_back(
+        state_controller->RegisterOnModeChanged(
+            base::IgnoreArgs<tabs::VerticalTabStripStateController*>(
+                callback)));
+    tab_strip_subscriptions_.emplace_back(
+        state_controller->RegisterOnCollapseChanged(
+            base::IgnoreArgs<tabs::VerticalTabStripCollapseState>(callback)));
+    tab_strip_subscriptions_.emplace_back(
+        state_controller->RegisterOnExpandOnHoverEnabledChanged(
+            base::IgnoreArgs<bool>(callback)));
+  }
+
   vertical_tab_strip_animation_subscription_ =
       BrowserAnimationController::From(&browser_window)
           ->Subscribe(TabStripAnimations::kVerticalTabStrip,
@@ -283,6 +295,9 @@ OrganizerPanelController::OrganizerPanelController(
 OrganizerPanelController::~OrganizerPanelController() {
   if (is_visible_) {
     RecordCloseMetrics();
+  }
+  if (web_contents_) {
+    GetHostDelegate().AttachWebContents(nullptr);
   }
 }
 
@@ -347,15 +362,7 @@ void OrganizerPanelController::SetOrganizerVisible(bool visible,
         interface->AbortFeaturePromo(iph_feature);
       }
     }
-    visual_state_weak_factory_.InvalidateWeakPtrs();
-    const base::TimeTicks show_trigger_time = base::TimeTicks::Now();
-    if (const std::optional<WebUIContentsWarmupLevel> warmup_level =
-            UpdatePanelWebContents()) {
-      pending_show_metric_ =
-          PendingShowMetric{show_trigger_time, *warmup_level};
-    } else {
-      pending_show_metric_.reset();
-    }
+    UpdatePanelWebContentsAndShowMetric();
     Profile* const profile = browser_window_->GetProfile();
     CHECK(profile);
     RecordSectionStateMetricsOnOpen(*profile);
@@ -413,7 +420,7 @@ void OrganizerPanelController::RecordCloseMetrics() {
 
 OrganizerPanelLocation
 OrganizerPanelController::GetCurrentOrganizerPanelLocation() const {
-  return panel_view_manager_->current_location();
+  return GetHostDelegate().GetCurrentLocation();
 }
 
 BrowserAnimationMotion OrganizerPanelController::GetTargetMotion() const {
@@ -423,7 +430,7 @@ BrowserAnimationMotion OrganizerPanelController::GetTargetMotion() const {
     vts_enabled = vts_controller->ShouldDisplayVerticalTabs();
   }
   if (vts_enabled) {
-    if (panel_view_manager_->current_location() ==
+    if (GetCurrentOrganizerPanelLocation() ==
         OrganizerPanelLocation::kVerticalTabStrip) {
       return is_visible_ ? OrganizerPanelAnimations::kShowInVerticalTabs
                          : OrganizerPanelAnimations::kHideInVerticalTabs;
@@ -433,6 +440,72 @@ BrowserAnimationMotion OrganizerPanelController::GetTargetMotion() const {
   }
   return is_visible_ ? OrganizerPanelAnimations::kShowInTray
                      : OrganizerPanelAnimations::kHideInTray;
+}
+
+void OrganizerPanelController::OnVerticalTabStripModeChanged() {
+  if (GetHostDelegate().UpdateHostLocation(
+          OrganizerPanelHost::GetPreferredLocation(*browser_window_))) {
+    if (IsOrganizerPanelVisible()) {
+      SetOrganizerVisible(false, /*immediate=*/true);
+    } else {
+      NotifyStateChanged();
+    }
+  }
+}
+
+OrganizerPanelHostDelegate& OrganizerPanelController::GetHostDelegate() {
+  return host_delegate_ ? *host_delegate_ : *panel_view_manager_;
+}
+
+const OrganizerPanelHostDelegate& OrganizerPanelController::GetHostDelegate()
+    const {
+  return host_delegate_ ? *host_delegate_ : *panel_view_manager_;
+}
+
+void OrganizerPanelController::SetHostDelegate(
+    OrganizerPanelHostDelegate* host_delegate) {
+  if (host_delegate_ == host_delegate) {
+    return;
+  }
+  const OrganizerPanelLocation old_location =
+      GetCurrentOrganizerPanelLocation();
+  pending_show_metric_.reset();
+  visual_state_weak_factory_.InvalidateWeakPtrs();
+  if (web_contents_) {
+    GetHostDelegate().AttachWebContents(nullptr);
+  }
+  host_delegate_ = host_delegate;
+  GetHostDelegate().UpdateHostLocation(
+      OrganizerPanelHost::GetPreferredLocation(*browser_window_));
+  if (is_visible_) {
+    UpdatePanelWebContentsAndShowMetric();
+  }
+  if (GetCurrentOrganizerPanelLocation() != old_location) {
+    if (is_visible_) {
+      auto* const animation_controller =
+          BrowserAnimationController::From(&*browser_window_);
+      const BrowserAnimationMotion target_motion = GetTargetMotion();
+      if (const BrowserAnimationMotion current_motion =
+              animation_controller->GetCurrentMotion(
+                  OrganizerPanelAnimations::kOrganizerPanel);
+          current_motion && current_motion != target_motion) {
+        animation_controller->Start(OrganizerPanelAnimations::kOrganizerPanel,
+                                    target_motion);
+      }
+    }
+    NotifyStateChanged();
+  }
+}
+
+void OrganizerPanelController::UpdatePanelWebContentsAndShowMetric() {
+  visual_state_weak_factory_.InvalidateWeakPtrs();
+  const base::TimeTicks show_trigger_time = base::TimeTicks::Now();
+  if (const std::optional<WebUIContentsWarmupLevel> warmup_level =
+          UpdatePanelWebContents()) {
+    pending_show_metric_ = PendingShowMetric{show_trigger_time, *warmup_level};
+  } else {
+    pending_show_metric_.reset();
+  }
 }
 
 base::CallbackListSubscription OrganizerPanelController::RegisterOnStateChanged(
@@ -472,20 +545,18 @@ content::WebContents* OrganizerPanelController::EnsureWebContentsCreated() {
 
 void OrganizerPanelController::RegisterPanelView(
     OrganizerPanelView* panel_view) {
-  CHECK(!panel_view_);
   CHECK(!is_visible_);
-  panel_view_ = panel_view;
+  panel_view_manager_->RegisterPanelView(panel_view);
 }
 
 void OrganizerPanelController::UnregisterPanelView(
     OrganizerPanelView* panel_view) {
-  CHECK_EQ(panel_view_, panel_view);
-  panel_view_ = nullptr;
+  panel_view_manager_->UnregisterPanelView(panel_view);
 }
 
 void OrganizerPanelController::ShowUI() {
-  if (!pending_show_metric_.has_value() || !is_visible_ || !panel_view_ ||
-      !web_contents_) {
+  if (!pending_show_metric_.has_value() || !is_visible_ ||
+      !GetHostDelegate().CanAttachWebContents() || !web_contents_) {
     return;
   }
   const PendingShowMetric pending_show = *pending_show_metric_;
@@ -543,13 +614,14 @@ void OrganizerPanelController::RecordTimeToShow(PendingShowMetric pending_show,
 
 std::optional<WebUIContentsWarmupLevel>
 OrganizerPanelController::UpdatePanelWebContents() {
-  if (!is_visible_ || !panel_view_) {
+  OrganizerPanelHostDelegate& host_delegate = GetHostDelegate();
+  if (!is_visible_ || !host_delegate.CanAttachWebContents()) {
     return std::nullopt;
   }
   if (web_contents_) {
     const bool already_visible =
         web_contents_->GetVisibility() == content::Visibility::VISIBLE;
-    panel_view_->AttachWebContents(web_contents_.get());
+    host_delegate.AttachWebContents(web_contents_.get());
     return (already_visible || web_contents_->IsCrashed())
                ? std::nullopt
                : std::make_optional(
@@ -562,7 +634,7 @@ OrganizerPanelController::UpdatePanelWebContents() {
     return std::nullopt;
   }
   warmup_level_recorder.AfterContentsCreation(contents);
-  panel_view_->AttachWebContents(contents);
+  host_delegate.AttachWebContents(contents);
   return warmup_level_recorder.GetWarmupLevel();
 }
 

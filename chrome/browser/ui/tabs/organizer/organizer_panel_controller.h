@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
@@ -24,6 +25,7 @@
 
 class BrowserView;
 class BrowserWindowInterface;
+class OrganizerPanelHostDelegate;
 class OrganizerPanelView;
 
 namespace content {
@@ -94,9 +96,21 @@ class OrganizerPanelController : public TopChromeWebUIController::Embedder,
 
   // Returns the current WebContents for the organizer panel, if created.
   content::WebContents* web_contents() const { return web_contents_.get(); }
+
   site_engagement::SiteEngagementService::Helper* site_engagement_helper()
       const {
     return site_engagement_helper_.get();
+  }
+
+  // Installs a custom host delegate (for example, in non-Views browser windows
+  // such as `WebUIBrowserWindow` that embed the panel WebContents without
+  // `BrowserElementsViews`). Passing nullptr restores the default Views
+  // `PanelViewManager`. The caller retains ownership of `host_delegate` and
+  // must clear it before destruction.
+  void SetHostDelegate(OrganizerPanelHostDelegate* host_delegate);
+
+  bool has_pending_show_metric_for_testing() const {
+    return pending_show_metric_.has_value();
   }
 
   // Sets the panel view and returns the old one, if any.
@@ -144,6 +158,18 @@ class OrganizerPanelController : public TopChromeWebUIController::Embedder,
   // Returns the motion required to get into the current target state.
   BrowserAnimationMotion GetTargetMotion() const;
 
+  // Handles vertical tab strip state changes that move or hide the panel.
+  void OnVerticalTabStripModeChanged();
+
+  // Returns the active host delegate, falling back to `panel_view_manager_`.
+  OrganizerPanelHostDelegate& GetHostDelegate();
+  const OrganizerPanelHostDelegate& GetHostDelegate() const;
+
+  // Lazily creates the panel WebContents if needed and attaches it for display.
+  content::WebContents* EnsureWebContentsCreated();
+  std::optional<WebUIContentsWarmupLevel> UpdatePanelWebContents();
+  void UpdatePanelWebContentsAndShowMetric();
+
   // Controls whether the Organizer Panel is visible.
   bool is_visible_ = false;
   OrganizerPanelCloseAction close_action_ =
@@ -152,15 +178,13 @@ class OrganizerPanelController : public TopChromeWebUIController::Embedder,
   std::optional<base::ElapsedTimer> displayed_timer_;
   std::optional<PendingShowMetric> pending_show_metric_;
 
-  content::WebContents* EnsureWebContentsCreated();
-  std::optional<WebUIContentsWarmupLevel> UpdatePanelWebContents();
-
   const raw_ref<BrowserWindowInterface> browser_window_;
   const raw_ptr<actions::ActionItem> root_action_item_;
 
   class PanelViewManager;
   const std::unique_ptr<PanelViewManager> panel_view_manager_;
-  raw_ptr<OrganizerPanelView> panel_view_ = nullptr;
+  raw_ptr<OrganizerPanelHostDelegate> host_delegate_ = nullptr;
+  std::vector<base::CallbackListSubscription> tab_strip_subscriptions_;
   base::CallbackListSubscription vertical_tab_strip_animation_subscription_;
 
   // Callback list for state changes to visibility or location.
