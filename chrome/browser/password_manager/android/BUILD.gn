@@ -616,6 +616,7 @@ source_set("unit_tests") {
     "//components/ukm:test_support",
     "//components/webauthn/android",
     "//content/test:test_support",
+    "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/abseil-cpp:absl",

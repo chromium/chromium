@@ -67,6 +67,7 @@
 #include "components/url_formatter/elide_url.h"
 #include "components/webauthn/android/webauthn_cred_man_delegate.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -587,9 +588,10 @@ PasswordAccessoryControllerImpl::CreateManagePasswordsFooter() const {
   }
 
   if (all_passwords_helper_.available_credentials().has_value() &&
-      IsSecureSite() &&
-      GetFocusedFrameOrigin().GetURL().SchemeIsCryptographic() &&
-      all_passwords_helper_.available_credentials().value() > 0) {
+      all_passwords_helper_.available_credentials().value() > 0 &&
+      AllPasswordsBottomSheetController::CanFillTargetFrame(
+          driver_supplier_.Run(&GetWebContents()), *password_client_,
+          GetFocusedFrameOrigin(), IsSecureSite())) {
     footer_commands_to_add.emplace_back(
         l10n_util::GetStringUTF16(
             IDS_PASSWORD_MANAGER_ACCESSORY_SELECT_PASSWORD),
@@ -714,14 +716,21 @@ void PasswordAccessoryControllerImpl::ShowAllPasswords() {
   if (all_passords_bottom_sheet_controller_ || !last_focus_info_) {
     return;
   }
-
+  // Avoid opening the sheet UI when the tab is hidden or backgrounded.
+  if (GetWebContents().GetVisibility() != content::Visibility::VISIBLE) {
+    return;
+  }
   // `AllPasswordsBottomSheetController` `CHECK`s that the focused frame is live
   // and has a `ContentPasswordManagerDriver`, which is absent in PDF processes.
   // TODO(crbug.com/40815830): Investigate if focused frame really needs
   // to return RenderFrameHosts with non-live RenderFrames.
   content::RenderFrameHost* focused_frame = GetWebContents().GetFocusedFrame();
-  if (!focused_frame || !focused_frame->IsRenderFrameLive() ||
-      !driver_supplier_.Run(&GetWebContents())) {
+  if (!focused_frame || !focused_frame->IsRenderFrameLive()) {
+    return;
+  }
+  if (!AllPasswordsBottomSheetController::CanFillTargetFrame(
+          driver_supplier_.Run(&GetWebContents()), *password_client_,
+          last_focus_info_->origin, IsSecureSite())) {
     return;
   }
 
@@ -921,7 +930,7 @@ bool PasswordAccessoryControllerImpl::IsSecureSite() const {
     return security_level_for_testing_ == security_state::SECURE;
   }
 
-  return chrome_security_state::GetSecurityLevel(&GetWebContents()) ==
+  return chrome_security_state::GetCommittedSecurityLevel(&GetWebContents()) ==
          security_state::SECURE;
 }
 

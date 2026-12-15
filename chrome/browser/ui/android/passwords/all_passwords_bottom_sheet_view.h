@@ -25,7 +25,8 @@ class AllPasswordsBottomSheetView {
   virtual ~AllPasswordsBottomSheetView() = default;
 
   // Instructs All Passwords Sheet to show the provided |credentials| to the
-  // user.
+  // user. If the Java UI cannot be created, this synchronously calls
+  // `OnDismiss()`, which deletes the controller and this view.
   virtual void Show(
       const std::vector<password_manager::PasswordForm>& credentials,
       autofill::mojom::FocusedFieldType focused_field_type) = 0;

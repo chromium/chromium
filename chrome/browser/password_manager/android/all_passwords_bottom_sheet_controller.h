@@ -73,6 +73,16 @@ class AllPasswordsBottomSheetController
   AllPasswordsBottomSheetController& operator=(
       const AllPasswordsBottomSheetController&) = delete;
 
+  // Returns true if `driver` is non-null, active, supported, committed to
+  // `expected_origin` with a valid cryptographic URL, `is_secure_site` is true
+  // (the main frame's committed security level is SECURE), and `client` allows
+  // filling.
+  static bool CanFillTargetFrame(
+      password_manager::PasswordManagerDriver* driver,
+      const password_manager::PasswordManagerClient& client,
+      const url::Origin& expected_origin,
+      bool is_secure_site);
+
   // PasswordStoreConsumer:
   void OnGetPasswordStoreResultsOrErrorFrom(
       password_manager::PasswordStoreInterface* store,
@@ -108,6 +118,10 @@ class AllPasswordsBottomSheetController
 
   // Fills the password into the focused field.
   void FillPassword(const std::u16string& password);
+
+  // Returns true if `driver_` is still valid, active on `frame_origin_`, and
+  // the page/client still allow filling.
+  bool IsTargetFrameFillable() const;
 
   void OnResultFromAllStoresReceived(
       std::vector<std::vector<password_manager::PasswordForm>> results);

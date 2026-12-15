@@ -46,9 +46,8 @@ class AllPasswordsBottomSheetViewImpl : public AllPasswordsBottomSheetView {
 
  private:
   // Returns either the fully initialized java counterpart of this bridge or
-  // a is_null() reference if the creation failed. By using this method, the
-  // bridge will try to recreate the java object if it failed previously (e.g.
-  // because there was no native window available).
+  // an `is_null()` reference if creation failed (e.g., because there was no
+  // native window available).
   jni_zero::ScopedJavaGlobalRef<jobject> GetOrCreateJavaObject();
 
   jni_zero::ScopedJavaGlobalRef<jobject> java_object_internal_;

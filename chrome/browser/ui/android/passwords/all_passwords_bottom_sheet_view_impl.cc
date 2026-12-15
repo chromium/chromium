@@ -45,6 +45,9 @@ void AllPasswordsBottomSheetViewImpl::Show(
     FocusedFieldType focused_field_type) {
   auto java_object = GetOrCreateJavaObject();
   if (!java_object) {
+    // Dismiss immediately so the owner does not stay wedged waiting for Java.
+    // Note: `OnDismiss()` deletes `controller_` and `this`.
+    controller_->OnDismiss();
     return;
   }
 

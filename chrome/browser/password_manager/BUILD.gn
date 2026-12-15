@@ -243,6 +243,7 @@ source_set("impl") {
       "//components/password_manager/core/browser/affiliation:affiliation_fetching",
       "//components/password_manager/core/browser/form_parsing",
       "//components/password_manager/core/browser/leak_detection",
+      "//components/security_state/core",
       "//components/webauthn/android",
       "//ui/android",
     ]

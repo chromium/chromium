@@ -11,6 +11,7 @@
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/safe_browsing/password_protection/chrome_password_reuse_detection_manager_client.h"
+#include "chrome/browser/ssl/chrome_security_state_util.h"
 #include "chrome/browser/ui/android/passwords/all_passwords_bottom_sheet_view.h"
 #include "chrome/browser/ui/android/passwords/all_passwords_bottom_sheet_view_impl.h"
 #include "components/device_reauth/device_auth_availability_checker.h"
@@ -23,8 +24,12 @@
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
+#include "components/security_state/core/security_state.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/native_ui_types.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 using autofill::mojom::FocusedFieldType;
 using password_manager::PasswordManagerClient;
@@ -53,6 +58,7 @@ AllPasswordsBottomSheetController::AllPasswordsBottomSheetController(
       client_(client),
       password_reuse_detection_manager_client_(
           password_reuse_detection_manager_client) {
+  CHECK(web_contents_);
   CHECK(driver_);
   frame_origin_ = driver_->GetLastCommittedOrigin();
 }
@@ -148,18 +154,15 @@ void AllPasswordsBottomSheetController::OnCredentialSelected(
     RequestsToFillPassword requests_to_fill_password) {
   const bool is_password_field =
       focused_field_type_ == FocusedFieldType::kFillablePasswordField;
-  if (!driver_ ||
-      !driver_->GetLastCommittedOrigin().IsSameOriginWith(frame_origin_)) {
+  // Dismiss without filling if the tab is no longer visible or the target frame
+  // is no longer eligible.
+  if (web_contents_->GetVisibility() != content::Visibility::VISIBLE ||
+      !IsTargetFrameFillable()) {
     OnDismiss();
     return;
   }
 
   if (requests_to_fill_password && is_password_field) {
-    // `client_` is guaranteed to be valid here.
-    // Both the `client_` and `PasswordAccessoryController` are attached to
-    // WebContents. And AllPasswordBottomSheetController is owned by
-    // PasswordAccessoryController.
-    CHECK(client_, base::NotFatalUntil::M161);
     bool should_reauth = false;
     if (!base::FeatureList::IsEnabled(
             password_manager::features::kDeviceReauthRefactor)) {
@@ -213,7 +216,7 @@ void AllPasswordsBottomSheetController::OnReauthCompleted(
     bool auth_succeeded) {
   authenticator_.reset();
 
-  if (auth_succeeded) {
+  if (auth_succeeded && IsTargetFrameFillable()) {
     FillPassword(password);
   }
 
@@ -224,12 +227,48 @@ void AllPasswordsBottomSheetController::OnReauthCompleted(
 
 void AllPasswordsBottomSheetController::FillPassword(
     const std::u16string& password) {
-  if (!driver_ ||
-      !driver_->GetLastCommittedOrigin().IsSameOriginWith(frame_origin_)) {
-    return;
-  }
   driver_->FillIntoFocusedField(true, password);
   password_reuse_detection_manager_client_->OnPasswordSelected(password);
+}
+
+// static
+bool AllPasswordsBottomSheetController::CanFillTargetFrame(
+    password_manager::PasswordManagerDriver* driver,
+    const password_manager::PasswordManagerClient& client,
+    const url::Origin& expected_origin,
+    bool is_secure_site) {
+  // Ensure the target driver is still alive and its frame is active.
+  if (!driver || !driver->CanShowAutofillUi()) {
+    return false;
+  }
+
+  // Reject unsupported frames (e.g. credentialless iframes or PDF frames) and
+  // unsafe/unauthorized URLs without killing the renderer.
+  if (!driver->IsRenderFrameHostSupported() ||
+      !driver->HasValidURL(/*may_kill_renderer=*/false)) {
+    return false;
+  }
+
+  // Require a secure committed page, same-origin match (guards stale focus
+  // info or async cross-origin navigation), and a cryptographic scheme.
+  if (!is_secure_site ||
+      !driver->GetLastCommittedOrigin().IsSameOriginWith(expected_origin) ||
+      !expected_origin.GetURL().SchemeIsCryptographic()) {
+    return false;
+  }
+
+  // Respect client-level restrictions (e.g., passwords.google.com, cert errors,
+  // unsafe active content, opaque origins, unavailable password store, or
+  // Guest profiles).
+  return client.IsFillingEnabled(expected_origin);
+}
+
+bool AllPasswordsBottomSheetController::IsTargetFrameFillable() const {
+  CHECK(client_);
+  const bool is_secure_site = chrome_security_state::GetCommittedSecurityLevel(
+                                  web_contents_) == security_state::SECURE;
+  return CanFillTargetFrame(driver_.get(), *client_, frame_origin_,
+                            is_secure_site);
 }
 
 void AllPasswordsBottomSheetController::OnResultFromAllStoresReceived(
@@ -238,8 +277,10 @@ void AllPasswordsBottomSheetController::OnResultFromAllStoresReceived(
   CHECK(!results.empty());
   on_password_forms_received_barrier_callback_.Reset();
 
-  if (!driver_ || !driver_->CanShowAutofillUi() ||
-      !driver_->GetLastCommittedOrigin().IsSameOriginWith(frame_origin_)) {
+  // Dismiss without showing the sheet if the tab is no longer visible or the
+  // target frame is no longer eligible.
+  if (web_contents_->GetVisibility() != content::Visibility::VISIBLE ||
+      !IsTargetFrameFillable()) {
     OnDismiss();
     return;
   }

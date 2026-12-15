@@ -24,6 +24,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
 #include "base/types/expected.h"
+#include "base/types/optional_ref.h"
 #include "chrome/browser/android/resource_mapper.h"
 #include "chrome/browser/keyboard_accessory/android/accessory_controller.h"
 #include "chrome/browser/keyboard_accessory/android/accessory_sheet_enums.h"
@@ -69,7 +70,9 @@
 #include "components/webauthn/android/webauthn_cred_man_delegate.h"
 #include "components/webauthn/android/webauthn_cred_man_delegate_factory.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/web_contents_tester.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
@@ -178,6 +181,11 @@ class MockPasswordManagerClient
               (const url::Origin&, base::optional_ref<const GURL>),
               (const, override));
 
+  MOCK_METHOD(bool,
+              IsFillingEnabled,
+              (const url::Origin&, base::optional_ref<const GURL>),
+              (const, override));
+
   MOCK_METHOD(std::unique_ptr<device_reauth::DeviceAuthenticator>,
               GetDeviceAuthenticator,
               (),
@@ -239,6 +247,11 @@ class MockPasswordManagerDriver
               GetPasswordGenerationHelper,
               (),
               (override));
+  MOCK_METHOD(const url::Origin&,
+              GetLastCommittedOrigin,
+              (),
+              (const, override));
+  MOCK_METHOD(bool, IsRenderFrameHostSupported, (), (override));
 };
 
 std::u16string password_for_str(const std::u16string& user) {
@@ -334,6 +347,7 @@ class PasswordAccessoryControllerTest : public ChromeRenderViewHostTestHarness {
 
     NavigateAndCommit(GURL(kExampleSite));
     FocusWebContentsOnMainFrame();
+    web_contents()->WasShown();
 
     ASSERT_TRUE(web_contents()->GetFocusedFrame());
     ASSERT_EQ(url::Origin::Create(GURL(kExampleSite)),
@@ -349,8 +363,20 @@ class PasswordAccessoryControllerTest : public ChromeRenderViewHostTestHarness {
             mock_pwd_manager_client_.get(), &mock_driver_);
     ON_CALL(mock_driver_, GetPasswordGenerationHelper)
         .WillByDefault(Return(mock_frame_helper_.get()));
+    ON_CALL(mock_driver_, IsRenderFrameHostSupported)
+        .WillByDefault(Return(true));
+    ON_CALL(mock_driver_, GetLastCommittedOrigin)
+        .WillByDefault([this]() -> const url::Origin& {
+          if (content::RenderFrameHost* rfh =
+                  web_contents()->GetFocusedFrame()) {
+            return rfh->GetLastCommittedOrigin();
+          }
+          return empty_origin_;
+        });
     ON_CALL(*mock_pwd_manager_client_, GetPasswordManager)
         .WillByDefault(Return(&mock_password_manager_));
+    ON_CALL(*mock_pwd_manager_client_, IsFillingEnabled)
+        .WillByDefault(Return(true));
     NavigateAndCommit(GURL(kExampleSite));
 
     webauthn::WebAuthnClientAndroid::SetClient(
@@ -408,6 +434,19 @@ class PasswordAccessoryControllerTest : public ChromeRenderViewHostTestHarness {
 
     controller()->RegisterFillingSourceObserver(filling_source_observer_.Get());
     controller()->SetSecurityLevelForTesting(security_level);
+  }
+
+  void SetUpForShowAllPasswords(
+      const GURL& url = GURL(kExampleSite),
+      security_state::SecurityLevel security_level = security_state::SECURE) {
+    password_manager::ContentPasswordManagerDriverFactory::CreateForWebContents(
+        web_contents(), password_client());
+    NavigateAndCommit(url);
+    FocusWebContentsOnMainFrame();
+    CreateSheetController(security_level);
+    controller()->RefreshSuggestionsForField(
+        FocusedFieldType::kFillablePasswordField,
+        /*is_field_eligible_for_manual_generation=*/false);
   }
 
   PasswordAccessoryControllerImpl* controller() {
@@ -476,6 +515,7 @@ class PasswordAccessoryControllerTest : public ChromeRenderViewHostTestHarness {
   NiceMock<MockPasswordManagerDriver> mock_driver_;
   raw_ptr<password_manager::PasswordManagerDriver> current_driver_ =
       &mock_driver_;
+  url::Origin empty_origin_;
   NiceMock<MockPasswordManager> mock_password_manager_;
   std::unique_ptr<MockPasswordGenerationFrameHelper> mock_frame_helper_;
   std::unique_ptr<password_manager::MockWebAuthnCredentialsDelegate>
@@ -1984,6 +2024,76 @@ TEST_F(PasswordAccessoryControllerTest, ShowAllPasswordsIgnoredWithoutDriver) {
   controller()->OnOptionSelected(AccessoryAction::USE_OTHER_PASSWORD);
 }
 
+TEST_F(PasswordAccessoryControllerTest,
+       ShowAllPasswordsOpensSheetOnSecureSameOriginHttpsFrame) {
+  SetUpForShowAllPasswords();
+
+  EXPECT_CALL(*mock_profile_password_store_,
+              GetAllLoginsWithAffiliationAndBrandingInformation);
+  controller()->OnOptionSelected(autofill::AccessoryAction::USE_OTHER_PASSWORD);
+}
+
+TEST_F(PasswordAccessoryControllerTest,
+       ShowAllPasswordsAbortsOnCrossOriginNavigationSinceLastFocus) {
+  SetUpForShowAllPasswords();
+
+  // Simulate navigating cross-origin without refreshing `last_focus_info_`.
+  NavigateAndCommit(GURL(kExampleSiteMobile));
+  FocusWebContentsOnMainFrame();
+
+  EXPECT_CALL(*mock_profile_password_store_,
+              GetAllLoginsWithAffiliationAndBrandingInformation)
+      .Times(0);
+  controller()->OnOptionSelected(autofill::AccessoryAction::USE_OTHER_PASSWORD);
+
+  // Refreshing focus info for the new origin unblocks opening the sheet.
+  controller()->RefreshSuggestionsForField(
+      FocusedFieldType::kFillablePasswordField,
+      /*is_field_eligible_for_manual_generation=*/false);
+  EXPECT_CALL(*mock_profile_password_store_,
+              GetAllLoginsWithAffiliationAndBrandingInformation);
+  controller()->OnOptionSelected(autofill::AccessoryAction::USE_OTHER_PASSWORD);
+}
+
+TEST_F(PasswordAccessoryControllerTest, ShowAllPasswordsAbortsOnNonSecureSite) {
+  SetUpForShowAllPasswords(GURL(kExampleSite), security_state::WARNING);
+
+  EXPECT_CALL(*mock_profile_password_store_,
+              GetAllLoginsWithAffiliationAndBrandingInformation)
+      .Times(0);
+  controller()->OnOptionSelected(autofill::AccessoryAction::USE_OTHER_PASSWORD);
+}
+
+TEST_F(PasswordAccessoryControllerTest, ShowAllPasswordsAbortsOnHttpOrigin) {
+  SetUpForShowAllPasswords(GURL(kExampleHttpSite));
+
+  EXPECT_CALL(*mock_profile_password_store_,
+              GetAllLoginsWithAffiliationAndBrandingInformation)
+      .Times(0);
+  controller()->OnOptionSelected(autofill::AccessoryAction::USE_OTHER_PASSWORD);
+}
+
+TEST_F(PasswordAccessoryControllerTest,
+       ShowAllPasswordsAbortsWhenFillingDisabled) {
+  SetUpForShowAllPasswords();
+  ON_CALL(*password_client(), IsFillingEnabled).WillByDefault(Return(false));
+
+  EXPECT_CALL(*mock_profile_password_store_,
+              GetAllLoginsWithAffiliationAndBrandingInformation)
+      .Times(0);
+  controller()->OnOptionSelected(autofill::AccessoryAction::USE_OTHER_PASSWORD);
+}
+
+TEST_F(PasswordAccessoryControllerTest, ShowAllPasswordsAbortsWhenTabIsHidden) {
+  SetUpForShowAllPasswords();
+  web_contents()->WasHidden();
+
+  EXPECT_CALL(*mock_profile_password_store_,
+              GetAllLoginsWithAffiliationAndBrandingInformation)
+      .Times(0);
+  controller()->OnOptionSelected(autofill::AccessoryAction::USE_OTHER_PASSWORD);
+}
+
 class PasswordAccessoryControllerWithTestStoreTest
     : public PasswordAccessoryControllerTest,
       public testing::WithParamInterface<bool> {
@@ -2146,6 +2256,60 @@ TEST_P(PasswordAccessoryControllerWithTestStoreTest,
       /*is_field_eligible_for_manual_generation=*/true);
 
   task_environment()->RunUntilIdle();  // Wait for store to trigger update.
+  EXPECT_EQ(
+      controller()->GetSheetData(),
+      AccessorySheetData::Builder(AccessoryTabType::PASSWORDS,
+                                  passwords_empty_str(kExampleDomain))
+          .AppendFooterCommand(manage_passwords_str(),
+                               autofill::AccessoryAction::MANAGE_PASSWORDS)
+          .Build());
+}
+
+TEST_P(PasswordAccessoryControllerWithTestStoreTest,
+       HidesShowOtherPasswordWhenFillingDisabled) {
+  if (GetParam()) {
+    test_account_store().AddLogin(
+        password_manager::FromPasswordForm(MakeSavedPassword()));
+  } else {
+    test_profile_store().AddLogin(
+        password_manager::FromPasswordForm(MakeSavedPassword()));
+  }
+  task_environment()->RunUntilIdle();
+  CreateSheetController();
+  ON_CALL(*password_client(), IsFillingEnabled).WillByDefault(Return(false));
+
+  controller()->RefreshSuggestionsForField(
+      FocusedFieldType::kFillablePasswordField,
+      /*is_field_eligible_for_manual_generation=*/true);
+  task_environment()->RunUntilIdle();
+
+  EXPECT_EQ(
+      controller()->GetSheetData(),
+      AccessorySheetData::Builder(AccessoryTabType::PASSWORDS,
+                                  passwords_empty_str(kExampleDomain))
+          .AppendFooterCommand(manage_passwords_str(),
+                               autofill::AccessoryAction::MANAGE_PASSWORDS)
+          .Build());
+}
+
+TEST_P(PasswordAccessoryControllerWithTestStoreTest,
+       HidesShowOtherPasswordWhenFrameNotSupported) {
+  if (GetParam()) {
+    test_account_store().AddLogin(
+        password_manager::FromPasswordForm(MakeSavedPassword()));
+  } else {
+    test_profile_store().AddLogin(
+        password_manager::FromPasswordForm(MakeSavedPassword()));
+  }
+  task_environment()->RunUntilIdle();
+  CreateSheetController();
+  ON_CALL(*driver(), IsRenderFrameHostSupported).WillByDefault(Return(false));
+
+  controller()->RefreshSuggestionsForField(
+      FocusedFieldType::kFillablePasswordField,
+      /*is_field_eligible_for_manual_generation=*/true);
+  task_environment()->RunUntilIdle();
+
   EXPECT_EQ(
       controller()->GetSheetData(),
       AccessorySheetData::Builder(AccessoryTabType::PASSWORDS,
