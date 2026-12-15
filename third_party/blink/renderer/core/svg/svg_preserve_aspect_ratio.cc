@@ -446,7 +446,7 @@ bool SVGPreserveAspectRatio::Add(const SVGPropertyBase* other,
 void SVGPreserveAspectRatio::CalculateAnimatedValue(
     const SMILAnimationEffectParameters&,
     float percentage,
-    unsigned repeat_count,
+    wtf_size_t repeat_count,
     const SVGPropertyBase* from_value,
     const SVGPropertyBase* to_value,
     const SVGPropertyBase*,

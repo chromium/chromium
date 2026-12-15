@@ -606,7 +606,7 @@ static SVGPropertyBase* DiscreteSelectValue(AnimationMode animation_mode,
 void SVGAnimateElement::CalculateAnimationValue(
     SMILAnimationValue& animation_value,
     float percentage,
-    unsigned repeat_count) const {
+    wtf_size_t repeat_count) const {
   DCHECK(targetElement());
   DCHECK(percentage >= 0 && percentage <= 1);
   DCHECK_NE(type_, kAnimatedUnknown);

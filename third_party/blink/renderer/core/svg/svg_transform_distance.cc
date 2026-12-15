@@ -116,7 +116,7 @@ SVGTransformDistance SVGTransformDistance::ScaledDistance(
 
 SVGTransform* SVGTransformDistance::AddSVGTransforms(const SVGTransform* first,
                                                      const SVGTransform* second,
-                                                     unsigned repeat_count) {
+                                                     wtf_size_t repeat_count) {
   DCHECK_EQ(first->TransformType(), second->TransformType());
 
   auto* transform = MakeGarbageCollected<SVGTransform>();

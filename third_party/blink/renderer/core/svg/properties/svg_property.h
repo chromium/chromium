@@ -36,6 +36,7 @@
 #include "third_party/blink/renderer/core/svg/properties/svg_property_info.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
@@ -66,7 +67,7 @@ class SVGPropertyBase : public GarbageCollected<SVGPropertyBase> {
   virtual void CalculateAnimatedValue(
       const SMILAnimationEffectParameters&,
       float percentage,
-      unsigned repeat_count,
+      wtf_size_t repeat_count,
       const SVGPropertyBase* from,
       const SVGPropertyBase* to,
       const SVGPropertyBase* to_at_end_of_duration_value,

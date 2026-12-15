@@ -155,7 +155,7 @@ class CORE_EXPORT SVGAnimationElement : public SVGSMILElement {
   virtual wtf_size_t ValuesCount() const = 0;
   virtual void CalculateAnimationValue(SMILAnimationValue&,
                                        float percent,
-                                       unsigned repeat_count) const = 0;
+                                       wtf_size_t repeat_count) const = 0;
   virtual float CalculateDistance(const Keyframe& keyframe) const = 0;
 
   float CurrentValuesForValuesAnimation(float percent,

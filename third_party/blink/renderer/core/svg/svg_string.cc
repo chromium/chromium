@@ -29,7 +29,7 @@ bool SVGString::Add(const SVGPropertyBase*, const SVGElement*) {
 
 void SVGString::CalculateAnimatedValue(const SMILAnimationEffectParameters&,
                                        float percentage,
-                                       unsigned repeat_count,
+                                       wtf_size_t repeat_count,
                                        const SVGPropertyBase* from,
                                        const SVGPropertyBase* to,
                                        const SVGPropertyBase*,

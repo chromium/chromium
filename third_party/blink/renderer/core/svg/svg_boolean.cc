@@ -56,7 +56,7 @@ bool SVGBoolean::Add(const SVGPropertyBase*, const SVGElement*) {
 
 void SVGBoolean::CalculateAnimatedValue(const SMILAnimationEffectParameters&,
                                         float percentage,
-                                        unsigned repeat_count,
+                                        wtf_size_t repeat_count,
                                         const SVGPropertyBase* from,
                                         const SVGPropertyBase* to,
                                         const SVGPropertyBase*,

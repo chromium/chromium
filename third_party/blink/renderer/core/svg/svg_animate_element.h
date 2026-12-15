@@ -94,7 +94,7 @@ class CORE_EXPORT SVGAnimateElement : public SVGAnimationElement {
   }
   void CalculateAnimationValue(SMILAnimationValue&,
                                float percentage,
-                               unsigned repeat_count) const final;
+                               wtf_size_t repeat_count) const final;
   void ApplyResultsToTarget(const SMILAnimationValue&) final;
   float CalculateDistance(const Keyframe&) const final;
 

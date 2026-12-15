@@ -65,7 +65,7 @@ std::optional<SVGPathByteStream> BlendPathByteStreams(
 std::optional<SVGPathByteStream> AddPathByteStreams(
     const SVGPathByteStream& from_stream,
     const SVGPathByteStream& by_stream,
-    unsigned repeat_count = 1) {
+    wtf_size_t repeat_count = 1) {
   SVGPathByteStreamBuilder builder;
   SVGPathByteStreamSource from_source(from_stream);
   SVGPathByteStreamSource by_source(by_stream);
@@ -167,7 +167,7 @@ bool SVGPath::Add(const SVGPropertyBase* other, const SVGElement*) {
 void SVGPath::CalculateAnimatedValue(
     const SMILAnimationEffectParameters& parameters,
     float percentage,
-    unsigned repeat_count,
+    wtf_size_t repeat_count,
     const SVGPropertyBase* from_value,
     const SVGPropertyBase* to_value,
     const SVGPropertyBase* to_at_end_of_duration_value,

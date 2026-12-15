@@ -72,7 +72,7 @@ bool SVGNumberList::Add(const SVGPropertyBase* other,
 void SVGNumberList::CalculateAnimatedValue(
     const SMILAnimationEffectParameters& parameters,
     float percentage,
-    unsigned repeat_count,
+    wtf_size_t repeat_count,
     const SVGPropertyBase* from_value,
     const SVGPropertyBase* to_value,
     const SVGPropertyBase* to_at_end_of_duration_value,

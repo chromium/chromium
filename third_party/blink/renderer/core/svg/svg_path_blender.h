@@ -21,6 +21,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_SVG_SVG_PATH_BLENDER_H_
 
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace blink {
 
@@ -37,7 +38,7 @@ class SVGPathBlender final {
   SVGPathBlender(const SVGPathBlender&) = delete;
   SVGPathBlender& operator=(const SVGPathBlender&) = delete;
 
-  bool AddAnimatedPath(unsigned repeat_count);
+  bool AddAnimatedPath(wtf_size_t repeat_count);
   bool BlendAnimatedPath(float);
 
  private:

@@ -336,7 +336,7 @@ bool SVGAnimateMotionElement::CalculateValues(const Vector<String>& values) {
 void SVGAnimateMotionElement::CalculateAnimationValue(
     SMILAnimationValue& animation_value,
     float percentage,
-    unsigned repeat_count) const {
+    wtf_size_t repeat_count) const {
   SMILAnimationEffectParameters parameters = ComputeEffectParameters();
 
   PointAndTangent position;

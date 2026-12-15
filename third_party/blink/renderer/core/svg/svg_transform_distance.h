@@ -40,7 +40,7 @@ class SVGTransformDistance {
 
   static SVGTransform* AddSVGTransforms(const SVGTransform*,
                                         const SVGTransform*,
-                                        unsigned repeat_count = 1);
+                                        wtf_size_t repeat_count = 1);
 
   float Distance() const;
 

@@ -5,6 +5,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_SVG_ANIMATION_SMIL_ANIMATION_EFFECT_PARAMETERS_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_SVG_ANIMATION_SMIL_ANIMATION_EFFECT_PARAMETERS_H_
 
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
+
 namespace blink {
 
 // This struct describes the parameters needed to apply the animation
@@ -21,7 +23,7 @@ struct SMILAnimationEffectParameters {
 inline float ComputeAnimatedNumber(
     const SMILAnimationEffectParameters& parameters,
     float percentage,
-    unsigned repeat_count,
+    wtf_size_t repeat_count,
     float from_number,
     float to_number,
     float to_at_end_of_duration_number) {

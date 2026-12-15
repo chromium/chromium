@@ -64,7 +64,7 @@ class SVGAnimateMotionElement final : public SVGAnimationElement {
   }
   void CalculateAnimationValue(SMILAnimationValue&,
                                float percentage,
-                               unsigned repeat_count) const override;
+                               wtf_size_t repeat_count) const override;
   void ApplyResultsToTarget(const SMILAnimationValue&) override;
   float CalculateDistance(const Keyframe&) const override;
   wtf_size_t DiscretePathKeyframeCount() const override;

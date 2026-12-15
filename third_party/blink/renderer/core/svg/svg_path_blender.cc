@@ -301,7 +301,7 @@ SVGPathBlender::SVGPathBlender(SVGPathByteStreamSource* from_source,
   DCHECK(consumer_);
 }
 
-bool SVGPathBlender::AddAnimatedPath(unsigned repeat_count) {
+bool SVGPathBlender::AddAnimatedPath(wtf_size_t repeat_count) {
   BlendState blend_state(0, repeat_count);
   return BlendAnimatedPath(blend_state);
 }
