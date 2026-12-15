@@ -1441,6 +1441,7 @@ source_set("android_browsertests") {
     "historical_tab_saver_browsertest.cc",
     "persisted_tab_data/persisted_tab_data_android_browsertest.cc",
     "persisted_tab_data/sensitivity_persisted_tab_data_android_browsertest.cc",
+    "tab_android_browsertest.cc",
     "webview_renderer_extension_browsertest.cc",
   ]
   deps = [
@@ -1463,10 +1464,12 @@ source_set("android_browsertests") {
     "//components/autofill/core/common:test_support",
     "//components/back_forward_cache",
     "//components/sessions",
+    "//components/split_tabs",
     "//components/tabs:public",
     "//content/public/browser",
     "//content/test:test_support",
     "//net:test_support",
+    "//testing/gmock",
     "//testing/gtest",
     "//url",
   ]

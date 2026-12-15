@@ -1470,6 +1470,7 @@ class TabImpl implements Tab {
             }
 
             for (TabObserver observer : mObservers) observer.onShown(this, type);
+            TabImplJni.get().sendDidBecomeVisibleUpdate(mNativeTabAndroid);
 
             // Update the timestamp only after notifying observers, since onShown() observers may
             // read the previous value.
@@ -1501,6 +1502,11 @@ class TabImpl implements Tab {
         try (TraceEvent e = TraceEvent.scoped("Tab.hide");
                 ScopedServiceBindingBatch scope = ScopedServiceBindingBatch.scoped()) {
             if (isHidden()) return;
+
+            if (mNativeTabAndroid != 0) {
+                TabImplJni.get().sendWillBecomeHiddenUpdate(mNativeTabAndroid);
+            }
+
             mIsHidden = true;
             updateInteractableState();
             updateWebContentsVisibility();
@@ -3594,6 +3600,10 @@ class TabImpl implements Tab {
         void sendDidActivateUpdate(long nativeTabAndroid);
 
         void sendWillDeactivateUpdate(long nativeTabAndroid);
+
+        void sendDidBecomeVisibleUpdate(long nativeTabAndroid);
+
+        void sendWillBecomeHiddenUpdate(long nativeTabAndroid);
 
         void sendDidInsertUpdate(long nativeTabAndroid);
 

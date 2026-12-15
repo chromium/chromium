@@ -226,6 +226,8 @@ class TabAndroid : public tabs::TabInterface,
   void UpdateColorProviderSource();
   void SendDidActivateUpdate();
   void SendWillDeactivateUpdate();
+  void SendDidBecomeVisibleUpdate();
+  void SendWillBecomeHiddenUpdate();
   void SendWillDetachUpdate(int32_t detach_reason);
   void SendDidInsertUpdate();
   tabs::TabDestroyStatus DestroyWebContents();

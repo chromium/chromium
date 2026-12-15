@@ -650,15 +650,19 @@ void TabAndroid::UpdateColorProviderSource() {
 }
 
 void TabAndroid::SendDidActivateUpdate() {
-  // On Android, visibility and activation are currently synonymous.
-  did_become_visible_callback_list_.Notify(this);
   did_activate_callback_list_.Notify(this);
 }
 
 void TabAndroid::SendWillDeactivateUpdate() {
-  // On Android, visibility and activation are currently synonymous.
-  will_become_hidden_callback_list_.Notify(this);
   will_deactivate_callback_list_.Notify(this);
+}
+
+void TabAndroid::SendDidBecomeVisibleUpdate() {
+  did_become_visible_callback_list_.Notify(this);
+}
+
+void TabAndroid::SendWillBecomeHiddenUpdate() {
+  will_become_hidden_callback_list_.Notify(this);
 }
 
 void TabAndroid::SendDidInsertUpdate() {
