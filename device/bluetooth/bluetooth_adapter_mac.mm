@@ -23,12 +23,10 @@
 #include "base/mac/mac_util.h"
 #include "base/mac/scoped_ioobject.h"
 #include "base/memory/ptr_util.h"
-#include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/notimplemented.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/sys_string_conversions.h"
-#import "base/task/single_thread_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/time/time.h"
@@ -36,6 +34,7 @@
 #include "device/bluetooth/bluetooth_advertisement_mac.h"
 #include "device/bluetooth/bluetooth_classic_device_mac.h"
 #include "device/bluetooth/bluetooth_common.h"
+#import "device/bluetooth/bluetooth_devices_connect_listener_mac.h"
 #include "device/bluetooth/bluetooth_discovery_session.h"
 #include "device/bluetooth/bluetooth_discovery_session_outcome.h"
 #include "device/bluetooth/bluetooth_socket_mac.h"
@@ -54,138 +53,6 @@ extern "C" {
 // [4] https://support.apple.com/kb/PH25091
 void IOBluetoothPreferenceSetControllerPowerState(int state);
 }
-
-namespace device {
-class BluetoothDevicesConnectListenerBridge;
-}
-
-@interface BluetoothDevicesConnectListener : NSObject {
- @private
-  // Weak reference back to the C++ Bridge. This raw_ptr is safe to access
-  // concurrently from the background thread because:
-  // 1. It is only written to once during initialization on the UI thread and
-  //    remains read-only afterwards.
-  // 2. The Bridge strongly owns this Listener and employs a 2-second delayed
-  //    release during Shutdown() to ensure all in-flight background dispatches
-  //    have drained before the Bridge (and this Listener) are deallocated.
-  raw_ptr<device::BluetoothDevicesConnectListenerBridge> _bridge;
-  IOBluetoothUserNotification* __weak _connectNotification;
-}
-
-- (instancetype)initWithBridge:
-    (device::BluetoothDevicesConnectListenerBridge*)bridge;
-- (void)deviceConnected:(IOBluetoothUserNotification*)notification
-                 device:(IOBluetoothDevice*)device;
-- (void)stopListening;
-
-@end
-
-namespace device {
-// A C++ bridge that manages the lifetime of BluetoothDevicesConnectListener
-// and safely bounces notifications to the UI thread.
-class BluetoothDevicesConnectListenerBridge
-    : public base::RefCountedDeleteOnSequence<
-          BluetoothDevicesConnectListenerBridge> {
- public:
-  explicit BluetoothDevicesConnectListenerBridge(
-      base::WeakPtr<device::BluetoothAdapterMac> adapter)
-      : base::RefCountedDeleteOnSequence<BluetoothDevicesConnectListenerBridge>(
-            base::SingleThreadTaskRunner::GetCurrentDefault()),
-        adapter_(adapter) {}
-
-  BluetoothDevicesConnectListenerBridge(
-      const BluetoothDevicesConnectListenerBridge&) = delete;
-  BluetoothDevicesConnectListenerBridge& operator=(
-      const BluetoothDevicesConnectListenerBridge&) = delete;
-
-  void Initialize() {
-    DCHECK(owning_task_runner()->RunsTasksInCurrentSequence());
-    listener_ = [[BluetoothDevicesConnectListener alloc] initWithBridge:this];
-  }
-
-  void Shutdown() {
-    DCHECK(owning_task_runner()->RunsTasksInCurrentSequence());
-    adapter_ = nullptr;
-    if (listener_) {
-      [listener_ stopListening];
-      // Keep this Bridge (and thus the ObjC listener) alive for 2 seconds by
-      // passing a scoped_refptr (WrapRefCounted) to the delayed task. This
-      // allows any in-flight background dispatches to drain safely.
-      // TODO(crbug.com/519625606): Refactor this to use a singleton listener
-      // to avoid the brittle 2-second timeout.
-      owning_task_runner()->PostDelayedTask(
-          FROM_HERE,
-          base::BindOnce(
-              &BluetoothDevicesConnectListenerBridge::ReleaseListener,
-              base::WrapRefCounted(this)),
-          base::Seconds(2));
-    }
-  }
-
-  void OnConnection(const std::string& device_address) {
-    owning_task_runner()->PostTask(
-        FROM_HERE,
-        base::BindOnce(&BluetoothDevicesConnectListenerBridge::OnConnectionOnUI,
-                       base::WrapRefCounted(this), device_address));
-  }
-
- private:
-  friend class base::RefCountedDeleteOnSequence<
-      BluetoothDevicesConnectListenerBridge>;
-  friend class base::DeleteHelper<BluetoothDevicesConnectListenerBridge>;
-
-  ~BluetoothDevicesConnectListenerBridge() {
-    DCHECK(owning_task_runner()->RunsTasksInCurrentSequence());
-  }
-
-  void OnConnectionOnUI(const std::string& device_address) {
-    DCHECK(owning_task_runner()->RunsTasksInCurrentSequence());
-    if (adapter_) {
-      adapter_->OnConnectNotification(device_address);
-    }
-  }
-
-  void ReleaseListener() {
-    DCHECK(owning_task_runner()->RunsTasksInCurrentSequence());
-    listener_ = nil;
-  }
-
-  base::WeakPtr<device::BluetoothAdapterMac> adapter_;
-  BluetoothDevicesConnectListener* listener_;
-};
-}  // namespace device
-
-@implementation BluetoothDevicesConnectListener
-
-- (instancetype)initWithBridge:
-    (device::BluetoothDevicesConnectListenerBridge*)bridge {
-  CHECK(bridge);
-  if ((self = [super init])) {
-    _bridge = bridge;
-
-    _connectNotification = [IOBluetoothDevice
-        registerForConnectNotifications:self
-                               selector:@selector(deviceConnected:device:)];
-    if (!_connectNotification) {
-      BLUETOOTH_LOG(ERROR) << "Failed to register for connect notification!";
-    }
-  }
-  return self;
-}
-
-- (void)deviceConnected:(IOBluetoothUserNotification*)notification
-                 device:(IOBluetoothDevice*)device {
-  if (_bridge) {
-    std::string address = base::SysNSStringToUTF8([device addressString]);
-    _bridge->OnConnection(address);
-  }
-}
-
-- (void)stopListening {
-  [_connectNotification unregister];
-}
-
-@end
 
 namespace {
 
@@ -240,13 +107,11 @@ BluetoothAdapterMac::BluetoothAdapterMac()
       power_state_function_(
           base::BindRepeating(IOBluetoothPreferenceSetControllerPowerState)),
       device_paired_status_callback_(
-          base::BindRepeating(&IsDeviceSystemPaired)) {
-}
+          base::BindRepeating(&IsDeviceSystemPaired)) {}
 
 BluetoothAdapterMac::~BluetoothAdapterMac() {
-  if (connect_listener_bridge_) {
-    connect_listener_bridge_->Shutdown();
-    connect_listener_bridge_ = nullptr;
+  if (listening_for_connections_) {
+    [[BluetoothDevicesConnectListener sharedInstance] removeObserver:this];
   }
 }
 
@@ -429,10 +294,8 @@ void BluetoothAdapterMac::LazyInitialize() {
   classic_discovery_manager_.reset(
       BluetoothDiscoveryManagerMac::CreateClassic(this));
   BluetoothLowEnergyAdapterApple::LazyInitialize();
-  connect_listener_bridge_ =
-      base::MakeRefCounted<BluetoothDevicesConnectListenerBridge>(
-          weak_ptr_factory_.GetWeakPtr());
-  connect_listener_bridge_->Initialize();
+  listening_for_connections_ = true;
+  [[BluetoothDevicesConnectListener sharedInstance] addObserver:this];
   PollAdapter();
 }
 

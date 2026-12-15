@@ -13,21 +13,20 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "device/bluetooth/bluetooth_adapter.h"
+#include "device/bluetooth/bluetooth_devices_connect_listener_mac.h"
 #include "device/bluetooth/bluetooth_discovery_manager_mac.h"
 #include "device/bluetooth/bluetooth_export.h"
 #include "device/bluetooth/bluetooth_low_energy_adapter_apple.h"
 #include "device/bluetooth/public/cpp/bluetooth_uuid.h"
 
-@class BluetoothDevicesConnectListener;
 @class IOBluetoothDevice;
 
 namespace device {
 
-class BluetoothDevicesConnectListenerBridge;
-
 class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterMac
     : public BluetoothLowEnergyAdapterApple,
-      public BluetoothDiscoveryManagerMac::Observer {
+      public BluetoothDiscoveryManagerMac::Observer,
+      public BluetoothDevicesConnectListenerObserver {
  public:
   static scoped_refptr<BluetoothAdapterMac> CreateAdapter();
   static scoped_refptr<BluetoothAdapterMac> CreateAdapterForTest(
@@ -64,9 +63,8 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterMac
   void ClassicDeviceFound(IOBluetoothDevice* device) override;
   void ClassicDiscoveryStopped(bool unexpected) override;
 
-  // Used for delivering device connect notification from MacOS IOBluetooth
-  // framework to this adapter object.
-  void OnConnectNotification(const std::string& device_address);
+  // BluetoothDevicesConnectListenerObserver:
+  void OnConnectNotification(const std::string& device_address) override;
 
   // Registers that a new |device| has connected to the local host.
   void DeviceConnected(std::unique_ptr<BluetoothDevice> device);
@@ -186,7 +184,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterMac
   // the adapter has not been polled.
   std::optional<uint32_t> paired_count_;
 
-  scoped_refptr<BluetoothDevicesConnectListenerBridge> connect_listener_bridge_;
+  bool listening_for_connections_ = false;
 
   base::WeakPtrFactory<BluetoothAdapterMac> weak_ptr_factory_{this};
 };
