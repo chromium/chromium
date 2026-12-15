@@ -233,6 +233,7 @@ class DevToolsSession : public protocol::FrontendChannel,
   void DispatchProtocolNotification(
       blink::mojom::DevToolsMessagePtr message,
       blink::mojom::RendererOriginatingSessionStatePtr updates) override;
+  void ReportNetworkEvent(blink::mojom::DevToolsNetworkEventPtr event) override;
 
   // DevToolsExternalAgentProxy implementation.
   void DispatchOnClientHost(base::span<const uint8_t> message) override;

@@ -27,6 +27,7 @@
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/cpu_performance.mojom-blink.h"
 #include "third_party/blink/public/mojom/devtools/devtools_agent.mojom-blink.h"
+#include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom-blink.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
@@ -378,6 +379,7 @@ class RecordingDevToolsSessionHost final
   void DispatchProtocolNotification(
       mojom::blink::DevToolsMessagePtr,
       mojom::blink::RendererOriginatingSessionStatePtr) override {}
+  void ReportNetworkEvent(mojom::blink::DevToolsNetworkEventPtr) override {}
 
   const Vector<std::pair<int32_t, String>>& Responses() const {
     return responses_;

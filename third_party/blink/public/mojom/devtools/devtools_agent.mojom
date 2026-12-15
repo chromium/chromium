@@ -6,6 +6,7 @@ module blink.mojom;
 
 import "mojo/public/mojom/base/big_buffer.mojom";
 import "mojo/public/mojom/base/read_only_buffer.mojom";
+import "third_party/blink/public/mojom/devtools/devtools_network_event.mojom";
 import "third_party/blink/public/mojom/tokens/tokens.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
 import "url/mojom/url.mojom";
@@ -202,7 +203,6 @@ interface DevToolsSession {
 
   // Disables all breakpoints and terminates script currently executing.
   UnpauseAndTerminate();
-
 };
 
 // A peer of DevToolsSession representing a remote debugging client
@@ -226,6 +226,14 @@ interface DevToolsSessionHost {
   [UnlimitedSize]
   DispatchProtocolNotification(DevToolsMessage message,
                                RendererOriginatingSessionState? updates);
+
+  // Reports one CDP Network lifecycle event of a request. The renderer sends
+  // a report for each lifecycle event of each request that it reports to
+  // DevTools. The browser process builds the CDP event from `event`. The
+  // renderer sends it in order with DispatchProtocolNotification().
+  // Used only when network::features::kDevToolsNetworkEventsInBrowser is
+  // enabled. See devtools_network_event.mojom.
+  ReportNetworkEvent(DevToolsNetworkEvent event);
 };
 
 // The browser originating session state is managed by the browser-side agents

@@ -26,6 +26,7 @@
 #include "content/public/browser/devtools_manager_delegate.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/render_process_host.h"
+#include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom.h"
 #include "third_party/inspector_protocol/crdtp/cbor.h"
 #include "third_party/inspector_protocol/crdtp/dispatch.h"
 #include "third_party/inspector_protocol/crdtp/json.h"
@@ -830,6 +831,12 @@ void DevToolsSession::DispatchProtocolNotification(
                                          std::move(message), session_id_,
                                          /*call_id=*/std::nullopt);
   // |this| may be deleted at this point.
+}
+
+void DevToolsSession::ReportNetworkEvent(
+    blink::mojom::DevToolsNetworkEventPtr event) {
+  // TODO(crbug.com/590592171): Build the CDP event from `event`. No renderer
+  // sends a report yet.
 }
 
 void DevToolsSession::DispatchOnClientHost(base::span<const uint8_t> message) {

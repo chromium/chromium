@@ -1,0 +1,366 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module blink.mojom;
+
+import "mojo/public/mojom/base/big_buffer.mojom";
+import "mojo/public/mojom/base/time.mojom";
+import "mojo/public/mojom/base/unguessable_token.mojom";
+import "services/network/public/mojom/blocked_by_response_reason.mojom";
+import "services/network/public/mojom/cors.mojom";
+import "services/network/public/mojom/fetch_api.mojom";
+import "services/network/public/mojom/http_raw_headers.mojom";
+import "services/network/public/mojom/load_timing_info.mojom";
+import "services/network/public/mojom/referrer_policy.mojom";
+import "services/network/public/mojom/request_priority.mojom";
+import "services/network/public/mojom/service_worker_router_info.mojom";
+import "services/network/public/mojom/trust_tokens.mojom";
+import "third_party/blink/public/mojom/loader/mixed_content.mojom";
+import "url/mojom/url.mojom";
+
+// The types in this file let a renderer report the CDP Network request
+// lifecycle to the browser process. The renderer sends a report for each
+// lifecycle event of each request that it reports to DevTools: a request that
+// the network service loads, a memory cache hit, a service-worker-controlled
+// request, a non-network scheme, a prefetch, or a request that Blink blocked
+// before it started. The browser process builds the CDP events from these
+// reports. It never forwards them as they are.
+//
+// Trust model
+//
+// The renderer is not trusted. A compromised renderer can put any value in a
+// report. A DevTools client must not see a forged certificate or a forged
+// remote address. So these types have no field for data that describes the
+// connection or its security: no SSL info, no certificate status, no security
+// state, no remote endpoint, no ALPN protocol and no connection id.
+//
+// The network service sends that data to the browser process in a
+// network.mojom.DevToolsResponseRecord. The browser process fills those CDP
+// fields from the record. It omits them when it has no record.
+//
+// All other fields (URLs, headers, status, timing) are renderer-supplied. The
+// browser process treats them as untrusted. It does not use them to fill a
+// CDP field that describes the connection or its security. Network.Response.
+// securityState is the one exception.
+//
+// Types
+//
+// A field has the narrowest type that can hold its values: an enum for a
+// value from a fixed set, a token for an id that is a token, and a
+// url.mojom.Url for a URL. So the mojo validation rejects a value that is
+// not in the protocol. The one field with serialized CDP data is
+// DevToolsRendererInitiator.stack_cbor: V8 gives the JavaScript stack to
+// Blink only in serialized form.
+//
+// The exception: securityState and
+// DevToolsRendererResponse.security_state_unknown
+//
+// The browser process calculates CDP Network.Response.securityState:
+//   - URL with a cryptographic scheme (https, wss): from the certificate
+//     status in the record. Without a record, the state is `unknown`. The
+//     browser process ignores `security_state_unknown`.
+//   - Other URLs: from the URL only. The state is `secure` for a potentially
+//     trustworthy URL (for example http://localhost) and `insecure` for all
+//     others. When `security_state_unknown` is true, the state is `unknown`.
+//
+// The field is necessary because Blink reports `unknown` for some responses
+// with a URL that is not cryptographic, and the browser process cannot
+// identify these responses from the URL. The field keeps the CDP output equal
+// to the output of events that the renderer builds.
+//
+// The field is an exception because it is the only renderer-supplied value
+// that changes a CDP field about security. The exception is safe:
+//   - The field can only change the state to `unknown`. It cannot make a
+//     response `secure`.
+//   - The field has no effect on a URL with a cryptographic scheme.
+//   - For other URLs the state already comes from the URL, and the renderer
+//     supplies the URL.
+
+// CDP Network.ResourceType. It has the values that Blink reports
+// (blink::InspectorPageAgent::ResourceType). blink.mojom.ResourceType is a
+// different set: it has no value for XHR, Fetch, EventSource, WebSocket or
+// Ping.
+enum DevToolsRendererResourceType {
+  kDocument,
+  kStylesheet,
+  kImage,
+  kFont,
+  kMedia,
+  kScript,
+  kTextTrack,
+  kXHR,
+  kFetch,
+  kEventSource,
+  kWebSocket,
+  kManifest,
+  kSignedExchange,
+  kPing,
+  kOther,
+};
+
+// CDP Network.RenderBlockingBehavior. It has the values of
+// blink::RenderBlockingBehavior without kUnset.
+enum DevToolsRendererRenderBlockingBehavior {
+  kBlocking,
+  kNonBlocking,
+  kNonBlockingDynamic,
+  kPotentiallyBlocking,
+  kInBodyParserBlocking,
+};
+
+// The types of CDP Network.Initiator that Blink reports.
+enum DevToolsRendererInitiatorType {
+  kParser,
+  kScript,
+  kOther,
+};
+
+// CDP Network.Initiator.
+struct DevToolsRendererInitiator {
+  DevToolsRendererInitiatorType type;
+  // CBOR-encoded CDP Runtime.StackTrace: the JavaScript stack of the
+  // initiator. Null when the initiator has no stack. V8 gives the stack to
+  // Blink only in this form, so the report cannot have typed stack frames.
+  // The browser process parses the bytes. It omits the stack when the bytes
+  // are not a valid Runtime.StackTrace or when a string in them is not UTF-8.
+  mojo_base.mojom.BigBuffer? stack_cbor;
+  // The URL of the document or the script that started the request. Null
+  // when the initiator has no URL.
+  url.mojom.Url? url;
+  // The 0-based line and column in `url`. Null when the initiator has no
+  // position.
+  int32? line_number;
+  int32? column_number;
+};
+
+// CDP Network.AdScriptIdentifier.
+struct DevToolsRendererAdScriptIdentifier {
+  // CDP Runtime.ScriptId.
+  string script_id;
+  // CDP Runtime.UniqueDebuggerId.
+  string debugger_id;
+  // The URL of the script, or a name that Blink makes for an inline script.
+  string name;
+};
+
+// CDP Network.AdAncestry.
+struct DevToolsRendererAdAncestry {
+  // The scripts from the ad script to its root ancestor.
+  array<DevToolsRendererAdScriptIdentifier> ancestry_chain;
+  // The filter list rule that matched the root script. Null when no rule
+  // matched it.
+  string? root_script_filterlist_rule;
+};
+
+// CDP Network.AdProvenance.
+struct DevToolsRendererAdProvenance {
+  // The filter list rule that matched the URL of the request. Null when no
+  // rule matched it.
+  string? filterlist_rule;
+  // Null when no ad script started the request.
+  DevToolsRendererAdAncestry? ad_script_ancestry;
+};
+
+// A request as the renderer sent it.
+struct DevToolsRendererRequest {
+  // The request URL, with the fragment.
+  url.mojom.Url url;
+  string method;
+  // The request headers. Includes the Referer header.
+  array<network.mojom.HttpRawHeaderPair> headers;
+  network.mojom.RequestPriority priority;
+  network.mojom.ReferrerPolicy referrer_policy;
+  bool has_post_data;
+  // The bytes of the request body, one entry for each element. Empty when
+  // the request has no body, when an element of the body is not in memory,
+  // or when the body exceeds the limit of the session
+  // (Network.enable maxPostDataSize). The browser process builds CDP
+  // Network.Request.postDataEntries and postData from the entries.
+  array<mojo_base.mojom.BigBuffer> post_data_entries;
+  // Null when the request has no Private State Token operation.
+  network.mojom.TrustTokenParams? trust_token_params;
+  bool is_ad_related;
+  // Null when Blink has no provenance for the ad request, and when the
+  // request is not ad related.
+  DevToolsRendererAdProvenance? ad_provenance;
+  // The browser process builds CDP Security.MixedContentType from it. Null
+  // when unknown (workers).
+  MixedContentContextType? mixed_content_type;
+  bool is_link_preload;
+  // CDP Network.Request.isSameSite. Null when unknown (workers).
+  bool? is_same_site;
+};
+
+// A response as the renderer received it. See the file comment for the
+// fields that are absent on purpose.
+struct DevToolsRendererResponse {
+  // The response URL, with the fragment.
+  url.mojom.Url url;
+  int32 status_code;
+  string status_text;
+  array<network.mojom.HttpRawHeaderPair> headers;
+  string mime_type;
+  string charset;
+  // The number of bytes of the response on the wire until now. See the note
+  // about lengths at DevToolsRendererLoadingFinished.
+  int64 encoded_data_length;
+  bool from_disk_cache;
+  bool from_prefetch_cache;
+  bool from_early_hints;
+  // The source of the response when a service worker supplied it. Null when
+  // no service worker supplied the response. CDP
+  // Network.Response.fromServiceWorker is true when the value is not null.
+  network.mojom.FetchResponseSource? service_worker_response_source;
+  // Empty when the response did not come from a CacheStorage cache.
+  string cache_storage_cache_name;
+  // Null when the response has no data of a service worker static router.
+  network.mojom.ServiceWorkerRouterInfo? service_worker_router_info;
+  // Null when Blink has no load timing for the response.
+  network.mojom.LoadTimingInfo? timing;
+  // A null time when unknown.
+  mojo_base.mojom.Time response_time;
+  // True when Blink has no security style for the response. This occurs in
+  // two cases:
+  //   - The request had no DevTools request id when the renderer sent it.
+  //   - The response did not come from a URL loader (for example a data:
+  //     URL).
+  // The browser process then sets CDP Network.Response.securityState to
+  // `unknown` if the URL scheme is not cryptographic. If the scheme is
+  // cryptographic, the browser process ignores this field. See the file
+  // comment for the reason and the safety argument.
+  bool security_state_unknown;
+  // Set when the renderer memory cache served the response: the DevTools
+  // request id of the request that loaded the resource from the network.
+  // The browser process uses it to find the record of that response. It
+  // uses the record only when the URLs are equal.
+  string? original_request_id;
+};
+
+// CDP Network.requestWillBeSent.
+//
+// Note about ids: `request_id` is a string in all reports, because it is not
+// always a token. For a subresource it is "<process id>.<counter>". For the
+// main resource of a document it is the loader id, and for the main script
+// of a worker it is the DevTools token of the worker. The browser process
+// compares it with network.mojom.URLRequest.devtools_request_id, which is a
+// string.
+struct DevToolsRendererRequestWillBeSent {
+  string request_id;
+  // CDP Network.LoaderId: the DevTools navigation token of the document
+  // loader. Null for workers.
+  mojo_base.mojom.UnguessableToken? loader_id;
+  // CDP Page.FrameId: the DevTools token of the frame. Null for workers.
+  mojo_base.mojom.UnguessableToken? frame_id;
+  // URL of the document that initiated the request, without fragment. Empty
+  // when there is no document URL.
+  url.mojom.Url document_url;
+  DevToolsRendererResourceType resource_type;
+  DevToolsRendererInitiator initiator;
+  // Null when Blink has no render blocking behavior for the request.
+  DevToolsRendererRenderBlockingBehavior? render_blocking_behavior;
+  bool has_user_gesture;
+  DevToolsRendererRequest request;
+  // The response that redirected to this request. Null for the first hop.
+  DevToolsRendererResponse? redirect_response;
+  bool redirect_has_extra_info;
+  mojo_base.mojom.TimeTicks timestamp;
+  mojo_base.mojom.Time wall_time;
+};
+
+// CDP Network.responseReceived.
+struct DevToolsRendererResponseReceived {
+  string request_id;
+  // CDP Network.LoaderId. Null for workers.
+  mojo_base.mojom.UnguessableToken? loader_id;
+  // CDP Page.FrameId. Null for workers.
+  mojo_base.mojom.UnguessableToken? frame_id;
+  DevToolsRendererResourceType resource_type;
+  DevToolsRendererResponse response;
+  bool has_extra_info;
+  mojo_base.mojom.TimeTicks timestamp;
+};
+
+// CDP Network.dataReceived. See the note about lengths at
+// DevToolsRendererLoadingFinished.
+struct DevToolsRendererDataReceived {
+  string request_id;
+  // The number of decoded bytes of the chunk.
+  int64 data_length;
+  // The number of bytes of the chunk on the wire.
+  int64 encoded_data_length;
+  // The chunk bytes, when Network.streamResourceContent is active for the
+  // request.
+  mojo_base.mojom.BigBuffer? data;
+  mojo_base.mojom.TimeTicks timestamp;
+};
+
+// CDP Network.loadingFinished.
+//
+// Note about lengths: the lengths in these reports are signed, as in Blink
+// and in CDP. Blink uses -1 for a length that it does not know. The browser
+// process copies a length to the CDP event. It does not use a length as a
+// size or as an index.
+struct DevToolsRendererLoadingFinished {
+  string request_id;
+  // The number of bytes of the request on the wire.
+  int64 encoded_data_length;
+  // The number of bytes of the response body on the wire.
+  int64 encoded_body_length;
+  mojo_base.mojom.TimeTicks timestamp;
+};
+
+// CDP Network.CorsErrorStatus.
+struct DevToolsRendererCorsError {
+  network.mojom.CorsError error;
+  // Empty when the error has no parameter.
+  string failed_parameter;
+};
+
+// CDP Network.loadingFailed. The browser builds the error text and the
+// blocked reason from the codes.
+struct DevToolsRendererLoadingFailed {
+  string request_id;
+  DevToolsRendererResourceType resource_type;
+  // A net::Error value.
+  int32 error_code;
+  int32 extended_error_code;
+  bool canceled;
+  // True when Blink blocked the request before it started (for example by
+  // CSP or mixed content checks). `error_code` is then
+  // net::ERR_BLOCKED_BY_CLIENT and `extended_error_code` is a
+  // blink::ResourceRequestBlockedReason value. CDP reports such a request
+  // with an empty error text.
+  bool blocked_before_start;
+  // Null when the response did not block the request.
+  network.mojom.BlockedByResponseReason? blocked_by_response_reason;
+  // Null when the request did not fail because of CORS.
+  DevToolsRendererCorsError? cors_error;
+  mojo_base.mojom.TimeTicks timestamp;
+};
+
+// CDP Network.resourceChangedPriority.
+struct DevToolsRendererPriorityChanged {
+  string request_id;
+  network.mojom.RequestPriority priority;
+  mojo_base.mojom.TimeTicks timestamp;
+};
+
+// CDP Network.requestServedFromCache.
+struct DevToolsRendererRequestServedFromCache {
+  string request_id;
+};
+
+// One Network lifecycle event of one request, as a renderer reports it. The
+// renderer sends the events of a request in the order in which they occur.
+// The browser process builds one CDP Network event from each value. It does
+// not hold a value and it does not change the order.
+union DevToolsNetworkEvent {
+  DevToolsRendererRequestWillBeSent request_will_be_sent;
+  DevToolsRendererResponseReceived response_received;
+  DevToolsRendererDataReceived data_received;
+  DevToolsRendererLoadingFinished loading_finished;
+  DevToolsRendererLoadingFailed loading_failed;
+  DevToolsRendererPriorityChanged priority_changed;
+  DevToolsRendererRequestServedFromCache request_served_from_cache;
+};

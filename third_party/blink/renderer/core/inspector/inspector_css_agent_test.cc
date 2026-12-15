@@ -20,6 +20,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/devtools/devtools_agent.mojom-blink.h"
+#include "third_party/blink/public/mojom/devtools/devtools_network_event.mojom-blink.h"
 #include "third_party/blink/public/web/web_css_origin.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_font_face_descriptors.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_arraybuffer_arraybufferview_string.h"
@@ -170,6 +171,7 @@ class RecordingDevToolsSessionHost final
     notifications_.push_back(
         String::FromUtf8(base::span<const uint8_t>(message->data)));
   }
+  void ReportNetworkEvent(mojom::blink::DevToolsNetworkEventPtr) override {}
 
   const Vector<String>& Notifications() const { return notifications_; }
   void ClearNotifications() { notifications_.clear(); }
