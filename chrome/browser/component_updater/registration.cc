@@ -4,6 +4,8 @@
 
 #include "chrome/browser/component_updater/registration.h"
 
+#include <initializer_list>
+
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -118,24 +120,12 @@ namespace {
 // Runs in the thread pool, may block.
 void DeleteOldComponents(const base::FilePath& user_data_dir) {
   for (const base::FilePath::StringType& dir : {
-           FILE_PATH_LITERAL("CookieReadinessList"),  // Remove in M146+
-           FILE_PATH_LITERAL("OpenCookieDatabase"),   // Remove in M146+
-           FILE_PATH_LITERAL("TpcdMetadata"),         // Remove in M147+
+           FILE_PATH_LITERAL("HistorySearch"),  // Remove in M165+
            FILE_PATH_LITERAL(
-               "ProbabilisticRevealTokenRegistry"),  // Remove in M148+
-           FILE_PATH_LITERAL("AutofillStates"),      // Remove in M153+
-           FILE_PATH_LITERAL("PlusAddressBlocklist"),  // Remove in M158+
-           FILE_PATH_LITERAL("HistorySearch"),         // Remove in M160+
-           FILE_PATH_LITERAL(
-               "PrivacySandboxAttestationsPreloaded"),    // Remove in M159+
+               "PrivacySandboxAttestationsPreloaded"),    // Remove in M165+
            FILE_PATH_LITERAL("FirstPartySetsPreloaded"),  // Remove in M165+
 #if BUILDFLAG(IS_CHROMEOS)
            FILE_PATH_LITERAL("AppProvisioning"),
-           // TODO(crbug.com/380780352): Remove these after the stepping stone.
-           FILE_PATH_LITERAL("lacros-dogfood-canary"),
-           FILE_PATH_LITERAL("lacros-dogfood-dev"),
-           FILE_PATH_LITERAL("lacros-dogfood-beta"),
-           FILE_PATH_LITERAL("lacros-dogfood-stable"),
 #endif  // BUILDFLAG(IS_CHROMEOS)
        }) {
     base::DeletePathRecursively(user_data_dir.Append(dir));
