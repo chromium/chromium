@@ -2242,7 +2242,10 @@ bool SkiaOutputSurfaceImplOnGpu::InitializeForDawn() {
         GetDidSwapBuffersCompleteCallback());
     return !!output_device_;
   }
-  NOTREACHED();
+  // Other Ozone platforms (e.g. Wayland) have no Graphite output device yet.
+  // Fail initialization so that viz falls back to software compositing.
+  LOG(ERROR) << "Skia Graphite is not supported on this Ozone platform";
+  return false;
 
 #elif BUILDFLAG(IS_WIN)
   scoped_refptr<gl::Presenter> presenter = dependency_->CreatePresenter();
