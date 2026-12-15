@@ -74,6 +74,7 @@ Cq-Include-Trybots: chromium/try:ios-catalyst,win-asan,android-official
 Cq-Include-Trybots: chromium/try:linux-cast-x64-rel
 Cq-Include-Trybots: chromium/try:linux-chromeos-dbg
 Cq-Include-Trybots: chromium/try:linux-swangle-try-x64,win-swangle-try-x86
+Cq-Include-Trybots: chromium/try:linux-tsan-dbg
 Cq-Include-Trybots: chromium/try:linux-v4l2-codec-rel
 Cq-Include-Trybots: chromium/try:linux-wayland-mutter-rel
 Cq-Include-Trybots: chromium/try:linux-x64-libfuzzer-msan-rel-tests
