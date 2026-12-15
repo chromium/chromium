@@ -65,9 +65,8 @@ PopulateSelectionInlineCueFeatureParams(const base::Feature& feature) {
       feature, kGlicSelectionCtaParam, params.cta);
   std::string sites_str = base::GetFieldTrialParamByFeatureAsString(
       feature, kGlicSelectionDefaultBlockedSitesParam, "");
-  params.default_blocked_sites = base::flat_set<std::string>(
-      base::SplitString(sites_str, ",", base::TRIM_WHITESPACE,
-                        base::SPLIT_WANT_NONEMPTY));
+  params.default_blocked_sites = base::flat_set<std::string>(base::SplitString(
+      sites_str, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY));
   return params;
 }
 
@@ -181,6 +180,9 @@ glic::GlicNetworkWarmupFeatureParams PopulateNetworkWarmupFeatureParams(
       feature, kGlicNetworkWarmupStartupDelayParam, params.startup_delay);
   params.allow_cellular = base::GetFieldTrialParamByFeatureAsBool(
       feature, kGlicNetworkWarmupAllowCellularParam, params.allow_cellular);
+  params.allow_without_fre = base::GetFieldTrialParamByFeatureAsBool(
+      feature, kGlicNetworkWarmupAllowWithoutFreParam,
+      params.allow_without_fre);
   params.use_performance_manager = base::GetFieldTrialParamByFeatureAsBool(
       feature, kGlicNetworkWarmupUsePerformanceManagerParam,
       params.use_performance_manager);

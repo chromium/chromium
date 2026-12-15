@@ -113,6 +113,7 @@ struct GlicNetworkWarmupFeatureParams {
   base::TimeDelta interval = base::Days(1);
   base::TimeDelta startup_delay = base::Seconds(30);
   bool allow_cellular = false;
+  bool allow_without_fre = false;
   bool use_performance_manager = false;
 };
 

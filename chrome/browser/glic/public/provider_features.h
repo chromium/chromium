@@ -137,6 +137,8 @@ BASE_DECLARE_FEATURE(kGlicNetworkWarmup);
 inline constexpr char kGlicNetworkWarmupIntervalParam[] = "interval";
 inline constexpr char kGlicNetworkWarmupStartupDelayParam[] = "startup_delay";
 inline constexpr char kGlicNetworkWarmupAllowCellularParam[] = "allow_cellular";
+inline constexpr char kGlicNetworkWarmupAllowWithoutFreParam[] =
+    "allow_without_fre";
 inline constexpr char kGlicNetworkWarmupUsePerformanceManagerParam[] =
     "use_performance_manager";
 glic::GlicNetworkWarmupFeatureParams PopulateNetworkWarmupFeatureParams(

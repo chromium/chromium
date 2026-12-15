@@ -731,7 +731,8 @@ bool GlicNetworkWarmupController::IsProfileEligible() const {
   if (!params_.enabled || !IsPrewarmingEnabledForTesting() ||
       CheckPrewarmingProfileEligibility(profile_) !=
           GlicPrewarmingChecksResult::kSuccess ||
-      !GlicEnabling::IsEnabledAndConsentForProfile(profile_)) {
+      (!params_.allow_without_fre &&
+       !GlicEnabling::IsEnabledAndConsentForProfile(profile_))) {
     return false;
   }
   PrefService* prefs = profile_->GetPrefs();
@@ -789,9 +790,9 @@ void GlicNetworkWarmupController::MaybeStartWarmup() {
   }
 
   if (!IsProfileEligible()) {
-    // Profile is not ready, not consented, or has preloading disabled; back off
-    // in-process without attaching a persistent ConnectionObserver or waking
-    // the browser in the background.
+    // Profile is not ready, not consented (when required), or has preloading
+    // disabled; back off in-process without attaching a persistent
+    // ConnectionObserver or waking the browser in the background.
     connection_observer_.reset();
     const base::TimeDelta backoff = std::min(params_.interval, base::Hours(1));
     scheduler_->Schedule(backoff, /*persist_across_restarts=*/false);

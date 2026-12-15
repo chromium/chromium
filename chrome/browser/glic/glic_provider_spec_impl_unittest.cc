@@ -555,6 +555,7 @@ TEST(GlicProviderSpecImplTest, NetworkWarmupFeatureParams) {
       {{features::kGlicNetworkWarmupIntervalParam, "12h"},
        {features::kGlicNetworkWarmupStartupDelayParam, "45s"},
        {features::kGlicNetworkWarmupAllowCellularParam, "true"},
+       {features::kGlicNetworkWarmupAllowWithoutFreParam, "true"},
        {features::kGlicNetworkWarmupUsePerformanceManagerParam, "true"}});
 
   GlicNetworkWarmupFeatureParams gemini_params =
@@ -564,6 +565,7 @@ TEST(GlicProviderSpecImplTest, NetworkWarmupFeatureParams) {
   EXPECT_EQ(gemini_params.interval, base::Hours(12));
   EXPECT_EQ(gemini_params.startup_delay, base::Seconds(45));
   EXPECT_TRUE(gemini_params.allow_cellular);
+  EXPECT_TRUE(gemini_params.allow_without_fre);
   EXPECT_TRUE(gemini_params.use_performance_manager);
 
   GlicNetworkWarmupFeatureParams geic_params =
@@ -573,6 +575,7 @@ TEST(GlicProviderSpecImplTest, NetworkWarmupFeatureParams) {
   EXPECT_EQ(geic_params.interval, base::Days(1));
   EXPECT_EQ(geic_params.startup_delay, base::Seconds(30));
   EXPECT_FALSE(geic_params.allow_cellular);
+  EXPECT_FALSE(geic_params.allow_without_fre);
   EXPECT_FALSE(geic_params.use_performance_manager);
 
   base::test::ScopedFeatureList disabled;
@@ -584,6 +587,7 @@ TEST(GlicProviderSpecImplTest, NetworkWarmupFeatureParams) {
   EXPECT_EQ(disabled_params.interval, base::Days(1));
   EXPECT_EQ(disabled_params.startup_delay, base::Seconds(30));
   EXPECT_FALSE(disabled_params.allow_cellular);
+  EXPECT_FALSE(disabled_params.allow_without_fre);
   EXPECT_FALSE(disabled_params.use_performance_manager);
 }
 

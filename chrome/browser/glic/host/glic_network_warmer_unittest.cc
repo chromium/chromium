@@ -22,13 +22,21 @@
 #include "chrome/browser/glic/host/glic_network_warmup_scheduler.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/provider_features.h"
+#include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/preloading/preloading_prefs.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/profiles/profile_avatar_icon_util.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "net/base/mock_network_change_notifier.h"
@@ -44,6 +52,11 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "components/background_task_scheduler/background_task_scheduler.h"
+#endif
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ash/test/glic_user_session_test_helper.h"
+#include "chromeos/constants/chromeos_features.h"
 #endif
 
 namespace glic {
@@ -137,25 +150,54 @@ class GlicNetworkWarmerTest : public testing::Test {
   };
 
   GlicNetworkWarmerTest()
-      : GlicNetworkWarmerTest({{features::kGlic, {}},
-                               {features::kGlicRollout, {}},
-                               {features::kGlicNetworkWarmup, {}}},
-                              {}) {}
+      : GlicNetworkWarmerTest(
+            {
+                {features::kGlic, {}},
+                {features::kGlicRollout, {}},
+                {features::kGlicNetworkWarmup, {}},
+#if BUILDFLAG(IS_CHROMEOS)
+                {chromeos::features::kFeatureManagementGlic, {}},
+#endif
+            },
+            {features::kGlicCountryFiltering, features::kGlicLocaleFiltering}) {
+  }
 
   GlicNetworkWarmerTest(
       const std::vector<base::test::FeatureRefAndParams>& enabled_features,
       const std::vector<base::test::FeatureRef>& disabled_features)
       : feature_list_(enabled_features, disabled_features),
-        task_environment_(base::test::TaskEnvironment::TimeSource::MOCK_TIME),
-        profile_manager_(TestingBrowserProcess::GetGlobal()) {}
+        task_environment_(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
 
   void SetUp() override {
 #if BUILDFLAG(IS_ANDROID)
     GlicNetworkWarmupScheduler::SetBackgroundTaskSchedulerForTesting(
         &fake_bts_);
 #endif
-    ASSERT_TRUE(profile_manager_.SetUp());
-    profile_ = profile_manager_.CreateTestingProfile("test_profile");
+    GlicEnabling::SetSystemRequirementMetForTesting(true);
+    raw_ptr<TestingProfileManager> profile_manager =
+        TestingBrowserProcess::GetGlobal()->SetUpGlobalFeaturesForTesting(
+            /*profile_manager=*/true);
+#if BUILDFLAG(IS_CHROMEOS)
+    glic_user_session_test_helper_.PreProfileSetUp(
+        profile_manager->profile_manager());
+#endif
+    TestingProfile::TestingFactories testing_factories;
+    testing_factories.emplace_back(
+        GlicKeyedServiceFactory::GetInstance(),
+        BrowserContextKeyedServiceFactory::TestingFactory());
+    profile_ = profile_manager->CreateTestingProfile(
+        TestingProfile::kDefaultProfileUserName,
+        IdentityTestEnvironmentProfileAdaptor::
+            GetIdentityTestEnvironmentFactoriesWithAppendedFactories(
+                std::move(testing_factories)));
+    // Set a default avatar icon index to avoid Skia text rendering in tests,
+    // which otherwise crashes Android `unit_tests` that lack font files.
+    profile_manager->profile_manager()
+        ->GetProfileAttributesStorage()
+        .GetProfileAttributesWithPath(profile_->GetPath())
+        ->SetAvatarIconIndex(profiles::GetModernAvatarIconStartIndex());
+    identity_test_env_adaptor_ =
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_);
     bypass_enablement_ = std::make_unique<
         GlicEnabling::ScopedBypassEnablementChecksForTesting>();
     mock_notifier_ = net::test::MockNetworkChangeNotifier::Create();
@@ -166,6 +208,14 @@ class GlicNetworkWarmerTest : public testing::Test {
   }
 
   void TearDown() override {
+    bypass_enablement_.reset();
+    identity_test_env_adaptor_.reset();
+    profile_ = nullptr;
+    TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
+#if BUILDFLAG(IS_CHROMEOS)
+    glic_user_session_test_helper_.PostProfileTearDown();
+#endif
+    GlicEnabling::SetSystemRequirementMetForTesting(std::nullopt);
 #if BUILDFLAG(IS_ANDROID)
     GlicNetworkWarmupScheduler::SetBackgroundTaskSchedulerForTesting(nullptr);
 #endif
@@ -173,8 +223,12 @@ class GlicNetworkWarmerTest : public testing::Test {
 
   ScopedFeatureInitializer feature_list_;
   content::BrowserTaskEnvironment task_environment_;
-  TestingProfileManager profile_manager_;
+#if BUILDFLAG(IS_CHROMEOS)
+  ash::GlicUserSessionTestHelper glic_user_session_test_helper_;
+#endif
   raw_ptr<TestingProfile> profile_ = nullptr;
+  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
+      identity_test_env_adaptor_;
   std::unique_ptr<GlicEnabling::ScopedBypassEnablementChecksForTesting>
       bypass_enablement_;
   std::unique_ptr<net::test::MockNetworkChangeNotifier> mock_notifier_;
@@ -213,16 +267,96 @@ class GlicNetworkWarmerNonPositiveIntervalTest : public GlicNetworkWarmerTest {
             {}) {}
 };
 
+class GlicNetworkWarmerAllowWithoutFreTest : public GlicNetworkWarmerTest {
+ protected:
+  GlicNetworkWarmerAllowWithoutFreTest()
+      : GlicNetworkWarmerTest(
+            {
+                {features::kGlic, {}},
+                {features::kGlicRollout, {}},
+                {features::kGlicNetworkWarmup,
+                 {{features::kGlicNetworkWarmupAllowWithoutFreParam, "true"}}},
+#if BUILDFLAG(IS_CHROMEOS)
+                {chromeos::features::kFeatureManagementGlic, {}},
+#endif
+            },
+            {features::kGlicCountryFiltering, features::kGlicLocaleFiltering}) {
+  }
+};
+
 TEST_F(GlicNetworkWarmerFeatureDisabledTest,
        ShouldWarmForProfile_FeatureDisabled) {
   EXPECT_FALSE(GlicNetworkWarmupController(profile_).ShouldWarm());
 }
 
 TEST_F(GlicNetworkWarmerTest, ShouldWarmForProfile_RequiresReadyAndConsented) {
+  if (!GlicEnabling::IsOsVersionSupported()) {
+    GTEST_SKIP();
+  }
   // Without ScopedBypassEnablementChecksForTesting, a default TestingProfile
   // is signed out and unconsented, so warmup must be skipped.
   bypass_enablement_.reset();
   EXPECT_FALSE(GlicNetworkWarmupController(profile_).ShouldWarm());
+
+  // With a signed-in capable account, the profile is ready but still
+  // unconsented, so default behavior requires FRE completion before warming.
+  SigninWithPrimaryAccount(profile_);
+  SetGlicCapability(profile_, true);
+  ASSERT_EQ(GlicEnabling::GetProfileReadyState(profile_),
+            mojom::ProfileReadyState::kReady);
+  ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(profile_));
+  EXPECT_FALSE(GlicNetworkWarmupController(profile_).ShouldWarm());
+
+  profile_->GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
+  EXPECT_TRUE(GlicNetworkWarmupController(profile_).ShouldWarm());
+}
+
+TEST_F(GlicNetworkWarmerAllowWithoutFreTest,
+       ShouldWarmForProfile_AllowsReadyProfileWithoutFre) {
+  if (!GlicEnabling::IsOsVersionSupported()) {
+    GTEST_SKIP();
+  }
+  bypass_enablement_.reset();
+
+  // Signed-out / non-ready profile is still ineligible even with
+  // allow_without_fre enabled.
+  EXPECT_FALSE(GlicNetworkWarmupController(profile_).ShouldWarm());
+
+  // Ready profile without FRE consent is eligible when allow_without_fre=true.
+  SigninWithPrimaryAccount(profile_);
+  SetGlicCapability(profile_, true);
+  ASSERT_EQ(GlicEnabling::GetProfileReadyState(profile_),
+            mojom::ProfileReadyState::kReady);
+  ASSERT_FALSE(GlicEnabling::HasConsentedForProfile(profile_));
+  GlicNetworkWarmupController controller(profile_);
+  EXPECT_TRUE(controller.ShouldWarm());
+
+  // Preload Pages disabled still blocks warming.
+  prefetch::SetPreloadPagesState(profile_->GetPrefs(),
+                                 prefetch::PreloadPagesState::kNoPreloading);
+  EXPECT_FALSE(controller.ShouldWarm());
+  prefetch::SetPreloadPagesState(
+      profile_->GetPrefs(), prefetch::PreloadPagesState::kStandardPreloading);
+  EXPECT_TRUE(controller.ShouldWarm());
+
+  // Disabling GeminiSettings enterprise policy still blocks warming.
+  profile_->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_FALSE(controller.ShouldWarm());
+  profile_->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  EXPECT_TRUE(controller.ShouldWarm());
+
+  // Unpinning from the tabstrip still blocks warming.
+  profile_->GetPrefs()->SetBoolean(prefs::kGlicPinnedToTabstrip, false);
+  EXPECT_FALSE(controller.ShouldWarm());
+  profile_->GetPrefs()->SetBoolean(prefs::kGlicPinnedToTabstrip, true);
+  EXPECT_TRUE(controller.ShouldWarm());
 }
 
 TEST_F(GlicNetworkWarmerTest,
