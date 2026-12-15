@@ -1231,12 +1231,7 @@
   TriggerHapticFeedbackForSelectionChange();
   [self dismissCustomizationMenu];
   _fakeboxTapped = YES;
-  if (MaybeShowComposebox(self.browser, ComposeboxEntrypoint::kNTPFakebox)) {
-    return;
-  }
-  if (self.NTPViewController) {
-    [self.NTPViewController focusOmnibox];
-  }
+  MaybeShowComposebox(self.browser, ComposeboxEntrypoint::kNTPFakebox);
 }
 
 - (void)fakeTapViewTapped {

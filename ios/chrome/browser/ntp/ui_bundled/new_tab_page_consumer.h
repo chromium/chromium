@@ -65,12 +65,6 @@
 // Handles scroll-view and omnibox math specific to NewTabPageViewController.
 @protocol NewTabPageScrollConsumer
 
-// When the omnibox is focused, this value represents the scroll distance needed
-// to pin the omnibox to the top. It is 0 if no scrolling was done in order pin
-// the omnibox to the top (i.e. the NTP ScrollView was already scrolled far
-// enough down that the omnibo was already pinned to the top).
-@property(nonatomic, assign, readonly) CGFloat collectionShiftingOffset;
-
 // Indicates that the omnibox has become the first responder to the keyboard.
 - (void)omniboxDidBecomeFirstResponder;
 
