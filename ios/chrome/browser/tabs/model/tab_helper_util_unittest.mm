@@ -25,7 +25,6 @@
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_service_factory_ios.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_startup_gate.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_tab_helper.h"
-#import "ios/chrome/browser/enterprise/proxy/model/features.h"
 #import "ios/chrome/browser/enterprise/proxy/model/proxy_service_controller.h"
 #import "ios/chrome/browser/enterprise/proxy/model/proxy_service_controller_factory.h"
 #import "ios/chrome/browser/infobars/model/infobar_badge_tab_helper.h"
@@ -370,10 +369,8 @@ TEST_P(TabHelperUtilTest, EnterpriseProxyTabHelperWiresStartupGate) {
   }
 
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {enterprise_net::kEnableDynamicRouteFetching,
-       kEnterpriseProxyStartupGate},
-      {});
+  scoped_feature_list.InitAndEnableFeature(
+      enterprise_net::kEnableDynamicRouteFetching);
   UseProfileWithEnterpriseProxyServices(/*has_pending_initial_rules=*/true);
 
   ProxyServiceController* controller =

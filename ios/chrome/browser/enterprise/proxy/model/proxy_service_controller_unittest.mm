@@ -1308,16 +1308,17 @@ TEST_F(ProxyServiceControllerStartupGateTest, NoStartupGateWithoutValidPolicy) {
   EXPECT_EQ(CreateController().GetStartupGate(), nullptr);
 }
 
-// Tests that `kEnterpriseProxyStartupGate` is disabled by default until the
-// full startup gate chain is enabled.
+// Tests that `kEnterpriseProxyStartupGate` is enabled by default without
+// feature overrides.
 TEST_F(ProxyServiceControllerDefaultStartupGateTest,
-       NoStartupGateByDefaultBeforeFeatureEnabled) {
+       StartupGateEnabledByDefault) {
   EXPECT_CALL(mock_proxy_service_, GetDynamicRoutingConfig())
       .WillOnce(
           Return(CreateInProgressRoutingConfig(kFirstDestinationPattern)));
-  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules()).Times(0);
+  EXPECT_CALL(mock_proxy_service_, HasDomainsPendingInitialRules())
+      .WillOnce(Return(false));
 
-  EXPECT_EQ(CreateController().GetStartupGate(), nullptr);
+  EXPECT_NE(CreateController().GetStartupGate(), nullptr);
   ASSERT_EQ(gate_provider_.rules().size(), 1u);
   EXPECT_EQ(gate_provider_.rules()[0].match_domains,
             std::vector<std::string>{std::string(kFirstDestinationPattern)});
