@@ -143,21 +143,17 @@ int AudioLatency::GetExactBufferSize(base::TimeDelta duration,
                                      int max_hardware_buffer_size,
                                      int max_allowed_buffer_size) {
   CHECK_GT(sample_rate, 0);
-  DCHECK_NE(0, hardware_buffer_size);
-  DCHECK_NE(0, max_allowed_buffer_size);
-  DCHECK_GE(hardware_buffer_size, min_hardware_buffer_size);
-  DCHECK_GE(max_hardware_buffer_size, min_hardware_buffer_size);
-  DCHECK(max_hardware_buffer_size == 0 ||
-         hardware_buffer_size <= max_hardware_buffer_size);
-  DCHECK_LE(hardware_buffer_size, max_allowed_buffer_size);
+  CHECK_GT(min_hardware_buffer_size, 0);
+  CHECK_LE(min_hardware_buffer_size, hardware_buffer_size);
+  CHECK_LE(hardware_buffer_size, max_hardware_buffer_size);
+  CHECK_LE(hardware_buffer_size, max_allowed_buffer_size);
 
   // TODO(crbug.com/579139544): Use `AudioTimestampHelper::TimeToFrames()` once
   // it saturates on extreme durations without overflow.
   const int requested_buffer_size =
       base::ClampRound<int>(duration.InSecondsF() * sample_rate);
 
-  if (min_hardware_buffer_size &&
-      requested_buffer_size <= min_hardware_buffer_size) {
+  if (requested_buffer_size <= min_hardware_buffer_size) {
     return min_hardware_buffer_size;
   }
 
@@ -171,8 +167,7 @@ int AudioLatency::GetExactBufferSize(base::TimeDelta duration,
   // IAudioClient API.
   const int multiplier = hardware_buffer_size;
 #else
-  const int multiplier = min_hardware_buffer_size > 0 ? min_hardware_buffer_size
-                                                      : hardware_buffer_size;
+  const int multiplier = min_hardware_buffer_size;
 #endif
 
   int buffer_size = RoundUpToMultiple(requested_buffer_size, multiplier);
@@ -181,14 +176,13 @@ int AudioLatency::GetExactBufferSize(base::TimeDelta duration,
   // want the hardware to run at this max and then only return sizes that are
   // multiples of this here so that we don't end up with Web Audio running with
   // a period that's misaligned with the hardware one.
-  if (max_hardware_buffer_size && buffer_size >= max_hardware_buffer_size) {
+  if (buffer_size >= max_hardware_buffer_size) {
     buffer_size =
         RoundUpToMultiple(requested_buffer_size, max_hardware_buffer_size);
   }
 
   const int platform_max_buffer_size =
-      (max_hardware_buffer_size &&
-       max_hardware_buffer_size <= max_allowed_buffer_size)
+      max_hardware_buffer_size <= max_allowed_buffer_size
           ? (max_allowed_buffer_size / max_hardware_buffer_size) *
                 max_hardware_buffer_size
           : (max_allowed_buffer_size / multiplier) * multiplier;

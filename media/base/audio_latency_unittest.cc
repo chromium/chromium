@@ -31,35 +31,32 @@ class AudioLatencyTest : public testing::TestWithParam<AudioLatencyTestData> {
     const int min_buffer_size = std::get<2>(GetParam());
     const int max_buffer_size = std::get<3>(GetParam());
 
-    const int platform_min_buffer_size =
-        min_buffer_size ? min_buffer_size : hardware_buffer_size;
-
 // Windows 10 may allow exactly the minimum buffer size using the IAudioClient3
 // API but any other buffer size must be a multiple of the hardware_buffer_size
 // and not the min_buffer_size.
 #if BUILDFLAG(IS_WIN)
     const int multiplier = hardware_buffer_size;
 #else
-    const int multiplier = platform_min_buffer_size;
+    const int multiplier = min_buffer_size;
 #endif
 
     const int platform_max_buffer_size =
-        (max_buffer_size && max_buffer_size <= limits::kMaxWebAudioBufferSize)
+        max_buffer_size <= limits::kMaxWebAudioBufferSize
             ? (limits::kMaxWebAudioBufferSize / max_buffer_size) *
                   max_buffer_size
             : (limits::kMaxWebAudioBufferSize / multiplier) * multiplier;
 
     EXPECT_EQ(
-        platform_min_buffer_size,
+        min_buffer_size,
         media::AudioLatency::GetExactBufferSize(
             base::TimeDelta::Min(), hardware_sample_rate, hardware_buffer_size,
             min_buffer_size, max_buffer_size, limits::kMaxWebAudioBufferSize));
     EXPECT_EQ(
-        platform_min_buffer_size,
+        min_buffer_size,
         media::AudioLatency::GetExactBufferSize(
             base::Seconds(0.0), hardware_sample_rate, hardware_buffer_size,
             min_buffer_size, max_buffer_size, limits::kMaxWebAudioBufferSize));
-    EXPECT_EQ(platform_min_buffer_size,
+    EXPECT_EQ(min_buffer_size,
               media::AudioLatency::GetExactBufferSize(
                   base::Seconds(min_buffer_size /
                                 static_cast<double>(hardware_sample_rate)),
@@ -95,7 +92,7 @@ class AudioLatencyTest : public testing::TestWithParam<AudioLatencyTestData> {
         media::AudioLatency::GetExactBufferSize(
             base::TimeDelta::Max(), hardware_sample_rate, hardware_buffer_size,
             min_buffer_size, max_buffer_size, limits::kMaxWebAudioBufferSize));
-    if (max_buffer_size && max_buffer_size <= limits::kMaxWebAudioBufferSize) {
+    if (max_buffer_size <= limits::kMaxWebAudioBufferSize) {
       EXPECT_EQ(max_buffer_size,
                 media::AudioLatency::GetExactBufferSize(
                     base::Seconds(max_buffer_size /
@@ -105,7 +102,7 @@ class AudioLatencyTest : public testing::TestWithParam<AudioLatencyTestData> {
     }
 
 #if BUILDFLAG(IS_WIN)
-    if (min_buffer_size && min_buffer_size < hardware_buffer_size) {
+    if (min_buffer_size < hardware_buffer_size) {
       EXPECT_EQ(hardware_buffer_size,
                 media::AudioLatency::GetExactBufferSize(
                     base::Seconds((min_buffer_size * 1.1) /
@@ -225,18 +222,17 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     AudioLatencyTest,
 #if BUILDFLAG(IS_WIN)
-    // Windows 10 with supported driver will have valid min and max buffer sizes
-    // whereas older Windows will have zeros. The specific min, max and hardware
-    // are device-dependent.
+    // Windows 10 with supported driver will have distinct min and max buffer
+    // sizes whereas older Windows will have fixed hardware buffer sizes. The
+    // specific min, max and hardware are device-dependent.
     testing::Values(std::make_tuple(44100, 440, 128, 440),
                     std::make_tuple(44100, 440, 440, 440),
                     std::make_tuple(44100, 440, 440, 880),
                     std::make_tuple(44100, 440, 440, 4400),
                     std::make_tuple(44100, 440, 128, 4196),
                     std::make_tuple(44100, 440, 440, 4196),
-                    std::make_tuple(44100, 440, 0, 0),
                     std::make_tuple(44100, 256, 128, 512),
-                    std::make_tuple(44100, 256, 0, 0))
+                    std::make_tuple(44100, 256, 256, 256))
 #elif BUILDFLAG(IS_MAC) || BUILDFLAG(USE_CRAS)
     // These values are constant on Mac and ChromeOS, regardless of device.
     testing::Values(std::make_tuple(44100,
@@ -244,8 +240,8 @@ INSTANTIATE_TEST_SUITE_P(
                                     limits::kMinAudioBufferSize,
                                     limits::kMaxAudioBufferSize))
 #else
-    testing::Values(std::make_tuple(44100, 256, 0, 0),
-                    std::make_tuple(44100, 440, 0, 0),
+    testing::Values(std::make_tuple(44100, 256, 256, 256),
+                    std::make_tuple(44100, 440, 440, 440),
                     std::make_tuple(48000, 480, 480, 48000))
 #endif
 );
