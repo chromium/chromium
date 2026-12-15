@@ -392,8 +392,11 @@ void AwContents::UpdateAwRenderProcessAssociation() {
   }
 
   if (rph) {
+    // TODO(b/597054870): Drop has_shards() plumbing once the //content fix
+    // lands.
     AwRenderProcessKeepAlive::GetInstanceForRenderProcessHost(rph)
-        ->AddAwContents();
+        ->AddAwContents(AwBrowserContext::FromWebContents(web_contents_.get())
+                            ->has_shards());
   }
 
   associated_rph_id_ = new_id;
@@ -1916,6 +1919,19 @@ void LogSiteVisitOnBackgroundThread(int64_t site_hash) {
 }
 
 }  // namespace
+
+void AwContents::RenderFrameHostChanged(content::RenderFrameHost* old_host,
+                                        content::RenderFrameHost* new_host) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (old_host || !new_host || new_host->GetParent() ||
+      new_host->GetLifecycleState() !=
+          content::RenderFrameHost::LifecycleState::kPrerendering) {
+    return;
+  }
+  AwRenderProcessKeepAlive::MarkUnusedHostAsDefaultShardIfNeeded(
+      new_host->GetProcess(),
+      AwBrowserContext::FromWebContents(web_contents_.get())->has_shards());
+}
 
 void AwContents::PrimaryPageChanged(content::Page& page) {
   UpdateAwRenderProcessAssociation();
