@@ -16,20 +16,33 @@
 @protocol TabGridToolbarsGridDelegate;
 
 // Top toolbar for TabGrid. The appearance of the toolbar is decided by screen
-// size, current TabGrid page and mode:
+// size class, current TabGrid page, and mode:
 //
-// Horizontal-compact and vertical-regular screen size:
-//   Normal mode:     [Search         PageControl            ]
-//   Normal mode with Page Action Menu Entry Point enabled:
-//                    [Search         PageControl  PageActionMenu]
-//   Tab Groups page: [               PageControl            ]
-//   Remote page:     [               PageControl            ]
-//   Selection mode:  [SelectAll    SelectedTabsCount    Done]
-// Other screen size:
-//   Normal mode:     [CloseAll           PageControl      Select Done]
-//   Tab Groups page: [                   PageControl             Done]
-//   Remote page:     [                   PageControl             Done]
-//   Selection mode:  [SelectAll        SelectedTabsCount         Done]
+// Normal mode (App Bar present, e.g. iPhone, compact iPad windows):
+//   Incognito & Regular: [Search            PageControl              Menu]
+//   Tab Groups:          [Search            PageControl                  ]
+//
+// Normal mode (regular width, regular height, e.g. iPad, unfolded iPhone Duo):
+//   Incognito & Regular: [Search            PageControl         Menu Done]
+//   Tab Groups:          [Search            PageControl              Done]
+//
+// Search mode:
+//   Compact width, regular height (e.g. iPhone portrait):
+//                        [SearchBar                                Cancel]
+//   Other size classes (e.g. iPhone landscape, iPad):
+//                        [SearchBar Cancel                               ]
+//
+// Selection mode:        [SelectAll      SelectedTabsCount           Done]
+//
+// Notes:
+// - Search is omitted on the Incognito page when unlocked with no tabs, and
+//   is shown disabled on the Tab Groups page.
+// - On the Regular page in Normal mode, PageActionMenu is also shown in the
+//   trailing slot (before Done when shown) when Page Action Menu and Smart
+//   Tab Grouping are enabled.
+// - While the vertical sidebar is active (iPhone Duo folded), the top toolbar
+//   is hidden in Normal mode and `pageControl` floats at the bottom; Search
+//   and Selection modes still show the top toolbar.
 @interface TabGridTopToolbar : UIToolbar <KeyCommandActions>
 
 // These components are publicly available to allow the user to set their

@@ -15,24 +15,20 @@
 @protocol TabGridToolbarsGridDelegate;
 
 // Bottom toolbar for TabGrid. The appearance of the toolbar is decided by
-// screen size, current TabGrid page and mode:
+// screen size class, current TabGrid page, and mode:
 //
-// Horizontal-compact and vertical-regular screen size:
-//   Small newTabButton, translucent background.
-//   Incognito & Regular page: [CloseAllButton  newTabButton  DoneButton]
-//   Tab Groups page:          [                              DoneButton]
-//   Remote page:              [                              DoneButton]
-//   Selection mode:           [CloseTabButton  shareButton  AddToButton]
+// Normal mode (regular width, regular height, e.g. iPad, unfolded iPhone Duo):
+//   Incognito & Regular: [                               newTabButton]
+//   Tab Groups:          [                          newTabGroupButton]
 //
-// Other screen size:
-//   Large newTabButton, floating layout without UIToolbar.
-//   Normal mode:     [                                      newTabButton]
-//   Tab Groups page: [                                                  ]
-//   Remote page:     [                                                  ]
-//   Selection mode:  [CloseTabButton       shareButton       AddToButton]
+// Selection mode:        [CloseTabButton  shareButton     AddToButton]
 //
-// While `verticalSidebarActive`, a vertical sidebar shows New Tab and Done
-// instead, and the toolbar only shows in selection mode.
+// Notes:
+// - Hidden in Search mode.
+// - Hidden in Normal mode when the App Bar is present
+//   (`appBarPosition != AppBarPosition::kNone`, e.g. iPhone and compact iPad
+//   windows) or while `verticalSidebarActive` (iPhone Duo folded), since New
+//   Tab and exiting the Tab Grid are hosted there instead.
 @interface TabGridBottomToolbar : UIView <KeyCommandActions>
 
 // This property together with `mode` and self.traitCollection control the items
