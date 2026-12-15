@@ -18,12 +18,19 @@
 #import "base/not_fatal_until.h"
 #import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/unguessable_token.h"
 #import "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #import "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #import "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #import "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #import "components/autofill/core/browser/data_model/payments/credit_card.h"
+#import "components/autofill/core/browser/filling/filling_product.h"
+#import "components/autofill/core/common/unique_ids.h"
+#import "components/autofill/ios/browser/autofill_suggestion_controller_ios.h"
+#import "components/autofill/ios/browser/autofill_suggestion_controller_observer_bridge.h"
+#import "components/autofill/ios/browser/autofill_util.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
+#import "components/autofill/ios/browser/form_suggestion_conversion.h"
 #import "components/autofill/ios/browser/form_suggestion_provider.h"
 #import "components/autofill/ios/browser/personal_data_manager_observer_bridge.h"
 #import "components/autofill/ios/common/features.h"
@@ -44,12 +51,15 @@
 #import "ios/chrome/browser/autofill/form_input_accessory/public/form_input_accessory_chromium_text_data.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_input_accessory_consumer.h"
 #import "ios/chrome/browser/autofill/form_input_accessory/ui/form_suggestion_view.h"
+#import "ios/chrome/browser/autofill/model/autofill_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_observer_bridge.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/autofill/model/form_input_accessory_view_handler.h"
 #import "ios/chrome/browser/autofill/model/form_input_suggestions_provider.h"
+#import "ios/chrome/browser/autofill/model/form_suggestion_default_icons.h"
 #import "ios/chrome/browser/autofill/model/form_suggestion_tab_helper.h"
+#import "ios/chrome/browser/autofill/ui_bundled/chrome_autofill_client_ios.h"
 #import "ios/chrome/browser/default_browser/model/default_browser_interest_signals.h"
 #import "ios/chrome/browser/passwords/model/password_counter_delegate_bridge.h"
 #import "ios/chrome/browser/passwords/model/password_tab_helper.h"
@@ -75,6 +85,7 @@
 #import "url/gurl.h"
 
 using ActivityType = autofill::FormActivityParams::ActivityType;
+using autofill::AutofillSuggestionControllerIOS;
 using autofill::Suggestion;
 using autofill::SuggestionType;
 using base::UmaHistogramEnumeration;
@@ -152,17 +163,33 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
       kAutofillScopeFormActivityToFocusedFieldIos);
 }
 
+// Returns true if `controller` is showing suggestions for the field of
+// `params`.
+bool IsShowingSuggestionsForField(
+    const AutofillSuggestionControllerIOS& controller,
+    const autofill::FormActivityParams& params) {
+  if (!controller.is_showing()) {
+    return false;
+  }
+  std::optional<base::UnguessableToken> frame_token =
+      autofill::DeserializeJavaScriptFrameId(params.frame_id);
+  return frame_token &&
+         controller.field_id() ==
+             autofill::FieldGlobalId(autofill::LocalFrameToken(*frame_token),
+                                     params.field_renderer_id);
+}
+
 }  // namespace
 
-@interface FormInputAccessoryMediator () <
-    AutofillBottomSheetObserving,
-    BooleanObserver,
-    CRWWebStateObserver,
-    FormActivityObserver,
-    FormInputAccessoryViewDelegate,
-    PasswordCounterObserver,
-    PersonalDataManagerObserver,
-    WebStateListObserving>
+@interface FormInputAccessoryMediator () <AutofillBottomSheetObserving,
+                                          AutofillSuggestionControllerObserving,
+                                          BooleanObserver,
+                                          CRWWebStateObserver,
+                                          FormActivityObserver,
+                                          FormInputAccessoryViewDelegate,
+                                          PasswordCounterObserver,
+                                          PersonalDataManagerObserver,
+                                          WebStateListObserving>
 
 // The main consumer for this mediator.
 @property(nonatomic, weak) id<FormInputAccessoryConsumer> consumer;
@@ -242,13 +269,16 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
   // Whether the keyboard height change notifications are enabled.
   BOOL _keyboardHeightChangeNotificationsEnabled;
 
+  // True while `reloadInputViews` runs on the first responder to guard against
+  // synchronous recursive `UIKeyboardWillShowNotification` re-renders.
+  BOOL _reloadingInputViews;
+
   // The current FormSuggestionProvider that matches the current suggestions.
   // Set to nil if there are no current suggestions.
   __weak id<FormSuggestionProvider> _currentSuggestionProvider;
 
   // Whether the mediator has been disconnected.
   BOOL _isDisconnected;
-
   // The WebState this instance is observing. Can be null.
   raw_ptr<web::WebState> _webState;
 
@@ -258,6 +288,16 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
   // ID of the latest query to get suggestions. Using a uint to handle overflow
   // which will realistically never happen, but just in case.
   uint _latestQueryId;
+
+  // Bridge observing the `AutofillSuggestionControllerIOS` of `_webState`.
+  // Only set when the BAM suggestion flow is enabled.
+  std::unique_ptr<autofill::AutofillSuggestionControllerObserverBridge>
+      _suggestionControllerObserverBridge;
+
+  // Session ID for which shown side effects (Default Browser FET signal and
+  // suggestion IPH) already ran, avoiding duplicates on re-render.
+  std::optional<autofill::AutofillClient::SuggestionUiSessionId>
+      _lastNotifiedSuggestionUiSessionId;
 }
 
 - (instancetype)
@@ -301,6 +341,7 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
         _webStateObserverBridge =
             std::make_unique<web::WebStateObserverBridge>(self);
         webState->AddObserver(_webStateObserverBridge.get());
+        [self observeSuggestionController];
       }
     }
     _formNavigationHandler = [[FormInputAccessoryViewHandler alloc] init];
@@ -384,6 +425,7 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
 
 - (void)disconnect {
   _isDisconnected = YES;
+  _suggestionControllerObserverBridge.reset();
   _formActivityObserverBridge.reset();
   _autofillBottomSheetObserverBridge.reset();
   _personalDataManagerObserver = nullptr;
@@ -409,6 +451,7 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
 - (void)detachFromWebState {
   [self reset];
   self.formNavigationHandler.webState = nullptr;
+  _suggestionControllerObserverBridge.reset();
   if (_webState) {
     _webState->RemoveObserver(_webStateObserverBridge.get());
     _webStateObserverBridge.reset();
@@ -442,9 +485,13 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
 
   // Ensure the object is valid and still in a window.
   UIView* responder = GetFirstResponderView();
-  if (responder && responder.window) {
-    [responder reloadInputViews];
+  if (!responder || !responder.window ||
+      (_reloadingInputViews && IsAutofillBAMSuggestionFlowEnabled())) {
+    return;
   }
+  _reloadingInputViews = YES;
+  [responder reloadInputViews];
+  _reloadingInputViews = NO;
 }
 
 - (void)resetSuggestions {
@@ -458,6 +505,11 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
 - (void)keyboardWillShow:(NSNotification*)notification {
   _keyboardHeightChangeNotificationsEnabled = YES;
 
+  // Skip re-rendering when the notification is posted by this mediator's own
+  // `reloadInputViews` call under the BAM suggestion flow.
+  if (_reloadingInputViews && IsAutofillBAMSuggestionFlowEnabled()) {
+    return;
+  }
   [self updateSuggestionsIfNeeded];
 }
 
@@ -628,10 +680,16 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
   // require the keyboard accessory to show up, or if the accessory view was
   // previously inactive. Err on the side of calling `reloadInputViews` if the
   // input field types are unrecognized.
+  // Under BAM, reload on `kFocus` for keyboard inputs (chip updates on `kInput`
+  // update the attached accessory via `showAccessorySuggestions:`).
   const BOOL shouldReload =
-      (!hadValidActivity || !InputTriggersKeyboard(_lastSeenParams.field_type,
-                                                   /*default_value=*/false)) &&
-      InputTriggersKeyboard(params.field_type, /*default_value=*/true);
+      IsAutofillBAMSuggestionFlowEnabled()
+          ? (params.type == ActivityType::kFocus &&
+             InputTriggersKeyboard(params.field_type, /*default_value=*/true))
+          : ((!hadValidActivity ||
+              !InputTriggersKeyboard(_lastSeenParams.field_type,
+                                     /*default_value=*/false)) &&
+             InputTriggersKeyboard(params.field_type, /*default_value=*/true));
   // Update `_focusedField` and `_lastSeenParams` before reloading input views
   // because `-reloadFirstResponderInputViews` can synchronously post
   // `UIKeyboardWillShowNotification` (which reads `_lastSeenParams` and issues
@@ -653,6 +711,9 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
         _latestQueryId != queryIDBeforeReload) {
       return;
     }
+  }
+  if (IsAutofillBAMSuggestionFlowEnabled()) {
+    [self renderAccessory];
   }
   [self retrieveSuggestionsForForm:params webState:webState];
 }
@@ -705,6 +766,13 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
   [self.formNavigationHandler closeKeyboardWithOmniboxTypingShield];
 }
 
+#pragma mark - AutofillSuggestionControllerObserving
+
+- (void)suggestionControllerDidChange:
+    (AutofillSuggestionControllerIOS*)controller {
+  [self renderAccessory];
+}
+
 #pragma mark - CRWWebStateObserver
 
 - (void)webStateWasShown:(web::WebState*)webState {
@@ -755,12 +823,20 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
   // call above.
   _keyboardHeightChangeNotificationsEnabled = NO;
 
-  BOOL enabledBeforeUpdate = _suggestionsEnabled;
+  const BOOL enabledBeforeUpdate = _suggestionsEnabled;
   _suggestionsEnabled = enabled;
+  const BOOL didDisableSuggestions = enabledBeforeUpdate && !enabled;
+  const BOOL didEnableSuggestions = !enabledBeforeUpdate && enabled;
   if (!enabled) {
+    if (didDisableSuggestions && IsAutofillBAMSuggestionFlowEnabled()) {
+      if (autofill::ChromeAutofillClientIOS* client =
+              [self chromeAutofillClient]) {
+        client->suggestion_controller().OnSurfaceHidden();
+      }
+    }
     return;
   }
-  if (!enabledBeforeUpdate || !_suggestionsHaveBeenShown ||
+  if (didEnableSuggestions || !_suggestionsHaveBeenShown ||
       !base::FeatureList::IsEnabled(
           kThrottleFormInputAccessorySuggestionRefresh)) {
     // Only update suggestions if the suggestions went from disabled to
@@ -806,6 +882,13 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
   if (!_webState || !_webState->IsVisible()) {
     return;
   }
+  // Re-render pushed suggestions on UI events instead of pulling again.
+  if (IsAutofillBAMSuggestionFlowEnabled()) {
+    [self renderAccessory];
+    if ([self hasPushedSuggestionsForLastSeenField]) {
+      return;
+    }
+  }
   if (_hasLastSeenParams && _webState && IsSuggestionRefreshAllowed()) {
     [self retrieveSuggestionsForForm:_lastSeenParams webState:_webState];
   }
@@ -833,6 +916,7 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
       self.provider = tabHelper->GetAccessoryViewProvider();
     }
     _formNavigationHandler.webState = webState;
+    [self observeSuggestionController];
   } else {
     _webState = nullptr;
     self.provider = nil;
@@ -895,7 +979,155 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
     return;
   }
 
+  // Ignore pulled results: `BrowserAutofillManager` pushes suggestions
+  // through the controller.
+  // TODO(crbug.com/580915440): Keep pulled password suggestions (Stage 1).
+  if (IsAutofillBAMSuggestionFlowEnabled()) {
+    return;
+  }
+
   [self updateWithProvider:provider suggestions:suggestions];
+}
+
+// Returns true if the suggestion controller is showing pushed suggestions for
+// the last seen field.
+- (BOOL)hasPushedSuggestionsForLastSeenField {
+  autofill::ChromeAutofillClientIOS* client = [self chromeAutofillClient];
+  return client && _hasLastSeenParams &&
+         IsShowingSuggestionsForField(client->suggestion_controller(),
+                                      _lastSeenParams);
+}
+
+// Returns the `ChromeAutofillClientIOS` of `_webState`, or null.
+- (autofill::ChromeAutofillClientIOS*)chromeAutofillClient {
+  if (!_webState) {
+    return nullptr;
+  }
+  AutofillTabHelper* autofillTabHelper =
+      AutofillTabHelper::FromWebState(_webState);
+  return autofillTabHelper ? autofillTabHelper->chrome_autofill_client()
+                           : nullptr;
+}
+
+// Starts observing the suggestion controller of `_webState`, replacing any
+// previous observation.
+- (void)observeSuggestionController {
+  _suggestionControllerObserverBridge.reset();
+  autofill::ChromeAutofillClientIOS* client = [self chromeAutofillClient];
+  if (!client || !IsAutofillBAMSuggestionFlowEnabled()) {
+    return;
+  }
+  _suggestionControllerObserverBridge =
+      std::make_unique<autofill::AutofillSuggestionControllerObserverBridge>(
+          self, &client->suggestion_controller());
+}
+
+// Renders pushed controller suggestions to the consumer; never mutates
+// controller data (cleared only via `HideSuggestions`).
+- (void)renderAccessory {
+  if (!_webState || !_webState->IsVisible() ||
+      !self.validActivityForAccessoryView || !_hasLastSeenParams) {
+    return;
+  }
+
+  autofill::ChromeAutofillClientIOS* client = [self chromeAutofillClient];
+  AutofillSuggestionControllerIOS* controller =
+      client ? &client->suggestion_controller() : nullptr;
+  const bool hasPushedSuggestions = [self hasPushedSuggestionsForLastSeenField];
+  autofill::FillingProduct mainFillingProduct =
+      hasPushedSuggestions ? controller->GetMainFillingProduct()
+                           : autofill::FillingProduct::kNone;
+
+  if (!self.suggestionsEnabled) {
+    [self.formInputInteractionDelegate
+        focusDidChangeWithFillingProduct:mainFillingProduct];
+    return;
+  }
+
+  NSArray<FormSuggestion*>* suggestions =
+      hasPushedSuggestions ? [self pushedSuggestionsFromController:*controller]
+                           : @[];
+  if (suggestions.count == 0) {
+    mainFillingProduct = autofill::FillingProduct::kNone;
+  }
+  // Bind `currentProvider` so selections reach the pull provider.
+  // TODO(crbug.com/580915440): Accept pushed suggestions via the controller.
+  self.currentProvider = self.provider;
+  _currentSuggestionProvider = suggestions.firstObject.provider;
+
+  self.consumer.mainFillingProduct = mainFillingProduct;
+  // Clear `currentFieldId` when empty so `FormInputAccessoryViewController`
+  // does not record `lastAnnouncedFieldId` before pushed suggestions arrive.
+  self.consumer.currentFieldId = suggestions.count > 0
+                                     ? _lastSeenParams.field_renderer_id
+                                     : autofill::FieldRendererId();
+  [self.consumer showAccessorySuggestions:suggestions];
+  if (suggestions.count > 0) {
+    std::optional<autofill::AutofillClient::SuggestionUiSessionId> sessionId =
+        controller->GetUiSessionId();
+    // Notify the controller on actual render so the tapjacking timer starts
+    // only once suggestions become visible (not while `suggestionsEnabled` is
+    // NO).
+    if (sessionId) {
+      controller->NotifyShown(*sessionId);
+    }
+    [self notifyPushedSuggestionsShown:suggestions sessionId:sessionId];
+  }
+}
+
+// Converts `controller`'s suggestions for display, applying default icons,
+// provider, and params so selection, IPH, and metrics keep working.
+- (NSArray<FormSuggestion*>*)pushedSuggestionsFromController:
+    (const AutofillSuggestionControllerIOS&)controller {
+  NSArray<FormSuggestion*>* convertedSuggestions =
+      autofill::FormSuggestionsFromAutofillSuggestions(
+          controller.suggestions(), controller.GetDelegate(),
+          controller.form_id(), controller.field_id());
+  id<FormSuggestionProvider> autofillProvider =
+      AutofillTabHelper::FromWebState(_webState)->GetSuggestionProvider();
+  const std::optional<autofill::AutofillClient::SuggestionUiSessionId>
+      sessionId = controller.GetUiSessionId();
+  NSMutableArray<FormSuggestion*>* suggestions =
+      [NSMutableArray arrayWithCapacity:convertedSuggestions.count];
+  for (FormSuggestion* suggestion in CopyFormSuggestionsWithDefaultIcons(
+           convertedSuggestions, _webState)) {
+    FormSuggestionMetadata metadata = suggestion.metadata;
+    metadata.ui_session_id = sessionId;
+    FormSuggestion* suggestionWithSessionId = [FormSuggestion copy:suggestion
+                                                      withMetadata:metadata];
+    [suggestions addObject:[FormSuggestion copy:suggestionWithSessionId
+                                   andSetParams:_lastSeenParams
+                                       provider:autofillProvider]];
+  }
+  return suggestions;
+}
+
+// Runs the "Autofill suggestions shown" side effects once per suggestion UI
+// session `sessionId`.
+- (void)
+    notifyPushedSuggestionsShown:(NSArray<FormSuggestion*>*)suggestions
+                       sessionId:
+                           (std::optional<
+                               autofill::AutofillClient::SuggestionUiSessionId>)
+                               sessionId {
+  FormSuggestion* firstSuggestion = suggestions.firstObject;
+  if (!firstSuggestion || !sessionId ||
+      sessionId == _lastNotifiedSuggestionUiSessionId) {
+    return;
+  }
+  _lastNotifiedSuggestionUiSessionId = sessionId;
+  [self notifyAutofillSuggestionsShownForSuggestion:firstSuggestion];
+}
+
+// Notifies the engagement tracker and triggers any IPH attached to
+// `suggestion`.
+- (void)notifyAutofillSuggestionsShownForSuggestion:
+    (FormSuggestion*)suggestion {
+  default_browser::NotifyAutofillSuggestionsShown(_engagementTracker);
+  if (suggestion.featureForIPH != SuggestionFeatureForIPH::kUnknown) {
+    [self.handler
+        showAutofillSuggestionIPHIfNeededFor:suggestion.featureForIPH];
+  }
 }
 
 // Posts the passed `suggestions` to the consumer.
@@ -929,12 +1161,7 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
   [self.consumer showAccessorySuggestions:suggestions];
   if (firstSuggestion &&
       firstSuggestion.provider.type == SuggestionProviderTypeAutofill) {
-    default_browser::NotifyAutofillSuggestionsShown(_engagementTracker);
-
-    if (firstSuggestion.featureForIPH != SuggestionFeatureForIPH::kUnknown) {
-      [self.handler
-          showAutofillSuggestionIPHIfNeededFor:firstSuggestion.featureForIPH];
-    }
+    [self notifyAutofillSuggestionsShownForSuggestion:firstSuggestion];
   }
 }
 
@@ -1223,6 +1450,7 @@ bool IsScopeFormActivityToFocusedFieldEnabled() {
   _formActivityObserverBridge =
       std::make_unique<autofill::FormActivityObserverBridge>(_webState, self);
   self.formNavigationHandler.webState = _webState;
+  [self observeSuggestionController];
 }
 
 - (void)injectProvider:(id<FormInputSuggestionsProvider>)provider {
