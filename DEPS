@@ -3339,7 +3339,7 @@ deps = {
       'packages': [
         {
           'package': 'skia/tools/goldctl/linux-amd64',
-          'version': 'N_Zw8FWaWjOyoxF1rTvsiu1LPEvESfwWJtpbjZGeV1YC',
+          'version': '3ZDjQKqRRFypEyx2sXPVvDJ6mAsKBTmjMtJs8InDE6gC',
         },
       ],
       'dep_type': 'cipd',
