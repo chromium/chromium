@@ -7692,7 +7692,7 @@ Called by update_permissions_policy_enum.py.-->
   <int value="3" label="User signed in"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/ui/webid/identity_dialog_controller.h:UserAction) -->
+<!-- LINT.ThenChange(//chrome/browser/ui/webid/ui_feedback_tracker.h:UserAction) -->
 
 <!-- LINT.IfChange(FedCmUserInfoStatus) -->
 

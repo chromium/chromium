@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_WEBID_IDENTITY_DIALOG_CONTROLLER_H_
 #define CHROME_BROWSER_UI_WEBID_IDENTITY_DIALOG_CONTROLLER_H_
 
-#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,14 +12,11 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/actor/actor_keyed_service.h"
-#include "chrome/browser/actor/actor_task.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/webid/account_selection_view.h"
-#include "chrome/browser/webid/proto/fedcm_clickthrough_rate_metadata.pb.h"
-#include "components/segmentation_platform/public/result.h"
-#include "components/tabs/public/tab_interface.h"
-#include "content/public/browser/page_user_data.h"
-#include "content/public/browser/web_contents_observer.h"
+#include "chrome/browser/ui/webid/actor_ui_blocker.h"
+#include "chrome/browser/ui/webid/ui_feedback_tracker.h"
+#include "components/actor/core/task_id.h"
 #include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-shared.h"
 #include "ui/gfx/native_ui_types.h"
@@ -56,9 +52,10 @@ class IdentityDialogControllerBrowserTest;
 // browser-mediated federated sign-in flows.
 class IdentityDialogController
     : public content::IdentityRequestDialogController,
-      public AccountSelectionView::Delegate,
-      public content::WebContentsObserver {
+      public AccountSelectionView::Delegate {
  public:
+  using UserAction = webid::UiFeedbackTracker::UserAction;
+
   explicit IdentityDialogController(
       content::WebContents* rp_web_contents,
       segmentation_platform::SegmentationPlatformService* service = nullptr,
@@ -68,22 +65,6 @@ class IdentityDialogController
   IdentityDialogController& operator=(const IdentityDialogController&) = delete;
 
   ~IdentityDialogController() override;
-
-  // This enum describes the user action taken when the UI shown uses
-  // segmentation platform's UI volume recommendation and is used for
-  // histograms. Do not remove or modify existing values, but you may add new
-  // values at the end.
-  // LINT.IfChange(UserAction)
-
-  enum class UserAction {
-    // kSuccess = 0,  // Deprecated.
-    kIgnored = 1,
-    kClosed = 2,
-    kSuccess = 3,
-    kMaxValue = kSuccess
-  };
-
-  // LINT.ThenChange(//tools/metrics/histograms/metadata/blink/enums.xml:FedCmUserAction)
 
   // content::IdentityRequestDelegate
   int GetBrandIconMinimumSize(blink::mojom::RpMode rp_mode) override;
@@ -172,9 +153,6 @@ class IdentityDialogController
   content::IdentityRequestDialogController::PassiveDialogVolume
   GetPassiveDialogVolume() const override;
 
-  // content::WebContentsObserver:
-  void OnFedCmFederatedLogin(bool success) override;
-
   // Allows setting a mock AccountSelectionView for testing purposes.
   void SetAccountSelectionViewForTesting(
       std::unique_ptr<AccountSelectionView> account_view);
@@ -182,17 +160,9 @@ class IdentityDialogController
   // Set acting_task_id for testing purposes.
   void SetActingTaskIdForTesting(actor::TaskId task_id);
 
-  // Requests a UI volume recommendation from |segmentation_platform_service_|.
-  void RequestUiVolumeRecommendation(
-      segmentation_platform::ClassificationResultCallback callback);
-
-  void OnRequestUiVolumeRecommendationResultReceived(
-      const segmentation_platform::ClassificationResult&
-          ui_volume_recommendation);
-
-  // Records the action the user has taken on the UI shown when a UI volume
-  // recommendation from |segmentation_platform_service_| is used.
-  void CollectTrainingData(UserAction user_action);
+  // Simulates `WebContentsObserver::OnFedCmFederatedLogin` for testing
+  // purposes.
+  void OnFedCmFederatedLoginForTesting(bool success);
 
  private:
   friend class IdentityDialogControllerTest;
@@ -202,21 +172,13 @@ class IdentityDialogController
   // Android, via TabFeatures on desktop.
   bool TrySetAccountView();
 
-  // Gets the clickthrough rate on the RP aggregated across all users.
-  webid::FedCmClickthroughRateMetadata GetFedCmClickthroughRateMetadata();
-
   // Whether to show FedCM UI or not.
-  bool ShouldShowFedCmUi();
+  bool ShouldShowFedCmUi() const;
 
-  void OnActorTaskStateChanged(actor::ActorTask& task);
-
-  void UpdateTaskId(actor::TaskId task_id);
-
-  void DidInvokeShowUi();
+  void OnCanShowUiChanged(bool can_show_ui);
 
   void NotifyEmbedderOfResult(content::webid::FederatedLoginResult result);
 
-  std::unique_ptr<AccountSelectionView> account_view_{nullptr};
   AccountSelectionCallback on_account_selection_;
   DismissCallback on_dismiss_;
   NativeAppResultCallback on_native_result_;
@@ -225,47 +187,17 @@ class IdentityDialogController
   AccountsDisplayedCallback on_accounts_displayed_;
   raw_ptr<content::WebContents> rp_web_contents_{nullptr};
   blink::mojom::RpMode rp_mode_ = blink::mojom::RpMode::kPassive;
-  // Wheter we invoked any show methods. UI may be shown be not invoked in cases
-  // such as an active actor task.
-  bool did_invoke_show_ui_ = false;
-  // Whether we show any FedCM UI or not. Excludes the loading dialog since that
-  // one is not something that modifies user state or is actionable by the user.
-  bool did_show_ui_ = false;
-  // Whether the loading dialog was shown to the user.
-  bool did_show_loading_ui_ = false;
-  // Whether the user experienced auto-reauthn (verifying dialog in passive
-  // mode or loading dialog in active mode), used for HaTS surveys.
-  bool is_auto_reauthn_ = false;
 
-  // Account chooser data for HaTS surveys; std::nullopt if no chooser was
-  // shown.
-  struct AccountChooserSurveyData {
-    content::IdentityRequestAccount::LoginState
-        login_state;  // Estimate until selection.
-    size_t num_accounts_shown = 0;
-  };
-  std::optional<AccountChooserSurveyData> chooser_survey_data_;
-  std::optional<content::IdentityRequestDialogController::PassiveDialogVolume>
-      passive_dialog_volume_;
-  GetPassiveDialogVolumeCallback passive_dialog_volume_callback_;
+  webid::UiFeedbackTracker feedback_tracker_;
 
-  // Request ID associated with a |GetClassificationResult| call to
-  // |segmentation_platform_service_|. This is nullopt when the
-  // |GetClassificationResult| call has not returned a result yet.
-  std::optional<segmentation_platform::TrainingRequestId> training_request_id_;
+  // Declared after `feedback_tracker_` so the view is destroyed while
+  // `feedback_tracker_` remains valid.
+  std::unique_ptr<AccountSelectionView> account_view_{nullptr};
 
-  // Service which returns a recommendation for UI volume.
-  raw_ptr<segmentation_platform::SegmentationPlatformService>
-      segmentation_platform_service_{nullptr};
-
-  // Optimization guide decider for information about URLs that have recently
-  // been navigated to. e.g. Aggregated FedCM clickthrough rate.
-  raw_ptr<optimization_guide::OptimizationGuideDecider>
-      optimization_guide_decider_{nullptr};
-
-  // The ID of the actor task currently acting on the tab, if any.
-  actor::TaskId acting_task_id_;
-  base::CallbackListSubscription actor_task_state_subscription_;
+  // Declared after `feedback_tracker_` and `account_view_` because its
+  // `OnCanShowUiChanged` callback captures `base::Unretained(this)` and
+  // accesses both, so it must unsubscribe before either is torn down.
+  webid::ActorUiBlocker actor_ui_blocker_;
 
   base::WeakPtrFactory<IdentityDialogController> weak_ptr_factory_{this};
 };

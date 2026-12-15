@@ -62,6 +62,7 @@
 #include "chrome/browser/accessibility/caption_settings_dialog.h"
 #include "chrome/browser/accessibility/page_colors_controller.h"
 #include "chrome/browser/actor/actor_commit_deferring_condition.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/after_startup_task_utils.h"
 #include "chrome/browser/ai/ai_manager.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
@@ -584,7 +585,6 @@
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/devtools/chrome_devtools_manager_delegate.h"
 #include "chrome/browser/digital_credentials/digital_identity_provider_desktop.h"

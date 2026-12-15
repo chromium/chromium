@@ -24,6 +24,7 @@
 #include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webid/account_selection_view.h"
+#include "chrome/browser/webid/proto/fedcm_clickthrough_rate_metadata.pb.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/optimization_guide/core/hints/mock_optimization_guide_decider.h"
@@ -1564,7 +1565,7 @@ TEST_F(IdentityDialogControllerTest, PersonalizationAndTrustSurvey_Accept) {
   controller->OnAccountSelected(
       GURL(kIdpEtldPlusOne), kAccountId,
       content::IdentityRequestAccount::LoginState::kSignIn);
-  controller->OnFedCmFederatedLogin(/*success=*/true);
+  controller->OnFedCmFederatedLoginForTesting(/*success=*/true);
 }
 
 // Tests that no HaT survey is launched when login fails after account
@@ -1585,7 +1586,7 @@ TEST_F(IdentityDialogControllerTest,
   controller->OnAccountSelected(
       GURL(kIdpEtldPlusOne), kAccountId,
       content::IdentityRequestAccount::LoginState::kSignIn);
-  controller->OnFedCmFederatedLogin(/*success=*/false);
+  controller->OnFedCmFederatedLoginForTesting(/*success=*/false);
 }
 
 // Tests that the survey PSD specifies "active" mode and "sign-up" when FedCM
@@ -1617,7 +1618,7 @@ TEST_F(IdentityDialogControllerTest,
   controller->OnAccountSelected(
       GURL(kIdpEtldPlusOne), kAccountId,
       content::IdentityRequestAccount::LoginState::kSignUp);
-  controller->OnFedCmFederatedLogin(/*success=*/true);
+  controller->OnFedCmFederatedLoginForTesting(/*success=*/true);
 }
 
 // Tests that a HaT survey for auto-reauthn is launched when the verifying
@@ -1653,7 +1654,7 @@ TEST_F(IdentityDialogControllerTest,
               {"Origin of the website (eTLD+1)", "google.com"},
           },
           _, _, _, _, _));
-  controller->OnFedCmFederatedLogin(/*success=*/true);
+  controller->OnFedCmFederatedLoginForTesting(/*success=*/true);
 }
 
 // Tests that a HaT survey for auto-reauthn is launched in active mode when
@@ -1698,7 +1699,7 @@ TEST_F(IdentityDialogControllerTest,
               {"Origin of the website (eTLD+1)", "google.com"},
           },
           _, _, _, _, _));
-  controller->OnFedCmFederatedLogin(/*success=*/true);
+  controller->OnFedCmFederatedLoginForTesting(/*success=*/true);
 }
 
 // Tests that a HaT survey about personalization and trust is launched when the
@@ -2002,7 +2003,7 @@ TEST_F(IdentityDialogControllerTest,
       blink::mojom::RpMode::kPassive, base::DoNothing());
 
   EXPECT_CALL(*mock_hats_service, LaunchDelayedSurveyForWebContents).Times(0);
-  controller->OnFedCmFederatedLogin(/*success=*/false);
+  controller->OnFedCmFederatedLoginForTesting(/*success=*/false);
 }
 
 // Tests that no HaT survey is launched for auto-reauthn when an actor task
@@ -2028,7 +2029,7 @@ TEST_F(IdentityDialogControllerTest,
       blink::mojom::RpMode::kPassive, base::DoNothing());
 
   EXPECT_CALL(*mock_hats_service, LaunchDelayedSurveyForWebContents).Times(0);
-  controller->OnFedCmFederatedLogin(/*success=*/true);
+  controller->OnFedCmFederatedLoginForTesting(/*success=*/true);
 }
 
 // Tests that the product-specific string data keys supplied to HaTS match the

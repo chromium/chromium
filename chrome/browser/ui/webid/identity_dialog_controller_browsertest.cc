@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
+#include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_task_metadata.h"
 #include "chrome/browser/actor/actor_test_util.h"
@@ -206,7 +207,7 @@ class IdentityDialogControllerBrowserTest : public InProcessBrowserTest {
   }
 
   bool HasActingTaskId(IdentityDialogController* controller) {
-    return !controller->acting_task_id_.is_null();
+    return !controller->ShouldShowFedCmUi();
   }
 
   void SimulateActorTaskFinished(IdentityDialogController* controller,

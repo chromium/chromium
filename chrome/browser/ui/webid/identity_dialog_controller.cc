@@ -4,41 +4,20 @@
 
 #include "chrome/browser/ui/webid/identity_dialog_controller.h"
 
-#include <algorithm>
-#include <cstddef>
 #include <memory>
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
-#include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
-#include "chrome/browser/actor/actor_keyed_service.h"
-#include "chrome/browser/actor/actor_task.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/segmentation_platform/segmentation_platform_service_factory.h"
-#include "chrome/browser/ui/hats/hats_service.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"
-#include "chrome/browser/ui/hats/survey_config.h"
-#include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webid/account_selection_view.h"
 #include "chrome/browser/webid/identity_provider_permission_request.h"
-#include "components/autofill/core/browser/studies/hats_surveys_util.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/favicon/core/favicon_driver.h"
 #include "components/permissions/permission_request_manager.h"
-#include "components/segmentation_platform/public/constants.h"
-#include "components/segmentation_platform/public/features.h"
-#include "components/segmentation_platform/public/result.h"
-#include "components/segmentation_platform/public/segmentation_platform_service.h"
-#include "content/public/browser/page.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webid/federated_embedder_login_request.h"
 #include "content/public/browser/webid/identity_credential_source.h"
-#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-shared.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom.h"
 #include "url/origin.h"
@@ -53,180 +32,36 @@
 
 using content::webid::FederatedLoginResult;
 
-namespace {
-
-// Estimates the likely `LoginState` for a given list of accounts for HaT
-// surveys where the user dismisses the offer without selecting an account.
-// Returns `kSignIn` if any account is for signing in, otherwise `kSignUp`
-// (including if there are no available accounts).
-content::IdentityRequestAccount::LoginState EstimateLoginStateForHats(
-    const std::vector<IdentityRequestAccountPtr>& accounts) {
-  return std::ranges::any_of(
-             accounts,
-             [](const auto& account) {
-               return account->idp_claimed_login_state.value_or(
-                          account->browser_trusted_login_state) ==
-                      content::IdentityRequestAccount::LoginState::kSignIn;
-             })
-             ? content::IdentityRequestAccount::LoginState::kSignIn
-             : content::IdentityRequestAccount::LoginState::kSignUp;
-}
-
-// Triggers HaT survey about the personalization experience with FedCM. Only
-// shows the survey when the user did not close or switch the tab and the user
-// is eligible according to the HaTS guidelines.
-void MaybeTriggerPersonalizationAndTrustHatsSurvey(
-    content::WebContents* web_contents,
-    const std::string& trigger,
-    blink::mojom::RpMode rp_mode,
-    content::IdentityRequestAccount::LoginState login_state,
-    size_t num_accounts_shown) {
-  if (!web_contents) {
-    return;
-  }
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext());
-  HatsService* hats_service =
-      HatsServiceFactory::GetForProfile(profile, /*create_if_necessary=*/true);
-  if (!hats_service) {
-    return;
-  }
-
-  // Prevent identification of the user or visited website by recording
-  // (potentially unique) high account counts as "5+".
-  constexpr int kMaxRecordedAccountsCount = 5;
-  SurveyStringData survey_data{
-      {"FedCM UI mode",
-       rp_mode == blink::mojom::RpMode::kActive ? "active" : "passive"},
-      {"FedCM interaction type",
-       login_state == content::IdentityRequestAccount::LoginState::kSignIn
-           ? "sign-in"
-           : "sign-up"},
-      {"Number of accounts shown",
-       autofill::FormatCountForHats(num_accounts_shown,
-                                    kMaxRecordedAccountsCount)},
-      {"Origin of the website (eTLD+1)",
-       net::registry_controlled_domains::GetDomainAndRegistry(
-           web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin(),
-           net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)},
-  };
-  // Launch survey with delay of 0ms in order to avoid running it
-  // synchronously which might disrupt tear-down on dismissal surveys.
-  hats_service->LaunchDelayedSurveyForWebContents(
-      trigger, web_contents,
-      /*timeout_ms=*/0,
-      /*product_specific_bits_data=*/{},
-      /*product_specific_string_data=*/std::move(survey_data));
-}
-
-}  // namespace
-
 IdentityDialogController::IdentityDialogController(
     content::WebContents* rp_web_contents,
     segmentation_platform::SegmentationPlatformService* service,
     optimization_guide::OptimizationGuideDecider* decider)
-    : content::WebContentsObserver(rp_web_contents),
-      rp_web_contents_(rp_web_contents),
-      segmentation_platform_service_(service),
-      optimization_guide_decider_(decider) {
-  Profile* profile = Profile::FromBrowserContext(
-      rp_web_contents_->GetPrimaryMainFrame()->GetBrowserContext());
-  actor::ActorKeyedService* actor_service =
-      actor::ActorKeyedService::Get(profile);
-  if (actor_service) {
-    actor_task_state_subscription_ = actor_service->AddTaskStateChangedCallback(
-        base::BindRepeating(&IdentityDialogController::OnActorTaskStateChanged,
-                            weak_ptr_factory_.GetWeakPtr()));
-    const actor::ActorTask* acting_task =
-        actor_service->GetActingActorTaskForWebContents(rp_web_contents_);
-    if (acting_task) {
-      acting_task_id_ = acting_task->id();
-    }
-  }
-
-  if (!base::FeatureList::IsEnabled(
-          segmentation_platform::features::kSegmentationPlatformFedCmUser)) {
-    passive_dialog_volume_ = PassiveDialogVolume::kDefault;
-    return;
-  }
-  if (profile->IsOffTheRecord()) {
-    passive_dialog_volume_ = PassiveDialogVolume::kDefault;
-    return;
-  }
-
-  if (!segmentation_platform_service_) {
-    segmentation_platform_service_ = segmentation_platform::
-        SegmentationPlatformServiceFactory::GetForProfile(profile);
-  }
-
-  if (!optimization_guide_decider_) {
-    optimization_guide_decider_ =
-        OptimizationGuideKeyedServiceFactory::GetForProfile(profile);
-  }
-  if (optimization_guide_decider_) {
-    optimization_guide_decider_->RegisterOptimizationTypes(
-        {optimization_guide::proto::OptimizationType::FEDCM_CLICKTHROUGH_RATE});
-  }
-
-  if (segmentation_platform_service_) {
-    RequestUiVolumeRecommendation(
-        base::BindOnce(&IdentityDialogController::
-                           OnRequestUiVolumeRecommendationResultReceived,
-                       weak_ptr_factory_.GetWeakPtr()));
-  } else {
-    passive_dialog_volume_ = PassiveDialogVolume::kDefault;
-  }
-}
+    : rp_web_contents_(rp_web_contents),
+      feedback_tracker_(rp_web_contents, service, decider),
+      actor_ui_blocker_(
+          rp_web_contents,
+          base::BindRepeating(&IdentityDialogController::OnCanShowUiChanged,
+                              base::Unretained(this))) {}
 
 IdentityDialogController::~IdentityDialogController() = default;
 
-void IdentityDialogController::OnActorTaskStateChanged(actor::ActorTask& task) {
-  const actor::TaskId task_id = task.id();
-  const actor::ActorTask::State state = task.GetState();
-
-  actor::ActorKeyedService* actor_service =
-      actor::ActorKeyedService::Get(rp_web_contents_->GetBrowserContext());
-  CHECK(actor_service);
-  // TODO(b:472336281): this can be simplified once the bug is fixed, but for
-  // not a completed task does not know which tabs it was acting on.
-  if (acting_task_id_ == task_id && actor::ActorTask::IsCompletedState(state)) {
-    UpdateTaskId(actor::TaskId());
-    return;
-  }
-
-  tabs::TabInterface* tab =
-      tabs::TabInterface::MaybeGetFromContents(rp_web_contents_);
-  if (!tab || !task.IsActingOnActorSurface(
-                  actor::ActorSurfaceHandle::From(tab->GetHandle()))) {
-    if (acting_task_id_ == task_id) {
-      // The task we thought was acting on this tab is no longer active, so we
-      // clear the task ID.
-      UpdateTaskId(actor::TaskId());
-    }
-    return;
-  }
-  UpdateTaskId(task.IsUnderActorControl() ? task_id : actor::TaskId());
-}
-
-void IdentityDialogController::UpdateTaskId(actor::TaskId task_id) {
-  acting_task_id_ = task_id;
+void IdentityDialogController::OnCanShowUiChanged(bool can_show_ui) {
   if (account_view_) {
     // Showing the UI again may dismiss it synchronously, which may destroy
     // this object.
     base::WeakPtr<IdentityDialogController> weak_this =
         weak_ptr_factory_.GetWeakPtr();
-    account_view_->SetCanShowUi(acting_task_id_.is_null());
+    account_view_->SetCanShowUi(can_show_ui);
     if (!weak_this) {
       return;
     }
-    if (acting_task_id_.is_null() && did_invoke_show_ui_) {
-      did_show_ui_ = true;
+    if (can_show_ui) {
+      feedback_tracker_.OnCanShowUiBecameTrue();
     }
   }
   // If there is no longer an active task (e.g. user takes over the task) and we
   // previously invoked active mode UI, dismiss the current API call.
-  if (acting_task_id_.is_null() && rp_mode_ == blink::mojom::RpMode::kActive &&
-      on_dismiss_) {
+  if (can_show_ui && rp_mode_ == blink::mojom::RpMode::kActive && on_dismiss_) {
     std::move(on_dismiss_).Run(DismissReason::kOther);
   }
 }
@@ -243,17 +78,12 @@ int IdentityDialogController::GetBrandIconIdealSize(
 
 void IdentityDialogController::GetPassiveDialogVolume(
     GetPassiveDialogVolumeCallback cb) {
-  if (passive_dialog_volume_.has_value()) {
-    std::move(cb).Run(*passive_dialog_volume_);
-    return;
-  }
-  CHECK(!passive_dialog_volume_callback_);
-  passive_dialog_volume_callback_ = std::move(cb);
+  feedback_tracker_.GetPassiveDialogVolume(std::move(cb));
 }
 
 content::IdentityRequestDialogController::PassiveDialogVolume
 IdentityDialogController::GetPassiveDialogVolume() const {
-  return passive_dialog_volume_.value_or(PassiveDialogVolume::kDefault);
+  return feedback_tracker_.GetPassiveDialogVolume();
 }
 
 bool IdentityDialogController::ShowAccountsDialog(
@@ -271,6 +101,7 @@ bool IdentityDialogController::ShowAccountsDialog(
   on_dismiss_ = std::move(dismiss_callback);
   on_accounts_displayed_ = std::move(accounts_displayed_callback);
   rp_mode_ = rp_mode;
+  feedback_tracker_.SetRpMode(rp_mode);
 
   // If there is an actor login request, we will not show the accounts
   // dialog. Pretend that we did for the caller and automatically select the
@@ -363,19 +194,9 @@ bool IdentityDialogController::ShowAccountsDialog(
   if (account_view_->Show(rp_data, identity_provider_data, accounts, rp_mode,
                           new_accounts) &&
       weak_this) {
-    if (on_account_selection_) {
-      // `OnAccountSelected()` may be called synchronously from `Show()`, e.g.
-      // after the IdP login pop-up. Only set this estimate if
-      // `OnAccountSelected()`, which sets the login state to a more accurate
-      // value, was not yet executed.
-      chooser_survey_data_ = {
-          .login_state = EstimateLoginStateForHats(accounts),
-          .num_accounts_shown = accounts.size(),
-      };
-    } else if (chooser_survey_data_) {
-      chooser_survey_data_->num_accounts_shown = accounts.size();
-    }
-    DidInvokeShowUi();
+    feedback_tracker_.OnAccountsShown(
+        accounts, /*account_already_selected=*/!on_account_selection_,
+        ShouldShowFedCmUi());
     return true;
   }
   return false;
@@ -394,6 +215,7 @@ bool IdentityDialogController::ShowFailureDialog(
   on_dismiss_ = std::move(dismiss_callback);
   on_login_ = std::move(login_callback);
   rp_mode_ = rp_mode;
+  feedback_tracker_.SetRpMode(rp_mode);
 
   // If there is an actor login request, check if the account is filtered.
   content::webid::FederatedEmbedderLoginRequest* embedder_login_request =
@@ -432,7 +254,7 @@ bool IdentityDialogController::ShowFailureDialog(
   if (account_view_->ShowFailureDialog(rp_data, idp_for_display, rp_context,
                                        rp_mode, idp_metadata) &&
       weak_this) {
-    DidInvokeShowUi();
+    feedback_tracker_.OnUiInvoked(ShouldShowFedCmUi());
     NotifyEmbedderOfResult(FederatedLoginResult::kAccountNotLoggedIn);
     return true;
   }
@@ -451,6 +273,7 @@ bool IdentityDialogController::ShowErrorDialog(
   on_dismiss_ = std::move(dismiss_callback);
   on_more_details_ = std::move(more_details_callback);
   rp_mode_ = rp_mode;
+  feedback_tracker_.SetRpMode(rp_mode);
 
   if (rp_mode == blink::mojom::RpMode::kActive && !ShouldShowFedCmUi()) {
     NotifyEmbedderOfResult(FederatedLoginResult::kIdpReturnedError);
@@ -470,7 +293,7 @@ bool IdentityDialogController::ShowErrorDialog(
   if (account_view_->ShowErrorDialog(rp_data, idp_for_display, rp_context,
                                      rp_mode, idp_metadata, error) &&
       weak_this) {
-    DidInvokeShowUi();
+    feedback_tracker_.OnUiInvoked(ShouldShowFedCmUi());
     NotifyEmbedderOfResult(FederatedLoginResult::kIdpReturnedError);
     return true;
   }
@@ -485,6 +308,7 @@ bool IdentityDialogController::ShowLoadingDialog(
     DismissCallback dismiss_callback) {
   on_dismiss_ = std::move(dismiss_callback);
   rp_mode_ = rp_mode;
+  feedback_tracker_.SetRpMode(rp_mode);
 
   // If the dialog is triggered in active mode and the FedCM UI should not be
   // shown, early return as if successful so the flow continues.
@@ -506,10 +330,7 @@ bool IdentityDialogController::ShowLoadingDialog(
   if (account_view_->ShowLoadingDialog(rp_data, idp_for_display, rp_context,
                                        rp_mode) &&
       weak_this) {
-    // Because the loading dialog is not interactable, we do not count it for
-    // `did_show_ui_`, as it is not useful for IDPs in calculating a
-    // click-through rate.
-    did_show_loading_ui_ = true;
+    feedback_tracker_.OnLoadingShown();
     return true;
   }
   return false;
@@ -524,8 +345,9 @@ bool IdentityDialogController::ShowVerifyingDialog(
     AccountsDisplayedCallback accounts_displayed_callback) {
   on_accounts_displayed_ = std::move(accounts_displayed_callback);
   rp_mode_ = rp_mode;
-  is_auto_reauthn_ =
-      (sign_in_mode == content::IdentityRequestAccount::SignInMode::kAuto);
+  feedback_tracker_.SetRpMode(rp_mode);
+  feedback_tracker_.OnVerifyingDialogStarted(
+      sign_in_mode == content::IdentityRequestAccount::SignInMode::kAuto);
 
   // If the dialog is triggered in active mode and the FedCM UI should not be
   // shown, early return as if successful so the flow continues.
@@ -545,7 +367,7 @@ bool IdentityDialogController::ShowVerifyingDialog(
   if (account_view_->ShowVerifyingDialog(rp_data, idp_data, account,
                                          sign_in_mode, rp_mode) &&
       weak_this) {
-    DidInvokeShowUi();
+    feedback_tracker_.OnUiInvoked(ShouldShowFedCmUi());
     return true;
   }
   return false;
@@ -575,7 +397,7 @@ bool IdentityDialogController::ShowNativeAppUi(
   base::WeakPtr<IdentityDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   if (account_view_->ShowNativeAppUi(request_options) && weak_this) {
-    DidInvokeShowUi();
+    feedback_tracker_.OnUiInvoked(ShouldShowFedCmUi());
     return true;
   }
   return false;
@@ -642,12 +464,7 @@ void IdentityDialogController::OnAccountSelected(
   }
   CHECK(on_account_selection_);
 
-  if (chooser_survey_data_) {
-    chooser_survey_data_->login_state = login_state;
-  } else {
-    chooser_survey_data_ = {.login_state = login_state};
-  }
-  CollectTrainingData(UserAction::kSuccess);
+  feedback_tracker_.OnAccountSelected(login_state);
 
   // We only allow dismiss after account selection on active modes and not on
   // passive mode.
@@ -670,35 +487,11 @@ void IdentityDialogController::OnDismiss(DismissReason dismiss_reason) {
     return;
   }
 
-  if (did_show_ui_) {
-    // With `kFedCmIdpLinks` enabled in passive mode, `kTapScrim` occurs on
-    // Android after switching to the active mode sheet, where tapping the scrim
-    // explicitly closes the dialog like `kSwipe` or desktop's Cancel button.
-    if (dismiss_reason == DismissReason::kCloseButton ||
-        dismiss_reason == DismissReason::kSwipe ||
-        (dismiss_reason == DismissReason::kTapScrim &&
-         rp_mode_ == blink::mojom::RpMode::kPassive &&
-         base::FeatureList::IsEnabled(features::kFedCmIdpLinks))) {
-      CollectTrainingData(UserAction::kClosed);
-      if (on_account_selection_ && chooser_survey_data_) {
-        // Only trigger if the user dismissed the account selection dialog
-        // without selecting an account (excludes error/failure dialogs and
-        // post-selection cancellation in active mode).
-        MaybeTriggerPersonalizationAndTrustHatsSurvey(
-            web_contents(),
-            kHatsSurveyTriggerAutofillPersonalizationAndTrustFedCmDismissed,
-            rp_mode_, chooser_survey_data_->login_state,
-            chooser_survey_data_->num_accounts_shown);
-      }
-    } else {
-      CollectTrainingData(UserAction::kIgnored);
-    }
-  }
+  feedback_tracker_.OnDismissed(
+      dismiss_reason,
+      /*is_account_selection=*/!on_account_selection_.is_null());
 
-  chooser_survey_data_.reset();
-  is_auto_reauthn_ = false;
   on_account_selection_.Reset();
-  on_native_result_.Reset();
   std::move(on_dismiss_).Run(dismiss_reason);
 
   // Do not access member variables from this point onwards because
@@ -725,36 +518,6 @@ content::WebContents* IdentityDialogController::GetWebContents() {
   return rp_web_contents_;
 }
 
-void IdentityDialogController::OnFedCmFederatedLogin(bool success) {
-  if (success) {
-    // Only trigger surveys if login succeeded and UI was displayed to the user
-    // (excluding headless/silent flows).
-    if (is_auto_reauthn_ && (did_show_ui_ || did_show_loading_ui_)) {
-      // Trigger the auto-reauthn survey when the flow completed automatically
-      // after presenting the verifying UI or active-mode loading UI.
-      MaybeTriggerPersonalizationAndTrustHatsSurvey(
-          web_contents(),
-          kHatsSurveyTriggerAutofillPersonalizationAndTrustFedCmAutoReauthn,
-          rp_mode_, content::IdentityRequestAccount::LoginState::kSignIn,
-          /*num_accounts_shown=*/1);
-    } else if (did_show_ui_ && chooser_survey_data_) {
-      // Trigger the explicit acceptance survey only if an account was
-      // explicitly selected in the account selection dialog. If the dialog was
-      // closed before completion, `chooser_survey_data_` was reset in
-      // `OnDismiss()`.
-      MaybeTriggerPersonalizationAndTrustHatsSurvey(
-          web_contents(),
-          kHatsSurveyTriggerAutofillPersonalizationAndTrustFedCmAccepted,
-          rp_mode_, chooser_survey_data_->login_state,
-          chooser_survey_data_->num_accounts_shown);
-    }
-  }
-
-  // Clear transient flow state once the login event has been handled.
-  chooser_survey_data_.reset();
-  is_auto_reauthn_ = false;
-}
-
 void IdentityDialogController::ShowUrl(LinkType type, const GURL& url) {
   if (!account_view_) {
     return;
@@ -774,13 +537,13 @@ content::WebContents* IdentityDialogController::ShowModalDialog(
   on_dismiss_ = std::move(dismiss_callback);
   on_native_result_ = std::move(native_result_callback);
   rp_mode_ = rp_mode;
+  feedback_tracker_.SetRpMode(rp_mode);
   if (!TrySetAccountView()) {
     NotifyEmbedderOfResult(FederatedLoginResult::kFrameNotActive);
     return nullptr;
   }
 
-  did_invoke_show_ui_ = true;
-  did_show_ui_ = true;
+  feedback_tracker_.OnModalDialogShown();
   NotifyEmbedderOfResult(FederatedLoginResult::kContinuation);
   // Show the modal dialog even if FedCM UI is not being shown.
   return account_view_->ShowModalDialog(url, rp_mode,
@@ -830,7 +593,11 @@ void IdentityDialogController::SetAccountSelectionViewForTesting(
 
 void IdentityDialogController::SetActingTaskIdForTesting(
     actor::TaskId task_id) {
-  UpdateTaskId(task_id);
+  actor_ui_blocker_.SetActingTaskIdForTesting(task_id);
+}
+
+void IdentityDialogController::OnFedCmFederatedLoginForTesting(bool success) {
+  feedback_tracker_.OnFedCmFederatedLogin(success);
 }
 
 bool IdentityDialogController::TrySetAccountView() {
@@ -855,134 +622,8 @@ bool IdentityDialogController::TrySetAccountView() {
   return true;
 }
 
-void IdentityDialogController::RequestUiVolumeRecommendation(
-    segmentation_platform::ClassificationResultCallback callback) {
-  if (!segmentation_platform_service_) {
-    segmentation_platform::ClassificationResult result(
-        segmentation_platform::PredictionStatus::kFailed);
-    std::move(callback).Run(result);
-    return;
-  }
-
-  segmentation_platform::PredictionOptions prediction_options;
-  prediction_options.on_demand_execution = true;
-  scoped_refptr<segmentation_platform::InputContext> input_context =
-      base::MakeRefCounted<segmentation_platform::InputContext>();
-  webid::FedCmClickthroughRateMetadata metadata =
-      GetFedCmClickthroughRateMetadata();
-  input_context->metadata_args.emplace(
-      segmentation_platform::kFedCmHost,
-      segmentation_platform::processing::ProcessedValue(
-          rp_web_contents_->GetLastCommittedURL().GetHost()));
-  input_context->metadata_args.emplace(
-      segmentation_platform::kFedCmUrl,
-      segmentation_platform::processing::ProcessedValue(
-          rp_web_contents_->GetLastCommittedURL()));
-  input_context->metadata_args.emplace(
-      segmentation_platform::kFedCmPerPageLoadClickthroughRate,
-      segmentation_platform::processing::ProcessedValue(
-          metadata.per_page_load_clickthrough_rate()));
-  input_context->metadata_args.emplace(
-      segmentation_platform::kFedCmPerClientClickthroughRate,
-      segmentation_platform::processing::ProcessedValue(
-          metadata.per_client_clickthrough_rate()));
-  input_context->metadata_args.emplace(
-      segmentation_platform::kFedCmPerImpressionClickthroughRate,
-      segmentation_platform::processing::ProcessedValue(
-          metadata.per_impression_clickthrough_rate()));
-  input_context->metadata_args.emplace(
-      segmentation_platform::kFedCmLikelyToSignin,
-      segmentation_platform::processing::ProcessedValue(
-          metadata.likely_to_signin()));
-  input_context->metadata_args.emplace(
-      segmentation_platform::kFedCmLikelyInsufficientData,
-      segmentation_platform::processing::ProcessedValue(
-          metadata.likely_insufficient_data()));
-  segmentation_platform_service_->GetClassificationResult(
-      segmentation_platform::kFedCmUserKey, prediction_options, input_context,
-      std::move(callback));
-}
-
-void IdentityDialogController::OnRequestUiVolumeRecommendationResultReceived(
-    const segmentation_platform::ClassificationResult&
-        ui_volume_recommendation) {
-  training_request_id_ = ui_volume_recommendation.request_id;
-
-  // Default to showing loud UI if the prediction fails for any reason.
-  if (ui_volume_recommendation.status !=
-          segmentation_platform::PredictionStatus::kSucceeded ||
-      ui_volume_recommendation.ordered_labels.empty() ||
-      ui_volume_recommendation.ordered_labels[0] == "FedCmUserLoud") {
-    passive_dialog_volume_ = PassiveDialogVolume::kDefault;
-  } else {
-    passive_dialog_volume_ = PassiveDialogVolume::kAmbient;
-  }
-
-  if (passive_dialog_volume_callback_) {
-    std::move(passive_dialog_volume_callback_).Run(*passive_dialog_volume_);
-  }
-}
-
-void IdentityDialogController::CollectTrainingData(UserAction user_action) {
-  if (!training_request_id_.has_value() || !segmentation_platform_service_) {
-    return;
-  }
-
-  ukm::SourceId source_id =
-      (rp_web_contents_ && rp_web_contents_->GetPrimaryMainFrame())
-          ? rp_web_contents_->GetPrimaryMainFrame()->GetPageUkmSourceId()
-          : ukm::kInvalidSourceId;
-
-  segmentation_platform::TrainingLabels training_labels;
-  base::UmaHistogramEnumeration("Blink.FedCm.SegmentationPlatform.UserAction",
-                                user_action);
-  training_labels.output_metric =
-      std::make_pair("Blink.FedCm.SegmentationPlatform.UserAction",
-                     static_cast<base::HistogramBase::Sample32>(user_action));
-
-  segmentation_platform_service_->CollectTrainingData(
-      segmentation_platform::proto::SegmentId::
-          OPTIMIZATION_TARGET_SEGMENTATION_FEDCM_USER,
-      *training_request_id_, source_id, training_labels, base::DoNothing());
-  training_request_id_ = std::nullopt;
-  segmentation_platform_service_ = nullptr;
-}
-
-webid::FedCmClickthroughRateMetadata
-IdentityDialogController::GetFedCmClickthroughRateMetadata() {
-  if (!optimization_guide_decider_) {
-    return webid::FedCmClickthroughRateMetadata();
-  }
-
-  optimization_guide::OptimizationMetadata opt_guide_metadata;
-  auto opt_guide_has_hint = optimization_guide_decider_->CanApplyOptimization(
-      rp_web_contents_->GetPrimaryMainFrame()->GetLastCommittedURL(),
-      optimization_guide::proto::OptimizationType::FEDCM_CLICKTHROUGH_RATE,
-      &opt_guide_metadata);
-  if (opt_guide_has_hint !=
-          optimization_guide::OptimizationGuideDecision::kTrue ||
-      !opt_guide_metadata.any_metadata().has_value()) {
-    return webid::FedCmClickthroughRateMetadata();
-  }
-
-  std::optional<webid::FedCmClickthroughRateMetadata> parsed_metadata =
-      optimization_guide::ParsedAnyMetadata<
-          webid::FedCmClickthroughRateMetadata>(
-          opt_guide_metadata.any_metadata().value());
-  if (!parsed_metadata.has_value()) {
-    return webid::FedCmClickthroughRateMetadata();
-  }
-  return parsed_metadata.value();
-}
-
-
-bool IdentityDialogController::ShouldShowFedCmUi() {
-  return acting_task_id_.is_null();
-}
-
-void IdentityDialogController::DidInvokeShowUi() {
-  did_invoke_show_ui_ = true;
-  did_show_ui_ |= ShouldShowFedCmUi();
+bool IdentityDialogController::ShouldShowFedCmUi() const {
+  return actor_ui_blocker_.ShouldShowUi();
 }
 
 void IdentityDialogController::NotifyEmbedderOfResult(
