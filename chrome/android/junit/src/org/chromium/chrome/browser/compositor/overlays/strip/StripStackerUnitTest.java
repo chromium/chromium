@@ -16,6 +16,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -26,7 +27,8 @@ import org.chromium.ui.base.LocalizationUtils;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(qualifiers = "sw600dp")
 public class StripStackerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final float TAB_WIDTH = 25;
     private static final float TAB_WEIGHT = 1;
@@ -50,6 +52,9 @@ public class StripStackerUnitTest {
     @Before
     public void setup() {
         mInput = new StripLayoutTab[] {mTab1, mTab2, mTab3, mTab4, mTab5};
+    }
+
+    private void setupLtrTabs() {
         float x = 0;
         for (StripLayoutTab tab : mInput) {
             when(tab.getWidth()).thenReturn(TAB_WIDTH);
@@ -61,6 +66,7 @@ public class StripStackerUnitTest {
 
     @Test
     public void testComputeNewTabButtonIdealX() {
+        setupLtrTabs();
         float result =
                 mTarget.computeNewTabButtonIdealX(
                         mInput,
@@ -98,6 +104,7 @@ public class StripStackerUnitTest {
 
     @Test
     public void testPushDrawPropertiesToButtons() {
+        setupLtrTabs();
         float offsetX = 20;
         when(mNewTabButton.getOffsetX()).thenReturn(offsetX);
         mTarget.pushDrawPropertiesToButtons(
