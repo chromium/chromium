@@ -23,7 +23,8 @@
     "name": "chrome_java",
     "patterns": [
       "obj/chrome/android/chrome_java.dex.jar"
-    ]
+    ],
+    "skip_merge": true
   },
   {
     "name": "chrome_rest",

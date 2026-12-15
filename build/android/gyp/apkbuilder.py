@@ -179,6 +179,7 @@ def _ParseArgs(args):
     )
     diff_utils.AddCommandLineFlags(parser)
     options = parser.parse_args(args)
+    options.dex_files = action_helpers.parse_gn_list(options.dex_files)
     options.assets = action_helpers.parse_gn_list(options.assets)
     options.uncompressed_assets = action_helpers.parse_gn_list(
         options.uncompressed_assets

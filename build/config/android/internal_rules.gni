@@ -3331,6 +3331,13 @@ if (enable_java_templates) {
                "--depfile",
                rebase_path(depfile, root_build_dir),
              ]
+      if (defined(invoker.dex_filearg_configs)) {
+        inputs += invoker.dex_filearg_configs
+        foreach(_config, invoker.dex_filearg_configs) {
+          _rebased_config = rebase_path(_config, root_build_dir)
+          args += [ "--dex-file=@FileArg($_rebased_config:all_dex_files)" ]
+        }
+      }
     }
   }
 

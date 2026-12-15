@@ -3134,10 +3134,15 @@ if (!is_robolectric && enable_java_templates) {
           forward_variables_from(invoker, [ "custom_assertion_handler" ])
         }
         _final_dex_paths = []
+        _final_dex_filearg_configs = []
         foreach(_partition, tiered_dex_partitions) {
-          _final_dex_paths += [
-            "$target_out_dir/${_template_name}__${_partition.name}.dex.jar",
-          ]
+          if (defined(_partition.skip_merge) && _partition.skip_merge) {
+            _final_dex_filearg_configs += [ "$target_gen_dir/${_template_name}__partitioned/${_partition.name}.json" ]
+          } else {
+            _final_dex_paths += [
+              "$target_out_dir/${_template_name}__${_partition.name}.dex.jar",
+            ]
+          }
         }
 
         # Include the APK's R.java dex as a separate tier.
@@ -3384,6 +3389,9 @@ if (!is_robolectric && enable_java_templates) {
           deps += [ ":${_java_target_name}__dex" ]
         }
         dex_paths = _final_dex_paths
+        if (defined(_final_dex_filearg_configs)) {
+          dex_filearg_configs = _final_dex_filearg_configs
+        }
 
         output_apk_path = _final_apk_path
 

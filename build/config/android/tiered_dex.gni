@@ -79,52 +79,71 @@ template("tiered_dex_assembly") {
   foreach(_partition, tiered_dex_partitions) {
     _partition_dex_target_name = "${_apk_template_name}__dex_${_partition.name}"
     _partition_dex_deps += [ ":$_partition_dex_target_name" ]
-    _partition_dex_output =
-        "$target_out_dir/${_apk_template_name}__${_partition.name}.dex.jar"
-    _partition_dex_outputs += [ _partition_dex_output ]
 
-    _partition_build_config =
-        "$_partitioned_build_configs_dir/${_partition.name}.json"
-    _rebased_partition_build_config =
-        rebase_path(_partition_build_config, root_build_dir)
+    # GN metadata keys must be static identifiers, so java_library_impl emits
+    # per-partition keys android_dex_deps_0..11; any partition at index >= 12
+    # falls back to android_dex_deps (all library __dex targets). Patterns in
+    # tiered_dex_partitions.json must also stay compatible with both GN's
+    # filter_include() and partition_dex_inputs.py's fnmatch() (i.e. '*'
+    # wildcards only).
+    # LINT.IfChange(TieredDexPartitionKeys)
+    if (_partition_idx < 12) {
+      _dex_dep_key = "android_dex_deps_${_partition_idx}"
+    } else {
+      _dex_dep_key = "android_dex_deps"
+    }
 
-    dex(_partition_dex_target_name) {
-      forward_variables_from(invoker,
-                             [
-                               "custom_assertion_handler",
-                               "testonly",
-                             ])
-      min_sdk_version = _min_sdk_version
-      proguard_enabled = false
-      build_config = _partition_build_config
-      output = _partition_dex_output
-      input_dex_filearg =
-          "@FileArg(${_rebased_partition_build_config}:all_dex_files)"
-      enable_desugar = false
+    # LINT.ThenChange(//build/config/android/internal_rules.gni:TieredDexPartitionKeys)
 
-      # Exactly one partition carries the global synthetics dex: the one
-      # marked in tiered_dex_partitions.json (3p, which rarely rebuilds).
-      include_global_synthetics =
-          defined(_partition.include_global_synthetics) &&
-          _partition.include_global_synthetics
+    if (defined(_partition.skip_merge) && _partition.skip_merge) {
+      assert(!(defined(_partition.include_global_synthetics) &&
+                   _partition.include_global_synthetics),
+             "skip_merge cannot be combined with include_global_synthetics")
 
-      deps = [ ":$_partition_target_name" ]
-
-      # Walk __java to depend only on this partition's library __dex targets.
-      dex_walk_deps = [ _java_target_name ]
-
-      # GN metadata keys must be static identifiers, so java_library_impl emits
-      # per-partition keys android_dex_deps_0..11; any partition at index >= 12
-      # falls back to android_dex_deps (all library __dex targets). Patterns in
-      # tiered_dex_partitions.json must also stay compatible with both GN's
-      # filter_include() and partition_dex_inputs.py's fnmatch() (i.e. '*'
-      # wildcards only).
-      # LINT.IfChange(TieredDexPartitionKeys)
-      if (_partition_idx < 12) {
-        dex_dep_key = "android_dex_deps_${_partition_idx}"
+      # Bypass D8 merging; depend directly on this partition's library __dex
+      # targets so package_apk can read their paths from the partition JSON.
+      walk_deps_group(_partition_dex_target_name) {
+        forward_variables_from(invoker, [ "testonly" ])
+        walk_deps = [ _java_target_name ]
+        dep_keys = [ _dex_dep_key ]
+        walk_keys = [ "android_java_walk_keys" ]
       }
+    } else {
+      _partition_dex_output =
+          "$target_out_dir/${_apk_template_name}__${_partition.name}.dex.jar"
+      _partition_dex_outputs += [ _partition_dex_output ]
 
-      # LINT.ThenChange(//build/config/android/internal_rules.gni:TieredDexPartitionKeys)
+      _partition_build_config =
+          "$_partitioned_build_configs_dir/${_partition.name}.json"
+      _rebased_partition_build_config =
+          rebase_path(_partition_build_config, root_build_dir)
+
+      dex(_partition_dex_target_name) {
+        forward_variables_from(invoker,
+                               [
+                                 "custom_assertion_handler",
+                                 "testonly",
+                               ])
+        min_sdk_version = _min_sdk_version
+        proguard_enabled = false
+        build_config = _partition_build_config
+        output = _partition_dex_output
+        input_dex_filearg =
+            "@FileArg(${_rebased_partition_build_config}:all_dex_files)"
+        enable_desugar = false
+
+        # Exactly one partition carries the global synthetics dex: the one
+        # marked in tiered_dex_partitions.json (3p, which rarely rebuilds).
+        include_global_synthetics =
+            defined(_partition.include_global_synthetics) &&
+            _partition.include_global_synthetics
+
+        deps = [ ":$_partition_target_name" ]
+
+        # Walk __java to depend only on this partition's library __dex targets.
+        dex_walk_deps = [ _java_target_name ]
+        dex_dep_key = _dex_dep_key
+      }
     }
     _partition_idx += 1
   }
