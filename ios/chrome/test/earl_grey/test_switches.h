@@ -19,6 +19,11 @@ extern const char kForceRealSystemIdentityManager[];
 // Ignored if kForceRealSystemIdentityManager is used.
 extern const char kAddFakeIdentitiesAtStartup[];
 
+// Sets the Gaia ID of the preferred account for switching returned by the test
+// `signin::AccountPreviewDataService`.
+inline constexpr char kPreferredAccountForSwitchingGaiaId[] =
+    "preferred-account-for-switching-gaia-id";
+
 // Switch used to simulate a post device restore in EG tests.
 extern const char kSimulatePostDeviceRestore[];
 

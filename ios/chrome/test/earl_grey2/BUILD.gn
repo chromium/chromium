@@ -117,6 +117,7 @@ _settings_eg2tests_deps = [
 
 _signin_eg2tests_deps = [
   "//ios/chrome/browser/authentication/account_menu/test:eg2_tests",
+  "//ios/chrome/browser/authentication/account_switching_promo/coordinator:eg2_tests",
   "//ios/chrome/browser/authentication/age_mismatch_signout/coordinator:eg2_tests",
   "//ios/chrome/browser/authentication/consistency_promo_signin/test:eg2_tests",
   "//ios/chrome/browser/authentication/two_screens_signin/test:eg2_tests",

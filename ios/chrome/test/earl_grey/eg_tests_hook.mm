@@ -38,11 +38,13 @@
 #import "components/saved_tab_groups/internal/tab_group_sync_service_test_utils.h"
 #import "components/saved_tab_groups/public/features.h"
 #import "components/saved_tab_groups/public/tab_group_sync_service.h"
+#import "components/signin/core/browser/account_preview_data_service.h"
 #import "components/signin/core/browser/test_account_preview_data_service.h"
 #import "components/signin/internal/identity_manager/fake_profile_oauth2_token_service.h"
 #import "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
 #import "components/signin/internal/identity_manager/profile_oauth2_token_service_delegate.h"
 #import "components/sync_device_info/device_info_sync_service.h"
+#import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/aim/model/mock_ios_chrome_aim_eligibility_service.h"
 #import "ios/chrome/browser/composebox/model/mock_ios_contextual_search_service.h"
 #import "ios/chrome/browser/drive/model/test_drive_service.h"
@@ -442,7 +444,18 @@ std::unique_ptr<drive::DriveService> GetOverriddenDriveService() {
 
 std::unique_ptr<signin::AccountPreviewDataService>
 GetOverriddenAccountPreviewDataService() {
-  return std::make_unique<signin::TestAccountPreviewDataService>();
+  auto service = std::make_unique<signin::TestAccountPreviewDataService>();
+  const base::CommandLine* command_line =
+      base::CommandLine::ForCurrentProcess();
+  if (command_line->HasSwitch(
+          test_switches::kPreferredAccountForSwitchingGaiaId)) {
+    service->SetPreferredAccountForSwitching(
+        signin::AccountPreviewDataService::AccountPreviewPreference{
+            .gaia_id = GaiaId(command_line->GetSwitchValueASCII(
+                test_switches::kPreferredAccountForSwitchingGaiaId)),
+        });
+  }
+  return service;
 }
 
 feature_engagement::FeatureActivation FETDemoModeOverride() {
