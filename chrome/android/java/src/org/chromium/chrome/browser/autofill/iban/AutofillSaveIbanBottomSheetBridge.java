@@ -73,14 +73,19 @@ public class AutofillSaveIbanBottomSheetBridge
      * Requests to show the bottom sheet. Called via JNI from C++.
      *
      * @param uiInfo An object providing UI resources to the bottom sheet view.
+     * @return Whether a prompt was created. If false, no UI callback (onUiAccepted, onUiCanceled or
+     *     onUiIgnored) will ever be sent to native for this request.
      */
     @CalledByNative
-    public void requestShowContent(AutofillSaveIbanUiInfo uiInfo) {
+    public boolean requestShowContent(AutofillSaveIbanUiInfo uiInfo) {
         if (mNativeAutofillSaveIbanBottomSheetBridge == null
                 || mBottomSheetController == null
                 || mAnchoredDialogCoordinator == null
                 || mContext == null
-                || mLayoutStateProvider == null) return;
+                || mLayoutStateProvider == null) {
+            // Likely only to happen when Chrome's window is being closed.
+            return false;
+        }
 
         mCoordinator =
                 new AutofillSaveIbanBottomSheetCoordinator(
@@ -92,6 +97,7 @@ public class AutofillSaveIbanBottomSheetBridge
                         mLayoutStateProvider,
                         mTabModel);
         mCoordinator.requestShowContent();
+        return true;
     }
 
     /** Requests to hide the bottom sheet if showing. */

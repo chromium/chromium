@@ -58,17 +58,37 @@ AutofillSaveIbanBottomSheetBridge::~AutofillSaveIbanBottomSheetBridge() {
 void AutofillSaveIbanBottomSheetBridge::RequestShowContent(
     const AutofillSaveIbanUiInfo& ui_info,
     std::unique_ptr<AutofillSaveIbanDelegate> delegate) {
+  // A previous prompt is still pending (shown, queued in the bottom sheet
+  // controller, or waiting for the device lock flow after "Save"). Its
+  // delegate must not be replaced: every Java bottom sheet created by this
+  // bridge reports back through the same bridge object, so overwriting the
+  // delegate would make the sheet on screen act on a different IBAN than the
+  // one it displays. Drop the new request without running its callback (the
+  // user never saw a prompt, so this must not count as a strike), mirroring
+  // the desktop IbanBubbleControllerImpl behavior.
+  if (save_iban_delegate_) {
+    return;
+  }
   JNIEnv* env = base::android::AttachCurrentThread();
   save_iban_delegate_ = std::move(delegate);
-  Java_AutofillSaveIbanBottomSheetBridge_requestShowContent(
-      env, java_autofill_save_iban_bottom_sheet_bridge_,
-      ConvertUiInfoToJavaObject(env, ui_info));
+  // The delegate is set before the call because Java may synchronously
+  // report the UI as ignored when the bottom sheet controller refuses it.
+  if (!Java_AutofillSaveIbanBottomSheetBridge_requestShowContent(
+          env, java_autofill_save_iban_bottom_sheet_bridge_,
+          ConvertUiInfoToJavaObject(env, ui_info))) {
+    // No prompt could be created. Drop the delegate without running its
+    // callback so that later prompts are not blocked.
+    ResetSaveIbanDelegate();
+  }
 }
 
 void AutofillSaveIbanBottomSheetBridge::Hide() {
   JNIEnv* env = base::android::AttachCurrentThread();
   Java_AutofillSaveIbanBottomSheetBridge_hide(
       env, java_autofill_save_iban_bottom_sheet_bridge_);
+  // Hiding dismisses whatever prompt is currently showing without a user
+  // decision. Drop its delegate so that it cannot block later prompts.
+  ResetSaveIbanDelegate();
 }
 
 AutofillSaveIbanBottomSheetBridge::AutofillSaveIbanBottomSheetBridge(
@@ -101,6 +121,11 @@ void AutofillSaveIbanBottomSheetBridge::OnUiIgnored(JNIEnv* env) {
     save_iban_delegate_->OnUiIgnored();
   }
   ResetSaveIbanDelegate();
+}
+
+void AutofillSaveIbanBottomSheetBridge::SetSaveIbanDelegateForTesting(
+    std::unique_ptr<AutofillSaveIbanDelegate> delegate) {
+  save_iban_delegate_ = std::move(delegate);
 }
 
 void AutofillSaveIbanBottomSheetBridge::ResetSaveIbanDelegate() {

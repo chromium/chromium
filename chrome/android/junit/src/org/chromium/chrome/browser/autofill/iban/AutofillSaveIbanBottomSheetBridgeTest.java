@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.autofill.iban;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
@@ -102,11 +104,29 @@ public final class AutofillSaveIbanBottomSheetBridgeTest {
     @Test
     public void testRequestShowContent() {
         stubShowContentShown();
-        mAutofillSaveIbanBottomSheetBridge.requestShowContent(TEST_IBAN_UI_INFO);
+        assertTrue(mAutofillSaveIbanBottomSheetBridge.requestShowContent(TEST_IBAN_UI_INFO));
 
         verify(mBottomSheetController)
                 .requestShowContentWithResult(
                         any(AutofillSaveIbanBottomSheetContent.class), /* animate= */ eq(true));
+        // No decision has been made yet.
+        verifyNoInteractions(mBridgeNatives);
+    }
+
+    @Test
+    public void testRequestShowContent_withoutBottomSheetController_returnsFalse() {
+        // E.g. while the window is closing. The bridge looks the controller up on construction.
+        BottomSheetControllerFactory.detach(mBottomSheetController);
+        AutofillSaveIbanBottomSheetBridge bridge =
+                new AutofillSaveIbanBottomSheetBridge(
+                        mMockPointer, mWindow, new MockTabModel(mProfile, /* delegate= */ null));
+
+        // Native drops its delegate on false; no UI callback must follow, as that would count as a
+        // user decision for a prompt that was never shown.
+        assertFalse(bridge.requestShowContent(TEST_IBAN_UI_INFO));
+
+        verifyNoInteractions(mBridgeNatives);
+        verifyNoInteractions(mBottomSheetController);
     }
 
     @Test

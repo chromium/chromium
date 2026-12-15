@@ -168,9 +168,11 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
         // While the bottom sheet scrim covers the omnibox UI, a new tab can be created in other
         // ways such as by opening a link from another app. In this case we want to hide the bottom
         // sheet rather than keeping the bottom sheet open while this tab loads behind the scrim.
+        // Going through finish() also reports the prompt as ignored to native: the bottom sheet
+        // controller only notifies onSheetClosed() for the content currently being shown, so a
+        // sheet that was still queued would otherwise leave native waiting for a decision forever.
         if (lastId != tab.getId()) {
-            mAutofillSheetUiController.hideContent(
-                    mBottomSheetContent, /* animate= */ false, StateChangeReason.NONE);
+            finish(this::onIgnored);
         }
     }
 
@@ -180,8 +182,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
         // When the browser layout changes away from browsing to say the tab switcher, then the
         // bottom sheet must be hidden.
         if (layoutType != LayoutType.BROWSING) {
-            mAutofillSheetUiController.hideContent(
-                    mBottomSheetContent, /* animate= */ true, StateChangeReason.NONE);
+            finish(this::onIgnored);
         }
     }
 

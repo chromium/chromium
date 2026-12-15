@@ -56,13 +56,20 @@ void AutofillSaveIbanDelegate::SetDeviceLockBridgeForTesting(
 void AutofillSaveIbanDelegate::OnAfterDeviceLockUi(
     std::u16string_view user_provided_nickname,
     bool user_decision) {
-  std::move(save_iban_callback_)
+  // Move both callbacks out first: running `save_iban_callback` may re-enter
+  // the owning bridge (e.g. AutofillSaveIbanBottomSheetBridge::Hide()) and
+  // destroy `this`, so no member may be touched after it has run.
+  payments::PaymentsAutofillClient::SaveIbanPromptCallback save_iban_callback =
+      std::move(save_iban_callback_);
+  base::OnceClosure on_finished_gathering_consent_callback =
+      std::move(on_finished_gathering_consent_callback_);
+  std::move(save_iban_callback)
       .Run(user_decision ? payments::PaymentsAutofillClient::
                                SaveIbanOfferUserDecision::kAccepted
                          : payments::PaymentsAutofillClient::
                                SaveIbanOfferUserDecision::kDeclined,
            user_decision ? user_provided_nickname : u"");
-  std::move(on_finished_gathering_consent_callback_).Run();
+  std::move(on_finished_gathering_consent_callback).Run();
 }
 
 }  // namespace autofill

@@ -10,7 +10,9 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +29,9 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.autofill.AutofillSheetUiController;
 import org.chromium.chrome.browser.layouts.LayoutStateProvider;
+import org.chromium.chrome.browser.layouts.LayoutType;
+import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.autofill.SaveIbanPromptOffer;
 import org.chromium.components.autofill.SaveIbanPromptResult;
@@ -42,6 +47,7 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
     @Mock private AutofillSheetUiController mUiController;
     @Mock private LayoutStateProvider mLayoutStateProvider;
     @Mock private TabModel mTabModel;
+    @Mock private Tab mTab;
 
     private AutofillSaveIbanBottomSheetContent mBottomSheetContent;
     private AutofillSaveIbanBottomSheetMediator mMediator;
@@ -200,5 +206,66 @@ public final class AutofillSaveIbanBottomSheetMediatorTest {
         mMediator.onCanceled();
 
         promptResultHistogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testDidSelectTab_otherTab_hidesContentOnceAndReportsIgnored() {
+        when(mTab.getId()).thenReturn(2);
+
+        mMediator.didSelectTab(mTab, TabSelectionType.FROM_USER, /* lastId= */ 1);
+
+        verify(mUiController, times(1))
+                .hideContent(
+                        mBottomSheetContent,
+                        /* animate= */ true,
+                        StateChangeReason.INTERACTION_COMPLETE);
+        // The content may still have been queued, in which case the controller does not notify
+        // onSheetClosed(). Native must be told that no decision will come.
+        verify(mDelegate, times(1)).onUiIgnored();
+        verifyNoMoreInteractions(mDelegate);
+        verify(mUiController).removeObserver(mMediator);
+        verify(mLayoutStateProvider).removeObserver(mMediator);
+        verify(mTabModel).removeObserver(mMediator);
+    }
+
+    @Test
+    public void testDidSelectTab_sameTab_doesNothing() {
+        when(mTab.getId()).thenReturn(1);
+
+        mMediator.didSelectTab(mTab, TabSelectionType.FROM_USER, /* lastId= */ 1);
+
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verifyNoInteractions(mDelegate);
+    }
+
+    @Test
+    public void testOnStartedShowing_nonBrowsingLayout_hidesContentOnceAndReportsIgnored() {
+        mMediator.onStartedShowing(LayoutType.HUB);
+
+        verify(mUiController, times(1))
+                .hideContent(
+                        mBottomSheetContent,
+                        /* animate= */ true,
+                        StateChangeReason.INTERACTION_COMPLETE);
+        verify(mDelegate, times(1)).onUiIgnored();
+        verifyNoMoreInteractions(mDelegate);
+    }
+
+    @Test
+    public void testOnStartedShowing_browsingLayout_doesNothing() {
+        mMediator.onStartedShowing(LayoutType.BROWSING);
+
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verifyNoInteractions(mDelegate);
+    }
+
+    @Test
+    public void testOnSheetClosed_thenHiddenByLayoutChange_reportsIgnoredOnce() {
+        // A shown sheet is closed by the controller first, then the layout observer fires.
+        mMediator.onSheetClosed(StateChangeReason.NONE);
+        mMediator.onStartedShowing(LayoutType.HUB);
+
+        verify(mDelegate, times(1)).onUiIgnored();
+        verifyNoMoreInteractions(mDelegate);
     }
 }
