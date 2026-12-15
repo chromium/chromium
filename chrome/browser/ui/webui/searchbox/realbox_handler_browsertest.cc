@@ -14,6 +14,7 @@
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
@@ -23,6 +24,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/contextual_tasks/search_journey_tracker.h"
 #include "chrome/browser/contextual_tasks/search_journey_tracker_factory.h"
+#include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/page_load_metrics/chrome_navigation_initiator.h"
 #include "chrome/browser/preloading/chrome_preloading.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/field_trial_settings.h"
@@ -31,6 +33,7 @@
 #include "chrome/browser/preloading/prefetch/search_prefetch/search_prefetch_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
@@ -70,6 +73,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
@@ -730,4 +734,85 @@ IN_PROC_BROWSER_TEST_F(RealboxHandlerAbaSearchJourneysTest,
   EXPECT_TRUE(net::GetValueForKeyInQuery(observer.last_navigation_url(),
                                          "ictfc", &copy_match));
   EXPECT_EQ(copy_match, "1");
+}
+
+class RealboxHandlerSearchCujTest : public RealboxHandlerTest {
+ public:
+  RealboxHandlerSearchCujTest() {
+    search_cuj_features_.InitAndEnableFeatureWithParameters(
+        metrics::kSearchJourney,
+        {{metrics::kSearchJourneyPostLoadDelay.name, "0s"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList search_cuj_features_;
+};
+
+IN_PROC_BROWSER_TEST_F(RealboxHandlerSearchCujTest,
+                       SearchCujEventsForRealboxSearch) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  Profile* profile = browser()->GetProfile();
+  TemplateURLService* template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile);
+  search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
+
+  TemplateURLData data;
+  data.SetShortName(u"local");
+  data.SetKeyword(u"local");
+  data.SetURL(
+      embedded_test_server()->GetURL("/title1.html?q={searchTerms}").spec());
+  TemplateURL* template_url =
+      template_url_service->Add(std::make_unique<TemplateURL>(data));
+  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
+
+  int start_count = 0;
+  int loaded_count = 0;
+  base::RunLoop loaded_run_loop;
+  auto start_sub = ui::ElementTracker::GetElementTracker()
+                       ->AddCustomEventInAnyContextCallback(
+                           kSearchInitiatedFromNtpSearchboxEventId,
+                           base::BindLambdaForTesting(
+                               [&](ui::TrackedElement*) { ++start_count; }));
+  auto loaded_sub =
+      ui::ElementTracker::GetElementTracker()
+          ->AddCustomEventInAnyContextCallback(
+              kSearchResultsLoadedEventId,
+              base::BindLambdaForTesting([&](ui::TrackedElement*) {
+                ++loaded_count;
+                loaded_run_loop.Quit();
+              }));
+
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  auto accept = [&](const GURL& url, omnibox::AutocompleteMatchType type) {
+    content::TestNavigationObserver observer(contents);
+    handler_->client()->OnAutocompleteAccept(
+        url, /*post_content=*/nullptr,
+        ui::mojom::WindowOpenDisposition::kCurrentTab,
+        ui::PAGE_TRANSITION_GENERATED, type, base::TimeTicks::Now(),
+        /*destination_url_entered_without_scheme=*/false,
+        /*destination_url_entered_with_http_scheme=*/false, u"cats",
+        AutocompleteMatch(), AutocompleteMatch());
+    observer.Wait();
+  };
+
+  const GURL srp_url =
+      template_url_service->GenerateSearchURLForDefaultSearchProvider(u"cats");
+  const GURL aim_url = net::AppendQueryParameter(srp_url, "udm", "50");
+  const GURL url_match = embedded_test_server()->GetURL("/title2.html");
+
+  // URL match and AI Mode URL do not emit Search journey events.
+  accept(url_match, omnibox::AutocompleteMatchType::kUrlWhatYouTyped);
+  accept(aim_url, omnibox::AutocompleteMatchType::kSearchWhatYouTyped);
+  EXPECT_EQ(start_count, 0);
+  EXPECT_EQ(loaded_count, 0);
+
+  // Classic DSE SRP search emits NTP searchbox entry and loaded completion.
+  accept(srp_url, omnibox::AutocompleteMatchType::kSearchWhatYouTyped);
+  if (loaded_count == 0) {
+    loaded_run_loop.Run();
+  }
+  EXPECT_EQ(start_count, 1);
+  EXPECT_EQ(loaded_count, 1);
 }

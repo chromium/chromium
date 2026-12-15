@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/functional/callback.h"
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
@@ -179,8 +180,9 @@ void SearchboxOmniboxClient::OnAutocompleteAccept(
 
   // `web_contents_` hosts the WebUI that owns `this`, so the navigation must
   // not run on this stack; see `OpenUrlAsync()`.
-  OpenUrlAsync(web_contents_, open_url_params,
-               /*navigation_handle_callback=*/{});
+  OpenUrlAsync(
+      web_contents_, open_url_params,
+      GetAutocompleteAcceptNavigationCallback(disposition, match_type));
 }
 
 void SearchboxOmniboxClient::OpenUrl(
@@ -210,4 +212,11 @@ SearchboxOmniboxClient::GetNavigationInitiator() const {
   // TODO(crbug.com/589816516): Make this pure virtual once all subclasses
   // specify their `NavigationInitiator` (or explicitly opt out).
   return std::nullopt;
+}
+
+base::OnceCallback<void(content::NavigationHandle&)>
+SearchboxOmniboxClient::GetAutocompleteAcceptNavigationCallback(
+    ui::mojom::WindowOpenDisposition disposition,
+    omnibox::AutocompleteMatchType match_type) const {
+  return {};
 }

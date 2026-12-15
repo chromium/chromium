@@ -7,6 +7,7 @@
 
 #include <optional>
 
+#include "base/functional/callback_forward.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "components/omnibox/browser/omnibox_client.h"
 #include "components/page_load_metrics/browser/navigation_initiator.h"
@@ -17,6 +18,7 @@ class AutocompleteSchemeClassifier;
 class Profile;
 
 namespace content {
+class NavigationHandle;
 class WebContents;
 }
 
@@ -86,6 +88,15 @@ class SearchboxOmniboxClient : public OmniboxClient {
   // specify their `NavigationInitiator` (or explicitly opt out).
   virtual std::optional<page_load_metrics::NavigationInitiator>
   GetNavigationInitiator() const;
+
+  // Returns an optional stateless callback to pass to `OpenUrlAsync()` for a
+  // navigation initiated via `OnAutocompleteAccept()`. Callbacks MUST NOT
+  // capture `this`, `profile_`, or `web_contents_` because the hosting WebUI
+  // may be destroyed before the navigation runs.
+  virtual base::OnceCallback<void(content::NavigationHandle&)>
+  GetAutocompleteAcceptNavigationCallback(
+      ui::mojom::WindowOpenDisposition disposition,
+      omnibox::AutocompleteMatchType match_type) const;
 
   raw_ptr<Profile> profile_;
   raw_ptr<content::WebContents> web_contents_;
