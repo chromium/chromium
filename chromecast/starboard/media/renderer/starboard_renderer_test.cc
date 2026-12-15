@@ -178,10 +178,6 @@ class StarboardRendererTest : public ::testing::Test {
     ON_CALL(media_resource_, GetAllStreams)
         .WillByDefault(Return(std::vector<raw_ptr<DemuxerStream>>(
             {&audio_stream_, &video_stream_})));
-    ON_CALL(media_resource_, GetFirstStream(DemuxerStream::Type::AUDIO))
-        .WillByDefault(Return(&audio_stream_));
-    ON_CALL(media_resource_, GetFirstStream(DemuxerStream::Type::VIDEO))
-        .WillByDefault(Return(&video_stream_));
 
     ON_CALL(*starboard_,
             CreatePlayer(

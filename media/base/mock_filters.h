@@ -177,9 +177,6 @@ class MockMediaResource : public MediaResource {
               GetAllStreams,
               (),
               (override));
-
-  // Non-virtual in MediaResource; kept for existing ON_CALL() callers.
-  MOCK_METHOD(DemuxerStream*, GetFirstStream, (DemuxerStream::Type type));
 };
 
 class MockDemuxer : public Demuxer {
