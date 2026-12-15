@@ -115,6 +115,7 @@
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/commit_deferring_condition.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/generated_code_cache_settings.h"
 #include "content/public/browser/global_routing_id.h"
@@ -503,6 +504,31 @@ TEST_F(ChromeContentBrowserClientTest, ShouldAssignSiteForURL) {
   EXPECT_TRUE(content::SiteInstance::ShouldAssignSiteForURL(
       GURL("https://www.google.com")));
 }
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+// The OutOfProcessSystemDnsResolutionEnabled policy->pref mapping is covered
+// by components/policy/test/data/pref_mapping/
+// OutOfProcessSystemDnsResolutionEnabled.json. This checks the getter uses
+// the pref.
+TEST_F(ChromeContentBrowserClientTest,
+       ShouldRunOutOfProcessSystemDnsResolution) {
+  ChromeContentBrowserClient client;
+  PrefService* local_state =
+      TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+
+  // Default (pref unset) follows the content client's default.
+  content::ContentBrowserClient base_client;
+  EXPECT_EQ(base_client.ShouldRunOutOfProcessSystemDnsResolution(),
+            client.ShouldRunOutOfProcessSystemDnsResolution());
+
+  local_state->SetBoolean(prefs::kOutOfProcessSystemDnsResolutionEnabled, true);
+  EXPECT_TRUE(client.ShouldRunOutOfProcessSystemDnsResolution());
+
+  local_state->SetBoolean(prefs::kOutOfProcessSystemDnsResolutionEnabled,
+                          false);
+  EXPECT_FALSE(client.ShouldRunOutOfProcessSystemDnsResolution());
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
 
 using ChromeContentBrowserClientTestWithWebContents =
     ChromeRenderViewHostTestHarness;
