@@ -45,6 +45,11 @@
 #include "base/containers/fixed_flat_set.h"
 #endif
 
+#if defined(USE_AURA)
+#include "base/functional/bind.h"
+#include "ui/aura/env.h"
+#endif
+
 namespace autofill {
 
 namespace {
@@ -388,6 +393,23 @@ void PopupBaseView::DoHide() {
   RemoveWidgetObservers();
 
   if (GetWidget()) {
+#if defined(USE_AURA)
+    // Pause Aura's `WindowOcclusionTracker` until the next task so `Close()`
+    // cannot synchronously trigger occlusion recomputation and destroy callers
+    // up the stack (crbug.com/591913148).
+    // TODO(crbug.com/592511776): Remove once visibility-triggered reloads are
+    // asynchronous.
+    if (base::FeatureList::IsEnabled(
+            features::kAutofillPopupPauseOcclusionOnHide)) {
+      aura::Env::GetInstance()->PauseWindowOcclusionTracking();
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce([] {
+            if (aura::Env::HasInstance()) {
+              aura::Env::GetInstance()->UnpauseWindowOcclusionTracking();
+            }
+          }));
+    }
+#endif
     // Don't call CloseNow() because some of the functions higher up the stack
     // assume the the widget is still valid after this point.
     // http://crbug.com/40312043
