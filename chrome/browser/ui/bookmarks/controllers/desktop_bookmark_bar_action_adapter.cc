@@ -82,14 +82,8 @@ void DesktopBookmarkBarActionAdapter::OpenFolderNodes(
   chrome::UpdateBookmarkBarVisibilityPrefOnUserAction(browser_->GetProfile());
   RecordBookmarkFolderLaunch(BookmarkLaunchLocation::kAttachedBar);
 
-  auto raw_nodes =
-      base::ToVector(nodes, [](const bookmarks::BookmarkNode* node) {
-        return raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>(node);
-      });
-
   bookmarks::OpenAllIfAllowed(
-      browser_, raw_nodes, disposition,
-      bookmarks::OpenAllBookmarksContext::kNone,
+      browser_, nodes, disposition, bookmarks::OpenAllBookmarksContext::kNone,
       chrome_navigation_initiator::kBookmarkBar,
       {{BookmarkLaunchLocation::kAttachedBar, base::TimeTicks::Now()}});
 }

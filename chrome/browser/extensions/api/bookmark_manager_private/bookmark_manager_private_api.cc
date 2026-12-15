@@ -291,8 +291,7 @@ void BookmarkManagerPrivateEventRouter::BookmarkModelBeingDeleted() {
 
 BookmarkManagerPrivateAPI::BookmarkManagerPrivateAPI(
     content::BrowserContext* browser_context)
-    : browser_context_(browser_context) {
-}
+    : browser_context_(browser_context) {}
 
 BookmarkManagerPrivateAPI::~BookmarkManagerPrivateAPI() = default;
 
@@ -1012,8 +1011,10 @@ BookmarkManagerPrivateOpenInNewTabGroupFunction::RunOnReady() {
     }
   }
 
+  std::vector<const bookmarks::BookmarkNode*> open_nodes(nodes.begin(),
+                                                         nodes.end());
   bookmarks::OpenAllIfAllowed(
-      browser, nodes, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      browser, open_nodes, ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
       bookmarks::OpenAllBookmarksContext::kInGroup);
 
   return RespondNow(NoArguments());

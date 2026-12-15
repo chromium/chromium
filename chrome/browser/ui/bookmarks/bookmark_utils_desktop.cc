@@ -14,7 +14,6 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics.h"
 #include "base/strings/string_number_conversions.h"
@@ -253,7 +252,7 @@ OpenedWebContentsList OpenAllHelper(
 // recurses one level deep, not infinitely.  TODO(pkasting): It's not clear why
 // this shouldn't just recurse infinitely.
 std::vector<UrlAndId> GetURLsToOpen(
-    const std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>& nodes,
+    const std::vector<const BookmarkNode*>& nodes,
     bool incognito_urls_only = false) {
   std::vector<UrlAndId> url_and_ids;
   const auto AddUrlIfLegal = [&](const GURL url, int64_t id) {
@@ -316,7 +315,6 @@ void GetURLsAndFoldersForOpenTabs(
   }
   GetURLsAndFoldersForTabEntries(folder_data, tab_entries, groups_by_index);
 }
-
 
 // Open a folder of bookmarks as tabs.
 void DoOpen(
@@ -420,8 +418,7 @@ void DoOpenPromptConfirm(
 
 void OpenAllIfAllowed(
     BrowserWindowInterface* browser,
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes,
+    const std::vector<const bookmarks::BookmarkNode*>& nodes,
     ui::mojom::WindowOpenDisposition initial_disposition,
     bookmarks::OpenAllBookmarksContext context,
     std::optional<page_load_metrics::NavigationInitiator> navigation_initiator,
@@ -471,20 +468,15 @@ void OpenAllIfAllowed(
           std::move(on_bookmarks_opened)));
 }
 
-int OpenCount(const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                        DanglingUntriaged>>& nodes,
+int OpenCount(const std::vector<const bookmarks::BookmarkNode*>& nodes,
               content::BrowserContext* incognito_context) {
   return GetURLsToOpen(nodes, incognito_context != nullptr).size();
 }
 
 int OpenCount(const BookmarkNode* node,
               content::BrowserContext* incognito_context) {
-  std::vector<const BookmarkNode*> nodes;
-  nodes.push_back(node);
-  return OpenCount(
-      std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>{
-          node},
-      incognito_context);
+  return OpenCount(std::vector<const bookmarks::BookmarkNode*>{node},
+                   incognito_context);
 }
 
 bool ConfirmDeleteBookmarkNode(gfx::NativeWindow window,
@@ -521,21 +513,17 @@ void ShowBookmarkAllTabsDialog(BrowserWindowInterface* browser) {
                            base::Unretained(profile)));
 }
 
-bool HasBookmarkURLs(
-    const std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>&
-        selection) {
+bool HasBookmarkURLs(const std::vector<const BookmarkNode*>& selection) {
   return !GetURLsToOpen(selection).empty();
 }
 
 bool HasBookmarkURLsAllowedInIncognitoMode(
-    const std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>&
-        selection) {
+    const std::vector<const BookmarkNode*>& selection) {
   return !GetURLsToOpen(selection, true).empty();
 }
 
 bool IsOpenInIncognitoAllowed(
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& selection,
+    const std::vector<const bookmarks::BookmarkNode*>& selection,
     Profile* profile) {
   policy::IncognitoModeAvailability incognito_avail =
       IncognitoModePrefs::GetAvailability(profile);
@@ -570,7 +558,6 @@ void GetURLsAndFoldersForTabEntries(
     }
   }
 }
-
 
 std::u16string SuggestUniqueTabGroupName(
     std::u16string folder_title,

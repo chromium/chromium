@@ -171,9 +171,7 @@ void OpenBookmarkSelection(
   if (disposition == ui::mojom::WindowOpenDisposition::kUnknown) {
     disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
   }
-  BookmarkContextMenuController::Selection selection(nodes.begin(),
-                                                     nodes.end());
-  bookmarks::OpenAllIfAllowed(browser, selection, disposition);
+  bookmarks::OpenAllIfAllowed(browser, nodes, disposition);
 }
 
 }  // namespace

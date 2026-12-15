@@ -155,6 +155,11 @@ const UserMetricsAction* GetActionForLocationAndDisposition(
   }
 }
 
+std::vector<const BookmarkNode*> ToRawNodePointers(
+    const BookmarkContextMenuController::Selection& selection) {
+  return std::vector<const BookmarkNode*>(selection.begin(), selection.end());
+}
+
 // Check selection is not empty, nodes are not null nor repeated.
 void CheckSelectionIsValid(
     const std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>&
@@ -263,7 +268,7 @@ void BookmarkContextMenuController::BuildMenu() {
               IDS_BOOKMARK_BAR_OPEN_ISOLATED);
     }
   } else {
-    int count = bookmarks::OpenCount(selection_);
+    int count = bookmarks::OpenCount(ToRawNodePointers(selection_));
     AddItem(IDC_BOOKMARK_BAR_OPEN_ALL,
             l10n_util::GetPluralStringFUTF16(IDS_BOOKMARK_BAR_OPEN_ALL_COUNT,
                                              count));
@@ -276,7 +281,8 @@ void BookmarkContextMenuController::BuildMenu() {
               l10n_util::GetPluralStringFUTF16(
                   IDS_BOOKMARK_BAR_OPEN_ALL_COUNT_NEW_TAB_GROUP, count));
 
-      int incognito_count = bookmarks::OpenCount(selection_, profile_);
+      int incognito_count =
+          bookmarks::OpenCount(ToRawNodePointers(selection_), profile_);
       AddItem(IDC_BOOKMARK_BAR_OPEN_ALL_INCOGNITO,
               l10n_util::GetPluralStringFUTF16(
                   IDS_BOOKMARK_BAR_OPEN_ALL_COUNT_INCOGNITO, incognito_count));
@@ -286,7 +292,8 @@ void BookmarkContextMenuController::BuildMenu() {
                     IDS_BOOKMARK_BAR_OPEN_ALL_COUNT_ISOLATED, incognito_count));
       }
     } else {
-      int incognito_count = bookmarks::OpenCount(selection_, profile_);
+      int incognito_count =
+          bookmarks::OpenCount(ToRawNodePointers(selection_), profile_);
       AddItem(IDC_BOOKMARK_BAR_OPEN_ALL_INCOGNITO,
               l10n_util::GetPluralStringFUTF16(
                   IDS_BOOKMARK_BAR_OPEN_ALL_COUNT_INCOGNITO, incognito_count));
@@ -411,8 +418,8 @@ void BookmarkContextMenuController::ExecuteCommand(int id, int event_flags) {
       } else if (id == IDC_BOOKMARK_BAR_OPEN_SPLIT_VIEW) {
         context = bookmarks::OpenAllBookmarksContext::kInSplit;
       }
-      bookmarks::OpenAllIfAllowed(browser_, selection_, initial_disposition,
-                                  context);
+      bookmarks::OpenAllIfAllowed(browser_, ToRawNodePointers(selection_),
+                                  initial_disposition, context);
       break;
     }
 
@@ -717,26 +724,28 @@ bool BookmarkContextMenuController::IsCommandIdEnabled(int command_id) const {
                  IncognitoModePrefs::IncognitoModeType::kStandard;
 
     case IDC_BOOKMARK_BAR_OPEN_ALL_INCOGNITO:
-      return bookmarks::IsOpenInIncognitoAllowed(selection_, profile_) &&
+      return bookmarks::IsOpenInIncognitoAllowed(ToRawNodePointers(selection_),
+                                                 profile_) &&
              IncognitoModePrefs::GetIncognitoModeType(profile_) ==
                  IncognitoModePrefs::IncognitoModeType::kStandard;
 
     case IDC_BOOKMARK_BAR_OPEN_ALL_ISOLATED:
-      return bookmarks::IsOpenInIncognitoAllowed(selection_, profile_) &&
+      return bookmarks::IsOpenInIncognitoAllowed(ToRawNodePointers(selection_),
+                                                 profile_) &&
              IncognitoModePrefs::GetIncognitoModeType(profile_) ==
                  IncognitoModePrefs::IncognitoModeType::kEnterprise;
 
     case IDC_BOOKMARK_BAR_OPEN_ALL:
     case IDC_BOOKMARK_BAR_OPEN_ALL_NEW_TAB_GROUP:
-      return bookmarks::HasBookmarkURLs(selection_);
+      return bookmarks::HasBookmarkURLs(ToRawNodePointers(selection_));
     case IDC_BOOKMARK_BAR_OPEN_SPLIT_VIEW: {
       tabs::TabInterface* active_tab =
           browser_ ? browser_->GetActiveTabInterface() : nullptr;
-      return bookmarks::HasBookmarkURLs(selection_) &&
+      return bookmarks::HasBookmarkURLs(ToRawNodePointers(selection_)) &&
              active_tab && !active_tab->IsSplit();
     }
     case IDC_BOOKMARK_BAR_OPEN_ALL_NEW_WINDOW:
-      return bookmarks::HasBookmarkURLs(selection_) &&
+      return bookmarks::HasBookmarkURLs(ToRawNodePointers(selection_)) &&
              incognito_avail != policy::IncognitoModeAvailability::kForced;
 
     case IDC_BOOKMARK_BAR_RENAME_FOLDER:

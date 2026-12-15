@@ -145,8 +145,8 @@ void BookmarksMessageHandlerDesktop::OpenBookmarks(
     return;
   }
 
-  std::vector<raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>
-      open_nodes(nodes.begin(), nodes.end());
+  std::vector<const bookmarks::BookmarkNode*> open_nodes(nodes.begin(),
+                                                         nodes.end());
   bookmarks::OpenAllIfAllowed(browser_window, open_nodes, disposition,
                               open_context);
 }

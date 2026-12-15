@@ -338,7 +338,8 @@ TEST_F(BookmarkContextMenuControllerTest,
     BookmarkContextMenuController controller(
         gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
         BookmarkLaunchLocation::kNone, nodes, /*can_paste=*/false);
-    const bool has_urls = bookmarks::HasBookmarkURLs(nodes);
+    const bool has_urls = bookmarks::HasBookmarkURLs(
+        std::vector<const BookmarkNode*>(nodes.begin(), nodes.end()));
     EXPECT_EQ(controller.IsCommandIdEnabled(IDC_BOOKMARK_BAR_OPEN_ALL),
               has_urls);
     EXPECT_EQ(
@@ -624,7 +625,8 @@ TEST_F(BookmarkContextMenuControllerTest,
   const BookmarkNode* child1_node = a_bb_node->children()[0];
   const BookmarkNode* child2_node = a_bb_node->children()[1];
 
-  // Selecting two nodes that are not permanent nodes should not return any node to focus.
+  // Selecting two nodes that are not permanent nodes should not return any node
+  // to focus.
   BookmarkContextMenuController controller(
       gfx::NativeWindow(), nullptr, nullptr, profile_.get(),
       BookmarkLaunchLocation::kNone, {child1_node, child2_node},

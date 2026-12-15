@@ -11,7 +11,6 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/bookmarks/bookmark_editor.h"
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
 #include "components/page_load_metrics/browser/navigation_initiator.h"
@@ -87,8 +86,7 @@ extern size_t kNumBookmarkUrlsBeforePrompting;
 // have all the information needed to correctly construct the `launch_action`.
 void OpenAllIfAllowed(
     BrowserWindowInterface* browser,
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& nodes,
+    const std::vector<const bookmarks::BookmarkNode*>& nodes,
     ui::mojom::WindowOpenDisposition initial_disposition,
     bookmarks::OpenAllBookmarksContext context =
         bookmarks::OpenAllBookmarksContext::kNone,
@@ -100,8 +98,7 @@ void OpenAllIfAllowed(
 // Returns the count of bookmarks that would be opened by OpenAll. If
 // |incognito_context| is set, the function will use it to check if the URLs
 // can be opened in incognito mode, which may affect the count.
-int OpenCount(const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                        DanglingUntriaged>>& nodes,
+int OpenCount(const std::vector<const bookmarks::BookmarkNode*>& nodes,
               content::BrowserContext* incognito_context = nullptr);
 
 // Convenience for OpenCount() with a single BookmarkNode.
@@ -115,23 +112,20 @@ bool ConfirmDeleteBookmarkNode(gfx::NativeWindow window,
 // Shows the bookmark all tabs dialog.
 void ShowBookmarkAllTabsDialog(BrowserWindowInterface* browser);
 
-
 // Returns true if OpenAll() can open at least one bookmark of type url
 // in |selection|.
-bool HasBookmarkURLs(const std::vector<raw_ptr<const bookmarks::BookmarkNode,
-                                               DanglingUntriaged>>& selection);
+bool HasBookmarkURLs(
+    const std::vector<const bookmarks::BookmarkNode*>& selection);
 
 // Returns true if OpenAll() can open at least one bookmark of type url
 // in |selection| with incognito mode.
 bool HasBookmarkURLsAllowedInIncognitoMode(
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& selection);
+    const std::vector<const bookmarks::BookmarkNode*>& selection);
 
 // Returns true if the "Open in Incognito Window" command should be enabled
 // for the given |selection| and |profile|.
 bool IsOpenInIncognitoAllowed(
-    const std::vector<
-        raw_ptr<const bookmarks::BookmarkNode, DanglingUntriaged>>& selection,
+    const std::vector<const bookmarks::BookmarkNode*>& selection,
     Profile* profile);
 
 // Populates |folder_data| with all tab items and sub-folders for any open tab
