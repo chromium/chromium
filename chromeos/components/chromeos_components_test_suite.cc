@@ -43,8 +43,3 @@ void ChromeosComponentsTestSuite::Initialize() {
 
   InitI18n();
 }
-
-void ChromeosComponentsTestSuite::Shutdown() {
-  ui::ResourceBundle::CleanupSharedInstance();
-  base::TestSuite::Shutdown();
-}

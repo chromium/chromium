@@ -20,7 +20,6 @@ class ChromeosComponentsTestSuite : public base::TestSuite {
  protected:
   // base::TestSuite:
   void Initialize() override;
-  void Shutdown() override;
 };
 
 #endif  // CHROMEOS_COMPONENTS_CHROMEOS_COMPONENTS_TEST_SUITE_H_
