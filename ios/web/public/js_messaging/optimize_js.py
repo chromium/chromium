@@ -35,31 +35,49 @@ def create_rollup_config(config_out_file, rollup_root_dir, path_mappings):
         ]
       }});
       '''
-  with open(config_out_file, 'w') as f:
+  with open(config_out_file, 'w', encoding='utf-8') as f:
     f.write(config_content)
 
 
-def path_mappings_from_tsconfig(tsconfig_path):
+def path_mappings_from_tsconfig(tsconfig_path, visited=None):
+  if visited is None:
+    visited = set()
+  abs_tsconfig_path = os.path.abspath(tsconfig_path)
+  if abs_tsconfig_path in visited:
+    return {}
+  visited.add(abs_tsconfig_path)
+
   path_mappings = {}
-  with open(tsconfig_path, 'r', encoding='utf-8') as tsconfig:
+  with open(abs_tsconfig_path, 'r', encoding='utf-8') as tsconfig:
     tsconfig_contents = json.load(tsconfig)
-    out_dir = tsconfig_contents['compilerOptions']['outDir']
-    base_dir = os.path.join(os.path.dirname(tsconfig_path), out_dir)
-    files = tsconfig_contents['compilerOptions']['paths']
+    tsconfig_dir = os.path.dirname(abs_tsconfig_path)
 
-    for file in files:
-      if file.startswith('//') and file.endswith('.js'):
-        script_path = file[2:]
-        path_mappings[script_path] = os.path.abspath(
-          os.path.join(base_dir, script_path)
-        )
+    # Resolve references first so direct mappings in this tsconfig take
+    # precedence over transitive dependencies.
+    for reference in tsconfig_contents.get('references', []):
+      reference_path = os.path.join(tsconfig_dir, reference['path'])
+      path_mappings.update(path_mappings_from_tsconfig(reference_path, visited))
 
-    if "references" in tsconfig_contents:
-      for reference in tsconfig_contents['references']:
-        reference_path = os.path.join(
-          os.path.dirname(tsconfig_path), reference['path']
-        )
-        path_mappings.update(path_mappings_from_tsconfig(reference_path))
+    compiler_options = tsconfig_contents['compilerOptions']
+    out_dir_abs = os.path.abspath(
+      os.path.join(tsconfig_dir, compiler_options['outDir'])
+    )
+    root_dir_abs = os.path.abspath(
+      os.path.join(tsconfig_dir, compiler_options['rootDir'])
+    )
+    src_root_abs = os.path.abspath(_SRC_PATH)
+
+    for file_entry in tsconfig_contents['files']:
+      if file_entry.endswith('.d.ts'):
+        continue
+      source_abs = os.path.abspath(os.path.join(tsconfig_dir, file_entry))
+      src_rel = os.path.relpath(source_abs, src_root_abs).replace('\\', '/')
+      out_rel = os.path.relpath(source_abs, root_dir_abs).replace('\\', '/')
+      script_path = os.path.splitext(src_rel)[0] + '.js'
+      out_js_rel = os.path.splitext(out_rel)[0] + '.js'
+      path_mappings[script_path] = os.path.abspath(
+        os.path.join(out_dir_abs, out_js_rel)
+      )
 
   return path_mappings
 
@@ -75,8 +93,9 @@ def optimize_js(
 
   path_mappings = {}
   if dep_tsconfigs != None:  # noqa: E711
+    visited = set()
     for tsconfig_path in dep_tsconfigs:
-      path_mappings.update(path_mappings_from_tsconfig(tsconfig_path))
+      path_mappings.update(path_mappings_from_tsconfig(tsconfig_path, visited))
 
   output_script_dir = os.path.dirname(js_out_file)
 
