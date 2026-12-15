@@ -42,7 +42,6 @@ build_webui("build") {
     "tab_search_page.ts",
     "tab_search_split_item.html.ts",
     "tab_search_split_item.ts",
-    "tab_search_sync_browser_proxy.ts",
     "tab_search_utils.ts",
     "title_item.ts",
   ]

@@ -23,7 +23,5 @@ export {TabSearchGroupItemElement} from './tab_search_group_item.js';
 export {TabSearchItemElement} from './tab_search_item.js';
 export {SEARCH_QUERY_MAX_LENGTH, TabSearchPageElement, TabSearchUserAction} from './tab_search_page.js';
 export {TabSearchSplitItemElement} from './tab_search_split_item.js';
-export type {TabSearchSyncBrowserProxy} from './tab_search_sync_browser_proxy.js';
-export {TabSearchSyncBrowserProxyImpl} from './tab_search_sync_browser_proxy.js';
 export {TabAlertState} from './tabs.mojom-webui.js';
 export {TitleItem} from './title_item.js';

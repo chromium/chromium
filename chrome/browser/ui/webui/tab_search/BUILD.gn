@@ -23,14 +23,12 @@ source_set("tab_search") {
     "search_handler.cc",
     "tab_search_page_handler.cc",
     "tab_search_prefs.cc",
-    "tab_search_sync_handler.cc",
     "tab_search_ui.cc",
   ]
   public = [
     "search_handler.h",
     "tab_search_page_handler.h",
     "tab_search_prefs.h",
-    "tab_search_sync_handler.h",
     "tab_search_ui.h",
   ]
   public_deps = [
@@ -50,8 +48,6 @@ source_set("tab_search") {
     "//chrome/browser/resources/tab_search:resources",
     "//chrome/browser/search",
     "//chrome/browser/sessions",
-    "//chrome/browser/signin",
-    "//chrome/browser/sync",
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui:browser_tabrestore",
     "//chrome/browser/ui:browser_window_header",
@@ -80,9 +76,7 @@ source_set("tab_search") {
     "//components/favicon_base",
     "//components/prefs",
     "//components/sessions",
-    "//components/signin/public/identity_manager",
     "//components/strings:components_strings",
-    "//components/sync/service",
     "//components/tabs:public",
     "//content/public/browser",
     "//ui/base",
