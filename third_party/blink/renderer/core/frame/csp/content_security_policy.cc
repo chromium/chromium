@@ -1228,6 +1228,12 @@ void ContentSecurityPolicy::RequireTrustedTypes() {
   require_trusted_types_ = true;
 }
 
+bool ContentSecurityPolicy::RequiresTrustedTypesEnforcing() const {
+  return std::ranges::any_of(policies_, [](const auto& policy) {
+    return CSPDirectiveListRequiresTrustedTypesEnforcing(*policy);
+  });
+}
+
 void ContentSecurityPolicy::EnforceStrictMixedContentChecking() {
   insecure_request_policy_ |=
       mojom::blink::InsecureRequestPolicy::kBlockAllMixedContent;

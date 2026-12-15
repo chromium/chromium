@@ -404,10 +404,16 @@ String GetStringFromScriptHelper(
   ScriptState* script_state =
       ToScriptState(context, const_cast<DOMWrapperWorld&>(world));
   if (!script_state) {
-    // Fail closed if an isolated world's context is unavailable (e.g., the
-    // frame was detached before the javascript: URL executed).
-    CHECK(world.IsIsolatedWorld());
-    return String();
+    // Can happen when the initiator context has been detached before the URL
+    // has executed, so we cannot invoke any default policy or throw in its
+    // realm. Fail closed if Trusted Types is enforced for `world`; in
+    // report-only mode allow execution to proceed.
+    ContentSecurityPolicy* csp =
+        context->GetContentSecurityPolicyForWorld(&world);
+    if (!csp || csp->RequiresTrustedTypesEnforcing()) {
+      return String();
+    }
+    return script;
   }
   ScriptState::Scope script_state_scope(script_state);
   DCHECK_EQ(context->GetCurrentWorld(), &world);

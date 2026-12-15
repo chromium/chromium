@@ -442,6 +442,7 @@ class CORE_EXPORT ContentSecurityPolicy final
   void EnforceSandboxFlags(network::mojom::blink::WebSandboxFlags);
   void RequireTrustedTypes();
   bool TrustedTypesRequired() const { return require_trusted_types_; }
+  bool RequiresTrustedTypesEnforcing() const;
   String EvalDisabledErrorMessage() const;
   String WasmEvalDisabledErrorMessage() const;
 

@@ -359,11 +359,12 @@ Frame* CreateNewWindow(LocalFrame& opener_frame,
 
   const KURL& url = request.GetResourceRequest().Url();
   if (url.ProtocolIsJavaScript()) {
-    if (opener_window
-            .CheckAndGetJavascriptUrl(request.JavascriptWorld(), url,
-                                      nullptr /* element */,
-                                      request.GetOriginWindow())
-            .empty()) {
+    // Only check CSP here; Trusted Types is checked in
+    // ScriptController::ExecuteJavaScriptURL(). Running a Trusted Types default
+    // policy here would execute author script mid-window-creation (potentially
+    // navigating or detaching `opener_frame`) and run the check twice.
+    if (!opener_window.AllowInlineJavascriptUrl(request.JavascriptWorld(), url,
+                                                nullptr /* element */)) {
       return nullptr;
     }
   }
