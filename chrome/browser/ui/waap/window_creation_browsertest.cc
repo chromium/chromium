@@ -6,7 +6,9 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/statistics_recorder.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -20,8 +22,12 @@
 #include "chrome/browser/ui/tabs/tab_menu_model.h"
 #include "chrome/browser/ui/tabs/tab_menu_model_delegate.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
 #include "chrome/browser/ui/waap/waap_ui_metrics_service.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/test/browser_test.h"
@@ -29,13 +35,14 @@
 #include "ui/actions/actions.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/scoped_time.h"
-#include "ui/menus/simple_menu_model.h"
-
-#if !BUILDFLAG(IS_MAC)
-#include "chrome/browser/ui/views/frame/browser_view.h"
-#include "ui/base/accelerators/accelerator.h"
+#include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/menus/simple_menu_model.h"
+#include "ui/views/view.h"
+
+#if !BUILDFLAG(IS_MAC)
+#include "ui/base/accelerators/accelerator.h"
 #endif  // !BUILDFLAG(IS_MAC)
 
 namespace waap {
@@ -245,6 +252,59 @@ IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTest,
     submenu->ActivatedAt(0, 0);
   }
   ExpectMoveTabsToNewWindowTriggerTime(browser_created_observer, trigger_time);
+}
+
+// Views OmniboxViewViews is only created when WebUILocationBar is disabled.
+class WaapWindowCreationBrowserTestWithViewsOmnibox
+    : public InProcessBrowserTest {
+ public:
+  WaapWindowCreationBrowserTestWithViewsOmnibox() {
+    scoped_feature_list_.InitWithFeatures(
+        {}, {features::kWebUILocationBar, features::kWebUIToolbar});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(WaapWindowCreationBrowserTestWithViewsOmnibox,
+                       OmniboxShiftEnterRecordsFromTriggerMetric) {
+  constexpr char kFromTrigger[] =
+      "InitialWebUI.NewWindow.Navigation.WithExistingWindow."
+      "BrowserWindow.FirstPaint.FromTrigger3";
+  ASSERT_TRUE(embedded_test_server()->Start());
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ASSERT_TRUE(browser_view);
+  OmniboxViewViews* omnibox_view =
+      browser_view->GetLocationBarView()->omnibox_view();
+  ASSERT_TRUE(omnibox_view);
+
+  base::HistogramTester histogram_tester;
+  base::StatisticsRecorder::HistogramWaiter waiter(kFromTrigger);
+  WaapUIMetricsService::SkipStartupForTesting();
+
+  omnibox_view->SetFocus(/*is_user_initiated=*/true);
+  omnibox_view->SetUserText(base::ASCIIToUTF16(
+      embedded_test_server()->GetURL("/title1.html").spec()));
+
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  const base::TimeTicks trigger_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  ui::KeyEvent return_event(ui::EventType::kKeyPressed, ui::VKEY_RETURN,
+                            ui::EF_SHIFT_DOWN, trigger_time);
+  EXPECT_TRUE(
+      static_cast<views::View*>(omnibox_view)->OnKeyPressed(return_event));
+
+  BrowserWindowInterface* new_browser = browser_created_observer.Wait();
+  ASSERT_TRUE(new_browser);
+  auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(NewWindowCreationSource::kNavigation,
+            manager->GetCreationSourceForTesting());
+  EXPECT_EQ(trigger_time, manager->GetTriggerTimeForTesting());
+
+  waiter.Wait();
+  histogram_tester.ExpectTotalCount(kFromTrigger, 1);
 }
 
 }  // namespace waap

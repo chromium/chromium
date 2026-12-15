@@ -124,6 +124,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/scoped_time.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/screen.h"
@@ -2292,6 +2293,10 @@ bool OmniboxViewViews::HandleKeyEvent(views::Textfield* textfield,
       ui::mojom::WindowOpenDisposition disposition =
           searchbox::ComputeOpenDispositionFromModifiersAndLogToUma(
               shift, control, alt, command);
+      // Expose the real key timestamp to `CreateNormalBrowserForNavigation()`
+      // for synchronous new-window navigations (e.g. Shift+Enter). Async paths
+      // such as extension search dialogs unwind before navigating.
+      ui::ScopedTime scoped_event_time(ui::kInputEventTime, event.time_stamp());
       if (controller()->IsPopupOpen() && !control) {
         // Normal case of pressing <return> when the popup is open.
         controller()->edit_model()->OpenCurrentSelection(event.time_stamp(),
