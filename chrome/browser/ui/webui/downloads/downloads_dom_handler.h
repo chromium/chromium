@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -21,7 +22,6 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
-#include "ui/views/view_tracker.h"
 
 namespace content {
 class DownloadManager;
@@ -48,7 +48,10 @@ enum class SafeBrowsingEsbDownloadRowPromoOutcome {
 // LINT.ThenChange(//tools/metrics/histograms/metadata/safe_browsing/enums.xml:SafeBrowsingEsbDownloadRowPromoOutcome)
 
 // The handler for Javascript messages related to the "downloads" view,
-// also observes changes to the download manager.
+// also observes changes to the download manager. Shared across desktop and
+// Android desktop; desktop-only dependencies (e.g. Views, `BrowserView`,
+// `BrowserWindowInterface`, `TabInterface`, desktop HaTS) must go behind
+// `downloads_ui_platform_handlers.h`.
 // TODO(calamity): Remove WebUIMessageHandler.
 class DownloadsDOMHandler : public content::WebContentsObserver,
                             public downloads::mojom::PageHandler {
@@ -127,13 +130,6 @@ class DownloadsDOMHandler : public content::WebContentsObserver,
       download::DownloadItem* item,
       downloads::WarningSurveyType survey_type);
 
-  // Caches the host `BrowserView` of `web_contents` while it is still attached
-  // to a tab so `OnDownloadsPageDismissed()` can emit a Critical User Journey
-  // (CUJ) custom event. Only the first window is cached, matching the window
-  // where the CUJ session started. Takes `web_contents` as a parameter so the
-  // constructor does not call the virtual `GetWebUIWebContents()`.
-  void MaybeCacheCujBrowserView(content::WebContents* web_contents);
-
   // Called when the downloads page is dismissed by closing the tab, or
   // navigating the tab to another page.
   void OnDownloadsPageDismissed();
@@ -164,8 +160,7 @@ class DownloadsDOMHandler : public content::WebContentsObserver,
 
   raw_ptr<content::WebUI> web_ui_;
 
-  views::ViewTracker cuj_browser_view_tracker_;
-  bool cuj_file_opened_ = false;
+  std::unique_ptr<downloads::CujTracker> cuj_tracker_;
 
   mojo::Receiver<downloads::mojom::PageHandler> receiver_;
 

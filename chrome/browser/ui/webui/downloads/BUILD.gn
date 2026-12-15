@@ -32,6 +32,7 @@ if (!is_android) {
       "downloads_dom_handler.cc",
       "downloads_list_tracker.cc",
       "downloads_ui.cc",
+      "downloads_ui_platform_handlers.cc",
       "downloads_ui_platform_handlers.h",
       "downloads_ui_platform_handlers_desktop.cc",
     ]
@@ -40,7 +41,6 @@ if (!is_android) {
       "downloads_list_tracker.h",
       "downloads_ui.h",
     ]
-    public_deps = [ "//ui/views" ]
     deps = [
       ":mojo_bindings",
       "//base",
@@ -91,6 +91,7 @@ if (!is_android) {
       "//content/public/browser",
       "//mojo/public/cpp/bindings",
       "//ui/base",
+      "//ui/views",
       "//ui/webui",
       "//url",
     ]

@@ -36,6 +36,9 @@
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/view.h"
+#include "ui/views/view_tracker.h"
+#include "ui/views/widget/widget.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
@@ -58,20 +61,61 @@ DownloadWarningHatsType ToHatsType(WarningSurveyType survey_type) {
   }
 }
 
-}  // namespace
-
-void NotifyDownloadOpened(content::WebContents* web_contents) {
-  if (!web_contents) {
-    return;
-  }
-  if (auto* tab_interface =
-          tabs::TabInterface::MaybeGetFromContents(web_contents)) {
-    if (auto* browser_view = BrowserView::GetBrowserViewForBrowser(
-            tab_interface->GetBrowserWindowInterface())) {
-      views::ElementTrackerViews::GetInstance()->NotifyCustomEvent(
-          kDownloadedFileOpenedCustomEventId, browser_view);
+class DesktopCujTracker : public CujTracker {
+ public:
+  void MaybeCacheHostWindow(content::WebContents* web_contents) override {
+    // Pin to the first window that hosts the page. CUJ sessions listen only in
+    // the window where they started, so following a dragged tab to another
+    // window could never complete the journey. If that window closes, the
+    // tracker clears and the dismissal event is dropped along with the session.
+    if (browser_view_tracker_.view() || !web_contents) {
+      return;
+    }
+    auto* tab_interface =
+        tabs::TabInterface::MaybeGetFromContents(web_contents);
+    if (!tab_interface) {
+      return;
+    }
+    // Null while a tab is detached during drag or reparenting.
+    BrowserWindowInterface* browser =
+        tab_interface->GetBrowserWindowInterface();
+    if (!browser) {
+      return;
+    }
+    if (auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser)) {
+      browser_view_tracker_.SetView(browser_view);
     }
   }
+
+  void OnFileOpened() override {
+    file_opened_ = true;
+    if (browser_view_tracker_.view()) {
+      views::ElementTrackerViews::GetInstance()->NotifyCustomEvent(
+          kDownloadedFileOpenedCustomEventId, browser_view_tracker_.view());
+    }
+  }
+
+  void OnPageDismissed() override {
+    // Skip when the whole window is closing. Without the widget check, Windows
+    // would drop the event (the element is hidden synchronously) while other
+    // platforms would still emit it.
+    views::View* browser_view = browser_view_tracker_.view();
+    if (!file_opened_ && browser_view && browser_view->GetWidget() &&
+        !browser_view->GetWidget()->IsClosed()) {
+      views::ElementTrackerViews::GetInstance()->NotifyCustomEvent(
+          kDownloadsPageClosedNoOpenEventId, browser_view);
+    }
+  }
+
+ private:
+  views::ViewTracker browser_view_tracker_;
+  bool file_opened_ = false;
+};
+
+}  // namespace
+
+std::unique_ptr<CujTracker> CreateCujTracker() {
+  return std::make_unique<DesktopCujTracker>();
 }
 
 void DragDownload(const download::DownloadItem* item,

@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_DOWNLOADS_DOWNLOADS_UI_PLATFORM_HANDLERS_H_
 #define CHROME_BROWSER_UI_WEBUI_DOWNLOADS_DOWNLOADS_UI_PLATFORM_HANDLERS_H_
 
+#include <memory>
+
 #include "chrome/browser/download/download_item_warning_data.h"
 
 class Profile;
@@ -31,10 +33,33 @@ enum class WarningSurveyType {
   kIgnore,
 };
 
-// Notifies platform-specific listeners that a downloaded file is being opened
-// from the downloads page. `web_contents` may be null. Expected to do nothing
-// on platforms without browser windows.
-void NotifyDownloadOpened(content::WebContents* web_contents);
+// Tracks the host window for Critical User Journey (CUJ) events emitted from
+// the downloads page (file opened, or page dismissed without opening a file).
+// Default methods are no-ops for platforms without desktop browser windows.
+class CujTracker {
+ public:
+  CujTracker();
+  CujTracker(const CujTracker&) = delete;
+  CujTracker& operator=(const CujTracker&) = delete;
+  virtual ~CujTracker();
+
+  // Caches the host window of `web_contents` while it is still attached to a
+  // tab, pinning to the first window that hosts the page. `web_contents` may
+  // be null.
+  virtual void MaybeCacheHostWindow(content::WebContents* web_contents);
+
+  // Records that a downloaded file was opened and notifies platform-specific
+  // listeners on the cached host window, if any.
+  virtual void OnFileOpened();
+
+  // Notifies platform-specific listeners that the downloads page was dismissed
+  // if no file was opened and the cached host window is still open.
+  virtual void OnPageDismissed();
+};
+
+// Creates a platform-specific CUJ tracker. Always returns a non-null tracker;
+// returns a no-op instance on platforms without desktop browser windows.
+std::unique_ptr<CujTracker> CreateCujTracker();
 
 // Initiates a drag-and-drop operation for `item` from `web_contents`. `item`
 // must be non-null and complete, and `web_contents` must be non-null. Expected
