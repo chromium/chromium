@@ -60,12 +60,17 @@
 -FillJsTest.ShouldAutocompleteOneTimeCode
 
 # TODO(crbug.com/40945941): Test currently fails on iOS blink.
+-FormActivityTabHelperScopingDisabledTest.DisabledScopingFlagRestoresLegacyJsBehavior
 -FormActivityTabHelperTest.AddCustomElement
 -FormActivityTabHelperTest.FocusMainFrame
+-FormActivityTabHelperTest.FocusPreservedBeforeSameTurnKeyUp
 -FormActivityTabHelperTest.FocusSameOriginIFrame
 -FormActivityTabHelperTest.FormSubmittedFromSameOriginIFrame
 -FormActivityTabHelperTest.FormlessFieldIdentifierIsRendererIdBased
 -FormActivityTabHelperTest.KeyUpEventNotFocused
+-FormActivityTabHelperTest.SameTurnSyntheticResetDoesNotOverwriteTrustedFocus
+-FormActivityTabHelperTest.SameTurnUntrustedBlurDoesNotOverwriteTrustedFocus
+-FormActivityTabHelperTest.SyntheticBlurIgnoredAfterElementBlurs
 -FormActivityTabHelperTest.TestObserverDocumentSubmitted
 -FormActivityTabHelperTest.TestPasswordSymbolFeatureDisabled
 -FormActivityTabHelperTest.TestPasswordSymbolSetOnNewElement
@@ -199,6 +204,7 @@
 
 # TODO(crbug.com/514423251): Autofill and form-related JavaScript tests crash
 # on iOS Blink.
+-AutofillAgentFormActivityTest.SelectionChangeReportedWithFeatureEnabled
 -All/FillContentEditableJsTest.FillContentEditableReplaceContent/0
 -All/FillContentEditableJsTest.FillContentEditableReplaceContent/1
 -All/FillContentEditableJsTest.FillContentEditableWithChildTags/0
@@ -209,12 +215,24 @@
 -All/FillContentEditableJsTest.FillNestedContentEditable/1
 -All/FillContentEditableJsTest.FillSimpleContentEditable/0
 -All/FillContentEditableJsTest.FillSimpleContentEditable/1
+-All/FillContentEditableJsTest.GetRootEditableElement/0
+-All/FillContentEditableJsTest.GetRootEditableElement/1
+-All/FillContentEditableJsTest.GetRootEditableElementDomClobbering/0
+-All/FillContentEditableJsTest.GetRootEditableElementDomClobbering/1
+-All/FormContentEditableTest.ContentEditableFalseBoundaryIgnored/0
+-All/FormContentEditableTest.ContentEditableFalseBoundaryIgnored/1
 -All/FormContentEditableTest.FocusContentEditable/0
 -All/FormContentEditableTest.FocusContentEditable/1
 -All/FormContentEditableTest.FocusContentEditableChildElement/0
 -All/FormContentEditableTest.FocusContentEditableChildElement/1
 -All/FormContentEditableTest.FocusContentEditableSiblingElement/0
 -All/FormContentEditableTest.FocusContentEditableSiblingElement/1
+-All/FormContentEditableTest.FocusNonFormContentEditableIgnoresNativeTypeAndValue/0
+-All/FormContentEditableTest.FocusNonFormContentEditableIgnoresNativeTypeAndValue/1
+-All/FormContentEditableTest.SiblingFormControlsInContentEditableIgnored/0
+-All/FormContentEditableTest.SiblingFormControlsInContentEditableIgnored/1
+-All/FormContentEditableTest.UnfocusedContentEditableEventIgnored/0
+-All/FormContentEditableTest.UnfocusedContentEditableEventIgnored/1
 -All/FillJsDateInputTest.SanitizeValueForInputElement/0
 -All/FillJsDateInputTest.SanitizeValueForInputElement/1
 
