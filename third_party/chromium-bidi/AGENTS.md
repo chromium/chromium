@@ -1,10 +1,11 @@
-# Gemini Context
+# Chromium BiDi (`third_party/chromium-bidi`)
 
-This file provides context for the Gemini AI code assistant.
+This file provides context for AI coding agents.
 
 ## Important Directories
 
 - `src`: Main source code.
+- `src/protocol/generated`, `src/protocol-parser/generated`: Auto-generated protocol types and Zod schemas (never edit manually). Regenerate them with `tools/update_bidi_types.py` once the CDDL is in the upstream spec. For `goog:` extensions or not-yet-specified commands and events, add them with the `goog:` prefix to `src/protocol/goog.cddl` and regenerate per its header comment.
 - `tests`: E2E tests.
 - `lib`: Generated files (do not edit).
 
