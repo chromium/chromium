@@ -425,7 +425,8 @@ bool ContentBrowserClient::ShouldUrlUseApplicationIsolationLevel(
   return false;
 }
 
-bool ContentBrowserClient::IsTopChromeWebUIURL(const GURL& url) {
+bool ContentBrowserClient::ShouldUseTopChromeWebUIProcess(
+    const GURL& site_url) {
   return false;
 }
 

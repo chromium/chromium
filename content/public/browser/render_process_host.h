@@ -274,10 +274,11 @@ class CONTENT_EXPORT RenderProcessHost : public IPC::Listener,
   virtual void OnImmersiveXrSessionStopped() = 0;
   virtual bool HasImmersiveXrSessionForTesting() const = 0;
 
-  // Returns true if this process was created for a Top Chrome WebUI, i.e. for
-  // a `SiteInstance` whose site URL satisfies
-  // `ContentBrowserClient::IsTopChromeWebUIURL()`. The value is set once when
-  // the process is created. Such a renderer is launched with
+  // Returns true if this process was created for a Top Chrome WebUI (a WebUI
+  // that is part of the embedder's browser UI rather than web content, e.g.
+  // Tab Search in Chrome), i.e. for a `SiteInstance` whose site URL satisfies
+  // `ContentBrowserClient::ShouldUseTopChromeWebUIProcess()`. The value is set
+  // once when the process is created. Such a renderer is launched with
   // `--top-chrome-webui` and gets Top Chrome WebUI-specific behavior, and the
   // browser process also checks this to treat the process differently.
   virtual bool IsForTopChromeWebUI() const = 0;

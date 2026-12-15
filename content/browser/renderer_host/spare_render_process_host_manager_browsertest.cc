@@ -747,8 +747,8 @@ class TopChromeWebUIContentBrowserClient
   explicit TopChromeWebUIContentBrowserClient(const GURL& top_chrome_url)
       : top_chrome_url_(top_chrome_url) {}
 
-  bool IsTopChromeWebUIURL(const GURL& url) override {
-    return url == top_chrome_url_;
+  bool ShouldUseTopChromeWebUIProcess(const GURL& site_url) override {
+    return site_url == top_chrome_url_;
   }
 
  private:

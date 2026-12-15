@@ -1747,8 +1747,9 @@ RenderProcessHost* RenderProcessHostImpl::CreateRenderProcessHost(
     flags |= RenderProcessFlags::kDisallowV8FeatureFlagOverrides;
   }
 
-  if (site_instance && GetContentClient()->browser()->IsTopChromeWebUIURL(
-                           site_instance->GetSiteInfo().site_url())) {
+  if (site_instance &&
+      GetContentClient()->browser()->ShouldUseTopChromeWebUIProcess(
+          site_instance->GetSiteInfo().site_url())) {
     flags |= RenderProcessFlags::kForTopChromeWebUI;
   }
 

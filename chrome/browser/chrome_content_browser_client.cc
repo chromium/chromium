@@ -2990,8 +2990,9 @@ bool ChromeContentBrowserClient::ShouldUrlUseApplicationIsolationLevel(
   return false;
 }
 
-bool ChromeContentBrowserClient::IsTopChromeWebUIURL(const GURL& url) {
-  return UsesTopChromeWebUIProcess(url);
+bool ChromeContentBrowserClient::ShouldUseTopChromeWebUIProcess(
+    const GURL& site_url) {
+  return UsesTopChromeWebUIProcess(site_url);
 }
 
 bool ChromeContentBrowserClient::IsMultiCaptureAllowed(

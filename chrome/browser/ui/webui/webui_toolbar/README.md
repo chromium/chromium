@@ -201,7 +201,7 @@ sequenceDiagram
             IWUM->>RPH: Init() (Spawn process early)
         end
         note over RPH: Optimizations occur during process pre-warming
-        RPH->>RPH: Bypass Spare Renderer (IsTopChromeWebUIURL check)
+        RPH->>RPH: Bypass Spare Renderer (ShouldUseTopChromeWebUIProcess check)
         RPH->>RPH: Set flag & Append --top-chrome-webui
         alt Mojo Pausing Skip (kSkipIPCChannelPausingForNonGuests)
             Mojo->>Mojo: Skip channel_->Pause() during launch
@@ -264,7 +264,8 @@ ensure it is dedicated and launched quickly:
 Because Top Chrome WebUIs require strict security isolation, they do not reuse
 standard spare renderer processes. When
 `SpareRenderProcessHostManagerImpl::MaybeTakeSpare()` evaluates a request, it
-checks `IsTopChromeWebUIURL()` and bypasses the spare renderer if it matches.
+checks `ShouldUseTopChromeWebUIProcess()` and bypasses the spare renderer if it
+matches.
 
 Instead, a dedicated process is spawned. During initialization in
 `RenderProcessHostImpl::CreateRenderProcessHost()`, Chrome sets the

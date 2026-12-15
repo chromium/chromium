@@ -3522,14 +3522,14 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
 }
 
 // Asserts RenderProcessHosts are configured to reflect the embedder's policy
-// defined by `ContentBrowserClient::IsTopChromeWebUIURL()`.
+// defined by `ContentBrowserClient::ShouldUseTopChromeWebUIProcess()`.
 IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, ForTopChromeWebUIAppliedToHosts) {
   class ForTopChromeWebUIContentBrowserClient
       : public ContentBrowserTestContentBrowserClient {
    public:
     // ContentBrowserTestContentBrowserClient:
-    bool IsTopChromeWebUIURL(const GURL& url) override {
-      return url == GURL("chrome://initial-webui-test-scheme");
+    bool ShouldUseTopChromeWebUIProcess(const GURL& site_url) override {
+      return site_url == GURL("chrome://initial-webui-test-scheme");
     }
   };
   ForTopChromeWebUIContentBrowserClient content_browser_client;

@@ -96,8 +96,8 @@ class TopChromeWebUIContentBrowserClient
   TopChromeWebUIContentBrowserClient& operator=(
       const TopChromeWebUIContentBrowserClient&) = delete;
 
-  bool IsTopChromeWebUIURL(const GURL& url) override {
-    return url.SchemeIs("chrome") && url.DomainIs("top-chrome");
+  bool ShouldUseTopChromeWebUIProcess(const GURL& site_url) override {
+    return site_url.SchemeIs("chrome") && site_url.DomainIs("top-chrome");
   }
 };
 

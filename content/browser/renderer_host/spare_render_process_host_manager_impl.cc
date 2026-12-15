@@ -624,7 +624,7 @@ RenderProcessHost* SpareRenderProcessHostManagerImpl::MaybeTakeSpare(
       (site_instance->IsPrivileged() &&
        !base::FeatureList::IsEnabled(
            features::kSpareRendererForPrivilegedWebContents)) ||
-      GetContentClient()->browser()->IsTopChromeWebUIURL(
+      GetContentClient()->browser()->ShouldUseTopChromeWebUIProcess(
           site_instance->GetSiteInfo().site_url())) {
     action = SpareProcessMaybeTakeAction::kRefusedBySiteInstance;
   } else if (site_instance->GetSiteInfo().is_pdf()) {

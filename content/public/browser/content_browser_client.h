@@ -861,11 +861,12 @@ class CONTENT_EXPORT ContentBrowserClient {
       BrowserContext* browser_context,
       const GURL& url);
 
-  // Returns true if `url` is a Top Chrome WebUI, i.e. a WebUI that is part of
-  // the embedder's browser UI rather than web content (e.g. Tab Search in
-  // Chrome). A renderer process created for such a WebUI is treated specially;
-  // see `RenderProcessHost::IsForTopChromeWebUI()`. Returns false by default.
-  virtual bool IsTopChromeWebUIURL(const GURL& url);
+  // Returns true if `site_url` (the `SiteInstance` site URL) should use a Top
+  // Chrome WebUI renderer process (see
+  // `RenderProcessHost::IsForTopChromeWebUI()`). Used when creating a renderer
+  // process and when deciding whether a generic spare renderer may be adopted.
+  // Returns false by default.
+  virtual bool ShouldUseTopChromeWebUIProcess(const GURL& site_url);
 
   // Returns true if the given `render_frame_host` is allowed to use MojoJS
   // bindings.
