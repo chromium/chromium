@@ -561,8 +561,11 @@ IN_PROC_BROWSER_TEST_F(TracingEndToEndBrowserTest, TwoSessionsSimple) {
   absl::Status status = ttp1.StopAndParseTrace();
   ASSERT_TRUE(status.ok()) << status.message();
 
+  // Restrict to only the categories & names of this test to avoid other
+  // TRACE_EVENTS from being counted.
   std::string query =
-      "SELECT name from slice WHERE cat IN ('foo', 'test', 'cat') ORDER BY ts";
+      "SELECT name from slice WHERE cat IN ('foo', 'test', 'cat') "
+      "AND name IN ('foo_event', 'test_event', 'cat_event') ORDER BY ts";
   auto result1 = ttp1.RunQuery(query);
   ASSERT_TRUE(result1.has_value()) << result1.error();
   EXPECT_THAT(result1.value(),
