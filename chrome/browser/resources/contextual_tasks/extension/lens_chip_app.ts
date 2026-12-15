@@ -12,6 +12,7 @@ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {CSSResultGroup} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {Url} from 'chrome://resources/mojo/url/mojom/url.mojom-webui.js';
 
+import {applyDebugUiBorders} from './debug_ui_borders.js';
 import {getCss} from './lens_chip_app.css.js';
 import {getHtml} from './lens_chip_app.html.js';
 
@@ -52,6 +53,7 @@ export class LensChipAppElement extends CrLitElement {
 
   private pageHandler_: ExtensionPageHandlerInterface|null = null;
   private listenerIds_: number[] = [];
+  private stopObservingDebugUiBorders_: (() => void)|null = null;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -67,6 +69,8 @@ export class LensChipAppElement extends CrLitElement {
         callbackRouter.onLensCropUpdated.addListener((dataUri: Url) => {
           this.dataUri = dataUri;
         }));
+    this.stopObservingDebugUiBorders_ =
+        applyDebugUiBorders({borderRadius: '12px'});
   }
 
   override disconnectedCallback() {
@@ -77,6 +81,8 @@ export class LensChipAppElement extends CrLitElement {
       callbackRouter.removeListener(id);
     }
     this.listenerIds_ = [];
+    this.stopObservingDebugUiBorders_?.();
+    this.stopObservingDebugUiBorders_ = null;
   }
 
   setPageHandlerForTesting(handler: ExtensionPageHandlerInterface|null) {

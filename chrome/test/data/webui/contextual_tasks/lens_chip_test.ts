@@ -341,4 +341,40 @@ suite('LensChipTest', () => {
               '--debug-ui-border-radius');
         }
       });
+
+  test(
+      'Applies debug UI borders on connect when enabled and cleans up on ' +
+          'disconnect',
+      async () => {
+        browserProxy.handler.setLensCropPreviewResult(null);
+        loadTimeData.overrideValues({debugUiBordersEnabled: false});
+        app = document.createElement('lens-chip-app');
+        document.body.appendChild(app);
+        await microtasksFinished();
+        assertFalse(document.documentElement.hasAttribute('debug-ui-borders'));
+
+        app.remove();
+        loadTimeData.overrideValues({debugUiBordersEnabled: true});
+        app = document.createElement('lens-chip-app');
+        try {
+          document.body.appendChild(app);
+          await microtasksFinished();
+          assertTrue(document.documentElement.hasAttribute('debug-ui-borders'));
+
+          const afterStyle = getComputedStyle(app, '::after');
+          assertEquals('2px', afterStyle.borderTopWidth);
+          assertEquals('dashed', afterStyle.borderTopStyle);
+          assertEquals('rgb(255, 0, 0)', afterStyle.borderTopColor);
+          assertEquals('12px', afterStyle.borderRadius);
+          assertEquals('none', afterStyle.pointerEvents);
+          assertEquals('fixed', afterStyle.position);
+
+          app.remove();
+          assertFalse(
+              document.documentElement.hasAttribute('debug-ui-borders'));
+        } finally {
+          app.remove();
+          loadTimeData.overrideValues({debugUiBordersEnabled: false});
+        }
+      });
 });
