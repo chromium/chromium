@@ -33,6 +33,7 @@ import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.embedder_support.util.WebResourceResponseInfo;
+import org.chromium.device.mojom.ScreenOrientationLockType;
 import org.chromium.net.NetError;
 
 import java.security.Principal;
@@ -564,6 +565,22 @@ public class AwContentsClientBridge {
     void cancelPendingJsDialogs() {
         if (mNativeContentsClientBridge == null) return;
         AwContentsClientBridgeJni.get().cancelPendingJsDialogs(mNativeContentsClientBridge);
+    }
+
+    @CalledByNative
+    private boolean isScreenOrientationLockSupported() {
+        return mClient.isScreenOrientationLockSupported();
+    }
+
+    @CalledByNative
+    private boolean lockScreenOrientation(
+            @ScreenOrientationLockType.EnumType int requestedOrientation) {
+        return mClient.onRequestScreenOrientationLock(requestedOrientation);
+    }
+
+    @CalledByNative
+    private void unlockScreenOrientation() {
+        mClient.onRequestScreenOrientationUnlock();
     }
 
     @NativeMethods

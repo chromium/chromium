@@ -33,6 +33,7 @@ namespace android_webview {
 
 class AwBrowserProcess;
 class AwContentBrowserClient;
+class AwScreenOrientationDelegate;
 
 // Lifetime: Singleton
 class AwBrowserMainParts : public content::BrowserMainParts {
@@ -70,6 +71,7 @@ class AwBrowserMainParts : public content::BrowserMainParts {
 
   std::unique_ptr<AwBrowserProcess> browser_process_;
   std::unique_ptr<crash_reporter::ChildExitObserver> child_exit_observer_;
+  std::unique_ptr<AwScreenOrientationDelegate> screen_orientation_delegate_;
 };
 
 }  // namespace android_webview

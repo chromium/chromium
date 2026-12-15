@@ -105,6 +105,7 @@ include_rules = [
   "+services/metrics/public/cpp/ukm_source_id.h",
 
   "+services/data_decoder/public/cpp/data_decoder.h",
+  "+services/device/public/mojom/screen_orientation_lock_types.mojom-shared.h",
 
   "+services/network/public",
   # This is needed for the CookieManager to configure the CookieStore directly.

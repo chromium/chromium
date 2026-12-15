@@ -1677,6 +1677,10 @@ public final class ProductionSupportedFlagList {
                 "When enabled, navigation headers will be saved and restored as part of saved state"
                         + " for WebView"),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_SCREEN_ORIENTATION_LOCK,
+                "When enabled, registers AwScreenOrientationDelegate to forward screen orientation"
+                        + " lock requests to the embedder."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_SET_DOWNLOAD_FAVICONS_ENABLED,
                 "Enables the WebSettings setDownloadFaviconsEnabled method"),
         Flag.baseFeature(

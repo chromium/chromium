@@ -38,6 +38,7 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.TouchCommon;
+import org.chromium.device.mojom.ScreenOrientationLockType;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -489,6 +490,113 @@ public class AwContentsClientFullScreenTest extends AwParameterizedTest {
         Assert.assertEquals(
                 Arrays.asList(true, false),
                 ThreadUtils.runOnUiThreadBlocking(() -> new ArrayList<>(calls)));
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testScreenOrientationLockAndUnlockInFullscreen() throws Throwable {
+        mContentsClient.setScreenOrientationLockSupported(true);
+        doOnShowCustomViewTest(VIDEO_INSIDE_DIV_TEST_URL);
+
+        // Lock accepted: callback fires with requested orientation and JS promise resolves.
+        mContentsClient.setAcceptScreenOrientationLock(true);
+        int lockCallCount = mContentsClient.getScreenOrientationLockCallCount();
+        requestScreenOrientationLock("any");
+        mContentsClient.waitForScreenOrientationLock(lockCallCount);
+        Assert.assertEquals(
+                ScreenOrientationLockType.ANY, mContentsClient.getLastRequestedOrientation());
+        waitForOrientationLockResult("\"resolved\"");
+
+        // Unlock from JS fires the unlock callback.
+        int unlockCallCount = mContentsClient.getScreenOrientationUnlockCallCount();
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mTestContainerView.getAwContents(),
+                mContentsClient,
+                "screen.orientation.unlock();");
+        mContentsClient.waitForScreenOrientationUnlock(unlockCallCount);
+
+        // Lock rejected: returning false rejects the JS promise with NotSupportedError and
+        // does not mark a lock as applied.
+        mContentsClient.setAcceptScreenOrientationLock(false);
+        lockCallCount = mContentsClient.getScreenOrientationLockCallCount();
+        int unlockCountBeforeReject = mContentsClient.getScreenOrientationUnlockCallCount();
+        requestScreenOrientationLock("landscape");
+        mContentsClient.waitForScreenOrientationLock(lockCallCount);
+        Assert.assertEquals(
+                ScreenOrientationLockType.LANDSCAPE, mContentsClient.getLastRequestedOrientation());
+        waitForOrientationLockResult("\"NotSupportedError\"");
+
+        // Exiting fullscreen should not trigger unlock since the rejected lock was never applied.
+        DOMUtils.exitFullscreen(getWebContentsOnUiThread());
+        mContentsClient.waitForCustomViewHidden();
+        Assert.assertEquals(
+                unlockCountBeforeReject, mContentsClient.getScreenOrientationUnlockCallCount());
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testScreenOrientationLockRequiresFullscreen() throws Throwable {
+        mContentsClient.setScreenOrientationLockSupported(true);
+        loadTestPage(VIDEO_INSIDE_DIV_TEST_URL);
+
+        requestScreenOrientationLock("any");
+        waitForOrientationLockResult("\"SecurityError\"");
+        Assert.assertEquals(0, mContentsClient.getScreenOrientationLockCallCount());
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testScreenOrientationLockUnsupportedAndAutoUnlockOnExit() throws Throwable {
+        // By default, isScreenOrientationLockSupported() returns false.
+        doOnShowCustomViewTest(VIDEO_INSIDE_DIV_TEST_URL);
+
+        requestScreenOrientationLock("any");
+        waitForOrientationLockResult("\"NotSupportedError\"");
+        Assert.assertEquals(0, mContentsClient.getScreenOrientationLockCallCount());
+
+        // Once supported, acquiring a lock and exiting fullscreen should auto-unlock.
+        mContentsClient.setScreenOrientationLockSupported(true);
+        mContentsClient.setAcceptScreenOrientationLock(true);
+        int lockCallCount = mContentsClient.getScreenOrientationLockCallCount();
+        requestScreenOrientationLock("any");
+        mContentsClient.waitForScreenOrientationLock(lockCallCount);
+        waitForOrientationLockResult("\"resolved\"");
+
+        int unlockCallCount = mContentsClient.getScreenOrientationUnlockCallCount();
+        DOMUtils.exitFullscreen(getWebContentsOnUiThread());
+        mContentsClient.waitForCustomViewHidden();
+        mContentsClient.waitForScreenOrientationUnlock(unlockCallCount);
+    }
+
+    private void requestScreenOrientationLock(String orientation) throws Exception {
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mTestContainerView.getAwContents(),
+                mContentsClient,
+                "window.__orientationLockResult = null;"
+                        + "screen.orientation.lock('"
+                        + orientation
+                        + "').then("
+                        + "  () => { window.__orientationLockResult = 'resolved'; },"
+                        + "  (e) => { window.__orientationLockResult = e.name; });");
+    }
+
+    private void waitForOrientationLockResult(String expectedJsonResult) {
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    try {
+                        String result =
+                                mActivityTestRule.executeJavaScriptAndWaitForResult(
+                                        mTestContainerView.getAwContents(),
+                                        mContentsClient,
+                                        "window.__orientationLockResult");
+                        Criteria.checkThat(result, Matchers.is(expectedJsonResult));
+                    } catch (Exception e) {
+                        throw new CriteriaNotSatisfiedException(e);
+                    }
+                });
     }
 
     private boolean shouldPlayOnFullScreenView() throws Exception {

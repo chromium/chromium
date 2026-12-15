@@ -18,6 +18,7 @@
 #include "content/public/browser/javascript_dialog_manager.h"
 #include "content/public/browser/web_contents.h"
 #include "net/http/http_response_headers.h"
+#include "services/device/public/mojom/screen_orientation_lock_types.mojom-shared.h"
 
 class GURL;
 
@@ -130,6 +131,12 @@ class AwContentsClientBridge {
   // Called when a response from the server is received with status code >= 400.
   void OnReceivedHttpError(const AwWebResourceRequest& request,
                            std::unique_ptr<HttpErrorInfo> error_info);
+
+  // Screen orientation lock delegation to the embedder's AwContentsClient.
+  bool IsScreenOrientationLockSupported() const;
+  bool LockScreenOrientation(
+      device::mojom::ScreenOrientationLockType requested_orientation);
+  void UnlockScreenOrientation();
 
   // This should be called from IO thread.
   static std::unique_ptr<HttpErrorInfo> ExtractHttpErrorInfo(

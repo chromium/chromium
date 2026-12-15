@@ -11,6 +11,7 @@
 #include "android_webview/browser/aw_browser_context.h"
 #include "android_webview/browser/aw_browser_terminator.h"
 #include "android_webview/browser/aw_content_browser_client.h"
+#include "android_webview/browser/aw_screen_orientation_delegate.h"
 #include "android_webview/browser/aw_web_ui_controller_factory.h"
 #include "android_webview/browser/metrics/aw_metrics_service_accessor.h"
 #include "android_webview/browser/metrics/aw_metrics_service_client.h"
@@ -267,6 +268,10 @@ int AwBrowserMainParts::PreMainMessageLoopRun() {
   content::WebUIControllerFactory::RegisterFactory(
       AwWebUIControllerFactory::GetInstance());
   content::RenderFrameHost::AllowInjectingJavaScript();
+  if (base::FeatureList::IsEnabled(features::kWebViewScreenOrientationLock)) {
+    screen_orientation_delegate_ =
+        std::make_unique<AwScreenOrientationDelegate>();
+  }
   metrics_logger_ = std::make_unique<metrics::MemoryMetricsLogger>();
 
   Java_AwInterfaceRegistrar_registerMojoInterfaces(

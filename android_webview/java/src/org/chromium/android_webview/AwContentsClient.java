@@ -36,6 +36,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.WebResourceResponseInfo;
 import org.chromium.content_public.common.ContentUrlConstants;
+import org.chromium.device.mojom.ScreenOrientationLockType;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -700,4 +701,23 @@ public abstract class AwContentsClient {
     public abstract boolean onRenderProcessGone(AwRenderProcessGoneDetail detail);
 
     public abstract void onReceivedThemeColor(Color color);
+
+    /** Returns whether the embedder supports screen orientation lock callbacks for this WebView. */
+    public boolean isScreenOrientationLockSupported() {
+        return false;
+    }
+
+    /**
+     * Called when web content requests a screen orientation lock while in fullscreen mode.
+     *
+     * @param requestedOrientation One of the {@link ScreenOrientationLockType} values.
+     * @return {@code true} if the embedder accepted and applied the orientation lock.
+     */
+    public boolean onRequestScreenOrientationLock(
+            @ScreenOrientationLockType.EnumType int requestedOrientation) {
+        return false;
+    }
+
+    /** Called when web content releases an active screen orientation lock. */
+    public void onRequestScreenOrientationUnlock() {}
 }

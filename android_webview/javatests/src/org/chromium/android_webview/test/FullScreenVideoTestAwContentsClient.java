@@ -14,6 +14,7 @@ import android.widget.FrameLayout;
 
 import org.chromium.android_webview.AwContentsClient;
 import org.chromium.base.test.util.CallbackHelper;
+import org.chromium.device.mojom.ScreenOrientationLockType;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -24,6 +25,13 @@ public class FullScreenVideoTestAwContentsClient extends TestAwContentsClient {
     private final CallbackHelper mOnShowCustomViewCallbackHelper = new CallbackHelper();
     private final CallbackHelper mOnHideCustomViewCallbackHelper = new CallbackHelper();
     private final CallbackHelper mOnUnhandledKeyUpEventCallbackHelper = new CallbackHelper();
+    private final CallbackHelper mOnRequestScreenOrientationLockCallbackHelper =
+            new CallbackHelper();
+    private final CallbackHelper mOnRequestScreenOrientationUnlockCallbackHelper =
+            new CallbackHelper();
+    private boolean mScreenOrientationLockSupported;
+    private boolean mAcceptScreenOrientationLock = true;
+    private int mLastRequestedOrientation = ScreenOrientationLockType.DEFAULT;
 
     private Runnable mOnHideCustomViewRunnable;
     private Activity mActivity;
@@ -110,5 +118,53 @@ public class FullScreenVideoTestAwContentsClient extends TestAwContentsClient {
 
     public void waitForCustomViewHidden() throws TimeoutException {
         mOnHideCustomViewCallbackHelper.waitForCallback(0, 1, WAITING_SECONDS, TimeUnit.SECONDS);
+    }
+
+    public void setScreenOrientationLockSupported(boolean supported) {
+        mScreenOrientationLockSupported = supported;
+    }
+
+    public void setAcceptScreenOrientationLock(boolean accept) {
+        mAcceptScreenOrientationLock = accept;
+    }
+
+    @Override
+    public boolean isScreenOrientationLockSupported() {
+        return mScreenOrientationLockSupported;
+    }
+
+    @Override
+    public boolean onRequestScreenOrientationLock(
+            @ScreenOrientationLockType.EnumType int requestedOrientation) {
+        mLastRequestedOrientation = requestedOrientation;
+        mOnRequestScreenOrientationLockCallbackHelper.notifyCalled();
+        return mAcceptScreenOrientationLock;
+    }
+
+    @Override
+    public void onRequestScreenOrientationUnlock() {
+        mOnRequestScreenOrientationUnlockCallbackHelper.notifyCalled();
+    }
+
+    public int getLastRequestedOrientation() {
+        return mLastRequestedOrientation;
+    }
+
+    public int getScreenOrientationLockCallCount() {
+        return mOnRequestScreenOrientationLockCallbackHelper.getCallCount();
+    }
+
+    public int getScreenOrientationUnlockCallCount() {
+        return mOnRequestScreenOrientationUnlockCallbackHelper.getCallCount();
+    }
+
+    public void waitForScreenOrientationLock(int currentCallCount) throws TimeoutException {
+        mOnRequestScreenOrientationLockCallbackHelper.waitForCallback(
+                currentCallCount, 1, WAITING_SECONDS, TimeUnit.SECONDS);
+    }
+
+    public void waitForScreenOrientationUnlock(int currentCallCount) throws TimeoutException {
+        mOnRequestScreenOrientationUnlockCallbackHelper.waitForCallback(
+                currentCallCount, 1, WAITING_SECONDS, TimeUnit.SECONDS);
     }
 }

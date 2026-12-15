@@ -139,7 +139,8 @@ std::optional<int> AwMainDelegate::BasicStartupComplete() {
   // This is needed for sharing textures across the different GL threads.
   cl->AppendSwitch(switches::kEnableThreadedTextureMailboxes);
 
-  // WebView does not yet support screen orientation locking.
+  // Suppress content's default ScreenOrientationDelegateAndroid so WebView can
+  // register its own per-WebView AwScreenOrientationDelegate instead.
   cl->AppendSwitch(switches::kDisableScreenOrientationLock);
 
   // WebView does not currently support Web Speech Synthesis API,

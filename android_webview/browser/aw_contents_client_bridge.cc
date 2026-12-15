@@ -32,6 +32,7 @@
 #include "net/ssl/ssl_cert_request_info.h"
 #include "net/ssl/ssl_platform_key_android.h"
 #include "net/ssl/ssl_private_key.h"
+#include "services/device/public/mojom/screen_orientation_lock_types.mojom-shared.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -533,6 +534,38 @@ void AwContentsClientBridge::CancelPendingJsDialogs() {
       }
     }
   }
+}
+
+bool AwContentsClientBridge::IsScreenOrientationLockSupported() const {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  if (!obj) {
+    return false;
+  }
+  return Java_AwContentsClientBridge_isScreenOrientationLockSupported(env, obj);
+}
+
+bool AwContentsClientBridge::LockScreenOrientation(
+    device::mojom::ScreenOrientationLockType requested_orientation) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  if (!obj) {
+    return false;
+  }
+  return Java_AwContentsClientBridge_lockScreenOrientation(
+      env, obj, static_cast<int>(requested_orientation));
+}
+
+void AwContentsClientBridge::UnlockScreenOrientation() {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  JNIEnv* env = AttachCurrentThread();
+  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  if (!obj) {
+    return;
+  }
+  Java_AwContentsClientBridge_unlockScreenOrientation(env, obj);
 }
 
 }  // namespace android_webview

@@ -500,6 +500,10 @@ BASE_FEATURE(kWebViewSingleSharedContextState,
 // of saved state for WebView.
 BASE_FEATURE(kWebViewSaveStateIncludeHeaders, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch for registering AwScreenOrientationDelegate in
+// AwBrowserMainParts.
+BASE_FEATURE(kWebViewScreenOrientationLock, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Kill switch for WebSettings setShouldDownloadFavicons method.
 BASE_FEATURE(kWebViewSetDownloadFaviconsEnabled,
              base::FEATURE_ENABLED_BY_DEFAULT);
