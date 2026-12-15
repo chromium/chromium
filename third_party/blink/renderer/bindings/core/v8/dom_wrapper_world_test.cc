@@ -13,7 +13,9 @@
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/public/platform/web_isolated_world_info.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_document.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_initializer.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_node.h"
 #include "third_party/blink/renderer/core/workers/worker_backing_thread.h"
 #include "third_party/blink/renderer/core/workers/worker_backing_thread_startup_data.h"
 #include "third_party/blink/renderer/platform/bindings/v8_per_isolate_data.h"
@@ -227,6 +229,47 @@ TEST(DOMWrapperWorldTest, NonMainThreadWorlds) {
 
   // Worlds on the worker thread should not be visible from the main thread.
   EXPECT_EQ(NumberOfWorlds(isolate), initial_worlds->size());
+}
+
+// An inspector sandbox world accepts wrappers of one type only.
+TEST(DOMWrapperWorldTest, InspectorSandboxWorldAcceptsOneWrapperType) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  v8::Isolate* isolate = scope.GetIsolate();
+  const WrapperTypeInfo* allowed_type = V8Node::GetWrapperTypeInfo();
+  const WrapperTypeInfo* other_type = V8Document::GetWrapperTypeInfo();
+
+  auto* sandbox_world = DOMWrapperWorld::Create(
+      isolate, DOMWrapperWorld::WorldType::kInspectorSandbox);
+  ASSERT_TRUE(sandbox_world);
+  EXPECT_TRUE(sandbox_world->IsInspectorSandboxWorld());
+  EXPECT_FALSE(sandbox_world->IsIsolatedWorld());
+  EXPECT_FALSE(sandbox_world->IsMainWorld());
+  EXPECT_FALSE(DOMWrapperWorld::IsIsolatedWorldId(sandbox_world->GetWorldId()));
+
+  // The world accepts no wrapper before the owner sets the type.
+  EXPECT_FALSE(sandbox_world->CanCreateWrapperOfType(allowed_type));
+  EXPECT_FALSE(sandbox_world->CanCreateWrapperOfType(other_type));
+  EXPECT_FALSE(sandbox_world->CanCreateWrapperOfType(nullptr));
+
+  sandbox_world->SetSoleWrapperTypeForSandboxWorld(allowed_type);
+  EXPECT_TRUE(sandbox_world->CanCreateWrapperOfType(allowed_type));
+  EXPECT_FALSE(sandbox_world->CanCreateWrapperOfType(other_type));
+  EXPECT_FALSE(sandbox_world->CanCreateWrapperOfType(nullptr));
+
+  // The restriction does not apply to a different world.
+  DOMWrapperWorld& main_world = DOMWrapperWorld::MainWorld(isolate);
+  EXPECT_FALSE(main_world.IsInspectorSandboxWorld());
+  EXPECT_TRUE(main_world.CanCreateWrapperOfType(allowed_type));
+  EXPECT_TRUE(main_world.CanCreateWrapperOfType(other_type));
+  auto* worker_world = DOMWrapperWorld::Create(
+      isolate, DOMWrapperWorld::WorldType::kWorkerOrWorklet);
+  ASSERT_TRUE(worker_world);
+  EXPECT_FALSE(worker_world->IsInspectorSandboxWorld());
+  EXPECT_TRUE(worker_world->CanCreateWrapperOfType(other_type));
+
+  sandbox_world->Dispose();
+  worker_world->Dispose();
 }
 
 }  // namespace blink

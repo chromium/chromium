@@ -43,6 +43,13 @@ v8::Local<v8::Object> V8DOMWrapper::CreateWrapper(ScriptState* script_state,
   RUNTIME_CALL_TIMER_SCOPE(isolate,
                            RuntimeCallStats::CounterId::kCreateWrapper);
 
+  // An inspector sandbox world accepts wrappers of one type only.
+  // DOMDataStore::Set() enforces this rule for all non-main-world wrapper
+  // associations, including ScriptWrappable::Wrap() overrides that bypass
+  // CreateWrapper(). Checking here fails early before V8 instantiates
+  // interface templates in the context.
+  CHECK(script_state->World().CanCreateWrapperOfType(type));
+
   const V8WrapperInstantiationScope scope(script_state);
 
   v8::Local<v8::Object> wrapper;

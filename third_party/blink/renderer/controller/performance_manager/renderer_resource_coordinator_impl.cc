@@ -138,7 +138,8 @@ void RendererResourceCoordinatorImpl::OnScriptStateCreated(
         v8_desc->world_name = dom_wrapper.NonMainWorldHumanReadableName();
       }
     } break;
-    case DOMWrapperWorld::WorldType::kInspectorIsolated: {
+    case DOMWrapperWorld::WorldType::kInspectorIsolated:
+    case DOMWrapperWorld::WorldType::kInspectorSandbox: {
       v8_desc->world_type = V8ContextWorldType::kInspector;
     } break;
     case DOMWrapperWorld::WorldType::kForV8ContextSnapshotNonMain: {

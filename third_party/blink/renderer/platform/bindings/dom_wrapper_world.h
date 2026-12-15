@@ -52,6 +52,7 @@ namespace blink {
 class DOMDataStore;
 class ScriptWrappable;
 class SecurityOrigin;
+struct WrapperTypeInfo;
 
 enum IsolatedWorldId {
   // Embedder isolated worlds can use IDs in [1, 1<<29).
@@ -97,6 +98,13 @@ class PLATFORM_EXPORT DOMWrapperWorld final
     // An isolated world for the inspector. The world id is generated
     // internally.
     kInspectorIsolated,
+    // A sandbox world for the inspector. This is a prototype. Only the
+    // inspector creates this world, on request of a DevTools protocol client.
+    // The v8::Context of the world has a plain global object, not a Window,
+    // and no WindowProxy owns the context. The world accepts wrappers of one
+    // type only, see SetSoleWrapperTypeForSandboxWorld(). The world id is
+    // generated internally. Not considered an isolated world.
+    kInspectorSandbox,
     // A utility world for context snapshotting that is not considered an
     // isolated world.
     kForV8ContextSnapshotNonMain,
@@ -206,6 +214,27 @@ class PLATFORM_EXPORT DOMWrapperWorld final
   bool IsShadowRealmWorld() const {
     return world_type_ == WorldType::kShadowRealm;
   }
+  bool IsInspectorSandboxWorld() const {
+    return world_type_ == WorldType::kInspectorSandbox;
+  }
+
+  // An inspector sandbox world accepts wrappers of one type only. This rule
+  // keeps all other Blink objects out of the world. DOMDataStore::Set() and
+  // V8DOMWrapper::CreateWrapper() enforce the rule with a CHECK. Before this
+  // call, the world accepts no wrapper. A second call fails a CHECK.
+  void SetSoleWrapperTypeForSandboxWorld(const WrapperTypeInfo* type);
+
+  // Returns false only if this world is an inspector sandbox world that does
+  // not accept wrappers of `type`.
+  bool CanCreateWrapperOfType(const WrapperTypeInfo* type) const {
+    // V8DOMWrapper::CreateWrapper() calls this function for each wrapper in
+    // each world. Keep the common path inline.
+    if (!IsInspectorSandboxWorld()) [[likely]] {
+      return true;
+    }
+    return SandboxWorldAcceptsWrapperType(type);
+  }
+
   bool IsIsolatedWorld() const {
     return world_type_ == WorldType::kIsolated ||
            world_type_ == WorldType::kInspectorIsolated;
@@ -234,6 +263,8 @@ class PLATFORM_EXPORT DOMWrapperWorld final
   // WorldType::IsolatedWorld because an identifier for the world is given from
   // out of DOMWrapperWorld.
   static std::optional<int> GenerateWorldIdForType(WorldType);
+
+  bool SandboxWorldAcceptsWrapperType(const WrapperTypeInfo*) const;
 
   static unsigned number_of_non_main_worlds_in_main_thread_;
 

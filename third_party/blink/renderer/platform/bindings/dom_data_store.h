@@ -31,6 +31,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_BINDINGS_DOM_DATA_STORE_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_BINDINGS_DOM_DATA_STORE_H_
 
+#include "base/check.h"
+#include "base/memory/raw_ptr_exclusion.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
@@ -152,6 +154,20 @@ class DOMDataStore final : public GarbageCollected<DOMDataStore> {
   DOMDataStore(const DOMDataStore&) = delete;
   DOMDataStore& operator=(const DOMDataStore&) = delete;
 
+  // Restricts this store to wrappers of `type`. With nullptr, the store
+  // accepts no wrapper. An inspector sandbox world uses this restriction to
+  // keep all other Blink objects out of the world. Each path that associates
+  // a wrapper with a ScriptWrappable in a non-main world writes to this store,
+  // so the CHECK in Set() covers all paths.
+  //
+  // Allowed calls: one optional call with nullptr, then at most one call
+  // with a type. After a call with a type, each later call fails a CHECK.
+  void RestrictToWrapperType(const WrapperTypeInfo* type);
+
+  bool AcceptsWrapperType(const WrapperTypeInfo* type) const {
+    return !sole_wrapper_type_ || type == sole_wrapper_type_;
+  }
+
   // Destruction does not need any special logic: The wrapper map is reclaimed
   // without weak callbacks. Internally, the references of type
   // `TraceWrapperV8Reference` are reclaimed by a full GC. A non-tracing V8 GC
@@ -254,6 +270,11 @@ class DOMDataStore final : public GarbageCollected<DOMDataStore> {
   // Specifies whether this data store is allowed to use inline storage of a
   // ScriptWrappable and can avoid using the ephemeron map below.
   const bool can_use_inline_storage_;
+  // See RestrictToWrapperType(). WrapperTypeInfo objects are static, so this
+  // raw pointer never dangles and keeps DOMDataStore trivially destructible.
+  // nullptr means unrestricted; a non-null sentinel means no wrapper type is
+  // accepted; any other pointer accepts that type only.
+  RAW_PTR_EXCLUSION const WrapperTypeInfo* sole_wrapper_type_ = nullptr;
   // Ephemeron map: V8 wrapper will be kept alive as long as ScriptWrappable is.
   HeapHashMap<WeakMember<const ScriptWrappable>,
               TraceWrapperV8Reference<v8::Object>>
@@ -396,6 +417,7 @@ bool DOMDataStore::Set(v8::Isolate* isolate,
     return SetWrapperInInlineStorage<entered_context>(
         isolate, object, wrapper_type_info, wrapper);
   }
+  CHECK(AcceptsWrapperType(wrapper_type_info));
   auto result = wrapper_map_.insert(
       object, wrapper_type_info->SupportsDroppingWrapper()
                   ? TraceWrapperV8Reference<v8::Object>(

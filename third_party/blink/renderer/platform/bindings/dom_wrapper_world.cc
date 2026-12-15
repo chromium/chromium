@@ -34,6 +34,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/check.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "third_party/blink/public/platform/web_isolated_world_info.h"
@@ -137,12 +138,18 @@ DOMWrapperWorld::DOMWrapperWorld(PassKey,
           MakeGarbageCollected<DOMDataStore>(isolate,
                                              is_default_world_of_isolate)),
       isolate_(isolate) {
+  if (world_type_ == WorldType::kInspectorSandbox) {
+    // Fail closed: the world accepts no wrapper until the owner calls
+    // SetSoleWrapperTypeForSandboxWorld().
+    dom_data_store_->RestrictToWrapperType(nullptr);
+  }
   switch (world_type_) {
     case WorldType::kMain:
       // The main world is managed separately from worldMap(). See worldMap().
       break;
     case WorldType::kIsolated:
     case WorldType::kInspectorIsolated:
+    case WorldType::kInspectorSandbox:
     case WorldType::kForV8ContextSnapshotNonMain:
     case WorldType::kWorkerOrWorklet:
     case WorldType::kShadowRealm: {
@@ -154,6 +161,18 @@ DOMWrapperWorld::DOMWrapperWorld(PassKey,
       break;
     }
   }
+}
+
+void DOMWrapperWorld::SetSoleWrapperTypeForSandboxWorld(
+    const WrapperTypeInfo* type) {
+  CHECK(IsInspectorSandboxWorld());
+  CHECK(type);
+  dom_data_store_->RestrictToWrapperType(type);
+}
+
+bool DOMWrapperWorld::SandboxWorldAcceptsWrapperType(
+    const WrapperTypeInfo* type) const {
+  return dom_data_store_->AcceptsWrapperType(type);
 }
 
 DOMWrapperWorld& DOMWrapperWorld::MainWorld(v8::Isolate* isolate) {
@@ -348,6 +367,7 @@ std::optional<int> DOMWrapperWorld::GenerateWorldIdForType(
       }
       return next_devtools_isolated_world_id++;
     }
+    case WorldType::kInspectorSandbox:
     case WorldType::kForV8ContextSnapshotNonMain:
     case WorldType::kWorkerOrWorklet:
     case WorldType::kShadowRealm: {
