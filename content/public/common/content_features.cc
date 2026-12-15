@@ -782,6 +782,19 @@ BASE_FEATURE(kNoSelectionMenuCaching, base::FEATURE_DISABLED_BY_DEFAULT);
 // Feature which holdbacks NoStatePrefetch on all surfaces.
 BASE_FEATURE(kNoStatePrefetchHoldback, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Kill-switch for observing in-process URLLoaderFactory disconnects in
+// RenderFrameHostImpl and DedicatedWorkerHost when
+// StoragePartition::ResetURLLoaderFactories() runs (e.g., when
+// extensions::WebRequestAPI's MayHaveProxies() flips on extension load/unload).
+// Disabled by default to avoid extra monitoring pipe overhead on Android
+// WebView and non-desktop Android; overridden to enabled on Desktop Android in
+// ChromeBrowserFieldTrials::RegisterFeatureOverrides().
+// TODO(crbug.com/588357243): Replace this kill-switch with a
+// BUILDFLAG(IS_DESKTOP_ANDROID) check (or remove it if Desktop Android moves
+// to an out-of-process Network Service) once verified.
+BASE_FEATURE(kObserveURLLoaderFactoryDisconnectInProcess,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Controls the Origin-Agent-Cluster header. Tracking bug
 // https://crbug.com/1042415; flag removal bug (for when this is fully launched)
 // https://crbug.com/1148057.

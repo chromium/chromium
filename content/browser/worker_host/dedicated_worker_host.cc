@@ -52,7 +52,6 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/disallow_activation_reason.h"
-#include "content/public/browser/network_service_util.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/service_worker_context.h"
@@ -761,8 +760,9 @@ void DedicatedWorkerHost::DidStartScriptLoad(
     return;
   }
 
-  // Start observing Network Service crash when it's running out-of-process.
-  if (IsOutOfProcessNetworkService()) {
+  // Observe Network Service URLLoaderFactory disconnects when out-of-process or
+  // enabled in-process.
+  if (url_loader_factory::ShouldObserveURLLoaderFactoryDisconnect()) {
     ObserveNetworkServiceCrash(GetStoragePartitionImpl());
   }
 
@@ -1393,7 +1393,8 @@ void DedicatedWorkerHost::ObserveNetworkServiceCrash(
 }
 
 void DedicatedWorkerHost::OnNetworkServiceCrash() {
-  CHECK(IsOutOfProcessNetworkService(), base::NotFatalUntil::M160);
+  CHECK(url_loader_factory::ShouldObserveURLLoaderFactoryDisconnect(),
+        base::NotFatalUntil::M160);
   CHECK(subresource_loader_updater_.is_bound(), base::NotFatalUntil::M160);
   CHECK(network_service_connection_error_handler_holder_,
         base::NotFatalUntil::M160);
@@ -1459,6 +1460,20 @@ void DedicatedWorkerHost::UpdateSubresourceLoaderFactories() {
 
   subresource_loader_updater_->UpdateSubresourceLoaderFactories(
       std::move(subresource_loader_factories));
+}
+
+void DedicatedWorkerHost::FlushNetworkAndSubresourceLoaderInterfacesForTesting(
+    bool do_nothing_if_no_network_service_connection) {
+  if (do_nothing_if_no_network_service_connection &&
+      !network_service_connection_error_handler_holder_) {
+    return;
+  }
+  CHECK(network_service_connection_error_handler_holder_);
+  network_service_connection_error_handler_holder_
+      .FlushForTesting();  // IN-TEST
+
+  CHECK(subresource_loader_updater_);
+  subresource_loader_updater_.FlushForTesting();  // IN-TEST
 }
 
 base::WeakPtr<CrossOriginEmbedderPolicyReporter>

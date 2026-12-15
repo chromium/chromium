@@ -46,6 +46,9 @@ class CONTENT_EXPORT DedicatedWorkerHostsForDocument
   // for example when DevTools interception is enabled/disabled.
   void UpdateSubresourceLoaderFactories();
 
+  void FlushNetworkAndSubresourceLoaderInterfacesForTesting(
+      bool do_nothing_if_no_network_service_connection);
+
  private:
   explicit DedicatedWorkerHostsForDocument(RenderFrameHost* rfh);
 

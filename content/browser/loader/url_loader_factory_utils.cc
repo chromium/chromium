@@ -10,6 +10,7 @@
 #include "content/browser/resource_broker/resource_broker_routing.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/network_service_util.h"
 #include "content/public/common/content_features.h"
 #include "net/cookies/cookie_setting_override.h"
 
@@ -51,6 +52,12 @@ void SetHasInterceptorOnIOThreadForTesting(bool has_interceptor) {
   CHECK(!BrowserThread::IsThreadInitialized(BrowserThread::IO) ||
         BrowserThread::CurrentlyOn(BrowserThread::IO));
   s_has_interceptor = has_interceptor;
+}
+
+bool ShouldObserveURLLoaderFactoryDisconnect() {
+  return IsOutOfProcessNetworkService() ||
+         base::FeatureList::IsEnabled(
+             features::kObserveURLLoaderFactoryDisconnectInProcess);
 }
 
 TerminalParams::TerminalParams(

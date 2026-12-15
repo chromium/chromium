@@ -44,6 +44,12 @@ CONTENT_EXPORT void SetInterceptorForTesting(const Interceptor& interceptor);
 CONTENT_EXPORT bool HasInterceptorOnIOThreadForTesting();
 CONTENT_EXPORT void SetHasInterceptorOnIOThreadForTesting(bool has_interceptor);
 
+// Returns true if frames and dedicated workers should observe Network Service
+// URLLoaderFactory disconnects to push replacement factories (always when
+// out-of-process, or in-process when
+// `features::kObserveURLLoaderFactoryDisconnectInProcess` is enabled).
+bool ShouldObserveURLLoaderFactoryDisconnect();
+
 // A parameter object for `ContentBrowserClient::WillCreateURLLoaderFactory()`.
 class CONTENT_EXPORT ContentClientParams final {
   STACK_ALLOCATED();

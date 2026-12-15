@@ -408,6 +408,15 @@ void ChromeBrowserFieldTrials::RegisterFeatureOverrides(
   feature_overrides.EnableFeature(
       chrome::android::kAndroidDesktopBookmarkLayout);
 
+  // Observes in-process URLLoaderFactory disconnects so frames and dedicated
+  // workers recover from StoragePartition::ResetURLLoaderFactories() when
+  // extensions with webRequest/DNR/webview permissions load or unload.
+  // TODO(crbug.com/588357243): Replace this kill-switch with a
+  // BUILDFLAG(IS_DESKTOP_ANDROID) check (or remove it if Desktop Android moves
+  // to an out-of-process Network Service) once verified.
+  feature_overrides.EnableFeature(
+      features::kObserveURLLoaderFactoryDisconnectInProcess);
+
 #endif  // BUILDFLAG(IS_DESKTOP_ANDROID)
   // Desktop-first features which are past incubation should either end up here,
   // or to a finch trial that enables it for all form factors.

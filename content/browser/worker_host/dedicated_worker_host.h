@@ -326,9 +326,14 @@ class CONTENT_EXPORT DedicatedWorkerHost final
   const BackForwardCacheBlockingDetails& GetBackForwardCacheBlockingDetails()
       const;
 
-  // This is called when out-of-process Network Service crashes,
-  // or when DevTools updates its network interception.
+  // This is called when out-of-process Network Service crashes, when an
+  // in-process URLLoaderFactory disconnect is observed (see
+  // `url_loader_factory::ShouldObserveURLLoaderFactoryDisconnect()`), or when
+  // DevTools updates its network interception.
   void UpdateSubresourceLoaderFactories();
+
+  void FlushNetworkAndSubresourceLoaderInterfacesForTesting(
+      bool do_nothing_if_no_network_service_connection);
 
   base::WeakPtr<ServiceWorkerClient> GetServiceWorkerClient();
 

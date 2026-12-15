@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string_view>
+
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -25,11 +27,13 @@
 #include "content/browser/service_worker/embedded_worker_instance.h"
 #include "content/browser/service_worker/service_worker_context_core_observer.h"
 #include "content/browser/storage_partition_impl.h"
+#include "content/browser/worker_host/dedicated_worker_hosts_for_document.h"
 #include "content/browser/worker_host/test_shared_worker_service_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/network_service_util.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -63,6 +67,7 @@
 #include "services/network/test/test_url_loader_client.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/service_worker/embedded_worker_status.h"
 
@@ -1157,5 +1162,92 @@ IN_PROC_BROWSER_TEST_F(NetworkServiceRestartBrowserTest,
   EXPECT_EQ(net::ERR_NETWORK_ACCESS_REVOKED,
             new_client->completion_status().error_code);
 }
+
+class NetworkServiceInProcessResetURLLoaderFactoriesBrowserTest
+    : public NetworkServiceRestartBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  NetworkServiceInProcessResetURLLoaderFactoriesBrowserTest() {
+    ForceInProcessNetworkService();
+    feature_list_.InitWithFeatureState(
+        features::kObserveURLLoaderFactoryDisconnectInProcess,
+        IsObserveDisconnectEnabled());
+  }
+
+  bool IsObserveDisconnectEnabled() const { return GetParam(); }
+
+  EvalJsResult FetchDocumentStatus(std::string_view relative_url) {
+    GURL fetch_url = embedded_test_server()->GetURL(relative_url);
+    return EvalJs(shell(),
+                  JsReplace("fetch($1).then(res => res.status)", fetch_url));
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Verifies that when the Network Service runs in-process, calling
+// `StoragePartition::ResetURLLoaderFactories()` leaves pre-existing document
+// and dedicated worker factories broken unless
+// `kObserveURLLoaderFactoryDisconnectInProcess` is enabled, in which case both
+// recover across repeated resets.
+IN_PROC_BROWSER_TEST_P(
+    NetworkServiceInProcessResetURLLoaderFactoriesBrowserTest,
+    DocumentAndDedicatedWorkerFetchAfterReset) {
+  ASSERT_TRUE(IsInProcessNetworkService());
+
+  StoragePartition* partition = browser_context()->GetDefaultStoragePartition();
+
+  ASSERT_TRUE(NavigateToURL(shell(), embedded_test_server()->GetURL("/echo")));
+  ASSERT_EQ(200, FetchDocumentStatus("/title1.html"));
+  ASSERT_TRUE(CheckCanWorkerFetch("worker1", "/title1.html"));
+
+  auto* worker_hosts =
+      DedicatedWorkerHostsForDocument::GetForCurrentDocument(main_frame());
+  ASSERT_TRUE(worker_hosts);
+
+  // First reset (e.g., `WebRequestAPI::MayHaveProxies()` flipping false -> true
+  // when an extension with webRequest/DNR/webview permissions loads).
+  partition->ResetURLLoaderFactories();
+  partition->FlushNetworkInterfaceForTesting();
+  if (IsObserveDisconnectEnabled()) {
+    main_frame()->FlushNetworkAndNavigationInterfacesForTesting(
+        /*do_nothing_if_no_network_service_connection=*/false);
+    worker_hosts->FlushNetworkAndSubresourceLoaderInterfacesForTesting(
+        /*do_nothing_if_no_network_service_connection=*/false);
+    EXPECT_EQ(200, FetchDocumentStatus("/title2.html"));
+    EXPECT_TRUE(CheckCanWorkerFetch("worker1", "/title2.html"));
+
+    // Second reset (e.g., `MayHaveProxies()` flipping true -> false on
+    // extension unload) confirms both disconnect monitors re-bind.
+    partition->ResetURLLoaderFactories();
+    partition->FlushNetworkInterfaceForTesting();
+    main_frame()->FlushNetworkAndNavigationInterfacesForTesting(
+        /*do_nothing_if_no_network_service_connection=*/false);
+    worker_hosts->FlushNetworkAndSubresourceLoaderInterfacesForTesting(
+        /*do_nothing_if_no_network_service_connection=*/false);
+    EXPECT_EQ(200, FetchDocumentStatus("/title1.html"));
+    EXPECT_TRUE(CheckCanWorkerFetch("worker1", "/title1.html"));
+  } else {
+    // Both flushes are no-ops when the disconnect monitors are unbound, and act
+    // as a deterministic safeguard if a regression binds them while disabled.
+    main_frame()->FlushNetworkAndNavigationInterfacesForTesting(
+        /*do_nothing_if_no_network_service_connection=*/true);
+    worker_hosts->FlushNetworkAndSubresourceLoaderInterfacesForTesting(
+        /*do_nothing_if_no_network_service_connection=*/true);
+    EXPECT_THAT(FetchDocumentStatus("/title2.html"),
+                EvalJsResult::ErrorIs(testing::HasSubstr("Failed to fetch")));
+    EXPECT_FALSE(CheckCanWorkerFetch("worker1", "/title2.html"));
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    NetworkServiceInProcessResetURLLoaderFactoriesBrowserTest,
+    testing::Bool(),
+    [](const testing::TestParamInfo<bool>& info) {
+      return info.param ? "ObserveDisconnectEnabled"
+                        : "ObserveDisconnectDisabled";
+    });
 
 }  // namespace content

@@ -217,7 +217,6 @@
 #include "content/public/browser/global_dom_node_id.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/media_device_id.h"
-#include "content/public/browser/network_service_util.h"
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -9011,7 +9010,7 @@ void RenderFrameHostImpl::UpdateSubresourceLoaderFactories() {
   mojo::PendingRemote<network::mojom::URLLoaderFactory> default_factory_remote;
   bool bypass_redirect_checks = false;
   if (recreate_default_url_loader_factory_after_network_service_crash_) {
-    CHECK(!IsOutOfProcessNetworkService() ||
+    CHECK(!url_loader_factory::ShouldObserveURLLoaderFactoryDisconnect() ||
           network_service_disconnect_handler_holder_.is_bound());
     bypass_redirect_checks = CreateNetworkServiceDefaultFactoryAndObserve(
         CreateURLLoaderFactoryParamsForMainWorld(
@@ -15131,9 +15130,7 @@ bool RenderFrameHostImpl::CreateNetworkServiceDefaultFactoryAndObserve(
       std::move(params), ukm_source_id, std::move(default_factory_receiver),
       committing_navigation_request);
 
-  // Add a disconnect handler when Network Service is running
-  // out-of-process.
-  if (IsOutOfProcessNetworkService() &&
+  if (url_loader_factory::ShouldObserveURLLoaderFactoryDisconnect() &&
       (!network_service_disconnect_handler_holder_ ||
        !network_service_disconnect_handler_holder_.is_connected())) {
     network_service_disconnect_handler_holder_.reset();
@@ -15147,8 +15144,11 @@ bool RenderFrameHostImpl::CreateNetworkServiceDefaultFactoryAndObserve(
     monitoring_factory_params->debug_tag = "RFHI - monitoring_factory_params";
 
     // This factory should never be used to issue actual requests (i.e. it
-    // should only be used to monitor for Network Service crashes).  Below is an
-    // attempt to enforce that the factory cannot be used in practice.
+    // should only be used to monitor for Network Service crashes or in-process
+    // URLLoaderFactory resets when
+    // `url_loader_factory::ShouldObserveURLLoaderFactoryDisconnect()` is true).
+    // Below is an attempt to enforce that the factory cannot be used in
+    // practice.
     monitoring_factory_params->request_initiator_origin_lock =
         url::Origin::Create(
             GURL("https://monitoring.url.loader.factory.invalid"));

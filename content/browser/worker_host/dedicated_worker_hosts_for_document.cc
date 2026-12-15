@@ -88,6 +88,15 @@ void DedicatedWorkerHostsForDocument::UpdateSubresourceLoaderFactories() {
   }
 }
 
+void DedicatedWorkerHostsForDocument::
+    FlushNetworkAndSubresourceLoaderInterfacesForTesting(
+        bool do_nothing_if_no_network_service_connection) {
+  for (auto worker : dedicated_workers_) {
+    worker->FlushNetworkAndSubresourceLoaderInterfacesForTesting(  // IN-TEST
+        do_nothing_if_no_network_service_connection);
+  }
+}
+
 DOCUMENT_USER_DATA_KEY_IMPL(DedicatedWorkerHostsForDocument);
 
 }  // namespace content
