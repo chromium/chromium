@@ -85,6 +85,16 @@ class Endpoint(Enum):
   RECEIVER = 1
 
 
+# How the JS side uses an interface.
+@dataclasses.dataclass
+class InterfaceUse:
+  interface: mojom.Interface
+  # JS holds a `Remote` of the interface and calls into it.
+  js_calls: bool = False
+  # JS holds a receiver of the interface, i.e. implements it.
+  js_implements: bool = False
+
+
 @dataclasses.dataclass(frozen=True)
 class ReplyStep:
   method: mojom.Method
@@ -111,10 +121,8 @@ class Generator(generator.Generator):
     # from the browser. All other interfaces, which will be bound using the
     # primary interface, are considered secondary interfaces
     self.primary_interface = None
-    # Interfaces that JS holds a `Remote` of and calls into.
-    self.js_called_interfaces = {}
-    # Interfaces that JS implements, i.e. holds a receiver of.
-    self.js_implemented_interfaces = {}
+    # How JS uses each interface of the profile, by unique name.
+    self.interfaces_uses = {}
 
     # TODO(crbug.com/522372048): Consider improving the organization of all
     # these types.
@@ -168,15 +176,16 @@ class Generator(generator.Generator):
     self.module.Stylize(JavaScriptStylizer())
 
     self._CollectInterfaceAndTypes(self.primary_interface, is_in_js=True)
+    uses = list(self.interfaces_uses.values())
 
     return {
       "module": self.module,
       "mojo_scripts_page_path": self._GetMojoScriptsPagePath(),
       "primary": self.primary_interface,
-      "js_called_interfaces": list(self.js_called_interfaces.values()),
-      "js_implemented_interfaces": list(
-        self.js_implemented_interfaces.values()
-      ),
+      "js_called_interfaces": [u.interface for u in uses if u.js_calls],
+      "js_implemented_interfaces": [
+        u.interface for u in uses if u.js_implements
+      ],
       "interface_pending_remotes": list(self.interface_pending_remotes),
       "interface_associated_pending_remotes": list(
         self.interface_associated_pending_remotes
@@ -223,8 +232,9 @@ class Generator(generator.Generator):
     # Chains should never pass through the primary interface. For instance,
     # if `Foo` --> `Primary` --> `Bar`, then emit only `Primary` --> `Bar`
     primary_name = self._FormatUniqueName(self.primary_interface)
-    for name, remote in self.js_called_interfaces.items():
-      visit(remote, [], {name, primary_name})
+    for name, use in self.interfaces_uses.items():
+      if use.js_calls:
+        visit(use.interface, [], {name, primary_name})
 
     return [
       chain
@@ -248,8 +258,7 @@ class Generator(generator.Generator):
       for param_index, param in enumerate(method.parameters):
         if not self._IsAnyPendingReceiverKind(param.kind):
           continue
-        name = self._FormatUniqueName(param.kind.kind)
-        remote = self.js_called_interfaces.get(name)
+        remote = self._GetJsCalledInterface(param.kind.kind)
         # The primary interface has no constructor in `mojoBuiltins`.
         if not remote or remote == self.primary_interface:
           continue
@@ -265,7 +274,7 @@ class Generator(generator.Generator):
     if self._IsIgnoredType(kind):
       return
     if self._IsAnyPendingRemoteKind(kind):
-      remote = self.js_called_interfaces.get(self._FormatUniqueName(kind.kind))
+      remote = self._GetJsCalledInterface(kind.kind)
       yield path, remote
     # TODO(crbug.com/479225937): Add support for arrays and maps of remotes
     if not (mojom.IsStructKind(kind) or mojom.IsUnionKind(kind)):
@@ -355,6 +364,9 @@ class Generator(generator.Generator):
     else:
       interface = kind
     name = self._FormatUniqueName(interface)
+    if name not in self.interfaces_uses:
+      self.interfaces_uses[name] = InterfaceUse(interface)
+    use = self.interfaces_uses[name]
 
     # Track pending endpoints used from the JS side. A pending remote passed
     # from the browser side is used directly as a `Remote`, so it is not
@@ -373,13 +385,13 @@ class Generator(generator.Generator):
       is_in_js = not is_in_js
 
     if endpoint_kept == Endpoint.REMOTE:
-      if name in self.js_called_interfaces:
+      if use.js_calls:
         return
-      self.js_called_interfaces[name] = interface
+      use.js_calls = True
     else:
-      if name in self.js_implemented_interfaces:
+      if use.js_implements:
         return
-      self.js_implemented_interfaces[name] = interface
+      use.js_implements = True
 
     for method in interface.methods:
       for param in method.parameters:
@@ -493,7 +505,7 @@ class Generator(generator.Generator):
     # `associateAndPassRemote()`.
     if mojom.IsPendingRemoteKind(kind):
       name = self._FormatUniqueName(kind.kind)
-      if name in self.js_called_interfaces:
+      if self._GetJsCalledInterface(kind.kind):
         return f"js{name}Remote"
       return f"js{name}PendingRemote"
 
@@ -624,6 +636,12 @@ class Generator(generator.Generator):
       assert False, (
         f"Expected pending interface kind, received: {pending_kind}."
       )
+
+  # Returns `interface` if JS calls it, i.e. holds a `Remote` of it, and None
+  # otherwise.
+  def _GetJsCalledInterface(self, interface):
+    use = self.interfaces_uses.get(self._FormatUniqueName(interface))
+    return use.interface if use and use.js_calls else None
 
   def _IsAnyPendingRemoteKind(self, kind):
     return mojom.IsPendingRemoteKind(
