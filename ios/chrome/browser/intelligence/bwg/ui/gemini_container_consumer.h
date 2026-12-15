@@ -18,9 +18,6 @@
 // Updates the container's zero-state UI visibility.
 - (void)updateZeroStateVisibility:(BOOL)visible;
 
-// Instructs the container to dismiss any active keyboard.
-- (void)dismissKeyboard;
-
 // Sets how the actuation worklog is presented. At
 // `ActuationWorklogDisplayModeExpanded`, the Gemini content, which shows the
 // worklog inline, is shown between the worklog header and the intervention.

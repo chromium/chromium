@@ -79,6 +79,13 @@ struct GeminiContainerUIState {
 // until a new chat is started). Restored to NO by `reset`.
 @property(nonatomic, readonly) BOOL zeroStateSuggestionChipsSuppressed;
 
+// Whether the input plate should be focused on initial container invocation
+// based on the current UI state and `kIOSGeminiBottomSheetMigration`
+// configuration. Always returns NO when the container is minimized or its input
+// plate is hidden (e.g., auto-submit or actuation), regardless of the feature
+// parameter.
+@property(nonatomic, readonly) BOOL shouldFocusInputPlateOnInitialInvocation;
+
 // TODO(crbug.com/535579970): Remove or move to private after the bottom sheet
 // migration is complete.
 // Returns whether `entryPoint` suppresses zero-state suggestion chips on

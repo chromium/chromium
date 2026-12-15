@@ -316,6 +316,10 @@ void SetShouldShowSuggestionChips(bool should_show);
 // until a floaty view has been created in this session.
 void SetShouldShowInputPlate(bool should_show);
 
+// Requests keyboard focus for the Gemini input plate if it is visible. This is
+// a no-op until a floaty view has been created in this session.
+void FocusInputPlate();
+
 // Sets whether query submission should be blocked while page context is
 // loading.
 void SetBlockQuerySubmissionWhileLoading(bool block_submission);

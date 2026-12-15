@@ -935,6 +935,28 @@ constexpr FeatureEntry::FeatureVariation
         {"Force Guided Onboarding", kGeminiExperimentalGuidedOnboardingForce,
          nullptr}};
 
+constexpr FeatureEntry::FeatureParam
+    kIOSGeminiBottomSheetMigrationFocusInputPlateAlways[] = {
+        {kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam,
+         kIOSGeminiBottomSheetMigrationInitialInputPlateFocusAlways}};
+constexpr FeatureEntry::FeatureParam
+    kIOSGeminiBottomSheetMigrationFocusInputPlateWithConversation[] = {
+        {kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam,
+         kIOSGeminiBottomSheetMigrationInitialInputPlateFocusWithConversation}};
+constexpr FeatureEntry::FeatureParam
+    kIOSGeminiBottomSheetMigrationFocusInputPlateZeroStateOnly[] = {
+        {kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam,
+         kIOSGeminiBottomSheetMigrationInitialInputPlateFocusZeroStateOnly}};
+constexpr FeatureEntry::FeatureVariation
+    kIOSGeminiBottomSheetMigrationVariations[] = {
+        {"Focus input plate always",
+         kIOSGeminiBottomSheetMigrationFocusInputPlateAlways, nullptr},
+        {"Focus input plate with conversation ID",
+         kIOSGeminiBottomSheetMigrationFocusInputPlateWithConversation,
+         nullptr},
+        {"Focus input plate in zero state only",
+         kIOSGeminiBottomSheetMigrationFocusInputPlateZeroStateOnly, nullptr}};
+
 constexpr FeatureEntry::FeatureParam kPageActionMenuDirectEntryPoint[] = {
     {kPageActionMenuDirectEntryPointParam, "true"},
 };
@@ -1908,7 +1930,10 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
     {"ios-gemini-bottom-sheet-migration",
      flag_descriptions::kIOSGeminiBottomSheetMigrationName,
      flag_descriptions::kIOSGeminiBottomSheetMigrationDescription,
-     flags_ui::kOsIos, FEATURE_VALUE_TYPE(kIOSGeminiBottomSheetMigration)},
+     flags_ui::kOsIos,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(kIOSGeminiBottomSheetMigration,
+                                    kIOSGeminiBottomSheetMigrationVariations,
+                                    "IOSGeminiBottomSheetMigration")},
     {"ios-browser-edit-menu-metrics",
      flag_descriptions::kIOSBrowserEditMenuMetricsName,
      flag_descriptions::kIOSBrowserEditMenuMetricsDescription, flags_ui::kOsIos,

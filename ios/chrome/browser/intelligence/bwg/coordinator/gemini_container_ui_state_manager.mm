@@ -292,6 +292,26 @@ GeminiContainerUIState::WorklogDisplayMode() const {
          _currentUIState.zeroStateVisible && IsChromeNextIaEnabled();
 }
 
+- (BOOL)shouldFocusInputPlateOnInitialInvocation {
+  // Minimized initial invocations (e.g. auto-submit) and states with a hidden
+  // input plate (e.g. actuation) must not focus the input plate.
+  if (_currentUIState.detent == AssistantContainerDetent::kMinimized ||
+      _currentUIState.actuating) {
+    return NO;
+  }
+  switch (GetIOSGeminiBottomSheetInitialInputPlateFocus()) {
+    case GeminiBottomSheetInitialInputPlateFocus::kNever:
+      return NO;
+    case GeminiBottomSheetInitialInputPlateFocus::kAlways:
+      return YES;
+    case GeminiBottomSheetInitialInputPlateFocus::kWithConversation:
+      return _hasConversation;
+    case GeminiBottomSheetInitialInputPlateFocus::kZeroStateOnly:
+      return !_hasConversation;
+  }
+  NOTREACHED();
+}
+
 - (BOOL)isInGeminiLiveMode {
   return _viewMode == GeminiViewMode::kLive;
 }
