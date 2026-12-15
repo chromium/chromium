@@ -1,0 +1,25 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module remote_cocoa.mojom;
+
+import "mojo/public/mojom/base/file_path.mojom";
+
+// A macOS file path paired with an optional opaque serialized file access grant
+// (empty when no grant is attached).
+//
+// Under the hood, `access_grant` holds serialized plain (non-security-scoped)
+// `NSURL` bookmark data (`-[NSURL bookmarkDataWithOptions:0 ...]`), which
+// embeds a kernel-signed token. Resolving this grant in the receiving process
+// transfers per-file macOS TCC (`com.apple.macl`) access from the sender
+// without prompting. Currently used when an out-of-process macOS app shim sends
+// user-selected, dropped, or opened files/directories to the browser process.
+//
+// Only use this type when intentionally transferring file access to the
+// receiver (e.g., not for default-path hints); otherwise use
+// `mojo_base.mojom.FilePath`.
+struct FilePathWithAccessGrant {
+  mojo_base.mojom.FilePath path;
+  array<uint8> access_grant;
+};

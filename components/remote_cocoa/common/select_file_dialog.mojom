@@ -4,6 +4,7 @@
 
 module remote_cocoa.mojom;
 
+import "components/remote_cocoa/common/file_path_with_access_grant.mojom";
 import "mojo/public/mojom/base/file_path.mojom";
 import "mojo/public/mojom/base/string16.mojom";
 
@@ -60,7 +61,7 @@ interface SelectFileDialog {
        SelectFileTypeInfo? file_types,
        int32 file_type_index,
        string default_extension) => (bool was_cancelled,
-                                     array<mojo_base.mojom.FilePath> files,
+                                     array<FilePathWithAccessGrant> files,
                                      int32 index,
                                      array<string> file_tags);
 };

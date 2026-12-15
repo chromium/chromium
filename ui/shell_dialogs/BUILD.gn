@@ -140,6 +140,7 @@ component("shell_dialogs") {
     deps += [
       "//components/remote_cocoa/app_shim",
       "//components/remote_cocoa/browser",
+      "//components/remote_cocoa/common:file_path_with_access_grant",
       "//components/remote_cocoa/common:mojo",
     ]
   }
@@ -202,6 +203,7 @@ test("shell_dialogs_unittests") {
     deps += [
       "//components/remote_cocoa/app_shim",
       "//components/remote_cocoa/app_shim:features",
+      "//components/remote_cocoa/common:file_path_with_access_grant",
     ]
   }
 

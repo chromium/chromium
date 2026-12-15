@@ -21,9 +21,11 @@
 #include "base/threading/hang_watcher.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "components/remote_cocoa/app_shim/application_bridge.h"
 #include "components/remote_cocoa/app_shim/features.h"
 #import "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
 #import "components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h"
+#include "components/remote_cocoa/common/file_path_with_access_grant.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #include "ui/strings/grit/ui_strings.h"
 
@@ -707,7 +709,11 @@ void SelectFileDialogBridge::OnPanelEnded(bool did_cancel) {
     }
   }
 
-  std::move(show_callback_).Run(did_cancel, paths, index, file_tags);
+  std::vector<FilePathWithAccessGrant> files =
+      ApplicationBridge::IsOutOfProcessAppShim()
+          ? CreateFilePathsWithAccessGrants(paths)
+          : WrapFilePathsWithoutAccessGrants(paths);
+  std::move(show_callback_).Run(did_cancel, std::move(files), index, file_tags);
 }
 
 // static

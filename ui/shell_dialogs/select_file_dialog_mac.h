@@ -17,6 +17,10 @@
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/shell_dialogs_export.h"
 
+namespace remote_cocoa {
+class FilePathWithAccessGrant;
+}  // namespace remote_cocoa
+
 namespace ui {
 
 namespace test {
@@ -71,12 +75,13 @@ class SHELL_DIALOGS_EXPORT SelectFileDialogImpl : public ui::SelectFileDialog {
   ~SelectFileDialogImpl() override;
 
   // Callback made when a panel is closed.
-  void FileWasSelected(DialogData* dialog_data,
-                       bool is_multi,
-                       bool was_cancelled,
-                       const std::vector<base::FilePath>& files,
-                       int index,
-                       const std::vector<std::string>& file_tags);
+  void FileWasSelected(
+      DialogData* dialog_data,
+      bool is_multi,
+      bool was_cancelled,
+      const std::vector<remote_cocoa::FilePathWithAccessGrant>& files,
+      int index,
+      const std::vector<std::string>& file_tags);
 
   bool HasMultipleFileTypeChoicesImpl() override;
 

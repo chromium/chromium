@@ -11,6 +11,8 @@
 #import "base/apple/foundation_util.h"
 #include "base/compiler_specific.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback_helpers.h"
 #include "base/mac/mac_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
@@ -18,10 +20,12 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/remote_cocoa/app_shim/features.h"
 #include "components/remote_cocoa/app_shim/select_file_dialog_bridge.h"
+#include "components/remote_cocoa/common/file_path_with_access_grant.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/gtest_mac.h"
 #include "testing/platform_test.h"
@@ -60,6 +64,10 @@ class SelectFileDialogMacTest : public PlatformTest,
       : dialog_(new SelectFileDialogImpl(this, nullptr)) {}
   SelectFileDialogMacTest(const SelectFileDialogMacTest&) = delete;
   SelectFileDialogMacTest& operator=(const SelectFileDialogMacTest&) = delete;
+
+  // SelectFileDialog::Listener:
+  void MultiFilesSelected(const std::vector<SelectedFileInfo>& files) override {
+  }
 
  protected:
   base::test::TaskEnvironment task_environment_ = base::test::TaskEnvironment(
@@ -142,6 +150,16 @@ class SelectFileDialogMacTest : public PlatformTest,
   }
 
   NSWindow* last_parent_window() const { return parent_windows_.back(); }
+
+  void InvokeFileWasSelected(
+      bool is_multi,
+      bool was_cancelled,
+      const std::vector<remote_cocoa::FilePathWithAccessGrant>& files) {
+    dialog_->dialog_data_list_.emplace_back(gfx::NativeWindow());
+    dialog_->FileWasSelected(&dialog_->dialog_data_list_.back(), is_multi,
+                             was_cancelled, files, /*index=*/1,
+                             /*file_tags=*/{});
+  }
 
  private:
   scoped_refptr<SelectFileDialogImpl> dialog_;
@@ -585,6 +603,40 @@ TEST_F(SelectFileDialogMacTest,
   EXPECT_TRUE(panel.visible);
   EXPECT_FALSE(panel.isSheet);
   EXPECT_GE(panel.level, NSModalPanelWindowLevel);
+}
+
+TEST_F(SelectFileDialogMacTest, FileWasSelectedAcquiresAccessGrants) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  const base::FilePath file_a = temp_dir.GetPath().Append("a.txt");
+  const base::FilePath file_b = temp_dir.GetPath().Append("b.txt");
+  ASSERT_TRUE(base::WriteFile(file_a, "a"));
+  ASSERT_TRUE(base::WriteFile(file_b, "b"));
+
+  std::vector<base::FilePath> acquired_paths;
+  remote_cocoa::FilePathWithAccessGrant::SetAcquireAccessCallbackForTesting(
+      base::BindLambdaForTesting(
+          [&](const base::FilePath& path) { acquired_paths.push_back(path); }));
+  base::ScopedClosureRunner clear_callback(base::BindOnce([] {
+    remote_cocoa::FilePathWithAccessGrant::SetAcquireAccessCallbackForTesting(
+        {});
+  }));
+
+  const auto files =
+      remote_cocoa::CreateFilePathsWithAccessGrants({file_a, file_b});
+
+  // Cancelled dialogs must not acquire any access grants.
+  InvokeFileWasSelected(/*is_multi=*/true, /*was_cancelled=*/true, files);
+  EXPECT_TRUE(acquired_paths.empty());
+
+  // Single-file selection acquires only the first entry.
+  InvokeFileWasSelected(/*is_multi=*/false, /*was_cancelled=*/false, files);
+  EXPECT_EQ(acquired_paths, std::vector<base::FilePath>({file_a}));
+
+  // Multi-file selection acquires all entries.
+  acquired_paths.clear();
+  InvokeFileWasSelected(/*is_multi=*/true, /*was_cancelled=*/false, files);
+  EXPECT_EQ(acquired_paths, std::vector<base::FilePath>({file_a, file_b}));
 }
 
 }  // namespace ui::test

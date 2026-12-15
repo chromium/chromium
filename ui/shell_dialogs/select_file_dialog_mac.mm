@@ -12,6 +12,7 @@
 #include "base/threading/thread_restrictions.h"
 #include "components/remote_cocoa/app_shim/select_file_dialog_bridge.h"
 #include "components/remote_cocoa/browser/window.h"
+#include "components/remote_cocoa/common/file_path_with_access_grant.h"
 #include "components/remote_cocoa/common/native_widget_ns_window.mojom.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "ui/shell_dialogs/select_file_policy.h"
@@ -48,7 +49,7 @@ void SelectFileDialogImpl::FileWasSelected(
     DialogData* dialog_data,
     bool is_multi,
     bool was_cancelled,
-    const std::vector<base::FilePath>& files,
+    const std::vector<remote_cocoa::FilePathWithAccessGrant>& files,
     int index,
     const std::vector<std::string>& file_tags) {
   auto it = std::ranges::find(dialog_data_list_, dialog_data,
@@ -66,9 +67,11 @@ void SelectFileDialogImpl::FileWasSelected(
     listener_->FileSelectionCanceled();
   } else {
     if (is_multi) {
-      listener_->MultiFilesSelected(FilePathListToSelectedFileInfoList(files));
+      listener_->MultiFilesSelected(FilePathListToSelectedFileInfoList(
+          remote_cocoa::AcquireAccessAndExtractFilePaths(files)));
     } else {
-      SelectedFileInfo file(files[0]);
+      files[0].AcquireAccess();
+      SelectedFileInfo file(files[0].path_without_acquiring_access());
       file.file_tags = file_tags;
       listener_->FileSelected(file, index);
     }

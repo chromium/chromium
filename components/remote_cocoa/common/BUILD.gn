@@ -4,6 +4,39 @@
 
 import("//mojo/public/tools/bindings/mojom.gni")
 
+component("file_path_with_access_grant") {
+  assert(is_mac)
+  output_name = "remote_cocoa_common_file_path_with_access_grant"
+  defines = [ "IS_REMOTE_COCOA_COMMON_FILE_PATH_WITH_ACCESS_GRANT_IMPL" ]
+  sources = [
+    "file_path_with_access_grant.h",
+    "file_path_with_access_grant.mm",
+  ]
+  public_deps = [ "//base" ]
+  frameworks = [ "Foundation.framework" ]
+}
+
+mojom_component("file_path_with_access_grant_mojom") {
+  assert(is_mac)
+  output_prefix = "remote_cocoa_file_path_with_access_grant_mojom"
+  macro_prefix = "REMOTE_COCOA_FILE_PATH_WITH_ACCESS_GRANT_MOJOM"
+  sources = [ "file_path_with_access_grant.mojom" ]
+  public_deps = [ "//mojo/public/mojom/base" ]
+  cpp_typemaps = [
+    {
+      types = [
+        {
+          mojom = "remote_cocoa.mojom.FilePathWithAccessGrant"
+          cpp = "::remote_cocoa::FilePathWithAccessGrant"
+        },
+      ]
+      traits_headers = [ "file_path_with_access_grant_mojom_traits.h" ]
+      traits_sources = [ "file_path_with_access_grant_mojom_traits.cc" ]
+      traits_public_deps = [ ":file_path_with_access_grant" ]
+    },
+  ]
+}
+
 mojom("mojo") {
   assert(is_mac)
 
@@ -19,6 +52,7 @@ mojom("mojo") {
   ]
 
   public_deps = [
+    ":file_path_with_access_grant_mojom",
     "//components/system_media_controls:mojo",
     "//mojo/public/mojom/base",
     "//services/network/public/mojom",
@@ -67,9 +101,16 @@ mojom("mojo") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "font_mojom_traits_unittest.cc" ]
+  sources = [
+    "file_path_with_access_grant_mojom_traits_unittest.cc",
+    "font_mojom_traits_unittest.cc",
+  ]
   deps = [
+    ":file_path_with_access_grant",
+    ":file_path_with_access_grant_mojom",
     ":mojo",
+    "//base",
+    "//base/test:test_support",
     "//mojo/public/cpp/test_support:test_utils",
     "//testing/gtest",
   ]
