@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/base64.h"
 #include "base/files/file_path.h"
@@ -27,11 +28,13 @@
 #include "base/metrics/statistics_recorder.h"
 #include "base/metrics/user_metrics.h"
 #include "base/strings/to_string.h"
+#include "base/synchronization/lock.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/thread_annotations.h"
 #include "base/threading/platform_thread.h"
 #include "build/build_config.h"
 #include "components/metrics/birth_year_offset_state.h"
@@ -46,6 +49,7 @@
 #include "components/metrics/metrics_scheduler.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/metrics_upload_scheduler.h"
+#include "components/metrics/persistent_system_profile.h"
 #include "components/metrics/stability_metrics_helper.h"
 #include "components/metrics/stability_metrics_provider.h"
 #include "components/metrics/startup_visibility.h"
@@ -2609,18 +2613,27 @@ TEST_F(MetricsServiceTest, FlushPersistentSystemProfileSkippedOnShutdown) {
     TestFlushTrackingAllocator()
         : base::LocalPersistentMemoryAllocator(64 << 10, 0, "") {}
 
-    void FlushPartial(size_t length, bool sync) override {
+    // PersistentMemoryAllocator:
+    void FlushPartialRange(size_t offset, size_t length, bool sync) override {
       if (sync) {
-        sync_flush_count_.fetch_add(1, std::memory_order_relaxed);
+        base::AutoLock lock(lock_);
+        flushed_offsets_.push_back(offset);
       }
     }
 
-    int sync_flush_count() const {
-      return sync_flush_count_.load(std::memory_order_relaxed);
+    size_t sync_flush_count() const {
+      base::AutoLock lock(lock_);
+      return flushed_offsets_.size();
+    }
+
+    std::vector<size_t> flushed_offsets() const {
+      base::AutoLock lock(lock_);
+      return flushed_offsets_;
     }
 
    private:
-    std::atomic<int> sync_flush_count_{0};
+    mutable base::Lock lock_;
+    std::vector<size_t> flushed_offsets_ GUARDED_BY(lock_);
   };
 
   base::test::ScopedFeatureList feature_list;
@@ -2633,6 +2646,8 @@ TEST_F(MetricsServiceTest, FlushPersistentSystemProfileSkippedOnShutdown) {
   TestFlushTrackingAllocator* raw_allocator = tracking_allocator.get();
   base::GlobalHistogramAllocator::CreateWithAllocatorForTesting(
       std::move(tracking_allocator));
+  GlobalPersistentSystemProfile::GetInstance()->RegisterPersistentAllocator(
+      raw_allocator);
 
   EnableMetricsReporting();
   TestMetricsServiceClient client;
@@ -2643,17 +2658,23 @@ TEST_F(MetricsServiceTest, FlushPersistentSystemProfileSkippedOnShutdown) {
   std::unique_ptr<MetricsLog> log =
       service.CreateLogForTesting(MetricsLog::ONGOING_LOG);
 
-  // Explicit flush_persistent_system_profile=true schedules a sync flush.
+  // Explicit flush_persistent_system_profile=true schedules a sync FlushBlock()
+  // for the active persistent system profile segment(s).
+  const std::vector<base::PersistentMemoryAllocator::Reference> expected_refs =
+      GlobalPersistentSystemProfile::GetInstance()->GetFlushRefs(raw_allocator);
+  ASSERT_EQ(1U, expected_refs.size());
   service.RecordCurrentEnvironment(log.get(), /*complete=*/true,
                                    /*flush_persistent_system_profile=*/true);
   task_environment_.RunUntilIdle();
-  EXPECT_EQ(1, raw_allocator->sync_flush_count());
+  EXPECT_EQ(1U, raw_allocator->sync_flush_count());
+  EXPECT_EQ(std::vector<size_t>({expected_refs[0]}),
+            raw_allocator->flushed_offsets());
 
   // Explicit flush_persistent_system_profile=false skips the flush.
   service.RecordCurrentEnvironment(log.get(), /*complete=*/true,
                                    /*flush_persistent_system_profile=*/false);
   task_environment_.RunUntilIdle();
-  EXPECT_EQ(1, raw_allocator->sync_flush_count());
+  EXPECT_EQ(1U, raw_allocator->sync_flush_count());
 
   // Starting recording triggers a flush in EnableRecording(); advance mock time
   // to SENDING_LOGS so Stop() exercises CloseCurrentLog(kServiceShutdown), then
@@ -2664,8 +2685,8 @@ TEST_F(MetricsServiceTest, FlushPersistentSystemProfileSkippedOnShutdown) {
       base::Seconds(MetricsScheduler::GetInitialIntervalSeconds()));
   task_environment_.RunUntilIdle();
   ASSERT_EQ(TestMetricsService::SENDING_LOGS, service.state());
-  const int flushes_before_stop = raw_allocator->sync_flush_count();
-  EXPECT_GT(flushes_before_stop, 1);
+  const size_t flushes_before_stop = raw_allocator->sync_flush_count();
+  EXPECT_GT(flushes_before_stop, 1U);
   const size_t logs_before_stop =
       service.LogStoreForTest()->ongoing_log_count();
 
@@ -2674,6 +2695,8 @@ TEST_F(MetricsServiceTest, FlushPersistentSystemProfileSkippedOnShutdown) {
   EXPECT_GT(service.LogStoreForTest()->ongoing_log_count(), logs_before_stop);
   EXPECT_EQ(flushes_before_stop, raw_allocator->sync_flush_count());
 
+  GlobalPersistentSystemProfile::GetInstance()->DeregisterPersistentAllocator(
+      raw_allocator);
   raw_allocator = nullptr;
   base::GlobalHistogramAllocator::ReleaseForTesting();
   base::GlobalHistogramAllocator::Set(old_allocator);

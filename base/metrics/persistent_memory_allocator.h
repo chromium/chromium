@@ -447,6 +447,14 @@ class BASE_EXPORT PersistentMemoryAllocator {
   // during or after the flush.
   void Flush(bool sync);
 
+  // Flushes the allocated block referenced by `ref` (its BlockHeader and
+  // payload) to any backing store. Invalid or unallocated references are a
+  // no-op. Subclasses that require OS page alignment (e.g. POSIX `msync`)
+  // expand the range to enclosing page boundaries clamped to `size()`.
+  //
+  // Same threading and `sync` advisory caveats as Flush() apply.
+  void FlushBlock(Reference ref, bool sync);
+
   // Direct access to underlying memory segment. If the segment is shared
   // across threads or processes, reading data through these values does
   // not guarantee consistency. Use with care. Do not write.
@@ -777,8 +785,9 @@ class BASE_EXPORT PersistentMemoryAllocator {
                             std::string_view name,
                             AccessMode access_mode);
 
-  // Implementation of Flush that accepts how much to flush.
-  virtual void FlushPartial(size_t length, bool sync);
+  // Implementation of Flush() and FlushBlock() that accepts a validated byte
+  // range within [0, size()).
+  virtual void FlushPartialRange(size_t offset, size_t length, bool sync);
 
   // RAW_PTR_EXCLUSION: Never allocated by PartitionAlloc (always mmap'ed), so
   // there is no benefit to using a raw_ptr, only cost.
@@ -1001,7 +1010,7 @@ class BASE_EXPORT FilePersistentMemoryAllocator
 
  protected:
   // PersistentMemoryAllocator:
-  void FlushPartial(size_t length, bool sync) override;
+  void FlushPartialRange(size_t offset, size_t length, bool sync) override;
 
  private:
   std::unique_ptr<MemoryMappedFile> mapped_file_;

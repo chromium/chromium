@@ -8,6 +8,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
@@ -1363,6 +1364,130 @@ TEST_F(PersistentMemoryAllocatorTest, TruncateTest) {
     std::optional<int64_t> actual_length = GetFileSize(file_path);
     ASSERT_TRUE(actual_length.has_value());
     EXPECT_EQ(file_length, static_cast<size_t>(actual_length.value()));
+  }
+}
+
+namespace {
+
+class RecordingFlushAllocator : public PersistentMemoryAllocator {
+ public:
+  struct FlushCall {
+    size_t offset;
+    size_t length;
+    bool sync;
+
+    bool operator==(const FlushCall&) const = default;
+  };
+
+  RecordingFlushAllocator(void* base, size_t size)
+      : PersistentMemoryAllocator(base,
+                                  size,
+                                  /*page_size=*/0,
+                                  TEST_ID,
+                                  "",
+                                  kReadWrite) {}
+
+  const std::vector<FlushCall>& calls() const { return calls_; }
+  void clear_calls() { calls_.clear(); }
+
+ protected:
+  // PersistentMemoryAllocator:
+  void FlushPartialRange(size_t offset, size_t length, bool sync) override {
+    calls_.push_back({offset, length, sync});
+  }
+
+ private:
+  std::vector<FlushCall> calls_;
+};
+
+}  // namespace
+
+TEST_F(PersistentMemoryAllocatorTest, FlushBlockValidation) {
+  auto buffer = HeapArray<uint64_t>::WithSize(4096 / sizeof(uint64_t));
+  RecordingFlushAllocator allocator(buffer.data(), 4096);
+
+  // Zero, unallocated, and out-of-bounds references are no-ops.
+  allocator.FlushBlock(0, true);
+  allocator.FlushBlock(64, true);
+  allocator.FlushBlock(allocator.size(), true);
+  allocator.FlushBlock(allocator.size() + 100, false);
+  EXPECT_TRUE(allocator.calls().empty());
+
+  // Valid allocated reference forwards BlockHeader + alloc_size.
+  size_t alloc_size = 0;
+  const Reference ref = allocator.Allocate(128, /*type_id=*/42, &alloc_size);
+  ASSERT_NE(0U, ref);
+  const uint8_t* block_data = allocator.GetAsArray<uint8_t>(ref, 42, 1);
+  ASSERT_NE(nullptr, block_data);
+  const size_t header_size =
+      static_cast<size_t>(block_data - allocator.bytes().data()) - ref;
+  const size_t block_size = header_size + alloc_size;
+
+  // Unaligned reference into an allocated block is a no-op.
+  allocator.FlushBlock(ref + 1, true);
+  EXPECT_TRUE(allocator.calls().empty());
+
+  allocator.FlushBlock(ref, true);
+  allocator.FlushBlock(ref, false);
+  EXPECT_THAT(allocator.calls(),
+              testing::ElementsAre(
+                  RecordingFlushAllocator::FlushCall{ref, block_size, true},
+                  RecordingFlushAllocator::FlushCall{ref, block_size, false}));
+
+  // Flush() forwards [0, used()).
+  allocator.clear_calls();
+  allocator.Flush(true);
+  EXPECT_THAT(allocator.calls(),
+              testing::ElementsAre(RecordingFlushAllocator::FlushCall{
+                  0, allocator.used(), true}));
+}
+
+TEST(FilePersistentMemoryAllocatorTest, FlushBlockTest) {
+  ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+  FilePath file_path = temp_dir.GetPath().AppendASCII("flush_block_test");
+  constexpr size_t kFileSize = 64 << 10;  // 64 KiB
+  MemoryMappedFile::Region region = {0, kFileSize};
+
+  Reference small_ref = 0;
+  {
+    auto mmfile = std::make_unique<MemoryMappedFile>();
+    ASSERT_TRUE(mmfile->Initialize(
+        File(file_path, File::FLAG_CREATE | File::FLAG_READ | File::FLAG_WRITE),
+        region, MemoryMappedFile::READ_WRITE_EXTEND));
+    FilePersistentMemoryAllocator allocator(
+        std::move(mmfile), kFileSize, TEST_ID, "",
+        FilePersistentMemoryAllocator::kReadWrite);
+
+    // Exercise small, page-straddling (4 KiB and 16 KiB), and invalid refs to
+    // verify page alignment for msync() / FlushViewOfFile() without errors.
+    small_ref = allocator.Allocate(64, /*type_id=*/1);
+    const Reference cross_4k_ref = allocator.Allocate(4096, /*type_id=*/2);
+    const Reference filler_ref = allocator.Allocate(12000, /*type_id=*/3);
+    const Reference cross_16k_ref = allocator.Allocate(4096, /*type_id=*/4);
+    ASSERT_NE(0U, small_ref);
+    ASSERT_NE(0U, cross_4k_ref);
+    ASSERT_NE(0U, filler_ref);
+    ASSERT_NE(0U, cross_16k_ref);
+
+    allocator.FlushBlock(small_ref, false);
+    allocator.FlushBlock(small_ref, true);
+    allocator.FlushBlock(cross_4k_ref, true);
+    allocator.FlushBlock(cross_16k_ref, false);
+    allocator.FlushBlock(cross_16k_ref, true);
+    allocator.FlushBlock(0, true);
+    allocator.FlushBlock(kFileSize, true);
+  }
+
+  // Verify read-only allocator treats FlushBlock as a safe no-op.
+  {
+    auto mmfile = std::make_unique<MemoryMappedFile>();
+    ASSERT_TRUE(
+        mmfile->Initialize(File(file_path, File::FLAG_OPEN | File::FLAG_READ),
+                           MemoryMappedFile::READ_ONLY));
+    FilePersistentMemoryAllocator readonly_allocator(
+        std::move(mmfile), 0, 0, "", FilePersistentMemoryAllocator::kReadOnly);
+    readonly_allocator.FlushBlock(small_ref, true);
   }
 }
 

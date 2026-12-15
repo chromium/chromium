@@ -4,8 +4,11 @@
 
 #include "components/metrics/persistent_system_profile.h"
 
+#include <algorithm>
+#include <array>
 #include <set>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/atomicops.h"
@@ -37,7 +40,11 @@ union RecordHeader {
 };
 
 constexpr uint32_t kTypeIdSystemProfile = 0x330A7150;  // SHA1(SystemProfile)
-constexpr size_t kSystemProfileAllocSize = 4 << 10;    // 4 KiB
+// Type ID for inactive (staging/retired) system profile segments used during
+// double-buffered writes. Readers only iterate `kTypeIdSystemProfile`, so
+// inactive segments are invisible to both current and older readers.
+constexpr uint32_t kTypeIdSystemProfileInactive = kTypeIdSystemProfile + 1;
+constexpr size_t kSystemProfileAllocSize = 4 << 10;  // 4 KiB
 constexpr size_t kMaxRecordSize = (1 << 24) - sizeof(RecordHeader);
 constexpr char kFieldTrialDeletionSentinel[] = "";
 
@@ -60,15 +67,12 @@ size_t CalculateRecordSize(size_t data_amount) {
 
 PersistentSystemProfile::RecordAllocator::RecordAllocator(
     base::PersistentMemoryAllocator* memory_allocator,
+    uint32_t type_id,
+    std::vector<base::PersistentMemoryAllocator::Reference> existing_refs,
     size_t min_size)
-    : allocator_(memory_allocator) {
-  // Scan once at registration time to adopt and reset any pre-existing system
-  // profile segments before caching all segments owned by this writer.
-  base::PersistentMemoryAllocator::Iterator iter(allocator_);
-  uint32_t ref;
-  while ((ref = iter.GetNextOfType(kTypeIdSystemProfile)) != 0) {
-    segment_refs_.push_back(ref);
-  }
+    : allocator_(memory_allocator),
+      type_id_(type_id),
+      segment_refs_(std::move(existing_refs)) {
   Reset();
   AddSegment(min_size);
 }
@@ -76,10 +80,11 @@ PersistentSystemProfile::RecordAllocator::RecordAllocator(
 PersistentSystemProfile::RecordAllocator::RecordAllocator(
     const base::PersistentMemoryAllocator* memory_allocator)
     : allocator_(
-          const_cast<base::PersistentMemoryAllocator*>(memory_allocator)) {}
+          const_cast<base::PersistentMemoryAllocator*>(memory_allocator)),
+      type_id_(kTypeIdSystemProfile) {}
 
-PersistentSystemProfile::RecordAllocator::RecordAllocator(RecordAllocator&&) =
-    default;
+PersistentSystemProfile::RecordAllocator::RecordAllocator(
+    RecordAllocator&&) noexcept = default;
 PersistentSystemProfile::RecordAllocator&
 PersistentSystemProfile::RecordAllocator::operator=(RecordAllocator&&) =
     default;
@@ -87,13 +92,15 @@ PersistentSystemProfile::RecordAllocator::~RecordAllocator() = default;
 
 void PersistentSystemProfile::RecordAllocator::Reset() {
   // Clear the first word of all blocks so they're known to be "empty".
-  for (uint32_t ref : segment_refs_) {
+  for (base::PersistentMemoryAllocator::Reference ref : segment_refs_) {
     // Get the block as a char* and cast it. It can't be fetched directly as
     // an array of RecordHeader because that's not a fundamental type and only
-    // arrays of fundamental types are allowed.
+    // arrays of fundamental types are allowed. Use kTypeIdAny because tail
+    // segments in a slot may have `kTypeIdSystemProfileInactive`.
     RecordHeader* header =
         reinterpret_cast<RecordHeader*>(allocator_->GetAsArray<char>(
-            ref, kTypeIdSystemProfile, sizeof(RecordHeader)));
+            ref, base::PersistentMemoryAllocator::kTypeIdAny,
+            sizeof(RecordHeader)));
     // `header` may be null if the underlying persistent memory is corrupted
     // concurrently after the segment was validated.
     if (header) {
@@ -101,8 +108,7 @@ void PersistentSystemProfile::RecordAllocator::Reset() {
     }
   }
 
-  // Reset member variables.
-  has_complete_profile_ = false;
+  // Reset slot cursors.
   next_segment_index_ = 0;
   alloc_reference_ = 0;
   alloc_size_ = 0;
@@ -129,6 +135,32 @@ bool PersistentSystemProfile::RecordAllocator::Write(RecordType type,
   } while (remaining_size > 0);
 
   return true;
+}
+
+void PersistentSystemProfile::RecordAllocator::SetType(uint32_t new_type_id) {
+  if (new_type_id == kTypeIdSystemProfile) {
+    // Activate used segments head-to-tail so a continuation segment is never
+    // active without its head segment (if interrupted mid-activation, a reader
+    // hits NextSegment() == false on continued == 1 and fails cleanly).
+    for (size_t i = 0; i < next_segment_index_; ++i) {
+      allocator_->ChangeType(segment_refs_[i], kTypeIdSystemProfile,
+                             kTypeIdSystemProfileInactive, /*clear=*/false);
+    }
+  } else {
+    // Retire segments tail-to-head so a continuation segment is never left
+    // active after its head segment is retired.
+    for (size_t i = segment_refs_.size(); i > 0; --i) {
+      allocator_->ChangeType(segment_refs_[i - 1], kTypeIdSystemProfileInactive,
+                             kTypeIdSystemProfile, /*clear=*/false);
+    }
+  }
+  type_id_ = new_type_id;
+}
+
+std::vector<base::PersistentMemoryAllocator::Reference>
+PersistentSystemProfile::RecordAllocator::GetActiveSegmentRefs() const {
+  return std::vector<base::PersistentMemoryAllocator::Reference>(
+      segment_refs_.begin(), segment_refs_.begin() + next_segment_index_);
 }
 
 bool PersistentSystemProfile::RecordAllocator::HasMoreData() const {
@@ -180,12 +212,23 @@ bool PersistentSystemProfile::RecordAllocator::NextSegment() const {
 
 bool PersistentSystemProfile::RecordAllocator::AddSegment(size_t min_size) {
   if (next_segment_index_ < segment_refs_.size()) {
-    alloc_reference_ = segment_refs_[next_segment_index_++];
+    const base::PersistentMemoryAllocator::Reference ref =
+        segment_refs_[next_segment_index_++];
+    if (type_id_ == kTypeIdSystemProfile &&
+        allocator_->GetType(ref) == kTypeIdSystemProfileInactive) {
+      if (!allocator_->ChangeType(ref, kTypeIdSystemProfile,
+                                  kTypeIdSystemProfileInactive,
+                                  /*clear=*/false)) {
+        return false;
+      }
+    }
+    alloc_reference_ = ref;
     end_offset_ = 0;
     // The first record-header should have been zeroed as part of the allocation
     // or by the "reset" procedure.
-    auto* header = allocator_->GetAsArray<base::subtle::Atomic32>(
-        alloc_reference_, kTypeIdSystemProfile, 1, &alloc_size_);
+    base::subtle::Atomic32* header =
+        allocator_->GetAsArray<base::subtle::Atomic32>(
+            alloc_reference_, type_id_, 1, &alloc_size_);
     if (!header) {
       return false;
     }
@@ -193,12 +236,12 @@ bool PersistentSystemProfile::RecordAllocator::AddSegment(size_t min_size) {
     return true;
   }
 
-  size_t size =
+  const size_t size =
       std::max(CalculateRecordSize(min_size), kSystemProfileAllocSize);
 
   size_t new_alloc_size = 0;
-  uint32_t ref =
-      allocator_->Allocate(size, kTypeIdSystemProfile, &new_alloc_size);
+  const base::PersistentMemoryAllocator::Reference ref =
+      allocator_->Allocate(size, type_id_, &new_alloc_size);
   if (!ref) {
     return false;  // Allocator must be full.
   }
@@ -215,8 +258,8 @@ bool PersistentSystemProfile::RecordAllocator::AddSegment(size_t min_size) {
 bool PersistentSystemProfile::RecordAllocator::WriteData(RecordType type,
                                                          const char** data,
                                                          size_t* data_size) {
-  char* block = allocator_->GetAsArray<char>(alloc_reference_,
-                                             kTypeIdSystemProfile, alloc_size_);
+  char* block =
+      allocator_->GetAsArray<char>(alloc_reference_, type_id_, alloc_size_);
   if (!block) {
     return false;  // It's bad if there is no accessible block.
   }
@@ -233,7 +276,7 @@ bool PersistentSystemProfile::RecordAllocator::WriteData(RecordType type,
   header.as_parts.type = type;
   header.as_parts.amount = write_size;
   header.as_parts.continued = (write_size < *data_size);
-  size_t offset = end_offset_;
+  const size_t offset = end_offset_;
   end_offset_ += record_size;
   DCHECK_GE(alloc_size_, end_offset_);
   if (end_offset_ < alloc_size_) {
@@ -307,6 +350,115 @@ bool PersistentSystemProfile::RecordAllocator::ReadData(
   return !continued;
 }
 
+// static
+std::array<PersistentSystemProfile::RecordAllocator, 2>
+PersistentSystemProfile::DoubleBufferedRecordAllocator::CreateSlots(
+    base::PersistentMemoryAllocator* memory_allocator,
+    size_t min_size) {
+  // Scan once at registration time to adopt any pre-existing active or inactive
+  // system profile segments before caching them in the two slots.
+  std::vector<base::PersistentMemoryAllocator::Reference> active_refs;
+  std::vector<base::PersistentMemoryAllocator::Reference> inactive_refs;
+  base::PersistentMemoryAllocator::Iterator iter(memory_allocator);
+  uint32_t type = 0;
+  while (base::PersistentMemoryAllocator::Reference ref = iter.GetNext(&type)) {
+    if (type == kTypeIdSystemProfile) {
+      active_refs.push_back(ref);
+      // Transition pre-existing active segments to inactive so only the head
+      // segment reactivated in slot 0 is initially visible to readers.
+      memory_allocator->ChangeType(ref, kTypeIdSystemProfileInactive,
+                                   kTypeIdSystemProfile, /*clear=*/false);
+    } else if (type == kTypeIdSystemProfileInactive) {
+      inactive_refs.push_back(ref);
+    }
+  }
+  return {
+      RecordAllocator(memory_allocator, kTypeIdSystemProfile,
+                      std::move(active_refs), min_size),
+      RecordAllocator(memory_allocator, kTypeIdSystemProfileInactive,
+                      std::move(inactive_refs), min_size),
+  };
+}
+
+PersistentSystemProfile::DoubleBufferedRecordAllocator::
+    DoubleBufferedRecordAllocator(
+        base::PersistentMemoryAllocator* memory_allocator,
+        size_t min_size)
+    : allocator_(memory_allocator),
+      slots_(CreateSlots(memory_allocator, min_size)) {}
+
+PersistentSystemProfile::DoubleBufferedRecordAllocator::
+    DoubleBufferedRecordAllocator(DoubleBufferedRecordAllocator&&) noexcept =
+        default;
+PersistentSystemProfile::DoubleBufferedRecordAllocator&
+PersistentSystemProfile::DoubleBufferedRecordAllocator::operator=(
+    DoubleBufferedRecordAllocator&&) = default;
+PersistentSystemProfile::DoubleBufferedRecordAllocator::
+    ~DoubleBufferedRecordAllocator() = default;
+
+bool PersistentSystemProfile::DoubleBufferedRecordAllocator::Write(
+    RecordType type,
+    std::string_view record) {
+  return slots_[active_slot_].Write(type, record);
+}
+
+bool PersistentSystemProfile::DoubleBufferedRecordAllocator::WriteProfile(
+    std::string_view serialized_profile,
+    std::string_view serialized_gpu_info) {
+  auto write_records = [&](RecordAllocator& slot) {
+    if (!slot.Write(kSystemProfileProto, serialized_profile)) {
+      return false;
+    }
+    if (!serialized_gpu_info.empty()) {
+      // Failures to write the optional GPU info update record are explicitly
+      // ignored so the main system profile write still succeeds.
+      slot.Write(kGpuInfo, serialized_gpu_info);
+    }
+    return true;
+  };
+
+  RecordAllocator& active = slots_[active_slot_];
+  // If the active slot is completely empty (e.g. the very first write after
+  // registration, before any records have been written), write directly into
+  // it. This also preserves behavior on tiny allocators that only have room for
+  // a single 4 KiB segment.
+  if (active.IsEmpty()) {
+    if (!write_records(active)) {
+      active.Reset();
+      return false;
+    }
+    return true;
+  }
+
+  // Stage the new profile into the inactive slot so the previously active
+  // profile stays intact for concurrent readers and in-flight flushes, and
+  // remains untouched if staging fails (e.g. allocator full).
+  const size_t staging_slot = 1 - active_slot_;
+  RecordAllocator& staging = slots_[staging_slot];
+  staging.Reset();
+  if (!write_records(staging)) {
+    staging.Reset();
+    return false;
+  }
+
+  // Always retire the old active slot before publishing the staged slot so a
+  // concurrent reader's NextSegment() never mixes segments across slots.
+  active.SetType(kTypeIdSystemProfileInactive);
+  staging.SetType(kTypeIdSystemProfile);
+  active_slot_ = staging_slot;
+  return true;
+}
+
+std::vector<base::PersistentMemoryAllocator::Reference>
+PersistentSystemProfile::DoubleBufferedRecordAllocator::GetFlushRefs() const {
+  // Intentionally return only the active slot's segments: flushing the retired
+  // slot's BlockHeader page(s) would re-introduce a page-level msync() race
+  // when the next write stages into that slot and double FlushFileBuffers() /
+  // msync() disk barriers per write. On sudden power loss before OS writeback
+  // of the retired header, recovery cleanly reads the prior valid profile.
+  return slots_[active_slot_].GetActiveSegmentRefs();
+}
+
 PersistentSystemProfile::PersistentSystemProfile() = default;
 
 PersistentSystemProfile::~PersistentSystemProfile() = default;
@@ -317,8 +469,7 @@ void PersistentSystemProfile::RegisterPersistentAllocator(
 
   // Create and store the allocator. A `min_size` of "1" ensures that a memory
   // block is reserved now.
-  RecordAllocator allocator(memory_allocator, 1);
-  allocators_.push_back(std::move(allocator));
+  allocators_.emplace_back(memory_allocator, 1);
   all_have_complete_profile_ = false;
 }
 
@@ -328,7 +479,7 @@ void PersistentSystemProfile::DeregisterPersistentAllocator(
 
   // This would be more efficient with a std::map but it's not expected that
   // allocators will get deregistered with any frequency, if at all.
-  std::erase_if(allocators_, [=](RecordAllocator& records) {
+  std::erase_if(allocators_, [=](const DoubleBufferedRecordAllocator& records) {
     return records.allocator() == memory_allocator;
   });
   if (allocators_.empty()) {
@@ -345,25 +496,26 @@ void PersistentSystemProfile::SetSystemProfile(
     return;
   }
 
-  for (auto& allocator : allocators_) {
+  bool all_complete = true;
+  for (DoubleBufferedRecordAllocator& allocator : allocators_) {
     // Don't overwrite a complete profile with an incomplete one.
     if (!complete && allocator.has_complete_profile()) {
       continue;
     }
-    // System profile always starts fresh.
-    allocator.Reset();
-    // Write out the serialized profile.
-    allocator.Write(kSystemProfileProto, serialized_profile);
-    if (!complete && !serialized_gpu_info_.empty()) {
-      allocator.Write(kGpuInfo, serialized_gpu_info_);
-    }
-    // Indicate if this is a complete profile.
-    if (complete) {
+    // System profile always starts fresh using double-buffered segments.
+    const bool written = allocator.WriteProfile(
+        serialized_profile, (!complete && !serialized_gpu_info_.empty())
+                                ? std::string_view(serialized_gpu_info_)
+                                : std::string_view());
+    if (written && complete) {
       allocator.set_complete_profile();
+    }
+    if (!allocator.has_complete_profile()) {
+      all_complete = false;
     }
   }
 
-  if (complete) {
+  if (complete && all_complete) {
     all_have_complete_profile_ = true;
     serialized_gpu_info_.clear();
   }
@@ -427,6 +579,20 @@ void PersistentSystemProfile::RemoveFieldTrial(std::string_view trial) {
 
   WriteToAll(kFieldTrialInfo, base::as_string_view(pickler));
 }
+
+std::vector<base::PersistentMemoryAllocator::Reference>
+PersistentSystemProfile::GetFlushRefs(
+    const base::PersistentMemoryAllocator* memory_allocator) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  for (const DoubleBufferedRecordAllocator& allocator : allocators_) {
+    if (allocator.allocator() == memory_allocator) {
+      return allocator.GetFlushRefs();
+    }
+  }
+  return {};
+}
+
 // static
 bool PersistentSystemProfile::HasSystemProfile(
     const base::PersistentMemoryAllocator& memory_allocator) {

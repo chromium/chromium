@@ -5,8 +5,11 @@
 #include "components/metrics/persistent_system_profile.h"
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/metrics/persistent_memory_allocator.h"
 #include "base/rand_util.h"
 #include "base/system/sys_info.h"
@@ -498,6 +501,186 @@ TEST_F(PersistentSystemProfileTest, MultiSegmentReuseAcrossResets) {
 
   ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(allocator, &fetched));
   EXPECT_EQ(larger_proto.client_uuid(), fetched.client_uuid());
+}
+
+TEST_F(PersistentSystemProfileTest,
+       DoubleBufferedWritesPreservePreviousSlotAndReuse) {
+  SystemProfileProto proto1;
+  proto1.set_client_uuid("uuid-generation-1");
+  persistent_profile()->SetSystemProfile(proto1, /*complete=*/false);
+
+  const std::vector<base::PersistentMemoryAllocator::Reference> refs1 =
+      persistent_profile()->GetFlushRefs(memory_allocator());
+  ASSERT_EQ(1U, refs1.size());
+  EXPECT_NE(0U, refs1[0]);
+
+  // Snapshot the payload bytes of slot 0.
+  size_t slot0_alloc_size = 0;
+  const uint8_t* slot0_data = memory_allocator()->GetAsArray<uint8_t>(
+      refs1[0], base::PersistentMemoryAllocator::kTypeIdAny,
+      base::PersistentMemoryAllocator::kSizeAny, &slot0_alloc_size);
+  ASSERT_NE(nullptr, slot0_data);
+  const size_t slot0_data_offset =
+      static_cast<size_t>(slot0_data - memory_allocator()->bytes().data());
+  const base::span<const uint8_t> slot0_payload =
+      memory_allocator()->bytes().subspan(slot0_data_offset, slot0_alloc_size);
+  const std::vector<uint8_t> slot0_payload_before(slot0_payload.begin(),
+                                                  slot0_payload.end());
+
+  // Second write should stage into a separate standby slot without modifying
+  // slot 0's payload bytes. GetFlushRefs() should return only slot 1's active
+  // segment reference.
+  SystemProfileProto proto2;
+  proto2.set_client_uuid("uuid-generation-2");
+  persistent_profile()->SetSystemProfile(proto2, /*complete=*/false);
+
+  const std::vector<base::PersistentMemoryAllocator::Reference> refs2 =
+      persistent_profile()->GetFlushRefs(memory_allocator());
+  ASSERT_EQ(1U, refs2.size());
+  EXPECT_NE(refs1[0], refs2[0]);
+
+  SystemProfileProto fetched;
+  ASSERT_TRUE(
+      PersistentSystemProfile::GetSystemProfile(*memory_allocator(), &fetched));
+  EXPECT_EQ("uuid-generation-2", fetched.client_uuid());
+
+  // Slot 0's payload bytes must remain untouched during the switch to slot 1.
+  EXPECT_EQ(slot0_payload_before,
+            std::vector<uint8_t>(slot0_payload.begin(), slot0_payload.end()));
+
+  // Third write should ping-pong back to slot 0 rather than allocating a third
+  // segment, and GetFlushRefs() should return only slot 0's active reference.
+  SystemProfileProto proto3;
+  proto3.set_client_uuid("uuid-generation-3");
+  persistent_profile()->SetSystemProfile(proto3, /*complete=*/true);
+
+  const std::vector<base::PersistentMemoryAllocator::Reference> refs3 =
+      persistent_profile()->GetFlushRefs(memory_allocator());
+  ASSERT_EQ(1U, refs3.size());
+  EXPECT_EQ(refs1[0], refs3[0]);
+
+  ASSERT_TRUE(
+      PersistentSystemProfile::GetSystemProfile(*memory_allocator(), &fetched));
+  EXPECT_EQ("uuid-generation-3", fetched.client_uuid());
+}
+
+TEST_F(PersistentSystemProfileTest, MultiSegmentInterleavedSlotsAndFlushRefs) {
+  base::LocalPersistentMemoryAllocator unregistered(64 << 10, 0, "");
+  EXPECT_TRUE(persistent_profile()->GetFlushRefs(&unregistered).empty());
+
+  // Step 1: Write a small profile to slot 0 (ref A).
+  SystemProfileProto small1;
+  small1.set_client_uuid("slot0-small");
+  persistent_profile()->SetSystemProfile(small1, /*complete=*/false);
+  const std::vector<base::PersistentMemoryAllocator::Reference> refs1 =
+      persistent_profile()->GetFlushRefs(memory_allocator());
+  ASSERT_EQ(1U, refs1.size());
+  const base::PersistentMemoryAllocator::Reference ref_a = refs1[0];
+
+  // Step 2: Write a small profile to slot 1 (ref B > A).
+  SystemProfileProto small2;
+  small2.set_client_uuid("slot1-small");
+  persistent_profile()->SetSystemProfile(small2, /*complete=*/false);
+  const std::vector<base::PersistentMemoryAllocator::Reference> refs2 =
+      persistent_profile()->GetFlushRefs(memory_allocator());
+  ASSERT_EQ(1U, refs2.size());
+  const base::PersistentMemoryAllocator::Reference ref_b = refs2[0];
+  EXPECT_GT(ref_b, ref_a);
+
+  // Step 3: Write a large 20 KiB profile back to slot 0, forcing slot 0 to
+  // allocate continuation segment(s) at ref C > B (interleaved around ref B).
+  SystemProfileProto large_proto;
+  large_proto.set_client_uuid(std::string(20 << 10, 'm'));
+  persistent_profile()->SetSystemProfile(large_proto, /*complete=*/false);
+
+  SystemProfileProto fetched;
+  ASSERT_TRUE(
+      PersistentSystemProfile::GetSystemProfile(*memory_allocator(), &fetched));
+  EXPECT_EQ(large_proto.client_uuid(), fetched.client_uuid());
+
+  // Verify GetFlushRefs() lists only active slot-0 segments (spanning ref A and
+  // ref C > B) and excludes retired slot-1's ref B.
+  const std::vector<base::PersistentMemoryAllocator::Reference> refs3 =
+      persistent_profile()->GetFlushRefs(memory_allocator());
+  ASSERT_GE(refs3.size(), 2U);
+  EXPECT_EQ(ref_a, refs3.front());
+  bool found_segment_after_b = false;
+  for (base::PersistentMemoryAllocator::Reference ref : refs3) {
+    EXPECT_NE(ref_b, ref);
+    if (ref > ref_b) {
+      found_segment_after_b = true;
+    }
+  }
+  EXPECT_TRUE(found_segment_after_b);
+
+  // Step 4: Overwrite with a small profile into slot 1; GetFlushRefs() should
+  // return only slot 1's single active segment.
+  SystemProfileProto small3;
+  small3.set_client_uuid("small");
+  persistent_profile()->SetSystemProfile(small3, /*complete=*/true);
+
+  const std::vector<base::PersistentMemoryAllocator::Reference> refs4 =
+      persistent_profile()->GetFlushRefs(memory_allocator());
+  ASSERT_EQ(1U, refs4.size());
+  EXPECT_EQ(ref_b, refs4[0]);
+
+  ASSERT_TRUE(
+      PersistentSystemProfile::GetSystemProfile(*memory_allocator(), &fetched));
+  EXPECT_EQ("small", fetched.client_uuid());
+
+  persistent_profile()->DeregisterPersistentAllocator(memory_allocator());
+  EXPECT_TRUE(persistent_profile()->GetFlushRefs(memory_allocator()).empty());
+}
+
+TEST_F(PersistentSystemProfileTest,
+       StagingFailurePreservesPriorProfileAndIncompleteState) {
+  // Small allocator with only enough room for a single 4 KiB segment.
+  base::LocalPersistentMemoryAllocator allocator(8 << 10, 0, "");
+  PersistentSystemProfile profile;
+  profile.RegisterPersistentAllocator(&allocator);
+
+  // Exhaust remaining memory so no standby slot can be allocated.
+  while (allocator.Allocate(64, 12345) != 0) {
+  }
+
+  SystemProfileProto proto1;
+  proto1.set_client_uuid("first-incomplete");
+  profile.SetSystemProfile(proto1, /*complete=*/false);
+
+  SystemProfileProto::Hardware::Graphics discovered_gpu;
+  discovered_gpu.set_gl_vendor("Google Inc. (Intel)");
+  profile.RecordGpuInfo(discovered_gpu);
+
+  SystemProfileProto fetched;
+  ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(allocator, &fetched));
+  EXPECT_EQ("first-incomplete", fetched.client_uuid());
+  EXPECT_EQ("Google Inc. (Intel)", fetched.hardware().gpu().gl_vendor());
+
+  // Second write cannot allocate a standby slot; it must leave the prior valid
+  // profile intact rather than overwriting in place, and must not falsely mark
+  // all allocators complete or discard cached GPU info.
+  SystemProfileProto proto2;
+  proto2.set_client_uuid("second-complete");
+  profile.SetSystemProfile(proto2, /*complete=*/true);
+
+  ASSERT_TRUE(PersistentSystemProfile::GetSystemProfile(allocator, &fetched));
+  EXPECT_EQ("first-incomplete", fetched.client_uuid());
+  EXPECT_EQ("Google Inc. (Intel)", fetched.hardware().gpu().gl_vendor());
+
+  // Registering a second allocator and writing an incomplete profile still
+  // succeeds and replays the cached GPU info, confirming `complete` was not
+  // falsely recorded when the full allocator failed to stage.
+  base::LocalPersistentMemoryAllocator second_allocator(64 << 10, 0, "");
+  profile.RegisterPersistentAllocator(&second_allocator);
+  SystemProfileProto proto3;
+  proto3.set_client_uuid("third-incomplete");
+  profile.SetSystemProfile(proto3, /*complete=*/false);
+
+  ASSERT_TRUE(
+      PersistentSystemProfile::GetSystemProfile(second_allocator, &fetched));
+  EXPECT_EQ("third-incomplete", fetched.client_uuid());
+  EXPECT_EQ("Google Inc. (Intel)", fetched.hardware().gpu().gl_vendor());
+  profile.DeregisterPersistentAllocator(&second_allocator);
 }
 
 }  // namespace

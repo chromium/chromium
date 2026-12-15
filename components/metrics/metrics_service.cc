@@ -126,6 +126,7 @@
 #include <memory>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/command_line.h"
@@ -140,6 +141,7 @@
 #include "base/metrics/histogram_macros_local.h"
 #include "base/metrics/histogram_samples.h"
 #include "base/metrics/persistent_histogram_allocator.h"
+#include "base/metrics/persistent_memory_allocator.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/metrics/user_metrics.h"
 #include "base/process/process_handle.h"
@@ -1609,36 +1611,51 @@ void MetricsService::RecordCurrentEnvironment(
   }
 
   // The call to SetPersistentSystemProfile() above will have written the
-  // current system profile to persistent memory. Because it may span over
-  // multiple pages, it is possible that the system profile may become corrupted
-  // if only certain pages were flushed to disk. For example, say we overwrite
-  // the persistent memory's system profile with a newer one, and that it spans
-  // over two pages. Then, the OS flushes the second page, but not the first
-  // page. If the device is shut down unexpectedly, e.g. due to a power outage,
-  // then the first page will contain the beginning of the old system profile,
-  // while the second page will contain the ending of the new system profile,
-  // resulting in an unparsable system profile and rendering the whole file
-  // useless. So, manually schedule a flush every time we overwrite the system
-  // profile with a new one to ensure we don't ever get a corrupted one.
+  // current system profile into the persistent memory's active system-profile
+  // segment(s). Schedule a targeted flush of only those segment(s) rather than
+  // the entire allocator prefix so the system profile is persisted to disk
+  // without stalling on unrelated histogram pages.
   if (flush_persistent_system_profile &&
       base::FeatureList::IsEnabled(
           features::kFlushPersistentSystemProfileOnWrite)) {
-    base::ThreadPool::PostTask(
-        FROM_HERE,
-        {base::TaskPriority::BEST_EFFORT, base::MayBlock(),
-         // CONTINUE_ON_SHUTDOWN is safe because GlobalHistogramAllocator is
-         // intentionally leaked for the lifetime of the process, and avoids
-         // blocking shutdown on a synchronous flush of the .pma file.
-         base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
-        base::BindOnce([]() {
-          if (auto* allocator = base::GlobalHistogramAllocator::Get()) {
-            // Ideally, we'd just call Flush() with the |sync| parameter set to
-            // false on the main thread, but Windows does not support async
-            // flushing, so do this synchronously on a background thread
-            // instead.
-            allocator->memory_allocator()->Flush(/*sync=*/true);
-          }
-        }));
+    if (base::PersistentHistogramAllocator* allocator =
+            base::GlobalHistogramAllocator::Get()) {
+      std::vector<base::PersistentMemoryAllocator::Reference> flush_refs =
+          GlobalPersistentSystemProfile::GetInstance()->GetFlushRefs(
+              allocator->memory_allocator());
+      if (!flush_refs.empty()) {
+        if (!persistent_system_profile_flush_task_runner_) {
+          persistent_system_profile_flush_task_runner_ =
+              base::ThreadPool::CreateSequencedTaskRunner(
+                  {base::TaskPriority::BEST_EFFORT, base::MayBlock(),
+                   // CONTINUE_ON_SHUTDOWN is safe because
+                   // GlobalHistogramAllocator is intentionally leaked for the
+                   // lifetime of the process, and avoids blocking shutdown on a
+                   // synchronous flush of the .pma file.
+                   base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN});
+        }
+        persistent_system_profile_flush_task_runner_->PostTask(
+            FROM_HERE,
+            base::BindOnce(
+                [](std::vector<base::PersistentMemoryAllocator::Reference>
+                       refs) {
+                  if (base::PersistentHistogramAllocator* global_allocator =
+                          base::GlobalHistogramAllocator::Get()) {
+                    // Ideally, we'd just call FlushBlock() with `sync` set to
+                    // false on the main thread, but Windows does not support
+                    // async flushing, so do this synchronously on a background
+                    // thread instead.
+                    base::PersistentMemoryAllocator* mem_allocator =
+                        global_allocator->memory_allocator();
+                    for (base::PersistentMemoryAllocator::Reference ref :
+                         refs) {
+                      mem_allocator->FlushBlock(ref, /*sync=*/true);
+                    }
+                  }
+                },
+                std::move(flush_refs)));
+      }
+    }
   }
 }
 

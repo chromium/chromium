@@ -513,7 +513,21 @@ void PersistentMemoryAllocator::CreateTrackingHistograms(
 }
 
 void PersistentMemoryAllocator::Flush(bool sync) {
-  FlushPartial(used(), sync);
+  const size_t used_bytes = used();
+  if (used_bytes > 0) {
+    FlushPartialRange(0, used_bytes, sync);
+  }
+}
+
+void PersistentMemoryAllocator::FlushBlock(Reference ref, bool sync) {
+  size_t alloc_size = 0;
+  const volatile BlockHeader* block =
+      GetBlock(ref, kTypeIdAny, /*size=*/0, /*queue_ok=*/false,
+               /*free_ok=*/false, &alloc_size);
+  if (!block) {
+    return;
+  }
+  FlushPartialRange(ref, sizeof(BlockHeader) + alloc_size, sync);
 }
 
 span<const uint8_t> PersistentMemoryAllocator::bytes() const {
@@ -522,7 +536,7 @@ span<const uint8_t> PersistentMemoryAllocator::bytes() const {
 
 void PersistentMemoryAllocator::SetMemoryState(uint8_t memory_state) {
   shared_meta()->memory_state.store(memory_state, std::memory_order_relaxed);
-  FlushPartial(sizeof(SharedMetadata), false);
+  FlushPartialRange(0, sizeof(SharedMetadata), false);
 }
 
 uint8_t PersistentMemoryAllocator::GetMemoryState() const {
@@ -1003,7 +1017,9 @@ PersistentMemoryAllocator::GetBlock(Reference ref,
   return block;
 }
 
-void PersistentMemoryAllocator::FlushPartial(size_t length, bool sync) {
+void PersistentMemoryAllocator::FlushPartialRange(size_t offset,
+                                                  size_t length,
+                                                  bool sync) {
   // Generally there is nothing to do as every write is done through volatile
   // memory with atomic instructions to guarantee consistency. This (virtual)
   // method exists so that derived classes can do special things, such as tell
@@ -1262,10 +1278,18 @@ void FilePersistentMemoryAllocator::Cache() {
   debug::Alias(&total);
 }
 
-void FilePersistentMemoryAllocator::FlushPartial(size_t length, bool sync) {
-  if (IsReadonly()) {
+void FilePersistentMemoryAllocator::FlushPartialRange(size_t offset,
+                                                      size_t length,
+                                                      bool sync) {
+#if BUILDFLAG(IS_FUCHSIA)
+  // Fuchsia's POSIX compatibility layer does not implement msync().
+  return;
+#else
+  if (IsReadonly() || length == 0) {
     return;
   }
+  DCHECK_LE(offset, size());
+  DCHECK_LE(length, size() - offset);
 
   std::optional<base::ScopedBlockingCall> scoped_blocking_call;
   if (sync) {
@@ -1275,7 +1299,8 @@ void FilePersistentMemoryAllocator::FlushPartial(size_t length, bool sync) {
 #if BUILDFLAG(IS_WIN)
   // Windows doesn't support asynchronous flush.
   scoped_blocking_call.emplace(FROM_HERE, base::BlockingType::MAY_BLOCK);
-  BOOL success = ::FlushViewOfFile(data(), length);
+  const span<const uint8_t> range = bytes().subspan(offset, length);
+  BOOL success = ::FlushViewOfFile(range.data(), range.size());
   DPCHECK(success);
   // FlushViewOfFile() writes modified pages only to the operating system's
   // file cache, not to physical storage. For synchronous flushes, commit the
@@ -1285,21 +1310,27 @@ void FilePersistentMemoryAllocator::FlushPartial(size_t length, bool sync) {
       base::FeatureList::IsEnabled(features::kFlushFileBuffersOnSyncFlush)) {
     ::FlushFileBuffers(mapped_file_->file().GetPlatformFile());
   }
-#elif BUILDFLAG(IS_FUCHSIA)
-  // Fuchsia's POSIX compatibility layer does not implement msync().
 #elif BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_POSIX)
+  // msync() requires the start address to be aligned to the OS page size.
+  // Round `offset` down and `offset + length` up to page boundaries, clamped
+  // to `size()`.
+  const size_t aligned_offset = bits::AlignDown(offset, vm_page_size_);
+  const size_t aligned_end =
+      std::min(bits::AlignUp(offset + length, vm_page_size_), size());
+  const span<uint8_t> range = mapped_file_->mutable_bytes().subspan(
+      aligned_offset, aligned_end - aligned_offset);
   // MS_INVALIDATE is omitted because it forces cached mapped pages to be
   // dropped, triggering unnecessary page faults and re-reads on subsequent
   // accesses. On POSIX and Apple platforms (Linux, ChromeOS, Android, macOS,
   // iOS), MAP_SHARED mappings operate directly on the kernel's unified page
   // cache, so other processes already observe writes without requiring cache
   // invalidation.
-  int result =
-      ::msync(const_cast<void*>(data()), length, sync ? MS_SYNC : MS_ASYNC);
+  int result = ::msync(range.data(), range.size(), sync ? MS_SYNC : MS_ASYNC);
   DPCHECK(result == 0);
 #else
 #error Unsupported OS.
 #endif
+#endif  // BUILDFLAG(IS_FUCHSIA)
 }
 
 //----- DelayedPersistentAllocation --------------------------------------------
