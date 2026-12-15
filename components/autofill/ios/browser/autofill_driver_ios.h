@@ -227,6 +227,15 @@ class AutofillDriverIOS final : public AutofillDriver,
     return last_interacted_form_.has_value();
   }
 
+  // Called when the frame finishes a same-document navigation, e.g. when a
+  // single-page app shows the next step of a checkout with
+  // `history.pushState()`. iOS reports these navigations only for the main
+  // frame. If the page then removes the last interacted form, the inferred
+  // submission has `SubmissionSource::SAME_DOCUMENT_NAVIGATION` instead of
+  // `SubmissionSource::XHR_SUCCEEDED`, unless the user edited or autofilled a
+  // form of the frame in between.
+  void DidFinishSameDocumentNavigation();
+
   // Unregisters the driver as a standalone node which means that the
   // corresponding frame is now invalid. It is possible to unregister without
   // deleting the frame so it is definitely possible that the frame lives while
@@ -262,6 +271,13 @@ class AutofillDriverIOS final : public AutofillDriver,
     // if the last interaction was not with a single formless field.
     // TODO(crbug.com/585077444): Convert to FieldGlobalId.
     FieldRendererId formless_field;
+
+    // Whether the frame finished a same-document navigation after the last edit
+    // or autofill. Part of the last interacted form so that every edit,
+    // autofill and submission resets it, like desktop resets its submission
+    // triggering events. iOS processes edits asynchronously, so an edit made
+    // just before the navigation can still reset it.
+    bool finished_same_document_navigation = false;
   };
 
   void SetParent(base::WeakPtr<AutofillDriverIOS> parent);

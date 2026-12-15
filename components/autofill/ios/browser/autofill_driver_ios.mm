@@ -935,7 +935,18 @@ void AutofillDriverIOS::FormsRemoved(
       /*removed_unowned_fields_count=*/removed_unowned_fields.size());
 
   if (submission_detected) {
-    SubmitLastInteractedForm(mojom::SubmissionSource::XHR_SUCCEEDED);
+    // Desktop also uses `SAME_DOCUMENT_NAVIGATION` for forms that disappear
+    // after a same-document navigation, but prefers `XHR_SUCCEEDED` if a
+    // request succeeded too, which iOS can't observe. Checks for the navigation
+    // first, so that only the submissions that the feature changes activate its
+    // field trial.
+    const bool after_same_document_navigation =
+        last_interacted_form_->finished_same_document_navigation &&
+        base::FeatureList::IsEnabled(kAutofillSubmissionDetectionNavigationIos);
+    SubmitLastInteractedForm(
+        after_same_document_navigation
+            ? mojom::SubmissionSource::SAME_DOCUMENT_NAVIGATION
+            : mojom::SubmissionSource::XHR_SUCCEEDED);
   }
 
   // Report the removed forms so Autofill can be synced with the DOM state.
@@ -984,6 +995,12 @@ void AutofillDriverIOS::SubmitLastInteractedForm(
   // `last_interacted_form_`, which the submission clears.
   FormData form = last_interacted_form_->form_data;
   FormSubmitted(WithNewVersion(form), submission_source);
+}
+
+void AutofillDriverIOS::DidFinishSameDocumentNavigation() {
+  if (last_interacted_form_) {
+    last_interacted_form_->finished_same_document_navigation = true;
+  }
 }
 
 bool AutofillDriverIOS::DetectFormSubmissionAfterFormRemoval(

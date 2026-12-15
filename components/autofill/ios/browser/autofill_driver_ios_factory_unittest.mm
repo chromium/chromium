@@ -575,6 +575,19 @@ TEST_F(AutofillDriverIOSFactoryTest, SameDocumentNavigationNotInProgress) {
   EXPECT_FALSE(test_api(factory()).IsCrossDocumentNavigationInProgress());
 }
 
+// Tests that a same-document navigation doesn't create a driver for the main
+// frame, since a new driver has no last interacted form to label.
+TEST_F(AutofillDriverIOSFactoryTest, SameDocumentNavigationCreatesNoDriver) {
+  AddFrame(CreateMainFrame());
+  web::FakeNavigationContext navigation;
+  navigation.SetIsSameDocument(true);
+
+  web_state().OnNavigationStarted(&navigation);
+  navigation.SetHasCommitted(true);
+  web_state().OnNavigationFinished(&navigation);
+  EXPECT_EQ(test_api(factory()).num_drivers(), 0u);
+}
+
 // Tests that a same-document navigation during a cross-document navigation does
 // not end the cross-document navigation.
 TEST_F(AutofillDriverIOSFactoryTest,
@@ -700,7 +713,8 @@ class MockAutofillManager : public BrowserAutofillManager {
 };
 
 // Test fixture for the submissions that the factory records when a script
-// starts a navigation of the main frame to a new document. The page has a form
+// starts a navigation of the main frame to a new document, and for the source
+// of the submissions after same-document navigations. The page has a form
 // across frames: the form of the main frame hosts an iframe, whose form hosts a
 // nested iframe.
 class AutofillDriverIOSFactoryNavigationSubmissionTest
@@ -794,6 +808,12 @@ class AutofillDriverIOSFactoryNavigationSubmissionTest
                                  base::TimeTicks::Now());
   }
 
+  // Simulates that the page removes `form`, which is in the frame of `driver`.
+  static void RemoveForm(AutofillDriverIOS& driver, const FormData& form) {
+    driver.FormsRemoved(/*removed_forms=*/{form.renderer_id()},
+                        /*removed_unowned_fields=*/{});
+  }
+
   // Returns a navigation of the main frame to a new document that a script on
   // the page started.
   static std::unique_ptr<web::FakeNavigationContext> CreateScriptNavigation() {
@@ -801,6 +821,17 @@ class AutofillDriverIOSFactoryNavigationSubmissionTest
     navigation->SetIsRendererInitiated(true);
     navigation->SetNavigationType(web::NavigationType::kOther);
     return navigation;
+  }
+
+  // Simulates a navigation of the main frame within the same document, like
+  // `history.pushState()`, which iOS reports as started and committed at once.
+  void NavigateWithinDocument() {
+    web::FakeNavigationContext navigation;
+    navigation.SetIsSameDocument(true);
+    navigation.SetIsRendererInitiated(true);
+    web_state().OnNavigationStarted(&navigation);
+    navigation.SetHasCommitted(true);
+    web_state().OnNavigationFinished(&navigation);
   }
 
   // Matches a form whose fields are the fields of `renderer_forms`.
@@ -1291,6 +1322,198 @@ TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
   histogram_tester.ExpectUniqueSample(
       kAutofillSubmissionDetectionSourceHistogram,
       mojom::SubmissionSource::PROBABLY_FORM_SUBMITTED, 1);
+}
+
+// Tests that the removal of the last interacted form of the main frame after a
+// same-document navigation submits the form across frames with
+// `SAME_DOCUMENT_NAVIGATION`, so that metrics can tell these submissions apart
+// from other form removals.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       LabelsFormRemovalAfterSameDocumentNavigation) {
+  base::HistogramTester histogram_tester;
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+  NavigateWithinDocument();
+
+  EXPECT_CALL(
+      *main_frame_manager_,
+      OnFormSubmitted(IsFormAcrossFrames(),
+                      mojom::SubmissionSource::SAME_DOCUMENT_NAVIGATION, _));
+  RemoveForm(*main_frame_driver_, main_frame_form_);
+
+  histogram_tester.ExpectUniqueSample(
+      kAutofillSubmissionDetectionSourceHistogram,
+      mojom::SubmissionSource::SAME_DOCUMENT_NAVIGATION, 1);
+}
+
+// Tests that the removal of the last interacted form without a same-document
+// navigation submits the form with `XHR_SUCCEEDED`.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       NoSameDocumentNavigationLabelWithoutNavigation) {
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+
+  EXPECT_CALL(*main_frame_manager_,
+              OnFormSubmitted(IsFormAcrossFrames(),
+                              mojom::SubmissionSource::XHR_SUCCEEDED, _));
+  RemoveForm(*main_frame_driver_, main_frame_form_);
+}
+
+// Tests that an edit after a same-document navigation removes the label, like
+// on desktop, so that the label marks only the removals that follow a
+// navigation without further edits.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       NoSameDocumentNavigationLabelIfUserEditsAfterNavigation) {
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+  NavigateWithinDocument();
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+
+  EXPECT_CALL(*main_frame_manager_,
+              OnFormSubmitted(IsFormAcrossFrames(),
+                              mojom::SubmissionSource::XHR_SUCCEEDED, _));
+  RemoveForm(*main_frame_driver_, main_frame_form_);
+}
+
+// Tests that a same-document navigation before the user's first edit doesn't
+// label the removal, e.g. when a single-page app opens its checkout with
+// `history.pushState()` and the user then fills in the form.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       NoSameDocumentNavigationLabelIfNavigationPrecedesEdits) {
+  NavigateWithinDocument();
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+
+  EXPECT_CALL(*main_frame_manager_,
+              OnFormSubmitted(IsFormAcrossFrames(),
+                              mojom::SubmissionSource::XHR_SUCCEEDED, _));
+  RemoveForm(*main_frame_driver_, main_frame_form_);
+}
+
+// Tests that the removal of the last interacted form of an iframe after a
+// same-document navigation of the main frame keeps `XHR_SUCCEEDED`, because,
+// like on desktop, only the navigating frame labels its submissions.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       NoSameDocumentNavigationLabelForIframeForm) {
+  TypeInForm(*iframe_driver_, iframe_form_);
+  NavigateWithinDocument();
+
+  EXPECT_CALL(*main_frame_manager_,
+              OnFormSubmitted(IsFormAcrossFrames(),
+                              mojom::SubmissionSource::XHR_SUCCEEDED, _));
+  RemoveForm(*iframe_driver_, iframe_form_);
+}
+
+// Tests that the removal of the last interacted form after a same-document
+// navigation keeps `XHR_SUCCEEDED` if
+// `kAutofillSubmissionDetectionNavigationIos` is disabled.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       NoSameDocumentNavigationLabelIfFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kAutofillSubmissionDetectionNavigationIos);
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+  NavigateWithinDocument();
+
+  EXPECT_CALL(*main_frame_manager_,
+              OnFormSubmitted(IsFormAcrossFrames(),
+                              mojom::SubmissionSource::XHR_SUCCEEDED, _));
+  RemoveForm(*main_frame_driver_, main_frame_form_);
+}
+
+// Tests that the removal of the last interacted form without a same-document
+// navigation doesn't activate the field trial of
+// `kAutofillSubmissionDetectionNavigationIos`, because the feature doesn't
+// change the source of that submission.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       NoFieldTrialActivationWithoutSameDocumentNavigation) {
+  ScopedNavigationSubmissionFieldTrial field_trial;
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+
+  RemoveForm(*main_frame_driver_, main_frame_form_);
+
+  EXPECT_FALSE(field_trial.IsActive());
+}
+
+// Tests that a same-document navigation alone doesn't activate the field trial
+// of `kAutofillSubmissionDetectionNavigationIos`, and that a later removal of
+// the last interacted form does, because only that removal gets another
+// submission source.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       ActivatesFieldTrialOnlyOnRemovalAfterSameDocumentNavigation) {
+  ScopedNavigationSubmissionFieldTrial field_trial;
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+
+  NavigateWithinDocument();
+  EXPECT_FALSE(field_trial.IsActive());
+
+  RemoveForm(*main_frame_driver_, main_frame_form_);
+  EXPECT_TRUE(field_trial.IsActive());
+}
+
+// Tests that the removal of the last interacted formless field after a
+// same-document navigation is labeled like the removal of a form.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       LabelsFormlessFieldRemovalAfterSameDocumentNavigation) {
+  FormData formless_form =
+      test::GetFormData({.fields = {{}},
+                         .host_frame = main_frame_driver_->GetFrameToken(),
+                         .renderer_id = FormRendererId()});
+  main_frame_driver_->FormsSeen({formless_form}, /*removed_forms=*/{});
+  TypeInForm(*main_frame_driver_, formless_form);
+  NavigateWithinDocument();
+
+  EXPECT_CALL(
+      *main_frame_manager_,
+      OnFormSubmitted(HasFieldsOf({formless_form}),
+                      mojom::SubmissionSource::SAME_DOCUMENT_NAVIGATION, _));
+  main_frame_driver_->FormsRemoved(
+      /*removed_forms=*/{},
+      /*removed_unowned_fields=*/{formless_form.fields()[0].renderer_id()});
+}
+
+// Tests that a same-document navigation that doesn't commit doesn't label the
+// removal of the last interacted form.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       NoSameDocumentNavigationLabelIfNavigationDoesNotCommit) {
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+  web::FakeNavigationContext navigation;
+  navigation.SetIsSameDocument(true);
+  web_state().OnNavigationStarted(&navigation);
+  web_state().OnNavigationFinished(&navigation);
+
+  EXPECT_CALL(*main_frame_manager_,
+              OnFormSubmitted(IsFormAcrossFrames(),
+                              mojom::SubmissionSource::XHR_SUCCEEDED, _));
+  RemoveForm(*main_frame_driver_, main_frame_form_);
+}
+
+// Tests that a same-document navigation by itself doesn't submit the last
+// interacted form, because single-page apps also navigate while the user is
+// still filling in a form.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       NoSubmissionWhenSameDocumentNavigationFinishes) {
+  base::HistogramTester histogram_tester;
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+
+  EXPECT_CALL(*main_frame_manager_, OnFormSubmitted).Times(0);
+  NavigateWithinDocument();
+
+  histogram_tester.ExpectTotalCount(kAutofillSubmissionDetectionSourceHistogram,
+                                    0);
+}
+
+// Tests that a removal that iOS processes before the same-document navigation
+// keeps `XHR_SUCCEEDED`, and that the navigation doesn't submit the form again.
+TEST_F(AutofillDriverIOSFactoryNavigationSubmissionTest,
+       NoSameDocumentNavigationLabelForRemovalBeforeNavigation) {
+  base::HistogramTester histogram_tester;
+  TypeInForm(*main_frame_driver_, main_frame_form_);
+
+  EXPECT_CALL(*main_frame_manager_,
+              OnFormSubmitted(IsFormAcrossFrames(),
+                              mojom::SubmissionSource::XHR_SUCCEEDED, _));
+  RemoveForm(*main_frame_driver_, main_frame_form_);
+  NavigateWithinDocument();
+
+  histogram_tester.ExpectUniqueSample(
+      kAutofillSubmissionDetectionSourceHistogram,
+      mojom::SubmissionSource::XHR_SUCCEEDED, 1);
 }
 
 }  // namespace

@@ -167,6 +167,18 @@ void AutofillDriverIOSFactory::DidFinishNavigation(
       !navigation_context->IsSameDocument()) {
     blocked_frame_ids_.clear();
   }
+  // `WebStateObserver` reports only the navigations of the main frame, so only
+  // the main frame's submissions get the label, like on desktop where only the
+  // navigating frame labels its submissions. Only an existing driver can have a
+  // last interacted form, so none is created.
+  if (navigation_context->HasCommitted() &&
+      navigation_context->IsSameDocument()) {
+    for (const auto& [frame_id, driver] : driver_map_) {
+      if (driver && driver->IsMain()) {
+        driver->DidFinishSameDocumentNavigation();
+      }
+    }
+  }
   // A replaced navigation may finish after its replacement has started, which
   // must not end the tracking of the replacement.
   if (pending_cross_document_navigation_id_ !=

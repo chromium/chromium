@@ -88,7 +88,9 @@ BASE_DECLARE_FEATURE(kAutofillSubmissionDetectionHiddenFormsIos);
 // edits in tel, number, email, search, url and <select> fields.
 BASE_DECLARE_FEATURE(kAutofillSubmissionDetectionIframesIos);
 
-// Records a submission when a script navigates the page.
+// Records a submission when a script navigates the page to a new document, and
+// labels the submissions inferred from form removals after same-document
+// navigations.
 BASE_DECLARE_FEATURE(kAutofillSubmissionDetectionNavigationIos);
 
 // Controls the progressive migration of Autofill and Password suggestion
