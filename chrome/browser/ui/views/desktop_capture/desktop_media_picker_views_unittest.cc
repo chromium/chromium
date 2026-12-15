@@ -523,14 +523,14 @@ TEST_P(DesktopMediaPickerSystemAudioLabelTest, ExtensionAlwaysUsesLegacyLabel) {
 #if BUILDFLAG(IS_WIN)
 constexpr int kLegacyRestrictOwnAudioLabelId =
     IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT;
+constexpr int kAudioSelectionRestrictOwnAudioLabelId =
+    IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT;
 #else
 constexpr int kLegacyRestrictOwnAudioLabelId =
     IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
-#endif
-// TODO(crbug.com/592266455): On Windows, should be
-// `IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT`.
 constexpr int kAudioSelectionRestrictOwnAudioLabelId =
     IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX;
+#endif
 
 INSTANTIATE_TEST_SUITE_P(
     All,

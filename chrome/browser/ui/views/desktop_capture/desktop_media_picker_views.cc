@@ -834,24 +834,24 @@ void DesktopMediaPickerDialogView::MaybeCreateReselectButtonForPane(
 }
 
 int DesktopMediaPickerDialogView::GetLabelForShareSystemAudioToggle() const {
-  if (IsAudioSelectionFeatureEnabled()) {
-    return suppress_local_audio_playback_
-               ? IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_WITH_MUTE_WARNING_CHECKBOX
-               : IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX;
-  }
-  if (suppress_local_audio_playback_) {
-    return IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_SCREEN_WITH_MUTE_WARNING;
-  }
 #if BUILDFLAG(IS_WIN)
-  // Due to an API limitation on Windows we must share all output audio
-  // devices when restrict_own_audio_ is used. We use another string for that
-  // scenario.
-  return restrict_own_audio_
-             ? IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT
-             : IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
-#else
-  return IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
+  // Due to an API limitation on Windows, all audio output devices are shared
+  // when `restrict_own_audio_` is used. We use a different string for this
+  // scenario than for the others.
+  if (restrict_own_audio_) {
+    return IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT;
+  }
 #endif
+  const bool audio_selection = IsAudioSelectionFeatureEnabled();
+  if (suppress_local_audio_playback_) {
+    return audio_selection
+               ? IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_WITH_MUTE_WARNING_CHECKBOX
+               : IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_SCREEN_WITH_MUTE_WARNING;
+  }
+  // Default string: `suppress_local_audio_playback_` is false, and
+  // `restrict_own_audio_` is either false or not on Windows.
+  return audio_selection ? IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX
+                         : IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
 }
 
 int DesktopMediaPickerDialogView::GetLabelForWindowPaneAudioToggle() const {
