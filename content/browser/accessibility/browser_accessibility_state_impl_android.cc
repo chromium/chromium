@@ -465,6 +465,8 @@ void BrowserAccessibilityStateImplAndroid::RefreshAssistiveTech() {
     base::debug::ClearCrashKeyString(ax_talkback_crash_key);
   }
 
+  base::UmaHistogramBoolean("Accessibility.Android.TalkBack", is_active);
+
   OnAssistiveTechFound(is_active ? ui::AssistiveTech::kTalkback
                                  : ui::AssistiveTech::kNone);
 }

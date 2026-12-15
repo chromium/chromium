@@ -5039,7 +5039,13 @@ recorded in the same way, even if they fit the naming pattern. -->
     - Tracks whether a screen reader is enabled -- {ScreenReader}.
   </summary>
   <token key="ScreenReader">
-    <variant name="Android.TalkBack" summary="Android, specifically TalkBack."/>
+    <variant name="Android.TalkBack"
+        summary="Android, specifically TalkBack. Recorded when
+                 AXMode::kScreenReader transitions on (including when
+                 performance filtering is disallowed) or off (including when
+                 closing the last active tab); not recorded for
+                 non-screen-reader baseline sessions. Note: Not emitted from
+                 M147 (March 2026) until restored in M162 (December 2026)."/>
     <variant name="Linux.Orca"
         summary="This tracks Orca screen reader usage specifically"/>
     <variant name="Mac.VoiceOver"

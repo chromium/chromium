@@ -484,6 +484,30 @@ TEST(BrowserAccessibilityStateImplAndroidTest,
   histogram_tester.ExpectTotalCount(histogram, service_hashes.size() + 2);
 }
 
+TEST_F(BrowserAccessibilityStateImplTest, RecordTalkBackHistogram) {
+  ASSERT_EQ(state_->GetAccessibilityMode(), ui::AXMode());
+
+  base::HistogramTester histogram_tester;
+  static constexpr char kHistogram[] = "Accessibility.Android.TalkBack";
+
+  {
+    auto non_screen_reader_mode =
+        state_->CreateScopedModeForProcess(ui::AXMode::kWebContents);
+    histogram_tester.ExpectTotalCount(kHistogram, 0);
+  }
+  histogram_tester.ExpectTotalCount(kHistogram, 0);
+
+  auto scoped_mode =
+      state_->CreateScopedModeForProcess(ui::AXMode::kScreenReader);
+  histogram_tester.ExpectBucketCount(kHistogram, true, 1);
+  histogram_tester.ExpectBucketCount(kHistogram, false, 0);
+
+  scoped_mode.reset();
+  histogram_tester.ExpectBucketCount(kHistogram, true, 1);
+  histogram_tester.ExpectBucketCount(kHistogram, false, 1);
+  histogram_tester.ExpectTotalCount(kHistogram, 2);
+}
+
 #endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(BrowserAccessibilityStateImplTest,
