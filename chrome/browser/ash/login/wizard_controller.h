@@ -19,9 +19,7 @@
 #include "chrome/browser/ash/login/choobe_flow_controller.h"
 #include "chrome/browser/ash/login/demo_mode/demo_session.h"
 #include "chrome/browser/ash/login/enrollment/auto_enrollment_check_screen.h"
-#include "chrome/browser/ash/login/enrollment/enrollment_screen.h"
 #include "chrome/browser/ash/login/fjord_oobe/proto/fjord_oobe_state.pb.h"
-#include "chrome/browser/ash/login/oobe_metrics_helper.h"
 #include "chrome/browser/ash/login/oobe_screen.h"
 #include "chrome/browser/ash/login/quickstart_controller.h"
 #include "chrome/browser/ash/login/screen_manager.h"
@@ -35,7 +33,6 @@
 #include "chrome/browser/ash/login/screens/demo_setup_screen.h"
 #include "chrome/browser/ash/login/screens/display_size_screen.h"
 #include "chrome/browser/ash/login/screens/drive_pinning_screen.h"
-#include "chrome/browser/ash/login/screens/edu_coexistence_login_screen.h"
 #include "chrome/browser/ash/login/screens/enable_adb_sideloading_screen.h"
 #include "chrome/browser/ash/login/screens/enable_debugging_screen.h"
 #include "chrome/browser/ash/login/screens/family_link_notice_screen.h"
@@ -51,13 +48,11 @@
 #include "chrome/browser/ash/login/screens/locale_switch_screen.h"
 #include "chrome/browser/ash/login/screens/marketing_opt_in_screen.h"
 #include "chrome/browser/ash/login/screens/multidevice_setup_screen.h"
-#include "chrome/browser/ash/login/screens/network_screen.h"
 #include "chrome/browser/ash/login/screens/offline_login_screen.h"
 #include "chrome/browser/ash/login/screens/online_authentication_screen.h"
 #include "chrome/browser/ash/login/screens/os_install_screen.h"
 #include "chrome/browser/ash/login/screens/os_trial_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/apply_online_password_screen.h"
-#include "chrome/browser/ash/login/screens/osauth/cryptohome_recovery_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/cryptohome_recovery_setup_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/enter_old_password_screen.h"
 #include "chrome/browser/ash/login/screens/osauth/factor_setup_success_screen.h"
@@ -127,7 +122,12 @@ class KioskApp;
 class SystemLocationProvider;
 class TimeZoneProvider;
 struct TimeZoneResponseData;
+enum class CompletedPreLoginOobeFlowType;
+enum class CryptohomeRecoveryScreenResult;
+enum class EduCoexistenceLoginScreenResult;
+enum class EnrollmentScreenResult;
 enum class KioskAppType;
+enum class NetworkScreenResult;
 
 // Class that manages control flow between wizard screens. Wizard controller
 // interacts with screen controllers to move the user between screens.
@@ -455,12 +455,12 @@ class WizardController : public OobeUI::Observer {
   void OnHidDetectionScreenExit(HIDDetectionScreen::Result result);
   void OnWelcomeScreenExit(WelcomeScreen::Result result);
   void OnQuickStartScreenExit(QuickStartScreen::Result result);
-  void OnNetworkScreenExit(NetworkScreen::Result result);
+  void OnNetworkScreenExit(NetworkScreenResult result);
   void OnUpdateScreenExit(UpdateScreen::Result result);
   void OnUpdateCompleted();
   void OnAutoEnrollmentCheckScreenExit(
       AutoEnrollmentCheckScreen::Result result);
-  void OnEnrollmentScreenExit(EnrollmentScreen::Result result);
+  void OnEnrollmentScreenExit(EnrollmentScreenResult result);
   void OnEnrollmentDone();
   void OnEnableAdbSideloadingScreenExit();
   void OnEnableDebuggingScreenExit();
@@ -479,7 +479,7 @@ class WizardController : public OobeUI::Observer {
   void OnSyncConsentScreenExit(SyncConsentScreen::Result result);
   // Start of Local authentication setup sub-group
   // Authentication part
-  void OnCryptohomeRecoveryScreenExit(CryptohomeRecoveryScreen::Result result);
+  void OnCryptohomeRecoveryScreenExit(CryptohomeRecoveryScreenResult result);
   void OnEnterOldPasswordScreenExit(EnterOldPasswordScreen::Result result);
   void OnLocalDataLossWarningScreenExit(
       LocalDataLossWarningScreen::Result result);
@@ -519,8 +519,7 @@ class WizardController : public OobeUI::Observer {
   void OnOnlineAuthenticationScreenExit(OnlineAuthenticationScreen::Result);
   void OnUserAllowlistCheckScreenExit(UserAllowlistCheckScreen::Result);
   void OnSignInFatalErrorScreenExit();
-  void OnEduCoexistenceLoginScreenExit(
-      EduCoexistenceLoginScreen::Result result);
+  void OnEduCoexistenceLoginScreenExit(EduCoexistenceLoginScreenResult result);
   void OnParentalHandoffScreenExit(ParentalHandoffScreen::Result result);
   void OnOfflineLoginScreenExit(OfflineLoginScreen::Result result);
   void OnOsInstallScreenExit();
@@ -581,8 +580,7 @@ class WizardController : public OobeUI::Observer {
   // Actions that should be done after OOBE flow is finished.
   // If this is called, future boots before the device is owned will start in
   // the first sign-in screen.
-  void PerformOOBECompletedActions(
-      OobeMetricsHelper::CompletedPreLoginOobeFlowType flow_type);
+  void PerformOOBECompletedActions(CompletedPreLoginOobeFlowType flow_type);
 
   ErrorScreen* GetErrorScreen();
 

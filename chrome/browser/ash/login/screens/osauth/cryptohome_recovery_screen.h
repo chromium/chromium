@@ -31,17 +31,21 @@ namespace ash {
 
 class CryptohomeRecoveryScreenView;
 
+// Defined outside CryptohomeRecoveryScreen so headers such as
+// wizard_controller.h can forward-declare it without including this header.
+enum class CryptohomeRecoveryScreenResult {
+  kGaiaLogin,
+  kAuthenticated,
+  kError,
+  kFallbackOnline,
+  kFallbackLocal
+};
+
 // Controller for the Cryptohome recovery screen.
 class CryptohomeRecoveryScreen : public BaseScreen {
  public:
   using TView = CryptohomeRecoveryScreenView;
-  enum class Result {
-    kGaiaLogin,
-    kAuthenticated,
-    kError,
-    kFallbackOnline,
-    kFallbackLocal
-  };
+  using Result = CryptohomeRecoveryScreenResult;
   static std::string GetResultString(Result result);
   using ScreenExitCallback = base::RepeatingCallback<void(Result result)>;
 

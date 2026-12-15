@@ -8,6 +8,7 @@
 #include "base/check_deref.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "build/branding_buildflags.h"
+#include "chrome/browser/ash/login/oobe_metrics_helper.h"
 #include "chrome/browser/ash/login/screens/consolidated_consent_screen.h"
 #include "chrome/browser/ash/login/startup_utils.h"
 #include "chrome/browser/ash/login/test/cryptohome_mixin.h"

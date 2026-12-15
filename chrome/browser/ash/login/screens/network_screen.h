@@ -31,19 +31,22 @@ namespace login {
 class NetworkStateHelper;
 }
 
+// Defined outside NetworkScreen so headers such as wizard_controller.h can
+// forward-declare it without including this header.
+enum class NetworkScreenResult {
+  CONNECTED,
+  BACK,
+  QUICK_START,
+  NOT_APPLICABLE,
+};
+
 // Controls network selection screen shown during OOBE.
 class NetworkScreen : public BaseScreen,
                       public NetworkStateHandlerObserver,
                       public quick_start::QuickStartController::UiDelegate {
  public:
   using TView = NetworkScreenView;
-
-  enum class Result {
-    CONNECTED,
-    BACK,
-    QUICK_START,
-    NOT_APPLICABLE,
-  };
+  using Result = NetworkScreenResult;
 
   static std::string GetResultString(Result result);
 

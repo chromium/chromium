@@ -6,6 +6,7 @@
 
 #include "base/check.h"
 #include "base/notreached.h"
+#include "chrome/browser/ash/login/oobe_metrics_helper.h"
 #include "chrome/browser/ash/login/wizard_controller.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/ui/webui/ash/login/user_creation_screen_handler.h"

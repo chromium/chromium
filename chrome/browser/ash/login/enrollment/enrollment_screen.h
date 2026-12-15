@@ -56,6 +56,17 @@ namespace test {
 class EnrollmentHelperMixin;
 }  // namespace test
 
+// Defined outside EnrollmentScreen so headers such as wizard_controller.h can
+// forward-declare it without including this header.
+enum class EnrollmentScreenResult {
+  COMPLETED,
+  BACK,
+  SKIPPED_FOR_TESTS,
+  TPM_ERROR,
+  TPM_DBUS_ERROR,
+  BACK_TO_AUTO_ENROLLMENT_CHECK,
+};
+
 // The screen implementation that links the enterprise enrollment UI into the
 // OOBE wizard.
 class EnrollmentScreen
@@ -64,14 +75,7 @@ class EnrollmentScreen
       public EnrollmentScreenView::Controller,
       public NetworkStateInformer::NetworkStateInformerObserver {
  public:
-  enum class Result {
-    COMPLETED,
-    BACK,
-    SKIPPED_FOR_TESTS,
-    TPM_ERROR,
-    TPM_DBUS_ERROR,
-    BACK_TO_AUTO_ENROLLMENT_CHECK,
-  };
+  using Result = EnrollmentScreenResult;
 
   static std::string GetResultString(Result result);
 

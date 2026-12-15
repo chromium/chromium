@@ -20,6 +20,10 @@ namespace ash {
 class ScopedSessionRefresher;
 class ScreenManager;
 
+// Defined outside EduCoexistenceLoginScreen so headers such as
+// wizard_controller.h can forward-declare it without including this header.
+enum class EduCoexistenceLoginScreenResult { DONE, SKIPPED };
+
 // OOBE screen to add EDU account as a secondary account when the user is a
 // supervised user.
 class EduCoexistenceLoginScreen : public BaseScreen,
@@ -27,7 +31,7 @@ class EduCoexistenceLoginScreen : public BaseScreen,
  public:
   constexpr static StaticOobeScreenId kScreenId{"edu-coexistence-login"};
 
-  enum class Result { DONE, SKIPPED };
+  using Result = EduCoexistenceLoginScreenResult;
 
   static EduCoexistenceLoginScreen* Get(ScreenManager* screen_manager);
   static std::string GetResultString(Result result);

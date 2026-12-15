@@ -24,6 +24,15 @@ class MetricsService;
 
 namespace ash {
 
+// The type of flow completed when pre-login OOBE is completed.
+// Defined outside OobeMetricsHelper so headers such as wizard_controller.h can
+// forward-declare it without including this header.
+enum class CompletedPreLoginOobeFlowType {
+  kAutoEnrollment = 0,
+  kDemo = 1,
+  kRegular = 2
+};
+
 // Handles metrics for OOBE.
 class OobeMetricsHelper {
  public:
@@ -44,12 +53,7 @@ class OobeMetricsHelper {
     kMaxValue = kExistingUserController
   };
 
-  // The type of flow completed when pre-login OOBE is completed.
-  enum class CompletedPreLoginOobeFlowType {
-    kAutoEnrollment = 0,
-    kDemo = 1,
-    kRegular = 2
-  };
+  using CompletedPreLoginOobeFlowType = ash::CompletedPreLoginOobeFlowType;
 
   // Observer that is notified on certain OOBE recording events.
   class Observer : public base::CheckedObserver {

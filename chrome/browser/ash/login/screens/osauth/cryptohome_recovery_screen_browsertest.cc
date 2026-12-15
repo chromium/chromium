@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "chrome/browser/ash/login/screens/osauth/cryptohome_recovery_screen.h"
+
 #include <optional>
 #include <string>
 #include <utility>
