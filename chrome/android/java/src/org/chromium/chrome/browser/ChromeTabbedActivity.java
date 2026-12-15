@@ -4383,7 +4383,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         }
 
         if (NtpCustomizationUtils.isNtpThemeEditableByUser()) {
-            NtpThemeDailyRefreshManager.getInstance().maybeSaveDailyRefreshAndReset(this);
+            NtpThemeDailyRefreshManager.getInstance().maybeSaveDailyRefreshAndReset();
             NtpSyncedThemeManager.getInstance().maybeFetchNextThemeCollectionImage();
         }
 

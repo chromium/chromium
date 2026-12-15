@@ -169,8 +169,7 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
                         if (mShouldRecreate) {
                             // Saves the newly selected theme data to the local history list in the
                             // SharedPreference.
-                            configManager.maybeSaveUserSelectedBackgroundTypeToSharedPreference(
-                                    mContext);
+                            configManager.maybeSaveUserSelectedBackgroundTypeToSharedPreference();
                             if (context instanceof Activity activity) {
                                 NtpCustomizationPromoManager.getForProfile(assumeNonNull(mProfile))
                                         .maybeUpdateShowThemeTipSnackbarState(

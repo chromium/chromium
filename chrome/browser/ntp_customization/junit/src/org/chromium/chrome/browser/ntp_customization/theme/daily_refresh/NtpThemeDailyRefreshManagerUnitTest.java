@@ -10,15 +10,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Point;
-import android.view.ContextThemeWrapper;
 
 import androidx.annotation.Nullable;
-import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.After;
 import org.junit.Before;
@@ -34,7 +31,6 @@ import org.chromium.base.test.util.Features;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType;
-import org.chromium.chrome.browser.ntp_customization.R;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.CustomBackgroundInfo;
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
@@ -64,19 +60,13 @@ public class NtpThemeDailyRefreshManagerUnitTest {
 
     @Rule public FakeTimeTestRule mFakeTime = new FakeTimeTestRule();
 
-    private Context mContext;
     private NtpThemeDailyRefreshManager mManager;
     private NtpBackgroundDataManager mDataManager;
 
     @Before
     public void setUp() {
-        mContext =
-                new ContextThemeWrapper(
-                        ApplicationProvider.getApplicationContext(),
-                        R.style.Theme_BrowserUI_DayNight);
         mManager = new NtpThemeDailyRefreshManager();
-        mDataManager =
-                new NtpBackgroundDataManager(mContext, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+        mDataManager = new NtpBackgroundDataManager(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
     }
 
     @After
@@ -183,7 +173,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
     public void testMaybeSaveDailyRefreshAndReset_forChromeColor() {
         long timeStamp = 100;
         mManager.setDailyUpdateStatusForChromeColor(NtpThemeColorId.NTP_COLORS_AQUA, timeStamp);
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
 
         assertEquals(100, NtpCustomizationUtils.getDailyRefreshTimestampToSharedPreference());
         assertEquals(
@@ -212,7 +202,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         mManager.setDailyUpdateStatusForChromeColor(
                 NtpThemeColorId.NTP_COLORS_AQUA, APPLIED_DAILY_REFRESH_TIMESTAMP);
 
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
 
         assertEquals(
                 NtpThemeColorId.NTP_COLORS_AQUA,
@@ -240,7 +230,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         mManager.setDailyUpdateStatusForChromeColor(
                 NtpThemeColorId.NTP_COLORS_AQUA, APPLIED_DAILY_REFRESH_TIMESTAMP);
 
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
 
         NtpBackgroundDataGroup group =
                 mDataManager.getBackgroundDataGroupFromSharedPreference(PlatformType.ANDROID);
@@ -256,7 +246,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         mManager.setDailyUpdateStatusForChromeColor(
                 NtpThemeColorId.NTP_COLORS_AQUA, APPLIED_DAILY_REFRESH_TIMESTAMP);
 
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
 
         assertEquals(
                 NtpThemeColorId.NTP_COLORS_AQUA,
@@ -278,7 +268,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         mManager.setDailyUpdateStatusForChromeColor(
                 NtpThemeColorId.NTP_COLORS_AQUA, APPLIED_DAILY_REFRESH_TIMESTAMP);
 
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
 
         assertEquals(
                 NtpThemeColorId.NTP_COLORS_AQUA,
@@ -302,7 +292,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         // The getter falls back to the persisted color, and nothing is left to save.
         assertEquals(
                 NtpThemeColorId.NTP_COLORS_BLUE, mManager.getNtpThemeColorIdForChromeColorTheme());
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
         assertEquals(
                 NtpThemeColorId.NTP_COLORS_BLUE,
                 NtpCustomizationUtils.getNtpThemeColorIdFromSharedPreference());
@@ -319,7 +309,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
 
         mManager.discardPendingDailyRefresh();
 
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
         assertPendingDailyRefreshDropped();
     }
 
@@ -506,7 +496,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         mManager.setDailyUpdateStatusForThemeCollection(timeStamp, /* shouldApply= */ true);
 
         // 4. Call the method.
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for rename.
 
         // 5. Verify results.
@@ -572,7 +562,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         mManager.setDailyUpdateStatusForThemeCollection(
                 APPLIED_DAILY_REFRESH_TIMESTAMP, /* shouldApply= */ true);
 
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
         RobolectricUtil.runAllBackgroundAndUi();
 
         // History points to the rotated image and the unreferenced previous file is deleted.
@@ -613,7 +603,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         long now = TimeUtils.currentTimeMillis();
 
         mManager.maybeApplyDailyRefreshForThemeCollection();
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
         RobolectricUtil.runAllBackgroundAndUi(); // Wait for a possible rename.
 
         assertEquals(now, NtpCustomizationUtils.getDailyRefreshTimestampToSharedPreference());
@@ -633,7 +623,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         assertFalse(mManager.getShouldSkipDailyRefreshForThemeCollectionForTesting());
 
         // A second call is a no-op.
-        mManager.maybeSaveDailyRefreshAndReset(mContext);
+        mManager.maybeSaveDailyRefreshAndReset();
         assertEquals(now, NtpCustomizationUtils.getDailyRefreshTimestampToSharedPreference());
     }
 
@@ -755,7 +745,7 @@ public class NtpThemeDailyRefreshManagerUnitTest {
             @PlatformType int platformType,
             @NtpThemeColorId int colorId,
             boolean isDailyRefreshEnabled) {
-        return new NtpBackgroundDataColor(mContext, platformType, colorId, isDailyRefreshEnabled);
+        return new NtpBackgroundDataColor(platformType, colorId, isDailyRefreshEnabled);
     }
 
     /** Asserts that {@code entry} is a Chrome color with the given ID and daily refresh setting. */

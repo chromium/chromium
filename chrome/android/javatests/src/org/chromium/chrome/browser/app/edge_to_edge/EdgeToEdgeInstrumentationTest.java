@@ -699,7 +699,6 @@ public class EdgeToEdgeInstrumentationTest {
                                 .onBackgroundDataChanged(
                                         mActivity,
                                         new NtpBackgroundDataColor(
-                                                mActivity,
                                                 PlatformType.ANDROID,
                                                 NtpThemeColorId.NTP_COLORS_BLUE,
                                                 /* isChromeColorDailyRefreshEnabled= */ false),
@@ -831,7 +830,6 @@ public class EdgeToEdgeInstrumentationTest {
                                 .onBackgroundDataChanged(
                                         mActivity,
                                         new NtpBackgroundDataColor(
-                                                mActivity,
                                                 PlatformType.ANDROID,
                                                 NtpThemeColorId.NTP_COLORS_BLUE,
                                                 /* isChromeColorDailyRefreshEnabled= */ false),

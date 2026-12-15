@@ -59,12 +59,7 @@ public class NtpSyncedThemeManager
 
     // The application context. Sync callbacks can arrive while no Activity exists, so this is the
     // only context available. It must not be used to derive a color from the theme, e.g. via
-    // NtpThemeColorUtils#getDefaultBackgroundColor(). Building synced background data with it is
-    // fine for now: an NtpBackgroundDataColor is only consumed by its color id and
-    // primaryColorResId, and an NtpBackgroundDataCustomizedColor arrives from sync with all four
-    // colors already generated natively (see CrossDeviceThemeTracker#createCustomizedColorData).
-    // TODO(crbug.com/488439751): Build the synced background data with the Activity context it
-    // is applied with, so that this doesn't depend on how the data is consumed.
+    // NtpThemeColorUtils#getDefaultBackgroundColor().
     private final Context mContext;
     private final NtpCustomizationConfigManager mNtpCustomizationConfigManager;
     // The profile this manager is attached to.
@@ -312,9 +307,8 @@ public class NtpSyncedThemeManager
         invalidateInFlightDownload();
 
         NtpBackgroundDataColor colorData =
-                new NtpBackgroundDataColor(
-                        mContext, PlatformType.ANDROID, colorId, isDailyRefreshEnabled);
-        mNtpCustomizationConfigManager.onSyncedChromeColorChanged(mContext, colorData);
+                new NtpBackgroundDataColor(PlatformType.ANDROID, colorId, isDailyRefreshEnabled);
+        mNtpCustomizationConfigManager.onSyncedChromeColorChanged(colorData);
         maybeNotifyReadinessCallbacks();
     }
 
@@ -322,7 +316,7 @@ public class NtpSyncedThemeManager
     @Override
     public void onDefaultThemeSynced() {
         invalidateInFlightDownload();
-        mNtpCustomizationConfigManager.onSyncedDefaultThemeReset(mContext);
+        mNtpCustomizationConfigManager.onSyncedDefaultThemeReset();
         maybeNotifyReadinessCallbacks();
     }
 
@@ -466,8 +460,7 @@ public class NtpSyncedThemeManager
                         /* fileIdHash= */ NtpCustomizationUtils.getFileIdHashFromUrl(
                                 info.backgroundUrl),
                         getProfileBaseName());
-        mNtpCustomizationConfigManager.onSyncedThemeCollectionImageChanged(
-                mContext, themeCollectionData);
+        mNtpCustomizationConfigManager.onSyncedThemeCollectionImageChanged(themeCollectionData);
         maybeNotifyReadinessCallbacks();
     }
 

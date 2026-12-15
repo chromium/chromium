@@ -11,7 +11,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -88,23 +87,21 @@ public class CrossDeviceThemeTrackerUnitTest {
     public void testGetThemes() throws Exception {
         NtpBackgroundDataColor remoteColor =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_VIOLET, false);
-        when(mNatives.getThemes(eq(mNativePtr), any()))
-                .thenReturn(Collections.singletonList(remoteColor));
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_VIOLET, false);
+        when(mNatives.getThemes(mNativePtr)).thenReturn(Collections.singletonList(remoteColor));
 
         CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.create(mNativePtr);
 
-        assertEquals(Collections.singletonList(remoteColor), tracker.getThemes(mActivity));
-        verify(mNatives).getThemes(mNativePtr, mActivity);
+        assertEquals(Collections.singletonList(remoteColor), tracker.getThemes());
+        verify(mNatives).getThemes(mNativePtr);
     }
 
     @Test
     public void testSetActivity_FlushesPendingSyncData() throws Exception {
         NtpBackgroundDataColor remoteColor =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_VIOLET, false);
-        when(mNatives.getThemes(eq(mNativePtr), any()))
-                .thenReturn(Collections.singletonList(remoteColor));
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_VIOLET, false);
+        when(mNatives.getThemes(mNativePtr)).thenReturn(Collections.singletonList(remoteColor));
 
         CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.create(mNativePtr);
 
@@ -116,7 +113,7 @@ public class CrossDeviceThemeTrackerUnitTest {
 
         assertFalse(tracker.getHasPendingSyncDataForTesting());
         NtpBackgroundDataManager manager =
-                new NtpBackgroundDataManager(mActivity, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+                new NtpBackgroundDataManager(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataGroup desktopGroup =
                 manager.getBackgroundDataGroupFromSharedPreference(PlatformType.DESKTOP);
         assertNotNull(desktopGroup);
@@ -127,9 +124,8 @@ public class CrossDeviceThemeTrackerUnitTest {
     public void testNotifyThemesChanged_WithActivity_SyncsImmediately() throws Exception {
         NtpBackgroundDataColor remoteColor =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_VIOLET, false);
-        when(mNatives.getThemes(eq(mNativePtr), any()))
-                .thenReturn(Collections.singletonList(remoteColor));
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_VIOLET, false);
+        when(mNatives.getThemes(mNativePtr)).thenReturn(Collections.singletonList(remoteColor));
 
         CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.create(mNativePtr);
         tracker.setActivity(mActivity);
@@ -145,7 +141,7 @@ public class CrossDeviceThemeTrackerUnitTest {
 
         assertFalse(tracker.getHasPendingSyncDataForTesting());
         NtpBackgroundDataManager manager =
-                new NtpBackgroundDataManager(mActivity, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+                new NtpBackgroundDataManager(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataGroup desktopGroup =
                 manager.getBackgroundDataGroupFromSharedPreference(PlatformType.DESKTOP);
         assertNotNull(desktopGroup);
@@ -187,29 +183,25 @@ public class CrossDeviceThemeTrackerUnitTest {
     public void testGetThemeForOsTypeAndFormFactor() throws Exception {
         NtpBackgroundDataColor remoteColor =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_VIOLET, false);
-        when(mNatives.getThemeForOsTypeAndFormFactor(
-                        eq(mNativePtr), any(), eq(OsType.ANDROID), eq(FormFactor.PHONE)))
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_VIOLET, false);
+        when(mNatives.getThemeForOsTypeAndFormFactor(mNativePtr, OsType.ANDROID, FormFactor.PHONE))
                 .thenReturn(remoteColor);
         when(mNatives.getThemeForOsTypeAndFormFactor(
-                        eq(mNativePtr), any(), eq(OsType.UNKNOWN), eq(FormFactor.UNKNOWN)))
+                        mNativePtr, OsType.UNKNOWN, FormFactor.UNKNOWN))
                 .thenReturn(remoteColor);
 
         CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.create(mNativePtr);
 
         assertEquals(
                 remoteColor,
-                tracker.getThemeForOsTypeAndFormFactor(
-                        mActivity, OsType.ANDROID, FormFactor.PHONE));
+                tracker.getThemeForOsTypeAndFormFactor(OsType.ANDROID, FormFactor.PHONE));
         verify(mNatives)
-                .getThemeForOsTypeAndFormFactor(
-                        mNativePtr, mActivity, OsType.ANDROID, FormFactor.PHONE);
+                .getThemeForOsTypeAndFormFactor(mNativePtr, OsType.ANDROID, FormFactor.PHONE);
 
         // Passing null should pass OsType.UNKNOWN and FormFactor.UNKNOWN to native.
-        assertEquals(remoteColor, tracker.getThemeForOsTypeAndFormFactor(mActivity, null, null));
+        assertEquals(remoteColor, tracker.getThemeForOsTypeAndFormFactor(null, null));
         verify(mNatives)
-                .getThemeForOsTypeAndFormFactor(
-                        mNativePtr, mActivity, OsType.UNKNOWN, FormFactor.UNKNOWN);
+                .getThemeForOsTypeAndFormFactor(mNativePtr, OsType.UNKNOWN, FormFactor.UNKNOWN);
     }
 
     @Test
@@ -229,11 +221,11 @@ public class CrossDeviceThemeTrackerUnitTest {
         tracker.clearNativePtr();
         verify(mNativePtr).release();
 
-        assertEquals(Collections.emptyList(), tracker.getThemes(mActivity));
-        assertNull(tracker.getThemeForOsTypeAndFormFactor(mActivity, OsType.ANDROID, null));
+        assertEquals(Collections.emptyList(), tracker.getThemes());
+        assertNull(tracker.getThemeForOsTypeAndFormFactor(OsType.ANDROID, null));
         assertEquals(ServiceStatus.SYNC_DISABLED, tracker.getServiceStatus());
-        verify(mNatives, never()).getThemes(any(), any());
-        verify(mNatives, never()).getThemeForOsTypeAndFormFactor(any(), any(), anyInt(), anyInt());
+        verify(mNatives, never()).getThemes(any());
+        verify(mNatives, never()).getThemeForOsTypeAndFormFactor(any(), anyInt(), anyInt());
         verify(mNatives, never()).getServiceStatus(any());
     }
 

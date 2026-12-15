@@ -42,16 +42,15 @@ public class NtpThemeColorUtils {
     /**
      * Creates a {@link NtpThemeColorInfo} instance for the given color Id.
      *
-     * @param context The activity context.
      * @param colorId The required color Id.
      */
     public static @Nullable NtpThemeColorInfo createNtpThemeColorInfo(
-            Context context, @NtpThemeColorId int colorId) {
+            @NtpThemeColorId int colorId) {
         if (colorId < NtpThemeColorId.DEFAULT || colorId >= NtpThemeColorId.NUM_ENTRIES) {
             return null;
         }
 
-        return new NtpThemeColorInfo(context, colorId);
+        return new NtpThemeColorInfo(colorId);
     }
 
     /** Gets the primary color for the theme color id if exists, INVALID_ID otherwise. */
@@ -132,7 +131,7 @@ public class NtpThemeColorUtils {
         for (int i = NtpThemeColorInfo.NtpThemeColorId.DEFAULT + 1;
                 i < NtpThemeColorInfo.NtpThemeColorId.NUM_ENTRIES;
                 i++) {
-            var info = NtpThemeColorUtils.createNtpThemeColorInfo(context, i);
+            var info = NtpThemeColorUtils.createNtpThemeColorInfo(i);
             if (info == null) continue;
 
             if (hasPrimaryColor && isPrimaryColorMatched(context, primaryColorInfo, info)) {

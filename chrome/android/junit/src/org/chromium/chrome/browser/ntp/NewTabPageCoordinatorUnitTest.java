@@ -2974,7 +2974,6 @@ public class NewTabPageCoordinatorUnitTest {
 
     private NtpBackgroundDataColor createBlueChromeColorData() {
         return new NtpBackgroundDataColor(
-                mActivity,
                 PlatformType.ANDROID,
                 NtpThemeColorId.NTP_COLORS_BLUE,
                 /* isChromeColorDailyRefreshEnabled= */ false);

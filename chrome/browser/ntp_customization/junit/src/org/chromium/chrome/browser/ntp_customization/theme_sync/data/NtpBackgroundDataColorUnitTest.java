@@ -124,11 +124,10 @@ public class NtpBackgroundDataColorUnitTest {
         boolean isChromeColorDailyRefreshEnabled = true;
 
         NtpBackgroundDataColor data =
-                new NtpBackgroundDataColor(
-                        mContext, platformType, colorId, isChromeColorDailyRefreshEnabled);
+                new NtpBackgroundDataColor(platformType, colorId, isChromeColorDailyRefreshEnabled);
 
         JSONObject json = data.toJson();
-        NtpBackgroundDataColor restored = NtpBackgroundDataColor.fromJson(mContext, json);
+        NtpBackgroundDataColor restored = NtpBackgroundDataColor.fromJson(json);
 
         assertEquals(platformType, restored.getPlatformType());
         assertEquals(NtpBackgroundType.CHROME_COLOR, restored.getBackgroundType());
@@ -177,6 +176,6 @@ public class NtpBackgroundDataColorUnitTest {
             @PlatformType int platformType,
             @NtpThemeColorId int colorId,
             boolean isDailyRefreshEnabled) {
-        return new NtpBackgroundDataColor(mContext, platformType, colorId, isDailyRefreshEnabled);
+        return new NtpBackgroundDataColor(platformType, colorId, isDailyRefreshEnabled);
     }
 }

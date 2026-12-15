@@ -48,7 +48,6 @@ public class NtpBackgroundDataCustomizedColorUnitTest {
 
         NtpBackgroundDataCustomizedColor data1 =
                 new NtpBackgroundDataCustomizedColor(
-                        mContext,
                         platformType,
                         lightModeColor,
                         darkModeColor,
@@ -58,7 +57,6 @@ public class NtpBackgroundDataCustomizedColorUnitTest {
 
         NtpBackgroundDataCustomizedColor data2 =
                 new NtpBackgroundDataCustomizedColor(
-                        mContext,
                         platformType,
                         lightModeColor,
                         darkModeColor,
@@ -66,7 +64,6 @@ public class NtpBackgroundDataCustomizedColorUnitTest {
                         darkModeBackgroundColor);
         NtpBackgroundDataCustomizedColor data3 =
                 new NtpBackgroundDataCustomizedColor(
-                        mContext,
                         platformType,
                         Color.GREEN,
                         darkModeColor,
@@ -88,7 +85,6 @@ public class NtpBackgroundDataCustomizedColorUnitTest {
 
         NtpBackgroundDataCustomizedColor data =
                 new NtpBackgroundDataCustomizedColor(
-                        mContext,
                         platformType,
                         lightModeColor,
                         darkModeColor,
@@ -96,8 +92,7 @@ public class NtpBackgroundDataCustomizedColorUnitTest {
                         darkModeBackgroundColor);
 
         JSONObject json = data.toJson();
-        NtpBackgroundDataCustomizedColor restored =
-                NtpBackgroundDataCustomizedColor.fromJson(mContext, json);
+        NtpBackgroundDataCustomizedColor restored = NtpBackgroundDataCustomizedColor.fromJson(json);
 
         assertEquals(platformType, restored.getPlatformType());
         assertEquals(NtpBackgroundType.COLOR_FROM_HEX, restored.getBackgroundType());

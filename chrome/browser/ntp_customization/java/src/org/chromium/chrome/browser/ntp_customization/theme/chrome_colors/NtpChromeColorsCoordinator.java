@@ -189,7 +189,7 @@ public class NtpChromeColorsCoordinator implements ThemeBottomSheetObserver {
                         PlatformType.ANDROID, isChecked, colorData.getNtpThemeColorInfo()));
         // The color with and without daily refresh are different entries in the theme history. The
         // bottom sheet only saves to the history on close when the color changed, so save it here.
-        configManager.maybeSaveUserSelectedBackgroundTypeToSharedPreference(mContext);
+        configManager.maybeSaveUserSelectedBackgroundTypeToSharedPreference();
     }
 
     /**
@@ -309,7 +309,7 @@ public class NtpChromeColorsCoordinator implements ThemeBottomSheetObserver {
 
         NtpThemeColorInfo colorInfo =
                 new NtpThemeColorFromHexInfo(
-                        mContext, mTypedBackgroundColor.intValue(), mTypedPrimaryColor.intValue());
+                        mTypedBackgroundColor.intValue(), mTypedPrimaryColor.intValue());
         onItemClicked(colorInfo);
     }
 

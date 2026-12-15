@@ -15,8 +15,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import androidx.test.core.app.ApplicationProvider;
-
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -165,7 +163,6 @@ public class NtpSyncedThemeBridgeUnitTest {
     public void testOutboundSyncMethods() {
         mNtpSyncedThemeBridge.setChromeColor(
                 new NtpBackgroundDataColor(
-                        ApplicationProvider.getApplicationContext(),
                         PlatformType.ANDROID,
                         THEME_COLOR_ID,
                         /* isChromeColorDailyRefreshEnabled= */ true));

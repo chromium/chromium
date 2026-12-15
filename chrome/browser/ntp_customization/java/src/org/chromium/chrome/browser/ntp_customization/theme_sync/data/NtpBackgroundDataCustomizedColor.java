@@ -35,7 +35,6 @@ public class NtpBackgroundDataCustomizedColor extends NtpBackgroundDataBase {
     private final NtpThemeColorFromHexInfo mNtpThemeColorFromHexInfo;
 
     /**
-     * @param context The context (unused; retained temporarily until callers are updated).
      * @param platformType The type of platform where this NTP background data comes from.
      * @param primaryColorLight The primary color in light mode.
      * @param primaryColorDark The primary color in dark mode.
@@ -43,7 +42,6 @@ public class NtpBackgroundDataCustomizedColor extends NtpBackgroundDataBase {
      * @param ntpBackgroundColorDark The background color in dark mode.
      */
     public NtpBackgroundDataCustomizedColor(
-            Context context,
             @PlatformType int platformType,
             @ColorInt int primaryColorLight,
             @ColorInt int primaryColorDark,
@@ -52,7 +50,6 @@ public class NtpBackgroundDataCustomizedColor extends NtpBackgroundDataBase {
         this(
                 platformType,
                 new NtpThemeColorFromHexInfo(
-                        context,
                         ntpBackgroundColorLight,
                         ntpBackgroundColorDark,
                         primaryColorLight,
@@ -134,10 +131,8 @@ public class NtpBackgroundDataCustomizedColor extends NtpBackgroundDataBase {
     }
 
     /** Returns the NtpBackgroundDataCustomizedColor object from the given JSON. */
-    public static NtpBackgroundDataCustomizedColor fromJson(Context context, JSONObject json)
-            throws JSONException {
+    public static NtpBackgroundDataCustomizedColor fromJson(JSONObject json) throws JSONException {
         return new NtpBackgroundDataCustomizedColor(
-                context,
                 json.getInt(PLATFORM_TYPE_KEY),
                 json.getInt(PRIMARY_COLOR_LIGHT_MODE_KEY),
                 json.getInt(PRIMARY_COLOR_DARK_MODE_KEY),

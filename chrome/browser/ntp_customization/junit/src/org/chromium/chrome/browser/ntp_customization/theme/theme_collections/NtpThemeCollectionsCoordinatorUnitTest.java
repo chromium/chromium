@@ -355,7 +355,7 @@ public class NtpThemeCollectionsCoordinatorUnitTest {
 
         NtpThemeColorInfo colorInfo =
                 NtpThemeColorUtils.createNtpThemeColorInfo(
-                        mContext, NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_BLUE);
+                        NtpThemeColorInfo.NtpThemeColorId.NTP_COLORS_BLUE);
         NtpBackgroundDataColor backgroundData =
                 new NtpBackgroundDataColor(
                         PlatformType.ANDROID,

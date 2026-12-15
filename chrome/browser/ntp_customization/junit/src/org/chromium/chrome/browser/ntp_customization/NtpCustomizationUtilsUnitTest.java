@@ -641,7 +641,6 @@ public class NtpCustomizationUtilsUnitTest {
 
         NtpThemeColorFromHexInfo colorInfo =
                 new NtpThemeColorFromHexInfo(
-                        mContext,
                         backgroundColorLight,
                         backgroundColorDark,
                         primaryColorLight,
@@ -894,7 +893,6 @@ public class NtpCustomizationUtilsUnitTest {
 
         NtpThemeColorFromHexInfo colorInfo =
                 new NtpThemeColorFromHexInfo(
-                        mContext,
                         backgroundColorLight,
                         backgroundColorDark,
                         primaryColorLight,
@@ -2809,8 +2807,7 @@ public class NtpCustomizationUtilsUnitTest {
 
     private NtpBackgroundDataColor createColorData(
             @NtpThemeColorId int colorId, boolean isDailyRefreshEnabled) {
-        return new NtpBackgroundDataColor(
-                mContext, PlatformType.ANDROID, colorId, isDailyRefreshEnabled);
+        return new NtpBackgroundDataColor(PlatformType.ANDROID, colorId, isDailyRefreshEnabled);
     }
 
     /** Persists a Chrome color with the given color ID and daily refresh setting locally. */

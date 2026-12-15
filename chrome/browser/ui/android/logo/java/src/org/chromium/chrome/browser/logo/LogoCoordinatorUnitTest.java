@@ -166,8 +166,7 @@ public class LogoCoordinatorUnitTest {
     public void testHomepageStateListener_onBackgroundColorChanged() {
         when(mLogoMediator.isDefaultGoogleLogoShown()).thenReturn(true);
         @NtpThemeColorId int colorInfoId = NtpThemeColorId.NTP_COLORS_BLUE;
-        NtpThemeColorInfo colorInfo =
-                NtpThemeColorUtils.createNtpThemeColorInfo(mContext, colorInfoId);
+        NtpThemeColorInfo colorInfo = NtpThemeColorUtils.createNtpThemeColorInfo(colorInfoId);
         NtpBackgroundDataColor dataColor =
                 new NtpBackgroundDataColor(
                         PlatformType.ANDROID,
@@ -207,7 +206,7 @@ public class LogoCoordinatorUnitTest {
         verify(mLogoMediator, never()).updateDefaultGoogleLogo(any(Drawable.class));
 
         colorInfoId = NtpThemeColorId.NTP_COLORS_VIOLET;
-        colorInfo = NtpThemeColorUtils.createNtpThemeColorInfo(mContext, colorInfoId);
+        colorInfo = NtpThemeColorUtils.createNtpThemeColorInfo(colorInfoId);
         dataColor =
                 new NtpBackgroundDataColor(
                         PlatformType.ANDROID,

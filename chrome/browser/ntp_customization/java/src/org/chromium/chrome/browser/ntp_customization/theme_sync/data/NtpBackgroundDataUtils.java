@@ -39,18 +39,17 @@ public class NtpBackgroundDataUtils {
      * Returns the NtpBackgroundDataBase object from the given JSON representation. Null if the type
      * is invalid.
      *
-     * @param context The context to resolve the colors.
      * @param jsonObject The JSON representation of the background data.
      * @param profileBaseName The base name of the profile which owns the image file.
      */
     public static @Nullable NtpBackgroundDataBase fromJson(
-            Context context, JSONObject jsonObject, String profileBaseName) throws JSONException {
+            JSONObject jsonObject, String profileBaseName) throws JSONException {
         int backgroundType = jsonObject.getInt(BACKGROUND_TYPE_KEY);
         switch (backgroundType) {
             case NtpCustomizationUtils.NtpBackgroundType.CHROME_COLOR:
-                return NtpBackgroundDataColor.fromJson(context, jsonObject);
+                return NtpBackgroundDataColor.fromJson(jsonObject);
             case NtpCustomizationUtils.NtpBackgroundType.COLOR_FROM_HEX:
-                return NtpBackgroundDataCustomizedColor.fromJson(context, jsonObject);
+                return NtpBackgroundDataCustomizedColor.fromJson(jsonObject);
             case NtpCustomizationUtils.NtpBackgroundType.IMAGE_FROM_DISK:
                 return NtpBackgroundDataUploadImage.fromJson(jsonObject, profileBaseName);
             case NtpCustomizationUtils.NtpBackgroundType.THEME_COLLECTION:

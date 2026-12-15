@@ -25,26 +25,22 @@ public class NtpThemeColorFromHexInfo extends NtpThemeColorInfo {
     /**
      * Create a NtpThemeColorFromHexInfo.
      *
-     * @param context The context (unused; retained temporarily until callers are updated).
      * @param backgroundColor The background color.
      * @param primaryColor The primary color.
      */
-    public NtpThemeColorFromHexInfo(
-            Context context, @ColorInt int backgroundColor, @ColorInt int primaryColor) {
-        this(context, backgroundColor, backgroundColor, primaryColor, primaryColor);
+    public NtpThemeColorFromHexInfo(@ColorInt int backgroundColor, @ColorInt int primaryColor) {
+        this(backgroundColor, backgroundColor, primaryColor, primaryColor);
     }
 
     /**
      * Create a NtpThemeColorFromHexInfo.
      *
-     * @param context The context (unused; retained temporarily until callers are updated).
      * @param backgroundColorLight The background color in light mode.
      * @param backgroundColorDark The background color in dark mode.
      * @param primaryColorLight The primary color in light mode.
      * @param primaryColorDark The primary color in dark mode.
      */
     public NtpThemeColorFromHexInfo(
-            Context context,
             @ColorInt int backgroundColorLight,
             @ColorInt int backgroundColorDark,
             @ColorInt int primaryColorLight,

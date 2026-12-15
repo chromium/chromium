@@ -49,20 +49,18 @@ public class NtpBackgroundDataColor extends NtpBackgroundDataBase {
     }
 
     /**
-     * @param context The context (unused; retained temporarily until callers are updated).
      * @param platformType The type of platform where this NTP background data comes from.
      * @param themeColorId The color theme id.
      * @param isChromeColorDailyRefreshEnabled Whether daily refresh of chrome color is enabled.
      */
     public NtpBackgroundDataColor(
-            Context context,
             @PlatformType int platformType,
             @NtpThemeColorId int themeColorId,
             boolean isChromeColorDailyRefreshEnabled) {
         this(
                 platformType,
                 isChromeColorDailyRefreshEnabled,
-                assumeNonNull(NtpThemeColorUtils.createNtpThemeColorInfo(context, themeColorId)));
+                assumeNonNull(NtpThemeColorUtils.createNtpThemeColorInfo(themeColorId)));
     }
 
     /** Returns the NTP theme color ID. */
@@ -152,10 +150,8 @@ public class NtpBackgroundDataColor extends NtpBackgroundDataBase {
     }
 
     /** Returns the NtpBackgroundDataColor object from the given JSON representation. */
-    public static NtpBackgroundDataColor fromJson(Context context, JSONObject json)
-            throws JSONException {
+    public static NtpBackgroundDataColor fromJson(JSONObject json) throws JSONException {
         return new NtpBackgroundDataColor(
-                context,
                 json.getInt(PLATFORM_TYPE_KEY),
                 json.getInt(THEME_COLOR_ID_KEY),
                 json.getBoolean(IS_DAILY_REFRESH_ENABLED_KEY));

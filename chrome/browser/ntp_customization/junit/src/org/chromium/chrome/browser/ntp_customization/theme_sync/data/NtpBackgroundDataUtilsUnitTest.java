@@ -79,7 +79,7 @@ public class NtpBackgroundDataUtilsUnitTest {
 
         NtpBackgroundDataBase colorData =
                 NtpBackgroundDataUtils.fromJson(
-                        mContext, colorJson, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+                        colorJson, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         assertTrue(colorData instanceof NtpBackgroundDataColor);
         assertEquals(1, ((NtpBackgroundDataColor) colorData).getThemeColorId());
 
@@ -99,7 +99,7 @@ public class NtpBackgroundDataUtilsUnitTest {
 
         NtpBackgroundDataBase customColorData =
                 NtpBackgroundDataUtils.fromJson(
-                        mContext, customColorJson, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+                        customColorJson, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         assertTrue(customColorData instanceof NtpBackgroundDataCustomizedColor);
         assertEquals(
                 Color.GREEN,

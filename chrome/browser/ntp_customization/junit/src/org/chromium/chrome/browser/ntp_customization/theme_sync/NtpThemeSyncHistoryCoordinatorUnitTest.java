@@ -155,7 +155,7 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
                 .onBackgroundDataChanged(eq(mContext), any());
 
         mNtpBackgroundDataManager =
-                new NtpBackgroundDataManager(mContext, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+                new NtpBackgroundDataManager(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataManager.resetSharedPreference();
 
         mParentView =
@@ -250,7 +250,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         // Save some local history.
         NtpBackgroundDataColor localColor =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -284,7 +283,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         // Save some local history.
         NtpBackgroundDataColor localColor =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -308,7 +306,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         // Save some local history.
         NtpBackgroundDataColor localColor =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -373,7 +370,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         // Setup data: Default and one remote history (no local history)
         NtpBackgroundDataCustomizedColor remoteColor =
                 new NtpBackgroundDataCustomizedColor(
-                        mContext,
                         PlatformType.IOS,
                         /* primaryColorLight= */ Color.BLUE,
                         /* primaryColorDark= */ Color.BLUE,
@@ -414,7 +410,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         // Setup data: Default and one local history.
         NtpBackgroundDataColor localColor =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -462,7 +457,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         // 1. Initial Setup: one local (BLUE), one remote (CYAN).
         NtpBackgroundDataColor localColor1 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -470,7 +464,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
 
         NtpBackgroundDataCustomizedColor remoteColor1 =
                 new NtpBackgroundDataCustomizedColor(
-                        mContext,
                         PlatformType.IOS,
                         /* primaryColorLight= */ Color.CYAN,
                         /* primaryColorDark= */ Color.CYAN,
@@ -504,7 +497,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         // 2. Update Setup: add new local (VIRIDIAN), add new remote (GREEN).
         NtpBackgroundDataColor localColor2 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_VIRIDIAN,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -512,7 +504,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
 
         NtpBackgroundDataCustomizedColor remoteColor2 =
                 new NtpBackgroundDataCustomizedColor(
-                        mContext,
                         PlatformType.IOS,
                         /* primaryColorLight= */ Color.GREEN,
                         /* primaryColorDark= */ Color.GREEN,
@@ -556,7 +547,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         // Save ORANGE (one of the extra default options) as local history.
         NtpBackgroundDataColor localColor =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_ORANGE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -587,21 +577,18 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
         // Save 3 local history items (reaches MAXIMUM_LOCAL_HISTORY).
         NtpBackgroundDataColor localColor1 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
         mNtpBackgroundDataManager.saveUserSelectedBackgroundTypeToSharedPreference(localColor1);
         NtpBackgroundDataColor localColor2 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_AQUA,
                         /* isChromeColorDailyRefreshEnabled= */ false);
         mNtpBackgroundDataManager.saveUserSelectedBackgroundTypeToSharedPreference(localColor2);
         NtpBackgroundDataColor localColor3 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_GREEN,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -1393,7 +1380,6 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
     private NtpBackgroundDataCustomizedColor createCustomizedColorImpl(
             @PlatformType int platformType, int primaryColor) {
         return new NtpBackgroundDataCustomizedColor(
-                mContext,
                 platformType,
                 /* primaryColorLight= */ primaryColor,
                 /* primaryColorDark= */ primaryColor,

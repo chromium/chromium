@@ -10,14 +10,11 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Matrix;
-import android.view.ContextThemeWrapper;
 
 import androidx.annotation.ColorInt;
-import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.After;
 import org.junit.Before;
@@ -28,7 +25,6 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
-import org.chromium.chrome.browser.ntp_customization.R;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.CustomBackgroundInfo;
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
@@ -53,15 +49,10 @@ public class NtpBackgroundDataManagerUnitTest {
     private static final @ColorInt int TEST_PRIMARY_COLOR = Color.RED;
 
     private NtpBackgroundDataManager mManager;
-    private Context mContext;
 
     @Before
     public void setUp() {
-        mContext =
-                new ContextThemeWrapper(
-                        ApplicationProvider.getApplicationContext(),
-                        R.style.Theme_BrowserUI_DayNight);
-        mManager = new NtpBackgroundDataManager(mContext, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+        mManager = new NtpBackgroundDataManager(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
     }
 
     @After
@@ -79,19 +70,16 @@ public class NtpBackgroundDataManagerUnitTest {
         @PlatformType int platformType = PlatformType.IOS;
         NtpBackgroundDataColor data1 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         platformType,
                         NtpThemeColorId.NTP_COLORS_VIRIDIAN,
                         /* isChromeColorDailyRefreshEnabled= */ false);
         NtpBackgroundDataColor data2 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         platformType,
                         NtpThemeColorId.NTP_COLORS_CITRON,
                         /* isChromeColorDailyRefreshEnabled= */ false);
         NtpBackgroundDataColor data3 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         platformType,
                         NtpThemeColorId.NTP_COLORS_ORANGE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -136,19 +124,16 @@ public class NtpBackgroundDataManagerUnitTest {
         @PlatformType int platformType3 = PlatformType.ANDROID;
         NtpBackgroundDataColor data1 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         platformType1,
                         NtpThemeColorId.NTP_COLORS_VIRIDIAN,
                         /* isChromeColorDailyRefreshEnabled= */ true);
         NtpBackgroundDataColor data2 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         platformType2,
                         NtpThemeColorId.NTP_COLORS_CITRON,
                         /* isChromeColorDailyRefreshEnabled= */ true);
         NtpBackgroundDataColor data3 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         platformType3,
                         NtpThemeColorId.NTP_COLORS_ORANGE,
                         /* isChromeColorDailyRefreshEnabled= */ true);
@@ -181,25 +166,21 @@ public class NtpBackgroundDataManagerUnitTest {
         @PlatformType int localPlatform = PlatformType.ANDROID;
         NtpBackgroundDataColor localData1 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         localPlatform,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
         NtpBackgroundDataColor localData2 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         localPlatform,
                         NtpThemeColorId.NTP_COLORS_AQUA,
                         /* isChromeColorDailyRefreshEnabled= */ false);
         NtpBackgroundDataColor localData3 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         localPlatform,
                         NtpThemeColorId.NTP_COLORS_GREEN,
                         /* isChromeColorDailyRefreshEnabled= */ false);
         NtpBackgroundDataColor localData4 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         localPlatform,
                         NtpThemeColorId.NTP_COLORS_VIRIDIAN,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -224,7 +205,6 @@ public class NtpBackgroundDataManagerUnitTest {
         // Save a remote background.
         NtpBackgroundDataColor iosData =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.IOS,
                         NtpThemeColorId.NTP_COLORS_CITRON,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -238,7 +218,6 @@ public class NtpBackgroundDataManagerUnitTest {
         // Save another background from the same remote platform. It should remove the previous one.
         NtpBackgroundDataColor iosData2 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.IOS,
                         NtpThemeColorId.NTP_COLORS_ORANGE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -257,13 +236,11 @@ public class NtpBackgroundDataManagerUnitTest {
         @PlatformType int localPlatform = PlatformType.ANDROID;
         NtpBackgroundDataColor localData1 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         localPlatform,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
         NtpBackgroundDataColor localData2 =
                 new NtpBackgroundDataColor(
-                        mContext,
                         localPlatform,
                         NtpThemeColorId.NTP_COLORS_AQUA,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -312,7 +289,6 @@ public class NtpBackgroundDataManagerUnitTest {
         for (int i = 0; i < 3; i++) {
             NtpBackgroundDataColor colorData =
                     new NtpBackgroundDataColor(
-                            mContext,
                             localPlatform,
                             NtpThemeColorId.NTP_COLORS_BLUE + i,
                             /* isChromeColorDailyRefreshEnabled= */ false);
@@ -342,7 +318,7 @@ public class NtpBackgroundDataManagerUnitTest {
     @Test
     public void testGetBackgroundDataGroupFromSharedPreference_usesProfileBaseName() {
         String profileBaseName = "Profile 1";
-        NtpBackgroundDataManager manager = new NtpBackgroundDataManager(mContext, profileBaseName);
+        NtpBackgroundDataManager manager = new NtpBackgroundDataManager(profileBaseName);
         // The saved data uses another profile base name on purpose: it isn't saved to the JSON, so
         // the data read back must use the manager's profile base name.
         manager.saveUserSelectedBackgroundTypeToSharedPreference(
@@ -393,7 +369,6 @@ public class NtpBackgroundDataManagerUnitTest {
         for (int i = 0; i < 3; i++) {
             mManager.saveUserSelectedBackgroundTypeToSharedPreference(
                     new NtpBackgroundDataColor(
-                            mContext,
                             PlatformType.ANDROID,
                             NtpThemeColorId.NTP_COLORS_BLUE + i,
                             /* isChromeColorDailyRefreshEnabled= */ false));
@@ -417,7 +392,6 @@ public class NtpBackgroundDataManagerUnitTest {
         for (int i = 0; i < 3; i++) {
             mManager.saveUserSelectedBackgroundTypeToSharedPreference(
                     new NtpBackgroundDataColor(
-                            mContext,
                             PlatformType.ANDROID,
                             NtpThemeColorId.NTP_COLORS_ORANGE + i,
                             /* isChromeColorDailyRefreshEnabled= */ false));
@@ -1300,7 +1274,6 @@ public class NtpBackgroundDataManagerUnitTest {
         // A daily refresh color selected from the history entry of another device.
         mManager.saveUserSelectedBackgroundTypeToSharedPreference(
                 new NtpBackgroundDataColor(
-                        mContext,
                         PlatformType.DESKTOP,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ true));
@@ -1385,17 +1358,13 @@ public class NtpBackgroundDataManagerUnitTest {
     /** Creates an Android Chrome color with the given color ID and daily refresh setting. */
     private NtpBackgroundDataColor createColorData(
             @NtpThemeColorId int colorId, boolean isDailyRefreshEnabled) {
-        return new NtpBackgroundDataColor(
-                mContext, PlatformType.ANDROID, colorId, isDailyRefreshEnabled);
+        return new NtpBackgroundDataColor(PlatformType.ANDROID, colorId, isDailyRefreshEnabled);
     }
 
     /** Creates a Desktop Chrome color with daily refresh disabled. */
     private NtpBackgroundDataColor createDesktopColorData(@NtpThemeColorId int colorId) {
         return new NtpBackgroundDataColor(
-                mContext,
-                PlatformType.DESKTOP,
-                colorId,
-                /* isChromeColorDailyRefreshEnabled= */ false);
+                PlatformType.DESKTOP, colorId, /* isChromeColorDailyRefreshEnabled= */ false);
     }
 
     /** Asserts that {@code entry} is a Chrome color with the given ID and daily refresh setting. */

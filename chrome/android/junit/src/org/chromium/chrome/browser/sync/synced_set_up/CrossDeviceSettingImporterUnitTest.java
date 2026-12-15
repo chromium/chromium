@@ -583,10 +583,7 @@ public class CrossDeviceSettingImporterUnitTest {
         try {
             NtpBackgroundDataBase theme =
                     new NtpBackgroundDataColor(
-                            mActivity,
-                            PlatformType.ANDROID,
-                            NtpThemeColorId.NTP_COLORS_BLUE,
-                            false);
+                            PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
             initializeCrossDeviceSettingImporter().applyThemeSettings(theme);
 
             verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), eq(theme));
@@ -601,7 +598,6 @@ public class CrossDeviceSettingImporterUnitTest {
     public void testApplyThemeSettings_customizedColor() {
         NtpBackgroundDataBase theme =
                 new NtpBackgroundDataCustomizedColor(
-                        mActivity,
                         PlatformType.DESKTOP,
                         /* primaryColorLight= */ 0xFF112233,
                         /* primaryColorDark= */ 0xFF445566,
@@ -611,7 +607,7 @@ public class CrossDeviceSettingImporterUnitTest {
 
         verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), eq(theme));
         verify(mNtpCustomizationConfigManager)
-                .maybeSaveUserSelectedBackgroundTypeToSharedPreference(any());
+                .maybeSaveUserSelectedBackgroundTypeToSharedPreference();
     }
 
     @Test
@@ -1387,8 +1383,7 @@ public class CrossDeviceSettingImporterUnitTest {
         assertNull(
                 initializeCrossDeviceSettingImporter()
                         .getThemeFromRemoteDevice(mProfile, mCrossDevicePrefTracker));
-        verify(mCrossDeviceThemeTracker, never())
-                .getThemeForOsTypeAndFormFactor(any(), any(), any());
+        verify(mCrossDeviceThemeTracker, never()).getThemeForOsTypeAndFormFactor(any(), any());
     }
 
     @Test
@@ -1398,9 +1393,9 @@ public class CrossDeviceSettingImporterUnitTest {
         SyncedSetUpUtilsBridge.setBestMatchDeviceForTesting(OsType.WINDOWS, FormFactor.DESKTOP);
         NtpBackgroundDataColor theme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(
-                        any(), eq(OsType.WINDOWS), eq(FormFactor.DESKTOP)))
+                        eq(OsType.WINDOWS), eq(FormFactor.DESKTOP)))
                 .thenReturn(theme);
 
         NtpBackgroundDataBase result =
@@ -1409,7 +1404,7 @@ public class CrossDeviceSettingImporterUnitTest {
 
         assertEquals(theme, result);
         verify(mCrossDeviceThemeTracker)
-                .getThemeForOsTypeAndFormFactor(any(), eq(OsType.WINDOWS), eq(FormFactor.DESKTOP));
+                .getThemeForOsTypeAndFormFactor(eq(OsType.WINDOWS), eq(FormFactor.DESKTOP));
     }
 
     @Test
@@ -1419,8 +1414,8 @@ public class CrossDeviceSettingImporterUnitTest {
         when(mNtpCustomizationConfigManager.getSyncedNtpBackgroundData()).thenReturn(null);
         NtpBackgroundDataColor theme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), isNull(), isNull()))
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(isNull(), isNull()))
                 .thenReturn(theme);
 
         NtpBackgroundDataBase result =
@@ -1428,7 +1423,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         .getThemeFromRemoteDevice(mProfile, mCrossDevicePrefTracker);
 
         assertEquals(theme, result);
-        verify(mCrossDeviceThemeTracker).getThemeForOsTypeAndFormFactor(any(), isNull(), isNull());
+        verify(mCrossDeviceThemeTracker).getThemeForOsTypeAndFormFactor(isNull(), isNull());
     }
 
     @Test
@@ -1438,7 +1433,7 @@ public class CrossDeviceSettingImporterUnitTest {
         SyncedSetUpUtilsBridge.setBestMatchDeviceForTesting(OsType.UNKNOWN, FormFactor.UNKNOWN);
         NtpBackgroundDataColor stagedAndroidTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getSyncedNtpBackgroundData())
                 .thenReturn(stagedAndroidTheme);
 
@@ -1447,8 +1442,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         .getThemeFromRemoteDevice(mProfile, mCrossDevicePrefTracker);
 
         assertEquals(stagedAndroidTheme, result);
-        verify(mCrossDeviceThemeTracker, never())
-                .getThemeForOsTypeAndFormFactor(any(), any(), any());
+        verify(mCrossDeviceThemeTracker, never()).getThemeForOsTypeAndFormFactor(any(), any());
     }
 
     @Test
@@ -1458,7 +1452,7 @@ public class CrossDeviceSettingImporterUnitTest {
         SyncedSetUpUtilsBridge.setBestMatchDeviceForTesting(OsType.ANDROID, FormFactor.TABLET);
         NtpBackgroundDataColor stagedAndroidTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getSyncedNtpBackgroundData())
                 .thenReturn(stagedAndroidTheme);
 
@@ -1467,8 +1461,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         .getThemeFromRemoteDevice(mProfile, mCrossDevicePrefTracker);
 
         assertEquals(stagedAndroidTheme, result);
-        verify(mCrossDeviceThemeTracker, never())
-                .getThemeForOsTypeAndFormFactor(any(), any(), any());
+        verify(mCrossDeviceThemeTracker, never()).getThemeForOsTypeAndFormFactor(any(), any());
     }
 
     @Test
@@ -1483,8 +1476,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         .getThemeFromRemoteDevice(mProfile, mCrossDevicePrefTracker);
 
         assertNull(result);
-        verify(mCrossDeviceThemeTracker, never())
-                .getThemeForOsTypeAndFormFactor(any(), any(), any());
+        verify(mCrossDeviceThemeTracker, never()).getThemeForOsTypeAndFormFactor(any(), any());
     }
 
     @Test
@@ -1493,7 +1485,7 @@ public class CrossDeviceSettingImporterUnitTest {
         SyncedSetUpUtilsBridge.setBestMatchDeviceForTesting(OsType.ANDROID, FormFactor.TABLET);
         NtpBackgroundDataColor stagedAndroidTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getSyncedNtpBackgroundData())
                 .thenReturn(stagedAndroidTheme);
         when(mCrossDeviceThemeTracker.getServiceStatus()).thenReturn(SYNC_DISABLED);
@@ -1503,8 +1495,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         .getThemeFromRemoteDevice(mProfile, mCrossDevicePrefTracker);
 
         assertNull(result);
-        verify(mCrossDeviceThemeTracker, never())
-                .getThemeForOsTypeAndFormFactor(any(), any(), any());
+        verify(mCrossDeviceThemeTracker, never()).getThemeForOsTypeAndFormFactor(any(), any());
     }
 
     @Test
@@ -1512,7 +1503,7 @@ public class CrossDeviceSettingImporterUnitTest {
     public void testImportedSettingsHavePreferenceChange_ThemesEnabled_SameTheme_NoChange() {
         NtpBackgroundDataColor theme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(theme);
 
         SyncedSetupSettings settings = new SyncedSetupSettings(new HashMap<>(), theme);
@@ -1532,10 +1523,10 @@ public class CrossDeviceSettingImporterUnitTest {
             testImportedSettingsHavePreferenceChange_ThemesEnabled_DifferentTheme_ShowsSnackbar() {
         NtpBackgroundDataColor remoteTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
 
@@ -1544,7 +1535,7 @@ public class CrossDeviceSettingImporterUnitTest {
         verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
         verify(mNtpCustomizationConfigManager).onBackgroundDataChanged(any(), eq(remoteTheme));
         verify(mNtpCustomizationConfigManager)
-                .maybeSaveUserSelectedBackgroundTypeToSharedPreference(any());
+                .maybeSaveUserSelectedBackgroundTypeToSharedPreference();
     }
 
     @Test
@@ -1552,13 +1543,13 @@ public class CrossDeviceSettingImporterUnitTest {
     public void testUndoSettingImport_AndroidTheme_WithThemeChange_DisablesThemesSync() {
         NtpBackgroundDataColor remoteAndroidTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         NtpBackgroundDataColor localTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_GREEN, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_GREEN, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(localTheme);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteAndroidTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
 
@@ -1587,7 +1578,7 @@ public class CrossDeviceSettingImporterUnitTest {
     public void testUndoSettingImport_AndroidTheme_NoThemeChange_DoesNotDisableThemesSync() {
         NtpBackgroundDataColor theme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         // Remote and local themes are identical (no theme change).
         SyncedSetUpUtilsBridge.setBestMatchDeviceForTesting(OsType.ANDROID, FormFactor.TABLET);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(theme);
@@ -1631,10 +1622,10 @@ public class CrossDeviceSettingImporterUnitTest {
     public void testUndoSettingImport_DesktopTheme_DoesNotDisableThemesSync() {
         NtpBackgroundDataColor remoteDesktopTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteDesktopTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
 
@@ -1658,10 +1649,10 @@ public class CrossDeviceSettingImporterUnitTest {
     public void testRedoSettingImport_AndroidTheme_ReenablesThemesSync() {
         NtpBackgroundDataColor remoteAndroidTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteAndroidTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
 
@@ -1694,10 +1685,10 @@ public class CrossDeviceSettingImporterUnitTest {
             testImportedSettingsHavePreferenceChange_ThemesEnabled_SamePlatformThemeOnly_NoPreferenceChanges_NoSnackbar() {
         NtpBackgroundDataColor remoteAndroidTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteAndroidTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -1713,10 +1704,10 @@ public class CrossDeviceSettingImporterUnitTest {
     public void testOnDependenciesReady_ThemeOnly_SyncDisabledForPrefs_ImportsTheme() {
         NtpBackgroundDataColor remoteTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         // Pref tracker is SYNC_NOT_CONFIGURED, but theme tracker is ready with a theme.
         when(mCrossDevicePrefTracker.getServiceStatus())
@@ -1735,10 +1726,10 @@ public class CrossDeviceSettingImporterUnitTest {
 
         NtpBackgroundDataColor remoteTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
 
@@ -1762,10 +1753,10 @@ public class CrossDeviceSettingImporterUnitTest {
 
         NtpBackgroundDataColor remoteTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
 
@@ -1785,13 +1776,13 @@ public class CrossDeviceSettingImporterUnitTest {
     public void testSyncedSetupSettings_EqualsHashCodeToString() {
         NtpBackgroundDataColor theme1 =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         NtpBackgroundDataColor theme2 =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_BLUE, false);
         NtpBackgroundDataColor theme3 =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_GREEN, false);
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_GREEN, false);
 
         SyncedSetupSettings settings1 = new SyncedSetupSettings(Map.of("pref1", true), theme1);
         SyncedSetupSettings settings2 = new SyncedSetupSettings(Map.of("pref1", true), theme2);
@@ -1827,7 +1818,7 @@ public class CrossDeviceSettingImporterUnitTest {
         when(mCrossDevicePrefTracker.getServiceStatus())
                 .thenReturn(ServiceStatus.SYNC_NOT_CONFIGURED);
         when(mCrossDeviceThemeTracker.getServiceStatus()).thenReturn(ACTIVE);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(null);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
 
@@ -1939,10 +1930,10 @@ public class CrossDeviceSettingImporterUnitTest {
 
         NtpBackgroundDataColor remoteDesktopTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteDesktopTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -1976,10 +1967,10 @@ public class CrossDeviceSettingImporterUnitTest {
 
         NtpBackgroundDataColor remoteDesktopTheme =
                 new NtpBackgroundDataColor(
-                        mActivity, PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
+                        PlatformType.DESKTOP, NtpThemeColorId.NTP_COLORS_BLUE, false);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
 
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteDesktopTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2015,7 +2006,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2067,7 +2058,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(inFlightRemoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2199,7 +2190,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(desktopInFlightTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2279,7 +2270,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(desktopInFlightTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2411,12 +2402,11 @@ public class CrossDeviceSettingImporterUnitTest {
 
         NtpBackgroundDataColor crossOsIosColor =
                 new NtpBackgroundDataColor(
-                        mActivity,
                         PlatformType.IOS,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
         SyncedSetUpUtilsBridge.setBestMatchDeviceForTesting(OsType.IOS, FormFactor.PHONE);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(crossOsIosColor);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2448,7 +2438,6 @@ public class CrossDeviceSettingImporterUnitTest {
             testUndoSameOsImport_withStagedIncomingAndroidTheme_restoresPriorThemeAndDisablesSync() {
         NtpBackgroundDataColor incomingAndroidTheme =
                 new NtpBackgroundDataColor(
-                        mActivity,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -2471,8 +2460,7 @@ public class CrossDeviceSettingImporterUnitTest {
         CrossDeviceSettingImporter importer = initializeCrossDeviceSettingImporter();
         importer.onTabChangeOrGainFocus(mTab);
 
-        verify(mCrossDeviceThemeTracker, never())
-                .getThemeForOsTypeAndFormFactor(any(), any(), any());
+        verify(mCrossDeviceThemeTracker, never()).getThemeForOsTypeAndFormFactor(any(), any());
         verify(mNtpCustomizationConfigManager)
                 .maybeApplyBackgroundUpdateFromDeviceSync(eq(mActivity));
         verify(mNtpCustomizationConfigManager, never())
@@ -2502,7 +2490,6 @@ public class CrossDeviceSettingImporterUnitTest {
     public void testUndoSameOsImport_ObservationOnly_DoesNotDisableThemesSync() {
         NtpBackgroundDataColor incomingAndroidTheme =
                 new NtpBackgroundDataColor(
-                        mActivity,
                         PlatformType.ANDROID,
                         NtpThemeColorId.NTP_COLORS_BLUE,
                         /* isChromeColorDailyRefreshEnabled= */ false);
@@ -2575,7 +2562,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(localTheme);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2606,7 +2593,7 @@ public class CrossDeviceSettingImporterUnitTest {
         when(mProfile.getBaseName()).thenReturn(profileBaseName);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2640,7 +2627,7 @@ public class CrossDeviceSettingImporterUnitTest {
         assertEquals(fetchedBitmap, appliedTheme.getBitmap());
         assertEquals(profileBaseName, appliedTheme.getProfileBaseName());
         verify(mNtpCustomizationConfigManager)
-                .maybeSaveUserSelectedBackgroundTypeToSharedPreference(eq(mActivity));
+                .maybeSaveUserSelectedBackgroundTypeToSharedPreference();
     }
 
     @Test
@@ -2661,7 +2648,7 @@ public class CrossDeviceSettingImporterUnitTest {
         Bitmap fetchedBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2710,7 +2697,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
 
@@ -2758,7 +2745,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         SyncedSetUpUtilsBridge.setCrossDeviceSettingsForTesting(
@@ -2805,7 +2792,7 @@ public class CrossDeviceSettingImporterUnitTest {
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(localTheme);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         SyncedSetUpUtilsBridge.setCrossDeviceSettingsForTesting(
@@ -2842,7 +2829,7 @@ public class CrossDeviceSettingImporterUnitTest {
         Bitmap fetchedBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         when(mPrefService.isDefaultValuePreference(any(String.class))).thenReturn(true);
@@ -2883,7 +2870,7 @@ public class CrossDeviceSettingImporterUnitTest {
         Bitmap fetchedBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
-        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
+        when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any()))
                 .thenReturn(remoteTheme);
         when(mCrossDevicePrefTracker.getServiceStatus()).thenReturn(ServiceStatus.AVAILABLE);
         SyncedSetUpUtilsBridge.setCrossDeviceSettingsForTesting(

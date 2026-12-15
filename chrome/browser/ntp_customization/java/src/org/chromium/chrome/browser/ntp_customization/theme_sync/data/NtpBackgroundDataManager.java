@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.ntp_customization.theme_sync.data;
 
-import android.content.Context;
-
 import androidx.annotation.ColorInt;
 
 import org.json.JSONArray;
@@ -33,15 +31,12 @@ public class NtpBackgroundDataManager {
     private static final String TAG = "NtpBackgroundData";
     private static final int MAXIMUM_REMOTE_HISTORY = 2;
 
-    private final Context mContext;
     private final String mProfileBaseName;
 
     /**
-     * @param context The application context.
      * @param profileBaseName The base name of the profile which owns the image files.
      */
-    public NtpBackgroundDataManager(Context context, String profileBaseName) {
-        mContext = context;
+    public NtpBackgroundDataManager(String profileBaseName) {
         mProfileBaseName = profileBaseName;
     }
 
@@ -375,10 +370,9 @@ public class NtpBackgroundDataManager {
     }
 
     /**
-     * Returns the saved NTP's background history data of the given platform type as a list of
-     * {@link NtpBackgroundDataBase}.
+     * Returns the saved NTP's background history data across all platforms.
      *
-     * @return The background data for the given platform type.
+     * @return The background data groups indexed by {@link PlatformType}.
      */
     public NtpBackgroundDataGroup[] getBackgroundDataListFromSharedPreference() {
         NtpBackgroundDataGroup[] dataList = new NtpBackgroundDataGroup[PlatformType.MAX_COUNT];
@@ -400,8 +394,7 @@ public class NtpBackgroundDataManager {
         JSONArray historyDataArray = getJsonArrayFromSharedPreferenceImpl(platformType);
         if (historyDataArray != null) {
             try {
-                return NtpBackgroundDataGroup.fromJson(
-                        mContext, historyDataArray, mProfileBaseName);
+                return NtpBackgroundDataGroup.fromJson(historyDataArray, mProfileBaseName);
             } catch (JSONException e) {
                 Log.i(
                         TAG,

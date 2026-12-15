@@ -161,7 +161,6 @@ public class MostVisitedTilesPTTest {
                                         .onBackgroundDataChanged(
                                                 activity,
                                                 new NtpBackgroundDataColor(
-                                                        activity,
                                                         PlatformType.ANDROID,
                                                         NtpThemeColorId.NTP_COLORS_BLUE,
                                                         /* isChromeColorDailyRefreshEnabled= */ false),

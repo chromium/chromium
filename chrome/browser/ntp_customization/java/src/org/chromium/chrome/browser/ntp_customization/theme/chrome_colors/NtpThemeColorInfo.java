@@ -68,10 +68,9 @@ public class NtpThemeColorInfo {
     /**
      * Constructor for predefined colors.
      *
-     * @param context The context (unused; retained temporarily until callers are updated).
      * @param id The ID of the theme color.
      */
-    public NtpThemeColorInfo(Context context, @NtpThemeColorId int id) {
+    public NtpThemeColorInfo(@NtpThemeColorId int id) {
         this.id = id;
         if (id == NtpThemeColorId.DEFAULT) {
             return;

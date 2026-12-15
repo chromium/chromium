@@ -126,8 +126,7 @@ class CrossDeviceThemeTrackerAndroid
 
   // JNI methods (called from Java):
   jni_zero::ScopedJavaLocalRef<JList<JNtpBackgroundDataBase>> GetThemes(
-      JNIEnv* env,
-      const jni_zero::JavaRef<JContext>& jcontext);
+      JNIEnv* env);
   // Retrieves the theme for the specified `os_type` and `form_factor`. If
   // `os_type` is not `kUnknown`, only returns a theme from that platform's
   // DataType (or nullptr if none found, preventing Frankensteining). If
@@ -135,7 +134,6 @@ class CrossDeviceThemeTrackerAndroid
   // scoring.
   jni_zero::ScopedJavaLocalRef<jobject> GetThemeForOsTypeAndFormFactor(
       JNIEnv* env,
-      const jni_zero::JavaRef<JContext>& jcontext,
       int32_t os_type,
       int32_t form_factor);
   ServiceStatus GetServiceStatus(JNIEnv* env);
@@ -150,13 +148,11 @@ class CrossDeviceThemeTrackerAndroid
   // Creates a single Java theme object from DeviceThemeInfo.
   jni_zero::ScopedJavaLocalRef<jobject> CreateJavaTheme(
       JNIEnv* env,
-      const jni_zero::JavaRef<JContext>& jcontext,
       const DeviceThemeInfo<sync_pb::ThemeAndroidSpecifics>& theme_info);
 
   // Converts cached C++ theme info and calls Java to recreate Java theme
   // objects.
-  void RecreateJavaThemes(JNIEnv* env,
-                          const jni_zero::JavaRef<JContext>& jcontext);
+  void RecreateJavaThemes(JNIEnv* env);
 
   // Maps theme sync DataType to Java PlatformType.
   static PlatformType MapToPlatformType(syncer::DataType data_type);

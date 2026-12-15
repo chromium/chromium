@@ -2882,7 +2882,7 @@ public class EdgeToEdgeControllerTest {
         NtpBackgroundDataCustomizedColor dataColor =
                 new NtpBackgroundDataCustomizedColor(
                         PlatformType.ANDROID,
-                        new NtpThemeColorFromHexInfo(mActivity, Color.RED, Color.TRANSPARENT));
+                        new NtpThemeColorFromHexInfo(Color.RED, Color.TRANSPARENT));
 
         NtpCustomizationConfigManager configManager = NtpCustomizationConfigManager.getInstance();
         configManager.setNtpBackgroundDataForTesting(dataColor);

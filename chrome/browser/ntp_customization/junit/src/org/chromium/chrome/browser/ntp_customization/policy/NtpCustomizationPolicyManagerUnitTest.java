@@ -294,7 +294,7 @@ public class NtpCustomizationPolicyManagerUnitTest {
         int seedColor = Color.parseColor("#1A73E8");
 
         NtpThemeColorFromHexInfo info =
-                NtpCustomizationPolicyManager.createPolicyThemeColorInfo(context, seedColor);
+                NtpCustomizationPolicyManager.createPolicyThemeColorInfo(seedColor);
         assertNotEquals(info.backgroundColorLight, info.backgroundColorDark);
         assertNotEquals(info.primaryColorLight, info.primaryColorDark);
 
@@ -306,15 +306,14 @@ public class NtpCustomizationPolicyManagerUnitTest {
         assertEquals(ColorUtils.M3HCTToColor(hct[0], 6f, 6f), info.backgroundColorDark);
 
         NtpThemeColorFromHexInfo whiteInfo =
-                NtpCustomizationPolicyManager.createPolicyThemeColorInfo(context, Color.WHITE);
+                NtpCustomizationPolicyManager.createPolicyThemeColorInfo(Color.WHITE);
         assertNotEquals(whiteInfo.backgroundColorLight, whiteInfo.backgroundColorDark);
         assertNotEquals(whiteInfo.primaryColorLight, whiteInfo.primaryColorDark);
 
         NtpThemeColorFromHexInfo blackInfo =
-                NtpCustomizationPolicyManager.createPolicyThemeColorInfo(context, Color.BLACK);
+                NtpCustomizationPolicyManager.createPolicyThemeColorInfo(Color.BLACK);
         NtpThemeColorFromHexInfo nearBlackInfo =
-                NtpCustomizationPolicyManager.createPolicyThemeColorInfo(
-                        context, Color.rgb(1, 1, 1));
+                NtpCustomizationPolicyManager.createPolicyThemeColorInfo(Color.rgb(1, 1, 1));
         assertEquals(nearBlackInfo.primaryColorLight, blackInfo.primaryColorLight);
         assertEquals(nearBlackInfo.primaryColorDark, blackInfo.primaryColorDark);
         assertEquals(nearBlackInfo.backgroundColorLight, blackInfo.backgroundColorLight);

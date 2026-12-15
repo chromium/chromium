@@ -149,11 +149,9 @@ public class NtpCustomizationPolicyManager implements ProfileManager.Observer {
      * Derives a Material 3 TonalSpot {@link NtpThemeColorFromHexInfo} (light and dark background
      * and primary colors) from the enterprise policy seed color.
      *
-     * @param context The context to load the icon resources with.
      * @param seedColor The opaque seed color configured by the BrowserThemeColor policy.
      */
-    public static NtpThemeColorFromHexInfo createPolicyThemeColorInfo(
-            Context context, @ColorInt int seedColor) {
+    public static NtpThemeColorFromHexInfo createPolicyThemeColorInfo(@ColorInt int seedColor) {
         float hue = getPolicySeedHue(seedColor);
         @ColorInt
         int primaryLight =
@@ -178,7 +176,7 @@ public class NtpCustomizationPolicyManager implements ProfileManager.Observer {
                         POLICY_TONAL_SPOT_BACKGROUND_CHROMA,
                         POLICY_TONAL_SPOT_BACKGROUND_DARK_TONE);
         return new NtpThemeColorFromHexInfo(
-                context, backgroundLight, backgroundDark, primaryLight, primaryDark);
+                backgroundLight, backgroundDark, primaryLight, primaryDark);
     }
 
     /**

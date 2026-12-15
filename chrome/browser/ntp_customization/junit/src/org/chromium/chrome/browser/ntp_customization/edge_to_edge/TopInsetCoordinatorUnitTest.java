@@ -311,7 +311,7 @@ public class TopInsetCoordinatorUnitTest {
         NtpBackgroundDataCustomizedColor dataColor =
                 new NtpBackgroundDataCustomizedColor(
                         PlatformType.ANDROID,
-                        new NtpThemeColorFromHexInfo(mContext, Color.RED, Color.TRANSPARENT));
+                        new NtpThemeColorFromHexInfo(Color.RED, Color.TRANSPARENT));
 
         mNtpCustomizationConfigManager.setNtpBackgroundDataForTesting(dataColor);
         mNtpCustomizationConfigManager.setBackgroundTypeForTesting(NtpBackgroundType.CHROME_COLOR);

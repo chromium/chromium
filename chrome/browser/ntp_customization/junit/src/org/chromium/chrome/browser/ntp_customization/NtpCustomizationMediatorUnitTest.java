@@ -432,7 +432,7 @@ public class NtpCustomizationMediatorUnitTest {
         mMediator.onNewColorSelected(/* isDifferentColor= */ true);
         observer.onSheetClosed(2);
         verify(ntpThemeStateProvider).notifyApplyThemeChanges();
-        verify(mConfigManager).maybeSaveUserSelectedBackgroundTypeToSharedPreference(eq(mContext));
+        verify(mConfigManager).maybeSaveUserSelectedBackgroundTypeToSharedPreference();
         assertTrue(NtpCustomizationUtils.getLastApplyThemeTimestampFromSharedPreference() > 0);
 
         clearInvocations(ntpThemeStateProvider);
@@ -443,8 +443,7 @@ public class NtpCustomizationMediatorUnitTest {
         mMediator.onNewColorSelected(/* isDifferentColor= */ false);
         observer.onSheetClosed(2);
         verify(ntpThemeStateProvider, never()).notifyApplyThemeChanges();
-        verify(mConfigManager, never())
-                .maybeSaveUserSelectedBackgroundTypeToSharedPreference(any());
+        verify(mConfigManager, never()).maybeSaveUserSelectedBackgroundTypeToSharedPreference();
         assertEquals(0, NtpCustomizationUtils.getLastApplyThemeTimestampFromSharedPreference());
 
         NtpThemeStateProvider.setInstanceForTesting(null);
@@ -662,13 +661,12 @@ public class NtpCustomizationMediatorUnitTest {
 
         // Case 1: mShouldRecreate is false.
         observer.onSheetClosed(0);
-        verify(mConfigManager, never())
-                .maybeSaveUserSelectedBackgroundTypeToSharedPreference(any());
+        verify(mConfigManager, never()).maybeSaveUserSelectedBackgroundTypeToSharedPreference();
 
         // Case 2: mShouldRecreate is true.
         mMediator.onNewColorSelected(/* isDifferentColor= */ true);
         observer.onSheetClosed(0);
-        verify(mConfigManager).maybeSaveUserSelectedBackgroundTypeToSharedPreference(eq(mContext));
+        verify(mConfigManager).maybeSaveUserSelectedBackgroundTypeToSharedPreference();
     }
 
     @Test
@@ -906,13 +904,12 @@ public class NtpCustomizationMediatorUnitTest {
             // Verify snackbar is shown
             verify(mSnackbarManager).showSnackbar(any(Snackbar.class));
             assertTrue(NtpCustomizationUtils.isThemeSnackbarShown(mProfile));
-            verify(mConfigManager, never())
-                    .maybeSaveUserSelectedBackgroundTypeToSharedPreference(any());
+            verify(mConfigManager, never()).maybeSaveUserSelectedBackgroundTypeToSharedPreference();
         } else {
             // Verify snackbar isn't shown.
             verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
             assertFalse(NtpCustomizationUtils.isThemeSnackbarShown(mProfile));
-            verify(mConfigManager).maybeSaveUserSelectedBackgroundTypeToSharedPreference(any());
+            verify(mConfigManager).maybeSaveUserSelectedBackgroundTypeToSharedPreference();
         }
 
         assertEquals(

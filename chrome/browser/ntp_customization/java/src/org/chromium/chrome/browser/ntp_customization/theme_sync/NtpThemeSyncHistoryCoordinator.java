@@ -127,7 +127,7 @@ public class NtpThemeSyncHistoryCoordinator {
                 mPropertyModel, historyContainerView, NtpThemeSyncHistoryContainerViewBinder::bind);
         setupRecyclerView(historyContainerView);
 
-        mNtpBackgroundDataManager = new NtpBackgroundDataManager(mContext, mProfileBaseName);
+        mNtpBackgroundDataManager = new NtpBackgroundDataManager(mProfileBaseName);
         mPropertyModel.set(NtpThemeSyncHistoryProperties.IS_VISIBLE, true);
         LinearLayoutManager layoutManager =
                 new LinearLayoutManager(mContext, LinearLayoutManager.HORIZONTAL, false);
@@ -156,10 +156,10 @@ public class NtpThemeSyncHistoryCoordinator {
                                 R.string.ntp_customization_theme_bottom_sheet_default_option)));
         mDefaultOptions.add(
                 new NtpBackgroundDataColor(
-                        context, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_ORANGE, false));
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_ORANGE, false));
         mDefaultOptions.add(
                 new NtpBackgroundDataColor(
-                        context, PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_VIOLET, false));
+                        PlatformType.ANDROID, NtpThemeColorId.NTP_COLORS_VIOLET, false));
 
         mThemeCollectionManager.getBackgroundCollections(this::onTheCollectionIdAvailable);
     }

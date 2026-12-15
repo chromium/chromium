@@ -6,14 +6,12 @@ package org.chromium.chrome.browser.ntp_customization.theme.daily_refresh;
 
 import static org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType.THEME_COLLECTION;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Callback;
-import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.TimeUtils;
 import org.chromium.build.annotations.NullMarked;
@@ -26,7 +24,6 @@ import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.Cus
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataColor;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataManager;
-import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataThemeCollection;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 
 import java.util.concurrent.Executor;
@@ -266,13 +263,8 @@ public class NtpThemeDailyRefreshManager {
         mNtpThemeColorId = null;
     }
 
-    /**
-     * Saves the existing daily refresh settings to the SharedPreference and resets.
-     *
-     * @param context The Activity context used to build the theme history entry of a rotated Chrome
-     *     color; theme colors mustn't be resolved with the application context. It isn't retained.
-     */
-    public void maybeSaveDailyRefreshAndReset(Context context) {
+    /** Saves the existing daily refresh settings to the SharedPreference and resets. */
+    public void maybeSaveDailyRefreshAndReset() {
         if ((!mIsDailyUpdateApplied && !mShouldSkipDailyRefreshForThemeCollection)
                 || !NtpCustomizationUtils.isNtpThemeEditableByUser()) {
             return;
@@ -282,8 +274,7 @@ public class NtpThemeDailyRefreshManager {
         String profileBaseName = NtpCustomizationUtils.getProfileBaseNameForThemeImages();
         if (mNtpThemeColorId != null) {
             NtpCustomizationUtils.setNtpThemeColorIdToSharedPreference(mNtpThemeColorId);
-            maybeReplaceDailyRefreshChromeColorInHistory(
-                    context, mNtpThemeColorId, profileBaseName);
+            maybeReplaceDailyRefreshChromeColorInHistory(mNtpThemeColorId, profileBaseName);
         }
 
         // A skipped daily refresh has no prefetched image to commit. A stale daily refresh image
@@ -292,7 +283,9 @@ public class NtpThemeDailyRefreshManager {
                 && NtpCustomizationUtils.getNtpBackgroundTypeFromSharedPreference()
                         == THEME_COLLECTION) {
             NtpCustomizationUtils.commitThemeCollectionDailyRefresh(
-                    NtpThemeDailyRefreshManager::maybeReplaceDailyRefreshThemeCollectionInHistory,
+                    rotatedData ->
+                            new NtpBackgroundDataManager(rotatedData.getProfileBaseName())
+                                    .maybeReplaceUserSelectedBackgroundInPlace(rotatedData),
                     profileBaseName);
         }
 
@@ -311,36 +304,19 @@ public class NtpThemeDailyRefreshManager {
      * selected from. No-op if there is no such entry or NTP theme sync is disabled, in which case
      * there is no history.
      *
-     * @param context The Activity context, see {@link #maybeSaveDailyRefreshAndReset}.
      * @param colorId The rotated color ID that was just saved to the SharedPreference.
      * @param profileBaseName The base name of the profile which owns the theme history.
      */
     private static void maybeReplaceDailyRefreshChromeColorInHistory(
-            Context context, @NtpThemeColorId int colorId, String profileBaseName) {
+            @NtpThemeColorId int colorId, String profileBaseName) {
         if (!NtpCustomizationUtils.isNTPCustomizationSyncEnabled()) return;
 
-        new NtpBackgroundDataManager(context, profileBaseName)
+        new NtpBackgroundDataManager(profileBaseName)
                 .maybeReplaceUserSelectedBackgroundInPlace(
                         new NtpBackgroundDataColor(
-                                context,
                                 PlatformType.ANDROID,
                                 colorId,
                                 /* isChromeColorDailyRefreshEnabled= */ true));
-    }
-
-    /**
-     * Replaces the collection's local history entry with the rotated image and deletes the previous
-     * image file if nothing else uses it. Runs on a background thread.
-     *
-     * @param rotatedData The rotated background data after its image file has been moved.
-     */
-    private static void maybeReplaceDailyRefreshThemeCollectionInHistory(
-            NtpBackgroundDataThemeCollection rotatedData) {
-        // Use the application context instead of passing an Activity context to a background
-        // thread. Safe here: this only updates saved JSON and does not render UI.
-        new NtpBackgroundDataManager(
-                        ContextUtils.getApplicationContext(), rotatedData.getProfileBaseName())
-                .maybeReplaceUserSelectedBackgroundInPlace(rotatedData);
     }
 
     /**

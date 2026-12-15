@@ -47,8 +47,6 @@ import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.Cus
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.CrossDeviceThemeTracker;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataBase;
-import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataColor;
-import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataCustomizedColor;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataImageBase;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataThemeCollection;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
@@ -132,30 +130,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
 
         @Nullable NtpBackgroundDataBase getTheme() {
             return mTheme;
-        }
-
-        SyncedSetupSettings rebindContext(Context context) {
-            if (mTheme instanceof NtpBackgroundDataColor color) {
-                return new SyncedSetupSettings(
-                        mPrefs,
-                        new NtpBackgroundDataColor(
-                                context,
-                                color.getPlatformType(),
-                                color.getThemeColorId(),
-                                color.isChromeColorDailyRefreshEnabled()));
-            }
-            if (mTheme instanceof NtpBackgroundDataCustomizedColor customColor) {
-                return new SyncedSetupSettings(
-                        mPrefs,
-                        new NtpBackgroundDataCustomizedColor(
-                                context,
-                                customColor.getPlatformType(),
-                                customColor.getPrimaryColorLight(),
-                                customColor.getPrimaryColorDark(),
-                                customColor.getNtpBackgroundColorLight(),
-                                customColor.getNtpBackgroundColorDark()));
-            }
-            return this;
         }
 
         @Override
@@ -460,16 +434,15 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
         ensureNtpCustomizationConfigManagerInitialized();
         PendingSnackbar pending = sPendingSnackbar;
         setPendingSnackbar(null);
-        SyncedSetupSettings settingsToApply = pending.settingsToApply.rebindContext(mContext);
+        SyncedSetupSettings settingsToApply = pending.settingsToApply;
         mIsRestoringPendingSnackbar = true;
         if (pending.isRedo) {
             showOfferRedoSnackbarAfterDialogs(
                     profile, settingsToApply, pending.hadThemeChange, pending.nonNtp);
         } else if (pending.previousSettings != null) {
-            SyncedSetupSettings previousSettings = pending.previousSettings.rebindContext(mContext);
             settingsToApply = maybeUpdateSettingsWithDownloadedTheme(settingsToApply);
             showOfferUndoSnackbarAfterDialogs(
-                    profile, previousSettings, settingsToApply, pending.nonNtp);
+                    profile, pending.previousSettings, settingsToApply, pending.nonNtp);
         } else {
             showOfferApplySnackbarAfterDialogs(profile, settingsToApply, pending.nonNtp);
         }
@@ -942,13 +915,12 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
     void showOfferApplySnackbarAfterDialogs(
             Profile profile, SyncedSetupSettings settingsToApply, boolean nonNtp) {
         int taskId = getTaskId();
-        Context contextToRebind = getContextForPendingSnackbar();
         @Nullable PendingSnackbar pendingSnackbar =
                 taskId != INVALID_TASK_ID
                         ? new PendingSnackbar(
                                 /* isRedo= */ false,
                                 /* previousSettings= */ null,
-                                settingsToApply.rebindContext(contextToRebind),
+                                settingsToApply,
                                 /* hadThemeChange= */ false,
                                 nonNtp,
                                 taskId)
@@ -1108,11 +1080,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
                 });
     }
 
-    private Context getContextForPendingSnackbar() {
-        Context appContext = mContext.getApplicationContext();
-        return appContext != null ? appContext : mContext;
-    }
-
     /**
      * Returns a copy of {@code settingsToApply} whose theme is enriched with the decoded {@link
      * android.graphics.Bitmap} from {@link NtpCustomizationConfigManager} if an async theme image
@@ -1270,13 +1237,12 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             SyncedSetupSettings settingsToApply,
             boolean nonNtp) {
         int taskId = getTaskId();
-        Context contextToRebind = getContextForPendingSnackbar();
         @Nullable PendingSnackbar pendingSnackbar =
                 taskId != INVALID_TASK_ID
                         ? new PendingSnackbar(
                                 /* isRedo= */ false,
-                                currentSettings.rebindContext(contextToRebind),
-                                settingsToApply.rebindContext(contextToRebind),
+                                currentSettings,
+                                settingsToApply,
                                 /* hadThemeChange= */ false,
                                 nonNtp,
                                 taskId)
@@ -1369,13 +1335,12 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             boolean hadThemeChange,
             boolean nonNtp) {
         int taskId = getTaskId();
-        Context contextToRebind = getContextForPendingSnackbar();
         @Nullable PendingSnackbar pendingSnackbar =
                 taskId != INVALID_TASK_ID
                         ? new PendingSnackbar(
                                 /* isRedo= */ true,
                                 /* previousSettings= */ null,
-                                settingsToApply.rebindContext(contextToRebind),
+                                settingsToApply,
                                 hadThemeChange,
                                 nonNtp,
                                 taskId)
@@ -1658,7 +1623,7 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
         configManager.onBackgroundDataChanged(mContext, themeToApply);
         // Persist the user's selected background type so the imported theme survives app restarts.
         if (themeToApply != null) {
-            configManager.maybeSaveUserSelectedBackgroundTypeToSharedPreference(mContext);
+            configManager.maybeSaveUserSelectedBackgroundTypeToSharedPreference();
         }
         notifyApplyThemeChanges();
     }
@@ -1778,7 +1743,6 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
             }
         }
         return themeTracker.getThemeForOsTypeAndFormFactor(
-                mContext,
                 bestMatch == null ? null : bestMatch.osType,
                 bestMatch == null ? null : bestMatch.formFactor);
     }

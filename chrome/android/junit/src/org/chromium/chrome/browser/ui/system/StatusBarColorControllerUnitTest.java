@@ -286,7 +286,7 @@ public class StatusBarColorControllerUnitTest {
                         PlatformType.ANDROID,
                         /* isChromeColorDailyRefreshEnabled= */ false,
                         NtpThemeColorUtils.createNtpThemeColorInfo(
-                                mActivity, NtpThemeColorId.NTP_COLORS_AQUA));
+                                NtpThemeColorId.NTP_COLORS_AQUA));
         @ColorInt
         int currentNtpBackground =
                 NtpThemeColorUtils.getBackgroundColorFromNtpBackgroundData(mActivity, dataColor);
