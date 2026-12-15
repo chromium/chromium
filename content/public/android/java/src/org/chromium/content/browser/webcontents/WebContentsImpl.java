@@ -1186,6 +1186,12 @@ public class WebContentsImpl
     }
 
     @Override
+    public void clearFocusedElement() {
+        checkNotDestroyed();
+        WebContentsImplJni.get().clearFocusedElement(mNativeWebContentsAndroid);
+    }
+
+    @Override
     public void setDisplayCutoutSafeArea(Rect insets) {
         if (mNativeWebContentsAndroid == 0) return;
         WebContentsImplJni.get()
@@ -1525,6 +1531,8 @@ public class WebContentsImpl
         void onScaleFactorChanged(long nativeWebContentsAndroid);
 
         void setFocus(long nativeWebContentsAndroid, boolean focused);
+
+        void clearFocusedElement(long nativeWebContentsAndroid);
 
         void setDisplayCutoutSafeArea(
                 long nativeWebContentsAndroid, int top, int left, int bottom, int right);

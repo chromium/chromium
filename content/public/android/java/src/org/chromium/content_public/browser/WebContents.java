@@ -297,9 +297,13 @@ public interface WebContents extends Parcelable {
 
     /**
      * Sets or removes page level focus.
+     *
      * @param hasFocus Indicates if focus should be set or removed.
      */
     void setFocus(boolean hasFocus);
+
+    /** Tells the renderer to clear the focused element, if any. */
+    void clearFocusedElement();
 
     /**
      * @return true if the renderer is in fullscreen mode.

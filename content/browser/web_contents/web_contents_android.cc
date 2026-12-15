@@ -869,6 +869,10 @@ void WebContentsAndroid::SetFocus(JNIEnv* env, bool focused) {
   view->SetFocus(focused);
 }
 
+void WebContentsAndroid::ClearFocusedElement(JNIEnv* env) {
+  web_contents_->ClearFocusedElement();
+}
+
 bool WebContentsAndroid::IsBeingDestroyed(JNIEnv* env) {
   return web_contents_->IsBeingDestroyed();
 }

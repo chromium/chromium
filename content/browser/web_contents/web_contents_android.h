@@ -195,6 +195,7 @@ class CONTENT_EXPORT WebContentsAndroid {
 
   void OnScaleFactorChanged(JNIEnv* env);
   void SetFocus(JNIEnv* env, bool focused);
+  void ClearFocusedElement(JNIEnv* env);
   bool IsBeingDestroyed(JNIEnv* env);
 
   void SetDisplayCutoutSafeArea(JNIEnv* env,

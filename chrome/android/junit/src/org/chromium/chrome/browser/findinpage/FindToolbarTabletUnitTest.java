@@ -16,7 +16,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,6 +39,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -62,8 +65,10 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.components.find_in_page.FindInPageBridge;
 import org.chromium.components.find_in_page.FindInPageBridgeJni;
 import org.chromium.components.find_in_page.SelectionAction;
+import org.chromium.content_public.browser.ViewFocusChangeSuppression;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.KeyboardVisibilityDelegate;
+import org.chromium.ui.base.EventForwarder;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.base.UiAndroidFeatures;
 import org.chromium.ui.base.WindowAndroid;
@@ -87,6 +92,8 @@ public class FindToolbarTabletUnitTest {
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private Tab mTab;
     @Mock private WebContents mWebContents;
+    @Mock private EventForwarder mEventForwarder;
+    @Mock private ViewFocusChangeSuppression mViewFocusChangeSuppression;
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private KeyboardVisibilityDelegate mKeyboardDelegate;
     @Mock private BrowserControlsStateProvider mBrowserControlsStateProvider;
@@ -407,6 +414,75 @@ public class FindToolbarTabletUnitTest {
         verify(mFindInPageBridgeJni).stopFinding(any(), eq(SelectionAction.ACTIVATE));
     }
 
+    @Test
+    public void testForwardPageScrollKeysToWebpage() {
+        activateForScrollKeyTests();
+
+        assertScrollKeyForwarded(KeyEvent.KEYCODE_DPAD_UP, 0);
+        assertScrollKeyForwarded(KeyEvent.KEYCODE_DPAD_DOWN, 0);
+        assertScrollKeyForwarded(KeyEvent.KEYCODE_PAGE_UP, 0);
+        assertScrollKeyForwarded(KeyEvent.KEYCODE_PAGE_DOWN, 0);
+        assertScrollKeyForwarded(KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_CTRL_ON);
+        assertScrollKeyForwarded(KeyEvent.KEYCODE_MOVE_END, KeyEvent.META_CTRL_ON);
+        assertScrollKeyForwarded(
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON);
+        assertScrollKeyForwarded(
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON);
+    }
+
+    @Test
+    public void testForwardPageScrollKeys_ignoresNonScrollModifiers() {
+        setUpFindToolbarForInteraction("");
+        mFindToolbarTablet.activate();
+
+        sendQueryKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MOVE_HOME, 0);
+        sendQueryKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.META_SHIFT_ON);
+        assertFalse(
+                sendQueryKey(
+                        KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.META_CTRL_ON));
+        verify(mWebContents, never()).clearFocusedElement();
+        verify(mWebContents, never()).getEventForwarder();
+    }
+
+    @Test
+    public void testForwardPageScrollKeys_tracksForwardedKeyReleases() {
+        activateForScrollKeyTests();
+
+        assertFalse(sendQueryKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP, 0));
+        verify(mWebContents, never()).clearFocusedElement();
+        verify(mEventForwarder, never()).dispatchKeyEvent(any());
+
+        assertTrue(
+                sendQueryKey(
+                        KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.META_CTRL_ON));
+        assertTrue(sendQueryKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MOVE_HOME, 0));
+        assertFalse(sendQueryKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MOVE_HOME, 0));
+    }
+
+    @Test
+    public void testForwardPageScrollKeys_blockedAndClearedOnDeactivate() {
+        activateForScrollKeyTests();
+
+        assertTrue(sendQueryKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP, 0));
+        mFindToolbarTablet.deactivate();
+        assertFalse(sendQueryKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP, 0));
+        mFindToolbarTablet.activate();
+        assertFalse(sendQueryKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP, 0));
+    }
+
+    @Test
+    public void testForwardPageScrollKeys_blockedWhenInputSuppressed() {
+        setUpFindToolbarForInteraction("");
+        when(mWebContents.getOrSetUserData(eq(ViewFocusChangeSuppression.class), any()))
+                .thenReturn(mViewFocusChangeSuppression);
+        when(mViewFocusChangeSuppression.isSuppressed()).thenReturn(true);
+        mFindToolbarTablet.activate();
+
+        assertFalse(sendQueryKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP, 0));
+        verify(mWebContents, never()).clearFocusedElement();
+        verify(mWebContents, never()).getEventForwarder();
+    }
+
     private void setUpCurrentTab() {
         when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
         when(mTab.getWebContents()).thenReturn(mWebContents);
@@ -453,6 +529,35 @@ public class FindToolbarTabletUnitTest {
     private boolean dispatchToolbarKey(int action, int keyCode, int metaState) {
         return mFindToolbarTablet.dispatchKeyEvent(
                 new KeyEvent(0, 0, action, keyCode, 0, metaState));
+    }
+
+    private void activateForScrollKeyTests() {
+        setUpFindToolbarForInteraction("");
+        when(mWebContents.getOrSetUserData(eq(ViewFocusChangeSuppression.class), any()))
+                .thenReturn(mViewFocusChangeSuppression);
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
+        when(mEventForwarder.dispatchKeyEvent(any())).thenReturn(true);
+        mFindToolbarTablet.activate();
+    }
+
+    private void assertScrollKeyForwarded(int keyCode, int metaState) {
+        clearInvocations(mWebContents, mEventForwarder);
+        KeyEvent down = new KeyEvent(0, 0, KeyEvent.ACTION_DOWN, keyCode, 0, metaState);
+        KeyEvent up = new KeyEvent(0, 0, KeyEvent.ACTION_UP, keyCode, 0, metaState);
+        assertTrue(mFindToolbarTablet.mFindQuery.onKeyDown(keyCode, down));
+        assertTrue(mFindToolbarTablet.mFindQuery.onKeyUp(keyCode, up));
+        InOrder order = inOrder(mWebContents, mEventForwarder);
+        order.verify(mWebContents).clearFocusedElement();
+        order.verify(mEventForwarder).dispatchKeyEvent(down);
+        order.verify(mEventForwarder).dispatchKeyEvent(up);
+        verify(mWebContents, times(1)).clearFocusedElement();
+    }
+
+    private boolean sendQueryKey(int action, int keyCode, int metaState) {
+        KeyEvent event = new KeyEvent(0, 0, action, keyCode, 0, metaState);
+        return action == KeyEvent.ACTION_DOWN
+                ? mFindToolbarTablet.mFindQuery.onKeyDown(keyCode, event)
+                : mFindToolbarTablet.mFindQuery.onKeyUp(keyCode, event);
     }
 
     private SideUiSpecs createSideUiSpecs(int rightWidth, @HeightType int rightHeightType) {

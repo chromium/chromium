@@ -202,6 +202,9 @@ public class MockWebContents implements WebContents, WebContentsObserver.Observa
     public void setFocus(boolean hasFocus) {}
 
     @Override
+    public void clearFocusedElement() {}
+
+    @Override
     public boolean isFullscreenForCurrentTab() {
         return false;
     }
