@@ -7,6 +7,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/functional/callback.h"
 #include "base/values.h"
@@ -47,6 +48,8 @@ class POLICY_EXPORT RealtimeReportingJobConfiguration
   std::string GetPayload() override;
 
   std::string GetContentType() override;
+
+  bool IsExpectedResponseMimeType(std::string_view mime_type) const override;
 
   // Add a new Event proto to the payload.
   bool AddRequest(::chrome::cros::reporting::proto::UploadEventsRequest event);

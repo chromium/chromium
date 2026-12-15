@@ -35,6 +35,8 @@
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/dm_auth.h"
 #include "components/policy/core/common/cloud/dmserver_job_configurations.h"
+#include "components/policy/core/common/cloud/encrypted_reporting_job_configuration.h"
+#include "components/policy/core/common/cloud/mock_cloud_policy_client.h"
 #include "components/policy/core/common/cloud/mock_device_management_service.h"
 #include "components/policy/core/common/cloud/realtime_reporting_job_configuration.h"
 #include "components/policy/core/common/features.h"
@@ -1273,6 +1275,176 @@ TEST_F(DeviceManagementServiceTest, AcceptMimeTypeFromProxy) {
   // Content-type header.
   SendResponse(net::OK, 200, std::string(), 0u, "application/x-protobuffer",
                true /* was_fetched_via_proxy */);
+}
+
+TEST_F(DeviceManagementServiceTest, RetryOnJsonMimeTypeFromProxyForDMServer) {
+  EXPECT_CALL(*this, OnJobDone(_, _, _, _)).Times(0);
+  EXPECT_CALL(*this, OnJobRetry(200, "{}"));
+  EXPECT_CALL(*this, OnShouldJobRetry(_, _)).Times(0);
+
+  std::unique_ptr<DeviceManagementService::Job> request_job(
+      StartRegistrationJob());
+  auto* request = GetPendingRequest();
+  ASSERT_TRUE(request);
+  EXPECT_EQ(0, request->request.load_flags & net::LOAD_BYPASS_PROXY);
+
+  SendResponse(net::OK, 200, "{}", 0u, "application/json",
+               /*was_fetched_via_proxy=*/true);
+
+  request = GetPendingRequest();
+  ASSERT_TRUE(request);
+  EXPECT_NE(0, request->request.load_flags & net::LOAD_BYPASS_PROXY);
+}
+
+TEST_F(DeviceManagementServiceTest,
+       AcceptJsonMimeTypeFromProxyForEncryptedReporting) {
+  bool completed = false;
+  DeviceManagementStatus final_status = DM_STATUS_REQUEST_FAILED;
+  auto config = std::make_unique<EncryptedReportingJobConfiguration>(
+      shared_url_loader_factory_, kServiceUrl, base::DictValue(),
+      /*dm_token=*/"", kClientID, /*network_name_cache=*/nullptr,
+      base::DoNothing(),
+      base::BindLambdaForTesting([&](DeviceManagementService::Job*,
+                                     DeviceManagementStatus status, int,
+                                     std::optional<base::DictValue>) {
+        completed = true;
+        final_status = status;
+      }));
+
+  std::unique_ptr<DeviceManagementService::Job> request_job =
+      service_->CreateJob(std::move(config));
+  auto* request = GetPendingRequest();
+  ASSERT_TRUE(request);
+  EXPECT_EQ(0, request->request.load_flags & net::LOAD_BYPASS_PROXY);
+
+  SendResponse(net::OK, 200, "{}", 0u, "application/json",
+               /*was_fetched_via_proxy=*/true);
+
+  EXPECT_TRUE(completed);
+  EXPECT_EQ(DM_STATUS_SUCCESS, final_status);
+  EXPECT_EQ(nullptr, GetPendingRequest());
+}
+
+TEST_F(DeviceManagementServiceTest,
+       AcceptJsonMimeTypeFromProxyForRealtimeReporting) {
+  MockCloudPolicyClient client(shared_url_loader_factory_, service_.get());
+  client.SetDMToken(kDMToken);
+  bool completed = false;
+  DeviceManagementStatus final_status = DM_STATUS_REQUEST_FAILED;
+  auto config = std::make_unique<RealtimeReportingJobConfiguration>(
+      &client, kServiceUrl, /*include_device_info=*/false,
+      base::BindLambdaForTesting(
+          [&](DeviceManagementService::Job*, DeviceManagementStatus status, int,
+              std::optional<base::DictValue>,
+              const ::chrome::cros::reporting::proto::UploadEventsRequest&) {
+            completed = true;
+            final_status = status;
+          }));
+  ::chrome::cros::reporting::proto::UploadEventsRequest upload_request;
+  upload_request.add_events();
+  config->AddRequest(std::move(upload_request));
+
+  std::unique_ptr<DeviceManagementService::Job> request_job =
+      service_->CreateJob(std::move(config));
+  auto* request = GetPendingRequest();
+  ASSERT_TRUE(request);
+  EXPECT_EQ(0, request->request.load_flags & net::LOAD_BYPASS_PROXY);
+
+  SendResponse(net::OK, 200, "{}", 0u, "application/json",
+               /*was_fetched_via_proxy=*/true);
+
+  EXPECT_TRUE(completed);
+  EXPECT_EQ(DM_STATUS_SUCCESS, final_status);
+  EXPECT_EQ(nullptr, GetPendingRequest());
+}
+
+TEST_F(DeviceManagementServiceTest,
+       AcceptProtobufMimeTypeFromProxyForRealtimeReporting) {
+  MockCloudPolicyClient client(shared_url_loader_factory_, service_.get());
+  client.SetDMToken(kDMToken);
+  bool completed = false;
+  DeviceManagementStatus final_status = DM_STATUS_REQUEST_FAILED;
+  auto config = std::make_unique<RealtimeReportingJobConfiguration>(
+      &client, kServiceUrl, /*include_device_info=*/false,
+      base::BindLambdaForTesting(
+          [&](DeviceManagementService::Job*, DeviceManagementStatus status, int,
+              std::optional<base::DictValue>,
+              const ::chrome::cros::reporting::proto::UploadEventsRequest&) {
+            completed = true;
+            final_status = status;
+          }));
+  ::chrome::cros::reporting::proto::UploadEventsRequest upload_request;
+  upload_request.add_events();
+  config->AddRequest(std::move(upload_request));
+
+  std::unique_ptr<DeviceManagementService::Job> request_job =
+      service_->CreateJob(std::move(config));
+  auto* request = GetPendingRequest();
+  ASSERT_TRUE(request);
+  EXPECT_EQ(0, request->request.load_flags & net::LOAD_BYPASS_PROXY);
+
+  SendResponse(net::OK, 200, "{}", 0u, "application/x-protobuf",
+               /*was_fetched_via_proxy=*/true);
+
+  EXPECT_TRUE(completed);
+  EXPECT_EQ(DM_STATUS_SUCCESS, final_status);
+  EXPECT_EQ(nullptr, GetPendingRequest());
+}
+
+TEST_F(DeviceManagementServiceTest,
+       RetryOnBadResponseFromProxyForEncryptedReporting) {
+  bool completed = false;
+  auto config = std::make_unique<EncryptedReportingJobConfiguration>(
+      shared_url_loader_factory_, kServiceUrl, base::DictValue(),
+      /*dm_token=*/"", kClientID, /*network_name_cache=*/nullptr,
+      base::DoNothing(),
+      base::BindLambdaForTesting(
+          [&](DeviceManagementService::Job*, DeviceManagementStatus, int,
+              std::optional<base::DictValue>) { completed = true; }));
+
+  std::unique_ptr<DeviceManagementService::Job> request_job =
+      service_->CreateJob(std::move(config));
+  auto* request = GetPendingRequest();
+  ASSERT_TRUE(request);
+  EXPECT_EQ(0, request->request.load_flags & net::LOAD_BYPASS_PROXY);
+
+  SendResponse(net::OK, 200, "<html>proxy error</html>", 0u, "text/html",
+               /*was_fetched_via_proxy=*/true);
+
+  EXPECT_FALSE(completed);
+  request = GetPendingRequest();
+  ASSERT_TRUE(request);
+  EXPECT_NE(0, request->request.load_flags & net::LOAD_BYPASS_PROXY);
+}
+
+TEST_F(DeviceManagementServiceTest,
+       RetryOnJsonMimeTypeFromProxyWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      policy::features::kReportingAcceptExpectedMimeTypeFromProxy);
+
+  bool completed = false;
+  auto config = std::make_unique<EncryptedReportingJobConfiguration>(
+      shared_url_loader_factory_, kServiceUrl, base::DictValue(),
+      /*dm_token=*/"", kClientID, /*network_name_cache=*/nullptr,
+      base::DoNothing(),
+      base::BindLambdaForTesting(
+          [&](DeviceManagementService::Job*, DeviceManagementStatus, int,
+              std::optional<base::DictValue>) { completed = true; }));
+
+  std::unique_ptr<DeviceManagementService::Job> request_job =
+      service_->CreateJob(std::move(config));
+  auto* request = GetPendingRequest();
+  ASSERT_TRUE(request);
+  EXPECT_EQ(0, request->request.load_flags & net::LOAD_BYPASS_PROXY);
+
+  SendResponse(net::OK, 200, "{}", 0u, "application/json",
+               /*was_fetched_via_proxy=*/true);
+
+  EXPECT_FALSE(completed);
+  request = GetPendingRequest();
+  ASSERT_TRUE(request);
+  EXPECT_NE(0, request->request.load_flags & net::LOAD_BYPASS_PROXY);
 }
 
 TEST_F(DeviceManagementServiceTest, RetryOnNetworkChanges) {

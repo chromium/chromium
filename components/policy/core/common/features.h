@@ -160,6 +160,12 @@ POLICY_EXPORT BASE_DECLARE_FEATURE(kQueueContendingDMServerRequests);
 POLICY_EXPORT extern const base::FeatureParam<base::TimeDelta>
     kDMServerRequestQueueSlotTimeout;
 
+// When enabled, reporting jobs accept their expected response MIME types
+// ("application/json" for ReportingJobConfigurationBase and
+// "application/x-protobuf" for RealtimeReportingJobConfiguration) when fetched
+// via a proxy without triggering a proxy-bypass retry. Serves as a kill switch.
+POLICY_EXPORT BASE_DECLARE_FEATURE(kReportingAcceptExpectedMimeTypeFromProxy);
+
 }  // namespace policy::features
 
 #endif  // COMPONENTS_POLICY_CORE_COMMON_FEATURES_H_

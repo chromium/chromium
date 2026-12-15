@@ -11,6 +11,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/memory/scoped_refptr.h"
@@ -256,6 +257,11 @@ class POLICY_EXPORT DeviceManagementService {
     // The content type of the payload.
     virtual std::string GetContentType() = 0;
 
+    // Returns whether `mime_type` is an expected response MIME type for this
+    // job when fetched via a proxy.
+    virtual bool IsExpectedResponseMimeType(
+        std::string_view mime_type) const = 0;
+
     // Whether the request will forward user cookies or not.
     virtual bool AreCookiesUsed() = 0;
 
@@ -467,6 +473,7 @@ class POLICY_EXPORT JobConfigurationBase
       const std::string& response_body) override;
   std::optional<base::TimeDelta> GetTimeoutDuration() override;
   std::string GetContentType() override;
+  bool IsExpectedResponseMimeType(std::string_view mime_type) const override;
   bool AreCookiesUsed() override;
 
   void set_use_cookies(bool use_cookies) { use_cookies_ = use_cookies; }

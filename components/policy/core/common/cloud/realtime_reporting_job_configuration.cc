@@ -6,9 +6,11 @@
 
 #include <optional>
 #include <set>
+#include <string_view>
 #include <utility>
 
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/json/json_reader.h"
 #include "base/metrics/histogram_functions.h"
 #include "components/enterprise/common/strings.h"
@@ -16,6 +18,7 @@
 #include "components/enterprise/connectors/core/reporting_event_mappings.h"
 #include "components/policy/core/common/cloud/cloud_policy_client.h"
 #include "components/policy/core/common/cloud/device_management_service.h"
+#include "components/policy/core/common/features.h"
 #include "google_apis/google_api_keys.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
@@ -78,6 +81,16 @@ std::string RealtimeReportingJobConfiguration::GetPayload() {
 
 std::string RealtimeReportingJobConfiguration::GetContentType() {
   return kBinaryProtobufContentType;
+}
+
+bool RealtimeReportingJobConfiguration::IsExpectedResponseMimeType(
+    std::string_view mime_type) const {
+  if (base::FeatureList::IsEnabled(
+          policy::features::kReportingAcceptExpectedMimeTypeFromProxy) &&
+      mime_type == kBinaryProtobufContentType) {
+    return true;
+  }
+  return ReportingJobConfigurationBase::IsExpectedResponseMimeType(mime_type);
 }
 
 bool RealtimeReportingJobConfiguration::AddRequest(

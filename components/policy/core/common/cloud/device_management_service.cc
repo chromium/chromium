@@ -9,6 +9,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -88,11 +89,8 @@ bool IsConnectionError(int net_error) {
   return false;
 }
 
-bool IsProtobufMimeType(const std::string& mime_type) {
-  return mime_type == "application/x-protobuffer";
-}
-
-bool FailedWithProxy(const std::string& mime_type,
+bool FailedWithProxy(const DeviceManagementService::JobConfiguration& config,
+                     const std::string& mime_type,
                      int response_code,
                      int net_error,
                      bool was_fetched_via_proxy) {
@@ -104,7 +102,7 @@ bool FailedWithProxy(const std::string& mime_type,
 
   if (net_error == net::OK &&
       response_code == DeviceManagementService::kSuccess &&
-      was_fetched_via_proxy && !IsProtobufMimeType(mime_type)) {
+      was_fetched_via_proxy && !config.IsExpectedResponseMimeType(mime_type)) {
     // The proxy server can be misconfigured but pointing to an existing
     // server that replies to requests. Try to recover if a successful
     // request that went through a proxy returns an unexpected mime type.
@@ -398,6 +396,11 @@ const DMAuth& JobConfigurationBase::GetAuth() const {
 
 std::string JobConfigurationBase::GetContentType() {
   return kPostContentType;
+}
+
+bool JobConfigurationBase::IsExpectedResponseMimeType(
+    std::string_view mime_type) const {
+  return mime_type == "application/x-protobuffer";
 }
 
 bool JobConfigurationBase::AreCookiesUsed() {
@@ -1050,8 +1053,8 @@ DeviceManagementService::JobImpl::ShouldRetry(const std::string& response_body,
                                               int net_error,
                                               bool was_fetched_via_proxy) {
   last_error_ = net_error;
-  if (!bypass_proxy_ && FailedWithProxy(mime_type, response_code, net_error,
-                                        was_fetched_via_proxy)) {
+  if (!bypass_proxy_ && FailedWithProxy(*config_, mime_type, response_code,
+                                        net_error, was_fetched_via_proxy)) {
     // Retry the job immediately if it failed due to a broken proxy, by
     // bypassing the proxy on the next try.
     bypass_proxy_ = true;

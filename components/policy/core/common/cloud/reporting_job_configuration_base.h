@@ -134,6 +134,7 @@ class POLICY_EXPORT ReportingJobConfigurationBase
 
   // DeviceManagementService::JobConfiguration
   std::string GetPayload() override;
+  bool IsExpectedResponseMimeType(std::string_view mime_type) const override;
   std::string GetUmaName() override;
   DeviceManagementService::Job::RetryMethod ShouldRetry(
       int response_code,

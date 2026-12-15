@@ -140,4 +140,6 @@ BASE_FEATURE(kQueueContendingDMServerRequests,
 const base::FeatureParam<base::TimeDelta> kDMServerRequestQueueSlotTimeout{
     &kQueueContendingDMServerRequests, "slot_timeout", base::Seconds(15)};
 
+BASE_FEATURE(kReportingAcceptExpectedMimeTypeFromProxy,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 }  // namespace policy::features
