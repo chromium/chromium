@@ -2800,4 +2800,247 @@ IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest,
   EXPECT_EQ(GetResponse(*result), "\"SecurityError,true\"");
 }
 
+// When kActorExecuteJsIsolatedWorldCsp is disabled, the actor's isolated world
+// is not marked restricted and retains access to storage APIs and workers.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspDisabledTest,
+                       StorageAndWorkersAllowedWhenUnrestricted) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              "localStorage.setItem('k', 'v');"
+                              "sessionStorage.setItem('sk', 'sv');"));
+
+  mojom::ActionResultPtr result = RunExecuteJsTool(R"(
+    (async () => {
+      const idbOk = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('allowed-db', 1);
+        req.onsuccess = () => { req.result.close(); resolve(true); };
+        req.onerror = () => reject(req.error);
+      });
+      const cacheOk = !!(await caches.open('allowed-cache'));
+      const dir = await navigator.storage.getDirectory();
+      const workerUrl = URL.createObjectURL(
+          new Blob(['self.postMessage("pong");'],
+                   {type: 'application/javascript'}));
+      const workerMsg = await new Promise(resolve => {
+        const w = new Worker(workerUrl);
+        w.onmessage = e => { w.terminate(); resolve(e.data); };
+      });
+      URL.revokeObjectURL(workerUrl);
+      return [
+        localStorage.getItem('k'),
+        sessionStorage.getItem('sk'),
+        idbOk,
+        cacheOk,
+        dir.kind,
+        workerMsg,
+      ];
+    })()
+  )");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*result),
+            "[\"v\",\"sv\",true,true,\"directory\",\"pong\"]");
+}
+
+// DOM Storage (including via a same-origin iframe) and cross-document `storage`
+// events are blocked in the actor's isolated world without affecting the main
+// world or other isolated worlds. Detailed semantics are covered by Blink unit
+// tests.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest, DomStorageBlocked) {
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetTestPageUrl("/iframe.html")));
+  ASSERT_TRUE(content::ExecJs(web_contents(),
+                              "localStorage.setItem('secret', 'local-val');"
+                              "sessionStorage.setItem('secret', 'sess-val');"));
+
+  mojom::ActionResultPtr result = RunExecuteJsTool(R"(
+    (() => {
+      window._actorStorageEvents = [];
+      window.addEventListener('storage', e => {
+        window._actorStorageEvents.push(e.key);
+      });
+      const frame = document.getElementById('test').contentWindow;
+      return [
+        () => window.localStorage,
+        () => window.sessionStorage,
+        () => frame.localStorage,
+      ].map(fn => {
+        try { fn(); return 'allowed'; } catch (e) { return e.name; }
+      });
+    })()
+  )");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*result),
+            "[\"SecurityError\",\"SecurityError\",\"SecurityError\"]");
+
+  // A cross-document `storage` event from a same-origin frame reaches the main
+  // world, but not the actor's isolated world.
+  EXPECT_EQ("evt=1", content::EvalJs(web_contents(), R"(
+              new Promise(resolve => {
+                window.addEventListener('storage', e => {
+                  resolve(e.key + '=' + e.newValue);
+                }, {once: true});
+                document.getElementById('test').contentWindow.localStorage
+                    .setItem('evt', '1');
+              })
+            )"));
+  mojom::ActionResultPtr events =
+      RunExecuteJsTool("window._actorStorageEvents");
+  ASSERT_TRUE(events);
+  EXPECT_EQ(events->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*events), "[]");
+
+  EXPECT_EQ("local-val",
+            content::EvalJs(web_contents(), "localStorage.getItem('secret')"));
+  EXPECT_EQ("sess-val", content::EvalJs(web_contents(),
+                                        "sessionStorage.getItem('secret')"));
+  EXPECT_EQ("local-val",
+            content::EvalJs(web_contents(), "localStorage.getItem('secret')",
+                            content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                            ISOLATED_WORLD_ID_EXTENSIONS));
+}
+
+// Smoke-checks one entry point per sibling origin-scoped storage API category.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest,
+                       OriginScopedStorageApisBlocked) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+
+  mojom::ActionResultPtr result = RunExecuteJsTool(R"(
+    (async () => {
+      const trySync = fn => {
+        try { fn(); return 'allowed'; } catch (e) { return e.name; }
+      };
+      const tryAsync = async fn => {
+        try { await fn(); return 'allowed'; } catch (e) { return e.name; }
+      };
+      // window.indexedDB itself never throws; its operations are gated.
+      const idb = window.indexedDB;
+      return [
+        trySync(() => idb.open('actor-test-db', 1)),
+        trySync(() => window.caches),
+        await tryAsync(() => navigator.storage.getDirectory()),
+        await tryAsync(() => navigator.storage.estimate()),
+        await tryAsync(() => navigator.storageBuckets.open('actor-bucket')),
+        await new Promise(resolve => {
+          navigator.webkitTemporaryStorage.queryUsageAndQuota(
+              () => resolve('allowed'), e => resolve(e.name));
+        }),
+        await new Promise(resolve => {
+          window.webkitRequestFileSystem(
+              window.TEMPORARY, 1024,
+              () => resolve('allowed'), e => resolve(e.name));
+        }),
+      ];
+    })()
+  )");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*result),
+            "[\"SecurityError\",\"SecurityError\",\"SecurityError\","
+            "\"SecurityError\",\"SecurityError\",\"SecurityError\","
+            "\"SecurityError\"]");
+
+  // Main world storage remains usable.
+  EXPECT_EQ(true, content::EvalJs(web_contents(),
+                                  "caches.open('main-cache').then(c => !!c)"));
+}
+
+// A real `StorageAccessHandle` obtained in a same-origin subframe still blocks
+// gated storage and SharedWorker accessors in the actor's isolated world.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest, StorageAccessHandleBlocked) {
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetTestPageUrl("/iframe.html")));
+
+  // Run ExecuteJsTool once to configure ISOLATED_WORLD_ID_ACTOR as restricted,
+  // then stop the task so PermissionContextBase's active-actor guard doesn't
+  // reject requestStorageAccess() before returning a handle.
+  mojom::ActionResultPtr init = RunExecuteJsTool("'ready'");
+  ASSERT_TRUE(init);
+  EXPECT_EQ(init->code, mojom::ActionResultCode::kOk);
+  actor_keyed_service().StopTask(task_id_,
+                                 ActorTask::StoppedReason::kStoppedByUser);
+
+  content::RenderFrameHost* child_frame =
+      content::ChildFrameAt(web_contents()->GetPrimaryMainFrame(), 0);
+  ASSERT_TRUE(child_frame);
+  EXPECT_EQ(true, content::EvalJs(child_frame, R"(
+              document.requestStorageAccess({all: true})
+                  .then(h => h.caches.keys())
+                  .then(keys => Array.isArray(keys))
+            )"));
+
+  EXPECT_EQ(
+      "SecurityError,SecurityError,SecurityError,SecurityError,SecurityError",
+      content::EvalJs(child_frame, R"(
+              (async () => {
+                const handle = await document.requestStorageAccess({all: true});
+                const trySync = fn => {
+                  try { fn(); return 'allowed'; } catch (e) { return e.name; }
+                };
+                const tryAsync = async fn => {
+                  try { await fn(); return 'allowed'; }
+                  catch (e) { return e.name; }
+                };
+                const workerUrl = URL.createObjectURL(
+                    new Blob([''], {type: 'application/javascript'}));
+                const sharedWorkerRes =
+                    trySync(() => handle.SharedWorker(workerUrl));
+                URL.revokeObjectURL(workerUrl);
+                return [
+                  trySync(() => handle.localStorage),
+                  trySync(() => handle.caches),
+                  // Unlike window.indexedDB, StorageAccessHandle.indexedDB
+                  // throws directly in the getter.
+                  trySync(() => handle.indexedDB),
+                  await tryAsync(() => handle.getDirectory()),
+                  sharedWorkerRes,
+                ].join(',');
+              })()
+            )",
+                      content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                      ISOLATED_WORLD_ID_ACTOR));
+}
+
+// Spawning `Worker` or `SharedWorker` is blocked in the actor's isolated world
+// so scripts cannot escape into an unrestricted worker world.
+IN_PROC_BROWSER_TEST_F(ActorToolsExecuteJsCspTest,
+                       WorkerAndSharedWorkerCreationBlocked) {
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GetTestPageUrl()));
+
+  mojom::ActionResultPtr result = RunExecuteJsTool(R"(
+    (() => {
+      const url = URL.createObjectURL(
+          new Blob(['self.postMessage("escaped");'],
+                   {type: 'application/javascript'}));
+      const trySync = fn => {
+        try { fn(); return 'allowed'; } catch (e) { return e.name; }
+      };
+      const outcomes = [
+        trySync(() => new Worker(url)),
+        trySync(() => new SharedWorker(url)),
+      ];
+      URL.revokeObjectURL(url);
+      return outcomes;
+    })()
+  )");
+  ASSERT_TRUE(result);
+  EXPECT_EQ(result->code, mojom::ActionResultCode::kOk);
+  EXPECT_EQ(GetResponse(*result), "[\"SecurityError\",\"SecurityError\"]");
+
+  EXPECT_EQ("ok", content::EvalJs(web_contents(), R"(
+              new Promise(resolve => {
+                const url = URL.createObjectURL(
+                    new Blob(['self.postMessage("ok");'],
+                             {type: 'application/javascript'}));
+                const w = new Worker(url);
+                w.onmessage = e => {
+                  w.terminate();
+                  URL.revokeObjectURL(url);
+                  resolve(e.data);
+                };
+              })
+            )"));
+}
+
 }  // namespace actor
