@@ -13,6 +13,7 @@
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/dino/dino_features.h"
+#include "chrome/browser/dino/dino_metrics.h"
 #include "chrome/browser/dino/dino_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -73,7 +74,8 @@ bool CanShowDinoBookmarkPrompt(tabs::TabInterface& tab) {
   }
 
   PrefService* prefs = profile->GetPrefs();
-  if (!prefs || !prefs->GetBoolean(bookmarks::prefs::kEditBookmarksEnabled)) {
+  if (!prefs || !prefs->GetBoolean(::prefs::kAllowDinosaurEasterEgg) ||
+      !prefs->GetBoolean(bookmarks::prefs::kEditBookmarksEnabled)) {
     return false;
   }
 
@@ -88,11 +90,15 @@ bool CanShowDinoBookmarkPrompt(tabs::TabInterface& tab) {
 }
 
 void MaybeTriggerDinoBookmarkPrompt(tabs::TabInterface& tab) {
-  if (!base::FeatureList::IsEnabled(kDinoDelight)) {
+  if (!CanShowDinoBookmarkPrompt(tab)) {
     return;
   }
 
-  if (!CanShowDinoBookmarkPrompt(tab)) {
+  // Record eligibility before treatment-only feature, show-cap, and User
+  // Education checks so control and treatment arms log identically.
+  RecordDinoBookmarkPromptEligible();
+
+  if (!base::FeatureList::IsEnabled(kDinoDelight)) {
     return;
   }
 

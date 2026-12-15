@@ -1502,6 +1502,22 @@ features through Chrome Labs. -->
   <summary>URLs for which Chrome creates WebUIControllers.</summary>
 </histogram>
 
+<histogram name="WebUI.Dino.BookmarkPrompt.Eligible" enum="BooleanHit"
+    expires_after="2027-05-01">
+  <owner>amyhwang@chromium.org</owner>
+  <owner>musalmaan@chromium.org</owner>
+  <owner>yeroshkin@chromium.org</owner>
+  <owner>chrome-desktop-ui-waterloo@google.com</owner>
+  <summary>
+    Emitted once per qualifying offline Chrome Dino game-over (so potentially
+    multiple times per client) when the tab and profile satisfy arm-neutral
+    eligibility for the Dino bookmark IPH (Windows/Mac/Linux). Logged before
+    feature-flag, show-cap, and User Education checks so treatment and control
+    arms record identically; analyze per client (at least one sample) rather
+    than raw event counts because savers stop being eligible after saving.
+  </summary>
+</histogram>
+
 <histogram name="WebUI.Dino.GameStart.EntryPoint" enum="DinoImpressionSource"
     expires_after="2027-05-01">
   <owner>amyhwang@chromium.org</owner>

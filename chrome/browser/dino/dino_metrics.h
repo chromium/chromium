@@ -10,6 +10,8 @@
 
 namespace dino {
 
+inline constexpr char kDinoBookmarkPromptEligibleHistogram[] =
+    "WebUI.Dino.BookmarkPrompt.Eligible";
 inline constexpr char kDinoGameStartEntryPointHistogram[] =
     "WebUI.Dino.GameStart.EntryPoint";
 inline constexpr char kDinoHasBookmarkHistogram[] = "WebUI.Dino.HasBookmark";
@@ -53,6 +55,9 @@ enum class DinoVisitIphState {
   kMaxValue = kSaved,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:DinoVisitIphState)
+
+// Records that an offline Dino game-over satisfied bookmark IPH eligibility.
+void RecordDinoBookmarkPromptEligible();
 
 // Records whether the profile currently has `chrome://dino` bookmarked.
 void RecordDinoHasBookmark(bool has_bookmark);

@@ -5,11 +5,13 @@
 #include <memory>
 
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/dino/dino_bookmark_iph_controller.h"
 #include "chrome/browser/dino/dino_features.h"
+#include "chrome/browser/dino/dino_metrics.h"
 #include "chrome/browser/dino/dino_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -108,6 +110,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
   bookmarks::BookmarkModel* bookmark_model = GetBookmarkModel();
   ASSERT_FALSE(bookmark_model->IsBookmarked(GURL(kDinoUrl)));
 
+  base::HistogramTester histogram_tester;
   RunTestSequence(
       Do([this]() { NavigateToOfflineErrorPageAndTriggerGameOver(); }),
       WaitForPromo(feature_engagement::kIPHDelightDinoBookmarkFeature),
@@ -128,6 +131,8 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
             node->GetTitle());
   EXPECT_EQ(1, browser()->GetProfile()->GetPrefs()->GetInteger(
                    prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+  histogram_tester.ExpectUniqueSample(kDinoBookmarkPromptEligibleHistogram,
+                                      true, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
@@ -135,6 +140,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
   bookmarks::BookmarkModel* bookmark_model = GetBookmarkModel();
   ASSERT_FALSE(bookmark_model->IsBookmarked(GURL(kDinoUrl)));
 
+  base::HistogramTester histogram_tester;
   RunTestSequence(
       Do([this]() { NavigateToOfflineErrorPageAndTriggerGameOver(); }),
       WaitForPromo(feature_engagement::kIPHDelightDinoBookmarkFeature),
@@ -145,10 +151,13 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
   EXPECT_FALSE(bookmark_model->IsBookmarked(GURL(kDinoUrl)));
   EXPECT_EQ(1, browser()->GetProfile()->GetPrefs()->GetInteger(
                    prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+  histogram_tester.ExpectUniqueSample(kDinoBookmarkPromptEligibleHistogram,
+                                      true, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(DinoBookmarkIphDisabledInteractiveUiTest,
                        DoesNotShowPromoWhenDinoDelightDisabled) {
+  base::HistogramTester histogram_tester;
   NavigateToOfflineErrorPageAndTriggerGameOver();
   content::RunAllTasksUntilIdle();
 
@@ -157,6 +166,8 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphDisabledInteractiveUiTest,
           feature_engagement::kIPHDelightDinoBookmarkFeature));
   EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
                    prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+  histogram_tester.ExpectUniqueSample(kDinoBookmarkPromptEligibleHistogram,
+                                      true, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
@@ -166,6 +177,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
                          GURL(kDinoUrl));
   ASSERT_TRUE(bookmark_model->IsBookmarked(GURL(kDinoUrl)));
 
+  base::HistogramTester histogram_tester;
   NavigateToOfflineErrorPageAndTriggerGameOver();
   content::RunAllTasksUntilIdle();
 
@@ -174,6 +186,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
           feature_engagement::kIPHDelightDinoBookmarkFeature));
   EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
                    prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+  histogram_tester.ExpectTotalCount(kDinoBookmarkPromptEligibleHistogram, 0);
 }
 
 IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
@@ -181,6 +194,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
   g_browser_process->local_state()->SetBoolean(::prefs::kPromotionsEnabled,
                                                false);
 
+  base::HistogramTester histogram_tester;
   NavigateToOfflineErrorPageAndTriggerGameOver();
   content::RunAllTasksUntilIdle();
 
@@ -189,6 +203,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
           feature_engagement::kIPHDelightDinoBookmarkFeature));
   EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
                    prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+  histogram_tester.ExpectTotalCount(kDinoBookmarkPromptEligibleHistogram, 0);
 }
 
 IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
@@ -196,6 +211,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
   browser()->GetProfile()->GetPrefs()->SetBoolean(
       bookmarks::prefs::kEditBookmarksEnabled, false);
 
+  base::HistogramTester histogram_tester;
   NavigateToOfflineErrorPageAndTriggerGameOver();
   content::RunAllTasksUntilIdle();
 
@@ -204,6 +220,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
           feature_engagement::kIPHDelightDinoBookmarkFeature));
   EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
                    prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+  histogram_tester.ExpectTotalCount(kDinoBookmarkPromptEligibleHistogram, 0);
 }
 
 IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
@@ -212,6 +229,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
       prefs::kDinoBookmarkPromptMaxTimesShownCounter,
       kDinoBookmarkPromptMaxTimesShown);
 
+  base::HistogramTester histogram_tester;
   NavigateToOfflineErrorPageAndTriggerGameOver();
   content::RunAllTasksUntilIdle();
 
@@ -221,6 +239,8 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
   EXPECT_EQ(kDinoBookmarkPromptMaxTimesShown,
             browser()->GetProfile()->GetPrefs()->GetInteger(
                 prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+  histogram_tester.ExpectUniqueSample(kDinoBookmarkPromptEligibleHistogram,
+                                      true, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
@@ -229,6 +249,8 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
   content::WebContents* web_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
   ASSERT_TRUE(web_contents);
+
+  base::HistogramTester histogram_tester;
   ASSERT_TRUE(content::ExecJs(
       web_contents, "window.errorPageController.onEasterEggGameOver();"));
   content::RunAllTasksUntilIdle();
@@ -238,6 +260,7 @@ IN_PROC_BROWSER_TEST_F(DinoBookmarkIphInteractiveUiTest,
           feature_engagement::kIPHDelightDinoBookmarkFeature));
   EXPECT_EQ(0, browser()->GetProfile()->GetPrefs()->GetInteger(
                    prefs::kDinoBookmarkPromptMaxTimesShownCounter));
+  histogram_tester.ExpectTotalCount(kDinoBookmarkPromptEligibleHistogram, 0);
 }
 
 }  // namespace

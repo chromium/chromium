@@ -11,6 +11,15 @@
 
 namespace dino {
 
+TEST(DinoMetricsTest, RecordDinoBookmarkPromptEligible) {
+  base::HistogramTester histogram_tester;
+
+  RecordDinoBookmarkPromptEligible();
+
+  histogram_tester.ExpectUniqueSample(kDinoBookmarkPromptEligibleHistogram,
+                                      true, 1);
+}
+
 TEST(DinoMetricsTest, RecordDinoHasBookmark) {
   base::HistogramTester histogram_tester;
 

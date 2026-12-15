@@ -15,6 +15,10 @@ constexpr int kDaysSinceSaveExclusiveMax = 91;
 
 }  // namespace
 
+void RecordDinoBookmarkPromptEligible() {
+  base::UmaHistogramBoolean(kDinoBookmarkPromptEligibleHistogram, true);
+}
+
 void RecordDinoHasBookmark(bool has_bookmark) {
   base::UmaHistogramBoolean(kDinoHasBookmarkHistogram, has_bookmark);
 }

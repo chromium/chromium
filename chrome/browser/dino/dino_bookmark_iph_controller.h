@@ -18,16 +18,18 @@ inline constexpr char kDinoUrl[] = "chrome://dino/";
 
 // Returns true if `tab` satisfies the arm-neutral browser-side eligibility
 // conditions for the offline Dino game-over bookmark IPH (enterprise
-// promotions policy enabled, visible offline error page, non-OTR profile,
-// bookmarks editable, and `kDinoUrl` not already bookmarked). Intentionally
-// does not check `kDinoDelight` or the treatment-only show counter so
-// eligibility can be evaluated identically across experiment arms.
+// promotions and Dino easter egg policies enabled, visible offline error page,
+// non-OTR profile, bookmarks editable, and `kDinoUrl` not already bookmarked).
+// Intentionally does not check `kDinoDelight` or the treatment-only show
+// counter so eligibility can be evaluated identically across experiment arms.
 bool CanShowDinoBookmarkPrompt(tabs::TabInterface& tab);
 
-// Checks `kDinoDelight`, `CanShowDinoBookmarkPrompt()`, and the per-profile
-// `kDinoBookmarkPromptMaxTimesShownCounter` cap, and if all pass, requests User
-// Education to show `kIPHDelightDinoBookmarkFeature`. Increments
-// `kDinoBookmarkPromptMaxTimesShownCounter` when the promo is actually shown.
+// Evaluates `CanShowDinoBookmarkPrompt()` and records
+// `WebUI.Dino.BookmarkPrompt.Eligible` when eligible. If `kDinoDelight` is
+// enabled and the per-profile `kDinoBookmarkPromptMaxTimesShownCounter` cap
+// has not been reached, requests User Education to show
+// `kIPHDelightDinoBookmarkFeature` and increments
+// `kDinoBookmarkPromptMaxTimesShownCounter` when shown.
 void MaybeTriggerDinoBookmarkPrompt(tabs::TabInterface& tab);
 
 // Saves `kDinoUrl` to the profile's bookmarks bar (preferring account
