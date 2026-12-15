@@ -8,6 +8,7 @@
 #import "base/check_op.h"
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -31,6 +32,9 @@ NSString* const kResumeTaskButtonText = @"Resume task";
   // Entry of `_pendingItem` once started, removed if the intervention stops
   // unanswered, `nil` once answered.
   ActuationWorklogEntry* _pendingEntry;
+  // Item appended when answered, or `nil` to show the title of the tapped
+  // button as the user's response.
+  ActuationWorklogItem* _answerItem;
   GeminiInterventionActionHandler _handler;
 }
 
@@ -53,6 +57,8 @@ NSString* const kResumeTaskButtonText = @"Resume task";
                        buttonText:(NSString*)buttonText
                        completion:(ProceduralBlock)completion {
   CHECK(completion);
+  // Shown as the user's response once tapped.
+  CHECK_GT(buttonText.length, 0u);
   ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
       initWithIdentifier:InterventionActionIdentifier::kContinue
                    title:buttonText];
@@ -71,10 +77,17 @@ NSString* const kResumeTaskButtonText = @"Resume task";
 - (instancetype)initTaskPausedCardWithTaskTitle:(NSString*)taskTitle
                                   resumeHandler:(ProceduralBlock)resumeHandler {
   // TODO(crbug.com/578069792): Show the input plate to send a message.
-  return [self initCardWithTitle:kTaskPausedCardTitle
+  self = [self initCardWithTitle:kTaskPausedCardTitle
                         subtitle:taskTitle
                       buttonText:kResumeTaskButtonText
                       completion:resumeHandler];
+  if (self) {
+    // The pause and resume show as task progress rather than as a prompt and
+    // the user's response.
+    _pendingItem = ActuationWorklogItemForTaskPaused();
+    _answerItem = ActuationWorklogItemForTaskContinues();
+  }
+  return self;
 }
 
 - (instancetype)
@@ -134,6 +147,9 @@ NSString* const kResumeTaskButtonText = @"Resume task";
 - (ProceduralBlock)handleAction:(ActuationInterventionAction*)action {
   // Answered, so the pending entry stays in the worklog.
   _pendingEntry = nil;
+  ActuationWorklogItem* answerItem =
+      _answerItem ?: ActuationWorklogItemForUserResponse(action.title);
+  [self appendEntryWithItem:answerItem];
   GeminiInterventionActionHandler handler = _handler;
   InterventionActionIdentifier identifier = action.identifier;
   return ^{

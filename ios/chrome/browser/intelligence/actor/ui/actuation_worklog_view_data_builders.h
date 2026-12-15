@@ -46,9 +46,6 @@ ActuationHeaderContentVariants* ActuationHeaderContentVariantsForTask(
 ActuationWorklogItem* ActuationWorklogItemForClarification(NSString* title,
                                                            NSString* question);
 
-// TODO(crbug.com/571143843): Call the user response builders below from the
-// user response flow.
-
 // Returns the item showing that the user responded with `response`, which is
 // either a typed message or the title of a tapped button. `response` must not
 // be empty.
@@ -56,6 +53,9 @@ ActuationWorklogItem* ActuationWorklogItemForUserResponse(NSString* response);
 
 // Returns the item showing that the task continues after a user response.
 ActuationWorklogItem* ActuationWorklogItemForTaskContinues();
+
+// Returns the item showing that the user paused the task.
+ActuationWorklogItem* ActuationWorklogItemForTaskPaused();
 
 // Returns the item showing that the task ended without a known outcome, e.g.
 // when it was stopped.

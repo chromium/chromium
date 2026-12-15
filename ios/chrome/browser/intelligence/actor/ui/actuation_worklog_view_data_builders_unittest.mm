@@ -277,6 +277,16 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForTaskContinues) {
   EXPECT_TRUE(item.icon);
 }
 
+// Tests the content of the task paused item.
+TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForTaskPaused) {
+  ActuationWorklogItem* item = ActuationWorklogItemForTaskPaused();
+
+  EXPECT_EQ(item.style, ActuationWorklogItemStyle::kLabeled);
+  EXPECT_NSEQ(item.title, @"Task paused");
+  EXPECT_FALSE(item.subtitle);
+  EXPECT_TRUE(item.icon);
+}
+
 // Tests the content of the task ended item.
 TEST_F(ActuationWorklogViewDataBuildersTest, TestItemForTaskEnded) {
   ActuationWorklogItem* item = ActuationWorklogItemForTaskEnded();

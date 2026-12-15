@@ -10,6 +10,7 @@
 #import "base/notreached.h"
 #import "base/types/expected.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
 
 namespace {
 
@@ -71,6 +72,9 @@ ActuationInterventionData* SingleActionData(
 }
 
 - (ProceduralBlock)handleAction:(ActuationInterventionAction*)action {
+  // Both taking over and giving back are answers to the actor. Appended before
+  // `changeHandler` publishes the swap to the give-back action.
+  [self appendEntryWithItem:ActuationWorklogItemForUserResponse(action.title)];
   switch (action.identifier) {
     case InterventionActionIdentifier::kTakeOver: {
       // Swaps to the give-back action in place, keeping the takeover pending.

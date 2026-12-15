@@ -51,11 +51,7 @@
 - (ProceduralBlock)handleReply:(NSString*)reply {
   CHECK_GT(reply.length, 0u);
   NSString* answer = [reply copy];
-  // Like the other intervention entries, the reply has no tool chip.
-  [self.entries
-      addObject:[[ActuationWorklogEntry alloc]
-                    initWithItem:ActuationWorklogItemForUserResponse(answer)
-                            chip:nil]];
+  [self appendEntryWithItem:ActuationWorklogItemForUserResponse(answer)];
   ActorClarificationCallback callback = _callback;
   return ^{
     callback(answer);

@@ -339,7 +339,9 @@ bool IsActuationActive(actor::ActorTaskState state) {
 }
 
 // Appends a labeled freeform help-needed item for `message` unless it repeats
-// the last entry, e.g. when a prompt is shown again after a pause.
+// the last entry, e.g. when a prompt is shown again after the task was resumed
+// from outside the worklog. Resuming from the paused card appends "Task
+// continues" first, so the prompt is then appended again.
 - (void)appendHelpNeededMessage:(NSString*)message {
   ActuationWorklogItem* lastItem = _entries.lastObject.item;
   if (lastItem &&

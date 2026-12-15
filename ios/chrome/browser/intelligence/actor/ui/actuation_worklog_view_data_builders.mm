@@ -30,6 +30,10 @@ NSString* const kPauseButtonTitle = @"Pause";
 // TODO(crbug.com/573515833): Localize the string.
 NSString* const kTakingOverStatus = @"You're taking over";
 
+// Title of the worklog step shown when the user paused the task.
+// TODO(crbug.com/573515833): Localize the string.
+NSString* const kTaskPausedTitle = @"Task paused";
+
 // Returns the header button pausing the task.
 IntelligenceHeaderItem* PauseHeaderItem() {
   // The mocks use the stop symbol for the pause button.
@@ -266,6 +270,14 @@ ActuationWorklogItem* ActuationWorklogItemForTaskContinues() {
                                IDS_IOS_ACTOR_WORKLOG_TASK_CONTINUES)
                   subtitle:nil
                       icon:SymbolWithPointSize(SymbolPlayFill, kIconSize)];
+}
+
+ActuationWorklogItem* ActuationWorklogItemForTaskPaused() {
+  // Reuses the stop symbol, like the header pause button.
+  return [ActuationWorklogItem
+      labeledItemWithTitle:kTaskPausedTitle
+                  subtitle:nil
+                      icon:SymbolWithPointSize(SymbolStopFill, kIconSize)];
 }
 
 ActuationWorklogItem* ActuationWorklogItemForTaskEnded() {

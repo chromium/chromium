@@ -6,6 +6,7 @@
 
 #import "base/check.h"
 #import "base/notreached.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_action_intervention.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_clarification_intervention.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/intervention/gemini_suggestions_intervention.h"
@@ -98,6 +99,12 @@
 
 - (ProceduralBlock)handleSelectionAtIndex:(NSInteger)index {
   return nil;
+}
+
+- (void)appendEntryWithItem:(ActuationWorklogItem*)item {
+  CHECK(item);
+  [self.entries addObject:[[ActuationWorklogEntry alloc] initWithItem:item
+                                                                 chip:nil]];
 }
 
 - (void)stop {

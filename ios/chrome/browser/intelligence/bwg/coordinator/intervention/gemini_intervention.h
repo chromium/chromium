@@ -14,6 +14,7 @@
 @class ActuationInterventionAction;
 @class ActuationInterventionData;
 @class ActuationWorklogEntry;
+@class ActuationWorklogItem;
 
 // Pending intervention of a Gemini actor task: what the worklog shows for it
 // and how it handles the user's answers. Created with the class constructors
@@ -105,6 +106,11 @@
 // Handles the user selecting the suggestion at `index`. Returns `nil` by
 // default.
 - (ProceduralBlock)handleSelectionAtIndex:(NSInteger)index;
+
+// Appends an entry showing `item` to `entries`, e.g. the user's answer. Like
+// the other intervention entries, it has no tool chip. Only called by
+// subclasses.
+- (void)appendEntryWithItem:(ActuationWorklogItem*)item;
 
 // Called once by the owner when it drops the intervention, resolved or not.
 // Removes the entries that only make sense while the intervention is pending,

@@ -35,7 +35,8 @@ using GeminiInterventionActionHandler = void (^)(InterventionActionIdentifier);
                        completion:(ProceduralBlock)completion;
 
 // Card of the task titled `taskTitle` paused by the user, with a button calling
-// `resumeHandler`.
+// `resumeHandler`. The worklog shows that the task is paused, then that it
+// continues once resumed from the card.
 - (instancetype)initTaskPausedCardWithTaskTitle:(NSString*)taskTitle
                                   resumeHandler:(ProceduralBlock)resumeHandler;
 

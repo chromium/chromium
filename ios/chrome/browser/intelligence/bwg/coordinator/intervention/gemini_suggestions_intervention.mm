@@ -13,6 +13,7 @@
 #import "components/autofill/ios/browser/form_suggestion.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_form_suggestion.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actuation_worklog_view_data_builders.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
@@ -267,6 +268,7 @@ NSString* ManuallyEnterButtonText(ActorFormSuggestion* suggestion) {
   }
   // Answered, so the card stays in the worklog.
   _suggestionsEntry = nil;
+  [self appendEntryWithItem:ActuationWorklogItemForUserResponse(action.title)];
   ActorSuggestionSelectionCallback callback = _callback;
   return ^{
     callback(actor::SuggestionSelection{.suggestion = selectedSuggestion});
