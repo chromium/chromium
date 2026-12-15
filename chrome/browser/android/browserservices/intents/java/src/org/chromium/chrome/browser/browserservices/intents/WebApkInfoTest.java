@@ -710,7 +710,7 @@ public class WebApkInfoTest {
     }
 
     /**
-     * Test that {@link WebappInfo#backgroundColorFallbackToDefault()} uses {@link
+     * Test that {@link WebappInfo#backgroundColorFallbackToDefault} uses {@link
      * SplashLayout#getDefaultBackgroundColor()} as the default background color if there is no
      * default background color in the WebAPK's resources.
      */
@@ -728,11 +728,11 @@ public class WebApkInfoTest {
         WebappInfo info = createWebApkInfo(intent);
         Assert.assertEquals(
                 SplashLayout.getDefaultBackgroundColor(RuntimeEnvironment.getApplication()),
-                info.backgroundColorFallbackToDefault());
+                info.backgroundColorFallbackToDefault(RuntimeEnvironment.getApplication()));
     }
 
     /**
-     * Test that {@link WebappInfo#backgroundColorFallbackToDefault()} uses the default background
+     * Test that {@link WebappInfo#backgroundColorFallbackToDefault} uses the default background
      * color from the WebAPK's resources if present.
      */
     @Test
@@ -761,7 +761,8 @@ public class WebApkInfoTest {
 
         WebappInfo info = createWebApkInfo(intent);
         Assert.assertEquals(
-                defaultBackgroundColorInWebApk, info.backgroundColorFallbackToDefault());
+                defaultBackgroundColorInWebApk,
+                info.backgroundColorFallbackToDefault(RuntimeEnvironment.getApplication()));
     }
 
     /** Test that shortcut items are properly parsed. */

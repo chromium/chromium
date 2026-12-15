@@ -4,13 +4,16 @@
 
 package org.chromium.chrome.browser.browserservices.intents;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Color;
 
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.blink.mojom.DisplayMode;
 import org.chromium.chrome.browser.ShortcutHelper;
@@ -158,6 +161,48 @@ public class WebappInfoTest {
         Assert.assertEquals(backgroundColor, info.backgroundColor());
         Assert.assertEquals(darkToolbarColor, info.darkToolbarColor());
         Assert.assertEquals(darkBackgroundColor, info.darkBackgroundColor());
+    }
+
+    @Test
+    public void testBackgroundColorFallbackToDefault_lightMode() {
+        int backgroundColor = Color.argb(0xff, 0, 0, 0xff);
+        int darkBackgroundColor = Color.argb(0xff, 0, 0xff, 0xff);
+
+        Intent intent = createIntentWithUrlAndId();
+        intent.putExtra(WebappConstants.EXTRA_BACKGROUND_COLOR, (long) backgroundColor);
+        intent.putExtra(WebappConstants.EXTRA_DARK_BACKGROUND_COLOR, (long) darkBackgroundColor);
+        WebappInfo info = createWebappInfo(intent);
+
+        Context context = createContextWithNightMode(false);
+        Assert.assertEquals(backgroundColor, info.backgroundColorFallbackToDefault(context));
+    }
+
+    @Test
+    public void testBackgroundColorFallbackToDefault_nightMode() {
+        int backgroundColor = Color.argb(0xff, 0, 0, 0xff);
+        int darkBackgroundColor = Color.argb(0xff, 0, 0xff, 0xff);
+
+        Intent intent = createIntentWithUrlAndId();
+        intent.putExtra(WebappConstants.EXTRA_BACKGROUND_COLOR, (long) backgroundColor);
+        intent.putExtra(WebappConstants.EXTRA_DARK_BACKGROUND_COLOR, (long) darkBackgroundColor);
+        WebappInfo info = createWebappInfo(intent);
+
+        Context context = createContextWithNightMode(true);
+        Assert.assertEquals(darkBackgroundColor, info.backgroundColorFallbackToDefault(context));
+
+        // Without a dark background color, night mode falls back to the background color.
+        Intent lightOnlyIntent = createIntentWithUrlAndId();
+        lightOnlyIntent.putExtra(WebappConstants.EXTRA_BACKGROUND_COLOR, (long) backgroundColor);
+        Assert.assertEquals(
+                backgroundColor,
+                createWebappInfo(lightOnlyIntent).backgroundColorFallbackToDefault(context));
+    }
+
+    private static Context createContextWithNightMode(boolean inNightMode) {
+        Configuration config = new Configuration();
+        config.uiMode =
+                inNightMode ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        return ContextUtils.getApplicationContext().createConfigurationContext(config);
     }
 
     @Test

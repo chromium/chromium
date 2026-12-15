@@ -15,6 +15,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.TextUtils;
@@ -349,7 +350,11 @@ public class WebappLauncherActivity extends Activity {
             launchingActivity.finishAndRemoveTask();
         } else {
             launchingActivity.finish();
-            launchingActivity.overridePendingTransition(0, R.anim.no_anim);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                launchingActivity.overridePendingTransition(0, 0);
+            } else {
+                launchingActivity.overridePendingTransition(0, R.anim.no_anim);
+            }
         }
     }
 
@@ -470,10 +475,11 @@ public class WebappLauncherActivity extends Activity {
         // CustomTabActivity activity and go back to the WebAPK activity. It is intentional that
         // Custom Tab will not be reachable with a back button.
         if (launchData.isSplashProvidedByWebApk) {
-            launchIntent.setFlags(
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP
-                            | Intent.FLAG_ACTIVITY_NO_ANIMATION
-                            | Intent.FLAG_ACTIVITY_FORWARD_RESULT);
+            int flags = Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_FORWARD_RESULT;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                flags |= Intent.FLAG_ACTIVITY_NO_ANIMATION;
+            }
+            launchIntent.setFlags(flags);
         } else {
             launchIntent.setFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK

@@ -145,7 +145,8 @@ public class WebappActivity extends BaseCustomTabActivity {
             WebappInfo webappInfo = WebappInfo.create(intentDataProvider);
             if (webappInfo != null && intentDataProvider.getWebappExtras() != null) {
                 int backgroundColor =
-                        ColorUtils.getOpaqueColor(webappInfo.backgroundColorFallbackToDefault());
+                        ColorUtils.getOpaqueColor(
+                                webappInfo.backgroundColorFallbackToDefault(this));
                 return new ColorDrawable(backgroundColor);
             }
         }

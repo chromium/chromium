@@ -8,10 +8,12 @@ found in the LICENSE file.
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="Theme.Chromium.Widget" parent="Theme.Material3Expressive.DynamicColors.DayNight" />
 
-    <!-- Web app themes: On Android S+, windowBackground and
-         windowDisablePreview are removed and SameTaskWebApkActivity is
-         opaque to prevent convertFromTranslucent() surface reconfigurations
-         and black flashes. -->
+    <!-- Web app themes: On Android S+, WebappActivity (non-WebAPK shortcuts)
+         drops windowBackground and windowDisablePreview so the OS starting
+         window still appears on cold launch. SameTaskWebApkActivity (preceded
+         by SplashActivity) stays opaque to prevent convertFromTranslucent()
+         surface reconfigurations and retains windowDisablePreview to suppress
+         an intermediate starting surface during handoff. -->
     <style
         name="Theme.Chromium.Webapp"
         parent="Theme.Chromium.WithWindowAnimation" />
@@ -20,5 +22,13 @@ found in the LICENSE file.
         name="Theme.Chromium.Webapp.Translucent"
         parent="Theme.Chromium.Webapp">
         <item name="android:windowIsTranslucent">false</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowEnterTransition">@null</item>
+        <item name="android:windowSplashScreenBackground">
+            @android:color/transparent
+        </item>
+        <item name="android:windowSplashScreenAnimatedIcon">
+            @android:color/transparent
+        </item>
     </style>
 </resources>

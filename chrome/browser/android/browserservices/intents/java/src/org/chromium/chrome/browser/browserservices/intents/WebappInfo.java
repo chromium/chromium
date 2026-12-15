@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.browserservices.intents;
 
+import android.content.Context;
 import android.text.TextUtils;
 
 import androidx.browser.trusted.sharing.ShareData;
@@ -155,10 +156,14 @@ public class WebappInfo {
     }
 
     /**
-     * Returns the background color specified by {@link #backgroundColor()} if
-     * the value is valid. Returns the webapp's default background color otherwise.
+     * Returns the background color specified by {@link #backgroundColor()} if the value is valid
+     * (or {@link #darkBackgroundColor()} when in night mode). Returns the webapp's default
+     * background color otherwise.
      */
-    public int backgroundColorFallbackToDefault() {
+    public int backgroundColorFallbackToDefault(Context context) {
+        if (hasValidDarkBackgroundColor() && ColorUtils.inNightMode(context)) {
+            return (int) darkBackgroundColor();
+        }
         Integer backgroundColor = getWebappExtras().backgroundColor;
         return (backgroundColor == null)
                 ? getWebappExtras().defaultBackgroundColor

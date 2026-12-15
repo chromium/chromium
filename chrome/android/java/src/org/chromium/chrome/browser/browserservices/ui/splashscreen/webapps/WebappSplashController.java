@@ -15,6 +15,7 @@ import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
+import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -40,6 +41,14 @@ import org.chromium.webapk.lib.common.splash.SplashLayout;
 @NullMarked
 public class WebappSplashController implements SplashDelegate {
     public static final int HIDE_ANIMATION_DURATION_MS = 300;
+
+    /**
+     * Minimum version of the WebAPK shell (//chrome/android/webapk/shell_apk) whose SplashActivity
+     * draws the Android S+ splash screen across the full window and provides a full-window
+     * screenshot (crrev.com/c/8372867). Older shells screenshot their content view, which excludes
+     * the system bars, so Chrome pads their screenshot by the system bar insets.
+     */
+    @VisibleForTesting static final int MIN_SHELL_APK_VERSION_FULL_WINDOW_SPLASH = 200;
 
     private final Activity mActivity;
     private final SplashController mSplashController;
@@ -71,7 +80,7 @@ public class WebappSplashController implements SplashDelegate {
     public View buildSplashView() {
         Context appContext = ContextUtils.getApplicationContext();
         int backgroundColor =
-                ColorUtils.getOpaqueColor(mWebappInfo.backgroundColorFallbackToDefault());
+                ColorUtils.getOpaqueColor(mWebappInfo.backgroundColorFallbackToDefault(mActivity));
         if (mWebappInfo.isSplashProvidedByWebApk()) {
             return buildSplashWithWebApkProvidedScreenshot(appContext, backgroundColor);
         }
@@ -151,35 +160,52 @@ public class WebappSplashController implements SplashDelegate {
 
     /** Builds splash screen using screenshot provided by WebAPK. */
     private View buildSplashWithWebApkProvidedScreenshot(Context appContext, int backgroundColor) {
-        ImageView splashView = new ImageView(appContext);
-        splashView.setBackgroundColor(backgroundColor);
-
         String packageName = mWebappInfo.webApkPackageName();
         assert packageName != null;
         Bitmap splashBitmap =
                 FileUtils.queryBitmapFromContentProvider(
                         appContext,
                         Uri.parse(WebApkCommonUtils.generateSplashContentProviderUri(packageName)));
-        if (splashBitmap != null) {
-            splashView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            splashView.setImageBitmap(splashBitmap);
-
-            // Pad by system bar insets so the WebAPK splash icon aligns with where
-            // SplashActivity displayed it without shifting.
-            setupSplashInsets(splashView);
+        if (splashBitmap == null) {
+            return buildSplashFromWebApkInfo(appContext, backgroundColor);
         }
 
+        ImageView splashView = new ImageView(appContext);
+        splashView.setBackgroundColor(backgroundColor);
+        splashView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        splashView.setImageBitmap(splashBitmap);
+
+        // Pad by system bar insets so the WebAPK splash icon aligns with where
+        // SplashActivity displayed it without shifting.
+        setupSplashInsets(splashView);
         return splashView;
     }
 
     /**
-     * Insets the splash view by system bar / caption bar insets.
+     * Returns whether the splash view should be padded by the system bar / caption bar insets so
+     * that the splash icon stays where the WebAPK's SplashActivity drew it.
      *
      * <p>WebAPK's SplashActivity only screenshots its content view (excluding caption / system
-     * bars). Since Chrome runs edge-to-edge across the entire window, we add padding matching the
-     * insets so the splash icon remains in the same position without shifting.
+     * bars), while Chrome runs edge-to-edge across the entire window. The exception is Android S+
+     * with a shell at or above {@link #MIN_SHELL_APK_VERSION_FULL_WINDOW_SPLASH}, where both the OS
+     * starting window and SplashActivity's screenshot already span the full window. Webapps which
+     * are not WebAPKs have a shell version of 0 and keep the padding.
+     */
+    @VisibleForTesting
+    static boolean shouldPadSplashBySystemBarInsets(int shellApkVersion) {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || shellApkVersion < MIN_SHELL_APK_VERSION_FULL_WINDOW_SPLASH;
+    }
+
+    /**
+     * Insets the splash view by system bar / caption bar insets when {@link
+     * #shouldPadSplashBySystemBarInsets} returns true, so the splash icon remains in the same
+     * position without shifting.
      */
     private void setupSplashInsets(View splashView) {
+        if (!shouldPadSplashBySystemBarInsets(mWebappInfo.shellApkVersion())) {
+            return;
+        }
         ViewCompat.setOnApplyWindowInsetsListener(
                 splashView,
                 (v, insetsCompat) -> {
