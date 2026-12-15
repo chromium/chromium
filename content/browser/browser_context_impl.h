@@ -229,7 +229,8 @@ class CONTENT_EXPORT BrowserContextImpl {
   bool will_be_destroyed_soon_ = false;
 
   // If true, `storage_partition_map_` is already shut down and expected to stay
-  // null until destruction.
+  // null until destruction. This implies `ShutdownStarted()` (enforced in
+  // `ShutdownStoragePartitions()`).
   bool storage_partitions_shut_down_ = false;
 
   std::unique_ptr<StoragePartitionImplMap> storage_partition_map_;

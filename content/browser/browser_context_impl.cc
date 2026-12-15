@@ -281,6 +281,10 @@ media::WebrtcVideoPerfHistory* BrowserContextImpl::GetWebrtcVideoPerfHistory() {
 void BrowserContextImpl::ShutdownStoragePartitions() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
 
+  // `NotifyWillBeDestroyed()` must be called first (see
+  // `BrowserContext::ShutdownStoragePartitions()`).
+  CHECK(will_be_destroyed_soon_);
+
   // The BackgroundSyncScheduler keeps raw pointers to partitions; clear it
   // first.
   CHECK(background_sync_scheduler_->HasOneRef(), base::NotFatalUntil::M159);

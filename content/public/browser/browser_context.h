@@ -340,6 +340,9 @@ class CONTENT_EXPORT BrowserContext : public base::SupportsUserData {
   // and before a clean-up task for its corresponding IO thread residents (e.g.
   // ResourceContext) is posted, so that the classes that hung on
   // StoragePartition can have time to do necessary cleanups on IO thread.
+  // This must be called after `NotifyWillBeDestroyed()`, so that
+  // `StoragePartition`s are shut down after services using `StoragePartition`s
+  // shut down.
   void ShutdownStoragePartitions();
 
   // Returns true if shutdown has been initiated via a
