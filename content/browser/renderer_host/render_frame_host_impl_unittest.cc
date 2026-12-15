@@ -64,6 +64,7 @@
 #include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/cors/origin_access_list.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/mojom/client_security_state.mojom.h"
 #include "services/network/public/mojom/cors.mojom.h"
 #include "services/network/public/mojom/cors_origin_pattern.mojom.h"
 #include "services/network/public/mojom/trust_tokens.mojom.h"
@@ -3004,6 +3005,79 @@ TEST_F(RenderFrameHostImplTest,
   ASSERT_TRUE(error_rfh->IsErrorDocument());
   EXPECT_FALSE(error_rfh->GetCookieSettingOverrides().Has(
       net::CookieSettingOverride::kStorageAccessGrantEligible));
+}
+
+namespace {
+
+// Returns `policy_override_` from
+// `ShouldOverrideLocalNetworkAccessRequestPolicy()` for every origin.
+class LocalNetworkAccessOverrideContentBrowserClient
+    : public ContentBrowserClient {
+ public:
+  void set_policy_override(
+      LocalNetworkAccessRequestPolicyOverride policy_override) {
+    policy_override_ = policy_override;
+  }
+
+  // ContentBrowserClient:
+  LocalNetworkAccessRequestPolicyOverride
+  ShouldOverrideLocalNetworkAccessRequestPolicy(
+      BrowserContext* browser_context,
+      const url::Origin& origin) override {
+    return policy_override_;
+  }
+
+ private:
+  LocalNetworkAccessRequestPolicyOverride policy_override_ =
+      LocalNetworkAccessRequestPolicyOverride::kDefault;
+};
+
+}  // namespace
+
+// Navigational preloading has no surface for a permission prompt or a warning,
+// so Local Network Access requests from it are blocked outright.
+TEST_F(RenderFrameHostImplTest,
+       BuildClientSecurityStateForNavigationalPreloadingBlocks) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), GURL("https://example.test/"));
+
+  network::mojom::ClientSecurityStatePtr client_security_state =
+      main_test_rfh()->BuildClientSecurityStateForNavigationalPreloading();
+  ASSERT_TRUE(client_security_state);
+  EXPECT_EQ(client_security_state->local_network_access_request_policy,
+            network::mojom::LocalNetworkAccessRequestPolicy::kBlock);
+}
+
+// Embedder overrides for the initiator origin, e.g. enterprise opt-outs, still
+// apply to navigational preloading.
+TEST_F(RenderFrameHostImplTest,
+       BuildClientSecurityStateForNavigationalPreloadingAppliesOverrides) {
+  using PolicyOverride =
+      ContentBrowserClient::LocalNetworkAccessRequestPolicyOverride;
+  using Policy = network::mojom::LocalNetworkAccessRequestPolicy;
+
+  LocalNetworkAccessOverrideContentBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), GURL("https://example.test/"));
+
+  const struct {
+    PolicyOverride policy_override;
+    Policy expected_policy;
+  } kTestCases[] = {
+      {PolicyOverride::kDefault, Policy::kBlock},
+      {PolicyOverride::kForceAllow, Policy::kAllow},
+      {PolicyOverride::kBlockInsteadOfWarn, Policy::kBlock},
+      {PolicyOverride::kWarnInsteadOfBlock, Policy::kWarn},
+  };
+  for (const auto& test_case : kTestCases) {
+    browser_client.set_policy_override(test_case.policy_override);
+    EXPECT_EQ(main_test_rfh()
+                  ->BuildClientSecurityStateForNavigationalPreloading()
+                  ->local_network_access_request_policy,
+              test_case.expected_policy)
+        << "policy_override: " << static_cast<int>(test_case.policy_override);
+  }
 }
 
 }  // namespace content

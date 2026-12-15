@@ -14,11 +14,16 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "content/browser/renderer_host/policy_container_host.h"
 #include "content/common/features.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
+#include "services/network/public/cpp/cross_origin_embedder_policy.h"
+#include "services/network/public/cpp/document_isolation_policy.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
+#include "services/network/public/mojom/cross_origin_embedder_policy.mojom.h"
+#include "services/network/public/mojom/document_isolation_policy.mojom.h"
 #include "services/network/public/mojom/ip_address_space.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -58,6 +63,8 @@ std::string_view RequestContextToStringPiece(RequestContext request_context) {
       return "fenced-frame-navigation";
     case RequestContext::kNoStatePrefetch:
       return "no-state-prefetch";
+    case RequestContext::kNavigationalPreloading:
+      return "navigational-preloading";
   }
 }
 
@@ -227,6 +234,49 @@ std::vector<std::pair<DerivePolicyInput, Policy>> DefaultPolicyMap() {
       },
       {
           {kSecure, AddressSpace::kLoopback, RequestContext::kNoStatePrefetch},
+          Policy::kAllow,
+      },
+      //
+      // `RequestContext::kNavigationalPreloading`
+      //
+      {
+          {kNonSecure, AddressSpace::kUnknown,
+           RequestContext::kNavigationalPreloading},
+          Policy::kAllow,
+      },
+      {
+          {kNonSecure, AddressSpace::kPublic,
+           RequestContext::kNavigationalPreloading},
+          Policy::kAllow,
+      },
+      {
+          {kNonSecure, AddressSpace::kLocal,
+           RequestContext::kNavigationalPreloading},
+          Policy::kAllow,
+      },
+      {
+          {kNonSecure, AddressSpace::kLoopback,
+           RequestContext::kNavigationalPreloading},
+          Policy::kAllow,
+      },
+      {
+          {kSecure, AddressSpace::kUnknown,
+           RequestContext::kNavigationalPreloading},
+          Policy::kAllow,
+      },
+      {
+          {kSecure, AddressSpace::kPublic,
+           RequestContext::kNavigationalPreloading},
+          Policy::kAllow,
+      },
+      {
+          {kSecure, AddressSpace::kLocal,
+           RequestContext::kNavigationalPreloading},
+          Policy::kAllow,
+      },
+      {
+          {kSecure, AddressSpace::kLoopback,
+           RequestContext::kNavigationalPreloading},
           Policy::kAllow,
       },
   };
@@ -471,6 +521,52 @@ std::vector<std::pair<DerivePolicyInput, Policy>> LNAPolicyMap() {
           {kSecure, AddressSpace::kLoopback, RequestContext::kNoStatePrefetch},
           Policy::kBlock,
       },
+      //
+      // `RequestContext::kNavigationalPreloading`
+      //
+      // Navigational preloading fetches a document that the user has not
+      // navigated to yet, so there is no surface for a permission prompt.
+      // Requests are blocked outright, regardless of the secure context bit.
+      {
+          {kNonSecure, AddressSpace::kUnknown,
+           RequestContext::kNavigationalPreloading},
+          Policy::kBlock,
+      },
+      {
+          {kNonSecure, AddressSpace::kPublic,
+           RequestContext::kNavigationalPreloading},
+          Policy::kBlock,
+      },
+      {
+          {kNonSecure, AddressSpace::kLocal,
+           RequestContext::kNavigationalPreloading},
+          Policy::kBlock,
+      },
+      {
+          {kNonSecure, AddressSpace::kLoopback,
+           RequestContext::kNavigationalPreloading},
+          Policy::kBlock,
+      },
+      {
+          {kSecure, AddressSpace::kUnknown,
+           RequestContext::kNavigationalPreloading},
+          Policy::kBlock,
+      },
+      {
+          {kSecure, AddressSpace::kPublic,
+           RequestContext::kNavigationalPreloading},
+          Policy::kBlock,
+      },
+      {
+          {kSecure, AddressSpace::kLocal,
+           RequestContext::kNavigationalPreloading},
+          Policy::kBlock,
+      },
+      {
+          {kSecure, AddressSpace::kLoopback,
+           RequestContext::kNavigationalPreloading},
+          Policy::kBlock,
+      },
   };
 }
 
@@ -517,6 +613,60 @@ TEST(LocalNetworkAccessUtilTest, DerivePolicyLocalNetworkAccess) {
   TestPolicyMap(expected);
 }
 
+// Test the configuration in LNA blocking mode with the navigational preloading
+// kill switch disabled.
+TEST(LocalNetworkAccessUtilTest,
+     DerivePolicyLocalNetworkAccessNavigationalPreloadingDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  base::FieldTrialParams params;
+  params["LocalNetworkAccessChecksWarn"] = "false";
+  feature_list.InitWithFeaturesAndParameters(
+      {{network::features::kLocalNetworkAccessChecks, params}},
+      {features::kLocalNetworkAccessForNavigationalPreloading});
+
+  std::vector<std::pair<DerivePolicyInput, Policy>> expected = LNAPolicyMap();
+  for (auto& entry : expected) {
+    if (entry.first.request_context ==
+        RequestContext::kNavigationalPreloading) {
+      entry.second = Policy::kAllow;
+    }
+  }
+  TestPolicyMap(expected);
+}
+
+// Navigational preloading fetches a document for a future main frame
+// navigation, so like other navigations, the initiator's COEP and
+// Document-Isolation-Policy do not apply to it.
+TEST(LocalNetworkAccessUtilTest,
+     DeriveClientSecurityStateForNavigationalPreloading) {
+  base::test::ScopedFeatureList feature_list;
+  base::FieldTrialParams params;
+  params["LocalNetworkAccessChecksWarn"] = "false";
+  feature_list.InitAndEnableFeatureWithParameters(
+      network::features::kLocalNetworkAccessChecks, params);
+
+  PolicyContainerPolicies policies;
+  policies.is_web_secure_context = true;
+  policies.ip_address_space = AddressSpace::kPublic;
+  policies.cross_origin_embedder_policy.value =
+      network::mojom::CrossOriginEmbedderPolicyValue::kRequireCorp;
+  policies.document_isolation_policy.value =
+      network::mojom::DocumentIsolationPolicyValue::kIsolateAndRequireCorp;
+
+  network::mojom::ClientSecurityStatePtr client_security_state =
+      DeriveClientSecurityStateForRendererInitiatedNavigation(
+          policies, RequestContext::kNavigationalPreloading);
+
+  EXPECT_TRUE(client_security_state->is_web_secure_context);
+  EXPECT_EQ(client_security_state->ip_address_space, AddressSpace::kPublic);
+  EXPECT_EQ(client_security_state->local_network_access_request_policy,
+            Policy::kBlock);
+  EXPECT_EQ(client_security_state->cross_origin_embedder_policy.value,
+            network::mojom::CrossOriginEmbedderPolicyValue::kNone);
+  EXPECT_EQ(client_security_state->document_isolation_policy.value,
+            network::mojom::DocumentIsolationPolicyValue::kNone);
+}
+
 // Trusted UI schemes are manually classified as `loopback`, since their
 // contents ship with the browser. chrome-untrusted:// hosts untrustworthy
 // content in an ordinary renderer, so it gets no special classification and
@@ -551,11 +701,14 @@ TEST(LocalNetworkAccessUtilTest, DerivePolicyLocalNetworkAccessWarn) {
       network::features::kLocalNetworkAccessChecks, params);
 
   // Warning-only LNA should just be the LNA policy map but k*Block
-  // is downgraded to kPermissionWarn. No-state prefetch requests have no
-  // surface on which to show a warning or a prompt, so they stay blocked.
+  // is downgraded to kPermissionWarn. No-state prefetch and navigational
+  // preloading requests have no surface on which to show a warning or a
+  // prompt, so they stay blocked.
   std::vector<std::pair<DerivePolicyInput, Policy>> expected = LNAPolicyMap();
   for (auto& entry : expected) {
-    if (entry.first.request_context == RequestContext::kNoStatePrefetch) {
+    if (entry.first.request_context == RequestContext::kNoStatePrefetch ||
+        entry.first.request_context ==
+            RequestContext::kNavigationalPreloading) {
       continue;
     }
     if (entry.second == Policy::kPermissionBlock) {

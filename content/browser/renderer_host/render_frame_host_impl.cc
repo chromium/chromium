@@ -16547,6 +16547,34 @@ RenderFrameHostImpl::BuildClientSecurityStateForWorkers() const {
   return client_security_state;
 }
 
+network::mojom::ClientSecurityStatePtr
+RenderFrameHostImpl::BuildClientSecurityStateForNavigationalPreloading() const {
+  // Navigational preloading is only started by documents, which always have a
+  // policy container.
+  CHECK(policy_container_host_);
+
+  // Build the state like for a navigation initiated by this document, which
+  // leaves COEP and DocumentIsolationPolicy at their default values.
+  auto client_security_state =
+      DeriveClientSecurityStateForRendererInitiatedNavigation(
+          policy_container_host_->policies(),
+          LocalNetworkAccessRequestContext::kNavigationalPreloading);
+
+  // Apply the embedder overrides that also apply to this document's own
+  // requests, e.g. enterprise opt-outs.
+  // TODO(crbug.com/452389539): Centralize these policy overrides.
+  client_security_state->local_network_access_request_policy =
+      OverrideLocalNetworkAccessPolicy(
+          client_security_state->local_network_access_request_policy,
+          GetContentClient()
+              ->browser()
+              ->ShouldOverrideLocalNetworkAccessRequestPolicy(
+                  GetSiteInstance()->GetBrowserContext(),
+                  GetLastCommittedOrigin()));
+
+  return client_security_state;
+}
+
 bool RenderFrameHostImpl::IsNavigationSameSite(
     const UrlInfo& dest_url_info) const {
   if (!WebExposedIsolationInfo::AreCompatible(

@@ -2831,6 +2831,11 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // For worker script fetches/updates or fetches within workers.
   network::mojom::ClientSecurityStatePtr BuildClientSecurityStateForWorkers()
       const;
+  // For navigational preloading fetches initiated by this document, e.g.
+  // Speculation Rules prefetch. See
+  // `LocalNetworkAccessRequestContext::kNavigationalPreloading`.
+  network::mojom::ClientSecurityStatePtr
+  BuildClientSecurityStateForNavigationalPreloading() const;
 
   void OnDidRunInsecureContent(
       const GURL& target_url,

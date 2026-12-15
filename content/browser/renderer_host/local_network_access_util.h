@@ -24,6 +24,9 @@ enum class LocalNetworkAccessRequestContext {
   kSubframeNavigation,     // Subframe navigation fetches (e.g., iframe).
   kFencedFrameNavigation,  // Navigation of a fenced frame.
   kNoStatePrefetch,        // Fetches on behalf of a no-state prefetch.
+  // Fetches on behalf of navigational preloading, e.g. Speculation Rules
+  // prefetch, for a document that the user has not navigated to yet.
+  kNavigationalPreloading,
 };
 
 // Returns the policy to use for local network access requests fetched by a

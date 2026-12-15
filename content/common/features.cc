@@ -455,6 +455,17 @@ BASE_FEATURE(kLocalNetworkAccessForWorkers, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kLocalNetworkAccessForWorkersWarningOnly,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Enables Local Network Access checks for navigational preloading, e.g.
+// Speculation Rules prefetch.
+//
+// Depends on `kLocalNetworkAccessChecks`. These requests are blocked without a
+// permission prompt and there is no `WarningOnly` variant: preloading never
+// needs local network access to work, because the navigation fetches the
+// document itself if the preload is blocked. No-state prefetch is handled the
+// same way.
+BASE_FEATURE(kLocalNetworkAccessForNavigationalPreloading,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables Local Network Access checks for main frame navigations.
 //
 // The exact checks run are the same as for other document subresources, and
