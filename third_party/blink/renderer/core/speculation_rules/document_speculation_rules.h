@@ -153,6 +153,8 @@ class CORE_EXPORT DocumentSpeculationRules final
   // Populates |selectors_| and notifies the StyleEngine.
   void UpdateSelectors();
 
+  // Registers an LCPP callback on the frame if enabled and available.
+  void RegisterLCPCallbackIfNeeded();
   // Called when LCP is predicted.
   void OnLCPPredicted(const Element* lcp_candidate);
 

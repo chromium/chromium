@@ -307,6 +307,10 @@ DocumentSpeculationRules::GetModerateViewportHeuristicsParams() const {
 
 DocumentSpeculationRules::DocumentSpeculationRules(Document& document)
     : Supplement(document), host_(document.GetExecutionContext()) {
+  RegisterLCPCallbackIfNeeded();
+}
+
+void DocumentSpeculationRules::RegisterLCPCallbackIfNeeded() {
   if (!base::FeatureList::IsEnabled(features::kLCPTimingPredictorPrerender2)) {
     return;
   }
