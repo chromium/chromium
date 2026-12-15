@@ -24,6 +24,7 @@
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/safety_check/safety_check_pref_names.h"
+#include "components/signin/public/base/signin_pref_names.h"
 
 namespace android {
 
@@ -126,6 +127,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterStringPref(prefs::kSharingLastSharedComponentName,
                                std::string());
   registry->RegisterInt64Pref(prefs::kSyncErrorMessageShownAtTime, 0);
+  registry->RegisterIntegerPref(
+      prefs::kWebSigninAccountPickerActiveDismissalCount, 0);
 }
 
 base::span<const MigratedPref> GetMigratedPrefs() {
@@ -144,6 +147,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       {"Chrome.BookmarkBar.ShowBookmarkBar",
        bookmarks::prefs::kBookmarkBarDeviceShowBookmarkBar, kBoolean,
        /*copy_default_value=*/true},
+      // Added 12/2026.
+      {"Chrome.AccountPickerBottomSheet.ConsecutiveActiveDismissalCount",
+       prefs::kWebSigninAccountPickerActiveDismissalCount, kInt},
       // Added 12/2026.
       {"Chrome.Bookmarks.BookmarkRowDisplay",
        bookmarks::prefs::kBookmarksRowDisplay, kInt},

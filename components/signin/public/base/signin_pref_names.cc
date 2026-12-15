@@ -177,6 +177,15 @@ const char kHistorySyncLastDeclinedTimestamp[] =
 const char kHistorySyncSuccessiveDeclineCount[] =
     "signin.history_sync.successive_decline_count";
 
+#if BUILDFLAG(IS_ANDROID)
+// Integer number of consecutive times the web sign-in account picker bottom
+// sheet has been actively dismissed by the user. Reset when the user signs in
+// from it. Migrated from the Android SharedPreferences key
+// "Chrome.AccountPickerBottomSheet.ConsecutiveActiveDismissalCount".
+const char kWebSigninAccountPickerActiveDismissalCount[] =
+    "web_signin.account_picker_active_dismissal_count";
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(IS_IOS)
 // List of patterns to determine the account visibility, according to the
 // "RestrictAccountsToPatterns" policy. Note that the policy also exists on

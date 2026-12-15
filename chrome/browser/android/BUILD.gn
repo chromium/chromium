@@ -1397,6 +1397,7 @@ source_set("unit_tests") {
     "//components/search_engines",
     "//components/sessions",
     "//components/sessions:session_id",
+    "//components/signin/public/base",
     "//components/sync_preferences:test_support",
     "//components/sync_sessions",
     "//components/sync_sessions:test_support",

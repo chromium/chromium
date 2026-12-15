@@ -4,14 +4,24 @@
 
 package org.chromium.chrome.browser.signin.services;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
+import androidx.annotation.MainThread;
 import androidx.annotation.StringDef;
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.ResettersForTesting;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -20,9 +30,15 @@ import java.util.Set;
 /** SigninPreferencesManager stores the state of SharedPreferences related to account sign-in. */
 @NullMarked
 public class SigninPreferencesManager {
-    private static final SigninPreferencesManager INSTANCE = new SigninPreferencesManager();
+    private static final SigninPreferencesManager INSTANCE = new SigninPreferencesManager(null);
+    private static final ProfileKeyedMap<SigninPreferencesManager> sProfileMap =
+            new ProfileKeyedMap<>(
+                    ProfileKeyedMap.ProfileSelection.OWN_INSTANCE,
+                    ProfileKeyedMap.noRequiredCleanupAction());
+    private static @Nullable SigninPreferencesManager sInstanceForTesting;
 
     private final SharedPreferencesManager mManager;
+    private final @Nullable Profile mProfile;
 
     /** Suffix strings for promo shown count preference and histograms. */
     // LINT.IfChange(SigninPromoAccessPointId)
@@ -46,8 +62,9 @@ public class SigninPreferencesManager {
 
     // LINT.ThenChange(/tools/metrics/histograms/metadata/signin/histograms.xml:SigninPromoAccessPoint)
 
-    private SigninPreferencesManager() {
+    private SigninPreferencesManager(@Nullable Profile profile) {
         mManager = ChromeSharedPreferences.getInstance();
+        mProfile = profile;
     }
 
     /**
@@ -55,6 +72,33 @@ public class SigninPreferencesManager {
      */
     public static SigninPreferencesManager getInstance() {
         return INSTANCE;
+    }
+
+    /**
+     * Returns the instance for {@code profile}, for methods that store per-profile state.
+     *
+     * @param profile The original profile. Off-the-record profiles can't sign in, so they aren't
+     *     allowed.
+     */
+    public static SigninPreferencesManager getInstance(Profile profile) {
+        if (profile.isOffTheRecord()) {
+            throw new IllegalArgumentException("Off-the-record profiles can't sign in.");
+        }
+        if (sInstanceForTesting != null) return sInstanceForTesting;
+        return sProfileMap.getForProfile(profile, SigninPreferencesManager::new);
+    }
+
+    /**
+     * Sets an instance for testing, which {@link #getInstance(Profile)} returns for any profile.
+     */
+    public static void setInstanceForTesting(SigninPreferencesManager instance) {
+        sInstanceForTesting = instance;
+        ResettersForTesting.register(() -> sInstanceForTesting = null);
+    }
+
+    @MainThread
+    private PrefService getProfilePrefs() {
+        return UserPrefs.get(assertNonNull(mProfile));
     }
 
     /**
@@ -209,20 +253,30 @@ public class SigninPreferencesManager {
         return getLegacyPrimaryAccountEmail();
     }
 
-    /** Increments the active dismissal count for the account picker bottom sheet. */
+    /** Increments the active dismissal count for the web sign-in account picker bottom sheet. */
+    @MainThread
     public void incrementWebSigninAccountPickerActiveDismissalCount() {
-        mManager.incrementInt(
-                ChromePreferenceKeys.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT);
+        ThreadUtils.assertOnUiThread();
+        PrefService prefService = getProfilePrefs();
+        prefService.setInteger(
+                Pref.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT,
+                prefService.getInteger(Pref.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT) + 1);
     }
 
-    /** Returns the number of times account picker bottom sheet has been actively dismissed. */
+    /**
+     * Returns the number of consecutive times the web sign-in account picker bottom sheet has been
+     * actively dismissed.
+     */
+    @MainThread
     public int getWebSigninAccountPickerActiveDismissalCount() {
-        return mManager.readInt(
-                ChromePreferenceKeys.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT);
+        ThreadUtils.assertOnUiThread();
+        return getProfilePrefs().getInteger(Pref.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT);
     }
 
-    /** Clears the active dismissal count for the account picker bottom sheet. */
+    /** Clears the active dismissal count for the web sign-in account picker bottom sheet. */
+    @MainThread
     public void clearWebSigninAccountPickerActiveDismissalCount() {
-        mManager.removeKey(ChromePreferenceKeys.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT);
+        ThreadUtils.assertOnUiThread();
+        getProfilePrefs().clearPref(Pref.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT);
     }
 }

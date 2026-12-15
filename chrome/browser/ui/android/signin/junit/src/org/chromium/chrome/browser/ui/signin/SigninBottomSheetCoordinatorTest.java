@@ -35,6 +35,7 @@ import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.Fl
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtilsJni;
+import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomSheetStrings;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerLaunchMode;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
@@ -72,6 +73,7 @@ public class SigninBottomSheetCoordinatorTest {
     @Mock private IdentityManager mIdentityManagerMock;
     @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
     @Mock private ModalDialogManager mModalDialogManagerMock;
+    @Mock private SigninPreferencesManager mSigninPreferencesManagerMock;
 
     private Activity mActivity;
     private SigninBottomSheetCoordinator mCoordinator;
@@ -101,6 +103,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mBottomSheetControllerMock,
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
+                mSigninPreferencesManagerMock,
                 mAccountPreviewDataServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
@@ -122,6 +125,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mBottomSheetControllerMock,
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
+                mSigninPreferencesManagerMock,
                 mAccountPreviewDataServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
@@ -144,6 +148,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mBottomSheetControllerMock,
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
+                mSigninPreferencesManagerMock,
                 mAccountPreviewDataServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
@@ -166,6 +171,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mBottomSheetControllerMock,
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
+                mSigninPreferencesManagerMock,
                 mAccountPreviewDataServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
@@ -189,6 +195,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mBottomSheetControllerMock,
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
+                mSigninPreferencesManagerMock,
                 mAccountPreviewDataServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
@@ -218,6 +225,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mBottomSheetControllerMock,
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
+                mSigninPreferencesManagerMock,
                 mAccountPreviewDataServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,
@@ -236,6 +244,7 @@ public class SigninBottomSheetCoordinatorTest {
         verify(mSigninMetricsUtilsJniMock)
                 .logAccountConsistencyPromoAction(
                         AccountConsistencyPromoAction.DISMISSED_BACK, SigninAccessPoint.WEB_SIGNIN);
+        verify(mSigninPreferencesManagerMock).incrementWebSigninAccountPickerActiveDismissalCount();
         verify(mDelegateMock).onSignInCancel();
     }
 
@@ -250,6 +259,7 @@ public class SigninBottomSheetCoordinatorTest {
                 mBottomSheetControllerMock,
                 mDeviceLockActivityLauncherMock,
                 mSigninManagerMock,
+                mSigninPreferencesManagerMock,
                 mAccountPreviewDataServiceMock,
                 mStrings,
                 AccountPickerLaunchMode.DEFAULT,

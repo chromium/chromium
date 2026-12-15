@@ -14,6 +14,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
+import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.ui.enterprise_signals_disclaimer.EnterpriseSignalsDisclaimerCoordinator;
 import org.chromium.chrome.browser.ui.signin.SigninUtils;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomSheetView.PresentationMode;
@@ -54,6 +55,7 @@ public class SeamlessSigninCoordinator
      * @param activity The {@link Activity} that hosts the sign-in flow.
      * @param identityManager The IdentityManager for the current profile.
      * @param signinManager The sign-in manager to start the sign-in.
+     * @param signinPreferencesManager The sign-in preferences manager of the profile to sign in.
      * @param accountPreviewDataService The service to retrieve account preview data.
      * @param modalDialogManager The {@link ModalDialogManager} for the current activity.
      * @param bottomSheetController The {@link BottomSheetController} for the current activity.
@@ -69,6 +71,7 @@ public class SeamlessSigninCoordinator
             Activity activity,
             IdentityManager identityManager,
             SigninManager signinManager,
+            SigninPreferencesManager signinPreferencesManager,
             @Nullable AccountPreviewDataService accountPreviewDataService,
             ModalDialogManager modalDialogManager,
             BottomSheetController bottomSheetController,
@@ -82,7 +85,11 @@ public class SeamlessSigninCoordinator
         mSigninAccessPoint = signinAccessPoint;
         mUseDialog = SigninUtils.shouldShowAccountPickerDialog(activity);
         AccountPickerDismissalLogger dismissalLogger =
-                new AccountPickerDismissalLogger(signinAccessPoint, /* isWebSignin= */ false);
+                new AccountPickerDismissalLogger(
+                        signinAccessPoint,
+                        /* isWebSignin= */ false,
+                        signinPreferencesManager,
+                        () -> false);
         mPresenter =
                 mUseDialog
                         ? new ModalDialogAccountPickerPresenter(
@@ -100,6 +107,7 @@ public class SeamlessSigninCoordinator
                         windowAndroid,
                         identityManager,
                         signinManager,
+                        signinPreferencesManager,
                         accountPreviewDataService,
                         accountPickerDelegate,
                         this::requestDisplayUi,

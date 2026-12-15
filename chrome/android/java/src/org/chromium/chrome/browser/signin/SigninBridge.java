@@ -89,6 +89,7 @@ final class SigninBridge {
                 WindowAndroid windowAndroid,
                 IdentityManager identityManager,
                 SigninManager signinManager,
+                SigninPreferencesManager signinPreferencesManager,
                 @Nullable AccountPreviewDataService accountPreviewDataService,
                 ModalDialogManager modalDialogManager,
                 BottomSheetController bottomSheetController,
@@ -103,6 +104,7 @@ final class SigninBridge {
                     windowAndroid,
                     identityManager,
                     signinManager,
+                    signinPreferencesManager,
                     accountPreviewDataService,
                     modalDialogManager,
                     bottomSheetController,
@@ -386,12 +388,13 @@ final class SigninBridge {
         }
 
         final boolean isWebSignin = extensionName.isEmpty();
+        SigninPreferencesManager signinPreferencesManager =
+                SigninPreferencesManager.getInstance(profile);
         // If the web requests a sign-in with a specific account that is present on the device the
         // impression limit is ignored.
         if (isWebSignin
                 && selectedAccountId == null
-                && SigninPreferencesManager.getInstance()
-                                .getWebSigninAccountPickerActiveDismissalCount()
+                && signinPreferencesManager.getWebSigninAccountPickerActiveDismissalCount()
                         >= ACCOUNT_PICKER_BOTTOM_SHEET_DISMISS_LIMIT) {
             SigninMetricsUtils.logAccountConsistencyPromoAction(
                     AccountConsistencyPromoAction.SUPPRESSED_CONSECUTIVE_DISMISSALS,
@@ -454,6 +457,7 @@ final class SigninBridge {
                 windowAndroid,
                 signinManager.getIdentityManager(),
                 signinManager,
+                signinPreferencesManager,
                 accountPreviewDataService,
                 assertNonNull(windowAndroid.getModalDialogManager()),
                 bottomSheetController,

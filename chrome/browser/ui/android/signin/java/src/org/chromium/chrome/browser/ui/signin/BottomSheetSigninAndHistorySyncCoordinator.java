@@ -33,6 +33,7 @@ import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.Fl
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils.State;
+import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.NoAccountSigninMode;
@@ -736,6 +737,7 @@ public class BottomSheetSigninAndHistorySyncCoordinator extends SigninAndHistory
                 mBottomSheetControllerSupplier.get(),
                 mDeviceLockActivityLauncher,
                 mSigninManager,
+                SigninPreferencesManager.getInstance(mProfile),
                 accountPreviewDataService,
                 mConfig.bottomSheetStrings,
                 accountPickerMode,

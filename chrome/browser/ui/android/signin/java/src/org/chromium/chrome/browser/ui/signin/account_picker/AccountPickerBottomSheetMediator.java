@@ -119,6 +119,7 @@ public class AccountPickerBottomSheetMediator
     // TODO(crbug.com/328747528): The web sign-in specific logic should be moved out of the bottom
     // sheet MVC.
     private final boolean mIsWebSignin;
+    private final SigninPreferencesManager mSigninPreferencesManager;
 
     private final PropertyObserver<PropertyKey> mModelPropertyChangedObserver;
     private final SettableNonNullObservableSupplier<Boolean> mBackPressStateChangedSupplier =
@@ -129,6 +130,7 @@ public class AccountPickerBottomSheetMediator
             WindowAndroid windowAndroid,
             IdentityManager identityManager,
             SigninManager signinManager,
+            SigninPreferencesManager signinPreferencesManager,
             @Nullable AccountPreviewDataService accountPreviewDataService,
             AccountPickerDelegate accountPickerDelegate,
             Runnable dismissBottomSheet,
@@ -158,6 +160,7 @@ public class AccountPickerBottomSheetMediator
                 windowAndroid,
                 identityManager,
                 signinManager,
+                signinPreferencesManager,
                 accountPreviewDataService,
                 accountPickerDelegate,
                 /* requestDisplayBottomSheet= */ null,
@@ -176,6 +179,7 @@ public class AccountPickerBottomSheetMediator
             WindowAndroid windowAndroid,
             IdentityManager identityManager,
             SigninManager signinManager,
+            SigninPreferencesManager signinPreferencesManager,
             @Nullable AccountPreviewDataService accountPreviewDataService,
             AccountPickerDelegate accountPickerDelegate,
             Runnable requestDisplayBottomSheet,
@@ -189,6 +193,7 @@ public class AccountPickerBottomSheetMediator
                 windowAndroid,
                 identityManager,
                 signinManager,
+                signinPreferencesManager,
                 accountPreviewDataService,
                 accountPickerDelegate,
                 requestDisplayBottomSheet,
@@ -207,6 +212,7 @@ public class AccountPickerBottomSheetMediator
             WindowAndroid windowAndroid,
             IdentityManager identityManager,
             SigninManager signinManager,
+            SigninPreferencesManager signinPreferencesManager,
             @Nullable AccountPreviewDataService accountPreviewDataService,
             AccountPickerDelegate accountPickerDelegate,
             @Nullable Runnable requestDisplayBottomSheet,
@@ -233,6 +239,7 @@ public class AccountPickerBottomSheetMediator
         mDeviceLockActivityLauncher = deviceLockActivityLauncher;
         mInitialViewState = initialViewState;
         mIsWebSignin = isWebSignin;
+        mSigninPreferencesManager = signinPreferencesManager;
         mSigninAccessPoint = signinAccessPoint;
         mIsSeamlessSignin = launchMode == AccountPickerLaunchMode.SEAMLESS_SIGNIN;
 
@@ -275,7 +282,10 @@ public class AccountPickerBottomSheetMediator
 
         mDismissalLogger =
                 new AccountPickerDismissalLogger(
-                        mSigninAccessPoint, mIsWebSignin, this::isAccountPickerShown);
+                        mSigninAccessPoint,
+                        mIsWebSignin,
+                        mSigninPreferencesManager,
+                        this::isAccountPickerShown);
 
         mModelPropertyChangedObserver =
                 (source, propertyKey) -> {
@@ -869,8 +879,7 @@ public class AccountPickerBottomSheetMediator
         }
 
         if (mIsWebSignin) {
-            SigninPreferencesManager.getInstance()
-                    .clearWebSigninAccountPickerActiveDismissalCount();
+            mSigninPreferencesManager.clearWebSigninAccountPickerActiveDismissalCount();
         }
 
         if (mIdentityManager.hasPrimaryAccount()) {

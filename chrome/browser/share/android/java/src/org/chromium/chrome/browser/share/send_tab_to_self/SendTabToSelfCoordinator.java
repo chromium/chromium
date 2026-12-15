@@ -27,6 +27,7 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge.NativeTargetDeviceListWaiter;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
+import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
@@ -254,6 +255,7 @@ public class SendTabToSelfCoordinator
                                 assertNonNull(mWindowAndroid),
                                 assertNonNull(identityManager),
                                 assertNonNull(signinManager),
+                                SigninPreferencesManager.getInstance(mProfile),
                                 accountPreviewDataService,
                                 assertNonNull(mModalDialogManagerSupplier.get()),
                                 mBottomSheetController,

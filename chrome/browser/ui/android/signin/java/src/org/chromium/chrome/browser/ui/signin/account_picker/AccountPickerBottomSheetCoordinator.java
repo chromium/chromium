@@ -16,6 +16,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
+import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.ui.enterprise_signals_disclaimer.EnterpriseSignalsDisclaimerCoordinator;
 import org.chromium.chrome.browser.ui.signin.R;
 import org.chromium.chrome.browser.ui.signin.SigninUtils;
@@ -52,6 +53,7 @@ public class AccountPickerBottomSheetCoordinator
             WindowAndroid windowAndroid,
             IdentityManager identityManager,
             SigninManager signinManager,
+            SigninPreferencesManager signinPreferencesManager,
             @Nullable AccountPreviewDataService accountPreviewDataService,
             ModalDialogManager modalDialogManager,
             BottomSheetController bottomSheetController,
@@ -73,6 +75,7 @@ public class AccountPickerBottomSheetCoordinator
                         windowAndroid,
                         identityManager,
                         signinManager,
+                        signinPreferencesManager,
                         accountPreviewDataService,
                         accountPickerDelegate,
                         this::dismiss,
@@ -88,6 +91,7 @@ public class AccountPickerBottomSheetCoordinator
                 new AccountPickerDismissalLogger(
                         signinAccessPoint,
                         isWebSignin,
+                        signinPreferencesManager,
                         mAccountPickerBottomSheetMediator::isAccountPickerShown);
 
         boolean showAsDialog = SigninUtils.shouldShowAccountPickerDialog(activity);

@@ -75,6 +75,7 @@ import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.Event;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.FlowVariant;
 import org.chromium.chrome.browser.signin.services.SigninManager;
+import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
 import org.chromium.chrome.browser.ui.signin.R;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.OverrideContextWrapperTestRule;
@@ -133,6 +134,7 @@ public class SeamlessSigninTest {
     @Mock private AccountPickerDelegate mAccountPickerDelegateMock;
 
     @Mock private SigninManager mSigninManagerMock;
+    @Mock private SigninPreferencesManager mSigninPreferencesManagerMock;
     @Mock private AccountPreviewDataService mAccountPreviewDataServiceMock;
 
     private final FakeIdentityManager mIdentityManager =
@@ -934,6 +936,7 @@ public class SeamlessSigninTest {
                                     mActivityTestRule.getActivity(),
                                     mIdentityManager,
                                     mSigninManagerMock,
+                                    mSigninPreferencesManagerMock,
                                     mAccountPreviewDataServiceMock,
                                     mActivityTestRule.getActivity().getModalDialogManager(),
                                     mBottomSheetController,

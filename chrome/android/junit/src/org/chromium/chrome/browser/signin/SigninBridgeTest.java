@@ -59,8 +59,6 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.profiles.FakeProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
@@ -168,6 +166,8 @@ public class SigninBridgeTest {
 
     @Mock private Profile mProfileMock;
 
+    @Mock private SigninPreferencesManager mSigninPreferencesManagerMock;
+
     @Mock private WindowAndroid mWindowAndroidMock;
 
     @Mock private SigninManager mSigninManagerMock;
@@ -213,6 +213,7 @@ public class SigninBridgeTest {
         lenient().when(mTabMock.isUserInteractable()).thenReturn(true);
         lenient().when(mTabMock.getId()).thenReturn(TAB_ID);
         lenient().when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
+        SigninPreferencesManager.setInstanceForTesting(mSigninPreferencesManagerMock);
         lenient()
                 .when(mSigninManagerMock.getIdentityManager())
                 .thenReturn(mAccountManagerTestRule.getIdentityManager());
@@ -233,7 +234,6 @@ public class SigninBridgeTest {
 
     @After
     public void tearDown() {
-        SigninPreferencesManager.getInstance().clearWebSigninAccountPickerActiveDismissalCount();
         mWebSigninAndHistorySyncCoordinatorSupplier.destroy();
     }
 
@@ -252,6 +252,7 @@ public class SigninBridgeTest {
                 mIsWebSignin ? null : mOnFlowFinishedMock);
         verify(mAccountPickerBottomSheetCoordinatorFactoryMock, never())
                 .create(
+                        any(),
                         any(),
                         any(),
                         any(),
@@ -286,6 +287,7 @@ public class SigninBridgeTest {
                 mIsWebSignin ? null : mOnFlowFinishedMock);
         verify(mAccountPickerBottomSheetCoordinatorFactoryMock, never())
                 .create(
+                        any(),
                         any(),
                         any(),
                         any(),
@@ -330,6 +332,7 @@ public class SigninBridgeTest {
                         any(),
                         any(),
                         any(),
+                        any(),
                         anyInt(),
                         eq(mIsWebSignin),
                         eq(mSigninAccessPoint),
@@ -355,6 +358,7 @@ public class SigninBridgeTest {
                         AccountConsistencyPromoAction.SUPPRESSED_NO_ACCOUNTS, mSigninAccessPoint);
         verify(mAccountPickerBottomSheetCoordinatorFactoryMock, never())
                 .create(
+                        any(),
                         any(),
                         any(),
                         any(),
@@ -425,10 +429,8 @@ public class SigninBridgeTest {
         Assume.assumeTrue(mIsWebSignin);
         when(mSigninManagerMock.isSigninAllowed()).thenReturn(true);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
-        ChromeSharedPreferences.getInstance()
-                .writeInt(
-                        ChromePreferenceKeys.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT,
-                        SigninBridge.ACCOUNT_PICKER_BOTTOM_SHEET_DISMISS_LIMIT);
+        when(mSigninPreferencesManagerMock.getWebSigninAccountPickerActiveDismissalCount())
+                .thenReturn(SigninBridge.ACCOUNT_PICKER_BOTTOM_SHEET_DISMISS_LIMIT);
 
         SigninBridge.openAccountPickerBottomSheet(
                 mTabMock,
@@ -453,6 +455,7 @@ public class SigninBridgeTest {
                         any(),
                         any(),
                         any(),
+                        any(),
                         anyInt(),
                         eq(true),
                         eq(SigninAccessPoint.WEB_SIGNIN),
@@ -465,11 +468,6 @@ public class SigninBridgeTest {
         Assume.assumeTrue(mIsWebSignin);
         when(mSigninManagerMock.isSigninAllowed()).thenReturn(true);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
-        ChromeSharedPreferences.getInstance()
-                .writeInt(
-                        ChromePreferenceKeys.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT,
-                        SigninBridge.ACCOUNT_PICKER_BOTTOM_SHEET_DISMISS_LIMIT);
-
         SigninBridge.openAccountPickerBottomSheet(
                 mTabMock,
                 mContinueUrl,
@@ -482,9 +480,12 @@ public class SigninBridgeTest {
                 .logAccountConsistencyPromoAction(
                         eq(AccountConsistencyPromoAction.SUPPRESSED_CONSECUTIVE_DISMISSALS),
                         anyInt());
+        verify(mSigninPreferencesManagerMock, never())
+                .getWebSigninAccountPickerActiveDismissalCount();
         verify(mAccountPickerBottomSheetCoordinatorFactoryMock)
                 .create(
                         eq(mWindowAndroidMock),
+                        any(),
                         any(),
                         any(),
                         any(),
@@ -505,11 +506,6 @@ public class SigninBridgeTest {
         Assume.assumeTrue(mIsWebSignin);
         when(mSigninManagerMock.isSigninAllowed()).thenReturn(true);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
-        ChromeSharedPreferences.getInstance()
-                .writeInt(
-                        ChromePreferenceKeys.WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT,
-                        SigninBridge.ACCOUNT_PICKER_BOTTOM_SHEET_DISMISS_LIMIT);
-
         SigninBridge.openAccountPickerBottomSheet(
                 mTabMock,
                 mContinueUrl,
@@ -522,6 +518,8 @@ public class SigninBridgeTest {
                 .logAccountConsistencyPromoAction(
                         eq(AccountConsistencyPromoAction.SUPPRESSED_CONSECUTIVE_DISMISSALS),
                         anyInt());
+        verify(mSigninPreferencesManagerMock, never())
+                .getWebSigninAccountPickerActiveDismissalCount();
         verifyNoInteractions(mAccountPickerBottomSheetCoordinatorFactoryMock);
         verifyBottomSheetStartSigninFlow(TestAccounts.ACCOUNT2.getId());
     }
@@ -543,6 +541,7 @@ public class SigninBridgeTest {
         verify(mAccountPickerBottomSheetCoordinatorFactoryMock)
                 .create(
                         eq(mWindowAndroidMock),
+                        any(),
                         any(),
                         any(),
                         any(),
@@ -605,6 +604,7 @@ public class SigninBridgeTest {
                         any(),
                         any(),
                         any(),
+                        any(),
                         eq(mBottomSheetControllerMock),
                         any(),
                         any(),
@@ -661,6 +661,7 @@ public class SigninBridgeTest {
         verify(mAccountPickerBottomSheetCoordinatorFactoryMock)
                 .create(
                         eq(mWindowAndroidMock),
+                        any(),
                         any(),
                         any(),
                         any(),

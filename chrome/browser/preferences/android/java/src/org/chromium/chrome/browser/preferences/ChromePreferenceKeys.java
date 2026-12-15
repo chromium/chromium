@@ -849,9 +849,6 @@ public final class ChromePreferenceKeys {
     /** Key for deferred recording of list of uninstalled WebAPK packages. */
     public static final String WEBAPK_UNINSTALLED_PACKAGES = "webapk_uninstalled_packages";
 
-    public static final String WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT =
-            "Chrome.AccountPickerBottomSheet.ConsecutiveActiveDismissalCount";
-
     /**
      * Key used to track the names of client packages that requested the Window Controls Overlay
      * windowing mode and had the user enable it.
@@ -1092,7 +1089,8 @@ public final class ChromePreferenceKeys {
                 VERTICAL_TABS_ENABLED_TIMESTAMP,
                 VERTICAL_TABS_EXPAND_ON_HOVER,
                 VERTICAL_TABS_USER_RESIZED_WIDTH_DP,
-                WEB_SIGNIN_ACCOUNT_PICKER_ACTIVE_DISMISSAL_COUNT,
+                // Migrated 12/2026 to prefs::kWebSigninAccountPickerActiveDismissalCount.
+                "Chrome.AccountPickerBottomSheet.ConsecutiveActiveDismissalCount",
                 WINDOW_CONTROLS_OVERLAY_ENABLED_PACKAGES);
     }
 
