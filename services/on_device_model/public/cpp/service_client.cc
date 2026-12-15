@@ -4,6 +4,8 @@
 
 #include "services/on_device_model/public/cpp/service_client.h"
 
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
@@ -19,21 +21,24 @@ ServiceClient::ServiceClient(ServiceClient::LaunchFn launch_fn)
     : launch_fn_(launch_fn), weak_ptr_factory_(this) {}
 ServiceClient::~ServiceClient() = default;
 
+base::CallbackListSubscription ServiceClient::AddOnDisconnectCallback(
+    OnDisconnectFn on_disconnect_fn) {
+  return on_disconnect_callbacks_.Add(std::move(on_disconnect_fn));
+}
+
 ServiceClient::Remote& ServiceClient::Get() {
   if (!remote_) {
     last_disconnect_reason_ = ServiceDisconnectReason::kUnspecified;
     launch_fn_.Run(remote_.BindNewPipeAndPassReceiver());
     remote_.set_disconnect_with_reason_handler(
-        base::BindOnce(&ServiceClient::OnDisconnect, base::Unretained(this))
-            .Then(on_disconnect_fn_));
+        base::BindOnce(&ServiceClient::OnDisconnect, base::Unretained(this)));
     remote_.reset_on_idle_timeout(base::TimeDelta());
   }
   return remote_;
 }
 
-ServiceDisconnectReason ServiceClient::OnDisconnect(
-    uint32_t custom_reason,
-    const std::string& description) {
+void ServiceClient::OnDisconnect(uint32_t custom_reason,
+                                 const std::string& description) {
   remote_.reset();
   LOG(ERROR) << "Unexpected on_device_model service disconnect; reason: "
              << custom_reason << ", description: " << description;
@@ -54,7 +59,8 @@ ServiceDisconnectReason ServiceClient::OnDisconnect(
       last_disconnect_reason_ = ServiceDisconnectReason::kUnspecified;
       break;
   }
-  return last_disconnect_reason_;
+  const ServiceDisconnectReason reason = last_disconnect_reason_;
+  on_disconnect_callbacks_.Notify(reason);
 }
 
 void ServiceClient::AddPendingUsage() {

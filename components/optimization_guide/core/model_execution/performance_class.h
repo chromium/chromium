@@ -172,9 +172,14 @@ class PerformanceClassifier final {
       on_device_model::mojom::DeviceInfoPtr device_info);
 
  private:
+  void OnServiceDisconnected(on_device_model::ServiceDisconnectReason reason);
+
   raw_ptr<PrefService> local_state_;
 
   base::SafeRef<on_device_model::ServiceClient> service_client_;
+
+  // Active only while computing performance class.
+  base::CallbackListSubscription service_disconnect_subscription_;
 
   enum class PerformanceClassState {
     kNotStarted,

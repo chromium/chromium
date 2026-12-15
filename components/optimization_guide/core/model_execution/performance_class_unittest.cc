@@ -6,16 +6,20 @@
 
 #include <optional>
 
+#include "base/callback_list.h"
 #include "base/memory/safe_ref.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/version_info/version_info.h"
 #include "services/on_device_model/public/cpp/cpu.h"
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/cpp/service_client.h"
+#include "services/on_device_model/public/cpp/test_support/fake_service.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -350,7 +354,9 @@ TEST_F(PerformanceClassifierTest,
 
 TEST_F(PerformanceClassifierTest, OnDeviceAndPerformanceInfo_ServiceCrash) {
   UpdatePerformanceClassPref(&prefs_, OnDeviceModelPerformanceClass::kMedium);
-  classifier_->OnDeviceAndPerformanceInfo(nullptr, nullptr);
+  base::test::TestFuture<void> future;
+  classifier_->EnsurePerformanceClassAvailable(future.GetCallback());
+  ASSERT_TRUE(future.Wait());
   EXPECT_EQ(PerformanceClassFromPref(prefs_),
             OnDeviceModelPerformanceClass::kServiceCrash);
 }
@@ -438,6 +444,129 @@ TEST_F(PerformanceClassifierTest,
 
   EXPECT_EQ(PerformanceClassFromPref(prefs_),
             OnDeviceModelPerformanceClass::kLow);
+}
+
+TEST_F(PerformanceClassifierTest,
+       EnsurePerformanceClassAvailable_PreservesServiceDisconnectReasons) {
+  struct TestCase {
+    on_device_model::ServiceDisconnectReason disconnect_reason;
+    OnDeviceModelPerformanceClass expected_class;
+  };
+  static constexpr TestCase kTestCases[] = {
+      {on_device_model::ServiceDisconnectReason::kGpuBlocked,
+       OnDeviceModelPerformanceClass::kGpuBlocked},
+      {on_device_model::ServiceDisconnectReason::kGpuBlockedCpuAdapter,
+       OnDeviceModelPerformanceClass::kGpuBlocked},
+      {on_device_model::ServiceDisconnectReason::kGpuConfigError,
+       OnDeviceModelPerformanceClass::kGpuBlocked},
+      {on_device_model::ServiceDisconnectReason::kFailedToLoadLibrary,
+       OnDeviceModelPerformanceClass::kFailedToLoadLibrary},
+      {on_device_model::ServiceDisconnectReason::kUnspecified,
+       OnDeviceModelPerformanceClass::kServiceCrash},
+  };
+
+  for (const TestCase& test_case : kTestCases) {
+    TestingPrefServiceSimple local_prefs;
+    model_execution::prefs::RegisterLocalStatePrefs(local_prefs.registry());
+
+    on_device_model::FakeOnDeviceServiceSettings fake_settings;
+    fake_settings.service_disconnect_reason = test_case.disconnect_reason;
+    on_device_model::FakeServiceLauncher fake_launcher(&fake_settings);
+    on_device_model::ServiceClient client(fake_launcher.LaunchFn());
+
+    PerformanceClassifier classifier(&local_prefs, client.GetSafeRef());
+    base::HistogramTester histogram_tester;
+    base::test::TestFuture<void> future;
+    classifier.EnsurePerformanceClassAvailable(future.GetCallback());
+    ASSERT_TRUE(future.Wait());
+
+    EXPECT_EQ(classifier.GetPerformanceClass(), test_case.expected_class);
+    EXPECT_EQ(PerformanceClassFromPref(local_prefs), test_case.expected_class);
+    histogram_tester.ExpectUniqueSample(
+        "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
+        test_case.expected_class, 1);
+  }
+}
+
+TEST_F(PerformanceClassifierTest,
+       EnsurePerformanceClassAvailable_DisconnectNotifiesAllSubscribers) {
+  TestingPrefServiceSimple local_prefs;
+  model_execution::prefs::RegisterLocalStatePrefs(local_prefs.registry());
+
+  on_device_model::FakeOnDeviceServiceSettings fake_settings;
+  fake_settings.service_disconnect_reason =
+      on_device_model::ServiceDisconnectReason::kGpuBlocked;
+  on_device_model::FakeServiceLauncher fake_launcher(&fake_settings);
+  on_device_model::ServiceClient client(fake_launcher.LaunchFn());
+
+  std::optional<on_device_model::ServiceDisconnectReason> other_reason;
+  base::CallbackListSubscription other_subscription =
+      client.AddOnDisconnectCallback(base::BindLambdaForTesting(
+          [&](on_device_model::ServiceDisconnectReason reason) {
+            other_reason = reason;
+            // Reconnecting the service in an earlier disconnect listener must
+            // not interfere with PerformanceClassifier's disconnect handling.
+            fake_settings.service_disconnect_reason.reset();
+            client.AddPendingUsage();
+          }));
+
+  PerformanceClassifier classifier(&local_prefs, client.GetSafeRef());
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<void> future;
+  classifier.EnsurePerformanceClassAvailable(future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  EXPECT_EQ(other_reason,
+            on_device_model::ServiceDisconnectReason::kGpuBlocked);
+  EXPECT_EQ(classifier.GetPerformanceClass(),
+            OnDeviceModelPerformanceClass::kGpuBlocked);
+  EXPECT_EQ(PerformanceClassFromPref(local_prefs),
+            OnDeviceModelPerformanceClass::kGpuBlocked);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
+      OnDeviceModelPerformanceClass::kGpuBlocked, 1);
+}
+
+TEST_F(PerformanceClassifierTest,
+       EnsurePerformanceClassAvailable_ClearsSubscriptionAfterReply) {
+  TestingPrefServiceSimple local_prefs;
+  model_execution::prefs::RegisterLocalStatePrefs(local_prefs.registry());
+
+  on_device_model::FakeOnDeviceServiceSettings fake_settings;
+  fake_settings.performance_class =
+      on_device_model::mojom::PerformanceClass::kHigh;
+  on_device_model::FakeServiceLauncher fake_launcher(&fake_settings);
+  on_device_model::ServiceClient client(fake_launcher.LaunchFn());
+
+  PerformanceClassifier classifier(&local_prefs, client.GetSafeRef());
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<void> future;
+  classifier.EnsurePerformanceClassAvailable(future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+
+  EXPECT_EQ(classifier.GetPerformanceClass(),
+            OnDeviceModelPerformanceClass::kHigh);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
+      OnDeviceModelPerformanceClass::kHigh, 1);
+
+  // A subsequent disconnect after classification completes must not overwrite
+  // the performance class or emit another histogram sample.
+  base::test::TestFuture<on_device_model::ServiceDisconnectReason>
+      disconnect_future;
+  base::CallbackListSubscription subscription =
+      client.AddOnDisconnectCallback(disconnect_future.GetRepeatingCallback());
+  fake_launcher.CrashService();
+  EXPECT_EQ(disconnect_future.Take(),
+            on_device_model::ServiceDisconnectReason::kUnspecified);
+
+  EXPECT_EQ(classifier.GetPerformanceClass(),
+            OnDeviceModelPerformanceClass::kHigh);
+  EXPECT_EQ(PerformanceClassFromPref(local_prefs),
+            OnDeviceModelPerformanceClass::kHigh);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
+      OnDeviceModelPerformanceClass::kHigh, 1);
 }
 
 }  // namespace

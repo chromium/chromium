@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
@@ -157,6 +158,7 @@ class ManifestBrokerState final : public OnDeviceCapability,
   raw_ref<PrefService> local_state_;
   std::unique_ptr<ManifestAssetManagerDelegate> delegate_;
   on_device_model::ServiceClient service_client_;
+  base::CallbackListSubscription service_disconnect_subscription_;
   const raw_ptr<component_updater::ComponentUpdateService>
       component_update_service_;
   IsModelEnabledCallback is_model_enabled_;

@@ -27,7 +27,6 @@
 #include "components/optimization_guide/public/mojom/model_broker_debug.mojom.h"
 #include "components/prefs/pref_service.h"
 #include "components/variations/synthetic_trials.h"
-#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "services/on_device_model/public/cpp/capabilities.h"
 #if BUILDFLAG(BUILD_WITH_INTERNAL_OPTIMIZATION_GUIDE)
 #include "services/on_device_model/ml/performance_class.h"  // nogncheck
@@ -353,11 +352,12 @@ void PerformanceClassifier::EnsurePerformanceClassAvailable(
   }
 
   performance_class_state_ = PerformanceClassState::kComputing;
+  service_disconnect_subscription_ = service_client_->AddOnDisconnectCallback(
+      base::BindRepeating(&PerformanceClassifier::OnServiceDisconnected,
+                          weak_ptr_factory_.GetWeakPtr()));
   service_client_->Get()->GetDeviceAndPerformanceInfo(
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-          base::BindOnce(&PerformanceClassifier::OnDeviceAndPerformanceInfo,
-                         weak_ptr_factory_.GetWeakPtr()),
-          nullptr, nullptr));
+      base::BindOnce(&PerformanceClassifier::OnDeviceAndPerformanceInfo,
+                     weak_ptr_factory_.GetWeakPtr()));
 }
 
 bool PerformanceClassifier::ListenForPerformanceClassAvailable(
@@ -496,38 +496,60 @@ PerformanceClassifier::GetBrokerProperties() const {
   return props;
 }
 
+void PerformanceClassifier::OnServiceDisconnected(
+    on_device_model::ServiceDisconnectReason reason) {
+  TRACE_EVENT("optimization_guide",
+              "PerformanceClassifier::OnServiceDisconnected");
+  service_disconnect_subscription_ = {};
+  OnDeviceModelPerformanceClass disconnect_class =
+      OnDeviceModelPerformanceClass::kServiceCrash;
+  switch (reason) {
+    case on_device_model::ServiceDisconnectReason::kGpuBlocked:
+    case on_device_model::ServiceDisconnectReason::kGpuBlockedCpuAdapter:
+    case on_device_model::ServiceDisconnectReason::kGpuConfigError:
+      disconnect_class = OnDeviceModelPerformanceClass::kGpuBlocked;
+      break;
+    case on_device_model::ServiceDisconnectReason::kFailedToLoadLibrary:
+      disconnect_class = OnDeviceModelPerformanceClass::kFailedToLoadLibrary;
+      break;
+    case on_device_model::ServiceDisconnectReason::kUnspecified:
+      disconnect_class = OnDeviceModelPerformanceClass::kServiceCrash;
+      break;
+  }
+  base::UmaHistogramEnumeration(
+      "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
+      disconnect_class);
+  UpdatePerformanceClassPref(local_state_, disconnect_class);
+  performance_class_state_ = PerformanceClassState::kComplete;
+  performance_class_callbacks_.Notify();
+}
+
 void PerformanceClassifier::OnDeviceAndPerformanceInfo(
     on_device_model::mojom::DevicePerformanceInfoPtr perf_info,
     on_device_model::mojom::DeviceInfoPtr device_info) {
   TRACE_EVENT("optimization_guide",
               "PerformanceClassifier::OnDeviceAndPerformanceInfo");
-  if (!perf_info || !device_info) {
-    // Must be a DefaultInvoke due to service crash
-    base::UmaHistogramEnumeration(
-        "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
-        OnDeviceModelPerformanceClass::kServiceCrash);
-    UpdatePerformanceClassPref(local_state_,
-                               OnDeviceModelPerformanceClass::kServiceCrash);
-  } else {
-    OnDeviceModelPerformanceClass performance_class =
-        ConvertToOnDeviceModelPerformanceClass(perf_info->performance_class);
-    base::UmaHistogramEnumeration(
-        "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
-        performance_class);
-    base::UmaHistogramMemoryLargeMB(
-        "OptimizationGuide.OnDeviceModel.DetectedVram", perf_info->vram_mb);
-    UpdateVramPref(local_state_, perf_info->vram_mb);
+  service_disconnect_subscription_ = {};
+  CHECK(perf_info);
+  CHECK(device_info);
+  OnDeviceModelPerformanceClass performance_class =
+      ConvertToOnDeviceModelPerformanceClass(perf_info->performance_class);
+  base::UmaHistogramEnumeration(
+      "OptimizationGuide.ModelExecution.OnDeviceModelPerformanceClass",
+      performance_class);
+  base::UmaHistogramMemoryLargeMB(
+      "OptimizationGuide.OnDeviceModel.DetectedVram", perf_info->vram_mb);
+  UpdateVramPref(local_state_, perf_info->vram_mb);
 
-    if (HasDeviceInfoChanged(local_state_, *device_info) ||
-        IsSignificantPerformanceChange(local_state_, performance_class)) {
-      UpdatePerformanceClassPref(local_state_, performance_class);
-      UpdateDeviceInfoPrefs(local_state_, *device_info);
-    } else {
-      // Even when suppressing a run-to-run downgrade, record the browser
-      // version we classified for so classification isn't re-run on every
-      // startup.
-      UpdatePerformanceClassVersionPref(local_state_);
-    }
+  if (HasDeviceInfoChanged(local_state_, *device_info) ||
+      IsSignificantPerformanceChange(local_state_, performance_class)) {
+    UpdatePerformanceClassPref(local_state_, performance_class);
+    UpdateDeviceInfoPrefs(local_state_, *device_info);
+  } else {
+    // Even when suppressing a run-to-run downgrade, record the browser
+    // version we classified for so classification isn't re-run on every
+    // startup.
+    UpdatePerformanceClassVersionPref(local_state_);
   }
   performance_class_state_ = PerformanceClassState::kComplete;
   performance_class_callbacks_.Notify();

@@ -85,7 +85,7 @@ ManifestBrokerState::ManifestBrokerState(
       manifest_monitor_(local_state, performance_classifier_, *delegate_),
       manifest_validator_(access_controller_, model_broker_impl_) {
   CHECK(is_model_enabled_);
-  service_client_.set_on_disconnect_fn(
+  service_disconnect_subscription_ = service_client_.AddOnDisconnectCallback(
       base::BindRepeating(&ManifestBrokerState::OnServiceDisconnected,
                           weak_ptr_factory_.GetWeakPtr()));
   manifest_monitor_.SetCallback(base::BindRepeating(

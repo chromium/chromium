@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/files/scoped_temp_file.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
@@ -3970,7 +3971,9 @@ TEST_F(OnDeviceModelServiceTest,
                     nullptr);
         }));
     base::test::TestFuture<ServiceDisconnectReason> disconnect_future;
-    client.set_on_disconnect_fn(disconnect_future.GetRepeatingCallback());
+    base::CallbackListSubscription disconnect_subscription =
+        client.AddOnDisconnectCallback(
+            disconnect_future.GetRepeatingCallback());
 
     base::test::TestFuture<ServiceDisconnectReason,
                            mojom::DevicePerformanceInfoPtr,
@@ -4027,7 +4030,8 @@ TEST_F(OnDeviceModelServiceTest,
         ASSERT_TRUE(live_service);
       }));
   base::test::TestFuture<ServiceDisconnectReason> disconnect_future;
-  client.set_on_disconnect_fn(disconnect_future.GetRepeatingCallback());
+  base::CallbackListSubscription disconnect_subscription =
+      client.AddOnDisconnectCallback(disconnect_future.GetRepeatingCallback());
 
   // First launch fails with kFailedToLoadLibrary; pending reply callback
   // observes the populated disconnect reason before unwinding.
