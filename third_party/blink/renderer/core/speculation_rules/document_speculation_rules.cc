@@ -18,7 +18,6 @@
 #include "third_party/blink/renderer/core/css/style_rule.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
-#include "third_party/blink/renderer/core/dom/shadow_including_tree_order_traversal.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/event_handler_registry.h"
@@ -32,6 +31,7 @@
 #include "third_party/blink/renderer/core/lcp_critical_path_predictor/lcp_critical_path_predictor.h"
 #include "third_party/blink/renderer/core/loader/speculation_rule_loader.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
+#include "third_party/blink/renderer/core/speculation_rules/document_rule_link_tracker.h"
 #include "third_party/blink/renderer/core/speculation_rules/document_rule_predicate.h"
 #include "third_party/blink/renderer/core/speculation_rules/speculation_candidate.h"
 #include "third_party/blink/renderer/core/speculation_rules/speculation_rules_metrics.h"
@@ -360,8 +360,12 @@ void DocumentSpeculationRules::AddRuleSet(SpeculationRuleSet* rule_set) {
   if (rule_set->has_document_rule()) {
     UseCounter::Count(GetSupplementable(),
                       WebFeature::kSpeculationRulesDocumentRules);
-    InitializeIfNecessary();
-    InvalidateAllLinks();
+    if (!link_tracker_) {
+      link_tracker_ =
+          MakeGarbageCollected<DocumentRuleLinkTracker>(*GetSupplementable());
+    } else {
+      link_tracker_->InvalidateAllLinks();
+    }
     if (!rule_set->selectors().empty()) {
       UpdateSelectors();
     }
@@ -417,7 +421,8 @@ void DocumentSpeculationRules::RemoveRuleSet(SpeculationRuleSet* rule_set) {
   CHECK(!removed.empty()) << "rule set was removed without existing";
   rule_sets_.erase(removed.begin(), removed.end());
   if (rule_set->has_document_rule()) {
-    InvalidateAllLinks();
+    CHECK(link_tracker_);
+    link_tracker_->InvalidateAllLinks();
     if (!rule_set->selectors().empty()) {
       UpdateSelectors();
     }
@@ -459,21 +464,24 @@ void DocumentSpeculationRules::RemoveSpeculationRuleLoader(
 }
 
 void DocumentSpeculationRules::LinkInserted(HTMLAnchorElementBase* link) {
-  if (!initialized_)
+  if (!link_tracker_) {
     return;
+  }
 
-  DCHECK(link->IsLink());
   DCHECK(link->isConnected());
-  AddLink(link);
+  DCHECK(!stale_links_.Contains(link));
+  link_tracker_->AddLink(link);
   QueueUpdateSpeculationCandidates();
 }
 
 void DocumentSpeculationRules::LinkRemoved(HTMLAnchorElementBase* link) {
-  if (!initialized_)
+  if (!link_tracker_) {
     return;
+  }
 
   DCHECK(link->IsLink());
-  RemoveLink(link);
+  stale_links_.erase(link);
+  link_tracker_->RemoveLink(link);
   QueueUpdateSpeculationCandidates();
 }
 
@@ -481,19 +489,16 @@ void DocumentSpeculationRules::HrefAttributeChanged(
     HTMLAnchorElementBase* link,
     const AtomicString& old_value,
     const AtomicString& new_value) {
-  if (!initialized_)
+  if (!link_tracker_) {
     return;
+  }
 
-  DCHECK_NE(old_value, new_value);
-  DCHECK(link->isConnected());
-
-  if (old_value.IsNull())
-    AddLink(link);
-  else if (new_value.IsNull())
-    RemoveLink(link);
-  else
-    InvalidateLink(link);
-
+  if (old_value.IsNull()) {
+    DCHECK(!stale_links_.Contains(link));
+  } else if (new_value.IsNull()) {
+    stale_links_.erase(link);
+  }
+  link_tracker_->HrefAttributeChanged(link, old_value, new_value);
   QueueUpdateSpeculationCandidates();
 }
 
@@ -517,8 +522,12 @@ void DocumentSpeculationRules::DocumentReferrerPolicyChanged() {
 }
 
 void DocumentSpeculationRules::DocumentBaseURLChanged() {
-  if (initialized_)
-    InvalidateAllLinks();
+  // Unlike DocumentPropertyChanged(), base URL changes must still queue an
+  // update even before any document rules exist (when `link_tracker_` is
+  // null).
+  if (link_tracker_) {
+    link_tracker_->InvalidateAllLinks();
+  }
   QueueUpdateSpeculationCandidates();
 }
 
@@ -528,17 +537,19 @@ void DocumentSpeculationRules::DocumentBaseTargetChanged() {
 
 void DocumentSpeculationRules::LinkMatchedSelectorsUpdated(
     HTMLAnchorElementBase* link) {
-  DCHECK(initialized_);
-  InvalidateLink(link);
+  // CSS selectors can only be registered once a document rule has created
+  // `link_tracker_`.
+  CHECK(link_tracker_);
+  link_tracker_->InvalidateLink(link);
   QueueUpdateSpeculationCandidates();
 }
 
 void DocumentSpeculationRules::LinkGainedOrLostComputedStyle(
     HTMLAnchorElementBase* link) {
-  if (!initialized_) {
+  if (!link_tracker_) {
     return;
   }
-  InvalidateLink(link);
+  link_tracker_->InvalidateLink(link);
   QueueUpdateSpeculationCandidates();
 }
 
@@ -550,7 +561,7 @@ void DocumentSpeculationRules::DocumentStyleUpdated() {
 
 void DocumentSpeculationRules::DisplayLockedRootsForceUpdateEnded(
     const HeapVector<Member<Element>>& roots) {
-  if (!initialized_) {
+  if (!link_tracker_) {
     return;
   }
 
@@ -588,7 +599,7 @@ void DocumentSpeculationRules::DidStyleChildren(Element* root) {
 
 void DocumentSpeculationRules::SetChildStyleRecalcBlocked(Element* root,
                                                           bool blocked) {
-  if (!initialized_) {
+  if (!link_tracker_) {
     return;
   }
 
@@ -614,7 +625,7 @@ void DocumentSpeculationRules::SetChildStyleRecalcBlocked(Element* root,
                                ? stale_links_.insert(anchor).is_new_entry
                                : static_cast<bool>(stale_links_.Take(anchor));
       if (changed) {
-        InvalidateLink(anchor);
+        link_tracker_->InvalidateLink(anchor);
         queue_update = true;
       }
     }
@@ -675,9 +686,7 @@ void DocumentSpeculationRules::Trace(Visitor* visitor) const {
   visitor->Trace(rule_sets_);
   visitor->Trace(host_);
   visitor->Trace(speculation_rule_loaders_);
-  visitor->Trace(matched_links_);
-  visitor->Trace(unmatched_links_);
-  visitor->Trace(pending_links_);
+  visitor->Trace(link_tracker_);
   visitor->Trace(stale_links_);
   visitor->Trace(elements_blocking_child_style_recalc_);
   visitor->Trace(selectors_);
@@ -855,42 +864,21 @@ void DocumentSpeculationRules::AddLinkBasedSpeculationCandidates(
   CHECK(!document.NeedsLayoutTreeUpdate());
   ScriptForbiddenScope forbid_script;
 
-  // Match all pending links against the current document rules.
-  if (!pending_links_.empty()) {
-    CHECK(document.GetExecutionContext());
-
-    HeapHashSet<Member<HTMLAnchorElementBase>> pending_links;
-    pending_links_.swap(pending_links);
-
-    for (HTMLAnchorElementBase* link : pending_links) {
-      if (rule_sets_.empty()) {
-        unmatched_links_.insert(link);
-        continue;
-      }
-
-      const KURL href_url = link->HrefURL();
-      if (!IsLinkEligibleForSpeculation(*link, href_url)) {
-        unmatched_links_.insert(link);
-        continue;
-      }
-
-      HeapVector<Member<SpeculationCandidate>> link_candidates;
-      MatchLinkAgainstRuleSets(*link, href_url, link_candidates);
-
-      if (!link_candidates.empty()) {
-        matched_links_.Set(
-            link,
-            MakeGarbageCollected<GCedHeapVector<Member<SpeculationCandidate>>>(
-                std::move(link_candidates)));
-      } else {
-        unmatched_links_.insert(link);
-      }
-    }
+  if (!link_tracker_) {
+    return;
   }
-
-  for (auto& it : matched_links_) {
-    candidates.append_range(*(it.value));
-  }
+  CHECK(document.GetExecutionContext());
+  link_tracker_->CollectCandidates(
+      /*has_rule_sets=*/
+      !rule_sets_.empty(),
+      [this](HTMLAnchorElementBase& link, const KURL& href_url,
+             HeapVector<Member<SpeculationCandidate>>& out_candidates) {
+        if (!IsLinkEligibleForSpeculation(link, href_url)) {
+          return;
+        }
+        MatchLinkAgainstRuleSets(link, href_url, out_candidates);
+      },
+      candidates);
 }
 
 void DocumentSpeculationRules::MatchLinkAgainstRuleSets(
@@ -988,101 +976,22 @@ bool DocumentSpeculationRules::IsLinkEligibleForSpeculation(
   return true;
 }
 
-void DocumentSpeculationRules::InitializeIfNecessary() {
-  if (initialized_)
-    return;
-  initialized_ = true;
-  for (Node& node :
-       ShadowIncludingTreeOrderTraversal::DescendantsOf(*GetSupplementable())) {
-    if (!node.IsLink())
-      continue;
-    if (auto* anchor = DynamicTo<HTMLAnchorElementBase>(node)) {
-      pending_links_.insert(anchor);
-    }
-  }
-}
-
 void DocumentSpeculationRules::LinkAttributeChanged(
     HTMLAnchorElementBase* link) {
-  if (!initialized_) {
+  if (!link_tracker_) {
     return;
   }
   DCHECK(link->isConnected());
-  InvalidateLink(link);
+  link_tracker_->InvalidateLink(link);
   QueueUpdateSpeculationCandidates();
 }
 
 void DocumentSpeculationRules::DocumentPropertyChanged() {
-  if (!initialized_) {
+  if (!link_tracker_) {
     return;
   }
-  InvalidateAllLinks();
+  link_tracker_->InvalidateAllLinks();
   QueueUpdateSpeculationCandidates();
-}
-
-void DocumentSpeculationRules::AddLink(HTMLAnchorElementBase* link) {
-  DCHECK(initialized_);
-  DCHECK(link->IsLink());
-  DCHECK(!unmatched_links_.Contains(link));
-  DCHECK(!matched_links_.Contains(link));
-  DCHECK(!pending_links_.Contains(link));
-  DCHECK(!stale_links_.Contains(link));
-
-  pending_links_.insert(link);
-  // We don't check LockedAncestorPreventingStyle here because this
-  // function can be called during node insertion (InsertedInto), at which point
-  // slot assignment recalculation is forbidden. The check for display-locked
-  // ancestors is done later in AddLinkBasedSpeculationCandidates when we
-  // actually process the links.
-}
-
-void DocumentSpeculationRules::RemoveLink(HTMLAnchorElementBase* link) {
-  DCHECK(initialized_);
-  stale_links_.erase(link);
-
-  if (auto it = matched_links_.find(link); it != matched_links_.end()) {
-    matched_links_.erase(it);
-    DCHECK(!unmatched_links_.Contains(link));
-    DCHECK(!pending_links_.Contains(link));
-    return;
-  }
-  // TODO(crbug.com/1371522): Removing a link that doesn't match anything isn't
-  // going to change the candidate list, we could skip calling
-  // QueueUpdateSpeculationCandidates in this scenario.
-  if (auto it = unmatched_links_.find(link); it != unmatched_links_.end()) {
-    unmatched_links_.erase(it);
-    DCHECK(!pending_links_.Contains(link));
-    return;
-  }
-  auto it = pending_links_.find(link);
-  CHECK(it != pending_links_.end());
-  pending_links_.erase(it);
-}
-
-void DocumentSpeculationRules::InvalidateLink(HTMLAnchorElementBase* link) {
-  DCHECK(initialized_);
-
-  pending_links_.insert(link);
-  if (auto it = matched_links_.find(link); it != matched_links_.end()) {
-    matched_links_.erase(it);
-    DCHECK(!unmatched_links_.Contains(link));
-    return;
-  }
-  if (auto it = unmatched_links_.find(link); it != unmatched_links_.end())
-    unmatched_links_.erase(it);
-}
-
-void DocumentSpeculationRules::InvalidateAllLinks() {
-  DCHECK(initialized_);
-
-  for (const auto& it : matched_links_)
-    pending_links_.insert(it.key);
-  matched_links_.clear();
-
-  for (HTMLAnchorElementBase* link : unmatched_links_) {
-    pending_links_.insert(link);
-  }
-  unmatched_links_.clear();
 }
 
 void DocumentSpeculationRules::UpdateSelectors() {

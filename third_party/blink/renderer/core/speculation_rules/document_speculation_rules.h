@@ -17,6 +17,7 @@
 
 namespace blink {
 
+class DocumentRuleLinkTracker;
 class HTMLAnchorElementBase;
 class SpeculationCandidate;
 class SpeculationRuleLoader;
@@ -149,21 +150,10 @@ class CORE_EXPORT DocumentSpeculationRules final
   bool IsLinkEligibleForSpeculation(const HTMLAnchorElementBase& link,
                                     const KURL& href_url) const;
 
-  // Initializes link tracking by adding all links in the document (in
-  // shadow-including tree order) to |pending_links_|.
-  void InitializeIfNecessary();
-
   // Helper methods that are used to deal with link/document attribute changes
   // that could invalidate the list of speculation candidates.
   void LinkAttributeChanged(HTMLAnchorElementBase* link);
   void DocumentPropertyChanged();
-
-  // Helper methods to modify |matched_links_|, |unmatched_links_|, and
-  // |pending_links_|.
-  void AddLink(HTMLAnchorElementBase* link);
-  void RemoveLink(HTMLAnchorElementBase* link);
-  void InvalidateLink(HTMLAnchorElementBase* link);
-  void InvalidateAllLinks();
 
   // Updates whether display-locked |root| blocks child style recalc in
   // |elements_blocking_child_style_recalc_| and traverses its flat-tree
@@ -207,20 +197,8 @@ class CORE_EXPORT DocumentSpeculationRules final
   HeapMojoRemote<mojom::blink::SpeculationHost> host_;
   HeapHashSet<Member<SpeculationRuleLoader>> speculation_rule_loaders_;
 
-  // The following data structures together keep track of all the links in
-  // the document. |matched_links_| contains links that match at least one
-  // document rule, and also caches a list of speculation candidates created for
-  // that link. |unmatched_links_| are links that are known to not match any
-  // document rules. |pending_links_| are links that haven't been matched
-  // against all the document rules yet.
-  // TODO(crbug.com/1371522): Consider removing |unmatched_links_| and
-  // re-traverse the document to find all links when a new ruleset is
-  // added/removed.
-  HeapHashMap<Member<HTMLAnchorElementBase>,
-              Member<GCedHeapVector<Member<SpeculationCandidate>>>>
-      matched_links_;
-  HeapHashSet<Member<HTMLAnchorElementBase>> unmatched_links_;
-  HeapHashSet<Member<HTMLAnchorElementBase>> pending_links_;
+  // Lazily created when the first document rule is added.
+  Member<DocumentRuleLinkTracker> link_tracker_;
 
   // Links with ComputedStyle that wasn't updated after the most recent style
   // update (due to having a display-locked ancestor).
@@ -231,7 +209,6 @@ class CORE_EXPORT DocumentSpeculationRules final
   // in this document's speculation rules.
   HeapVector<Member<StyleRule>> selectors_;
 
-  bool initialized_ = false;
   PendingUpdateState pending_update_state_ = PendingUpdateState::kNoUpdate;
 
   // Set to true if the EventHandlerRegistry has recorded this object's need to

@@ -5,6 +5,8 @@
 blink_core_sources_speculation_rules = [
   "auto_speculation_rules_config.cc",
   "auto_speculation_rules_config.h",
+  "document_rule_link_tracker.cc",
+  "document_rule_link_tracker.h",
   "document_rule_predicate.cc",
   "document_rule_predicate.h",
   "document_speculation_rules.cc",
