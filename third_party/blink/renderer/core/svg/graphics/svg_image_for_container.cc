@@ -21,27 +21,28 @@
 
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/fragment_directive/fragment_directive.h"
 #include "third_party/blink/renderer/core/layout/natural_sizing_info.h"
 #include "third_party/blink/renderer/core/style/link_parameter_list.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "ui/gfx/geometry/size_conversions.h"
 
 namespace blink {
 
-const SVGImageViewInfo* SVGImageForContainer::CreateViewInfo(
-    SVGImage& image,
-    const String& fragment) {
-  return image.CreateViewInfo(fragment);
-}
-
 const SVGImageViewInfo* SVGImageForContainer::CreateViewInfo(SVGImage& image,
                                                              const KURL& url) {
-  if (!url.HasFragmentIdentifier()) {
+  StringView fragment = url.FragmentIdentifier();
+  if (fragment.empty()) {
     return nullptr;
   }
-  return CreateViewInfo(image, url.FragmentIdentifier().ToString());
+  if (RuntimeEnabledFeatures::SvgImageStripFragmentDirectiveEnabled()) {
+    fragment = FragmentDirective::StripFragmentDirective(fragment);
+  }
+  return image.CreateViewInfo(fragment);
 }
 
 const SVGImageViewInfo* SVGImageForContainer::CreateViewInfo(

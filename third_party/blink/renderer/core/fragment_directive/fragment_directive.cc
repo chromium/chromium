@@ -19,6 +19,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
@@ -37,6 +38,20 @@ constexpr wtf_size_t kMaxDirectivesCount = 16;
 FragmentDirective::FragmentDirective(Document& owner_document)
     : owner_document_(&owner_document) {}
 FragmentDirective::~FragmentDirective() = default;
+
+// static
+StringView FragmentDirective::StripFragmentDirective(
+    const StringView& fragment) {
+  if (fragment.empty()) {
+    return fragment;
+  }
+  wtf_size_t start_pos =
+      fragment.find(shared_highlighting::kFragmentsUrlDelimiter);
+  if (start_pos == kNotFound) {
+    return fragment;
+  }
+  return fragment.substr(0, start_pos);
+}
 
 KURL FragmentDirective::ConsumeFragmentDirective(const KURL& url) {
   // Strip the fragment directive from the URL fragment. E.g. "#id:~:text=a"

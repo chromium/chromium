@@ -88,12 +88,8 @@ class CORE_EXPORT SVGImageForContainer final : public Image {
                                  viewinfo, preferred_color_scheme));
   }
 
-  // Create view info for an SVGImage with a fragment identifier string.
-  static const SVGImageViewInfo* CreateViewInfo(SVGImage&,
-                                                const String& fragment);
-
-  // Create view info for an SVGImage with a URL. The same as calling the above
-  // with the URL's fragment identifier.
+  // Create view info for an SVGImage with a URL. Uses the URL's fragment
+  // identifier after stripping any fragment directive.
   static const SVGImageViewInfo* CreateViewInfo(SVGImage&, const KURL&);
   // Same as above, but also includes link parameters in the view info.
   static const SVGImageViewInfo* CreateViewInfo(SVGImage&,

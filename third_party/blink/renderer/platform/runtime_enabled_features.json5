@@ -7452,6 +7452,12 @@
       status: "stable",
     },
     {
+      // Kill switch for stripping ":~:" fragment directives during SVG image
+      // view lookup.
+      name: "SvgImageStripFragmentDirective",
+      status: "stable",
+    },
+    {
       name: "SvgIncrementalStyle",
       status: "stable",
     },

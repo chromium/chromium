@@ -79,7 +79,7 @@ bool SVGViewSpec::ParseViewSpec(const String& spec) {
 }
 
 const SVGViewSpec* SVGViewSpec::CreateFromSpatialFragment(
-    const String& fragment,
+    const StringView& fragment,
     const NaturalSizingInfo& sizing_info) {
   // Use MediaFragmentURIParser for spatial dimension parsing.
   MediaFragmentURIParser media_parser(fragment);

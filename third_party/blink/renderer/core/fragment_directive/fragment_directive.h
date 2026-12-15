@@ -16,6 +16,7 @@ namespace blink {
 class Document;
 class ScriptState;
 class SelectorDirective;
+class StringView;
 class V8UnionRangeOrSelection;
 
 // This class implements the `window.fragmentDirective` web API and serves as a
@@ -42,6 +43,10 @@ class CORE_EXPORT FragmentDirective : public ScriptWrappable {
 
     return to_return;
   }
+
+  // Strips the fragment directive (the literal ":~:" delimiter and everything
+  // after it) from `fragment`, returning the portion before it.
+  static StringView StripFragmentDirective(const StringView& fragment);
 
   // If fragment directive is present in the given URL, we'll parse it into
   // Directive objects and strip it from the returned URL. This is used when a

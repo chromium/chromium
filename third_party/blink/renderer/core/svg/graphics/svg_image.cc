@@ -70,6 +70,7 @@
 #include "third_party/blink/renderer/platform/scheduler/public/main_thread_scheduler.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/size_conversions.h"
@@ -221,7 +222,8 @@ gfx::Size SVGImage::SizeWithConfig(SizeConfig) const {
   return ToRoundedSize(intrinsic_size_);
 }
 
-const SVGImageViewInfo* SVGImage::CreateViewInfo(const String& fragment) const {
+const SVGImageViewInfo* SVGImage::CreateViewInfo(
+    const StringView& fragment) const {
   if (fragment.empty()) {
     return nullptr;
   }

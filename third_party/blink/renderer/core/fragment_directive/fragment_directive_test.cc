@@ -12,6 +12,7 @@
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 
 namespace blink {
 
@@ -230,6 +231,16 @@ TEST_F(FragmentDirectiveTest, ParseTextDirectivesCountLimitDisabled) {
   EXPECT_EQ("t19", text_directives.back()->textStart());
   histogram_tester.ExpectUniqueSample("Blink.FragmentDirective.DirectiveCount",
                                       17, 1);
+}
+
+TEST_F(FragmentDirectiveTest, StripFragmentDirective) {
+  EXPECT_TRUE(FragmentDirective::StripFragmentDirective(StringView()).IsNull());
+  EXPECT_EQ("", FragmentDirective::StripFragmentDirective(""));
+  EXPECT_EQ("id", FragmentDirective::StripFragmentDirective("id"));
+  EXPECT_EQ("id",
+            FragmentDirective::StripFragmentDirective("id:~:param(--x:1)"));
+  EXPECT_EQ("", FragmentDirective::StripFragmentDirective(":~:text=foo"));
+  EXPECT_EQ("id", FragmentDirective::StripFragmentDirective("id:~:a:~:b"));
 }
 
 }  // namespace blink

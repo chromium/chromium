@@ -41,9 +41,11 @@
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/loader/fetch/ad_tagging_utils.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/timer.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
 #include "third_party/skia/include/core/SkCanvas.h"
@@ -1502,6 +1504,49 @@ TEST_F(SVGImageSimTest, AdImageNotifyFinishedDoesNotPaintSVGImage) {
 
   EXPECT_LT(svg_document->Lifecycle().GetState(),
             DocumentLifecycle::kPaintClean);
+}
+
+TEST_F(SVGImageTest, CreateViewInfoStripsFragmentDirective) {
+  static constexpr char kViewDocument[] = R"SVG(
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+      <view id="named-view" viewBox="100 0 100 100"/>
+      <view id="view-with:~:in-id" viewBox="100 0 100 100"/>
+      <view id=":~:directive-only" viewBox="50 0 50 100"/>
+    </svg>
+  )SVG";
+  Load(base::span_from_cstring(kViewDocument), /*should_pause=*/false);
+
+  const KURL url_with_directive(
+      "https://example.com/icons.svg#named-view:~:text=foo");
+  const SVGImageViewInfo* view_info =
+      SVGImageForContainer::CreateViewInfo(GetImage(), url_with_directive);
+  ASSERT_TRUE(view_info);
+  ASSERT_TRUE(view_info->ViewSpec());
+  ASSERT_TRUE(view_info->Target());
+  EXPECT_EQ("named-view", view_info->Target()->GetIdAttribute());
+
+  // Strip the literal ":~:" directive before percent-decoding "%3A~%3A".
+  const SVGImageViewInfo* view_info_with_encoded_delimiter =
+      SVGImageForContainer::CreateViewInfo(
+          GetImage(), KURL("https://example.com/"
+                           "icons.svg#view-with%3A~%3Ain-id:~:text=foo"));
+  ASSERT_TRUE(view_info_with_encoded_delimiter);
+  ASSERT_TRUE(view_info_with_encoded_delimiter->ViewSpec());
+  ASSERT_TRUE(view_info_with_encoded_delimiter->Target());
+  EXPECT_EQ("view-with:~:in-id",
+            view_info_with_encoded_delimiter->Target()->GetIdAttribute());
+
+  // Stripping the directive leaves an empty fragment, so it must not match
+  // ":~:directive-only".
+  EXPECT_EQ(
+      nullptr,
+      SVGImageForContainer::CreateViewInfo(
+          GetImage(), KURL("https://example.com/icons.svg#:~:directive-only")));
+
+  ScopedSvgImageStripFragmentDirectiveForTest strip_fragment_directive(
+      /*enabled=*/false);
+  EXPECT_EQ(nullptr, SVGImageForContainer::CreateViewInfo(GetImage(),
+                                                          url_with_directive));
 }
 
 }  // namespace blink

@@ -62,6 +62,7 @@ class SVGImageChromeClient;
 class SVGImageForContainer;
 class SVGSVGElement;
 class SVGViewSpec;
+class StringView;
 struct NaturalSizingInfo;
 
 // A collection of "viewport defining" parameters for an SVGImage.
@@ -187,7 +188,7 @@ class CORE_EXPORT SVGImage final : public Image {
 
   // Parse and create an SVGImageViewInfo from the provided fragment string.
   // Returns nullptr if no valid view specifier is found.
-  const SVGImageViewInfo* CreateViewInfo(const String& fragment) const;
+  const SVGImageViewInfo* CreateViewInfo(const StringView& fragment) const;
 
   // Apply a view specifier and link parameters.
   void ApplyViewInfo(const SVGImageViewInfo*);

@@ -16,6 +16,7 @@
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/fragment_directive/fragment_directive.h"
 #include "third_party/blink/renderer/core/fragment_directive/text_fragment_anchor.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/html_details_element.h"
@@ -24,15 +25,6 @@
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 
 namespace blink {
-
-namespace {
-// TODO(bokan): Move this into FragmentDirective after
-// https://crrev.com/c/3216206 lands.
-StringView RemoveFragmentDirectives(const StringView& url_fragment) {
-  return url_fragment.substr(0, url_fragment.find(":~:"));
-}
-
-}  // namespace
 
 ElementFragmentAnchor* ElementFragmentAnchor::TryCreate(const KURL& url,
                                                         LocalFrame& frame,
@@ -51,7 +43,8 @@ ElementFragmentAnchor* ElementFragmentAnchor::TryCreate(const KURL& url,
   if (!url.HasFragmentIdentifier() && !doc.CssTarget() && !doc.IsSVGDocument())
     return nullptr;
 
-  StringView fragment = RemoveFragmentDirectives(url.FragmentIdentifier());
+  StringView fragment =
+      FragmentDirective::StripFragmentDirective(url.FragmentIdentifier());
   Node* anchor_node = doc.FindAnchor(fragment.ToString());
 
   // Setting to null will clear the current target.
