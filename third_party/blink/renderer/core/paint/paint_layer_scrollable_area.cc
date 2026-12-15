@@ -3528,7 +3528,7 @@ void PaintLayerScrollableArea::
       snap.target_element_ids);
 }
 
-Node* PaintLayerScrollableArea::GetSnapTargetAlongAxis(
+Element* PaintLayerScrollableArea::GetSnapTargetAlongAxis(
     cc::TargetSnapAreaElementIds ids,
     cc::SnapAxis axis) const {
   using cc::SnapAxis::kBlock;
@@ -3539,15 +3539,23 @@ Node* PaintLayerScrollableArea::GetSnapTargetAlongAxis(
     return nullptr;
   }
   bool horiz = GetLayoutBox()->Style().GetWritingDirection().IsHorizontal();
-  if (ids.y && (axis == kY || (axis == kBlock && horiz) ||
-                (axis == kInline && !horiz))) {
-    return DOMNodeIds::NodeForId(DOMNodeIdFromCompositorElementId(ids.y));
+  cc::ElementId element_id;
+  if (axis == kY || (axis == kBlock && horiz) || (axis == kInline && !horiz)) {
+    element_id = ids.y;
+  } else if (axis == kX || (axis == kInline && horiz) ||
+             (axis == kBlock && !horiz)) {
+    element_id = ids.x;
   }
-  if (ids.x && (axis == kX || (axis == kInline && horiz) ||
-                (axis == kBlock && !horiz))) {
-    return DOMNodeIds::NodeForId(DOMNodeIdFromCompositorElementId(ids.x));
+  if (!element_id) {
+    return nullptr;
   }
-  return nullptr;
+  auto* element = DynamicTo<Element>(
+      DOMNodeIds::NodeForId(DOMNodeIdFromCompositorElementId(element_id)));
+  if (!element || !element->isConnected() ||
+      &element->GetDocument() != GetDocument()) {
+    return nullptr;
+  }
+  return element;
 }
 
 Node* PaintLayerScrollableArea::GetSnapEventTargetAlongAxis(
@@ -3562,14 +3570,14 @@ Node* PaintLayerScrollableArea::GetSnapEventTargetAlongAxis(
   if (!ids) {
     return nullptr;
   }
-  Node* node = GetSnapTargetAlongAxis(ids.value(), axis);
-  if (!node || !node->isConnected()) {
+  Element* element = GetSnapTargetAlongAxis(ids.value(), axis);
+  if (!element) {
     return nullptr;
   }
-  if (PseudoElement* pseudo_element = DynamicTo<PseudoElement>(node)) {
+  if (PseudoElement* pseudo_element = DynamicTo<PseudoElement>(element)) {
     return &pseudo_element->UltimateOriginatingElement();
   }
-  return node;
+  return element;
 }
 
 Element* PaintLayerScrollableArea::GetSnappedQueryTargetAlongAxis(
@@ -3578,7 +3586,7 @@ Element* PaintLayerScrollableArea::GetSnappedQueryTargetAlongAxis(
     std::optional<cc::TargetSnapAreaElementIds> ids =
         RareData()->snapped_query_target_ids_;
     if (ids) {
-      return DynamicTo<Element>(GetSnapTargetAlongAxis(ids.value(), axis));
+      return GetSnapTargetAlongAxis(ids.value(), axis);
     }
   }
   return nullptr;
