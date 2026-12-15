@@ -103,13 +103,12 @@ class IntegrationTestCommandsUser : public IntegrationTestCommands {
                      const GURL& event_logging_url,
                      base::TimeDelta idle_timeout,
                      base::TimeDelta server_keep_alive_time,
-                     base::TimeDelta ceca_connection_timeout,
                      std::optional<EventLoggingPermissionProvider>
                          event_logging_permission_provider) const override {
-    updater::test::EnterTestMode(
-        update_url, crash_upload_url, app_logo_url, event_logging_url,
-        idle_timeout, server_keep_alive_time, ceca_connection_timeout,
-        std::move(event_logging_permission_provider));
+    updater::test::EnterTestMode(update_url, crash_upload_url, app_logo_url,
+                                 event_logging_url, idle_timeout,
+                                 server_keep_alive_time,
+                                 std::move(event_logging_permission_provider));
   }
 
   void ExitTestMode() const override {

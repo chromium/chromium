@@ -19,7 +19,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/string_util.h"
 #include "base/synchronization/lock.h"
-#include "base/test/test_timeouts.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/updater/test/http_request.h"
@@ -137,7 +136,7 @@ ScopedServer::ScopedServer(scoped_refptr<IntegrationTestCommands> commands)
   commands->EnterTestMode(update_url(), crash_upload_url(),
                           /*app_logo_url=*/{},
                           /*event_logging_url=*/{}, base::Minutes(5),
-                          base::Seconds(2), TestTimeouts::action_timeout(),
+                          base::Seconds(2),
                           /*event_logging_permission_provider=*/std::nullopt);
 }
 

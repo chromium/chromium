@@ -529,7 +529,6 @@ void EnterTestMode(const GURL& update_url,
                    const GURL& event_logging_url,
                    base::TimeDelta idle_timeout,
                    base::TimeDelta server_keep_alive_time,
-                   base::TimeDelta ceca_connection_timeout,
                    std::optional<EventLoggingPermissionProvider>
                        event_logging_permission_provider) {
   ASSERT_TRUE(
@@ -548,7 +547,7 @@ void EnterTestMode(const GURL& update_url,
           .SetCrxPublicKeyHash(std::nullopt)
           .SetOverinstallTimeout(GetOverinstallTimeoutForEnterTestMode())
           .SetIdleCheckPeriod(idle_timeout)
-          .SetCecaConnectionTimeout(ceca_connection_timeout)
+          .SetCecaConnectionTimeout(TestTimeouts::action_timeout())
           .Modify());
 }
 

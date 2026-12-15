@@ -39,7 +39,6 @@ class IntegrationTestCommands
                              const GURL& event_logging_url,
                              base::TimeDelta idle_timeout,
                              base::TimeDelta server_keep_alive_time,
-                             base::TimeDelta ceca_connection_timeout,
                              std::optional<EventLoggingPermissionProvider>
                                  event_logging_permission_provider) const = 0;
   virtual void ExitTestMode() const = 0;

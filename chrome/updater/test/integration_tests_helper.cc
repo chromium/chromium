@@ -322,18 +322,16 @@ void AppTestHelper::FirstTaskRun() {
       {"clean", WithSystemScope(Wrap(&Clean))},
       {"enter_test_mode",
        WithEventLoggingPermissionProviderSwitch(WithSwitch(
-           "ceca_connection_timeout",
+           "server_keep_alive_time",
            WithSwitch(
-               "server_keep_alive_time",
+               "idle_timeout",
                WithSwitch(
-                   "idle_timeout",
+                   "event_logging_url",
                    WithSwitch(
-                       "event_logging_url",
-                       WithSwitch(
-                           "app_logo_url",
-                           WithSwitch("crash_upload_url",
-                                      WithSwitch("update_url",
-                                                 Wrap(&EnterTestMode)))))))))},
+                       "app_logo_url",
+                       WithSwitch("crash_upload_url",
+                                  WithSwitch("update_url",
+                                             Wrap(&EnterTestMode))))))))},
       {"exit_test_mode", WithSystemScope(Wrap(&ExitTestMode))},
       {"set_dict_policies", WithSwitch("values", Wrap(&SetDictPolicies))},
       {"set_platform_policies",

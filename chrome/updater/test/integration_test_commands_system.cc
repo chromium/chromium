@@ -154,7 +154,6 @@ class IntegrationTestCommandsSystem : public IntegrationTestCommands {
                      const GURL& event_logging_url,
                      base::TimeDelta idle_timeout,
                      base::TimeDelta server_keep_alive_time,
-                     base::TimeDelta ceca_connection_timeout,
                      std::optional<EventLoggingPermissionProvider>
                          event_logging_permission_provider) const override {
     RunCommand(
@@ -175,9 +174,7 @@ class IntegrationTestCommandsSystem : public IntegrationTestCommands {
 #endif
          Param("idle_timeout", base::NumberToString(idle_timeout.InSeconds())),
          Param("server_keep_alive_time",
-               base::NumberToString(server_keep_alive_time.InSeconds())),
-         Param("ceca_connection_timeout",
-               base::NumberToString(ceca_connection_timeout.InSeconds()))});
+               base::NumberToString(server_keep_alive_time.InSeconds()))});
   }
 
   void ExitTestMode() const override { RunCommand("exit_test_mode"); }
