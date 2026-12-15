@@ -8,7 +8,6 @@
 
 #include "base/files/file_path.h"
 #include "base/test/scoped_command_line.h"
-#include "build/build_config.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/buffer_types.h"
@@ -16,6 +15,7 @@
 #include "ui/gfx/native_pixmap.h"
 #include "ui/gl/angle_implementation.h"
 #include "ui/gl/gl_implementation.h"
+#include "ui/ozone/platform/headless/buildflags.h"
 #include "ui/ozone/public/ozone_switches.h"
 
 namespace ui {
@@ -27,7 +27,7 @@ TEST(HeadlessSurfaceFactoryTest, DefaultPathDoesNotInitializeGbm) {
       switches::kRenderNodeOverride);
 
   HeadlessSurfaceFactory factory{base::FilePath()};
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(USE_HEADLESS_GBM)
   EXPECT_FALSE(factory.InitializeGbm());
 #endif
   EXPECT_FALSE(factory.SupportsNativePixmaps());
@@ -44,7 +44,7 @@ TEST(HeadlessSurfaceFactoryTest, DefaultPathDoesNotInitializeGbm) {
   EXPECT_FALSE(pixmap->AreDmaBufFdsValid());
 }
 
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(USE_HEADLESS_GBM)
 TEST(HeadlessSurfaceFactoryTest, OzoneDumpFileSkipsGbmInitialization) {
   base::test::ScopedCommandLine scoped_command_line;
   scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
@@ -73,7 +73,7 @@ TEST(HeadlessSurfaceFactoryTest,
   ASSERT_TRUE(pixmap);
   EXPECT_FALSE(pixmap->AreDmaBufFdsValid());
 }
-#endif
+#endif  // BUILDFLAG(USE_HEADLESS_GBM)
 
 }  // namespace
 }  // namespace ui

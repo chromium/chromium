@@ -31,11 +31,12 @@
 #include "ui/ozone/common/egl_util.h"
 #include "ui/ozone/common/gl_ozone_egl.h"
 #include "ui/ozone/common/gl_surface_egl_readback.h"
+#include "ui/ozone/platform/headless/buildflags.h"
 #include "ui/ozone/platform/headless/headless_window.h"
 #include "ui/ozone/platform/headless/headless_window_manager.h"
 #include "ui/ozone/public/surface_ozone_canvas.h"
 
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(USE_HEADLESS_GBM)
 #include <fcntl.h>
 #include <gbm.h>  // nogncheck
 
@@ -54,14 +55,14 @@
 #include "ui/gfx/linux/gbm_device.h"                   // nogncheck
 #include "ui/gfx/linux/gbm_util.h"                     // nogncheck
 #include "ui/gfx/linux/gbm_wrapper.h"                  // nogncheck
-#include "ui/gfx/linux/native_pixmap_dmabuf.h"
+#include "ui/gfx/linux/native_pixmap_dmabuf.h"         // nogncheck
 #include "ui/gfx/presentation_feedback.h"
 #include "ui/gfx/swap_result.h"
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_display.h"
 #include "ui/gl/gl_implementation.h"
 #include "ui/gl/presenter.h"
-#include "ui/ozone/common/native_pixmap_egl_binding.h"
+#include "ui/ozone/common/native_pixmap_egl_binding.h"  // nogncheck
 #include "ui/ozone/public/ozone_switches.h"
 #endif
 
@@ -248,7 +249,7 @@ class GLOzoneEGLHeadless : public GLOzoneEGL {
   base::FilePath base_path_;
 };
 
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(USE_HEADLESS_GBM)
 bool IsAngleOpenGLImplementation(
     const gl::GLImplementationParts& implementation) {
   return implementation.gl == gl::kGLImplementationEGLANGLE &&
@@ -365,7 +366,7 @@ class GLOzoneEGLGbm : public GLOzoneEGL {
  private:
   gl::EGLDisplayPlatform native_display_;
 };
-#endif  // BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(USE_HEADLESS_GBM)
 
 }  // namespace
 
@@ -379,7 +380,7 @@ HeadlessSurfaceFactory::HeadlessSurfaceFactory(base::FilePath base_path)
 HeadlessSurfaceFactory::~HeadlessSurfaceFactory() = default;
 
 bool HeadlessSurfaceFactory::SupportsNativePixmaps() const {
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(USE_HEADLESS_GBM)
   return gbm_device_ &&
          IsAngleOpenGLImplementation(gl::GetGLImplementationParts());
 #else
@@ -398,7 +399,7 @@ GLOzone* HeadlessSurfaceFactory::GetGLOzone(
     const gl::GLImplementationParts& implementation) {
   switch (implementation.gl) {
     case gl::kGLImplementationEGLANGLE:
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(USE_HEADLESS_GBM)
       if (gbm_gl_implementation_ &&
           IsAngleOpenGLImplementation(implementation)) {
         return gbm_gl_implementation_.get();
@@ -423,7 +424,7 @@ scoped_refptr<gfx::NativePixmap> HeadlessSurfaceFactory::CreateNativePixmap(
     viz::SharedImageFormat format,
     gfx::BufferUsage usage,
     std::optional<gfx::Size> framebuffer_size) {
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(USE_HEADLESS_GBM)
   if (SupportsNativePixmaps()) {
     if (framebuffer_size &&
         !gfx::Rect(size).Contains(gfx::Rect(*framebuffer_size))) {
@@ -447,7 +448,7 @@ scoped_refptr<gfx::NativePixmap> HeadlessSurfaceFactory::CreateNativePixmap(
   return new TestPixmap(format);
 }
 
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(USE_HEADLESS_GBM)
 bool HeadlessSurfaceFactory::InitializeGbm() {
   if (!base_path_.empty()) {
     return false;
@@ -520,7 +521,7 @@ HeadlessSurfaceFactory::CreateNativePixmapFromHandle(
   }
   return pixmap;
 }
-#endif  // BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(USE_HEADLESS_GBM)
 
 void HeadlessSurfaceFactory::CheckBasePath() const {
   if (base_path_.empty())

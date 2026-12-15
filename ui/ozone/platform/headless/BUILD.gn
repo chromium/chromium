@@ -2,9 +2,18 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/buildflag_header.gni")
+import("//build/config/ozone.gni")
 import("//gpu/vulkan/features.gni")
 
 visibility = [ "//ui/ozone/*" ]
+
+_use_headless_gbm = is_linux && use_headless_gbm
+
+buildflag_header("buildflags") {
+  header = "buildflags.h"
+  flags = [ "USE_HEADLESS_GBM=$_use_headless_gbm" ]
+}
 
 source_set("headless") {
   sources = [
@@ -24,7 +33,10 @@ source_set("headless") {
 
   defines = [ "OZONE_IMPLEMENTATION" ]
 
-  public_deps = [ "//ui/ozone:platform_headers" ]
+  public_deps = [
+    ":buildflags",
+    "//ui/ozone:platform_headers",
+  ]
 
   deps = [
     "//base",
@@ -48,7 +60,7 @@ source_set("headless") {
     "//ui/platform_window",
   ]
 
-  if (is_linux) {
+  if (_use_headless_gbm) {
     sources += [
       "headless_gl_egl_utility.cc",
       "headless_gl_egl_utility.h",
@@ -84,6 +96,7 @@ source_set("headless_unittests") {
     "headless_window_unittest.cc",
   ]
   deps = [
+    ":buildflags",
     ":headless",
     "//base",
     "//base/test:test_support",

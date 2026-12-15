@@ -4,17 +4,17 @@
 
 #include "ui/ozone/platform/headless/client_native_pixmap_factory_headless.h"
 
-#include "build/build_config.h"
 #include "ui/ozone/common/stub_client_native_pixmap_factory.h"
+#include "ui/ozone/platform/headless/buildflags.h"
 
-#if BUILDFLAG(IS_LINUX)
-#include "ui/gfx/linux/client_native_pixmap_factory_dmabuf.h"
+#if BUILDFLAG(USE_HEADLESS_GBM)
+#include "ui/gfx/linux/client_native_pixmap_factory_dmabuf.h"  // nogncheck
 #endif
 
 namespace ui {
 
 gfx::ClientNativePixmapFactory* CreateClientNativePixmapFactoryHeadless() {
-#if BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(USE_HEADLESS_GBM)
   return gfx::CreateClientNativePixmapFactoryDmabuf();
 #else
   return CreateStubClientNativePixmapFactory();

@@ -44,7 +44,7 @@ source_set("common") {
   ]
 
   if (ozone_platform_drm || ozone_platform_wayland || ozone_platform_x11 ||
-      (ozone_platform_headless && is_linux)) {
+      (ozone_platform_headless && is_linux && use_headless_gbm)) {
     sources += [
       "native_pixmap_egl_binding.cc",
       "native_pixmap_egl_binding.h",

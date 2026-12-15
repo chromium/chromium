@@ -95,6 +95,12 @@ declare_args() {
   }
 }
 
+declare_args() {
+  # Enable GBM native pixmap support in the headless Ozone platform on Linux.
+  # Requires libgbm (system libgbm or third_party/minigbm).
+  use_headless_gbm = is_linux && ozone_platform_headless
+}
+
 import(ozone_extra_path)
 
 _ozone_extra_directory = get_path_info(ozone_extra_path, "dir")
@@ -108,6 +114,8 @@ if (is_a_target_toolchain) {
                          ozone_platform_flatland || ozone_platform_headless ||
                          ozone_platform_x11 || ozone_platform_wayland),
       "Must set use_ozone to select ozone platforms")
+  assert(!use_headless_gbm || is_linux,
+         "use_headless_gbm is only supported on Linux")
 }
 
 # TODO(petermcneeley): Backwards compatiblity support for VM images.
