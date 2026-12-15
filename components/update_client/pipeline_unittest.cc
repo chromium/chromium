@@ -25,8 +25,11 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
+#include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/crx_file/crx_verifier.h"
 #include "components/prefs/pref_service.h"
@@ -43,6 +46,7 @@
 #include "components/update_client/unzipper.h"
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
+#include "components/update_client/utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -537,6 +541,208 @@ TEST_F(PipelineTest, RunningOperationsQueryDeferredFactories) {
   EXPECT_EQ(counting_config->downloader_factory_calls(), 4);
   EXPECT_EQ(counting_config->patcher_factory_calls(), 2);
   EXPECT_EQ(counting_config->unzipper_factory_calls(), 2);
+}
+
+TEST_F(PipelineTest, SpaceCheckUsesConfiguredDownloadCacheRoot) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  config_->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  const base::FilePath app_dir =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "appid");
+  const base::FilePath matching_partial =
+      app_dir.AppendUTF8(kDummyPayloadSha256).Append(kPartialPayloadFileName);
+  const base::FilePath expired_partial =
+      app_dir.AppendUTF8(std::string(64, 'e')).Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(matching_partial.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(expired_partial.DirName()));
+  ASSERT_TRUE(base::WriteFile(matching_partial, "m"));
+  ASSERT_TRUE(base::WriteFile(expired_partial, "expired"));
+  const base::Time expired_time =
+      base::Time::Now() - kPartialDownloadTtl - base::Hours(1);
+  ASSERT_TRUE(base::TouchFile(expired_partial, expired_time, expired_time));
+
+  ProtocolParser::Pipeline pipeline;
+  pipeline.pipeline_id = "p1";
+  pipeline.operations = {
+      {.type = "download",
+       .sha256_out = kDummyPayloadSha256,
+       .size = 5000,
+       .urls = {GURL("http://localhost/download/file.crx")}},
+      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
+  };
+  ProtocolParser::App app;
+  app.status = "ok";
+  app.pipelines = {std::move(pipeline)};
+
+  auto get_available_space = base::BindLambdaForTesting(
+      [expired_partial](const base::FilePath&) -> int64_t {
+        return base::PathExists(expired_partial) ? 8000 : 15000;
+      });
+
+  base::test::TestFuture<
+      base::expected<PipelineStartCallback, CategorizedError>>
+      pipeline_future;
+  MakePipeline(config_, get_available_space, /*is_foreground=*/false,
+               "session_id", base::MakeRefCounted<CrxCache>(std::nullopt),
+               crx_file::VerifierFormat::CRX3, "appid", std::vector<uint8_t>{},
+               /*install_data_index=*/"",
+               base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
+               base::DoNothing(), base::DoNothing(), base::DoNothing(),
+               base::DoNothing(), base::DoNothing(), action_handler_, app,
+               pipeline_future.GetCallback());
+  auto start_callback = pipeline_future.Take();
+  ASSERT_TRUE(start_callback.has_value());
+
+  base::test::TestFuture<CategorizedError> done;
+  CancelCallback cancel = std::move(*start_callback)
+                              .Run(done.GetCallback<const CategorizedError&>());
+  ASSERT_TRUE(base::test::RunUntil([&] { return downloader_->started(); }));
+  std::move(cancel).Run(CancelMode::kKeepPartialDownload);
+  ASSERT_TRUE(done.Wait());
+
+  EXPECT_FALSE(base::PathExists(expired_partial));
+  EXPECT_TRUE(base::PathExists(matching_partial));
+}
+
+TEST_F(PipelineTest, DiffPipelineSpaceCheckPreservesFullFallbackPartial) {
+  const std::optional<base::FilePath> temp_root = GetTempDirectory();
+  ASSERT_TRUE(temp_root.has_value());
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDirUnderPath(*temp_root));
+  config_->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  const base::FilePath app_dir =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "appid");
+  const base::FilePath full_partial =
+      app_dir.AppendUTF8(kDummyPayloadSha256).Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(full_partial.DirName()));
+  ASSERT_TRUE(base::WriteFile(full_partial, std::string(3000, 'f')));
+
+  const std::string diff_hash(64, 'b');
+  ProtocolParser::Pipeline diff_pipeline;
+  diff_pipeline.pipeline_id = "diff";
+  diff_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = diff_hash,
+       .size = 1000,
+       .urls = {GURL("http://localhost/download/diff.crx")}},
+      {.type = "puff",
+       .sha256_out = kDummyPayloadSha256,
+       .sha256_previous = kDummyPayloadSha256},
+      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
+  };
+  ProtocolParser::Pipeline full_pipeline;
+  full_pipeline.pipeline_id = "full";
+  full_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = kDummyPayloadSha256,
+       .size = 5000,
+       .urls = {GURL("http://localhost/download/full.crx")}},
+      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
+  };
+  ProtocolParser::App app;
+  app.status = "ok";
+  app.pipelines = {std::move(diff_pipeline), std::move(full_pipeline)};
+
+  // Available is 9000: `diff_pipeline` needs 11000 and fails space check,
+  // preserving `full_partial` (3000 bytes) even though deleting it would close
+  // the 2000-byte gap. `full_pipeline` then falls back and credits it
+  // (10000 - 3000 = 7000 <= 9000).
+  auto get_available_space = base::BindRepeating(
+      [](const base::FilePath&) -> int64_t { return 9000; });
+
+  base::test::TestFuture<
+      base::expected<PipelineStartCallback, CategorizedError>>
+      pipeline_future;
+  MakePipeline(config_, get_available_space, /*is_foreground=*/false,
+               "session_id", base::MakeRefCounted<CrxCache>(std::nullopt),
+               crx_file::VerifierFormat::CRX3, "appid", std::vector<uint8_t>{},
+               /*install_data_index=*/"",
+               base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
+               base::DoNothing(), base::DoNothing(), base::DoNothing(),
+               base::DoNothing(), base::DoNothing(), action_handler_, app,
+               pipeline_future.GetCallback());
+  auto start_callback = pipeline_future.Take();
+  ASSERT_TRUE(start_callback.has_value());
+
+  base::test::TestFuture<CategorizedError> done;
+  CancelCallback cancel = std::move(*start_callback)
+                              .Run(done.GetCallback<const CategorizedError&>());
+  ASSERT_TRUE(base::test::RunUntil([&] { return downloader_->started(); }));
+  std::move(cancel).Run(CancelMode::kKeepPartialDownload);
+  ASSERT_TRUE(done.Wait());
+
+  EXPECT_TRUE(base::PathExists(full_partial));
+}
+
+TEST_F(PipelineTest, FullFallbackSpaceCheckReclaimsFailedDiffPartial) {
+  const std::optional<base::FilePath> temp_root = GetTempDirectory();
+  ASSERT_TRUE(temp_root.has_value());
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDirUnderPath(*temp_root));
+  config_->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  const std::string diff_hash(64, 'b');
+  const base::FilePath app_dir =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "appid");
+  const base::FilePath diff_partial =
+      app_dir.AppendUTF8(diff_hash).Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(diff_partial.DirName()));
+  ASSERT_TRUE(base::WriteFile(diff_partial, std::string(3000, 'b')));
+
+  ProtocolParser::Pipeline diff_pipeline;
+  diff_pipeline.pipeline_id = "diff";
+  diff_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = diff_hash,
+       .size = 4000,
+       .urls = {GURL("http://localhost/download/diff.crx")}},
+      {.type = "puff",
+       .sha256_out = kDummyPayloadSha256,
+       .sha256_previous = kDummyPayloadSha256},
+      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
+  };
+  ProtocolParser::Pipeline full_pipeline;
+  full_pipeline.pipeline_id = "full";
+  full_pipeline.operations = {
+      {.type = "download",
+       .sha256_out = kDummyPayloadSha256,
+       .size = 5000,
+       .urls = {GURL("http://localhost/download/full.crx")}},
+      {.type = "crx3", .sha256_in = kDummyPayloadSha256, .size = 5000},
+  };
+  ProtocolParser::App app;
+  app.status = "ok";
+  app.pipelines = {std::move(diff_pipeline), std::move(full_pipeline)};
+
+  auto get_available_space = base::BindLambdaForTesting(
+      [diff_partial](const base::FilePath&) -> int64_t {
+        return base::PathExists(diff_partial) ? 8000 : 11000;
+      });
+
+  base::test::TestFuture<
+      base::expected<PipelineStartCallback, CategorizedError>>
+      pipeline_future;
+  MakePipeline(config_, get_available_space, /*is_foreground=*/false,
+               "session_id", base::MakeRefCounted<CrxCache>(std::nullopt),
+               crx_file::VerifierFormat::CRX3, "appid", std::vector<uint8_t>{},
+               /*install_data_index=*/"",
+               base::MakeRefCounted<ReadOnlyTestInstaller>(temp_dir_.GetPath()),
+               base::DoNothing(), base::DoNothing(), base::DoNothing(),
+               base::DoNothing(), base::DoNothing(), action_handler_, app,
+               pipeline_future.GetCallback());
+  auto start_callback = pipeline_future.Take();
+  ASSERT_TRUE(start_callback.has_value());
+
+  base::test::TestFuture<CategorizedError> done;
+  CancelCallback cancel = std::move(*start_callback)
+                              .Run(done.GetCallback<const CategorizedError&>());
+  ASSERT_TRUE(base::test::RunUntil([&] { return downloader_->started(); }));
+  std::move(cancel).Run(CancelMode::kKeepPartialDownload);
+  ASSERT_TRUE(done.Wait());
+
+  EXPECT_FALSE(base::PathExists(diff_partial));
 }
 
 }  // namespace update_client

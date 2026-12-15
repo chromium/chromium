@@ -7,6 +7,10 @@
 
 #include <stdint.h>
 
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 #include "base/types/expected.h"
@@ -16,15 +20,37 @@
 
 namespace update_client {
 
-// SpaceCheckOperation estimates whether there is enough available disk space to
-// download and install the update. If the space is insufficient, the operation
-// posts `callback` with a `DISK_FULL` downloader error. Otherwise, it
-// propagates the input `path` to `callback`. Cancellation is not supported in
-// this operation, a no-op callback is returned for API compatibility.
+// Checks whether there is enough free disk space to download and install
+// `pipeline`, and posts `path` to `callback` on success or a `DISK_FULL`
+// downloader error if space is insufficient. Returns a no-op closure because
+// the operation cannot be canceled.
+//
+// When free space on the temp volume is below the required amount (and both
+// `download_cache_root` and `id` are non-empty), tries to make room using
+// `id`'s partial download cache under `download_cache_root`:
+//   1. Credits any non-expired partial payload already downloaded for
+//      `pipeline` against the required space.
+//   2. If the cache volume is still short, deletes expired or invalid partial
+//      entries for `id`.
+//   3. If still short, deletes the oldest unprotected partial entries for `id`
+//      (skipping `protected_download_hashes`) only if doing so frees enough
+//      space to cover the shortfall. `are_same_volume` indicates whether
+//      deleting cache entries also frees space on the temp volume.
+//
+// Callers must serialize this with any other operation that modifies `id`'s
+// partial downloads (such as a download of `id` or
+// `CleanupStalePartialDownloads()`). `download_cache_root` must not be
+// writable by less-privileged users.
 base::OnceClosure SpaceCheckOperation(
     const ProtocolParser::Pipeline& pipeline,
     base::RepeatingCallback<int64_t(const base::FilePath&)> get_available_space,
+    base::RepeatingCallback<std::optional<bool>(const base::FilePath&,
+                                                const base::FilePath&)>
+        are_same_volume,
     base::RepeatingCallback<void(base::DictValue)> event_adder,
+    const std::string& id,
+    std::optional<base::FilePath> download_cache_root,
+    std::vector<std::string> protected_download_hashes,
     const base::FilePath& path,
     base::OnceCallback<void(base::expected<base::FilePath, CategorizedError>)>
         callback);
