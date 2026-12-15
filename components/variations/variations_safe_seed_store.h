@@ -42,10 +42,10 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsSafeSeedStore {
   // Eligible pre-stable Seed File clients defer initialization in the
   // treatment group of kSafeSeedStartupReadTrial. All others initialize during
   // construction.
-  explicit VariationsSafeSeedStore(PrefService* local_state,
-                                   const base::FilePath& seed_file_dir,
-                                   version_info::Channel channel,
-                                   const EntropyProviders* entropy_providers);
+  VariationsSafeSeedStore(PrefService* local_state,
+                          const base::FilePath& seed_file_dir,
+                          version_info::Channel channel,
+                          const EntropyProviders* entropy_providers);
 
   VariationsSafeSeedStore(const VariationsSafeSeedStore&) = delete;
   VariationsSafeSeedStore& operator=(const VariationsSafeSeedStore&) = delete;

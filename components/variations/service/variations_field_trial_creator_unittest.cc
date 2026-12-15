@@ -541,22 +541,13 @@ class FieldTrialCreatorTest : public ::testing::Test {
     return temp_dir_.GetPath();
   }
 
-  const base::FilePath seed_file_path() const {
-    return user_data_dir_path().AppendASCII("VariationsSeedV1");
-  }
-
-  // Writes the given latest seed to its seed file and to Local State.
-  // Does the necessary setup for allowing empty seed signatures for test
-  // purposes.
+  // Writes the given latest seed to Local State and configures an empty seed
+  // signature for test purposes.
   void SetUpLatestSeedAndEmptySignature(const VariationsSeed& seed) {
     std::string serialized_seed = seed.SerializeAsString();
     std::string compressed_seed;
     compression::GzipCompress(serialized_seed, &compressed_seed);
 
-    // Write the seed for the seed file experiment's treatment-group clients.
-    CHECK(base::WriteFile(seed_file_path(), compressed_seed));
-
-    // Write the seed for the seed file experiment's control-group clients.
     local_state()->SetString(
         prefs::kVariationsCompressedSeed,
         base::Base64EncodeEarlyStartup(base::as_byte_span(compressed_seed)));
@@ -1125,7 +1116,7 @@ TEST_F(FieldTrialCreatorTest, LoadSeedFromTestSeedJsonPath) {
   // Use a real VariationsFieldTrialCreator and VariationsSeedStore to exercise
   // the VariationsSeedStore::LoadSeedSync() logic.
   TestVariationsServiceClient variations_service_client;
-  auto seed_store = CreateSeedStore(local_state(), seed_file_path());
+  auto seed_store = CreateSeedStore(local_state(), user_data_dir_path());
   VariationsFieldTrialCreator field_trial_creator(&variations_service_client,
                                                   std::move(seed_store));
   metrics::TestEnabledStateProvider enabled_state_provider(
@@ -1182,7 +1173,7 @@ TEST_F(FieldTrialCreatorTest,
       ExitWithMessage(::testing::HasSubstr("Failed to store seed data")))
       .Times(1);
 
-  auto seed_store = CreateSeedStore(local_state(), seed_file_path());
+  auto seed_store = CreateSeedStore(local_state(), user_data_dir_path());
   VariationsFieldTrialCreator field_trial_creator(&variations_service_client,
                                                   std::move(seed_store));
   metrics::TestEnabledStateProvider enabled_state_provider(
@@ -1233,7 +1224,7 @@ TEST_F(FieldTrialCreatorTest,
       ExitWithMessage(::testing::HasSubstr("Failed to store seed data")))
       .Times(1);
 
-  auto seed_store = CreateSeedStore(local_state(), seed_file_path());
+  auto seed_store = CreateSeedStore(local_state(), user_data_dir_path());
   VariationsFieldTrialCreator field_trial_creator(&variations_service_client,
                                                   std::move(seed_store));
   metrics::TestEnabledStateProvider enabled_state_provider(
@@ -1361,7 +1352,7 @@ TEST_F(FieldTrialCreatorTest, LoadPermanentConsistencyCountry) {
   metrics_state_manager->InstantiateFieldTrialList();
 
   for (const auto& test : test_cases) {
-    auto seed_store = CreateSeedStore(local_state(), seed_file_path());
+    auto seed_store = CreateSeedStore(local_state(), user_data_dir_path());
     if (!test.permanent_overridden_country_before) {
       local_state()->ClearPref(prefs::kVariationsPermanentOverriddenCountry);
     } else {
@@ -2186,7 +2177,7 @@ TEST_P(LimitedLayerFieldTrialCreatorTest, SetUpFieldTrials) {
   // Second, create a real VariationsFieldTrialCreator.
   TestVariationsServiceClient variations_service_client;
   std::unique_ptr<VariationsSeedStore> seed_store =
-      CreateSeedStore(local_state(), seed_file_path());
+      CreateSeedStore(local_state(), user_data_dir_path());
   VariationsFieldTrialCreator field_trial_creator(&variations_service_client,
                                                   std::move(seed_store));
 
@@ -2417,7 +2408,7 @@ TEST_P(FieldTrialCreatorFormFactorTest, FilterByFormFactor) {
   // Set up the field trials.
   VariationsFieldTrialCreator field_trial_creator{
       &variations_service_client,
-      CreateSeedStore(local_state(), seed_file_path())};
+      CreateSeedStore(local_state(), user_data_dir_path())};
   EXPECT_TRUE(field_trial_creator.SetUpFieldTrials(
       /*variation_ids=*/{},
       std::vector<base::FeatureList::FeatureOverrideInfo>(),
