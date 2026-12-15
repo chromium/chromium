@@ -305,6 +305,9 @@ double GetSiteEngagementScore(content::WebContents* contents) {
 
   auto* engagement_svc = site_engagement::SiteEngagementService::Get(
       Profile::FromBrowserContext(contents->GetBrowserContext()));
+  if (!engagement_svc) {
+    return 0;
+  }
   return engagement_svc->GetDetails(nav_entry->GetURL()).total_score;
 }
 

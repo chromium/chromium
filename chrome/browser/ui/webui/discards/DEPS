@@ -2,3 +2,9 @@ include_rules = [
   "+components/performance_manager/persistence/site_data",
   "+chrome/browser/performance_manager/policies",
 ]
+
+specific_include_rules = {
+  r"discards_ui_unittest\.cc": [
+    "+components/performance_manager/freezing/freezing_policy.h",
+  ],
+}

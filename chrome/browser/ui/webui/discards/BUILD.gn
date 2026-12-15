@@ -79,6 +79,9 @@ if (!is_android || is_desktop_android) {
       ":mojo_bindings",
       "//base",
       "//base/test:test_support",
+      "//chrome/browser/performance_manager",
+      "//chrome/browser/ui/webui/top_chrome",
+      "//chrome/common",
       "//chrome/test:test_support",
       "//chrome/test/base:chrome_render_view_host_test_harness",
       "//components/performance_manager",
@@ -87,6 +90,7 @@ if (!is_android || is_desktop_android) {
       "//content/test:test_support",
       "//mojo/public/cpp/bindings",
       "//testing/gtest",
+      "//url",
     ]
   }
 }
