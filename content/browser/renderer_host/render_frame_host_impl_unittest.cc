@@ -2635,8 +2635,10 @@ class BypassRedirectChecksContentBrowserClient : public ContentBrowserClient {
 
 class ScopedBoundsTrackingDelegate : public WebContentsDelegate {
  public:
-  explicit ScopedBoundsTrackingDelegate(WebContents* web_contents)
-      : web_contents_(web_contents) {
+  explicit ScopedBoundsTrackingDelegate(WebContents* web_contents,
+                                        bool is_always_on_top_popup = false)
+      : web_contents_(web_contents),
+        is_always_on_top_popup_(is_always_on_top_popup) {
     web_contents_->SetDelegate(this);
   }
   ~ScopedBoundsTrackingDelegate() override {
@@ -2647,6 +2649,7 @@ class ScopedBoundsTrackingDelegate : public WebContentsDelegate {
                          const gfx::Rect& bounds) override {
     recorded_bounds_.push_back(bounds);
   }
+  bool GetIsAlwaysOnTopPopup() override { return is_always_on_top_popup_; }
   const std::vector<gfx::Rect>& recorded_bounds() const {
     return recorded_bounds_;
   }
@@ -2654,6 +2657,7 @@ class ScopedBoundsTrackingDelegate : public WebContentsDelegate {
 
  private:
   raw_ptr<WebContents> web_contents_;
+  const bool is_always_on_top_popup_;
   std::vector<gfx::Rect> recorded_bounds_;
 };
 
@@ -2869,6 +2873,125 @@ TEST_F(RenderFrameHostImplTest,
   main_frame_host->MoveWindowTo(gfx::Point(20, 20), base::DoNothing());
 
   EXPECT_EQ(2u, delegate.recorded_bounds().size());
+}
+
+// Regression test for crbug.com/546631275: verifies that always-on-top popup
+// window resize IPCs require and consume transient user activation in the
+// browser process, and that move IPCs (and legacy SetWindowRect calls when
+// kMoveResizeWindowToIPCs is enabled) are ignored.
+TEST_F(RenderFrameHostImplTest,
+       AlwaysOnTopPopupWindowResizeRequiresUserActivation) {
+  ScopedBoundsTrackingDelegate delegate(contents(),
+                                        /*is_always_on_top_popup=*/true);
+
+  TestRenderFrameHost* rfh = contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh->IsRenderFrameLive());
+  ASSERT_FALSE(rfh->HasTransientUserActivation());
+  ASSERT_NE(nullptr, rfh->GetView());
+
+  auto* main_frame_host = static_cast<blink::mojom::LocalMainFrameHost*>(rfh);
+
+  // Without transient user activation, SetWindowRect, ResizeWindowTo, and
+  // MoveWindowTo must all be dropped (while still running their ack callbacks).
+  bool set_window_rect_acked = false;
+  main_frame_host->SetWindowRect(
+      gfx::Rect(50, 60, 200, 150),
+      base::BindLambdaForTesting([&] { set_window_rect_acked = true; }));
+  EXPECT_TRUE(set_window_rect_acked);
+
+  bool resize_window_to_acked = false;
+  main_frame_host->ResizeWindowTo(
+      gfx::Size(200, 150),
+      base::BindLambdaForTesting([&] { resize_window_to_acked = true; }));
+  EXPECT_TRUE(resize_window_to_acked);
+
+  bool move_window_to_acked = false;
+  main_frame_host->MoveWindowTo(
+      gfx::Point(10, 10),
+      base::BindLambdaForTesting([&] { move_window_to_acked = true; }));
+  EXPECT_TRUE(move_window_to_acked);
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+
+  // With kMoveResizeWindowToIPCs enabled (default), SetWindowRect is dropped
+  // for always-on-top popups even with transient user activation (and does not
+  // consume activation).
+  rfh->SimulateUserActivation();
+  ASSERT_TRUE(rfh->HasTransientUserActivation());
+  main_frame_host->SetWindowRect(gfx::Rect(50, 60, 200, 150),
+                                 base::DoNothing());
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+
+  // ResizeWindowTo succeeds once with activation and consumes it so a
+  // subsequent call without new activation is dropped. Size is kept within
+  // mobile work-area bounds (e.g. 256dp wide).
+  main_frame_host->ResizeWindowTo(gfx::Size(200, 150), base::DoNothing());
+  EXPECT_FALSE(rfh->HasTransientUserActivation());
+  ASSERT_EQ(1u, delegate.recorded_bounds().size());
+  EXPECT_EQ(gfx::Size(200, 150), delegate.recorded_bounds()[0].size());
+
+  main_frame_host->ResizeWindowTo(gfx::Size(220, 180), base::DoNothing());
+  EXPECT_EQ(1u, delegate.recorded_bounds().size());
+  delegate.Clear();
+
+  // MoveWindowTo is always disallowed for always-on-top popups, even with
+  // transient user activation (and does not consume activation).
+  rfh->SimulateUserActivation();
+  ASSERT_TRUE(rfh->HasTransientUserActivation());
+  main_frame_host->MoveWindowTo(gfx::Point(20, 20), base::DoNothing());
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+}
+
+// Regression test for crbug.com/546631275: verifies the legacy SetWindowRect
+// fallback for always-on-top popups when the kMoveResizeWindowToIPCs kill
+// switch is disabled.
+TEST_F(RenderFrameHostImplTest,
+       AlwaysOnTopPopupWindowResizeLegacySetWindowRect) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(blink::features::kMoveResizeWindowToIPCs);
+
+  ScopedBoundsTrackingDelegate delegate(contents(),
+                                        /*is_always_on_top_popup=*/true);
+
+  TestRenderFrameHost* rfh = contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh->IsRenderFrameLive());
+  ASSERT_FALSE(rfh->HasTransientUserActivation());
+  ASSERT_NE(nullptr, rfh->GetView());
+
+  auto* main_frame_host = static_cast<blink::mojom::LocalMainFrameHost*>(rfh);
+
+  // Dropped without activation.
+  main_frame_host->SetWindowRect(gfx::Rect(50, 60, 200, 150),
+                                 base::DoNothing());
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+
+  // Empty-size SetWindowRect is dropped even with activation.
+  rfh->SimulateUserActivation();
+  ASSERT_TRUE(rfh->HasTransientUserActivation());
+  main_frame_host->SetWindowRect(gfx::Rect(50, 60, 0, 0), base::DoNothing());
+  EXPECT_THAT(delegate.recorded_bounds(), testing::IsEmpty());
+  EXPECT_TRUE(rfh->HasTransientUserActivation());
+
+  gfx::Rect expected_bounds(rfh->GetView()->GetBoundsInScreen().origin(),
+                            gfx::Size(200, 150));
+  expected_bounds.AdjustToFit(display::Screen::Get()
+                                  ->GetDisplayNearestView(rfh->GetNativeView())
+                                  .work_area());
+
+  // Non-empty SetWindowRect succeeds once, ignores the requested origin, and
+  // consumes activation.
+  const gfx::Point requested_origin =
+      expected_bounds.origin() + gfx::Vector2d(50, 60);
+  main_frame_host->SetWindowRect(
+      gfx::Rect(requested_origin, gfx::Size(200, 150)), base::DoNothing());
+  EXPECT_FALSE(rfh->HasTransientUserActivation());
+  ASSERT_EQ(1u, delegate.recorded_bounds().size());
+  EXPECT_EQ(expected_bounds, delegate.recorded_bounds()[0]);
+
+  main_frame_host->SetWindowRect(gfx::Rect(50, 60, 220, 180),
+                                 base::DoNothing());
+  EXPECT_EQ(1u, delegate.recorded_bounds().size());
 }
 
 namespace {

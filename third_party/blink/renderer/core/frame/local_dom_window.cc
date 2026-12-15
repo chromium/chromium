@@ -2800,7 +2800,7 @@ bool LocalDOMWindow::CanResizeWindow(const char* method_name,
     return false;
   }
 
-  if (IsPictureInPictureWindow()) {
+  if (IsPictureInPictureWindow() || alwaysOnTopPopup()) {
     // Only consume locally in the renderer so the browser-side handler
     // (WebContentsImpl::SetWindowRect / ResizeWindowTo) can authoritatively
     // check and consume transient user activation.
@@ -2808,17 +2808,12 @@ bool LocalDOMWindow::CanResizeWindow(const char* method_name,
             GetFrame(), UserActivationUpdateScope::kCurrentRenderer)) {
       exception_state.ThrowDOMException(
           DOMExceptionCode::kNotAllowedError,
-          StrCat({method_name,
-                  "() requires user activation in document "
-                  "picture-in-picture"}));
-      return false;
-    }
-  } else if (alwaysOnTopPopup()) {
-    if (!LocalFrame::ConsumeTransientUserActivation(GetFrame())) {
-      exception_state.ThrowDOMException(
-          DOMExceptionCode::kNotAllowedError,
-          StrCat({method_name,
-                  "() requires user activation in always-on-top popups"}));
+          StrCat(
+              {method_name,
+               IsPictureInPictureWindow()
+                   ? "() requires user activation in document "
+                     "picture-in-picture"
+                   : "() requires user activation in always-on-top popups"}));
       return false;
     }
   }
