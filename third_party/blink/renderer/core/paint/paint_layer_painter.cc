@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/paint/scrollable_area_painter.h"
 #include "third_party/blink/renderer/core/paint/svg_mask_painter.h"
+#include "third_party/blink/renderer/core/paint/svg_model_object_painter.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing_utils.h"
 #include "third_party/blink/renderer/core/view_transition/view_transition.h"
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
@@ -156,10 +157,21 @@ void PaintLayerPainter::PaintLayerForReplacedNormalFlowStackingContext(
     return;
   }
 
+  const LayoutObject& layout_object = paint_layer_.GetLayoutObject();
+
   // Early out if pre-paint has not finished.
-  if (!paint_layer_.GetLayoutObject()
-           .FirstFragment()
-           .HasLocalBorderBoxProperties()) {
+  if (!layout_object.FirstFragment().HasLocalBorderBoxProperties()) {
+    return;
+  }
+
+  // A `<foreignObject>` layer may only be painted once, so only paint it for
+  // the first fragment of a repeated SVG root.
+  //
+  // TODO(crbug.com/434108536): Clone the physical fragments of SVG descendants
+  // along with a repeated SVG root, like other repeated content, so that
+  // `<foreignObject>` can be painted in every fragment.
+  if (layout_object.IsSVGForeignObject() &&
+      SVGModelObjectPainter::IsPaintingNonFirstFragmentOfSVGRoot(paint_info)) {
     return;
   }
 
