@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.ntp_customization.theme_sync.data;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 
@@ -106,8 +107,11 @@ public class NtpBackgroundDataBase {
         return NtpBackgroundType.DEFAULT;
     }
 
-    /** Returns the image drawable of this background data. */
-    public @Nullable Drawable getImageDrawable() {
+    /**
+     * Creates a new image drawable for this background data using the given themed Activity {@link
+     * Context}, or returns {@code null} if this type does not use a drawable.
+     */
+    public @Nullable Drawable createImageDrawable(Context context) {
         return null;
     }
 
@@ -116,8 +120,11 @@ public class NtpBackgroundDataBase {
         mContentDescription = contentDescription;
     }
 
-    /** Returns the accessibility content description for this NTP background data. */
-    public @Nullable String getContentDescription() {
+    /**
+     * Returns the accessibility content description for this NTP background data, using the given
+     * {@link Context} if localization is needed.
+     */
+    public @Nullable String getContentDescription(Context context) {
         return mContentDescription;
     }
 

@@ -298,7 +298,7 @@ public class CrossDeviceThemeTrackerUnitTest {
         assertEquals(attributionLine1, bgInfo.attributionLine1);
         assertEquals(attributionLine2, bgInfo.attributionLine2);
         assertEquals(attributionActionUrl, bgInfo.attributionActionUrl.getSpec());
-        assertEquals(expectedContentDescription, data.getContentDescription());
+        assertEquals(expectedContentDescription, data.getContentDescription(mActivity));
         assertNull(data.getPrimaryColor());
     }
 }

@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.ntp_customization.theme.chrome_colors;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
 
 import androidx.annotation.ColorInt;
 
@@ -24,7 +25,7 @@ public class NtpThemeColorFromHexInfo extends NtpThemeColorInfo {
     /**
      * Create a NtpThemeColorFromHexInfo.
      *
-     * @param context The context to load the icon resources with. It isn't retained.
+     * @param context The context (unused; retained temporarily until callers are updated).
      * @param backgroundColor The background color.
      * @param primaryColor The primary color.
      */
@@ -36,7 +37,7 @@ public class NtpThemeColorFromHexInfo extends NtpThemeColorInfo {
     /**
      * Create a NtpThemeColorFromHexInfo.
      *
-     * @param context The context to load the icon resources with. It isn't retained.
+     * @param context The context (unused; retained temporarily until callers are updated).
      * @param backgroundColorLight The background color in light mode.
      * @param backgroundColorDark The background color in dark mode.
      * @param primaryColorLight The primary color in light mode.
@@ -48,11 +49,18 @@ public class NtpThemeColorFromHexInfo extends NtpThemeColorInfo {
             @ColorInt int backgroundColorDark,
             @ColorInt int primaryColorLight,
             @ColorInt int primaryColorDark) {
-        super(context, backgroundColorLight, primaryColorLight);
+        super();
         this.backgroundColorLight = backgroundColorLight;
         this.backgroundColorDark = backgroundColorDark;
         this.primaryColorLight = primaryColorLight;
         this.primaryColorDark = primaryColorDark;
+    }
+
+    @Override
+    public Drawable createIconDrawable(Context context) {
+        @ColorInt int highlightColor = calculateHighlightColorForColorPalette(primaryColorLight);
+        return NtpThemeColorUtils.createColoredCircle(
+                context, backgroundColorLight, primaryColorLight, highlightColor);
     }
 
     @Override

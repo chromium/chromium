@@ -198,13 +198,13 @@ public class NtpThemeSyncHistoryRecyclerViewAdaptor
                 View.OnClickListener onClickListener,
                 int selectedPosition,
                 int bindingAdaptorPosition) {
-            String contentDescription = backgroundData.getContentDescription();
+            String contentDescription = backgroundData.getContentDescription(context);
             if (contentDescription != null) {
                 itemView.setContentDescription(contentDescription);
                 itemView.setTooltipText(contentDescription);
             }
             ImageView backgroundView = itemView.findViewById(R.id.background_view);
-            Drawable image = backgroundData.getImageDrawable();
+            Drawable image = backgroundData.createImageDrawable(context);
             if (backgroundData.getBackgroundType()
                     == NtpCustomizationUtils.NtpBackgroundType.DEFAULT) {
                 image = context.getDrawable(R.drawable.default_theme_icon);

@@ -82,10 +82,10 @@ public class NtpThemeSyncHistoryRecyclerViewAdaptorUnitTest {
 
         when(mData1.getPlatformType()).thenReturn(PlatformType.ANDROID);
         when(mData1.getBackgroundType()).thenReturn(NtpBackgroundType.CHROME_COLOR);
-        when(mData1.getImageDrawable()).thenReturn(mDrawable);
+        when(mData1.createImageDrawable(any())).thenReturn(mDrawable);
         when(mData2.getPlatformType()).thenReturn(PlatformType.DESKTOP);
         when(mData2.getBackgroundType()).thenReturn(NtpBackgroundType.CHROME_COLOR);
-        when(mData2.getImageDrawable()).thenReturn(mDrawable);
+        when(mData2.createImageDrawable(any())).thenReturn(mDrawable);
 
         mAdapter =
                 new NtpThemeSyncHistoryRecyclerViewAdaptor(
@@ -241,7 +241,7 @@ public class NtpThemeSyncHistoryRecyclerViewAdaptorUnitTest {
 
         // Configure mData1 to return null drawable and null bitmap (needs loading).
         when(mData1.getBackgroundType()).thenReturn(NtpBackgroundType.IMAGE_FROM_DISK);
-        when(mData1.getImageDrawable()).thenReturn(null);
+        when(mData1.createImageDrawable(any())).thenReturn(null);
         when(mData1.getImageBitmapForTesting()).thenReturn(null);
 
         // Mock loadImage to invoke callback immediately with mBitmap.
@@ -276,7 +276,7 @@ public class NtpThemeSyncHistoryRecyclerViewAdaptorUnitTest {
         mViewHolder = mAdapter.onCreateViewHolder(parent, /* viewType= */ 0);
 
         when(mData1.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
-        when(mData1.getImageDrawable()).thenReturn(null);
+        when(mData1.createImageDrawable(any())).thenReturn(null);
 
         mViewHolder.bindImpl(
                 mContext,
@@ -304,7 +304,7 @@ public class NtpThemeSyncHistoryRecyclerViewAdaptorUnitTest {
         ViewGroup parent = new FrameLayout(mContext);
         mViewHolder = mAdapter.onCreateViewHolder(parent, /* viewType= */ 0);
 
-        when(mData1.getContentDescription()).thenReturn(contentDescription);
+        when(mData1.getContentDescription(any())).thenReturn(contentDescription);
 
         mViewHolder.bindImpl(
                 mContext,

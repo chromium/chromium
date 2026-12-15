@@ -11,6 +11,7 @@ import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -52,8 +53,11 @@ public class NtpBackgroundDataUploadImageUnitTest {
     private static final String FILE_ID_HASH_2 = "fileIdHash2";
     private static final String TEST_FILE_ID_HASH = "test_file_id_hash";
 
+    private Context mContext;
+
     @Before
     public void setUp() {
+        mContext = ContextUtils.getApplicationContext();
         NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
     }
 
@@ -150,8 +154,8 @@ public class NtpBackgroundDataUploadImageUnitTest {
                 landscapeMatrix.toShortString(),
                 restored.getBackgroundImageInfo().getLandscapeMatrix().toShortString());
         assertEquals(
-                ContextUtils.getApplicationContext().getString(R.string.accessibility_upload_image),
-                restored.getContentDescription());
+                mContext.getString(R.string.accessibility_upload_image),
+                restored.getContentDescription(mContext));
     }
 
     @Test
@@ -270,7 +274,7 @@ public class NtpBackgroundDataUploadImageUnitTest {
                         FILE_ID_HASH,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         assertEquals(
-                ContextUtils.getApplicationContext().getString(R.string.accessibility_upload_image),
-                data.getContentDescription());
+                mContext.getString(R.string.accessibility_upload_image),
+                data.getContentDescription(mContext));
     }
 }

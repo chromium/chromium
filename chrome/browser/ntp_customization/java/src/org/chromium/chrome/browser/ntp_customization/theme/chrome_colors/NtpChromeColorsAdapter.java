@@ -164,7 +164,7 @@ public class NtpChromeColorsAdapter
                 int selectedPosition,
                 int bindingAdaptorPosition) {
             ImageView colorCircle = itemView.findViewById(R.id.color_circle);
-            colorCircle.setForeground(colorInfo.iconDrawable);
+            colorCircle.setForeground(colorInfo.createIconDrawable(colorCircle.getContext()));
             itemView.setOnClickListener(onClickListener);
 
             if (colorInfo.colorStringResId != NtpThemeColorUtils.INVALID_ID) {

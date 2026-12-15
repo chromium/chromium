@@ -14,6 +14,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -23,9 +24,11 @@ import androidx.annotation.Nullable;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManager;
@@ -49,6 +52,13 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
     private static final String TEST_ATTRIBUTION_LINE_2 = "attribution line 2";
     private static final GURL TEST_ATTRIBUTION_ACTION_URL = JUnitTestGURLs.URL_3;
     private static final String TEST_FILE_ID_HASH = "file_id_hash";
+
+    private Context mContext;
+
+    @Before
+    public void setUp() {
+        mContext = ContextUtils.getApplicationContext();
+    }
 
     @Test
     public void testEquals() {
@@ -554,7 +564,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
         assertEquals(attributionLine1, restored.getCustomBackgroundInfo().attributionLine1);
         assertEquals(attributionLine2, restored.getCustomBackgroundInfo().attributionLine2);
         assertEquals(attributionActionUrl, restored.getCustomBackgroundInfo().attributionActionUrl);
-        assertEquals(data.getContentDescription(), restored.getContentDescription());
+        assertEquals(
+                data.getContentDescription(mContext), restored.getContentDescription(mContext));
 
         assertNotNull(restored.getBackgroundImageInfo());
         assertEquals(
@@ -666,11 +677,11 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* fileIdHash= */ null,
                         ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
-        assertEquals(expectedContentDescription, data.getContentDescription());
+        assertEquals(expectedContentDescription, data.getContentDescription(mContext));
 
         String customDescription = "Custom Description";
         data.setContentDescription(customDescription);
-        assertEquals(customDescription, data.getContentDescription());
+        assertEquals(customDescription, data.getContentDescription(mContext));
     }
 
     @Test

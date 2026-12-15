@@ -60,16 +60,7 @@ public class NtpThemeColorInfo {
     // Used as Google logo color.
     public @ColorRes int primaryColorResId;
 
-    // Colors used to draw the color palette in the Chrome color bottom sheet.
-    public @ColorInt int highlightColor;
-
-    public Drawable iconDrawable;
-
     public @StringRes int colorStringResId;
-
-    // The name of the predefined color, used as the accessibility content description of its
-    // history card. Null for the default color and for custom colors.
-    public @Nullable String colorName;
 
     private static final float HIGHLIGHT_COLOR_ALPHA = 0.3f;
     private static final float BACKGROUND_COLOR_ALPHA = 0.15f;
@@ -77,49 +68,49 @@ public class NtpThemeColorInfo {
     /**
      * Constructor for predefined colors.
      *
-     * @param context The context to load the resources with. It isn't retained.
+     * @param context The context (unused; retained temporarily until callers are updated).
      * @param id The ID of the theme color.
      */
     public NtpThemeColorInfo(Context context, @NtpThemeColorId int id) {
         this.id = id;
-
         if (id == NtpThemeColorId.DEFAULT) {
-            iconDrawable =
-                    NtpThemeColorUtils.createColoredCircle(
-                            context,
-                            /* topColor= */ null,
-                            /* bottomLeftColor= */ null,
-                            /* bottomRightColor= */ null);
             return;
         }
-
         this.primaryColorResId = NtpThemeColorUtils.getNtpThemePrimaryColorResId(id);
         this.colorStringResId = NtpThemeColorUtils.getNtpColorThemeStringResId(id);
-        this.colorName = context.getString(colorStringResId);
+    }
 
+    /** Constructor for custom color subclasses. */
+    protected NtpThemeColorInfo() {}
+
+    /**
+     * Creates the icon drawable for this color using the given themed Activity {@link Context}.
+     *
+     * @param context The themed Activity context used to resolve color and drawable resources.
+     */
+    public Drawable createIconDrawable(Context context) {
+        if (id == NtpThemeColorId.DEFAULT) {
+            return NtpThemeColorUtils.createColoredCircle(
+                    context,
+                    /* topColor= */ null,
+                    /* bottomLeftColor= */ null,
+                    /* bottomRightColor= */ null);
+        }
         @ColorInt int primaryColor = context.getColor(primaryColorResId);
-        highlightColor = calculateHighlightColorForColorPalette(primaryColor);
+        @ColorInt int highlightColor = calculateHighlightColorForColorPalette(primaryColor);
         @ColorInt int backgroundColor = calculateBackgroundColorForColorPalette(primaryColor);
-
-        iconDrawable =
-                NtpThemeColorUtils.createColoredCircle(
-                        context, backgroundColor, primaryColor, highlightColor);
+        return NtpThemeColorUtils.createColoredCircle(
+                context, backgroundColor, primaryColor, highlightColor);
     }
 
     /**
-     * Constructor for custom colors.
-     *
-     * @param context The context to load the icon resources with. It isn't retained.
-     * @param backgroundColor The background color.
-     * @param primaryColor The primary color.
+     * Returns the localized accessibility name for this color, or {@code null} for default/custom
+     * colors.
      */
-    public NtpThemeColorInfo(
-            Context context, @ColorInt int backgroundColor, @ColorInt int primaryColor) {
-        highlightColor = calculateHighlightColorForColorPalette(primaryColor);
-
-        iconDrawable =
-                NtpThemeColorUtils.createColoredCircle(
-                        context, backgroundColor, primaryColor, highlightColor);
+    public @Nullable String getColorName(Context context) {
+        return colorStringResId != NtpThemeColorUtils.INVALID_ID
+                ? context.getString(colorStringResId)
+                : null;
     }
 
     /**

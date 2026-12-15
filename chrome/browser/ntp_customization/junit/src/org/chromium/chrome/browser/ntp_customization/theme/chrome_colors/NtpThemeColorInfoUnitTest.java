@@ -44,12 +44,9 @@ public class NtpThemeColorInfoUnitTest {
         assertEquals(R.color.ntp_color_aqua_primary, info.primaryColorResId);
         assertEquals(R.string.accessibility_ntp_aqua_color_theme, info.colorStringResId);
         assertEquals(
-                mContext.getString(R.string.accessibility_ntp_aqua_color_theme), info.colorName);
-        assertNotNull(info.iconDrawable);
-
-        int primaryColor = ContextCompat.getColor(mContext, R.color.ntp_color_aqua_primary);
-        assertEquals(
-                ColorUtils.setAlphaComponentWithFloat(primaryColor, 0.3f), info.highlightColor);
+                mContext.getString(R.string.accessibility_ntp_aqua_color_theme),
+                info.getColorName(mContext));
+        assertNotNull(info.createIconDrawable(mContext));
     }
 
     @Test
@@ -57,8 +54,8 @@ public class NtpThemeColorInfoUnitTest {
         NtpThemeColorInfo info = new NtpThemeColorInfo(mContext, NtpThemeColorId.DEFAULT);
 
         assertEquals(NtpThemeColorId.DEFAULT, info.id);
-        assertNull(info.colorName);
-        assertNotNull(info.iconDrawable);
+        assertNull(info.getColorName(mContext));
+        assertNotNull(info.createIconDrawable(mContext));
     }
 
     @Test
@@ -70,10 +67,8 @@ public class NtpThemeColorInfoUnitTest {
 
         assertEquals(backgroundColor, info.backgroundColorLight);
         assertEquals(primaryColor, info.primaryColorLight);
-        assertNull(info.colorName);
-        assertNotNull(info.iconDrawable);
-        assertEquals(
-                ColorUtils.setAlphaComponentWithFloat(primaryColor, 0.3f), info.highlightColor);
+        assertNull(info.getColorName(mContext));
+        assertNotNull(info.createIconDrawable(mContext));
     }
 
     @Test
@@ -94,10 +89,7 @@ public class NtpThemeColorInfoUnitTest {
         assertEquals(backgroundColorDark, info.backgroundColorDark);
         assertEquals(primaryColorLight, info.primaryColorLight);
         assertEquals(primaryColorDark, info.primaryColorDark);
-        assertNotNull(info.iconDrawable);
-        assertEquals(
-                ColorUtils.setAlphaComponentWithFloat(primaryColorLight, 0.3f),
-                info.highlightColor);
+        assertNotNull(info.createIconDrawable(mContext));
     }
 
     @Test

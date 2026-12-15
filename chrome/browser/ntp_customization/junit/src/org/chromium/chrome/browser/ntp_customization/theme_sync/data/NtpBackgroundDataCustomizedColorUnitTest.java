@@ -54,7 +54,7 @@ public class NtpBackgroundDataCustomizedColorUnitTest {
                         darkModeColor,
                         lightModeBackgroundColor,
                         darkModeBackgroundColor);
-        assertNotNull(data1.getImageDrawable());
+        assertNotNull(data1.createImageDrawable(mContext));
 
         NtpBackgroundDataCustomizedColor data2 =
                 new NtpBackgroundDataCustomizedColor(

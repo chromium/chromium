@@ -46,11 +46,10 @@ public class NtpBackgroundDataColor extends NtpBackgroundDataBase {
         super(platformType);
         mIsChromeColorDailyRefreshEnabled = isChromeColorDailyRefreshEnabled;
         mNtpThemeColorInfo = ntpThemeColorInfo;
-        setContentDescription(mNtpThemeColorInfo.colorName);
     }
 
     /**
-     * @param context The application context.
+     * @param context The context (unused; retained temporarily until callers are updated).
      * @param platformType The type of platform where this NTP background data comes from.
      * @param themeColorId The color theme id.
      * @param isChromeColorDailyRefreshEnabled Whether daily refresh of chrome color is enabled.
@@ -88,8 +87,18 @@ public class NtpBackgroundDataColor extends NtpBackgroundDataBase {
     }
 
     @Override
-    public @Nullable Drawable getImageDrawable() {
-        return mNtpThemeColorInfo.iconDrawable;
+    public @Nullable Drawable createImageDrawable(Context context) {
+        return mNtpThemeColorInfo.createIconDrawable(context);
+    }
+
+    // Overridden because NtpBackgroundDataColor is constructed without a Context and therefore
+    // cannot eagerly resolve the localized color name into super's mContentDescription field.
+    @Override
+    public @Nullable String getContentDescription(Context context) {
+        String contentDescription = super.getContentDescription(context);
+        return contentDescription != null
+                ? contentDescription
+                : mNtpThemeColorInfo.getColorName(context);
     }
 
     @Override

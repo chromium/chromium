@@ -35,7 +35,7 @@ public class NtpBackgroundDataCustomizedColor extends NtpBackgroundDataBase {
     private final NtpThemeColorFromHexInfo mNtpThemeColorFromHexInfo;
 
     /**
-     * @param context The application context.
+     * @param context The context (unused; retained temporarily until callers are updated).
      * @param platformType The type of platform where this NTP background data comes from.
      * @param primaryColorLight The primary color in light mode.
      * @param primaryColorDark The primary color in dark mode.
@@ -102,8 +102,8 @@ public class NtpBackgroundDataCustomizedColor extends NtpBackgroundDataBase {
     }
 
     @Override
-    public @Nullable Drawable getImageDrawable() {
-        return mNtpThemeColorFromHexInfo.iconDrawable;
+    public @Nullable Drawable createImageDrawable(Context context) {
+        return mNtpThemeColorFromHexInfo.createIconDrawable(context);
     }
 
     @Override
