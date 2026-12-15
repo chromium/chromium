@@ -82,6 +82,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kWebViewRelaxDataDirLocking,
     &features::kWebViewRemoveInstantAppSupport,
     &features::kWebViewSetDownloadFaviconsEnabled,
+    &features::kWebViewSkipCachedFlagsEarlyAccessLogging,
     &features::kWebViewSkipInterceptsForPrefetch,
     &features::kWebViewStaticMethodsNotTriggerStartup,
     &features::kWebViewSubframeImportance,
