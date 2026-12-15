@@ -443,7 +443,13 @@ TEST(ProcessReaderLinux, ChildWithThreads) {
 }
 
 TEST(ProcessReaderLinux, ChildThreadsWithSmallUserStacks) {
-  ChildThreadTest test(PTHREAD_STACK_MIN);
+  // glibc places the thread descriptor and the static TLS of all initially
+  // loaded modules at the top of a user-provided stack. With many modules using
+  // TLS (e.g. in a component build) and CPUs with larger extended state (e.g.
+  // Sapphire Rapids XSAVE state), that can leave too little of a
+  // PTHREAD_STACK_MIN stack for the thread itself to run, so leave extra room.
+  const size_t kStackSize = PTHREAD_STACK_MIN + 64 * 1024;
+  ChildThreadTest test(kStackSize);
   test.Run();
 }
 
