@@ -485,6 +485,9 @@ def main():
     errorprone_flags.extend(
         '-Xep:{}:WARN'.format(x) for x in ERRORPRONE_WARNINGS_TO_ENABLE
     )
+    # Error Prone 2.54.0 lowered IfChainToSwitch's default MinChainLength from
+    # 4 to 3. Keep it at 4 to keep the existing behaviour.
+    errorprone_flags += ['-XepOpt:IfChainToSwitch:MinChainLength=4']
     if options.testonly:
         errorprone_flags.extend(
             '-Xep:{}:OFF'.format(x)
