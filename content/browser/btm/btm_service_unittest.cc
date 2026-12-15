@@ -41,6 +41,7 @@
 #include "content/public/test/btm_service_test_utils.h"
 #include "content/public/test/mock_browsing_data_remover_delegate.h"
 #include "content/public/test/test_browser_context.h"
+#include "content/public/test/test_utils.h"
 #include "net/base/schemeful_site.h"
 #include "net/cookies/cookie_partition_key.h"
 #include "net/http/http_status_code.h"
@@ -569,6 +570,83 @@ TEST_F(BtmServiceStateRemovalTest, BrowsingDataDeletion_Enabled) {
   delegate_.VerifyAndClearExpectations();
   EXPECT_FALSE(GetBtmState(GetService(), url).has_value());
 
+  EXPECT_THAT(ukm_recorder,
+              EntryUrlsAre("DIPS.Deletion", {"http://example.com/"}));
+}
+
+// Verifies that BTM's timer-driven deletion removes the site's DB row (and does
+// not loop on subsequent ticks) when the embedder uses the default
+// `ContentBrowserClient::ShouldBtmDeleteInteractionRecords()`.
+//
+// `TpcBlockingBrowserClient` (and Chrome) override that method to check
+// `DATA_TYPE_HISTORY`, which is absent from BTM's remove mask, so
+// `BrowsingDataRemoverImpl` only passes `BtmEventRemovalType::kStorage`. The
+// default `ContentBrowserClient` implementation falls back to matching
+// `DATA_TYPE_COOKIES`, causing `StateClearer::DeleteState()` to trigger
+// `BtmStorage::RemoveEvents()` with `BtmEventRemovalType::kAll` and a domain
+// filter. This test verifies that the call is not ignored and that the site's
+// bounce row is removed so BTM does not re-delete it on subsequent timer ticks.
+TEST_F(BtmServiceStateRemovalTest,
+       BrowsingDataDeletion_DefaultInteractionRecordDeletionDoesNotLoop) {
+  class DefaultInteractionRecordDeletionBrowserClient
+      : public TpcBlockingBrowserClient {
+   public:
+    bool ShouldBtmDeleteInteractionRecords(uint64_t remove_mask) override {
+      return ContentBrowserClient::ShouldBtmDeleteInteractionRecords(
+          remove_mask);
+    }
+  };
+
+  DefaultInteractionRecordDeletionBrowserClient default_client;
+  default_client.SetBlockThirdPartyCookiesByDefault(true);
+  ScopedContentBrowserClientSetting browser_client_setting(&default_client);
+
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kBtm, {{"triggering_action", "bounce"}});
+
+  GURL url("https://example.com");
+  base::Time bounce = base::Time::FromSecondsSinceUnixEpoch(2);
+  RecordBounce(url.spec(), "https://initial.com", "https://final.com", bounce,
+               false, base::DoNothing());
+  WaitOnStorage(GetService());
+  ASSERT_TRUE(GetBtmState(GetService(), url).has_value());
+
+  auto filter_builder = BrowsingDataFilterBuilder::Create(
+      BrowsingDataFilterBuilder::Mode::kDelete);
+  filter_builder->AddRegisterableDomain(GetSiteForBtm(url));
+  filter_builder->SetCookiePartitionKeyCollection(
+      net::CookiePartitionKeyCollection());
+  delegate_.ExpectCall(
+      base::Time::Min(), base::Time::Max(),
+      (ContentBrowserClient::kDefaultBtmRemoveMask &
+       ~BrowsingDataRemover::DATA_TYPE_PRIVACY_SANDBOX) |
+          BrowsingDataRemover::DATA_TYPE_AVOID_CLOSING_CONNECTIONS,
+      BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB |
+          BrowsingDataRemover::ORIGIN_TYPE_PROTECTED_WEB,
+      filter_builder.get());
+  delegate_.ExpectCallDontCareAboutFilterBuilder(
+      base::Time::Min(), base::Time::Max(),
+      BrowsingDataRemover::DATA_TYPE_COOKIES,
+      BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB |
+          BrowsingDataRemover::ORIGIN_TYPE_PROTECTED_WEB);
+
+  AdvanceTimeTo(bounce + grace_period + tiny_delta);
+  FireBtmTimer();
+  task_environment_.RunUntilIdle();
+
+  delegate_.VerifyAndClearExpectations();
+  EXPECT_FALSE(GetBtmState(GetService(), url).has_value());
+  EXPECT_THAT(ukm_recorder,
+              EntryUrlsAre("DIPS.Deletion", {"http://example.com/"}));
+
+  // Firing the timer again must not re-delete the site or re-emit UKM.
+  AdvanceTimeBy(grace_period + tiny_delta);
+  FireBtmTimer();
+  task_environment_.RunUntilIdle();
+
+  delegate_.VerifyAndClearExpectations();
   EXPECT_THAT(ukm_recorder,
               EntryUrlsAre("DIPS.Deletion", {"http://example.com/"}));
 }

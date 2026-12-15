@@ -638,6 +638,63 @@ TEST_F(BtmStorageTest, RemoveBySite) {
                 base::Time::FromSecondsSinceUnixEpoch(3)));  // no change
 }
 
+// Verifies that site-filtered deletion still clears bounce timestamps when
+// `kHistory` is set alongside `kStorage` (for example, when an embedder uses
+// the default `ContentBrowserClient::ShouldBtmDeleteInteractionRecords()`,
+// which matches `DATA_TYPE_COOKIES` and causes `BrowsingDataRemoverImpl` to
+// pass `BtmEventRemovalType::kAll` on site-filtered cookie deletions).
+TEST_F(BtmStorageTest, RemoveBySiteWithAllRemovalType) {
+  GURL url1("https://example1.com");
+  GURL url2("https://example2.com");
+  GURL url3("https://example3.com");
+
+  storage_.WriteForTesting(url1,
+                           {{{base::Time::FromSecondsSinceUnixEpoch(2),
+                              base::Time::FromSecondsSinceUnixEpoch(2)}},
+                            {{base::Time::FromSecondsSinceUnixEpoch(3),
+                              base::Time::FromSecondsSinceUnixEpoch(4)}}});
+  storage_.WriteForTesting(url2,
+                           {TimestampRange(),
+                            {{base::Time::FromSecondsSinceUnixEpoch(3),
+                              base::Time::FromSecondsSinceUnixEpoch(4)}}});
+  storage_.WriteForTesting(url3,
+                           {TimestampRange(),
+                            {{base::Time::FromSecondsSinceUnixEpoch(3),
+                              base::Time::FromSecondsSinceUnixEpoch(4)}}});
+
+  std::unique_ptr<BrowsingDataFilterBuilder> builder =
+      BrowsingDataFilterBuilder::Create(
+          BrowsingDataFilterBuilder::Mode::kDelete);
+  builder->AddRegisterableDomain(GetSiteForBtm(url1));
+  builder->AddRegisterableDomain(GetSiteForBtm(url2));
+  storage_.RemoveEvents(base::Time(), base::Time::Max(),
+                        builder->BuildNetworkServiceFilter(),
+                        BtmEventRemovalType::kAll);
+
+  // Even though `kAll` includes `kHistory`, site-filtered deletion in
+  // `BtmDatabase::ClearTimestampsBySite()` only clears storage/bounce
+  // timestamps (site-filtered deletion is only supported for storage-related
+  // events, not history/interaction records). As a result, `url1` keeps its
+  // user activation timestamp and its row stays in the DB, while its bounce
+  // timestamps are cleared.
+  BtmState state1 = storage_.Read(url1);
+  EXPECT_EQ(state1.user_activation_times()->first,
+            std::make_optional(
+                base::Time::FromSecondsSinceUnixEpoch(2)));  // no change
+  EXPECT_FALSE(state1.bounce_times().has_value());           // removed
+
+  // Because `url2` only had bounce timestamps, clearing them deletes the row
+  // entirely.
+  BtmState state2 = storage_.Read(url2);
+  EXPECT_FALSE(state2.was_loaded());  // removed
+
+  // `url3` was not in the filter and must remain untouched.
+  BtmState state3 = storage_.Read(url3);
+  EXPECT_EQ(state3.bounce_times()->first,
+            std::make_optional(
+                base::Time::FromSecondsSinceUnixEpoch(3)));  // no change
+}
+
 TEST_F(BtmStorageTest, RemoveBySiteIgnoresDeletionWithTimeRange) {
   GURL url1("https://example1.com");
   base::Time delete_begin = base::Time::FromSecondsSinceUnixEpoch(2);

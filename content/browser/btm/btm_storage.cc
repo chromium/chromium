@@ -81,7 +81,9 @@ void BtmStorage::RemoveEvents(base::Time delete_begin,
 
   if (filter.is_null()) {
     db_->RemoveEventsByTime(delete_begin, delete_end, type);
-  } else if (type == BtmEventRemovalType::kStorage && filter->origins.empty()) {
+  } else if ((type & BtmEventRemovalType::kStorage) ==
+                 BtmEventRemovalType::kStorage &&
+             filter->origins.empty()) {
     // Site-filtered deletion is only supported for cookie-related
     // BTM events, since only cookie deletion allows domains but not hosts.
     //
