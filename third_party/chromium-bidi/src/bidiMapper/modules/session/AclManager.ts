@@ -230,6 +230,9 @@ const SUPPORTED_ACL_COMMAND_RULES: ReadonlyMap<
   ['browsingContext.reload', write(CONTEXT_TARGET_RULE)],
   ['browsingContext.traverseHistory', write(CONTEXT_TARGET_RULE)],
   ['goog:browsingContext.getAccessibilityTree', read(CONTEXT_TARGET_RULE)],
+  ['goog:webmcp.cancelInvocation', write(CONTEXT_TARGET_RULE)],
+  ['goog:webmcp.getTools', read(CONTEXT_TARGET_RULE)],
+  ['goog:webmcp.invokeTool', write(CONTEXT_TARGET_RULE)],
   ['input.performActions', write(CONTEXT_TARGET_RULE)],
   ['input.releaseActions', write(CONTEXT_TARGET_RULE)],
   ['script.callFunction', read(SCRIPT_TARGET_RULE)],
@@ -274,6 +277,12 @@ export const SUPPORTED_ACL_EVENTS: ReadonlySet<string> = new Set<string>([
   ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted,
   ChromiumBidi.BrowsingContext.EventNames.UserPromptClosed,
   ChromiumBidi.BrowsingContext.EventNames.UserPromptOpened,
+  // The `goog:webmcp` events carry only data of the tab that they belong to:
+  // its tools, and the input and output of their invocations.
+  ChromiumBidi.GoogWebmcp.EventNames.ToolInvoked,
+  ChromiumBidi.GoogWebmcp.EventNames.ToolResponded,
+  ChromiumBidi.GoogWebmcp.EventNames.ToolsAdded,
+  ChromiumBidi.GoogWebmcp.EventNames.ToolsRemoved,
   ChromiumBidi.Log.EventNames.LogEntryAdded,
   // keep-sorted end
 ]);

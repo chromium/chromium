@@ -252,6 +252,7 @@ describe('AclManager', () => {
         'browsingContext.getTree',
         'browsingContext.locateNodes',
         'goog:browsingContext.getAccessibilityTree',
+        'goog:webmcp.getTools',
         'script.callFunction',
         'script.evaluate',
       ];
@@ -791,6 +792,9 @@ describe('AclManager', () => {
       'browsingContext.reload',
       'browsingContext.traverseHistory',
       'goog:browsingContext.getAccessibilityTree',
+      'goog:webmcp.cancelInvocation',
+      'goog:webmcp.getTools',
+      'goog:webmcp.invokeTool',
       'input.performActions',
       'input.releaseActions',
     ];
@@ -1067,6 +1071,10 @@ describe('AclManager', () => {
           ChromiumBidi.BrowsingContext.EventNames.NavigationCommitted,
           ChromiumBidi.BrowsingContext.EventNames.UserPromptClosed,
           ChromiumBidi.BrowsingContext.EventNames.UserPromptOpened,
+          ChromiumBidi.GoogWebmcp.EventNames.ToolInvoked,
+          ChromiumBidi.GoogWebmcp.EventNames.ToolResponded,
+          ChromiumBidi.GoogWebmcp.EventNames.ToolsAdded,
+          ChromiumBidi.GoogWebmcp.EventNames.ToolsRemoved,
           ChromiumBidi.Log.EventNames.LogEntryAdded,
         ],
       );
