@@ -231,9 +231,9 @@ public class WebApkUpdateManagerTest {
         }
 
         @Override
-        protected void onUserApprovedUpdate(int dismissalCause) {
-            mUpdateRequested = dismissalCause == DialogDismissalCause.POSITIVE_BUTTON_CLICKED;
-            super.onUserApprovedUpdate(dismissalCause);
+        protected void requestUpdate() {
+            mUpdateRequested = true;
+            super.requestUpdate();
         }
 
         @Override

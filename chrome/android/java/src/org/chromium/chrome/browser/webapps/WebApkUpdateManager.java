@@ -110,6 +110,13 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
     /** The URL of the primary icon. */
     private @Nullable String mFetchedPrimaryIconUrl;
 
+    /**
+     * The app identity hash of the pending update, set only while the app identity update dialog is
+     * being shown to the user (and cleared on any dismissal). It is recorded as accepted only if
+     * the user approves the update via that dialog.
+     */
+    private @Nullable String mPendingAppIdentityHash;
+
     /** The URL of the splash icon. */
     private @Nullable String mFetchedSplashIconUrl;
 
@@ -268,12 +275,17 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
 
         mFetchedPrimaryIconUrl = primaryIconUrl;
         mFetchedSplashIconUrl = splashIconUrl;
+        mPendingAppIdentityHash = null;
         mFetchedInfo =
                 MergedWebappInfo.create(/* oldWebappInfo= */ mInfo, fetchedIntentDataProvider);
 
         mUpdateReasons =
                 generateUpdateReasons(
                         mInfo, mFetchedInfo, mFetchedPrimaryIconUrl, mFetchedSplashIconUrl);
+
+        // Whether `mFetchedInfo` uses the icons of the installed WebAPK (see below).
+        boolean usesOldIcon =
+                !mUpdateReasons.contains(WebApkUpdateReason.PRIMARY_ICON_HASH_DIFFERS);
 
         if (mFetchedInfo != null) {
             // When only some/no app identity updates are permitted, the update
@@ -284,7 +296,7 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
                 mFetchedInfo.setUseOldName(true);
             }
 
-            if (!mUpdateReasons.contains(WebApkUpdateReason.PRIMARY_ICON_HASH_DIFFERS)) {
+            if (usesOldIcon) {
                 mFetchedInfo.setUseOldIcon(true);
                 // Forces recreation of the primary icon during proto construction.
                 mFetchedPrimaryIconUrl = "";
@@ -354,7 +366,7 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
 
         // Use the original `primaryIconUrl` (as opposed to `mFetchedPrimaryIconUrl`) to construct
         // the hash, which ensures that we don't regress on issue crbug.com/40816239.
-        String hash = getAppIdentityHash(mFetchedInfo, primaryIconUrl);
+        String hash = getAppIdentityHash(mFetchedInfo, primaryIconUrl, usesOldIcon);
         boolean alreadyUserApproved =
                 !hash.isEmpty()
                         && TextUtils.equals(hash, mStorage.getLastWebApkUpdateHashAccepted());
@@ -369,6 +381,9 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
             if (showDialogForName || showDialogForIcon) {
                 RecordHistogram.recordEnumeratedHistogram(
                         "Webapp.AppIdentityDialog.Showing", histogramAction, HISTOGRAM_SCOPE);
+                // Only an identity that is actually presented to (and approved by) the user may be
+                // recorded as accepted (see `onUserApprovedUpdate()`).
+                mPendingAppIdentityHash = hash;
                 showIconOrNameUpdateDialog(showIconChange, shortNameChanging, nameChanging);
                 return;
             }
@@ -380,16 +395,16 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
         } else {
             RecordHistogram.recordEnumeratedHistogram(
                     "Webapp.AppIdentityDialog.NotShowing", histogramAction, HISTOGRAM_SCOPE);
+            // This update supersedes any pending, previously approved identity update, so that
+            // approval must not be reused for a later update.
+            mStorage.updateLastWebApkUpdateHashAccepted("");
         }
 
-        // It might seem non-obvious why the POSITIVE button is selected when no confirmation
-        // dialog is shown (e.g. when nothing meaningful is changing or an icon update was
-        // blocked). Keep in mind, though, that the update being processed might include
-        // non-identity changes or silent icon updates below the diff threshold, and those updates
-        // must still go through. Blocked icon updates have already been reverted on `mFetchedInfo`
-        // via `setUseOldIcon(true)`, so using the POSITIVE button here will not apply unapproved
-        // icon changes.
-        onUserApprovedUpdate(DialogDismissalCause.POSITIVE_BUTTON_CLICKED);
+        // No confirmation is needed (e.g. when nothing identity-related is changing or an icon
+        // update was blocked), but the update might include non-identity changes or silent icon
+        // updates below the diff threshold, and those must still go through. Blocked icon updates
+        // have already been reverted on `mFetchedInfo` via `setUseOldIcon(true)`.
+        requestUpdate();
     }
 
     /**
@@ -439,25 +454,62 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
                 this::onUserApprovedUpdate);
     }
 
-    private String getAppIdentityHash(@Nullable WebappInfo info, @Nullable String primaryIconUrl) {
-        if (info == null) {
+    /**
+     * Returns a string uniquely identifying the app identity (name, short name and primary icon) of
+     * {@code info}, or an empty string if it can't be computed (in which case no update should be
+     * treated as pre-approved).
+     */
+    private static String getAppIdentityHash(
+            @Nullable WebappInfo info, @Nullable String primaryIconUrl, boolean usesOldIcon) {
+        if (info == null || TextUtils.isEmpty(primaryIconUrl)) {
             return "";
         }
-        return info.name()
-                + "|"
-                + info.shortName()
-                + "|"
-                + info.iconUrlToMurmur2HashMap().get(primaryIconUrl)
-                + (info.isIconAdaptive() ? "|Adaptive" : "|NotAdaptive");
+        // Match the lookups in `generateUpdateReasons()`: the fetched icon map is keyed by the
+        // exact `primaryIconUrl`, whereas the icon map of the installed WebAPK (used if
+        // `usesOldIcon`, see `setUseOldIcon()`) may have keys that differ in their fragment.
+        Map<String, String> iconMap = info.iconUrlToMurmur2HashMap();
+        String iconHash =
+                usesOldIcon
+                        ? findUniqueMurmur2HashForUrlIgnoringFragment(iconMap, primaryIconUrl)
+                        : iconMap.get(primaryIconUrl);
+        if (TextUtils.isEmpty(iconHash)) {
+            return "";
+        }
+        return encodeAppIdentityHash(
+                info.name(), info.shortName(), iconHash, info.isIconAdaptive());
     }
 
+    /**
+     * Serializes the app identity fields unambiguously. Each variable-length field is prefixed with
+     * its length so that field boundaries cannot be shifted by delimiter characters embedded in the
+     * (site-controlled) names.
+     */
+    @VisibleForTesting
+    static String encodeAppIdentityHash(
+            @Nullable String name,
+            @Nullable String shortName,
+            String iconHash,
+            boolean isIconAdaptive) {
+        StringBuilder builder = new StringBuilder();
+        appendLengthPrefixed(builder, name == null ? "" : name);
+        appendLengthPrefixed(builder, shortName == null ? "" : shortName);
+        appendLengthPrefixed(builder, iconHash);
+        builder.append(isIconAdaptive ? "Adaptive" : "NotAdaptive");
+        return builder.toString();
+    }
+
+    private static void appendLengthPrefixed(StringBuilder builder, String value) {
+        builder.append(value.length()).append(':').append(value).append('|');
+    }
+
+    /** Called when the app identity update dialog is dismissed. */
     protected void onUserApprovedUpdate(int dismissalCause) {
         assert mStorage != null;
-        assert mUpdateReasons != null;
 
-        // Set WebAPK update as having failed in case that Chrome is killed prior to
-        // {@link onBuiltWebApk} being called.
-        recordUpdate(mStorage, WebApkInstallResult.FAILURE, /* relaxUpdates= */ false);
+        // Use the exact hash that was computed when deciding to show the dialog, so that it
+        // matches what is compared against on subsequent update checks.
+        String hash = mPendingAppIdentityHash;
+        mPendingAppIdentityHash = null;
 
         // Continue if the user explicitly allows the update using the button, or isn't interested
         // in the update dialog warning (presses Back). Otherwise, they can be left in a state where
@@ -465,11 +517,26 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
         if (dismissalCause != DialogDismissalCause.POSITIVE_BUTTON_CLICKED
                 && dismissalCause != DialogDismissalCause.NAVIGATE_BACK
                 && dismissalCause != DialogDismissalCause.TOUCH_OUTSIDE) {
+            mStorage.updateLastWebApkUpdateHashAccepted("");
+            recordUpdate(mStorage, WebApkInstallResult.FAILURE, /* relaxUpdates= */ false);
             return;
         }
 
-        String hash = getAppIdentityHash(mFetchedInfo, mFetchedPrimaryIconUrl);
-        if (!hash.isEmpty()) mStorage.updateLastWebApkUpdateHashAccepted(hash);
+        // Always overwrite (or clear, if the hash couldn't be computed) any previously accepted
+        // hash, so that a stale approval can't be matched later.
+        mStorage.updateLastWebApkUpdateHashAccepted(hash == null ? "" : hash);
+        requestUpdate();
+    }
+
+    /** Builds and schedules the WebAPK update request for the pending update. */
+    @VisibleForTesting
+    protected void requestUpdate() {
+        assert mStorage != null;
+        assert mUpdateReasons != null;
+
+        // Set WebAPK update as having failed in case that Chrome is killed prior to
+        // {@link onBuiltWebApk} being called.
+        recordUpdate(mStorage, WebApkInstallResult.FAILURE, /* relaxUpdates= */ false);
 
         if (mFetchedInfo != null) {
             buildUpdateRequestAndSchedule(
@@ -658,6 +725,12 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
         storage.setUpdateScheduled(false);
         recordUpdate(storage, result, relaxUpdates);
         storage.deletePendingUpdateRequestFile();
+        if (result == WebApkInstallResult.SUCCESS) {
+            // The accepted hash only exists to avoid re-prompting for an identical update while
+            // the approved one is pending. Once it completed, the approval must not be reused
+            // (e.g. if the app later reverts to that identity).
+            storage.updateLastWebApkUpdateHashAccepted("");
+        }
     }
 
     private static boolean shortcutsDiffer(
@@ -789,6 +862,29 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
             }
         }
         return null;
+    }
+
+    /**
+     * Like {@link findMurmur2HashForUrlIgnoringFragment}, but prefers a non-empty exact match,
+     * skips entries without a hash, and returns null if multiple entries matching {@link
+     * iconUrlToMatch} (ignoring fragments) disagree on their hash.
+     */
+    private static @Nullable String findUniqueMurmur2HashForUrlIgnoringFragment(
+            Map<String, String> iconUrlToMurmur2HashMap, String iconUrlToMatch) {
+        String exactHash = iconUrlToMurmur2HashMap.get(iconUrlToMatch);
+        if (!TextUtils.isEmpty(exactHash)) return exactHash;
+
+        String result = null;
+        for (Map.Entry<String, String> entry : iconUrlToMurmur2HashMap.entrySet()) {
+            String hash = entry.getValue();
+            if (TextUtils.isEmpty(hash)
+                    || !UrlUtilities.urlsMatchIgnoringFragments(entry.getKey(), iconUrlToMatch)) {
+                continue;
+            }
+            if (result != null && !result.equals(hash)) return null;
+            result = hash;
+        }
+        return result;
     }
 
     // Encode the icons in a background process since encoding is expensive.

@@ -641,11 +641,15 @@ public class WebappDataStorage {
         return mPreferences.getLong(KEY_WEBAPK_INSTALL_TIMESTAMP, 0);
     }
 
-    /** Sets the timestamp when the WebAPK was uninstalled to the current time. */
+    /**
+     * Sets the timestamp when the WebAPK was uninstalled to the current time. Also forgets the last
+     * accepted app identity update, so it can't be reused for a reinstalled WebAPK.
+     */
     public void setWebApkUninstallTimestamp() {
         mPreferences
                 .edit()
                 .putLong(KEY_WEBAPK_UNINSTALL_TIMESTAMP, TimeUtils.currentTimeMillis())
+                .remove(KEY_LAST_UPDATE_HASH_ACCEPTED)
                 .apply();
     }
 

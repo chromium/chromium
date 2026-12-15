@@ -124,6 +124,17 @@ public class WebappDataStorageTest {
 
     @Test
     @Feature({"Webapp"})
+    public void testUninstallClearsLastUpdateHashAccepted() {
+        WebappDataStorage storage = WebappDataStorage.open("test");
+        storage.updateLastWebApkUpdateHashAccepted("hash");
+        assertEquals("hash", storage.getLastWebApkUpdateHashAccepted());
+
+        storage.setWebApkUninstallTimestamp();
+        assertEquals("", storage.getLastWebApkUpdateHashAccepted());
+    }
+
+    @Test
+    @Feature({"Webapp"})
     public void testScopeRetrieval() {
         String scope = "http://drive.google.com";
         mSharedPreferences.edit().putString(WebappDataStorage.KEY_SCOPE, scope).apply();
