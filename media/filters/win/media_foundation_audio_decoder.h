@@ -50,6 +50,11 @@ class MEDIA_EXPORT MediaFoundationAudioDecoder : public AudioDecoder {
   void Reset(base::OnceClosure reset_cb) override;
   bool NeedsBitstreamConversion() const override;
 
+  bool InitializeForTesting(const AudioDecoderConfig& config,
+                            const OutputCB& output_cb,
+                            Microsoft::WRL::ComPtr<IMFTransform> decoder);
+  bool has_decoder_for_testing() const { return !!decoder_; }
+
  private:
   // There are four states the decoder can be in:
   //
@@ -68,18 +73,23 @@ class MEDIA_EXPORT MediaFoundationAudioDecoder : public AudioDecoder {
   //     When buffer->end_of_stream() is true.
   // kNormal -> kError:
   //     A decoding error occurs and decoding needs to stop.
-  // (any state) -> kNormal:
-  //     Any time Reset() is called.
+  // (kNormal | kDecodeFinished | kError) -> kNormal:
+  //     Any time Reset() is called and succeeds (recreating the decoder when
+  //     leaving kDecodeFinished or kError, or if flushing fails). Transitions
+  //     to kError if recreation fails.
   enum class DecoderState { kUninitialized, kNormal, kDecodeFinished, kError };
 
   HRESULT CreateDecoder();
   HRESULT ConfigureOutput();
 
-  enum class OutputStatus { kSuccess, kNeedMoreInput, kStreamChange, kFailed };
+  enum class OutputStatus { kSuccess, kNeedMoreInput, kFailed };
   enum class PumpState { kNormal, kStreamChange };
 
   OutputStatus PumpOutput(PumpState pump_state);
   void ResetTimestampState();
+  void TransitionToError();
+
+  DecoderState state_ = DecoderState::kUninitialized;
 
   // Cached decoder config.
   AudioDecoderConfig config_;
@@ -104,9 +114,6 @@ class MEDIA_EXPORT MediaFoundationAudioDecoder : public AudioDecoder {
 
   // Pool which helps avoid thrashing memory when returning audio buffers.
   scoped_refptr<AudioBufferMemoryPool> pool_;
-
-  // Used to rest timestamp_helper_ after Reset() is called
-  bool has_reset_ = false;
 };
 
 }  // namespace media

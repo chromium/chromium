@@ -482,6 +482,15 @@ source_set("unit_tests") {
     sources += [ "h26x_annex_b_bitstream_builder_unittest.cc" ]
   }
 
+  if (is_win && proprietary_codecs) {
+    sources += [ "win/media_foundation_audio_decoder_unittest.cc" ]
+    deps += [ "//media" ]
+    libs = [
+      "mfplat.lib",
+      "mfuuid.lib",
+    ]
+  }
+
   if (proprietary_codecs) {
     sources += [ "h264_to_annex_b_bitstream_converter_unittest.cc" ]
 

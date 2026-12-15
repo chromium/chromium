@@ -9,11 +9,15 @@
 #include <stdint.h>
 #include <wmcodecdsp.h>
 
+#include <optional>
+
 #include "base/auto_reset.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
+#include "base/notreached.h"
 #include "base/task/bind_post_task.h"
 #include "base/win/scoped_co_mem.h"
 #include "base/win/windows_version.h"
@@ -196,24 +200,41 @@ void MediaFoundationAudioDecoder::Initialize(const AudioDecoderConfig& config,
 
   config_ = config;
   output_cb_ = output_cb;
+  state_ = DecoderState::kUninitialized;
 
-  decoder_.Reset();
   HRESULT hr = CreateDecoder();
   if (FAILED(hr)) {
     decoder_.Reset();
+    output_sample_.Reset();
     base::BindPostTaskToCurrentDefault(std::move(init_cb))
         .Run(DecoderStatus(DecoderStatus::Codes::kUnsupportedCodec));
     return;
   }
 
+  state_ = DecoderState::kNormal;
   base::BindPostTaskToCurrentDefault(std::move(init_cb)).Run(OkStatus());
 }
 
 void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
                                          DecodeCB decode_cb) {
-  CHECK(decoder_);
+  CHECK_NE(state_, DecoderState::kUninitialized);
   DecodeCB decode_cb_bound =
       base::BindPostTaskToCurrentDefault(std::move(decode_cb));
+
+  switch (state_) {
+    case DecoderState::kUninitialized:
+      NOTREACHED();
+    case DecoderState::kError:
+      std::move(decode_cb_bound).Run(DecoderStatus::Codes::kFailed);
+      return;
+    case DecoderState::kDecodeFinished:
+      std::move(decode_cb_bound).Run(DecoderStatus::Codes::kOk);
+      return;
+    case DecoderState::kNormal:
+      break;
+  }
+
+  CHECK(decoder_);
 
   if (buffer->end_of_stream()) {
     switch (decoder_->ProcessMessage(MFT_MESSAGE_COMMAND_DRAIN, 0)) {
@@ -223,16 +244,24 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
           rc = PumpOutput(PumpState::kNormal);
         } while (rc == OutputStatus::kSuccess);
         // Return kOk if more input is needed since this is end of stream
-        std::move(decode_cb_bound)
-            .Run(rc == OutputStatus::kFailed ? DecoderStatus::Codes::kFailed
-                                             : DecoderStatus::Codes::kOk);
+        if (rc == OutputStatus::kFailed) {
+          TransitionToError();
+          std::move(decode_cb_bound).Run(DecoderStatus::Codes::kFailed);
+        } else {
+          state_ = DecoderState::kDecodeFinished;
+          decoder_.Reset();
+          output_sample_.Reset();
+          std::move(decode_cb_bound).Run(DecoderStatus::Codes::kOk);
+        }
         return;
       }
       case MF_E_TRANSFORM_TYPE_NOT_SET:
+        TransitionToError();
         std::move(decode_cb_bound)
             .Run(DecoderStatus::Codes::kPlatformDecodeFailure);
         return;
       default:
+        TransitionToError();
         std::move(decode_cb_bound).Run(DecoderStatus::Codes::kFailed);
         return;
     }
@@ -240,6 +269,7 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
 
   if (buffer->is_encrypted()) {
     DLOG(ERROR) << "Encrypted buffer not supported";
+    TransitionToError();
     std::move(decode_cb_bound)
         .Run(DecoderStatus::Codes::kUnsupportedEncryptionMode);
     return;
@@ -247,6 +277,7 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
 
   if (buffer->timestamp() == kNoTimestamp) {
     DLOG(ERROR) << "Received a buffer without timestamps!";
+    TransitionToError();
     std::move(decode_cb_bound).Run(DecoderStatus::Codes::kMissingTimestamp);
     return;
   }
@@ -258,18 +289,15 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
     return;
   }
 
-  if (has_reset_) {
-    ResetTimestampState();
-    has_reset_ = false;
-  }
-
   auto sample = CreateEmptySampleWithBuffer(buffer->size(), 0);
   if (!sample) {
+    TransitionToError();
     std::move(decode_cb_bound).Run(DecoderStatus::Codes::kFailed);
     return;
   }
 
   if (!PopulateInputSample(sample.Get(), *buffer)) {
+    TransitionToError();
     std::move(decode_cb_bound).Run(DecoderStatus::Codes::kFailed);
     return;
   }
@@ -292,6 +320,7 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
         break;
     }
     // Drop remaining samples on error, no need to call PumpOutput
+    TransitionToError();
     std::move(decode_cb_bound).Run(rc);
     return;
   }
@@ -305,6 +334,7 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
     if (rc == OutputStatus::kNeedMoreInput)
       break;
     if (rc == OutputStatus::kFailed) {
+      TransitionToError();
       std::move(decode_cb_bound).Run(DecoderStatus::Codes::kFailed);
       return;
     }
@@ -313,7 +343,7 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
 
   // Even if we didn't decode a frame this loop, we should still send the packet
   // to the discard helper for caching.
-  if (!decoded_frame_this_loop && !buffer->end_of_stream()) {
+  if (!decoded_frame_this_loop) {
     const bool result =
         discard_helper_->ProcessBuffers(current_buffer_time_info_, nullptr);
     DCHECK(!result);
@@ -323,12 +353,32 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
 }
 
 void MediaFoundationAudioDecoder::Reset(base::OnceClosure reset_cb) {
-  CHECK(decoder_);
-  has_reset_ = true;
-  auto hr = decoder_->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
-  if (hr != S_OK) {
-    DLOG(ERROR) << "Reset failed with \"" << PrintHr(hr) << "\"";
+  CHECK_NE(state_, DecoderState::kUninitialized);
+
+  if (state_ == DecoderState::kNormal) {
+    CHECK(decoder_);
+    auto hr = decoder_->ProcessMessage(MFT_MESSAGE_COMMAND_FLUSH, 0);
+    if (hr == S_OK) {
+      ResetTimestampState();
+      base::BindPostTaskToCurrentDefault(std::move(reset_cb)).Run();
+      return;
+    }
+    DLOG(ERROR) << "Reset failed with \"" << PrintHr(hr)
+                << "\", recreating decoder";
   }
+
+  // Recreate the decoder when resetting out of kDecodeFinished or kError (or if
+  // MFT_MESSAGE_COMMAND_FLUSH failed) so a drained or failed MFT instance is
+  // never reused.
+  HRESULT hr = CreateDecoder();
+  if (SUCCEEDED(hr)) {
+    state_ = DecoderState::kNormal;
+  } else {
+    DLOG(ERROR) << "Failed to recreate decoder on Reset: \"" << PrintHr(hr)
+                << "\"";
+    TransitionToError();
+  }
+
   base::BindPostTaskToCurrentDefault(std::move(reset_cb)).Run();
 }
 
@@ -337,7 +387,32 @@ bool MediaFoundationAudioDecoder::NeedsBitstreamConversion() const {
   return false;
 }
 
+bool MediaFoundationAudioDecoder::InitializeForTesting(
+    const AudioDecoderConfig& config,
+    const OutputCB& output_cb,
+    Microsoft::WRL::ComPtr<IMFTransform> decoder) {
+  config_ = config;
+  output_cb_ = output_cb;
+  decoder_ = std::move(decoder);
+  output_sample_.Reset();
+  channel_count_ = 0u;
+  channel_layout_ = CHANNEL_LAYOUT_UNSUPPORTED;
+  sample_rate_ = 0u;
+  if (FAILED(ConfigureOutput())) {
+    TransitionToError();
+    return false;
+  }
+  state_ = DecoderState::kNormal;
+  return true;
+}
+
 HRESULT MediaFoundationAudioDecoder::CreateDecoder() {
+  decoder_.Reset();
+  output_sample_.Reset();
+  channel_count_ = 0u;
+  channel_layout_ = CHANNEL_LAYOUT_UNSUPPORTED;
+  sample_rate_ = 0u;
+
   auto type_info = GetTypeInfo(config_);
   if (!type_info) {
     return E_NOTIMPL;
@@ -365,7 +440,7 @@ HRESULT MediaFoundationAudioDecoder::CreateDecoder() {
   }
 
   // Create the decoder from the factory. Activate the first MFT object. We need
-  // to release acts regardless of success/failure hre.
+  // to release acts regardless of success/failure here.
   HRESULT hr = acts[0]->ActivateObject(IID_PPV_ARGS(&decoder_));
 
   // SAFETY:
@@ -520,8 +595,7 @@ MediaFoundationAudioDecoder::PumpOutput(PumpState pump_state) {
 
     DVLOG(1) << "New config: ch=" << channel_count_ << ", sr=" << sample_rate_
              << " (" << config_.AsHumanReadableString() << ")";
-    PumpOutput(PumpState::kStreamChange);
-    return OutputStatus::kStreamChange;
+    return PumpOutput(PumpState::kStreamChange);
   }
 
   RETURN_ON_HR_FAILURE(hr, "Failed to process output", OutputStatus::kFailed);
@@ -613,6 +687,12 @@ void MediaFoundationAudioDecoder::ResetTimestampState() {
       std::make_unique<AudioDiscardHelper>(sample_rate_, config_.codec_delay(),
                                            /*delayed_discard=*/true);
   discard_helper_->Reset(config_.codec_delay());
+}
+
+void MediaFoundationAudioDecoder::TransitionToError() {
+  state_ = DecoderState::kError;
+  decoder_.Reset();
+  output_sample_.Reset();
 }
 
 }  // namespace media
