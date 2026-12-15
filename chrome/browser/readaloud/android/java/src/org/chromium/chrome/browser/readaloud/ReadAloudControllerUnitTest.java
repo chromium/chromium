@@ -708,6 +708,219 @@ public class ReadAloudControllerUnitTest {
     }
 
     @Test
+    public void testRestoredPlaybackCreatedAfterDestroy_isReleased() {
+        requestAndStartPlayback();
+        // Changing the voice releases the playback and requests a new one via RestoreState.
+        mController.setVoiceOverrideAndApplyToPlayback(new PlaybackVoice("en", "voice"));
+        verify(mPlaybackHooks, times(2)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        Playback restoredPlayback = Mockito.mock(Playback.class);
+        when(restoredPlayback.getMetadata()).thenReturn(mMetadata);
+
+        // The promise callbacks are posted, so they run after destroy().
+        mPlaybackCallbackCaptor.getValue().onSuccess(restoredPlayback);
+        mController.destroy();
+        resolvePromises();
+
+        assertPlaybackReleasedUnused(restoredPlayback);
+    }
+
+    @Test
+    public void testRestoredPlaybackStoppedBeforeCreation_isReleasedAndClearsRestoringFlag() {
+        requestAndStartPlayback();
+        mController
+                .getTabModelTabObserverforTests()
+                .onActivityAttachmentChanged(mTab, /* window= */ null);
+
+        TabModelUtils.selectTabById(mTabModelSelector, mTab.getId(), TabSelectionType.FROM_NEW);
+        verify(mPlaybackHooks, times(2)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        assertTrue(mController.isRestoringPlayer());
+
+        mController.maybeStopPlayback(
+                mTab, ReadAloudMetrics.ReasonForStoppingPlayback.MANUAL_CLOSE);
+        assertFalse(mController.isRestoringPlayer());
+
+        Playback restoredPlayback = Mockito.mock(Playback.class);
+        when(restoredPlayback.getMetadata()).thenReturn(mMetadata);
+        mPlaybackCallbackCaptor.getValue().onSuccess(restoredPlayback);
+        resolvePromises();
+
+        assertPlaybackReleasedUnused(restoredPlayback);
+        assertFalse(mController.isRestoringPlayer());
+    }
+
+    @Test
+    public void testRestoredPlaybackSupersededByNewTabRequest_isReleasedAndClearsRestoringFlag() {
+        requestAndStartPlayback();
+        mController
+                .getTabModelTabObserverforTests()
+                .onActivityAttachmentChanged(mTab, /* window= */ null);
+
+        TabModelUtils.selectTabById(mTabModelSelector, mTab.getId(), TabSelectionType.FROM_NEW);
+        verify(mPlaybackHooks, times(2)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        ReadAloudPlaybackHooks.CreatePlaybackCallback restoreCallback =
+                mPlaybackCallbackCaptor.getValue();
+        assertTrue(mController.isRestoringPlayer());
+
+        MockTab newTab = mTabModelSelector.addMockTab();
+        ReadAloudPlaybackHooks.CreatePlaybackCallback newTabCallback =
+                startPendingTabPlayback(newTab, "https://en.wikipedia.org/wiki/Alphabet_Inc.", 3);
+        assertFalse(mController.isRestoringPlayer());
+
+        Playback stalePlayback = Mockito.mock(Playback.class);
+        when(stalePlayback.getMetadata()).thenReturn(mMetadata);
+        restoreCallback.onSuccess(stalePlayback);
+        resolvePromises();
+
+        assertPlaybackReleasedUnused(stalePlayback);
+        assertFalse(mController.isRestoringPlayer());
+
+        Playback newPlayback = Mockito.mock(Playback.class);
+        when(newPlayback.getMetadata()).thenReturn(mMetadata);
+        newTabCallback.onSuccess(newPlayback);
+        resolvePromises();
+
+        verify(mPlayerCoordinator).playbackReady(eq(newPlayback), anyInt());
+        verify(newPlayback).play();
+    }
+
+    @Test
+    public void testStaleRestoreFailureAfterNewerRestore_keepsRestoringFlag() {
+        mFakeTranslateBridge.setCurrentLanguage("en");
+        mTab.setGurlOverrideForTesting(new GURL("https://en.wikipedia.org/wiki/Google"));
+        mTab.getUserDataHost()
+                .setUserData(
+                        ReadAloudController.RestoreState.class,
+                        new ReadAloudController.RestoreState(mController, mTab, null, true, 0L));
+
+        MockTab tab2 = mTabModelSelector.addMockTab();
+        tab2.setGurlOverrideForTesting(new GURL("https://en.wikipedia.org/wiki/Alphabet_Inc."));
+        tab2.getUserDataHost()
+                .setUserData(
+                        ReadAloudController.RestoreState.class,
+                        new ReadAloudController.RestoreState(mController, tab2, null, true, 0L));
+
+        TabModelUtils.selectTabById(mTabModelSelector, mTab.getId(), TabSelectionType.FROM_NEW);
+        verify(mPlaybackHooks, times(1)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        ReadAloudPlaybackHooks.CreatePlaybackCallback firstRestoreCallback =
+                mPlaybackCallbackCaptor.getValue();
+        assertTrue(mController.isRestoringPlayer());
+
+        TabModelUtils.selectTabById(mTabModelSelector, tab2.getId(), TabSelectionType.FROM_NEW);
+        verify(mPlaybackHooks, times(2)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        ReadAloudPlaybackHooks.CreatePlaybackCallback secondRestoreCallback =
+                mPlaybackCallbackCaptor.getValue();
+        assertTrue(mController.isRestoringPlayer());
+
+        firstRestoreCallback.onFailure(new Exception("stale restore failure"));
+        resolvePromises();
+
+        assertTrue(mController.isRestoringPlayer());
+        verify(mPlayerCoordinator, never()).playbackFailed();
+
+        secondRestoreCallback.onFailure(new Exception("active restore failure"));
+        resolvePromises();
+
+        assertFalse(mController.isRestoringPlayer());
+        verify(mPlayerCoordinator).playbackFailed();
+    }
+
+    @Test
+    public void testStaleNativePlayback_isNotReleased() {
+        mFakeTranslateBridge.setCurrentLanguage("en");
+        ReadAloudPlaybackHooks.CreatePlaybackCallback firstRequest =
+                startPendingTabPlayback(mTab, "https://en.wikipedia.org/wiki/Google", 1);
+
+        mController.maybeStopPlayback(
+                mTab, ReadAloudMetrics.ReasonForStoppingPlayback.MANUAL_CLOSE);
+
+        NativePlayback staleNativePlayback = Mockito.mock(NativePlayback.class);
+        when(staleNativePlayback.getMetadata()).thenReturn(mMetadata);
+        firstRequest.onSuccess(staleNativePlayback);
+        resolvePromises();
+
+        verify(staleNativePlayback, never()).release();
+        verify(staleNativePlayback, never()).play();
+        verify(mPlayerCoordinator, never()).playbackReady(eq(staleNativePlayback), anyInt());
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.READALOUD_AUDIO_OVERVIEWS})
+    public void testOverviewPlaybackDroppedOnCloseAndDestroy() {
+        mController.playOverviewForUrls(
+                List.of("https://en.wikipedia.org/wiki/Google"),
+                ReadAloudController.Entrypoint.OVERFLOW_MENU);
+        resolvePromises();
+        verify(mPlaybackHooks, times(1)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        ReadAloudPlaybackHooks.CreatePlaybackCallback firstCallback =
+                mPlaybackCallbackCaptor.getValue();
+
+        mController.onRequestClosePlayers();
+        Playback staleOverviewPlayback = Mockito.mock(Playback.class);
+        when(staleOverviewPlayback.getMetadata()).thenReturn(mMetadata);
+        firstCallback.onSuccess(staleOverviewPlayback);
+        resolvePromises();
+        assertPlaybackReleasedUnused(staleOverviewPlayback);
+
+        mController.playOverviewForUrls(
+                List.of("https://en.wikipedia.org/wiki/Alphabet_Inc."),
+                ReadAloudController.Entrypoint.OVERFLOW_MENU);
+        resolvePromises();
+        verify(mPlaybackHooks, times(2)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        ReadAloudPlaybackHooks.CreatePlaybackCallback secondCallback =
+                mPlaybackCallbackCaptor.getValue();
+
+        mController.destroy();
+        secondCallback.onFailure(new Exception("stale overview failure"));
+        resolvePromises();
+        verify(mPlayerCoordinator, never()).playbackFailed();
+    }
+
+    @Test
+    public void testVoicePreviewDroppedOnVoiceMenuClosedAndSupersede() {
+        requestAndStartPlayback();
+        mController.maybeStopPlayback(
+                mTab, ReadAloudMetrics.ReasonForStoppingPlayback.MANUAL_CLOSE);
+        reset(mPlaybackHooks, mPlayerCoordinator);
+
+        var voice1 = new PlaybackVoice("en", "voice1", "");
+        var voice2 = new PlaybackVoice("en", "voice2", "");
+        doReturn(List.of(voice1)).when(mPlaybackHooks).getPlaybackVoiceList(any());
+
+        Promise<Playback> firstPreview = mController.previewVoice(voice1);
+        verify(mPlaybackHooks, times(1)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        ReadAloudPlaybackHooks.CreatePlaybackCallback firstCallback =
+                mPlaybackCallbackCaptor.getValue();
+
+        mController.onVoiceMenuClosed();
+        Playback stalePreview = Mockito.mock(Playback.class);
+        firstCallback.onSuccess(stalePreview);
+        resolvePromises();
+        assertPlaybackReleasedUnused(stalePreview);
+        assertTrue(firstPreview.isPending());
+
+        Promise<Playback> secondPreview = mController.previewVoice(voice1);
+        verify(mPlaybackHooks, times(2)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        ReadAloudPlaybackHooks.CreatePlaybackCallback secondCallback =
+                mPlaybackCallbackCaptor.getValue();
+
+        doReturn(List.of(voice2)).when(mPlaybackHooks).getPlaybackVoiceList(any());
+        Promise<Playback> thirdPreview = mController.previewVoice(voice2);
+        verify(mPlaybackHooks, times(3)).createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        ReadAloudPlaybackHooks.CreatePlaybackCallback thirdCallback =
+                mPlaybackCallbackCaptor.getValue();
+
+        secondCallback.onFailure(new Exception("stale preview failure"));
+        resolvePromises();
+        assertTrue(secondPreview.isPending());
+
+        Playback activePreview = Mockito.mock(Playback.class);
+        thirdCallback.onSuccess(activePreview);
+        resolvePromises();
+        assertTrue(thirdPreview.isFulfilled());
+        verify(activePreview).play();
+    }
+
+    @Test
     public void testOnLoadStarted_differentDocument() {
         // start a successful playback
         mController.playTab(mTab, ReadAloudController.Entrypoint.MAGIC_TOOLBAR);
@@ -867,6 +1080,28 @@ public class ReadAloudControllerUnitTest {
         // Restore was rejected without creating a playback, so the flag must not stay set.
         verify(mPlaybackHooks, times(1)).createPlayback(any(), any());
         assertFalse(mController.isRestoringPlayer());
+    }
+
+    @Test
+    public void testIsRestoringPlayer_tabNavigatedBeforeRestoreWhilePendingPlayback_staysFalse() {
+        mFakeTranslateBridge.setCurrentLanguage("en");
+        startPendingTabPlayback(mTab, "https://en.wikipedia.org/wiki/Google", 1);
+        assertFalse(mController.isRestoringPlayer());
+
+        MockTab tab2 = mTabModelSelector.addMockTab();
+        tab2.setGurlOverrideForTesting(new GURL("https://en.wikipedia.org/wiki/Google"));
+        tab2.getUserDataHost()
+                .setUserData(
+                        ReadAloudController.RestoreState.class,
+                        new ReadAloudController.RestoreState(mController, tab2, null, true, 0L));
+
+        tab2.setGurlOverrideForTesting(new GURL("https://en.wikipedia.org/wiki/Alphabet_Inc."));
+        TabModelUtils.selectTabById(mTabModelSelector, tab2.getId(), TabSelectionType.FROM_NEW);
+        assertFalse(mController.isRestoringPlayer());
+        resolvePromises();
+
+        assertFalse(mController.isRestoringPlayer());
+        verify(mPlayerCoordinator, never()).dismissPlayers();
     }
 
     @Test
@@ -5036,6 +5271,23 @@ public class ReadAloudControllerUnitTest {
         onPlaybackSuccess(mPlayback);
         verify(mPlayerCoordinator, times(1))
                 .playbackReady(eq(mPlayback), eq(PlaybackListener.State.PLAYING));
+    }
+
+    private ReadAloudPlaybackHooks.CreatePlaybackCallback startPendingTabPlayback(
+            MockTab tab, String url, int expectedCreateCount) {
+        tab.setGurlOverrideForTesting(new GURL(url));
+        mController.playTab(tab, ReadAloudController.Entrypoint.MAGIC_TOOLBAR);
+        resolvePromises();
+        verify(mPlaybackHooks, times(expectedCreateCount))
+                .createPlayback(any(), mPlaybackCallbackCaptor.capture());
+        return mPlaybackCallbackCaptor.getValue();
+    }
+
+    private void assertPlaybackReleasedUnused(Playback playback) {
+        verify(playback).release();
+        verify(playback, never()).addListener(any());
+        verify(playback, never()).play();
+        verify(mPlayerCoordinator, never()).playbackReady(eq(playback), anyInt());
     }
 
     private void onPlaybackSuccess(Playback playback) {
