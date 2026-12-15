@@ -476,6 +476,31 @@ if (!is_android) {
     ]
   }
 
+  source_set("search_cuj_controller") {
+    sources = [
+      "search_cuj_controller.cc",
+      "search_cuj_controller.h",
+    ]
+    public_deps = [
+      "//base",
+      "//content/public/browser",
+      "//ui/base/mojom",
+    ]
+    deps = [
+      "//chrome/browser/metrics/critical_user_journeys",
+      "//chrome/browser/metrics/critical_user_journeys:browser_utils",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/search_engines",
+      "//chrome/browser/ui:browser_element_identifiers",
+      "//chrome/browser/ui/browser_window",
+      "//components/search_engines",
+      "//components/tabs:public",
+      "//net",
+      "//ui/base/interaction",
+      "//url",
+    ]
+  }
+
   source_set("tabs") {
     sources = [
       "features.h",
@@ -1195,6 +1220,7 @@ if (!is_android) {
       "inactive_window_mouse_event_controller_unittest.cc",
       "new_tab_button_menu_model_unittest.cc",
       "pick_up_cuj_controller_unittest.cc",
+      "search_cuj_controller_unittest.cc",
       "split_view_cuj_controller_unittest.cc",
       "split_view_iph_controller_unittest.cc",
       "tab_accessibility_unittest.cc",
@@ -1226,6 +1252,7 @@ if (!is_android) {
     deps = [
       ":page_context_eligibility_helper_unit_tests",
       ":pick_up_cuj_controller",
+      ":search_cuj_controller",
       ":tab_enums",
       ":tab_group",
       ":tab_menu",
@@ -1249,9 +1276,11 @@ if (!is_android) {
       "//chrome/browser/glic",
       "//chrome/browser/glic/browser_ui",
       "//chrome/browser/glic/test_support",
+      "//chrome/browser/metrics/critical_user_journeys",
       "//chrome/browser/optimization_guide",
       "//chrome/browser/prefs",
       "//chrome/browser/profiles:profile",
+      "//chrome/browser/search_engines",
       "//chrome/browser/sync",
       "//chrome/browser/ui:browser_actions",
       "//chrome/browser/ui:browser_command_controller",
@@ -1302,6 +1331,7 @@ if (!is_android) {
       "//components/optimization_guide/core",
       "//components/optimization_guide/core:features",
       "//components/prefs",
+      "//components/search_engines",
       "//components/sessions",
       "//components/sessions:test_support",
       "//components/split_tabs",
