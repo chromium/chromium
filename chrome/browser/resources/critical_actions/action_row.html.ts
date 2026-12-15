@@ -20,6 +20,9 @@ export function getHtml(this: CriticalActionRowElement) {
 <td title="${this.item.conversationId}">
   ${this.item.conversationId || '-'}
 </td>
+<td title="${this.item.conversationAnchorId}">
+  ${this.item.conversationAnchorId || '-'}
+</td>
 <td title="${this.item.actorTaskId}">
   ${this.item.actorTaskId || '-'}
 </td>

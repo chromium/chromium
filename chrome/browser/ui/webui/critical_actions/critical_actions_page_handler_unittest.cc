@@ -57,7 +57,8 @@ class CriticalActionsPageHandlerTest : public testing::Test {
       ActionSource source = ActionSource::kAutofill,
       std::string conversation_id = "conv-123",
       std::string actor_task_id = "task-456",
-      std::string metadata = "{\"field\":\"username\"}") {
+      std::string metadata = "{\"field\":\"username\"}",
+      std::string conversation_anchor_id = "anchor-789") {
     CriticalActionEntry entry;
     entry.critical_action_id = std::move(id);
     entry.timestamp = timestamp;
@@ -65,6 +66,7 @@ class CriticalActionsPageHandlerTest : public testing::Test {
     entry.action_type = type;
     entry.action_source = source;
     entry.conversation_id = std::move(conversation_id);
+    entry.conversation_anchor_id = std::move(conversation_anchor_id);
     entry.actor_task_id = std::move(actor_task_id);
     entry.metadata = std::move(metadata);
     return entry;
@@ -165,11 +167,11 @@ TEST_F(CriticalActionsPageHandlerTest, FilterByActionTypeAndSearchQuery) {
   service()->AddCriticalAction(
       CreateAction("id-dl", now + base::Seconds(1), 102, ActionType::kDownload,
                    ActionSource::kActor, "conv-2", "task-2",
-                   "{\"filename\":\"file.zip\"}"));
-  service()->AddCriticalAction(
-      CreateAction("id-tool", now + base::Seconds(2), 103,
-                   ActionType::kWebMcpTool, ActionSource::kActor, "conv-3",
-                   "task-3", "{\"tool_title\":\"Search Flights\"}"));
+                   "{\"filename\":\"file.zip\"}", "anchor-dl"));
+  service()->AddCriticalAction(CreateAction(
+      "id-tool", now + base::Seconds(2), 103, ActionType::kWebMcpTool,
+      ActionSource::kActor, "conv-3", "task-3",
+      "{\"tool_title\":\"Search Flights\"}", "anchor-tool"));
 
   // Filter by Download action type (kDownload = 2)
   {
@@ -212,6 +214,21 @@ TEST_F(CriticalActionsPageHandlerTest, FilterByActionTypeAndSearchQuery) {
     EXPECT_EQ(list->total_entries, 1u);
     ASSERT_EQ(list->entries.size(), 1u);
     EXPECT_EQ(list->entries[0]->critical_action_id, "id-dl");
+    EXPECT_EQ(list->entries[0]->conversation_anchor_id, "anchor-dl");
+  }
+
+  // Search by conversation_anchor_id
+  {
+    base::test::TestFuture<mojom::CriticalActionsQueryResultPtr> future;
+    handler()->GetCriticalActions(0, 10, "anchor-tool", std::nullopt,
+                                  future.GetCallback());
+    auto result = future.Take();
+    ASSERT_TRUE(result->is_list());
+    const auto& list = result->get_list();
+    EXPECT_EQ(list->total_entries, 1u);
+    ASSERT_EQ(list->entries.size(), 1u);
+    EXPECT_EQ(list->entries[0]->critical_action_id, "id-tool");
+    EXPECT_EQ(list->entries[0]->conversation_anchor_id, "anchor-tool");
   }
 }
 

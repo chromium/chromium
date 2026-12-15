@@ -80,6 +80,10 @@ bool MatchesSearchQuery(const CriticalActionEntry& entry,
       std::string::npos) {
     return true;
   }
+  if (base::ToLowerASCII(entry.conversation_anchor_id).find(query_lower) !=
+      std::string::npos) {
+    return true;
+  }
   if (base::ToLowerASCII(entry.actor_task_id).find(query_lower) !=
       std::string::npos) {
     return true;
@@ -203,6 +207,7 @@ void CriticalActionsPageHandler::OnGetCriticalActionsComplete(
           base::TimeFormatFriendlyDateAndTime(entry.timestamp));
       item->visit_id = entry.visit_id;
       item->conversation_id = entry.conversation_id;
+      item->conversation_anchor_id = entry.conversation_anchor_id;
       item->actor_task_id = entry.actor_task_id;
       item->action_type = static_cast<int32_t>(entry.action_type);
       item->action_type_str = ActionTypeToString(entry.action_type);

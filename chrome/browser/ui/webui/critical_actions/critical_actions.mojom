@@ -22,6 +22,9 @@ struct CriticalActionItem {
   // Conversation ID if triggered during an agent/AI conversation.
   string conversation_id;
 
+  // Conversation anchor ID (e.g. turn/response identifier) if recorded.
+  string conversation_anchor_id;
+
   // Actor task ID if triggered by an actor task.
   string actor_task_id;
 

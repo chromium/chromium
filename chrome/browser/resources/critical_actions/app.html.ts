@@ -45,7 +45,7 @@ ${!this.isFeatureEnabled_ ? html`
   <div class="filters-group flex-center">
     <div class="search-box flex-center">
       <input type="search" class="search-input"
-          placeholder="Search ID, Conversation, Task, Metadata..."
+          placeholder="Search ID, Conversation, Anchor, Task, Metadata..."
           .value="${this.searchQuery_}" @input="${this.onSearchInput_}">
     </div>
 
@@ -83,6 +83,7 @@ ${!this.isFeatureEnabled_ ? html`
         <th>Timestamp</th>
         <th>Visit ID</th>
         <th>Conversation ID</th>
+        <th>Conversation Anchor ID</th>
         <th>Actor Task ID</th>
         <th>Type</th>
         <th>Source</th>

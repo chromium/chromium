@@ -14,6 +14,7 @@ const DEFAULT_CRITICAL_ACTION_ITEM: CriticalActionItem = {
   timestampStr: '',
   visitId: 0n,
   conversationId: '',
+  conversationAnchorId: '',
   actorTaskId: '',
   actionType: 0,
   actionTypeStr: '',
