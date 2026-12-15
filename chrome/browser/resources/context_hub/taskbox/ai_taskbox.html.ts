@@ -10,41 +10,41 @@ export function getHtml(this: AiTaskboxElement) {
   return html`
 <main id="dashboard-view" @feedback-changed="${this.onFeedbackChanged_}">
   <div class="launchpad-container">
-    <section class="header-section">
+    <section class="page-greeting">
       <!-- TODO(crbug.com/519576944): Replace with the dynamic greeting
            title. -->
-      <h1>
+      <h1 class="greeting-title">
         You have
         <span class="todo-count">
-          ${this.todos?.length || 0}
-          ${(this.todos?.length || 0) === 1 ? 'to-do' : 'to-dos'}
+          ${this.getTodosCount_()}
+          ${this.getTodosCount_() === 1 ? 'to-do' : 'to-dos'}
         </span>
         to catch up on
       </h1>
+      <div class="refresh-container">
+        <span class="last-updated-text">
+          ${
+      this.isGeneratingGmailTodos_ ?
+          'Generating...' :
+          this.hasGmailGenerationError_ ?
+          'Failed to generate' :
+          this.getFormattedTimeAgo_(this.lastGmailGenerationTime_)}
+        </span>
+        <cr-icon-button id="refreshButton" iron-icon="cr:sync" title="Refresh"
+            aria-label="Refresh Todos"
+            ?disabled="${
+      !this.launchpadEnabled_ || this.isGeneratingGmailTodos_}"
+            @click="${this.onGenerateGmailTodosClick_}">
+        </cr-icon-button>
+      </div>
     </section>
 
     <section class="todo-column">
-      <div class="column-header">
-        <h2>To-dos</h2>
-        <div class="refresh-container">
-          <span class="last-updated-text">
-            ${this.isGeneratingGmailTodos_ ?
-                'Generating...' :
-                this.hasGmailGenerationError_ ?
-                'Failed to generate' :
-                this.getFormattedTimeAgo_(this.lastGmailGenerationTime_)}
-          </span>
-          <cr-icon-button id="refreshButton" iron-icon="cr:sync" title="Refresh"
-              aria-label="Refresh Todos" ?disabled="${
-                  !this.launchpadEnabled_ || this.isGeneratingGmailTodos_}"
-              @click="${this.onGenerateGmailTodosClick_}">
-          </cr-icon-button>
-        </div>
-      </div>
-
-      <div class="todo-list">
-        ${this.todos && this.todos.length > 0 ? html`
-          ${repeat(this.todos, item => item.id, item => html`
+      ${
+      this.getTodosCount_() > 0 ?
+          html`
+        <div class="todo-list">
+          ${repeat(this.todos!, item => item.id, item => html`
             <todo-item .model="${item}"
                 .liked="${this.feedbacks_.get(item.id) ?? null}"
                 .feedbackMode="${this.feedbackModeEnabled}"
@@ -53,87 +53,98 @@ export function getHtml(this: AiTaskboxElement) {
                 .disable_feedback="${this.isFeedbackDisabled_()}">
             </todo-item>
           `)}
-        ` : html`
-          ${this.hasGmailGenerationError_ ? html`
-            <div class="placeholder-card">
-              <p class="placeholder-text error-text">
-                Failed to generate. Please try again.
-              </p>
+        </div>
+      ` :
+          html`
+        ${
+              this.hasGmailGenerationError_ ?
+                  html`
+          <div class="placeholder-card">
+            <p class="placeholder-text error-text">
+              Failed to generate. Please try again.
+            </p>
+          </div>
+        ` :
+                  html`
+          ${
+                      this.lastGmailGenerationTime_ !== null ?
+                          html`
+            <div class="empty-card">
+              <div class="empty-icon-circle caught-up">
+                <cr-icon icon="cr:check"></cr-icon>
+              </div>
+              <div class="empty-copy">
+                <p class="empty-title">You're all caught up!</p>
+                <p class="empty-subtitle">
+                  New to-dos from your apps and tabs will show up here.
+                </p>
+              </div>
             </div>
-          ` : html`
-            ${this.lastGmailGenerationTime_ !== null ? html`
-              <div class="placeholder-card">
-                <p class="placeholder-text">You're all caught up!</p>
+          ` :
+                          html`
+            <div class="empty-card">
+              <div class="empty-icon-circle first-run">
+                <cr-icon icon="context-hub:list"></cr-icon>
               </div>
-            ` : html`
-              <div class="placeholder-card">
-                <p class="placeholder-text">No To-dos yet.</p>
+              <div class="empty-copy">
+                <p class="empty-title">No To-dos yet.</p>
+                <p class="empty-subtitle">
+                  To-dos from your Gmail and Chrome activity will show up here
+                  once synced.
+                </p>
               </div>
-            `}
+              <cr-button class="tonal-button empty-refresh-button"
+                  ?disabled="${
+                              !this.launchpadEnabled_ ||
+                              this.isGeneratingGmailTodos_}"
+                  @click="${this.onGenerateGmailTodosClick_}">
+                Refresh
+              </cr-button>
+            </div>
           `}
         `}
-      </div>
+      `}
 
-      <!-- Completed Todos Section -->
-      <div class="completed-section">
-        <cr-expand-button class="completed-expand-button"
-            ?disabled="${(this.completedTodos?.length || 0) === 0}"
-            ?expanded="${this.isCompletedExpanded_ &&
-                (this.completedTodos?.length || 0) > 0}"
-            @expanded-changed="${this.onCompletedExpandedChanged_}" no-hover>
-          <h2>
-            Completed To-dos (${this.completedTodos?.length || 0})
-          </h2>
-        </cr-expand-button>
-
-        <cr-collapse
-            ?opened="${this.isCompletedExpanded_ &&
-                (this.completedTodos?.length || 0) > 0}">
-          <div class="todo-list completed-todo-list">
-            ${this.completedTodos && this.completedTodos.length > 0 ? html`
-              ${repeat(this.completedTodos, item => item.id, item => html`
-                <todo-item .model="${item}"
-                    .liked="${this.feedbacks_.get(item.id) ?? null}"
-                    .feedbackMode="${this.feedbackModeEnabled}"
-                    .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
-                    .disableRunTask="${this.isGeneratingGmailTodos_}"
-                    .disable_feedback="${this.isFeedbackDisabled_()}">
-                </todo-item>
-              `)}
-            ` : ''}
+      <div class="history-sections">
+        ${
+      this.getHistorySections_().map(
+          section => html`
+          <div class="history-section ${section.sectionClass}">
+            <h2 class="section-heading">
+              <button type="button" class="section-header-button"
+                  data-section="${section.id}"
+                  aria-expanded="${section.expanded}"
+                  aria-controls="${section.collapseId}"
+                  @click="${this.onHistorySectionClick_}">
+                <cr-icon class="section-chevron" icon="cr:chevron-right">
+                </cr-icon>
+                <span class="section-label">
+                  ${section.label} (${section.items?.length || 0})
+                </span>
+              </button>
+            </h2>
+            <cr-collapse id="${section.collapseId}"
+                ?opened="${section.expanded}">
+              ${
+              section.items && section.items.length > 0 ? html`
+                <div class="todo-list history-todo-list ${section.listClass}">
+                  ${repeat(section.items, item => item.id, item => html`
+                    <todo-item .model="${item}"
+                        .liked="${this.feedbacks_.get(item.id) ?? null}"
+                        .feedbackMode="${this.feedbackModeEnabled}"
+                        .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
+                        .disableRunTask="${this.isGeneratingGmailTodos_}"
+                        .disable_feedback="${this.isFeedbackDisabled_()}">
+                    </todo-item>
+                  `)}
+                </div>
+              ` :
+                                                          html`
+                <p class="empty-section-copy">${section.emptyCopy}</p>
+              `}
+            </cr-collapse>
           </div>
-        </cr-collapse>
-      </div>
-
-      <!-- Dismissed Todos Section -->
-      <div class="dismissed-section">
-        <cr-expand-button class="dismissed-expand-button"
-            ?disabled="${(this.dismissedTodos?.length || 0) === 0}"
-            ?expanded="${this.isDismissedExpanded_ &&
-                (this.dismissedTodos?.length || 0) > 0}"
-            @expanded-changed="${this.onDismissedExpandedChanged_}" no-hover>
-          <h2>
-            Dismissed To-dos (${this.dismissedTodos?.length || 0})
-          </h2>
-        </cr-expand-button>
-
-        <cr-collapse
-            ?opened="${this.isDismissedExpanded_ &&
-                (this.dismissedTodos?.length || 0) > 0}">
-          <div class="todo-list dismissed-todo-list">
-            ${this.dismissedTodos && this.dismissedTodos.length > 0 ? html`
-              ${repeat(this.dismissedTodos, item => item.id, item => html`
-                <todo-item .model="${item}"
-                    .liked="${this.feedbacks_.get(item.id) ?? null}"
-                    .feedbackMode="${this.feedbackModeEnabled}"
-                    .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
-                    .disableRunTask="${this.isGeneratingGmailTodos_}"
-                    .disable_feedback="${this.isFeedbackDisabled_()}">
-                </todo-item>
-              `)}
-            ` : ''}
-          </div>
-        </cr-collapse>
+        `)}
       </div>
     </section>
   </div>

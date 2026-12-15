@@ -10,6 +10,8 @@ import {TaskStatus} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {LaunchpadAction, LaunchpadTask, SourceReference, TaskFeedback, TasksGenerationMetadata} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {AiTaskboxElement} from 'chrome://context-hub/taskbox/ai_taskbox.js';
 import type {TodoItemElement} from 'chrome://context-hub/taskbox/todo_item.js';
+import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
+import type {CrCollapseElement} from 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
@@ -112,9 +114,10 @@ suite('AiTaskboxLaunchpad', () => {
 
   function activeItems(): TodoItemElement[] {
     const activeList =
-        taskbox.shadowRoot.querySelector('.todo-column > .todo-list')!;
-    return Array.from(
-        activeList.querySelectorAll<TodoItemElement>('todo-item'));
+        taskbox.shadowRoot.querySelector('.todo-column > .todo-list');
+    return activeList ?
+        Array.from(activeList.querySelectorAll<TodoItemElement>('todo-item')) :
+        [];
   }
 
   test('loads cached Launchpad tasks sorted by score', async () => {
@@ -192,7 +195,7 @@ suite('AiTaskboxLaunchpad', () => {
                                 '#openTabButton')!.textContent.trim());
 
     // Completed and dismissed sections also bind actions onto todo-item.
-    const completedHeading = $('.completed-expand-button h2')!;
+    const completedHeading = $('.completed-section .section-header-button')!;
     assertEquals('Completed To-dos (1)', completedHeading.textContent.trim());
     const completedItem = taskbox.shadowRoot.querySelector<TodoItemElement>(
         '.completed-todo-list todo-item')!;
@@ -221,7 +224,7 @@ suite('AiTaskboxLaunchpad', () => {
     assertFalse(refreshButton.disabled);
     assertEquals(
         'Click the refresh icon to generate', statusText.textContent.trim());
-    assertEquals('No To-dos yet.', $('.placeholder-text')!.textContent.trim());
+    assertEquals('No To-dos yet.', $('.empty-title')!.textContent.trim());
 
     const resolver = new PromiseResolver<{success: boolean}>();
     handler.setResultFor('generateTasks', resolver.promise);
@@ -384,12 +387,11 @@ suite('AiTaskboxLaunchpad', () => {
         assertEquals(0, activeItems().length);
         assertEquals(
             'Completed To-dos (1)',
-            $('.completed-expand-button h2')!.textContent.trim());
+            $('.completed-section .section-header-button')!.textContent.trim());
         assertEquals(
             'Click the refresh icon to generate',
             $('.last-updated-text')!.textContent.trim());
-        assertEquals(
-            'No To-dos yet.', $('.placeholder-text')!.textContent.trim());
+        assertEquals('No To-dos yet.', $('.empty-title')!.textContent.trim());
 
         // After an explicit generation returning no active tasks with a server
         // generation timestamp, both the timestamp and "You're all caught up!"
@@ -411,8 +413,11 @@ suite('AiTaskboxLaunchpad', () => {
             'Last updated just now',
             $('.last-updated-text')!.textContent.trim());
         assertEquals(
-            'You\'re all caught up!',
-            $('.placeholder-text')!.textContent.trim());
+            'You\'re all caught up!', $('.empty-title')!.textContent.trim());
+        assertEquals(
+            'New to-dos from your apps and tabs will show up here.',
+            $('.empty-subtitle')!.textContent.trim());
+        assertNull($('.empty-refresh-button'));
       });
 
   test('ignores stale getTasks across disconnect and reconnect', async () => {
@@ -538,6 +543,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertEquals(0, handler.getCallCount('getTasks'));
         assertEquals(0, handler.getCallCount('getTaskFeedbacks'));
         assertTrue($<CrIconButtonElement>('#refreshButton')!.disabled);
+        assertTrue($<CrButtonElement>('.empty-refresh-button')!.disabled);
       });
 
   test(
@@ -587,8 +593,7 @@ suite('AiTaskboxLaunchpad', () => {
             'Last updated just now',
             $('.last-updated-text')!.textContent.trim());
         assertEquals(
-            'You\'re all caught up!',
-            $('.placeholder-text')!.textContent.trim());
+            'You\'re all caught up!', $('.empty-title')!.textContent.trim());
 
         document.body.innerHTML = window.trustedTypes!.emptyHTML;
         handler.setResultFor('getTasks', Promise.resolve({
@@ -1127,8 +1132,7 @@ suite('AiTaskboxLaunchpad', () => {
             'Last updated 5 minutes ago',
             $('.last-updated-text')!.textContent.trim());
         assertEquals(
-            'You\'re all caught up!',
-            $('.placeholder-text')!.textContent.trim());
+            'You\'re all caught up!', $('.empty-title')!.textContent.trim());
 
         callbackRemote.onTasksGenerationStateChanged(
             createMetadata({lastGenerationTime: null}));
@@ -1138,8 +1142,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertEquals(
             'Click the refresh icon to generate',
             $('.last-updated-text')!.textContent.trim());
-        assertEquals(
-            'No To-dos yet.', $('.placeholder-text')!.textContent.trim());
+        assertEquals('No To-dos yet.', $('.empty-title')!.textContent.trim());
       });
 
   test('treats invalid lastGenerationTime values as absent', async () => {
@@ -1158,8 +1161,7 @@ suite('AiTaskboxLaunchpad', () => {
       assertEquals(
           'Click the refresh icon to generate',
           $('.last-updated-text')!.textContent.trim());
-      assertEquals(
-          'No To-dos yet.', $('.placeholder-text')!.textContent.trim());
+      assertEquals('No To-dos yet.', $('.empty-title')!.textContent.trim());
     }
   });
 
@@ -1267,7 +1269,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertDeepEquals(['Task 2'], activeItems().map(el => el.model.title));
         assertEquals(
             'Completed To-dos (1)',
-            $('.completed-expand-button h2')!.textContent.trim());
+            $('.completed-section .section-header-button')!.textContent.trim());
 
         // Mark task-1 active again from Completed section.
         handler.resetResolver('updateTaskStatus');
@@ -1289,7 +1291,7 @@ suite('AiTaskboxLaunchpad', () => {
             ['Task 1', 'Task 2'], activeItems().map(el => el.model.title));
         assertEquals(
             'Completed To-dos (0)',
-            $('.completed-expand-button h2')!.textContent.trim());
+            $('.completed-section .section-header-button')!.textContent.trim());
 
         // Dismiss task-2 via more menu.
         handler.resetResolver('updateTaskStatus');
@@ -1315,7 +1317,7 @@ suite('AiTaskboxLaunchpad', () => {
         assertDeepEquals(['Task 1'], activeItems().map(el => el.model.title));
         assertEquals(
             'Dismissed To-dos (1)',
-            $('.dismissed-expand-button h2')!.textContent.trim());
+            $('.dismissed-section .section-header-button')!.textContent.trim());
 
         // Mark task-2 active again from Dismissed section.
         handler.resetResolver('updateTaskStatus');
@@ -1340,7 +1342,7 @@ suite('AiTaskboxLaunchpad', () => {
             ['Task 1', 'Task 2'], activeItems().map(el => el.model.title));
         assertEquals(
             'Dismissed To-dos (0)',
-            $('.dismissed-expand-button h2')!.textContent.trim());
+            $('.dismissed-section .section-header-button')!.textContent.trim());
       });
   test(
       'renders active deadlineLabel chip and updates via onTasksChanged',
@@ -1815,5 +1817,131 @@ suite('AiTaskboxLaunchpad', () => {
         } finally {
           window.open = origOpen;
         }
+      });
+
+  test(
+      'first-run empty refresh button triggers generateTasks and disables ' +
+          'while generating',
+      async () => {
+        await createTaskbox();
+
+        const emptyRefreshButton = $<CrButtonElement>('.empty-refresh-button')!;
+        assertTrue(!!emptyRefreshButton);
+        assertFalse(emptyRefreshButton.disabled);
+
+        const resolver = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', resolver.promise);
+
+        emptyRefreshButton.click();
+        await microtasksFinished();
+
+        assertEquals(1, handler.getCallCount('generateTasks'));
+        assertTrue(emptyRefreshButton.disabled);
+
+        resolver.resolve({success: true});
+        await microtasksFinished();
+
+        assertFalse(emptyRefreshButton.disabled);
+      });
+
+  test(
+      'empty completed and dismissed sections toggle aria-expanded and ' +
+          'reveal helper copy',
+      async () => {
+        await createTaskbox();
+
+        const completedBtn =
+            $<HTMLButtonElement>('.completed-section .section-header-button')!;
+        const completedCollapse =
+            $<CrCollapseElement>('.completed-section cr-collapse')!;
+        const dismissedBtn =
+            $<HTMLButtonElement>('.dismissed-section .section-header-button')!;
+        const dismissedCollapse =
+            $<CrCollapseElement>('.dismissed-section cr-collapse')!;
+
+        assertEquals('false', completedBtn.getAttribute('aria-expanded'));
+        assertFalse(completedCollapse.opened);
+        assertEquals('false', dismissedBtn.getAttribute('aria-expanded'));
+        assertFalse(dismissedCollapse.opened);
+
+        completedBtn.click();
+        await microtasksFinished();
+        assertEquals('true', completedBtn.getAttribute('aria-expanded'));
+        assertTrue(completedCollapse.opened);
+        assertEquals(
+            'To-dos you finish show up here.',
+            $('.completed-section .empty-section-copy')!.textContent.trim());
+
+        completedBtn.click();
+        await microtasksFinished();
+        assertEquals('false', completedBtn.getAttribute('aria-expanded'));
+        assertFalse(completedCollapse.opened);
+
+        dismissedBtn.click();
+        await microtasksFinished();
+        assertEquals('true', dismissedBtn.getAttribute('aria-expanded'));
+        assertTrue(dismissedCollapse.opened);
+        assertEquals(
+            'To-dos you dismiss show up here.',
+            $('.dismissed-section .empty-section-copy')!.textContent.trim());
+
+        dismissedBtn.click();
+        await microtasksFinished();
+        assertEquals('false', dismissedBtn.getAttribute('aria-expanded'));
+        assertFalse(dismissedCollapse.opened);
+      });
+
+  test(
+      'non-empty completed and dismissed sections toggle cleanly', async () => {
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [
+            createLaunchpadTask({
+              id: 'done-1',
+              title: 'Done Task',
+              status: TaskStatus.kCompleted,
+            }),
+            createLaunchpadTask({
+              id: 'dismissed-1',
+              title: 'Dismissed Task',
+              status: TaskStatus.kDismissed,
+            }),
+          ],
+          metadata: createMetadata(),
+        }));
+        await createTaskbox();
+
+        const completedBtn =
+            $<HTMLButtonElement>('.completed-section .section-header-button')!;
+        const completedCollapse =
+            $<CrCollapseElement>('.completed-section cr-collapse')!;
+        const dismissedBtn =
+            $<HTMLButtonElement>('.dismissed-section .section-header-button')!;
+        const dismissedCollapse =
+            $<CrCollapseElement>('.dismissed-section cr-collapse')!;
+
+        assertEquals('false', completedBtn.getAttribute('aria-expanded'));
+        assertFalse(completedCollapse.opened);
+        assertEquals('false', dismissedBtn.getAttribute('aria-expanded'));
+        assertFalse(dismissedCollapse.opened);
+
+        completedBtn.click();
+        await microtasksFinished();
+        assertEquals('true', completedBtn.getAttribute('aria-expanded'));
+        assertTrue(completedCollapse.opened);
+        assertEquals(
+            1,
+            taskbox.shadowRoot
+                .querySelectorAll('.completed-todo-list todo-item')
+                .length);
+
+        dismissedBtn.click();
+        await microtasksFinished();
+        assertEquals('true', dismissedBtn.getAttribute('aria-expanded'));
+        assertTrue(dismissedCollapse.opened);
+        assertEquals(
+            1,
+            taskbox.shadowRoot
+                .querySelectorAll('.dismissed-todo-list todo-item')
+                .length);
       });
 });

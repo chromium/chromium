@@ -3,10 +3,12 @@
 // found in the LICENSE file.
 
 import './todo_item.js';
+import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_collapse/cr_collapse.js';
-import '//resources/cr_elements/cr_expand_button/cr_expand_button.js';
+import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/icons.html.js';
+import '../icons.html.js';
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -74,8 +76,8 @@ export class AiTaskboxElement extends CrLitElement {
 
   protected accessor isGeneratingGmailTodos_: boolean = false;
   protected accessor hasGmailGenerationError_: boolean = false;
-  protected accessor isCompletedExpanded_: boolean = false;
-  protected accessor isDismissedExpanded_: boolean = false;
+  private accessor isCompletedExpanded_: boolean = false;
+  private accessor isDismissedExpanded_: boolean = false;
   protected accessor lastGmailGenerationTime_: Date|null = null;
 
   protected readonly launchpadEnabled_: boolean =
@@ -285,12 +287,13 @@ export class AiTaskboxElement extends CrLitElement {
     }
   }
 
-  protected onCompletedExpandedChanged_(e: CustomEvent<{value: boolean}>) {
-    this.isCompletedExpanded_ = e.detail.value;
-  }
-
-  protected onDismissedExpandedChanged_(e: CustomEvent<{value: boolean}>) {
-    this.isDismissedExpanded_ = e.detail.value;
+  protected onHistorySectionClick_(e: Event) {
+    const section = (e.currentTarget as HTMLElement).dataset['section'];
+    if (section === 'completed') {
+      this.isCompletedExpanded_ = !this.isCompletedExpanded_;
+    } else if (section === 'dismissed') {
+      this.isDismissedExpanded_ = !this.isDismissedExpanded_;
+    }
   }
 
   protected async onGenerateGmailTodosClick_() {
@@ -340,6 +343,35 @@ export class AiTaskboxElement extends CrLitElement {
 
   protected isFeedbackDisabled_(): boolean {
     return !this.launchpadEnabled_ || this.isGeneratingGmailTodos_;
+  }
+
+  protected getTodosCount_(): number {
+    return this.todos?.length || 0;
+  }
+
+  protected getHistorySections_() {
+    return [
+      {
+        id: 'completed',
+        sectionClass: 'completed-section',
+        listClass: 'completed-todo-list',
+        collapseId: 'completedCollapse',
+        label: 'Completed To-dos',
+        emptyCopy: 'To-dos you finish show up here.',
+        items: this.completedTodos,
+        expanded: this.isCompletedExpanded_,
+      },
+      {
+        id: 'dismissed',
+        sectionClass: 'dismissed-section',
+        listClass: 'dismissed-todo-list',
+        collapseId: 'dismissedCollapse',
+        label: 'Dismissed To-dos',
+        emptyCopy: 'To-dos you dismiss show up here.',
+        items: this.dismissedTodos,
+        expanded: this.isDismissedExpanded_,
+      },
+    ];
   }
 
   protected getFormattedTimeAgo_(date: Date|null): string {
