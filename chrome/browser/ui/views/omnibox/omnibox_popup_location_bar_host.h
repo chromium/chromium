@@ -6,11 +6,14 @@
 #define CHROME_BROWSER_UI_VIEWS_OMNIBOX_OMNIBOX_POPUP_LOCATION_BAR_HOST_H_
 
 #include <memory>
+#include <vector>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_content_delegate.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
 #include "ui/views/view.h"
@@ -23,6 +26,10 @@ class OmniboxFullPopupWebUIContent;
 namespace gfx {
 struct PresentationFeedback;
 }  // namespace gfx
+
+namespace views {
+class Widget;
+}  // namespace views
 
 // An `OmniboxPopupHost` that hosts `OmniboxFullPopupWebUIContent` (the same
 // content view the popup widget uses) directly inside `LocationBarView`,
@@ -77,10 +84,14 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   void OnViewBoundsChanged(views::View* observed_view) override;
   // Runs the Full popup's blur sequence (`OmniboxPopupViewFullWebUI::
   // BlurOmnibox()`) when focus leaves the content, including when the window
-  // is deactivated.
+  // is deactivated (on Linux, once activation settles; see
+  // `BlurIfWindowInactive()`).
   void OnViewBlurred(views::View* observed_view) override;
 
  private:
+  // Returns the top-level widget of `LocationBarView`, or null if there is
+  // none.
+  views::Widget* GetBrowserWidget();
   // Sizes the content to `LocationBarView`'s local bounds and keeps it above
   // the location bar's other children.
   void UpdateLayout();
@@ -96,6 +107,20 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   // a deactivation blurred the omnibox, so `FocusManager`'s restore on
   // reactivation lands on `LocationBarView`.
   void StoreLocationBarForReactivation();
+#if BUILDFLAG(IS_LINUX)
+  // Unless focus came back to the omnibox, blurs it once activation has
+  // settled after a window deactivation, then stores `LocationBarView` for
+  // reactivation in place of `content_`, as `StoreLocationBarForReactivation()`
+  // does. Until then `content_` stays visible, so a reactivation that comes
+  // first (e.g. `wl_keyboard::enter` right after a Wayland compositor grab)
+  // restores focus to it. Keeps the omnibox focused, and checks again whenever
+  // the browser window's activation state changes, while the window paints as
+  // active with no widget in its tree active; see
+  // `OmniboxPopupViewFullWebUI::ShouldDeferBlurForBrowserPaintAsActive()`.
+  void BlurIfWindowInactive();
+  // Posts `BlurIfWindowInactive()`.
+  void BlurIfWindowInactiveSoon();
+#endif  // BUILDFLAG(IS_LINUX)
   // Called once the compositor presents the first frame after `Show()`.
   void OnContentPresented(const gfx::PresentationFeedback& feedback);
 
@@ -109,6 +134,13 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
       location_bar_observation_{this};
   base::ScopedObservation<views::View, views::ViewObserver>
       content_observation_{this};
+
+#if BUILDFLAG(IS_LINUX)
+  // Subscriptions that call `BlurIfWindowInactiveSoon()` when the browser
+  // window's activation state changes after `BlurIfWindowInactive()` kept
+  // the omnibox focused. Reset by the next `BlurIfWindowInactive()`.
+  std::vector<base::CallbackListSubscription> deferred_blur_subscriptions_;
+#endif  // BUILDFLAG(IS_LINUX)
 
   // Invalidated on `Hide()` to drop a pending presentation callback.
   base::WeakPtrFactory<OmniboxPopupLocationBarHost> presentation_weak_factory_{

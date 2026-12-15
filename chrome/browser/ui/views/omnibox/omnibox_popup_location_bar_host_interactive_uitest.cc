@@ -67,9 +67,17 @@
 #include "ui/ozone/public/ozone_platform.h"
 #endif
 
+#if BUILDFLAG(IS_LINUX)
+#include "ui/views/widget/desktop_aura/desktop_window_tree_host_platform.h"
+#endif
+
 #if defined(USE_AURA)
 #include "ui/aura/window.h"
 #include "ui/wm/core/window_util.h"
+#endif
+
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -86,7 +94,6 @@
 #include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/base/clipboard/test/clipboard_test_util.h"
 #include "ui/base/mojom/menu_source_type.mojom-shared.h"
-#include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #endif
 
 namespace {
@@ -495,6 +502,16 @@ class OmniboxPopupLocationBarHostTest : public InProcessBrowserTest {
         FROM_HERE, run_loop.QuitClosure(), TestTimeouts::tiny_timeout());
     run_loop.Run();
   }
+
+#if BUILDFLAG(IS_LINUX)
+  // Returns the browser window's host, whose `OnActivationChanged()` simulates
+  // the platform (de)activating the window, synchronously and without the
+  // window manager.
+  views::DesktopWindowTreeHostPlatform* GetBrowserWindowTreeHost() {
+    return static_cast<views::DesktopWindowTreeHostPlatform*>(
+        browser_view()->GetWidget()->GetNativeWindow()->GetHost());
+  }
+#endif  // BUILDFLAG(IS_LINUX)
 
   std::unique_ptr<views::Widget> other_widget_;
 
@@ -1105,6 +1122,177 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
   EXPECT_TRUE(WaitForInputValue("draft"));
   EXPECT_EQ(0, starts.count());
 }
+
+#if BUILDFLAG(IS_LINUX)
+// A reactivation that comes before the tasks posted for the deactivation run,
+// as `wl_keyboard::enter` does right after a short Wayland compositor grab such
+// as GNOME Shell's input source switcher, keeps the omnibox focused rather than
+// restoring focus to the hidden (or, with a draft, blurred) content.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       ImmediateReactivationKeepsFocus) {
+  NavigateTo("/title1.html");
+  for (const bool with_draft : {false, true}) {
+    SCOPED_TRACE(with_draft ? "with draft" : "without draft");
+    FocusAndWaitForPopup();
+    if (with_draft) {
+      TypeAndWaitForDropdown("draft");
+    }
+    ASSERT_TRUE(ActivateBrowserWindow());
+    ASSERT_EQ(web_view(), browser_view()->GetFocusManager()->GetFocusedView());
+
+    GetBrowserWindowTreeHost()->OnActivationChanged(false);
+    GetBrowserWindowTreeHost()->OnActivationChanged(true);
+    RunPostedActivationTasks();
+
+    EXPECT_TRUE(web_view()->GetVisible());
+    EXPECT_EQ(OmniboxPopupState::kFull, popup_state());
+    EXPECT_TRUE(WaitForOmniboxRefocused());
+    if (with_draft) {
+      EXPECT_EQ(u"draft", edit_model()->user_text());
+      EXPECT_TRUE(WaitForInputValue("draft"));
+    }
+  }
+}
+
+// A transient Wayland compositor grab (such as GNOME Shell's input source
+// switcher on Super+Space / Ctrl+Space) revokes keyboard focus while keeping
+// the browser window painting as active (`xdg_toplevel::activated`). The
+// omnibox must stay focused and visible across the grab, both with and without
+// a draft, and restore DOM input focus on reactivation.
+IN_PROC_BROWSER_TEST_F(
+    OmniboxPopupLocationBarHostTest,
+    KeepsFocusAcrossTransientGrabWhileBrowserPaintsAsActive) {
+  NavigateTo("/title1.html");
+  for (const bool with_draft : {false, true}) {
+    SCOPED_TRACE(with_draft ? "with draft" : "without draft");
+    FocusAndWaitForPopup();
+    if (with_draft) {
+      TypeAndWaitForDropdown("draft");
+    }
+    ASSERT_TRUE(ActivateBrowserWindow());
+
+    auto wayland_paint_as_active_lock =
+        browser_view()->GetWidget()->LockPaintAsActive();
+    ASSERT_TRUE(DeactivateBrowserWindow())
+        << "The browser window stayed active.";
+    RunPostedActivationTasks();
+
+    EXPECT_TRUE(edit_model()->has_focus());
+    EXPECT_TRUE(popup_view()->is_focused());
+    EXPECT_EQ(OmniboxPopupState::kFull, popup_state());
+    EXPECT_TRUE(web_view()->GetVisible());
+    EXPECT_EQ(web_view(),
+              browser_view()->GetFocusManager()->GetStoredFocusView());
+
+    AutocompleteStartCounter starts(controller()->autocomplete_controller());
+    other_widget_.reset();
+    ASSERT_TRUE(ActivateBrowserWindow());
+    ASSERT_TRUE(WaitForOmniboxRefocused());
+    EXPECT_EQ(OmniboxPopupState::kFull, popup_state());
+    if (with_draft) {
+      EXPECT_EQ(u"draft", edit_model()->user_text());
+      EXPECT_TRUE(WaitForInputValue("draft"));
+    }
+    EXPECT_EQ(0, starts.count());
+
+    wayland_paint_as_active_lock.reset();
+    if (!with_draft) {
+      BlurToWebContents();
+      ASSERT_TRUE(WaitForPopupClosed());
+    }
+  }
+}
+
+// If the browser window later stops painting as active (e.g. Alt+Tab completes
+// to another window), the deferred blur must run, hide the popup without a
+// draft, and store `LocationBarView` so reactivation refocuses the omnibox.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       BlursWhenBrowserStopsPaintingAsActive) {
+  NavigateTo("/title1.html");
+  FocusAndWaitForPopup();
+  ASSERT_TRUE(ActivateBrowserWindow());
+
+  auto wayland_paint_as_active_lock =
+      browser_view()->GetWidget()->LockPaintAsActive();
+  ASSERT_TRUE(DeactivateBrowserWindow()) << "The browser window stayed active.";
+  RunPostedActivationTasks();
+  ASSERT_TRUE(edit_model()->has_focus());
+  ASSERT_TRUE(web_view()->GetVisible());
+
+  wayland_paint_as_active_lock.reset();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !edit_model()->has_focus(); }));
+  EXPECT_FALSE(popup_view()->is_focused());
+  ASSERT_TRUE(WaitForPopupClosed());
+  EXPECT_FALSE(web_view()->GetVisible());
+  EXPECT_EQ(location_bar(),
+            browser_view()->GetFocusManager()->GetStoredFocusView());
+
+  other_widget_.reset();
+  ASSERT_TRUE(ActivateBrowserWindow());
+  ASSERT_TRUE(WaitForOmniboxRefocused());
+}
+
+// An owned widget (such as a bubble) taking activation also keeps the browser
+// window painting as active, and must still blur and close the popup.
+IN_PROC_BROWSER_TEST_F(
+    OmniboxPopupLocationBarHostTest,
+    BlursWhenOwnedWidgetActivatesWhileBrowserPaintsAsActive) {
+  NavigateTo("/title1.html");
+  FocusAndWaitForPopup();
+  ASSERT_TRUE(ActivateBrowserWindow());
+
+  auto wayland_paint_as_active_lock =
+      browser_view()->GetWidget()->LockPaintAsActive();
+  auto bubble_delegate = std::make_unique<views::BubbleDialogDelegate>(
+      browser_view()->GetActiveContentsWebView(),
+      views::BubbleBorder::TOP_CENTER);
+  auto bubble_widget = views::BubbleDialogDelegate::CreateScopedBubble(
+      std::move(bubble_delegate));
+  bubble_widget->Show();
+  ASSERT_TRUE(base::test::RunUntil([&] { return bubble_widget->IsActive(); }));
+  RunPostedActivationTasks();
+
+  EXPECT_FALSE(edit_model()->has_focus());
+  EXPECT_FALSE(popup_view()->is_focused());
+  ASSERT_TRUE(WaitForPopupClosed());
+  EXPECT_FALSE(web_view()->GetVisible());
+  EXPECT_EQ(location_bar(),
+            browser_view()->GetFocusManager()->GetStoredFocusView());
+
+  bubble_widget->CloseNow();
+  wayland_paint_as_active_lock.reset();
+}
+
+// A widget owned by the browser window, such as a bubble, taking activation
+// after the blur was deferred also blurs the omnibox.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       BlursWhenOwnedWidgetActivatesAfterDeferral) {
+  NavigateTo("/title1.html");
+  FocusAndWaitForPopup();
+  ASSERT_TRUE(ActivateBrowserWindow());
+
+  auto wayland_paint_as_active_lock =
+      browser_view()->GetWidget()->LockPaintAsActive();
+  GetBrowserWindowTreeHost()->OnActivationChanged(false);
+  RunPostedActivationTasks();
+  ASSERT_TRUE(edit_model()->has_focus());
+  ASSERT_TRUE(web_view()->GetVisible());
+
+  auto bubble_delegate = std::make_unique<views::BubbleDialogDelegate>(
+      browser_view()->GetActiveContentsWebView(),
+      views::BubbleBorder::TOP_CENTER);
+  auto bubble_widget = views::BubbleDialogDelegate::CreateScopedBubble(
+      std::move(bubble_delegate));
+  bubble_widget->Show();
+  ASSERT_TRUE(base::test::RunUntil([&] { return !edit_model()->has_focus(); }));
+  EXPECT_FALSE(popup_view()->is_focused());
+  ASSERT_TRUE(WaitForPopupClosed());
+  EXPECT_FALSE(web_view()->GetVisible());
+
+  bubble_widget->CloseNow();
+  wayland_paint_as_active_lock.reset();
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_MAC)
 // In macOS fullscreen, `LocationBarView` lives in a non-activatable overlay

@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/cancelable_callback.h"
@@ -242,8 +243,12 @@ class OmniboxPopupFullPresenter : public OmniboxPopupPresenterBase,
   void FocusPopupContent();
   // Blurs the omnibox unless the browser window, including the popup, is
   // active. Any other window taking activation, including a bubble anchored to
-  // the browser window, blurs it, as with the Views omnibox. On ChromeOS, the
-  // system emoji picker is the exception, until it closes.
+  // the browser window, blurs it, as with the Views omnibox. Exceptions:
+  // - On ChromeOS, the system emoji picker, until it closes.
+  // - On Linux, while the browser window still paints as active with no widget
+  //   in its tree active, as during a Wayland compositor grab (e.g. input
+  //   source switching). See
+  //   `OmniboxPopupViewFullWebUI::ShouldDeferBlurForBrowserPaintAsActive()`.
   void BlurIfBrowserOrPopupInactive();
   // If the omnibox is focused with the full popup open, blurs it after another
   // window, such as a bubble, took activation, and sets what the browser window
@@ -300,7 +305,7 @@ class OmniboxPopupFullPresenter : public OmniboxPopupPresenterBase,
   void OnModalDialogShown();
   void OnModalDialogClosed();
 
-  // Posts `BlurIfBrowserOrPopupInactive()` after `OnModalDialogShown()`.
+  // Posts `BlurIfBrowserOrPopupInactive()`, e.g. after `OnModalDialogShown()`.
   void BlurIfBrowserOrPopupInactiveSoon();
 
   // Refocuses the omnibox after a modal dialog closed, if the dialog blurred it
@@ -368,8 +373,10 @@ class OmniboxPopupFullPresenter : public OmniboxPopupPresenterBase,
   base::CancelableOnceClosure pending_focus_task_;
 
   // Set when `RequestFocus()` couldn't activate the popup because another
-  // window held activation, leaving the omnibox focused with the popup open
-  // but inactive. Cleared once the browser window or popup is activated again,
+  // window held activation, or when `BlurIfBrowserOrPopupInactive()` kept the
+  // omnibox focused while another window holds activation, leaving the omnibox
+  // focused with the popup open but inactive. Cleared once the browser window
+  // or popup is activated again,
   // which refocuses the popup, or when the omnibox is blurred or the popup is
   // hidden.
   bool refocus_on_activation_ = false;
@@ -379,6 +386,14 @@ class OmniboxPopupFullPresenter : public OmniboxPopupPresenterBase,
   // `BlurIfBrowserOrPopupInactive()`.
   base::CallbackListSubscription emoji_picker_hidden_subscription_;
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_LINUX)
+  // Subscriptions that call `BlurIfBrowserOrPopupInactiveSoon()` when the
+  // browser window's activation state changes after
+  // `BlurIfBrowserOrPopupInactive()` kept the omnibox focused. Reset by the
+  // next `BlurIfBrowserOrPopupInactive()`.
+  std::vector<base::CallbackListSubscription> deferred_blur_subscriptions_;
+#endif  // BUILDFLAG(IS_LINUX)
 
   // Keeps the browser window painting as active while the popup is active, and
   // until a posted task after the browser window or popup deactivates.

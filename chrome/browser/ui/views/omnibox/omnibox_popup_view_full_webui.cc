@@ -8,8 +8,10 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/auto_reset.h"
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/notreached.h"
 #include "base/trace_event/trace_event.h"
@@ -42,6 +44,11 @@
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+
+#if BUILDFLAG(IS_LINUX)
+#include "ui/views/controls/menu/menu_controller.h"
+#include "ui/views/widget/widget.h"
+#endif  // BUILDFLAG(IS_LINUX)
 
 namespace {
 
@@ -143,6 +150,36 @@ void OmniboxPopupViewFullWebUI::BlurOmnibox(
     }
   }
 }
+
+#if BUILDFLAG(IS_LINUX)
+// static
+bool OmniboxPopupViewFullWebUI::ShouldDeferBlurForBrowserPaintAsActive(
+    const OmniboxController& controller,
+    const views::Widget* browser_widget) {
+  // Leave a deactivation while a Views menu runs as is: e.g. the popup widget
+  // can't take focus back then (see
+  // `OmniboxPopupFullPresenter::ShouldReceiveFocus()`).
+  return browser_widget && browser_widget->ShouldPaintAsActive() &&
+         !browser_widget->IsTreeActive() &&
+         !views::MenuController::GetActiveInstance() &&
+         controller.popup_state_manager()->popup_state() ==
+             OmniboxPopupState::kFull &&
+         controller.edit_model()->has_focus();
+}
+
+// static
+std::vector<base::CallbackListSubscription>
+OmniboxPopupViewFullWebUI::RegisterDeferredBlurCallbacks(
+    views::Widget& browser_widget,
+    const base::RepeatingClosure& callback) {
+  std::vector<base::CallbackListSubscription> subscriptions;
+  subscriptions.push_back(
+      browser_widget.RegisterPaintAsActiveChangedCallback(callback));
+  subscriptions.push_back(
+      browser_widget.RegisterTreeActiveChangedCallback(callback));
+  return subscriptions;
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 void OmniboxPopupViewFullWebUI::SyncNativeStateToWebUI(bool query_zps,
                                                        bool show_full_url) {
