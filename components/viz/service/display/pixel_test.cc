@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "cc/test/pixel_test.h"
+#include "components/viz/service/display/pixel_test.h"
 
 #include <memory>
 #include <utility>
@@ -44,7 +44,7 @@
 #include "third_party/dawn/include/dawn/native/DawnNative.h"  // nogncheck
 #endif
 
-namespace cc {
+namespace viz {
 namespace {
 void DeleteSharedImage(scoped_refptr<gpu::ClientSharedImage> shared_image,
                        const gpu::SyncToken& sync_token,
@@ -55,7 +55,7 @@ void DeleteSharedImage(scoped_refptr<gpu::ClientSharedImage> shared_image,
 
 PixelTest::PixelTest(GraphicsBackend backend)
     : device_viewport_size_(gfx::Size(200, 200)),
-      output_surface_client_(std::make_unique<FakeOutputSurfaceClient>()),
+      output_surface_client_(std::make_unique<cc::FakeOutputSurfaceClient>()),
       graphics_backend_(backend) {
   // Keep texture sizes exactly matching the bounds of the RenderPass to avoid
   // floating point badness in texcoords.
@@ -114,17 +114,17 @@ PixelTest::PixelTest(GraphicsBackend backend)
 PixelTest::~PixelTest() = default;
 
 void PixelTest::RenderReadbackTargetAndAreaToResultBitmap(
-    viz::AggregatedRenderPassList* pass_list,
-    viz::AggregatedRenderPass* target,
+    AggregatedRenderPassList* pass_list,
+    AggregatedRenderPass* target,
     const gfx::Rect* copy_rect) {
   base::RunLoop run_loop;
 
   const bool use_copy_request = target != pass_list->back().get();
   if (use_copy_request) {
-    std::unique_ptr<viz::CopyOutputRequest> request =
-        std::make_unique<viz::CopyOutputRequest>(
-            viz::CopyOutputRequest::ResultFormat::RGBA,
-            viz::CopyOutputRequest::ResultDestination::kSystemMemory,
+    std::unique_ptr<CopyOutputRequest> request =
+        std::make_unique<CopyOutputRequest>(
+            CopyOutputRequest::ResultFormat::RGBA,
+            CopyOutputRequest::ResultDestination::kSystemMemory,
             base::BindOnce(&PixelTest::ReadbackResult, base::Unretained(this),
                            run_loop.QuitClosure()));
     if (copy_rect) {
@@ -144,7 +144,7 @@ void PixelTest::RenderReadbackTargetAndAreaToResultBitmap(
     // resources.
     renderer_->SwapBuffersSkipped();
   } else {
-    renderer_->SwapBuffers(viz::DirectRenderer::SwapFrameData());
+    renderer_->SwapBuffers(DirectRenderer::SwapFrameData());
     output_surface_->ReadbackForTesting(
         base::BindOnce(&PixelTest::ReadbackResult, base::Unretained(this),
                        run_loop.QuitClosure()));
@@ -154,32 +154,32 @@ void PixelTest::RenderReadbackTargetAndAreaToResultBitmap(
   run_loop.Run();
 }
 
-bool PixelTest::RunPixelTest(viz::AggregatedRenderPassList* pass_list,
+bool PixelTest::RunPixelTest(AggregatedRenderPassList* pass_list,
                              const base::FilePath& ref_file,
-                             const PixelComparator& comparator) {
+                             const cc::PixelComparator& comparator) {
   return RunPixelTestWithCopyOutputRequest(pass_list, pass_list->back().get(),
                                            ref_file, comparator);
 }
 
 bool PixelTest::RunPixelTestWithCopyOutputRequest(
-    viz::AggregatedRenderPassList* pass_list,
-    viz::AggregatedRenderPass* target,
+    AggregatedRenderPassList* pass_list,
+    AggregatedRenderPass* target,
     const base::FilePath& ref_file,
-    const PixelComparator& comparator) {
+    const cc::PixelComparator& comparator) {
   return RunPixelTestWithCopyOutputRequestAndArea(pass_list, target, ref_file,
                                                   comparator, nullptr);
 }
 
 bool PixelTest::RunPixelTestWithCopyOutputRequestAndArea(
-    viz::AggregatedRenderPassList* pass_list,
-    viz::AggregatedRenderPass* target,
+    AggregatedRenderPassList* pass_list,
+    AggregatedRenderPass* target,
     const base::FilePath& ref_file,
-    const PixelComparator& comparator,
+    const cc::PixelComparator& comparator,
     const gfx::Rect* copy_rect) {
   RenderReadbackTargetAndAreaToResultBitmap(pass_list, target, copy_rect);
 
   base::FilePath test_data_dir;
-  if (!base::PathService::Get(viz::Paths::DIR_TEST_DATA, &test_data_dir)) {
+  if (!base::PathService::Get(Paths::DIR_TEST_DATA, &test_data_dir)) {
     return false;
   }
 
@@ -190,16 +190,17 @@ bool PixelTest::RunPixelTestWithCopyOutputRequestAndArea(
 
   base::CommandLine* cmd = base::CommandLine::ForCurrentProcess();
   if (cmd->HasSwitch(switches::kRebaselinePixelTests)) {
-    return WritePNGFile(*result_bitmap_, test_data_dir.Append(ref_file), true);
+    return cc::WritePNGFile(*result_bitmap_, test_data_dir.Append(ref_file),
+                            true);
   }
 
-  return MatchesPNGFile(*result_bitmap_, test_data_dir.Append(ref_file),
-                        comparator);
+  return cc::MatchesPNGFile(*result_bitmap_, test_data_dir.Append(ref_file),
+                            comparator);
 }
 
-bool PixelTest::RunPixelTest(viz::AggregatedRenderPassList* pass_list,
+bool PixelTest::RunPixelTest(AggregatedRenderPassList* pass_list,
                              std::vector<SkColor>* ref_pixels,
-                             const PixelComparator& comparator) {
+                             const cc::PixelComparator& comparator) {
   RenderReadbackTargetAndAreaToResultBitmap(pass_list, pass_list->back().get(),
                                             nullptr);
 
@@ -212,21 +213,21 @@ bool PixelTest::RunPixelTest(viz::AggregatedRenderPassList* pass_list,
                                  result_bitmap_->height()),
       ref_pixels->data(), result_bitmap_->width() * sizeof(SkColor));
 
-  return MatchesBitmap(*result_bitmap_, ref_pixels_bitmap, comparator);
+  return cc::MatchesBitmap(*result_bitmap_, ref_pixels_bitmap, comparator);
 }
 
-bool PixelTest::RunPixelTest(viz::AggregatedRenderPassList* pass_list,
+bool PixelTest::RunPixelTest(AggregatedRenderPassList* pass_list,
                              SkBitmap ref_bitmap,
-                             const PixelComparator& comparator) {
+                             const cc::PixelComparator& comparator) {
   RenderReadbackTargetAndAreaToResultBitmap(pass_list, pass_list->back().get(),
                                             nullptr);
 
-  return MatchesBitmap(*result_bitmap_, ref_bitmap, comparator);
+  return cc::MatchesBitmap(*result_bitmap_, ref_bitmap, comparator);
 }
 
-bool PixelTest::RunPixelTest(viz::AggregatedRenderPassList* pass_list,
-                             viz::AggregatedRenderPassList* ref_pass_list,
-                             const PixelComparator& comparator) {
+bool PixelTest::RunPixelTest(AggregatedRenderPassList* pass_list,
+                             AggregatedRenderPassList* ref_pass_list,
+                             const cc::PixelComparator& comparator) {
   RenderReadbackTargetAndAreaToResultBitmap(
       ref_pass_list, ref_pass_list->back().get(), nullptr);
   std::unique_ptr<SkBitmap> output = std::move(result_bitmap_);
@@ -234,11 +235,11 @@ bool PixelTest::RunPixelTest(viz::AggregatedRenderPassList* pass_list,
 }
 
 void PixelTest::ReadbackResult(base::OnceClosure quit_run_loop,
-                               std::unique_ptr<viz::CopyOutputResult> result) {
+                               std::unique_ptr<CopyOutputResult> result) {
   ASSERT_FALSE(result->IsEmpty());
-  EXPECT_EQ(result->format(), viz::CopyOutputResult::Format::RGBA);
+  EXPECT_EQ(result->format(), CopyOutputResult::Format::RGBA);
   EXPECT_EQ(result->destination(),
-            viz::CopyOutputResult::Destination::kSystemMemory);
+            CopyOutputResult::Destination::kSystemMemory);
   auto scoped_sk_bitmap_and_metadata =
       result->ScopedAccessSkBitmap().GetOutScopedBitmapAndMetadata();
   ASSERT_TRUE(scoped_sk_bitmap_and_metadata.has_value());
@@ -250,8 +251,8 @@ void PixelTest::ReadbackResult(base::OnceClosure quit_run_loop,
   std::move(quit_run_loop).Run();
 }
 
-viz::ResourceId PixelTest::AllocateAndFillSoftwareResource(
-    scoped_refptr<viz::RasterContextProvider> context_provider,
+ResourceId PixelTest::AllocateAndFillSoftwareResource(
+    scoped_refptr<RasterContextProvider> context_provider,
     const gfx::Size& size,
     const SkBitmap& source) {
   auto* shared_image_interface = context_provider->SharedImageInterface();
@@ -259,7 +260,7 @@ viz::ResourceId PixelTest::AllocateAndFillSoftwareResource(
 
   scoped_refptr<gpu::ClientSharedImage> shared_image =
       shared_image_interface->CreateSharedImageForSoftwareCompositor(
-          {viz::SinglePlaneFormat::kBGRA_8888, size, gfx::ColorSpace(),
+          {SinglePlaneFormat::kBGRA_8888, size, gfx::ColorSpace(),
            gpu::SHARED_IMAGE_USAGE_CPU_WRITE_ONLY, "PixelTestSharedBitmap"});
   auto mapping = shared_image->Map();
   gpu::SyncToken sync_token = shared_image_interface->GenUnverifiedSyncToken();
@@ -270,8 +271,8 @@ viz::ResourceId PixelTest::AllocateAndFillSoftwareResource(
   CHECK_GE(mem.size(), info.computeByteSize(row_bytes));
   source.readPixels(info, mem.data(), row_bytes, 0, 0);
 
-  auto transferable_resource = viz::TransferableResource::Make(
-      shared_image, viz::TransferableResource::ResourceSource::kTileRasterTask,
+  auto transferable_resource = TransferableResource::Make(
+      shared_image, TransferableResource::ResourceSource::kTileRasterTask,
       sync_token);
   auto release_callback =
       base::BindOnce(&DeleteSharedImage, std::move(shared_image));
@@ -283,23 +284,23 @@ viz::ResourceId PixelTest::AllocateAndFillSoftwareResource(
 void PixelTest::SetUpSkiaRenderer(gfx::SurfaceOrigin output_surface_origin) {
   enable_pixel_output_ = std::make_unique<gl::DisableNullDrawGLBindings>();
   // Set up the GPU service.
-  gpu_service_holder_ = viz::TestGpuServiceHolder::GetInstance();
+  gpu_service_holder_ = TestGpuServiceHolder::GetInstance();
 
-  auto skia_deps = std::make_unique<viz::SkiaOutputSurfaceDependencyImpl>(
+  auto skia_deps = std::make_unique<SkiaOutputSurfaceDependencyImpl>(
       gpu_service(), gpu::kNullSurfaceHandle);
   display_controller_ =
-      std::make_unique<viz::DisplayCompositorMemoryAndTaskController>(
+      std::make_unique<DisplayCompositorMemoryAndTaskController>(
           std::move(skia_deps));
-  output_surface_ = viz::SkiaOutputSurfaceImpl::Create(
+  output_surface_ = SkiaOutputSurfaceImpl::Create(
       display_controller_.get(), renderer_settings_, &debug_settings_);
   output_surface_->BindToClient(output_surface_client_.get());
-  static_cast<viz::SkiaOutputSurfaceImpl*>(output_surface_.get())
+  static_cast<SkiaOutputSurfaceImpl*>(output_surface_.get())
       ->SetCapabilitiesForTesting(output_surface_origin);
-  auto resource_provider = std::make_unique<viz::DisplayResourceProviderSkia>();
-  renderer_ = std::make_unique<viz::SkiaRenderer>(
+  auto resource_provider = std::make_unique<DisplayResourceProviderSkia>();
+  renderer_ = std::make_unique<SkiaRenderer>(
       &renderer_settings_, &debug_settings_, output_surface_.get(),
       resource_provider.get(), nullptr,
-      static_cast<viz::SkiaOutputSurface*>(output_surface_.get()));
+      static_cast<SkiaOutputSurface*>(output_surface_.get()));
   resource_provider_ = std::move(resource_provider);
 
   FinishSetup();
@@ -323,18 +324,17 @@ void PixelTest::TearDown() {
 void PixelTest::SetUpSoftwareRenderer() {
   // Set up the GPU service. It's only used for shared bitmaps but it's still
   // needed.
-  gpu_service_holder_ = viz::TestGpuServiceHolder::GetInstance();
+  gpu_service_holder_ = TestGpuServiceHolder::GetInstance();
 
-  output_surface_ = std::make_unique<PixelTestOutputSurface>(
-      std::make_unique<viz::SoftwareOutputDevice>());
+  output_surface_ = std::make_unique<cc::PixelTestOutputSurface>(
+      std::make_unique<SoftwareOutputDevice>());
   output_surface_->BindToClient(output_surface_client_.get());
 
   auto* gpu_service = gpu_service_holder_->gpu_service();
-  auto resource_provider =
-      std::make_unique<viz::DisplayResourceProviderSoftware>(
-          gpu_service->shared_image_manager(), gpu_service->gpu_scheduler());
+  auto resource_provider = std::make_unique<DisplayResourceProviderSoftware>(
+      gpu_service->shared_image_manager(), gpu_service->gpu_scheduler());
 
-  auto renderer = std::make_unique<viz::SoftwareRenderer>(
+  auto renderer = std::make_unique<SoftwareRenderer>(
       &renderer_settings_, &debug_settings_, output_surface_.get(),
       resource_provider.get(), nullptr);
   resource_provider_ = std::move(resource_provider);
@@ -349,12 +349,11 @@ void PixelTest::FinishSetup() {
   renderer_->Initialize();
   renderer_->SetHasBackBuffers(true);
 
-  child_context_provider_ =
-      base::MakeRefCounted<viz::TestInProcessContextProvider>(
-          viz::TestContextType::kRaster, /*support_locking=*/false);
+  child_context_provider_ = base::MakeRefCounted<TestInProcessContextProvider>(
+      TestContextType::kRaster, /*support_locking=*/false);
   gpu::ContextResult result = child_context_provider_->BindToCurrentSequence();
   CHECK_EQ(result, gpu::ContextResult::kSuccess);
-  child_resource_provider_ = std::make_unique<viz::ClientResourceProvider>();
+  child_resource_provider_ = std::make_unique<ClientResourceProvider>();
 }
 
-}  // namespace cc
+}  // namespace viz

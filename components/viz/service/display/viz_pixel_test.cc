@@ -16,7 +16,7 @@ bool VizPixelTest::IsANGLEMetal() {
 }
 
 // static
-cc::PixelTest::GraphicsBackend VizPixelTest::RenderTypeToBackend(
+PixelTest::GraphicsBackend VizPixelTest::RenderTypeToBackend(
     RendererType renderer_type) {
   if (renderer_type == RendererType::kSkiaVk) {
     return GraphicsBackend::kSkiaVulkan;

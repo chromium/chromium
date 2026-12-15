@@ -87,6 +87,15 @@ specific_include_rules = {
   "delegated_ink_point_renderer.*" : [
     "+mojo/public/cpp/bindings",
   ],
+  "pixel_test\\.(cc|h)": [
+    "+cc/test",
+    "+cc/trees/layer_tree_settings.h",
+    "+components/viz/client",
+    "+components/viz/service/display_embedder",
+    "+components/viz/test",
+    "+gpu/ipc/in_process_command_buffer.h",
+    "+third_party/dawn/include/dawn",
+  ],
   "viz_pixel_test\\.(cc|h)": [
     "+components/viz/test",
   ],

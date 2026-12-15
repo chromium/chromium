@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_VIZ_SERVICE_DISPLAY_VIZ_PIXEL_TEST_H_
 #define COMPONENTS_VIZ_SERVICE_DISPLAY_VIZ_PIXEL_TEST_H_
 
-#include "cc/test/pixel_test.h"
+#include "components/viz/service/display/pixel_test.h"
 #include "components/viz/test/test_types.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -20,7 +20,7 @@ namespace viz {
 // parameters then VizPixelTest is the appropriate base class. One of the
 // parameters would be passed to the VizPixelTest constructor to select the
 // RendererType.
-class VizPixelTest : public cc::PixelTest {
+class VizPixelTest : public PixelTest {
  public:
   static constexpr char kGraphiteStr[] = "_graphite";
   static constexpr char kANGLEMetalStr[] = "_angle_metal";
@@ -29,7 +29,7 @@ class VizPixelTest : public cc::PixelTest {
 
   explicit VizPixelTest(RendererType type);
 
-  // cc::PixelTest implementation.
+  // PixelTest implementation.
   void SetUp() override;
 
   RendererType renderer_type() const { return renderer_type_; }

@@ -498,9 +498,9 @@ class VideoRendererPixelTestBase : public VizPixelTest {
 
  protected:
   // Include the protected member variables from the parent class.
-  using cc::PixelTest::child_context_provider_;
-  using cc::PixelTest::child_resource_provider_;
-  using cc::PixelTest::resource_provider_;
+  using PixelTest::child_context_provider_;
+  using PixelTest::child_resource_provider_;
+  using PixelTest::resource_provider_;
 
   void CreateEdgeBleedPass(media::VideoPixelFormat format,
                            const gfx::ColorSpace& color_space,

@@ -22,7 +22,7 @@ class DirectRenderer;
 
 // Helper class for running pixel tests to flex the delegated ink point
 // renderers. |renderer_| must be supplied, either when constructed or later
-// after cc::PixelTest::SetUp() has run, which creates the renderer. Then it
+// after PixelTest::SetUp() has run, which creates the renderer. Then it
 // can be used to create and give ink metadata and points to |renderer_|'s
 // delegated ink point renderer. The metadata and points are stored so that the
 // information can be used for future points and metadata (i.e. when a point

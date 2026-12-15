@@ -24,10 +24,6 @@ specific_include_rules = {
   "cc_test_suite\\.cc": [
     "+gpu/config",
   ],
-  "pixel_test\\.h": [
-    "+gpu/command_buffer/service/shared_image/shared_image_manager.h",
-    "+gpu/command_buffer/service/sync_point_manager.h",
-  ],
   "layer_tree_test\\.cc": [
     "+gpu/config/gpu_switches.h",
   ],

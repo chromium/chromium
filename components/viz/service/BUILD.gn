@@ -622,6 +622,8 @@ viz_source_set("unit_tests") {
     "display/occlusion_culler_unittest.cc",
     "display/overdraw_tracker_unittest.cc",
     "display/overlay_candidate_factory_unittest.cc",
+    "display/pixel_test.cc",
+    "display/pixel_test.h",
     "display/readback_pixeltest.cc",
     "display/resolved_frame_data_unittest.cc",
     "display/software_renderer_unittest.cc",
@@ -732,6 +734,13 @@ viz_source_set("unit_tests") {
   if (enable_vulkan) {
     sources += [ "display_embedder/skia_output_device_vulkan_unittest.cc" ]
     deps += [ "//gpu/vulkan" ]
+  }
+
+  if (skia_use_dawn) {
+    deps += [
+      "//third_party/dawn/src/dawn:proc",
+      "//third_party/dawn/src/dawn/native",
+    ]
   }
 
   if (use_ozone) {
