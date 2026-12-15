@@ -968,8 +968,6 @@
   headerView.isGoogleDefaultSearchEngine = [self isGoogleDefaultSearchEngine];
 
   CommandDispatcher* dispatcher = self.browser->GetCommandDispatcher();
-  headerView.fakeboxFocuserHandler =
-      HandlerForProtocol(dispatcher, FakeboxFocuser);
   headerView.helpHandler = HandlerForProtocol(dispatcher, HelpCommands);
 
   headerView.NTPShortcutsHandler = self;
@@ -1643,12 +1641,6 @@
   id<BrowserCoordinatorCommands> browserCoordinatorHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
   [browserCoordinatorHandler hideComposebox];
-}
-
-- (void)onFakeboxBlur {
-  id<FakeboxFocuser> fakeboxFocuserHandler =
-      HandlerForProtocol(self.browser->GetCommandDispatcher(), FakeboxFocuser);
-  [fakeboxFocuserHandler onFakeboxBlur];
 }
 
 - (void)focusOmnibox {

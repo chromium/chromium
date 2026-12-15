@@ -69,8 +69,7 @@ class NewTabPageHeaderViewTest : public PlatformTest {
     header_view.frame = CGRectMake(0, 0, kHeaderWidth, kHeaderHeight);
     [header_view updateFakeOmniboxForOffset:0
                                 screenWidth:kHeaderWidth
-                             safeAreaInsets:UIEdgeInsetsZero
-                     animateScrollAnimation:YES];
+                             safeAreaInsets:UIEdgeInsetsZero];
     [header_view layoutIfNeeded];
     return header_view;
   }
@@ -147,8 +146,7 @@ TEST_F(NewTabPageHeaderViewTest, FakeboxIconSizingUICleanup) {
   // container is positioned at 21pt so the 22x22 logo sits at 22pt.
   [header_view updateFakeOmniboxForOffset:kPinnedScrollOffset
                               screenWidth:kHeaderWidth
-                           safeAreaInsets:UIEdgeInsetsZero
-                   animateScrollAnimation:YES];
+                           safeAreaInsets:UIEdgeInsetsZero];
   [fakebox setNeedsLayout];
   [fakebox layoutIfNeeded];
   EXPECT_FLOAT_EQ(kExpectedOmniboxContainerLeadingMargin,

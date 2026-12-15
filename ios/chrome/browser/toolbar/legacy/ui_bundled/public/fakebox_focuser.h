@@ -9,18 +9,13 @@
 
 @protocol FakeboxButtonsSnapshotProvider;
 
-// This protocol provides callbacks for focusing and blurring the fake omnibox
-// on NTP.
+// This protocol provides callbacks for focusing the fake omnibox on NTP.
 @protocol FakeboxFocuser
 // Give focus to the omnibox, but indicate that the focus event was initiated
 // from the fakebox on the Google landing page.
 - (void)focusOmniboxFromFakebox:(BOOL)fromFakebox
                             pinned:(BOOL)pinned
     fakeboxButtonsSnapshotProvider:(id<FakeboxButtonsSnapshotProvider>)provider;
-// Hides the toolbar when the fakebox is blurred.
-- (void)onFakeboxBlur;
-// Shows the toolbar when the fakebox has animated to full bleed.
-- (void)onFakeboxAnimationComplete;
 @end
 
 #endif  // IOS_CHROME_BROWSER_TOOLBAR_LEGACY_UI_BUNDLED_PUBLIC_FAKEBOX_FOCUSER_H_

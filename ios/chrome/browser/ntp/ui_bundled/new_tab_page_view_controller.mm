@@ -1351,8 +1351,7 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
 
   [self.headerView updateFakeOmniboxForOffset:[self adjustedOffset].y
                                   screenWidth:width
-                               safeAreaInsets:insets
-                       animateScrollAnimation:YES];
+                               safeAreaInsets:insets];
   [self.NTPContentDelegate
       didUpdateNTPTabOmniboxScrollProgress:self.headerView.scrollProgress];
 }
@@ -1365,8 +1364,7 @@ const CGFloat kBackgroundImageAnimationDuration = 0.2;
                             : self.collectionView.frame.size.width;
   [self.headerView updateFakeOmniboxForOffset:[self adjustedOffset].y
                                   screenWidth:screenWidth
-                               safeAreaInsets:insets
-                       animateScrollAnimation:YES];
+                               safeAreaInsets:insets];
   [self.NTPContentDelegate
       didUpdateNTPTabOmniboxScrollProgress:self.headerView.scrollProgress];
 }

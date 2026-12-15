@@ -21,7 +21,6 @@
 @protocol NewTabPageHeaderCommands;
 @protocol NewTabPageMutator;
 @protocol HelpCommands;
-@protocol FakeboxFocuser;
 enum class SearchEngineLogoState;
 @class TabGroupIndicatorView;
 
@@ -48,10 +47,6 @@ enum class SearchEngineLogoState;
 // Name of the default search engine. Used for the omnibox placeholder text.
 @property(nonatomic, copy) NSString* placeholderText;
 
-// Should be set to YES if an animation will run that requires animating the
-// font scale, for example, during a fakebox defocus animation.
-@property(nonatomic, assign) BOOL allowFontScaleAnimation;
-
 // Handles the actions for the NTP shortcuts, like Lens or voice search.
 @property(nonatomic, weak) id<NewTabPageShortcutsHandler> NTPShortcutsHandler;
 
@@ -73,9 +68,6 @@ enum class SearchEngineLogoState;
 // In-product help handler.
 @property(nonatomic, weak) id<HelpCommands> helpHandler;
 
-// Fakebox focus handler.
-@property(nonatomic, weak) id<FakeboxFocuser> fakeboxFocuserHandler;
-
 // Whether the NTP is currently showing.
 @property(nonatomic, assign, getter=isShowing) BOOL showing;
 
@@ -91,30 +83,16 @@ enum class SearchEngineLogoState;
 - (instancetype)initWithFrame:(CGRect)frame NS_UNAVAILABLE;
 - (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 
-
 // Sets up the subviews (fake omnibox, tap view) after properties are set.
 - (void)setupSubviews;
 
 // Hides the new feature badge on the Home customization menu's entrypoint.
 - (void)hideBadgeOnCustomizationMenu;
 
-// Animation to expand this header in response to focusing the omnibox.
-- (void)expandHeaderForFocus;
-
-// Reverts the effects of expanding the header.
-- (void)revertHeaderExpansionOnUnfocus;
-
 // Updates the fake omnibox layout for the given scroll offset.
 - (void)updateFakeOmniboxForOffset:(CGFloat)offset
                        screenWidth:(CGFloat)screenWidth
-                    safeAreaInsets:(UIEdgeInsets)safeAreaInsets
-            animateScrollAnimation:(BOOL)animateScrollAnimation;
-
-// Updates the fake omnibox layout for the given width.
-- (void)updateFakeOmniboxForWidth:(CGFloat)width;
-
-// Layouts the header view.
-- (void)layoutHeader;
+                    safeAreaInsets:(UIEdgeInsets)safeAreaInsets;
 
 // Returns the height of the header.
 - (CGFloat)headerHeight;
@@ -124,10 +102,6 @@ enum class SearchEngineLogoState;
 
 // Sends notification to focus the accessibility of the omnibox.
 - (void)focusAccessibilityOnOmnibox;
-
-// Configure the header after the focus omnibox animation has completed.
-- (void)completeHeaderFakeOmniboxFocusAnimationWithFinalPosition:
-    (UIViewAnimatingPosition)finalPosition;
 
 // Resets fakebox state when omnibox ends editing.
 - (void)omniboxDidEndEditing;

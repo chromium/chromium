@@ -45,7 +45,6 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_features.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/fakebox_focuser.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
 #import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_constants.h"
@@ -1605,7 +1604,7 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
 // Returns the font for the hint label at the given animation percent.
 - (UIFont*)hintLabelFontForPercent:(CGFloat)percent {
-  if (percent == 1 && !self.allowFontScaleAnimation) {
+  if (percent == 1) {
     return _hintLabelFontSmall;
   }
   return _hintLabelFontBig;
@@ -1641,7 +1640,7 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     searchHintLabel.font = font;
   }
 
-  if (percent == 1 && !self.allowFontScaleAnimation) {
+  if (percent == 1) {
     // When pinned, the small font is used without scaling down.
     _currentHintLabelScale = 1;
     searchHintLabel.transform = CGAffineTransformIdentity;
@@ -2136,29 +2135,9 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
 #pragma mark - Public (Fakebox & Logo Layout)
 
-- (void)expandHeaderForFocus {
-  // Make sure that the offset is after the pinned offset to have the fake
-  // omnibox taking the full width.
-  CGFloat offset = 9000;
-  [self updateLogoForOffset:offset];
-  [self updateSearchFieldWidth:self.fakeOmniboxWidthConstraint
-                        height:self.fakeOmniboxHeightConstraint
-                     topMargin:self.fakeOmniboxTopMarginConstraint
-                     forOffset:offset
-                   screenWidth:self.bounds.size.width
-                safeAreaInsets:self.safeAreaInsets];
-
-  self.fakeOmniboxWidthConstraint.constant = self.bounds.size.width;
-  [self layoutIfNeeded];
-}
-
-- (void)revertHeaderExpansionOnUnfocus {
-}
-
 - (void)updateFakeOmniboxForOffset:(CGFloat)offset
                        screenWidth:(CGFloat)screenWidth
-                    safeAreaInsets:(UIEdgeInsets)safeAreaInsets
-            animateScrollAnimation:(BOOL)animateScrollAnimation {
+                    safeAreaInsets:(UIEdgeInsets)safeAreaInsets {
   if (self.isShowing) {
     [self updateTabGroupIndicatorAvailabilityWithOffset:offset];
     CGFloat progress =
@@ -2186,23 +2165,12 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     }
   }
 
-  if (animateScrollAnimation) {
-    [self updateSearchFieldWidth:self.fakeOmniboxWidthConstraint
-                          height:self.fakeOmniboxHeightConstraint
-                       topMargin:self.fakeOmniboxTopMarginConstraint
-                       forOffset:offset
-                     screenWidth:screenWidth
-                  safeAreaInsets:safeAreaInsets];
-  }
-}
-
-- (void)updateFakeOmniboxForWidth:(CGFloat)width {
-  self.fakeOmniboxWidthConstraint.constant =
-      content_suggestions::SearchFieldWidth(width, self.traitCollection);
-}
-
-- (void)layoutHeader {
-  [self layoutIfNeeded];
+  [self updateSearchFieldWidth:self.fakeOmniboxWidthConstraint
+                        height:self.fakeOmniboxHeightConstraint
+                     topMargin:self.fakeOmniboxTopMarginConstraint
+                     forOffset:offset
+                   screenWidth:screenWidth
+                safeAreaInsets:safeAreaInsets];
 }
 
 - (CGFloat)headerHeight {
@@ -2330,13 +2298,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   [self.helpHandler
       presentInProductHelpWithType:
           InProductHelpType::kSwitchAccountsWithNTPAccountParticleDisc];
-}
-
-- (void)completeHeaderFakeOmniboxFocusAnimationWithFinalPosition:
-    (UIViewAnimatingPosition)finalPosition {
-  if (finalPosition == UIViewAnimatingPositionEnd) {
-    [self.fakeboxFocuserHandler onFakeboxAnimationComplete];
-  }
 }
 
 - (void)omniboxDidEndEditing {

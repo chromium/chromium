@@ -864,23 +864,6 @@ inline LayoutStateToolbarPassKey PassKey() {
   [self.locationBarCoordinator focusOmniboxFromFakebox];
 }
 
-- (void)onFakeboxBlur {
-  CHECK(!IsChromeNextIaEnabled());
-  // Hide the toolbar if the NTP is currently displayed.
-  web::WebState* webState =
-      self.browser->GetWebStateList()->GetActiveWebState();
-  if (webState && IsVisibleURLNewTabPage(webState)) {
-    self.primaryToolbarViewController.view.hidden =
-        IsSplitToolbarMode(self.traitEnvironment) &&
-        !CanShowTabStrip(self.traitEnvironment);
-  }
-}
-
-- (void)onFakeboxAnimationComplete {
-  CHECK(!IsChromeNextIaEnabled());
-  self.primaryToolbarViewController.view.hidden = NO;
-}
-
 #pragma mark - NewTabPageControllerDelegate
 
 - (void)setScrollProgressForTabletOmnibox:(CGFloat)progress {
