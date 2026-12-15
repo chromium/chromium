@@ -164,6 +164,18 @@ bool DecryptWebauthnCredentialSpecificsData(
     const sync_pb::WebauthnCredentialSpecifics& in,
     sync_pb::WebauthnCredentialSpecifics_Encrypted* out);
 
+// Returns whether any matching key in `trusted_vault_keys` (assumed to be
+// ordered from oldest to newest) can decrypt the outer Trusted Vault encryption
+// layer of `specifics`, without requiring a device authorization key for
+// `security_domain_encrypted` passkeys. If `specifics.has_key_version()` is
+// `true` and `specifics.key_version() > 0`, only keys matching
+// `specifics.key_version()` are tried; otherwise keys are tried from newest to
+// oldest.
+bool HasValidTrustedVaultKeyForPasskey(
+    base::span<const trusted_vault::TrustedVaultKeyAndVersion>
+        trusted_vault_keys,
+    const sync_pb::WebauthnCredentialSpecifics& specifics);
+
 // Attempts to encrypt data from a `WebauthnCredentialSpecifics_Encrypted`
 // entity and writes it to the `encrypted_data` field of `out`, which must be
 // non-null. `trusted_vault_key` must be the security domain secret of the

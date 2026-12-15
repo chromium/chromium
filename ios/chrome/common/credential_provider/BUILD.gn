@@ -192,6 +192,7 @@ source_set("unit_tests") {
     "//components/trusted_vault:trusted_vault_key_and_version",
     "//components/webauthn/core/browser:passkey_model",
     "//components/webauthn/core/browser:test_support",
+    "//components/webauthn/core/browser/device_authorization:features",
     "//components/webauthn/core/browser/device_authorization:types",
     "//components/webauthn/core/browser/device_authorization/proto",
     "//components/webauthn/ios:passkey_types",

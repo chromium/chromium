@@ -168,6 +168,101 @@ std::string EncryptAesGcm(base::span<const uint8_t> key,
       {base::as_string_view(nonce), base::as_string_view(ciphertext)});
 }
 
+// Decrypts and parses `WebauthnCredentialSpecifics.encrypted` into `out` (which
+// must be non-null) using `trusted_vault_key`.
+bool DecryptEncryptedField(
+    base::span<const uint8_t> trusted_vault_key,
+    std::string_view encrypted,
+    sync_pb::WebauthnCredentialSpecifics_Encrypted* out) {
+  base::expected<std::vector<uint8_t>, AesGcmDecryptionError> decrypted =
+      DecryptAesGcm(DerivePasskeyEncryptionSecret(trusted_vault_key), encrypted,
+                    kAadWebauthnCredentialSpecificsEncrypted);
+  if (!decrypted.has_value()) {
+    DVLOG(1) << "WebauthnCredentialSpecifics.encrypted "
+             << ToString(decrypted.error());
+    return false;
+  }
+  sync_pb::WebauthnCredentialSpecifics_Encrypted msg;
+  if (!msg.ParseFromString(base::as_string_view(*decrypted))) {
+    DVLOG(1) << "Parsing WebauthnCredentialSpecifics.encrypted failed";
+    return false;
+  }
+  *out = std::move(msg);
+  return true;
+}
+
+// Decrypts and parses the outer Trusted Vault layer of
+// `WebauthnCredentialSpecifics.security_domain_encrypted` into `out` (which
+// must be non-null) using `trusted_vault_key`.
+bool DecryptSecurityDomainEncryptedOuterLayer(
+    base::span<const uint8_t> trusted_vault_key,
+    std::string_view security_domain_encrypted,
+    sync_pb::WebauthnCredentialSpecifics_SecurityDomainEncrypted* out) {
+  base::expected<std::vector<uint8_t>, AesGcmDecryptionError>
+      security_domain_decrypted =
+          DecryptAesGcm(DerivePasskeyEncryptionSecret(trusted_vault_key),
+                        security_domain_encrypted,
+                        kAadWebauthnCredentialSpecificsSecurityDomainEncrypted);
+  if (!security_domain_decrypted.has_value()) {
+    DVLOG(1) << "WebauthnCredentialSpecifics.security_domain_encrypted "
+             << ToString(security_domain_decrypted.error());
+    return false;
+  }
+  sync_pb::WebauthnCredentialSpecifics_SecurityDomainEncrypted
+      security_domain_msg;
+  if (!security_domain_msg.ParseFromString(
+          base::as_string_view(*security_domain_decrypted))) {
+    DVLOG(1) << "Parsing WebauthnCredentialSpecifics.security_domain_encrypted "
+                "failed";
+    return false;
+  }
+  *out = std::move(security_domain_msg);
+  return true;
+}
+
+// Decrypts the legacy `WebauthnCredentialSpecifics.private_key` field using
+// `trusted_vault_key`.
+base::expected<std::vector<uint8_t>, AesGcmDecryptionError>
+DecryptPrivateKeyField(base::span<const uint8_t> trusted_vault_key,
+                       std::string_view private_key) {
+  base::expected<std::vector<uint8_t>, AesGcmDecryptionError> decrypted =
+      DecryptAesGcm(DerivePasskeyEncryptionSecret(trusted_vault_key),
+                    private_key, kAadWebauthnCredentialSpecificsPrivateKey);
+  if (!decrypted.has_value()) {
+    DVLOG(1) << "WebauthnCredentialSpecifics.private_key "
+             << ToString(decrypted.error());
+  }
+  return decrypted;
+}
+
+// Returns whether `trusted_vault_key` decrypts the outer Trusted Vault
+// encryption layer of `specifics`.
+bool IsTrustedVaultKeyValidForPasskey(
+    base::span<const uint8_t> trusted_vault_key,
+    const sync_pb::WebauthnCredentialSpecifics& specifics) {
+  switch (specifics.encrypted_data_case()) {
+    case sync_pb::WebauthnCredentialSpecifics::kEncrypted: {
+      sync_pb::WebauthnCredentialSpecifics_Encrypted msg;
+      return DecryptEncryptedField(trusted_vault_key, specifics.encrypted(),
+                                   &msg);
+    }
+    case sync_pb::WebauthnCredentialSpecifics::kSecurityDomainEncrypted: {
+      sync_pb::WebauthnCredentialSpecifics_SecurityDomainEncrypted
+          security_domain_msg;
+      return DecryptSecurityDomainEncryptedOuterLayer(
+          trusted_vault_key, specifics.security_domain_encrypted(),
+          &security_domain_msg);
+    }
+    case sync_pb::WebauthnCredentialSpecifics::kPrivateKey:
+      return DecryptPrivateKeyField(trusted_vault_key, specifics.private_key())
+          .has_value();
+    case sync_pb::WebauthnCredentialSpecifics::ENCRYPTED_DATA_NOT_SET:
+      DVLOG(1) << "WebauthnCredentialSpecifics.encrypted_data not set";
+      return false;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 ExtensionOutputData::ExtensionOutputData() = default;
@@ -302,32 +397,12 @@ bool DecryptWebauthnCredentialSpecificsData(
     const sync_pb::WebauthnCredentialSpecifics& in,
     sync_pb::WebauthnCredentialSpecifics_Encrypted* out) {
   switch (in.encrypted_data_case()) {
-    case sync_pb::WebauthnCredentialSpecifics::kEncrypted: {
-      base::expected<std::vector<uint8_t>, AesGcmDecryptionError> decrypted =
-          DecryptAesGcm(DerivePasskeyEncryptionSecret(trusted_vault_key),
-                        in.encrypted(),
-                        kAadWebauthnCredentialSpecificsEncrypted);
-      if (!decrypted.has_value()) {
-        DVLOG(1) << "WebauthnCredentialSpecifics.encrypted "
-                 << ToString(decrypted.error());
-        return false;
-      }
-      sync_pb::WebauthnCredentialSpecifics_Encrypted msg;
-      if (!msg.ParseFromString(base::as_string_view(*decrypted))) {
-        DVLOG(1) << "Parsing WebauthnCredentialSpecifics.encrypted failed";
-        return false;
-      }
-      *out = std::move(msg);
-      return true;
-    }
+    case sync_pb::WebauthnCredentialSpecifics::kEncrypted:
+      return DecryptEncryptedField(trusted_vault_key, in.encrypted(), out);
     case sync_pb::WebauthnCredentialSpecifics::kPrivateKey: {
       base::expected<std::vector<uint8_t>, AesGcmDecryptionError> decrypted =
-          DecryptAesGcm(DerivePasskeyEncryptionSecret(trusted_vault_key),
-                        in.private_key(),
-                        kAadWebauthnCredentialSpecificsPrivateKey);
+          DecryptPrivateKeyField(trusted_vault_key, in.private_key());
       if (!decrypted.has_value()) {
-        DVLOG(1) << "WebauthnCredentialSpecifics.private_key "
-                 << ToString(decrypted.error());
         return false;
       }
       *out = sync_pb::WebauthnCredentialSpecifics_Encrypted();
@@ -347,23 +422,11 @@ bool DecryptWebauthnCredentialSpecificsData(
         DVLOG(1) << "Missing device authorization key";
         return false;
       }
-      base::expected<std::vector<uint8_t>, AesGcmDecryptionError>
-          security_domain_decrypted = DecryptAesGcm(
-              DerivePasskeyEncryptionSecret(trusted_vault_key),
-              in.security_domain_encrypted(),
-              kAadWebauthnCredentialSpecificsSecurityDomainEncrypted);
-      if (!security_domain_decrypted.has_value()) {
-        DVLOG(1) << "WebauthnCredentialSpecifics.security_domain_encrypted "
-                 << ToString(security_domain_decrypted.error());
-        return false;
-      }
       sync_pb::WebauthnCredentialSpecifics_SecurityDomainEncrypted
           security_domain_msg;
-      if (!security_domain_msg.ParseFromString(
-              base::as_string_view(*security_domain_decrypted))) {
-        DVLOG(1) << "Parsing "
-                    "WebauthnCredentialSpecifics.security_domain_encrypted "
-                    "failed";
+      if (!DecryptSecurityDomainEncryptedOuterLayer(
+              trusted_vault_key, in.security_domain_encrypted(),
+              &security_domain_msg)) {
         return false;
       }
       base::expected<std::vector<uint8_t>, AesGcmDecryptionError> decrypted =
@@ -412,6 +475,28 @@ bool DecryptWebauthnCredentialSpecificsData(
     }
     if (DecryptWebauthnCredentialSpecificsData(
             key_with_version.key, device_authorization_key, in, out)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasValidTrustedVaultKeyForPasskey(
+    base::span<const trusted_vault::TrustedVaultKeyAndVersion>
+        trusted_vault_keys,
+    const sync_pb::WebauthnCredentialSpecifics& specifics) {
+  // Security domain key epochs are strictly positive (>= 1). Older iOS Chrome
+  // builds hardcoded `key_version` to `0`, so treat unset or non-positive
+  // `key_version` as unknown and fall back to trial decryption.
+  const bool has_valid_key_version =
+      specifics.has_key_version() && specifics.key_version() > 0;
+  for (const trusted_vault::TrustedVaultKeyAndVersion& key_with_version :
+       std::views::reverse(trusted_vault_keys)) {
+    if (has_valid_key_version &&
+        key_with_version.version != specifics.key_version()) {
+      continue;
+    }
+    if (IsTrustedVaultKeyValidForPasskey(key_with_version.key, specifics)) {
       return true;
     }
   }

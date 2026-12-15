@@ -80,6 +80,25 @@ constexpr auto kTestSecurityDomainEncrypted = base::span_from_cstring(
     "\x57\x87\xd2\xcd\x56\x71\x4e\xe6\xb1\x19\xe1\xb7\xf0\x48\xdc\x72"
     "\xc2\x94\x7c\x02\xb1\xb5\x12\x97\xea\xd4");
 
+// An `encrypted` value decrypting to an invalid protobuf message, encrypted
+// with `kTestKeyAndVersion.key`.
+constexpr auto kTestInvalidEncrypted = base::span_from_cstring(
+    "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x24\xd4\xf2\x4f\x65"
+    "\xab\x39\x94\x89\x6c\x9d\x27\x83\x0e\xac\x1a\xff");
+
+// A `private_key` value decrypting to `"testprivatekey"`, encrypted with
+// `kTestKeyAndVersion.key`.
+constexpr auto kTestEncryptedPrivateKey = base::span_from_cstring(
+    "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\xe3\x9e\xa7\xae\x2b"
+    "\x1d\x14\x0a\x4f\xf0\x0b\x2c\x7d\x63\xc6\x88\x33\x45\x2f\xbb\x29\x73"
+    "\xff\xdd\xc2\x63\xfc\x57\xae\x3a");
+
+// A `security_domain_encrypted` value decrypting to an invalid message (a
+// single `0xff` byte), encrypted with `kTestKeyAndVersion.key`.
+constexpr auto kTestInvalidSecurityDomainEncrypted = base::span_from_cstring(
+    "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x68\xee\xbe\xca"
+    "\x68\x6c\xff\x93\x2e\xaa\x46\x61\xa0\x71\x2f\x30\x3c");
+
 // Returns the secrets that `kTestSecurityDomainEncrypted` encrypts.
 sync_pb::WebauthnCredentialSpecifics_Encrypted CreateTestSecrets() {
   sync_pb::WebauthnCredentialSpecifics_Encrypted secrets;
@@ -110,26 +129,27 @@ TEST(PasskeyModelUtilsTest, DecryptWebauthnCredentialSpecificsData_Encrypted) {
       uint64_t large_blob_uncompressed_size;
     } expected;
   } kTestCases[] = {
-      {"", false, {}},
+      {base::span_from_cstring(""), false, {}},
       // Short ciphertext
-      {"\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a", false, {}},
-      // Invalid message
-      {"\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x24\xd4\xf2\x4f\x65"
-       "\xab\x39\x94\x89\x6c\x9d\x27\x83\x0e\xac\x1a\xff",
+      {base::span_from_cstring("\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a"),
        false,
        {}},
+      // Invalid message
+      {kTestInvalidEncrypted, false, {}},
       // Empty message
-      {"\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x9d\xfb\xc6\xda\x41"
-       "\x6f\x5f\x7c\x06\x84\x02\xf8\x7f\x13\x61\x2f\xe4\xae\x37\x1b\x40\x7b"
-       "\x8a\x65\x94\x65",
+      {base::span_from_cstring(
+           "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x9d\xfb\xc6\xda"
+           "\x41\x6f\x5f\x7c\x06\x84\x02\xf8\x7f\x13\x61\x2f\xe4\xae\x37\x1b"
+           "\x40\x7b\x8a\x65\x94\x65"),
        true,
        {}},
-      {"\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x9d\xf5\xa0\xbf\x28"
-       "\x1b\x0d\x0e\x47\xf2\x0f\x33\x7d\x71\xe7\x62\x00\x25\xe4\xde\x99\x78"
-       "\x0c\x2a\xa8\xe3\x30\x4c\xc2\x1e\xa4\x53\x25\xba\xdc\xa1\x21\xfb\x11"
-       "\x0c\x40\x92\x08\xa8\x8f\xb8\x9f\xaa\xad\x51\xfc\xf9\x75\x9a\xbe\x91"
-       "\x0e\xaf\xb4\x5c\x46\x0a\x05\x9e\xb2\xda\x98\xd0\xb3\x87\xd2\x3c\x52"
-       "\x57\xb2\x57\x08\xb7\x18",
+      {base::span_from_cstring(
+           "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x9d\xf5\xa0\xbf"
+           "\x28\x1b\x0d\x0e\x47\xf2\x0f\x33\x7d\x71\xe7\x62\x00\x25\xe4\xde"
+           "\x99\x78\x0c\x2a\xa8\xe3\x30\x4c\xc2\x1e\xa4\x53\x25\xba\xdc\xa1"
+           "\x21\xfb\x11\x0c\x40\x92\x08\xa8\x8f\xb8\x9f\xaa\xad\x51\xfc\xf9"
+           "\x75\x9a\xbe\x91\x0e\xaf\xb4\x5c\x46\x0a\x05\x9e\xb2\xda\x98\xd0"
+           "\xb3\x87\xd2\x3c\x52\x57\xb2\x57\x08\xb7\x18"),
        true,
        {"testprivatekey", "testhmacsecret", "testcredblob", "testlargeblob",
         23}},
@@ -138,7 +158,7 @@ TEST(PasskeyModelUtilsTest, DecryptWebauthnCredentialSpecificsData_Encrypted) {
   for (const auto& t : kTestCases) {
     SCOPED_TRACE(testing::Message() << i++);
     sync_pb::WebauthnCredentialSpecifics in;
-    in.set_encrypted({t.encrypted.begin(), t.encrypted.end() - 1});
+    in.set_encrypted(base::as_string_view(t.encrypted));
     sync_pb::WebauthnCredentialSpecifics_Encrypted out;
     EXPECT_EQ(
         DecryptWebauthnCredentialSpecificsData(
@@ -161,23 +181,22 @@ TEST(PasskeyModelUtilsTest, DecryptWebauthnCredentialSpecificsData_PrivateKey) {
     bool result;
     std::string expected_private_key;
   } kTestCases[] = {
-      {"", false, {}},
+      {base::span_from_cstring(""), false, {}},
       // Short ciphertext
-      {"\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a", false, ""},
+      {base::span_from_cstring("\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a"),
+       false, ""},
       // Empty key
-      {"\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x54\x2a\x4c\x37\xe0"
-       "\x35\xbc\xc6\x64\x9d\x57\x9c\x8f\x12\xe6\xa3",
+      {base::span_from_cstring(
+           "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x54\x2a\x4c\x37"
+           "\xe0\x35\xbc\xc6\x64\x9d\x57\x9c\x8f\x12\xe6\xa3"),
        true, ""},
-      {"\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\xe3\x9e\xa7\xae\x2b"
-       "\x1d\x14\x0a\x4f\xf0\x0b\x2c\x7d\x63\xc6\x88\x33\x45\x2f\xbb\x29\x73"
-       "\xff\xdd\xc2\x63\xfc\x57\xae\x3a",
-       true, "testprivatekey"},
+      {kTestEncryptedPrivateKey, true, "testprivatekey"},
   };
   int i = 0;
   for (const auto& t : kTestCases) {
     SCOPED_TRACE(testing::Message() << i++);
     sync_pb::WebauthnCredentialSpecifics in;
-    in.set_private_key({t.encrypted.begin(), t.encrypted.end() - 1});
+    in.set_private_key(base::as_string_view(t.encrypted));
     sync_pb::WebauthnCredentialSpecifics_Encrypted out;
     EXPECT_EQ(
         DecryptWebauthnCredentialSpecificsData(
@@ -654,15 +673,11 @@ TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
 // a valid `SecurityDomainEncrypted` message.
 TEST_F(PasskeyModelUtilsDeviceAuthorizationTest,
        DecryptionFailsWithInvalidOuterProto) {
-  // An invalid message (a single `0xff` byte) encrypted with
-  // `kTestKeyAndVersion.key`.
-  static constexpr auto kSecurityDomainEncrypted = base::span_from_cstring(
-      "\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x0a\x68\xee\xbe\xca"
-      "\x68\x6c\xff\x93\x2e\xaa\x46\x61\xa0\x71\x2f\x30\x3c");
   sync_pb::WebauthnCredentialSpecifics_Encrypted out;
   EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
       kTestKeyAndVersion.key, kTestDeviceAuthorizationKey,
-      CreatePasskeyWithSecurityDomainEncrypted(kSecurityDomainEncrypted),
+      CreatePasskeyWithSecurityDomainEncrypted(
+          kTestInvalidSecurityDomainEncrypted),
       &out));
 }
 
@@ -907,6 +922,102 @@ TEST_F(
   EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(
       keys, kTestDeviceAuthorizationKey, passkey, &out));
   EXPECT_THAT(out, EqualsProto(CreateTestSecrets()));
+}
+
+TEST(PasskeyModelUtilsTest, HasValidTrustedVaultKeyForPasskey_Encrypted) {
+  sync_pb::WebauthnCredentialSpecifics passkey;
+  ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt,
+      CreateTestSecrets(), &passkey));
+
+  const trusted_vault::TrustedVaultKeyAndVersion wrong_key(
+      std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()), /*version=*/1);
+  EXPECT_TRUE(HasValidTrustedVaultKeyForPasskey({kTestKeyAndVersion}, passkey));
+  EXPECT_FALSE(HasValidTrustedVaultKeyForPasskey({wrong_key}, passkey));
+
+  sync_pb::WebauthnCredentialSpecifics invalid_proto_passkey;
+  invalid_proto_passkey.set_encrypted(
+      base::as_string_view(kTestInvalidEncrypted));
+  EXPECT_FALSE(HasValidTrustedVaultKeyForPasskey({kTestKeyAndVersion},
+                                                 invalid_proto_passkey));
+}
+
+TEST(PasskeyModelUtilsTest,
+     HasValidTrustedVaultKeyForPasskey_SecurityDomainEncrypted) {
+  ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDeviceAuthorizationPasskeyDecryption);
+
+  const trusted_vault::TrustedVaultKeyAndVersion wrong_key(
+      std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()), /*version=*/1);
+  const sync_pb::WebauthnCredentialSpecifics passkey =
+      CreatePasskeyWithSecurityDomainEncrypted(kTestSecurityDomainEncrypted);
+  EXPECT_TRUE(HasValidTrustedVaultKeyForPasskey({kTestKeyAndVersion}, passkey));
+  EXPECT_FALSE(HasValidTrustedVaultKeyForPasskey({wrong_key}, passkey));
+
+  EXPECT_FALSE(HasValidTrustedVaultKeyForPasskey(
+      {kTestKeyAndVersion}, CreatePasskeyWithSecurityDomainEncrypted(
+                                kTestInvalidSecurityDomainEncrypted)));
+}
+
+TEST(PasskeyModelUtilsTest,
+     HasValidTrustedVaultKeyForPasskey_PrivateKeyAndNotSet) {
+  const trusted_vault::TrustedVaultKeyAndVersion wrong_key(
+      std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()), /*version=*/1);
+  sync_pb::WebauthnCredentialSpecifics private_key_passkey;
+  private_key_passkey.set_private_key(
+      base::as_string_view(kTestEncryptedPrivateKey));
+  EXPECT_TRUE(HasValidTrustedVaultKeyForPasskey({kTestKeyAndVersion},
+                                                private_key_passkey));
+  EXPECT_FALSE(
+      HasValidTrustedVaultKeyForPasskey({wrong_key}, private_key_passkey));
+  EXPECT_FALSE(HasValidTrustedVaultKeyForPasskey(
+      {kTestKeyAndVersion}, sync_pb::WebauthnCredentialSpecifics()));
+}
+
+TEST(PasskeyModelUtilsTest, HasValidTrustedVaultKeyForPasskey_KeyVersion) {
+  ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kDeviceAuthorizationPasskeyDecryption);
+
+  sync_pb::WebauthnCredentialSpecifics passkey =
+      CreatePasskeyWithSecurityDomainEncrypted(kTestSecurityDomainEncrypted);
+  passkey.set_key_version(2);
+
+  const std::vector<uint8_t> wrong_key_bytes(kWrongKey.begin(),
+                                             kWrongKey.end());
+  // Matches the key with version 2.
+  EXPECT_TRUE(HasValidTrustedVaultKeyForPasskey(
+      {trusted_vault::TrustedVaultKeyAndVersion(wrong_key_bytes, /*version=*/1),
+       trusted_vault::TrustedVaultKeyAndVersion(kTestKeyAndVersion.key,
+                                                /*version=*/2),
+       trusted_vault::TrustedVaultKeyAndVersion(wrong_key_bytes,
+                                                /*version=*/3)},
+      passkey));
+
+  // Does not trial-validate mismatched versions when `key_version` is positive.
+  EXPECT_FALSE(HasValidTrustedVaultKeyForPasskey(
+      {trusted_vault::TrustedVaultKeyAndVersion(kTestKeyAndVersion.key,
+                                                /*version=*/1),
+       trusted_vault::TrustedVaultKeyAndVersion(wrong_key_bytes,
+                                                /*version=*/2)},
+      passkey));
+
+  // Falls back across keys when `key_version` is 0 (legacy unknown sentinel).
+  passkey.set_key_version(0);
+  EXPECT_TRUE(HasValidTrustedVaultKeyForPasskey(
+      {trusted_vault::TrustedVaultKeyAndVersion(kTestKeyAndVersion.key,
+                                                /*version=*/1),
+       trusted_vault::TrustedVaultKeyAndVersion(wrong_key_bytes,
+                                                /*version=*/2)},
+      passkey));
+
+  // Falls back across keys when `key_version` is unset.
+  passkey.clear_key_version();
+  EXPECT_TRUE(HasValidTrustedVaultKeyForPasskey(
+      {trusted_vault::TrustedVaultKeyAndVersion(kTestKeyAndVersion.key,
+                                                /*version=*/1),
+       trusted_vault::TrustedVaultKeyAndVersion(wrong_key_bytes,
+                                                /*version=*/2)},
+      passkey));
 }
 
 }  // namespace

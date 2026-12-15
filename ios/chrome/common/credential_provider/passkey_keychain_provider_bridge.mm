@@ -37,28 +37,6 @@ enum class KeyFetchInteractionMode {
   kSilent,
 };
 
-// Returns whether there's at least one valid key in `keys`.
-bool ContainsValidKey(
-    const std::vector<trusted_vault::TrustedVaultKeyAndVersion>& keys,
-    id<Credential> credential) {
-  for (const trusted_vault::TrustedVaultKeyAndVersion& key_with_version :
-       keys) {
-    sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
-    // TODO(crbug.com/405036154): Validate only the trusted vault key for
-    // passkeys in the `security_domain_encrypted` format.
-    // TODO(crbug.com/588274186): Check if `key_version` of
-    // `WebauthnCredentialSpecifics` matches `key_with_version.version` before
-    // attempting decryption, and consider extracting a shared helper.
-    if (webauthn::passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
-            key_with_version.key, /*device_authorization_key=*/{},
-            PasskeyFromCredential(credential), &decrypted)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 }  // namespace
 
 @implementation PasskeyKeychainProviderBridge {
@@ -293,7 +271,8 @@ bool ContainsValidKey(
   if (!keyList.empty()) {
     if (purpose == webauthn::ReauthenticatePurpose::kDecrypt &&
         canMarkKeysAsStale && credential &&
-        !ContainsValidKey(keyList, credential)) {
+        !webauthn::passkey_model_utils::HasValidTrustedVaultKeyForPasskey(
+            keyList, PasskeyFromCredential(credential))) {
       // Mark keys as stale and try again. `canMarkKeysAsStale` is set to `NO`
       // to avoid getting into an infinite loop.
       [self markKeysAsStaleForGaia:gaia
