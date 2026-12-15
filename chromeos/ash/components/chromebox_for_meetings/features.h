@@ -22,9 +22,6 @@ COMPONENT_EXPORT(CFM_FEATURES) BASE_DECLARE_FEATURE(kCloudLogger);
 // CfM specific mojom based system services.
 COMPONENT_EXPORT(CFM_FEATURES) BASE_DECLARE_FEATURE(kMojoServices);
 
-// Enables or disables the ability to use Meet XU controls.
-COMPONENT_EXPORT(CFM_FEATURES) BASE_DECLARE_FEATURE(kXuControls);
-
 }  // namespace ash::cfm::features
 
 #endif  // CHROMEOS_ASH_COMPONENTS_CHROMEBOX_FOR_MEETINGS_FEATURES_H_

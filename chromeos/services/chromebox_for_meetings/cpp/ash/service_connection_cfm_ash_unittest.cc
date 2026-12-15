@@ -83,8 +83,7 @@ class ServiceConnectionCfmAshTest : public testing::Test {
       delete;
 
   void SetUp() override {
-    feature_list_.InitWithFeatures(
-        {features::kMojoServices, features::kXuControls}, {});
+    feature_list_.InitAndEnableFeature(features::kMojoServices);
     // Registers itself as the global instance; deleted by
     // |CfmHotlineClient::Shutdown()|.
     new StalledCfmHotlineClient();
@@ -298,21 +297,6 @@ TEST_F(ServiceConnectionCfmAshTest,
   ExpectRequestsForwarded(full_context, kInternalOnlyInterfaces);
   ExpectRequestsForwarded(
       full_context, std::to_array<std::string_view>({"foo.mojom.Internal"}));
-}
-
-TEST_F(ServiceConnectionCfmAshTest,
-       RequestBindServiceReturnsFalseForXuCameraWhenFeatureDisabled) {
-  base::test::ScopedFeatureList disable_xu_controls;
-  disable_xu_controls.InitAndDisableFeature(features::kXuControls);
-
-  auto restricted_context = BindContext(/*restricted=*/true);
-  auto full_context = BindContext(/*restricted=*/false);
-
-  ExpectRequestRejectedWithFalse(restricted_context,
-                                 ::ash::cfm::mojom::XuCamera::Name_);
-  ExpectRequestsForwarded(
-      full_context,
-      std::to_array<std::string_view>({::ash::cfm::mojom::XuCamera::Name_}));
 }
 
 }  // namespace

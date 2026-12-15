@@ -65,7 +65,6 @@
 #if BUILDFLAG(PLATFORM_CFM)
 #include "chrome/browser/ash/chromebox_for_meetings/meet_browser/meet_browser_service.h"
 #include "chrome/browser/ash/chromebox_for_meetings/xu_camera/xu_camera_service.h"
-#include "chromeos/ash/components/chromebox_for_meetings/features.h"
 #endif
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -196,16 +195,6 @@ void PopulateChromeFrameBindersForExtension(
   }
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
-// The experimentation framework used to manage the
-// `ash::cfm::features::kMojoServices` feature flag requires
-// Chrome to restart before updates are applied. Meet Devices have
-// a variable uptime ranging from a week or more and set by the
-// admin. Additionally its kiosked process is not tied to a chromium
-// release and can be dynamically updated during Chrome runtime.
-// Unfortunately this makes it difficult to fully predict when the
-// flag will be applied to all devices across the fleet.
-// As such we proactively support the case for devices that may be
-// in a different state than expected from the kiosked process.
 // TODO(b/341493979): Deprecate after CfM LaCrOS migration is completed.
 #if BUILDFLAG(PLATFORM_CFM)
   if (chromeos::cfm::IsChromeboxForMeetingsHashedAppId(
@@ -215,15 +204,8 @@ void PopulateChromeFrameBindersForExtension(
     binder_map->Add<ash::cfm::mojom::XuCamera>(
         [](content::RenderFrameHost* frame_host,
            mojo::PendingReceiver<ash::cfm::mojom::XuCamera> receiver) {
-          if (base::FeatureList::IsEnabled(ash::cfm::features::kXuControls)) {
-            ash::cfm::XuCameraService::Get()->BindServiceContext(
-                std::move(receiver), frame_host->GetGlobalId());
-          } else {
-            receiver.ResetWithReason(
-                static_cast<uint32_t>(
-                    chromeos::cfm::mojom::DisconnectReason::kFinchDisabledCode),
-                chromeos::cfm::mojom::DisconnectReason::kFinchDisabledMessage);
-          }
+          ash::cfm::XuCameraService::Get()->BindServiceContext(
+              std::move(receiver), frame_host->GetGlobalId());
         });
   }
 #endif  // BUILDFLAG(PLATFORM_CFM)

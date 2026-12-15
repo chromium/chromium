@@ -53,14 +53,10 @@ enum class ContextType {
 };
 
 bool IsRestrictedInterfaceAllowed(std::string_view interface_name) {
-  if (interface_name == ::ash::cfm::mojom::XuCamera::Name_) {
-    // Mirror the direct binder's feature gate; return false when disabled so
-    // extension startup probes do not terminate the renderer.
-    return base::FeatureList::IsEnabled(ash::cfm::features::kXuControls);
-  }
   static constexpr auto kAllowedInterfaces = std::to_array<std::string_view>({
       mojom::ExternalDisplayBrightness::Name_,
       ::ash::cfm::mojom::HotrodStatus::Name_,
+      ::ash::cfm::mojom::XuCamera::Name_,
       // Out-of-tree ChromeOS daemon interfaces consumed by extensions.
       "chromeos.cfm.mojom.MeetCamera",
       "chromeos.cfm.mojom.Scaler",
