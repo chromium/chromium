@@ -53,6 +53,7 @@ source_set("store") {
   ]
   deps = [
     ":store_private",
+    "//base",
     "//components/variations",
   ]
 

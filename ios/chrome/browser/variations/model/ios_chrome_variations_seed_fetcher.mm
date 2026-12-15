@@ -44,6 +44,23 @@ const char kSeedFetchResultHistogram[] =
     "IOS.Variations.FirstRun.SeedFetchResult";
 const char kSeedFetchTimeHistogram[] = "IOS.Variations.FirstRun.SeedFetchTime";
 
+// Returns the static serial queue used to serialize seed fetch state accesses.
+// Uses GCD because first-run seed fetching runs before Chrome's task runner
+// infrastructure is initialized.
+dispatch_queue_t GetSeedFetcherQueue() {
+  static dispatch_once_t onceToken;
+  static dispatch_queue_t queue = nil;
+  dispatch_once(&onceToken, ^{
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+    const char* label = "com.google.chrome.first_run_variations_seed_manager";
+#else
+    const char* label = "org.chromium.first_run_variations_seed_manager";
+#endif
+    queue = dispatch_queue_create(label, DISPATCH_QUEUE_SERIAL);
+  });
+  return queue;
+}
+
 // Whether a current request for variations seed is being made.
 //
 // This variable exists so that only one instance of the manager updates the
@@ -185,29 +202,14 @@ std::string AppendOrReplaceQueryParameter(std::string_view query,
 - (void)startSeedFetch {
   if (!_fetchingEnabled) {
     // Stops executing if seed fetching is disabled.
-    [self notifyDelegateSeedFetchResult:NO];
+    [self completeSeedFetchWithSeed:nullptr success:NO];
     return;
   }
-  // Set up a serial queue to to avoid concurrent read/write to static data.
-  static dispatch_once_t onceToken;
-  static dispatch_queue_t queue = nil;
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  const char* label = "com.google.chrome.first_run_variations_seed_manager";
-#else
-  const char* label = "org.chromium.first_run_variations_seed_manager";
-#endif
-  dispatch_once(&onceToken, ^{
-    queue = dispatch_queue_create(label, DISPATCH_QUEUE_SERIAL);
-  });
-
-  // Adds the task of fetching the seed to the static serial queue, and return
-  // from `doActualFetch` immediately. Note that the block will retain `self`.
-  dispatch_async(queue, ^{
-    if (g_seed_fetching_in_progress) {
-      NOTREACHED() << "SeedFetch started while already in progress";
-    } else {
-      [self doActualFetch];
-    }
+  // Adds the task of fetching the seed to the static serial queue and returns
+  // immediately.
+  __weak IOSChromeVariationsSeedFetcher* weakSelf = self;
+  dispatch_async(GetSeedFetcherQueue(), ^{
+    [weakSelf startSeedFetchOnSerialQueue];
   });
 }
 
@@ -255,9 +257,18 @@ std::string AppendOrReplaceQueryParameter(std::string_view query,
   return components.URL;
 }
 
-// Helper method for `startSeedFetch` that initiates an HTTPS request to the
-// Finch server in the static serial queue
-// "*.first_run_variations_seed_manager".
+// Starts the actual seed fetch on the static serial queue
+// `*.first_run_variations_seed_manager`, asserting that no other fetch is in
+// progress.
+- (void)startSeedFetchOnSerialQueue {
+  dispatch_assert_queue(GetSeedFetcherQueue());
+  CHECK(!g_seed_fetching_in_progress)
+      << "SeedFetch started while already in progress";
+  [self doActualFetch];
+}
+
+// Helper method for `startSeedFetchOnSerialQueue` that initiates an HTTPS
+// request to the Finch server on the thread it is invoked on.
 //
 // Note that if this method is invoked, the seed would be fetched regardless of
 // `_fetchingEnabled`, so please use with caution.
@@ -278,13 +289,22 @@ std::string AppendOrReplaceQueryParameter(std::string_view query,
                         variations::kSupportedSeedKeyIdsWithLegacy)
       forHTTPHeaderField:base::SysUTF8ToNSString(
                              variations::kSeedKeyIdsHeaderName)];
+  // Retain `self` in the completion handler and serial-queue block so that
+  // `g_seed_fetching_in_progress` is always reset, metrics are logged, and the
+  // fetched seed is stored even if the caller releases the fetcher mid-flight.
+  // There is no retain cycle because `self` does not hold `task` or the queue.
   NSURLSessionDataTask* task = [[NSURLSession sharedSession]
       dataTaskWithRequest:request
         completionHandler:^(NSData* data, NSURLResponse* response,
                             NSError* error) {
-          [self seedRequestDidCompleteWithData:data
-                                      response:(NSHTTPURLResponse*)response
-                                         error:error];
+          // Dispatch completion handling onto the fetcher's serial queue so
+          // that `g_seed_fetching_in_progress` and
+          // `_startTimeOfOngoingSeedRequest` are only mutated on that queue.
+          dispatch_async(GetSeedFetcherQueue(), ^{
+            [self seedRequestDidCompleteWithData:data
+                                        response:(NSHTTPURLResponse*)response
+                                           error:error];
+          });
         }];
   _startTimeOfOngoingSeedRequest = base::Time::Now();
   [task resume];
@@ -292,7 +312,8 @@ std::string AppendOrReplaceQueryParameter(std::string_view query,
 
 // Completion handler of a URL session task. It generates the seed using the
 // HTTPS response sent back from the Finch server, stores them in the shared
-// seed, and records relevant metrics.
+// seed, and records relevant metrics. Invoked in the static serial queue
+// "*.first_run_variations_seed_manager".
 - (void)seedRequestDidCompleteWithData:(NSData*)data
                               response:(NSHTTPURLResponse*)httpResponse
                                  error:(NSError*)error {
@@ -301,15 +322,13 @@ std::string AppendOrReplaceQueryParameter(std::string_view query,
   // not contain "If-None-Match" header.
   BOOL success = error == nil && httpResponse.statusCode == net::HTTP_OK;
   IOSSeedFetchException exception = IOSSeedFetchException::kNotApplicable;
+  std::unique_ptr<variations::SeedResponse> seed;
   if (success) {
     DCHECK(!_startTimeOfOngoingSeedRequest.is_null());
     base::UmaHistogramTimes(kSeedFetchTimeHistogram,
                             base::Time::Now() - _startTimeOfOngoingSeedRequest);
-    std::unique_ptr<variations::SeedResponse> seed =
-        [self seedResponseForHTTPResponse:httpResponse data:data];
-    if (seed) {
-      [IOSChromeVariationsSeedStore updateSharedSeed:std::move(seed)];
-    } else {
+    seed = [self seedResponseForHTTPResponse:httpResponse data:data];
+    if (!seed) {
       // Currently, only the IM header is mandatory to create a first run
       // seed, and is the only possible reason that a seed is downloaded but
       // not created.
@@ -326,12 +345,13 @@ std::string AppendOrReplaceQueryParameter(std::string_view query,
   _startTimeOfOngoingSeedRequest = base::Time();
   g_seed_fetching_in_progress = NO;
 
-  // Log seed fetch result on UMA and notify delegate.
+  // Log seed fetch result on UMA, store the seed, and notify delegate on the
+  // main queue.
   int seedFetchResultValue = exception == IOSSeedFetchException::kNotApplicable
                                  ? static_cast<int>(httpResponse.statusCode)
                                  : static_cast<int>(exception);
   base::UmaHistogramSparse(kSeedFetchResultHistogram, seedFetchResultValue);
-  [self notifyDelegateSeedFetchResult:success];
+  [self completeSeedFetchWithSeed:std::move(seed) success:success];
 }
 
 // Generates and returns the SeedResponse by parsing the HTTP response returned
@@ -387,20 +407,31 @@ std::string AppendOrReplaceQueryParameter(std::string_view query,
   return nullptr;
 }
 
-// Notifies the delegate of the seed fetching result. Since the seed fetch
-// request is sent on the background instead of the main queue, this method
-// should explicitly dispatch the result back on the main queue.
-- (void)notifyDelegateSeedFetchResult:(BOOL)result {
+// Stores `seed` (if non-null) in `IOSChromeVariationsSeedStore` and notifies
+// the delegate of `success` on the main queue. `IOSChromeVariationsSeedStore`
+// is main-thread-only, so seed ownership is transferred onto the main queue
+// here rather than mutating the store from the fetcher's background queue.
+- (void)completeSeedFetchWithSeed:
+            (std::unique_ptr<variations::SeedResponse>)seed
+                          success:(BOOL)success {
+  __block std::unique_ptr<variations::SeedResponse> seed_to_store =
+      std::move(seed);
   __weak IOSChromeVariationsSeedFetcher* weakSelf = self;
   dispatch_async(dispatch_get_main_queue(), ^{
-    [weakSelf.delegate variationsSeedFetcherDidCompleteFetchWithSuccess:result];
+    if (seed_to_store) {
+      [IOSChromeVariationsSeedStore updateSharedSeed:std::move(seed_to_store)];
+    }
+    [weakSelf.delegate
+        variationsSeedFetcherDidCompleteFetchWithSuccess:success];
   });
 }
 
 // Invoked by the testing code to reset the fetching status after each test. DO
 // NOT INVOKE IN PRODUCTION CODE.
 + (void)resetFetchingStatusForTesting {
-  g_seed_fetching_in_progress = NO;
+  dispatch_sync(GetSeedFetcherQueue(), ^{
+    g_seed_fetching_in_progress = NO;
+  });
 }
 
 @end

@@ -29,8 +29,11 @@ enum class SeedApplicationStage {
 
 }  // namespace variations
 
-// Storage for variations seed fetched by
-// IOSChromeVariationsSeedFetcher.
+// Storage for variations seed fetched by IOSChromeVariationsSeedFetcher.
+// Must only be accessed on the main thread. Because methods on this class may
+// be called very early in startup, before Chrome threads are created, main
+// thread affinity is checked with `[NSThread isMainThread]` rather than a
+// Chromium sequence checker.
 @interface IOSChromeVariationsSeedStore : NSObject
 
 // Returns the seed response and resets it; called by the variations service to

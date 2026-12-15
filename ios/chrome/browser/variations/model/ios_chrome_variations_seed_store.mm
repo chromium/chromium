@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/variations/model/ios_chrome_variations_seed_store.h"
 
 #import <optional>
+#import <utility>
 
 #import "base/check.h"
 #import "base/no_destructor.h"
@@ -41,7 +42,7 @@ constexpr std::optional<SeedApplicationStage> NextStage(
   NOTREACHED();
 }
 
-// Stores the current seed application stage.
+// Stores the current seed application stage. Accessed only on the main thread.
 SeedApplicationStage g_current_stage = kInitialStage;
 
 // Sets the current application stage to `next_stage` if currently at `stage`.
@@ -54,13 +55,12 @@ inline void IncrementSeedApplicationStageIfAt(SeedApplicationStage stage) {
   }
 }
 
-// Swaps `seed` with the shared seed.
+// Swaps `seed` with the shared seed. Accessed only on the main thread.
 std::unique_ptr<SeedResponse> SwapSeedWithSharedSeed(
     std::unique_ptr<SeedResponse> seed) {
   // The source of truth of the entire app for the stored seed.
   static base::NoDestructor<std::unique_ptr<SeedResponse>> g_shared_seed;
-  std::swap(*g_shared_seed, seed);
-  return seed;
+  return std::exchange(*g_shared_seed, std::move(seed));
 }
 
 }  // namespace
@@ -70,13 +70,14 @@ std::unique_ptr<SeedResponse> SwapSeedWithSharedSeed(
 #pragma mark - Public
 
 + (std::unique_ptr<SeedResponse>)popSeed {
+  CHECK([NSThread isMainThread]);
   IncrementSeedApplicationStageIfAt(SeedApplicationStage::kSeedStored);
-  // The old global seed is returned after being replaced
-  // with nullptr.
+  // The old global seed is returned after being replaced with nullptr.
   return SwapSeedWithSharedSeed(nullptr);
 }
 
 + (void)notifySeedApplication {
+  CHECK([NSThread isMainThread]);
   // If the seed has never been imported by variations service, the applied seed
   // is highly unlikely to be the seed that was in the seed store. Skip
   // incrementing.
@@ -84,6 +85,7 @@ std::unique_ptr<SeedResponse> SwapSeedWithSharedSeed(
 }
 
 + (SeedApplicationStage)seedApplicationStage {
+  CHECK([NSThread isMainThread]);
   return g_current_stage;
 }
 
@@ -91,8 +93,9 @@ std::unique_ptr<SeedResponse> SwapSeedWithSharedSeed(
 
 // Updates the shared seed response.
 + (void)updateSharedSeed:(std::unique_ptr<SeedResponse>)seed {
-  // The old global seed is returned and destroyed when
-  // the returned object goes out of scope.
+  CHECK([NSThread isMainThread]);
+  // The old global seed is returned and destroyed when the returned object goes
+  // out of scope.
   SwapSeedWithSharedSeed(std::move(seed));
   IncrementSeedApplicationStageIfAt(SeedApplicationStage::kNoSeed);
 }
@@ -100,6 +103,7 @@ std::unique_ptr<SeedResponse> SwapSeedWithSharedSeed(
 #pragma mark - Testing only
 
 + (void)resetForTesting {
+  CHECK([NSThread isMainThread]);
   SwapSeedWithSharedSeed(nullptr);
   g_current_stage = kInitialStage;
 }

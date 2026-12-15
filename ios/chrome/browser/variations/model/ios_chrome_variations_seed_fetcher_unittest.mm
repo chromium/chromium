@@ -712,3 +712,70 @@ TEST_F(IOSChromeVariationsSeedFetcherTest,
   EXPECT_EQ(seed->geo_level1, "");
   EXPECT_OCMOCK_VERIFY(response);
 }
+
+// Tests that completion of an `NSURLSession` data task from a background queue
+// stores the seed and notifies the delegate on the main queue.
+TEST_F(IOSChromeVariationsSeedFetcherTest,
+       testCompletionHandlerFromBackgroundQueue) {
+  using CompletionHandler = void (^)(NSData*, NSURLResponse*, NSError*);
+
+  NSDictionary<NSString*, NSString*>* headers = @{
+    @"Date" : kTestDateHeaderValue,
+    @"X-Seed-Signature" : @"signature",
+    @"X-Country" : @"US",
+    @"IM" : @"gzip"
+  };
+  id response = OCMClassMock([NSHTTPURLResponse class]);
+  OCMStub([response statusCode]).andReturn(net::HTTP_OK);
+  OCMStub([response valueForHTTPHeaderField:[OCMArg any]])
+      .andDo(GetMockMethodWithHeader(headers));
+
+  __block CompletionHandler captured_handler = nil;
+  id mock_url_session = OCMClassMock([NSURLSession class]);
+  OCMStub([mock_url_session sharedSession]).andReturn(mock_url_session);
+  OCMStub([mock_url_session
+              dataTaskWithRequest:[OCMArg any]
+                completionHandler:[OCMArg checkWithBlock:^BOOL(
+                                              CompletionHandler handler) {
+                  captured_handler = [handler copy];
+                  return YES;
+                }]])
+      .andDo(^(NSInvocation* invocation) {
+        dispatch_async(
+            dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+              captured_handler(nil, response, nil);
+            });
+      });
+
+  __block BOOL delegate_called = NO;
+  __block BOOL notified_on_main_thread = NO;
+  id delegate =
+      OCMProtocolMock(@protocol(IOSChromeVariationsSeedFetcherDelegate));
+  OCMExpect([delegate variationsSeedFetcherDidCompleteFetchWithSuccess:YES])
+      .andDo(^(NSInvocation* invocation) {
+        notified_on_main_thread = [NSThread isMainThread];
+        delegate_called = YES;
+      });
+
+  NSString* argument =
+      [NSString stringWithFormat:@"--%@=%@",
+                                 base::SysUTF8ToNSString(kVariationsServerURL),
+                                 kTestServerUrl];
+  IOSChromeVariationsSeedFetcher* fetcher =
+      [[IOSChromeVariationsSeedFetcher alloc] initWithArguments:@[ argument ]];
+  fetcher.delegate = delegate;
+  [fetcher startSeedFetch];
+
+  bool completed = base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForActionTimeout, ^bool {
+        return delegate_called;
+      });
+  [mock_url_session stopMocking];
+  ASSERT_TRUE(completed);
+  EXPECT_TRUE(notified_on_main_thread);
+  EXPECT_OCMOCK_VERIFY(delegate);
+  auto seed = [IOSChromeVariationsSeedStore popSeed];
+  ASSERT_NE(seed, nullptr);
+  EXPECT_EQ(seed->signature, "signature");
+  EXPECT_EQ(seed->country, "US");
+}
