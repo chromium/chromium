@@ -538,6 +538,14 @@ BASE_FEATURE(kAutofillBetterLocalHeuristicPlaceholderSupport,
 BASE_FEATURE(kAutofillBetterMetadataRandomizationAndThrottling,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill switch: If enabled, `AutofillClient::IsContextSecure()` returns false
+// when the primary main frame's host had or has a TLS certificate error allow
+// exception, even if the committed navigation entry carries no certificate
+// error (e.g. for opener-written `about:blank` popups).
+// TODO(crbug.com/596289882): Remove once rolled out.
+BASE_FEATURE(kAutofillBlockCertErrorExceptions,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Check that between the time a filling flow is triggered and the popup being
 // displayed, the field id to anchor the popup on did not change.
 // TODO(crbug.com/8233280): This is a kill-switch feature, remove once we are

@@ -1199,9 +1199,25 @@ bool ChromeAutofillClient::IsContextSecure() const {
   //
   // TODO(crbug.com/41307071): Once passive mixed content and legacy TLS are
   // less common, just use IsSslCertificateValid().
-  return entry && entry->GetPageType() == content::PAGE_TYPE_NORMAL &&
-         entry->GetURL().SchemeIsCryptographic() &&
-         security_level != security_state::DANGEROUS;
+  if (!entry || entry->GetPageType() != content::PAGE_TYPE_NORMAL ||
+      !entry->GetURL().SchemeIsCryptographic() ||
+      security_level == security_state::DANGEROUS) {
+    return false;
+  }
+
+  // Documents that inherit their origin from a page reached by proceeding
+  // through a certificate interstitial (e.g. opener-written `about:blank`
+  // popups) do not inherit its `SSLStatus`, so the security level above does
+  // not reflect the certificate error. Check the host directly.
+  if (base::FeatureList::IsEnabled(
+          features::kAutofillBlockCertErrorExceptions) &&
+      chrome_security_state::HasCertErrorAllowException(
+          web_contents(),
+          web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin())) {
+    return false;
+  }
+
+  return true;
 }
 
 LogManager* ChromeAutofillClient::GetCurrentLogManager() {

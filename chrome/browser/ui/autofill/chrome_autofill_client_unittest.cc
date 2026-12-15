@@ -17,6 +17,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
@@ -32,6 +33,7 @@
 #include "chrome/browser/autofill/ui/ui_util.h"
 #include "chrome/browser/personal_context/personal_context_eligibility_service_factory.h"
 #include "chrome/browser/ssl/chrome_security_state_util.h"
+#include "chrome/browser/ssl/stateful_ssl_host_state_delegate_factory.h"
 #include "chrome/browser/ui/autofill/autofill_popup_controller_impl.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client_test_api.h"
 #include "chrome/browser/ui/autofill/edit_address_profile_dialog_controller_impl.h"
@@ -88,6 +90,7 @@
 #include "components/personal_context/core/personal_context_eligibility_service.h"
 #include "components/personal_context/core/personal_context_types.h"
 #include "components/prefs/pref_service.h"
+#include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 #include "components/security_state/core/security_state.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -98,6 +101,7 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/ssl_status.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_features.h"
@@ -111,6 +115,7 @@
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "net/base/net_errors.h"
 #include "net/cert/cert_status_flags.h"
+#include "net/cert/x509_certificate.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -2080,6 +2085,106 @@ TEST_F(ChromeAutofillClientTest,
   EXPECT_TRUE(client()->IsContextSecure());
   EXPECT_EQ(client()->GetSecurityLevelForUmaHistograms(),
             security_state::SECURE);
+}
+
+class ChromeAutofillClientCertErrorExceptionTest
+    : public ChromeAutofillClientTest {
+ protected:
+  void SetUp() override {
+    ChromeAutofillClientTest::SetUp();
+    cert_ =
+        net::ImportCertFromFile(net::GetTestCertsDirectory(), "ok_cert.pem");
+    ASSERT_TRUE(cert_);
+  }
+
+  StatefulSSLHostStateDelegate& ssl_delegate() {
+    return *StatefulSSLHostStateDelegateFactory::GetForProfile(profile());
+  }
+
+  content::StoragePartition* storage_partition() {
+    return main_rfh()->GetStoragePartition();
+  }
+
+  void AllowCertErrorForHost(const std::string& host) {
+    ssl_delegate().AllowCert(host, *cert_, net::ERR_CERT_DATE_INVALID,
+                             storage_partition());
+  }
+
+  // Commits `url` with a valid certificate, so that its security level is
+  // SECURE.
+  void NavigateWithValidCert(const GURL& url) {
+    NavigateAndCommit(url);
+    content::NavigationEntry* const entry =
+        web_contents()->GetController().GetLastCommittedEntry();
+    ASSERT_NE(entry, nullptr);
+    entry->GetSSL().certificate = cert_;
+    ASSERT_EQ(chrome_security_state::GetCommittedSecurityLevel(web_contents()),
+              security_state::SECURE);
+  }
+
+  scoped_refptr<net::X509Certificate> cert_;
+};
+
+// Tests that a host with an active or revoked same-session certificate allow
+// exception is not a secure context, even if the committed entry carries a
+// valid certificate, while unrelated hosts remain unaffected.
+TEST_F(ChromeAutofillClientCertErrorExceptionTest, ActiveAndRevokedException) {
+  const GURL affected_url("https://bad.example.test/form.html");
+  NavigateWithValidCert(affected_url);
+  EXPECT_TRUE(client()->IsContextSecure());
+
+  AllowCertErrorForHost(affected_url.GetHost());
+  EXPECT_FALSE(client()->IsContextSecure());
+
+  // Revoking the stored exception (e.g. after a valid-TLS subresource load)
+  // must not re-enable payments filling for this session.
+  ssl_delegate().RevokeUserAllowExceptions(affected_url.GetHost());
+  ASSERT_FALSE(ssl_delegate().HasCertAllowException(affected_url.GetHost(),
+                                                    storage_partition()));
+  EXPECT_FALSE(client()->IsContextSecure());
+
+  NavigateWithValidCert(GURL("https://other.example.test/form.html"));
+  EXPECT_TRUE(client()->IsContextSecure());
+}
+
+// Tests that HTTPS-First Mode HTTP allowlist entries do not count as
+// certificate exceptions.
+TEST_F(ChromeAutofillClientCertErrorExceptionTest, HttpAllowlistIgnored) {
+  const GURL url("https://http-allowed.example.test/form.html");
+  NavigateWithValidCert(url);
+  ssl_delegate().AllowHttpForHost(url.GetHost(), storage_partition());
+  EXPECT_TRUE(client()->IsContextSecure());
+}
+
+// Tests the scenario of crbug.com/596289882: An opener-written `about:blank`
+// popup inherits the origin of a host with a certificate exception and has
+// its URL rewritten to HTTPS via the History API. Its entry has an empty
+// `SSLStatus`, so its security level is NONE rather than DANGEROUS.
+TEST_F(ChromeAutofillClientCertErrorExceptionTest, InheritedPopup) {
+  const GURL affected_url("https://bad.example.test/form.html");
+  NavigateAndCommit(affected_url);
+  content::NavigationEntry* const entry =
+      web_contents()->GetController().GetLastCommittedEntry();
+  ASSERT_NE(entry, nullptr);
+  entry->GetSSL() = content::SSLStatus();
+  ASSERT_EQ(chrome_security_state::GetCommittedSecurityLevel(web_contents()),
+            security_state::NONE);
+  EXPECT_TRUE(client()->IsContextSecure());
+
+  AllowCertErrorForHost(affected_url.GetHost());
+  EXPECT_FALSE(client()->IsContextSecure());
+}
+
+// Tests that disabling `kAutofillBlockCertErrorExceptions` restores the
+// previous behavior.
+TEST_F(ChromeAutofillClientCertErrorExceptionTest, KillSwitch) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillBlockCertErrorExceptions);
+  const GURL affected_url("https://bad.example.test/form.html");
+  NavigateWithValidCert(affected_url);
+  AllowCertErrorForHost(affected_url.GetHost());
+  EXPECT_TRUE(client()->IsContextSecure());
 }
 
 #if !BUILDFLAG(IS_ANDROID)

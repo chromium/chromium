@@ -63,14 +63,17 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/ssl_status.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/accessibility_notification_waiter.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/scoped_accessibility_mode_override.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
+#include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -703,6 +706,154 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_THAT(raw_delegate->suggestions(),
               SuggestionVectorIdsAre(
                   SuggestionType::kInsecureContextPaymentDisabledMessage));
+}
+
+class AutofillCertErrorExceptionBrowserTest : public AutofillTest {
+ protected:
+  static constexpr char kCreditCardFormHtml[] =
+      "<!doctype html>"
+      "<head><link rel='icon' href='data:,'></head>"
+      "<body>"
+      "<form id='testform' method='post'>"
+      "<input id='cc_name' name='ccname' autocomplete='cc-name'>"
+      "<input id='cc_number' name='card_number' autocomplete='cc-number'>"
+      "<input id='cc_month' name='ccmonth' autocomplete='cc-exp-month'>"
+      "<input id='cc_year' name='ccyear' autocomplete='cc-exp-year'>"
+      "</form>"
+      "</body>";
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    AutofillTest::SetUpOnMainThread();
+    AddTestCreditCard(browser()->GetProfile(), test::GetCreditCard());
+
+    bad_cert_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_EXPIRED);
+    valid_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    for (net::EmbeddedTestServer* server :
+         {&bad_cert_server_, &valid_server_}) {
+      server->RegisterRequestHandler(base::BindRepeating(
+          [](const net::test_server::HttpRequest& request)
+              -> std::unique_ptr<net::test_server::HttpResponse> {
+            auto response =
+                std::make_unique<net::test_server::BasicHttpResponse>();
+            response->set_content_type("text/html; charset=utf-8");
+            response->set_content(kCreditCardFormHtml);
+            return response;
+          }));
+      ASSERT_TRUE(server->Start());
+    }
+  }
+
+  // Navigates the active tab to `url` on `bad_cert_server_` and proceeds
+  // through the certificate interstitial.
+  void NavigateAndProceedThroughInterstitial(const GURL& url) {
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+    content::TestNavigationObserver proceed_observer(web_contents(), 1);
+    ASSERT_TRUE(content::ExecJs(
+        web_contents(), "window.certificateErrorPageController.proceed();"));
+    proceed_observer.Wait();
+    ASSERT_TRUE(proceed_observer.last_navigation_succeeded());
+  }
+
+  // Returns the suggestions shown for the card number field of the credit
+  // card form in the primary main frame of `contents`.
+  std::vector<Suggestion> QueryCardNumberSuggestions(
+      content::WebContents* contents) {
+    // Look up the manager through the driver rather than the
+    // `TestAutofillManagerInjector`: The injector does not reliably inject
+    // into renderer-initiated popups, whose initial `RenderFrameHost` may be
+    // created before the `ContentAutofillClient` is attached.
+    ContentAutofillDriver* const driver =
+        ContentAutofillDriver::GetForRenderFrameHost(
+            contents->GetPrimaryMainFrame());
+    EXPECT_NE(driver, nullptr);
+    if (!driver) {
+      return {};
+    }
+    auto* const manager =
+        static_cast<BrowserAutofillManager*>(&driver->GetAutofillManager());
+    const FormStructure* const form_structure = WaitForMatchingForm(
+        manager, base::BindRepeating([](const FormStructure& form) {
+          return form.fields().size() == 4;
+        }));
+    EXPECT_NE(form_structure, nullptr);
+    if (!form_structure) {
+      return {};
+    }
+    const FormData form = form_structure->ToFormData();
+
+    auto external_delegate =
+        std::make_unique<TestAutofillExternalDelegate>(manager);
+    TestAutofillExternalDelegate* const raw_delegate = external_delegate.get();
+    test_api(*manager).SetExternalDelegate(std::move(external_delegate));
+
+    TestAutofillManagerSingleEventWaiter ask_waiter(
+        *manager, &AutofillManager::Observer::OnAfterAskForValuesToFill);
+    static_cast<ContentAutofillDriver&>(manager->driver())
+        .renderer_events()
+        .AskForValuesToFill(
+            form, form.fields()[1].renderer_id(), gfx::Rect(0, 0, 100, 20),
+            AutofillSuggestionTriggerSource::kFormControlElementClicked,
+            /*password_request=*/std::nullopt);
+    EXPECT_TRUE(std::move(ask_waiter).Wait());
+    return raw_delegate->suggestions();
+  }
+
+  net::EmbeddedTestServer bad_cert_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+  net::EmbeddedTestServer valid_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+};
+
+// Regression test for crbug.com/596289882: An opener-written `about:blank`
+// popup whose URL is rewritten via `history.replaceState()` has an empty
+// `SSLStatus`, but inherits the origin of a host whose certificate error the
+// user proceeded through. Payment card suggestions must remain suppressed.
+IN_PROC_BROWSER_TEST_F(AutofillCertErrorExceptionBrowserTest,
+                       SuppressedInInheritedPopup) {
+  NavigateAndProceedThroughInterstitial(bad_cert_server_.GetURL("a.test", "/"));
+  content::WebContents* const opener = web_contents();
+
+  ui_test_utils::TabAddedWaiter tab_added(browser());
+  ASSERT_TRUE(content::ExecJs(
+      opener, content::JsReplace("const w = window.open('about:blank');"
+                                 "w.document.open();"
+                                 "w.document.write($1);"
+                                 "w.document.close();"
+                                 "w.history.replaceState({}, '', '/form');",
+                                 kCreditCardFormHtml)));
+  content::WebContents* const popup = tab_added.Wait();
+  ASSERT_NE(popup, opener);
+  ASSERT_TRUE(popup->GetLastCommittedURL().SchemeIsCryptographic());
+  ASSERT_EQ(
+      0u, popup->GetController().GetLastCommittedEntry()->GetSSL().cert_status);
+
+  EXPECT_THAT(QueryCardNumberSuggestions(popup),
+              SuggestionVectorIdsAre(
+                  SuggestionType::kInsecureContextPaymentDisabledMessage));
+}
+
+// Tests that a same-host page served with a valid certificate later in the
+// session, which revokes the stored allow exception, still does not receive
+// payment card suggestions. A valid HTTPS page on an unaffected host does.
+IN_PROC_BROWSER_TEST_F(AutofillCertErrorExceptionBrowserTest,
+                       SuppressedForSameHostAfterRevocation) {
+  NavigateAndProceedThroughInterstitial(bad_cert_server_.GetURL("a.test", "/"));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), valid_server_.GetURL("a.test", "/form")));
+  ASSERT_NE(nullptr, web_contents()
+                         ->GetController()
+                         .GetLastCommittedEntry()
+                         ->GetSSL()
+                         .certificate);
+  EXPECT_THAT(QueryCardNumberSuggestions(web_contents()),
+              SuggestionVectorIdsAre(
+                  SuggestionType::kInsecureContextPaymentDisabledMessage));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), valid_server_.GetURL("b.test", "/form")));
+  EXPECT_THAT(QueryCardNumberSuggestions(web_contents()),
+              testing::Contains(testing::Field(
+                  &Suggestion::type, SuggestionType::kCreditCardEntry)));
 }
 
 // Accessibility Tests
