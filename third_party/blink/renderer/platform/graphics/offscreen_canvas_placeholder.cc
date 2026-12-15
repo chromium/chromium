@@ -131,6 +131,7 @@ OffscreenCanvasPlaceholder::Client::Client(
   CHECK(canvas_task_runner_);
   CHECK(placeholder_task_runner_);
   CHECK_NE(placeholder_canvas_id_, kInvalidDOMNodeId);
+  CHECK(PlaceholderIdMap::IsValidKey(placeholder_canvas_id_));
 
   RegisterWithPlaceholder();
 }
@@ -203,6 +204,7 @@ void OffscreenCanvasPlaceholder::SetSuspendOffscreenCanvasAnimation(
 OffscreenCanvasPlaceholder*
 OffscreenCanvasPlaceholder::GetPlaceholderCanvasById(DOMNodeId placeholder_id) {
   CHECK_NE(placeholder_id, kInvalidDOMNodeId);
+  CHECK(PlaceholderIdMap::IsValidKey(placeholder_id));
 
   PlaceholderIdMap::iterator it = placeholderRegistry().find(placeholder_id);
   if (it == placeholderRegistry().end())
@@ -213,6 +215,7 @@ OffscreenCanvasPlaceholder::GetPlaceholderCanvasById(DOMNodeId placeholder_id) {
 void OffscreenCanvasPlaceholder::RegisterPlaceholderCanvas(
     DOMNodeId placeholder_id) {
   CHECK_NE(placeholder_id, kInvalidDOMNodeId);
+  CHECK(PlaceholderIdMap::IsValidKey(placeholder_id));
 
   DCHECK(!placeholderRegistry().Contains(placeholder_id));
   DCHECK(!IsOffscreenCanvasRegistered());
