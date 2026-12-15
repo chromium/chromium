@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/layout/inline/initial_letter_utils.h"
 
+#include "base/check.h"
 #include "third_party/blink/renderer/core/layout/exclusions/exclusion_area.h"
 #include "third_party/blink/renderer/core/layout/geometry/writing_mode_converter.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
@@ -279,6 +280,7 @@ const ExclusionArea* PostPlaceInitialLetterBox(
   auto initial_letter_line_item = std::find_if(
       line_box->begin(), line_box->end(),
       [](const auto& line_item) { return line_item.IsInitialLetterBox(); });
+  CHECK(initial_letter_line_item != line_box->end());
 
   const auto& initial_letter_box_fragment =
       *To<PhysicalBoxFragment>(initial_letter_line_item->GetPhysicalFragment());
