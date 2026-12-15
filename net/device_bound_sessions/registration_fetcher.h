@@ -53,6 +53,11 @@ NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsCheckSubdomainOnRefresh);
 NET_EXPORT BASE_DECLARE_FEATURE(
     kDeviceBoundSessionsRequireSameSiteRegistration);
 
+// Kill switch for ignoring URL-embedded credentials on DBSC registration
+// and refresh fetches.
+// TODO(crbug.com/596884325): Remove once this has shipped to stable.
+NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsIgnoreUrlCredentials);
+
 class SessionService;
 class RegistrationRequestParam;
 

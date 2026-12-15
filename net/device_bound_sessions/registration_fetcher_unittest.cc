@@ -41,6 +41,7 @@
 #include "components/unexportable_keys/unexportable_key_task_manager.h"
 #include "crypto/scoped_fake_unexportable_key_provider.h"
 #include "crypto/sign.h"
+#include "net/base/auth.h"
 #include "net/base/features.h"
 #include "net/base/host_port_pair.h"
 #include "net/base/network_anonymization_key.h"
@@ -59,14 +60,20 @@
 #include "net/device_bound_sessions/session_service.h"
 #include "net/device_bound_sessions/test_support.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_auth.h"
+#include "net/http/http_auth_cache.h"
+#include "net/http/http_network_session.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
+#include "net/http/http_transaction_factory.h"
 #include "net/log/test_net_log.h"
 #include "net/socket/socket_test_util.h"
+#include "net/test/embedded_test_server/default_handlers.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "net/test/embedded_test_server/register_basic_auth_handler.h"
 #include "net/test/test_with_task_environment.h"
 #include "net/test/url_request/url_request_failed_job.h"
 #include "net/url_request/url_request_context.h"
@@ -81,6 +88,7 @@
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/scheme_host_port.h"
 
 namespace net::device_bound_sessions {
 
@@ -207,6 +215,15 @@ constexpr unexportable_keys::BackgroundTaskOrigin kTaskOrigin =
 
 std::vector<crypto::sign::SignatureKind> CreateAlgArray() {
   return {crypto::sign::ECDSA_SHA256, crypto::sign::RSA_PKCS1_SHA256};
+}
+
+GURL WithCredentials(const GURL& url,
+                     std::string_view username,
+                     std::string_view password) {
+  GURL::Replacements replacements;
+  replacements.SetUsernameStr(username);
+  replacements.SetPasswordStr(password);
+  return url.ReplaceComponents(replacements);
 }
 
 struct InvokeCallbackArgumentAction {};
@@ -348,6 +365,22 @@ class RegistrationTest : public TestWithTaskEnvironment {
             /*original_request_initiator=*/std::nullopt,
             unexportable_keys::BackgroundTaskPriority::kBestEffort);
     fetcher->StartFetchWithExistingKey(param, key, future.GetCallback());
+    return std::get<1>(future.Take());
+  }
+
+  RegistrationResult RunRegistration(RegistrationRequestParam param) {
+    base::test::TestFuture<RegistrationFetcher*, RegistrationResult> future;
+    std::unique_ptr<RegistrationFetcher> fetcher =
+        RegistrationFetcher::CreateFetcher(
+            param, session_service(), unexportable_key_service(),
+            context_.get(),
+            IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+            SiteForCookies(),
+            /*net_log_source=*/std::nullopt,
+            /*original_request_initiator=*/std::nullopt,
+            unexportable_keys::BackgroundTaskPriority::kBestEffort);
+    fetcher->StartCreateTokenAndFetch(param, CreateAlgArray(),
+                                      future.GetCallback());
     return std::get<1>(future.Take());
   }
 
@@ -2467,6 +2500,102 @@ TEST_F(RegistrationRedirectTest, CrossSiteAllowedWhenKillSwitchDisabled) {
   EXPECT_EQ(result.SessionForTesting().origin(),
             url::Origin::Create(server_.GetURL("b.test", "/")));
   EXPECT_EQ(target_hits.load(), 1);
+}
+
+TEST_F(RegistrationTest, ServerAuthFromCacheUsedDespiteUrlCredentials) {
+  test_server::RegisterBasicAuthHandler(server_, "cached_user", "secret");
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&ReturnResponse, HTTP_OK, kSiteScopedValidJson));
+  ASSERT_TRUE(server_.Start());
+
+  // `SelectPreemptiveAuth()` skips URLs with a username, so the initial POST
+  // hits the 401 challenge. Without `LOAD_DO_NOT_USE_EMBEDDED_IDENTITY`, the
+  // URL identity would overwrite and evict the cached entry and fail with 401.
+  const GURL reg_url =
+      WithCredentials(server_.GetURL("a.test", "/reg"), "url_user", "wrong");
+  const url::SchemeHostPort scheme_host_port(reg_url);
+  HttpAuthCache* auth_cache =
+      context_->http_transaction_factory()->GetSession()->http_auth_cache();
+  ASSERT_NE(auth_cache, nullptr);
+  auth_cache->Add(scheme_host_port, HttpAuth::AUTH_SERVER, "TestServer",
+                  HttpAuth::AUTH_SCHEME_BASIC, NetworkAnonymizationKey(),
+                  "Basic realm=\"TestServer\"",
+                  AuthCredentials(u"cached_user", u"secret"), "/");
+
+  RegistrationResult result = RunRegistration(GetBasicParam(reg_url));
+
+  EXPECT_EQ(result.SessionForTesting().id(), Session::Id(kSessionIdentifier));
+  HttpAuthCache::Entry* entry =
+      auth_cache->LookupByPath(scheme_host_port, HttpAuth::AUTH_SERVER,
+                               NetworkAnonymizationKey(), "/reg");
+  ASSERT_NE(entry, nullptr);
+  EXPECT_EQ(entry->credentials().username(), u"cached_user");
+  EXPECT_EQ(entry->credentials().password(), u"secret");
+}
+
+TEST_F(RegistrationTest,
+       RedirectToUrlWithCredentialsDoesNotUseEmbeddedIdentity) {
+  test_server::RegisterDefaultHandlers(&server_);
+  ASSERT_TRUE(server_.Start());
+
+  const GURL b_target = WithCredentials(server_.GetURL("b.test", "/auth-basic"),
+                                        "sample_user", "secret");
+  const GURL redirect_url = server_.GetURL(
+      "a.test", base::StrCat({"/server-redirect-307?", b_target.spec()}));
+
+  RegistrationResult result = RunRegistration(GetBasicParam(redirect_url));
+
+  const SessionError* error = result.SessionErrorForTesting();
+  ASSERT_NE(error, nullptr);
+  EXPECT_EQ(error->type, SessionError::kPersistentHttpError);
+  ASSERT_TRUE(error->failed_request.has_value());
+  EXPECT_EQ(error->failed_request->response_error, HTTP_UNAUTHORIZED);
+  EXPECT_EQ(context_->http_transaction_factory()
+                ->GetSession()
+                ->http_auth_cache()
+                ->GetEntriesSizeForTesting(),
+            0u);
+}
+
+TEST_F(RegistrationTest, DirectUrlWithCredentialsDoesNotUseEmbeddedIdentity) {
+  test_server::RegisterBasicAuthHandler(server_, "sample_user", "secret");
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&ReturnResponse, HTTP_OK, kSiteScopedValidJson));
+  ASSERT_TRUE(server_.Start());
+
+  const GURL a_target = WithCredentials(server_.GetURL("a.test", "/reg"),
+                                        "sample_user", "secret");
+
+  RegistrationResult result = RunRegistration(GetBasicParam(a_target));
+
+  const SessionError* error = result.SessionErrorForTesting();
+  ASSERT_NE(error, nullptr);
+  EXPECT_EQ(error->type, SessionError::kPersistentHttpError);
+  ASSERT_TRUE(error->failed_request.has_value());
+  EXPECT_EQ(error->failed_request->response_error, HTTP_UNAUTHORIZED);
+  EXPECT_EQ(context_->http_transaction_factory()
+                ->GetSession()
+                ->http_auth_cache()
+                ->GetEntriesSizeForTesting(),
+            0u);
+}
+
+TEST_F(RegistrationTest,
+       DirectUrlWithCredentialsUsesEmbeddedIdentityWhenDisabled) {
+  AddScopedFeatureList().InitAndDisableFeature(
+      kDeviceBoundSessionsIgnoreUrlCredentials);
+
+  test_server::RegisterBasicAuthHandler(server_, "sample_user", "secret");
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&ReturnResponse, HTTP_OK, kSiteScopedValidJson));
+  ASSERT_TRUE(server_.Start());
+
+  const GURL a_target = WithCredentials(server_.GetURL("a.test", "/reg"),
+                                        "sample_user", "secret");
+
+  RegistrationResult result = RunRegistration(GetBasicParam(a_target));
+
+  EXPECT_EQ(result.SessionForTesting().id(), Session::Id(kSessionIdentifier));
 }
 
 TEST_F(RegistrationTest, FailOnSslErrorExpired) {
