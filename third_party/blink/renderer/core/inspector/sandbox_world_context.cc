@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 
+#include "third_party/blink/renderer/bindings/core/v8/local_window_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_state_impl.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -13,6 +14,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/inspector/main_thread_debugger.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
+#include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
@@ -207,7 +209,8 @@ SandboxWorldContext::SandboxWorldContext(LocalDOMWindow& window,
                                          ScriptState* script_state)
     : ExecutionContextLifecycleObserver(&window),
       script_state_(script_state),
-      context_(script_state->GetIsolate(), script_state->GetContext()) {}
+      context_(script_state->GetIsolate(), script_state->GetContext()),
+      object_mirror_(MakeGarbageCollected<SandboxWorldObjectMirror>(this)) {}
 
 SandboxWorldNode* SandboxWorldContext::Wrap(Node* node) {
   if (!node) {
@@ -227,11 +230,31 @@ SandboxWorldNode* SandboxWorldContext::WrapDocument() {
   return window ? Wrap(window->document()) : nullptr;
 }
 
+v8::Local<v8::Context> SandboxWorldContext::GetMainWorldContextIfInitialized()
+    const {
+  LocalDOMWindow* window = DomWindow();
+  if (!window || !window->GetFrame()) {
+    return v8::Local<v8::Context>();
+  }
+  LocalWindowProxy* proxy = window->GetFrame()->WindowProxyMaybeUninitialized(
+      DOMWrapperWorld::MainWorld(window->GetIsolate()));
+  if (!proxy) {
+    return v8::Local<v8::Context>();
+  }
+  return proxy->ContextIfInitialized();
+}
+
 void SandboxWorldContext::ContextDestroyed() {
   if (!script_state_) {
     return;
   }
   ScriptState* script_state = script_state_.Release();
+  v8::Isolate* isolate = script_state->GetIsolate();
+  if (object_mirror_) {
+    v8::HandleScope handle_scope(isolate);
+    object_mirror_->Invalidate(isolate);
+    object_mirror_.Clear();
+  }
   if (auto* window =
           DynamicTo<LocalDOMWindow>(ExecutionContext::From(script_state))) {
     if (auto* registry = SandboxWorldContextRegistry::FromIfExists(*window)) {
@@ -248,8 +271,7 @@ void SandboxWorldContext::ContextDestroyed() {
   }
   nodes_.clear();
   if (script_state->ContextIsValid()) {
-    MainThreadDebugger::Instance(script_state->GetIsolate())
-        ->ContextWillBeDestroyed(script_state);
+    MainThreadDebugger::Instance(isolate)->ContextWillBeDestroyed(script_state);
     script_state->DisposePerContextData();
   }
   context_.Reset();
@@ -258,6 +280,7 @@ void SandboxWorldContext::ContextDestroyed() {
 void SandboxWorldContext::Trace(Visitor* visitor) const {
   visitor->Trace(script_state_);
   visitor->Trace(context_);
+  visitor->Trace(object_mirror_);
   visitor->Trace(nodes_);
   ExecutionContextLifecycleObserver::Trace(visitor);
 }

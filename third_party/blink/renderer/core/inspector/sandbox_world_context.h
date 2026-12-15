@@ -20,6 +20,7 @@ class DOMWrapperWorld;
 class LocalDOMWindow;
 class LocalFrame;
 class Node;
+class SandboxWorldObjectMirror;
 class SandboxWorldNode;
 class ScriptState;
 
@@ -89,6 +90,16 @@ class CORE_EXPORT SandboxWorldContext final
   // Returns the read-only view of the current Document of the window.
   SandboxWorldNode* WrapDocument();
 
+  // Returns the main-world v8::Context of the owning window if it has already
+  // been initialized, or an empty handle otherwise. Never initializes a new
+  // main-world context.
+  v8::Local<v8::Context> GetMainWorldContextIfInitialized() const;
+
+  // Returns the single-sink SandboxWorldObjectMirror for this world.
+  SandboxWorldObjectMirror* ObjectMirror() const {
+    return object_mirror_.Get();
+  }
+
   // ExecutionContextLifecycleObserver:
   void ContextDestroyed() override;
 
@@ -99,6 +110,7 @@ class CORE_EXPORT SandboxWorldContext final
   // ScriptState holds the context weakly. This reference keeps the context
   // alive.
   TraceWrapperV8Reference<v8::Context> context_;
+  Member<SandboxWorldObjectMirror> object_mirror_;
   HeapHashMap<WeakMember<Node>, WeakMember<SandboxWorldNode>> nodes_;
 };
 
