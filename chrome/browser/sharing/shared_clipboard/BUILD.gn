@@ -17,10 +17,7 @@ source_set("shared_clipboard") {
   if (!is_android) {
     public = [ "remote_copy_message_handler.h" ]
     sources += [ "remote_copy_message_handler.cc" ]
-    public_deps += [
-      "//chrome/browser/image_decoder",
-      "//components/sharing_message/shared_clipboard",
-    ]
+    public_deps += [ "//chrome/browser/image_decoder" ]
     deps += [
       "//chrome/app:generated_resources",
       "//chrome/app/vector_icons",
@@ -32,6 +29,9 @@ source_set("shared_clipboard") {
       "//ui/gfx",
       "//ui/message_center/public/cpp",
     ]
+    if (is_chromeos) {
+      deps += [ "//ash" ]
+    }
   }
 }
 
@@ -46,16 +46,30 @@ if (!is_android) {
     deps = [
       ":shared_clipboard",
       "//base",
+      "//base/test:test_support",
       "//chrome/browser/sharing",
       "//chrome/test:test_support",
       "//components/sharing_message:test_support",
       "//components/sharing_message:unit_tests",
       "//components/sharing_message/proto",
-      "//components/sharing_message/shared_clipboard",
       "//components/sync_device_info",
+      "//content/test:test_support",
+      "//services/data_decoder/public/cpp:test_support",
       "//testing/gtest",
       "//ui/base/clipboard",
       "//ui/base/clipboard:clipboard_test_support",
     ]
+    if (is_chromeos) {
+      deps += [
+        "//ash",
+        "//chrome/test/base:chrome_ash_test_base",
+        "//content/public/browser",
+        "//mojo/public/cpp/base",
+        "//services/data_decoder/public/mojom",
+        "//ui/aura",
+        "//ui/base/clipboard:clipboard_types",
+        "//ui/gfx/geometry",
+      ]
+    }
   }
 }

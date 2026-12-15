@@ -102,10 +102,19 @@ source_set("browser_tests") {
     "//chrome/browser/sync/test/integration:sync_integration_test_support",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/test:test_support",
-    "//components/sharing_message/shared_clipboard",
     "//components/sync_device_info:test_support",
     "//content/test:test_support",
+    "//net:test_support",
     "//testing/gtest",
+    "//ui/base/clipboard",
     "//ui/base/clipboard:clipboard_test_support",
   ]
+  if (is_chromeos) {
+    deps += [
+      "//ash",
+      "//content/public/browser",
+      "//ui/aura",
+      "//ui/base",
+    ]
+  }
 }

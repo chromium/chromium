@@ -1,0 +1,12 @@
+specific_include_rules = {
+  "remote_copy_message_handler\\.cc": [
+    "+ash/shell.h",
+    "+ash/shell_observer.h",
+    "+ash/wm/screen_pinning_controller.h",
+  ],
+  "remote_copy_message_handler_unittest\\.cc": [
+    "+ash/shell.h",
+    "+ash/wm/screen_pinning_controller.h",
+    "+ash/wm/window_pin_util.h",
+  ],
+}

@@ -5,10 +5,12 @@
 #include "chrome/browser/sharing/shared_clipboard/remote_copy_message_handler.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 
+#include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
@@ -45,6 +47,19 @@
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/message_center/public/cpp/notification_types.h"
 #include "ui/message_center/public/cpp/notifier_id.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ash/shell.h"
+#include "ash/shell_observer.h"
+#include "ash/wm/screen_pinning_controller.h"
+#include "base/feature_list.h"
+#include "base/memory/raw_ref.h"
+#include "base/scoped_observation.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_CHROMEOS)
+BASE_FEATURE(kBlockRemoteCopyInPinnedMode, base::FEATURE_ENABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
 
@@ -95,8 +110,40 @@ std::u16string GetImageNotificationTitle(const std::string& device_name) {
 
 }  // namespace
 
+#if BUILDFLAG(IS_CHROMEOS)
+class RemoteCopyMessageHandler::PinnedStateObserver final
+    : public ash::ShellObserver {
+ public:
+  explicit PinnedStateObserver(RemoteCopyMessageHandler& handler)
+      : handler_(handler) {
+    if (ash::Shell::HasInstance()) {
+      shell_observation_.Observe(ash::Shell::Get());
+    }
+  }
+  PinnedStateObserver(const PinnedStateObserver&) = delete;
+  PinnedStateObserver& operator=(const PinnedStateObserver&) = delete;
+  ~PinnedStateObserver() override = default;
+
+  // ash::ShellObserver:
+  void OnPinnedStateChanged(aura::Window* pinned_window) override {
+    handler_->OnPinnedStateChanged();
+  }
+
+  void OnShellDestroying() override { shell_observation_.Reset(); }
+
+ private:
+  const raw_ref<RemoteCopyMessageHandler> handler_;
+  base::ScopedObservation<ash::Shell, ash::ShellObserver> shell_observation_{
+      this};
+};
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 RemoteCopyMessageHandler::RemoteCopyMessageHandler(Profile* profile)
-    : profile_(profile), allowed_origin_(kRemoteCopyAllowedOrigin) {}
+    : profile_(profile), allowed_origin_(kRemoteCopyAllowedOrigin) {
+#if BUILDFLAG(IS_CHROMEOS)
+  pinned_state_observer_ = std::make_unique<PinnedStateObserver>(*this);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+}
 
 RemoteCopyMessageHandler::~RemoteCopyMessageHandler() = default;
 
@@ -109,6 +156,12 @@ void RemoteCopyMessageHandler::OnMessage(
   // First cancel any pending async tasks that might otherwise overwrite the
   // results of the more recent message.
   CancelAsyncTasks();
+
+  if (IsRemoteCopyBlocked()) {
+    device_name_.clear();
+    std::move(done_callback).Run(/*response=*/nullptr);
+    return;
+  }
 
   device_name_ = message.sender_device_name();
 
@@ -131,7 +184,7 @@ void RemoteCopyMessageHandler::HandleText(const std::string& text) {
                text.size());
 
   if (text.empty()) {
-    Finish(RemoteCopyHandleMessageResult::kFailureEmptyText);
+    device_name_.clear();
     return;
   }
 
@@ -140,7 +193,7 @@ void RemoteCopyMessageHandler::HandleText(const std::string& text) {
         .WriteText(base::UTF8ToUTF16(text));
   }
   ShowNotification(GetTextNotificationTitle(device_name_), SkBitmap());
-  Finish(RemoteCopyHandleMessageResult::kSuccessHandledText);
+  device_name_.clear();
 }
 
 void RemoteCopyMessageHandler::HandleImage(const std::string& image_url) {
@@ -149,12 +202,12 @@ void RemoteCopyMessageHandler::HandleImage(const std::string& image_url) {
   GURL url(image_url);
 
   if (!network::IsUrlPotentiallyTrustworthy(url)) {
-    Finish(RemoteCopyHandleMessageResult::kFailureImageUrlNotTrustworthy);
+    device_name_.clear();
     return;
   }
 
   if (!IsImageSourceAllowed(url)) {
-    Finish(RemoteCopyHandleMessageResult::kFailureImageOriginNotAllowed);
+    device_name_.clear();
     return;
   }
 
@@ -185,13 +238,18 @@ bool RemoteCopyMessageHandler::IsImageSourceAllowed(const GURL& image_url) {
          image_url.EffectiveIntPort() == allowed_origin_.EffectiveIntPort();
 }
 
+void RemoteCopyMessageHandler::SetAllowedOriginForTesting(const GURL& origin) {
+  CHECK_IS_TEST();
+  allowed_origin_ = origin;
+}
+
 void RemoteCopyMessageHandler::OnURLLoadComplete(
     std::optional<std::string> content) {
   TRACE_EVENT0("sharing", "RemoteCopyMessageHandler::OnURLLoadComplete");
 
   url_loader_.reset();
-  if (!content || content->empty()) {
-    Finish(RemoteCopyHandleMessageResult::kFailureNoImageContentLoaded);
+  if (IsRemoteCopyBlocked() || !content || content->empty()) {
+    device_name_.clear();
     return;
   }
 
@@ -201,8 +259,8 @@ void RemoteCopyMessageHandler::OnURLLoadComplete(
 void RemoteCopyMessageHandler::OnImageDecoded(const SkBitmap& image) {
   TRACE_EVENT0("sharing", "RemoteCopyMessageHandler::OnImageDecoded");
 
-  if (image.drawsNothing()) {
-    Finish(RemoteCopyHandleMessageResult::kFailureDecodedImageDrawsNothing);
+  if (IsRemoteCopyBlocked() || image.drawsNothing()) {
+    device_name_.clear();
     return;
   }
 
@@ -210,7 +268,7 @@ void RemoteCopyMessageHandler::OnImageDecoded(const SkBitmap& image) {
 }
 
 void RemoteCopyMessageHandler::OnDecodeImageFailed() {
-  Finish(RemoteCopyHandleMessageResult::kFailureDecodeImageFailed);
+  device_name_.clear();
 }
 
 void RemoteCopyMessageHandler::WriteImageAndShowNotification(
@@ -225,7 +283,7 @@ void RemoteCopyMessageHandler::WriteImageAndShowNotification(
   }
 
   ShowNotification(GetImageNotificationTitle(device_name_), image);
-  Finish(RemoteCopyHandleMessageResult::kSuccessHandledImage);
+  device_name_.clear();
 }
 
 void RemoteCopyMessageHandler::ShowNotification(const std::u16string& title,
@@ -255,12 +313,34 @@ void RemoteCopyMessageHandler::ShowNotification(const std::u16string& title,
       NotificationHandler::Type::SHARING, notification, /*metadata=*/nullptr);
 }
 
-void RemoteCopyMessageHandler::Finish(RemoteCopyHandleMessageResult result) {
-  TRACE_EVENT1("sharing", "RemoteCopyMessageHandler::Finish", "result", result);
-  device_name_.clear();
-}
-
 void RemoteCopyMessageHandler::CancelAsyncTasks() {
   url_loader_.reset();
   ImageDecoder::Cancel(this);
 }
+
+bool RemoteCopyMessageHandler::IsRemoteCopyBlocked() const {
+#if BUILDFLAG(IS_CHROMEOS)
+  return IsScreenPinned() &&
+         base::FeatureList::IsEnabled(kBlockRemoteCopyInPinnedMode);
+#else
+  return false;
+#endif  // BUILDFLAG(IS_CHROMEOS)
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+bool RemoteCopyMessageHandler::IsScreenPinned() const {
+  if (!ash::Shell::HasInstance()) {
+    return false;
+  }
+  const ash::ScreenPinningController* controller =
+      ash::Shell::Get()->screen_pinning_controller();
+  return controller && controller->IsPinned();
+}
+
+void RemoteCopyMessageHandler::OnPinnedStateChanged() {
+  if (IsRemoteCopyBlocked()) {
+    CancelAsyncTasks();
+    device_name_.clear();
+  }
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)

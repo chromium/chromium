@@ -12,11 +12,15 @@
 #include "base/memory/raw_ptr.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "chrome/browser/image_decoder/image_decoder.h"
-#include "components/sharing_message/shared_clipboard/remote_copy_handle_message_result.h"
 #include "components/sharing_message/sharing_message_handler.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/feature_list.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class Profile;
 
@@ -24,7 +28,13 @@ namespace network {
 class SimpleURLLoader;
 }  // namespace network
 
-// Handles incoming messages for the remote copy feature.
+#if BUILDFLAG(IS_CHROMEOS)
+BASE_DECLARE_FEATURE(kBlockRemoteCopyInPinnedMode);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+// Handles incoming messages for the remote copy feature. On ChromeOS, incoming
+// messages are ignored and in-flight image fetches/decodes are cancelled while
+// the screen is pinned.
 class RemoteCopyMessageHandler : public SharingMessageHandler,
                                  public ImageDecoder::ImageRequest {
  public:
@@ -43,9 +53,13 @@ class RemoteCopyMessageHandler : public SharingMessageHandler,
 
   bool IsImageSourceAllowed(const GURL& image_url);
 
+  void SetAllowedOriginForTesting(const GURL& origin);
+
  private:
   friend class RemoteCopyBrowserTest;
-  friend class RemoteCopyMessageHandlerTest;
+#if BUILDFLAG(IS_CHROMEOS)
+  class PinnedStateObserver;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   void HandleText(const std::string& text);
   void HandleImage(const std::string& image_url);
@@ -55,17 +69,20 @@ class RemoteCopyMessageHandler : public SharingMessageHandler,
   void DetectWrite(const ui::ClipboardSequenceNumberToken& old_sequence_number,
                    base::TimeTicks start_ticks,
                    bool is_image);
-  void Finish(RemoteCopyHandleMessageResult result);
   void CancelAsyncTasks();
-
-  void set_allowed_origin_for_testing(const GURL& origin) {
-    allowed_origin_ = origin;
-  }
+  bool IsRemoteCopyBlocked() const;
+#if BUILDFLAG(IS_CHROMEOS)
+  bool IsScreenPinned() const;
+  void OnPinnedStateChanged();
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   raw_ptr<Profile> profile_ = nullptr;
   std::unique_ptr<network::SimpleURLLoader> url_loader_;
   std::string device_name_;
   GURL allowed_origin_;
+#if BUILDFLAG(IS_CHROMEOS)
+  std::unique_ptr<PinnedStateObserver> pinned_state_observer_;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 };
 
 #endif  // CHROME_BROWSER_SHARING_SHARED_CLIPBOARD_REMOTE_COPY_MESSAGE_HANDLER_H_
