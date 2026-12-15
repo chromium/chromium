@@ -10,7 +10,7 @@
 #include "base/values.h"
 #include "chrome/browser/policy/safe_search_policy_test.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/test/base/chrome_test_utils.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/core/common/policy_types.h"
@@ -83,7 +83,7 @@ IN_PROC_BROWSER_TEST_F(SafeSearchPolicyTest, LegacySafeSearch) {
 
     // Google safe search can be triggered by the ForceGoogleSafeSearch policy
     // or the legacy safe search mode.
-    PrefService* prefs = browser()->GetProfile()->GetPrefs();
+    PrefService* prefs = chrome_test_utils::GetProfile(this)->GetPrefs();
     EXPECT_EQ(google_safe_search != 0 || legacy_safe_search_in_effect,
               prefs->IsManagedPreference(
                   policy::policy_prefs::kForceGoogleSafeSearch));
@@ -132,7 +132,7 @@ IN_PROC_BROWSER_TEST_F(SafeSearchPolicyTest, ForceGoogleSafeSearch) {
   // Verifies that requests to Google Search engine with the SafeSearch
   // enabled set the safe=active&ssui=on parameters at the end of the query.
   // First check that nothing happens.
-  CheckSafeSearch(browser(), false);
+  CheckSafeSearch(chrome_test_utils::GetActiveWebContents(this), false);
 
   // Go over all combinations of (undefined, true, false) for the
   // ForceGoogleSafeSearch policy.
@@ -146,7 +146,7 @@ IN_PROC_BROWSER_TEST_F(SafeSearchPolicyTest, ForceGoogleSafeSearch) {
         std::nullopt,   // ForceYouTubeSafetyMode
         std::nullopt);  // ForceYouTubeRestrict
     // Verify that the safe search pref behaves the way we expect.
-    PrefService* prefs = browser()->GetProfile()->GetPrefs();
+    PrefService* prefs = chrome_test_utils::GetProfile(this)->GetPrefs();
     EXPECT_EQ(safe_search != 0,
               prefs->IsManagedPreference(
                   policy::policy_prefs::kForceGoogleSafeSearch));
@@ -154,7 +154,8 @@ IN_PROC_BROWSER_TEST_F(SafeSearchPolicyTest, ForceGoogleSafeSearch) {
               prefs->GetBoolean(policy::policy_prefs::kForceGoogleSafeSearch));
 
     // Verify that safe search actually works.
-    CheckSafeSearch(browser(), safe_search == 1);
+    CheckSafeSearch(chrome_test_utils::GetActiveWebContents(this),
+                    safe_search == 1);
 
     GURL google_url(GetExpectedSearchURL(safe_search == 1));
 
@@ -168,8 +169,8 @@ IN_PROC_BROWSER_TEST_F(SafeSearchPolicyTest, ForceGoogleSafeSearch) {
 
     {
       // Now check subresource loads.
-      FetchSubresource(browser()->GetTabStripModel()->GetActiveWebContents(),
-                       GURL("http://google.com/"));
+      FetchSubresource(chrome_test_utils::GetActiveWebContents(this),
+                       GURL("https://google.com/"));
 
       base::AutoLock auto_lock(lock);
       ASSERT_TRUE(google_urls_requested.find(google_url) !=

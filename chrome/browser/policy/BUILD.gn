@@ -236,6 +236,8 @@ source_set("test_support") {
     "policy_test_utils.h",
     "safe_browsing_policy_test.cc",
     "safe_browsing_policy_test.h",
+    "safe_search_policy_test.cc",
+    "safe_search_policy_test.h",
   ]
 
   deps = [
@@ -294,20 +296,15 @@ source_set("test_support") {
   if (!is_android) {
     sources += [
       "policy_test_utils_desktop.cc",
-      "safe_search_policy_test.cc",
-      "safe_search_policy_test.h",
       "url_blocking_policy_test_utils.cc",
       "url_blocking_policy_test_utils.h",
     ]
 
     deps += [
       "//chrome/browser/preloading:test_support",
-      "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/location_bar",
       "//chrome/common:constants",
       "//chrome/common/net",
-      "//components/omnibox/browser",
       "//components/policy/core/browser",
       "//components/policy/core/common:test_support",
       "//components/security_interstitials/core",
@@ -748,7 +745,6 @@ source_set("browser_tests") {
       "test/content_settings_policy_browsertest.cc",
       "test/default_notifications_setting_browsertest.cc",
       "test/default_search_provider_policy_browsertest.cc",
-      "test/force_google_safe_search_policy_browsertest.cc",
       "test/history_clusters_policy_browsertest.cc",
       "test/incognito_mode_url_blocklist_policy_browsertest.cc",
       "test/jit_policy_browsertest.cc",
@@ -834,6 +830,7 @@ source_set("platform_browser_tests") {
     "test/dinosaur_easter_egg_policy_browsertest.cc",
     "test/file_system_write_ask_for_urls_policy_browsertest.cc",
     "test/file_system_write_blocked_for_urls_policy_browsertest.cc",
+    "test/force_google_safe_search_policy_browsertest.cc",
     "test/media_stream_policy_browsertest.cc",
     "test/policy_refresh_rate_browsertest.cc",
     "test/tab_discarding_exceptions_policy_browsertest.cc",
@@ -873,6 +870,7 @@ source_set("platform_browser_tests") {
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/safe_browsing:buildflags",
+    "//components/safe_search_api",
     "//components/strings:components_strings",
     "//components/webrtc",
     "//content/public/browser",

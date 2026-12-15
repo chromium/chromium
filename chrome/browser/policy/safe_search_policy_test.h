@@ -8,13 +8,14 @@
 #include <optional>
 #include <string>
 
-#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/policy/policy_test_utils.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "url/gurl.h"
 
-class BrowserWindowInterface;
+namespace content {
+class WebContents;
+}  // namespace content
 
 namespace policy {
 
@@ -30,12 +31,12 @@ class SafeSearchPolicyTest : public PolicyTest {
 
   static GURL GetExpectedSearchURL(bool expect_safe_search);
 
-  static void CheckSafeSearch(BrowserWindowInterface* browser,
+  // Navigates `web_contents`, which must not be null, to `url` and checks that
+  // the navigation commits the Google search URL, with the SafeSearch
+  // parameters if `expect_safe_search` is true.
+  static void CheckSafeSearch(content::WebContents* web_contents,
                               bool expect_safe_search,
-                              const std::string& url = "http://google.com/");
-
- private:
-  base::test::ScopedFeatureList feature_list_;
+                              const std::string& url = "https://google.com/");
 };
 
 }  // namespace policy

@@ -131,8 +131,9 @@ IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, ForceGoogleSafeSearch) {
                         std::nullopt);  // ForceYouTubeRestrict
 
   GURL url = https_server()->GetURL("www.google.com",
-                                    "/server-redirect?http://google.com/");
-  CheckSafeSearch(GetBrowser(), true, url.spec());
+                                    "/server-redirect?https://google.com/");
+  CheckSafeSearch(GetBrowser()->tab_strip_model()->GetActiveWebContents(), true,
+                  url.spec());
 }
 
 IN_PROC_BROWSER_TEST_P(PolicyTestGoogle, ForceYouTubeRestrict) {
