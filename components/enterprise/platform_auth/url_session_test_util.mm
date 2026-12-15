@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/check.h"
@@ -61,7 +62,8 @@ using url_session_test_util::ResponseConfig;
 
 static const char kConfigKey = 0;
 
-@interface PlatformAuthStubNSURLProtocol : NSURLProtocol
+@interface PlatformAuthStubNSURLProtocol
+    : NSURLProtocol <NSURLAuthenticationChallengeSender>
 @end
 
 @implementation PlatformAuthStubNSURLProtocol
@@ -90,6 +92,35 @@ static const char kConfigKey = 0;
     return;
   }
 
+  [self sendNextChallengeOrResponseWithConfig:config];
+}
+
+- (void)sendNextChallengeOrResponseWithConfig:(ResponseConfig*)config {
+  if (!config->challenge_methods.empty()) {
+    std::string method = std::move(config->challenge_methods.front());
+    config->challenge_methods.erase(config->challenge_methods.begin());
+    NSURLProtectionSpace* protectionSpace = [[NSURLProtectionSpace alloc]
+                initWithHost:self.request.URL.host
+                        port:443
+                    protocol:NSURLProtectionSpaceHTTPS
+                       realm:nil
+        authenticationMethod:base::SysUTF8ToNSString(method)];
+    NSURLAuthenticationChallenge* challenge =
+        [[NSURLAuthenticationChallenge alloc]
+            initWithProtectionSpace:protectionSpace
+                 proposedCredential:nil
+               previousFailureCount:0
+                    failureResponse:nil
+                              error:nil
+                             sender:self];
+    [self.client URLProtocol:self didReceiveAuthenticationChallenge:challenge];
+    return;
+  }
+
+  [self sendResponseWithConfig:config];
+}
+
+- (void)sendResponseWithConfig:(ResponseConfig*)config {
   if (config->os_error) {
     NSError* error = [NSError errorWithDomain:NSURLErrorDomain
                                          code:NSURLErrorNotConnectedToInternet
@@ -146,6 +177,37 @@ static const char kConfigKey = 0;
         cacheStoragePolicy:NSURLCacheStorageNotAllowed];
   [self.client URLProtocol:self didLoadData:data];
   [self.client URLProtocolDidFinishLoading:self];
+}
+
+- (void)continueAfterAuthenticationChallenge {
+  ResponseConfigHolder* holder =
+      objc_getAssociatedObject([self class], &kConfigKey);
+  ResponseConfig* config = [holder config];
+  CHECK(config)
+      << "Config not found. The protocol class was not initialized correctly.";
+  [self sendNextChallengeOrResponseWithConfig:config];
+}
+
+- (void)performDefaultHandlingForAuthenticationChallenge:
+    (NSURLAuthenticationChallenge*)challenge {
+  [self continueAfterAuthenticationChallenge];
+}
+
+- (void)continueWithoutCredentialForAuthenticationChallenge:
+    (NSURLAuthenticationChallenge*)challenge {
+  [self continueAfterAuthenticationChallenge];
+}
+
+- (void)cancelAuthenticationChallenge:(NSURLAuthenticationChallenge*)challenge {
+  NSError* error = [NSError errorWithDomain:NSURLErrorDomain
+                                       code:NSURLErrorCancelled
+                                   userInfo:nil];
+  [self.client URLProtocol:self didFailWithError:error];
+}
+
+- (void)useCredential:(NSURLCredential*)credential
+    forAuthenticationChallenge:(NSURLAuthenticationChallenge*)challenge {
+  [self continueAfterAuthenticationChallenge];
 }
 
 - (void)stopLoading {

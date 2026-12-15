@@ -3392,6 +3392,19 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/enterprise/signin/oidc_metrics_utils.h:OidcProfileCreationResult) -->
 
+<!-- LINT.IfChange(OktaSSOChallengeType) -->
+
+<enum name="OktaSSOChallengeType">
+  <int value="0" label="No authentication challenge received."/>
+  <int value="1"
+      label="Received at least one NSURLAuthenticationMethodServerTrust
+             challenge."/>
+  <int value="2"
+      label="Received only non-ServerTrust authentication challenge(s)."/>
+</enum>
+
+<!-- LINT.ThenChange(//components/enterprise/platform_auth/url_session_url_loader.h:SSOChallengeType) -->
+
 <enum name="OktaSSOFailureReason">
   <int value="0" label="An unexpected error has occurred."/>
   <int value="1" label="URLSession has failed with an OS error."/>

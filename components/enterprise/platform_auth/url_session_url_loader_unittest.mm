@@ -17,6 +17,7 @@
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/sys_string_conversions.h"
 #include "base/task/current_thread.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
@@ -158,6 +159,11 @@ TEST_F(URLSessionURLLoaderTest, SuccessfulResponseWithBody) {
       URLSessionURLLoader::kOktaResultHistogram, true, 1);
   histogram_tester_.ExpectTotalCount(
       URLSessionURLLoader::kOktaSuccessDurationHistogram, 1);
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaSuccessChallengeTypeHistogram,
+      URLSessionURLLoader::SSOChallengeType::kNone, 1);
+  histogram_tester_.ExpectTotalCount(
+      URLSessionURLLoader::kOktaFailureChallengeTypeHistogram, 0);
 }
 
 TEST_F(URLSessionURLLoaderTest, SuccessfulResponseWithEmptyBody) {
@@ -537,6 +543,10 @@ TEST_F(URLSessionURLLoaderTest, FailsForNonSSORequests) {
       URLSessionURLLoader::SSORequestFailReason::kOther, 1);
   histogram_tester_.ExpectTotalCount(
       URLSessionURLLoader::kOktaFailureDurationHistogram, 1);
+  histogram_tester_.ExpectTotalCount(
+      URLSessionURLLoader::kOktaSuccessChallengeTypeHistogram, 0);
+  histogram_tester_.ExpectTotalCount(
+      URLSessionURLLoader::kOktaFailureChallengeTypeHistogram, 0);
 }
 
 TEST_F(URLSessionURLLoaderTest, FailsForMissingAccessControlAllowOriginHeader) {
@@ -586,6 +596,144 @@ TEST_F(URLSessionURLLoaderTest, AccessControlAllowOriginHeaderMismatch) {
       URLSessionURLLoader::SSORequestFailReason::kCorsViolation, 1);
   histogram_tester_.ExpectTotalCount(
       URLSessionURLLoader::kOktaFailureDurationHistogram, 1);
+  histogram_tester_.ExpectTotalCount(
+      URLSessionURLLoader::kOktaSuccessChallengeTypeHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaFailureChallengeTypeHistogram,
+      URLSessionURLLoader::SSOChallengeType::kNone, 1);
+}
+
+TEST_F(URLSessionURLLoaderTest, RecordsServerTrustChallengeOnSuccess) {
+  ResponseConfig config;
+  config.body = kBody;
+  config.headers = {{kAccessControlAllowOrigin, kInitiator}};
+  config.challenge_methods = {
+      base::SysNSStringToUTF8(NSURLAuthenticationMethodServerTrust)};
+
+  MockClient& mock_client = GetMockClient();
+  EXPECT_CALL(mock_client, OnReceiveResponse(_, _, _)).Times(1);
+  EXPECT_CALL(mock_client,
+              OnComplete(testing::Field(
+                  &network::URLLoaderCompletionStatus::error_code, net::OK)))
+      .Times(1);
+
+  StartRequest(std::move(config));
+  WaitForLoaderToDisconnectAndDestroy();
+
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaResultHistogram, true, 1);
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaSuccessChallengeTypeHistogram,
+      URLSessionURLLoader::SSOChallengeType::kServerTrust, 1);
+  histogram_tester_.ExpectTotalCount(
+      URLSessionURLLoader::kOktaFailureChallengeTypeHistogram, 0);
+}
+
+TEST_F(URLSessionURLLoaderTest, RecordsServerTrustChallengeOnFailure) {
+  ResponseConfig config;
+  config.os_error = true;
+  config.challenge_methods = {
+      base::SysNSStringToUTF8(NSURLAuthenticationMethodServerTrust)};
+
+  MockClient& mock_client = GetMockClient();
+  EXPECT_CALL(mock_client, OnReceiveResponse(_, _, _)).Times(0);
+  EXPECT_CALL(mock_client, OnComplete(testing::Field(
+                               &network::URLLoaderCompletionStatus::error_code,
+                               net::ERR_FAILED)))
+      .Times(1);
+
+  StartRequest(std::move(config));
+  WaitForLoaderToDisconnectAndDestroy();
+
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaResultHistogram, false, 1);
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaFailureReasonHistogram,
+      URLSessionURLLoader::SSORequestFailReason::kOsError, 1);
+  histogram_tester_.ExpectTotalCount(
+      URLSessionURLLoader::kOktaSuccessChallengeTypeHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaFailureChallengeTypeHistogram,
+      URLSessionURLLoader::SSOChallengeType::kServerTrust, 1);
+}
+
+TEST_F(URLSessionURLLoaderTest, RecordsOtherChallengeOnlyOnSuccess) {
+  ResponseConfig config;
+  config.body = kBody;
+  config.headers = {{kAccessControlAllowOrigin, kInitiator}};
+  config.challenge_methods = {
+      base::SysNSStringToUTF8(NSURLAuthenticationMethodHTTPBasic)};
+
+  MockClient& mock_client = GetMockClient();
+  EXPECT_CALL(mock_client, OnReceiveResponse(_, _, _)).Times(1);
+  EXPECT_CALL(mock_client,
+              OnComplete(testing::Field(
+                  &network::URLLoaderCompletionStatus::error_code, net::OK)))
+      .Times(1);
+
+  StartRequest(std::move(config));
+  WaitForLoaderToDisconnectAndDestroy();
+
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaResultHistogram, true, 1);
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaSuccessChallengeTypeHistogram,
+      URLSessionURLLoader::SSOChallengeType::kOtherOnly, 1);
+  histogram_tester_.ExpectTotalCount(
+      URLSessionURLLoader::kOktaFailureChallengeTypeHistogram, 0);
+}
+
+TEST_F(URLSessionURLLoaderTest, RecordsOtherChallengeOnlyOnFailure) {
+  ResponseConfig config;
+  config.os_error = true;
+  config.challenge_methods = {
+      base::SysNSStringToUTF8(NSURLAuthenticationMethodHTTPBasic)};
+
+  MockClient& mock_client = GetMockClient();
+  EXPECT_CALL(mock_client, OnReceiveResponse(_, _, _)).Times(0);
+  EXPECT_CALL(mock_client, OnComplete(testing::Field(
+                               &network::URLLoaderCompletionStatus::error_code,
+                               net::ERR_FAILED)))
+      .Times(1);
+
+  StartRequest(std::move(config));
+  WaitForLoaderToDisconnectAndDestroy();
+
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaResultHistogram, false, 1);
+  histogram_tester_.ExpectTotalCount(
+      URLSessionURLLoader::kOktaSuccessChallengeTypeHistogram, 0);
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaFailureChallengeTypeHistogram,
+      URLSessionURLLoader::SSOChallengeType::kOtherOnly, 1);
+}
+
+TEST_F(URLSessionURLLoaderTest, ServerTrustTakesPrecedenceOverOtherChallenges) {
+  ResponseConfig config;
+  config.body = kBody;
+  config.headers = {{kAccessControlAllowOrigin, kInitiator}};
+  config.challenge_methods = {
+      base::SysNSStringToUTF8(NSURLAuthenticationMethodHTTPBasic),
+      base::SysNSStringToUTF8(NSURLAuthenticationMethodServerTrust),
+      base::SysNSStringToUTF8(NSURLAuthenticationMethodClientCertificate)};
+
+  MockClient& mock_client = GetMockClient();
+  EXPECT_CALL(mock_client, OnReceiveResponse(_, _, _)).Times(1);
+  EXPECT_CALL(mock_client,
+              OnComplete(testing::Field(
+                  &network::URLLoaderCompletionStatus::error_code, net::OK)))
+      .Times(1);
+
+  StartRequest(std::move(config));
+  WaitForLoaderToDisconnectAndDestroy();
+
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaResultHistogram, true, 1);
+  histogram_tester_.ExpectUniqueSample(
+      URLSessionURLLoader::kOktaSuccessChallengeTypeHistogram,
+      URLSessionURLLoader::SSOChallengeType::kServerTrust, 1);
+  histogram_tester_.ExpectTotalCount(
+      URLSessionURLLoader::kOktaFailureChallengeTypeHistogram, 0);
 }
 
 }  // namespace enterprise_auth

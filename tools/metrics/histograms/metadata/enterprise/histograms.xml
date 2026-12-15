@@ -3666,6 +3666,31 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram
+    name="Enterprise.ExtensibleEnterpriseSSO.Okta.{Status}.ChallengeType"
+    enum="OktaSSOChallengeType" expires_after="2027-06-01">
+  <owner>ssolarewicz@chromium.org</owner>
+  <owner>cec-growth@google.com</owner>
+  <summary>
+    Records the type of authentication challenge (if any) received via
+    URLSession:task:didReceiveChallenge:completionHandler: by a {Status}
+    NSURLSession request made for Okta Extensible Enterprise SSO. Emitted once
+    per NSURLSession in
+    enterprise_auth::URLSessionURLLoader::RecordSuccessMetrics or
+    RecordFailureMetrics when the request completes or fails. Not emitted if the
+    request fails validation before an NSURLSession is created or if the client
+    disconnects before completion. Because each request uses a fresh ephemeral
+    NSURLSession, ServerTrust indicates a TLS handshake was attempted; for
+    unsuccessful requests, None includes both requests handled locally by the
+    AppSSO extension that failed and network requests that failed before
+    reaching TLS (e.g., offline, DNS, or timeout).
+  </summary>
+  <token key="Status">
+    <variant name="Failure" summary="unsuccessful"/>
+    <variant name="Success" summary="successful"/>
+  </token>
+</histogram>
+
 <histogram name="Enterprise.ExtensibleEnterpriseSSO.Okta.{Status}.Duration"
     units="ms" expires_after="2027-06-01">
   <owner>ssolarewicz@chromium.org</owner>

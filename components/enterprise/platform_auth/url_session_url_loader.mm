@@ -6,6 +6,8 @@
 
 #include <Foundation/Foundation.h>
 
+#include <optional>
+
 #include "base/apple/foundation_util.h"
 #include "base/byte_size.h"
 #include "base/check.h"
@@ -15,6 +17,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "components/enterprise/platform_auth/url_session_helper.h"
 #include "components/enterprise/platform_auth/url_session_test_util.h"
@@ -26,10 +29,14 @@
 #include "url/origin.h"
 #include "url/scheme_host_port.h"
 
-// Helper class to enforce same-origin policies on redirects.
-// URLSession's block-based API does not expose redirect handling, so a
-// delegate must be used.
+using SSOChallengeType = enterprise_auth::URLSessionURLLoader::SSOChallengeType;
+
+// Helper class to enforce same-origin policies on redirects and observe
+// authentication challenges.
+// URLSession's block-based API does not expose redirect or authentication
+// challenge handling, so a delegate must be used.
 @interface URLSessionRedirectEnforcer : NSObject <NSURLSessionTaskDelegate>
+@property(nonatomic, readonly) SSOChallengeType challengeType;
 - (instancetype)initWithAllowedOrigin:(url::Origin)origin;
 @end
 
@@ -37,9 +44,12 @@
   url::Origin _allowedOrigin;
 }
 
+@synthesize challengeType = _challengeType;
+
 - (instancetype)initWithAllowedOrigin:(url::Origin)origin {
   if (self = [super init]) {
     _allowedOrigin = std::move(origin);
+    _challengeType = SSOChallengeType::kNone;
   }
   return self;
 }
@@ -63,6 +73,25 @@
   }
 }
 
+// Intentionally does not implement
+// `URLSession:didReceiveChallenge:completionHandler:` so that both
+// session-level challenges (e.g., `NSURLAuthenticationMethodServerTrust`) and
+// task-level challenges are routed here.
+- (void)URLSession:(NSURLSession*)session
+                   task:(NSURLSessionTask*)task
+    didReceiveChallenge:(NSURLAuthenticationChallenge*)challenge
+      completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition,
+                                  NSURLCredential*))completionHandler {
+  if ([challenge.protectionSpace.authenticationMethod
+          isEqualToString:NSURLAuthenticationMethodServerTrust]) {
+    _challengeType = SSOChallengeType::kServerTrust;
+  } else if (_challengeType == SSOChallengeType::kNone) {
+    // `kServerTrust` takes precedence when a task receives multiple challenges.
+    _challengeType = SSOChallengeType::kOtherOnly;
+  }
+  completionHandler(NSURLSessionAuthChallengePerformDefaultHandling, nil);
+}
+
 @end
 
 namespace enterprise_auth {
@@ -76,6 +105,7 @@ constexpr base::ByteSize kDataSizeLimit = base::KiB(128);
 URLSessionURLLoader::URLSessionURLLoader() = default;
 
 URLSessionURLLoader::~URLSessionURLLoader() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (task_) {
     [task_ cancel];
   }
@@ -123,6 +153,7 @@ void URLSessionURLLoader::Start(
     mojo::PendingReceiver<network::mojom::URLLoader> loader,
     mojo::PendingRemote<network::mojom::URLLoaderClient> client_info_remote,
     base::TimeDelta timeout) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   VLOG_POLICY(2, EXTENSIBLE_SSO)
       << "[OktaEnterpriseSSO] Starting a URLSession request to "
       << request.url.spec();
@@ -185,47 +216,59 @@ void URLSessionURLLoader::Start(
   scoped_refptr<base::SequencedTaskRunner> task_runner =
       base::SequencedTaskRunner::GetCurrentDefault();
   auto weak_ptr = weak_ptr_factory_.GetWeakPtr();
-  // This completionHandler will run on Apple's network thread.
-  // It captures task_runner and weak_ptr by copy.
+  // `completionHandler` runs on `session`'s background `delegateQueue`, so all
+  // captured objects must be safe to use from that thread.
   task_ = [session
       dataTaskWithRequest:ns_request
         completionHandler:^(NSData* data, NSURLResponse* response,
                             NSError* error) {
-          if (error) {
-            LOG_POLICY(ERROR, EXTENSIBLE_SSO)
-                << "[OktaEnterpriseSSO] URLSession request failed with code: "
-                << error.code;
-            const SSORequestFailReason reason =
-                error.code == NSURLErrorTimedOut
-                    ? SSORequestFailReason::kTimeout
-                    : SSORequestFailReason::kOsError;
-            task_runner->PostTask(
-                FROM_HERE, base::BindOnce(&URLSessionURLLoader::OnRequestFailed,
-                                          weak_ptr, reason));
-          } else if (!response) {
-            // Happens when the redirect is interrupted.
-            LOG_POLICY(ERROR, EXTENSIBLE_SSO)
-                << "[OktaEnterpriseSSO] URLSession completion handler received "
-                   "no error but response was nil. This was most likely caused "
-                   "by a blocked corss-origin redirect.";
-            task_runner->PostTask(
-                FROM_HERE,
-                base::BindOnce(&URLSessionURLLoader::OnRequestFailed, weak_ptr,
-                               SSORequestFailReason::kCorsViolation));
-          } else {
-            task_runner->PostTask(
-                FROM_HERE,
-                base::BindOnce(&URLSessionURLLoader::OnRequestComplete,
-                               weak_ptr, response, data));
-          }
+          // Post the task back to the original thread.
+          task_runner->PostTask(
+              FROM_HERE,
+              base::BindOnce(&URLSessionURLLoader::OnURLSessionTaskComplete,
+                             weak_ptr, data, response, error,
+                             bridge.challengeType));
         }];
 
   // Starts the request asynchronously.
   [task_ resume];
+  // Allow `session` to release its strong reference to `bridge` once the task
+  // finishes.
+  [session finishTasksAndInvalidate];
+}
+
+void URLSessionURLLoader::OnURLSessionTaskComplete(
+    NSData* data,
+    NSURLResponse* response,
+    NSError* error,
+    SSOChallengeType challenge_type) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (error) {
+    LOG_POLICY(ERROR, EXTENSIBLE_SSO)
+        << "[OktaEnterpriseSSO] URLSession request failed with code: "
+        << error.code;
+    const SSORequestFailReason reason = error.code == NSURLErrorTimedOut
+                                            ? SSORequestFailReason::kTimeout
+                                            : SSORequestFailReason::kOsError;
+    OnRequestFailed(reason, challenge_type);
+    return;
+  }
+  if (!response) {
+    // Happens when the redirect is interrupted.
+    LOG_POLICY(ERROR, EXTENSIBLE_SSO)
+        << "[OktaEnterpriseSSO] URLSession completion handler received "
+           "no error but response was nil. This was most likely caused "
+           "by a blocked corss-origin redirect.";
+    OnRequestFailed(SSORequestFailReason::kCorsViolation, challenge_type);
+    return;
+  }
+  OnRequestComplete(response, data, challenge_type);
 }
 
 void URLSessionURLLoader::OnRequestComplete(NSURLResponse* response,
-                                            NSData* ns_data) {
+                                            NSData* ns_data,
+                                            SSOChallengeType challenge_type) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   task_ = nil;
   if (!client_) {
     // At this point, it is possible for |client_| to have disconnected, but
@@ -239,7 +282,7 @@ void URLSessionURLLoader::OnRequestComplete(NSURLResponse* response,
   if (!head) {
     // If the conversion failed that means that CORS headers didn't match
     // expectations.
-    OnRequestFailed(SSORequestFailReason::kCorsViolation);
+    OnRequestFailed(SSORequestFailReason::kCorsViolation, challenge_type);
     return;
   }
   head->request_start = request_start_;
@@ -252,7 +295,7 @@ void URLSessionURLLoader::OnRequestComplete(NSURLResponse* response,
     LOG_POLICY(ERROR, EXTENSIBLE_SSO)
         << "[OktaEnterpriseSSO] URLSession request blocked due to "
            "cross-origin redirect.";
-    OnRequestFailed(SSORequestFailReason::kCorsViolation);
+    OnRequestFailed(SSORequestFailReason::kCorsViolation, challenge_type);
     return;
   }
 
@@ -262,7 +305,7 @@ void URLSessionURLLoader::OnRequestComplete(NSURLResponse* response,
       LOG_POLICY(ERROR, EXTENSIBLE_SSO)
           << "[OktaEnterpriseSSO] URLSession response body too big. Received "
           << ns_data.length << " bytes.";
-      OnRequestFailed(SSORequestFailReason::kResponseTooBig);
+      OnRequestFailed(SSORequestFailReason::kResponseTooBig, challenge_type);
       return;
     }
 
@@ -274,7 +317,7 @@ void URLSessionURLLoader::OnRequestComplete(NSURLResponse* response,
       LOG_POLICY(ERROR, EXTENSIBLE_SSO)
           << "[OktaEnterpriseSSO] Mojo data pipe creation failed with code: "
           << mojo_result;
-      OnRequestFailed(SSORequestFailReason::kOther);
+      OnRequestFailed(SSORequestFailReason::kOther, challenge_type);
       return;
     }
     mojo_result = producer_handle->WriteAllData(data);
@@ -282,22 +325,25 @@ void URLSessionURLLoader::OnRequestComplete(NSURLResponse* response,
       LOG_POLICY(ERROR, EXTENSIBLE_SSO)
           << "[OktaEnterpriseSSO] Writing to the mojo pipe failed with code "
           << mojo_result;
-      OnRequestFailed(SSORequestFailReason::kOther);
+      OnRequestFailed(SSORequestFailReason::kOther, challenge_type);
       return;
     }
   }
 
   VLOG_POLICY(2, EXTENSIBLE_SSO)
       << "[OktaEnterpriseSSO] URLSession request completed successfully";
-  RecordSuccessMetrics();
+  RecordSuccessMetrics(challenge_type);
   client_->OnReceiveResponse(std::move(head), std::move(consumer_handle),
                              std::nullopt);
   client_->OnComplete(network::URLLoaderCompletionStatus(net::OK));
   DisconnectAndDelete();
 }
 
-void URLSessionURLLoader::OnRequestFailed(SSORequestFailReason reason) {
-  RecordFailureMetrics(reason);
+void URLSessionURLLoader::OnRequestFailed(
+    SSORequestFailReason reason,
+    std::optional<SSOChallengeType> challenge_type) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  RecordFailureMetrics(reason, challenge_type);
 
   task_ = nil;
   if (!client_) {
@@ -324,43 +370,58 @@ void URLSessionURLLoader::OnRequestFailed(SSORequestFailReason reason) {
 }
 
 void URLSessionURLLoader::OnClientDisconnect() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DisconnectAndDelete();
 }
 
 void URLSessionURLLoader::OnReceiverDisconnect() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // The receiver might have disconnected but the client might still be waiting
   // for the response, so we don't delete and disconnect just yet.
   receiver_.reset();
 }
 
 void URLSessionURLLoader::DisconnectAndDelete() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   client_.reset();
   receiver_.reset();
   delete this;
 }
 
-void URLSessionURLLoader::RecordSuccessMetrics() {
+void URLSessionURLLoader::RecordSuccessMetrics(
+    SSOChallengeType challenge_type) {
   base::UmaHistogramBoolean(kOktaResultHistogram, true);
   base::TimeDelta duration = base::TimeTicks::Now() - request_start_;
   base::UmaHistogramTimes(kOktaSuccessDurationHistogram, duration);
+  base::UmaHistogramEnumeration(kOktaSuccessChallengeTypeHistogram,
+                                challenge_type);
 }
 
-void URLSessionURLLoader::RecordFailureMetrics(SSORequestFailReason reason) {
+void URLSessionURLLoader::RecordFailureMetrics(
+    SSORequestFailReason reason,
+    std::optional<SSOChallengeType> challenge_type) {
   base::UmaHistogramBoolean(kOktaResultHistogram, false);
   base::UmaHistogramEnumeration(kOktaFailureReasonHistogram, reason);
   base::TimeDelta duration = base::TimeTicks::Now() - request_start_;
   base::UmaHistogramTimes(kOktaFailureDurationHistogram, duration);
+  if (challenge_type.has_value()) {
+    base::UmaHistogramEnumeration(kOktaFailureChallengeTypeHistogram,
+                                  challenge_type.value());
+  }
 }
 
 // We let URLSession follow redirects and only get the final result.
 void URLSessionURLLoader::FollowRedirect(
     network::HttpRequestHeadersUpdateParams headers_update_params,
     const std::optional<::GURL>& new_url) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   NOTREACHED();
 }
 
 // Does not apply to URLSession.
 void URLSessionURLLoader::SetPriority(net::RequestPriority priority,
-                                      int32_t intra_priority_value) {}
+                                      int32_t intra_priority_value) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
 
 }  // namespace enterprise_auth

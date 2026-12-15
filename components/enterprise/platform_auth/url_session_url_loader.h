@@ -7,6 +7,8 @@
 
 #include <Foundation/Foundation.h>
 
+#include <optional>
+
 #include "base/check_is_test.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/containers/span.h"
@@ -15,6 +17,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
+#include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -74,6 +77,18 @@ class COMPONENT_EXPORT(ENTERPRISE_PLATFORM_AUTH) URLSessionURLLoader
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:OktaSSOFailureReason)
 
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(SSOChallengeType)
+  enum class SSOChallengeType {
+    kNone = 0,
+    kServerTrust = 1,
+    kOtherOnly = 2,
+    kMaxValue = kOtherOnly,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:OktaSSOChallengeType)
+
   static constexpr std::string_view kOktaResultHistogram =
       "Enterprise.ExtensibleEnterpriseSSO.Okta.Result";
   static constexpr std::string_view kOktaSuccessDurationHistogram =
@@ -82,6 +97,10 @@ class COMPONENT_EXPORT(ENTERPRISE_PLATFORM_AUTH) URLSessionURLLoader
       "Enterprise.ExtensibleEnterpriseSSO.Okta.Failure.Duration";
   static constexpr std::string_view kOktaFailureReasonHistogram =
       "Enterprise.ExtensibleEnterpriseSSO.Okta.Failure.Reason";
+  static constexpr std::string_view kOktaSuccessChallengeTypeHistogram =
+      "Enterprise.ExtensibleEnterpriseSSO.Okta.Success.ChallengeType";
+  static constexpr std::string_view kOktaFailureChallengeTypeHistogram =
+      "Enterprise.ExtensibleEnterpriseSSO.Okta.Failure.ChallengeType";
 
  private:
   URLSessionURLLoader();
@@ -93,9 +112,18 @@ class COMPONENT_EXPORT(ENTERPRISE_PLATFORM_AUTH) URLSessionURLLoader
       mojo::PendingRemote<network::mojom::URLLoaderClient> client_info_remote,
       base::TimeDelta timeout = kTimeout);
 
-  void OnRequestComplete(NSURLResponse* response, NSData* data);
+  void OnURLSessionTaskComplete(NSData* data,
+                                NSURLResponse* response,
+                                NSError* error,
+                                SSOChallengeType challenge_type);
 
-  void OnRequestFailed(SSORequestFailReason reason);
+  void OnRequestComplete(NSURLResponse* response,
+                         NSData* data,
+                         SSOChallengeType challenge_type);
+
+  void OnRequestFailed(
+      SSORequestFailReason reason,
+      std::optional<SSOChallengeType> challenge_type = std::nullopt);
 
   void OnClientDisconnect();
 
@@ -103,9 +131,10 @@ class COMPONENT_EXPORT(ENTERPRISE_PLATFORM_AUTH) URLSessionURLLoader
 
   void DisconnectAndDelete();
 
-  void RecordSuccessMetrics();
+  void RecordSuccessMetrics(SSOChallengeType challenge_type);
 
-  void RecordFailureMetrics(SSORequestFailReason reason);
+  void RecordFailureMetrics(SSORequestFailReason reason,
+                            std::optional<SSOChallengeType> challenge_type);
 
   inline void SetAttachProtocolCallbackForTesting(
       base::OnceCallback<void(NSURLSessionConfiguration*)> callback) {
@@ -124,6 +153,7 @@ class COMPONENT_EXPORT(ENTERPRISE_PLATFORM_AUTH) URLSessionURLLoader
   base::TimeTicks request_start_;
   url::Origin request_initiator_;
 
+  SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<URLSessionURLLoader> weak_ptr_factory_{this};
 };
 

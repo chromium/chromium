@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/component_export.h"
 #include "base/containers/fixed_flat_set.h"
@@ -41,6 +42,12 @@ class COMPONENT_EXPORT(ENTERPRISE_PLATFORM_AUTH) ResponseConfig {
   // If true, the request will never complete, simulating a timeout or
   // server hang.
   bool hang = false;
+
+  // Authentication methods (e.g., `NSURLAuthenticationMethodServerTrust`,
+  // `NSURLAuthenticationMethodHTTPBasic`) for challenges that the mock
+  // protocol will send in order before continuing with the configured
+  // response.
+  std::vector<std::string> challenge_methods;
 
   // If set the URLSession server will return a redirect response to this url.
   std::optional<std::string> redirect_url;
