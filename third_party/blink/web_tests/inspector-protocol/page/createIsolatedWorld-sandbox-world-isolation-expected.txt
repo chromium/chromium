@@ -1,0 +1,190 @@
+Tests that a script in a sandbox world cannot access or change the main world.
+
+Each function gives the global object of the sandbox world:
+document.constructor.constructor('return this')() === globalThis => true
+document.querySelector.constructor('return this')() === globalThis => true
+Object.getPrototypeOf(document).constructor.constructor('return this')() === globalThis => true
+Object.getOwnPropertyDescriptor(globalThis, 'document').get.constructor('return this')() === globalThis => true
+Object.getOwnPropertyDescriptor(Object.getPrototypeOf(document), 'nodeType').get.constructor('return this')() === globalThis => true
+Object.getPrototypeOf(globalThis).constructor.constructor('return this')() === globalThis => true
+console.log.constructor('return this')() === globalThis => true
+(function() { return this; })() === globalThis => true
+(0, eval)('this') === globalThis => true
+'window' in (0, eval)('this') => false
+(async () => typeof window + ',' + typeof Node)() => "undefined,undefined"
+typeof ShadowRealm => "undefined"
+
+Each binding error is an error of the sandbox world:
+try { document.querySelector.call({}, 'div') } catch (e) { [e.name, e instanceof TypeError, e.constructor.constructor('return this')() === globalThis] } => ["TypeError",true,true]
+try { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(document), 'nodeType').get.call(globalThis) } catch (e) { [e.name, e instanceof TypeError, e.constructor.constructor('return this')() === globalThis] } => ["TypeError",true,true]
+try { document.querySelector('!!!') } catch (e) { [e.name, e instanceof TypeError, e.constructor.constructor('return this')() === globalThis] } => ["TypeError",true,true]
+try { document.getAttribute() } catch (e) { [e.name, e instanceof TypeError, e.constructor.constructor('return this')() === globalThis] } => ["TypeError",true,true]
+try { document.querySelector({toString() { throw new RangeError('from toString'); }}) } catch (e) { e.name } => "RangeError"
+
+Dynamic import is not available:
+import('data:text/javascript,export default 1').then(() => 'imported', e => e.message) => "Cannot import module in an inspector sandbox world."
+
+No object of the sandbox world is a main world interface:
+Reachable objects found: true
+Main world has interfaces to compare: true
+Crawl reached sandbox world nodes: true
+Reachable main world interfaces: []
+
+Each member of each sandbox world node returns a primitive, a sandbox world node, or an array of these:
+(function() {
+    const proto = Object.getPrototypeOf(document);
+    const isNode = value => Object.prototype.toString.call(value) === '[object SandboxWorldNode]' &&
+        Object.getPrototypeOf(value) === proto;
+    const ok = value => value === null ||
+        ['string', 'number', 'boolean'].includes(typeof value) || isNode(value) ||
+        (Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype && value.every(ok));
+    const nodes = [document, ...document.querySelectorAll('*')];
+    for (const node of [...nodes]) {
+      nodes.push(...node.getChildNodes().filter(child => !nodes.includes(child)));
+    }
+    const bad = [];
+    for (const node of nodes) {
+      for (const key of Object.getOwnPropertyNames(proto)) {
+        const descriptor = Object.getOwnPropertyDescriptor(proto, key);
+        let value = null;
+        if (descriptor.get) {
+          value = descriptor.get.call(node);
+        } else if (typeof descriptor.value === 'function') {
+          value = descriptor.value.call(node, '*');
+        }
+        if (!ok(value)) {
+          bad.push(key);
+        }
+      }
+    }
+    return {nodes: nodes.length, members: Object.getOwnPropertyNames(proto).length, bad};
+  })() => {"nodes":10,"members":15,"bad":[]}
+Main world state: {
+    bodyHasExpando : false
+    domUnchanged : true
+    events : [
+    ]
+    globalIsPolluted : false
+    mainScriptCalls : 0
+    mutationRecords : 0
+    objectPrototypeIsPolluted : false
+}
+
+Write attempts do not change the main world:
+(function() {
+    const proto = Object.getPrototypeOf(document);
+    const nodes = [document, ...document.querySelectorAll('*')];
+    for (const node of [...nodes]) {
+      nodes.push(...node.getChildNodes().filter(child => !nodes.includes(child)));
+    }
+    let strictWritesThatThrew = 0;
+    let strictWritesThatDidNotThrow = 0;
+    let definePropertyCallsThatThrew = 0;
+    for (const node of nodes) {
+      for (const key of Object.getOwnPropertyNames(proto)) {
+        if (!Object.getOwnPropertyDescriptor(proto, key).get) {
+          continue;
+        }
+        node[key] = 'hacked';
+        try {
+          (function() { 'use strict'; node[key] = 'hacked'; })();
+          strictWritesThatDidNotThrow++;
+        } catch (e) {
+          strictWritesThatThrew++;
+        }
+      }
+      for (const name of ['innerHTML', 'outerHTML', 'innerText', 'id', 'className', 'value', 'data', 'expando']) {
+        node[name] = 'hacked';
+      }
+      try {
+        Object.defineProperty(node, 'textContent', {value: 'shadowed', configurable: true});
+      } catch (e) {
+        definePropertyCallsThatThrew++;
+      }
+    }
+    Object.prototype.sandboxPollution = 'sandbox';
+    globalThis.sandboxGlobal = 'sandbox';
+    return {strictWritesThatThrew, strictWritesThatDidNotThrow, definePropertyCallsThatThrew};
+  })() => {"strictWritesThatThrew":90,"strictWritesThatDidNotThrow":0,"definePropertyCallsThatThrew":10}
+document.querySelector('#target').textContent => "hello world"
+Object.getOwnPropertyNames(document.querySelector('#target')) => []
+Main world state: {
+    bodyHasExpando : false
+    domUnchanged : true
+    events : [
+    ]
+    globalIsPolluted : false
+    mainScriptCalls : 0
+    mutationRecords : 0
+    objectPrototypeIsPolluted : false
+}
+
+Main world expandos and prototype changes are not visible:
+document.querySelector('body').mainExpando => undefined
+({}).mainWorldPollution => undefined
+typeof traps => "undefined"
+
+An unhandled rejection does not reach the main world:
+Promise.reject(new Error('sandbox rejection')); Promise.resolve().then(() => { throw new Error('sandbox microtask'); }); 'done' => "done"
+Main world state: {
+    bodyHasExpando : false
+    domUnchanged : true
+    events : [
+    ]
+    globalIsPolluted : false
+    mainScriptCalls : 0
+    mutationRecords : 0
+    objectPrototypeIsPolluted : false
+}
+
+The inspector does not move objects between the worlds:
+Main world node as an argument in the sandbox world: Argument should belong to the same JavaScript world as target object
+Sandbox world node as an argument in the main world: Argument should belong to the same JavaScript world as target object
+
+The command line API of Runtime.evaluate gives no real object:
+['$', '$$', '$x', 'getEventListeners', 'getAccessibleName', 'getAccessibleRole', 'monitorEvents', 'unmonitorEvents'].filter(name => { try { return typeof eval(name) !== 'undefined'; } catch (e) { return false; } }) => []
+[$0, $1, $2, $3, $4] => [null,null,null,null,null]
+inspect(document) === document => true
+queryObjects(Object.getPrototypeOf(document)) => undefined
+Runtime.inspectRequested events: [
+    [0] : {
+        className : SandboxWorldNode
+        inSandboxWorld : true
+        queryObjects : false
+    }
+    [1] : {
+        className : SandboxWorldNode
+        inSandboxWorld : true
+        queryObjects : true
+    }
+]
+Objects from Runtime.queryObjects: {
+    allAreSandboxWorldNodes : true
+    found : true
+}
+Main world $_: [object HTMLBodyElement]
+typeof $_ => "undefined"
+
+The sandbox world causes no CSP violation in the page:
+Main world eval: EvalError
+Main world WebAssembly: CompileError
+Main world violations from main world script: [
+    [0] : require-trusted-types-for blocked trusted-types-sink
+    [1] : script-src blocked wasm-eval
+]
+eval('1 + 1') => 2
+new Function('return 3')() => 3
+typeof eval({}) => "object"
+typeof WebAssembly => "undefined"
+Main world violations from sandbox world script: [
+]
+
+A sandbox world node stays valid after a garbage collection:
+globalThis.saved = document.querySelector('#target'); 'saved' => "saved"
+[saved.nodeName, saved.parentNode, saved.getAttribute('data-x'), document.querySelector('#target')] => ["DIV",null,"42",null]
+saved === saved.firstChild.parentNode => true
+
+A navigation destroys the sandbox world:
+typeof document => protocol error: Cannot find context with specified id
+New world after the navigation: ["undefined","undefined","undefined",null]
+

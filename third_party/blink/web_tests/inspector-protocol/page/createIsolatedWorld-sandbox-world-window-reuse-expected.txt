@@ -1,0 +1,21 @@
+Tests a sandbox world when a same-origin navigation reuses the window of an initial empty document.
+
+Before the navigation:
+globalThis.oldDocument = document; globalThis.oldNode = document.querySelector('#old'); oldNode.textContent => "old content"
+
+After a same-origin navigation from the initial empty document:
+Main world kept its global object: true
+Sandbox world was destroyed: false
+typeof oldNode => "object"
+document === oldDocument => false
+document.querySelector('#old') => null
+document.firstChild.nodeName => "HTML"
+oldNode.textContent => "old content"
+oldDocument.querySelector('#old') === oldNode => true
+typeof window => "undefined"
+
+After a second navigation, which creates a new window:
+Main world kept its global object: false
+Sandbox world was destroyed: true
+typeof document => protocol error: Cannot find context with specified id
+
