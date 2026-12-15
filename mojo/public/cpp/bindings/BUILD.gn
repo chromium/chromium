@@ -292,6 +292,14 @@ component("bindings_impl") {
   visibility = [ ":bindings" ]
 
   defines = [ "IS_MOJO_CPP_BINDINGS_IMPL" ]
+
+  # ChromeOS profiling data indicates that bindings_impl consumes ~1.3% of
+  # Chrome's cycles on that platform; optimize it for speed rather than size
+  # there (matching bindings_base above).
+  if (!is_debug && is_chromeos) {
+    configs -= [ "//build/config/compiler:default_optimization" ]
+    configs += [ "//build/config/compiler:optimize_max" ]
+  }
 }
 
 group("bindings") {
