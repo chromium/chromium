@@ -15196,6 +15196,22 @@
             ]
         }
     ],
+    "OmniboxFuseboxUserEdGuidedTour": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261214",
+                    "enable_features": [
+                        "OmniboxFuseboxUserEdGuidedTour"
+                    ]
+                }
+            ]
+        }
+    ],
     "OmniboxLogURLScoringSignals": [
         {
             "platforms": [

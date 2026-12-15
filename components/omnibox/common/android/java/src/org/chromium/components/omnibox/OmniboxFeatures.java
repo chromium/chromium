@@ -172,7 +172,7 @@ public class OmniboxFeatures {
     public static final CachedFlag sFuseboxUserEdGuidedTour =
             newFlag(
                     OmniboxFeatureList.OMNIBOX_FUSEBOX_USER_ED_GUIDED_TOUR,
-                    FeatureState.DISABLED_IN_PROD);
+                    FeatureState.ENABLED_IN_TEST);
 
     public static final BooleanCachedFeatureParam sRedirectComposeplateButton =
             newBooleanParam(sOmniboxMultimodalInput, "redirect_composeplate_button", false);
