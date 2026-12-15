@@ -12,7 +12,7 @@ namespace content::webid {
 WebIdTestContentBrowserClient::WebIdTestContentBrowserClient() = default;
 WebIdTestContentBrowserClient::~WebIdTestContentBrowserClient() = default;
 
-std::unique_ptr<IdentityRequestDialogController>
+std::unique_ptr<DialogController>
 WebIdTestContentBrowserClient::CreateIdentityRequestDialogController(
     WebContents* rp_web_contents) {
   DCHECK(test_dialog_controller_);
@@ -20,7 +20,7 @@ WebIdTestContentBrowserClient::CreateIdentityRequestDialogController(
 }
 
 void WebIdTestContentBrowserClient::SetIdentityRequestDialogController(
-    std::unique_ptr<IdentityRequestDialogController> controller) {
+    std::unique_ptr<DialogController> controller) {
   test_dialog_controller_ = std::move(controller);
 }
 

@@ -28,10 +28,9 @@ content::WebContents* FakeDelegate::GetWebContents() {
   return web_contents_;
 }
 
-content::IdentityRequestDialogController::PassiveDialogVolume
+content::webid::DialogController::PassiveDialogVolume
 FakeDelegate::GetPassiveDialogVolume() const {
-  return content::IdentityRequestDialogController::PassiveDialogVolume::
-      kDefault;
+  return content::webid::DialogController::PassiveDialogVolume::kDefault;
 }
 
 }  // namespace webid

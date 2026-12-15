@@ -262,7 +262,6 @@ class FeatureObserverClient;
 class FontAccessDelegate;
 class GuestPageHolder;
 class HidDelegate;
-class IdentityRequestDialogController;
 class NativeIdpFetcher;
 class LoginDelegate;
 class MediaObserver;
@@ -314,6 +313,10 @@ class TtsControllerDelegate;
 #if BUILDFLAG(ENABLE_SMART_CARD)
 class SmartCardDelegate;
 #endif
+
+namespace webid {
+class DialogController;
+}  // namespace webid
 
 // Embedder API (or SPI) for participating in browser logic, to be implemented
 // by the client of the content browser. See ChromeContentBrowserClient for the
@@ -2992,7 +2995,7 @@ class CONTENT_EXPORT ContentBrowserClient {
 
   // Creates a controller that intermediates the exchange of ID tokens for the
   // given |web_contents|.
-  virtual std::unique_ptr<IdentityRequestDialogController>
+  virtual std::unique_ptr<webid::DialogController>
   CreateIdentityRequestDialogController(WebContents* web_contents);
 
   // Creates a digital credential provider to fetch from native apps.

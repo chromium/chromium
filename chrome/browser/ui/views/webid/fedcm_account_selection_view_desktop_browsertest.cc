@@ -820,8 +820,7 @@ IN_PROC_BROWSER_TEST_F(FedCmRedirectCookieBrowserTest,
   nav_observer.StartWatchingNewWebContents();
 
   account_selection_view_->ShowUrl(
-      content::IdentityRequestDialogController::LinkType::PRIVACY_POLICY,
-      target_url);
+      content::webid::DialogController::LinkType::PRIVACY_POLICY, target_url);
 
   content::WebContents* link_contents = new_contents_observer.GetWebContents();
   ASSERT_TRUE(link_contents);
@@ -865,8 +864,7 @@ IN_PROC_BROWSER_TEST_F(FedCmRedirectCookieBrowserTest,
   nav_observer.StartWatchingNewWebContents();
 
   account_selection_view_->ShowUrl(
-      content::IdentityRequestDialogController::LinkType::PRIVACY_POLICY,
-      redirect_url);
+      content::webid::DialogController::LinkType::PRIVACY_POLICY, redirect_url);
 
   content::WebContents* link_contents = new_contents_observer.GetWebContents();
   ASSERT_TRUE(link_contents);
@@ -887,10 +885,10 @@ IN_PROC_BROWSER_TEST_F(FedCmRedirectCookieBrowserTest,
 
   const int initial_tab_count = browser()->GetTabStripModel()->count();
   account_selection_view_->ShowUrl(
-      content::IdentityRequestDialogController::LinkType::PRIVACY_POLICY,
+      content::webid::DialogController::LinkType::PRIVACY_POLICY,
       GURL("chrome://settings"));
   account_selection_view_->ShowUrl(
-      content::IdentityRequestDialogController::LinkType::TERMS_OF_SERVICE,
+      content::webid::DialogController::LinkType::TERMS_OF_SERVICE,
       GURL("invalid"));
   EXPECT_EQ(initial_tab_count, browser()->GetTabStripModel()->count());
 }
@@ -960,8 +958,7 @@ IN_PROC_BROWSER_TEST_F(FedCmRedirectCookieKillswitchBrowserTest,
     nav_observer.StartWatchingNewWebContents();
 
     account_selection_view_->ShowUrl(
-        content::IdentityRequestDialogController::LinkType::PRIVACY_POLICY,
-        target_url);
+        content::webid::DialogController::LinkType::PRIVACY_POLICY, target_url);
 
     content::WebContents* link_contents =
         new_contents_observer.GetWebContents();
@@ -1143,7 +1140,7 @@ IN_PROC_BROWSER_TEST_F(FedCmIdpLinksBrowserTest, LinkClicksAreRecorded) {
                              ui::EF_LEFT_MOUSE_BUTTON, 0);
   ASSERT_TRUE(account_selection_view_->OnAccountSelected(accounts_[0], event));
 
-  using LinkType = content::IdentityRequestDialogController::LinkType;
+  using LinkType = content::webid::DialogController::LinkType;
   struct LinkExpectation {
     LinkType link_type;
     GURL url;

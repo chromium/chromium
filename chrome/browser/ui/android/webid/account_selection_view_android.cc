@@ -16,7 +16,7 @@
 #include "chrome/browser/ui/webid/identity_ui_utils.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -39,7 +39,7 @@
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
-using DismissReason = content::IdentityRequestDialogController::DismissReason;
+using DismissReason = content::webid::DialogController::DismissReason;
 
 namespace {
 
@@ -382,8 +382,7 @@ void AccountSelectionViewAndroid::ShowUrl(LinkType link_type, const GURL& url) {
 content::WebContents* AccountSelectionViewAndroid::ShowModalDialog(
     const GURL& url,
     blink::mojom::RpMode rp_mode,
-    content::IdentityRequestDialogController::ShownModalAsyncCallback
-        on_shown_async) {
+    content::webid::DialogController::ShownModalAsyncCallback on_shown_async) {
   // Content only passes valid HTTP(S) URLs, so this check is preventative, as
   // in desktop's `FedCmModalDialogView::ShowPopupWindow()`.
   if (!url.is_valid() || !url.SchemeIsHTTPOrHTTPS()) {

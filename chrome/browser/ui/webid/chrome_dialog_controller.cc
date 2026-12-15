@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/webid/identity_dialog_controller.h"
+#include "chrome/browser/ui/webid/chrome_dialog_controller.h"
 
 #include <memory>
 #include <utility>
@@ -30,9 +30,11 @@
 #include "components/tabs/public/tab_interface.h"  // nogncheck
 #endif
 
+namespace webid {
+
 using content::webid::FederatedLoginResult;
 
-IdentityDialogController::IdentityDialogController(
+ChromeDialogController::ChromeDialogController(
     content::WebContents* rp_web_contents,
     segmentation_platform::SegmentationPlatformService* service,
     optimization_guide::OptimizationGuideDecider* decider)
@@ -40,16 +42,16 @@ IdentityDialogController::IdentityDialogController(
       feedback_tracker_(rp_web_contents, service, decider),
       actor_ui_blocker_(
           rp_web_contents,
-          base::BindRepeating(&IdentityDialogController::OnCanShowUiChanged,
+          base::BindRepeating(&ChromeDialogController::OnCanShowUiChanged,
                               base::Unretained(this))) {}
 
-IdentityDialogController::~IdentityDialogController() = default;
+ChromeDialogController::~ChromeDialogController() = default;
 
-void IdentityDialogController::OnCanShowUiChanged(bool can_show_ui) {
+void ChromeDialogController::OnCanShowUiChanged(bool can_show_ui) {
   if (account_view_) {
     // Showing the UI again may dismiss it synchronously, which may destroy
     // this object.
-    base::WeakPtr<IdentityDialogController> weak_this =
+    base::WeakPtr<ChromeDialogController> weak_this =
         weak_ptr_factory_.GetWeakPtr();
     account_view_->SetCanShowUi(can_show_ui);
     if (!weak_this) {
@@ -66,27 +68,27 @@ void IdentityDialogController::OnCanShowUiChanged(bool can_show_ui) {
   }
 }
 
-int IdentityDialogController::GetBrandIconMinimumSize(
+int ChromeDialogController::GetBrandIconMinimumSize(
     blink::mojom::RpMode rp_mode) {
   return AccountSelectionView::GetBrandIconMinimumSize(rp_mode);
 }
 
-int IdentityDialogController::GetBrandIconIdealSize(
+int ChromeDialogController::GetBrandIconIdealSize(
     blink::mojom::RpMode rp_mode) {
   return AccountSelectionView::GetBrandIconIdealSize(rp_mode);
 }
 
-void IdentityDialogController::GetPassiveDialogVolume(
+void ChromeDialogController::GetPassiveDialogVolume(
     GetPassiveDialogVolumeCallback cb) {
   feedback_tracker_.GetPassiveDialogVolume(std::move(cb));
 }
 
-content::IdentityRequestDialogController::PassiveDialogVolume
-IdentityDialogController::GetPassiveDialogVolume() const {
+content::webid::DialogController::PassiveDialogVolume
+ChromeDialogController::GetPassiveDialogVolume() const {
   return feedback_tracker_.GetPassiveDialogVolume();
 }
 
-bool IdentityDialogController::ShowAccountsDialog(
+bool ChromeDialogController::ShowAccountsDialog(
     content::RelyingPartyData rp_data,
     const std::vector<IdentityProviderDataPtr>& identity_provider_data,
     const std::vector<IdentityRequestAccountPtr>& accounts,
@@ -189,7 +191,7 @@ bool IdentityDialogController::ShowAccountsDialog(
   // Do not access any member variables if the accounts dialog is not shown or
   // if showing it destroyed this object, e.g. because the dialog was dismissed
   // right away.
-  base::WeakPtr<IdentityDialogController> weak_this =
+  base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   if (account_view_->Show(rp_data, identity_provider_data, accounts, rp_mode,
                           new_accounts) &&
@@ -202,7 +204,7 @@ bool IdentityDialogController::ShowAccountsDialog(
   return false;
 }
 
-bool IdentityDialogController::ShowFailureDialog(
+bool ChromeDialogController::ShowFailureDialog(
     const content::RelyingPartyData& rp_data,
     const std::string& idp_for_display,
     blink::mojom::RpContext rp_context,
@@ -249,7 +251,7 @@ bool IdentityDialogController::ShowFailureDialog(
   // because the caller may have destroyed this object. `ShowFailureDialog()` is
   // not known to destroy `this` when returning true, but check `weak_this` as a
   // preventative measure.
-  base::WeakPtr<IdentityDialogController> weak_this =
+  base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   if (account_view_->ShowFailureDialog(rp_data, idp_for_display, rp_context,
                                        rp_mode, idp_metadata) &&
@@ -261,7 +263,7 @@ bool IdentityDialogController::ShowFailureDialog(
   return false;
 }
 
-bool IdentityDialogController::ShowErrorDialog(
+bool ChromeDialogController::ShowErrorDialog(
     const content::RelyingPartyData& rp_data,
     const std::string& idp_for_display,
     blink::mojom::RpContext rp_context,
@@ -288,7 +290,7 @@ bool IdentityDialogController::ShowErrorDialog(
   // Do not access any member variables if the error dialog is not shown or if
   // showing it destroyed this object, e.g. because the dialog was dismissed
   // right away.
-  base::WeakPtr<IdentityDialogController> weak_this =
+  base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   if (account_view_->ShowErrorDialog(rp_data, idp_for_display, rp_context,
                                      rp_mode, idp_metadata, error) &&
@@ -300,7 +302,7 @@ bool IdentityDialogController::ShowErrorDialog(
   return false;
 }
 
-bool IdentityDialogController::ShowLoadingDialog(
+bool ChromeDialogController::ShowLoadingDialog(
     const content::RelyingPartyData& rp_data,
     const std::string& idp_for_display,
     blink::mojom::RpContext rp_context,
@@ -325,7 +327,7 @@ bool IdentityDialogController::ShowLoadingDialog(
   // `account_view_->ShowLoadingDialog()` may have called `OnDismiss()` and
   // destroyed `this`. It is not known to destroy `this` when returning true,
   // but check `weak_this` as a preventative measure.
-  base::WeakPtr<IdentityDialogController> weak_this =
+  base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   if (account_view_->ShowLoadingDialog(rp_data, idp_for_display, rp_context,
                                        rp_mode) &&
@@ -336,7 +338,7 @@ bool IdentityDialogController::ShowLoadingDialog(
   return false;
 }
 
-bool IdentityDialogController::ShowVerifyingDialog(
+bool ChromeDialogController::ShowVerifyingDialog(
     const content::RelyingPartyData& rp_data,
     const IdentityProviderDataPtr& idp_data,
     const IdentityRequestAccountPtr& account,
@@ -362,7 +364,7 @@ bool IdentityDialogController::ShowVerifyingDialog(
   // Do not modify any member variables if the verifying dialog is not shown
   // or if showing it destroyed this object, e.g. because the dialog was
   // dismissed right away.
-  base::WeakPtr<IdentityDialogController> weak_this =
+  base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   if (account_view_->ShowVerifyingDialog(rp_data, idp_data, account,
                                          sign_in_mode, rp_mode) &&
@@ -373,7 +375,7 @@ bool IdentityDialogController::ShowVerifyingDialog(
   return false;
 }
 
-bool IdentityDialogController::ShowNativeAppUi(
+bool ChromeDialogController::ShowNativeAppUi(
     const content::NativeAppRequestOptions& request_options,
     DismissCallback dismiss_callback,
     NativeAppResultCallback native_result_callback) {
@@ -394,7 +396,7 @@ bool IdentityDialogController::ShowNativeAppUi(
 
   // Preventative check: do not access any member variables if the native app
   // UI is not initiated or if `ShowNativeAppUi()` destroyed this object.
-  base::WeakPtr<IdentityDialogController> weak_this =
+  base::WeakPtr<ChromeDialogController> weak_this =
       weak_ptr_factory_.GetWeakPtr();
   if (account_view_->ShowNativeAppUi(request_options) && weak_this) {
     feedback_tracker_.OnUiInvoked(ShouldShowFedCmUi());
@@ -403,57 +405,55 @@ bool IdentityDialogController::ShowNativeAppUi(
   return false;
 }
 
-void IdentityDialogController::OnLoginToIdP(const GURL& idp_config_url,
-                                            const GURL& idp_login_url) {
+void ChromeDialogController::OnLoginToIdP(const GURL& idp_config_url,
+                                          const GURL& idp_login_url) {
   CHECK(on_login_);
   on_login_.Run(idp_config_url, idp_login_url);
 }
 
-void IdentityDialogController::OnMoreDetails() {
+void ChromeDialogController::OnMoreDetails() {
   CHECK(on_more_details_);
   std::move(on_more_details_).Run();
 }
 
-void IdentityDialogController::OnAccountsDisplayed() {
+void ChromeDialogController::OnAccountsDisplayed() {
   CHECK(on_accounts_displayed_);
   std::move(on_accounts_displayed_).Run();
 }
 
-void IdentityDialogController::OnNativeAppResult(const std::string& token) {
+void ChromeDialogController::OnNativeAppResult(const std::string& token) {
   on_dismiss_.Reset();
   if (on_native_result_) {
     std::move(on_native_result_)
-        .Run(content::IdentityRequestDialogController::NativeAppResult{
-            content::IdentityRequestDialogController::NativeAppResult::Type::
-                kToken,
+        .Run(content::webid::DialogController::NativeAppResult{
+            content::webid::DialogController::NativeAppResult::Type::kToken,
             token});
   }
 }
 
-void IdentityDialogController::OnNativeAppError(
+void ChromeDialogController::OnNativeAppError(
     const content::IdentityCredentialTokenError& error) {
   on_dismiss_.Reset();
   if (on_native_result_) {
     std::move(on_native_result_)
-        .Run(content::IdentityRequestDialogController::NativeAppResult{
-            content::IdentityRequestDialogController::NativeAppResult::Type::
-                kError,
-            "", error});
+        .Run(content::webid::DialogController::NativeAppResult{
+            content::webid::DialogController::NativeAppResult::Type::kError, "",
+            error});
   }
 }
 
-void IdentityDialogController::OnNativeAppLoginFinished() {
+void ChromeDialogController::OnNativeAppLoginFinished() {
   on_dismiss_.Reset();
   if (on_native_result_) {
     std::move(on_native_result_)
-        .Run(content::IdentityRequestDialogController::NativeAppResult{
-            content::IdentityRequestDialogController::NativeAppResult::Type::
+        .Run(content::webid::DialogController::NativeAppResult{
+            content::webid::DialogController::NativeAppResult::Type::
                 kLoginFinished,
             ""});
   }
 }
 
-void IdentityDialogController::OnAccountSelected(
+void ChromeDialogController::OnAccountSelected(
     const GURL& idp_config_url,
     const std::string& account_id,
     const content::IdentityRequestAccount::LoginState& login_state) {
@@ -479,7 +479,7 @@ void IdentityDialogController::OnAccountSelected(
            login_state == content::IdentityRequestAccount::LoginState::kSignIn);
 }
 
-void IdentityDialogController::OnDismiss(DismissReason dismiss_reason) {
+void ChromeDialogController::OnDismiss(DismissReason dismiss_reason) {
   on_native_result_.Reset();
   // |OnDismiss| can be called after |OnAccountSelected| which sets the callback
   // to null.
@@ -498,27 +498,27 @@ void IdentityDialogController::OnDismiss(DismissReason dismiss_reason) {
   // |on_dismiss_| may have destroyed this object.
 }
 
-std::string IdentityDialogController::GetTitle() const {
+std::string ChromeDialogController::GetTitle() const {
   return account_view_->GetTitle();
 }
 
-std::optional<std::string> IdentityDialogController::GetSubtitle() const {
+std::optional<std::string> ChromeDialogController::GetSubtitle() const {
   return account_view_->GetSubtitle();
 }
 
-bool IdentityDialogController::IsAmbientBubbleUsed() const {
+bool ChromeDialogController::IsAmbientBubbleUsed() const {
   return account_view_ && account_view_->IsAmbientBubbleUsed();
 }
 
-gfx::NativeView IdentityDialogController::GetNativeView() {
+gfx::NativeView ChromeDialogController::GetNativeView() {
   return rp_web_contents_->GetNativeView();
 }
 
-content::WebContents* IdentityDialogController::GetWebContents() {
+content::WebContents* ChromeDialogController::GetWebContents() {
   return rp_web_contents_;
 }
 
-void IdentityDialogController::ShowUrl(LinkType type, const GURL& url) {
+void ChromeDialogController::ShowUrl(LinkType type, const GURL& url) {
   if (!account_view_) {
     return;
   }
@@ -527,12 +527,11 @@ void IdentityDialogController::ShowUrl(LinkType type, const GURL& url) {
   account_view_->ShowUrl(type, url);
 }
 
-content::WebContents* IdentityDialogController::ShowModalDialog(
+content::WebContents* ChromeDialogController::ShowModalDialog(
     const GURL& url,
     blink::mojom::RpMode rp_mode,
     DismissCallback dismiss_callback,
-    content::IdentityRequestDialogController::ShownModalAsyncCallback
-        on_shown_async,
+    content::webid::DialogController::ShownModalAsyncCallback on_shown_async,
     NativeAppResultCallback native_result_callback) {
   on_dismiss_ = std::move(dismiss_callback);
   on_native_result_ = std::move(native_result_callback);
@@ -550,7 +549,7 @@ content::WebContents* IdentityDialogController::ShowModalDialog(
                                         std::move(on_shown_async));
 }
 
-void IdentityDialogController::CloseModalDialog() {
+void ChromeDialogController::CloseModalDialog() {
 #if BUILDFLAG(IS_ANDROID)
   // On Android, this method is invoked on the modal dialog controller,
   // which means we may need to initialize the |account_view|.
@@ -562,7 +561,7 @@ void IdentityDialogController::CloseModalDialog() {
   account_view_->CloseModalDialog();
 }
 
-content::WebContents* IdentityDialogController::GetRpWebContents() {
+content::WebContents* ChromeDialogController::GetRpWebContents() {
 #if BUILDFLAG(IS_ANDROID)
   // On Android, this method is invoked on the modal dialog controller,
   // which means we may need to initialize the |account_view|.
@@ -574,7 +573,7 @@ content::WebContents* IdentityDialogController::GetRpWebContents() {
   return account_view_->GetRpWebContents();
 }
 
-void IdentityDialogController::RequestIdPRegistrationPermision(
+void ChromeDialogController::RequestIdPRegistrationPermision(
     const url::Origin& origin,
     base::OnceCallback<void(bool accepted)> callback) {
   permissions::PermissionRequestManager* permission_request_manager =
@@ -586,21 +585,20 @@ void IdentityDialogController::RequestIdPRegistrationPermision(
                                                           std::move(callback)));
 }
 
-void IdentityDialogController::SetAccountSelectionViewForTesting(
+void ChromeDialogController::SetAccountSelectionViewForTesting(
     std::unique_ptr<AccountSelectionView> account_view) {
   account_view_ = std::move(account_view);
 }
 
-void IdentityDialogController::SetActingTaskIdForTesting(
-    actor::TaskId task_id) {
+void ChromeDialogController::SetActingTaskIdForTesting(actor::TaskId task_id) {
   actor_ui_blocker_.SetActingTaskIdForTesting(task_id);
 }
 
-void IdentityDialogController::OnFedCmFederatedLoginForTesting(bool success) {
+void ChromeDialogController::OnFedCmFederatedLoginForTesting(bool success) {
   feedback_tracker_.OnFedCmFederatedLogin(success);
 }
 
-bool IdentityDialogController::TrySetAccountView() {
+bool ChromeDialogController::TrySetAccountView() {
   if (account_view_) {
     return true;
   }
@@ -616,17 +614,17 @@ bool IdentityDialogController::TrySetAccountView() {
                   BrowserWindowInterface::Type::TYPE_DEVTOOLS) {
     return false;
   }
-  account_view_ = std::make_unique<webid::FedCmAccountSelectionView>(this, tab);
+  account_view_ = std::make_unique<FedCmAccountSelectionView>(this, tab);
 #endif
   account_view_->SetCanShowUi(ShouldShowFedCmUi());
   return true;
 }
 
-bool IdentityDialogController::ShouldShowFedCmUi() const {
+bool ChromeDialogController::ShouldShowFedCmUi() const {
   return actor_ui_blocker_.ShouldShowUi();
 }
 
-void IdentityDialogController::NotifyEmbedderOfResult(
+void ChromeDialogController::NotifyEmbedderOfResult(
     FederatedLoginResult result) {
   content::webid::FederatedEmbedderLoginRequest* embedder_login_request =
       content::webid::FederatedEmbedderLoginRequest::Get(rp_web_contents_);
@@ -634,3 +632,5 @@ void IdentityDialogController::NotifyEmbedderOfResult(
     embedder_login_request->OnFederatedResultReceived(result);
   }
 }
+
+}  // namespace webid

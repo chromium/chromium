@@ -9,7 +9,7 @@
 
 #include "content/browser/webid/idp_network_request_manager.h"
 #include "content/common/content_export.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom.h"
 
 namespace gfx {

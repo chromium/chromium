@@ -50,8 +50,8 @@ generate_jni("jni_headers") {
 
 java_cpp_enum("java_enums_srcjar") {
   sources = [
+    "//content/public/browser/webid/dialog_controller.h",
     "//content/public/browser/webid/identity_request_account.h",
-    "//content/public/browser/webid/identity_request_dialog_controller.h",
   ]
 }
 

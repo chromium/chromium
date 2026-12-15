@@ -15,7 +15,7 @@
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/origin.h"

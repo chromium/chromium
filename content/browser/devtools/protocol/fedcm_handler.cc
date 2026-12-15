@@ -12,8 +12,8 @@
 #include "content/browser/webid/request_handler.h"
 #include "content/browser/webid/request_page_data.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/federated_identity_api_permission_context_delegate.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "url/origin.h"
 
 namespace content {
@@ -145,8 +145,7 @@ void FedCmHandler::DidShowDialog() {
       accounts_array->push_back(std::move(entry));
     }
   }
-  IdentityRequestDialogController* dialog =
-      request_handler->GetDialogController();
+  webid::DialogController* dialog = request_handler->GetDialogController();
   CHECK(dialog);
 
   FedCm::DialogType dialog_type =
@@ -214,13 +213,13 @@ DispatchResponse FedCmHandler::OpenUrl(
   }
 
   const auto& account = accounts->at(in_accountIndex);
-  IdentityRequestDialogController::LinkType type;
+  webid::DialogController::LinkType type;
   GURL url;
   if (in_accountUrlType == FedCm::AccountUrlTypeEnum::TermsOfService) {
-    type = IdentityRequestDialogController::LinkType::TERMS_OF_SERVICE;
+    type = webid::DialogController::LinkType::TERMS_OF_SERVICE;
     url = account->identity_provider->client_metadata.terms_of_service_url;
   } else if (in_accountUrlType == FedCm::AccountUrlTypeEnum::PrivacyPolicy) {
-    type = IdentityRequestDialogController::LinkType::PRIVACY_POLICY;
+    type = webid::DialogController::LinkType::PRIVACY_POLICY;
     url = account->identity_provider->client_metadata.privacy_policy_url;
   } else {
     return DispatchResponse::InvalidParams("Invalid account URL type");

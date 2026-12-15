@@ -48,7 +48,7 @@ class MockDelegate : public AccountSelectionView::Delegate {
               (override));
   MOCK_METHOD(void,
               OnDismiss,
-              (content::IdentityRequestDialogController::DismissReason),
+              (content::webid::DialogController::DismissReason),
               (override));
   MOCK_METHOD(void, OnLoginToIdP, (const GURL&, const GURL&), (override));
   MOCK_METHOD(void, OnMoreDetails, (), (override));
@@ -61,7 +61,7 @@ class MockDelegate : public AccountSelectionView::Delegate {
   MOCK_METHOD(void, OnNativeAppLoginFinished, (), (override));
   MOCK_METHOD(gfx::NativeView, GetNativeView, (), (override));
   MOCK_METHOD(content::WebContents*, GetWebContents, (), (override));
-  MOCK_METHOD(content::IdentityRequestDialogController::PassiveDialogVolume,
+  MOCK_METHOD(content::webid::DialogController::PassiveDialogVolume,
               GetPassiveDialogVolume,
               (),
               (const, override));
@@ -84,9 +84,8 @@ class FedCmAmbientUiBrowserTest : public InProcessBrowserTest {
     ON_CALL(*delegate_, GetNativeView())
         .WillByDefault(testing::Return(gfx::NativeView()));
     ON_CALL(*delegate_, GetPassiveDialogVolume())
-        .WillByDefault(
-            testing::Return(content::IdentityRequestDialogController::
-                                PassiveDialogVolume::kDefault));
+        .WillByDefault(testing::Return(
+            content::webid::DialogController::PassiveDialogVolume::kDefault));
 
     account_selection_view_ = std::make_unique<FedCmAccountSelectionView>(
         delegate_.get(), browser()->GetActiveTabInterface());
@@ -393,8 +392,7 @@ IN_PROC_BROWSER_TEST_F(FedCmAmbientUiBrowserTest, ReloadPage) {
   bool dismissed = false;
   EXPECT_CALL(
       *delegate_,
-      OnDismiss(
-          content::IdentityRequestDialogController::DismissReason::kOther))
+      OnDismiss(content::webid::DialogController::DismissReason::kOther))
       .WillOnce([&]() { dismissed = true; });
 
   // Reload the page.

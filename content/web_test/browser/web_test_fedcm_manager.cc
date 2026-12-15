@@ -9,7 +9,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webid/request_handler.h"
 #include "content/browser/webid/request_page_data.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 
 namespace content {
 
@@ -62,8 +62,7 @@ void WebTestFedCmManager::GetFedCmDialogTitleAndSubtitle(
     std::move(callback).Run(std::nullopt, std::nullopt);
     return;
   }
-  IdentityRequestDialogController* controller =
-      request_handler->GetDialogController();
+  webid::DialogController* controller = request_handler->GetDialogController();
   if (!controller) {
     std::move(callback).Run(std::nullopt, std::nullopt);
     return;

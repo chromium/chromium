@@ -27,7 +27,7 @@
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/common/color_parser.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/scoped_accessibility_mode_override.h"

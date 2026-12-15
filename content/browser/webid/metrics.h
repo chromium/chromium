@@ -8,7 +8,7 @@
 #include "base/containers/flat_set.h"
 #include "content/browser/webid/idp_network_request_manager.h"
 #include "content/common/content_export.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "third_party/blink/public/mojom/credentialmanagement/credential_manager.mojom.h"
@@ -422,8 +422,7 @@ class CONTENT_EXPORT Metrics {
   // Records the reason that closed accounts dialog without selecting any
   // accounts. Unlike RecordCancelOnDialogTime() this metric is recorded in
   // cases that the acccounts dialog was closed without an explicit user action.
-  void RecordCancelReason(
-      IdentityRequestDialogController::DismissReason dismiss_reason);
+  void RecordCancelReason(DialogController::DismissReason dismiss_reason);
 
   // Records the time from when the user presses the Continue active to when the
   // token response is received. Also records the overall time from when the API

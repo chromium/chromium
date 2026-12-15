@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 
 #include <memory>
 #include <optional>
@@ -77,26 +77,26 @@ NativeAppRequestOptions& NativeAppRequestOptions::operator=(
     NativeAppRequestOptions&& other) = default;
 NativeAppRequestOptions::~NativeAppRequestOptions() = default;
 
-int IdentityRequestDialogController::GetBrandIconIdealSize(
-    blink::mojom::RpMode rp_mode) {
+namespace webid {
+
+int DialogController::GetBrandIconIdealSize(blink::mojom::RpMode rp_mode) {
   return 0;
 }
 
-int IdentityRequestDialogController::GetBrandIconMinimumSize(
-    blink::mojom::RpMode rp_mode) {
+int DialogController::GetBrandIconMinimumSize(blink::mojom::RpMode rp_mode) {
   return 0;
 }
 
-void IdentityRequestDialogController::SetIsInterceptionEnabled(bool enabled) {
+void DialogController::SetIsInterceptionEnabled(bool enabled) {
   is_interception_enabled_ = enabled;
 }
 
-void IdentityRequestDialogController::GetPassiveDialogVolume(
+void DialogController::GetPassiveDialogVolume(
     GetPassiveDialogVolumeCallback cb) {
   std::move(cb).Run(PassiveDialogVolume::kDefault);
 }
 
-bool IdentityRequestDialogController::ShowAccountsDialog(
+bool DialogController::ShowAccountsDialog(
     content::RelyingPartyData rp_data,
     const std::vector<scoped_refptr<content::IdentityProviderData>>& idp_list,
     const std::vector<scoped_refptr<content::IdentityRequestAccount>>& accounts,
@@ -114,7 +114,7 @@ bool IdentityRequestDialogController::ShowAccountsDialog(
   return true;
 }
 
-bool IdentityRequestDialogController::ShowFailureDialog(
+bool DialogController::ShowFailureDialog(
     const RelyingPartyData& rp_data,
     const std::string& idp_for_display,
     blink::mojom::RpContext rp_context,
@@ -130,7 +130,7 @@ bool IdentityRequestDialogController::ShowFailureDialog(
   return true;
 }
 
-bool IdentityRequestDialogController::ShowErrorDialog(
+bool DialogController::ShowErrorDialog(
     const RelyingPartyData& rp_data,
     const std::string& idp_for_display,
     blink::mojom::RpContext rp_context,
@@ -146,12 +146,11 @@ bool IdentityRequestDialogController::ShowErrorDialog(
   return true;
 }
 
-bool IdentityRequestDialogController::ShowLoadingDialog(
-    const RelyingPartyData& rp_data,
-    const std::string& idp_for_display,
-    blink::mojom::RpContext rp_context,
-    blink::mojom::RpMode rp_mode,
-    DismissCallback dismiss_callback) {
+bool DialogController::ShowLoadingDialog(const RelyingPartyData& rp_data,
+                                         const std::string& idp_for_display,
+                                         blink::mojom::RpContext rp_context,
+                                         blink::mojom::RpMode rp_mode,
+                                         DismissCallback dismiss_callback) {
   if (!is_interception_enabled_) {
     std::move(dismiss_callback).Run(DismissReason::kOther);
     return false;
@@ -159,7 +158,7 @@ bool IdentityRequestDialogController::ShowLoadingDialog(
   return true;
 }
 
-bool IdentityRequestDialogController::ShowVerifyingDialog(
+bool DialogController::ShowVerifyingDialog(
     const content::RelyingPartyData& rp_data,
     const scoped_refptr<IdentityProviderData>& idp_data,
     const scoped_refptr<content::IdentityRequestAccount>& account,
@@ -172,29 +171,28 @@ bool IdentityRequestDialogController::ShowVerifyingDialog(
   return true;
 }
 
-bool IdentityRequestDialogController::ShowNativeAppUi(
+bool DialogController::ShowNativeAppUi(
     const NativeAppRequestOptions& request_options,
     DismissCallback dismiss_callback,
     NativeAppResultCallback native_result_callback) {
   return false;
 }
 
-std::string IdentityRequestDialogController::GetTitle() const {
+std::string DialogController::GetTitle() const {
   return std::string();
 }
 
-std::optional<std::string> IdentityRequestDialogController::GetSubtitle()
-    const {
+std::optional<std::string> DialogController::GetSubtitle() const {
   return std::nullopt;
 }
 
-bool IdentityRequestDialogController::IsAmbientBubbleUsed() const {
+bool DialogController::IsAmbientBubbleUsed() const {
   return false;
 }
 
-void IdentityRequestDialogController::ShowUrl(LinkType type, const GURL& url) {}
+void DialogController::ShowUrl(LinkType type, const GURL& url) {}
 
-WebContents* IdentityRequestDialogController::ShowModalDialog(
+WebContents* DialogController::ShowModalDialog(
     const GURL& url,
     blink::mojom::RpMode rp_mode,
     DismissCallback dismiss_callback,
@@ -206,18 +204,20 @@ WebContents* IdentityRequestDialogController::ShowModalDialog(
   return nullptr;
 }
 
-void IdentityRequestDialogController::CloseModalDialog() {}
+void DialogController::CloseModalDialog() {}
 
-WebContents* IdentityRequestDialogController::GetRpWebContents() {
+WebContents* DialogController::GetRpWebContents() {
   return nullptr;
 }
 
-void IdentityRequestDialogController::RequestIdPRegistrationPermision(
+void DialogController::RequestIdPRegistrationPermision(
     const url::Origin& origin,
     base::OnceCallback<void(bool accepted)> callback) {
   std::move(callback).Run(false);
 }
 
-void IdentityRequestDialogController::NotifyAutofillSourceReadyForTesting() {}
+void DialogController::NotifyAutofillSourceReadyForTesting() {}
+
+}  // namespace webid
 
 }  // namespace content

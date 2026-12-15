@@ -791,7 +791,7 @@ class AccountSelectionMediator {
         if (!mWasDismissed) {
             return false;
         }
-        // IdentityDialogController replaces its dismiss callback before calling into the sheet
+        // ChromeDialogController replaces its dismiss callback before calling into the sheet
         // and expects it to run whenever showing the dialog returns false.
         mDelegate.onDismissed(IdentityRequestDialogDismissReason.OTHER);
         return true;

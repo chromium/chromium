@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "content/browser/webid/fake_identity_request_dialog_controller.h"
+#include "content/browser/webid/fake_dialog_controller.h"
 
 #include "base/functional/callback.h"
 #include "base/strings/utf_string_conversions.h"
@@ -14,17 +14,16 @@
 #include "third_party/blink/public/mojom/webid/federated_request.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
-namespace content {
+namespace content::webid {
 
-FakeIdentityRequestDialogController::FakeIdentityRequestDialogController(
+FakeDialogController::FakeDialogController(
     std::optional<std::string> selected_account,
     WebContents* web_contents)
     : selected_account_(selected_account), web_contents_(web_contents) {}
 
-FakeIdentityRequestDialogController::~FakeIdentityRequestDialogController() =
-    default;
+FakeDialogController::~FakeDialogController() = default;
 
-bool FakeIdentityRequestDialogController::ShowAccountsDialog(
+bool FakeDialogController::ShowAccountsDialog(
     RelyingPartyData rp_data,
     const std::vector<IdentityProviderDataPtr>& idp_list,
     const std::vector<IdentityRequestAccountPtr>& accounts,
@@ -74,7 +73,7 @@ bool FakeIdentityRequestDialogController::ShowAccountsDialog(
   return true;
 }
 
-bool FakeIdentityRequestDialogController::ShowFailureDialog(
+bool FakeDialogController::ShowFailureDialog(
     const RelyingPartyData& rp_data,
     const std::string& idp_for_display,
     blink::mojom::RpContext rp_context,
@@ -88,7 +87,7 @@ bool FakeIdentityRequestDialogController::ShowFailureDialog(
   return true;
 }
 
-bool FakeIdentityRequestDialogController::ShowErrorDialog(
+bool FakeDialogController::ShowErrorDialog(
     const RelyingPartyData& rp_data,
     const std::string& idp_for_display,
     blink::mojom::RpContext rp_context,
@@ -106,18 +105,17 @@ bool FakeIdentityRequestDialogController::ShowErrorDialog(
   return true;
 }
 
-bool FakeIdentityRequestDialogController::ShowLoadingDialog(
-    const RelyingPartyData& rp_data,
-    const std::string& idp_for_display,
-    blink::mojom::RpContext rp_context,
-    blink::mojom::RpMode rp_mode,
-    DismissCallback dismiss_callback) {
+bool FakeDialogController::ShowLoadingDialog(const RelyingPartyData& rp_data,
+                                             const std::string& idp_for_display,
+                                             blink::mojom::RpContext rp_context,
+                                             blink::mojom::RpMode rp_mode,
+                                             DismissCallback dismiss_callback) {
   title_ = "Loading";
   subtitle_ = "";
   return true;
 }
 
-bool FakeIdentityRequestDialogController::ShowVerifyingDialog(
+bool FakeDialogController::ShowVerifyingDialog(
     const RelyingPartyData& rp_data,
     const IdentityProviderDataPtr& idp_data,
     const IdentityRequestAccountPtr& account,
@@ -132,20 +130,18 @@ bool FakeIdentityRequestDialogController::ShowVerifyingDialog(
   return true;
 }
 
-std::string FakeIdentityRequestDialogController::GetTitle() const {
+std::string FakeDialogController::GetTitle() const {
   return title_;
 }
 
-std::optional<std::string> FakeIdentityRequestDialogController::GetSubtitle()
-    const {
+std::optional<std::string> FakeDialogController::GetSubtitle() const {
   if (subtitle_.empty()) {
     return std::nullopt;
   }
   return subtitle_;
 }
 
-void FakeIdentityRequestDialogController::ShowUrl(LinkType link_type,
-                                                  const GURL& url) {
+void FakeDialogController::ShowUrl(LinkType link_type, const GURL& url) {
   if (!web_contents_) {
     return;
   }
@@ -157,7 +153,7 @@ void FakeIdentityRequestDialogController::ShowUrl(LinkType link_type,
       web_contents_, params, /*navigation_handle_callback=*/{});
 }
 
-WebContents* FakeIdentityRequestDialogController::ShowModalDialog(
+WebContents* FakeDialogController::ShowModalDialog(
     const GURL& url,
     blink::mojom::RpMode rp_mode,
     DismissCallback dismiss_callback,
@@ -178,7 +174,7 @@ WebContents* FakeIdentityRequestDialogController::ShowModalDialog(
   return popup_window_;
 }
 
-void FakeIdentityRequestDialogController::CloseModalDialog() {
+void FakeDialogController::CloseModalDialog() {
   // We do not want to trigger the dismiss callback when we close the popup
   // here, because that would abort the signin flow.
   popup_dismiss_callback_.Reset();
@@ -191,7 +187,7 @@ void FakeIdentityRequestDialogController::CloseModalDialog() {
   }
 }
 
-void FakeIdentityRequestDialogController::WebContentsDestroyed() {
+void FakeDialogController::WebContentsDestroyed() {
   popup_window_ = nullptr;
   if (popup_dismiss_callback_) {
     // Running `popup_dismiss_callback_` can trigger FedCM cleanup and delete
@@ -202,7 +198,7 @@ void FakeIdentityRequestDialogController::WebContentsDestroyed() {
   }
 }
 
-void FakeIdentityRequestDialogController::RequestIdPRegistrationPermision(
+void FakeDialogController::RequestIdPRegistrationPermision(
     const url::Origin& origin,
     base::OnceCallback<void(bool accepted)> callback) {
   if (!is_interception_enabled_) {
@@ -210,11 +206,10 @@ void FakeIdentityRequestDialogController::RequestIdPRegistrationPermision(
   }
 }
 
-void FakeIdentityRequestDialogController::PostTask(
-    const base::Location& from_here,
-    base::OnceClosure task) {
+void FakeDialogController::PostTask(const base::Location& from_here,
+                                    base::OnceClosure task) {
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(from_here,
                                                            std::move(task));
 }
 
-}  // namespace content
+}  // namespace content::webid

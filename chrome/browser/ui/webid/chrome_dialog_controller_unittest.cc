@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/webid/identity_dialog_controller.h"
+#include "chrome/browser/ui/webid/chrome_dialog_controller.h"
 
 #include <memory>
 #include <optional>
@@ -38,16 +38,21 @@
 #include "components/segmentation_platform/public/result.h"
 #include "components/segmentation_platform/public/segmentation_platform_service.h"
 #include "components/segmentation_platform/public/testing/mock_segmentation_platform_service.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/federated_embedder_login_request.h"
 #include "content/public/browser/webid/identity_credential_source.h"
 #include "content/public/browser/webid/identity_request_account.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
+namespace webid {
+
+using AccountSelectionCallback =
+    content::webid::DialogController::AccountSelectionCallback;
+using DismissCallback = content::webid::DialogController::DismissCallback;
 using testing::_;
 using testing::An;
 using testing::DoAll;
@@ -151,7 +156,7 @@ class MockAccountSelectionView : public AccountSelectionView {
               ShowModalDialog,
               (const GURL& url,
                blink::mojom::RpMode rp_mode,
-               content::IdentityRequestDialogController::ShownModalAsyncCallback
+               content::webid::DialogController::ShownModalAsyncCallback
                    on_shown_async),
               (override));
 
@@ -162,15 +167,14 @@ class MockAccountSelectionView : public AccountSelectionView {
   MOCK_METHOD(void, SetCanShowUi, (bool), (override));
 };
 
-class IdentityDialogControllerTest : public ChromeRenderViewHostTestHarness {
+class ChromeDialogControllerTest : public ChromeRenderViewHostTestHarness {
  public:
-  IdentityDialogControllerTest()
+  ChromeDialogControllerTest()
       : ChromeRenderViewHostTestHarness(
             base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
-  ~IdentityDialogControllerTest() override = default;
-  IdentityDialogControllerTest(IdentityDialogControllerTest&) = delete;
-  IdentityDialogControllerTest& operator=(IdentityDialogControllerTest&) =
-      delete;
+  ~ChromeDialogControllerTest() override = default;
+  ChromeDialogControllerTest(ChromeDialogControllerTest&) = delete;
+  ChromeDialogControllerTest& operator=(ChromeDialogControllerTest&) = delete;
 
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
@@ -243,7 +247,7 @@ class IdentityDialogControllerTest : public ChromeRenderViewHostTestHarness {
   }
 
   void ShowAccountsDialog(
-      IdentityDialogController* controller,
+      ChromeDialogController* controller,
       blink::mojom::RpMode rp_mode,
       std::vector<IdentityRequestAccountPtr> accounts,
       DismissCallback dismiss_callback = base::DoNothing()) {
@@ -259,7 +263,7 @@ class IdentityDialogControllerTest : public ChromeRenderViewHostTestHarness {
   }
 
   void ShowAccountsDialog(
-      IdentityDialogController* controller,
+      ChromeDialogController* controller,
       blink::mojom::RpMode rp_mode,
       DismissCallback dismiss_callback = base::DoNothing()) {
     ShowAccountsDialog(controller, rp_mode, CreateAccount(),
@@ -274,60 +278,59 @@ class IdentityDialogControllerTest : public ChromeRenderViewHostTestHarness {
         segmentation_platform::MockSegmentationPlatformService>();
     ON_CALL(*segmentation_platform_service_,
             GetClassificationResult(_, _, _, _))
-        .WillByDefault(
-            [&run_loop, result_label, delay_callback, this](
-                auto, auto,
-                scoped_refptr<segmentation_platform::InputContext>
-                    input_context,
-                segmentation_platform::ClassificationResultCallback callback) {
-              segmentation_platform::ClassificationResult result(
-                  segmentation_platform::PredictionStatus::kSucceeded);
-              result.request_id = segmentation_platform::TrainingRequestId(1);
-              result.ordered_labels = {result_label};
-              if (this->optimization_guide_decider_) {
-                ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
-                              web_contents()->GetLastCommittedURL().GetHost()),
-                          input_context->GetMetadataArgument(
-                              segmentation_platform::kFedCmHost));
-                ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
-                              web_contents()->GetLastCommittedURL()),
-                          input_context->GetMetadataArgument(
-                              segmentation_platform::kFedCmUrl));
-                ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
-                              kPerPageLoadClickthroughRate),
-                          input_context->GetMetadataArgument(
-                              segmentation_platform::
-                                  kFedCmPerPageLoadClickthroughRate));
-                ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
-                              kPerClientClickthroughRate),
-                          input_context->GetMetadataArgument(
-                              segmentation_platform::
-                                  kFedCmPerClientClickthroughRate));
-                ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
-                              kPerImpressionClickthroughRate),
-                          input_context->GetMetadataArgument(
-                              segmentation_platform::
-                                  kFedCmPerImpressionClickthroughRate));
-                ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
-                              kLikelyToSignin),
-                          input_context->GetMetadataArgument(
-                              segmentation_platform::kFedCmLikelyToSignin));
-                ASSERT_EQ(
-                    segmentation_platform::processing::ProcessedValue(
-                        kLikelyInsufficientData),
-                    input_context->GetMetadataArgument(
-                        segmentation_platform::kFedCmLikelyInsufficientData));
-              }
-              if (delay_callback) {
-                segmentation_platform_service_callback_ =
-                    base::BindOnce(std::move(callback), result)
-                        .Then(run_loop.QuitClosure());
-                return;
-              }
-              base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-                  FROM_HERE, base::BindOnce(std::move(callback), result)
-                                 .Then(run_loop.QuitClosure()));
-            });
+        .WillByDefault([&run_loop, result_label, delay_callback, this](
+                           auto, auto,
+                           scoped_refptr<segmentation_platform::InputContext>
+                               input_context,
+                           segmentation_platform::ClassificationResultCallback
+                               callback) {
+          segmentation_platform::ClassificationResult result(
+              segmentation_platform::PredictionStatus::kSucceeded);
+          result.request_id = segmentation_platform::TrainingRequestId(1);
+          result.ordered_labels = {result_label};
+          if (this->optimization_guide_decider_) {
+            ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
+                          web_contents()->GetLastCommittedURL().GetHost()),
+                      input_context->GetMetadataArgument(
+                          segmentation_platform::kFedCmHost));
+            ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
+                          web_contents()->GetLastCommittedURL()),
+                      input_context->GetMetadataArgument(
+                          segmentation_platform::kFedCmUrl));
+            ASSERT_EQ(
+                segmentation_platform::processing::ProcessedValue(
+                    kPerPageLoadClickthroughRate),
+                input_context->GetMetadataArgument(
+                    segmentation_platform::kFedCmPerPageLoadClickthroughRate));
+            ASSERT_EQ(
+                segmentation_platform::processing::ProcessedValue(
+                    kPerClientClickthroughRate),
+                input_context->GetMetadataArgument(
+                    segmentation_platform::kFedCmPerClientClickthroughRate));
+            ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
+                          kPerImpressionClickthroughRate),
+                      input_context->GetMetadataArgument(
+                          segmentation_platform::
+                              kFedCmPerImpressionClickthroughRate));
+            ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
+                          kLikelyToSignin),
+                      input_context->GetMetadataArgument(
+                          segmentation_platform::kFedCmLikelyToSignin));
+            ASSERT_EQ(segmentation_platform::processing::ProcessedValue(
+                          kLikelyInsufficientData),
+                      input_context->GetMetadataArgument(
+                          segmentation_platform::kFedCmLikelyInsufficientData));
+          }
+          if (delay_callback) {
+            segmentation_platform_service_callback_ =
+                base::BindOnce(std::move(callback), result)
+                    .Then(run_loop.QuitClosure());
+            return;
+          }
+          base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE, base::BindOnce(std::move(callback), result)
+                             .Then(run_loop.QuitClosure()));
+        });
     return segmentation_platform_service_.get();
   }
 
@@ -378,9 +381,9 @@ class IdentityDialogControllerTest : public ChromeRenderViewHostTestHarness {
   base::OnceClosure segmentation_platform_service_callback_;
 };
 
-TEST_F(IdentityDialogControllerTest, Accept) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, Accept) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
 
   base::MockCallback<base::OnceCallback<void(bool accepted)>> callback;
   EXPECT_CALL(callback, Run(true)).WillOnce(Return());
@@ -402,9 +405,9 @@ TEST_F(IdentityDialogControllerTest, Accept) {
   EXPECT_FALSE(prompt_factory->is_visible());
 }
 
-TEST_F(IdentityDialogControllerTest, ActorTaskSuppressesUi) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, ActorTaskSuppressesUi) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* view_ptr = mock_view.get();
 
@@ -422,8 +425,8 @@ TEST_F(IdentityDialogControllerTest, ActorTaskSuppressesUi) {
       base::DoNothing()));
 }
 
-TEST_F(IdentityDialogControllerTest, IsAmbientBubbleUsedForwardsToView) {
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, IsAmbientBubbleUsedForwardsToView) {
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   // There is no view yet.
   EXPECT_FALSE(controller->IsAmbientBubbleUsed());
 
@@ -433,9 +436,9 @@ TEST_F(IdentityDialogControllerTest, IsAmbientBubbleUsedForwardsToView) {
   EXPECT_TRUE(controller->IsAmbientBubbleUsed());
 }
 
-TEST_F(IdentityDialogControllerTest, Deny) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, Deny) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
 
   base::MockCallback<base::OnceCallback<void(bool accepted)>> callback;
   EXPECT_CALL(callback, Run(false)).WillOnce(Return());
@@ -457,9 +460,9 @@ TEST_F(IdentityDialogControllerTest, Deny) {
   EXPECT_FALSE(prompt_factory->is_visible());
 }
 
-TEST_F(IdentityDialogControllerTest, Dismiss) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, Dismiss) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
 
   base::MockCallback<base::OnceCallback<void(bool accepted)>> callback;
   EXPECT_CALL(callback, Run(false)).WillOnce(Return());
@@ -483,9 +486,9 @@ TEST_F(IdentityDialogControllerTest, Dismiss) {
 
 // Test that selecting an account in button mode, and then dismissing it should
 // run the dismiss callback.
-TEST_F(IdentityDialogControllerTest, OnAccountSelectedButtonCallsDismiss) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, OnAccountSelectedButtonCallsDismiss) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   controller->SetAccountSelectionViewForTesting(
       std::make_unique<MockAccountSelectionView>());
 
@@ -503,14 +506,14 @@ TEST_F(IdentityDialogControllerTest, OnAccountSelectedButtonCallsDismiss) {
   // dismiss callback should pass.
   controller->OnAccountSelected(GURL(kIdpEtldPlusOne), accounts[0]->id,
                                 *accounts[0]->idp_claimed_login_state);
-  controller->OnDismiss(IdentityDialogController::DismissReason::kOther);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
 }
 
 // Test that selecting an account in widget, and then dismissing it should not
 // run the dismiss callback.
-TEST_F(IdentityDialogControllerTest, OnAccountSelectedWidgetResetsDismiss) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, OnAccountSelectedWidgetResetsDismiss) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   controller->SetAccountSelectionViewForTesting(
       std::make_unique<MockAccountSelectionView>());
 
@@ -528,13 +531,13 @@ TEST_F(IdentityDialogControllerTest, OnAccountSelectedWidgetResetsDismiss) {
   // dismiss callback should pass.
   controller->OnAccountSelected(GURL(kIdpEtldPlusOne), accounts[0]->id,
                                 *accounts[0]->idp_claimed_login_state);
-  controller->OnDismiss(IdentityDialogController::DismissReason::kOther);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
 }
 
 // Crash test for crbug.com/358302105.
-TEST_F(IdentityDialogControllerTest, NoTabDoesNotCrash) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, NoTabDoesNotCrash) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   std::vector<IdentityRequestAccountPtr> accounts = CreateAccount();
   IdentityProviderDataPtr idp_data = CreateIdentityProviderData(accounts);
 
@@ -543,10 +546,10 @@ TEST_F(IdentityDialogControllerTest, NoTabDoesNotCrash) {
 
 // Tests that the controller does not access its members when it gets destroyed
 // while showing the accounts dialog, even if `Show()` returns true.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        ControllerDestroyedDuringShowAccountsDialog) {
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
-  IdentityDialogController* controller_ptr = controller.get();
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  ChromeDialogController* controller_ptr = controller.get();
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -572,65 +575,62 @@ TEST_F(IdentityDialogControllerTest,
   EXPECT_FALSE(controller);
 }
 
-TEST_F(IdentityDialogControllerTest, SegmentationPlatformLoudUi) {
+TEST_F(ChromeDialogControllerTest, SegmentationPlatformLoudUi) {
   base::test::ScopedFeatureList list;
   list.InitAndEnableFeature(
       segmentation_platform::features::kSegmentationPlatformFedCmUser);
   // Mock the segmentation platform service to return "FedCmUserLoud" as the UI
   // volume recommendation.
   base::RunLoop run_loop;
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(
           web_contents(),
           CreateMockSegmentationPlatformService("FedCmUserLoud", run_loop),
           CreateMockOptimizationGuideDecider());
 
-  base::MockCallback<IdentityDialogController::GetPassiveDialogVolumeCallback>
+  base::MockCallback<ChromeDialogController::GetPassiveDialogVolumeCallback>
       callback;
-  content::IdentityRequestDialogController::PassiveDialogVolume value;
+  content::webid::DialogController::PassiveDialogVolume value;
   EXPECT_CALL(callback, Run).WillOnce(SaveArg<0>(&value));
 
   controller->GetPassiveDialogVolume(callback.Get());
 
   run_loop.Run();
-  EXPECT_EQ(
-      content::IdentityRequestDialogController::PassiveDialogVolume::kDefault,
-      value);
+  EXPECT_EQ(content::webid::DialogController::PassiveDialogVolume::kDefault,
+            value);
 }
 
-TEST_F(IdentityDialogControllerTest, SegmentationPlatformAmbientUi) {
+TEST_F(ChromeDialogControllerTest, SegmentationPlatformAmbientUi) {
   base::test::ScopedFeatureList list;
   list.InitAndEnableFeature(
       segmentation_platform::features::kSegmentationPlatformFedCmUser);
   // Mock the segmentation platform service to return "FedCmUserQuiet" as the UI
   // volume recommendation.
   base::RunLoop run_loop;
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(
           web_contents(),
           CreateMockSegmentationPlatformService("FedCmUserQuiet", run_loop),
           CreateMockOptimizationGuideDecider());
 
-  base::MockCallback<IdentityDialogController::GetPassiveDialogVolumeCallback>
+  base::MockCallback<ChromeDialogController::GetPassiveDialogVolumeCallback>
       callback;
-  content::IdentityRequestDialogController::PassiveDialogVolume value;
+  content::webid::DialogController::PassiveDialogVolume value;
   EXPECT_CALL(callback, Run).WillOnce(SaveArg<0>(&value));
 
   controller->GetPassiveDialogVolume(callback.Get());
 
   run_loop.Run();
-  EXPECT_EQ(
-      content::IdentityRequestDialogController::PassiveDialogVolume::kAmbient,
-      value);
+  EXPECT_EQ(content::webid::DialogController::PassiveDialogVolume::kAmbient,
+            value);
 }
 
-TEST_F(IdentityDialogControllerTest,
-       SegmentationPlatformTrainingDataCollection) {
+TEST_F(ChromeDialogControllerTest, SegmentationPlatformTrainingDataCollection) {
   base::test::ScopedFeatureList list;
   list.InitAndEnableFeature(
       segmentation_platform::features::kSegmentationPlatformFedCmUser);
 
-  auto CheckForSampleAndReset([&](IdentityDialogController::UserAction action) {
+  auto CheckForSampleAndReset([&](ChromeDialogController::UserAction action) {
     histogram_tester_->ExpectUniqueSample(
         "Blink.FedCm.SegmentationPlatform.UserAction", static_cast<int>(action),
         1);
@@ -640,8 +640,8 @@ TEST_F(IdentityDialogControllerTest,
   {
     // User proceeds with an account.
     base::RunLoop run_loop;
-    std::unique_ptr<IdentityDialogController> controller =
-        std::make_unique<IdentityDialogController>(
+    std::unique_ptr<ChromeDialogController> controller =
+        std::make_unique<ChromeDialogController>(
             web_contents(),
             CreateMockSegmentationPlatformService("FedCmUserLoud", run_loop),
             CreateMockOptimizationGuideDecider());
@@ -662,13 +662,13 @@ TEST_F(IdentityDialogControllerTest,
     controller->OnAccountSelected(GURL(kIdpEtldPlusOne), accounts_[0]->id,
                                   *accounts_[0]->idp_claimed_login_state);
   }
-  CheckForSampleAndReset(IdentityDialogController::UserAction::kSuccess);
+  CheckForSampleAndReset(ChromeDialogController::UserAction::kSuccess);
 
   {
     // User clicks on close button.
     base::RunLoop run_loop;
-    std::unique_ptr<IdentityDialogController> controller =
-        std::make_unique<IdentityDialogController>(
+    std::unique_ptr<ChromeDialogController> controller =
+        std::make_unique<ChromeDialogController>(
             web_contents(),
             CreateMockSegmentationPlatformService("FedCmUserLoud", run_loop),
             CreateMockOptimizationGuideDecider());
@@ -686,10 +686,9 @@ TEST_F(IdentityDialogControllerTest,
     ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive);
 
     // User closes the dialog.
-    controller->OnDismiss(
-        IdentityDialogController::DismissReason::kCloseButton);
+    controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
   }
-  CheckForSampleAndReset(IdentityDialogController::UserAction::kClosed);
+  CheckForSampleAndReset(ChromeDialogController::UserAction::kClosed);
 
   {
     // User taps the scrim in passive mode with `kFedCmIdpLinks` enabled (after
@@ -698,7 +697,7 @@ TEST_F(IdentityDialogControllerTest,
     idp_links_feature_list.InitAndEnableFeature(features::kFedCmIdpLinks);
 
     base::RunLoop run_loop;
-    auto controller = std::make_unique<IdentityDialogController>(
+    auto controller = std::make_unique<ChromeDialogController>(
         web_contents(),
         CreateMockSegmentationPlatformService("FedCmUserLoud", run_loop),
         CreateMockOptimizationGuideDecider());
@@ -720,14 +719,14 @@ TEST_F(IdentityDialogControllerTest,
     ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive,
                        accounts);
 
-    controller->OnDismiss(IdentityDialogController::DismissReason::kTapScrim);
+    controller->OnDismiss(ChromeDialogController::DismissReason::kTapScrim);
   }
-  CheckForSampleAndReset(IdentityDialogController::UserAction::kClosed);
+  CheckForSampleAndReset(ChromeDialogController::UserAction::kClosed);
 
   {
     // Without `kFedCmIdpLinks`, passive `kTapScrim` is treated as ignored.
     base::RunLoop run_loop;
-    auto controller = std::make_unique<IdentityDialogController>(
+    auto controller = std::make_unique<ChromeDialogController>(
         web_contents(),
         CreateMockSegmentationPlatformService("FedCmUserLoud", run_loop),
         CreateMockOptimizationGuideDecider());
@@ -744,9 +743,9 @@ TEST_F(IdentityDialogControllerTest,
     run_loop.Run();
     ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive);
 
-    controller->OnDismiss(IdentityDialogController::DismissReason::kTapScrim);
+    controller->OnDismiss(ChromeDialogController::DismissReason::kTapScrim);
   }
-  CheckForSampleAndReset(IdentityDialogController::UserAction::kIgnored);
+  CheckForSampleAndReset(ChromeDialogController::UserAction::kIgnored);
 
   {
     // In active mode, tapping the scrim is treated as ignored even with
@@ -755,7 +754,7 @@ TEST_F(IdentityDialogControllerTest,
     idp_links_feature_list.InitAndEnableFeature(features::kFedCmIdpLinks);
 
     base::RunLoop run_loop;
-    auto controller = std::make_unique<IdentityDialogController>(
+    auto controller = std::make_unique<ChromeDialogController>(
         web_contents(),
         CreateMockSegmentationPlatformService("FedCmUserLoud", run_loop),
         CreateMockOptimizationGuideDecider());
@@ -771,15 +770,15 @@ TEST_F(IdentityDialogControllerTest,
     run_loop.Run();
     ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kActive);
 
-    controller->OnDismiss(IdentityDialogController::DismissReason::kTapScrim);
+    controller->OnDismiss(ChromeDialogController::DismissReason::kTapScrim);
   }
-  CheckForSampleAndReset(IdentityDialogController::UserAction::kIgnored);
+  CheckForSampleAndReset(ChromeDialogController::UserAction::kIgnored);
 
   {
     // User ignores the UI.
     base::RunLoop run_loop;
-    std::unique_ptr<IdentityDialogController> controller =
-        std::make_unique<IdentityDialogController>(
+    std::unique_ptr<ChromeDialogController> controller =
+        std::make_unique<ChromeDialogController>(
             web_contents(),
             CreateMockSegmentationPlatformService("FedCmUserLoud", run_loop),
             CreateMockOptimizationGuideDecider());
@@ -797,20 +796,20 @@ TEST_F(IdentityDialogControllerTest,
     ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive);
 
     // Dialog gets dismissed for other reasons.
-    controller->OnDismiss(IdentityDialogController::DismissReason::kOther);
+    controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
   }
-  CheckForSampleAndReset(IdentityDialogController::UserAction::kIgnored);
+  CheckForSampleAndReset(ChromeDialogController::UserAction::kIgnored);
 }
 
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        SegmentationPlatformTrainingDataNotCollectedWhenUiNotShown) {
   base::test::ScopedFeatureList list;
   list.InitAndEnableFeature(
       segmentation_platform::features::kSegmentationPlatformFedCmUser);
 
   base::RunLoop run_loop;
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(
           web_contents(),
           CreateMockSegmentationPlatformService("FedCmUserLoud", run_loop),
           CreateMockOptimizationGuideDecider());
@@ -825,10 +824,10 @@ TEST_F(IdentityDialogControllerTest,
   run_loop.Run();
   ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive);
 
-  controller->OnDismiss(IdentityDialogController::DismissReason::kCloseButton);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
 }
 
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        ControllerDestroyedBeforeSegmentationPlatformCallback) {
   base::test::ScopedFeatureList list;
   list.InitAndEnableFeature(
@@ -836,8 +835,8 @@ TEST_F(IdentityDialogControllerTest,
   // Mock the segmentation platform service to store its callback in
   // `segmentation_platform_service_callback_`.
   base::RunLoop run_loop;
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(
           web_contents(),
           CreateMockSegmentationPlatformService("FedCmUserLoud", run_loop,
                                                 /*delay_callback=*/true),
@@ -854,10 +853,10 @@ TEST_F(IdentityDialogControllerTest,
   run_loop.Run();
 }
 
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        AccountSelectionInvokedWhenShouldShowFedCmUiIsFalse) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   controller->SetAccountSelectionViewForTesting(
       std::make_unique<MockAccountSelectionView>());
 
@@ -888,10 +887,10 @@ TEST_F(IdentityDialogControllerTest,
       /*accounts_displayed_callback=*/base::DoNothing()));
 }
 
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        TokenReceivedCallbackInvokedWhenAccountNotSignedInOrMissing) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   controller->SetAccountSelectionViewForTesting(
       std::make_unique<MockAccountSelectionView>());
 
@@ -1036,10 +1035,9 @@ TEST_F(IdentityDialogControllerTest,
 // Tests that the controller does not access its members or notify the embedder
 // when it gets destroyed while showing the failure dialog, even if
 // `ShowFailureDialog()` returns true.
-TEST_F(IdentityDialogControllerTest,
-       ControllerDestroyedDuringShowFailureDialog) {
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
-  IdentityDialogController* controller_ptr = controller.get();
+TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringShowFailureDialog) {
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  ChromeDialogController* controller_ptr = controller.get();
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1073,9 +1071,9 @@ TEST_F(IdentityDialogControllerTest,
   EXPECT_FALSE(controller);
 }
 
-TEST_F(IdentityDialogControllerTest, EmbedderNotifiedOfContinuation) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, EmbedderNotifiedOfContinuation) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
 
@@ -1168,9 +1166,9 @@ TEST_F(IdentityDialogControllerTest, EmbedderNotifiedOfContinuation) {
   }
 }
 
-TEST_F(IdentityDialogControllerTest, ActorLoginContinuation) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, ActorLoginContinuation) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   controller->SetAccountSelectionViewForTesting(
       std::make_unique<MockAccountSelectionView>());
 
@@ -1194,10 +1192,10 @@ TEST_F(IdentityDialogControllerTest, ActorLoginContinuation) {
                               base::DoNothing(), base::DoNothing());
 }
 
-class IdentityDialogControllerTestWithOptimizationDisabled
-    : public IdentityDialogControllerTest {
+class ChromeDialogControllerTestWithOptimizationDisabled
+    : public ChromeDialogControllerTest {
  public:
-  IdentityDialogControllerTestWithOptimizationDisabled() {
+  ChromeDialogControllerTestWithOptimizationDisabled() {
     list.InitWithFeatures(
         /*enabled_features=*/{segmentation_platform::features::
                                   kSegmentationPlatformFedCmUser},
@@ -1211,9 +1209,9 @@ class IdentityDialogControllerTestWithOptimizationDisabled
 
 // Tests that there is no crash if kSegmentationPlatformFedCmUser is enabled but
 // kOptimizationHints is disabled. See crbug.com/435613236.
-TEST_F(IdentityDialogControllerTestWithOptimizationDisabled, NoCrash) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTestWithOptimizationDisabled, NoCrash) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
 
   base::MockCallback<base::OnceCallback<void(bool accepted)>> callback;
   EXPECT_CALL(callback, Run(true)).WillOnce(Return());
@@ -1235,10 +1233,10 @@ TEST_F(IdentityDialogControllerTestWithOptimizationDisabled, NoCrash) {
   EXPECT_FALSE(prompt_factory->is_visible());
 }
 
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PassiveAccountSelectionWithEmbedderLoginRequest) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1268,9 +1266,9 @@ TEST_F(IdentityDialogControllerTest,
       /*accounts_displayed_callback=*/base::DoNothing()));
 }
 
-TEST_F(IdentityDialogControllerTest, ActiveModeGuardedByActorTask) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, ActiveModeGuardedByActorTask) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
 
@@ -1300,9 +1298,9 @@ TEST_F(IdentityDialogControllerTest, ActiveModeGuardedByActorTask) {
       blink::mojom::RpMode::kActive, base::DoNothing()));
 }
 
-TEST_F(IdentityDialogControllerTest, ShowModalDialogNotGuardedByActorTask) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, ShowModalDialogNotGuardedByActorTask) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
 
@@ -1319,9 +1317,9 @@ TEST_F(IdentityDialogControllerTest, ShowModalDialogNotGuardedByActorTask) {
                               base::DoNothing(), base::DoNothing());
 }
 
-TEST_F(IdentityDialogControllerTest, PassiveModeNotGuardedByActorTask) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, PassiveModeNotGuardedByActorTask) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
 
@@ -1351,9 +1349,9 @@ TEST_F(IdentityDialogControllerTest, PassiveModeNotGuardedByActorTask) {
       blink::mojom::RpMode::kPassive, base::DoNothing()));
 }
 
-TEST_F(IdentityDialogControllerTest, ActiveModeDismissedWhenActorStopsActing) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, ActiveModeDismissedWhenActorStopsActing) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
 
@@ -1379,17 +1377,16 @@ TEST_F(IdentityDialogControllerTest, ActiveModeDismissedWhenActorStopsActing) {
   // and we previously suppressed the UI.
   EXPECT_CALL(*mock_view_ptr, SetCanShowUi(true));
   EXPECT_CALL(dismiss_callback,
-              Run(IdentityDialogController::DismissReason::kOther))
+              Run(ChromeDialogController::DismissReason::kOther))
       .Times(1);
   controller->SetActingTaskIdForTesting(actor::TaskId());
 }
 
 // Tests that the controller does not access its members when it gets destroyed
 // while showing the loading dialog, even if `ShowLoadingDialog()` returns true.
-TEST_F(IdentityDialogControllerTest,
-       ControllerDestroyedDuringShowLoadingDialog) {
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
-  IdentityDialogController* controller_ptr = controller.get();
+TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringShowLoadingDialog) {
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  ChromeDialogController* controller_ptr = controller.get();
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1409,16 +1406,15 @@ TEST_F(IdentityDialogControllerTest,
   EXPECT_FALSE(controller);
 }
 
-TEST_F(IdentityDialogControllerTest, ShowNativeAppUiSuccess) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, ShowNativeAppUiSuccess) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
 
-  base::MockCallback<IdentityDialogController::DismissCallback>
-      dismiss_callback;
-  base::MockCallback<IdentityDialogController::NativeAppResultCallback>
+  base::MockCallback<ChromeDialogController::DismissCallback> dismiss_callback;
+  base::MockCallback<ChromeDialogController::NativeAppResultCallback>
       native_result_callback;
 
   EXPECT_CALL(*mock_view_ptr, ShowNativeAppUi).WillOnce(Return(true));
@@ -1429,30 +1425,28 @@ TEST_F(IdentityDialogControllerTest, ShowNativeAppUiSuccess) {
   EXPECT_CALL(
       native_result_callback,
       Run(Field(
-          &content::IdentityRequestDialogController::NativeAppResult::type,
-          content::IdentityRequestDialogController::NativeAppResult::Type::
-              kToken)))
+          &content::webid::DialogController::NativeAppResult::type,
+          content::webid::DialogController::NativeAppResult::Type::kToken)))
       .Times(1);
   EXPECT_CALL(dismiss_callback, Run).Times(0);
   controller->OnNativeAppResult("token123");
 
-  controller->OnDismiss(IdentityDialogController::DismissReason::kOther);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
 }
 
 // Launching a native application is a UI surface, so it must be suppressed for
 // the same reason the active mode dialog is: an actor task driving the tab
 // means there is no user present to interact with the application.
-TEST_F(IdentityDialogControllerTest, ShowNativeAppUiGuardedByActorTask) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, ShowNativeAppUiGuardedByActorTask) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
   controller->SetActingTaskIdForTesting(actor::TaskId::FromUnsafeValue(1));
 
-  base::MockCallback<IdentityDialogController::DismissCallback>
-      dismiss_callback;
-  base::MockCallback<IdentityDialogController::NativeAppResultCallback>
+  base::MockCallback<ChromeDialogController::DismissCallback> dismiss_callback;
+  base::MockCallback<ChromeDialogController::NativeAppResultCallback>
       native_result_callback;
 
   EXPECT_CALL(*mock_view_ptr, ShowNativeAppUi).Times(0);
@@ -1461,16 +1455,15 @@ TEST_F(IdentityDialogControllerTest, ShowNativeAppUiGuardedByActorTask) {
                                            native_result_callback.Get()));
 }
 
-TEST_F(IdentityDialogControllerTest, ShowNativeAppUiErrorResult) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, ShowNativeAppUiErrorResult) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
 
-  base::MockCallback<IdentityDialogController::DismissCallback>
-      dismiss_callback;
-  base::MockCallback<IdentityDialogController::NativeAppResultCallback>
+  base::MockCallback<ChromeDialogController::DismissCallback> dismiss_callback;
+  base::MockCallback<ChromeDialogController::NativeAppResultCallback>
       native_result_callback;
 
   EXPECT_CALL(*mock_view_ptr, ShowNativeAppUi).WillOnce(Return(true));
@@ -1481,25 +1474,23 @@ TEST_F(IdentityDialogControllerTest, ShowNativeAppUiErrorResult) {
   EXPECT_CALL(
       native_result_callback,
       Run(Field(
-          &content::IdentityRequestDialogController::NativeAppResult::type,
-          content::IdentityRequestDialogController::NativeAppResult::Type::
-              kError)))
+          &content::webid::DialogController::NativeAppResult::type,
+          content::webid::DialogController::NativeAppResult::Type::kError)))
       .Times(1);
   EXPECT_CALL(dismiss_callback, Run).Times(0);
   controller->OnNativeAppError(content::IdentityCredentialTokenError{
       "error_code", GURL("https://idp.example/error")});
 }
 
-TEST_F(IdentityDialogControllerTest, ShowNativeAppUiDismissed) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents());
+TEST_F(ChromeDialogControllerTest, ShowNativeAppUiDismissed) {
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
 
-  base::MockCallback<IdentityDialogController::DismissCallback>
-      dismiss_callback;
-  base::MockCallback<IdentityDialogController::NativeAppResultCallback>
+  base::MockCallback<ChromeDialogController::DismissCallback> dismiss_callback;
+  base::MockCallback<ChromeDialogController::NativeAppResultCallback>
       native_result_callback;
 
   EXPECT_CALL(*mock_view_ptr, ShowNativeAppUi).WillOnce(Return(true));
@@ -1508,17 +1499,17 @@ TEST_F(IdentityDialogControllerTest, ShowNativeAppUiDismissed) {
                                           native_result_callback.Get()));
 
   EXPECT_CALL(dismiss_callback,
-              Run(IdentityDialogController::DismissReason::kOther))
+              Run(ChromeDialogController::DismissReason::kOther))
       .Times(1);
   EXPECT_CALL(native_result_callback, Run).Times(0);
-  controller->OnDismiss(IdentityDialogController::DismissReason::kOther);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
 }
 
 // Tests that the controller does not access its members when it gets destroyed
 // while initiating the native app UI, even if `ShowNativeAppUi()` returns true.
-TEST_F(IdentityDialogControllerTest, ControllerDestroyedDuringShowNativeAppUi) {
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
-  IdentityDialogController* controller_ptr = controller.get();
+TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringShowNativeAppUi) {
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  ChromeDialogController* controller_ptr = controller.get();
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1539,12 +1530,12 @@ TEST_F(IdentityDialogControllerTest, ControllerDestroyedDuringShowNativeAppUi) {
 
 // Tests that a HaT survey about personalization and trust is launched when the
 // user accepts an account in FedCM and login succeeds.
-TEST_F(IdentityDialogControllerTest, PersonalizationAndTrustSurvey_Accept) {
+TEST_F(ChromeDialogControllerTest, PersonalizationAndTrustSurvey_Accept) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1570,13 +1561,13 @@ TEST_F(IdentityDialogControllerTest, PersonalizationAndTrustSurvey_Accept) {
 
 // Tests that no HaT survey is launched when login fails after account
 // selection.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_DoNotTrigger_AcceptFailed) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1591,13 +1582,13 @@ TEST_F(IdentityDialogControllerTest,
 
 // Tests that the survey PSD specifies "active" mode and "sign-up" when FedCM
 // runs in active mode with a sign-up account.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_Accept_ActiveMode) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1623,13 +1614,12 @@ TEST_F(IdentityDialogControllerTest,
 
 // Tests that a HaT survey for auto-reauthn is launched when the verifying
 // dialog is shown in auto sign-in mode and login succeeds.
-TEST_F(IdentityDialogControllerTest,
-       PersonalizationAndTrustSurvey_AutoReauthn) {
+TEST_F(ChromeDialogControllerTest, PersonalizationAndTrustSurvey_AutoReauthn) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, ShowVerifyingDialog).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1660,13 +1650,13 @@ TEST_F(IdentityDialogControllerTest,
 // Tests that a HaT survey for auto-reauthn is launched in active mode when
 // auto sign-in succeeds even if the desktop view does not update the loading
 // dialog.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_AutoReauthn_ActiveMode) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, ShowLoadingDialog).WillByDefault(Return(true));
   // On desktop in active mode, `ShowVerifyingDialog()` returns false because
@@ -1705,12 +1695,12 @@ TEST_F(IdentityDialogControllerTest,
 // Tests that a HaT survey about personalization and trust is launched when the
 // user dismisses a FedCM dialog. If both sign-up and sign-in accounts are
 // present, the interaction type is estimated as sign-in.
-TEST_F(IdentityDialogControllerTest, PersonalizationAndTrustSurvey_Dismiss) {
+TEST_F(ChromeDialogControllerTest, PersonalizationAndTrustSurvey_Dismiss) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1734,18 +1724,18 @@ TEST_F(IdentityDialogControllerTest, PersonalizationAndTrustSurvey_Dismiss) {
               {"Origin of the website (eTLD+1)", "google.com"},
           },
           _, _, _, _, _));
-  controller->OnDismiss(IdentityDialogController::DismissReason::kCloseButton);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
 }
 
 // Tests that the survey PSD specifies "sign-in" when the user dismisses an
 // accounts dialog where only the browser-trusted state is sign-in.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_Dismiss_BrowserTrustedSignIn) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1768,18 +1758,18 @@ TEST_F(IdentityDialogControllerTest,
               {"Origin of the website (eTLD+1)", "google.com"},
           },
           _, _, _, _, _));
-  controller->OnDismiss(IdentityDialogController::DismissReason::kCloseButton);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
 }
 
 // Tests that the survey PSD specifies "sign-up" when the user dismisses an
 // accounts dialog with sign-up accounts.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_Dismiss_SignUp) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1801,17 +1791,17 @@ TEST_F(IdentityDialogControllerTest,
               {"Origin of the website (eTLD+1)", "google.com"},
           },
           _, _, _, _, _));
-  controller->OnDismiss(IdentityDialogController::DismissReason::kCloseButton);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
 }
 
 // Tests that the HaT survey PSDs cap the number of accounts shown at "5+".
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_Dismiss_AccountsCountCap) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1830,17 +1820,17 @@ TEST_F(IdentityDialogControllerTest,
               {"Origin of the website (eTLD+1)", "google.com"},
           },
           _, _, _, _, _));
-  controller->OnDismiss(IdentityDialogController::DismissReason::kCloseButton);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
 }
 
 // Tests that the survey PSD specifies "0" when no accounts are shown.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_Dismiss_NoAccounts) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1859,31 +1849,31 @@ TEST_F(IdentityDialogControllerTest,
               {"Origin of the website (eTLD+1)", "google.com"},
           },
           _, _, _, _, _));
-  controller->OnDismiss(IdentityDialogController::DismissReason::kCloseButton);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
 }
 
 // Tests that no HaT survey is launched when the dialog is dismissed for reasons
 // other than explicit user dismissal (such as being ignored).
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_DoNotTrigger_DismissIgnored) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
   ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive);
 
   EXPECT_CALL(*mock_hats_service, LaunchDelayedSurveyForWebContents).Times(0);
-  controller->OnDismiss(IdentityDialogController::DismissReason::kOther);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kOther);
 }
 
 // Tests that with `kFedCmIdpLinks` enabled, tapping the scrim in passive mode
 // (after switching to the active mode sheet on Android) launches the dismissed
 // HaTS survey.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_Dismiss_TapScrim) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(features::kFedCmIdpLinks);
@@ -1892,7 +1882,7 @@ TEST_F(IdentityDialogControllerTest,
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1915,30 +1905,30 @@ TEST_F(IdentityDialogControllerTest,
               {"Origin of the website (eTLD+1)", "google.com"},
           },
           _, _, _, _, _));
-  controller->OnDismiss(IdentityDialogController::DismissReason::kTapScrim);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kTapScrim);
 }
 
 // Tests that passive `kTapScrim` does not launch the dismissed HaTS survey when
 // `kFedCmIdpLinks` is disabled.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_DoNotTrigger_PassiveTapScrimFlagDisabled) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
   ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive);
 
   EXPECT_CALL(*mock_hats_service, LaunchDelayedSurveyForWebContents).Times(0);
-  controller->OnDismiss(IdentityDialogController::DismissReason::kTapScrim);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kTapScrim);
 }
 
 // Tests that tapping the scrim in active mode does not launch the dismissed
 // HaTS survey even with `kFedCmIdpLinks` enabled.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_DoNotTrigger_ActiveModeTapScrim) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(features::kFedCmIdpLinks);
@@ -1947,25 +1937,25 @@ TEST_F(IdentityDialogControllerTest,
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
   ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kActive);
 
   EXPECT_CALL(*mock_hats_service, LaunchDelayedSurveyForWebContents).Times(0);
-  controller->OnDismiss(IdentityDialogController::DismissReason::kTapScrim);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kTapScrim);
 }
 
 // Tests that no HaT survey is launched when the user closes FedCM error
 // dialogs.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_DoNotTrigger_DismissError) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, ShowErrorDialog).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -1979,17 +1969,17 @@ TEST_F(IdentityDialogControllerTest,
       /*more_details_callback=*/base::DoNothing());
 
   EXPECT_CALL(*mock_hats_service, LaunchDelayedSurveyForWebContents).Times(0);
-  controller->OnDismiss(IdentityDialogController::DismissReason::kCloseButton);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
 }
 
 // Tests that no HaT survey is launched when auto-reauthn login fails.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_DoNotTrigger_AutoReauthnFailed) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, ShowVerifyingDialog).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -2008,13 +1998,13 @@ TEST_F(IdentityDialogControllerTest,
 
 // Tests that no HaT survey is launched for auto-reauthn when an actor task
 // suppresses the UI.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_DoNotTrigger_AutoReauthn_ActorTask) {
   MockHatsService* mock_hats_service = static_cast<MockHatsService*>(
       HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
           profile(), base::BindRepeating(&BuildMockHatsService)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, ShowVerifyingDialog).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -2034,7 +2024,7 @@ TEST_F(IdentityDialogControllerTest,
 
 // Tests that the product-specific string data keys supplied to HaTS match the
 // fields configured in the survey configs.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        PersonalizationAndTrustSurvey_PsdKeysMatchSurveyConfig) {
   base::test::ScopedFeatureList feature_list(
       {autofill::features::kAutofillPersonalizationAndTrustFedCmAcceptedSurvey,
@@ -2051,12 +2041,12 @@ TEST_F(IdentityDialogControllerTest,
       .WillOnce(
           DoAll(SaveArg<4>(&psd), Return(HatsService::LaunchError::kNone)));
 
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
   auto mock_view = std::make_unique<NiceMock<MockAccountSelectionView>>();
   ON_CALL(*mock_view, Show).WillByDefault(Return(true));
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
   ShowAccountsDialog(controller.get(), blink::mojom::RpMode::kPassive);
-  controller->OnDismiss(IdentityDialogController::DismissReason::kCloseButton);
+  controller->OnDismiss(ChromeDialogController::DismissReason::kCloseButton);
 
   hats::SurveyConfigs survey_configs;
   hats::GetActiveSurveyConfigs(survey_configs);
@@ -2085,10 +2075,10 @@ TEST_F(IdentityDialogControllerTest,
 // Tests that the controller does not access its members when it gets destroyed
 // while showing the verifying dialog, e.g. because the view dismissed the
 // dialog synchronously and the request completed.
-TEST_F(IdentityDialogControllerTest,
+TEST_F(ChromeDialogControllerTest,
        ControllerDestroyedDuringShowVerifyingDialog) {
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
-  IdentityDialogController* controller_ptr = controller.get();
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  ChromeDialogController* controller_ptr = controller.get();
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -2113,9 +2103,9 @@ TEST_F(IdentityDialogControllerTest,
 
 // Tests that the controller does not access its members when it gets destroyed
 // while letting the view show UI again after an actor task stops acting.
-TEST_F(IdentityDialogControllerTest, ControllerDestroyedDuringSetCanShowUi) {
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
-  IdentityDialogController* controller_ptr = controller.get();
+TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringSetCanShowUi) {
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  ChromeDialogController* controller_ptr = controller.get();
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
 
@@ -2149,9 +2139,9 @@ TEST_F(IdentityDialogControllerTest, ControllerDestroyedDuringSetCanShowUi) {
 // Tests that the controller does not access its members or notify the embedder
 // when it gets destroyed while showing the error dialog, e.g. because the view
 // dismissed the dialog synchronously and the request completed.
-TEST_F(IdentityDialogControllerTest, ControllerDestroyedDuringShowErrorDialog) {
-  auto controller = std::make_unique<IdentityDialogController>(web_contents());
-  IdentityDialogController* controller_ptr = controller.get();
+TEST_F(ChromeDialogControllerTest, ControllerDestroyedDuringShowErrorDialog) {
+  auto controller = std::make_unique<ChromeDialogController>(web_contents());
+  ChromeDialogController* controller_ptr = controller.get();
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* mock_view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -2184,3 +2174,5 @@ TEST_F(IdentityDialogControllerTest, ControllerDestroyedDuringShowErrorDialog) {
       /*more_details_callback=*/base::NullCallback()));
   EXPECT_FALSE(controller);
 }
+
+}  // namespace webid

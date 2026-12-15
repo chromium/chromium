@@ -7198,7 +7198,7 @@ Called by update_permissions_policy_enum.py.-->
   <int value="8" label="Segmentation platform (obsolete)"/>
 </enum>
 
-<!-- LINT.ThenChange(//content/public/browser/webid/identity_request_dialog_controller.h:DismissReason) -->
+<!-- LINT.ThenChange(//content/public/browser/webid/dialog_controller.h:DismissReason) -->
 
 <!-- LINT.IfChange(FedCmClosePopupWindowReason) -->
 

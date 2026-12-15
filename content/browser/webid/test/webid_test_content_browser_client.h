@@ -8,7 +8,7 @@
 #include <memory>
 
 #include "content/browser/webid/identity_registry.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/test/content_browser_test_content_browser_client.h"
 
 namespace content {
@@ -31,8 +31,8 @@ class WebIdTestContentBrowserClient
   WebIdTestContentBrowserClient& operator=(
       const WebIdTestContentBrowserClient&) = delete;
 
-  std::unique_ptr<IdentityRequestDialogController>
-  CreateIdentityRequestDialogController(WebContents* web_contents) override;
+  std::unique_ptr<DialogController> CreateIdentityRequestDialogController(
+      WebContents* web_contents) override;
 
   std::unique_ptr<DigitalIdentityProvider> CreateDigitalIdentityProvider()
       override;
@@ -40,7 +40,7 @@ class WebIdTestContentBrowserClient
   // This needs to be called once for every WebID invocation. If there is a
   // need in future to generate these in sequence then a callback can be used.
   void SetIdentityRequestDialogController(
-      std::unique_ptr<IdentityRequestDialogController> controller);
+      std::unique_ptr<DialogController> controller);
 
   void SetDigitalIdentityProvider(
       std::unique_ptr<DigitalIdentityProvider> provider);
@@ -49,8 +49,7 @@ class WebIdTestContentBrowserClient
                            base::WeakPtr<IdentityRegistryDelegate> delegate,
                            const GURL& config_url);
 
-  IdentityRequestDialogController*
-  GetIdentityRequestDialogControllerForTests() {
+  DialogController* GetIdentityRequestDialogControllerForTests() {
     return test_dialog_controller_.get();
   }
 
@@ -59,7 +58,7 @@ class WebIdTestContentBrowserClient
   }
 
  private:
-  std::unique_ptr<IdentityRequestDialogController> test_dialog_controller_;
+  std::unique_ptr<DialogController> test_dialog_controller_;
   std::unique_ptr<DigitalIdentityProvider> test_digital_identity_provider_;
 };
 

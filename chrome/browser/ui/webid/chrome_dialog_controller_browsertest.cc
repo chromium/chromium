@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ui/webid/identity_dialog_controller.h"
+#include "chrome/browser/ui/webid/chrome_dialog_controller.h"
 
 #include <memory>
 #include <utility>
@@ -23,14 +23,16 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webid/account_selection_view.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/identity_request_account.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+namespace webid {
 
 using actor::TaskId;
 using testing::_;
@@ -125,7 +127,7 @@ class MockAccountSelectionView : public AccountSelectionView {
               ShowModalDialog,
               (const GURL& url,
                blink::mojom::RpMode rp_mode,
-               content::IdentityRequestDialogController::ShownModalAsyncCallback
+               content::webid::DialogController::ShownModalAsyncCallback
                    on_shown_async),
               (override));
 
@@ -134,14 +136,14 @@ class MockAccountSelectionView : public AccountSelectionView {
   MOCK_METHOD(content::WebContents*, GetRpWebContents, (), (override));
 };
 
-class IdentityDialogControllerBrowserTest : public InProcessBrowserTest {
+class ChromeDialogControllerBrowserTest : public InProcessBrowserTest {
  public:
-  IdentityDialogControllerBrowserTest() = default;
-  ~IdentityDialogControllerBrowserTest() override = default;
-  IdentityDialogControllerBrowserTest(IdentityDialogControllerBrowserTest&) =
+  ChromeDialogControllerBrowserTest() = default;
+  ~ChromeDialogControllerBrowserTest() override = default;
+  ChromeDialogControllerBrowserTest(ChromeDialogControllerBrowserTest&) =
       delete;
-  IdentityDialogControllerBrowserTest& operator=(
-      IdentityDialogControllerBrowserTest&) = delete;
+  ChromeDialogControllerBrowserTest& operator=(
+      ChromeDialogControllerBrowserTest&) = delete;
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
@@ -206,11 +208,11 @@ class IdentityDialogControllerBrowserTest : public InProcessBrowserTest {
     return task_id;
   }
 
-  bool HasActingTaskId(IdentityDialogController* controller) {
+  bool HasActingTaskId(ChromeDialogController* controller) {
     return !controller->ShouldShowFedCmUi();
   }
 
-  void SimulateActorTaskFinished(IdentityDialogController* controller,
+  void SimulateActorTaskFinished(ChromeDialogController* controller,
                                  TaskId task_id) {
     actor::ActorKeyedService* actor_service =
         actor::ActorKeyedService::Get(browser()->GetProfile());
@@ -220,10 +222,10 @@ class IdentityDialogControllerBrowserTest : public InProcessBrowserTest {
   }
 };
 
-IN_PROC_BROWSER_TEST_F(IdentityDialogControllerBrowserTest,
+IN_PROC_BROWSER_TEST_F(ChromeDialogControllerBrowserTest,
                        ActorTaskStateChangesCanShowUi) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents_);
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents_);
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -243,10 +245,10 @@ IN_PROC_BROWSER_TEST_F(IdentityDialogControllerBrowserTest,
   EXPECT_FALSE(HasActingTaskId(controller.get()));
 }
 
-IN_PROC_BROWSER_TEST_F(IdentityDialogControllerBrowserTest,
+IN_PROC_BROWSER_TEST_F(ChromeDialogControllerBrowserTest,
                        ActorTaskHidesUiOnShow) {
-  std::unique_ptr<IdentityDialogController> controller =
-      std::make_unique<IdentityDialogController>(web_contents_);
+  std::unique_ptr<ChromeDialogController> controller =
+      std::make_unique<ChromeDialogController>(web_contents_);
   auto mock_view = std::make_unique<MockAccountSelectionView>();
   MockAccountSelectionView* view_ptr = mock_view.get();
   controller->SetAccountSelectionViewForTesting(std::move(mock_view));
@@ -273,3 +275,5 @@ IN_PROC_BROWSER_TEST_F(IdentityDialogControllerBrowserTest,
       /*dismiss_callback=*/base::DoNothing(),
       /*accounts_displayed_callback=*/base::DoNothing()));
 }
+
+}  // namespace webid

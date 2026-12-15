@@ -36,13 +36,13 @@
 #include "build/build_config.h"
 #include "content/browser/webid/delegation/jwt_signer.h"
 #include "content/browser/webid/delegation/sd_jwt.h"
-#include "content/browser/webid/fake_identity_request_dialog_controller.h"
+#include "content/browser/webid/fake_dialog_controller.h"
 #include "content/browser/webid/identity_registry.h"
 #include "content/browser/webid/in_memory_federated_permission_context.h"
 #include "content/browser/webid/request_handler.h"
 #include "content/browser/webid/request_service.h"
+#include "content/browser/webid/test/mock_dialog_controller.h"
 #include "content/browser/webid/test/mock_digital_identity_provider.h"
-#include "content/browser/webid/test/mock_identity_request_dialog_controller.h"
 #include "content/browser/webid/test/mock_modal_dialog_view_delegate.h"
 #include "content/browser/webid/test/webid_test_content_browser_client.h"
 #include "content/public/browser/browser_context.h"
@@ -51,11 +51,11 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webid/autofill_source.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/email_verifier.h"
 #include "content/public/browser/webid/federated_embedder_login_request.h"
 #include "content/public/browser/webid/identity_credential_source.h"
 #include "content/public/browser/webid/identity_request_account.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -434,7 +434,7 @@ class WebIdBrowserTest : public ContentBrowserTest {
 
   void SetTestIdentityRequestDialogController(
       std::optional<std::string> dialog_selected_account) {
-    auto controller = std::make_unique<FakeIdentityRequestDialogController>(
+    auto controller = std::make_unique<webid::FakeDialogController>(
         std::move(dialog_selected_account), /*web_contents=*/nullptr);
     test_browser_client_->SetIdentityRequestDialogController(
         std::move(controller));
@@ -1570,12 +1570,12 @@ IN_PROC_BROWSER_TEST_F(WebIdAuthzBrowserTest, Authz_openPopUpWindow) {
   modal->LoadURL(config_url);
   EXPECT_TRUE(WaitForLoadStop(modal->web_contents()));
 
-  auto mock = std::make_unique<
-      ::testing::NiceMock<MockIdentityRequestDialogController>>();
+  auto mock =
+      std::make_unique<::testing::NiceMock<webid::MockDialogController>>();
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
 
-  MockIdentityRequestDialogController* controller =
-      static_cast<MockIdentityRequestDialogController*>(
+  webid::MockDialogController* controller =
+      static_cast<webid::MockDialogController*>(
           test_browser_client_->GetIdentityRequestDialogControllerForTests());
 
   // Expects the account chooser to be opened. Selects the first account.
@@ -1658,20 +1658,19 @@ IN_PROC_BROWSER_TEST_F(WebIdAuthzBrowserTest, IdpLoginCallsResolve) {
   modal->LoadURL(config_url);
   EXPECT_TRUE(WaitForLoadStop(modal->web_contents()));
 
-  auto mock = std::make_unique<
-      ::testing::NiceMock<MockIdentityRequestDialogController>>();
+  auto mock =
+      std::make_unique<::testing::NiceMock<webid::MockDialogController>>();
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
 
-  MockIdentityRequestDialogController* controller =
-      static_cast<MockIdentityRequestDialogController*>(
+  webid::MockDialogController* controller =
+      static_cast<webid::MockDialogController*>(
           test_browser_client_->GetIdentityRequestDialogControllerForTests());
 
   base::RunLoop modal_dialog_loop;
   EXPECT_CALL(*controller, ShowModalDialog)
       .WillOnce(WithArgs<0, 2>(
           [&modal, &modal_dialog_loop](
-              const GURL& url,
-              content::IdentityRequestDialogController::DismissCallback cb) {
+              const GURL& url, webid::DialogController::DismissCallback cb) {
             modal_dialog_loop.Quit();
             return modal->web_contents();
           }));
@@ -1777,16 +1776,14 @@ IN_PROC_BROWSER_TEST_F(WebIdBrowserTest,
     SCOPED_TRACE(error_url);
     error_url_to_serve = error_url;
 
-    auto mock =
-        std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
-    MockIdentityRequestDialogController* controller = mock.get();
+    auto mock = std::make_unique<NiceMock<webid::MockDialogController>>();
+    webid::MockDialogController* controller = mock.get();
     test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
 
     EXPECT_CALL(*controller, ShowAccountsDialog)
         .WillOnce(WithArg<5>(
             [&config_url](
-                IdentityRequestDialogController::AccountSelectionCallback
-                    on_selected) {
+                webid::DialogController::AccountSelectionCallback on_selected) {
               std::move(on_selected)
                   .Run(GURL(config_url), "not_real_account",
                        /*is_sign_in=*/true);
@@ -1796,9 +1793,8 @@ IN_PROC_BROWSER_TEST_F(WebIdBrowserTest,
         .WillOnce(WithArgs<5, 6, 7>(
             [&error_url, expect_url_preserved](
                 const std::optional<IdentityCredentialTokenError>& error,
-                IdentityRequestDialogController::DismissCallback
-                    dismiss_callback,
-                IdentityRequestDialogController::MoreDetailsCallback
+                webid::DialogController::DismissCallback dismiss_callback,
+                webid::DialogController::MoreDetailsCallback
                     more_details_callback) {
               EXPECT_TRUE(error.has_value());
               if (error.has_value()) {
@@ -1810,7 +1806,7 @@ IN_PROC_BROWSER_TEST_F(WebIdBrowserTest,
               }
               EXPECT_EQ(!expect_url_preserved, more_details_callback.is_null());
               std::move(dismiss_callback)
-                  .Run(IdentityRequestDialogController::DismissReason::kOther);
+                  .Run(webid::DialogController::DismissReason::kOther);
               return true;
             }));
 
@@ -2120,10 +2116,10 @@ IN_PROC_BROWSER_TEST_F(WebIdDelegationBrowserTest, IssueVCs) {
 }
 
 IN_PROC_BROWSER_TEST_F(WebIdDelegationBrowserTest, ConditionalMediation) {
-  auto mock = std::make_unique<
-      ::testing::NiceMock<MockIdentityRequestDialogController>>();
+  auto mock =
+      std::make_unique<::testing::NiceMock<webid::MockDialogController>>();
   // Keep a copy of the pointer before the std::move.
-  MockIdentityRequestDialogController* controller = mock.get();
+  webid::MockDialogController* controller = mock.get();
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
 
   base::RunLoop modal_loop;
@@ -2217,10 +2213,10 @@ IN_PROC_BROWSER_TEST_F(WebIdDelegationBrowserTest,
                        ConditionalMediationForMediatedRequest) {
   idp_server()->SetConfigResponseDetails(BuildValidConfigDetails());
 
-  auto mock = std::make_unique<
-      ::testing::NiceMock<MockIdentityRequestDialogController>>();
+  auto mock =
+      std::make_unique<::testing::NiceMock<webid::MockDialogController>>();
   // Keep a copy of the pointer before the std::move.
-  MockIdentityRequestDialogController* controller = mock.get();
+  webid::MockDialogController* controller = mock.get();
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
 
   auto configURL = BaseIdpUrl();
@@ -2383,18 +2379,17 @@ IN_PROC_BROWSER_TEST_F(WebIdMetricsBrowserTest, IdpLoginClosed) {
   GURL url{IdpRootUrl() + "/header/signout"};
   EXPECT_TRUE(NavigateToURLFromRenderer(shell(), url));
 
-  auto mock = std::make_unique<
-      ::testing::NiceMock<MockIdentityRequestDialogController>>();
+  auto mock =
+      std::make_unique<::testing::NiceMock<webid::MockDialogController>>();
   // Keep a copy of the pointer before the std::move.
-  MockIdentityRequestDialogController* controller = mock.get();
+  webid::MockDialogController* controller = mock.get();
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
   base::RunLoop modal_dialog_loop;
-  content::IdentityRequestDialogController::DismissCallback saved_cb;
+  webid::DialogController::DismissCallback saved_cb;
   EXPECT_CALL(*controller, ShowModalDialog)
       .WillOnce(WithArgs<0, 2>(
           [&modal, &modal_dialog_loop, &saved_cb](
-              const GURL& url,
-              content::IdentityRequestDialogController::DismissCallback cb) {
+              const GURL& url, webid::DialogController::DismissCallback cb) {
             modal->LoadURL(url);
             saved_cb = std::move(cb);
             modal_dialog_loop.Quit();
@@ -2427,8 +2422,7 @@ IN_PROC_BROWSER_TEST_F(WebIdMetricsBrowserTest, IdpLoginClosed) {
   modal_dialog_loop.Run();
   // Close the dialog and notify the callback.
   modal->Close();
-  std::move(saved_cb).Run(
-      IdentityRequestDialogController::DismissReason::kOther);
+  std::move(saved_cb).Run(webid::DialogController::DismissReason::kOther);
 
   std::string expected_error = "NetworkError: Error retrieving a token.";
   EXPECT_EQ(expected_error,
@@ -2690,12 +2684,12 @@ IN_PROC_BROWSER_TEST_F(WebIdNavigationInterceptionTest, resolveWithRedirect) {
   modal->LoadURL(config_url);
   EXPECT_TRUE(WaitForLoadStop(modal->web_contents()));
 
-  auto mock = std::make_unique<
-      ::testing::NiceMock<MockIdentityRequestDialogController>>();
+  auto mock =
+      std::make_unique<::testing::NiceMock<webid::MockDialogController>>();
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
 
-  MockIdentityRequestDialogController* controller =
-      static_cast<MockIdentityRequestDialogController*>(
+  webid::MockDialogController* controller =
+      static_cast<webid::MockDialogController*>(
           test_browser_client_->GetIdentityRequestDialogControllerForTests());
 
   // Expects the account chooser to be opened. Selects the first account.
@@ -2821,12 +2815,12 @@ IN_PROC_BROWSER_TEST_F(WebIdNavigationInterceptionTest, redirectPOST) {
   modal->LoadURL(config_url);
   EXPECT_TRUE(WaitForLoadStop(modal->web_contents()));
 
-  auto mock = std::make_unique<
-      ::testing::NiceMock<MockIdentityRequestDialogController>>();
+  auto mock =
+      std::make_unique<::testing::NiceMock<webid::MockDialogController>>();
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
 
-  MockIdentityRequestDialogController* controller =
-      static_cast<MockIdentityRequestDialogController*>(
+  webid::MockDialogController* controller =
+      static_cast<webid::MockDialogController*>(
           test_browser_client_->GetIdentityRequestDialogControllerForTests());
 
   // Expects the account chooser to be opened. Selects the first account.
@@ -3001,11 +2995,11 @@ IN_PROC_BROWSER_TEST_F(WebIdEmbedderInitiatedLoginTest,
   modal->LoadURL(config_url);
   EXPECT_TRUE(WaitForLoadStop(modal->web_contents()));
 
-  auto mock = std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
+  auto mock = std::make_unique<NiceMock<webid::MockDialogController>>();
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));
 
-  MockIdentityRequestDialogController* controller =
-      static_cast<MockIdentityRequestDialogController*>(
+  webid::MockDialogController* controller =
+      static_cast<webid::MockDialogController*>(
           test_browser_client_->GetIdentityRequestDialogControllerForTests());
 
   ON_CALL(*controller, ShowLoadingDialog).WillByDefault(Return(true));

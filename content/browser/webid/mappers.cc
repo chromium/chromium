@@ -12,8 +12,8 @@
 #include "content/browser/webid/delegation/email_verification_request.h"
 #include "content/browser/webid/flags.h"
 #include "content/browser/webid/metrics.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/identity_credential_source.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-forward.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-forward.h"
 
@@ -248,19 +248,19 @@ PermissionStatusToRequestResultAndTokenStatus(
 }
 
 ErrorDialogResult DismissReasonToErrorDialogResult(
-    IdentityRequestDialogController::DismissReason dismiss_reason,
+    DialogController::DismissReason dismiss_reason,
     bool has_url) {
   switch (dismiss_reason) {
-    case IdentityRequestDialogController::DismissReason::kCloseButton:
+    case DialogController::DismissReason::kCloseButton:
       return has_url ? ErrorDialogResult::kCloseWithMoreDetails
                      : ErrorDialogResult::kCloseWithoutMoreDetails;
-    case IdentityRequestDialogController::DismissReason::kSwipe:
+    case DialogController::DismissReason::kSwipe:
       return has_url ? ErrorDialogResult::kSwipeWithMoreDetails
                      : ErrorDialogResult::kSwipeWithoutMoreDetails;
-    case IdentityRequestDialogController::DismissReason::kGotItButton:
+    case DialogController::DismissReason::kGotItButton:
       return has_url ? ErrorDialogResult::kGotItWithMoreDetails
                      : ErrorDialogResult::kGotItWithoutMoreDetails;
-    case IdentityRequestDialogController::DismissReason::kMoreDetailsButton:
+    case DialogController::DismissReason::kMoreDetailsButton:
       return ErrorDialogResult::kMoreDetails;
     default:
       return has_url ? ErrorDialogResult::kOtherWithMoreDetails

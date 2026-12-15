@@ -18,8 +18,8 @@
 #include "content/browser/webid/request_service.h"
 #include "content/browser/webid/test/mock_api_permission_delegate.h"
 #include "content/browser/webid/test/mock_auto_reauthn_permission_delegate.h"
+#include "content/browser/webid/test/mock_dialog_controller.h"
 #include "content/browser/webid/test/mock_identity_registry.h"
-#include "content/browser/webid/test/mock_identity_request_dialog_controller.h"
 #include "content/browser/webid/test/mock_idp_network_request_manager.h"
 #include "content/browser/webid/test/mock_permission_delegate.h"
 #include "content/public/browser/webid/identity_request_account.h"
@@ -309,7 +309,7 @@ TEST_F(IdentityCredentialSourceImplTest, SelectAccountSameSite) {
       &request_handler,
       std::make_unique<NiceMock<MockIdpNetworkRequestManager>>());
   service->SetDialogControllerForTests(
-      std::make_unique<NiceMock<MockIdentityRequestDialogController>>());
+      std::make_unique<NiceMock<MockDialogController>>());
 
   RequestPageData::GetOrCreateForPage(main_rfh()->GetPage())
       ->SetPendingRequestHandler(&request_handler);
@@ -388,7 +388,7 @@ TEST_F(IdentityCredentialSourceImplTest, SelectAccountCrossSiteFail) {
       &request_handler,
       std::make_unique<NiceMock<MockIdpNetworkRequestManager>>());
   service->SetDialogControllerForTests(
-      std::make_unique<NiceMock<MockIdentityRequestDialogController>>());
+      std::make_unique<NiceMock<MockDialogController>>());
 
   RequestPageData::GetOrCreateForPage(main_rfh()->GetPage())
       ->SetPendingRequestHandler(&request_handler);
@@ -468,7 +468,7 @@ TEST_F(IdentityCredentialSourceImplTest,
       &request_handler,
       std::make_unique<NiceMock<MockIdpNetworkRequestManager>>());
   service->SetDialogControllerForTests(
-      std::make_unique<NiceMock<MockIdentityRequestDialogController>>());
+      std::make_unique<NiceMock<MockDialogController>>());
 
   RequestPageData::GetOrCreateForPage(main_rfh()->GetPage())
       ->SetPendingRequestHandler(&request_handler);
@@ -559,7 +559,7 @@ TEST_F(IdentityCredentialSourceImplTest,
       &request_handler,
       std::make_unique<NiceMock<MockIdpNetworkRequestManager>>());
   service->SetDialogControllerForTests(
-      std::make_unique<NiceMock<MockIdentityRequestDialogController>>());
+      std::make_unique<NiceMock<MockDialogController>>());
 
   RequestPageData::GetOrCreateForPage(subframe->GetPage())
       ->SetPendingRequestHandler(&request_handler);

@@ -45,7 +45,7 @@
 #include "components/permissions/test/mock_permission_prompt_factory.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
@@ -73,7 +73,7 @@ namespace webid {
 using LoginState = content::IdentityRequestAccount::LoginState;
 using SignInMode = content::IdentityRequestAccount::SignInMode;
 using TokenError = content::IdentityCredentialTokenError;
-using DismissReason = content::IdentityRequestDialogController::DismissReason;
+using DismissReason = content::webid::DialogController::DismissReason;
 class FedCmAccountSelectionViewDesktopTest;
 class TestAccountSelectionView;
 
@@ -477,10 +477,9 @@ class StubAccountSelectionViewDelegate : public AccountSelectionView::Delegate {
   gfx::NativeView GetNativeView() override { return gfx::NativeView(); }
 
   content::WebContents* GetWebContents() override { return web_contents_; }
-  content::IdentityRequestDialogController::PassiveDialogVolume
-  GetPassiveDialogVolume() const override {
-    return content::IdentityRequestDialogController::PassiveDialogVolume::
-        kDefault;
+  content::webid::DialogController::PassiveDialogVolume GetPassiveDialogVolume()
+      const override {
+    return content::webid::DialogController::PassiveDialogVolume::kDefault;
   }
   std::optional<DismissReason> GetDismissReason() { return dismiss_reason_; }
   std::optional<std::string> GetSelectedAccountId() {

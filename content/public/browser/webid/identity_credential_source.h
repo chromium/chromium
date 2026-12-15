@@ -7,8 +7,8 @@
 
 #include "base/functional/callback_forward.h"
 #include "content/common/content_export.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/identity_request_account.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "url/gurl.h"
 
 namespace content {

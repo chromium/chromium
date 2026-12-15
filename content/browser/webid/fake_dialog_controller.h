@@ -2,15 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CONTENT_BROWSER_WEBID_FAKE_IDENTITY_REQUEST_DIALOG_CONTROLLER_H_
-#define CONTENT_BROWSER_WEBID_FAKE_IDENTITY_REQUEST_DIALOG_CONTROLLER_H_
+#ifndef CONTENT_BROWSER_WEBID_FAKE_DIALOG_CONTROLLER_H_
+#define CONTENT_BROWSER_WEBID_FAKE_DIALOG_CONTROLLER_H_
 
 #include <optional>
 #include <string>
 
 #include "base/functional/callback_forward.h"
 #include "content/public/browser/web_contents_observer.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 
 namespace base {
 class Location;
@@ -19,21 +19,21 @@ class Location;
 namespace content {
 class WebContents;
 
+namespace webid {
+
 // This fakes the request dialogs to always provide user consent.
 // Used by tests and if the --use-fake-ui-for-fedcm command-line
 // flag is provided.
-class CONTENT_EXPORT FakeIdentityRequestDialogController
-    : public IdentityRequestDialogController,
-      public WebContentsObserver {
+class CONTENT_EXPORT FakeDialogController : public DialogController,
+                                            public WebContentsObserver {
  public:
   using IdentityProviderDataPtr = scoped_refptr<IdentityProviderData>;
   using IdentityRequestAccountPtr = scoped_refptr<IdentityRequestAccount>;
   using TokenError = IdentityCredentialTokenError;
 
-  FakeIdentityRequestDialogController(
-      std::optional<std::string> selected_account,
-      WebContents* web_contents);
-  ~FakeIdentityRequestDialogController() override;
+  FakeDialogController(std::optional<std::string> selected_account,
+                       WebContents* web_contents);
+  ~FakeDialogController() override;
 
   bool ShowAccountsDialog(
       RelyingPartyData rp_data,
@@ -113,6 +113,7 @@ class CONTENT_EXPORT FakeIdentityRequestDialogController
   DismissCallback popup_dismiss_callback_;
 };
 
+}  // namespace webid
 }  // namespace content
 
-#endif  // CONTENT_BROWSER_WEBID_FAKE_IDENTITY_REQUEST_DIALOG_CONTROLLER_H_
+#endif  // CONTENT_BROWSER_WEBID_FAKE_DIALOG_CONTROLLER_H_

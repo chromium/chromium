@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_UI_WEBID_IDENTITY_DIALOG_CONTROLLER_H_
-#define CHROME_BROWSER_UI_WEBID_IDENTITY_DIALOG_CONTROLLER_H_
+#ifndef CHROME_BROWSER_UI_WEBID_CHROME_DIALOG_CONTROLLER_H_
+#define CHROME_BROWSER_UI_WEBID_CHROME_DIALOG_CONTROLLER_H_
 
 #include <memory>
 #include <optional>
@@ -17,7 +17,7 @@
 #include "chrome/browser/ui/webid/actor_ui_blocker.h"
 #include "chrome/browser/ui/webid/ui_feedback_tracker.h"
 #include "components/actor/core/task_id.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-shared.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -37,40 +37,30 @@ namespace segmentation_platform {
 class SegmentationPlatformService;
 }
 
-using AccountSelectionCallback =
-    content::IdentityRequestDialogController::AccountSelectionCallback;
-using DismissCallback =
-    content::IdentityRequestDialogController::DismissCallback;
-using IdentityProviderDataPtr = scoped_refptr<content::IdentityProviderData>;
-using IdentityRequestAccountPtr =
-    scoped_refptr<content::IdentityRequestAccount>;
-using TokenError = content::IdentityCredentialTokenError;
+namespace webid {
 
-class IdentityDialogControllerBrowserTest;
+class ChromeDialogControllerBrowserTest;
 
-// The IdentityDialogController controls the views that are used across
+// ChromeDialogController controls the views that are used across
 // browser-mediated federated sign-in flows.
-class IdentityDialogController
-    : public content::IdentityRequestDialogController,
-      public AccountSelectionView::Delegate {
+class ChromeDialogController : public content::webid::DialogController,
+                               public AccountSelectionView::Delegate {
  public:
-  using UserAction = webid::UiFeedbackTracker::UserAction;
+  using UserAction = UiFeedbackTracker::UserAction;
 
-  explicit IdentityDialogController(
+  explicit ChromeDialogController(
       content::WebContents* rp_web_contents,
       segmentation_platform::SegmentationPlatformService* service = nullptr,
       optimization_guide::OptimizationGuideDecider* decider = nullptr);
 
-  IdentityDialogController(const IdentityDialogController&) = delete;
-  IdentityDialogController& operator=(const IdentityDialogController&) = delete;
+  ChromeDialogController(const ChromeDialogController&) = delete;
+  ChromeDialogController& operator=(const ChromeDialogController&) = delete;
 
-  ~IdentityDialogController() override;
+  ~ChromeDialogController() override;
 
-  // content::IdentityRequestDelegate
+  // content::webid::DialogController:
   int GetBrandIconMinimumSize(blink::mojom::RpMode rp_mode) override;
   int GetBrandIconIdealSize(blink::mojom::RpMode rp_mode) override;
-
-  // content::IdentityRequestDialogController
   void GetPassiveDialogVolume(GetPassiveDialogVolumeCallback cb) override;
   bool ShowAccountsDialog(
       content::RelyingPartyData rp_data,
@@ -125,8 +115,7 @@ class IdentityDialogController
       const GURL& url,
       blink::mojom::RpMode rp_mode,
       DismissCallback dismiss_callback,
-      content::IdentityRequestDialogController::ShownModalAsyncCallback
-          on_shown_async,
+      ShownModalAsyncCallback on_shown_async,
       NativeAppResultCallback native_result_callback) override;
   void CloseModalDialog() override;
   content::WebContents* GetRpWebContents() override;
@@ -150,8 +139,7 @@ class IdentityDialogController
   void OnNativeAppLoginFinished() override;
   gfx::NativeView GetNativeView() override;
   content::WebContents* GetWebContents() override;
-  content::IdentityRequestDialogController::PassiveDialogVolume
-  GetPassiveDialogVolume() const override;
+  PassiveDialogVolume GetPassiveDialogVolume() const override;
 
   // Allows setting a mock AccountSelectionView for testing purposes.
   void SetAccountSelectionViewForTesting(
@@ -165,8 +153,8 @@ class IdentityDialogController
   void OnFedCmFederatedLoginForTesting(bool success);
 
  private:
-  friend class IdentityDialogControllerTest;
-  friend class IdentityDialogControllerBrowserTest;
+  friend class ChromeDialogControllerTest;
+  friend class ChromeDialogControllerBrowserTest;
 
   // Attempts to set `account_view_` if it is not already set -- directly on
   // Android, via TabFeatures on desktop.
@@ -188,7 +176,7 @@ class IdentityDialogController
   raw_ptr<content::WebContents> rp_web_contents_{nullptr};
   blink::mojom::RpMode rp_mode_ = blink::mojom::RpMode::kPassive;
 
-  webid::UiFeedbackTracker feedback_tracker_;
+  UiFeedbackTracker feedback_tracker_;
 
   // Declared after `feedback_tracker_` so the view is destroyed while
   // `feedback_tracker_` remains valid.
@@ -197,9 +185,11 @@ class IdentityDialogController
   // Declared after `feedback_tracker_` and `account_view_` because its
   // `OnCanShowUiChanged` callback captures `base::Unretained(this)` and
   // accesses both, so it must unsubscribe before either is torn down.
-  webid::ActorUiBlocker actor_ui_blocker_;
+  ActorUiBlocker actor_ui_blocker_;
 
-  base::WeakPtrFactory<IdentityDialogController> weak_ptr_factory_{this};
+  base::WeakPtrFactory<ChromeDialogController> weak_ptr_factory_{this};
 };
 
-#endif  // CHROME_BROWSER_UI_WEBID_IDENTITY_DIALOG_CONTROLLER_H_
+}  // namespace webid
+
+#endif  // CHROME_BROWSER_UI_WEBID_CHROME_DIALOG_CONTROLLER_H_

@@ -12,7 +12,7 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/network_session_configurator/common/network_switches.h"
-#include "content/browser/webid/test/mock_identity_request_dialog_controller.h"
+#include "content/browser/webid/test/mock_dialog_controller.h"
 #include "content/browser/webid/test/webid_test_content_browser_client.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
@@ -231,7 +231,7 @@ IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest, TargetBlank) {
 IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest,
                        TargetBlankWithOpener) {
   base::RunLoop run_loop;
-  auto mock = std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
+  auto mock = std::make_unique<NiceMock<webid::MockDialogController>>();
   ON_CALL(*mock, ShowLoadingDialog).WillByDefault(Return(true));
   EXPECT_CALL(*mock, ShowAccountsDialog).WillOnce(WithoutArgs([&run_loop]() {
     run_loop.Quit();
@@ -266,7 +266,7 @@ IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest,
 // Succeeds in intercepting because it uses the existing document's origin.
 IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest, NormalNavigation) {
   base::RunLoop run_loop;
-  auto mock = std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
+  auto mock = std::make_unique<NiceMock<webid::MockDialogController>>();
   ON_CALL(*mock, ShowLoadingDialog).WillByDefault(Return(true));
   EXPECT_CALL(*mock, ShowAccountsDialog).WillOnce(WithoutArgs([&run_loop]() {
     run_loop.Quit();
@@ -296,7 +296,7 @@ IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest, NormalNavigation) {
 // Succeeds in intercepting because it has an opener and inherits its origin.
 IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest, Popup) {
   base::RunLoop run_loop;
-  auto mock = std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
+  auto mock = std::make_unique<NiceMock<webid::MockDialogController>>();
   ON_CALL(*mock, ShowLoadingDialog).WillByDefault(Return(true));
   EXPECT_CALL(*mock, ShowAccountsDialog).WillOnce(WithoutArgs([&run_loop]() {
     run_loop.Quit();
@@ -331,7 +331,7 @@ IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest, Popup) {
 IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest,
                        NormalNavigationWithFederationInitiateRequest) {
   base::RunLoop run_loop;
-  auto mock = std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
+  auto mock = std::make_unique<NiceMock<webid::MockDialogController>>();
   ON_CALL(*mock, ShowLoadingDialog).WillByDefault(Return(true));
   EXPECT_CALL(*mock, ShowAccountsDialog).WillOnce(WithoutArgs([&run_loop]() {
     run_loop.Quit();
@@ -364,7 +364,7 @@ IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest,
 // crbug.com/574633825.
 IN_PROC_BROWSER_TEST_F(NavigationInterceptorBrowserTest,
                        OpenerNavigatesCrossOriginPopup) {
-  auto mock = std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
+  auto mock = std::make_unique<NiceMock<webid::MockDialogController>>();
   ON_CALL(*mock, ShowLoadingDialog).WillByDefault(Return(true));
   EXPECT_CALL(*mock, ShowAccountsDialog).Times(0);
   test_browser_client_->SetIdentityRequestDialogController(std::move(mock));

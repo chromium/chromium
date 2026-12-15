@@ -8,8 +8,8 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/identity_request_account.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/gfx/native_ui_types.h"
 
@@ -17,7 +17,7 @@ using Account = content::IdentityRequestAccount;
 using IdentityProviderDataPtr = scoped_refptr<content::IdentityProviderData>;
 using IdentityRequestAccountPtr =
     scoped_refptr<content::IdentityRequestAccount>;
-using LinkType = content::IdentityRequestDialogController::LinkType;
+using LinkType = content::webid::DialogController::LinkType;
 using TokenError = content::IdentityCredentialTokenError;
 
 // This class represents the interface used for communicating between the
@@ -38,8 +38,7 @@ class AccountSelectionView {
     // This method is called when the user interacts with the UI in a way that
     // cancels out of the entire fedcm flow.
     virtual void OnDismiss(
-        content::IdentityRequestDialogController::DismissReason
-            dismiss_reason) = 0;
+        content::webid::DialogController::DismissReason dismiss_reason) = 0;
     virtual void OnLoginToIdP(const GURL& idp_config_url,
                               const GURL& idp_login_url) = 0;
     virtual void OnMoreDetails() = 0;
@@ -56,7 +55,7 @@ class AccountSelectionView {
     virtual gfx::NativeView GetNativeView() = 0;
     // The WebContents for the page.
     virtual content::WebContents* GetWebContents() = 0;
-    virtual content::IdentityRequestDialogController::PassiveDialogVolume
+    virtual content::webid::DialogController::PassiveDialogVolume
     GetPassiveDialogVolume() const = 0;
   };
 
@@ -149,7 +148,7 @@ class AccountSelectionView {
   virtual std::string GetTitle() const = 0;
   virtual std::optional<std::string> GetSubtitle() const = 0;
 
-  // See `content::IdentityRequestDialogController::IsAmbientBubbleUsed()`.
+  // See `content::webid::DialogController::IsAmbientBubbleUsed()`.
   // Returns false by default, for UIs without the ambient bubble, e.g. on
   // Android.
   virtual bool IsAmbientBubbleUsed() const;
@@ -158,7 +157,7 @@ class AccountSelectionView {
   virtual content::WebContents* ShowModalDialog(
       const GURL& url,
       blink::mojom::RpMode rp_mode,
-      content::IdentityRequestDialogController::ShownModalAsyncCallback
+      content::webid::DialogController::ShownModalAsyncCallback
           on_shown_async) = 0;
   virtual void CloseModalDialog() = 0;
   virtual content::WebContents* GetRpWebContents() = 0;

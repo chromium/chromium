@@ -30,10 +30,10 @@ class NavigationHandle;
 class FederatedIdentityApiPermissionContextDelegate;
 class FederatedIdentityAutoReauthnPermissionContextDelegate;
 class FederatedIdentityPermissionContextDelegate;
-class IdentityRequestDialogController;
 
 namespace webid {
 
+class DialogController;
 class Request;
 class RequestHandler;
 class IdentityRegistry;
@@ -124,10 +124,10 @@ class CONTENT_EXPORT RequestService
       std::unique_ptr<IdpNetworkRequestManager> manager);
   std::unique_ptr<IdpNetworkRequestManager> CreateNetworkManager();
   void CloseModalDialogView() override;
-  IdentityRequestDialogController* GetOrCreateDialogController();
-  IdentityRequestDialogController* GetDialogController() const;
+  DialogController* GetOrCreateDialogController();
+  DialogController* GetDialogController() const;
   void SetDialogControllerForTests(
-      std::unique_ptr<IdentityRequestDialogController> controller);
+      std::unique_ptr<DialogController> controller);
 
   // Returns the active RequestHandler if one exists, or instantiates a new one
   // if not.
@@ -203,7 +203,7 @@ class CONTENT_EXPORT RequestService
   bool ShouldCancelNewRequest(RequestHandler* new_request_handler,
                               const Request& req);
   std::unique_ptr<Metrics> CreateFedCmMetrics();
-  std::unique_ptr<IdentityRequestDialogController> CreateDialogController();
+  std::unique_ptr<DialogController> CreateDialogController();
 
   std::unique_ptr<RequestHandler> active_request_handler_;
   // Temporary storage for completed requests pending destruction.
@@ -235,8 +235,8 @@ class CONTENT_EXPORT RequestService
       nullptr;
   std::unique_ptr<DisconnectRequest> disconnect_request_;
 
-  std::unique_ptr<IdentityRequestDialogController> dialog_controller_;
-  std::unique_ptr<IdentityRequestDialogController> mock_dialog_controller_;
+  std::unique_ptr<DialogController> dialog_controller_;
+  std::unique_ptr<DialogController> mock_dialog_controller_;
 
   base::WeakPtrFactory<RequestService> weak_ptr_factory_{this};
 };

@@ -1677,7 +1677,7 @@ public class AccountSelectionControllerTest extends AccountSelectionJUnitTestBas
                 Arrays.asList(mIdpData),
                 /* newAccounts= */ Collections.emptyList());
         // Select the account to enter the verifying sheet, then swipe it away (e.g. in passive
-        // mode where IdentityDialogController::OnAccountSelected() resets on_dismiss_, so a later
+        // mode where ChromeDialogController::OnAccountSelected() resets on_dismiss_, so a later
         // token error still reaches showErrorDialog()).
         mMediator.onAccountSelected(new ButtonData(mAnaAccount, /* idpMetadata= */ null));
         assertEquals(HeaderType.VERIFY, mMediator.getHeaderType());

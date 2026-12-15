@@ -64,8 +64,8 @@ class AccountSelectionViewAndroid : public AccountSelectionView {
   content::WebContents* ShowModalDialog(
       const GURL& url,
       blink::mojom::RpMode rp_mode,
-      content::IdentityRequestDialogController::ShownModalAsyncCallback
-          on_shown_async) override;
+      content::webid::DialogController::ShownModalAsyncCallback on_shown_async)
+      override;
   void CloseModalDialog() override;
   content::WebContents* GetRpWebContents() override;
   void SetCanShowUi(bool can_show_ui) override;
@@ -105,8 +105,7 @@ class AccountSelectionViewAndroid : public AccountSelectionView {
   // that it opened can't be returned from `ShowModalDialog()`, so this is run
   // with its WebContents once the Custom Tab is associated with this object.
   // See `OnModalDialogAssociated()`.
-  content::IdentityRequestDialogController::ShownModalAsyncCallback
-      on_shown_async_;
+  content::webid::DialogController::ShownModalAsyncCallback on_shown_async_;
   jni_zero::ScopedJavaGlobalRef<jobject> java_object_internal_;
 };
 

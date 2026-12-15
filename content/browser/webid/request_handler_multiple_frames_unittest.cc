@@ -26,13 +26,13 @@
 #include "content/browser/webid/test/federated_request_token_callback_helper.h"
 #include "content/browser/webid/test/mock_api_permission_delegate.h"
 #include "content/browser/webid/test/mock_auto_reauthn_permission_delegate.h"
+#include "content/browser/webid/test/mock_dialog_controller.h"
 #include "content/browser/webid/test/mock_identity_registry.h"
-#include "content/browser/webid/test/mock_identity_request_dialog_controller.h"
 #include "content/browser/webid/test/mock_idp_network_request_manager.h"
 #include "content/browser/webid/test/mock_modal_dialog_view_delegate.h"
 #include "content/browser/webid/test/mock_permission_delegate.h"
 #include "content/common/content_navigation_policy.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/test/test_render_frame_host.h"
@@ -169,8 +169,7 @@ class TestIdpNetworkRequestManager : public MockIdpNetworkRequestManager {
   FetchStatus kFetchStatusSuccess{ParseStatus::kSuccess, net::HTTP_OK};
 };
 
-class TestDialogController
-    : public NiceMock<MockIdentityRequestDialogController> {
+class TestDialogController : public NiceMock<MockDialogController> {
  public:
   struct State {
     bool did_show_accounts_dialog{false};
@@ -199,11 +198,11 @@ class TestDialogController
       const std::vector<scoped_refptr<IdentityRequestAccount>>&
           filtered_accounts,
       blink::mojom::RpMode rp_mode,
-      IdentityRequestDialogController::AccountSelectionCallback on_selected,
-      IdentityRequestDialogController::LoginToIdPCallback on_add_account,
-      IdentityRequestDialogController::DismissCallback dismiss_callback,
-      IdentityRequestDialogController::AccountsDisplayedCallback
-          accounts_displayed_callback) override {
+      DialogController::AccountSelectionCallback on_selected,
+      DialogController::LoginToIdPCallback on_add_account,
+      DialogController::DismissCallback dismiss_callback,
+      DialogController::AccountsDisplayedCallback accounts_displayed_callback)
+      override {
     std::move(accounts_displayed_callback).Run();
     state_->did_show_accounts_dialog = true;
     state_->rp_for_display = base::UTF16ToUTF8(rp_data.rp_for_display);

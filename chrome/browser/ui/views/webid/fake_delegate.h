@@ -23,8 +23,9 @@ class FakeDelegate : public AccountSelectionView::Delegate {
       const std::string& account_id,
       const content::IdentityRequestAccount::LoginState& login_state) override;
 
-  void OnDismiss(content::IdentityRequestDialogController::DismissReason
-                     dismiss_reason) override {}
+  void OnDismiss(
+      content::webid::DialogController::DismissReason dismiss_reason) override {
+  }
   void OnLoginToIdP(const GURL& idp_config_url,
                     const GURL& idp_login_url) override {}
   void OnMoreDetails() override {}
@@ -42,8 +43,8 @@ class FakeDelegate : public AccountSelectionView::Delegate {
   // AccountSelectionView::Delegate
   gfx::NativeView GetNativeView() override;
   content::WebContents* GetWebContents() override;
-  content::IdentityRequestDialogController::PassiveDialogVolume
-  GetPassiveDialogVolume() const override;
+  content::webid::DialogController::PassiveDialogVolume GetPassiveDialogVolume()
+      const override;
 
  private:
   raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged> web_contents_;

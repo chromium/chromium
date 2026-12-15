@@ -1050,7 +1050,7 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
 
   StartupData* startup_data() { return &startup_data_; }
 
-  std::unique_ptr<content::IdentityRequestDialogController>
+  std::unique_ptr<content::webid::DialogController>
   CreateIdentityRequestDialogController(
       content::WebContents* web_contents) override;
 

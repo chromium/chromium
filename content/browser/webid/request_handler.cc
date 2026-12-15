@@ -32,7 +32,7 @@
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
-#include "content/browser/webid/fake_identity_request_dialog_controller.h"
+#include "content/browser/webid/fake_dialog_controller.h"
 #include "content/browser/webid/flags.h"
 #include "content/browser/webid/identity_registry.h"
 #include "content/browser/webid/idp_network_request_manager.h"
@@ -1069,7 +1069,7 @@ void RequestHandler::MaybeShowAccountsDialog() {
 
 void RequestHandler::OnGetPassiveDialogVolume(
     const std::set<GURL>& unique_idps,
-    IdentityRequestDialogController::PassiveDialogVolume dialog_volume) {
+    DialogController::PassiveDialogVolume dialog_volume) {
   passive_dialog_volume_ = dialog_volume;
   FetchEndpointsForIdps(std::move(unique_idps));
 }
@@ -1414,16 +1414,15 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
 }
 
 void RequestHandler::OnDismissFailureDialog(
-    IdentityRequestDialogController::DismissReason dismiss_reason) {
+    DialogController::DismissReason dismiss_reason) {
   // Clicking the close active and swiping away the account chooser are more
   // intentional than other ways of dismissing the account chooser such as
   // the virtual keyboard showing on Android. Dismissal through closing the
   // pop-up window is not embargoed since the user has taken some action to
   // continue to open the pop-up window.
   bool should_embargo =
-      dismiss_reason ==
-          IdentityRequestDialogController::DismissReason::kCloseButton ||
-      dismiss_reason == IdentityRequestDialogController::DismissReason::kSwipe;
+      dismiss_reason == DialogController::DismissReason::kCloseButton ||
+      dismiss_reason == DialogController::DismissReason::kSwipe;
   fedcm_metrics_->RecordCancelReason(dismiss_reason);
 
   should_embargo &= req_->rp_mode() == RpMode::kPassive && !IsUsingAmbient();
@@ -1443,7 +1442,7 @@ void RequestHandler::OnDismissFailureDialog(
 void RequestHandler::OnDismissErrorDialog(
     const GURL& idp_config_url,
     FetchStatus status,
-    IdentityRequestDialogController::DismissReason dismiss_reason) {
+    DialogController::DismissReason dismiss_reason) {
   // If the request has already completed (e.g. if the error URL popup was
   // blocked), ignore any subsequent dismissals.
   if (!request_token_callback_) {
@@ -1460,7 +1459,7 @@ void RequestHandler::OnDismissErrorDialog(
 }
 
 void RequestHandler::OnDialogDismissed(
-    IdentityRequestDialogController::DismissReason dismiss_reason) {
+    DialogController::DismissReason dismiss_reason) {
   // If the request has already completed, ignore any subsequent dismissals.
   if (!request_token_callback_) {
     return;
@@ -1488,8 +1487,7 @@ void RequestHandler::OnDialogDismissed(
   }
 
   const bool is_passive_scrim_tap =
-      dismiss_reason ==
-          IdentityRequestDialogController::DismissReason::kTapScrim &&
+      dismiss_reason == DialogController::DismissReason::kTapScrim &&
       !CanBypassPermissionStatusCheck(req_->rp_mode(),
                                       req_->mediation_requirement());
   // Clicking the close button and swiping away the account chooser are more
@@ -1502,10 +1500,8 @@ void RequestHandler::OnDialogDismissed(
   // only receiving `kTapScrim` after that switch, where tapping the scrim is
   // also an intentional dismissal.
   const bool should_record_cancel_time =
-      dismiss_reason ==
-          IdentityRequestDialogController::DismissReason::kCloseButton ||
-      dismiss_reason ==
-          IdentityRequestDialogController::DismissReason::kSwipe ||
+      dismiss_reason == DialogController::DismissReason::kCloseButton ||
+      dismiss_reason == DialogController::DismissReason::kSwipe ||
       is_passive_scrim_tap;
   if (should_record_cancel_time) {
     base::TimeTicks dismiss_dialog_time = base::TimeTicks::Now();
@@ -2175,7 +2171,7 @@ url::Origin RequestHandler::GetEmbeddingOrigin() const {
   return render_frame_host().GetMainFrame()->GetLastCommittedOrigin();
 }
 
-IdentityRequestDialogController* RequestHandler::GetDialogController() {
+DialogController* RequestHandler::GetDialogController() {
   return request_service_->GetOrCreateDialogController();
 }
 
@@ -2355,12 +2351,11 @@ void RequestHandler::CompleteRequestWithNativeAppError(
 
 void RequestHandler::OnNativeAppUiResult(
     const GURL& idp_config_url,
-    IdentityRequestDialogController::NativeAppResult result) {
+    DialogController::NativeAppResult result) {
   if (!request_token_callback_) {
     return;
   }
-  if (result.type ==
-      IdentityRequestDialogController::NativeAppResult::Type::kToken) {
+  if (result.type == DialogController::NativeAppResult::Type::kToken) {
     // TODO(crbug.com/549228397): Add a dedicated TokenStatus type for
     // native app UI success (e.g. kSuccessUsingNativeAppToken) instead of
     // reusing kSuccessUsingTokenInHttpResponse.
@@ -2371,8 +2366,7 @@ void RequestHandler::OnNativeAppUiResult(
                     /*should_delay_callback=*/false);
     return;
   }
-  if (result.type ==
-      IdentityRequestDialogController::NativeAppResult::Type::kError) {
+  if (result.type == DialogController::NativeAppResult::Type::kError) {
     CompleteRequestWithNativeAppError(idp_config_url,
                                       base::OptionalToPtr(result.error));
     return;
@@ -2387,12 +2381,11 @@ void RequestHandler::OnNativeAppUiResult(
 void RequestHandler::OnNativeAppResult(
     DialogType dialog_type,
     const GURL& idp_config_url,
-    IdentityRequestDialogController::NativeAppResult result) {
+    DialogController::NativeAppResult result) {
   if (!request_token_callback_) {
     return;
   }
-  if (result.type ==
-      IdentityRequestDialogController::NativeAppResult::Type::kToken) {
+  if (result.type == DialogController::NativeAppResult::Type::kToken) {
     if (dialog_type != DialogType::kContinueOnPopup) {
       CompleteRequestWithError(FederatedRequestResult::kError,
                                TokenStatus::kLoginPopupClosedWithoutSignin,
@@ -2400,12 +2393,11 @@ void RequestHandler::OnNativeAppResult(
       return;
     }
     OnIntentResolved(result.token);
-  } else if (result.type ==
-             IdentityRequestDialogController::NativeAppResult::Type::kError) {
+  } else if (result.type == DialogController::NativeAppResult::Type::kError) {
     CompleteRequestWithNativeAppError(idp_config_url,
                                       base::OptionalToPtr(result.error));
-  } else if (result.type == IdentityRequestDialogController::NativeAppResult::
-                                Type::kLoginFinished) {
+  } else if (result.type ==
+             DialogController::NativeAppResult::Type::kLoginFinished) {
     if (dialog_type != DialogType::kLoginToIdpPopup) {
       CompleteRequestWithError(FederatedRequestResult::kError,
                                TokenStatus::kContinuationPopupClosedByUser,
@@ -2454,10 +2446,9 @@ void RequestHandler::AcceptAccountsDialogForDevtools(
 void RequestHandler::DismissAccountsDialogForDevtools(bool should_embargo) {
   // We somewhat arbitrarily pick a reason that does/does not trigger
   // cooldown.
-  IdentityRequestDialogController::DismissReason reason =
-      should_embargo
-          ? IdentityRequestDialogController::DismissReason::kCloseButton
-          : IdentityRequestDialogController::DismissReason::kOther;
+  DialogController::DismissReason reason =
+      should_embargo ? DialogController::DismissReason::kCloseButton
+                     : DialogController::DismissReason::kOther;
   OnDialogDismissed(reason);
 }
 
@@ -2468,8 +2459,7 @@ void RequestHandler::AcceptConfirmIdpLoginDialogForDevtools() {
 
 void RequestHandler::DismissConfirmIdpLoginDialogForDevtools() {
   // These values match what HandleAccountsFetchFailure passes.
-  OnDismissFailureDialog(
-      IdentityRequestDialogController::DismissReason::kOther);
+  OnDismissFailureDialog(DialogController::DismissReason::kOther);
 }
 
 bool RequestHandler::UseAnotherAccountForDevtools(
@@ -2488,9 +2478,8 @@ bool RequestHandler::HasMoreDetailsButtonForDevtools() {
 
 void RequestHandler::ClickErrorDialogGotItForDevtools() {
   CHECK(token_error_, base::NotFatalUntil::M163);
-  OnDismissErrorDialog(
-      config_url_, token_request_status_,
-      IdentityRequestDialogController::DismissReason::kGotItButton);
+  OnDismissErrorDialog(config_url_, token_request_status_,
+                       DialogController::DismissReason::kGotItButton);
 }
 
 void RequestHandler::ClickErrorDialogMoreDetailsForDevtools() {
@@ -2503,14 +2492,13 @@ void RequestHandler::ClickErrorDialogMoreDetailsForDevtools() {
       })) {
     return;
   }
-  OnDismissErrorDialog(
-      config_url_, token_request_status_,
-      IdentityRequestDialogController::DismissReason::kMoreDetailsButton);
+  OnDismissErrorDialog(config_url_, token_request_status_,
+                       DialogController::DismissReason::kMoreDetailsButton);
 }
 
 void RequestHandler::DismissErrorDialogForDevtools() {
   OnDismissErrorDialog(config_url_, token_request_status_,
-                       IdentityRequestDialogController::DismissReason::kOther);
+                       DialogController::DismissReason::kOther);
 }
 
 bool RequestHandler::GetAccountForAutoReauthn(
@@ -2789,7 +2777,7 @@ bool RequestHandler::IsUsingAmbient() const {
 
   // The UI reports whether it used the ambient bubble, which supports any
   // number of identity providers and accounts.
-  if (IdentityRequestDialogController* dialog_controller =
+  if (DialogController* dialog_controller =
           request_service_->GetDialogController();
       dialog_controller && dialog_controller->IsAmbientBubbleUsed()) {
     return true;
@@ -2803,8 +2791,7 @@ bool RequestHandler::IsUsingAmbient() const {
 
   bool is_ambient_enabled =
       IsFedCmAmbientUIEnabled() ||
-      passive_dialog_volume_ ==
-          IdentityRequestDialogController::PassiveDialogVolume::kAmbient;
+      passive_dialog_volume_ == DialogController::PassiveDialogVolume::kAmbient;
   if (!is_ambient_enabled) {
     return false;
   }

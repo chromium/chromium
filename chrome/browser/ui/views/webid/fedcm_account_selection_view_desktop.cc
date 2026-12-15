@@ -142,7 +142,7 @@ int AccountSelectionView::GetBrandIconIdealSize(blink::mojom::RpMode rp_mode) {
 
 namespace webid {
 
-using DismissReason = content::IdentityRequestDialogController::DismissReason;
+using DismissReason = content::webid::DialogController::DismissReason;
 
 FedCmAccountSelectionView::WithheldPopupState::WithheldPopupState() = default;
 FedCmAccountSelectionView::WithheldPopupState::WithheldPopupState(
@@ -1132,8 +1132,7 @@ void FedCmAccountSelectionView::OnMoreDetails(const ui::Event& event) {
 content::WebContents* FedCmAccountSelectionView::ShowModalDialog(
     const GURL& url,
     blink::mojom::RpMode rp_mode,
-    content::IdentityRequestDialogController::ShownModalAsyncCallback
-        on_shown_async) {
+    content::webid::DialogController::ShownModalAsyncCallback on_shown_async) {
   if (popup_window_) {
     // TODO(crbug.com/324052630): Support add account with multi IDP API. An add
     // account pop-up of a different IDP might be open, so this might need to
@@ -1891,9 +1890,9 @@ bool FedCmAccountSelectionView::ShowPageAction(
 
 bool FedCmAccountSelectionView::IsAmbientEnabled() const {
   return base::FeatureList::IsEnabled(features::kFedCmAmbientUI) ||
-         (delegate_ && delegate_->GetPassiveDialogVolume() ==
-                           content::IdentityRequestDialogController::
-                               PassiveDialogVolume::kAmbient);
+         (delegate_ &&
+          delegate_->GetPassiveDialogVolume() ==
+              content::webid::DialogController::PassiveDialogVolume::kAmbient);
 }
 
 bool FedCmAccountSelectionView::IsAmbientBubbleEnabled() const {

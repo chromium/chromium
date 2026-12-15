@@ -17,8 +17,8 @@
 #include "content/browser/webid/test/delegated_idp_network_request_manager.h"
 #include "content/browser/webid/test/mock_api_permission_delegate.h"
 #include "content/browser/webid/test/mock_auto_reauthn_permission_delegate.h"
+#include "content/browser/webid/test/mock_dialog_controller.h"
 #include "content/browser/webid/test/mock_identity_registry.h"
-#include "content/browser/webid/test/mock_identity_request_dialog_controller.h"
 #include "content/browser/webid/test/mock_idp_network_request_manager.h"
 #include "content/browser/webid/test/mock_modal_dialog_view_delegate.h"
 #include "content/browser/webid/test/mock_permission_delegate.h"
@@ -210,7 +210,7 @@ class RequestRegistryTest : public RenderViewHostImplTestHarness {
     request_handler_ = service->GetOrCreateActiveRequestHandler()->GetWeakPtr();
 
     auto mock_dialog_controller =
-        std::make_unique<NiceMock<MockIdentityRequestDialogController>>();
+        std::make_unique<NiceMock<MockDialogController>>();
     service->SetDialogControllerForTests(std::move(mock_dialog_controller));
     std::unique_ptr<TestIdpNetworkRequestManager> network_request_manager =
         std::make_unique<TestIdpNetworkRequestManager>();
@@ -230,7 +230,7 @@ class RequestRegistryTest : public RenderViewHostImplTestHarness {
         mock_auto_reauthn_permission_delegate_.get(),
         mock_permission_delegate_.get(), mock_identity_registry_.get());
     service->SetDialogControllerForTests(
-        std::make_unique<NiceMock<MockIdentityRequestDialogController>>());
+        std::make_unique<NiceMock<MockDialogController>>());
     service->SetNetworkManagerForTests(
         std::make_unique<NeverCompositedTestNetworkManager>());
   }

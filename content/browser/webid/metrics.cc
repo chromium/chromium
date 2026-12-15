@@ -237,11 +237,11 @@ void Metrics::RecordMismatchDialogShownDuration(
 }
 
 void Metrics::RecordCancelReason(
-    IdentityRequestDialogController::DismissReason dismiss_reason) {
+    DialogController::DismissReason dismiss_reason) {
   auto SetUkm = [&](auto ukm_builder) {
     ukm_builder->SetCancelReason(
-        static_cast<std::underlying_type_t<
-            IdentityRequestDialogController::DismissReason>>(dismiss_reason));
+        static_cast<std::underlying_type_t<DialogController::DismissReason>>(
+            dismiss_reason));
   };
   SetUkm(GetOrCreateFedCmBuilder());
 

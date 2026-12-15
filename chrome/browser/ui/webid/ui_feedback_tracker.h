@@ -14,8 +14,8 @@
 #include "base/memory/weak_ptr.h"
 #include "components/segmentation_platform/public/trigger.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/identity_request_account.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-shared.h"
 
 namespace content {
@@ -35,7 +35,7 @@ namespace webid {
 
 class FedCmClickthroughRateMetadata;
 
-// Composed helper owned by `IdentityDialogController` that handles Chrome-level
+// Composed helper owned by `ChromeDialogController` that handles Chrome-level
 // UX feedback and ML signals: Segmentation Platform UI volume recommendations
 // (with Optimization Guide CTR hints) and FedCM HaTS surveys.
 class UiFeedbackTracker : public content::WebContentsObserver {
@@ -55,10 +55,10 @@ class UiFeedbackTracker : public content::WebContentsObserver {
   // LINT.ThenChange(//tools/metrics/histograms/metadata/blink/enums.xml:FedCmUserAction)
 
   using PassiveDialogVolume =
-      content::IdentityRequestDialogController::PassiveDialogVolume;
+      content::webid::DialogController::PassiveDialogVolume;
   using GetPassiveDialogVolumeCallback =
-      content::IdentityRequestDialogController::GetPassiveDialogVolumeCallback;
-  using DismissReason = content::IdentityRequestDialogController::DismissReason;
+      content::webid::DialogController::GetPassiveDialogVolumeCallback;
+  using DismissReason = content::webid::DialogController::DismissReason;
 
   UiFeedbackTracker(content::WebContents* rp_web_contents,
                     segmentation_platform::SegmentationPlatformService* service,

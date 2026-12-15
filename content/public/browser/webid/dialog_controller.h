@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CONTENT_PUBLIC_BROWSER_WEBID_IDENTITY_REQUEST_DIALOG_CONTROLLER_H_
-#define CONTENT_PUBLIC_BROWSER_WEBID_IDENTITY_REQUEST_DIALOG_CONTROLLER_H_
+#ifndef CONTENT_PUBLIC_BROWSER_WEBID_DIALOG_CONTROLLER_H_
+#define CONTENT_PUBLIC_BROWSER_WEBID_DIALOG_CONTROLLER_H_
 
 #include <optional>
 #include <string>
@@ -193,11 +193,12 @@ struct CONTENT_EXPORT RelyingPartyData {
   bool display_strings_may_change;
 };
 
-// IdentityRequestDialogController is an interface, overridden and implemented
-// by embedders, that controls the UI surfaces that are displayed to
-// intermediate the exchange of federated accounts between identity providers
-// and relying parties.
-class CONTENT_EXPORT IdentityRequestDialogController {
+namespace webid {
+
+// DialogController is an interface, overridden and implemented by embedders,
+// that controls the UI surfaces that are displayed to intermediate the exchange
+// of federated accounts between identity providers and relying parties.
+class CONTENT_EXPORT DialogController {
  public:
   // This enum is used to back a histogram. Do not remove or reorder members.
   // A Java counterpart will be generated for this enum.
@@ -271,14 +272,12 @@ class CONTENT_EXPORT IdentityRequestDialogController {
   using ShownModalAsyncCallback =
       base::OnceCallback<void(content::WebContents*)>;
 
-  IdentityRequestDialogController() = default;
+  DialogController() = default;
 
-  IdentityRequestDialogController(const IdentityRequestDialogController&) =
-      delete;
-  IdentityRequestDialogController& operator=(
-      const IdentityRequestDialogController&) = delete;
+  DialogController(const DialogController&) = delete;
+  DialogController& operator=(const DialogController&) = delete;
 
-  virtual ~IdentityRequestDialogController() = default;
+  virtual ~DialogController() = default;
 
   // Returns the ideal size for the identity provider brand icon. The brand icon
   // is displayed in the accounts dialog.
@@ -434,6 +433,8 @@ class CONTENT_EXPORT IdentityRequestDialogController {
   bool is_interception_enabled_{false};
 };
 
+}  // namespace webid
+
 }  // namespace content
 
-#endif  // CONTENT_PUBLIC_BROWSER_WEBID_IDENTITY_REQUEST_DIALOG_CONTROLLER_H_
+#endif  // CONTENT_PUBLIC_BROWSER_WEBID_DIALOG_CONTROLLER_H_

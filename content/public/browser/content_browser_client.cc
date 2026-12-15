@@ -59,7 +59,7 @@
 #include "content/public/browser/web_authentication_delegate.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_view_delegate.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/native_idp_fetcher.h"
 #include "content/public/common/alternative_error_page_override_info.mojom.h"
 #include "content/public/common/content_features.h"
@@ -1739,10 +1739,10 @@ bool ContentBrowserClient::HasErrorPage(int http_status_code) {
   return false;
 }
 
-std::unique_ptr<IdentityRequestDialogController>
+std::unique_ptr<webid::DialogController>
 ContentBrowserClient::CreateIdentityRequestDialogController(
     WebContents* web_contents) {
-  return std::make_unique<IdentityRequestDialogController>();
+  return std::make_unique<webid::DialogController>();
 }
 
 std::unique_ptr<DigitalIdentityProvider>

@@ -40,7 +40,7 @@
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/service_worker/service_worker_version.h"
 #include "content/browser/storage_partition_impl.h"
-#include "content/browser/webid/fake_identity_request_dialog_controller.h"
+#include "content/browser/webid/fake_dialog_controller.h"
 #include "content/browser/webid/request_service.h"
 #include "content/browser/webid/test/webid_test_content_browser_client.h"
 #include "content/browser/webid/webid_utils.h"
@@ -3948,7 +3948,7 @@ class ConnectionAllowlistFedCmTest : public ConnectionAllowlistDevToolsTest {
   void SetTestIdentityRequestDialogController(
       std::optional<std::string> dialog_selected_account,
       WebContents* web_contents = nullptr) {
-    auto controller = std::make_unique<FakeIdentityRequestDialogController>(
+    auto controller = std::make_unique<webid::FakeDialogController>(
         std::move(dialog_selected_account), web_contents);
     test_browser_client_->SetIdentityRequestDialogController(
         std::move(controller));

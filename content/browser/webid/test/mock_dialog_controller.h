@@ -2,28 +2,25 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CONTENT_BROWSER_WEBID_TEST_MOCK_IDENTITY_REQUEST_DIALOG_CONTROLLER_H_
-#define CONTENT_BROWSER_WEBID_TEST_MOCK_IDENTITY_REQUEST_DIALOG_CONTROLLER_H_
+#ifndef CONTENT_BROWSER_WEBID_TEST_MOCK_DIALOG_CONTROLLER_H_
+#define CONTENT_BROWSER_WEBID_TEST_MOCK_DIALOG_CONTROLLER_H_
 
 #include "base/memory/scoped_refptr.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/identity_credential_source.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "url/origin.h"
 
-namespace content {
+namespace content::webid {
 
-class MockIdentityRequestDialogController
-    : public IdentityRequestDialogController {
+class MockDialogController : public DialogController {
  public:
-  MockIdentityRequestDialogController();
+  MockDialogController();
 
-  ~MockIdentityRequestDialogController() override;
+  ~MockDialogController() override;
 
-  MockIdentityRequestDialogController(
-      const MockIdentityRequestDialogController&) = delete;
-  MockIdentityRequestDialogController& operator=(
-      const MockIdentityRequestDialogController&) = delete;
+  MockDialogController(const MockDialogController&) = delete;
+  MockDialogController& operator=(const MockDialogController&) = delete;
 
   MOCK_METHOD(bool,
               ShowAccountsDialog,
@@ -102,6 +99,6 @@ class MockIdentityRequestDialogController
               (override));
 };
 
-}  // namespace content
+}  // namespace content::webid
 
-#endif  // CONTENT_BROWSER_WEBID_TEST_MOCK_IDENTITY_REQUEST_DIALOG_CONTROLLER_H_
+#endif  // CONTENT_BROWSER_WEBID_TEST_MOCK_DIALOG_CONTROLLER_H_

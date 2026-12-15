@@ -28,7 +28,7 @@
 #include "content/common/features.h"
 #include "content/public/browser/manifest_icon_downloader.h"
 #include "content/public/browser/weak_document_ptr.h"
-#include "content/public/browser/webid/identity_request_dialog_controller.h"
+#include "content/public/browser/webid/dialog_controller.h"
 #include "content/public/browser/webid/native_idp_fetcher.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/test_renderer_host.h"
