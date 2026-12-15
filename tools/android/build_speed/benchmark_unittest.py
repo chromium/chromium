@@ -199,6 +199,13 @@ class TestBenchmarkScript(unittest.TestCase):
         _args, kwargs = mock_run_benchmarks.call_args
         self.assertTrue(kwargs['dry_run'])
 
+    def test_al_cc_anchor_matches_once(self):
+        bench = benchmark._BENCHMARK_FROM_NAME['al_cc']
+        change_file_path = benchmark._SRC_ROOT / bench.change_file
+        content = change_file_path.read_text()
+        self.assertEqual(content.count(bench.from_string), 1)
+        self.assertIn('<sub>', bench.to_string)
+
 
 if __name__ == '__main__':
     unittest.main()

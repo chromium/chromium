@@ -217,13 +217,11 @@ _BENCHMARKS = [
     ),
     Benchmark(
         name='al_cc',
-        from_string=(
-            '#include "chrome/browser/android/compositor/compositor_view.h"'
-        ),
-        to_string=(
-            '#include "chrome/browser/android/compositor/compositor_view.h"\n'
-            '// random_comment<sub>'
-        ),
+        # Modify a live constant so stripped libchrome.so changes bytes;
+        # otherwise Siso's local restat_content skips repackaging Chrome.apk
+        # and incremental install skips pushing libchrome.so.
+        from_string='constexpr int kExcessiveSurfaceSize = 1000000;',
+        to_string='constexpr int kExcessiveSurfaceSize = 1000000 + <sub>;',
         change_file='chrome/browser/android/compositor/compositor_view.cc',
         can_install=True,
     ),
