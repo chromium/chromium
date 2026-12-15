@@ -30,6 +30,7 @@ import org.chromium.android_webview.common.Lifetime;
 import org.chromium.base.ObserverList;
 import org.chromium.content_public.browser.GestureListenerManager;
 import org.chromium.content_public.browser.GestureStateListener;
+import org.chromium.content_public.browser.RenderCoordinates;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.base.WindowAndroid;
@@ -52,6 +53,7 @@ public class PopupTouchHandleDrawable extends View implements DisplayAndroidObse
     private final ViewPositionObserver.Listener mParentPositionListener;
     private WebContents mWebContents;
     private ViewGroup mContainerView;
+    private final AwTopInsetsController mTopInsetsController;
     private ViewPositionObserver mParentPositionObserver;
     private Drawable mDrawable;
 
@@ -111,13 +113,15 @@ public class PopupTouchHandleDrawable extends View implements DisplayAndroidObse
     private PopupTouchHandleDrawable(
             ObserverList<PopupTouchHandleDrawable> drawableObserverList,
             WebContents webContents,
-            ViewGroup containerView) {
+            ViewGroup containerView,
+            AwTopInsetsController topInsetsController) {
         super(containerView.getContext());
         mDrawableObserverList = drawableObserverList;
         mDrawableObserverList.addObserver(this);
 
         mWebContents = webContents;
         mContainerView = containerView;
+        mTopInsetsController = topInsetsController;
 
         WindowAndroid windowAndroid = mWebContents.getTopLevelNativeWindow();
         mDeviceScale = windowAndroid.getDisplay().getDipScale();
@@ -193,8 +197,10 @@ public class PopupTouchHandleDrawable extends View implements DisplayAndroidObse
     public static PopupTouchHandleDrawable create(
             ObserverList<PopupTouchHandleDrawable> drawableObserverList,
             WebContents webContents,
-            ViewGroup containerView) {
-        return new PopupTouchHandleDrawable(drawableObserverList, webContents, containerView);
+            ViewGroup containerView,
+            AwTopInsetsController topInsetsController) {
+        return new PopupTouchHandleDrawable(
+                drawableObserverList, webContents, containerView, topInsetsController);
     }
 
     private static Drawable getHandleDrawable(Context context, int orientation) {
@@ -242,6 +248,9 @@ public class PopupTouchHandleDrawable extends View implements DisplayAndroidObse
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (mWebContents == null) return false;
+        // A touch on a handle does not go through the WebView, which is where the top bar's
+        // input offset is set otherwise.
+        mTopInsetsController.onMotionEvent(event);
         // Convert from PopupWindow local coordinates to parent view local coordinates prior to
         // forwarding.
         mContainerView.getLocationOnScreen(mTempScreenCoords);
@@ -302,7 +311,26 @@ public class PopupTouchHandleDrawable extends View implements DisplayAndroidObse
     }
 
     private int getContainerPositionY() {
-        return mParentPositionY + (int) (mOriginYDip * mDeviceScale);
+        return mParentPositionY + getOriginYPix();
+    }
+
+    private int getContentOffsetTopPix() {
+        if (mWebContents == null) return 0;
+        return RenderCoordinates.fromWebContents(mWebContents).getContentOffsetTopPixInt();
+    }
+
+    // The handle's distance from the top of the WebView. The page does not start there when the
+    // app has a top bar.
+    private int getOriginYPix() {
+        return (int) (mOriginYDip * mDeviceScale) + getContentOffsetTopPix();
+    }
+
+    public int getOriginYPixForTesting() {
+        return getOriginYPix();
+    }
+
+    public boolean isShowingForTesting() {
+        return mContainer.isShowing() && getVisibility() == VISIBLE;
     }
 
     private void updatePosition() {
@@ -325,14 +353,14 @@ public class PopupTouchHandleDrawable extends View implements DisplayAndroidObse
     }
 
     private boolean isShowingAllowed() {
-        // mOriginX/YDip * deviceScale is the distance of the handler drawable from the top left of
-        // the containerView (the WebView).
+        // mOriginXDip * mDeviceScale and getOriginYPix() are the distance of the handle drawable
+        // from the top left of the containerView (the WebView).
         return mAttachedToWindow
                 && mVisible
                 && mFocused
                 && !mScrolling
                 && !mTemporarilyHidden
-                && isPositionVisible(mOriginXDip * mDeviceScale, mOriginYDip * mDeviceScale);
+                && isPositionVisible(mOriginXDip * mDeviceScale, getOriginYPix());
     }
 
     // Adapted from android.widget.Editor#isPositionVisible.
@@ -352,8 +380,10 @@ public class PopupTouchHandleDrawable extends View implements DisplayAndroidObse
             final float drawableWidth = mDrawable.getIntrinsicWidth();
             final float drawableHeight = mDrawable.getIntrinsicHeight();
 
+            final int topBound = view == mContainerView ? getContentOffsetTopPix() : 0;
             if (position[0] + drawableWidth < 0
                     || position[1] + drawableHeight < 0
+                    || (topBound > 0 && position[1] < topBound)
                     || position[0] > view.getWidth()
                     || position[1] > view.getHeight()) {
                 return false;

@@ -26,17 +26,20 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.UseParametersRunnerFactory;
 
 import org.chromium.android_webview.AwContents;
+import org.chromium.android_webview.PopupTouchHandleDrawable;
 import org.chromium.android_webview.test.util.GraphicsTestUtils;
 import org.chromium.android_webview.test.util.JSUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
+import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.net.test.util.TestWebServer;
 import org.chromium.ui.accessibility.AccessibilityStateTestHelper;
 import org.chromium.ui.base.DeviceFormFactor;
 
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * End-to-end smoke tests for {@link AwContents#setTopInsets}. Controller state rules are covered in
@@ -524,5 +527,100 @@ public class AwTopInsetsTest extends AwParameterizedTest {
         } finally {
             ThreadUtils.runOnUiThreadBlocking(AccessibilityStateTestHelper::uninitializeForTesting);
         }
+    }
+
+    private PopupTouchHandleDrawable showingHandleOnUiThread() {
+        for (PopupTouchHandleDrawable handle : mAwContents.getTouchHandleDrawablesForTesting()) {
+            if (handle.isShowingForTesting()) return handle;
+        }
+        return null;
+    }
+
+    // The top of the showing handle relative to the WebView, or -1 while no handle is showing or
+    // its window has not moved into place yet.
+    private int showingHandleTopOnUiThread() {
+        PopupTouchHandleDrawable handle = showingHandleOnUiThread();
+        if (handle == null) return -1;
+        int[] handleOnScreen = new int[2];
+        int[] viewOnScreen = new int[2];
+        handle.getLocationOnScreen(handleOnScreen);
+        mTestView.getLocationOnScreen(viewOnScreen);
+        int top = handleOnScreen[1] - viewOnScreen[1];
+        return top == handle.getOriginYPixForTesting() ? top : -1;
+    }
+
+    private void pollForShowingHandleTop(int expected) {
+        AwActivityTestRule.pollInstrumentationThread(
+                () -> {
+                    int found = ThreadUtils.runOnUiThreadBlocking(this::showingHandleTopOnUiThread);
+                    return found >= 0 && Math.abs(found - expected) <= ROW_TOLERANCE * 2;
+                });
+    }
+
+    private boolean tapShowingHandleOnUiThread() {
+        PopupTouchHandleDrawable handle = showingHandleOnUiThread();
+        if (handle == null) return false;
+        int[] handleOnScreen = new int[2];
+        handle.getLocationOnScreen(handleOnScreen);
+        float x = handleOnScreen[0] + handle.getWidth() / 2f;
+        float y = handleOnScreen[1] + handle.getHeight() / 2f;
+        long t = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0);
+        MotionEvent up = MotionEvent.obtain(t, t, MotionEvent.ACTION_UP, x, y, 0);
+        try {
+            boolean handled = handle.onTouchEvent(down);
+            handle.onTouchEvent(up);
+            return handled;
+        } finally {
+            down.recycle();
+            up.recycle();
+        }
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testSelectionHandlesFollowBar() throws Throwable {
+        String html =
+                """
+                <html>
+                  <head>
+                    <meta name="viewport" content="width=device-width">
+                    <style>
+                      body { margin: 0; }
+                      p { margin: 0; font-size: 24px; }
+                    </style>
+                  </head>
+                  <body><p id="text">selectable</p></body>
+                </html>
+                """;
+        mActivityTestRule.loadDataSync(
+                mAwContents, mContentsClient.getOnPageFinishedHelper(), html, "text/html", false);
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+
+        DOMUtils.longPressNode(mAwContents.getWebContents(), "text");
+        AtomicInteger baseTop = new AtomicInteger(-1);
+        AwActivityTestRule.pollInstrumentationThread(
+                () -> {
+                    int top = ThreadUtils.runOnUiThreadBlocking(this::showingHandleTopOnUiThread);
+                    baseTop.set(top);
+                    return top >= 0;
+                });
+
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents, mContentsClient, "window.getSelection().removeAllRanges()");
+        AwActivityTestRule.pollInstrumentationThread(
+                () -> ThreadUtils.runOnUiThreadBlocking(() -> showingHandleOnUiThread() == null));
+
+        showBar();
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+
+        DOMUtils.longPressNode(mAwContents.getWebContents(), "text");
+        pollForShowingHandleTop(baseTop.get() + mMaxInset);
+
+        // The bar moves with no touch on the WebView in between.
+        moveBar(0);
+        pollForShowingHandleTop(baseTop.get());
+        Assert.assertTrue(ThreadUtils.runOnUiThreadBlocking(this::tapShowingHandleOnUiThread));
     }
 }
