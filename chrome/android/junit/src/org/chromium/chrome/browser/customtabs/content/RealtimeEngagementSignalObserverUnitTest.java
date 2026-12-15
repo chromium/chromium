@@ -41,6 +41,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowSystemClock;
 
+import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.cc.mojom.RootScrollOffsetUpdateFrequency;
@@ -55,13 +56,19 @@ import org.chromium.content.browser.GestureListenerManagerImpl;
 import org.chromium.content.browser.RenderCoordinatesImpl;
 import org.chromium.content_public.browser.GestureStateListener;
 import org.chromium.content_public.browser.LoadCommittedDetails;
+import org.chromium.content_public.browser.NavigationController;
+import org.chromium.content_public.browser.NavigationEntry;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.content_public.browser.test.mock.MockWebContents;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
 /** Unit test for {@link RealtimeEngagementSignalObserver}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -642,7 +649,7 @@ public class RealtimeEngagementSignalObserverUnitTest {
         doReturn(false).when(mTabInteractionRecorder).didGetUserInteraction();
         Tab tab = createNewTab();
         // Turn on Incognito.
-        doReturn(true).when(tab).isIncognito();
+        doReturn(true).when(tab).isOffTheRecord();
         mEngagementSignalObserver.onObservingDifferentTab(tab);
         // User interacted.
         doReturn(true).when(mTabInteractionRecorder).didGetUserInteraction();
@@ -734,7 +741,7 @@ public class RealtimeEngagementSignalObserverUnitTest {
         doReturn(false).when(mTabInteractionRecorder).didGetUserInteraction();
         Tab tab = createNewTab();
         // Turn on Incognito.
-        doReturn(true).when(tab).isIncognito();
+        doReturn(true).when(tab).isOffTheRecord();
         mEngagementSignalObserver.onObservingDifferentTab(tab);
         // User interacted.
         doReturn(true).when(mTabInteractionRecorder).didGetUserInteraction();
@@ -1046,6 +1053,579 @@ public class RealtimeEngagementSignalObserverUnitTest {
 
         verify(mEngagementSignalsCallback, never())
                 .onGreatestScrollPercentageIncreased(anyInt(), any(Bundle.class));
+    }
+
+    @Test
+    public void keepsSignalsPausedAcrossObserverRecreationAfterReplaceState() {
+        ScrollState.setInstanceForTesting(null);
+        initializeTabForTest();
+        FakeNavigationEntryStore entries = attachFakeNavigationEntries(env.webContents);
+        WebContentsObserver webContentsObserver = captureWebContentsObserver();
+
+        entries.commitNewEntry(JUnitTestGURLs.TEXT_FRAGMENT_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.TEXT_FRAGMENT_URL));
+
+        entries.replaceStateEntry(JUnitTestGURLs.HTTP_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.HTTP_URL, /* isSameDocument= */ true));
+
+        // Recreate observer as happens when the client re-registers EngagementSignalsCallback.
+        mEngagementSignalObserver.destroy();
+        EngagementSignalsCallback callback2 = mock(EngagementSignalsCallback.class);
+        clearInvocations(mGestureListenerManagerImpl, env.webContents);
+        mEngagementSignalObserver =
+                new RealtimeEngagementSignalObserver(
+                        env.tabObserverRegistrar,
+                        env.session.getToken(),
+                        callback2,
+                        /* hadScrollDown= */ false);
+        GestureStateListener listener2 = captureGestureStateListener(ON_SCROLL_END);
+        WebContentsObserver webContentsObserver2 = captureWebContentsObserver();
+
+        performScroll(listener2, 50);
+        verify(callback2, never()).onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+        verify(callback2, never()).onGreatestScrollPercentageIncreased(anyInt(), any(Bundle.class));
+
+        // Navigating to a clean document resumes signals.
+        entries.commitNewEntry(JUnitTestGURLs.URL_1);
+        webContentsObserver2.navigationEntryCommitted(
+                new LoadCommittedDetails(
+                        0,
+                        JUnitTestGURLs.URL_1,
+                        false,
+                        /* isSameDocument= */ false,
+                        /* isMainFrame= */ true,
+                        200));
+        webContentsObserver2.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.URL_1));
+        performScroll(listener2, 40);
+        verify(callback2).onVerticalScrollEvent(eq(false), any(Bundle.class));
+        verify(callback2).onGreatestScrollPercentageIncreased(eq(40), any(Bundle.class));
+    }
+
+    @Test
+    @SuppressWarnings("DirectInvocationOnMock")
+    public void keepsSignalsPausedWhenObserverRegisteredLateAfterFragmentAndReplaceState() {
+        ScrollState.setInstanceForTesting(null);
+        Tab initialTab = env.prepareTab();
+        FakeNavigationEntryStore entries = attachFakeNavigationEntries(env.webContents);
+        TabObserver pauseObserver = ScrollState.getPauseStateTabObserver();
+
+        entries.commitNewEntry(JUnitTestGURLs.TEXT_FRAGMENT_URL);
+        pauseObserver.onDidFinishNavigationInPrimaryMainFrame(
+                initialTab, createNavigationHandle(JUnitTestGURLs.TEXT_FRAGMENT_URL));
+        entries.replaceStateEntry(JUnitTestGURLs.HTTP_URL);
+        pauseObserver.onDidFinishNavigationInPrimaryMainFrame(
+                initialTab,
+                createNavigationHandle(JUnitTestGURLs.HTTP_URL, /* isSameDocument= */ true));
+
+        doAnswer(
+                        invocation -> {
+                            CustomTabTabObserver observer = invocation.getArgument(0);
+                            initialTab.addObserver(observer);
+                            observer.onAttachedToInitialTab(initialTab);
+                            return null;
+                        })
+                .when(env.tabObserverRegistrar)
+                .registerActivityTabObserver(any());
+        mEngagementSignalObserver =
+                new RealtimeEngagementSignalObserver(
+                        env.tabObserverRegistrar,
+                        env.session.getToken(),
+                        mEngagementSignalsCallback,
+                        /* hadScrollDown= */ true);
+        GestureStateListener listener = captureGestureStateListener(ON_SCROLL_END);
+
+        // Pending initial scroll update and subsequent scrolls must both be suppressed.
+        when(mRenderCoordinatesImpl.getScrollYPixInt()).thenReturn(35);
+        listener.onScrollOffsetOrExtentChanged(35, SCROLL_EXTENT);
+        RobolectricUtil.runAllBackgroundAndUi();
+        performScroll(listener, 60);
+
+        verify(mEngagementSignalsCallback, never())
+                .onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+        verify(mEngagementSignalsCallback, never())
+                .onGreatestScrollPercentageIncreased(anyInt(), any(Bundle.class));
+    }
+
+    @Test
+    public void historyBackAfterBounceAndPushStateKeepsSignalsPaused() {
+        ScrollState.setInstanceForTesting(null);
+        initializeTabForTest();
+        FakeNavigationEntryStore entries = attachFakeNavigationEntries(env.webContents);
+        GestureStateListener listener = captureGestureStateListener(ON_SCROLL_END);
+        WebContentsObserver webContentsObserver = captureWebContentsObserver();
+
+        // 1. Clean entry (index 0).
+        entries.commitNewEntry(JUnitTestGURLs.URL_1);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.URL_1));
+
+        // 2. Fragment entry (index 1), then pushState strips fragment (index 2).
+        entries.commitNewEntry(JUnitTestGURLs.TEXT_FRAGMENT_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.TEXT_FRAGMENT_URL));
+        entries.pushStateEntry(JUnitTestGURLs.HTTP_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.HTTP_URL, /* isSameDocument= */ true));
+
+        // 3. Navigate away to attacker bounce page (index 3).
+        entries.commitNewEntry(JUnitTestGURLs.URL_2);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.URL_2));
+
+        // 4. history.back() returns to pushState'd entry (index 2) — must stay paused.
+        entries.goToIndex(2);
+        NavigationHandle backToFragment =
+                NavigationHandle.createForTesting(
+                        JUnitTestGURLs.HTTP_URL,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ false,
+                        /* isRendererInitiated= */ false,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ false,
+                        /* isReload= */ false,
+                        /* isHistory= */ true,
+                        /* isBack= */ true,
+                        /* isForward= */ false,
+                        /* navigationId= */ 1);
+        backToFragment.callDidFinishForTesting(JUnitTestGURLs.HTTP_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(backToFragment);
+
+        performScroll(listener, 55);
+        verify(mEngagementSignalsCallback, never())
+                .onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+        verify(mEngagementSignalsCallback, never())
+                .onGreatestScrollPercentageIncreased(anyInt(), any(Bundle.class));
+
+        // 5. Navigating back to the clean entry (index 0) resumes signals.
+        entries.goToIndex(0);
+        NavigationHandle backToClean =
+                NavigationHandle.createForTesting(
+                        JUnitTestGURLs.URL_1,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ false,
+                        /* isRendererInitiated= */ false,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ false,
+                        /* isReload= */ false,
+                        /* isHistory= */ true,
+                        /* isBack= */ true,
+                        /* isForward= */ false,
+                        /* navigationId= */ 2);
+        backToClean.callDidFinishForTesting(JUnitTestGURLs.URL_1);
+        webContentsObserver.navigationEntryCommitted(
+                new LoadCommittedDetails(
+                        0,
+                        JUnitTestGURLs.URL_1,
+                        false,
+                        /* isSameDocument= */ false,
+                        /* isMainFrame= */ true,
+                        200));
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(backToClean);
+
+        performScroll(listener, 45);
+        verify(mEngagementSignalsCallback).onVerticalScrollEvent(eq(false), any(Bundle.class));
+        verify(mEngagementSignalsCallback)
+                .onGreatestScrollPercentageIncreased(eq(45), any(Bundle.class));
+    }
+
+    @Test
+    public void sameWebContentsOnContentChangedPreservesListenersAndSwapResetsMetrics() {
+        ScrollState.setInstanceForTesting(null);
+        initializeTabForTest();
+        Tab tab = env.tabProvider.getTab();
+        GestureStateListener listener1 = captureGestureStateListener(ON_SCROLL_END);
+
+        // Scroll to 60% on initial WebContents.
+        performScroll(listener1, 60);
+        verify(mEngagementSignalsCallback)
+                .onGreatestScrollPercentageIncreased(eq(60), any(Bundle.class));
+        clearInvocations(mEngagementSignalsCallback, mGestureListenerManagerImpl);
+
+        // Same-WebContents onContentChanged must short-circuit without detaching listeners.
+        mEngagementSignalObserver.onContentChanged(tab);
+        verify(mGestureListenerManagerImpl, never()).removeListener(any());
+        verify(mGestureListenerManagerImpl, never()).addListener(any(), anyInt());
+
+        // Swapping to a new WebContents resets ScrollState metrics atomically.
+        MockWebContents newWebContents = mock(MockWebContents.class);
+        NavigationController newNavController = mock(NavigationController.class);
+        when(newWebContents.getNavigationController()).thenReturn(newNavController);
+        when(newWebContents.getLastCommittedUrl()).thenReturn(JUnitTestGURLs.HTTP_URL);
+        when(tab.getWebContents()).thenReturn(newWebContents);
+        mEngagementSignalObserver.onContentChanged(tab);
+
+        GestureStateListener listener2 = captureGestureStateListener(ON_SCROLL_END);
+        // Up-scroll before first down-scroll must be ignored (proves mHadFirstDownScroll reset).
+        listener2.onScrollStarted(50, SCROLL_EXTENT, /* isDirectionUp= */ true);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mEngagementSignalsCallback, never())
+                .onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+
+        // Down-scroll to 50% (< prior 60%) must report 50% (proves max percentage reset).
+        performScroll(listener2, 50);
+        verify(mEngagementSignalsCallback)
+                .onGreatestScrollPercentageIncreased(eq(50), any(Bundle.class));
+    }
+
+    @Test
+    public void multiTabSwitchPreservesPauseState() {
+        ScrollState.setInstanceForTesting(null);
+        initializeTabForTest();
+        Tab tab1 = env.tabProvider.getTab();
+        FakeNavigationEntryStore entries1 = attachFakeNavigationEntries(env.webContents);
+        WebContentsObserver webContentsObserver1 = captureWebContentsObserver();
+
+        entries1.commitNewEntry(JUnitTestGURLs.TEXT_FRAGMENT_URL);
+        webContentsObserver1.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.TEXT_FRAGMENT_URL));
+        entries1.replaceStateEntry(JUnitTestGURLs.HTTP_URL);
+        webContentsObserver1.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.HTTP_URL, /* isSameDocument= */ true));
+
+        // Switch to a clean second tab -> signals fire normally.
+        Tab tab2 = createNewTab();
+        when(tab2.getUserDataHost()).thenReturn(new UserDataHost());
+        clearInvocations(mGestureListenerManagerImpl);
+        mEngagementSignalObserver.onObservingDifferentTab(tab2);
+        GestureStateListener listener2 = captureGestureStateListener(ON_SCROLL_END);
+        performScroll(listener2, 30);
+        verify(mEngagementSignalsCallback)
+                .onGreatestScrollPercentageIncreased(eq(30), any(Bundle.class));
+        clearInvocations(mEngagementSignalsCallback, mGestureListenerManagerImpl);
+
+        // Switch back to tab1 -> signals stay paused.
+        mEngagementSignalObserver.onObservingDifferentTab(tab1);
+        GestureStateListener listener1Again = captureGestureStateListener(ON_SCROLL_END);
+        performScroll(listener1Again, 45);
+        verify(mEngagementSignalsCallback, never())
+                .onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+        verify(mEngagementSignalsCallback, never())
+                .onGreatestScrollPercentageIncreased(anyInt(), any(Bundle.class));
+    }
+
+    @Test
+    public void reloadKeepsSignalsPausedUnlessCrossOriginRedirectToCleanUrl() {
+        ScrollState.setInstanceForTesting(null);
+        initializeTabForTest();
+        FakeNavigationEntryStore entries = attachFakeNavigationEntries(env.webContents);
+        GestureStateListener listener = captureGestureStateListener(ON_SCROLL_END);
+        WebContentsObserver webContentsObserver = captureWebContentsObserver();
+
+        entries.commitNewEntry(JUnitTestGURLs.TEXT_FRAGMENT_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.TEXT_FRAGMENT_URL));
+        entries.replaceStateEntry(JUnitTestGURLs.HTTP_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(
+                createNavigationHandle(JUnitTestGURLs.HTTP_URL, /* isSameDocument= */ true));
+
+        // Same-origin reload stays paused.
+        NavigationHandle sameOriginReload =
+                NavigationHandle.createForTesting(
+                        JUnitTestGURLs.HTTP_URL,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ false,
+                        /* isRendererInitiated= */ false,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ false,
+                        /* isReload= */ true);
+        sameOriginReload.callDidFinishForTesting(JUnitTestGURLs.HTTP_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(sameOriginReload);
+        performScroll(listener, 35);
+        verify(mEngagementSignalsCallback, never())
+                .onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+
+        // Cross-origin redirect reload to clean URL reuses index 0 and clears its paused extraData.
+        NavigationHandle crossOriginRedirectReload =
+                NavigationHandle.createForTesting(
+                        JUnitTestGURLs.HTTP_URL,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ false,
+                        /* isRendererInitiated= */ false,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ false,
+                        /* isReload= */ true);
+        crossOriginRedirectReload.callDidRedirectForTesting(JUnitTestGURLs.URL_2);
+        crossOriginRedirectReload.callDidFinishForTesting(
+                JUnitTestGURLs.URL_2,
+                /* hasCommitted= */ true,
+                /* isSameOrigin= */ false,
+                /* isErrorPage= */ false);
+        entries.replaceStateEntry(JUnitTestGURLs.URL_2);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(crossOriginRedirectReload);
+        Assert.assertEquals(
+                "0", entries.getExtraData(0, ScrollState.ENTRY_EXTRA_DATA_SIGNALS_PAUSED_KEY));
+        performScroll(listener, 40);
+        verify(mEngagementSignalsCallback).onVerticalScrollEvent(eq(false), any(Bundle.class));
+        verify(mEngagementSignalsCallback)
+                .onGreatestScrollPercentageIncreased(eq(40), any(Bundle.class));
+
+        // A subsequent same-origin reload of the reused clean entry stays unpaused.
+        clearInvocations(mEngagementSignalsCallback);
+        NavigationHandle cleanReload =
+                NavigationHandle.createForTesting(
+                        JUnitTestGURLs.URL_2,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ false,
+                        /* isRendererInitiated= */ false,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ false,
+                        /* isReload= */ true);
+        cleanReload.callDidFinishForTesting(JUnitTestGURLs.URL_2);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(cleanReload);
+        performScroll(listener, 55);
+        verify(mEngagementSignalsCallback).onVerticalScrollEvent(eq(false), any(Bundle.class));
+        verify(mEngagementSignalsCallback)
+                .onGreatestScrollPercentageIncreased(eq(55), any(Bundle.class));
+    }
+
+    @Test
+    public void sessionRestorePausesOnlyWhenOriginalUrlHasFragment() {
+        ScrollState.setInstanceForTesting(null);
+        initializeTabForTest();
+        FakeNavigationEntryStore entries = attachFakeNavigationEntries(env.webContents);
+        GestureStateListener listener = captureGestureStateListener(ON_SCROLL_END);
+        WebContentsObserver webContentsObserver = captureWebContentsObserver();
+
+        // Restored entry with fragment originalUrl (extraData absent after serialization).
+        entries.commitEntryWithOriginalUrl(
+                JUnitTestGURLs.HTTP_URL, JUnitTestGURLs.TEXT_FRAGMENT_URL);
+        NavigationHandle restoreFragment = mock(NavigationHandle.class);
+        when(restoreFragment.hasCommitted()).thenReturn(true);
+        when(restoreFragment.isRestore()).thenReturn(true);
+        when(restoreFragment.getUrl()).thenReturn(JUnitTestGURLs.HTTP_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(restoreFragment);
+
+        performScroll(listener, 35);
+        verify(mEngagementSignalsCallback, never())
+                .onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+
+        // Restored clean entry resumes signals.
+        entries.commitNewEntry(JUnitTestGURLs.URL_1);
+        NavigationHandle restoreClean = mock(NavigationHandle.class);
+        when(restoreClean.hasCommitted()).thenReturn(true);
+        when(restoreClean.isRestore()).thenReturn(true);
+        when(restoreClean.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(restoreClean);
+
+        performScroll(listener, 40);
+        verify(mEngagementSignalsCallback).onVerticalScrollEvent(eq(false), any(Bundle.class));
+        verify(mEngagementSignalsCallback)
+                .onGreatestScrollPercentageIncreased(eq(40), any(Bundle.class));
+    }
+
+    @Test
+    @SuppressWarnings("DirectInvocationOnMock")
+    public void sameDocAnchorOnAdoptedCleanTabDoesNotPauseWhileBrowserInitiatedDoes() {
+        ScrollState.setInstanceForTesting(null);
+        Tab initialTab = env.prepareTab();
+        FakeNavigationEntryStore entries = attachFakeNavigationEntries(env.webContents);
+        entries.commitNewEntry(JUnitTestGURLs.HTTP_URL);
+        when(env.webContents.getLastCommittedUrl()).thenReturn(JUnitTestGURLs.HTTP_URL);
+
+        doAnswer(
+                        invocation -> {
+                            CustomTabTabObserver observer = invocation.getArgument(0);
+                            initialTab.addObserver(observer);
+                            observer.onAttachedToInitialTab(initialTab);
+                            return null;
+                        })
+                .when(env.tabObserverRegistrar)
+                .registerActivityTabObserver(any());
+        mEngagementSignalObserver =
+                new RealtimeEngagementSignalObserver(
+                        env.tabObserverRegistrar,
+                        env.session.getToken(),
+                        mEngagementSignalsCallback,
+                        /* hadScrollDown= */ false);
+        env.tabProvider.setInitialTab(initialTab, TabCreationMode.DEFAULT);
+        GestureStateListener listener = captureGestureStateListener(ON_SCROLL_END);
+        WebContentsObserver webContentsObserver = captureWebContentsObserver();
+
+        // Benign renderer-initiated #section click on an adopted clean tab must NOT pause signals.
+        GURL anchorUrl = new GURL("http://example.com/#section");
+        entries.pushStateEntry(anchorUrl);
+        NavigationHandle rendererSameDoc =
+                NavigationHandle.createForTesting(
+                        anchorUrl,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ true,
+                        /* isRendererInitiated= */ true,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ true,
+                        /* isReload= */ false);
+        rendererSameDoc.callDidFinishForTesting(anchorUrl);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(rendererSameDoc);
+
+        performScroll(listener, 30);
+        verify(mEngagementSignalsCallback).onVerticalScrollEvent(eq(false), any(Bundle.class));
+        verify(mEngagementSignalsCallback)
+                .onGreatestScrollPercentageIncreased(eq(30), any(Bundle.class));
+        clearInvocations(mEngagementSignalsCallback);
+
+        // Browser-initiated non-history same-document fragment navigation MUST pause signals.
+        entries.pushStateEntry(anchorUrl);
+        NavigationHandle browserSameDoc =
+                NavigationHandle.createForTesting(
+                        anchorUrl,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ true,
+                        /* isRendererInitiated= */ false,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ false,
+                        /* isReload= */ false);
+        browserSameDoc.callDidFinishForTesting(anchorUrl);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(browserSameDoc);
+
+        performScroll(listener, 60);
+        verify(mEngagementSignalsCallback, never())
+                .onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+        verify(mEngagementSignalsCallback, never())
+                .onGreatestScrollPercentageIncreased(anyInt(), any(Bundle.class));
+
+        // Same-document history.back() to clean Entry 0 keeps signals paused in-memory without
+        // overwriting Entry 0's persisted "0" extraData.
+        entries.goToIndex(0);
+        NavigationHandle sameDocBackToClean =
+                NavigationHandle.createForTesting(
+                        JUnitTestGURLs.HTTP_URL,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ true,
+                        /* isRendererInitiated= */ false,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ false,
+                        /* isReload= */ false,
+                        /* isHistory= */ true,
+                        /* isBack= */ true,
+                        /* isForward= */ false,
+                        /* navigationId= */ 3);
+        sameDocBackToClean.callDidFinishForTesting(JUnitTestGURLs.HTTP_URL);
+        webContentsObserver.didFinishNavigationInPrimaryMainFrame(sameDocBackToClean);
+        Assert.assertEquals(
+                "0", entries.getExtraData(0, ScrollState.ENTRY_EXTRA_DATA_SIGNALS_PAUSED_KEY));
+        performScroll(listener, 70);
+        verify(mEngagementSignalsCallback, never())
+                .onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+        verify(mEngagementSignalsCallback, never())
+                .onGreatestScrollPercentageIncreased(anyInt(), any(Bundle.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void availabilitySupplierDoesNotCallWebContentsIsDestroyed() {
+        initializeTabForTest();
+        ArgumentCaptor<Supplier<Boolean>> supplierCaptor = ArgumentCaptor.forClass(Supplier.class);
+        verify(env.connection)
+                .setEngagementSignalsAvailableSupplier(
+                        eq(env.session.getToken()), supplierCaptor.capture());
+
+        clearInvocations(env.webContents);
+        assertTrue(supplierCaptor.getValue().get());
+        verify(env.webContents, never()).isDestroyed();
+    }
+
+    private void performScroll(GestureStateListener listener, int scrollPercent) {
+        listener.onScrollStarted(0, SCROLL_EXTENT, false);
+        when(mRenderCoordinatesImpl.getScrollYPixInt()).thenReturn(scrollPercent);
+        listener.onScrollOffsetOrExtentChanged(scrollPercent, SCROLL_EXTENT);
+        listener.onScrollEnded(scrollPercent, SCROLL_EXTENT);
+        RobolectricUtil.runAllBackgroundAndUi();
+    }
+
+    private FakeNavigationEntryStore attachFakeNavigationEntries(MockWebContents webContents) {
+        NavigationController controller = webContents.getNavigationController();
+        FakeNavigationEntryStore store = new FakeNavigationEntryStore(webContents);
+        when(controller.getLastCommittedEntryIndex()).thenAnswer(inv -> store.mCurrentIndex);
+        when(controller.getEntryAtIndex(anyInt()))
+                .thenAnswer(inv -> store.getEntry(inv.getArgument(0)));
+        when(controller.getEntryExtraData(anyInt(), any()))
+                .thenAnswer(inv -> store.getExtraData(inv.getArgument(0), inv.getArgument(1)));
+        doAnswer(
+                        inv -> {
+                            store.setExtraData(
+                                    inv.getArgument(0), inv.getArgument(1), inv.getArgument(2));
+                            return null;
+                        })
+                .when(controller)
+                .setEntryExtraData(anyInt(), any(), any());
+        return store;
+    }
+
+    private static class FakeNavigationEntryStore {
+        private static class Entry {
+            GURL mUrl;
+            final GURL mOriginalUrl;
+            final Map<String, String> mExtraData = new HashMap<>();
+
+            Entry(GURL url, GURL originalUrl) {
+                mUrl = url;
+                mOriginalUrl = originalUrl;
+            }
+        }
+
+        private final MockWebContents mWebContents;
+        private final List<Entry> mEntries = new ArrayList<>();
+        private int mCurrentIndex = -1;
+
+        FakeNavigationEntryStore(MockWebContents webContents) {
+            mWebContents = webContents;
+        }
+
+        void commitNewEntry(GURL url) {
+            commitEntryWithOriginalUrl(url, url);
+        }
+
+        void commitEntryWithOriginalUrl(GURL url, GURL originalUrl) {
+            while (mEntries.size() > mCurrentIndex + 1) {
+                mEntries.remove(mEntries.size() - 1);
+            }
+            mEntries.add(new Entry(url, originalUrl));
+            mCurrentIndex = mEntries.size() - 1;
+            when(mWebContents.getLastCommittedUrl()).thenReturn(url);
+        }
+
+        void replaceStateEntry(GURL url) {
+            mEntries.get(mCurrentIndex).mUrl = url;
+            when(mWebContents.getLastCommittedUrl()).thenReturn(url);
+        }
+
+        void pushStateEntry(GURL url) {
+            // Mirrors C++ UpdateNavigationEntryDetails(..., is_new_entry=true): the new entry gets
+            // original_request_url = url and inherits extraData from the previous entry.
+            Entry previous = mEntries.get(mCurrentIndex);
+            Entry next = new Entry(url, url);
+            next.mExtraData.putAll(previous.mExtraData);
+            while (mEntries.size() > mCurrentIndex + 1) {
+                mEntries.remove(mEntries.size() - 1);
+            }
+            mEntries.add(next);
+            mCurrentIndex = mEntries.size() - 1;
+            when(mWebContents.getLastCommittedUrl()).thenReturn(url);
+        }
+
+        void goToIndex(int index) {
+            mCurrentIndex = index;
+            when(mWebContents.getLastCommittedUrl()).thenReturn(mEntries.get(index).mUrl);
+        }
+
+        NavigationEntry getEntry(int index) {
+            if (index < 0 || index >= mEntries.size()) return null;
+            Entry entry = mEntries.get(index);
+            return new NavigationEntry(
+                    index, entry.mUrl, entry.mUrl, entry.mOriginalUrl, "", null, 0, 0, false);
+        }
+
+        String getExtraData(int index, String key) {
+            if (index < 0 || index >= mEntries.size()) return "";
+            return mEntries.get(index).mExtraData.getOrDefault(key, "");
+        }
+
+        void setExtraData(int index, String key, String value) {
+            if (index < 0 || index >= mEntries.size()) return;
+            mEntries.get(index).mExtraData.put(key, value);
+        }
     }
 
     private void advanceTime(long millis) {

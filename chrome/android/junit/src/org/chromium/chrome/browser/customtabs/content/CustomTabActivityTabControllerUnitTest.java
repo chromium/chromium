@@ -90,8 +90,10 @@ import org.chromium.chrome.browser.tabmodel.TabRemover;
 import org.chromium.chrome.browser.tabmodel.TabReparentingParams;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefsJni;
+import org.chromium.content_public.browser.NavigationController;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.net.NetId;
+import org.chromium.url.JUnitTestGURLs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -1755,5 +1757,71 @@ public class CustomTabActivityTabControllerUnitTest {
         verify(env.tabModel, never()).addTab(any(), anyInt(), anyInt(), anyInt());
         verify(env.tabFactory, never()).createTab(any(), any(), any());
         verify(env.tabModelSelector).markTabStateInitialized();
+    }
+
+    @Test
+    @SuppressWarnings("DirectInvocationOnMock")
+    public void addTabNavigationObservers_registersPauseStateObserverAndRecordsCurrentFragment() {
+        Tab tab = env.prepareTab();
+        NavigationController navigationController = tab.getWebContents().getNavigationController();
+        when(navigationController.getLastCommittedEntryIndex()).thenReturn(0);
+        when(env.webContents.getLastCommittedUrl()).thenReturn(JUnitTestGURLs.TEXT_FRAGMENT_URL);
+
+        CustomTabActivityTabController.addTabNavigationObservers(
+                env.tabObserverRegistrar,
+                env.customTabObserver,
+                env.navigationEventObserver,
+                tab,
+                env.session);
+
+        InOrder order = inOrder(env.tabObserverRegistrar);
+        order.verify(env.tabObserverRegistrar)
+                .registerTabObserver(
+                        RealtimeEngagementSignalObserver.ScrollState.getPauseStateTabObserver());
+        order.verify(env.tabObserverRegistrar).addObserversForTab(tab);
+        verify(navigationController)
+                .setEntryExtraData(
+                        0,
+                        RealtimeEngagementSignalObserver.ScrollState
+                                .ENTRY_EXTRA_DATA_SIGNALS_PAUSED_KEY,
+                        "1");
+    }
+
+    @Test
+    @SuppressWarnings("DirectInvocationOnMock")
+    public void addTabNavigationObservers_marksCleanUrlUnpaused() {
+        Tab tab = env.prepareTab();
+        NavigationController navigationController = tab.getWebContents().getNavigationController();
+        when(navigationController.getLastCommittedEntryIndex()).thenReturn(0);
+        when(env.webContents.getLastCommittedUrl()).thenReturn(JUnitTestGURLs.HTTP_URL);
+
+        CustomTabActivityTabController.addTabNavigationObservers(
+                env.tabObserverRegistrar,
+                env.customTabObserver,
+                env.navigationEventObserver,
+                tab,
+                env.session);
+
+        verify(navigationController)
+                .setEntryExtraData(
+                        0,
+                        RealtimeEngagementSignalObserver.ScrollState
+                                .ENTRY_EXTRA_DATA_SIGNALS_PAUSED_KEY,
+                        "0");
+    }
+
+    @Test
+    public void finishNativeInitialization_registersPauseStateObserverBeforeRestoringTabs() {
+        Tab savedTab = env.prepareTab();
+        env.saveTab(savedTab);
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        InOrder order = inOrder(env.tabObserverRegistrar, env.tabModel, env.tabModelOrchestrator);
+        order.verify(env.tabObserverRegistrar)
+                .registerTabObserver(
+                        RealtimeEngagementSignalObserver.ScrollState.getPauseStateTabObserver());
+        order.verify(env.tabModel).addObserver(env.tabObserverRegistrar);
+        order.verify(env.tabModelOrchestrator).restoreTabs(true);
     }
 }

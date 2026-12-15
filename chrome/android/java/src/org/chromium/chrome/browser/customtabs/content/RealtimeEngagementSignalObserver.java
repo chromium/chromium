@@ -17,6 +17,7 @@ import androidx.browser.customtabs.EngagementSignalsCallback;
 import org.chromium.base.MathUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.UserData;
+import org.chromium.base.UserDataHost;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.BackgroundOnlyAsyncTask;
 import org.chromium.base.task.PostTask;
@@ -31,15 +32,20 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabHidingType;
+import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.content_public.browser.GestureListenerManager;
 import org.chromium.content_public.browser.GestureStateListener;
 import org.chromium.content_public.browser.LoadCommittedDetails;
+import org.chromium.content_public.browser.NavigationController;
+import org.chromium.content_public.browser.NavigationEntry;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.RenderCoordinates;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.url.GURL;
 
+import java.lang.ref.WeakReference;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -78,8 +84,6 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
 
     // Tracks the user interaction state across multiple tabs and WebContents.
     private boolean mDidGetUserInteraction;
-    // Prevents sending Engagement Signals temporarily.
-    private boolean mSignalsPaused;
     private boolean mPendingInitialUpdate;
     private boolean mSuspendSessionEnded;
     private long mTimeSpentInEngagementEventIpcNanos;
@@ -146,6 +150,14 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
     // extends TabObserver
     @Override
     public void onContentChanged(Tab tab) {
+        if (mWebContents != null
+                && tab.getWebContents() == mWebContents
+                && !mWebContents.isDestroyed()
+                && mScrollState != null
+                && mGestureStateListener != null
+                && mEngagementSignalWebContentsObserver != null) {
+            return;
+        }
         maybeStartSendingRealTimeEngagementSignals(tab);
     }
 
@@ -197,8 +209,9 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
      * signals through {@link androidx.browser.customtabs.CustomTabsCallback}.
      */
     private void maybeStartSendingRealTimeEngagementSignals(Tab tab) {
-        if (!shouldSendEngagementSignal(tab)) {
-            mScrollState = null;
+        WebContents webContents = tab != null ? tab.getWebContents() : null;
+        if (!shouldSendEngagementSignal(tab) || webContents == null || webContents.isDestroyed()) {
+            removeWebContentsDependencies(mWebContents);
             mPendingInitialUpdate = false;
             return;
         }
@@ -213,13 +226,9 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
                 : "mEngagementSignalWebContentsObserver should be null when start observing new"
                         + " tab.";
 
-        mWebContents = tab.getWebContents();
+        mWebContents = webContents;
         mScrollState = ScrollState.from(tab);
-
-        if (mWebContents != null) {
-            // Pause if the URL has a fragment, i.e. portion that starts with #.
-            mSignalsPaused = !mWebContents.getLastCommittedUrl().getRef().isEmpty();
-        }
+        mScrollState.syncWithWebContents(mWebContents);
 
         mGestureStateListener =
                 new GestureStateListener() {
@@ -297,9 +306,7 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
                     @Override
                     public void didFinishNavigationInPrimaryMainFrame(
                             NavigationHandle navigationHandle) {
-                        if (navigationHandle.hasCommitted() && !navigationHandle.isSameDocument()) {
-                            mSignalsPaused = !navigationHandle.getUrl().getRef().isEmpty();
-                        }
+                        ScrollState.recordNavigation(tab, mWebContents, navigationHandle);
                     }
                 };
 
@@ -332,10 +339,13 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
     }
 
     private boolean shouldSendEngagementSignal(Tab tab) {
+        // NOTE: This method is also invoked on Binder threads via
+        // EngagementSignalsAvailableSupplier, so it must not call UI-thread-only native/JNI
+        // methods such as WebContents#isDestroyed().
         return tab != null
                 && !tab.isDestroyed()
                 && tab.getWebContents() != null
-                && !tab.isIncognito()
+                && !tab.isOffTheRecord()
                 // Do not report engagement signals if user does not consent to report usage.
                 && PrivacyPreferencesManagerImpl.getInstance().isUsageAndCrashReportingPermitted();
     }
@@ -344,7 +354,7 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
      * @param isDirectionUp Whether the scroll direction is up.
      */
     private void notifyVerticalScrollEvent(boolean isDirectionUp) {
-        if (mSignalsPaused) return;
+        if (mScrollState == null || mScrollState.isSignalsPaused()) return;
         try {
             long currentTimeInNanos = SystemClock.elapsedRealtimeNanos();
 
@@ -372,7 +382,7 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
      * @param scrollPercentage The new scroll percentage.
      */
     private void notifyGreatestScrollPercentageIncreased(int scrollPercentage) {
-        if (mSignalsPaused) return;
+        if (mScrollState == null || mScrollState.isSignalsPaused()) return;
         try {
             long currentTimeInNanos = SystemClock.elapsedRealtimeNanos();
             if (ChromeFeatureList.sCctRealtimeEngagementEventsInBackground.isEnabled()) {
@@ -445,10 +455,45 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
         return mDidGetUserInteraction;
     }
 
-    /** Parameter tracking the entire scrolling journey for the associated tab. */
+    /**
+     * Parameter tracking the scrolling journey and fragment-based pause state for the associated
+     * tab. Stored on the {@link Tab} and mirrored onto {@link NavigationEntry} extra data so the
+     * paused state persists across observer recreation, tab switches, reloads, and back/forward
+     * navigations even if a same-document update removes the fragment from the committed URL.
+     */
     @VisibleForTesting
     static class ScrollState implements UserData {
+        @VisibleForTesting
+        static final String ENTRY_EXTRA_DATA_SIGNALS_PAUSED_KEY = "CctEngagementSignalsPaused";
+
+        private static final String ENTRY_EXTRA_DATA_PAUSED_VALUE = "1";
+        private static final String ENTRY_EXTRA_DATA_UNPAUSED_VALUE = "0";
+
         private static @Nullable ScrollState sInstanceForTesting;
+
+        private static final TabObserver sPauseStateTabObserver =
+                new TabObserver() {
+                    @Override
+                    public void onDidFinishNavigationInPrimaryMainFrame(
+                            Tab tab, NavigationHandle navigationHandle) {
+                        if (tab.isDestroyed() || tab.isOffTheRecord()) return;
+                        recordNavigation(tab, tab.getWebContents(), navigationHandle);
+                    }
+
+                    @Override
+                    public void onContentChanged(Tab tab) {
+                        if (tab.isDestroyed() || tab.isOffTheRecord()) return;
+                        WebContents webContents = tab.getWebContents();
+                        if (webContents != null && !webContents.isDestroyed()) {
+                            ensurePauseStateInitialized(tab, webContents);
+                            return;
+                        }
+                        ScrollState state = get(tab);
+                        if (state != null) {
+                            state.syncWithWebContents(null);
+                        }
+                    }
+                };
 
         boolean mIsScrollActive;
         boolean mIsDirectionUp;
@@ -456,6 +501,68 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
         int mMaxReportedScrollPercentage;
         @Nullable Long mTimeLastOnScrollEnded;
         boolean mHadFirstDownScroll;
+
+        private @Nullable WeakReference<WebContents> mObservedWebContents;
+        private @Nullable WeakReference<NavigationHandle> mLastRecordedNavigation;
+        private boolean mSignalsPaused;
+
+        static TabObserver getPauseStateTabObserver() {
+            return sPauseStateTabObserver;
+        }
+
+        static void ensurePauseStateInitialized(Tab tab) {
+            ensurePauseStateInitialized(tab, tab.getWebContents());
+        }
+
+        static void ensurePauseStateInitialized(Tab tab, @Nullable WebContents webContents) {
+            if (tab.isDestroyed()
+                    || tab.isOffTheRecord()
+                    || webContents == null
+                    || webContents.isDestroyed()) {
+                return;
+            }
+            ScrollState state = getOrCreate(tab);
+            if (state != null) {
+                state.syncWithWebContents(webContents);
+            }
+        }
+
+        static void recordNavigation(
+                Tab tab, @Nullable WebContents webContents, NavigationHandle navigationHandle) {
+            if (tab.isDestroyed() || tab.isOffTheRecord() || !navigationHandle.hasCommitted()) {
+                return;
+            }
+            WebContents liveWebContents =
+                    webContents != null && !webContents.isDestroyed() ? webContents : null;
+            ScrollState state = getOrCreate(tab);
+            if (state == null) {
+                boolean paused = computeSignalsPaused(false, liveWebContents, navigationHandle);
+                persistEntryStateForNavigation(liveWebContents, navigationHandle, paused);
+                return;
+            }
+            state.onDidFinishNavigationInPrimaryMainFrame(liveWebContents, navigationHandle);
+        }
+
+        boolean isSignalsPaused() {
+            return mSignalsPaused;
+        }
+
+        void syncWithWebContents(@Nullable WebContents liveWebContents) {
+            if (liveWebContents != null && getObservedWebContents() == liveWebContents) return;
+            mObservedWebContents =
+                    liveWebContents != null ? new WeakReference<>(liveWebContents) : null;
+            mLastRecordedNavigation = null;
+            resetScrollMetrics();
+            mSignalsPaused = computeAndSeedInitialPaused(liveWebContents);
+        }
+
+        @Override
+        public void destroy() {
+            mObservedWebContents = null;
+            mLastRecordedNavigation = null;
+            mSignalsPaused = false;
+            resetScrollMetrics();
+        }
 
         /**
          * @param isDirectionUp Whether the scroll direction is up.
@@ -538,6 +645,162 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
             mHadFirstDownScroll = false;
         }
 
+        private void resetScrollMetrics() {
+            resetMaxScrollPercentage();
+            mIsScrollActive = false;
+            mTimeLastOnScrollEnded = null;
+        }
+
+        private @Nullable WebContents getObservedWebContents() {
+            return mObservedWebContents != null ? mObservedWebContents.get() : null;
+        }
+
+        private void onDidFinishNavigationInPrimaryMainFrame(
+                @Nullable WebContents liveWebContents, NavigationHandle navigationHandle) {
+            if (liveWebContents != null && getObservedWebContents() != liveWebContents) {
+                mObservedWebContents = new WeakReference<>(liveWebContents);
+                mLastRecordedNavigation = null;
+                resetScrollMetrics();
+                mSignalsPaused = false;
+            }
+
+            if (getObservedWebContents() == liveWebContents
+                    && mLastRecordedNavigation != null
+                    && mLastRecordedNavigation.get() == navigationHandle) {
+                return;
+            }
+
+            mSignalsPaused =
+                    computeSignalsPaused(mSignalsPaused, liveWebContents, navigationHandle);
+            persistEntryStateForNavigation(liveWebContents, navigationHandle, mSignalsPaused);
+            mLastRecordedNavigation = new WeakReference<>(navigationHandle);
+        }
+
+        private static boolean computeAndSeedInitialPaused(@Nullable WebContents liveWebContents) {
+            if (liveWebContents == null || liveWebContents.isDestroyed()) return false;
+            Boolean entryState = getCommittedEntryPauseState(liveWebContents);
+            if (entryState != null) {
+                return entryState;
+            }
+            boolean paused =
+                    hasFragment(liveWebContents.getLastCommittedUrl())
+                            || hasOriginalEntryUrlFragment(liveWebContents);
+            setCommittedEntryPaused(liveWebContents, paused);
+            return paused;
+        }
+
+        private static boolean computeSignalsPaused(
+                boolean currentSignalsPaused,
+                @Nullable WebContents webContents,
+                NavigationHandle navigationHandle) {
+            boolean hasFragment = hasFragment(navigationHandle.getUrl());
+            if (!navigationHandle.isSameDocument()) {
+                if (navigationHandle.isReload()) {
+                    if (navigationHandle.isRedirect() && !navigationHandle.isSameOrigin()) {
+                        return hasFragment;
+                    }
+                    return currentSignalsPaused
+                            || hasFragment
+                            || isCommittedEntryPaused(webContents);
+                }
+                if (navigationHandle.isPageActivation()
+                        || navigationHandle.isHistory()
+                        || navigationHandle.isRestore()) {
+                    return hasFragment || isCommittedEntryPaused(webContents);
+                }
+                return hasFragment;
+            }
+            if (hasFragment
+                    && !navigationHandle.isHistory()
+                    && !navigationHandle.isRendererInitiated()) {
+                // Browser-initiated non-history same-document fragment navigations (e.g. a new
+                // intent or hidden-tab fragment-mismatch load) can scroll to an externally chosen
+                // fragment.
+                return true;
+            }
+            return currentSignalsPaused
+                    || Boolean.TRUE.equals(getCommittedEntryPauseState(webContents));
+        }
+
+        private static void persistEntryStateForNavigation(
+                @Nullable WebContents liveWebContents,
+                NavigationHandle navigationHandle,
+                boolean paused) {
+            if (paused) {
+                if (!navigationHandle.isSameDocument() || !navigationHandle.isHistory()) {
+                    setCommittedEntryPaused(liveWebContents, true);
+                }
+            } else if (!navigationHandle.isSameDocument()) {
+                setCommittedEntryPaused(liveWebContents, false);
+            }
+        }
+
+        private static void setCommittedEntryPaused(
+                @Nullable WebContents webContents, boolean paused) {
+            if (webContents == null || webContents.isDestroyed()) return;
+            NavigationController controller = webContents.getNavigationController();
+            if (controller == null) return;
+            int index = controller.getLastCommittedEntryIndex();
+            if (index >= 0) {
+                controller.setEntryExtraData(
+                        index,
+                        ENTRY_EXTRA_DATA_SIGNALS_PAUSED_KEY,
+                        paused ? ENTRY_EXTRA_DATA_PAUSED_VALUE : ENTRY_EXTRA_DATA_UNPAUSED_VALUE);
+            }
+        }
+
+        private static @Nullable Boolean getCommittedEntryPauseState(
+                @Nullable WebContents webContents) {
+            if (webContents == null || webContents.isDestroyed()) return null;
+            NavigationController controller = webContents.getNavigationController();
+            if (controller == null) return null;
+            int index = controller.getLastCommittedEntryIndex();
+            if (index < 0) return null;
+            String extraData =
+                    controller.getEntryExtraData(index, ENTRY_EXTRA_DATA_SIGNALS_PAUSED_KEY);
+            if (ENTRY_EXTRA_DATA_PAUSED_VALUE.equals(extraData)) return Boolean.TRUE;
+            if (ENTRY_EXTRA_DATA_UNPAUSED_VALUE.equals(extraData)) return Boolean.FALSE;
+            return null;
+        }
+
+        private static boolean hasOriginalEntryUrlFragment(@Nullable WebContents webContents) {
+            if (webContents == null || webContents.isDestroyed()) return false;
+            NavigationController controller = webContents.getNavigationController();
+            if (controller == null) return false;
+            int index = controller.getLastCommittedEntryIndex();
+            if (index < 0) return false;
+            NavigationEntry entry = controller.getEntryAtIndex(index);
+            return entry != null && hasFragment(entry.getOriginalUrl());
+        }
+
+        private static boolean isCommittedEntryPaused(@Nullable WebContents webContents) {
+            Boolean entryState = getCommittedEntryPauseState(webContents);
+            return entryState != null ? entryState : hasOriginalEntryUrlFragment(webContents);
+        }
+
+        private static @Nullable ScrollState get(Tab tab) {
+            if (sInstanceForTesting != null) return sInstanceForTesting;
+            if (tab.isDestroyed()) return null;
+            UserDataHost host = tab.getUserDataHost();
+            return host != null ? host.getUserData(ScrollState.class) : null;
+        }
+
+        private static @Nullable ScrollState getOrCreate(Tab tab) {
+            if (sInstanceForTesting != null) return sInstanceForTesting;
+            if (tab.isDestroyed()) return null;
+            UserDataHost host = tab.getUserDataHost();
+            if (host == null) return null;
+            ScrollState state = host.getUserData(ScrollState.class);
+            if (state == null) {
+                state = host.setUserData(ScrollState.class, new ScrollState());
+            }
+            return state;
+        }
+
+        private static boolean hasFragment(@Nullable GURL url) {
+            return url != null && !url.getRef().isEmpty();
+        }
+
         static ScrollState from(Tab tab) {
             if (sInstanceForTesting != null) return sInstanceForTesting;
 
@@ -556,7 +819,7 @@ class RealtimeEngagementSignalObserver extends CustomTabTabObserver {
                             <= DEFAULT_AFTER_SCROLL_END_THRESHOLD_MS;
         }
 
-        static void setInstanceForTesting(ScrollState instance) {
+        static void setInstanceForTesting(@Nullable ScrollState instance) {
             sInstanceForTesting = instance;
             ResettersForTesting.register(() -> sInstanceForTesting = null);
         }

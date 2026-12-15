@@ -9,11 +9,20 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import static org.chromium.cc.mojom.RootScrollOffsetUpdateFrequency.ON_SCROLL_END;
 
 import android.os.Bundle;
 
@@ -30,14 +39,26 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
+import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.RobolectricUtil;
+import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
 import org.chromium.chrome.browser.customtabs.content.TabObserverRegistrar.CustomTabTabObserver;
 import org.chromium.chrome.browser.customtabs.features.TabInteractionRecorder;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.content.browser.GestureListenerManagerImpl;
+import org.chromium.content.browser.RenderCoordinatesImpl;
+import org.chromium.content_public.browser.GestureStateListener;
+import org.chromium.content_public.browser.NavigationController;
+import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
+import org.chromium.content_public.browser.WebContentsObserver;
+import org.chromium.content_public.browser.test.mock.MockWebContents;
+import org.chromium.url.GURL;
+import org.chromium.url.JUnitTestGURLs;
 
 /** Unit tests for {@link EngagementSignalsHandler}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -207,5 +228,83 @@ public class EngagementSignalsHandlerUnitTest {
 
         var observer = mEngagementSignalsHandler.getEngagementSignalsObserverForTesting();
         assertFalse(observer.getDidGetUserInteractionForTesting());
+    }
+
+    @Test
+    public void testReRegisteringCallbackAfterFragmentAndReplaceStateKeepsSignalsPaused() {
+        CustomTabsConnection connection = mock(CustomTabsConnection.class);
+        CustomTabsConnection.setInstanceForTesting(connection);
+        GestureListenerManagerImpl gestureManager = mock(GestureListenerManagerImpl.class);
+        RenderCoordinatesImpl renderCoordinates = mock(RenderCoordinatesImpl.class);
+        GestureListenerManagerImpl.setInstanceForTesting(gestureManager);
+        RenderCoordinatesImpl.setInstanceForTesting(renderCoordinates);
+        when(renderCoordinates.getMaxVerticalScrollPixInt()).thenReturn(100);
+
+        MockWebContents webContents = mock(MockWebContents.class);
+        NavigationController navigationController = mock(NavigationController.class);
+        when(webContents.getNavigationController()).thenReturn(navigationController);
+        when(webContents.getLastCommittedUrl()).thenReturn(GURL.emptyGURL());
+        when(mTab.getWebContents()).thenReturn(webContents);
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
+
+        doAnswer(
+                        inv -> {
+                            CustomTabTabObserver obs = inv.getArgument(0);
+                            obs.onAttachedToInitialTab(mTab);
+                            return null;
+                        })
+                .when(mTabObserverRegistrar)
+                .registerActivityTabObserver(any());
+
+        mEngagementSignalsHandler.setEngagementSignalsCallback(mCallback);
+        mEngagementSignalsHandler.setTabObserverRegistrar(mTabObserverRegistrar);
+
+        ArgumentCaptor<WebContentsObserver> wcObserverCaptor =
+                ArgumentCaptor.forClass(WebContentsObserver.class);
+        verify(webContents).addObserver(wcObserverCaptor.capture());
+
+        // Navigate to fragment, then strip it via replaceState.
+        NavigationHandle fragNav =
+                NavigationHandle.createForTesting(
+                        JUnitTestGURLs.TEXT_FRAGMENT_URL,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ false,
+                        /* isRendererInitiated= */ false,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ false,
+                        /* isReload= */ false);
+        fragNav.callDidFinishForTesting(JUnitTestGURLs.TEXT_FRAGMENT_URL);
+        wcObserverCaptor.getValue().didFinishNavigationInPrimaryMainFrame(fragNav);
+
+        NavigationHandle replaceStateNav =
+                NavigationHandle.createForTesting(
+                        JUnitTestGURLs.HTTP_URL,
+                        /* isInPrimaryMainFrame= */ true,
+                        /* isSameDocument= */ true,
+                        /* isRendererInitiated= */ true,
+                        /* transition= */ 0,
+                        /* hasUserGesture= */ false,
+                        /* isReload= */ false);
+        replaceStateNav.callDidFinishForTesting(JUnitTestGURLs.HTTP_URL);
+        wcObserverCaptor.getValue().didFinishNavigationInPrimaryMainFrame(replaceStateNav);
+
+        // Client re-registers a new callback -> replacement observer must keep signals paused.
+        EngagementSignalsCallback callback2 = mock(EngagementSignalsCallback.class);
+        clearInvocations(gestureManager);
+        mEngagementSignalsHandler.setEngagementSignalsCallback(callback2);
+
+        ArgumentCaptor<GestureStateListener> listenerCaptor =
+                ArgumentCaptor.forClass(GestureStateListener.class);
+        verify(gestureManager, atLeastOnce())
+                .addListener(listenerCaptor.capture(), eq(ON_SCROLL_END));
+        GestureStateListener listener2 = listenerCaptor.getValue();
+        listener2.onScrollStarted(0, 100, false);
+        when(renderCoordinates.getScrollYPixInt()).thenReturn(50);
+        listener2.onScrollOffsetOrExtentChanged(50, 100);
+        listener2.onScrollEnded(50, 100);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(callback2, never()).onVerticalScrollEvent(anyBoolean(), any(Bundle.class));
+        verify(callback2, never()).onGreatestScrollPercentageIncreased(anyInt(), any(Bundle.class));
     }
 }

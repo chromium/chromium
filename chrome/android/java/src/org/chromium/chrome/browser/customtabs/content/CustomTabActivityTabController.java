@@ -786,6 +786,10 @@ public class CustomTabActivityTabController
         }
 
         TabModel tabModel = tabModelSelector.getModel(mIntentDataProvider.isOffTheRecord());
+        // Register here as well as in addTabNavigationObservers so hidden-tab handoffs (which skip
+        // addTabNavigationObservers) and restored tabs stay observed on the activity registrar.
+        mTabObserverRegistrar.registerTabObserver(
+                RealtimeEngagementSignalObserver.ScrollState.getPauseStateTabObserver());
         tabModel.addObserver(mTabObserverRegistrar);
 
         finalizeCreatingTab(tabModelOrchestrator, tabModel);
@@ -1105,6 +1109,8 @@ public class CustomTabActivityTabController
             @Nullable SessionHolder token) {
         registrar.registerTabObserver(customTabObserver);
         registrar.registerTabObserver(customTabNavigationEventObserver);
+        registrar.registerTabObserver(
+                RealtimeEngagementSignalObserver.ScrollState.getPauseStateTabObserver());
         if (token != null) {
             registrar.registerPageLoadMetricsObserver(new PageLoadMetricsObserver(token, tab));
         }
@@ -1114,6 +1120,7 @@ public class CustomTabActivityTabController
         // Immediately add the observer to PageLoadMetrics to catch early events that may
         // be generated in the middle of tab initialization.
         registrar.addObserversForTab(tab);
+        RealtimeEngagementSignalObserver.ScrollState.ensurePauseStateInitialized(tab);
     }
 
     public void registerTabObserver(TabObserver observer) {
