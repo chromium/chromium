@@ -256,6 +256,8 @@ class OmniboxContextMenuController : public ui::SimpleMenuModel::Delegate {
   void PreserveAimPopupContextOnClose();
   void OnInputStateChanged(const omnibox::InputState& new_state);
 
+  void UpdateSearchboxContextToolMode(omnibox::ToolMode tool_mode);
+
   virtual bool IsContentSharingEnabled() const;
 
   virtual bool IsTabContextEnabled() const;

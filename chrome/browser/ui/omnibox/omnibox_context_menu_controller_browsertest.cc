@@ -588,32 +588,9 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,
   TestOmniboxPopupFileSelector file_selector(owning_window);
   OmniboxContextMenuController controller(&file_selector, GetWebContents());
 
-  auto* popup_ui =
-      OmniboxContextMenuController::GetOmniboxPopupUI(GetWebContents());
-  ASSERT_TRUE(popup_ui);
-  ASSERT_FALSE(popup_ui->composebox_handler());
-  auto* input_state_model = popup_ui->GetComposeboxInputStateModel();
-  ASSERT_TRUE(input_state_model);
-
-  omnibox::SearchboxConfig config;
-  config.add_tool_configs()->set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
-  ASSERT_TRUE(input_state_model->UpdateConfig(config));
-
-  ui::SimpleMenuModel* menu_model = controller.menu_model();
-  const std::u16string canvas_label =
-      l10n_util::GetStringUTF16(IDS_NTP_COMPOSE_CANVAS);
-  int canvas_command_id = -1;
-  for (size_t i = 0; i < menu_model->GetItemCount(); ++i) {
-    if (menu_model->GetLabelAt(i) == canvas_label) {
-      canvas_command_id = menu_model->GetCommandIdAt(i);
-      break;
-    }
-  }
-  ASSERT_NE(canvas_command_id, -1) << "Canvas tool not found in menu";
-
   // Execute the command for canvas. This should not crash even if the
   // composebox_handler is null (which it is by default in this test setup).
-  controller.ExecuteCommand(canvas_command_id, 0);
+  controller.ExecuteCommand(IDC_OMNIBOX_CONTEXT_CANVAS, 0);
 
   // When composebox_handler is null, it should fallback to the default logic
   // and log the histogram.
@@ -626,6 +603,12 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,
                        ExecuteCommandSetsToolMode) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL(chrome::kChromeUIOmniboxPopupAimURL)));
+
+  auto owning_window = gfx::NativeWindow();
+  TestOmniboxPopupFileSelector file_selector(owning_window);
+  OmniboxContextMenuController controller(&file_selector, GetWebContents());
+
+  base::HistogramTester histogram_tester;
 
   auto* web_ui = GetWebContents()->GetWebUI();
   ASSERT_TRUE(web_ui) << "WebContents must have a WebUI";
@@ -643,40 +626,19 @@ IN_PROC_BROWSER_TEST_F(OmniboxContextMenuControllerPecBrowserTest,
   auto* input_state_model = composebox_handler->input_state_model();
   ASSERT_TRUE(input_state_model) << "Input state model must exist!";
 
-  omnibox::SearchboxConfig config;
-  config.add_tool_configs()->set_tool(omnibox::TOOL_MODE_IMAGE_GEN);
-  config.add_tool_configs()->set_tool(omnibox::TOOL_MODE_CANVAS);
-  ASSERT_TRUE(input_state_model->UpdateConfig(config));
+  controller.ExecuteCommand(IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH, 0);
+  EXPECT_EQ(omnibox::TOOL_MODE_DEEP_SEARCH,
+            input_state_model->GetInputState().active_tool);
+  histogram_tester.ExpectBucketCount("ContextualSearch.Tools.Omnibox",
+                                     omnibox::TOOL_MODE_DEEP_SEARCH, 1);
 
-  auto owning_window = gfx::NativeWindow();
-  TestOmniboxPopupFileSelector file_selector(owning_window);
-  OmniboxContextMenuController controller(&file_selector, GetWebContents());
-  ui::SimpleMenuModel* menu_model = controller.menu_model();
-
-  base::HistogramTester histogram_tester;
-
-  auto find_command_id = [&](int string_id) {
-    const std::u16string target_label = l10n_util::GetStringUTF16(string_id);
-    for (size_t i = 0; i < menu_model->GetItemCount(); ++i) {
-      if (menu_model->GetLabelAt(i) == target_label) {
-        return menu_model->GetCommandIdAt(i);
-      }
-    }
-    return -1;
-  };
-
-  const int create_images_cmd_id =
-      find_command_id(IDS_NTP_COMPOSE_CREATE_IMAGES);
-  ASSERT_NE(create_images_cmd_id, -1);
-  controller.ExecuteCommand(create_images_cmd_id, 0);
+  controller.ExecuteCommand(IDC_OMNIBOX_CONTEXT_CREATE_IMAGES, 0);
   EXPECT_EQ(omnibox::TOOL_MODE_IMAGE_GEN,
             input_state_model->GetInputState().active_tool);
   histogram_tester.ExpectBucketCount("ContextualSearch.Tools.Omnibox",
                                      omnibox::TOOL_MODE_IMAGE_GEN, 1);
 
-  const int canvas_cmd_id = find_command_id(IDS_NTP_COMPOSE_CANVAS);
-  ASSERT_NE(canvas_cmd_id, -1);
-  controller.ExecuteCommand(canvas_cmd_id, 0);
+  controller.ExecuteCommand(IDC_OMNIBOX_CONTEXT_CANVAS, 0);
   EXPECT_EQ(omnibox::TOOL_MODE_CANVAS,
             input_state_model->GetInputState().active_tool);
   histogram_tester.ExpectBucketCount("ContextualSearch.Tools.Omnibox",
