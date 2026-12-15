@@ -17,6 +17,7 @@ import java.lang.annotation.RetentionPolicy;
 @NullMarked
 public interface AwPrefetchCallback {
 
+    // LINT.IfChange(AwPrefetchStatusCode)
     @IntDef({
         StatusCode.PREFETCH_START_FAILED,
         StatusCode.PREFETCH_RESPONSE_COMPLETED,
@@ -32,6 +33,8 @@ public interface AwPrefetchCallback {
         int PREFETCH_RESPONSE_GENERIC_ERROR = 3;
         int DUPLICATE_REQUEST = 4;
     }
+
+    // LINT.ThenChange(//android_webview/browser/prefetch/aw_prefetch_manager.cc:AwPrefetchStatusCode)
 
     String EXTRA_HTTP_RESPONSE_CODE = "HttpResponseCode";
 

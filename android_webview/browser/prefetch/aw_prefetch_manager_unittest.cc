@@ -8,6 +8,7 @@
 #include "android_webview/browser/prefetch/aw_prefetch_manager_data.h"
 #include "android_webview/common/aw_features.h"
 #include "base/android/jni_android.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/thread_pool.h"
@@ -63,41 +64,40 @@ TEST_F(AwPrefetchManagerTest, UpdateCacheConfig) {
   int default_ttl_in_sec = kDefaultTtlInSec;
   size_t default_max_prefetches = kDefaultMaxPrefetches;
 
-  prefetch_manager.SetTtlInSec(env_, actual_ttl_in_sec);
-  prefetch_manager.SetMaxPrefetches(env_, actual_max_prefetches);
+  prefetch_manager.SetTtlInSec(actual_ttl_in_sec);
+  prefetch_manager.SetMaxPrefetches(actual_max_prefetches);
 
-  EXPECT_EQ(actual_ttl_in_sec, prefetch_manager.GetTtlInSec(env_));
-  EXPECT_EQ(actual_max_prefetches, prefetch_manager.GetMaxPrefetches(env_));
+  EXPECT_EQ(actual_ttl_in_sec, prefetch_manager.GetTtlInSec());
+  EXPECT_EQ(actual_max_prefetches, prefetch_manager.GetMaxPrefetches());
 
-  prefetch_manager.ClearTtl(env_);
-  prefetch_manager.ClearMaxPrefetches(env_);
+  prefetch_manager.ClearTtl();
+  prefetch_manager.ClearMaxPrefetches();
 
-  EXPECT_EQ(default_ttl_in_sec, prefetch_manager.GetTtlInSec(env_));
-  EXPECT_EQ(default_max_prefetches, prefetch_manager.GetMaxPrefetches(env_));
+  EXPECT_EQ(default_ttl_in_sec, prefetch_manager.GetTtlInSec());
+  EXPECT_EQ(default_max_prefetches, prefetch_manager.GetMaxPrefetches());
 }
 
 TEST_F(AwPrefetchManagerTest, MaxPrefetchReachesLimit) {
   AwPrefetchManager prefetch_manager(browser_context_.get());
 
-  prefetch_manager.SetTtlInSec(env_, /*ttl_in_sec=*/60 * 10);
+  prefetch_manager.SetTtlInSec(/*ttl_in_sec=*/60 * 10);
 
-  prefetch_manager.SetMaxPrefetches(env_, /* max_prefetches=*/3);
+  prefetch_manager.SetMaxPrefetches(/* max_prefetches=*/3);
 
   // Add more prefetch requests than the limit.
   for (int i = 0; i < 5; ++i) {
     prefetch_manager.StartPrefetchRequest(
         env_, "https://example.com/" + base::NumberToString(i),
-        /*prefetch_params=*/nullptr, /*callback=*/nullptr,
-        /*callback_executor=*/nullptr);
+        /*prefetch_params=*/nullptr, base::NullCallback());
   }
 
   // Check the number of prefetches after exceeding the limit.
   EXPECT_EQ(prefetch_manager.GetAllPrefetchKeysForTesting().size(), 3u);
 
   // Add one more to trigger a removal
-  prefetch_manager.StartPrefetchRequest(
-      env_, "https://example.com/last", /*prefetch_params=*/nullptr,
-      /*callback=*/nullptr, /*callback_executor=*/nullptr);
+  prefetch_manager.StartPrefetchRequest(env_, "https://example.com/last",
+                                        /*prefetch_params=*/nullptr,
+                                        base::NullCallback());
   EXPECT_EQ(prefetch_manager.GetAllPrefetchKeysForTesting().size(),
             3u);  // Should still be at the limit
 }
@@ -105,18 +105,18 @@ TEST_F(AwPrefetchManagerTest, MaxPrefetchReachesLimit) {
 TEST_F(AwPrefetchManagerTest, RemoveOldestPrefetchHandle) {
   AwPrefetchManager prefetch_manager(browser_context_.get());
 
-  prefetch_manager.SetTtlInSec(env_, /*ttl_in_sec=*/60 * 10);
+  prefetch_manager.SetTtlInSec(/*ttl_in_sec=*/60 * 10);
 
-  prefetch_manager.SetMaxPrefetches(env_, /* max_prefetches=*/2);
+  prefetch_manager.SetMaxPrefetches(/* max_prefetches=*/2);
 
   // 1. Make two requests.
-  prefetch_manager.StartPrefetchRequest(
-      env_, "https://example.com/0", /*prefetch_params=*/nullptr,
-      /*callback=*/nullptr, /*callback_executor=*/nullptr);
+  prefetch_manager.StartPrefetchRequest(env_, "https://example.com/0",
+                                        /*prefetch_params=*/nullptr,
+                                        base::NullCallback());
 
-  prefetch_manager.StartPrefetchRequest(
-      env_, "https://example.com/1", /*prefetch_params=*/nullptr,
-      /*callback=*/nullptr, /*callback_executor=*/nullptr);
+  prefetch_manager.StartPrefetchRequest(env_, "https://example.com/1",
+                                        /*prefetch_params=*/nullptr,
+                                        base::NullCallback());
 
   // 2. Capture the initial prefetches.
   std::vector<int32_t> initial_prefetches =
@@ -124,9 +124,9 @@ TEST_F(AwPrefetchManagerTest, RemoveOldestPrefetchHandle) {
   EXPECT_EQ(initial_prefetches.size(), 2u);
 
   // 3. Do the third request.
-  prefetch_manager.StartPrefetchRequest(
-      env_, "https://example.com/2", /*prefetch_params=*/nullptr,
-      /*callback=*/nullptr, /*callback_executor=*/nullptr);
+  prefetch_manager.StartPrefetchRequest(env_, "https://example.com/2",
+                                        /*prefetch_params=*/nullptr,
+                                        base::NullCallback());
 
   std::vector<int32_t> current_prefetches =
       prefetch_manager.GetAllPrefetchKeysForTesting();
@@ -148,27 +148,26 @@ TEST_F(AwPrefetchManagerTest, RemoveOldestPrefetchHandle) {
 TEST_F(AwPrefetchManagerTest, UpdateMaxPrefetchesIsRespected) {
   AwPrefetchManager prefetch_manager(browser_context_.get());
 
-  prefetch_manager.SetTtlInSec(env_, /*ttl_in_sec=*/60 * 10);
+  prefetch_manager.SetTtlInSec(/*ttl_in_sec=*/60 * 10);
 
   // set MaxPrefetches to a big number, 5.
-  prefetch_manager.SetMaxPrefetches(env_, /* max_prefetches=*/5);
+  prefetch_manager.SetMaxPrefetches(/* max_prefetches=*/5);
 
   // Make five requests.
   for (int i = 0; i < 5; ++i) {
     prefetch_manager.StartPrefetchRequest(
         env_, "https://example.com/" + base::NumberToString(i),
-        /*prefetch_params=*/nullptr, /*callback=*/nullptr,
-        /*callback_executor=*/nullptr);
+        /*prefetch_params=*/nullptr, base::NullCallback());
   }
   EXPECT_EQ(prefetch_manager.GetAllPrefetchKeysForTesting().size(), 5u);
 
   // Now, let's lower that number with more than 1. Let's say 2.
-  prefetch_manager.SetMaxPrefetches(env_, /* max_prefetches=*/2);
+  prefetch_manager.SetMaxPrefetches(/* max_prefetches=*/2);
 
   // Adding another request.
-  prefetch_manager.StartPrefetchRequest(
-      env_, "https://example.com/6", /*prefetch_params=*/nullptr,
-      /*callback=*/nullptr, /*callback_executor=*/nullptr);
+  prefetch_manager.StartPrefetchRequest(env_, "https://example.com/6",
+                                        /*prefetch_params=*/nullptr,
+                                        base::NullCallback());
 
   // Should be on the latest setting, 2.
   EXPECT_EQ(prefetch_manager.GetAllPrefetchKeysForTesting().size(), 2u);
@@ -177,8 +176,8 @@ TEST_F(AwPrefetchManagerTest, UpdateMaxPrefetchesIsRespected) {
 TEST_F(AwPrefetchManagerTest, PrefetchHandleKeysAlwaysIncrement) {
   AwPrefetchManager prefetch_manager(browser_context_.get());
 
-  prefetch_manager.SetTtlInSec(env_, /*ttl_in_sec=*/60 * 10);
-  prefetch_manager.SetMaxPrefetches(env_, /* max_prefetches=*/5);
+  prefetch_manager.SetTtlInSec(/*ttl_in_sec=*/60 * 10);
+  prefetch_manager.SetMaxPrefetches(/* max_prefetches=*/5);
 
   // Confirm the initial values.
   int last_prefetch_key = prefetch_manager.GetLastPrefetchKeyForTesting();
@@ -191,8 +190,7 @@ TEST_F(AwPrefetchManagerTest, PrefetchHandleKeysAlwaysIncrement) {
   for (int i = 0; i < 10; ++i) {
     int prefetch_key = prefetch_manager.StartPrefetchRequest(
         env_, "https://example.com/" + base::NumberToString(i),
-        /*prefetch_params=*/nullptr, /*callback=*/nullptr,
-        /*callback_executor=*/nullptr);
+        /*prefetch_params=*/nullptr, base::NullCallback());
     EXPECT_EQ(prefetch_key, last_prefetch_key + 1);
     last_prefetch_key = prefetch_key;
   }
@@ -245,19 +243,17 @@ TEST_P(AwPrefetchManagerDeduplicationTest, Deduplication) {
   const int ttl_in_sec = 10;
 
   AwPrefetchManager prefetch_manager(browser_context_.get());
-  prefetch_manager.SetTtlInSec(env_, ttl_in_sec);
-  prefetch_manager.SetMaxPrefetches(env_, /*max_prefetches=*/5);
+  prefetch_manager.SetTtlInSec(ttl_in_sec);
+  prefetch_manager.SetMaxPrefetches(/*max_prefetches=*/5);
 
   // 1. First request should succeed.
   int key1 = prefetch_manager.StartPrefetchRequest(
-      env_, prefetch_url, /*prefetch_params=*/nullptr, /*callback=*/nullptr,
-      /*callback_executor=*/nullptr);
+      env_, prefetch_url, /*prefetch_params=*/nullptr, base::NullCallback());
   EXPECT_NE(key1, NO_PREFETCH_KEY);
 
   // 2. Second request for same URL should fail due to deduplication in manager.
   int key2 = prefetch_manager.StartPrefetchRequest(
-      env_, prefetch_url, /*prefetch_params=*/nullptr, /*callback=*/nullptr,
-      /*callback_executor=*/nullptr);
+      env_, prefetch_url, /*prefetch_params=*/nullptr, base::NullCallback());
   EXPECT_EQ(key2, NO_PREFETCH_KEY);
 
   // 3. Forward the time after TTL.
@@ -268,8 +264,7 @@ TEST_P(AwPrefetchManagerDeduplicationTest, Deduplication) {
   // `AwPrefetchHandleWrapper::IsPrefetchStale()` ->
   // `CrossThreadPrefetchHandle::IsPrefetchStale()` (for OMT enabled).
   int key3 = prefetch_manager.StartPrefetchRequest(
-      env_, prefetch_url, /*prefetch_params=*/nullptr, /*callback=*/nullptr,
-      /*callback_executor=*/nullptr);
+      env_, prefetch_url, /*prefetch_params=*/nullptr, base::NullCallback());
   EXPECT_NE(key3, NO_PREFETCH_KEY);
 }
 
@@ -303,8 +298,7 @@ TEST_F(AwPrefetchManagerNoNetworkServiceDedicatedThreadTest,
   const std::string prefetch_url = "https://example.com/foo";
   prefetch_manager.StartPrefetchRequest(env_, prefetch_url,
                                         /*prefetch_params=*/nullptr,
-                                        /*callback=*/nullptr,
-                                        /*callback_executor=*/nullptr);
+                                        base::NullCallback());
 
   // A prefetch request should update the latest prefetch origin.
   // Also, the latest JavaScript enabled status should be updated to false,
@@ -323,8 +317,7 @@ TEST_F(AwPrefetchManagerNoNetworkServiceDedicatedThreadTest,
              const std::string& url) {
             base::ScopedAllowBaseSyncPrimitivesForTesting allow_blocking;
             return manager_ptr->StartPrePrefetchRequest(
-                env, url, /*prefetch_params=*/nullptr,
-                /*callback=*/nullptr, /*callback_executor=*/nullptr);
+                env, url, /*prefetch_params=*/nullptr, base::NullCallback());
           },
           &prefetch_manager, env_.get(), pre_prefetch_url),
       prefetch_key_future.GetCallback());
@@ -382,18 +375,16 @@ TEST_P(AwPrefetchManagerPruneStaleWrappersTest,
       }));
 
   AwPrefetchManager prefetch_manager(browser_context_.get());
-  prefetch_manager.SetMaxPrefetches(env_, /*max_prefetches=*/2);
+  prefetch_manager.SetMaxPrefetches(/*max_prefetches=*/2);
 
   // 1. Start prefetch A (remains active).
   int key_a = prefetch_manager.StartPrefetchRequest(
-      env_, prefetch_url_a, /*prefetch_params=*/nullptr, /*callback=*/nullptr,
-      /*callback_executor=*/nullptr);
+      env_, prefetch_url_a, /*prefetch_params=*/nullptr, base::NullCallback());
   EXPECT_NE(key_a, NO_PREFETCH_KEY);
 
   // 2. Start prefetch B (reaches capacity of 2).
   int key_b = prefetch_manager.StartPrefetchRequest(
-      env_, prefetch_url_b, /*prefetch_params=*/nullptr, /*callback=*/nullptr,
-      /*callback_executor=*/nullptr);
+      env_, prefetch_url_b, /*prefetch_params=*/nullptr, base::NullCallback());
   EXPECT_NE(key_b, NO_PREFETCH_KEY);
 
   EXPECT_EQ(prefetch_manager.GetAllPrefetchKeysForTesting().size(), 2u);
@@ -403,8 +394,7 @@ TEST_P(AwPrefetchManagerPruneStaleWrappersTest,
 
   // 3. Start prefetch C.
   int key_c = prefetch_manager.StartPrefetchRequest(
-      env_, prefetch_url_c, /*prefetch_params=*/nullptr, /*callback=*/nullptr,
-      /*callback_executor=*/nullptr);
+      env_, prefetch_url_c, /*prefetch_params=*/nullptr, base::NullCallback());
   EXPECT_NE(key_c, NO_PREFETCH_KEY);
 
   // Stale prefetch B (which failed with 404) should be pruned first, so active
@@ -414,9 +404,9 @@ TEST_P(AwPrefetchManagerPruneStaleWrappersTest,
   EXPECT_EQ(keys.size(), 2u);
   EXPECT_EQ(keys[0], key_a);
   EXPECT_EQ(keys[1], key_c);
-  EXPECT_TRUE(prefetch_manager.GetIsPrefetchInCacheForTesting(env_, key_a));
-  EXPECT_FALSE(prefetch_manager.GetIsPrefetchInCacheForTesting(env_, key_b));
-  EXPECT_TRUE(prefetch_manager.GetIsPrefetchInCacheForTesting(env_, key_c));
+  EXPECT_TRUE(prefetch_manager.GetIsPrefetchInCacheForTesting(key_a));
+  EXPECT_FALSE(prefetch_manager.GetIsPrefetchInCacheForTesting(key_b));
+  EXPECT_TRUE(prefetch_manager.GetIsPrefetchInCacheForTesting(key_c));
 }
 
 INSTANTIATE_TEST_SUITE_P(

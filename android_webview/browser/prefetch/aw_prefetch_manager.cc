@@ -17,9 +17,11 @@
 #include "android_webview/browser/prefetch/aw_preloading_utils.h"
 #include "android_webview/common/aw_features.h"
 #include "base/android/apk_info.h"
+#include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
-#include "base/android/scoped_java_ref.h"
 #include "base/check_is_test.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
 #include "base/notimplemented.h"
 #include "base/timer/elapsed_timer.h"
@@ -33,10 +35,11 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_constants.h"
 #include "content/public/common/content_features.h"
-
-// Has to come after all the FromJniType() / ToJniType() headers.
-#include "android_webview/browser_jni_headers/AwPrefetchManager_jni.h"
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
+#include "third_party/jni_zero/jni_zero.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "android_webview/browser_jni_headers/AwPrefetchManager_jni.h"
 
 using content::BrowserThread;
 
@@ -67,17 +70,28 @@ void NotifyStartFailedDuplicate(
   }
 }
 
+// Must match AwPrefetchCallback.StatusCode in AwPrefetchCallback.java.
+// LINT.IfChange(AwPrefetchStatusCode)
+enum class AwPrefetchStatusCode : int {
+  kPrefetchStartFailed = 0,
+  kPrefetchResponseCompleted = 1,
+  kPrefetchResponseServerError = 2,
+  kPrefetchResponseGenericError = 3,
+  kDuplicateRequest = 4,
+};
+// LINT.ThenChange(//android_webview/java/src/org/chromium/android_webview/AwPrefetchCallback.java:AwPrefetchStatusCode)
+
 }  // namespace
 
-// Listens to the status of a prefetch request and propagates it to Java
-// callbacks.
+// Listens to the status of a prefetch request and propagates it to a Java
+// callback.
 //
 // Thread model:
 //
-// Instances of this class can be invoked on any thread. Since
-// `JNIEnv` is thread-local, we use `AttachCurrentThread()` to safely acquire a
-// valid `JNIEnv` and `ScopedJavaGlobalRef` to safely hold Java objects across
-// different threads.
+// Instances of this class can be invoked on any thread. The underlying
+// `base::OnceCallback` wraps a `ScopedJavaGlobalRef` and uses
+// `jni_zero::AttachCurrentThread()` to safely invoke the Java callback from any
+// thread.
 //
 // TODO(crbug.com/496807663): Ideally the callback should be invoked as async
 // task on a created thread environment as a guardrail not to invoke any
@@ -85,59 +99,43 @@ void NotifyStartFailedDuplicate(
 class AwPrefetchRequestStatusListener
     : public content::PrefetchRequestStatusListener {
  public:
-  AwPrefetchRequestStatusListener(
-      const base::android::ScopedJavaGlobalRef<jobject>
-          prefetch_manager_java_object,
-      const base::android::JavaRef<jobject>& callback,
-      const base::android::JavaRef<jobject>& callback_executor)
-      : prefetch_manager_java_object_(prefetch_manager_java_object),
-        prefetch_java_callback_(callback),
-        prefetch_java_callback_executor_(callback_executor) {
-    CHECK(prefetch_manager_java_object_);
-    CHECK(prefetch_java_callback_);
-    CHECK(prefetch_java_callback_executor_);
+  explicit AwPrefetchRequestStatusListener(
+      AwPrefetchManager::StatusCallback status_callback)
+      : status_callback_(std::move(status_callback)) {
+    CHECK(status_callback_);
   }
   ~AwPrefetchRequestStatusListener() override = default;
 
   void OnPrefetchStartFailedGeneric() override {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    Java_AwPrefetchManager_onPrefetchStartFailedGeneric(
-        env, prefetch_manager_java_object_, prefetch_java_callback_,
-        prefetch_java_callback_executor_);
+    Notify(AwPrefetchStatusCode::kPrefetchStartFailed);
   }
 
   void OnPrefetchStartFailedDuplicate() override {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    Java_AwPrefetchManager_onPrefetchStartFailedDuplicate(
-        env, prefetch_manager_java_object_, prefetch_java_callback_,
-        prefetch_java_callback_executor_);
+    Notify(AwPrefetchStatusCode::kDuplicateRequest);
   }
 
   void OnPrefetchResponseCompleted() override {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    Java_AwPrefetchManager_onPrefetchResponseCompleted(
-        env, prefetch_manager_java_object_, prefetch_java_callback_,
-        prefetch_java_callback_executor_);
+    Notify(AwPrefetchStatusCode::kPrefetchResponseCompleted);
   }
 
   void OnPrefetchResponseError() override {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    Java_AwPrefetchManager_onPrefetchResponseError(
-        env, prefetch_manager_java_object_, prefetch_java_callback_,
-        prefetch_java_callback_executor_);
+    Notify(AwPrefetchStatusCode::kPrefetchResponseGenericError);
   }
 
   void OnPrefetchResponseServerError(int response_code) override {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    Java_AwPrefetchManager_onPrefetchResponseServerError(
-        env, prefetch_manager_java_object_, prefetch_java_callback_,
-        prefetch_java_callback_executor_, response_code);
+    Notify(AwPrefetchStatusCode::kPrefetchResponseServerError, response_code);
   }
 
  private:
-  base::android::ScopedJavaGlobalRef<jobject> prefetch_manager_java_object_;
-  base::android::ScopedJavaGlobalRef<jobject> prefetch_java_callback_;
-  base::android::ScopedJavaGlobalRef<jobject> prefetch_java_callback_executor_;
+  void Notify(AwPrefetchStatusCode status_code,
+              std::optional<int> http_response_code = std::nullopt) {
+    if (status_callback_) {
+      std::move(status_callback_)
+          .Run(static_cast<int>(status_code), http_response_code);
+    }
+  }
+
+  AwPrefetchManager::StatusCallback status_callback_;
 };
 
 namespace {
@@ -211,7 +209,11 @@ AwPrefetchManager::AwPrefetchManager(content::BrowserContext* browser_context)
   TRACE_EVENT("android_webview", "AwPrefetchManager::AwPrefetchManager");
 }
 
-AwPrefetchManager::~AwPrefetchManager() = default;
+AwPrefetchManager::~AwPrefetchManager() {
+  if (java_obj_) {
+    java_obj_->onNativeDestroyed(jni_zero::AttachCurrentThread());
+  }
+}
 
 // static
 bool AwPrefetchManager::IsPrefetchRequest(
@@ -252,23 +254,22 @@ void AwPrefetchManager::SetPrefServiceForTesting(PrefService* pref_service) {
 AwPrefetchKey AwPrefetchManager::StartPrefetchRequest(
     JNIEnv* env,
     const std::string& url,
-    const base::android::JavaRef<jobject>& prefetch_params,
-    const base::android::JavaRef<jobject>& callback,
-    const base::android::JavaRef<jobject>& callback_executor) {
+    jni_zero::JavaRef<jobject> prefetch_params,
+    StatusCallback status_callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   TRACE_EVENT0("android_webview", "AwPrefetchManager::StartPrefetchRequest");
   return StartRequest(
       env, url, /*is_pre_prefetch=*/false,
       content::PreloadPipelineInfo::Create(
           /*planned_max_preloading_type=*/content::PreloadingType::kPrefetch),
-      prefetch_params, callback, callback_executor);
+      prefetch_params, std::move(status_callback));
 }
 
 AwPrefetchKey AwPrefetchManager::StartPrefetchRequestAheadOfPrerender(
     base::PassKey<AwContents>,
     JNIEnv* env,
     const std::string& url,
-    const base::android::JavaRef<jobject>& prefetch_params,
+    jni_zero::JavaRef<jobject> prefetch_params,
     scoped_refptr<content::PreloadPipelineInfo> preload_pipeline_info) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   TRACE_EVENT0("android_webview",
@@ -278,27 +279,24 @@ AwPrefetchKey AwPrefetchManager::StartPrefetchRequestAheadOfPrerender(
       prefetch_params,
       // Callbacks are not set for prefetch ahead of prerender. Callers are
       // expected to observe failures etc. via prerender.
-      /*callback=*/base::android::JavaRef(),
-      /*callback_executor=*/base::android::JavaRef());
+      base::NullCallback());
 }
 
 int AwPrefetchManager::StartPrePrefetchRequest(
     JNIEnv* env,
     const std::string& url,
-    const base::android::JavaRef<jobject>& prefetch_params,
-    const base::android::JavaRef<jobject>& callback,
-    const base::android::JavaRef<jobject>& callback_executor) {
+    jni_zero::JavaRef<jobject> prefetch_params,
+    StatusCallback status_callback) {
   DCHECK(!BrowserThread::CurrentlyOn(BrowserThread::UI));
   TRACE_EVENT0("android_webview", "AwPrefetchManager::StartPrePrefetchRequest");
   CHECK(IsWebViewPrefetchOffTheMainThreadEnabled());
 
   return StartRequest(env, url, /*is_pre_prefetch=*/true,
                       /*preload_pipeline_info=*/nullptr, prefetch_params,
-                      callback, callback_executor);
+                      std::move(status_callback));
 }
 
-int AwPrefetchManager::StartPrefetchFromPrePrefetch(JNIEnv* env,
-                                                    int32_t prefetch_key) {
+int AwPrefetchManager::StartPrefetchFromPrePrefetch(int32_t prefetch_key) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   TRACE_EVENT0("android_webview",
                "AwPrefetchManager::StartPrefetchFromPrePrefetch");
@@ -337,9 +335,8 @@ int AwPrefetchManager::StartRequest(
     const std::string& url,
     bool is_pre_prefetch,
     scoped_refptr<content::PreloadPipelineInfo> preload_pipeline_info,
-    const base::android::JavaRef<jobject>& prefetch_params,
-    const base::android::JavaRef<jobject>& callback,
-    const base::android::JavaRef<jobject>& callback_executor) {
+    jni_zero::JavaRef<jobject> prefetch_params,
+    StatusCallback status_callback) {
   GURL pf_url = GURL(url);
   net::HttpRequestHeaders additional_headers =
       GetAdditionalHeadersFromPrefetchParameters(env, prefetch_params);
@@ -369,9 +366,9 @@ int AwPrefetchManager::StartRequest(
 
   std::unique_ptr<content::PrefetchRequestStatusListener>
       request_status_listener;
-  if (java_obj_ && callback && callback_executor) {
+  if (status_callback) {
     request_status_listener = std::make_unique<AwPrefetchRequestStatusListener>(
-        java_obj_, callback, callback_executor);
+        std::move(status_callback));
   }
 
   AwPrefetchKey key = NO_PREFETCH_KEY;
@@ -512,8 +509,7 @@ int AwPrefetchManager::StartRequest(
   }
 }
 
-void AwPrefetchManager::CancelPrefetch(JNIEnv* env,
-                                       AwPrefetchKey prefetch_key) {
+void AwPrefetchManager::CancelPrefetch(AwPrefetchKey prefetch_key) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   TRACE_EVENT0("android_webview", "AwPrefetchManager::CancelPrefetch");
   if (prefetch_key == NO_PREFETCH_KEY) {
@@ -580,7 +576,7 @@ void AwPrefetchManager::WriteLatestPrefetchInfoToPref(
   }
 }
 
-void AwPrefetchManager::SetTtlInSec(JNIEnv* env, int ttl_in_sec) {
+void AwPrefetchManager::SetTtlInSec(int ttl_in_sec) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   CHECK_GT(ttl_in_sec, 0);
@@ -588,7 +584,7 @@ void AwPrefetchManager::SetTtlInSec(JNIEnv* env, int ttl_in_sec) {
   aw_prefetch_manager_data_.SetTtlInSec(ttl_in_sec);
 }
 
-void AwPrefetchManager::SetMaxPrefetches(JNIEnv* env, int max_prefetches) {
+void AwPrefetchManager::SetMaxPrefetches(int max_prefetches) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   CHECK_GT(max_prefetches, 0);
@@ -598,19 +594,19 @@ void AwPrefetchManager::SetMaxPrefetches(JNIEnv* env, int max_prefetches) {
       std::min(sanitized_max_prefetches, kAbsoluteMaxPrefetches));
 }
 
-int AwPrefetchManager::GetTtlInSec(JNIEnv* env) const {
+int AwPrefetchManager::GetTtlInSec() const {
   return aw_prefetch_manager_data_.GetTtlInSec();
 }
 
-size_t AwPrefetchManager::GetMaxPrefetches(JNIEnv* env) const {
+size_t AwPrefetchManager::GetMaxPrefetches() const {
   return aw_prefetch_manager_data_.GetMaxPrefetches();
 }
 
-void AwPrefetchManager::ClearTtl(JNIEnv* env) {
+void AwPrefetchManager::ClearTtl() {
   aw_prefetch_manager_data_.SetTtlInSec(kDefaultTtlInSec);
 }
 
-void AwPrefetchManager::ClearMaxPrefetches(JNIEnv* env) {
+void AwPrefetchManager::ClearMaxPrefetches() {
   aw_prefetch_manager_data_.SetMaxPrefetches(kDefaultMaxPrefetches);
 }
 
@@ -625,30 +621,27 @@ AwPrefetchKey AwPrefetchManager::GetLastPrefetchKeyForTesting() const {
 }
 
 bool AwPrefetchManager::GetIsPrefetchInCacheForTesting(  // IN-TEST
-    JNIEnv* env,
     AwPrefetchKey prefetch_key) const {
   return aw_prefetch_manager_data_.GetIsPrefetchInCacheForTesting(  // IN-TEST
       prefetch_key);
 }
 
-static AwPrefetchKey JNI_AwPrefetchManager_GetNoPrefetchKey(JNIEnv* env) {
+static AwPrefetchKey JNI_AwPrefetchManager_GetNoPrefetchKey() {
   return NO_PREFETCH_KEY;
 }
 
 static bool JNI_AwPrefetchManager_IsSecPurposeForPrefetch(
-    JNIEnv* env,
     const std::string& sec_purpose_header_value) {
   return AwPrefetchManager::IsSecPurposeForPrefetch(sec_purpose_header_value);
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JAwPrefetchManager>
 AwPrefetchManager::GetJavaPrefetchManager() {
   if (!java_obj_) {
-    JNIEnv* env = base::android::AttachCurrentThread();
-    java_obj_ =
-        Java_AwPrefetchManager_create(env, reinterpret_cast<intptr_t>(this));
+    JNIEnv* env = jni_zero::AttachCurrentThread();
+    java_obj_ = AwPrefetchManagerJni::create(env, jni_zero::MakeRaw(this));
   }
-  return base::android::ScopedJavaLocalRef<jobject>(java_obj_);
+  return jni_zero::ScopedJavaLocalRef<JAwPrefetchManager>(java_obj_);
 }
 
 }  // namespace android_webview

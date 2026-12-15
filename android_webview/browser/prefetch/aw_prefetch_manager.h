@@ -15,9 +15,9 @@
 #include "android_webview/browser/prefetch/aw_prefetch_handle_wrapper.h"
 #include "android_webview/browser/prefetch/aw_prefetch_manager_data.h"
 #include "android_webview/browser/prefetch/aw_prefetch_prefs.h"
-#include "base/android/jni_android.h"
-#include "base/android/scoped_java_ref.h"
+#include "android_webview/browser_jni_headers/AwPrefetchManager_shared_jni.h"
 #include "base/containers/circular_deque.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ref.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
@@ -28,6 +28,7 @@
 #include "net/http/http_no_vary_search_data.h"
 #include "net/http/http_request_headers.h"
 #include "services/network/public/cpp/resource_request.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace android_webview {
 
@@ -87,69 +88,66 @@ class AwPrefetchManager {
 
   static void SetPrefServiceForTesting(PrefService* prefs);
 
+  using StatusCallback = base::OnceCallback<void(int, std::optional<int>)>;
+
   // Functions to start Prefetch/PrePrefetch.
   // Returns the key associated with the outgoing prefetch request
   // and thus the prefetch handle inside of `all_prefetches_map_` (if
   // successful), otherwise returns `NO_PREFETCH_KEY`.
   //
   // Called from Java side UI thread to start a Prefetch request.
-  AwPrefetchKey StartPrefetchRequest(
-      JNIEnv* env,
-      const std::string& url,
-      const base::android::JavaRef<jobject>& prefetch_params,
-      const base::android::JavaRef<jobject>& callback,
-      const base::android::JavaRef<jobject>& callback_executor);
+  AwPrefetchKey StartPrefetchRequest(JNIEnv* env,
+                                     const std::string& url,
+                                     jni_zero::JavaRef<jobject> prefetch_params,
+                                     StatusCallback status_callback);
   // From `AwContents::StartPrerendering()`.
   AwPrefetchKey StartPrefetchRequestAheadOfPrerender(
       base::PassKey<AwContents>,
       JNIEnv* env,
       const std::string& url,
-      const base::android::JavaRef<jobject>& prefetch_params,
+      jni_zero::JavaRef<jobject> prefetch_params,
       scoped_refptr<content::PreloadPipelineInfo> preload_pipeline_info);
 
   // Called from Java side worker thread to start a PrePrefetch request.
   AwPrefetchKey StartPrePrefetchRequest(
       JNIEnv* env,
       const std::string& url,
-      const base::android::JavaRef<jobject>& prefetch_params,
-      const base::android::JavaRef<jobject>& callback,
-      const base::android::JavaRef<jobject>& callback_executor);
+      jni_zero::JavaRef<jobject> prefetch_params,
+      StatusCallback status_callback);
 
   // Called from Java side UI thread to start a Prefetch request from a
   // previously completed PrePrefetch request.
-  AwPrefetchKey StartPrefetchFromPrePrefetch(JNIEnv* env,
-                                             AwPrefetchKey prefetch_key);
+  AwPrefetchKey StartPrefetchFromPrePrefetch(AwPrefetchKey prefetch_key);
 
-  void CancelPrefetch(JNIEnv* env, AwPrefetchKey prefetch_key);
+  void CancelPrefetch(AwPrefetchKey prefetch_key);
 
   // Updates Time-To-Live (TTL) for the prefetched content in seconds.
-  void SetTtlInSec(JNIEnv* env, int ttl_in_sec);
+  void SetTtlInSec(int ttl_in_sec);
 
   // Updates the maximum number of allowed prefetches in cache
-  void SetMaxPrefetches(JNIEnv* env, int max_prefetches);
+  void SetMaxPrefetches(int max_prefetches);
 
   // Returns the Time-To-Live (TTL) for the prefetched content in seconds.
-  int GetTtlInSec(JNIEnv* env) const;
+  int GetTtlInSec() const;
 
   // Returns the maximum number of allowed prefetches in cache.
-  size_t GetMaxPrefetches(JNIEnv* env) const;
+  size_t GetMaxPrefetches() const;
 
   // Updates the maximum number of allowed prefetches in cache to the default
   // value.
-  void ClearTtl(JNIEnv* env);
+  void ClearTtl();
 
   // Updates the Time-To-Live (TTL) for the prefetched content in seconds to the
   // default value.
-  void ClearMaxPrefetches(JNIEnv* env);
+  void ClearMaxPrefetches();
 
   std::vector<AwPrefetchKey> GetAllPrefetchKeysForTesting() const;
 
   AwPrefetchKey GetLastPrefetchKeyForTesting() const;
 
-  bool GetIsPrefetchInCacheForTesting(JNIEnv* env,
-                                      AwPrefetchKey prefetch_key) const;
+  bool GetIsPrefetchInCacheForTesting(AwPrefetchKey prefetch_key) const;
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaPrefetchManager();
+  jni_zero::ScopedJavaLocalRef<JAwPrefetchManager> GetJavaPrefetchManager();
 
  private:
   // Registers an external experiment (synthetic trial) in UMA for the current
@@ -183,9 +181,8 @@ class AwPrefetchManager {
       const std::string& url,
       bool is_pre_prefetch,
       scoped_refptr<content::PreloadPipelineInfo> preload_pipeline_info,
-      const base::android::JavaRef<jobject>& prefetch_params,
-      const base::android::JavaRef<jobject>& callback,
-      const base::android::JavaRef<jobject>& callback_executor);
+      jni_zero::JavaRef<jobject> prefetch_params,
+      StatusCallback status_callback);
 
   const raw_ref<content::BrowserContext> browser_context_;
 
@@ -201,8 +198,10 @@ class AwPrefetchManager {
   // called.
   const std::unique_ptr<content::PrePrefetchService> aw_pre_prefetch_service_;
 
-  // Java object reference.
-  base::android::ScopedJavaGlobalRef<jobject> java_obj_;
+  // Java counterpart created and owned by `this`. If `this` is destroyed,
+  // `~AwPrefetchManager()` calls `onNativeDestroyed()` to release its
+  // `JniRawPtr` handle.
+  jni_zero::ScopedJavaGlobalRef<JAwPrefetchManager> java_obj_;
 };
 
 }  // namespace android_webview

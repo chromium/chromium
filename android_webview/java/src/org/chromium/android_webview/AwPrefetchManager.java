@@ -16,13 +16,16 @@ import androidx.annotation.WorkerThread;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniRawPtr;
 import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
-import org.chromium.android_webview.AwPrefetchCallback.StatusCode;
 import org.chromium.android_webview.common.AwFeatureMap;
 import org.chromium.android_webview.common.AwFeatures;
 import org.chromium.android_webview.common.Lifetime;
+import org.chromium.base.Callback2;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.metrics.RecordHistogram;
@@ -91,7 +94,12 @@ public class AwPrefetchManager {
                 API_CALL_RESULT_HISTOGRAM_NAME, result, ApiCallResult.COUNT);
     }
 
-    private final long mNativePrefetchManager;
+    @JniType("::android_webview::AwPrefetchManager")
+    interface NativeAwPrefetchManager extends JniTypeToken {}
+
+    // Created and owned by native AwPrefetchManager (whose lifetime is tied to AwBrowserContext).
+    // Native calls onNativeDestroyed() to release this handle if it is ever destroyed.
+    @Nullable private final JniRawPtr<NativeAwPrefetchManager> mNativePrefetchManager;
 
     private final Queue<Runnable> mQueuedPrefetchRequests = new ConcurrentLinkedQueue<>();
 
@@ -107,13 +115,21 @@ public class AwPrefetchManager {
         void onPrefetchExecuted();
     }
 
-    public AwPrefetchManager(long nativePrefetchManager) {
+    public AwPrefetchManager(@Nullable JniRawPtr<NativeAwPrefetchManager> nativePrefetchManager) {
         mNativePrefetchManager = nativePrefetchManager;
     }
 
     @CalledByNative
-    private static AwPrefetchManager create(long nativePrefetchManager) {
+    private static AwPrefetchManager create(
+            JniRawPtr<NativeAwPrefetchManager> nativePrefetchManager) {
         return new AwPrefetchManager(nativePrefetchManager);
+    }
+
+    @CalledByNative
+    private void onNativeDestroyed() {
+        if (mNativePrefetchManager != null) {
+            mNativePrefetchManager.release();
+        }
     }
 
     public static boolean isSecPurposeForPrefetch(String secPurposeHeaderValue) {
@@ -176,6 +192,19 @@ public class AwPrefetchManager {
         return prefetchKey;
     }
 
+    private static Callback2<Integer, Integer> createStatusCallback(
+            @NonNull AwPrefetchCallback callback, @NonNull Executor callbackExecutor) {
+        return (statusCode, httpResponseCode) -> {
+            Bundle extras = null;
+            if (httpResponseCode != null) {
+                extras = new Bundle();
+                extras.putInt(AwPrefetchCallback.EXTRA_HTTP_RESPONSE_CODE, httpResponseCode);
+            }
+            final Bundle finalExtras = extras;
+            callbackExecutor.execute(() -> callback.onStatusUpdated(statusCode, finalExtras));
+        };
+    }
+
     @UiThread
     private int startPrefetchRequestInternal(
             @NonNull String url,
@@ -196,8 +225,7 @@ public class AwPrefetchManager {
                                     mNativePrefetchManager,
                                     url,
                                     prefetchParameters,
-                                    callback,
-                                    callbackExecutor);
+                                    createStatusCallback(callback, callbackExecutor));
             if (mCallbackForTesting != null) {
                 mCallbackForTesting.onPrefetchExecuted();
             }
@@ -244,8 +272,7 @@ public class AwPrefetchManager {
                                     mNativePrefetchManager,
                                     url,
                                     prefetchParameters,
-                                    callback,
-                                    callbackExecutor);
+                                    createStatusCallback(callback, callbackExecutor));
 
             if (prePrefetchKey != AwPrefetchManagerJni.get().getNoPrefetchKey()) {
                 prefetchKeyListener.accept(prePrefetchKey);
@@ -392,42 +419,6 @@ public class AwPrefetchManager {
         return AwPrefetchManagerJni.get().getNoPrefetchKey();
     }
 
-    @CalledByNative
-    public void onPrefetchStartFailedGeneric(
-            AwPrefetchCallback callback, Executor callbackExecutor) {
-        callbackExecutor.execute(
-                () -> callback.onStatusUpdated(StatusCode.PREFETCH_START_FAILED, null));
-    }
-
-    @CalledByNative
-    public void onPrefetchStartFailedDuplicate(
-            AwPrefetchCallback callback, Executor callbackExecutor) {
-        callbackExecutor.execute(
-                () -> callback.onStatusUpdated(StatusCode.DUPLICATE_REQUEST, null));
-    }
-
-    @CalledByNative
-    public void onPrefetchResponseCompleted(
-            AwPrefetchCallback callback, Executor callbackExecutor) {
-        callbackExecutor.execute(
-                () -> callback.onStatusUpdated(StatusCode.PREFETCH_RESPONSE_COMPLETED, null));
-    }
-
-    @CalledByNative
-    public void onPrefetchResponseError(AwPrefetchCallback callback, Executor callbackExecutor) {
-        callbackExecutor.execute(
-                () -> callback.onStatusUpdated(StatusCode.PREFETCH_RESPONSE_GENERIC_ERROR, null));
-    }
-
-    @CalledByNative
-    public void onPrefetchResponseServerError(
-            AwPrefetchCallback callback, Executor callbackExecutor, int httpResponseCode) {
-        Bundle extras = new Bundle();
-        extras.putInt(AwPrefetchCallback.EXTRA_HTTP_RESPONSE_CODE, httpResponseCode);
-        callbackExecutor.execute(
-                () -> callback.onStatusUpdated(StatusCode.PREFETCH_RESPONSE_SERVER_ERROR, extras));
-    }
-
     @NativeMethods
     interface Natives {
 
@@ -437,41 +428,41 @@ public class AwPrefetchManager {
 
         // Returns the prefetch key used to cancel the request.
         int startPrefetchRequest(
-                long nativeAwPrefetchManager,
+                JniPtr<NativeAwPrefetchManager> self,
                 @JniType("std::string") String url,
-                AwPrefetchParameters prefetchParameters,
-                AwPrefetchCallback callback,
-                Executor callbackExecutor);
+                @Nullable AwPrefetchParameters prefetchParameters,
+                @JniType("base::OnceCallback<void(int, std::optional<int>)>")
+                        Callback2<Integer, Integer> statusCallback);
 
         int startPrePrefetchRequest(
-                long nativeAwPrefetchManager,
+                JniPtr<NativeAwPrefetchManager> self,
                 @JniType("std::string") String url,
-                AwPrefetchParameters prefetchParameters,
-                AwPrefetchCallback callback,
-                Executor callbackExecutor);
+                @Nullable AwPrefetchParameters prefetchParameters,
+                @JniType("base::OnceCallback<void(int, std::optional<int>)>")
+                        Callback2<Integer, Integer> statusCallback);
 
-        int startPrefetchFromPrePrefetch(long nativeAwPrefetchManager, int prefetchKey);
+        int startPrefetchFromPrePrefetch(JniPtr<NativeAwPrefetchManager> self, int prefetchKey);
 
         /**
          * Attempts the cancel the prefetch request using the key returned from {@link
-         * Natives#startPrefetchRequest(long, String, AwPrefetchParameters, AwPrefetchCallback,
-         * Executor)}.
+         * Natives#startPrefetchRequest(JniPtr, String, AwPrefetchParameters, Callback2)}.
          */
-        void cancelPrefetch(long nativeAwPrefetchManager, int prefetchKey);
+        void cancelPrefetch(JniPtr<NativeAwPrefetchManager> self, int prefetchKey);
 
         // IN-TESTS
-        boolean getIsPrefetchInCacheForTesting(long nativeAwPrefetchManager, int prefetchKey);
+        boolean getIsPrefetchInCacheForTesting(
+                JniPtr<NativeAwPrefetchManager> self, int prefetchKey);
 
-        void setTtlInSec(long nativeAwPrefetchManager, int ttlInSeconds);
+        void setTtlInSec(JniPtr<NativeAwPrefetchManager> self, int ttlInSeconds);
 
-        void setMaxPrefetches(long nativeAwPrefetchManager, int maxPrefetches);
+        void setMaxPrefetches(JniPtr<NativeAwPrefetchManager> self, int maxPrefetches);
 
-        void clearTtl(long nativeAwPrefetchManager);
+        void clearTtl(JniPtr<NativeAwPrefetchManager> self);
 
-        void clearMaxPrefetches(long nativeAwPrefetchManager);
+        void clearMaxPrefetches(JniPtr<NativeAwPrefetchManager> self);
 
-        int getTtlInSec(long nativeAwPrefetchManager);
+        int getTtlInSec(JniPtr<NativeAwPrefetchManager> self);
 
-        int getMaxPrefetches(long nativeAwPrefetchManager);
+        int getMaxPrefetches(JniPtr<NativeAwPrefetchManager> self);
     }
 }

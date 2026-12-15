@@ -163,7 +163,7 @@ public class AwBrowserContext implements BrowserContextHandle {
                 AwBrowserContextJni.get().getDefaultContextRelativePath(),
                 AwCookieManager.getDefaultCookieManager(),
                 new AwHttpCacheManager(0),
-                new AwPrefetchManager(0),
+                new AwPrefetchManager(null),
                 new AwPreconnector(0),
                 true);
     }
