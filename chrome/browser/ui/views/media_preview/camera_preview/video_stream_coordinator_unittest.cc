@@ -7,20 +7,22 @@
 #include <memory>
 #include <utility>
 
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
-#include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/media_preview/camera_preview/video_stream_view.h"
 #include "chrome/browser/ui/views/media_preview/media_preview_metrics.h"
+#include "chrome/test/views/chrome_views_test_base.h"
 #include "components/media_effects/test/fake_video_source.h"
-#include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "media/capture/video_capture_types.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/canvas.h"
+#include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -47,15 +49,15 @@ using testing::_;
 using testing::Mock;
 using testing::Sequence;
 
-class VideoStreamCoordinatorTest : public testing::Test {
+class VideoStreamCoordinatorTest : public ChromeViewsTestBase {
  protected:
   VideoStreamCoordinatorTest() : video_source_receiver_(&fake_video_source_) {}
   ~VideoStreamCoordinatorTest() override = default;
 
   void SetUp() override {
-    Test::SetUp();
-    layout_provider_ = ChromeLayoutProvider::CreateLayoutProvider();
-    parent_view_ = std::make_unique<views::View>();
+    ChromeViewsTestBase::SetUp();
+    widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    parent_view_ = widget_->SetContentsView(std::make_unique<views::View>());
     coordinator_ = std::make_unique<VideoStreamCoordinator>(
         *parent_view_, media_preview_metrics::Context(
                            media_preview_metrics::UiLocation::kPermissionPrompt,
@@ -64,8 +66,9 @@ class VideoStreamCoordinatorTest : public testing::Test {
 
   void TearDown() override {
     coordinator_.reset();
-    parent_view_.reset();
-    Test::TearDown();
+    parent_view_ = nullptr;
+    widget_.reset();
+    ChromeViewsTestBase::TearDown();
   }
 
   static media::VideoCaptureDeviceInfo GetVideoCaptureDeviceInfo() {
@@ -99,8 +102,8 @@ class VideoStreamCoordinatorTest : public testing::Test {
     EXPECT_TRUE(got_error.WaitAndClear());
   }
 
-  std::unique_ptr<views::LayoutProvider> layout_provider_;
-  std::unique_ptr<views::View> parent_view_;
+  std::unique_ptr<views::Widget> widget_;
+  raw_ptr<views::View> parent_view_ = nullptr;
   std::unique_ptr<VideoStreamCoordinator> coordinator_;
 
   FakeVideoSource fake_video_source_;
@@ -108,8 +111,6 @@ class VideoStreamCoordinatorTest : public testing::Test {
 
   base::HistogramTester histogram_tester_;
 
-  content::BrowserTaskEnvironment task_environment_{
-      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   content::RenderViewHostTestEnabler render_view_host_test_enabler_;
 };
 
@@ -131,7 +132,7 @@ TEST_F(VideoStreamCoordinatorTest, ConnectToFrameHandlerAndReceiveFrames) {
   // Send 18 frames over a simulated second
   for (size_t i = 0; i < 18; ++i) {
     fake_video_source_.SendFrame();
-    task_environment_.AdvanceClock(base::Milliseconds(55.8));
+    task_environment()->AdvanceClock(base::Milliseconds(55.8));
     EXPECT_TRUE(got_frame.WaitAndClear());
     // Paint every other frame.
     if (i % 2) {
@@ -180,7 +181,7 @@ TEST_F(VideoStreamCoordinatorTest, ConnectToFrameHandlerAndReceiveNoFrames) {
   EXPECT_TRUE(fake_video_source_.WaitForPushSubscriptionActivated());
 
   base::RunLoop().RunUntilIdle();
-  task_environment_.AdvanceClock(base::Milliseconds(130));
+  task_environment()->AdvanceClock(base::Milliseconds(130));
 
   const auto error = media::VideoCaptureError::
       kVideoCaptureControllerUnsupportedPixelFormat;  // any random error.
@@ -223,7 +224,7 @@ TEST_F(VideoStreamCoordinatorTest,
   coordinator_->GetVideoStreamView()->SizeToPreferredSize();
 
   base::RunLoop().RunUntilIdle();
-  task_environment_.AdvanceClock(base::Milliseconds(130));
+  task_environment()->AdvanceClock(base::Milliseconds(130));
 
   coordinator_->Stop();
   histogram_tester_.ExpectTotalCount(kVideoDelay, 0);

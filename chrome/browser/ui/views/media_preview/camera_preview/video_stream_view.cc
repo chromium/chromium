@@ -16,18 +16,18 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/ui_base_features.h"
-#include "ui/color/color_provider.h"
+#include "ui/color/color_id.h"
 #include "ui/compositor/compositor.h"
 #include "ui/gfx/canvas.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/background.h"
 
 VideoStreamView::VideoStreamView()
     : targeted_aspect_ratio_(video_format_comparison::kDefaultAspectRatio),
       rounded_radius_(ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
-          views::Emphasis::kHigh)),
-      // Placeholder initialization. OnThemeChanged() is expected to be called
-      // to re-assign `preview_base_color_` value.
-      preview_base_color_(SK_ColorBLACK) {
+          views::Emphasis::kHigh)) {
+  SetBackground(views::CreateRoundedRectBackground(ui::kColorSysSurface2,
+                                                   rounded_radius_));
   GetViewAccessibility().SetRole(ax::mojom::Role::kImage);
   GetViewAccessibility().SetName(l10n_util::GetStringUTF16(
       IDS_MEDIA_PREVIEW_VIDEO_STREAM_ACCESSIBLE_NAME));
@@ -77,19 +77,16 @@ size_t VideoStreamView::GetRenderedFrameCount() {
 }
 
 void VideoStreamView::OnPaint(gfx::Canvas* canvas) {
-  const auto background_rect = SkRect::MakeWH(width(), height());
-  canvas->sk_canvas()->clipRRect(
-      SkRRect::MakeRectXY(background_rect, rounded_radius_, rounded_radius_),
-      /*do_anti_alias=*/true);
-
-  cc::PaintFlags background_flags;
-  background_flags.setAntiAlias(true);
-  background_flags.setColor(preview_base_color_);
-  canvas->sk_canvas()->drawRect(background_rect, background_flags);
+  views::View::OnPaint(canvas);
 
   if (!latest_frame_) {
     return;
   }
+
+  const auto clip_rect = SkRect::MakeWH(width(), height());
+  canvas->sk_canvas()->clipRRect(
+      SkRRect::MakeRectXY(clip_rect, rounded_radius_, rounded_radius_),
+      /*do_anti_alias=*/true);
 
   ++rendered_frame_count_;
 
@@ -135,11 +132,6 @@ void VideoStreamView::OnPaint(gfx::Canvas* canvas) {
 gfx::Size VideoStreamView::CalculatePreferredSize(
     const views::SizeBounds& /*available_size*/) const {
   return gfx::Size(width(), width() / targeted_aspect_ratio_);
-}
-
-void VideoStreamView::OnThemeChanged() {
-  views::View::OnThemeChanged();
-  preview_base_color_ = GetColorProvider()->GetColor(ui::kColorSysSurface2);
 }
 
 BEGIN_METADATA(VideoStreamView)
