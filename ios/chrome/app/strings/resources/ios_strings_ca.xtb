@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Àlies</translation>
 <translation id="169048873465870056">Vols suprimir la pestanya i el grup?</translation>
 <translation id="1692115862433274081">Utilitza un altre compte</translation>
+<translation id="1692775886887472370">Revisa el pla de navegació automàtica</translation>
 <translation id="1698090540708020240">Importa les contrasenyes…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> seleccionades</translation>
 <translation id="1702583479431863204">El lloc web s'ha deixat de fixar</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Suprimeix d'aquí a 1 mes</translation>
 <translation id="2161446265348023004">Canvia a la finestra oberta</translation>
 <translation id="2164946989711475905">Inicia la sessió…</translation>
+<translation id="2169879829959363619">Gemini tria quins llocs web utilitza per completar la tasca i pot compartir la teva informació personal. Ets responsable de les accions de Gemini durant les tasques.</translation>
 <translation id="2175927920773552910">Codi QR</translation>
 <translation id="2180338296831857171">Suprimeix les adreces</translation>
 <translation id="218350106843433823">Emplena automàticament les contrasenyes i les claus d'accés</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">La darrera pestanya oberta en tots els teus dispositius</translation>
 <translation id="325717987950204592">Toca Privadesa i seguretat</translation>
 <translation id="3259451381796379533">Aquest compte no funcionarà amb Gemini. Inicia la sessió amb un altre Compte de Google.</translation>
+<translation id="3265340268770723962">Aprova el pla</translation>
 <translation id="3265736395246760288">Inicia la sessió més ràpidament des de qualsevol dels teus dispositius sincronitzats.</translation>
 <translation id="3268166994745151153">Això vol dir que perdràs el progrés actual</translation>
 <translation id="3272527697863656322">Cancel·la</translation>
@@ -1496,6 +1499,7 @@ Handoff també ha d'estar activat a la secció General de Configuració, i els v
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Gestiona les aplicacions connectades</translation>
 <translation id="567881659373499783">Versió <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Utilitza Gemini amb cura i <ph name="BEGIN_LINK" />de manera segura<ph name="END_LINK" />. Ets responsable de les accions de Gemini durant una tasca, inclosos els errors i els <ph name="BEGIN_LINK" />resultats inesperats<ph name="END_LINK" />, com ara les compres.</translation>
 <translation id="5683499062697987550">Per utilitzar i desar contrasenyes al teu Compte de Google, verifica la teva identitat.</translation>
 <translation id="5684761169742812828">Aquesta contrasenya ha quedat exposada en una violació de les dades a Internet. Si no tens temps per canviar-la ara, Google et recomana que conservis aquest advertiment com a recordatori.</translation>
 <translation id="5691020463738411542">Sincronitza les preferències de navegació segura entre dispositius</translation>
@@ -2567,6 +2571,7 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="8900845556227858314">Aplicació de navegador</translation>
 <translation id="8903042868629070803">Si tens 18 anys o més, Google també utilitza el teu historial per <ph name="BEGIN_LINK" />entrenar models d'IA generativa<ph name="END_LINK" />. Pots <ph name="BEGIN_LINK" />desactivar aquesta opció<ph name="END_LINK" /> per als xats futurs en qualsevol moment.</translation>
 <translation id="890565330728586731">Enrere</translation>
+<translation id="8907218563710492903">Sempre</translation>
 <translation id="8907722425137681851">Cerca a la pàgina…</translation>
 <translation id="8909135823018751308">Comparteix...</translation>
 <translation id="8909459547399237818">Selecciona Gestor de contrasenyes i, a continuació, toca Afegeix un widget</translation>

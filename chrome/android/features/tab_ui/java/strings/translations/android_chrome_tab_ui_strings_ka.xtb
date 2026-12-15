@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">ბარათის დახურვა.</translation>
 <translation id="4861953997778766866">ყველას შეუძლია ცვლილებების შეტანა თქვენს საზიარო ჩანართების ჯგუფში</translation>
 <translation id="4871719318659334896">ჯგუფის დახურვა</translation>
+<translation id="4873349390401707819">დაამატეთ ჩანართები თქვენს ძიებაში</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{აღადგინეთ და გახსენით <ph name="TABS_COUNT_ONE" />-ჩანართიანი ჩანართების ჯგუფი „<ph name="TITLE_OF_GROUP" />“, <ph name="COLOR_NAME" /> ფერის.}other{აღადგინეთ და გახსენით <ph name="TABS_COUNT_MANY" />-ჩანართიანი ჩანართების ჯგუფი „<ph name="TITLE_OF_GROUP" />“, <ph name="COLOR_NAME" /> ფერის.}}</translation>
 <translation id="4881695831933465202">გახსნა</translation>
 <translation id="4894777338623123366">ჩანართის ეკრანი ზიარდება</translation>

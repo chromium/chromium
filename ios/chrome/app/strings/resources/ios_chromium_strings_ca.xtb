@@ -93,6 +93,7 @@ No es poden desar adreces d'interès noves al teu compte fins que no en suprimei
 <translation id="2640367368802736659">Consell de Chromium: cerca el que veus amb Google Lens</translation>
 <translation id="2650312721222849884">Per veure les pestanyes des de tots els llocs on facis servir Chromium, activa la sincronització</translation>
 <translation id="2684230048001240293">Configura Chromium com a navegador predeterminat per sincronitzar les pestanyes, les contrasenyes i la informació de pagament de tots els dispositius</translation>
+<translation id="2718579559592158649">Enllesteix tasques amb la navegació automàtica de Chromium</translation>
 <translation id="2730884209570016437">Chromium no pot utilitzar la càmera perquè l'està utilitzant una altra aplicació</translation>
 <translation id="2798503587425057129">Obre la llista de lectura de Chromium.</translation>
 <translation id="28276745681323897">Pots <ph name="BEGIN_LINK" />gestionar quines dades de Chromium es desen<ph name="END_LINK" /> al teu Compte de Google.
@@ -365,6 +366,7 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="8663480472502753423">Mantén Chromium actualitzat</translation>
 <translation id="8671588626059602995">Assegura't que tots els enllaços s'obrin sempre a Chromium.</translation>
 <translation id="8685813584220679697">Inicia la sessió en aquest lloc web i a Chromium.</translation>
+<translation id="86879825373524322">Gemini a Chromium utilitza la navegació automàtica per treballar a les teves pestanyes i ajudar-te a enllestir tasques, com ara reservar cites, crear carretons electrònics i més. Mostra els passos que segueix i prova de confirmar-ne els sensibles abans de dur-los a terme. Pots aturar-ho o prendre el control en qualsevol moment.</translation>
 <translation id="8697693743327341604">Si selecciones o ignores un suggeriment, Chromium s'adaptarà per mostrar-te suggeriments més rellevants en el futur.</translation>
 <translation id="869832267508702259">Estableix Chromium com a predeterminat per obtenir estadístiques de Gemini en qualsevol lloc on naveguis</translation>
 <translation id="8698780336333802489">Importa a Chromium</translation>
