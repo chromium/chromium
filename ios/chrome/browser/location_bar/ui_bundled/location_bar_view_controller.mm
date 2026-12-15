@@ -577,9 +577,11 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
     [self.locationBarSteadyView.badgesContainerView
         updateForFullscreenAlpha:alphaValue];
   }
-  BOOL badgeViewShouldCollapse = progress <= kFullscreenProgressThreshold;
-  [self.locationBarSteadyView
-      setFullScreenCollapsedMode:badgeViewShouldCollapse];
+  if (!IsChromeNextIaEnabled()) {
+    BOOL badgeViewShouldCollapse = progress <= kFullscreenProgressThreshold;
+    [self.locationBarSteadyView
+        setFullScreenCollapsedMode:badgeViewShouldCollapse];
+  }
   if (!IsGlassToolbarEnabled()) {
     CGFloat scaleValue =
         IsChromeNextIaEnabled()
