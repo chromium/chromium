@@ -16,6 +16,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/graphics/canvas_2d_color_params.h"
 #include "third_party/blink/renderer/platform/graphics/canvas_resource.h"
+#include "third_party/blink/renderer/platform/graphics/flush_for_image_listener.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_compositing_test_platform.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_test_utils.h"
@@ -367,6 +368,35 @@ TEST_F(CanvasNon2DResourceProviderTest,
   // The provider should not be created if the texture size is greater than
   // the maximum value.
   EXPECT_FALSE(provider);
+}
+
+TEST_F(CanvasNon2DResourceProviderTest,
+       OnFlushForImageReleasesCachedSnapshotOnMatchingContentId) {
+  Canvas2DColorParams color_params(PredefinedColorSpace::kSRGB,
+                                   gfx::HDRMetadata(),
+                                   CanvasPixelFormat::kUint8,
+                                   /*has_alpha=*/true);
+  auto provider = CanvasNon2DResourceProvider::Create(
+      gfx::Size(10, 10), color_params, context_provider_wrapper_,
+      gpu::SharedImageUsageSet());
+  ASSERT_TRUE(provider && provider->IsValid());
+
+  scoped_refptr<StaticBitmapImage> snapshot = provider->Snapshot();
+  ASSERT_TRUE(snapshot);
+  EXPECT_FALSE(snapshot->HasOneRef());
+
+  const cc::PaintImage::ContentId content_id =
+      snapshot->PaintImageForCurrentFrame().GetContentIdForFrame(0u);
+  ASSERT_NE(content_id, cc::PaintImage::kInvalidContentId);
+
+  // An unrelated flush notification must leave `cached_snapshot_` intact.
+  FlushForImageListener::Get()->NotifyFlushForImage(
+      cc::PaintImage::GetNextContentId());
+  EXPECT_FALSE(snapshot->HasOneRef());
+
+  // A matching flush notification must drop `cached_snapshot_`.
+  FlushForImageListener::Get()->NotifyFlushForImage(content_id);
+  EXPECT_TRUE(snapshot->HasOneRef());
 }
 
 }  // namespace blink
