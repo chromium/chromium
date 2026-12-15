@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -54,6 +55,8 @@
 #include "net/base/load_flags.h"
 #include "net/base/mock_network_change_notifier.h"
 #include "net/base/net_errors.h"
+#include "net/cookies/site_for_cookies.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/proxy_resolution/configured_proxy_resolution_service.h"
 #include "net/storage_access_api/status.h"
@@ -3194,6 +3197,262 @@ TEST_F(NavigationURLLoaderImplTest,
   EXPECT_TRUE(observed_requests[2].has_test_header);
   EXPECT_EQ("/echo", observed_requests[3].path);
   EXPECT_FALSE(observed_requests[3].has_test_header);
+}
+
+namespace {
+
+// A throttle that adds both a regular header and a `cors_exempt_header` when
+// starting `mutate_url`, and records the headers seen when starting
+// `observe_url` (e.g., after a fallback redirect restarts the loader).
+class TestHeaderMutatingThrottle final : public blink::URLLoaderThrottle {
+ public:
+  // `observed_headers` and `observed_cors_exempt_headers` must be non-null and
+  // outlive this throttle.
+  TestHeaderMutatingThrottle(
+      const GURL& mutate_url,
+      const GURL& observe_url,
+      net::HttpRequestHeaders* observed_headers,
+      net::HttpRequestHeaders* observed_cors_exempt_headers)
+      : mutate_url_(mutate_url),
+        observe_url_(observe_url),
+        observed_headers_(observed_headers),
+        observed_cors_exempt_headers_(observed_cors_exempt_headers) {
+    CHECK(observed_headers_);
+    CHECK(observed_cors_exempt_headers_);
+  }
+
+  void WillStartRequest(network::ResourceRequest* request,
+                        bool* defer) override {
+    if (request->url == mutate_url_) {
+      request->headers.SetHeader("X-Throttle-Regular", "secret-regular");
+      request->cors_exempt_headers.SetHeader("X-Client-Data",
+                                             "secret-variations");
+    } else if (request->url == observe_url_) {
+      *observed_headers_ = request->headers;
+      *observed_cors_exempt_headers_ = request->cors_exempt_headers;
+    }
+  }
+
+ private:
+  GURL mutate_url_;
+  GURL observe_url_;
+  const raw_ptr<net::HttpRequestHeaders> observed_headers_;
+  const raw_ptr<net::HttpRequestHeaders> observed_cors_exempt_headers_;
+};
+
+class TestHeaderMutatingBrowserClient final : public ContentBrowserClient {
+ public:
+  TestHeaderMutatingBrowserClient(const GURL& mutate_url,
+                                  const GURL& observe_url)
+      : mutate_url_(mutate_url), observe_url_(observe_url) {}
+
+  std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
+  CreateURLLoaderThrottles(
+      const network::ResourceRequest& request,
+      BrowserContext* browser_context,
+      const base::RepeatingCallback<WebContents*()>& wc_getter,
+      NavigationUIData* navigation_ui_data,
+      FrameTreeNodeId frame_tree_node_id,
+      std::optional<int64_t> navigation_id) override {
+    std::vector<std::unique_ptr<blink::URLLoaderThrottle>> throttles;
+    throttles.push_back(std::make_unique<TestHeaderMutatingThrottle>(
+        mutate_url_, observe_url_, &observed_headers_,
+        &observed_cors_exempt_headers_));
+    return throttles;
+  }
+
+  const net::HttpRequestHeaders& observed_headers() const {
+    return observed_headers_;
+  }
+  const net::HttpRequestHeaders& observed_cors_exempt_headers() const {
+    return observed_cors_exempt_headers_;
+  }
+
+ private:
+  GURL mutate_url_;
+  GURL observe_url_;
+  net::HttpRequestHeaders observed_headers_;
+  net::HttpRequestHeaders observed_cors_exempt_headers_;
+};
+
+// Intercepts response handling for `trigger_url` via
+// `MaybeCreateLoaderForResponse()` (which causes `NavigationURLLoaderImpl` to
+// call `LoaderHolder::BindReceiver()` and destroy `url_loader_`), then sends a
+// synthetic redirect to `fallback_url` (mirroring Signed Exchange and
+// HTTPS-Upgrades fallback redirects).
+class TestFallbackRedirectInterceptor final
+    : public NavigationLoaderInterceptor {
+ public:
+  TestFallbackRedirectInterceptor(const GURL& trigger_url,
+                                  const GURL& fallback_url)
+      : trigger_url_(trigger_url), fallback_url_(fallback_url) {}
+
+ private:
+  void MaybeCreateLoader(
+      const network::ResourceRequest& tentative_resource_request,
+      BrowserContext* browser_context,
+      LoaderCallback callback,
+      FallbackCallback fallback_callback) override {
+    std::move(callback).Run(std::nullopt);
+  }
+
+  bool MaybeCreateLoaderForResponse(
+      const network::URLLoaderCompletionStatus& status,
+      const network::ResourceRequest& request,
+      network::mojom::URLResponseHeadPtr* response_head,
+      mojo::ScopedDataPipeConsumerHandle* response_body,
+      mojo::PendingReceiver<network::mojom::URLLoaderClient>* client_receiver,
+      blink::ThrottlingURLLoader* url_loader,
+      bool* skip_other_interceptors) override {
+    if (request.url != trigger_url_) {
+      return false;
+    }
+    *client_receiver = client_.BindNewPipeAndPassReceiver();
+    net::RedirectInfo redirect_info;
+    redirect_info.status_code = 307;
+    redirect_info.new_method = "GET";
+    redirect_info.new_url = fallback_url_;
+    redirect_info.new_site_for_cookies =
+        net::SiteForCookies::FromUrl(fallback_url_);
+    client_->OnReceiveRedirect(redirect_info,
+                               network::mojom::URLResponseHead::New());
+    return true;
+  }
+
+  GURL trigger_url_;
+  GURL fallback_url_;
+  mojo::Remote<network::mojom::URLLoaderClient> client_;
+};
+
+}  // namespace
+
+TEST_F(NavigationURLLoaderImplTest,
+       FallbackRedirectRestoresPreThrottleHeaders) {
+  ASSERT_TRUE(http_test_server_.Start());
+  const GURL initial_url = http_test_server_.GetURL("/echo");
+  const GURL fallback_url = http_test_server_.GetURL("/echoall");
+
+  TestHeaderMutatingBrowserClient browser_client(initial_url, fallback_url);
+  ScopedContentBrowserClientSetting setting(&browser_client);
+
+  std::vector<std::unique_ptr<NavigationLoaderInterceptor>> interceptors;
+  interceptors.push_back(std::make_unique<TestFallbackRedirectInterceptor>(
+      initial_url, fallback_url));
+
+  TestNavigationURLLoaderDelegate delegate;
+  auto loader = CreateTestLoader(
+      initial_url, "X-Initial: 1\r\nX-Remove-Me: old", "GET", &delegate,
+      blink::NavigationDownloadPolicy(), /*is_main_frame=*/true,
+      /*upgrade_if_insecure=*/false, /*is_ad_tagged=*/false,
+      std::move(interceptors));
+  loader->Start();
+  delegate.WaitForRequestRedirected();
+
+  network::HttpRequestHeadersUpdateParams params;
+  params.removed_headers.push_back("X-Remove-Me");
+  params.modified_headers.SetHeader("X-Redirect-Regular", "2");
+  params.modified_cors_exempt_headers.SetHeader("Last-Event-ID", "3");
+  loader->FollowRedirect(std::move(params));
+  delegate.WaitForResponseStarted();
+
+  EXPECT_FALSE(
+      browser_client.observed_headers().HasHeader("X-Throttle-Regular"));
+  EXPECT_FALSE(
+      browser_client.observed_cors_exempt_headers().HasHeader("X-Client-Data"));
+  EXPECT_FALSE(browser_client.observed_headers().HasHeader("X-Remove-Me"));
+  EXPECT_EQ("1", browser_client.observed_headers().GetHeader("X-Initial"));
+  EXPECT_EQ("2",
+            browser_client.observed_headers().GetHeader("X-Redirect-Regular"));
+  EXPECT_EQ("3", browser_client.observed_cors_exempt_headers().GetHeader(
+                     "Last-Event-ID"));
+}
+
+TEST_F(NavigationURLLoaderImplTest,
+       MultiHopRedirectThenFallbackRestoresPreThrottleHeaders) {
+  ASSERT_TRUE(http_test_server_.Start());
+  const GURL hop2_url = http_test_server_.GetURL("/echo");
+  const GURL hop1_url =
+      http_test_server_.GetURL("/server-redirect?" + hop2_url.spec());
+  const GURL fallback_url = http_test_server_.GetURL("/echoall");
+
+  TestHeaderMutatingBrowserClient browser_client(hop1_url, fallback_url);
+  ScopedContentBrowserClientSetting setting(&browser_client);
+
+  std::vector<std::unique_ptr<NavigationLoaderInterceptor>> interceptors;
+  interceptors.push_back(std::make_unique<TestFallbackRedirectInterceptor>(
+      hop2_url, fallback_url));
+
+  TestNavigationURLLoaderDelegate delegate;
+  auto loader = CreateTestLoader(
+      hop1_url, "X-Initial: 1\r\nX-Remove-On-Hop1: old", "GET", &delegate,
+      blink::NavigationDownloadPolicy(), /*is_main_frame=*/true,
+      /*upgrade_if_insecure=*/false, /*is_ad_tagged=*/false,
+      std::move(interceptors));
+  loader->Start();
+
+  // Hop 1: server redirect handled by the active `url_loader_`.
+  delegate.WaitForRequestRedirected();
+  network::HttpRequestHeadersUpdateParams hop1_params;
+  hop1_params.removed_headers.push_back("X-Remove-On-Hop1");
+  hop1_params.modified_headers.SetHeader("X-Added-On-Hop1-Regular", "h1-reg");
+  hop1_params.modified_cors_exempt_headers.SetHeader("Last-Event-ID", "h1-ex");
+  loader->FollowRedirect(std::move(hop1_params));
+
+  // Hop 2: interceptor binds receiver and issues a fallback redirect.
+  delegate.WaitForRequestRedirected();
+  loader->FollowRedirect({});
+  delegate.WaitForResponseStarted();
+
+  EXPECT_FALSE(
+      browser_client.observed_headers().HasHeader("X-Throttle-Regular"));
+  EXPECT_FALSE(
+      browser_client.observed_cors_exempt_headers().HasHeader("X-Client-Data"));
+  EXPECT_FALSE(browser_client.observed_headers().HasHeader("X-Remove-On-Hop1"));
+  EXPECT_EQ("1", browser_client.observed_headers().GetHeader("X-Initial"));
+  EXPECT_EQ("h1-reg", browser_client.observed_headers().GetHeader(
+                          "X-Added-On-Hop1-Regular"));
+  EXPECT_EQ("h1-ex", browser_client.observed_cors_exempt_headers().GetHeader(
+                         "Last-Event-ID"));
+}
+
+TEST_F(NavigationURLLoaderImplTest,
+       AcceptCHFrameRestartRestoresPreThrottleHeaders) {
+  SetupClientHintsControllerDelegate(/*client_hints=*/{});
+  ASSERT_TRUE(http_test_server_.Start());
+  const GURL hung_url = http_test_server_.GetURL("/hung");
+
+  auto interceptor = std::make_unique<TestRecordingInterceptor>(GURL());
+  auto* interceptor_ptr = interceptor.get();
+  std::vector<std::unique_ptr<NavigationLoaderInterceptor>> interceptors;
+  interceptors.push_back(std::move(interceptor));
+
+  TestHeaderMutatingBrowserClient browser_client(hung_url, GURL());
+  ScopedContentBrowserClientSetting setting(&browser_client);
+
+  TestNavigationURLLoaderDelegate delegate;
+  auto loader = CreateTestLoader(
+      hung_url, "X-Initial: 1", "GET", &delegate,
+      blink::NavigationDownloadPolicy(), /*is_main_frame=*/true,
+      /*upgrade_if_insecure=*/false, /*is_ad_tagged=*/false,
+      std::move(interceptors));
+  loader->Start();
+
+  const size_t tentative_request_count_before_restart =
+      interceptor_ptr->tentative_requests().size();
+  base::test::TestFuture<int32_t> status_future;
+  static_cast<network::mojom::AcceptCHFrameObserver*>(loader.get())
+      ->OnAcceptCHFrameReceived(url::Origin::Create(hung_url),
+                                {network::mojom::WebClientHintsType::kUAArch},
+                                status_future.GetCallback());
+  EXPECT_EQ(net::ERR_ABORTED, status_future.Get());
+
+  ASSERT_EQ(tentative_request_count_before_restart + 1,
+            interceptor_ptr->tentative_requests().size());
+  const network::ResourceRequest& restarted =
+      interceptor_ptr->tentative_requests().back();
+  EXPECT_FALSE(restarted.headers.HasHeader("X-Throttle-Regular"));
+  EXPECT_FALSE(restarted.cors_exempt_headers.HasHeader("X-Client-Data"));
+  EXPECT_EQ("1", restarted.headers.GetHeader("X-Initial"));
 }
 
 }  // namespace content

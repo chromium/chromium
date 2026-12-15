@@ -29,6 +29,7 @@
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "net/base/load_timing_info.h"
 #include "net/cookies/cookie_setting_override.h"
+#include "net/http/http_request_headers.h"
 #include "net/url_request/url_request.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/http_request_headers_update_params.h"
@@ -530,6 +531,23 @@ class CONTENT_EXPORT NavigationURLLoaderImpl
     // for the redirect are also applied to `resource_request`.
     void FollowRedirect(network::ResourceRequest& resource_request);
 
+    // Saves a snapshot of `headers` and `cors_exempt_headers` before
+    // `url_loader_->Start()` runs throttles, so `ResetForFollowRedirect()` or
+    // an Accept-CH restart can restore them before starting a new loader.
+    void SavePreThrottleHeaders(
+        const network::ResourceRequest& resource_request);
+
+    // Keeps the saved pre-throttle header snapshot in sync with redirect
+    // updates applied in `NavigationURLLoaderImpl::FollowRedirect()`.
+    void UpdatePreThrottleHeadersOnRedirect(
+        const network::ResourceRequest& resource_request,
+        const net::RedirectInfo& redirect_info,
+        const network::HttpRequestHeadersUpdateParams& headers_update_params);
+
+    // Restores the saved pre-throttle `headers` and `cors_exempt_headers`
+    // snapshot into `resource_request`, if one was saved, and clears it.
+    void RestorePreThrottleHeaders(network::ResourceRequest& resource_request);
+
     // Similar to `ResetLoader()`, but also calls
     // `URLLoader::ResetForFollowRedirect()` if needed.
     void ResetForFollowRedirect(network::ResourceRequest& resource_request);
@@ -580,6 +598,19 @@ class CONTENT_EXPORT NavigationURLLoaderImpl
 
     std::optional<network::HttpRequestHeadersUpdateParams>
         headers_update_params_;
+
+    struct PreThrottleHeaders {
+      net::HttpRequestHeaders headers;
+      net::HttpRequestHeaders cors_exempt_headers;
+    };
+
+    // Snapshot of `resource_request_->headers` and
+    // `resource_request_->cors_exempt_headers` taken right before
+    // `ThrottlingURLLoader::Start()` mutates them via throttles. Maintained
+    // across `FollowRedirect()` hops so `ResetForFollowRedirect()` (when
+    // `url_loader_` was reset by `BindReceiver()`) and Accept-CH restarts can
+    // restore pre-throttle headers without leaking stale hop-specific headers.
+    std::optional<PreThrottleHeaders> pre_throttle_headers_;
 
     // `NavigationURLLoaderImpl` can be waiting for a certain (possibly async)
     // "exclusive task" and can't start a new request nor receive

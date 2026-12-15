@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -109,6 +110,7 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/http_request_headers_update_params.h"
 #include "services/network/public/cpp/parsed_headers.h"
 #include "services/network/public/cpp/request_destination.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -950,6 +952,7 @@ void NavigationURLLoaderImpl::LoaderHolder::ResetInternal() {
   response_loader_receiver_.reset();
   url_loader_.reset();
   headers_update_params_.reset();
+  pre_throttle_headers_.reset();
 
   state_ = State::kNone;
   CheckState();
@@ -1172,12 +1175,56 @@ void NavigationURLLoaderImpl::LoaderHolder::SetHeadersUpdateParamsOnRedirect(
   headers_update_params_.emplace(std::move(headers_update_params));
 }
 
+void NavigationURLLoaderImpl::LoaderHolder::SavePreThrottleHeaders(
+    const network::ResourceRequest& resource_request) {
+  pre_throttle_headers_.emplace(resource_request.headers,
+                                resource_request.cors_exempt_headers);
+}
+
+void NavigationURLLoaderImpl::LoaderHolder::UpdatePreThrottleHeadersOnRedirect(
+    const network::ResourceRequest& resource_request,
+    const net::RedirectInfo& redirect_info,
+    const network::HttpRequestHeadersUpdateParams& headers_update_params) {
+  if (!pre_throttle_headers_) {
+    return;
+  }
+  bool unused_should_clear_upload = false;
+  net::RedirectUtil::UpdateHttpRequest(
+      resource_request.url, resource_request.method, redirect_info,
+      headers_update_params.removed_headers,
+      headers_update_params.modified_headers, &pre_throttle_headers_->headers,
+      &unused_should_clear_upload);
+  net::HttpRequestHeaders unused_headers;
+  headers_update_params.Apply(unused_headers,
+                              pre_throttle_headers_->cors_exempt_headers);
+}
+
+void NavigationURLLoaderImpl::LoaderHolder::RestorePreThrottleHeaders(
+    network::ResourceRequest& resource_request) {
+  if (!pre_throttle_headers_) {
+    return;
+  }
+  resource_request.headers = std::move(pre_throttle_headers_->headers);
+  resource_request.cors_exempt_headers =
+      std::move(pre_throttle_headers_->cors_exempt_headers);
+  pre_throttle_headers_.reset();
+}
+
 void NavigationURLLoaderImpl::LoaderHolder::ResetForFollowRedirect(
     network::ResourceRequest& resource_request) {
   if (url_loader_) {
     CHECK(headers_update_params_);
     url_loader_->ResetForFollowRedirect(resource_request,
                                         std::move(*headers_update_params_));
+  } else {
+    // When `url_loader_` was already destroyed (e.g., via `BindReceiver()`
+    // during `MaybeCreateLoaderForResponse()` for Signed Exchange or
+    // HTTPS-Upgrades fallback), `ThrottlingURLLoader::ResetForFollowRedirect()`
+    // cannot run to undo throttle-added headers from the previous hop. Restore
+    // the pre-throttle snapshot (already updated for the redirect in
+    // `FollowRedirect()`) so stale hop-specific headers do not leak to the new
+    // target.
+    RestorePreThrottleHeaders(resource_request);
   }
   Reset();
 }
@@ -1422,6 +1469,7 @@ void NavigationURLLoaderImpl::CreateThrottlingLoaderAndStart(
     }
   }
   base::WeakPtr<NavigationURLLoaderImpl> weak_self = weak_factory_.GetWeakPtr();
+  loader_holder_.SavePreThrottleHeaders(*resource_request_);
   loader_holder_.url_loader()->Start(
       std::move(factory), global_request_id_.request_id, options,
       resource_request_.get(), GetNavigationNetworkResponseTaskRunner(),
@@ -1981,6 +2029,12 @@ void NavigationURLLoaderImpl::OnAcceptCHFrameReceived(
       OnAcceptCHFrameReceivedReturnLocation::kSendingErrorAborted,
       is_off_the_record);
 
+  // Restore pre-throttle headers before merging the newly computed Accept-CH
+  // client hints and resetting `loader_holder_`, so `Restart()` snapshots the
+  // original pre-throttle headers instead of throttle-mutated headers from the
+  // aborted attempt.
+  loader_holder_.RestorePreThrottleHeaders(*resource_request_);
+
   // If the request is restarted, all of the client hints should be replaced
   // the "original"/non-edited values.
   resource_request_->headers.MergeFrom(modified_headers);
@@ -2468,6 +2522,9 @@ void NavigationURLLoaderImpl::FollowRedirect(
   // there likely remains more to be done.
   // a. For subframe navigations, the Origin header may need to be modified
   //    differently?
+
+  loader_holder_.UpdatePreThrottleHeadersOnRedirect(
+      resource_request(), redirect_info_, headers_update_params);
 
   bool should_clear_upload = false;
   net::RedirectUtil::UpdateHttpRequest(
