@@ -4,6 +4,7 @@
 
 #include "chrome/browser/extensions/chrome_extensions_browser_interface_binders.h"
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "build/branding_buildflags.h"
@@ -23,6 +24,13 @@
 #include "extensions/common/permissions/api_permission.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "mojo/public/cpp/bindings/binder_map.h"
+
+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS)
+#include "chrome/browser/agents/permissions/chrome_permission_host_impl.h"
+#include "chrome/common/agents/permissions/mojom/chrome_permission.mojom.h"
+#include "chrome/common/chrome_features.h"
+#include "components/surface_embed/common/features.h"
+#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "extensions/browser/api/mime_handler_private/mime_handler_private.h"
@@ -292,6 +300,19 @@ void PopulateChromeFrameBindersForExtension(
   binder_map->Add<mime_handler::MimeHandlerService>(&BindMimeHandlerService);
   binder_map->Add<mime_handler::BeforeUnloadControl>(&BindBeforeUnloadControl);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
+
+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS)
+  // Register unconditionally when kAgents is enabled and let
+  // ChromePermissionHostImpl::Create() drop receivers for non-agent
+  // extensions, non-regular profiles, or nested documents cleanly instead of
+  // killing the renderer via ReportNoBinderForInterface.
+  if (base::FeatureList::IsEnabled(features::kAgents) &&
+      base::FeatureList::IsEnabled(features::kAgentsPermissionElement) &&
+      base::FeatureList::IsEnabled(surface_embed::features::kSurfaceEmbed)) {
+    binder_map->Add<agents::mojom::ChromePermissionHost>(
+        &agents::ChromePermissionHostImpl::Create);
+  }
+#endif  // !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS)
 }
 
 void PopulateChromeServiceWorkerBindersForExtension(

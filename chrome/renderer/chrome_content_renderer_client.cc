@@ -239,6 +239,10 @@
 #include "third_party/blink/public/web/web_settings.h"
 #endif  // BUIDFLAG(ENABLE_EXTENSIONS_CORE)
 
+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/renderer/agents/permissions/chrome_permission_element_agent.h"
+#endif
+
 #if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_GUEST_VIEW)
 #include "extensions/renderer/guest_view/mime_handler_view/mime_handler_view_container_manager.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_GUEST_VIEW)
@@ -686,6 +690,15 @@ void ChromeContentRendererClient::RenderFrameCreated(
 
   new prerender::NoStatePrefetchRenderFrameObserver(render_frame);
 
+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (IsStandaloneContentExtensionProcess() &&
+      base::FeatureList::IsEnabled(features::kAgents) &&
+      base::FeatureList::IsEnabled(features::kAgentsPermissionElement) &&
+      base::FeatureList::IsEnabled(surface_embed::features::kSurfaceEmbed)) {
+    new agents::ChromePermissionElementAgent(render_frame);
+  }
+#endif
+
   auto content_settings_delegate =
       std::make_unique<ChromeContentSettingsAgentDelegate>(render_frame);
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -1028,9 +1041,21 @@ bool ChromeContentRendererClient::OverrideCreatePlugin(
 
 #if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(surface_embed::features::kSurfaceEmbed)) {
-    GURL url = render_frame->GetWebFrame()->GetDocument().Url();
-    if (url.SchemeIs(content::kChromeUIScheme) &&
-        url.host() == chrome::kChromeUIWebuiBrowserHost) {
+    blink::WebLocalFrame* web_frame = render_frame->GetWebFrame();
+    GURL url = web_frame->GetDocument().Url();
+    bool allow_surface_embed = url.SchemeIs(content::kChromeUIScheme) &&
+                               url.host() == chrome::kChromeUIWebuiBrowserHost;
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+    if (!allow_surface_embed && IsStandaloneContentExtensionProcess() &&
+        base::FeatureList::IsEnabled(features::kAgents) &&
+        base::FeatureList::IsEnabled(features::kAgentsPermissionElement) &&
+        web_frame->IsOutermostMainFrame()) {
+      blink::WebSecurityOrigin origin = web_frame->GetSecurityOrigin();
+      allow_surface_embed = !origin.IsOpaque() &&
+                            origin.Protocol() == extensions::kExtensionScheme;
+    }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+    if (allow_surface_embed) {
       if (surface_embed::MaybeCreatePlugin(render_frame, params, plugin)) {
         return true;
       }

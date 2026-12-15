@@ -2152,6 +2152,8 @@ source_set("core") {
         "//chrome/common/extensions/api",
         "//services/device/public/mojom",
       ]
+    } else {
+      deps += [ "//chrome/browser/agents/permissions:chrome_permission_host" ]
     }
   } else if (is_android) {
     deps += [ "//chrome/browser/android/guest_view" ]

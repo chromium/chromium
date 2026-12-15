@@ -1,0 +1,22 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module agents.mojom;
+
+import "mojo/public/mojom/base/unguessable_token.mojom";
+
+// Browser-side host for <chrome-agent-permission> elements.
+// Bound per RenderFrameHost via BrowserInterfaceBroker for top-level
+// extension frames in regular profiles.
+interface ChromePermissionHost {
+  // Creates a browser-owned WebContents navigated to
+  // chrome://agent-permission-prompt/ and returns its SurfaceEmbedHandle ID
+  // (or null if the per-document prompt limit is reached) so the element can
+  // embed it via <embed type="application/x-chromium-surface-embed">.
+  CreatePrompt() => (mojo_base.mojom.UnguessableToken? content_id);
+
+  // Destroys a previously created prompt WebContents when its element is
+  // removed from the document.
+  DestroyPrompt(mojo_base.mojom.UnguessableToken content_id);
+};

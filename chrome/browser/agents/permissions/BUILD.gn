@@ -1,0 +1,63 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//extensions/buildflags/buildflags.gni")
+
+assert(!is_android && enable_extensions_core)
+
+source_set("chrome_permission_host") {
+  visibility = [
+    ":*",
+    "//chrome/browser/*",
+  ]
+
+  public = [ "chrome_permission_host_impl.h" ]
+
+  sources = [ "chrome_permission_host_impl.cc" ]
+
+  public_deps = [
+    "//base",
+    "//chrome/common/agents/permissions/mojom",
+    "//content/public/browser",
+    "//mojo/public/cpp/bindings",
+  ]
+
+  deps = [
+    "//chrome/browser/profiles:profile",
+    "//chrome/common",
+    "//chrome/common/extensions",
+    "//components/surface_embed/browser",
+    "//extensions/browser",
+    "//extensions/common",
+    "//ui/base",
+    "//url",
+  ]
+}
+
+source_set("browser_tests") {
+  testonly = true
+
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+
+  sources = [ "chrome_permission_element_browsertest.cc" ]
+
+  deps = [
+    ":chrome_permission_host",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/extensions:test_support",
+    "//chrome/browser/ui/webui/agent_permission_prompt",
+    "//chrome/common",
+    "//components/surface_embed/browser",
+    "//components/surface_embed/common:mojom",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//extensions:test_support",
+    "//extensions/common",
+    "//mojo/public/cpp/test_support:test_utils",
+    "//net:test_support",
+    "//testing/gtest",
+    "//url",
+  ]
+}

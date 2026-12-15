@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_SURFACE_EMBED_BROWSER_SURFACE_EMBED_HOST_H_
 #define COMPONENTS_SURFACE_EMBED_BROWSER_SURFACE_EMBED_HOST_H_
 
+#include <string_view>
+
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -44,11 +46,21 @@ class SurfaceEmbedHost : public mojom::SurfaceEmbedHost,
   SurfaceEmbedHost(const SurfaceEmbedHost&) = delete;
   SurfaceEmbedHost& operator=(const SurfaceEmbedHost&) = delete;
 
+  // Optional predicate restricting which SurfaceEmbedHandle tokens this host
+  // is allowed to attach. When null, any valid token may be attached.
+  using ContentIdFilter =
+      base::RepeatingCallback<bool(const base::UnguessableToken&)>;
+
   // Creates a new SurfaceEmbedHost. The host's lifetime is tied to the
-  // RenderFrameHost and the mojo pipe, whichever is destroyed first.
+  // RenderFrameHost and the mojo pipe, whichever is destroyed first. When
+  // `validate_renderer_messages` is true, invalid renderer IPCs are rejected
+  // via ReportBadMessage() instead of CHECK() and AttachConnector() requires
+  // an active RenderFrameHost.
   static SurfaceEmbedHost* Create(
       content::RenderFrameHost* rfh,
-      mojo::PendingAssociatedReceiver<mojom::SurfaceEmbedHost> receiver);
+      mojo::PendingAssociatedReceiver<mojom::SurfaceEmbedHost> receiver,
+      ContentIdFilter content_id_filter = {},
+      bool validate_renderer_messages = false);
 
   // mojom::SurfaceEmbedHost implementation:
   void SetSurfaceEmbed(mojo::PendingAssociatedRemote<mojom::SurfaceEmbed>
@@ -94,9 +106,17 @@ class SurfaceEmbedHost : public mojom::SurfaceEmbedHost,
  private:
   friend class SurfaceEmbedHostCollection;
 
-  explicit SurfaceEmbedHost(SurfaceEmbedHostCollection* collection);
+  SurfaceEmbedHost(SurfaceEmbedHostCollection* collection,
+                   ContentIdFilter content_id_filter,
+                   bool validate_renderer_messages);
 
   void Bind(mojo::PendingAssociatedReceiver<mojom::SurfaceEmbedHost> receiver);
+
+  // Validates `condition` for incoming renderer IPCs. When
+  // `validate_renderer_messages_` is true, reports `error_message` as a bad
+  // message, disconnects, and returns false if `condition` is false. Otherwise,
+  // CHECKs `condition`.
+  bool Validate(bool condition, std::string_view error_message);
 
   void OnMojoDisconnect();
   void OnRequestFocusOnEmbedElementCompleted();
@@ -110,6 +130,8 @@ class SurfaceEmbedHost : public mojom::SurfaceEmbedHost,
   void ForwardParentAccessibilityInfo();
 
   raw_ref<SurfaceEmbedHostCollection> collection_;
+  ContentIdFilter content_id_filter_;
+  const bool validate_renderer_messages_ = false;
   base::OnceClosure destruction_callback_for_testing_;
 
   // The WebContents of the child document.

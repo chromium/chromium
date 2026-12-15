@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
@@ -35,7 +36,9 @@ class SurfaceEmbedHostCollection
       delete;
 
   // Creates a new SurfaceEmbedHost and adds it to this collection.
-  SurfaceEmbedHost* CreateHost();
+  SurfaceEmbedHost* CreateHost(
+      SurfaceEmbedHost::ContentIdFilter content_id_filter,
+      bool validate_renderer_messages);
   void RemoveHost(SurfaceEmbedHost* host);
 
  private:
@@ -56,8 +59,11 @@ SurfaceEmbedHostCollection::SurfaceEmbedHostCollection(
 
 SurfaceEmbedHostCollection::~SurfaceEmbedHostCollection() = default;
 
-SurfaceEmbedHost* SurfaceEmbedHostCollection::CreateHost() {
-  auto host = base::WrapUnique(new SurfaceEmbedHost(this));
+SurfaceEmbedHost* SurfaceEmbedHostCollection::CreateHost(
+    SurfaceEmbedHost::ContentIdFilter content_id_filter,
+    bool validate_renderer_messages) {
+  auto host = base::WrapUnique(new SurfaceEmbedHost(
+      this, std::move(content_id_filter), validate_renderer_messages));
   SurfaceEmbedHost* host_ptr = host.get();
   hosts_.insert(std::move(host));
   return host_ptr;
@@ -72,16 +78,23 @@ void SurfaceEmbedHostCollection::RemoveHost(SurfaceEmbedHost* host) {
 // static
 SurfaceEmbedHost* SurfaceEmbedHost::Create(
     content::RenderFrameHost* rfh,
-    mojo::PendingAssociatedReceiver<mojom::SurfaceEmbedHost> receiver) {
+    mojo::PendingAssociatedReceiver<mojom::SurfaceEmbedHost> receiver,
+    ContentIdFilter content_id_filter,
+    bool validate_renderer_messages) {
   auto* collection =
       SurfaceEmbedHostCollection::GetOrCreateForCurrentDocument(rfh);
-  SurfaceEmbedHost* host = collection->CreateHost();
+  SurfaceEmbedHost* host = collection->CreateHost(std::move(content_id_filter),
+                                                  validate_renderer_messages);
   host->Bind(std::move(receiver));
   return host;
 }
 
-SurfaceEmbedHost::SurfaceEmbedHost(SurfaceEmbedHostCollection* collection)
-    : collection_(*collection) {}
+SurfaceEmbedHost::SurfaceEmbedHost(SurfaceEmbedHostCollection* collection,
+                                   ContentIdFilter content_id_filter,
+                                   bool validate_renderer_messages)
+    : collection_(*collection),
+      content_id_filter_(std::move(content_id_filter)),
+      validate_renderer_messages_(validate_renderer_messages) {}
 
 SurfaceEmbedHost::~SurfaceEmbedHost() {
   DetachConnector();
@@ -103,9 +116,26 @@ void SurfaceEmbedHost::SetDestructionCallbackForTesting(
   destruction_callback_for_testing_ = std::move(callback);
 }
 
+bool SurfaceEmbedHost::Validate(bool condition,
+                                std::string_view error_message) {
+  if (validate_renderer_messages_) {
+    if (!condition) {
+      receiver_.ReportBadMessage(error_message);
+      OnMojoDisconnect();
+      return false;
+    }
+    return true;
+  }
+  CHECK(condition);
+  return true;
+}
+
 void SurfaceEmbedHost::SetSurfaceEmbed(
     mojo::PendingAssociatedRemote<mojom::SurfaceEmbed> surface_embed) {
-  CHECK(!surface_embed_.is_bound());
+  if (!Validate(!surface_embed_.is_bound(),
+                "Duplicate SetSurfaceEmbed call.")) {
+    return;
+  }
   surface_embed_.Bind(std::move(surface_embed));
   surface_embed_.set_disconnect_handler(base::BindOnce(
       &SurfaceEmbedHost::OnMojoDisconnect, base::Unretained(this)));
@@ -116,11 +146,27 @@ void SurfaceEmbedHost::AttachConnector(const base::UnguessableToken& content_id,
                                        bool allow_pinch_zoom) {
   has_received_attach_connector_for_testing_ = true;
 
-  // Should never call attach without having a valid SurfaceEmbed remote already
-  // bound.
-  CHECK(surface_embed_);
-
   CHECK(!content_id.is_empty());
+
+  // Should never call attach without having a valid SurfaceEmbed remote
+  // already bound.
+  if (!Validate(surface_embed_.is_bound(),
+                "AttachConnector called before SetSurfaceEmbed.")) {
+    return;
+  }
+
+  // For validated embedders, ignore attach requests from inactive documents
+  // (e.g., pending deletion during navigation). This can happen legitimately
+  // due to a navigation race, so return silently rather than reporting a bad
+  // message.
+  if (validate_renderer_messages_ &&
+      !collection_->render_frame_host().IsActive()) {
+    return;
+  }
+
+  if (content_id_filter_ && !content_id_filter_.Run(content_id)) {
+    return;
+  }
 
   // If this host already has a child attached, we need to detach it first. Note
   // that this request comes from the parent side, so we don't notify the
@@ -203,7 +249,10 @@ void SurfaceEmbedHost::DetachConnector() {
 void SurfaceEmbedHost::SynchronizeVisualProperties(
     const blink::FrameVisualProperties& visual_properties,
     bool is_visible) {
-  CHECK(surface_embed_.is_bound());
+  if (!Validate(surface_embed_.is_bound(),
+                "SynchronizeVisualProperties called before SetSurfaceEmbed.")) {
+    return;
+  }
   last_synchronized_local_surface_id_for_testing_ =
       visual_properties.local_surface_id;
 

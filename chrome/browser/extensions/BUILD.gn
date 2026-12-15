@@ -655,6 +655,7 @@ source_set("extensions") {
     "//components/signin/public/browser",
     "//components/spellcheck/browser",
     "//components/supervised_user/core/browser",
+    "//components/surface_embed/common",
     "//components/tabs:public",
     "//components/universal_optout",
     "//components/update_client",
@@ -1204,6 +1205,8 @@ source_set("extensions") {
 
     if (is_android) {
       deps += [ "//chrome/browser/extensions/api/messaging/android:java" ]
+    } else {
+      deps += [ "//chrome/browser/agents/permissions:chrome_permission_host" ]
     }
 
     if (enable_plugins) {

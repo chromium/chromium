@@ -129,6 +129,9 @@ BASE_FEATURE(kAgents, base::FEATURE_DISABLED_BY_DEFAULT);
 // Restricts agent navigations to origins approved for the active task.
 BASE_FEATURE(kAgentsOriginGating, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Enables the <chrome-agent-permission> custom element for agent extensions.
+BASE_FEATURE(kAgentsPermissionElement, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Enables stricter cryptography settings for CNSA2 compliance. This is not
 // needed for security, but may be required by some organizations.
 BASE_FEATURE(kCryptographyComplianceCnsa, base::FEATURE_DISABLED_BY_DEFAULT);

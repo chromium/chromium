@@ -8,6 +8,7 @@
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_interface_binders.h"
@@ -84,6 +85,12 @@
 #include "extensions/browser/extension_web_contents_observer.h"
 #include "extensions/browser/extensions_browser_client.h"
 #endif
+
+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS)
+#include "chrome/browser/agents/permissions/chrome_permission_host_impl.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
+#include "extensions/common/constants.h"
+#endif  // !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS) || BUILDFLAG(IS_WIN)
 #include "chrome/browser/media/cdm_document_service_impl.h"
@@ -406,12 +413,52 @@ void ChromeContentBrowserClient::
                mojo::PendingAssociatedReceiver<
                    surface_embed::mojom::SurfaceEmbedHost> receiver) {
               auto* web_ui = render_frame_host->GetWebUI();
-              if (!web_ui ||
-                  !web_ui->GetController()->GetAs<WebUIBrowserUI>()) {
+              if (web_ui && web_ui->GetController()->GetAs<WebUIBrowserUI>()) {
+                surface_embed::SurfaceEmbedHost::Create(render_frame_host,
+                                                        std::move(receiver));
                 return;
               }
-              surface_embed::SurfaceEmbedHost::Create(render_frame_host,
-                                                      std::move(receiver));
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+              if (base::FeatureList::IsEnabled(features::kAgents) &&
+                  base::FeatureList::IsEnabled(
+                      features::kAgentsPermissionElement) &&
+                  !render_frame_host->GetParentOrOuterDocument() &&
+                  !render_frame_host->IsErrorDocument() &&
+                  render_frame_host->GetLastCommittedOrigin().scheme() ==
+                      extensions::kExtensionScheme) {
+                Profile* profile = Profile::FromBrowserContext(
+                    render_frame_host->GetBrowserContext());
+                const extensions::ExtensionId extension_id =
+                    extensions::util::GetExtensionIdFromFrame(
+                        render_frame_host);
+                const extensions::Extension* extension =
+                    profile && profile->IsRegularProfile() &&
+                            !extension_id.empty()
+                        ? extensions::ExtensionRegistry::Get(profile)
+                              ->enabled_extensions()
+                              .GetByID(extension_id)
+                        : nullptr;
+                if (extension && extensions::AgentInfo::IsAgent(*extension)) {
+                  // Safe to bind raw `render_frame_host`: SurfaceEmbedHost is
+                  // owned by SurfaceEmbedHostCollection, a DocumentUserData
+                  // attached to `render_frame_host`, so this callback is
+                  // destroyed before `render_frame_host`.
+                  surface_embed::SurfaceEmbedHost::Create(
+                      render_frame_host, std::move(receiver),
+                      base::BindRepeating(
+                          [](content::RenderFrameHost* rfh,
+                             const base::UnguessableToken& content_id) {
+                            auto* prompt_host =
+                                agents::ChromePermissionHostImpl::
+                                    GetForCurrentDocument(rfh);
+                            return prompt_host &&
+                                   prompt_host->HasPrompt(content_id);
+                          },
+                          render_frame_host),
+                      /*validate_renderer_messages=*/true);
+                }
+              }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
             },
             &render_frame_host));
   }
