@@ -34,6 +34,7 @@ import type {RealmStorage} from '../script/RealmStorage.js';
 import {WorkerRealm, type WorkerRealmType} from '../script/WorkerRealm.js';
 import type {EventManager} from '../session/EventManager.js';
 import type {SpeculationProcessor} from '../speculation/SpeculationProcessor.js';
+import type {WebMcpProcessor} from '../webmcp/WebMcpProcessor.js';
 
 import {CdpTarget} from './CdpTarget.js';
 
@@ -69,6 +70,7 @@ export class CdpTargetManager {
   readonly #realmStorage: RealmStorage;
   readonly #configStorage: ContextConfigStorage;
   readonly #speculationProcessor: SpeculationProcessor;
+  readonly #webMcpProcessor: WebMcpProcessor;
 
   readonly #defaultUserContextId: Browser.UserContext;
   readonly #defaultUserAgent: string;
@@ -85,6 +87,7 @@ export class CdpTargetManager {
     configStorage: ContextConfigStorage,
     bluetoothProcessor: BluetoothProcessor,
     speculationProcessor: SpeculationProcessor,
+    webMcpProcessor: WebMcpProcessor,
     preloadScriptStorage: PreloadScriptStorage,
     defaultUserContextId: Browser.UserContext,
     defaultUserAgent: string,
@@ -101,6 +104,7 @@ export class CdpTargetManager {
     this.#configStorage = configStorage;
     this.#bluetoothProcessor = bluetoothProcessor;
     this.#speculationProcessor = speculationProcessor;
+    this.#webMcpProcessor = webMcpProcessor;
     this.#realmStorage = realmStorage;
     this.#defaultUserContextId = defaultUserContextId;
     this.#defaultUserAgent = defaultUserAgent;
@@ -634,6 +638,7 @@ export class CdpTargetManager {
     if (isFrameTarget) {
       this.#bluetoothProcessor.onCdpTargetCreated(target);
       this.#speculationProcessor.onCdpTargetCreated(target);
+      this.#webMcpProcessor.onCdpTargetCreated(target);
     }
 
     return target;

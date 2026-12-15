@@ -43,6 +43,7 @@ import {RealmStorage} from '../script/RealmStorage.js';
 import {AclManager} from '../session/AclManager.js';
 import {EventManager} from '../session/EventManager.js';
 import type {SpeculationProcessor} from '../speculation/SpeculationProcessor.js';
+import type {WebMcpProcessor} from '../webmcp/WebMcpProcessor.js';
 
 import {CdpTargetManager} from './CdpTargetManager.js';
 
@@ -249,6 +250,7 @@ describe('CdpTargetManager', () => {
       configStorage,
       targetCreatedObserverStub as unknown as BluetoothProcessor,
       targetCreatedObserverStub as unknown as SpeculationProcessor,
+      targetCreatedObserverStub as unknown as WebMcpProcessor,
       preloadScriptStorage,
       DEFAULT_BROWSER_CONTEXT_ID,
       'Fake User Agent',

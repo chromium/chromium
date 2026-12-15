@@ -303,6 +303,7 @@ ts_library("bidi_mapper") {
     "bidiMapper/modules/speculation/SpeculationProcessor.ts",
     "bidiMapper/modules/storage/StorageProcessor.ts",
     "bidiMapper/modules/webExtension/WebExtensionProcessor.ts",
+    "bidiMapper/modules/webmcp/WebMcpProcessor.ts",
   ]
   additional_type_definitions = devtools_protocol_types_files
   deps = devtools_protocol_types_deps + [
@@ -375,6 +376,7 @@ ts_library("unit_tests") {
     "bidiMapper/modules/session/events.test.ts",
     "bidiMapper/modules/storage/StorageProcessor.test.ts",
     "bidiMapper/modules/webExtension/WebExtensionProcessor.test.ts",
+    "bidiMapper/modules/webmcp/WebMcpProcessor.test.ts",
     "bidiTab/logger.test.ts",
     "cdp/CdpClient.test.ts",
     "cdp/CdpConnection.test.ts",

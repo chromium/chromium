@@ -42,6 +42,7 @@ import {
 } from './modules/session/EventManager.js';
 import {SpeculationProcessor} from './modules/speculation/SpeculationProcessor.js';
 import {DigitalCredentialsProcessor} from './modules/digitalCredentials/DigitalCredentialsProcessor.js';
+import {WebMcpProcessor} from './modules/webmcp/WebMcpProcessor.js';
 import {OutgoingMessage} from './OutgoingMessage.js';
 
 interface BidiServerEvent extends Record<string | symbol, unknown> {
@@ -61,6 +62,7 @@ export class BidiServer extends EventEmitter<BidiServerEvent> {
   #bluetoothProcessor: BluetoothProcessor;
   #speculationProcessor: SpeculationProcessor;
   #digitalCredentialsProcessor: DigitalCredentialsProcessor;
+  #webMcpProcessor: WebMcpProcessor;
 
   #logger?: LoggerFn;
   #isClosed = false;
@@ -149,6 +151,11 @@ export class BidiServer extends EventEmitter<BidiServerEvent> {
       this.#browsingContextStorage,
       contextConfigStorage,
     );
+    this.#webMcpProcessor = new WebMcpProcessor(
+      this.#browsingContextStorage,
+      this.#eventManager,
+      this.#logger,
+    );
     this.#commandProcessor = new CommandProcessor(
       cdpConnection,
       browserCdpClient,
@@ -160,6 +167,7 @@ export class BidiServer extends EventEmitter<BidiServerEvent> {
       contextConfigStorage,
       this.#bluetoothProcessor,
       this.#digitalCredentialsProcessor,
+      this.#webMcpProcessor,
       userContextStorage,
       aclManager,
       parser,
@@ -189,6 +197,7 @@ export class BidiServer extends EventEmitter<BidiServerEvent> {
           contextConfigStorage,
           this.#bluetoothProcessor,
           this.#speculationProcessor,
+          this.#webMcpProcessor,
           this.#preloadScriptStorage,
           defaultUserContextId,
           defaultUserAgent,

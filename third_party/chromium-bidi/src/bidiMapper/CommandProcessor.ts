@@ -55,6 +55,7 @@ import type {EventManager} from './modules/session/EventManager.js';
 import {SessionProcessor} from './modules/session/SessionProcessor.js';
 import {StorageProcessor} from './modules/storage/StorageProcessor.js';
 import {WebExtensionProcessor} from './modules/webExtension/WebExtensionProcessor.js';
+import type {WebMcpProcessor} from './modules/webmcp/WebMcpProcessor.js';
 import type {DigitalCredentialsProcessor} from './modules/digitalCredentials/DigitalCredentialsProcessor.js';
 import {OutgoingMessage} from './OutgoingMessage.js';
 
@@ -93,6 +94,7 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
   #sessionProcessor: SessionProcessor;
   #storageProcessor: StorageProcessor;
   #webExtensionProcessor: WebExtensionProcessor;
+  #webMcpProcessor: WebMcpProcessor;
   // keep-sorted end
 
   #parser: BidiCommandParameterParser;
@@ -109,6 +111,7 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
     contextConfigStorage: ContextConfigStorage,
     bluetoothProcessor: BluetoothProcessor,
     digitalCredentialsProcessor: DigitalCredentialsProcessor,
+    webMcpProcessor: WebMcpProcessor,
     userContextStorage: UserContextStorage,
     aclManager: AclManager,
     parser: BidiCommandParameterParser = new BidiNoOpParser(),
@@ -124,6 +127,7 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
 
     this.#bluetoothProcessor = bluetoothProcessor;
     this.#digitalCredentialsProcessor = digitalCredentialsProcessor;
+    this.#webMcpProcessor = webMcpProcessor;
 
     // keep-sorted start block=yes
     this.#autofillProcessor = new AutofillProcessor(browsingContextStorage);
@@ -393,22 +397,16 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
       // Goog WebMCP module
       // keep-sorted start block=yes
       case 'goog:webmcp.cancelInvocation':
-        // Validate parameters even while command handling is unimplemented.
-        this.#parser.parseCancelInvocationParams(command.params);
-        throw new UnsupportedOperationException(
-          `Method ${command.method} is not implemented.`,
+        return await this.#webMcpProcessor.cancelInvocation(
+          this.#parser.parseCancelInvocationParams(command.params),
         );
       case 'goog:webmcp.getTools':
-        // Validate parameters even while command handling is unimplemented.
-        this.#parser.parseGetToolsParams(command.params);
-        throw new UnsupportedOperationException(
-          `Method ${command.method} is not implemented.`,
+        return await this.#webMcpProcessor.getTools(
+          this.#parser.parseGetToolsParams(command.params),
         );
       case 'goog:webmcp.invokeTool':
-        // Validate parameters even while command handling is unimplemented.
-        this.#parser.parseInvokeToolParams(command.params);
-        throw new UnsupportedOperationException(
-          `Method ${command.method} is not implemented.`,
+        return await this.#webMcpProcessor.invokeTool(
+          this.#parser.parseInvokeToolParams(command.params),
         );
       // keep-sorted end
 
