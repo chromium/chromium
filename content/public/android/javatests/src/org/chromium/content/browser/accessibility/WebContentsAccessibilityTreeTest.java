@@ -904,14 +904,19 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
-    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS
+    })
     public void test_ariaNote() {
         performAriaTest("aria-note.html");
     }
 
     @Test
     @SmallTest
-    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    @DisableFeatures(
+            AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS)
     public void test_ariaNote_newClass() {
         performAriaTest("aria-note.html", "aria-note-new-class-feature");
     }

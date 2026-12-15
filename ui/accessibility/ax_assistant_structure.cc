@@ -500,7 +500,8 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
                  ? kAXSectionFooterClassname
                  : kAXViewClassname;
     case ax::mojom::Role::kNote:
-      return features::IsAccessibilityMapToNewClassNamesEnabled()
+      return features::
+                     IsAccessibilityMapToNewDocumentStructureClassNamesEnabled()
                  ? kAXNoteClassname
                  : kAXViewClassname;
     case ax::mojom::Role::kTerm:

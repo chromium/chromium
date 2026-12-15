@@ -1834,10 +1834,17 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
                  ? std::u16string()
                  : GetLocalizedStringForRoleDescription();
 
+    // Document structure roles with new Android className mappings keep
+    // roleDescription populated until the paired deprecation flag is enabled
+    // alongside the className flag.
+    case ax::mojom::Role::kNote:
+      return features::ShouldDeprecateDocumentStructureRoleDescriptions()
+                 ? std::u16string()
+                 : GetLocalizedStringForRoleDescription();
+
     // TODO(b/581440709): All roles with a new className mapping should be added
     // below (to fallthrough). This ensures that ATs will not rely on
     // roleDescription to populate role.
-    case ax::mojom::Role::kNote:
     case ax::mojom::Role::kTerm:
       return features::IsAccessibilityMapToNewClassNamesEnabled()
                  ? std::u16string()

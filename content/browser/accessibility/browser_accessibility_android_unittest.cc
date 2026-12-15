@@ -11,6 +11,7 @@
 #include <string>
 
 #include "base/android/device_info.h"
+#include "base/feature_list.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "content/browser/accessibility/ax_style_data.h"
@@ -181,6 +182,8 @@ class MockContentClient : public TestContentClient {
         return u"content information";
       case IDS_AX_ROLE_FOOTER:
         return u"footer";
+      case IDS_AX_ROLE_NOTE:
+        return u"note";
       default:
         return std::u16string();
     }
@@ -350,6 +353,59 @@ class BrowserAccessibilityAndroidTest : public ::testing::Test {
     updates_and_events.updates[0].nodes = {updated_field};
     manager->OnAccessibilityEvents(updates_and_events);
     return manager;
+  }
+
+  // Verifies all four combinations of a className mapping feature and its
+  // paired roleDescription deprecation feature for a node with `role`.
+  void ExpectClassNameAndRoleDescriptionForFeatureMatrix(
+      ax::mojom::Role role,
+      const base::Feature& map_feature,
+      const base::Feature& deprecate_feature,
+      const char* expected_class_name,
+      const std::u16string& expected_role_description) {
+    ui::AXNodeData target;
+    target.id = 2;
+    target.role = role;
+
+    ui::AXNodeData root;
+    root.id = 1;
+    root.role = ax::mojom::Role::kRootWebArea;
+    root.child_ids = {target.id};
+
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+        CreateManager(MakeAXTreeUpdateForTesting(root, target));
+    auto* node =
+        static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+    ASSERT_NE(nullptr, node);
+
+    {
+      SCOPED_TRACE("Both flags disabled");
+      base::test::ScopedFeatureList features;
+      features.InitWithFeatures({}, {map_feature, deprecate_feature});
+      EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
+      EXPECT_EQ(expected_role_description, node->GetAndroidRoleDescription());
+    }
+    {
+      SCOPED_TRACE("Only map feature enabled");
+      base::test::ScopedFeatureList features;
+      features.InitWithFeatures({map_feature}, {deprecate_feature});
+      EXPECT_STREQ(expected_class_name, node->GetClassName());
+      EXPECT_EQ(expected_role_description, node->GetAndroidRoleDescription());
+    }
+    {
+      SCOPED_TRACE("Both flags enabled");
+      base::test::ScopedFeatureList features;
+      features.InitWithFeatures({map_feature, deprecate_feature}, {});
+      EXPECT_STREQ(expected_class_name, node->GetClassName());
+      EXPECT_EQ(u"", node->GetAndroidRoleDescription());
+    }
+    {
+      SCOPED_TRACE("Only deprecate feature enabled");
+      base::test::ScopedFeatureList features;
+      features.InitWithFeatures({deprecate_feature}, {map_feature});
+      EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
+      EXPECT_EQ(expected_role_description, node->GetAndroidRoleDescription());
+    }
   }
 
  protected:
@@ -5029,6 +5085,15 @@ TEST_F(BrowserAccessibilityAndroidTest,
     EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
     EXPECT_EQ(u"footer", node->GetAndroidRoleDescription());
   }
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       DocumentStructureNoteClassNameAndRoleDescription) {
+  ExpectClassNameAndRoleDescriptionForFeatureMatrix(
+      ax::mojom::Role::kNote,
+      features::kAccessibilityMapToNewDocumentStructureClassNames,
+      features::kAccessibilityDeprecateDocumentStructureRoleDescriptions,
+      ui::kAXNoteClassname, u"note");
 }
 
 }  // namespace content
