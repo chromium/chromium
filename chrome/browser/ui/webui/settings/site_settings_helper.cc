@@ -252,6 +252,7 @@ constexpr auto kContentSettingsTypeGroupNames = std::to_array<
     {ContentSettingsType::WEBAUTHN_AMBIENT_SIGNIN_DATA, nullptr},
     {ContentSettingsType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON,
      nullptr},
+    {ContentSettingsType::GPU, nullptr},
 });
 
 static_assert(

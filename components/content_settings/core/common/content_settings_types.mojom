@@ -463,5 +463,9 @@ enum ContentSettingsType {
   // or prompt.
   // https://w3c.github.io/webauthn/#sctn-remote-client-data-json-extension
   PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON,
+
+  // Content setting which stores whether a site can use web APIs that run code
+  // on the GPU. Only applied while the GPU API permission is active.
+  GPU,
 };
 // LINT.ThenChange(//components/content_settings/core/common/content_settings_uma_constants.h:kContentSettingsTypeToHistogramValue)

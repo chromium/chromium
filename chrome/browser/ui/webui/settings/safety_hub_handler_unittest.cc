@@ -927,6 +927,9 @@ TEST_F(SafetyHubHandlerTest, RevokeAllContentSettingTypes) {
           ContentSettingsType::POINTER_LOCK,
           ContentSettingsType::LOCAL_NETWORK_ACCESS,
           ContentSettingsType::SUB_APPS_WITHOUT_PROMPTS,
+          // TODO(crbug.com/596060871): Remove once the GPU settings UI is
+          // added.
+          ContentSettingsType::GPU,
           // clang-format on
       });
 

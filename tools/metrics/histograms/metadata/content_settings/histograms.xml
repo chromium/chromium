@@ -260,6 +260,7 @@ chromium-metrics-reviews@google.com.
     <variant name="durable-storage" summary="Durable Storage Exceptions"/>
     <variant name="fullscreen" summary="Fullscreen exceptions"/>
     <variant name="geolocation" summary="Geolocation exceptions"/>
+    <variant name="gpu" summary="GPU API exceptions"/>
     <variant name="hid-chooser-data" summary="HID chooser data"/>
     <variant name="images" summary="Images exceptions"/>
     <variant name="important-site-info" summary="Important site info"/>

@@ -198,6 +198,7 @@ TEST_F(ControlledFramePermissionsTest, Verify) {
       case ContentSettingsType::SUSPICIOUS_SITE_WARNING_DATA:
       case ContentSettingsType::WEBAUTHN_AMBIENT_SIGNIN_DATA:
       case ContentSettingsType::PUBLIC_KEY_CREDENTIALS_REMOTE_CLIENT_DATA_JSON:
+      case ContentSettingsType::GPU:
         break;
 
       default:

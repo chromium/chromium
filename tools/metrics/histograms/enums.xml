@@ -2392,6 +2392,7 @@ Called by update_net_error_codes.py.-->
   <int value="147" label="Suspicious site warning data"/>
   <int value="148" label="WebAuthn ambient sign-in data"/>
   <int value="149" label="WebAuthn remoteClientDataJSON extension"/>
+  <int value="150" label="GPU"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/content_settings/core/common/content_settings_uma_constants.h:kContentSettingsTypeToHistogramValue) -->
