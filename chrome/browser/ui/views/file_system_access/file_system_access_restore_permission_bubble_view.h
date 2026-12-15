@@ -6,14 +6,17 @@
 #define CHROME_BROWSER_UI_VIEWS_FILE_SYSTEM_ACCESS_FILE_SYSTEM_ACCESS_RESTORE_PERMISSION_BUBBLE_VIEW_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/callback_list.h"
+#include "base/functional/callback_helpers.h"
 #include "chrome/browser/file_system_access/file_system_access_permission_request_manager.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_bubble_delegate_view.h"
 #include "components/permissions/permission_util.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/gfx/geometry/rect.h"
 
 class BrowserWindowInterface;
 class PictureInPictureInputProtector;
@@ -31,7 +34,7 @@ constexpr int DISTANCE_BUTTON_VERTICAL = 8;
 //
 // TODO(crbug.com/40101962): This UI is still in progress and missing correct
 // styles, accessibility support, etc.
-class FileSystemAccessRestorePermissionBubbleView
+class FileSystemAccessRestorePermissionBubbleView final
     : public LocationBarBubbleDelegateView {
   METADATA_HEADER(FileSystemAccessRestorePermissionBubbleView,
                   LocationBarBubbleDelegateView)
@@ -64,6 +67,8 @@ class FileSystemAccessRestorePermissionBubbleView
   void AddedToWidget() override;
   bool ShouldShowCloseButton() const override;
   std::u16string GetWindowTitle() const override;
+  void OnAnchorBoundsChanged() override;
+  void OnBubbleWidgetClosing() override;
 
   enum class RestorePermissionButton {
     kAllowOnce = 0,
@@ -77,12 +82,16 @@ class FileSystemAccessRestorePermissionBubbleView
  private:
   void OnButtonPressed(RestorePermissionButton button_type,
                        const ui::Event& event);
+  std::optional<gfx::Rect> GetExclusionAreaBoundsInScreen(
+      content::WebContents* queried_web_contents) const;
+  void NotifyExclusionAreaChanged();
 
   const std::u16string window_title_;
   base::OnceCallback<void(permissions::PermissionAction)> callback_;
   base::CallbackListSubscription tab_deactivation_subscription_;
   std::unique_ptr<PictureInPictureInputProtector>
       picture_in_picture_input_protector_;
+  base::ScopedClosureRunner exclusion_area_cleanup_;
 };
 
 void ShowFileSystemAccessRestorePermissionDialog(
