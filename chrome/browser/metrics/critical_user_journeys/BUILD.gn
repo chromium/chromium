@@ -99,6 +99,23 @@ source_set("unit_tests") {
   }
 }
 
+if (is_android) {
+  source_set("android_browsertests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources = [ "critical_user_journey_service_android_browsertest.cc" ]
+    deps = [
+      ":critical_user_journeys",
+      "//base",
+      "//base/test:test_support",
+      "//chrome/browser/ui:browser_element_identifiers",
+      "//chrome/test:test_support",
+      "//chrome/test/interaction:android",
+      "//ui/base/interaction",
+    ]
+  }
+}
+
 if (!is_android) {
   source_set("desktop_journeys_unit_tests") {
     testonly = true

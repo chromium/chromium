@@ -731,6 +731,7 @@ if (is_android) {
       "//chrome/browser/lifetime",
       "//chrome/browser/metrics:android_browsertests",
       "//chrome/browser/metrics:test_support",
+      "//chrome/browser/metrics/critical_user_journeys:android_browsertests",
       "//chrome/browser/net:android_browsertests",
       "//chrome/browser/offline_items_collection",
       "//chrome/browser/optimization_guide",
