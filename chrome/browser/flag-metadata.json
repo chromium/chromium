@@ -4238,7 +4238,7 @@
   {
     "name": "enable-isolated-web-app-fast-update-check",
     "owners": [ "simonha@google.com", "iwa-team@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "enable-isolated-web-app-inline-update",
