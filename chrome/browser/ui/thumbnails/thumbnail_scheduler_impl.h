@@ -8,6 +8,7 @@
 #include <map>
 
 #include "base/containers/linked_list.h"
+#include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_scheduler.h"
 
 // A basic scheduler that given two limits, |max_total_captures| and
@@ -55,7 +56,7 @@ class ThumbnailSchedulerImpl : public ThumbnailScheduler {
   // Maps TabCapturer, the interface for a tab in the public API, to
   // TabNode, our internal representation of a tab. Each node is also in
   // at most one of the lists below, or none.
-  std::map<TabCapturer*, TabNode> tabs_;
+  std::map<raw_ptr<TabCapturer>, TabNode> tabs_;
 
   using NodeList = base::SafeLinkedList<TabNode>;
 

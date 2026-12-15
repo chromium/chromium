@@ -100,7 +100,8 @@ class BrowserStatusMonitor : public ash::BrowserController::Observer,
 
   raw_ptr<ChromeShelfController> shelf_controller_;
   std::map<raw_ptr<ash::BrowserDelegate>, std::string> browser_to_app_id_map_;
-  std::map<content::WebContents*, std::unique_ptr<LocalWebContentsObserver>>
+  std::map<raw_ptr<content::WebContents, DanglingUntriaged>,
+           std::unique_ptr<LocalWebContentsObserver>>
       webcontents_to_observer_map_;
   base::ScopedObservation<ash::BrowserController,
                           ash::BrowserController::Observer>

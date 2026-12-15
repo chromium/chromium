@@ -210,7 +210,7 @@ class BookmarkMenuBridge : public BookmarkMergedSurfaceServiceObserver {
 
   // In order to appropriately update items in the bookmark menu, without
   // forcing a rebuild, map the model's nodes to menu items.
-  std::map<const bookmarks::BookmarkNode*, NSMenuItem*> bookmark_nodes_;
+  std::map<raw_ptr<const bookmarks::BookmarkNode>, NSMenuItem*> bookmark_nodes_;
 
   // Tags are NSIntegers, so they're not necessarily large enough to hold a
   // GUID. Instead, map the tags to the corresponding GUIDs.

@@ -501,7 +501,7 @@ void ExtensionsToolbarDesktop::ShowPinnedByDefaultIPH(
 ToolbarActionView* ExtensionsToolbarDesktop::GetViewForId(
     const std::string& id) {
   const auto it = icons_.find(id);
-  return (it == icons_.end()) ? nullptr : it->second;
+  return (it == icons_.end()) ? nullptr : it->second.get();
 }
 
 void ExtensionsToolbarDesktop::ShowWidgetForExtension(
@@ -878,8 +878,8 @@ bool ExtensionsToolbarDesktop::CanStartDragForView(View* sender,
                                                    const gfx::Point& press_pt,
                                                    const gfx::Point& p) {
   // Find the action ID from the View.
-  auto it = std::ranges::find(icons_, sender,
-                              [](const auto& pair) { return pair.second; });
+  auto it = std::ranges::find(
+      icons_, sender, [](const auto& pair) { return pair.second.get(); });
   if (it == icons_.end()) {
     return false;
   }

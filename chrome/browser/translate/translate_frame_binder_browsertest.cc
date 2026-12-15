@@ -4,12 +4,14 @@
 
 #include "chrome/browser/translate/translate_frame_binder.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "build/chromeos_buildflags.h"
@@ -102,7 +104,7 @@ class TestTranslateDriverBindingContentBrowserClient
 
  private:
   base::OnceClosure quit_on_binding_;
-  std::map<content::RenderFrameHost*, bool> render_frame_binding_map_;
+  std::map<raw_ptr<content::RenderFrameHost>, bool> render_frame_binding_map_;
   base::WeakPtrFactory<TestTranslateDriverBindingContentBrowserClient>
       weak_factory_{this};
 };

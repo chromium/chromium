@@ -56,7 +56,7 @@ class TabClusterUIClient : public ash::BrowserController::TabObserver {
                           ash::BrowserController::TabObserver>
       tab_observation_{this};
   // A map from web contents to tracked tab observers.
-  std::map<content::WebContents*, std::unique_ptr<TrackedTab>> tabs_;
+  std::map<raw_ptr<content::WebContents>, std::unique_ptr<TrackedTab>> tabs_;
 };
 
 #endif  // CHROME_BROWSER_UI_ASH_WM_TAB_CLUSTER_UI_CLIENT_H_

@@ -10,6 +10,7 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
 #include "ui/views/views_delegate.h"
@@ -100,7 +101,7 @@ class ChromeViewsDelegate : public views::ViewsDelegate {
 
   // Prevents Profile* deletion while |ref_count_| is non-zero. See the
   // DestroyProfileOnBrowserClose flag.
-  std::map<Profile*, std::unique_ptr<ScopedProfileKeepAlive>>
+  std::map<raw_ptr<Profile>, std::unique_ptr<ScopedProfileKeepAlive>>
       profile_keep_alives_;
 
 #if BUILDFLAG(IS_WIN)

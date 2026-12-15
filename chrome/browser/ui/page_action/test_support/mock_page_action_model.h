@@ -5,9 +5,11 @@
 #ifndef CHROME_BROWSER_UI_PAGE_ACTION_TEST_SUPPORT_MOCK_PAGE_ACTION_MODEL_H_
 #define CHROME_BROWSER_UI_PAGE_ACTION_TEST_SUPPORT_MOCK_PAGE_ACTION_MODEL_H_
 
+#include <map>
 #include <memory>
 
 #include "base/functional/callback_forward.h"
+#include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/page_action/page_action_model.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -235,7 +237,8 @@ class FakePageActionModelFactory : public PageActionModelFactory {
   }
 
  private:
-  std::map<actions::ActionId, PageActionModelType*> model_map_;
+  std::map<actions::ActionId, raw_ptr<PageActionModelType, DanglingUntriaged>>
+      model_map_;
 };
 
 }  // namespace page_actions

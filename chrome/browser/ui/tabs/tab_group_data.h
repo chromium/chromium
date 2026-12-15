@@ -94,7 +94,7 @@ class TabGroupDataObserver : public TabGroupAttentionIndicator::Observer {
   void OnVisualDataChanged();
 
   raw_ptr<TabGroup> tab_group_;
-  std::unordered_map<TabInterface*, std::unique_ptr<TabDataObserver>>
+  std::unordered_map<raw_ptr<TabInterface>, std::unique_ptr<TabDataObserver>>
       tab_data_observers_;
   std::unique_ptr<AgentIconObserver> agent_icon_observer_;
   base::RepeatingClosureList tab_group_data_changed_callback_list_;

@@ -59,7 +59,8 @@ class TestAppWindowIconObserver
   int icon_updates_ = 0;
   int expected_icon_updates_ = 0;
   std::vector<raw_ptr<aura::Window>> windows_;
-  std::map<aura::Window*, std::array<uint8_t, crypto::hash::kSha256Size>>
+  std::map<raw_ptr<aura::Window>,
+           std::array<uint8_t, crypto::hash::kSha256Size>>
       last_app_icon_hash_map_;
   base::OnceClosure icon_updated_callback_;
   gfx::ImageSkia last_app_icon_;

@@ -166,7 +166,7 @@ class MediaClientImpl : public ash::MediaClient,
 
   raw_ptr<ash::MediaController> media_controller_ = nullptr;
 
-  base::flat_map<content::BrowserContext*,
+  base::flat_map<raw_ptr<content::BrowserContext>,
                  raw_ptr<ui::MediaKeysListener::Delegate, DanglingUntriaged>>
       media_key_delegates_;
 

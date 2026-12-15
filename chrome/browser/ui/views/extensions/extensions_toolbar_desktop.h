@@ -53,8 +53,8 @@ class ExtensionsToolbarDesktop
   METADATA_HEADER(ExtensionsToolbarDesktop, ToolbarIconContainerView)
 
  public:
-  using ToolbarIcons =
-      std::map<ToolbarActionsModel::ActionId, ToolbarActionView*>;
+  using ToolbarIcons = std::map<ToolbarActionsModel::ActionId,
+                                raw_ptr<ToolbarActionView, DanglingUntriaged>>;
 
   // Determines how the container displays - specifically whether the menu and
   // popped out action can be hidden.

@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_image.h"
 
@@ -60,7 +61,7 @@ class ThumbnailTracker {
   // ContentsData tracks a particular WebContents. One is created for a tab on
   // its first thumbnail request and exists until the contents is closed.
   class ContentsData;
-  base::flat_map<content::WebContents*, std::unique_ptr<ContentsData>>
+  base::flat_map<raw_ptr<content::WebContents>, std::unique_ptr<ContentsData>>
       contents_data_;
 };
 

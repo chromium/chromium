@@ -113,7 +113,7 @@ class AppServiceAppWindowShelfController
 
  private:
   using AuraWindowToAppWindow =
-      std::map<aura::Window*, std::unique_ptr<AppWindowBase>>;
+      std::map<raw_ptr<aura::Window>, std::unique_ptr<AppWindowBase>>;
   using WindowList = std::vector<raw_ptr<aura::Window, DanglingUntriaged>>;
 
   void SetWindowActivated(aura::Window* window, bool active);

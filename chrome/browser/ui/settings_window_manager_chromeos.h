@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "ash/webui/settings/public/constants/setting.mojom-shared.h"
+#include "base/memory/raw_ptr.h"
 #include "chromeos/ash/experiences/settings_ui/settings_app_manager.h"
 #include "components/services/app_service/public/cpp/launch_result.h"
 #include "components/sessions/core/session_id.h"
@@ -79,7 +80,7 @@ class SettingsWindowManager : public ash::SettingsAppManager {
   bool IsSettingsBrowser(BrowserWindowInterface* browser) const;
 
  private:
-  using ProfileSessionMap = std::map<Profile*, SessionID>;
+  using ProfileSessionMap = std::map<raw_ptr<Profile>, SessionID>;
 
   std::unique_ptr<aura::WindowTracker> legacy_settings_title_updater_;
 

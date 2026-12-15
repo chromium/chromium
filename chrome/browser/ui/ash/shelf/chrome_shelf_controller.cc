@@ -1554,7 +1554,7 @@ void ChromeShelfController::UpdateForcedPinStateForItemAtIndex(
 
 ash::ShelfItemStatus ChromeShelfController::GetAppState(
     const std::string& app_id) {
-  for (auto [web_contents, to_app_id] : web_contents_to_app_id_) {
+  for (const auto& [web_contents, to_app_id] : web_contents_to_app_id_) {
     if (app_id == to_app_id) {
       ash::BrowserDelegate* browser =
           ash::BrowserController::GetInstance()->GetBrowserForTab(web_contents);

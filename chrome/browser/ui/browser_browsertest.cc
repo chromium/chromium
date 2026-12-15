@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -408,7 +409,8 @@ class RenderViewSizeObserver : public content::WebContentsObserver {
     gfx::Size wcv_commit_size;   // Size of WebContentsView when committed.
   };
 
-  using RenderViewSizes = std::map<content::RenderViewHost*, Sizes>;
+  using RenderViewSizes =
+      std::map<raw_ptr<content::RenderViewHost, DanglingUntriaged>, Sizes>;
   RenderViewSizes render_view_sizes_;
   // Enlarge WebContentsView by this size insets in ReadyToCommitNavigation.
   gfx::Size wcv_resize_insets_;

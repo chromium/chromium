@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/mock_callback.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
@@ -85,7 +86,8 @@ class ThumbnailTrackerTest : public ::testing::Test,
     TestThumbnailImageDelegate delegate;
     scoped_refptr<ThumbnailImage> thumbnail_image;
   };
-  std::map<content::WebContents*, ThumbnailData> tab_thumbnails_;
+  std::map<raw_ptr<content::WebContents, DanglingUntriaged>, ThumbnailData>
+      tab_thumbnails_;
 
   ThumbnailTracker thumbnail_tracker_;
 };

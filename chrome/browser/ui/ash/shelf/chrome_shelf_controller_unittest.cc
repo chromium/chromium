@@ -412,7 +412,7 @@ class TestShelfControllerHelper : public ShelfControllerHelper {
   ArcAppListPrefs* GetArcAppListPrefs() const override { return nullptr; }
 
  private:
-  using TabToStringMap = std::map<content::WebContents*, std::string>;
+  using TabToStringMap = std::map<raw_ptr<content::WebContents>, std::string>;
 
   TabToStringMap tab_id_map_;
 };

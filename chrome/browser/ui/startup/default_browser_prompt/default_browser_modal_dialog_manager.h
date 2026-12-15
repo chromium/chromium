@@ -51,7 +51,8 @@ class DefaultBrowserModalDialogManager : public DefaultBrowserSurfaceManager {
   const bool use_settings_illustration_;
 
   // A map of browser windows to the prompt modal widgets.
-  std::map<BrowserWindowInterface*, views::ScopedWidget> dialog_widgets_;
+  std::map<raw_ptr<BrowserWindowInterface>, views::ScopedWidget>
+      dialog_widgets_;
 
   base::WeakPtrFactory<DefaultBrowserModalDialogManager> weak_ptr_factory_{
       this};

@@ -8,6 +8,7 @@
 #include <map>
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
@@ -98,7 +99,7 @@ class BrowserUiController {
   }
 
  private:
-  using UpdateMap = std::map<tabs::TabInterface*, int>;
+  using UpdateMap = std::map<raw_ptr<tabs::TabInterface>, int>;
 
   const raw_ref<BrowserWindowInterface> browser_;
   const raw_ref<TabStripModel> tab_strip_model_;

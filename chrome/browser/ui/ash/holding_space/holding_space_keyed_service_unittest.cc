@@ -727,7 +727,7 @@ class HoldingSpaceKeyedServiceTest : public BrowserWithTestWindowTest {
   }
 
  private:
-  std::map<Profile*,
+  std::map<raw_ptr<Profile, DanglingUntriaged>,
            raw_ptr<testing::NiceMock<MockDownloadManager>, DanglingUntriaged>>
       download_managers_;
   arc::ArcServiceManager arc_service_manager_;

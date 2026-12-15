@@ -180,7 +180,8 @@ class ProjectorClientTest : public InProcessBrowserTest {
       create_drive_integration_service_;
   std::unique_ptr<drive::DriveIntegrationServiceFactory::ScopedFactoryForTest>
       service_factory_for_test_;
-  std::map<Profile*, std::unique_ptr<drive::FakeDriveFsHelper>>
+  std::map<raw_ptr<Profile, DanglingUntriaged>,
+           std::unique_ptr<drive::FakeDriveFsHelper>>
       fake_drivefs_helpers_;
 
   base::test::ScopedFeatureList scoped_feature_list_;

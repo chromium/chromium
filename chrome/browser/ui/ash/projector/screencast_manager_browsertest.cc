@@ -12,6 +12,7 @@
 #include "ash/webui/web_applications/test/sandboxed_web_ui_test_base.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -216,7 +217,8 @@ class ScreencastManagerTestWithDriveFs : public ScreencastManagerTest {
       create_drive_integration_service_;
   std::unique_ptr<drive::DriveIntegrationServiceFactory::ScopedFactoryForTest>
       service_factory_for_test_;
-  std::map<Profile*, std::unique_ptr<drive::FakeDriveFsHelper>>
+  std::map<raw_ptr<Profile, DanglingUntriaged>,
+           std::unique_ptr<drive::FakeDriveFsHelper>>
       fake_drivefs_helpers_;
 };
 

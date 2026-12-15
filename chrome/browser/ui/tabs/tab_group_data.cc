@@ -268,7 +268,7 @@ bool TabGroupDataObserver::RefreshTabData() {
 
   // Remove observers for tabs that are no longer in the group.
   std::erase_if(tab_data_observers_, [&](const auto& pair) {
-    return !tabs_to_observe.contains(pair.first);
+    return !tabs_to_observe.contains(pair.first.get());
   });
 
   const bool changed = tab_group_data_.tab_data != tab_data;
