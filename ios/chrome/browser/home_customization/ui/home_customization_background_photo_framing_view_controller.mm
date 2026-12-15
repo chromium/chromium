@@ -198,15 +198,17 @@ const CGFloat kGradientSpacingAboveInstructions = 150;
       [self.searchEngineLogoMediatorProvider
           provideSearchEngineLogoMediatorForKey:@"kUserUploaded"];
   UIView* logoView = searchEngineLogoMediator.view;
-  logoView.translatesAutoresizingMaskIntoConstraints = NO;
+  if (logoView) {
+    logoView.translatesAutoresizingMaskIntoConstraints = NO;
 
-  [searchEngineLogoMediator setLogoTintColor:UIColor.whiteColor];
-  [topSection addArrangedSubview:logoView];
+    [searchEngineLogoMediator setLogoTintColor:UIColor.whiteColor];
+    [topSection addArrangedSubview:logoView];
 
-  [NSLayoutConstraint activateConstraints:@[
-    [logoView.widthAnchor constraintEqualToConstant:kLogoContainerWidth],
-    [logoView.heightAnchor constraintEqualToConstant:kLogoContainerHeight]
-  ]];
+    [NSLayoutConstraint activateConstraints:@[
+      [logoView.widthAnchor constraintEqualToConstant:kLogoContainerWidth],
+      [logoView.heightAnchor constraintEqualToConstant:kLogoContainerHeight]
+    ]];
+  }
 
   // Omnibox view.
   UIVisualEffect* blurEffect =

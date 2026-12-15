@@ -110,6 +110,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "home_customization_background_cell_unittest.mm",
+    "home_customization_background_photo_framing_view_controller_unittest.mm",
     "home_customization_image_view_unittest.mm",
     "rainbow_slider+testing.h",
     "rainbow_slider_unittest.mm",

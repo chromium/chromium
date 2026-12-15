@@ -4,7 +4,11 @@
 
 #import "ios/chrome/browser/home_customization/coordinator/home_customization_background_photo_picker_coordinator.h"
 
-#import "base/check.h"
+#import "base/barrier_closure.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback.h"
+#import "base/functional/callback_helpers.h"
+#import "base/task/bind_post_task.h"
 #import "base/values.h"
 #import "ios/chrome/app/tests_hook.h"
 #import "ios/chrome/browser/google/model/google_logo_service_factory.h"
@@ -78,28 +82,39 @@
 
 - (void)picker:(PHPickerViewController*)picker
     didFinishPicking:(NSArray<PHPickerResult*>*)results {
-  // Dismiss the picker.
-  [picker dismissViewControllerAnimated:YES completion:nil];
-
-  // Check if the user selected an image.
-  if (results.count > 0) {
-    PHPickerResult* result = results.firstObject;
-
-    __weak __typeof(self) weakSelf = self;
-    // Load the selected image.
-    [result.itemProvider loadObjectOfClass:[UIImage class]
-                         completionHandler:^(UIImage* image, NSError* error) {
-                           if (image) {
-                             CHECK(image);
-                             dispatch_async(dispatch_get_main_queue(), ^{
-                               [weakSelf handleSelectedImage:image];
-                             });
-                           }
-                         }];
-  } else {
-    // User cancelled without selecting an image.
+  // User cancelled without selecting an image.
+  if (results.count == 0) {
+    [picker dismissViewControllerAnimated:YES completion:nil];
     [self.delegate photoPickerCoordinatorDidCancel:self];
+    return;
   }
+
+  // Use `base::BarrierClosure` to wait for both picker dismissal and image
+  // loading to finish before presenting the framing view, avoiding a queued
+  // UIKit presentation while the picker is still dismissing.
+  __weak __typeof(self) weakSelf = self;
+  __block UIImage* loadedImage = nil;
+  base::RepeatingClosure barrier =
+      base::BarrierClosure(2, base::BindOnce(^{
+                             if (loadedImage) {
+                               [weakSelf handleSelectedImage:loadedImage];
+                             }
+                           }));
+
+  [picker dismissViewControllerAnimated:YES
+                             completion:base::CallbackToBlock(barrier)];
+  // Load the image in parallel with dismissing picker view controller above.
+  PHPickerResult* result = results.firstObject;
+  // `loadObjectOfClass:` calls back on a background queue, so post the result
+  // to the main thread, where `loadedImage`, `barrier`, and the UI live.
+  [result.itemProvider
+      loadObjectOfClass:[UIImage class]
+      completionHandler:base::CallbackToBlock(
+                            base::BindPostTaskToCurrentDefault(base::BindOnce(
+                                ^(UIImage* image, NSError* error) {
+                                  loadedImage = image;
+                                  barrier.Run();
+                                })))];
 }
 
 #pragma mark - Private

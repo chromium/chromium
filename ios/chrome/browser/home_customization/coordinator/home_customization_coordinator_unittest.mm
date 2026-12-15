@@ -4,7 +4,13 @@
 
 #import "ios/chrome/browser/home_customization/coordinator/home_customization_coordinator.h"
 
+#import <PhotosUI/PhotosUI.h>
+
+#import "base/apple/foundation_util.h"
+#import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
+#import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
@@ -20,6 +26,7 @@
 #import "ios/chrome/browser/home_customization/model/home_background_customization_service_factory.h"
 #import "ios/chrome/browser/home_customization/model/home_customization_seed_colors.h"
 #import "ios/chrome/browser/home_customization/model/theme_syncable_service_ios.h"
+#import "ios/chrome/browser/home_customization/ui/home_customization_background_photo_framing_view_controller.h"
 #import "ios/chrome/browser/home_customization/ui/home_customization_background_picker_presentation_delegate.h"
 #import "ios/chrome/browser/home_customization/ui/home_customization_main_view_controller.h"
 #import "ios/chrome/browser/home_customization/utils/home_customization_constants.h"
@@ -32,10 +39,12 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/tips_manager/model/tips_manager_ios.h"
 #import "ios/chrome/browser/tips_manager/model/tips_manager_ios_factory.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_variations_service.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -44,6 +53,8 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util_mac.h"
+#import "ui/gfx/image/image.h"
+#import "ui/gfx/image/image_unittest_util.h"
 
 // Tests for the Home Customization coordinator.
 class HomeCustomizationCoordinatorUnitTest : public PlatformTest {
@@ -79,9 +90,33 @@ class HomeCustomizationCoordinatorUnitTest : public PlatformTest {
     PlatformTest::TearDown();
   }
 
+  // Presents a full-screen `PHPickerViewController` on `base_view_controller_`
+  // hosted in `scoped_window` and waits until presentation finishes.
+  PHPickerViewController* PresentPhotoPicker(ScopedKeyWindow& scoped_window) {
+    scoped_window.Get().rootViewController = base_view_controller_;
+    [scoped_window.Get() makeKeyAndVisible];
+
+    PHPickerViewController* picker = [[PHPickerViewController alloc]
+        initWithConfiguration:[[PHPickerConfiguration alloc] init]];
+    picker.modalPresentationStyle = UIModalPresentationFullScreen;
+    __block bool presented = false;
+    [base_view_controller_ presentViewController:picker
+                                        animated:NO
+                                      completion:^{
+                                        presented = true;
+                                      }];
+    EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForUIElementTimeout, ^{
+          return presented;
+        }));
+    EXPECT_EQ(base_view_controller_.presentedViewController, picker);
+    return picker;
+  }
+
  protected:
   base::test::ScopedFeatureList scoped_feature_list_;
-  web::WebTaskEnvironment task_environment_;
+  web::WebTaskEnvironment task_environment_{
+      web::WebTaskEnvironment::IOThreadType::REAL_THREAD};
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
@@ -271,4 +306,130 @@ TEST_F(HomeCustomizationCoordinatorUnitTest,
 
   EXPECT_EQ(promos_manager::Promo::HomeBackgroundCustomization,
             profile_promos_manager->CurrentPromo());
+}
+
+// Tests that stopping `HomeCustomizationCoordinator` while the photo picker is
+// dismissing after a photo was picked doesn't present
+// `HomeCustomizationImageFramingViewController`, which would otherwise load
+// without a logo provider and crash (b/585428350).
+TEST_F(HomeCustomizationCoordinatorUnitTest,
+       TestPhotoFramingNotPresentedAfterCoordinatorStopDuringPickerDismissal) {
+  ScopedKeyWindow scoped_window;
+  scoped_window.Get().rootViewController = base_view_controller_;
+  [scoped_window.Get() makeKeyAndVisible];
+
+  [coordinator_ start];
+  [coordinator_ presentPhotoPicker];
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^{
+        return [base_view_controller_.presentedViewController
+                   isKindOfClass:[PHPickerViewController class]] &&
+               !base_view_controller_.transitionCoordinator;
+      }));
+  PHPickerViewController* picker =
+      base::apple::ObjCCastStrict<PHPickerViewController>(
+          base_view_controller_.presentedViewController);
+
+  UIImage* test_image = gfx::test::CreateImage(10, 10).ToUIImage();
+  ASSERT_TRUE(test_image);
+
+  // Stub `loadObjectOfClass:` to call back immediately, so image loading
+  // finishes while the picker is still dismissing. `invokeBlockWithArgs:`
+  // calls the block without extracting it from an `NSInvocation`, which can
+  // over-release it under ARC. `[NSNull null]` stands in for a nil `NSError`.
+  id mock_item_provider = OCMClassMock([NSItemProvider class]);
+  OCMStub([mock_item_provider
+      loadObjectOfClass:[UIImage class]
+      completionHandler:([OCMArg invokeBlockWithArgs:test_image, [NSNull null],
+                                                     nil])]);
+  id mock_result = OCMClassMock([PHPickerResult class]);
+  OCMStub([mock_result itemProvider]).andReturn(mock_item_provider);
+
+  // Picks the photo through the picker's delegate, as iOS does. The pool drains
+  // references autoreleased by this call, as the app's run loop would, so the
+  // photo picker coordinator can be released when its owner stops.
+  __weak id<PHPickerViewControllerDelegate> weak_photo_picker_coordinator;
+  @autoreleasepool {
+    weak_photo_picker_coordinator = picker.delegate;
+    [picker.delegate picker:picker didFinishPicking:@[ mock_result ]];
+  }
+  ASSERT_NE(nil, base_view_controller_.transitionCoordinator);
+
+  // `picker:didFinishPicking:` posted the loaded image to the main thread.
+  // Tasks there run in posting order, so once this quit task runs, the image
+  // callback has run while the picker is still dismissing.
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  ASSERT_NE(nil, base_view_controller_.transitionCoordinator);
+
+  // Stop and release `HomeCustomizationCoordinator` before the dismissal
+  // finishes, as when an external URL is opened. This also stops and releases
+  // its photo picker coordinator.
+  OCMExpect([mock_snackbar_commands_handler_ dismissAllSnackbars]);
+  __weak HomeCustomizationCoordinator* weak_coordinator = coordinator_;
+  @autoreleasepool {
+    [coordinator_ stop];
+    coordinator_ = nil;
+  }
+  ASSERT_EQ(nil, weak_coordinator);
+  ASSERT_EQ(nil, weak_photo_picker_coordinator);
+
+  // Wait for UIKit's dismissal transition to finish and verify no framing view
+  // controller was presented.
+  __block bool transitions_completed = false;
+  ExecuteWhenTransitionsComplete(
+      ^{
+        transitions_completed = true;
+      },
+      base_view_controller_);
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, /*run_message_loop=*/true, ^{
+        return transitions_completed;
+      }));
+  EXPECT_EQ(nil, base_view_controller_.presentedViewController);
+}
+
+// Tests that when an image is selected from the photo picker, the framing view
+// controller is presented after picker dismissal finishes and is dismissed when
+// the coordinator is stopped.
+TEST_F(HomeCustomizationCoordinatorUnitTest,
+       TestPhotoFramingPresentedAfterPickerDismissal) {
+  ScopedKeyWindow scoped_window;
+  PHPickerViewController* picker = PresentPhotoPicker(scoped_window);
+
+  HomeCustomizationBackgroundPhotoPickerCoordinator* photo_picker_coordinator =
+      [[HomeCustomizationBackgroundPhotoPickerCoordinator alloc]
+          initWithBaseViewController:base_view_controller_
+                             browser:browser_.get()];
+
+  UIImage* test_image = gfx::test::CreateImage(10, 10).ToUIImage();
+  ASSERT_TRUE(test_image);
+
+  NSItemProvider* item_provider =
+      [[NSItemProvider alloc] initWithObject:test_image];
+  id mock_result = OCMClassMock([PHPickerResult class]);
+  OCMStub([mock_result itemProvider]).andReturn(item_provider);
+
+  [photo_picker_coordinator picker:picker didFinishPicking:@[ mock_result ]];
+  ASSERT_NE(nil, base_view_controller_.transitionCoordinator);
+  EXPECT_EQ(base_view_controller_.presentedViewController, picker);
+
+  // Wait for the picker dismissal to finish and the framing view controller to
+  // start presenting.
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, /*run_message_loop=*/true, ^{
+        return [base_view_controller_.presentedViewController
+            isKindOfClass:[HomeCustomizationImageFramingViewController class]];
+      }));
+
+  // Stopping the coordinator once framing presentation has started dismisses
+  // the framing view controller cleanly.
+  [photo_picker_coordinator stop];
+  photo_picker_coordinator = nil;
+  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, /*run_message_loop=*/true, ^{
+        return base_view_controller_.presentedViewController == nil;
+      }));
 }
