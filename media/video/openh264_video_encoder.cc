@@ -118,9 +118,14 @@ void SetUpOpenH264Params(VideoCodecProfile profile,
 
   params->iTemporalLayerNum = num_temporal_layers;
   params->iSpatialLayerNum = 1;
+#ifdef RUST_OPENH264_BUILD
   // Use CABAC entropy coding for Main and High profiles, CAVLC otherwise.
   params->iEntropyCodingModeFlag =
       (profile == H264PROFILE_MAIN || profile == H264PROFILE_HIGH) ? 1 : 0;
+#else
+  // Keep C++ OpenH264 on CAVLC (see crbug.com/597426692).
+  params->iEntropyCodingModeFlag = 0;
+#endif
   auto& layer = params->sSpatialLayers[0];
   layer.fFrameRate = params->fMaxFrameRate;
   layer.uiProfileIdc = ToOpenH264Profile(profile);

@@ -1424,7 +1424,14 @@ TEST_P(H264VideoEncoderTest, EntropyCodingMode) {
   options.frame_size = gfx::Size(320, 200);
   options.avc.produce_annexb = true;
 
+#if BUILDFLAG(ENABLE_RUST_OPENH264)
+  const bool use_rust_openh264 =
+      base::FeatureList::IsEnabled(kRustOpenH264Encoding);
+#else
+  const bool use_rust_openh264 = false;
+#endif
   const bool expected_cabac =
+      use_rust_openh264 &&
       (profile_ == H264PROFILE_MAIN || profile_ == H264PROFILE_HIGH);
   int pps_count = 0;
 
