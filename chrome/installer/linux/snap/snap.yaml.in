@@ -59,7 +59,6 @@ apps:
       - kerberos-tickets
       - mount-observe
       - network
-      - network-manager
       - opengl
       - password-manager-service
       - pcscd
@@ -69,9 +68,8 @@ apps:
       - screen-inhibit-control
       - serial-port
       - system-packages-doc
-      - timezone-control
       - u2f-devices
-      # required for xdg-open to work
+      # for the global menu bar (com.canonical.AppMenu.Registrar) on X11
       - unity7
       - upower-observe
       - wayland
