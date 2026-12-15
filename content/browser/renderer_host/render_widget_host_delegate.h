@@ -435,6 +435,13 @@ class CONTENT_EXPORT RenderWidgetHostDelegate {
   // crbug.com/424995036.
   virtual gfx::Rect ConstrainPopupBounds(const gfx::Rect& bounds);
 
+  // Updates the bounds of an already-shown popup widget after applying bounds
+  // constraints and active permission prompt exclusion checks.
+  // `render_widget_host` must be non-null and may be synchronously destroyed
+  // if the updated bounds are not permitted.
+  virtual void SetPopupWidgetBounds(RenderWidgetHostImpl* render_widget_host,
+                                    const gfx::Rect& bounds);
+
   // Returns the line of death in screen coordinates, or std::nullopt if popups
   // are not constrained to it. See ConstrainPopupBounds().
   virtual std::optional<int> GetPopupLineOfDeath();

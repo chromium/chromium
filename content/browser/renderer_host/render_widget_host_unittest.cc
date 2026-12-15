@@ -1165,6 +1165,47 @@ TEST_F(RenderWidgetHostTest, PopupBoundsAreClamped) {
   EXPECT_EQ(kClampedBounds, view_->GetViewBounds());
 }
 
+TEST_F(RenderWidgetHostTest, DoNotAcceptPopupBoundsWhileWaitingForInit) {
+  ClearScreenRects();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !host_->waiting_for_screen_rects_ack_; }));
+
+  const gfx::Rect initial_bounds(10, 20, 100, 100);
+  view_->SetBounds(initial_bounds);
+
+  // Simulate a renderer-created popup widget that has not completed `Init()`.
+  host_->waiting_for_init_ = true;
+
+  const gfx::Rect updated_bounds(30, 40, 200, 150);
+  bool uninitialized_callback_ran = false;
+  static_cast<blink::mojom::PopupWidgetHost*>(host_.get())
+      ->SetPopupBounds(updated_bounds, base::BindLambdaForTesting([&]() {
+                         uninitialized_callback_ran = true;
+                       }));
+  EXPECT_TRUE(uninitialized_callback_ran);
+  EXPECT_EQ(initial_bounds, view_->GetViewBounds());
+
+  host_->Init();
+  ClearScreenRects();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !host_->waiting_for_screen_rects_ack_; }));
+
+  static_cast<blink::mojom::PopupWidgetHost*>(host_.get())
+      ->SetPopupBounds(updated_bounds, base::DoNothing());
+  EXPECT_EQ(updated_bounds, view_->GetViewBounds());
+
+  // Once the delegate is detached, subsequent bounds updates are ignored.
+  host_->DetachDelegate();
+  const gfx::Rect post_detach_bounds(60, 70, 220, 180);
+  bool post_detach_callback_ran = false;
+  static_cast<blink::mojom::PopupWidgetHost*>(host_.get())
+      ->SetPopupBounds(post_detach_bounds, base::BindLambdaForTesting([&]() {
+                         post_detach_callback_ran = true;
+                       }));
+  EXPECT_TRUE(post_detach_callback_ran);
+  EXPECT_EQ(updated_bounds, view_->GetViewBounds());
+}
+
 TEST_F(RenderWidgetHostTest, SynchronizeVisualProperties) {
   ClearVisualProperties();
 

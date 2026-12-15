@@ -1034,6 +1034,8 @@ class CONTENT_EXPORT WebContentsImpl
                          const gfx::Rect& initial_rect,
                          const gfx::Rect& initial_anchor_rect) override;
   gfx::Rect ConstrainPopupBounds(const gfx::Rect& bounds) override;
+  void SetPopupWidgetBounds(RenderWidgetHostImpl* render_widget_host,
+                            const gfx::Rect& bounds) override;
   std::optional<int> GetPopupLineOfDeath() override;
   void CreateMediaPlayerHostForRenderFrameHost(
       RenderFrameHostImpl* frame_host,

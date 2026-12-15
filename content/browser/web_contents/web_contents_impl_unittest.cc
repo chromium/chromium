@@ -39,6 +39,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_frame_proxy_host.h"
 #include "content/browser/renderer_host/render_view_host_impl.h"
+#include "content/browser/renderer_host/render_widget_host_factory.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/site_instance_impl.h"
 #include "content/browser/storage_partition_impl.h"
@@ -5578,6 +5579,75 @@ TEST_F(WebContentsImplTest, ConstrainPopupBoundsToSecondaryDisplayWorkArea) {
                       200, 100));
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+TEST_F(WebContentsImplTest, SetPopupWidgetBoundsPermissionExclusionArea) {
+  TestRenderWidgetHostView* view = static_cast<TestRenderWidgetHostView*>(
+      contents()->GetRenderWidgetHostView());
+  constexpr int kLineOfDeath = 150;
+  view->SetBounds(gfx::Rect(50, kLineOfDeath, 800, 600));
+
+  RenderFrameHostImpl* main_rfh = contents()->GetPrimaryMainFrame();
+  const int32_t process_id = main_rfh->GetProcess()->GetDeprecatedID();
+  auto create_self_owned_popup = [&]() -> RenderWidgetHostImpl* {
+    const int32_t routing_id = main_rfh->GetProcess()->GetNextRoutingID();
+    RenderWidgetHostImpl* popup_host = RenderWidgetHostFactory::CreateSelfOwned(
+        &contents()->GetPrimaryFrameTree(), contents(),
+        main_rfh->GetSiteInstance()->group()->GetSafeRef(), routing_id,
+        /*hidden=*/false, main_rfh->GetGlobalId());
+    // Self-deleting view owned by `popup_host`.
+    new TestRenderWidgetHostView(popup_host);
+    return popup_host;
+  };
+
+  auto* permission_controller = static_cast<PermissionControllerImpl*>(
+      browser_context()->GetPermissionController());
+  const gfx::Rect exclusion_area(100, kLineOfDeath, 200, 100);
+  permission_controller->set_exclusion_area_bounds_for_tests(exclusion_area);
+
+  // Bounds outside the permission exclusion area update the popup view and keep
+  // the popup widget alive.
+  RenderWidgetHostImpl* popup_host = create_self_owned_popup();
+  const int32_t routing_id_1 = popup_host->GetRoutingID();
+  const gfx::Rect safe_bounds(400, 300, 200, 100);
+  contents()->SetPopupWidgetBounds(popup_host, safe_bounds);
+  ASSERT_EQ(RenderWidgetHost::FromID(process_id, routing_id_1), popup_host);
+  EXPECT_EQ(popup_host->GetView()->GetViewBounds(), safe_bounds);
+
+  // Bounds above the line of death that clamp onto the permission exclusion
+  // area close and destroy the self-owned popup widget.
+  const gfx::Rect clamped_onto_exclusion_area(150, 50, 200, 80);
+  contents()->SetPopupWidgetBounds(popup_host, clamped_onto_exclusion_area);
+  EXPECT_FALSE(RenderWidgetHost::FromID(process_id, routing_id_1));
+
+#if defined(USE_AURA)
+  // On Aura, if the stored anchor's vertically flipped placement intersects the
+  // exclusion area, SetPopupWidgetBounds closes and destroys the popup widget
+  // even when direct bounds do not intersect.
+  RenderWidgetHostImpl* anchored_popup = create_self_owned_popup();
+  const int32_t routing_id_2 = anchored_popup->GetRoutingID();
+  anchored_popup->set_popup_anchor_rect(gfx::Rect(100, 300, 100, 20));
+
+  const gfx::Rect safe_short_bounds(400, 300, 200, 40);
+  contents()->SetPopupWidgetBounds(anchored_popup, safe_short_bounds);
+  ASSERT_EQ(RenderWidgetHost::FromID(process_id, routing_id_2), anchored_popup);
+  EXPECT_EQ(anchored_popup->GetView()->GetViewBounds(), safe_short_bounds);
+
+  const gfx::Rect tall_flipped_intersecting_bounds(400, 300, 200, 100);
+  contents()->SetPopupWidgetBounds(anchored_popup,
+                                   tall_flipped_intersecting_bounds);
+  EXPECT_FALSE(RenderWidgetHost::FromID(process_id, routing_id_2));
+#endif  // defined(USE_AURA)
+
+  // A non-self-owned RenderWidgetHostImpl must not crash on an intersecting
+  // bounds update and must not apply the new bounds.
+  RenderWidgetHostImpl* main_rwh = main_rfh->GetRenderWidgetHost();
+  ASSERT_FALSE(main_rwh->is_self_owned());
+  const gfx::Rect main_initial_bounds = main_rwh->GetView()->GetViewBounds();
+  contents()->SetPopupWidgetBounds(main_rwh, clamped_onto_exclusion_area);
+  EXPECT_EQ(main_rwh->GetView()->GetViewBounds(), main_initial_bounds);
+
+  permission_controller->set_exclusion_area_bounds_for_tests(std::nullopt);
+}
 
 TEST_F(WebContentsImplTest, DestroyWebContentsWithFrameSinkIdOwnerView) {
   std::unique_ptr<WebContents> web_contents = CreateTestWebContents();

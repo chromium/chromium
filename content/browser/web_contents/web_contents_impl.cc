@@ -1355,7 +1355,7 @@ Visibility FrameVisibilityToVisibility(
 enum class PopupExclusionAreaIntersection {
   // Neither popup bounds, anchor bounds, nor effective placements intersect.
   kIntersectsNone,
-  // The popup's initial rect, anchor rect, or unflipped effective placement
+  // The popup's rect, anchor rect, or unflipped effective placement
   // intersects the permission exclusion area.
   kIntersectsDirect,
   // Only the vertically flipped effective placement intersects the permission
@@ -1366,7 +1366,7 @@ enum class PopupExclusionAreaIntersection {
 PopupExclusionAreaIntersection CheckPopupPermissionExclusionAreaIntersection(
     const gfx::Rect& exclusion_area_bounds,
     const gfx::Rect& popup_rect,
-    const gfx::Rect& anchor_rect) {
+    [[maybe_unused]] std::optional<gfx::Rect> anchor_rect) {
   gfx::Rect normalized_rect = popup_rect;
   if (normalized_rect.IsEmpty()) {
     normalized_rect.set_size({std::max(1, normalized_rect.width()),
@@ -1382,36 +1382,38 @@ PopupExclusionAreaIntersection CheckPopupPermissionExclusionAreaIntersection(
   // `RenderWidgetHostViewAura::InitAsPopup`. Non-Aura platforms (e.g. macOS)
   // ignore `anchor_rect` and position popups solely using `popup_rect`.
 #if defined(USE_AURA)
-  gfx::Rect normalized_anchor = anchor_rect;
-  if (normalized_anchor.IsEmpty()) {
-    // Match how Ozone/Wayland sends an empty anchor rect to the compositor.
-    normalized_anchor.set_size({1, 1});
-  }
+  if (anchor_rect.has_value()) {
+    gfx::Rect normalized_anchor = *anchor_rect;
+    if (normalized_anchor.IsEmpty()) {
+      // Match how Ozone/Wayland sends an empty anchor rect to the compositor.
+      normalized_anchor.set_size({1, 1});
+    }
 
-  int popup_width = std::max(1, popup_rect.width());
-  int popup_height = std::max(1, popup_rect.height());
+    int popup_width = std::max(1, popup_rect.width());
+    int popup_height = std::max(1, popup_rect.height());
 
-  // Popups positioned using an anchor rect (such as on Wayland via
-  // xdg_positioner) use anchor_position=kBottomLeft, gravity=kBottomRight,
-  // and vertical flip constraint adjustment. Validate both unflipped and
-  // flipped placement bounds as well as anchor bounds against the exclusion
-  // area.
-  gfx::Rect anchor_effective_rect(
-      normalized_anchor.x(),
-      base::ClampAdd(normalized_anchor.y(), normalized_anchor.height()),
-      popup_width, popup_height);
-  gfx::Rect anchor_flipped_effective_rect(
-      normalized_anchor.x(),
-      base::ClampSub(normalized_anchor.y(), popup_height), popup_width,
-      popup_height);
+    // Popups positioned using an anchor rect (such as on Wayland via
+    // xdg_positioner) use anchor_position=kBottomLeft, gravity=kBottomRight,
+    // and vertical flip constraint adjustment. Validate both unflipped and
+    // flipped placement bounds as well as anchor bounds against the exclusion
+    // area.
+    gfx::Rect anchor_effective_rect(
+        normalized_anchor.x(),
+        base::ClampAdd(normalized_anchor.y(), normalized_anchor.height()),
+        popup_width, popup_height);
+    gfx::Rect anchor_flipped_effective_rect(
+        normalized_anchor.x(),
+        base::ClampSub(normalized_anchor.y(), popup_height), popup_width,
+        popup_height);
 
-  if (exclusion_area_bounds.Intersects(normalized_anchor) ||
-      exclusion_area_bounds.Intersects(anchor_effective_rect)) {
-    return PopupExclusionAreaIntersection::kIntersectsDirect;
-  }
+    if (exclusion_area_bounds.Intersects(normalized_anchor) ||
+        exclusion_area_bounds.Intersects(anchor_effective_rect)) {
+      return PopupExclusionAreaIntersection::kIntersectsDirect;
+    }
 
-  if (exclusion_area_bounds.Intersects(anchor_flipped_effective_rect)) {
-    return PopupExclusionAreaIntersection::kIntersectsFlippedAnchor;
+    if (exclusion_area_bounds.Intersects(anchor_flipped_effective_rect)) {
+      return PopupExclusionAreaIntersection::kIntersectsFlippedAnchor;
+    }
   }
 #endif  // defined(USE_AURA)
 
@@ -6370,6 +6372,34 @@ gfx::Rect WebContentsImpl::ConstrainPopupBounds(const gfx::Rect& bounds) {
   return ConstrainPopupBoundsInternal(bounds, std::nullopt);
 }
 
+void WebContentsImpl::SetPopupWidgetBounds(
+    RenderWidgetHostImpl* render_widget_host,
+    const gfx::Rect& bounds) {
+  RenderWidgetHostViewBase* widget_host_view = render_widget_host->GetView();
+  if (!widget_host_view) {
+    return;
+  }
+
+  gfx::Rect constrained_bounds = ConstrainPopupBoundsInternal(
+      bounds, render_widget_host->popup_anchor_rect());
+
+  if (std::optional<gfx::Rect> permission_exclusion_area_bounds =
+          PermissionControllerImpl::FromBrowserContext(GetBrowserContext())
+              ->GetExclusionAreaBoundsInScreen(GetOutermostWebContents())) {
+    if (CheckPopupPermissionExclusionAreaIntersection(
+            *permission_exclusion_area_bounds, constrained_bounds,
+            render_widget_host->popup_anchor_rect()) !=
+        PopupExclusionAreaIntersection::kIntersectsNone) {
+      if (render_widget_host->is_self_owned()) {
+        render_widget_host->ShutdownAndDestroyWidget(true);
+      }
+      return;
+    }
+  }
+
+  widget_host_view->SetBounds(constrained_bounds);
+}
+
 gfx::Rect WebContentsImpl::ConstrainPopupBoundsInternal(
     const gfx::Rect& bounds,
     std::optional<gfx::Rect> anchor_rect) {
@@ -6565,6 +6595,8 @@ void WebContentsImpl::ShowCreatedWidget(ChildProcessId process_id,
         break;
     }
   }
+
+  render_widget_host_impl->set_popup_anchor_rect(transformed_anchor_rect);
 
   // InitAsPopup() may synchronously close the popup via native window or focus
   // notifications (e.g. because its parent loses focus), which deletes

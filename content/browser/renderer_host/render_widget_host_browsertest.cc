@@ -8,8 +8,11 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
@@ -1149,6 +1152,105 @@ class ShowPopupInterceptor
   int32_t process_id_ = 0;
 };
 
+#if defined(USE_AURA)
+// Intercepts `blink::mojom::PopupWidgetHost::SetPopupBounds` for an existing
+// popup widget and runs a `RunLoop` until either `stop_predicate` returns true
+// (if provided) or the observed `RenderWidgetHost` is destroyed. Optionally
+// overrides the forwarded bounds with `overridden_bounds`.
+class SetPopupBoundsWaiter final
+    : public blink::mojom::PopupWidgetHostInterceptorForTesting,
+      public RenderWidgetHostObserver {
+ public:
+  explicit SetPopupBoundsWaiter(
+      RenderWidgetHostImpl* popup_widget_host,
+      base::RepeatingCallback<bool(const gfx::Rect&)> stop_predicate = {},
+      std::optional<gfx::Rect> overridden_bounds = std::nullopt)
+      : stop_predicate_(std::move(stop_predicate)),
+        overridden_bounds_(overridden_bounds) {
+    swapped_impl_.emplace(
+        popup_widget_host->popup_widget_host_receiver_for_testing(), this);
+    widget_observation_.Observe(popup_widget_host);
+  }
+
+  SetPopupBoundsWaiter(const SetPopupBoundsWaiter&) = delete;
+  SetPopupBoundsWaiter& operator=(const SetPopupBoundsWaiter&) = delete;
+
+  ~SetPopupBoundsWaiter() override = default;
+
+  void Wait() { run_loop_.Run(); }
+
+  // blink::mojom::PopupWidgetHostInterceptorForTesting:
+  blink::mojom::PopupWidgetHost* GetForwardingInterface() override {
+    CHECK(swapped_impl_);
+    return swapped_impl_->old_impl();
+  }
+
+  void SetPopupBounds(const gfx::Rect& bounds,
+                      SetPopupBoundsCallback callback) override {
+    const gfx::Rect target_bounds = overridden_bounds_.value_or(bounds);
+    const bool should_stop =
+        stop_predicate_ && stop_predicate_.Run(target_bounds);
+    base::OnceClosure quit_closure =
+        should_stop ? run_loop_.QuitClosure() : base::OnceClosure();
+    GetForwardingInterface()->SetPopupBounds(target_bounds,
+                                             std::move(callback));
+    if (quit_closure) {
+      std::move(quit_closure).Run();
+    }
+  }
+
+  // RenderWidgetHostObserver:
+  void RenderWidgetHostDestroyed(RenderWidgetHost* widget_host) override {
+    widget_observation_.Reset();
+    swapped_impl_.reset();
+    run_loop_.Quit();
+  }
+
+ private:
+  std::optional<
+      mojo::test::ScopedSwapImplForTesting<blink::mojom::PopupWidgetHost>>
+      swapped_impl_;
+  base::ScopedObservation<RenderWidgetHost, RenderWidgetHostObserver>
+      widget_observation_{this};
+  base::RepeatingCallback<bool(const gfx::Rect&)> stop_predicate_;
+  std::optional<gfx::Rect> overridden_bounds_;
+  base::RunLoop run_loop_;
+};
+
+// Ensures the initial `UpdateScreenRects` IPC sent during `Init()` has been
+// processed and acknowledged by the renderer before dynamically resizing the
+// popup.
+void WaitForPopupScreenRectsAck(RenderWidgetHostImpl* popup_widget_host) {
+  base::WeakPtr<RenderWidgetHostImpl> weak_popup =
+      popup_widget_host->GetWeakPtr();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !weak_popup ||
+           !weak_popup->is_waiting_for_screen_rects_ack_for_testing();
+  }));
+}
+
+// Opens the focused `<select>` popup in `frame_host`, waits for it to be shown
+// and for its initial screen rects ack, and returns its routing ID.
+int OpenSelectPopup(WebContentsImpl* web_contents_impl,
+                    RenderFrameHostImpl* frame_host) {
+  ShowPopupWidgetWaiter show_waiter(web_contents_impl, frame_host);
+  input::NativeWebKeyboardEvent event(
+      blink::WebKeyboardEvent::Type::kChar, blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  event.text[0] = ' ';
+  frame_host->GetRenderWidgetHost()->ForwardKeyboardEvent(event);
+  show_waiter.Wait();
+  const int popup_routing_id = show_waiter.last_routing_id();
+  const int process_id = frame_host->GetProcess()->GetDeprecatedID();
+  RenderWidgetHostImpl* popup_widget_host =
+      RenderWidgetHostImpl::FromID(process_id, popup_routing_id);
+  if (popup_widget_host) {
+    WaitForPopupScreenRectsAck(popup_widget_host);
+  }
+  return popup_routing_id;
+}
+#endif  // defined(USE_AURA)
+
 #if BUILDFLAG(IS_MAC)
 
 // Intercepts calls to LocalFrameHost::ShowPopupMenu method(), to override
@@ -1464,6 +1566,18 @@ IN_PROC_BROWSER_TEST_F(
                                show_popup_interceptor.last_routing_id());
   ASSERT_TRUE(popup_widget_host);
   EXPECT_FALSE(popup_widget_host->GetView()->IsShowing());
+
+  // Updating bounds on a popup widget that was left uninitialized must run the
+  // callback safely without dereferencing a null native window or showing the
+  // popup.
+  bool callback_ran = false;
+  static_cast<blink::mojom::PopupWidgetHost*>(
+      static_cast<RenderWidgetHostImpl*>(popup_widget_host))
+      ->SetPopupBounds(
+          gfx::Rect(900, 600, 200, 250),
+          base::BindLambdaForTesting([&]() { callback_ran = true; }));
+  EXPECT_TRUE(callback_ran);
+  EXPECT_FALSE(popup_widget_host->GetView()->IsShowing());
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1627,6 +1741,295 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
   EXPECT_EQ(line_of_death, anchor->anchor_rect.y());
   EXPECT_EQ(ui::OwnedWindowConstraintAdjustment::kAdjustmentNone,
             anchor->constraint_adjustment);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    RenderWidgetHostSitePerProcessTest,
+    BrowserClosesPopupWhenResizedToIntersectPermissionPrompt) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/site_isolation/page-with-select.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(shell()->web_contents());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  RenderFrameHostImpl* root_frame_host =
+      web_contents_impl->GetPrimaryFrameTree().root()->current_frame_host();
+
+  const gfx::Rect contents_bounds = web_contents_impl->GetViewBounds();
+  ASSERT_GT(contents_bounds.height(), 250);
+  gfx::Rect permission_exclusion_area_bounds(contents_bounds.x() + 5,
+                                             contents_bounds.y() + 5, 200, 80);
+  auto* permission_controller = static_cast<PermissionControllerImpl*>(
+      root_frame_host->GetBrowserContext()->GetPermissionController());
+  permission_controller->set_exclusion_area_bounds_for_tests(
+      permission_exclusion_area_bounds);
+  base::ScopedClosureRunner clear_exclusion_area(base::BindOnce(
+      &PermissionControllerImpl::set_exclusion_area_bounds_for_tests,
+      base::Unretained(permission_controller), std::nullopt));
+
+  // Place a single-item <select> near the bottom of the viewport so its initial
+  // bounds and anchor do not intersect the exclusion area near the top.
+  ASSERT_TRUE(ExecJs(root_frame_host, R"(
+    const sel = document.querySelector('select');
+    sel.replaceChildren(new Option('Item 1'));
+    sel.style.left = '10px';
+    sel.style.top = (window.innerHeight - 40) + 'px';
+    sel.style.width = '180px';
+    sel.style.fontSize = '24px';
+    sel.focus();
+  )"));
+
+  const int popup_routing_id =
+      OpenSelectPopup(web_contents_impl, root_frame_host);
+  const int process_id = root_frame_host->GetProcess()->GetDeprecatedID();
+  RenderWidgetHostImpl* popup_widget_host =
+      RenderWidgetHostImpl::FromID(process_id, popup_routing_id);
+  ASSERT_TRUE(popup_widget_host);
+  ASSERT_TRUE(popup_widget_host->GetView());
+  ASSERT_TRUE(popup_widget_host->GetView()->IsShowing());
+  EXPECT_FALSE(permission_exclusion_area_bounds.Intersects(
+      popup_widget_host->GetView()->GetViewBounds()));
+
+  SetPopupBoundsWaiter bounds_waiter(popup_widget_host);
+
+  // Dynamically add enough options so the open popup flips upward to the top of
+  // the viewport, intersecting the permission exclusion area.
+  ASSERT_TRUE(ExecJs(root_frame_host, R"(
+    const sel = document.querySelector('select');
+    for (let i = 2; i <= 35; ++i) {
+      sel.add(new Option('Item ' + i));
+    }
+  )"));
+
+  bounds_waiter.Wait();
+  EXPECT_FALSE(RenderWidgetHost::FromID(process_id, popup_routing_id));
+  EXPECT_TRUE(web_contents_impl->GetPopupWidgets().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    RenderWidgetHostSitePerProcessTest,
+    BrowserClosesResizedPopup_FlippedAnchorBoundsIntersectsPermissionPrompt) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/site_isolation/page-with-select.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(shell()->web_contents());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  RenderFrameHostImpl* root_frame_host =
+      web_contents_impl->GetPrimaryFrameTree().root()->current_frame_host();
+
+  const gfx::Rect contents_bounds = web_contents_impl->GetViewBounds();
+  ASSERT_GT(contents_bounds.height(), 350);
+  gfx::Rect permission_exclusion_area_bounds(contents_bounds.x() + 10,
+                                             contents_bounds.y() + 10, 150, 90);
+  auto* permission_controller = static_cast<PermissionControllerImpl*>(
+      root_frame_host->GetBrowserContext()->GetPermissionController());
+  permission_controller->set_exclusion_area_bounds_for_tests(
+      permission_exclusion_area_bounds);
+  base::ScopedClosureRunner clear_exclusion_area(base::BindOnce(
+      &PermissionControllerImpl::set_exclusion_area_bounds_for_tests,
+      base::Unretained(permission_controller), std::nullopt));
+
+  // Position a single-item <select> below the exclusion area so neither its
+  // initial 1-row bounds nor its flipped 1-row placement intersects the
+  // exclusion area.
+  ASSERT_TRUE(ExecJs(root_frame_host, R"(
+    const sel = document.querySelector('select');
+    sel.replaceChildren(new Option('Item 1'));
+    sel.style.left = '15px';
+    sel.style.top = '150px';
+    sel.style.width = '120px';
+    sel.focus();
+  )"));
+
+  const int popup_routing_id =
+      OpenSelectPopup(web_contents_impl, root_frame_host);
+  const int process_id = root_frame_host->GetProcess()->GetDeprecatedID();
+  RenderWidgetHostImpl* popup_widget_host =
+      RenderWidgetHostImpl::FromID(process_id, popup_routing_id);
+  ASSERT_TRUE(popup_widget_host);
+  ASSERT_TRUE(popup_widget_host->GetView());
+  ASSERT_TRUE(popup_widget_host->GetView()->IsShowing());
+  const int initial_height =
+      popup_widget_host->GetView()->GetViewBounds().height();
+
+  // Add options so the popup grows downward below the anchor (direct bounds do
+  // not intersect the exclusion area), while the vertically flipped anchor
+  // placement above y=150 intersects [10, 100).
+  bool observed_non_intersecting_resize = false;
+  SetPopupBoundsWaiter bounds_waiter(
+      popup_widget_host,
+      base::BindLambdaForTesting([&](const gfx::Rect& bounds) {
+        if (bounds.height() > initial_height) {
+          EXPECT_FALSE(permission_exclusion_area_bounds.Intersects(bounds));
+          observed_non_intersecting_resize = true;
+        }
+        return false;
+      }));
+  ASSERT_TRUE(ExecJs(root_frame_host, R"(
+    const sel = document.querySelector('select');
+    for (let i = 2; i <= 8; ++i) {
+      sel.add(new Option('Item ' + i));
+    }
+  )"));
+
+  bounds_waiter.Wait();
+  EXPECT_TRUE(observed_non_intersecting_resize);
+  EXPECT_FALSE(RenderWidgetHost::FromID(process_id, popup_routing_id));
+  EXPECT_TRUE(web_contents_impl->GetPopupWidgets().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    RenderWidgetHostSitePerProcessTest,
+    BrowserClosesSubframePopupResizedToIntersectPermissionPrompt) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  FrameTreeNode* root = web_contents_impl->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child_node = root->child_at(0);
+
+  GURL subframe_select_url(embedded_test_server()->GetURL(
+      "b.com", "/site_isolation/page-with-select.html"));
+  ASSERT_TRUE(NavigateToURLFromRenderer(child_node, subframe_select_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(shell()->web_contents());
+
+  RenderFrameHostImpl* child_rfh = child_node->current_frame_host();
+  ASSERT_EQ(true, EvalJs(child_rfh, R"(
+    new Promise(resolve => {
+      const select = document.querySelector('select');
+      select.replaceChildren(new Option('Item 1'));
+      const observer = new IntersectionObserver(entries => {
+        if (entries[0].isIntersecting &&
+            entries[0].intersectionRect.width > 0) {
+          observer.disconnect();
+          resolve(true);
+        }
+      });
+      observer.observe(select);
+    })
+  )"));
+
+  const gfx::Rect contents_bounds = web_contents_impl->GetViewBounds();
+  gfx::Rect permission_exclusion_area_bounds(contents_bounds.x() + 10,
+                                             contents_bounds.y() + 10, 100, 80);
+  auto* permission_controller = static_cast<PermissionControllerImpl*>(
+      child_rfh->GetBrowserContext()->GetPermissionController());
+  permission_controller->set_exclusion_area_bounds_for_tests(
+      permission_exclusion_area_bounds);
+  base::ScopedClosureRunner clear_exclusion_area(base::BindOnce(
+      &PermissionControllerImpl::set_exclusion_area_bounds_for_tests,
+      base::Unretained(permission_controller), std::nullopt));
+
+  gfx::Rect safe_initial_bounds(contents_bounds.x() + 300,
+                                contents_bounds.y() + 200, 150, 40);
+  gfx::Rect safe_anchor_bounds(contents_bounds.x() + 300,
+                               contents_bounds.y() + 180, 150, 20);
+  int popup_routing_id = IPC::mojom::kRoutingIdNone;
+  {
+    ShowPopupInterceptor show_popup_interceptor(
+        web_contents_impl, child_rfh, safe_initial_bounds, safe_anchor_bounds);
+    input::NativeWebKeyboardEvent event(
+        blink::WebKeyboardEvent::Type::kChar,
+        blink::WebInputEvent::kNoModifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    event.text[0] = ' ';
+    ASSERT_TRUE(ExecJs(child_rfh, "focusSelectMenu();"));
+    child_rfh->GetRenderWidgetHost()->ForwardKeyboardEvent(event);
+    show_popup_interceptor.Wait();
+    popup_routing_id = show_popup_interceptor.last_routing_id();
+  }
+
+  const int process_id = child_rfh->GetProcess()->GetDeprecatedID();
+  RenderWidgetHostImpl* popup_widget_host =
+      RenderWidgetHostImpl::FromID(process_id, popup_routing_id);
+  ASSERT_TRUE(popup_widget_host);
+  ASSERT_TRUE(popup_widget_host->GetView());
+  ASSERT_TRUE(popup_widget_host->GetView()->IsShowing());
+
+  WaitForPopupScreenRectsAck(popup_widget_host);
+  popup_widget_host =
+      RenderWidgetHostImpl::FromID(process_id, popup_routing_id);
+  ASSERT_TRUE(popup_widget_host);
+
+  SetPopupBoundsWaiter bounds_waiter(popup_widget_host, /*stop_predicate=*/{},
+                                     permission_exclusion_area_bounds);
+  ASSERT_TRUE(ExecJs(child_rfh,
+                     "document.querySelector('select').add(new Option('D'));"));
+  bounds_waiter.Wait();
+
+  EXPECT_FALSE(RenderWidgetHost::FromID(process_id, popup_routing_id));
+  EXPECT_TRUE(web_contents_impl->GetPopupWidgets().empty());
+}
+
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostSitePerProcessTest,
+                       BrowserAllowsResizedPopupOutsidePermissionPrompt) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/site_isolation/page-with-select.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+  SimulateEndOfPaintHoldingOnPrimaryMainFrame(shell()->web_contents());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  RenderFrameHostImpl* root_frame_host =
+      web_contents_impl->GetPrimaryFrameTree().root()->current_frame_host();
+
+  const gfx::Rect contents_bounds = web_contents_impl->GetViewBounds();
+  ASSERT_GT(contents_bounds.width(), 400);
+  gfx::Rect permission_exclusion_area_bounds(contents_bounds.x() + 10,
+                                             contents_bounds.y() + 10, 150, 80);
+  auto* permission_controller = static_cast<PermissionControllerImpl*>(
+      root_frame_host->GetBrowserContext()->GetPermissionController());
+  permission_controller->set_exclusion_area_bounds_for_tests(
+      permission_exclusion_area_bounds);
+  base::ScopedClosureRunner clear_exclusion_area(base::BindOnce(
+      &PermissionControllerImpl::set_exclusion_area_bounds_for_tests,
+      base::Unretained(permission_controller), std::nullopt));
+
+  // Place a single-item <select> horizontally to the right of the exclusion
+  // area so neither initial nor grown bounds intersect it.
+  ASSERT_TRUE(ExecJs(root_frame_host, R"(
+    const sel = document.querySelector('select');
+    sel.replaceChildren(new Option('Item 1'));
+    sel.style.left = '220px';
+    sel.style.top = '20px';
+    sel.style.width = '120px';
+    sel.focus();
+  )"));
+
+  const int popup_routing_id =
+      OpenSelectPopup(web_contents_impl, root_frame_host);
+  const int process_id = root_frame_host->GetProcess()->GetDeprecatedID();
+  RenderWidgetHostImpl* popup_widget_host =
+      RenderWidgetHostImpl::FromID(process_id, popup_routing_id);
+  ASSERT_TRUE(popup_widget_host);
+  ASSERT_TRUE(popup_widget_host->GetView());
+  ASSERT_TRUE(popup_widget_host->GetView()->IsShowing());
+  const int initial_height =
+      popup_widget_host->GetView()->GetViewBounds().height();
+
+  SetPopupBoundsWaiter bounds_waiter(
+      popup_widget_host,
+      base::BindLambdaForTesting([&](const gfx::Rect& bounds) {
+        return bounds.height() > initial_height;
+      }));
+
+  // Dynamically add options and verify the popup grows and remains open.
+  ASSERT_TRUE(ExecJs(root_frame_host, R"(
+    const sel = document.querySelector('select');
+    for (let i = 2; i <= 6; ++i) {
+      sel.add(new Option('Item ' + i));
+    }
+  )"));
+
+  bounds_waiter.Wait();
+  popup_widget_host =
+      RenderWidgetHostImpl::FromID(process_id, popup_routing_id);
+  ASSERT_TRUE(popup_widget_host);
+  EXPECT_TRUE(popup_widget_host->GetView()->IsShowing());
+  EXPECT_GT(popup_widget_host->GetView()->GetViewBounds().height(),
+            initial_height);
 }
 #endif  // defined(USE_AURA)
 

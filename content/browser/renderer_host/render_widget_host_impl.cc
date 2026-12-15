@@ -3165,13 +3165,13 @@ void RenderWidgetHostImpl::SetPopupBounds(const gfx::Rect& bounds,
                                           SetPopupBoundsCallback callback) {
   // If the browser changes bounds, do not allow renderer changing bounds at the
   // same time until it acked the changes. Otherwise, if they simultaneously
-  // change bounds, browser's bounds can be clobbered.
-  if (view_ && !waiting_for_screen_rects_ack_) {
-    const gfx::Rect clamped_bounds = ClampPopupBounds(bounds);
-    gfx::Rect constrained_bounds =
-        delegate_ ? delegate_->ConstrainPopupBounds(clamped_bounds)
-                  : clamped_bounds;
-    view_->SetBounds(constrained_bounds);
+  // change bounds, browser's bounds can be clobbered. Also ignore bounds
+  // updates if the delegate is gone or before `Init()` has shown the popup.
+  if (delegate_ && view_ && !waiting_for_init_ &&
+      !waiting_for_screen_rects_ack_) {
+    // `SetPopupWidgetBounds()` may synchronously destroy `this` if the updated
+    // bounds are not permitted.
+    delegate_->SetPopupWidgetBounds(this, ClampPopupBounds(bounds));
   }
   std::move(callback).Run();
 }

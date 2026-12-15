@@ -77,6 +77,7 @@
 #include "ui/base/ime/text_input_type.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/gfx/geometry/point_f.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/latency/latency_info.h"
 #include "url/origin.h"
@@ -251,6 +252,16 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   void set_popup_creator_frame_id_for_testing(
       std::optional<GlobalRenderFrameHostId> id) {
     popup_creator_frame_id_ = id;
+  }
+  const std::optional<gfx::Rect>& popup_anchor_rect() const {
+    return popup_anchor_rect_;
+  }
+  void set_popup_anchor_rect(const gfx::Rect& anchor_rect) {
+    popup_anchor_rect_ = anchor_rect;
+  }
+  bool is_self_owned() const { return self_owned_; }
+  bool is_waiting_for_screen_rects_ack_for_testing() const {
+    return waiting_for_screen_rects_ack_;
   }
   void UpdateTextDirection(base::i18n::TextDirection direction) override;
   void NotifyTextDirection() override;
@@ -1195,6 +1206,8 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest,
                            DoNotAcceptPopupBoundsUntilScreenRectsAcked);
   FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest,
+                           DoNotAcceptPopupBoundsWhileWaitingForInit);
+  FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest,
                            DontPostponeInputEventAckTimeout);
   FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest, PopupBoundsAreClamped);
   FRIEND_TEST_ALL_PREFIXES(RenderWidgetHostTest, RendererExitedNoDrag);
@@ -1840,6 +1853,9 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   std::optional<InitialFrameSinkPipes> initial_frame_sink_pipes_;
 
   std::optional<GlobalRenderFrameHostId> popup_creator_frame_id_;
+  // Constrained screen-space anchor rect captured in `ShowCreatedWidget()`,
+  // matching `RenderWidgetHostViewAura::popup_anchor_rect_`.
+  std::optional<gfx::Rect> popup_anchor_rect_;
 
   // Queue for expected user activation notification calls. Encapsulates
   // per-entry expiry times and max capacity using a bounded circular queue.
