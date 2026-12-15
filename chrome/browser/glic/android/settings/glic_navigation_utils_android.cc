@@ -9,6 +9,7 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/check.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/web_contents.h"
 
@@ -25,9 +26,9 @@ void ShowGlicSettings(GlicSettingsPage settings_page,
 }
 
 void ShowSignIn(Profile* profile, content::WebContents* web_contents) {
-  Java_GlicNavigationUtils_showSignIn(
-      jni_zero::AttachCurrentThread(), profile->GetJavaObject(),
-      web_contents ? web_contents->GetJavaWebContents() : nullptr);
+  CHECK(profile);
+  Java_GlicNavigationUtils_showSignIn(jni_zero::AttachCurrentThread(), profile,
+                                      web_contents);
 }
 
 }  // namespace glic
