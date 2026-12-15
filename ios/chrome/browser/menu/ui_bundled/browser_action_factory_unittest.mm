@@ -210,7 +210,8 @@ TEST_F(BrowserActionFactoryTest, OpenInNewWindowAction) {
   action = base::apple::ObjCCast<UIWindowSceneActivationAction>([factory
       actionToOpenInNewWindowWithActivity:ActivityToLoadURL(
                                               WindowActivityToolsOrigin,
-                                              testURL)]);
+                                              testURL)
+                               completion:nil]);
 
   ASSERT_TRUE(action);
   EXPECT_NSEQ(expectedTitle, action.title);
@@ -226,6 +227,31 @@ TEST_F(BrowserActionFactoryTest, OpenInNewWindowAction) {
             profile_->GetProfileName());
   EXPECT_EQ(GetMenuScenarioFromActivity(config.userActivity),
             kTestMenuScenario);
+
+  // Test URL variant with completion.
+  __block bool completion_called = false;
+  action = base::apple::ObjCCast<UIWindowSceneActivationAction>([factory
+      actionToOpenInNewWindowWithURL:testURL
+                      activityOrigin:WindowActivityToolsOrigin
+                          completion:^{
+                            completion_called = true;
+                          }]);
+
+  ASSERT_TRUE(action);
+  UIWindowSceneActivationActionConfigurationProvider configuration_provider =
+      action._configurationProvider;
+  ASSERT_TRUE(configuration_provider);
+  EXPECT_FALSE(completion_called);
+  config = configuration_provider(action);
+  EXPECT_TRUE(config);
+  EXPECT_TRUE(completion_called);
+
+  // Test that completion is not called after the browser is destroyed.
+  completion_called = false;
+  test_browser_.reset();
+  config = configuration_provider(action);
+  EXPECT_FALSE(config);
+  EXPECT_FALSE(completion_called);
 }
 
 // Tests that the open image action has the right title and image.

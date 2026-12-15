@@ -57,9 +57,16 @@ struct ContextMenuParams;
                              activityOrigin:
                                  (WindowActivityOrigin)activityOrigin;
 
+// Creates a UIAction instance configured for opening the `URL` in a new window
+// from `activityOrigin` and invokes `completion` after execution.
+- (UIAction*)actionToOpenInNewWindowWithURL:(const GURL&)URL
+                             activityOrigin:(WindowActivityOrigin)activityOrigin
+                                 completion:(ProceduralBlock)completion;
+
 // Creates a UIAction instance configured for opening a new window using
-// `activity`.
-- (UIAction*)actionToOpenInNewWindowWithActivity:(NSUserActivity*)activity;
+// `activity` and invokes `completion` after execution.
+- (UIAction*)actionToOpenInNewWindowWithActivity:(NSUserActivity*)activity
+                                      completion:(ProceduralBlock)completion;
 
 // Creates a UIAction instance for opening an image `URL` in current tab and
 // invoke the given `completion` block after execution.

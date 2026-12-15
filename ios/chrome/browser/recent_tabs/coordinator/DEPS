@@ -1,0 +1,5 @@
+specific_include_rules = {
+  "^recent_tabs_menu_helper\\.mm": [
+    "+ios/chrome/browser/window_activities/model/window_activity_helpers.h",
+  ],
+}

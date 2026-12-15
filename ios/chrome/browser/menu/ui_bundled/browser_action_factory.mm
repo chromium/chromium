@@ -107,11 +107,21 @@
 - (UIAction*)actionToOpenInNewWindowWithURL:(const GURL&)URL
                              activityOrigin:
                                  (WindowActivityOrigin)activityOrigin {
-  NSUserActivity* activity = ActivityToLoadURL(activityOrigin, URL);
-  return [self actionToOpenInNewWindowWithActivity:activity];
+  return [self actionToOpenInNewWindowWithURL:URL
+                               activityOrigin:activityOrigin
+                                   completion:nil];
 }
 
-- (UIAction*)actionToOpenInNewWindowWithActivity:(NSUserActivity*)activity {
+- (UIAction*)actionToOpenInNewWindowWithURL:(const GURL&)URL
+                             activityOrigin:(WindowActivityOrigin)activityOrigin
+                                 completion:(ProceduralBlock)completion {
+  NSUserActivity* activity = ActivityToLoadURL(activityOrigin, URL);
+  return [self actionToOpenInNewWindowWithActivity:activity
+                                        completion:completion];
+}
+
+- (UIAction*)actionToOpenInNewWindowWithActivity:(NSUserActivity*)activity
+                                      completion:(ProceduralBlock)completion {
   AttachMenuScenarioToActivity(activity, self.scenario);
   base::WeakPtr<Browser> weakBrowser = self.browser->AsWeakPtr();
   UIWindowSceneActivationAction* action = [UIWindowSceneActivationAction
@@ -123,8 +133,14 @@
         if (!browser || !browser->GetProfile()) {
           return nil;
         }
-        return CreateWindowSceneActivationConfiguration(
-            activity, browser->GetProfile(), browser->GetSceneState().scene);
+        UIWindowSceneActivationConfiguration* config =
+            CreateWindowSceneActivationConfiguration(
+                activity, browser->GetProfile(),
+                browser->GetSceneState().scene);
+        if (completion) {
+          completion();
+        }
+        return config;
       }];
   action.title =
       l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_OPENINNEWWINDOW);

@@ -13,11 +13,15 @@
 #import "ios/chrome/browser/menu/ui_bundled/browser_action_factory.h"
 #import "ios/chrome/browser/menu/ui_bundled/tab_context_menu_delegate.h"
 #import "ios/chrome/browser/net/model/crurl.h"
+#import "ios/chrome/browser/recent_tabs/model/recently_closed_reopen_util.h"
 #import "ios/chrome/browser/recent_tabs/ui/recent_tabs_menu_provider.h"
 #import "ios/chrome/browser/recent_tabs/ui/recent_tabs_presentation_delegate.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
+#import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_url_item.h"
 #import "ios/chrome/browser/synced_sessions/model/distant_session.h"
+#import "ios/chrome/browser/window_activities/model/window_activity_helpers.h"
 
 @interface RecentTabsContextMenuHelper () <RecentTabsMenuProvider>
 
@@ -48,57 +52,22 @@
 
 #pragma mark - RecentTabsMenuProvider
 
-- (UIContextMenuConfiguration*)contextMenuConfigurationForItem:
-                                   (TableViewURLItem*)item
-                                                      fromView:(UIView*)view {
+- (UIContextMenuConfiguration*)
+    contextMenuConfigurationForItem:(TableViewURLItem*)item
+                           fromView:(UIView*)view
+                           itemType:(RecentTabsMenuItemType)itemType {
   __weak __typeof(self) weakSelf = self;
 
-  UIContextMenuActionProvider actionProvider = ^(
-      NSArray<UIMenuElement*>* suggestedActions) {
-    if (!weakSelf) {
-      // Return an empty menu.
-      return [UIMenu menuWithTitle:@"" children:@[]];
-    }
-
-    RecentTabsContextMenuHelper* strongSelf = weakSelf;
-
-    // Record that this context menu was shown to the user.
-    RecordMenuShown(kMenuScenarioHistogramRecentTabsEntry);
-
-    BrowserActionFactory* actionFactory = [[BrowserActionFactory alloc]
-        initWithBrowser:strongSelf.browser
-               scenario:kMenuScenarioHistogramRecentTabsEntry];
-
-    NSMutableArray<UIMenuElement*>* menuElements =
-        [[NSMutableArray alloc] init];
-
-    GURL gurl;
-    if (item.URL) {
-      gurl = item.URL.gurl;
-    }
-
-    if (base::ios::IsMultipleScenesSupported()) {
-      [menuElements
-          addObject:[actionFactory
-                        actionToOpenInNewWindowWithURL:gurl
-                                        activityOrigin:
-                                            WindowActivityRecentTabsOrigin]];
-    }
-
-    CrURL* URL = [[CrURL alloc] initWithGURL:gurl];
-    [menuElements addObject:[actionFactory actionToCopyURL:URL]];
-
-    [menuElements addObject:[actionFactory actionToShareWithBlock:^{
-                    [weakSelf.contextMenuDelegate
-                         shareURL:gurl
-                            title:item.title
-                         scenario:SharingScenario::RecentTabsEntry
-                         fromView:view
-                        incognito:NO];
-                  }]];
-
-    return [UIMenu menuWithTitle:@"" children:menuElements];
-  };
+  UIContextMenuActionProvider actionProvider =
+      ^(NSArray<UIMenuElement*>* suggestedActions) {
+        if (!weakSelf) {
+          // Return an empty menu.
+          return [UIMenu menuWithTitle:@"" children:@[]];
+        }
+        return [weakSelf contextMenuForItem:item
+                                   fromView:view
+                                   itemType:itemType];
+      };
 
   return
       [UIContextMenuConfiguration configurationWithIdentifier:nil
@@ -154,6 +123,66 @@
       [UIContextMenuConfiguration configurationWithIdentifier:nil
                                               previewProvider:nil
                                                actionProvider:actionProvider];
+}
+
+#pragma mark - Private
+
+// Builds the context menu for `item` of `itemType` from `view`.
+- (UIMenu*)contextMenuForItem:(TableViewURLItem*)item
+                     fromView:(UIView*)view
+                     itemType:(RecentTabsMenuItemType)itemType {
+  // Record that this context menu was shown to the user.
+  RecordMenuShown(kMenuScenarioHistogramRecentTabsEntry);
+
+  Browser* browser = self.browser;
+  BrowserActionFactory* actionFactory = [[BrowserActionFactory alloc]
+      initWithBrowser:browser
+             scenario:kMenuScenarioHistogramRecentTabsEntry];
+
+  NSMutableArray<UIMenuElement*>* menuElements = [[NSMutableArray alloc] init];
+
+  GURL gurl;
+  if (item.URL) {
+    gurl = item.URL.gurl;
+  }
+
+  if (base::ios::IsMultipleScenesSupported()) {
+    ProceduralBlock completion = nil;
+    ProfileIOS* profile = browser->GetProfile();
+    if (itemType == RecentTabsMenuItemType::kRecentlyClosedTab && profile &&
+        !profile->IsOffTheRecord()) {
+      base::WeakPtr<Browser> weakBrowser = browser->AsWeakPtr();
+      completion = ^{
+        Browser* strongBrowser = weakBrowser.get();
+        ProfileIOS* strongProfile =
+            strongBrowser ? strongBrowser->GetProfile() : nullptr;
+        if (strongProfile) {
+          RecordRecentlyClosedTabReopen(strongProfile->GetPrefs());
+        }
+      };
+    }
+    [menuElements
+        addObject:
+            [actionFactory
+                actionToOpenInNewWindowWithURL:gurl
+                                activityOrigin:WindowActivityRecentTabsOrigin
+                                    completion:completion]];
+  }
+
+  CrURL* URL = [[CrURL alloc] initWithGURL:gurl];
+  [menuElements addObject:[actionFactory actionToCopyURL:URL]];
+
+  __weak __typeof(self) weakSelf = self;
+  [menuElements addObject:[actionFactory actionToShareWithBlock:^{
+                  [weakSelf.contextMenuDelegate
+                       shareURL:gurl
+                          title:item.title
+                       scenario:SharingScenario::RecentTabsEntry
+                       fromView:view
+                      incognito:NO];
+                }]];
+
+  return [UIMenu menuWithTitle:@"" children:menuElements];
 }
 
 @end

@@ -6,7 +6,26 @@ source_set("model") {
   sources = [
     "closed_tabs_observer_bridge.h",
     "closed_tabs_observer_bridge.mm",
+    "recently_closed_reopen_util.h",
+    "recently_closed_reopen_util.mm",
   ]
-  deps = [ "//base" ]
+  deps = [
+    "//base",
+    "//components/prefs",
+    "//ios/chrome/browser/shared/model/prefs:pref_names",
+  ]
   public_deps = [ "//components/sync_sessions" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "recently_closed_reopen_util_unittest.mm" ]
+  deps = [
+    ":model",
+    "//base",
+    "//base/test:test_support",
+    "//components/prefs:test_support",
+    "//ios/chrome/browser/shared/model/prefs:pref_names",
+    "//testing/gtest",
+  ]
 }

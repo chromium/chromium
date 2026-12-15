@@ -391,6 +391,9 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterTimePref(prefs::kIosShareChromeLastShare, base::Time(),
                              PrefRegistry::LOSSY_PREF);
 
+  registry->RegisterTimePref(prefs::kIosRecentlyClosedLastReopenTime,
+                             base::Time());
+
   // Register pref storing whether Web Inspector support is enabled.
 #if BUILDFLAG(CHROMIUM_BRANDING) && !defined(NDEBUG)
   // Enable it by default on debug builds

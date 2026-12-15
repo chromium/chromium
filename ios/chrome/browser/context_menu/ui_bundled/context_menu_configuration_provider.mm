@@ -458,7 +458,8 @@ NSString* const kAlertAccessibilityIdentifier = @"AlertAccessibilityIdentifier";
       NSUserActivity* newWindowActivity = ActivityToLoadURL(
           WindowActivityContextMenuOrigin, linkURL, referrer, isOffTheRecord);
       UIAction* openNewWindow =
-          [actionFactory actionToOpenInNewWindowWithActivity:newWindowActivity];
+          [actionFactory actionToOpenInNewWindowWithActivity:newWindowActivity
+                                                  completion:nil];
 
       [linkOpeningElements addObject:openNewWindow];
     }

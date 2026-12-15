@@ -370,6 +370,11 @@ inline constexpr char kIosPromosManagerSingleDisplayPendingPromos[] =
 inline constexpr char kIosPromosManagerSingleDisplayActivePromos[] =
     "ios.promos_manager.single_display_active_promos";
 
+// Time preference containing the last time the user reopened a recently closed
+// tab from Recent Tabs.
+inline constexpr char kIosRecentlyClosedLastReopenTime[] =
+    "ios.recently_closed.last_reopen_time";
+
 // Time preference containing the last run time of the Safety Check.
 inline constexpr char kIosSafetyCheckManagerLastRunTime[] =
     "ios.safety_check_manager.last_run_time";

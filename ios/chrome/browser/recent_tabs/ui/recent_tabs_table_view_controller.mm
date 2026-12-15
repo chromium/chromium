@@ -959,10 +959,16 @@ typedef std::pair<SessionID, TableViewURLItem*> RecentlyClosedTableViewItemPair;
   TableViewURLItem* URLItem =
       base::apple::ObjCCastStrict<TableViewURLItem>(item);
 
+  RecentTabsMenuItemType menuItemType =
+      itemType == ItemTypeRecentlyClosed
+          ? RecentTabsMenuItemType::kRecentlyClosedTab
+          : RecentTabsMenuItemType::kDistantTab;
+
   return [self.menuProvider
       contextMenuConfigurationForItem:URLItem
                              fromView:[tableView
-                                          cellForRowAtIndexPath:indexPath]];
+                                          cellForRowAtIndexPath:indexPath]
+                             itemType:menuItemType];
 }
 
 #pragma mark - UIContextMenuInteractionDelegate
