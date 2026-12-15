@@ -9650,6 +9650,10 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kWebuiRefresh2026Description, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kWebuiRefresh2026)},
 
+    {"settings-refresh-2026", flag_descriptions::kSettingsRefresh2026Name,
+     flag_descriptions::kSettingsRefresh2026Description, kOsDesktop,
+     FEATURE_VALUE_TYPE(features::kSettingsRefresh2026)},
+
     {"app-menu-glow-up", flag_descriptions::kAppMenuGlowUpName,
      flag_descriptions::kAppMenuGlowUpDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kAppMenuGlowUp)},
