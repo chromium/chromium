@@ -746,10 +746,12 @@ source_set("chrome_test_suite") {
   public_deps = [
     "//base",
     "//content/test:test_support",
+    "//extensions/buildflags",
   ]
   deps = [
     "//chrome/browser:browser_process",
     "//chrome/browser/signin",
+    "//chrome/browser/themes",
     "//chrome/common",
     "//components/content_settings/core/common",
     "//components/contextual_search/internal",

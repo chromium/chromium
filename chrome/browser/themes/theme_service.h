@@ -30,6 +30,7 @@
 #include "ui/color/system_theme.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "base/auto_reset.h"
 #include "extensions/common/extension_id.h"
 #endif
 
@@ -286,8 +287,11 @@ class ThemeService : public KeyedService,
   std::unique_ptr<ThemeService::ThemeReinstaller>
   BuildReinstallerForCurrentTheme();
 
-  // Don't create "Cached Theme.pak" in the extension directory, for testing.
-  static void DisableThemePackForTesting();
+  // Controls whether "Cached Theme.pak" should be written to the extension
+  // directory while the returned object is alive. Writing the theme pack is
+  // disabled by default in tests via `ChromeTestSuite::Initialize()`.
+  static base::AutoReset<bool> SetWriteThemePackForTesting(
+      bool write_theme_pack);
 
   void ResetThemeSyncableServiceForTest();
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)

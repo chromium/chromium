@@ -98,9 +98,6 @@ class ThemeLocalDataBatchUploaderTest
     // considered syncable.
     extension_test_util::SetGalleryUpdateURL(GURL(kCustomThemeUrl));
 
-    // Prevent theme preprocessing in tests to avoid errors.
-    ThemeService::DisableThemePackForTesting();
-
     extensions::ExtensionServiceTestBase::SetUp();
     // Avoid using the real SyncService instance, to avoid triggering sync
     // startup notifications, specifically clearing of existing account data

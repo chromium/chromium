@@ -2572,7 +2572,6 @@ TEST_F(ExtensionServiceTest, MAYBE_InstallTheme) {
   InitializeEmptyExtensionService();
   service()->Init();
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-  ThemeService::DisableThemePackForTesting();
   ThemeService* theme_service = ThemeServiceFactory::GetForProfile(profile());
   std::unique_ptr<ThemeService::ThemeReinstaller> reinstaller =
       theme_service->BuildReinstallerForCurrentTheme();
@@ -2641,10 +2640,6 @@ TEST_F(ExtensionServiceTest, LoadLocalizedTheme) {
   service()->Init();
 
   base::FilePath extension_path = data_dir().AppendASCII("theme_i18n");
-
-  // Don't create "Cached Theme.pak" in the extension directory, so as not to
-  // modify the source tree.
-  ThemeService::DisableThemePackForTesting();
 
   UnpackedInstaller::Create(profile())->Load(extension_path);
   task_environment()->RunUntilIdle();

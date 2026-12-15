@@ -13,10 +13,6 @@
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/themes/theme_service.h"
-#endif
-
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
@@ -63,10 +59,6 @@ IN_PROC_BROWSER_TEST_F(RendererInitializationTest,
 // Another part of crbug.com/40434302 and related.
 IN_PROC_BROWSER_TEST_F(RendererInitializationTest,
                        TestRendererInitializationWithThemesTab) {
-  // Don't create "Cached Theme.pak" in the extension directory, so as not to
-  // modify the source tree.
-  ThemeService::DisableThemePackForTesting();
-
   const Extension* extension =
       LoadExtension(test_data_dir_.AppendASCII("theme"));
   ASSERT_TRUE(extension);

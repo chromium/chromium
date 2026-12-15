@@ -857,9 +857,6 @@ class RealThemeSyncableServiceTest
     // considered syncable.
     extension_test_util::SetGalleryUpdateURL(GURL(kCustomThemeUrl));
 
-    // Trying to write the theme pak just produces error messages.
-    ThemeService::DisableThemePackForTesting();
-
     extensions::ExtensionServiceTestBase::SetUp();
     // Avoid using the real SyncService instance, to avoid triggering sync
     // startup notifications, specifically clearing of existing account data

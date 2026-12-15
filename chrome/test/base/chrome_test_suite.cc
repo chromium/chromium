@@ -29,9 +29,14 @@
 #include "components/contextual_search/internal/composebox_query_controller.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/test/test_launcher.h"
+#include "extensions/buildflags/buildflags.h"
 #include "extensions/common/constants.h"
 #include "media/base/media.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "chrome/browser/themes/theme_service.h"
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_paths.h"
@@ -122,6 +127,14 @@ void ChromeTestSuite::Initialize() {
       signin::SetIgnoreNonOfficialApiKeysForTesting();
   ignore_non_official_composebox_keys_reset_ =
       ComposeboxQueryController::SetIgnoreNonOfficialApiKeysForTesting();
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+  // Prevent writing "Cached Theme.pak" into extension directories, so tests
+  // don't leave stray files in the source tree. Tests that need to write theme
+  // packs to disk should call `SetWriteThemePackForTesting(true)` and make sure
+  // theme packs are cleaned up after the test (e.g., via a `ScopedTempDir`).
+  disable_theme_pack_ = ThemeService::SetWriteThemePackForTesting(false);
+#endif
 
 #if BUILDFLAG(IS_MAC)
   // Look in the framework bundle for resources.

@@ -4,6 +4,7 @@
 
 #include <string_view>
 
+#include "base/auto_reset.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -736,6 +737,11 @@ IN_PROC_BROWSER_TEST_P(SingleClientThemesSyncInSigninPendingStateTest,
   ASSERT_TRUE(GetClient(0)->EnterSignInPendingStateForPrimaryAccount());
   ASSERT_FALSE(HasUnsyncedThemeData());
 
+  // Enable writing "Cached Theme.pak" to disk so it can be read from disk
+  // after restart.
+  const base::AutoReset<bool> write_theme_pack =
+      ThemeService::SetWriteThemePackForTesting(true);
+
   // Set up a custom theme.
   UseCustomTheme(GetProfile(0), 0);
   ASSERT_TRUE(CustomThemeChecker(GetProfile(0)).Wait());
@@ -796,6 +802,11 @@ INSTANTIATE_TEST_SUITE_P(
 IN_PROC_BROWSER_TEST_P(SingleClientThemesMigrateSyncingUserToSignedInSyncTest,
                        PRE_ShouldDeduplicateSameLocalAndAccountTheme) {
   ASSERT_TRUE(SetupClients());
+
+  // Enable writing "Cached Theme.pak" to disk so it can be read from disk
+  // after restart.
+  const base::AutoReset<bool> write_theme_pack =
+      ThemeService::SetWriteThemePackForTesting(true);
 
   UseCustomTheme(GetProfile(0), 0);
   ASSERT_TRUE(CustomThemeChecker(GetProfile(0)).Wait());

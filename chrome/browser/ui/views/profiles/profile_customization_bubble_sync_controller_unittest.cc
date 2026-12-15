@@ -64,9 +64,6 @@ class ProfileCustomizationBubbleSyncControllerTest
     // considered syncable.
     extension_test_util::SetGalleryUpdateURL(GURL(kCustomThemeUrl));
 
-    // Trying to write the theme pak just produces error messages.
-    ThemeService::DisableThemePackForTesting();
-
     extensions::ExtensionServiceTestBase::SetUp();
     InitializeExtensionService(ExtensionServiceInitParams());
     service()->Init();

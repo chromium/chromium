@@ -115,15 +115,11 @@ namespace {
 // ExtensionService::GarbageCollectExtensions() does something similar.
 constexpr base::TimeDelta kRemoveUnusedThemesStartupDelay = base::Seconds(30);
 
-bool g_dont_write_theme_pack_for_testing = false;
+bool g_write_theme_pack = true;
 
 // Writes the theme pack to disk on a separate thread.
 void WritePackToDiskCallback(BrowserThemePack* pack,
                              const base::FilePath& directory) {
-  if (g_dont_write_theme_pack_for_testing) {
-    return;
-  }
-
   pack->WriteToDisk(directory.Append(chrome::kThemePackFilename));
 }
 #endif
@@ -985,8 +981,9 @@ bool ThemeService::GetIsBaseline() const {
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 // static
-void ThemeService::DisableThemePackForTesting() {
-  g_dont_write_theme_pack_for_testing = true;
+base::AutoReset<bool> ThemeService::SetWriteThemePackForTesting(
+    bool write_theme_pack) {
+  return base::AutoReset<bool>(&g_write_theme_pack, write_theme_pack);
 }
 
 std::unique_ptr<ThemeService::ThemeReinstaller>
@@ -1289,9 +1286,11 @@ void ThemeService::OnThemeBuiltFromExtension(
   }
 
   // Schedule the writing of the packed file to disk.
-  extensions::GetExtensionFileTaskRunner()->PostTask(
-      FROM_HERE, base::BindOnce(&WritePackToDiskCallback,
-                                base::RetainedRef(pack), extension->path()));
+  if (g_write_theme_pack) {
+    extensions::GetExtensionFileTaskRunner()->PostTask(
+        FROM_HERE, base::BindOnce(&WritePackToDiskCallback,
+                                  base::RetainedRef(pack), extension->path()));
+  }
   std::unique_ptr<ThemeService::ThemeReinstaller> reinstaller =
       BuildReinstallerForCurrentTheme();
   std::optional<std::string> previous_theme_id;
