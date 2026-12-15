@@ -80,8 +80,11 @@ class NET_EXPORT_PRIVATE HttpCache::Writers {
   // Invoked when StopCaching is called on a member transaction.
   // It stops caching only if there are no other transactions. Returns true if
   // caching can be stopped.
-  // |keep_entry| should be true if the entry needs to be preserved after
-  // truncation.
+  // `keep_entry` should be true if the entry needs to be preserved after
+  // truncation. Ignored (forced to false) when cache body compression is
+  // active, since partially compressed or unfinalized entries cannot be
+  // preserved. Note: dooming restarts queued transactions synchronously, which
+  // may re-entrantly destroy `this` and the calling transaction.
   bool StopCaching(bool keep_entry);
 
   // Membership functions like AddTransaction and RemoveTransaction are invoked
@@ -102,7 +105,11 @@ class NET_EXPORT_PRIVATE HttpCache::Writers {
                       RequestPriority priority,
                       const TransactionInfo& info);
 
-  // Invoked when the transaction is done working with the entry.
+  // Invoked when the transaction is done working with the entry. If the last
+  // writer is removed while compression is active (before finalization and
+  // metadata persistence complete), the entry is doomed regardless of
+  // `success`. Note: dooming restarts queued transactions synchronously, which
+  // may re-entrantly destroy `this` and the calling transaction.
   void RemoveTransaction(Transaction* transaction, bool success);
 
   // Invoked when there is a change in a member transaction's priority or a
@@ -153,6 +160,27 @@ class NET_EXPORT_PRIVATE HttpCache::Writers {
   // When true, the active writer must read from network (not cache) because
   // disk bytes are compressed while read_offset_ tracks uncompressed bytes.
   bool compressing_for_cache() const { return compressing_for_cache_; }
+
+  // Returns true if the response stored in `response_info_truncation_` was
+  // decoded with a shared dictionary (CDT).
+  bool did_use_shared_dictionary() const {
+    return response_info_truncation_.did_use_shared_dictionary;
+  }
+
+  // Disallows zstd cache compression and EOF stream-0 metadata writes on this
+  // `Writers` instance. Called before a concurrent non-writer transaction
+  // starts writing stream 0 on a shared-dictionary entry, preventing an
+  // in-flight async stream-0 write (such as an external-file Blockfile write)
+  // from racing with or being overwritten by `DoCacheWriteCompressedMetadata()`
+  // or `UpdateEncodedBodySizeInCacheEntry()`. Must be called before `WriteData`
+  // begins (so it also stays latched if a `READ`-mode `WriteData` fails without
+  // dooming the entry), and when uncompressed (e.g. post-chunk-1 or with zstd
+  // compression disabled) intentionally skips
+  // `UpdateEncodedBodySizeInCacheEntry()` so stale `response_info_truncation_`
+  // cannot overwrite the concurrent update (trading away cached Resource Timing
+  // `encoded_body_size` on later hits).
+  // Must only be called when `!compressing_for_cache_`.
+  void BlockCompression();
 
   // Returns true if a new transaction can join this Writers group. Returns
   // false if compression is active and data has already been processed,
@@ -305,6 +333,13 @@ class NET_EXPORT_PRIVATE HttpCache::Writers {
   // Compression state for zstd cache write path.
   std::unique_ptr<CacheBodyCompressor> compressor_;
   bool compressing_for_cache_ = false;
+  // Set by `BlockCompression()` when a concurrent non-writer initiates a
+  // stream-0 write on a shared-dictionary entry. Suppresses both starting zstd
+  // compression and `UpdateEncodedBodySizeInCacheEntry()` at EOF (even when
+  // uncompressed, falling back on Resource Timing `encoded_body_size` on later
+  // hits rather than clobbering stream 0 with stale
+  // `response_info_truncation_`).
+  bool compression_blocked_ = false;
   int compressed_write_len_ = 0;
   int finalize_remaining_ = 0;
   int finalize_rounds_ = 0;
