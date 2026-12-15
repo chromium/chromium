@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/tools_test_util.h"
 
+#include "base/containers/to_vector.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
@@ -123,7 +124,16 @@ void MockActorLoginService::AttemptLogin(
 
   last_credential_used_ = credential;
   last_permission_was_permanent_ = should_store_permission;
-  last_frame_filling_started_cb_ = std::move(frame_filling_started_cb);
+  if (frames_reported_as_filled_) {
+    std::move(frame_filling_started_cb)
+        .Run(credential.request_origin,
+             base::ToVector(*frames_reported_as_filled_,
+                            [](content::FrameTreeNodeId frame_id) {
+                              return frame_id.value();
+                            }));
+  } else {
+    last_frame_filling_started_cb_ = std::move(frame_filling_started_cb);
+  }
 
   if (credential.type == actor_login::CredentialType::kFederated &&
       on_federated_login_delay_) {
@@ -175,6 +185,11 @@ void MockActorLoginService::SetCredential(
 void MockActorLoginService::SetLoginStatus(
     actor_login::LoginStatusResultOrError login_status) {
   login_status_ = login_status;
+}
+
+void MockActorLoginService::SetFramesReportedAsFilled(
+    std::vector<content::FrameTreeNodeId> frame_ids) {
+  frames_reported_as_filled_ = std::move(frame_ids);
 }
 
 void MockActorLoginService::SetFederatedLoginDelay(

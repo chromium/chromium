@@ -66,6 +66,7 @@ class ExecuteJsToolHost : public Tool, content::WebContentsObserver {
       content::NavigationHandle* navigation_handle) override;
 
   void OnToolInvoked(mojom::ActionResultPtr result);
+  void OnDocumentTainted(content::RenderFrameHost& tainted_rfh);
   void PostErrorResult(DeprecatedToolCallback tool_callback,
                        mojom::ActionResultCode code,
                        const std::string& message = "");
@@ -94,6 +95,7 @@ class ExecuteJsToolHost : public Tool, content::WebContentsObserver {
 
   base::OneShotTimer timeout_timer_;
   base::CallbackListSubscription tab_will_detach_subscription_;
+  base::CallbackListSubscription document_tainted_subscription_;
   base::WeakPtrFactory<ExecuteJsToolHost> weak_ptr_factory_{this};
 };
 
