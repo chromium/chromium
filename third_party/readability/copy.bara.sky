@@ -3,6 +3,7 @@ load("//crowbar", "crowbar_workflow")
 crowbar_workflow(
     origin_files = [
         "LICENSE.md",
+        "NOTICE",
         "Readability-readerable.js",
         "Readability.js",
     ],

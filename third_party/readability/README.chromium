@@ -1,11 +1,11 @@
 Name: readability
 Short Name (OPTIONAL): readability
 URL: https://github.com/mozilla/readability
-Version: 0.6.0
-Revision: d7949dc47dd9ed9ee1d3b34ffdcf3bce28cde435
+Version: N/A
+Revision: ab4027a8b37669745016869a37a504727992b2ba
 Update Mechanism: Manual (https://crbug.com/422813143)
 License: Apache-2.0
-License File: src/LICENSE.md
+License File: src/LICENSE.md, src/NOTICE
 Shipped: yes
 Security Critical: no
 Description: A JavaScript library to distill the DOM.

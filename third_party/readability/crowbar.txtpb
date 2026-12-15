@@ -1,9 +1,9 @@
 upstream {
-  commit: "d7949dc47dd9ed9ee1d3b34ffdcf3bce28cde435"
+  commit: "ab4027a8b37669745016869a37a504727992b2ba"
   artifacts {
     git {
       repository: "https://github.com/mozilla/readability"
-      commit: "d7949dc47dd9ed9ee1d3b34ffdcf3bce28cde435"
+      commit: "ab4027a8b37669745016869a37a504727992b2ba"
     }
   }
 }
@@ -12,4 +12,10 @@ stages {
     patch { copybara {} }
   }
   publish { git {} }
+}
+latest {
+  git {
+    repository: "https://github.com/mozilla/readability"
+    branch: "HEAD"
+  }
 }
