@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -21,6 +22,7 @@
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
 #include "components/autofill/core/browser/logging/stub_log_manager.h"
 #include "components/autofill/core/common/aliases.h"
+#include "components/autofill/core/common/password_form_fill_data.h"
 #include "components/autofill/core/common/signatures.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/password_manager/content/browser/form_meta_data.h"
@@ -49,6 +51,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/features.h"
+#include "url/gurl.h"
 
 using autofill::ParsingResult;
 using autofill::PasswordFormFillData;
@@ -394,6 +397,98 @@ TEST_F(ContentPasswordManagerDriverTest, ClearPasswordsOnAutofill) {
               ApplyFillDataOnParsingCompletion(WerePasswordsCleared()));
   driver->PropagateFillDataOnParsingCompletion(fill_data);
   base::RunLoop().RunUntilIdle();
+}
+
+TEST_F(ContentPasswordManagerDriverTest,
+       PropagateFillDataFiltersGroupedCredentialsForRenderer) {
+  ContentPasswordManagerDriver driver(main_rfh(), &password_manager_client_);
+
+  auto propagate_and_receive =
+      [&](const PasswordFormFillData& fill_data) -> PasswordFormFillData {
+    base::test::TestFuture<PasswordFormFillData> future;
+    EXPECT_CALL(fake_agent_, ApplyFillDataOnParsingCompletion)
+        .WillOnce(base::test::InvokeFuture(future));
+    driver.PropagateFillDataOnParsingCompletion(fill_data);
+    return future.Take();
+  };
+
+  auto make_base_fill_data = []() {
+    PasswordFormFillData fill_data;
+    fill_data.form_renderer_id = autofill::FormRendererId(42);
+    fill_data.url = GURL("https://site.example/login");
+    fill_data.username_element_renderer_id = autofill::FieldRendererId(10);
+    fill_data.password_element_renderer_id = autofill::FieldRendererId(20);
+    fill_data.wait_for_username = false;
+    return fill_data;
+  };
+
+  auto make_grouped_login = [](std::u16string username, std::string realm) {
+    autofill::PasswordAndMetadata login;
+    login.username_value = std::move(username);
+    login.password_value = u"grouped_password";
+    login.realm = std::move(realm);
+    login.is_grouped_affiliation = true;
+    return login;
+  };
+
+  // Case 1: Only grouped credentials exist. Even with
+  // `wait_for_username` == false, the renderer receives empty credentials,
+  // `wait_for_username` == true, and `has_omitted_credentials` == true while
+  // preserving form/field renderer IDs.
+  {
+    PasswordFormFillData fill_data = make_base_fill_data();
+    fill_data.preferred_login =
+        make_grouped_login(u"grouped_user", "https://grouped.example/");
+    fill_data.additional_logins.push_back(make_grouped_login(
+        u"grouped_user_2", "https://grouped-other.example/"));
+
+    PasswordFormFillData received_fill_data = propagate_and_receive(fill_data);
+
+    EXPECT_EQ(received_fill_data.preferred_login,
+              autofill::PasswordAndMetadata());
+    EXPECT_TRUE(received_fill_data.additional_logins.empty());
+    EXPECT_TRUE(received_fill_data.wait_for_username);
+    EXPECT_TRUE(received_fill_data.has_omitted_credentials);
+    EXPECT_EQ(received_fill_data.form_renderer_id,
+              autofill::FormRendererId(42));
+    EXPECT_EQ(received_fill_data.username_element_renderer_id,
+              autofill::FieldRendererId(10));
+    EXPECT_EQ(received_fill_data.password_element_renderer_id,
+              autofill::FieldRendererId(20));
+  }
+
+  // Case 2: Exact preferred login with PSL and grouped additional logins. Only
+  // the grouped additional login is omitted before crossing Mojo IPC.
+  {
+    PasswordFormFillData fill_data = make_base_fill_data();
+    fill_data.preferred_login.username_value = u"local_user@example.com";
+    fill_data.preferred_login.password_value = u"local_password";
+
+    autofill::PasswordAndMetadata psl_login;
+    psl_login.username_value = u"psl_user@example.com";
+    psl_login.password_value = u"psl_password";
+    psl_login.realm = "https://sub.site.example/";
+    fill_data.additional_logins.push_back(std::move(psl_login));
+    fill_data.additional_logins.push_back(
+        make_grouped_login(u"grouped_user", "https://grouped.example/"));
+
+    PasswordFormFillData received_fill_data = propagate_and_receive(fill_data);
+
+    EXPECT_FALSE(received_fill_data.wait_for_username);
+    EXPECT_TRUE(received_fill_data.has_omitted_credentials);
+    EXPECT_EQ(received_fill_data.preferred_login.username_value,
+              u"local_user@example.com");
+    EXPECT_EQ(received_fill_data.preferred_login.password_value,
+              u"local_password");
+    ASSERT_EQ(received_fill_data.additional_logins.size(), 1u);
+    EXPECT_EQ(received_fill_data.additional_logins[0].username_value,
+              u"psl_user@example.com");
+    EXPECT_EQ(received_fill_data.additional_logins[0].realm,
+              "https://sub.site.example/");
+    EXPECT_TRUE(received_fill_data.additional_logins[0].password_value.empty());
+    EXPECT_FALSE(
+        received_fill_data.additional_logins[0].is_grouped_affiliation);
+  }
 }
 
 TEST_F(ContentPasswordManagerDriverTest,

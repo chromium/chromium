@@ -39,6 +39,8 @@ struct PasswordAndMetadata {
   std::optional<std::u16string> backup_password_value;
   std::string realm;
   bool uses_account_store = false;
+  // Browser-only; not serialized over Mojo because grouped credentials are
+  // stripped before sending `PasswordFormFillData` to the renderer.
   bool is_grouped_affiliation = false;
 };
 
@@ -152,10 +154,21 @@ struct PasswordFormFillData {
 
   // Fields that are banned from Password Manager filling suggestion.
   std::vector<FieldRendererId> suggestion_banned_fields;
+
+  // True if one or more credentials (for example, grouped-affiliation
+  // credentials) were intentionally omitted from `preferred_login` or
+  // `additional_logins` before sending this struct to the renderer. When true,
+  // the renderer must not suppress username-field suggestion requests based on
+  // local prefix matching against the remaining credentials, because the
+  // browser process retains the complete credential list and performs the
+  // authoritative filtering.
+  bool has_omitted_credentials = false;
 };
 
-// If |data.wait_for_username| is set, the renderer does not need to receive
-// passwords, yet, and this function clears the password values from |data|.
+// Returns a sanitized copy of `data` safe to send to the renderer, clearing or
+// omitting credential data that must not be exposed before user interaction
+// (such as passwords when page-load filling is disallowed, and
+// grouped-affiliation credentials).
 PasswordFormFillData MaybeClearPasswordValues(const PasswordFormFillData& data);
 
 }  // namespace autofill

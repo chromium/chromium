@@ -6,6 +6,7 @@
 
 #include <variant>
 
+#include "base/check.h"
 #include "base/i18n/rtl.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/html_field_types.h"
@@ -519,6 +520,17 @@ bool StructTraits<autofill::mojom::FormDataPredictionsDataView,
 }
 
 // static
+const std::u16string& StructTraits<autofill::mojom::PasswordAndMetadataDataView,
+                                   autofill::PasswordAndMetadata>::
+    username_value(const autofill::PasswordAndMetadata& r) {
+  // Grouped credentials must be stripped by `MaybeClearPasswordValues()` before
+  // crossing Mojo IPC so their usernames and realms are not exposed to the
+  // renderer.
+  CHECK(!r.is_grouped_affiliation);
+  return r.username_value;
+}
+
+// static
 bool StructTraits<autofill::mojom::PasswordAndMetadataDataView,
                   autofill::PasswordAndMetadata>::
     Read(autofill::mojom::PasswordAndMetadataDataView data,
@@ -533,7 +545,6 @@ bool StructTraits<autofill::mojom::PasswordAndMetadataDataView,
     return false;
 
   out->uses_account_store = data.uses_account_store();
-  out->is_grouped_affiliation = data.is_grouped_affiliation();
 
   return true;
 }
@@ -554,6 +565,7 @@ bool StructTraits<autofill::mojom::PasswordFormFillDataDataView,
   }
 
   out->wait_for_username = data.wait_for_username();
+  out->has_omitted_credentials = data.has_omitted_credentials();
 
   return true;
 }

@@ -6,6 +6,7 @@
 
 #include <tuple>
 #include <unordered_set>
+#include <vector>
 
 #include "base/strings/utf_string_conversions.h"
 #include "components/autofill/core/common/form_field_data.h"
@@ -91,13 +92,31 @@ PasswordFormFillData::~PasswordFormFillData() = default;
 
 PasswordFormFillData MaybeClearPasswordValues(
     const PasswordFormFillData& data) {
+  PasswordFormFillData result(data);
+  // Grouped credentials belong to weakly affiliated domains and are never
+  // autofilled on page load. Strip them completely before crossing IPC so
+  // their usernames and realms are not exposed to an untrusted renderer
+  // without user interaction. The browser process retains the unfiltered
+  // `PasswordFormFillData` for suggestions and explicit filling.
+  if (result.preferred_login.is_grouped_affiliation) {
+    result.preferred_login = PasswordAndMetadata();
+    // Force `wait_for_username` so the renderer never attempts page-load
+    // filling with an empty `preferred_login`.
+    result.wait_for_username = true;
+    result.has_omitted_credentials = true;
+  }
+  result.has_omitted_credentials |=
+      std::erase_if(result.additional_logins,
+                    [](const PasswordAndMetadata& credentials) {
+                      return credentials.is_grouped_affiliation;
+                    }) > 0;
+
   // In case when there is a username on a page (for example in a hidden
   // field), credentials from |additional_logins| could be used for filling
   // on load. So in case of filling on load nor |password_field| nor
   // |additional_logins| can't be cleared
   bool no_fill_on_page_load =
-      data.wait_for_username || data.password_element_renderer_id.is_null();
-  PasswordFormFillData result(data);
+      result.wait_for_username || result.password_element_renderer_id.is_null();
   if (no_fill_on_page_load) {
     result.preferred_login.password_value.clear();
   }

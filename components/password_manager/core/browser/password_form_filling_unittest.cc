@@ -1175,4 +1175,132 @@ TEST(PasswordFormFillDataTest, MaybeClearPasswordValues) {
   }
 }
 
+TEST(PasswordFormFillDataTest,
+     MaybeClearPasswordValuesClearsGroupedPreferredLogin) {
+  using autofill::PasswordAndMetadata;
+
+  PasswordFormFillData data;
+  data.form_renderer_id = FormRendererId(10);
+  data.url = GURL("https://site.example/login");
+  data.username_element_renderer_id = FieldRendererId(11);
+  data.password_element_renderer_id = FieldRendererId(12);
+  data.suggestion_banned_fields = {FieldRendererId(13)};
+
+  data.preferred_login.username_value = u"grouped_user";
+  data.preferred_login.password_value = u"grouped_password";
+  data.preferred_login.backup_password_value = u"grouped_backup_password";
+  data.preferred_login.realm = "https://grouped.example/";
+  data.preferred_login.uses_account_store = true;
+  data.preferred_login.is_grouped_affiliation = true;
+
+  PasswordAndMetadata grouped_additional;
+  grouped_additional.username_value = u"grouped_app_user";
+  grouped_additional.password_value = u"grouped_app_password";
+  grouped_additional.realm = "Grouped App";
+  grouped_additional.uses_account_store = true;
+  grouped_additional.is_grouped_affiliation = true;
+  data.additional_logins.push_back(grouped_additional);
+
+  for (bool wait_for_username : {true, false}) {
+    data.wait_for_username = wait_for_username;
+    PasswordFormFillData result = autofill::MaybeClearPasswordValues(data);
+
+    EXPECT_EQ(result.preferred_login, PasswordAndMetadata());
+    EXPECT_TRUE(result.additional_logins.empty());
+    EXPECT_TRUE(result.wait_for_username);
+    EXPECT_TRUE(result.has_omitted_credentials);
+    EXPECT_EQ(result.form_renderer_id, data.form_renderer_id);
+    EXPECT_EQ(result.url, data.url);
+    EXPECT_EQ(result.username_element_renderer_id,
+              data.username_element_renderer_id);
+    EXPECT_EQ(result.password_element_renderer_id,
+              data.password_element_renderer_id);
+    EXPECT_EQ(result.suggestion_banned_fields, data.suggestion_banned_fields);
+  }
+}
+
+TEST(PasswordFormFillDataTest,
+     MaybeClearPasswordValuesRemovesGroupedAdditionalLogins) {
+  using autofill::PasswordAndMetadata;
+
+  PasswordFormFillData data;
+  data.password_element_renderer_id = FieldRendererId(123);
+  data.preferred_login.username_value = u"exact_user";
+  data.preferred_login.password_value = u"exact_password";
+  data.preferred_login.uses_account_store = true;
+
+  PasswordAndMetadata exact_additional;
+  exact_additional.username_value = u"exact_user_2";
+  exact_additional.password_value = u"exact_password_2";
+  data.additional_logins.push_back(exact_additional);
+
+  PasswordAndMetadata psl_additional;
+  psl_additional.username_value = u"psl_user";
+  psl_additional.password_value = u"psl_password";
+  psl_additional.realm = "https://sub.site.example/";
+  data.additional_logins.push_back(psl_additional);
+
+  PasswordAndMetadata grouped_site;
+  grouped_site.username_value = u"grouped_user";
+  grouped_site.password_value = u"grouped_password";
+  grouped_site.realm = "https://grouped.example/";
+  grouped_site.uses_account_store = true;
+  grouped_site.is_grouped_affiliation = true;
+  data.additional_logins.push_back(grouped_site);
+
+  // Page-load filling enabled: exact and PSL credentials remain (PSL password
+  // cleared), while grouped credentials are removed and flagged as omitted.
+  {
+    data.wait_for_username = false;
+    PasswordFormFillData result = autofill::MaybeClearPasswordValues(data);
+
+    EXPECT_FALSE(result.wait_for_username);
+    EXPECT_TRUE(result.has_omitted_credentials);
+    EXPECT_EQ(result.preferred_login.username_value, u"exact_user");
+    EXPECT_EQ(result.preferred_login.password_value, u"exact_password");
+    ASSERT_EQ(result.additional_logins.size(), 2u);
+    EXPECT_EQ(result.additional_logins[0].username_value, u"exact_user_2");
+    EXPECT_EQ(result.additional_logins[0].password_value, u"exact_password_2");
+    EXPECT_EQ(result.additional_logins[1].username_value, u"psl_user");
+    EXPECT_EQ(result.additional_logins[1].realm, "https://sub.site.example/");
+    EXPECT_TRUE(result.additional_logins[1].password_value.empty());
+  }
+
+  // Waiting for username: all remaining passwords are cleared and grouped
+  // credentials are still removed completely.
+  {
+    data.wait_for_username = true;
+    PasswordFormFillData result = autofill::MaybeClearPasswordValues(data);
+
+    EXPECT_TRUE(result.wait_for_username);
+    EXPECT_TRUE(result.has_omitted_credentials);
+    EXPECT_EQ(result.preferred_login.username_value, u"exact_user");
+    EXPECT_TRUE(result.preferred_login.password_value.empty());
+    ASSERT_EQ(result.additional_logins.size(), 2u);
+    EXPECT_TRUE(result.additional_logins[0].password_value.empty());
+    EXPECT_TRUE(result.additional_logins[1].password_value.empty());
+  }
+
+  // Strongly affiliated (non-grouped) credential is preserved without setting
+  // `has_omitted_credentials`.
+  {
+    PasswordFormFillData affiliated_data;
+    affiliated_data.password_element_renderer_id = FieldRendererId(123);
+    affiliated_data.wait_for_username = false;
+    affiliated_data.preferred_login.username_value = u"app_user";
+    affiliated_data.preferred_login.password_value = u"app_password";
+    affiliated_data.preferred_login.realm = "android://hash@com.example.app/";
+    affiliated_data.preferred_login.is_grouped_affiliation = false;
+
+    PasswordFormFillData result =
+        autofill::MaybeClearPasswordValues(affiliated_data);
+
+    EXPECT_FALSE(result.wait_for_username);
+    EXPECT_FALSE(result.has_omitted_credentials);
+    EXPECT_EQ(result.preferred_login.username_value, u"app_user");
+    EXPECT_EQ(result.preferred_login.password_value, u"app_password");
+    EXPECT_EQ(result.preferred_login.realm, "android://hash@com.example.app/");
+  }
+}
+
 }  // namespace password_manager

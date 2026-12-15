@@ -418,7 +418,6 @@ struct PasswordAndMetadata {
   mojo_base.mojom.String16 password_value;
   string realm;
   bool uses_account_store;
-  bool is_grouped_affiliation;
 };
 
 // autofill::PasswordFormFillData
@@ -432,6 +431,7 @@ struct PasswordFormFillData {
   array<PasswordAndMetadata> additional_logins;
   bool wait_for_username;
   array<FieldRendererId> suggestion_banned_fields;
+  bool has_omitted_credentials;
 };
 
 // autofill::PasswordFormGenerationData

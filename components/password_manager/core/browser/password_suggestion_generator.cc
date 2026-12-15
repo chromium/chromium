@@ -137,7 +137,13 @@ void AppendSuggestionIfMatching(
   std::u16string lower_suggestion =
       base::i18n::ToLower(credential.username_value);
   std::u16string lower_contents = base::i18n::ToLower(field_contents);
-  if (base::StartsWith(lower_suggestion, lower_contents,
+  // Grouped credentials are intentionally omitted from the renderer, so do not
+  // filter them against the renderer-supplied `field_contents`. Otherwise a
+  // compromised renderer could probe username prefixes via
+  // `SetSuggestionAvailability()` or `HideSuggestions()` /
+  // `ClearPreviewedForm()` IPCs.
+  if (credential.is_grouped_affiliation ||
+      base::StartsWith(lower_suggestion, lower_contents,
                        base::CompareCase::SENSITIVE)) {
     bool replaced_username;
     Suggestion suggestion(

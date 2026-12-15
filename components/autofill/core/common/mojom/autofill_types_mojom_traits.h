@@ -546,9 +546,7 @@ template <>
 struct StructTraits<autofill::mojom::PasswordAndMetadataDataView,
                     autofill::PasswordAndMetadata> {
   static const std::u16string& username_value(
-      const autofill::PasswordAndMetadata& r) {
-    return r.username_value;
-  }
+      const autofill::PasswordAndMetadata& r);
 
   static const std::u16string& password_value(
       const autofill::PasswordAndMetadata& r) {
@@ -561,9 +559,6 @@ struct StructTraits<autofill::mojom::PasswordAndMetadataDataView,
 
   static bool uses_account_store(const autofill::PasswordAndMetadata& r) {
     return r.uses_account_store;
-  }
-  static bool is_grouped_affiliation(const autofill::PasswordAndMetadata& r) {
-    return r.is_grouped_affiliation;
   }
 
   static bool Read(autofill::mojom::PasswordAndMetadataDataView data,
@@ -609,6 +604,10 @@ struct StructTraits<autofill::mojom::PasswordFormFillDataDataView,
   static const std::vector<autofill::FieldRendererId>& suggestion_banned_fields(
       const autofill::PasswordFormFillData& r) {
     return r.suggestion_banned_fields;
+  }
+
+  static bool has_omitted_credentials(const autofill::PasswordFormFillData& r) {
+    return r.has_omitted_credentials;
   }
 
   static bool Read(autofill::mojom::PasswordFormFillDataDataView data,

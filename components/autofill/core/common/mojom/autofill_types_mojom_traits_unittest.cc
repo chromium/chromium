@@ -7,6 +7,7 @@
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/gtest_util.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #include "components/autofill/core/common/autocomplete_parsing_util.h"
@@ -80,6 +81,7 @@ void CreateTestPasswordFormFillData(PasswordFormFillData* fill_data) {
   fill_data->additional_logins.push_back(pr);
 
   fill_data->wait_for_username = true;
+  fill_data->has_omitted_credentials = true;
 }
 
 void CreatePasswordGenerationUIData(
@@ -120,6 +122,7 @@ void CheckEqualPasswordFormFillData(const PasswordFormFillData& expected,
   EXPECT_EQ(expected.preferred_login, actual.preferred_login);
   EXPECT_EQ(expected.additional_logins, actual.additional_logins);
   EXPECT_EQ(expected.wait_for_username, actual.wait_for_username);
+  EXPECT_EQ(expected.has_omitted_credentials, actual.has_omitted_credentials);
 }
 
 void CheckEqualPassPasswordGenerationUIData(
@@ -479,6 +482,18 @@ TEST(AutofillTypesMojomTraitsTest, AutocompleteParsingResult) {
   EXPECT_TRUE(mojo::test::SerializeAndDeserialize<
               autofill::mojom::AutocompleteParsingResult>(original, copy));
   EXPECT_EQ(original, copy);
+}
+
+TEST(AutofillTypesMojomTraitsTest,
+     PasswordAndMetadataRejectsGroupedAffiliation) {
+  PasswordAndMetadata grouped;
+  grouped.username_value = u"grouped_user";
+  grouped.realm = "https://grouped.example/";
+  grouped.is_grouped_affiliation = true;
+
+  PasswordAndMetadata copy;
+  EXPECT_CHECK_DEATH((void)mojo::test::SerializeAndDeserialize<
+                     autofill::mojom::PasswordAndMetadata>(grouped, copy));
 }
 
 }  // namespace

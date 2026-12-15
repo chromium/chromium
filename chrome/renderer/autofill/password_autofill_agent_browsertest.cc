@@ -4689,6 +4689,136 @@ TEST_F(PasswordAutofillAgentTest, PSLMatchedPasswordIsNotAutofill) {
                                               false);
 }
 
+// Tests that when grouped-affiliation credentials are filtered out before
+// sending fill data to the renderer, the form is not autofilled on load,
+// clicking or typing a username prefix still requests suggestions from the
+// browser, and `FillPasswordSuggestion()` still fills both fields.
+TEST_F(PasswordAutofillAgentTest,
+       GroupedFillDataStillTriggersSuggestionsAndFills) {
+  // Disable `kNoPasswordSuggestionFiltering` so renderer-side username prefix
+  // filtering is active.
+  ConfigurePasswordSuggestionFiltering(/*enabled=*/false);
+
+  // Start from `fill_data_` (populated in `SetUp()` with `kAliceUsername16` /
+  // `kAlicePassword16` and the page's form/field renderer IDs) and mark all
+  // credentials as grouped-affiliation matches.
+  PasswordFormFillData grouped_fill_data = fill_data_;
+  grouped_fill_data.wait_for_username = true;
+  grouped_fill_data.preferred_login.realm = "https://grouped.example/";
+  grouped_fill_data.preferred_login.uses_account_store = true;
+  grouped_fill_data.preferred_login.is_grouped_affiliation = true;
+
+  PasswordAndMetadata grouped_additional;
+  grouped_additional.username_value = kBobUsername16;
+  grouped_additional.password_value = kBobPassword16;
+  grouped_additional.realm = "https://grouped-other.example/";
+  grouped_additional.is_grouped_affiliation = true;
+  grouped_fill_data.additional_logins = {std::move(grouped_additional)};
+
+  // Simulate the browser-to-renderer IPC sanitization: grouped credentials are
+  // stripped and `has_omitted_credentials` is set.
+  PasswordFormFillData renderer_fill_data =
+      MaybeClearPasswordValues(grouped_fill_data);
+  ASSERT_EQ(renderer_fill_data.preferred_login, PasswordAndMetadata());
+  ASSERT_TRUE(renderer_fill_data.additional_logins.empty());
+  ASSERT_TRUE(renderer_fill_data.wait_for_username);
+  ASSERT_TRUE(renderer_fill_data.has_omitted_credentials);
+
+  // Deliver the sanitized data on page load and verify nothing is autofilled.
+  SimulateOnFillPasswordForm(renderer_fill_data);
+  CheckFirstFillingResult(FillingResult::kWaitForUsername);
+  CheckTextFieldsSuggestedState(/*username=*/"", /*username_autofilled=*/false,
+                                /*password=*/"", /*password_autofilled=*/false);
+  CheckTextFieldsDOMState(/*username=*/"", /*username_autofilled=*/false,
+                          /*password=*/"", /*password_autofilled=*/false);
+
+  // Clicking the password or username field still requests suggestions.
+  // `CheckSuggestions()` asserts `fake_autofill_driver_` received the request
+  // with the expected typed username; `FastForwardBy()` advances past
+  // click/typing throttling.
+  ASSERT_TRUE(SimulateElementClick(kPasswordName));
+  CheckSuggestions(u"", /*show_all=*/true);
+  testing::Mock::VerifyAndClearExpectations(&fake_autofill_driver_);
+  task_environment_.FastForwardBy(base::Seconds(1));
+
+  ASSERT_TRUE(SimulateElementClick(kUsernameName));
+  CheckSuggestions(u"", /*show_all=*/true);
+  testing::Mock::VerifyAndClearExpectations(&fake_autofill_driver_);
+  task_environment_.FastForwardBy(base::Seconds(1));
+
+  // Typing a prefix (`"ali"`) of the omitted grouped username still forwards
+  // the prefix to the browser, both via `CreateRequestForChangeInTextField()`
+  // and on a subsequent click.
+  SimulateUsernameTyping("ali");
+  task_environment_.FastForwardBy(base::Seconds(1));
+  std::optional<PasswordSuggestionRequest> typing_request =
+      password_autofill_agent_->CreateRequestForChangeInTextField(
+          username_element_, /*form_cache=*/{});
+  ASSERT_TRUE(typing_request.has_value());
+  EXPECT_EQ(typing_request->field.typed_username, u"ali");
+
+  SimulateElementClick(username_element_);
+  CheckSuggestions(u"ali", /*show_all=*/false);
+  testing::Mock::VerifyAndClearExpectations(&fake_autofill_driver_);
+
+  // Explicit filling via `FillPasswordSuggestion()` after browser-side
+  // confirmation still populates both fields.
+  base::test::TestFuture<bool> fill_result;
+  password_autofill_agent_->FillPasswordSuggestion(
+      kAliceUsername16, kAlicePassword16, fill_result.GetCallback());
+  EXPECT_TRUE(fill_result.Get());
+  CheckTextFieldsDOMState(kAliceUsername, /*username_autofilled=*/true,
+                          kAlicePassword, /*password_autofilled=*/true);
+}
+
+// Tests that when an exact preferred credential is present alongside an omitted
+// grouped credential, typing a prefix of the omitted grouped username still
+// requests suggestions from the browser rather than being filtered out locally.
+TEST_F(PasswordAutofillAgentTest,
+       MixedExactAndGroupedFillDataTriggersSuggestionsOnGroupedPrefixTyping) {
+  // Disable `kNoPasswordSuggestionFiltering` so renderer-side username prefix
+  // filtering is active.
+  ConfigurePasswordSuggestionFiltering(/*enabled=*/false);
+
+  // Start from `fill_data_` (populated in `SetUp()` with exact credential
+  // `kAliceUsername16` / `kAlicePassword16` and the page's form/field renderer
+  // IDs) and add a grouped credential (`kBobUsername16`).
+  PasswordFormFillData mixed_fill_data = fill_data_;
+  PasswordAndMetadata grouped_additional;
+  grouped_additional.username_value = kBobUsername16;
+  grouped_additional.password_value = kBobPassword16;
+  grouped_additional.realm = "https://grouped.example/";
+  grouped_additional.is_grouped_affiliation = true;
+  mixed_fill_data.additional_logins = {std::move(grouped_additional)};
+
+  // `MaybeClearPasswordValues()` strips only the grouped entry and sets
+  // `has_omitted_credentials` while keeping the exact preferred credential.
+  PasswordFormFillData renderer_fill_data =
+      MaybeClearPasswordValues(mixed_fill_data);
+  ASSERT_EQ(renderer_fill_data.preferred_login.username_value,
+            kAliceUsername16);
+  ASSERT_TRUE(renderer_fill_data.additional_logins.empty());
+  ASSERT_TRUE(renderer_fill_data.has_omitted_credentials);
+
+  // Deliver the sanitized data and type `"bo"` (prefix of omitted
+  // `kBobUsername16`, which does not match `kAliceUsername16`);
+  // `FastForwardBy()` advances past click/typing throttling.
+  SimulateOnFillPasswordForm(renderer_fill_data);
+  SimulateUsernameTyping("bo");
+  task_environment_.FastForwardBy(base::Seconds(1));
+
+  // Verify both `CreateRequestForChangeInTextField()` and a subsequent click
+  // still forward the typed prefix to the browser.
+  std::optional<PasswordSuggestionRequest> typing_request =
+      password_autofill_agent_->CreateRequestForChangeInTextField(
+          username_element_, /*form_cache=*/{});
+  ASSERT_TRUE(typing_request.has_value());
+  EXPECT_EQ(typing_request->field.typed_username, u"bo");
+
+  SimulateElementClick(username_element_);
+  CheckSuggestions(u"bo", /*show_all=*/false);
+}
+
 // Tests that the password form is filled as expected on load.
 TEST_F(PasswordAutofillAgentTest, FillOnLoadWith) {
   SimulateOnFillPasswordForm(fill_data_);

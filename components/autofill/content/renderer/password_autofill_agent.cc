@@ -1883,9 +1883,14 @@ PasswordAutofillAgent::CreateRequestForDomain(
           lookup.password_info_id ? base::FindOrNull(field_id_to_password_info_,
                                                      *lookup.password_info_id)
                                   : nullptr;
+      // Skip renderer-side prefix filtering when some credentials (for example,
+      // grouped credentials) were omitted before IPC, so typing a prefix of an
+      // omitted username still delegates filtering to the browser's full fill
+      // data.
       if (!password_info ||
-          !CanShowUsernameSuggestion(password_info->fill_data,
-                                     element.Value().Utf16())) {
+          (!password_info->fill_data.has_omitted_credentials &&
+           !CanShowUsernameSuggestion(password_info->fill_data,
+                                      element.Value().Utf16()))) {
         return std::nullopt;
       }
       username_prefix = element.Value().Utf16();
