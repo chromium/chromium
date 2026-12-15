@@ -2747,6 +2747,66 @@ public class BrowserControlsManagerUnitTest {
         assertNull(mBrowserControlsManager.getControlsAnimatorForTesting());
     }
 
+    /** Makes the tab's recorded offsets those of fully shown controls without min heights. */
+    private void recordOffsetsWithoutMinHeightsForTab() {
+        when(mTabBrowserControlsOffsetHelper.offsetInitialized()).thenReturn(true);
+        when(mTabBrowserControlsOffsetHelper.topControlsOffset()).thenReturn(0);
+        when(mTabBrowserControlsOffsetHelper.bottomControlsOffset()).thenReturn(0);
+        when(mTabBrowserControlsOffsetHelper.contentOffset()).thenReturn(TOOLBAR_HEIGHT);
+        when(mTabBrowserControlsOffsetHelper.topControlsMinHeightOffset()).thenReturn(0);
+        when(mTabBrowserControlsOffsetHelper.bottomControlsMinHeightOffset()).thenReturn(0);
+    }
+
+    @Test
+    public void testMinHeightOffsetsAreRestoredFromTab() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT, 10);
+        mBrowserControlsManager.setBottomControlsHeight(BOTTOM_CHIN_HEIGHT, BOTTOM_CHIN_HEIGHT);
+
+        recordOffsetsWithoutMinHeightsForTab();
+        mBrowserControlsManager.restoreControlsPositions();
+
+        assertEquals(0, mBrowserControlsManager.getTopControlsMinHeightOffset());
+        assertEquals(0, mBrowserControlsManager.getBottomControlsMinHeightOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_minHeightOffsetsAreMinHeightsAtRest() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT, 10);
+        mBrowserControlsManager.setBottomControlsHeight(BOTTOM_CHIN_HEIGHT, BOTTOM_CHIN_HEIGHT);
+
+        // E.g. a tab switch restores the offsets recorded before the min heights were set. The
+        // min height parts of the controls never scroll off, so they are still fully shown.
+        recordOffsetsWithoutMinHeightsForTab();
+        mBrowserControlsManager.restoreControlsPositions();
+
+        assertEquals(10, mBrowserControlsManager.getTopControlsMinHeightOffset());
+        assertEquals(
+                BOTTOM_CHIN_HEIGHT, mBrowserControlsManager.getBottomControlsMinHeightOffset());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_minHeightOffsetAnimatesWithHeightChangeAnimation() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setBottomControlsHeight(50, 0);
+
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        mBrowserControlsManager.setBottomControlsHeight(
+                50 + BOTTOM_CHIN_HEIGHT, BOTTOM_CHIN_HEIGHT);
+        ValueAnimator heightAnimator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(heightAnimator);
+
+        // During the animation, the min height offset goes from the old min height to the new one.
+        heightAnimator.setCurrentFraction(0.f);
+        assertEquals(0, mBrowserControlsManager.getBottomControlsMinHeightOffset());
+        heightAnimator.end();
+        assertEquals(
+                BOTTOM_CHIN_HEIGHT, mBrowserControlsManager.getBottomControlsMinHeightOffset());
+    }
+
     @Test
     @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
     public void testControlsInBrowser_recordsBrowserOffsetsForTab() {
@@ -2762,13 +2822,14 @@ public class BrowserControlsManagerUnitTest {
                 /* topControlsMinHeightOffset= */ 15,
                 /* bottomControlsMinHeightOffset= */ 5);
 
+        // Outside of height animations, the min height parts of the controls are fully shown.
         verify(mTabBrowserControlsOffsetHelper)
                 .setOffsets(
                         /* topControlsOffset= */ -30,
                         /* contentOffset= */ 46,
-                        /* topControlsMinHeightOffset= */ 15,
+                        /* topControlsMinHeightOffset= */ EXTRA_TOP_CONTROL_HEIGHT,
                         /* bottomControlsOffset= */ 25,
-                        /* bottomControlsMinHeightOffset= */ 5);
+                        /* bottomControlsMinHeightOffset= */ 10);
     }
 
     @Test

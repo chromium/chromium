@@ -943,6 +943,13 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
 
     @Override
     public int getTopControlsMinHeightOffset() {
+        // With CIB, the min height part of the controls never scrolls off, so it is fully shown
+        // outside of height animations. The stored offset is only updated when the browser moves
+        // the controls, so it can be outdated then, e.g. after a tab switch.
+        if (BrowserControlsUtils.isBrowserPositioningControls()
+                && !mHasTopControlsHeightAnimation) {
+            return mTopControlsMinHeight;
+        }
         return mRendererTopControlsMinHeightOffset;
     }
 
@@ -960,6 +967,11 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
 
     @Override
     public int getBottomControlsMinHeightOffset() {
+        // See getTopControlsMinHeightOffset().
+        if (BrowserControlsUtils.isBrowserPositioningControls()
+                && !mHasBottomControlsHeightAnimation) {
+            return mBottomControlsMinHeight;
+        }
         return mRendererBottomControlsMinHeightOffset;
     }
 
