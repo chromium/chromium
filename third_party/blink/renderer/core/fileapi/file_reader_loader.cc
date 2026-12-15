@@ -95,7 +95,14 @@ void FileReaderLoader::StartInternal(scoped_refptr<BlobDataHandle> blob_data,
   mojo::ScopedDataPipeProducerHandle producer_handle;
   MojoResult rv = CreateDataPipe(&options, producer_handle, consumer_handle_);
   if (rv != MOJO_RESULT_OK) {
-    Failed(FileErrorCode::kNotReadableErr, FailureType::kMojoPipeCreation);
+    auto fail = BindOnce(&FileReaderLoader::Failed, WrapWeakPersistent(this),
+                         FileErrorCode::kNotReadableErr,
+                         FailureType::kMojoPipeCreation);
+    if (IsSyncLoad()) {
+      std::move(fail).Run();
+    } else {
+      task_runner_->PostTask(FROM_HERE, std::move(fail));
+    }
     return;
   }
 

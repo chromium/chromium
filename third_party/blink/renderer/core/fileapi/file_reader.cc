@@ -115,7 +115,7 @@ class FileReader::ThrottlingController final
     if (!controller)
       return;
 
-    controller->FinishReader(reader, next_step);
+    controller->FinishReader(next_step);
     reader->async_task_context()->Cancel();
   }
 
@@ -131,13 +131,6 @@ class FileReader::ThrottlingController final
 
  private:
   void PushReader(FileReader* reader) {
-    if (pending_readers_.empty() &&
-        running_readers_.size() < max_running_readers_) {
-      reader->ExecutePendingRead();
-      DCHECK(!running_readers_.Contains(reader));
-      running_readers_.insert(reader);
-      return;
-    }
     pending_readers_.push_back(reader);
     ExecuteReaders();
   }
@@ -159,7 +152,7 @@ class FileReader::ThrottlingController final
     return kDoNotRunPendingReaders;
   }
 
-  void FinishReader(FileReader* reader, FinishReaderType next_step) {
+  void FinishReader(FinishReaderType next_step) {
     if (next_step == kRunPendingReaders)
       ExecuteReaders();
   }
@@ -174,7 +167,7 @@ class FileReader::ThrottlingController final
         return;
       FileReader* reader = pending_readers_.TakeFirst();
       reader->ExecutePendingRead();
-      running_readers_.insert(reader);
+      CHECK(running_readers_.insert(reader).is_new_entry);
     }
   }
 
