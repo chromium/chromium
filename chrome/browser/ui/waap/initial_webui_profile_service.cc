@@ -253,20 +253,27 @@ InitialWebUIProfileService::CreateSpare() {
   // A window may take the toolbar long after it navigates, so
   // `IsSpareCurrent()` checks that these have not changed.
   spare_inputs_ = GetToolbarInputs();
+  // Startup spares are built right before the first window opens, so keep them
+  // initially visible. Background refills start hidden while no window owns
+  // them.
+  const bool initially_hidden = !startup_template_profile_;
   if (is_unbound()) {
     Profile& template_profile = startup_template_profile_
                                     ? *startup_template_profile_
                                     : GetTemplateProfile();
     return waap::PrewarmHelper::PrewarmUnboundWebUIContents(
-        template_profile, [&](content::WebContents& contents) {
+        template_profile,
+        [&](content::WebContents& contents) {
           WebUIToolbarUnboundSeedUserData::CreateForWebContents(
               &contents, template_profile);
-        });
+        },
+        initially_hidden);
   }
   return waap::PrewarmHelper::PrewarmWebUiContents(
       profile_, GURL(chrome::kChromeUIWebUIToolbarURL),
       IDS_TASK_MANAGER_WEBUI_TOOLBAR,
-      features::kWebUIReloadButtonPrewarmWebUIPreNavigate.Get());
+      features::kWebUIReloadButtonPrewarmWebUIPreNavigate.Get(),
+      initially_hidden);
 }
 
 bool InitialWebUIProfileService::IsSpareCurrent(content::WebContents& spare) {

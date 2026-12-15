@@ -181,13 +181,15 @@ void PrewarmHelper::ConfigureCommonWebUiContents(
 // static
 std::unique_ptr<content::WebContents> PrewarmHelper::CreateWebUIContents(
     Profile& contents_profile,
-    const GURL& url) {
+    const GURL& url,
+    bool initially_hidden) {
   // A SiteInstance for the WebUI URL, rather than an unassigned one, lets the
   // WebUIs share a renderer process across windows.
   content::WebContents::CreateParams params(
       &contents_profile,
       content::SiteInstance::CreateForURL(&contents_profile, url));
   params.is_for_initial_webui = IsForInitialWebUI(&contents_profile, url);
+  params.initially_hidden = initially_hidden;
   return content::WebContents::Create(params);
 }
 
@@ -195,11 +197,12 @@ std::unique_ptr<content::WebContents> PrewarmHelper::PrewarmWebUiContents(
     Profile* profile,
     const GURL& url,
     int task_manager_string_id,
-    bool pre_navigate) {
+    bool pre_navigate,
+    bool initially_hidden) {
   Profile& contents_profile =
       webui::GetProfileForTopChromeWebUIContents(profile, url);
   std::unique_ptr<content::WebContents> web_contents =
-      CreateWebUIContents(contents_profile, url);
+      CreateWebUIContents(contents_profile, url, initially_hidden);
 
   ConfigureWebUIContents(web_contents.get(), profile, task_manager_string_id);
 
@@ -222,12 +225,13 @@ ui::ColorProviderKey PrewarmHelper::GetColorProviderKey(Profile* profile) {
 std::unique_ptr<content::WebContents>
 PrewarmHelper::PrewarmUnboundWebUIContents(
     Profile& template_profile,
-    base::FunctionRef<void(content::WebContents&)> seed) {
+    base::FunctionRef<void(content::WebContents&)> seed,
+    bool initially_hidden) {
   Profile* top_chrome_profile = webui::GetTopChromeWebUIProfile();
   CHECK(top_chrome_profile);
   const GURL url(chrome::kChromeUIWebUIToolbarURL);
   std::unique_ptr<content::WebContents> web_contents =
-      CreateWebUIContents(*top_chrome_profile, url);
+      CreateWebUIContents(*top_chrome_profile, url, initially_hidden);
 
   ConfigureCommonWebUiContents(web_contents.get(),
                                IDS_TASK_MANAGER_WEBUI_TOOLBAR,

@@ -34,6 +34,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/site_instance.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/test_utils.h"
@@ -293,6 +294,7 @@ TEST_F(InitialWebUIProfileServiceRefillTest, DoesNotRefillWhileQuitting) {
 TEST_F(InitialWebUIProfileServiceRefillTest, AdoptsFreshSpare) {
   std::unique_ptr<content::WebContents> spare = service()->CreateSpare();
   ASSERT_TRUE(spare);
+  EXPECT_EQ(content::Visibility::HIDDEN, spare->GetVisibility());
   EXPECT_TRUE(service()->IsSpareCurrent(*spare));
 }
 
@@ -353,6 +355,7 @@ TEST_F(InitialWebUIProfileServiceStartupTest, FirstWindowAdoptsStartupSpare) {
   InitialWebUIProfileService::MaybeBuildStartupSpare(*profile());
   content::WebContents* spare = service()->toolbar_web_contents_for_testing();
   ASSERT_TRUE(spare);
+  EXPECT_EQ(content::Visibility::VISIBLE, spare->GetVisibility());
   InitialWebUIProfileService::MaybeBuildStartupSpare(*profile());
   EXPECT_EQ(spare, service()->toolbar_web_contents_for_testing());
   EXPECT_FALSE(prerenderer()->is_refill_pending_for_testing());
@@ -366,7 +369,9 @@ TEST_F(InitialWebUIProfileServiceStartupTest, FirstWindowAdoptsStartupSpare) {
                                       TakeResult::kAdopted, 1);
   EXPECT_TRUE(prerenderer()->is_refill_pending_for_testing());
   task_environment()->FastForwardBy(kPaintDeadline + kRefillDelay);
-  EXPECT_TRUE(service()->has_toolbar_contents_for_testing());
+  ASSERT_TRUE(service()->has_toolbar_contents_for_testing());
+  EXPECT_EQ(content::Visibility::HIDDEN,
+            service()->toolbar_web_contents_for_testing()->GetVisibility());
 }
 
 TEST(InitialWebUIProfileServiceTest, PrerenderingRequiresFeaturesAndParams) {
@@ -752,6 +757,7 @@ TEST_F(InitialWebUIProfileServiceUnboundTest,
   WaitForFirstSpare();
   content::WebContents* spare = service()->toolbar_web_contents_for_testing();
   ASSERT_TRUE(spare);
+  EXPECT_EQ(content::Visibility::HIDDEN, spare->GetVisibility());
   EXPECT_FALSE(webui::GetUserProfile(spare));
   EXPECT_EQ(target_color_mode, spare->GetColorMode());
   const auto* seed_data =
@@ -950,6 +956,7 @@ TEST_F(InitialWebUIProfileServiceUnboundStartupTest,
   InitialWebUIProfileService::MaybeBuildStartupSpare(starting_profile);
   content::WebContents* spare = service()->toolbar_web_contents_for_testing();
   ASSERT_TRUE(spare);
+  EXPECT_EQ(content::Visibility::VISIBLE, spare->GetVisibility());
   EXPECT_FALSE(webui::GetUserProfile(spare));
   const auto* seed_data =
       WebUIToolbarUnboundSeedUserData::FromWebContents(spare);

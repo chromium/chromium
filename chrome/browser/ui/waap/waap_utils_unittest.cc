@@ -23,6 +23,7 @@
 #include "components/performance_manager/public/performance_manager.h"
 #include "components/performance_manager/test_support/test_harness_helper.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/browser/webui_config.h"
@@ -353,6 +354,7 @@ TEST_F(PrewarmHelperTest,
           });
   ASSERT_TRUE(matching);
   EXPECT_TRUE(seed_called);
+  EXPECT_EQ(content::Visibility::VISIBLE, matching->GetVisibility());
   EXPECT_FALSE(matching->GetOrCreateWebPreferences().dom_paste_enabled);
   ColorProviderChangeCounter matching_counter(matching.get());
   EXPECT_FALSE(PrewarmHelper::BindUserProfile(*matching, *profile()));
@@ -364,9 +366,10 @@ TEST_F(PrewarmHelperTest,
   // When the bound profile's color provider key differs from the seed,
   // `BindUserProfile` updates the color provider source and returns true.
   std::unique_ptr<content::WebContents> differing =
-      PrewarmHelper::PrewarmUnboundWebUIContents(*profile(),
-                                                 [](content::WebContents&) {});
+      PrewarmHelper::PrewarmUnboundWebUIContents(
+          *profile(), [](content::WebContents&) {}, /*initially_hidden=*/true);
   ASSERT_TRUE(differing);
+  EXPECT_EQ(content::Visibility::HIDDEN, differing->GetVisibility());
   const ui::ColorProviderKey seeded_key =
       PrewarmHelper::GetColorProviderKey(profile());
   ThemeServiceFactory::GetForProfile(profile())->SetBrowserColorScheme(
