@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {assert, assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
+import {assertNotReached, assertNotReachedCase} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -12,7 +12,6 @@ import {getShaderLayerColorRgbas, modifyRgbaTransparency} from './color_utils.js
 import {CubicBezier} from './cubic_bezier.js';
 import {getCss} from './overlay_shimmer_canvas.css.js';
 import {getHtml} from './overlay_shimmer_canvas.html.js';
-import {SelectionOverlayBaseHandler} from './selection_overlay_base_handler.js';
 import type {OverlayShimmerFocusedRegion, OverlayShimmerUnfocusRegion, Point} from './selection_utils.js';
 import {ShimmerControlRequester} from './selection_utils.js';
 import {Wiggle} from './wiggle.js';
@@ -291,11 +290,6 @@ export class OverlayShimmerCanvasElement extends CrLitElement {
   // Used to put the shimmer back on the post selection after shimmer focuses on
   // another object, (like Segmentation).
   private previousPostSelection?: OverlayShimmerFocusedRegion;
-  // Whether the results are showing or not.
-  private areResultsShowing: boolean = false;
-
-  // Listener ids for events from the browser side.
-  private listenerIds: number[];
 
   // The height of the canvas taking into account device pixel ratio. Used to
   // resize the canvas on the next draw instead of immediately.
@@ -348,22 +342,11 @@ export class OverlayShimmerCanvasElement extends CrLitElement {
         (e: CustomEvent<OverlayShimmerUnfocusRegion>) => {
           this.onUnfocusRegion(e);
         });
-
-    this.listenerIds = [
-      SelectionOverlayBaseHandler.getInstance()
-          .addNotifyResultsPanelOpenedListener(() => {
-            this.areResultsShowing = true;
-          }),
-    ];
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.eventTracker_.removeAll();
-    this.listenerIds.forEach(id => {
-      assert(SelectionOverlayBaseHandler.getInstance().removeListener(id));
-    });
-    this.listenerIds = [];
 
     // Stop updating the sparkles if they are currently updating.
     if (this.sparklesIntervalId) {

@@ -125,12 +125,6 @@ export class SelectionOverlayBaseHandlerImpl extends
             });
   }
 
-  addNotifyResultsPanelOpenedListener(callback: () => void): number {
-    // We are always invoked from the results panel for now.
-    callback();
-    return -1;
-  }
-
   addSetPostRegionSelectionListener(callback: (region: RectF) => void): number {
     return browserProxyFactory.getInstance()
         .callbackRouter.setPostRegionSelections.addListener(

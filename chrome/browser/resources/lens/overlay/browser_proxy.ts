@@ -72,11 +72,6 @@ class SelectionOverlayBaseHandlerImpl extends SelectionOverlayBaseHandler {
         .callbackRouter.clearAllSelections.addListener(callback);
   }
 
-  addNotifyResultsPanelOpenedListener(callback: () => void): number {
-    return BrowserProxyImpl.getInstance()
-        .callbackRouter.notifyResultsPanelOpened.addListener(callback);
-  }
-
   addSetPostRegionSelectionListener(callback: (region: RectF) => void): number {
     return BrowserProxyImpl.getInstance()
         .callbackRouter.setPostRegionSelection.addListener(

@@ -61,9 +61,6 @@ class FakeSelectionOverlayBaseHandler extends SelectionOverlayBaseHandler {
     this.clearAllCallbacks.push(callback);
     return this.clearAllCallbacks.length - 1;
   }
-  addNotifyResultsPanelOpenedListener(_callback: () => void): number {
-    return -1;
-  }
   addSetPostRegionSelectionListener(callback: (region: RectF) => void): number {
     this.setPostRegionCallbacks.push(callback);
     return this.setPostRegionCallbacks.length - 1;

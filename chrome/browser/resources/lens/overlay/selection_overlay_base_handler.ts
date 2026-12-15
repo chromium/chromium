@@ -50,7 +50,6 @@ export abstract class SelectionOverlayBaseHandler {
       ): number;
   abstract addClearRegionSelectionListener(callback: () => void): number;
   abstract addClearAllSelectionsListener(callback: () => void): number;
-  abstract addNotifyResultsPanelOpenedListener(callback: () => void): number;
   abstract addSetPostRegionSelectionListener(callback: (region: RectF) => void):
       number;
   abstract adjustRegionSelected(rect: RectF, source: RegionSource, id?: string):
