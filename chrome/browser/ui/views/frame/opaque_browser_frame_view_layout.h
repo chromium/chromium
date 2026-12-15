@@ -254,7 +254,7 @@ class OpaqueBrowserFrameViewLayout : public views::LayoutManager {
   raw_ptr<views::Button> close_button_ = nullptr;
 
   raw_ptr<views::View> window_icon_ = nullptr;
-  raw_ptr<views::Label, DanglingUntriaged> window_title_ = nullptr;
+  raw_ptr<views::Label> window_title_ = nullptr;
 
   std::vector<views::FrameButton> leading_buttons_;
   std::vector<views::FrameButton> trailing_buttons_{
@@ -265,7 +265,7 @@ class OpaqueBrowserFrameViewLayout : public views::LayoutManager {
 
   bool is_window_controls_overlay_enabled_ = false;
   bool is_unframed_mode_enabled_ = false;
-  raw_ptr<CaptionButtonPlaceholderContainer, DanglingUntriaged>
+  raw_ptr<CaptionButtonPlaceholderContainer>
       caption_button_placeholder_container_ = nullptr;
 };
 

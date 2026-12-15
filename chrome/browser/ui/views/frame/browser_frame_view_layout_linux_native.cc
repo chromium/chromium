@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/frame/browser_frame_view_layout_linux_native.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "chrome/browser/ui/views/frame/opaque_browser_frame_view_layout.h"
 #include "ui/gfx/font_list.h"
@@ -26,9 +27,9 @@ gfx::FontList GetTitleFontList() {
 }  // namespace
 
 BrowserFrameViewLayoutLinuxNative::BrowserFrameViewLayoutLinuxNative(
-    ui::NavButtonProvider* nav_button_provider,
+    std::unique_ptr<ui::NavButtonProvider> nav_button_provider,
     FrameProviderGetter frame_provider_getter)
-    : nav_button_provider_(nav_button_provider),
+    : nav_button_provider_(std::move(nav_button_provider)),
       frame_provider_getter_(frame_provider_getter) {}
 
 BrowserFrameViewLayoutLinuxNative::~BrowserFrameViewLayoutLinuxNative() =

@@ -318,8 +318,9 @@ void OpaqueBrowserFrameView::WindowControlsOverlayEnabledChanged() {
         AddChildView(std::make_unique<CaptionButtonPlaceholderContainer>());
     UpdateCaptionButtonPlaceholderContainerBackground();
   } else {
-    RemoveChildViewT(caption_button_placeholder_container_.get());
-    caption_button_placeholder_container_ = nullptr;
+    std::unique_ptr<CaptionButtonPlaceholderContainer> removed_container =
+        RemoveChildViewT(
+            std::exchange(caption_button_placeholder_container_, nullptr));
   }
 
 #if BUILDFLAG(IS_WIN)

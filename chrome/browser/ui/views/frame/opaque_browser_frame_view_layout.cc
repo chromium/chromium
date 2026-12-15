@@ -687,6 +687,10 @@ void OpaqueBrowserFrameViewLayout::ViewRemoved(views::View* host,
     client_view_ = nullptr;
     return;
   }
+  if (views::IsViewClass<CaptionButtonPlaceholderContainer>(view)) {
+    caption_button_placeholder_container_ = nullptr;
+    return;
+  }
 
   SetView(view->GetID(), nullptr);
 }

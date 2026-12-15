@@ -238,7 +238,7 @@ class OpaqueBrowserFrameView : public BrowserFrameView,
 
   // PlaceholderContainer beneath the controls button for PWAs with window
   // controls overlay display override.
-  raw_ptr<CaptionButtonPlaceholderContainer, DanglingUntriaged>
+  raw_ptr<CaptionButtonPlaceholderContainer>
       caption_button_placeholder_container_ = nullptr;
 };
 

@@ -67,7 +67,7 @@ std::unique_ptr<OpaqueBrowserFrameView> CreateOpaqueBrowserFrameViewLinux(
       auto* native_widget = static_cast<BrowserNativeWidgetAuraLinux*>(
           widget->browser_native_widget());
       auto* layout = new BrowserFrameViewLayoutLinuxNative(
-          nav_button_provider.get(),
+          std::move(nav_button_provider),
           base::BindRepeating(
               [](BrowserNativeWidgetAuraLinux* native_widget,
                  ui::LinuxUiTheme* linux_ui_theme, bool tiled, bool maximized) {
@@ -77,8 +77,8 @@ std::unique_ptr<OpaqueBrowserFrameView> CreateOpaqueBrowserFrameViewLinux(
                     ui::FrameType::kBrowser, solid_frame, tiled, maximized);
               },
               native_widget, linux_ui_theme));
-      return std::make_unique<BrowserFrameViewLinuxNative>(
-          widget, browser_view, layout, std::move(nav_button_provider));
+      return std::make_unique<BrowserFrameViewLinuxNative>(widget, browser_view,
+                                                           layout);
     }
   }
   return std::make_unique<BrowserFrameViewLinux>(

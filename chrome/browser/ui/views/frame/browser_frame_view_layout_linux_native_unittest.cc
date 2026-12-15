@@ -225,11 +225,12 @@ class BrowserFrameViewLayoutLinuxNativeTest : public ChromeViewsTestBase {
     ChromeViewsTestBase::SetUp();
 
     delegate_ = std::make_unique<TestLayoutDelegate>();
-    nav_button_provider_ = std::make_unique<::TestNavButtonProvider>();
+    auto nav_button_provider = std::make_unique<::TestNavButtonProvider>();
+    nav_button_provider_ = nav_button_provider.get();
     frame_provider_ = std::make_unique<::TestFrameProvider>();
     maximized_frame_provider_ = std::make_unique<::TestFrameProvider>();
     auto layout = std::make_unique<BrowserFrameViewLayoutLinuxNative>(
-        nav_button_provider_.get(),
+        std::move(nav_button_provider),
         base::BindRepeating(
             [](ui::WindowFrameProvider* frame_provider,
                ui::WindowFrameProvider* maximized_frame_provider, bool tiled,
@@ -258,6 +259,7 @@ class BrowserFrameViewLayoutLinuxNativeTest : public ChromeViewsTestBase {
     close_button_ = nullptr;
     window_icon_ = nullptr;
     window_title_ = nullptr;
+    nav_button_provider_ = nullptr;
     layout_manager_ = nullptr;
     root_view_ = nullptr;
     widget_.reset();
@@ -314,7 +316,7 @@ class BrowserFrameViewLayoutLinuxNativeTest : public ChromeViewsTestBase {
   raw_ptr<views::View> root_view_ = nullptr;
   raw_ptr<BrowserFrameViewLayoutLinuxNative> layout_manager_ = nullptr;
   std::unique_ptr<TestLayoutDelegate> delegate_;
-  std::unique_ptr<::TestNavButtonProvider> nav_button_provider_;
+  raw_ptr<::TestNavButtonProvider> nav_button_provider_ = nullptr;
   std::unique_ptr<TestFrameProvider> frame_provider_;
   std::unique_ptr<TestFrameProvider> maximized_frame_provider_;
 
