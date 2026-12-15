@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/enum_set.h"
@@ -117,6 +118,37 @@ enum class OpenConversationSource {
 // tokens) while bounding in-memory caches and SQLite storage.
 inline constexpr size_t kMaxConversationAnchorIdLength = 512;
 
+// Maximum allowed byte length for `CriticalActionEntry::metadata`. Generous
+// enough for structured JSON metadata (e.g., form fill types and bounded
+// WebMCP tool descriptors) while bounding in-memory caches, SQLite storage,
+// Mojo IPC payloads, and UI-thread JSON parsing.
+inline constexpr size_t kMaxMetadataLength = 4096;
+
+// Returns true if `metadata` is empty or is a valid RFC-8259 JSON object
+// (dictionary) of at most `kMaxMetadataLength` bytes.
+bool IsValidMetadata(std::string_view metadata);
+
+// Where and why `CriticalActionEntry::metadata` was dropped.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(MetadataDropReason)
+enum class MetadataDropReason {
+  kBuilderTooLong = 0,
+  kBuilderInvalidJson = 1,
+  kServiceTooLong = 2,
+  kServiceInvalidJson = 3,
+  kDatabaseWriteTooLong = 4,
+  kDatabaseWriteInvalidJson = 5,
+  kDatabaseReadTooLong = 6,
+  kMaxValue = kDatabaseReadTooLong,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/critical_actions/enums.xml:CriticalActionMetadataDropReason)
+
+// Records `CriticalActions.MetadataDropped`. Defined alongside
+// `IsValidMetadata()` in `:types` so `CriticalActionEntry::Builder` can emit
+// it without depending on `:browser`.
+void RecordMetadataDropped(MetadataDropReason reason);
+
 // Represents a memory row copy of a single record in critical_actions database.
 struct CriticalActionEntry {
   CriticalActionEntry();
@@ -135,13 +167,16 @@ struct CriticalActionEntry {
   std::string GetTooltip() const;
 
   // Returns the form fill attributes stored in `metadata`. Empty for legacy
-  // rows, malformed JSON and entries without attributes. Unknown strings are
-  // ignored.
+  // rows, malformed or oversized metadata (exceeding `kMaxMetadataLength`), and
+  // entries without attributes. Unknown strings are ignored.
   FormFillTypes GetFormFillTypes() const;
 
-  // Adds `types` to the "form_fill_types" list in `metadata`, keeping all
-  // other keys. Unknown strings are dropped. Changes only this in-memory
-  // entry, not the database. Used when merging duplicate entries for display.
+  // Adds `types` to the "form_fill_types" list in `metadata`, keeping other
+  // keys when the existing metadata is valid and the merged JSON stays within
+  // `kMaxMetadataLength` bytes; otherwise falls back to keeping only
+  // "form_fill_types" (replacing invalid or oversized existing metadata).
+  // Unknown strings are dropped. Changes only this in-memory entry, not the
+  // database. Used when merging duplicate entries for display.
   void AddFormFillTypes(FormFillTypes types);
 
   class Builder;
@@ -157,11 +192,13 @@ struct CriticalActionEntry {
   std::string actor_task_id;  // References agent task
   ActionType action_type = ActionType::kUnknown;
   ActionSource action_source = ActionSource::kUnknown;
-  // Action-specific details in JSON format. Must NOT contain page-identifying
-  // data (URLs, origins, hostnames, page titles, or anything derived from
-  // them): critical actions deliberately keep no copy of browsing history, and
-  // this field is not covered by History's deletion lifecycle. Use `visit_id`
-  // to refer to the page the action was performed on.
+  // Action-specific details in JSON format. When non-empty, must be a valid
+  // RFC-8259 JSON object of at most `kMaxMetadataLength` bytes (see
+  // `IsValidMetadata()`). Must NOT contain page-identifying data (URLs,
+  // origins, hostnames, page titles, or anything derived from them): critical
+  // actions deliberately keep no copy of browsing history, and this field is
+  // not covered by History's deletion lifecycle. Use `visit_id` to refer to the
+  // page the action was performed on.
   std::string metadata;
 
   bool operator==(const CriticalActionEntry& other) const = default;
@@ -183,6 +220,7 @@ class CriticalActionEntry::Builder {
   Builder&& SetConversationId(std::string conversation_id_val) &&;
   Builder&& SetConversationAnchorId(std::string conversation_anchor_id_val) &&;
   Builder&& SetActorTaskId(std::string actor_task_id_val) &&;
+  // Values failing `IsValidMetadata()` are dropped (cleared to empty).
   Builder&& SetMetadata(std::string metadata_val) &&;
   Builder&& SetVisitId(int64_t visit_id_val) &&;
 

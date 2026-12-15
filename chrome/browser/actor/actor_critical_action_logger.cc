@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/actor_critical_action_logger.h"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,6 +15,7 @@
 #include "base/json/json_writer.h"
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/values.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/tools/autofill/attempt_form_filling/attempt_form_filling_tool_request.h"
@@ -55,21 +57,49 @@ base::flat_set<critical_actions::ActionType> GetRequestedFormFillActionGroups(
   return form_fill_action_groups;
 }
 
+// Truncates `value` to at most `max_bytes` on a UTF-8 character boundary.
+// Returns an empty view if the truncated prefix is not valid UTF-8 (e.g., from
+// a compromised renderer), avoiding `base::Value` UTF-8 DCHECKs and invalid
+// JSON.
+std::string_view TruncateWebMcpField(std::string_view value, size_t max_bytes) {
+  std::string_view truncated = base::TruncateUTF8ToByteSize(value, max_bytes);
+  if (!base::IsStringUTF8AllowingNoncharacters(truncated)) {
+    return std::string_view();
+  }
+  return truncated;
+}
+
 std::string GetWebMcpToolMetadata(const mojom::ActionResult& result) {
   if (!result.script_tool_response || !result.script_tool_response->tool) {
     return "";
   }
 
+  // Per-field byte caps for WebMCP tool metadata strings, which originate from
+  // untrusted webpage DOM/JS. Normal text fits comfortably within
+  // `critical_actions::kMaxMetadataLength` (4 KiB), and the caps for
+  // `tool_name` + `tool_title` (+ `annotations`) stay below
+  // `kMaxMetadataLength` even under worst-case 6x JSON escaping of control
+  // characters, which is why the fallback below drops `tool_description`.
+  static constexpr size_t kMaxWebMcpToolNameLength = 128;
+  static constexpr size_t kMaxWebMcpToolTitleLength = 256;
+  static constexpr size_t kMaxWebMcpToolDescriptionLength = 1024;
+
   const blink::mojom::ScriptTool& tool = *result.script_tool_response->tool;
   base::DictValue dict;
-  dict.Set("tool_name", tool.name);
+  dict.Set("tool_name",
+           TruncateWebMcpField(tool.name, kMaxWebMcpToolNameLength));
   if (const auto& natural_language_properties =
           tool.natural_language_properties) {
-    if (natural_language_properties->title.has_value() &&
-        !natural_language_properties->title->empty()) {
-      dict.Set("tool_title", *natural_language_properties->title);
+    if (natural_language_properties->title.has_value()) {
+      std::string_view truncated_title = TruncateWebMcpField(
+          *natural_language_properties->title, kMaxWebMcpToolTitleLength);
+      if (!truncated_title.empty()) {
+        dict.Set("tool_title", truncated_title);
+      }
     }
-    dict.Set("tool_description", natural_language_properties->description);
+    dict.Set("tool_description",
+             TruncateWebMcpField(natural_language_properties->description,
+                                 kMaxWebMcpToolDescriptionLength));
 
     if (const auto& annotations = natural_language_properties->annotations) {
       dict.Set("annotations",
@@ -82,7 +112,21 @@ std::string GetWebMcpToolMetadata(const mojom::ActionResult& result) {
   }
 
   std::string json_metadata;
-  if (base::JSONWriter::Write(dict, &json_metadata)) {
+  if (!base::JSONWriter::Write(dict, &json_metadata)) {
+    return "";
+  }
+  if (json_metadata.size() <= critical_actions::kMaxMetadataLength) {
+    return json_metadata;
+  }
+
+  // Pathological JSON escaping (e.g., control characters expanding 6x to
+  // \u00XX) can push the serialized object past `kMaxMetadataLength`. Drop the
+  // largest optional field (`tool_description`) and re-serialize so tool
+  // identity and annotations are preserved.
+  dict.Remove("tool_description");
+  json_metadata.clear();
+  if (base::JSONWriter::Write(dict, &json_metadata) &&
+      json_metadata.size() <= critical_actions::kMaxMetadataLength) {
     return json_metadata;
   }
   return "";

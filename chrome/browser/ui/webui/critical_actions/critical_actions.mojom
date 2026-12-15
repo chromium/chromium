@@ -43,7 +43,10 @@ struct CriticalActionItem {
   // Tooltip providing additional details.
   string tooltip;
 
-  // Additional JSON metadata for the action.
+  // Additional metadata for the action, bounded by
+  // `critical_actions::kMaxMetadataLength` bytes. Newly written entries are
+  // either empty or an RFC-8259 JSON object; legacy rows read from disk may
+  // contain arbitrary bounded strings.
   string metadata;
 };
 

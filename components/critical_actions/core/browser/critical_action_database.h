@@ -47,6 +47,10 @@ class CriticalActionDatabase {
   InitStatus Init(base::TimeDelta busy_timeout = kDefaultBusyTimeout);
 
   // Adds a new critical action record to the database.
+  // Invalid or oversized `entry.metadata` (failing `IsValidMetadata()`) and
+  // oversized `entry.conversation_anchor_id` (exceeding
+  // `kMaxConversationAnchorIdLength`) are dropped without failing the
+  // insertion.
   // Returns true if successfully added, or false if an entry with the same ID
   // already exists or a database error occurs.
   bool AddCriticalAction(const CriticalActionEntry& entry);

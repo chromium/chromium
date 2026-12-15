@@ -4,9 +4,11 @@
 
 #include "components/critical_actions/core/browser/critical_action_database.h"
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/files/file_util.h"
@@ -19,6 +21,7 @@
 #include "base/threading/thread.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
+#include "components/critical_actions/core/browser/critical_action_test_utils.h"
 #include "sql/database.h"
 #include "sql/sqlite_result_code.h"
 #include "sql/sqlite_result_code_values.h"
@@ -942,7 +945,7 @@ TEST_F(CriticalActionDatabaseTest, V3StatementsWorkOnV4Database) {
   v4_entry.conversation_id = "conv_v4";
   v4_entry.conversation_anchor_id = "turn_v4";
   v4_entry.actor_task_id = "task_v4";
-  v4_entry.metadata = "meta_v4";
+  v4_entry.metadata = R"({"version":"v4"})";
   {
     CriticalActionDatabase database(db_path_);
     ASSERT_EQ(database.Init(), InitStatus::kOk);
@@ -1004,7 +1007,7 @@ TEST_F(CriticalActionDatabaseTest, V3StatementsWorkOnV4Database) {
     EXPECT_EQ(select.ColumnString(3), "conv_v4");
     EXPECT_EQ(select.ColumnString(4), "task_v4");
     EXPECT_EQ(select.ColumnInt(5), static_cast<int>(v4_entry.action_type));
-    EXPECT_EQ(select.ColumnString(6), "meta_v4");
+    EXPECT_EQ(select.ColumnString(6), R"({"version":"v4"})");
     EXPECT_FALSE(select.Step());
     EXPECT_TRUE(select.Succeeded());
     // `raw_db` is closed when it goes out of scope, after the statements.
@@ -1330,6 +1333,205 @@ TEST_F(CriticalActionDatabaseTest, ConversationAnchorIdMaxLengthGuard) {
   EXPECT_EQ(all_entries[0].metadata, oversized_entry.metadata);
   EXPECT_TRUE(all_entries[0].conversation_anchor_id.empty());
   EXPECT_EQ(all_entries[1], valid_entry);
+
+  database.Close();
+}
+
+TEST_F(CriticalActionDatabaseTest, MetadataValidationAndMaxLengthGuard) {
+  base::HistogramTester histogram_tester;
+  CriticalActionDatabase database(db_path_);
+  ASSERT_EQ(database.Init(), InitStatus::kOk);
+
+  const base::Time base_time = base::Time::Now();
+  const std::string max_len_metadata = MakeJsonObjectOfSize(kMaxMetadataLength);
+  ASSERT_EQ(max_len_metadata.size(), kMaxMetadataLength);
+
+  CriticalActionEntry valid_entry = CreateDefaultEntry();
+  valid_entry.timestamp = base_time - base::Minutes(10);
+  valid_entry.visit_id = 301;
+  valid_entry.conversation_id = "conv_valid";
+  valid_entry.conversation_anchor_id = "anchor_valid";
+  valid_entry.actor_task_id = "task_valid";
+  valid_entry.action_type = ActionType::kWebMcpTool;
+  valid_entry.metadata = max_len_metadata;
+  ASSERT_TRUE(database.AddCriticalAction(valid_entry));
+
+  std::optional<CriticalActionEntry> retrieved_valid =
+      database.GetCriticalAction(valid_entry.critical_action_id);
+  ASSERT_TRUE(retrieved_valid.has_value());
+  EXPECT_EQ(*retrieved_valid, valid_entry);
+  histogram_tester.ExpectTotalCount("CriticalActions.MetadataDropped", 0);
+
+  struct InvalidMetadataCase {
+    std::string_view label;
+    std::string metadata;
+    MetadataDropReason expected_drop_reason;
+  };
+  const std::vector<InvalidMetadataCase> invalid_cases = {
+      {"oversized_by_one", MakeJsonObjectOfSize(kMaxMetadataLength + 1),
+       MetadataDropReason::kDatabaseWriteTooLong},
+      {"oversized_5mib_non_json", std::string(5 * 1024 * 1024, 'x'),
+       MetadataDropReason::kDatabaseWriteTooLong},
+      {"oversized_2mib_valid_json", MakeJsonObjectOfSize(2 * 1024 * 1024),
+       MetadataDropReason::kDatabaseWriteTooLong},
+      {"malformed_json", "{not valid json",
+       MetadataDropReason::kDatabaseWriteInvalidJson},
+      {"non_dict_json", R"(["array"])",
+       MetadataDropReason::kDatabaseWriteInvalidJson},
+  };
+
+  std::vector<CriticalActionEntry> invalid_entries;
+  for (size_t i = 0; i < invalid_cases.size(); ++i) {
+    SCOPED_TRACE(invalid_cases[i].label);
+    base::HistogramTester case_histogram_tester;
+
+    CriticalActionEntry entry = CreateDefaultEntry();
+    entry.timestamp = base_time - base::Minutes(5 - static_cast<int>(i));
+    entry.visit_id = 302 + static_cast<int64_t>(i);
+    entry.conversation_id = "conv_invalid";
+    entry.conversation_anchor_id = "anchor_invalid";
+    entry.actor_task_id = "task_invalid";
+    entry.action_type = ActionType::kWebMcpTool;
+    entry.metadata = invalid_cases[i].metadata;
+    EXPECT_TRUE(database.AddCriticalAction(entry));
+
+    std::optional<CriticalActionEntry> retrieved =
+        database.GetCriticalAction(entry.critical_action_id);
+    ASSERT_TRUE(retrieved.has_value());
+    EXPECT_EQ(retrieved->visit_id, entry.visit_id);
+    EXPECT_EQ(retrieved->conversation_id, entry.conversation_id);
+    EXPECT_EQ(retrieved->conversation_anchor_id, entry.conversation_anchor_id);
+    EXPECT_EQ(retrieved->actor_task_id, entry.actor_task_id);
+    EXPECT_EQ(retrieved->action_type, entry.action_type);
+    EXPECT_TRUE(retrieved->metadata.empty());
+
+    case_histogram_tester.ExpectUniqueSample(
+        "CriticalActions.MetadataDropped",
+        invalid_cases[i].expected_drop_reason, 1);
+
+    // Confirm raw SQLite storage holds an empty string, not the invalid or
+    // oversized blob.
+    sql::Statement raw_stmt(database.GetDBForTesting().GetReadonlyStatement(
+        "SELECT LENGTH(metadata), metadata FROM CriticalActionEntries "
+        "WHERE critical_action_id = ?"));
+    raw_stmt.BindString(0, entry.critical_action_id);
+    ASSERT_TRUE(raw_stmt.Step());
+    EXPECT_EQ(raw_stmt.ColumnInt(0), 0);
+    EXPECT_EQ(raw_stmt.ColumnString(1), "");
+
+    invalid_entries.push_back(std::move(entry));
+  }
+
+  std::vector<CriticalActionEntry> all_entries =
+      database.GetCriticalActions({});
+  ASSERT_EQ(all_entries.size(), 1u + invalid_entries.size());
+  for (size_t i = 0; i < invalid_entries.size(); ++i) {
+    // Entries are returned sorted by timestamp descending.
+    const CriticalActionEntry& expected =
+        invalid_entries[invalid_entries.size() - 1 - i];
+    EXPECT_EQ(all_entries[i].critical_action_id, expected.critical_action_id);
+    EXPECT_EQ(all_entries[i].visit_id, expected.visit_id);
+    EXPECT_TRUE(all_entries[i].metadata.empty());
+  }
+  EXPECT_EQ(all_entries.back(), valid_entry);
+  histogram_tester.ExpectTotalCount("CriticalActions.MetadataDropped", 5);
+  histogram_tester.ExpectBucketCount("CriticalActions.MetadataDropped",
+                                     MetadataDropReason::kDatabaseWriteTooLong,
+                                     3);
+  histogram_tester.ExpectBucketCount(
+      "CriticalActions.MetadataDropped",
+      MetadataDropReason::kDatabaseWriteInvalidJson, 2);
+
+  database.Close();
+}
+
+TEST_F(CriticalActionDatabaseTest, OversizedLegacyMetadataDroppedOnRead) {
+  CriticalActionDatabase database(db_path_);
+  ASSERT_EQ(database.Init(), InitStatus::kOk);
+
+  const base::Time base_time = base::Time::Now();
+  const std::string exact_metadata(kMaxMetadataLength, 'a');
+  const std::string over_by_one_metadata(kMaxMetadataLength + 1, 'b');
+  const std::string one_mib_metadata(1024 * 1024, 'c');
+
+  auto insert_raw_row = [&](std::string_view id, base::Time timestamp,
+                            std::string_view task_id, ActionType type,
+                            std::string_view metadata,
+                            std::string_view anchor_id) {
+    sql::Statement stmt(database.GetDBForTesting().GetUniqueStatement(
+        "INSERT INTO CriticalActionEntries (critical_action_id, timestamp, "
+        "actor_task_id, action_type, metadata, conversation_anchor_id) "
+        "VALUES (?, ?, ?, ?, ?, ?)"));
+    stmt.BindString(0, id);
+    stmt.BindTime(1, timestamp);
+    stmt.BindString(2, task_id);
+    stmt.BindInt(3, static_cast<int>(type));
+    stmt.BindString(4, metadata);
+    stmt.BindString(5, anchor_id);
+    ASSERT_TRUE(stmt.Run());
+  };
+
+  insert_raw_row("legacy_exact", base_time - base::Minutes(2), "task_exact",
+                 ActionType::kFormFill, exact_metadata, "anchor_exact");
+  insert_raw_row("legacy_over_by_one", base_time - base::Minutes(1),
+                 "task_over", ActionType::kDownload, over_by_one_metadata,
+                 "anchor_over");
+  insert_raw_row("legacy_1mib", base_time, "task_1mib", ActionType::kWebMcpTool,
+                 one_mib_metadata, "anchor_1mib");
+
+  base::HistogramTester histogram_tester;
+
+  std::optional<CriticalActionEntry> exact =
+      database.GetCriticalAction("legacy_exact");
+  ASSERT_TRUE(exact.has_value());
+  EXPECT_EQ(exact->metadata, exact_metadata);
+  EXPECT_EQ(exact->actor_task_id, "task_exact");
+  EXPECT_EQ(exact->action_type, ActionType::kFormFill);
+  EXPECT_EQ(exact->conversation_anchor_id, "anchor_exact");
+  histogram_tester.ExpectTotalCount("CriticalActions.MetadataDropped", 0);
+
+  std::optional<CriticalActionEntry> over_by_one =
+      database.GetCriticalAction("legacy_over_by_one");
+  ASSERT_TRUE(over_by_one.has_value());
+  EXPECT_TRUE(over_by_one->metadata.empty());
+  EXPECT_EQ(over_by_one->actor_task_id, "task_over");
+  EXPECT_EQ(over_by_one->action_type, ActionType::kDownload);
+  EXPECT_EQ(over_by_one->conversation_anchor_id, "anchor_over");
+  histogram_tester.ExpectUniqueSample("CriticalActions.MetadataDropped",
+                                      MetadataDropReason::kDatabaseReadTooLong,
+                                      1);
+
+  std::optional<CriticalActionEntry> one_mib =
+      database.GetCriticalAction("legacy_1mib");
+  ASSERT_TRUE(one_mib.has_value());
+  EXPECT_TRUE(one_mib->metadata.empty());
+  EXPECT_EQ(one_mib->actor_task_id, "task_1mib");
+  EXPECT_EQ(one_mib->action_type, ActionType::kWebMcpTool);
+  EXPECT_EQ(one_mib->conversation_anchor_id, "anchor_1mib");
+  histogram_tester.ExpectUniqueSample("CriticalActions.MetadataDropped",
+                                      MetadataDropReason::kDatabaseReadTooLong,
+                                      2);
+
+  std::vector<CriticalActionEntry> all_entries =
+      database.GetCriticalActions({});
+  ASSERT_EQ(all_entries.size(), 3u);
+  EXPECT_EQ(all_entries[0].critical_action_id, "legacy_1mib");
+  EXPECT_TRUE(all_entries[0].metadata.empty());
+  EXPECT_EQ(all_entries[0].actor_task_id, "task_1mib");
+  EXPECT_EQ(all_entries[0].conversation_anchor_id, "anchor_1mib");
+
+  EXPECT_EQ(all_entries[1].critical_action_id, "legacy_over_by_one");
+  EXPECT_TRUE(all_entries[1].metadata.empty());
+  EXPECT_EQ(all_entries[1].actor_task_id, "task_over");
+  EXPECT_EQ(all_entries[1].conversation_anchor_id, "anchor_over");
+
+  EXPECT_EQ(all_entries[2].critical_action_id, "legacy_exact");
+  EXPECT_EQ(all_entries[2].metadata, exact_metadata);
+  EXPECT_EQ(all_entries[2].actor_task_id, "task_exact");
+  EXPECT_EQ(all_entries[2].conversation_anchor_id, "anchor_exact");
+  histogram_tester.ExpectUniqueSample("CriticalActions.MetadataDropped",
+                                      MetadataDropReason::kDatabaseReadTooLong,
+                                      4);
 
   database.Close();
 }

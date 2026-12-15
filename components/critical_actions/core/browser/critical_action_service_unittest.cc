@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -35,6 +36,7 @@
 #include "base/time/time.h"
 #include "base/uuid.h"
 #include "components/critical_actions/core/browser/critical_action_service_observer.h"
+#include "components/critical_actions/core/browser/critical_action_test_utils.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
 #include "components/critical_actions/core/browser/features.h"
 #include "components/history/core/browser/history_types.h"
@@ -166,6 +168,18 @@ class CriticalActionServiceTest : public testing::Test {
     base::test::TestFuture<std::optional<CriticalActionEntry>> get_future;
     service_->GetCriticalAction(critical_action_id, get_future.GetCallback());
     return get_future.Get();
+  }
+
+  // Returns a view of pending actions currently queued for `navigation_id` in
+  // `navigation_cache_` without copying them, so callers can inspect both the
+  // sanitized `metadata` value and its allocated `capacity()`.
+  base::span<const CriticalActionEntry> GetPendingActionsForNavigation(
+      int64_t navigation_id) const {
+    auto it = service_->navigation_cache_.Peek(navigation_id);
+    if (it == service_->navigation_cache_.end()) {
+      return {};
+    }
+    return it->second.pending_actions;
   }
 
   void FlushBackend() {
@@ -2293,9 +2307,10 @@ TEST_F(CriticalActionServiceObserverTest, NotifiesAllObserversUntilRemoved) {
   EXPECT_EQ(other_observer.notifications().size(), 1u);
 }
 
-// The observer gets the entry as it was submitted: the visit, conversation and
+// The observer gets the entry as it was submitted: the visit, conversation, and
 // conversation anchor that the service resolves for the persisted entry are not
-// applied to it.
+// applied to it, and invalid or oversized metadata is passed as is before the
+// service drops it for persistence.
 TEST_F(CriticalActionServiceAnchorTest, ObserverGetsEntryAsSubmitted) {
   constexpr char kTaskId[] = "task_observer";
   constexpr int64_t kNavId = 107;
@@ -2307,9 +2322,11 @@ TEST_F(CriticalActionServiceAnchorTest, ObserverGetsEntryAsSubmitted) {
 
   CriticalActionEntry entry = CreateDefaultEntry();
   entry.actor_task_id = std::string(kTaskId);
+  entry.metadata = std::string(kMaxMetadataLength + 1, 'x');
   // An entry for `AddCriticalAction()`, which resolves no visit.
   CriticalActionEntry entry_without_navigation = CreateDefaultEntry();
   entry_without_navigation.actor_task_id = std::string(kTaskId);
+  entry_without_navigation.metadata = "not json";
   RecordingObserver observer;
   service_->AddObserver(&observer);
   service_->AddCriticalActionWithNavigationId(entry, kNavId);
@@ -2328,12 +2345,94 @@ TEST_F(CriticalActionServiceAnchorTest, ObserverGetsEntryAsSubmitted) {
   EXPECT_EQ(retrieved->visit_id, kVisitId);
   EXPECT_EQ(retrieved->conversation_id, "conv_1");
   EXPECT_EQ(retrieved->conversation_anchor_id, "turn_1");
+  EXPECT_TRUE(retrieved->metadata.empty());
 
   retrieved =
       GetCriticalActionSync(entry_without_navigation.critical_action_id);
   ASSERT_TRUE(retrieved.has_value());
   EXPECT_EQ(retrieved->conversation_id, "conv_1");
   EXPECT_EQ(retrieved->conversation_anchor_id, "turn_1");
+  EXPECT_TRUE(retrieved->metadata.empty());
+}
+
+TEST_F(CriticalActionServiceTest, MetadataValidationOnDirectAndQueuedAdd) {
+  const std::string exact_max = MakeJsonObjectOfSize(kMaxMetadataLength);
+  ASSERT_EQ(exact_max.size(), kMaxMetadataLength);
+
+  struct MetadataCase {
+    std::string_view name;
+    std::string input;
+    std::string expected;
+    std::optional<MetadataDropReason> expected_drop_reason;
+  };
+  const std::vector<MetadataCase> cases = {
+      {"exact_max_length", exact_max, exact_max, std::nullopt},
+      {"empty", "", "", std::nullopt},
+      {"empty_object", "{}", "{}", std::nullopt},
+      {"oversized_by_one", MakeJsonObjectOfSize(kMaxMetadataLength + 1), "",
+       MetadataDropReason::kServiceTooLong},
+      {"oversized_5mib", std::string(5 * 1024 * 1024, 'x'), "",
+       MetadataDropReason::kServiceTooLong},
+      {"malformed_json", "not json", "",
+       MetadataDropReason::kServiceInvalidJson},
+      {"non_dict_json", "[1,2,3]", "", MetadataDropReason::kServiceInvalidJson},
+  };
+
+  int64_t next_nav_id = 7000;
+  int64_t next_visit_id = 8000;
+  for (const MetadataCase& test_case : cases) {
+    SCOPED_TRACE(test_case.name);
+    base::HistogramTester histogram_tester;
+
+    CriticalActionEntry direct_entry =
+        CreateDefaultEntry(ActionType::kWebMcpTool);
+    direct_entry.visit_id = next_visit_id++;
+    direct_entry.metadata = test_case.input;
+    service_->AddCriticalAction(direct_entry);
+
+    const int64_t nav_id = next_nav_id++;
+    const int64_t visit_id = next_visit_id++;
+    CriticalActionEntry queued_entry =
+        CreateDefaultEntry(ActionType::kWebMcpTool);
+    queued_entry.metadata = test_case.input;
+    service_->AddCriticalActionWithNavigationId(queued_entry, nav_id);
+
+    // Verify the service sanitized `metadata` (and released any oversized
+    // buffer) before queuing in `navigation_cache_`, independent of the
+    // database's own guard.
+    base::span<const CriticalActionEntry> pending =
+        GetPendingActionsForNavigation(nav_id);
+    ASSERT_EQ(pending.size(), 1u);
+    EXPECT_EQ(pending[0].metadata, test_case.expected);
+    if (test_case.input.size() > kMaxMetadataLength) {
+      EXPECT_LE(pending[0].metadata.capacity(), kMaxMetadataLength);
+    }
+
+    NotifyVisit(nav_id, visit_id, kNewChain);
+
+    std::optional<CriticalActionEntry> retrieved_direct =
+        GetCriticalActionSync(direct_entry.critical_action_id);
+    ASSERT_TRUE(retrieved_direct.has_value());
+    EXPECT_EQ(retrieved_direct->metadata, test_case.expected);
+    EXPECT_EQ(retrieved_direct->visit_id, direct_entry.visit_id);
+    EXPECT_EQ(retrieved_direct->action_type, ActionType::kWebMcpTool);
+
+    std::optional<CriticalActionEntry> retrieved_queued =
+        GetCriticalActionSync(queued_entry.critical_action_id);
+    ASSERT_TRUE(retrieved_queued.has_value());
+    EXPECT_EQ(retrieved_queued->metadata, test_case.expected);
+    EXPECT_EQ(retrieved_queued->visit_id, visit_id);
+    EXPECT_EQ(retrieved_queued->action_type, ActionType::kWebMcpTool);
+
+    if (test_case.expected_drop_reason.has_value()) {
+      // Exactly 2 service-level drops (direct + queued) and 0 database-write
+      // drops because the service clears invalid metadata before persisting.
+      histogram_tester.ExpectUniqueSample("CriticalActions.MetadataDropped",
+                                          *test_case.expected_drop_reason, 2);
+    } else {
+      histogram_tester.ExpectTotalCount("CriticalActions.MetadataDropped", 0);
+    }
+  }
 }
 
 }  // namespace critical_actions

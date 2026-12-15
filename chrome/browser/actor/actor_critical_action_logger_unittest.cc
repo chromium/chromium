@@ -5,15 +5,20 @@
 #include "chrome/browser/actor/actor_critical_action_logger.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/functional/callback_helpers.h"
+#include "base/json/json_reader.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -540,6 +545,181 @@ TEST_F(ActorCriticalActionLoggerTest, LogsWebMcpToolAction) {
   EXPECT_THAT(logged_actions[0].metadata, HasSubstr("\"consequential\":true"));
   EXPECT_THAT(logged_actions[0].metadata, HasSubstr("\"read_only\":false"));
   EXPECT_THAT(logged_actions[0].metadata, Not(HasSubstr("input_arguments")));
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       LogsWebMcpToolActionTruncatesOversizedAndMultiByteUtf8Fields) {
+  TaskId task_id = CreateGlicTask();
+  ActorTask* task = actor_service().GetTask(task_id);
+
+  ScriptToolRequest request(CreateActorSurfaceHandle(),
+                            base::UnguessableToken::Create(), "oversized_tool",
+                            "{}");
+
+  // Place multi-byte UTF-8 characters ("€" = 3 bytes, "😀" = 4 bytes) across
+  // each per-field cap (128, 256, 1024) and add a multi-megabyte tail.
+  const std::string oversized_name =
+      std::string(127, 'n') + "\xE2\x82\xAC" + "tail";
+  const std::string oversized_title =
+      std::string(254, 't') + "\xF0\x9F\x98\x80" + "tail";
+  const std::string oversized_description = std::string(1022, 'd') +
+                                            "\xE2\x82\xAC" +
+                                            std::string(2 * 1024 * 1024, 'z');
+
+  mojom::ActionResultPtr result = MakeOkResult();
+  result->script_tool_response = mojom::ScriptToolResponse::New();
+  result->script_tool_response->tool = blink::mojom::ScriptTool::New();
+  result->script_tool_response->tool->name = oversized_name;
+  blink::mojom::NaturalLanguagePropertiesPtr natural_language_properties =
+      blink::mojom::NaturalLanguageProperties::New();
+  natural_language_properties->title = oversized_title;
+  natural_language_properties->description = oversized_description;
+  natural_language_properties->annotations =
+      blink::mojom::ScriptToolAnnotations::New();
+  natural_language_properties->annotations->consequential = true;
+  natural_language_properties->annotations->read_only = false;
+  natural_language_properties->annotations->untrusted_content = true;
+  natural_language_properties->annotations->debugging = false;
+  result->script_tool_response->tool->natural_language_properties =
+      std::move(natural_language_properties);
+
+  ActorCriticalActionLogger::MaybeLogAction(*task, profile(), request, *result,
+                                            /*navigation_id=*/1021);
+  FlushPendingActions(1021);
+
+  std::vector<critical_actions::CriticalActionEntry> logged_actions =
+      GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 1u);
+  EXPECT_LE(logged_actions[0].metadata.size(),
+            critical_actions::kMaxMetadataLength);
+  EXPECT_TRUE(critical_actions::IsValidMetadata(logged_actions[0].metadata));
+
+  std::optional<base::DictValue> parsed = base::JSONReader::ReadDict(
+      logged_actions[0].metadata, base::JSON_PARSE_RFC);
+  ASSERT_TRUE(parsed.has_value());
+
+  std::optional<std::string_view> name = parsed->FindStr("tool_name");
+  ASSERT_TRUE(name.has_value());
+  EXPECT_EQ(*name, std::string(127, 'n'));
+  EXPECT_TRUE(base::IsStringUTF8(*name));
+
+  std::optional<std::string_view> title = parsed->FindStr("tool_title");
+  ASSERT_TRUE(title.has_value());
+  EXPECT_EQ(*title, std::string(254, 't'));
+  EXPECT_TRUE(base::IsStringUTF8(*title));
+
+  std::optional<std::string_view> description =
+      parsed->FindStr("tool_description");
+  ASSERT_TRUE(description.has_value());
+  EXPECT_EQ(*description, std::string(1022, 'd'));
+  EXPECT_TRUE(base::IsStringUTF8(*description));
+
+  const base::DictValue* annotations = parsed->FindDict("annotations");
+  ASSERT_NE(annotations, nullptr);
+  EXPECT_EQ(annotations->FindBool("consequential"), true);
+  EXPECT_EQ(annotations->FindBool("read_only"), false);
+  EXPECT_EQ(annotations->FindBool("untrusted_content"), true);
+  EXPECT_EQ(annotations->FindBool("debugging"), false);
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       LogsWebMcpToolActionDropsDescriptionOnPathologicalEscaping) {
+  TaskId task_id = CreateGlicTask();
+  ActorTask* task = actor_service().GetTask(task_id);
+
+  ScriptToolRequest request(CreateActorSurfaceHandle(),
+                            base::UnguessableToken::Create(), "escaped_tool",
+                            "{}");
+
+  mojom::ActionResultPtr result = MakeOkResult();
+  result->script_tool_response = mojom::ScriptToolResponse::New();
+  result->script_tool_response->tool = blink::mojom::ScriptTool::New();
+  result->script_tool_response->tool->name = "escaped_tool";
+  blink::mojom::NaturalLanguagePropertiesPtr natural_language_properties =
+      blink::mojom::NaturalLanguageProperties::New();
+  natural_language_properties->title = "Escaped Tool";
+  // 1024 control characters expand 6x to 6144 bytes (\u0001) in JSON, exceeding
+  // kMaxMetadataLength (4096) even after per-field truncation.
+  natural_language_properties->description = std::string(1024, '\x01');
+  natural_language_properties->annotations =
+      blink::mojom::ScriptToolAnnotations::New();
+  natural_language_properties->annotations->consequential = true;
+  natural_language_properties->annotations->read_only = true;
+  result->script_tool_response->tool->natural_language_properties =
+      std::move(natural_language_properties);
+
+  ActorCriticalActionLogger::MaybeLogAction(*task, profile(), request, *result,
+                                            /*navigation_id=*/1022);
+  FlushPendingActions(1022);
+
+  std::vector<critical_actions::CriticalActionEntry> logged_actions =
+      GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 1u);
+  EXPECT_LE(logged_actions[0].metadata.size(),
+            critical_actions::kMaxMetadataLength);
+  EXPECT_TRUE(critical_actions::IsValidMetadata(logged_actions[0].metadata));
+
+  std::optional<base::DictValue> parsed = base::JSONReader::ReadDict(
+      logged_actions[0].metadata, base::JSON_PARSE_RFC);
+  ASSERT_TRUE(parsed.has_value());
+  EXPECT_EQ(parsed->Find("tool_description"), nullptr);
+  EXPECT_EQ(parsed->FindStr("tool_name"), "escaped_tool");
+  EXPECT_EQ(parsed->FindStr("tool_title"), "Escaped Tool");
+  const base::DictValue* annotations = parsed->FindDict("annotations");
+  ASSERT_NE(annotations, nullptr);
+  EXPECT_EQ(annotations->FindBool("consequential"), true);
+  EXPECT_EQ(annotations->FindBool("read_only"), true);
+
+  actor_service().StopTaskForTesting(
+      task_id, actor::ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorCriticalActionLoggerTest,
+       LogsWebMcpToolActionHandlesInvalidUtf8FromRenderer) {
+  TaskId task_id = CreateGlicTask();
+  ActorTask* task = actor_service().GetTask(task_id);
+
+  ScriptToolRequest request(CreateActorSurfaceHandle(),
+                            base::UnguessableToken::Create(), "valid_tool",
+                            "{}");
+
+  mojom::ActionResultPtr result = MakeOkResult();
+  result->script_tool_response = mojom::ScriptToolResponse::New();
+  result->script_tool_response->tool = blink::mojom::ScriptTool::New();
+  result->script_tool_response->tool->name = "valid_tool";
+  blink::mojom::NaturalLanguagePropertiesPtr natural_language_properties =
+      blink::mojom::NaturalLanguageProperties::New();
+  // Exceed each field's cap (256 B title, 1024 B description) with invalid
+  // UTF-8 bytes early in the prefix so truncation leaves invalid UTF-8 in the
+  // slice for `IsStringUTF8AllowingNoncharacters()` to reject.
+  natural_language_properties->title =
+      std::string("\xff") + std::string(400, 'a');
+  natural_language_properties->description =
+      std::string("prefix\x80") + std::string(2000, 'b');
+  result->script_tool_response->tool->natural_language_properties =
+      std::move(natural_language_properties);
+
+  ActorCriticalActionLogger::MaybeLogAction(*task, profile(), request, *result,
+                                            /*navigation_id=*/1023);
+  FlushPendingActions(1023);
+
+  std::vector<critical_actions::CriticalActionEntry> logged_actions =
+      GetLoggedActions();
+  ASSERT_EQ(logged_actions.size(), 1u);
+  EXPECT_TRUE(critical_actions::IsValidMetadata(logged_actions[0].metadata));
+
+  std::optional<base::DictValue> parsed = base::JSONReader::ReadDict(
+      logged_actions[0].metadata, base::JSON_PARSE_RFC);
+  ASSERT_TRUE(parsed.has_value());
+  EXPECT_EQ(parsed->FindStr("tool_name"), "valid_tool");
+  EXPECT_EQ(parsed->Find("tool_title"), nullptr);
+  EXPECT_EQ(parsed->FindStr("tool_description"), "");
 
   actor_service().StopTaskForTesting(
       task_id, actor::ActorTask::StoppedReason::kTaskComplete);

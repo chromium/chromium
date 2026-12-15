@@ -25,6 +25,7 @@
 #include "components/critical_actions/core/browser/critical_action_backend.h"
 #include "components/critical_actions/core/browser/critical_action_metrics.h"
 #include "components/critical_actions/core/browser/critical_action_service_observer.h"
+#include "components/critical_actions/core/browser/critical_action_types.h"
 #include "components/critical_actions/core/browser/features.h"
 
 namespace critical_actions {
@@ -84,6 +85,22 @@ size_t GetCacheCapacity(const base::FeatureParam<size_t>& param) {
   DVLOG(1) << "Field trial param " << param.name
            << " is 0. Falling back to default value of " << param.default_value;
   return param.default_value;
+}
+
+// Drops `entry.metadata` if it fails `IsValidMetadata()`.
+void DropInvalidMetadata(CriticalActionEntry& entry) {
+  if (IsValidMetadata(entry.metadata)) {
+    return;
+  }
+  RecordMetadataDropped(entry.metadata.size() > kMaxMetadataLength
+                            ? MetadataDropReason::kServiceTooLong
+                            : MetadataDropReason::kServiceInvalidJson);
+  DLOG(WARNING) << "Dropping invalid or oversized metadata (length="
+                << entry.metadata.size() << ")";
+  // Assign default-constructed std::string() rather than .clear() so any
+  // oversized heap buffer is freed immediately before queuing in
+  // `navigation_cache_` or posting to the backend.
+  entry.metadata = std::string();
 }
 
 }  // namespace
@@ -233,6 +250,7 @@ void CriticalActionService::AddCriticalAction(
                     entry, /*navigation_id=*/std::nullopt);
   CriticalActionEntry resolved_entry = entry;
   MaybeResolveConversationAnchorId(resolved_entry);
+  DropInvalidMetadata(resolved_entry);
   PersistCriticalAction(std::move(resolved_entry));
 }
 
@@ -326,6 +344,7 @@ void CriticalActionService::AddCriticalActionWithNavigationId(
 
   CriticalActionEntry resolved_entry = entry;
   MaybeResolveConversationAnchorId(resolved_entry);
+  DropInvalidMetadata(resolved_entry);
 
   auto it = navigation_cache_.Get(navigation_id);
   if (it != navigation_cache_.end() && it->second.visit_id.has_value()) {
@@ -534,6 +553,7 @@ CriticalActionService::ResolveConversationAnchorId(CriticalActionEntry& entry) {
 
 void CriticalActionService::PersistCriticalAction(CriticalActionEntry entry) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(IsValidMetadata(entry.metadata));
   if (!backend_) {
     return;
   }

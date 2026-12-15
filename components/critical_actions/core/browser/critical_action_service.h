@@ -67,7 +67,9 @@ class CriticalActionService : public KeyedService,
   void HistoryServiceBeingDeleted(
       history::HistoryService* history_service) override;
 
-  // UI thread entry point to add a new critical action.
+  // UI thread entry point to add a new critical action. Invalid or oversized
+  // `entry.metadata` (failing `IsValidMetadata()`) and oversized
+  // `entry.conversation_anchor_id` are dropped before persisting.
   virtual void AddCriticalAction(const CriticalActionEntry& entry);
 
   // UI thread entry point to associate conversation_id with tasks.
@@ -102,7 +104,9 @@ class CriticalActionService : public KeyedService,
       std::string_view conversation_anchor_id);
 
   // UI thread entry point to log or queue a critical action linked by
-  // navigation ID.
+  // navigation ID. Invalid or oversized `entry.metadata` (failing
+  // `IsValidMetadata()`) and oversized `entry.conversation_anchor_id` are
+  // dropped before queuing or persisting.
   virtual void AddCriticalActionWithNavigationId(
       const CriticalActionEntry& entry,
       int64_t navigation_id);
@@ -138,6 +142,8 @@ class CriticalActionService : public KeyedService,
   void DeleteAllCriticalActions();
 
  private:
+  friend class CriticalActionServiceTest;
+
   struct NavigationState {
     std::optional<int64_t> visit_id;
     std::vector<CriticalActionEntry> pending_actions;
@@ -167,8 +173,8 @@ class CriticalActionService : public KeyedService,
       CriticalActionEntry& entry);
 
   // Resolves `conversation_id`, records persistence metrics, and forwards
-  // `entry` (whose `conversation_anchor_id` has already been resolved) to
-  // `backend_`.
+  // `entry` (whose `conversation_anchor_id` has already been resolved and
+  // whose `metadata` has already been validated) to `backend_`.
   void PersistCriticalAction(CriticalActionEntry entry);
 
   // TODO(b/561944228): Temporary solution while b/494212836 is in place; remove

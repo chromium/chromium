@@ -14,6 +14,8 @@
 #include "base/i18n/icubridge/list_formatter.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/logging.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected_macros.h"
@@ -42,6 +44,16 @@ constexpr auto kFormFillTypeStrings =
 // Every `FormFillType` in `FormFillTypes` (all but `kUnknown`) needs a string.
 static_assert(kFormFillTypeStrings.size() == FormFillTypes::kValueCount);
 static_assert(!kFormFillTypeStrings.contains(FormFillType::kUnknown));
+
+// Parses `metadata` as an RFC-8259 JSON object if it is non-empty and within
+// `kMaxMetadataLength` bytes. Returns `std::nullopt` otherwise without
+// invoking the JSON parser on oversized inputs.
+std::optional<base::DictValue> ParseMetadataDict(std::string_view metadata) {
+  if (metadata.empty() || metadata.size() > kMaxMetadataLength) {
+    return std::nullopt;
+  }
+  return base::JSONReader::ReadDict(metadata, base::JSON_PARSE_RFC);
+}
 
 // Returns the FormFillType for a value read from `metadata`, or std::nullopt
 // if `value` isn't a string or isn't a known FormFillType string.
@@ -169,6 +181,14 @@ void SetFormFillTypes(base::DictValue& metadata_dict, FormFillTypes types) {
   metadata_dict.Set(kFormFillTypesKey, std::move(form_fill_types));
 }
 
+bool IsValidMetadata(std::string_view metadata) {
+  return metadata.empty() || ParseMetadataDict(metadata).has_value();
+}
+
+void RecordMetadataDropped(MetadataDropReason reason) {
+  base::UmaHistogramEnumeration("CriticalActions.MetadataDropped", reason);
+}
+
 CriticalActionEntry::CriticalActionEntry() = default;
 
 CriticalActionEntry::CriticalActionEntry(const CriticalActionEntry&) = default;
@@ -209,22 +229,17 @@ std::string CriticalActionEntry::GetLabel() const {
       return l10n_util::GetStringUTF8(
           IDS_HISTORY_CRITICAL_ACTION_SETTING_CHANGE);
     case ActionType::kWebMcpTool: {
-      if (!metadata.empty()) {
-        std::optional<base::DictValue> parsed =
-            base::JSONReader::ReadDict(metadata, base::JSON_PARSE_RFC);
-        if (parsed) {
-          if (std::optional<std::string_view> title =
-                  parsed->FindStr("tool_title");
-              title && !title->empty()) {
-            return std::string(*title);
-          }
-          if (std::optional<std::string_view> name =
-                  parsed->FindStr("tool_name");
-              name && !name->empty()) {
-            return l10n_util::GetStringFUTF8(
-                IDS_HISTORY_CRITICAL_ACTION_WEBMCP_TOOL_WITH_NAME,
-                base::UTF8ToUTF16(*name));
-          }
+      if (std::optional<base::DictValue> parsed = ParseMetadataDict(metadata)) {
+        if (std::optional<std::string_view> title =
+                parsed->FindStr("tool_title");
+            title && !title->empty()) {
+          return std::string(*title);
+        }
+        if (std::optional<std::string_view> name = parsed->FindStr("tool_name");
+            name && !name->empty()) {
+          return l10n_util::GetStringFUTF8(
+              IDS_HISTORY_CRITICAL_ACTION_WEBMCP_TOOL_WITH_NAME,
+              base::UTF8ToUTF16(*name));
         }
       }
       return l10n_util::GetStringUTF8(IDS_HISTORY_CRITICAL_ACTION_WEBMCP_TOOL);
@@ -267,8 +282,7 @@ std::string CriticalActionEntry::GetTooltip() const {
 }
 
 FormFillTypes CriticalActionEntry::GetFormFillTypes() const {
-  std::optional<base::DictValue> metadata_dict =
-      base::JSONReader::ReadDict(metadata, base::JSON_PARSE_RFC);
+  std::optional<base::DictValue> metadata_dict = ParseMetadataDict(metadata);
   return metadata_dict ? ParseFormFillTypes(*metadata_dict) : FormFillTypes();
 }
 
@@ -277,12 +291,20 @@ void CriticalActionEntry::AddFormFillTypes(FormFillTypes types) {
     return;
   }
   base::DictValue metadata_dict =
-      base::JSONReader::ReadDict(metadata, base::JSON_PARSE_RFC)
-          .value_or(base::DictValue());
+      ParseMetadataDict(metadata).value_or(base::DictValue());
   FormFillTypes merged = ParseFormFillTypes(metadata_dict);
   merged.PutAll(types);
   SetFormFillTypes(metadata_dict, merged);
-  metadata = base::WriteJson(metadata_dict).value_or(metadata);
+  if (std::optional<std::string> serialized = base::WriteJson(metadata_dict);
+      serialized && serialized->size() <= kMaxMetadataLength) {
+    metadata = std::move(*serialized);
+  } else {
+    // Fall back to keeping only `form_fill_types` so the merged attributes
+    // stay bounded within `kMaxMetadataLength`.
+    base::DictValue minimal_dict;
+    SetFormFillTypes(minimal_dict, merged);
+    metadata = base::WriteJson(minimal_dict).value_or("");
+  }
 }
 
 CriticalActionQueryOptions::CriticalActionQueryOptions() = default;
@@ -359,7 +381,16 @@ CriticalActionEntry::Builder&& CriticalActionEntry::Builder::SetActorTaskId(
 
 CriticalActionEntry::Builder&& CriticalActionEntry::Builder::SetMetadata(
     std::string metadata_val) && {
-  entry_.metadata = std::move(metadata_val);
+  if (IsValidMetadata(metadata_val)) {
+    entry_.metadata = std::move(metadata_val);
+  } else {
+    RecordMetadataDropped(metadata_val.size() > kMaxMetadataLength
+                              ? MetadataDropReason::kBuilderTooLong
+                              : MetadataDropReason::kBuilderInvalidJson);
+    DLOG(WARNING) << "Dropping invalid or oversized metadata (length="
+                  << metadata_val.size() << ")";
+    entry_.metadata = std::string();
+  }
   return std::move(*this);
 }
 

@@ -181,6 +181,31 @@ chromium-metrics-reviews@google.com.
   <token key="ActionSource" variants="ActionSource"/>
 </histogram>
 
+<histogram name="CriticalActions.MetadataDropped"
+    enum="CriticalActionMetadataDropReason" expires_after="2027-11-01">
+  <owner>kalinino@google.com</owner>
+  <owner>polonium@google.com</owner>
+  <summary>
+    Records where and why CriticalActionEntry::metadata was dropped (cleared to
+    an empty string) while preserving the critical action entry itself. Recorded
+    each time metadata exceeds kMaxMetadataLength or fails RFC-8259 JSON object
+    validation in CriticalActionEntry::Builder::SetMetadata(),
+    CriticalActionService, or CriticalActionDatabase::AddCriticalAction(), or
+    exceeds kMaxMetadataLength when reading legacy or corrupted rows in
+    CriticalActionDatabase::StatementToEntry().
+
+    Because earlier layers clear dropped metadata to the empty string, a single
+    entry is recorded at most once along the write path (buckets 0-5). By
+    contrast, the database read bucket (bucket 6) is recorded on every
+    StatementToEntry() query that encounters an oversized row, not once per row,
+    so repeated reads can skew enum proportions.
+
+    Intended as a zero-expected sanity counter with no success baseline or
+    ActionSource breakdown. Upstream field truncation of WebMCP tool metadata in
+    ActorCriticalActionLogger is not recorded here.
+  </summary>
+</histogram>
+
 <histogram name="CriticalActions.OpenConversation.HasConversationAnchor"
     enum="Boolean" expires_after="2027-11-01">
   <owner>heychirag@google.com</owner>

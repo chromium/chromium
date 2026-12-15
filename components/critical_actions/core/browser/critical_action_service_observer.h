@@ -28,7 +28,8 @@ class CriticalActionServiceObserver : public base::CheckedObserver {
   // `entry` is as provided by the caller: `visit_id` is usually unset, and
   // `conversation_id` and `conversation_anchor_id` may be empty even if the
   // service fills them in for the persisted entry. The entry is not validated
-  // by the service, e.g. an oversized `conversation_anchor_id` is passed as is.
+  // by the service, e.g. an oversized `conversation_anchor_id` or
+  // invalid/oversized `metadata` is passed as is.
   //
   // `navigation_id` is `std::nullopt` for `AddCriticalAction()`. For
   // `AddCriticalActionWithNavigationId()` it is the value passed by the caller,
