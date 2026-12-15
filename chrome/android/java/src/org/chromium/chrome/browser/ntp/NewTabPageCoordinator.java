@@ -83,7 +83,9 @@ import org.chromium.chrome.browser.omnibox.SearchEngineService.SearchEngineNameO
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridge;
 import org.chromium.chrome.browser.omnibox.fusebox.InputStateUtils;
 import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.setup_list.SetupListManager;
 import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.suggestions.tile.MostVisitedTilesCoordinator;
@@ -742,7 +744,10 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
         GURL composeplateUrl = mSearchProviderInfoDelegate.getComposeplateUrl();
         if (composeplateUrl == null) return;
 
-        mManager.loadUrl(new LoadUrlParams(composeplateUrl), /* incognito= */ false);
+        LoadUrlParams loadUrlParams = new LoadUrlParams(composeplateUrl);
+        ChromeNavigationUiData.getOrCreate(loadUrlParams)
+                .setNavigationInitiator(ChromeNavigationInitiator.NEW_TAB_PAGE_AI_MODE);
+        mManager.loadUrl(loadUrlParams, /* incognito= */ false);
     }
 
     private void onCreateButtonClicked(View view) {

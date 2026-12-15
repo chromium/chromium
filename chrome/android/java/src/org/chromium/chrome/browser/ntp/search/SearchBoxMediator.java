@@ -47,7 +47,9 @@ import org.chromium.chrome.browser.ntp.NewTabPageManager;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxFeatureUtils;
 import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.util.BrowserUiUtils;
 import org.chromium.components.feature_engagement.FeatureConstants;
@@ -509,7 +511,10 @@ class SearchBoxMediator implements DestroyObserver {
     private void onAiChipClick(View view) {
         GURL url = mTemplateUrlService.getComposeplateUrl();
         if (url != null) {
-            mNewTabPageManager.loadUrl(new LoadUrlParams(url), /* incognito= */ false);
+            LoadUrlParams loadUrlParams = new LoadUrlParams(url);
+            ChromeNavigationUiData.getOrCreate(loadUrlParams)
+                    .setNavigationInitiator(ChromeNavigationInitiator.NEW_TAB_PAGE_AI_MODE);
+            mNewTabPageManager.loadUrl(loadUrlParams, /* incognito= */ false);
         }
     }
 

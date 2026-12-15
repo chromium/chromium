@@ -111,8 +111,10 @@ import org.chromium.chrome.browser.omnibox.SearchEngineService;
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridge;
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridgeJni;
 import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelper;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelperJni;
@@ -225,6 +227,7 @@ public class NewTabPageCoordinatorUnitTest {
     @Mock private BrowserControlsVisibilityManager mBrowserControlsVisibilityManager;
     @Mock private SideUiStateProvider mSideUiStateProvider;
     @Captor private ArgumentCaptor<DisplayStyleObserver> mDisplayStyleObserverCaptor;
+    @Captor private ArgumentCaptor<LoadUrlParams> mLoadUrlParamsCaptor;
     @Captor private ArgumentCaptor<SideUiObserver> mSideUiObserverCaptor;
 
     private Activity mActivity;
@@ -1378,7 +1381,18 @@ public class NewTabPageCoordinatorUnitTest {
 
         verify(mManager, never())
                 .focusSearchBox(anyBoolean(), eq(AutocompleteRequestType.AI_MODE), anyInt(), any());
-        verify(mManager).loadUrl(any(LoadUrlParams.class), eq(false));
+        verifyLoadComposeplateUrlWithNtpAiModeInitiator(JUnitTestGURLs.URL_1);
+    }
+
+    @Test
+    @DisableFeatures({ChromeFeatureList.NTP_AURORA_V2})
+    public void testComposeplateButtonClicked_NullComposeplateUrl_DoesNotLoadUrl() {
+        when(mTemplateUrlService.getComposeplateUrl()).thenReturn(null);
+
+        View composeplateButton = mNewTabPageLayout.findViewById(R.id.composeplate_button);
+        composeplateButton.performClick();
+
+        verify(mManager, never()).loadUrl(any(), anyBoolean());
     }
 
     @Test
@@ -1904,6 +1918,9 @@ public class NewTabPageCoordinatorUnitTest {
     private void testComposeplateButtonClickedImpl(boolean expectedFocusSearchBox) {
         // The composeplate is created in setUp() since the default search engine is Google.
         assertNotNull(mCoordinator.getComposeplateCoordinatorForTesting());
+        if (!expectedFocusSearchBox) {
+            when(mTemplateUrlService.getComposeplateUrl()).thenReturn(JUnitTestGURLs.URL_1);
+        }
         View composeplateButton = mNewTabPageLayout.findViewById(R.id.composeplate_button);
 
         composeplateButton.performClick();
@@ -1915,11 +1932,25 @@ public class NewTabPageCoordinatorUnitTest {
                             AutocompleteRequestType.AI_MODE,
                             OmniboxFocusReason.NTP_AI_MODE,
                             /* pastedText= */ null);
+            verify(mManager, never()).loadUrl(any(), anyBoolean());
         } else {
             verify(mManager, never())
                     .focusSearchBox(
                             anyBoolean(), eq(AutocompleteRequestType.AI_MODE), anyInt(), any());
+            verifyLoadComposeplateUrlWithNtpAiModeInitiator(JUnitTestGURLs.URL_1);
         }
+    }
+
+    private void verifyLoadComposeplateUrlWithNtpAiModeInitiator(GURL expectedUrl) {
+        verify(mManager).loadUrl(mLoadUrlParamsCaptor.capture(), eq(false));
+        LoadUrlParams params = mLoadUrlParamsCaptor.getValue();
+        assertEquals(expectedUrl.getSpec(), params.getUrl());
+        assertTrue(params.getNavigationUIDataSupplier() instanceof ChromeNavigationUiData);
+        ChromeNavigationUiData uiData =
+                (ChromeNavigationUiData) params.getNavigationUIDataSupplier();
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.NEW_TAB_PAGE_AI_MODE),
+                uiData.getNavigationInitiatorForTesting());
     }
 
     private void testSwitchSearchEngineImpl(

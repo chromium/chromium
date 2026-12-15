@@ -66,7 +66,9 @@ import org.chromium.chrome.browser.ntp.NewTabPageUtils;
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridge;
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridgeJni;
 import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.util.BrowserUiUtils;
 import org.chromium.components.feature_engagement.FeatureConstants;
@@ -732,7 +734,14 @@ public class SearchBoxMediatorUnitTest {
         listener.onClick(mView);
 
         verify(mNewTabPageManager).loadUrl(mLoadUrlParamsCaptor.capture(), eq(false));
-        assertEquals(mockUrl.getSpec(), mLoadUrlParamsCaptor.getValue().getUrl());
+        LoadUrlParams params = mLoadUrlParamsCaptor.getValue();
+        assertEquals(mockUrl.getSpec(), params.getUrl());
+        assertTrue(params.getNavigationUIDataSupplier() instanceof ChromeNavigationUiData);
+        ChromeNavigationUiData uiData =
+                (ChromeNavigationUiData) params.getNavigationUIDataSupplier();
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.NEW_TAB_PAGE_AI_MODE),
+                uiData.getNavigationInitiatorForTesting());
     }
 
     private void verifyApplyBackground(View view) {
