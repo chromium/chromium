@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -40,9 +41,11 @@ std::vector<uint8_t> Sha256(std::string_view data) {
 
 FederatedSdJwtHandler::FederatedSdJwtHandler(
     const blink::mojom::IdentityProviderRequestOptionsPtr& provider,
+    std::string format,
     RenderFrameHost& render_frame_host,
     webid::RequestHandler* request_handler)
     : fields_(provider->fields),
+      format_(std::move(format)),
       nonce_(provider->nonce),
       config_url_(provider->config->config_url),
       render_frame_host_(&render_frame_host),
@@ -66,7 +69,7 @@ std::string FederatedSdJwtHandler::ComputeUrlEncodedTokenPostDataForIssuers(
        "&holder_key=",
        base::EscapeUrlEncodedData(*GetPublicKey().Serialize(),
                                   /*use_plus=*/true),
-       "&format=", base::EscapeUrlEncodedData("vc+sd-jwt", /*use_plus=*/true)});
+       "&format=", base::EscapeUrlEncodedData(format_, /*use_plus=*/true)});
 }
 
 void FederatedSdJwtHandler::ProcessSdJwt(const std::string& token) {

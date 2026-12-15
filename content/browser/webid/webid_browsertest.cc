@@ -168,6 +168,7 @@ class IdpTestServer {
                  const HttpRequest&)>>
         servlets;
     std::string disconnect_endpoint_url;
+    std::string formats = "[\"vc+sd-jwt\"]";
   };
 
   IdpTestServer() = default;
@@ -249,7 +250,7 @@ class IdpTestServer {
          "\"" + details.vc_issuance_endpoint_url + "\""},
         {"login_url", "\"" + details.login_url + "\""},
         {"metrics_endpoint", "\"" + details.metrics_endpoint_url + "\""},
-        {"formats", "[\"vc+sd-jwt\"]"},
+        {"formats", details.formats},
     };
     if (!details.disconnect_endpoint_url.empty()) {
       map["disconnect_endpoint"] =
@@ -2064,6 +2065,64 @@ class WebIdDelegationBrowserTest : public WebIdBrowserTest {
     idp_server()->SetConfigResponseDetails(config_details);
   }
 
+  // Configures the IdP to issue handle verification tokens: its config lists
+  // "hvt+jwt" in its formats, and its VC issuance endpoint issues an HVT bound
+  // to the holder's key.
+  void SetHvtIssuanceConfigDetails() {
+    IdpTestServer::ConfigDetails config_details = BuildValidConfigDetails();
+    config_details.vc_issuance_endpoint_url = "/vc_issuance_endpoint.json";
+    config_details.formats = "[\"hvt+jwt\"]";
+
+    config_details.servlets["/vc_issuance_endpoint.json"] =
+        base::BindLambdaForTesting(
+            [&](const HttpRequest& request) -> std::unique_ptr<HttpResponse> {
+              EXPECT_EQ(request.method, HttpMethod::METHOD_POST);
+
+              // Assert that the Verifier's origin isn't passed to the issuer.
+              EXPECT_TRUE(request.headers.contains("Origin"));
+              EXPECT_EQ("null", request.headers.at("Origin"));
+
+              GURL query_url("http://localhost/?" + request.content);
+
+              std::string format;
+              EXPECT_TRUE(
+                  net::GetValueForKeyInQuery(query_url, "format", &format));
+              EXPECT_EQ("hvt+jwt", format);
+
+              std::string holder_key_json;
+              EXPECT_TRUE(net::GetValueForKeyInQuery(query_url, "holder_key",
+                                                     &holder_key_json));
+              std::optional<base::DictValue> holder_key_value =
+                  base::JSONReader::ReadDict(
+                      holder_key_json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+              EXPECT_TRUE(holder_key_value);
+              std::optional<sdjwt::Jwk> holder_key =
+                  sdjwt::Jwk::From(std::move(*holder_key_value));
+              EXPECT_TRUE(holder_key);
+
+              // Issues an HVT with no disclosures, bound to the holder's key.
+              sdjwt::Header header("ES256", "hvt+jwt");
+              sdjwt::Payload payload;
+              payload.cnf = sdjwt::ConfirmationKey(std::move(*holder_key));
+              sdjwt::Jwt jwt;
+              jwt.header = *header.ToJson();
+              jwt.payload = *payload.ToJson();
+              jwt.Sign(sdjwt::CreateJwtSigner(private_key_));
+
+              sdjwt::SdJwt sd_jwt;
+              sd_jwt.jwt = jwt;
+
+              auto response = std::make_unique<BasicHttpResponse>();
+              response->set_code(net::HTTP_OK);
+              response->set_content_type("text/json");
+              response->set_content(R"({"issuance_token": ")" +
+                                    sd_jwt.Serialize() + R"("})");
+              return response;
+            });
+
+    idp_server()->SetConfigResponseDetails(config_details);
+  }
+
   crypto::keypair::PrivateKey private_key_{
       crypto::keypair::PrivateKey::GenerateEcP256()};
 };
@@ -2113,6 +2172,49 @@ IN_PROC_BROWSER_TEST_F(WebIdDelegationBrowserTest, IssueVCs) {
   EXPECT_THAT(
       EvalJs(shell(), "main(token, key, aud, '12345')").TakeValue().TakeList(),
       testing::UnorderedElementsAre("Sam"));
+}
+
+// Test that an IdP whose config lists "hvt+jwt" in its formats issues a token
+// from its VC issuance endpoint, which the user agent binds to the RP, even
+// though the RP doesn't ask for a format.
+IN_PROC_BROWSER_TEST_F(WebIdDelegationBrowserTest, IssueHvt) {
+  SetHvtIssuanceConfigDetails();
+
+  EXPECT_TRUE(NavigateToURL(
+      shell(), https_server().GetURL(kRpHostName, "/fedcm/sd_jwt.html")));
+
+  std::string script = R"(
+        (async () => {
+          var x = (await navigator.credentials.get({
+            identity: {
+              providers: [{
+                configURL: ')" +
+                       BaseIdpUrl() + R"(',
+                clientId: 'client_id_1',
+                nonce: '12345',
+                fields: [],
+              }],
+              mode: 'active'
+            },
+          }));
+          return x.token;
+        }) ()
+    )";
+
+  std::string token = EvalJs(shell(), script).ExtractString();
+
+  std::optional<sdjwt::Jwk> public_key = sdjwt::ExportPublicKey(private_key_);
+  ASSERT_TRUE(public_key);
+
+  ASSERT_TRUE(ExecJs(shell(), "var token = '" + token + "';"));
+  ASSERT_TRUE(ExecJs(shell(), "var key = " + *public_key->Serialize() + ";"));
+  ASSERT_TRUE(ExecJs(shell(), "var aud = '" + BaseRpUrl() + "';"));
+
+  // Verify the HVT+KB: the issuer's signature, the key binding to the RP and
+  // its nonce. An HVT has no disclosures.
+  EXPECT_THAT(
+      EvalJs(shell(), "main(token, key, aud, '12345')").TakeValue().TakeList(),
+      testing::IsEmpty());
 }
 
 IN_PROC_BROWSER_TEST_F(WebIdDelegationBrowserTest, ConditionalMediation) {

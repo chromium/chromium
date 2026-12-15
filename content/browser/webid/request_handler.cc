@@ -1376,9 +1376,20 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
 
   has_sent_token_request_ = true;
 
-  bool idp_blindness =
-      idp_info.provider->format &&
-      *idp_info.provider->format == blink::mojom::Format::kSdJwt;
+  // The token is requested from the VC issuance endpoint, rather than the ID
+  // assertion endpoint, when the RP asks for a "vc+sd-jwt", or when the IdP's
+  // config lists "hvt+jwt" in its formats.
+  static constexpr char kVcSdJwtFormat[] = "vc+sd-jwt";
+  static constexpr char kHvtJwtFormat[] = "hvt+jwt";
+  std::optional<std::string> delegated_format;
+  if (idp_info.provider->format &&
+      *idp_info.provider->format == blink::mojom::Format::kSdJwt) {
+    delegated_format = kVcSdJwtFormat;
+  } else if (IsDelegationEnabled() && idp_info.endpoints.issuance.is_valid() &&
+             std::ranges::contains(idp_info.metadata.formats, kHvtJwtFormat)) {
+    delegated_format = kHvtJwtFormat;
+  }
+  bool idp_blindness = delegated_format.has_value();
 
   GURL endpoint;
   std::string query;
@@ -1388,7 +1399,7 @@ void RequestHandler::OnAccountSelected(const GURL& idp_config_url,
 
     endpoint = idp_info.endpoints.issuance;
     federated_sdjwt_handler_ = std::make_unique<FederatedSdJwtHandler>(
-        idp_info.provider, render_frame_host(), this);
+        idp_info.provider, *delegated_format, render_frame_host(), this);
     query = federated_sdjwt_handler_->ComputeUrlEncodedTokenPostDataForIssuers(
         account_id);
   } else {
@@ -1916,11 +1927,8 @@ void RequestHandler::CompleteTokenRequest(const GURL& idp_config_url,
           (accounts_dialog_display_time_ -
            ready_to_display_accounts_dialog_time_));
 
-  const IdentityProviderRequestOptionsPtr& provider =
-      idp_infos_[idp_config_url]->provider;
-  CHECK(provider, base::NotFatalUntil::M163);
-
-  if (provider->format && *provider->format == blink::mojom::Format::kSdJwt) {
+  // The token was requested from the VC issuance endpoint.
+  if (federated_sdjwt_handler_) {
     if (token->is_string()) {
       federated_sdjwt_handler_->ProcessSdJwt(token->GetString());
       return;
@@ -2258,10 +2266,6 @@ bool RequestHandler::OnResolve(GURL idp_config_url,
   fedcm_metrics_->RecordContinueOnPopupResult(
       ContinueOnPopupResult::kTokenReceived);
 
-  const IdentityProviderRequestOptionsPtr& provider =
-      idp_infos_[idp_config_url]->provider;
-  CHECK(provider, base::NotFatalUntil::M163);
-
   if (params->is_redirect_to() && req_->can_accept_redirect_to()) {
     const auto& redirect_to = params->get_redirect_to();
     if (redirect_to->is_get()) {
@@ -2283,7 +2287,8 @@ bool RequestHandler::OnResolve(GURL idp_config_url,
   }
 
   const base::Value& token = params->get_token();
-  if (provider->format && *provider->format == blink::mojom::Format::kSdJwt) {
+  // The token was requested from the VC issuance endpoint.
+  if (federated_sdjwt_handler_) {
     if (token.is_string()) {
       federated_sdjwt_handler_->ProcessSdJwt(token.GetString());
       return true;

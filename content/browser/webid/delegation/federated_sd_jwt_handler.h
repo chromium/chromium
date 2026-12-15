@@ -24,8 +24,11 @@ class RequestHandler;
 
 class FederatedSdJwtHandler {
  public:
-  explicit FederatedSdJwtHandler(
+  // `format` is the format of the delegated credential to request from the
+  // IdP's VC issuance endpoint, e.g. "vc+sd-jwt" or "hvt+jwt".
+  FederatedSdJwtHandler(
       const blink::mojom::IdentityProviderRequestOptionsPtr& provider,
+      std::string format,
       RenderFrameHost& render_frame_host,
       webid::RequestHandler* request_handler);
   ~FederatedSdJwtHandler();
@@ -47,6 +50,7 @@ class FederatedSdJwtHandler {
   std::optional<crypto::keypair::PrivateKey> private_key_;
 
   std::optional<std::vector<std::string>> fields_;
+  std::string format_;
   std::string nonce_;
   GURL config_url_;
 
