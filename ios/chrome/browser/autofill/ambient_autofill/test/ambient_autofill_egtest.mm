@@ -6,6 +6,7 @@
 
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
+#import "base/time/time.h"
 #import "components/autofill/core/common/autofill_debug_features.h"
 #import "components/autofill/core/common/autofill_features.h"
 #import "components/personal_context/core/personal_context_debug_features.h"
@@ -19,16 +20,23 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/common/ui/elements/form_input_accessory_view.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
 #import "ios/chrome/test/earl_grey/chrome_test_case.h"
 #import "ios/testing/earl_grey/earl_grey_test.h"
+#import "ios/web/public/test/element_selector.h"
 #import "net/test/embedded_test_server/embedded_test_server.h"
 #import "ui/base/l10n/l10n_util.h"
 
 using autofill::FocusWebElementWithId;
 using base::test::ios::kWaitForActionTimeout;
+using base::test::ios::WaitUntilConditionOrTimeout;
+using chrome_test_util::ButtonWithAccessibilityLabelId;
 using chrome_test_util::ContextMenuItemWithAccessibilityLabelId;
+using chrome_test_util::SettingsDoneButton;
+using chrome_test_util::TapWebElementUnverified;
+using chrome_test_util::WebViewMatcher;
 
 namespace {
 
@@ -198,6 +206,82 @@ void SetUpEligibleUser() {
   [[EarlGrey selectElementWithMatcher:ContextMenuItemWithAccessibilityLabelId(
                                           IDS_IOS_AUTOFILL_AI_REMOVE_ACTION)]
       assertWithMatcher:grey_sufficientlyVisible()];
+}
+
+// Tests that tapping "Settings" on the Ambient Autofill notice bottom sheet
+// dismisses the notice and opens the "Suggestions from Gemini" settings page.
+- (void)testAmbientAutofillNoticeTapSettingsOpensSuggestionsFromGemini {
+  [ChromeEarlGrey
+      setBoolValue:YES
+       forUserPref:personal_context::prefs::
+                       kPersonalContextAmbientAutofillNoticeShouldBeShown];
+  GREYAssertTrue([AutofillAppInterface savePersonalContextPassportEntity],
+                 @"Failed to save Personal Context passport entity.");
+  [self loadPassportPage];
+
+  id<GREYMatcher> settingsButton =
+      ButtonWithAccessibilityLabelId(IDS_IOS_AMBIENT_AUTOFILL_NOTICE_SETTINGS);
+  // `/passport_form.html` has no `<meta name="viewport">`, so retry centering
+  // and tapping `#passportNumber` until the notice sheet appears (since the
+  // bottom-sheet listener blurs the input, `FocusWebElementWithId` cannot wait
+  // on `document.activeElement`).
+  auto isNoticeShown = ^bool {
+    NSError* error = nil;
+    [[EarlGrey selectElementWithMatcher:settingsButton]
+        assertWithMatcher:grey_sufficientlyVisible()
+                    error:&error];
+    return error == nil;
+  };
+  NSString* scrollScript = [NSString
+      stringWithFormat:
+          @"document.getElementById('%s').scrollIntoView({block: 'center'});",
+          kFormPassportNumber];
+  ElementSelector* selector =
+      [ElementSelector selectorWithElementID:kFormPassportNumber];
+  GREYCondition* noticeShown = [GREYCondition
+      conditionWithName:@"Ambient Autofill notice shown"
+                  block:^BOOL {
+                    if (isNoticeShown()) {
+                      return YES;
+                    }
+                    [ChromeEarlGrey
+                        evaluateJavaScriptForSideEffect:scrollScript];
+                    NSError* error = nil;
+                    [[EarlGrey selectElementWithMatcher:WebViewMatcher()]
+                        performAction:TapWebElementUnverified(selector)
+                                error:&error];
+                    if (error != nil) {
+                      return NO;
+                    }
+                    return WaitUntilConditionOrTimeout(base::Seconds(1),
+                                                       isNoticeShown);
+                  }];
+  GREYAssertTrue(
+      [noticeShown waitWithTimeout:kWaitForActionTimeout.InSecondsF()],
+      @"Ambient Autofill notice sheet did not appear.");
+
+  [[EarlGrey selectElementWithMatcher:settingsButton] performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:settingsButton];
+  GREYAssertFalse(
+      [ChromeEarlGrey
+          userBooleanPref:
+              personal_context::prefs::
+                  kPersonalContextAmbientAutofillNoticeShouldBeShown],
+      @"Ambient Autofill notice should be marked as acknowledged.");
+
+  id<GREYMatcher> settingsTitle =
+      grey_allOf(grey_text(l10n_util::GetNSString(
+                     IDS_IOS_PERSONAL_CONTEXT_AUTOFILL_SETTINGS_TITLE)),
+                 grey_ancestor(grey_kindOfClass([UINavigationBar class])), nil);
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:settingsTitle];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:
+          grey_text(l10n_util::GetNSString(
+              IDS_IOS_PERSONAL_CONTEXT_AUTOFILL_SETTINGS_SWITCH_TITLE))];
+
+  [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:settingsTitle];
 }
 
 #pragma mark - Private

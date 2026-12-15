@@ -44,8 +44,10 @@
 #import "ios/chrome/browser/scoped_ui_blocker/ui_bundled/scoped_ui_blocker.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_settings/password_settings_coordinator.h"
 #import "ios/chrome/browser/settings/ui_bundled/password/password_settings/password_settings_coordinator_delegate.h"
+#import "ios/chrome/browser/settings/ui_bundled/settings_navigation_controller.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/scene_ui_blocker_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/test/fake_scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -1622,6 +1624,73 @@ TEST_F(SceneCoordinatorTest,
 
   EXPECT_EQ([profile_state_ currentUIBlocker], nil);
   EXPECT_EQ(ui_handler.dismissCallCount, 1u);
+}
+
+// Tests that `showSuggestionsFromGemini` dismisses active modal dialogs before
+// presenting the Suggestions from Gemini settings navigation controller.
+TEST_F(SceneCoordinatorTest, ShowSuggestionsFromGeminiDismissesModalsFirst) {
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  RegisterDismissModalDialogsHandlers();
+
+  partial_scene_coordinator_ = OCMPartialMock(coordinator_);
+  OCMStub([partial_scene_coordinator_ activeViewController])
+      .andReturn(base_view_controller_);
+
+  __block ProceduralBlock dismissal_completion = nil;
+  OCMExpect([mock_browser_coordinator_handler_
+      clearPresentedStateWithCompletion:[OCMArg checkWithBlock:^BOOL(
+                                                    ProceduralBlock block) {
+        dismissal_completion = [block copy];
+        return YES;
+      }]
+                         dismissOmnibox:YES]);
+
+  id mock_settings_nav = OCMClassMock([SettingsNavigationController class]);
+  __block int creation_count = 0;
+  OCMStub(ClassMethod([mock_settings_nav
+              geminiSuggestionsControllerForBrowser:coordinator_.currentBrowser
+                                           delegate:coordinator_]))
+      .andDo(^(NSInvocation* invocation) {
+        ++creation_count;
+      })
+      .andReturn(mock_settings_nav);
+  id partial_base_vc = OCMPartialMock(base_view_controller_);
+  base::ScopedClosureRunner stop_mocks(base::BindOnce(^{
+    [partial_base_vc stopMocking];
+    [mock_settings_nav stopMocking];
+  }));
+
+  [coordinator_ showSuggestionsFromGemini];
+  EXPECT_OCMOCK_VERIFY(mock_browser_coordinator_handler_);
+  EXPECT_EQ(creation_count, 0);
+  ASSERT_NE(dismissal_completion, nil);
+
+  OCMExpect([partial_base_vc presentViewController:mock_settings_nav
+                                          animated:YES
+                                        completion:nil]);
+
+  dismissal_completion();
+  EXPECT_EQ(creation_count, 1);
+  EXPECT_OCMOCK_VERIFY(partial_base_vc);
+
+  [coordinator_ stop];
+}
+
+// Tests that `showSuggestionsFromGemini` is a no-op when the scene UI is
+// blocked.
+TEST_F(SceneCoordinatorTest, ShowSuggestionsFromGeminiIgnoredWhenUIBlocked) {
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  scene_state_.uiBlockerState.presentingModalOverlay = YES;
+  ASSERT_TRUE(scene_state_.isUIBlocked);
+  RegisterDismissModalDialogsHandlers();
+
+  OCMReject([mock_browser_coordinator_handler_
+      clearPresentedStateWithCompletion:[OCMArg any]
+                         dismissOmnibox:YES]);
+
+  [coordinator_ showSuggestionsFromGemini];
+
+  EXPECT_OCMOCK_VERIFY(mock_browser_coordinator_handler_);
 }
 
 }  // namespace

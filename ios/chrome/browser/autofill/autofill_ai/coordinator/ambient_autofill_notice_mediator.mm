@@ -11,6 +11,7 @@
 #import "components/autofill/ios/browser/autofill_client_ios.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
+#import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/web/public/web_state.h"
 
 namespace {
@@ -39,16 +40,20 @@ enum class PopupNoticeInteractions {
   autofill::FormActivityParams _params;
   // Handler for dispatching Autofill commands.
   __weak id<AutofillCommands> _autofillHandler;
+  // Handler for dispatching Settings commands.
+  __weak id<SettingsCommands> _settingsHandler;
 }
 
 - (instancetype)initWithWebState:(base::WeakPtr<web::WebState>)webState
                           params:(const autofill::FormActivityParams&)params
-                 autofillHandler:(id<AutofillCommands>)autofillHandler {
+                 autofillHandler:(id<AutofillCommands>)autofillHandler
+                 settingsHandler:(id<SettingsCommands>)settingsHandler {
   self = [super init];
   if (self) {
     _webState = webState;
     _params = params;
     _autofillHandler = autofillHandler;
+    _settingsHandler = settingsHandler;
     base::UmaHistogramEnumeration(kNoticeInteractionsHistogram,
                                   PopupNoticeInteractions::kShown);
   }
@@ -71,8 +76,7 @@ enum class PopupNoticeInteractions {
 - (void)didTapSettings {
   base::UmaHistogramEnumeration(kNoticeInteractionsHistogram,
                                 PopupNoticeInteractions::kLinkButtonClicked);
-  // TODO(crbug.com/533502803): Redirect to the appropriate settings page.
-  [_autofillHandler dismissAmbientAutofillNotice];
+  [_settingsHandler showSuggestionsFromGemini];
 }
 
 - (void)didDismissNotice {
