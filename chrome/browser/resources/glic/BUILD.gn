@@ -126,6 +126,8 @@ copy("copy_glic_api_mojo") {
     "//third_party/blink/public/mojom:dom_node_id_ts__generator",
     "//third_party/blink/public/mojom/content_extraction:content_extraction_ts__generator",
   ]
+
+  # LINT.IfChange(GlicApiMojoms)
   sources = [
     "$root_gen_dir/chrome/browser/glic/gemini_enterprise/gemini_enterprise.mojom-webui.ts",
     "$root_gen_dir/chrome/browser/glic/host/glic.mojom-webui.ts",
@@ -139,6 +141,8 @@ copy("copy_glic_api_mojo") {
     "$target_gen_dir/glic_api_impl/generate_impl/enum_conversions.ts",
     "$target_gen_dir/glic_api_impl/generate_impl/struct_conversions.ts",
   ]
+
+  # LINT.ThenChange(//chrome/browser/resources/glic/common_checks.py:GlicApiMojoms)
   outputs = [ "$target_gen_dir/glic_api_tsc_input/{{source_file_part}}" ]
 }
 

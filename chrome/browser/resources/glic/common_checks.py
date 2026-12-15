@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import os
+import re
 
 _common_checks_ran = False
 
@@ -30,6 +31,7 @@ def GlicCommonChecks(input_api, output_api):
         + _CheckRuntimeFeatureChecksIfModified(input_api, output_api)
         + _CheckGlicFeaturesDefaultState(input_api, output_api)
         + _CheckGlicInvocationSource(input_api, output_api)
+        + _CheckGlicMojomNoResult(input_api, output_api)
     )
 
 
@@ -243,3 +245,117 @@ def _CheckGlicInvocationSource(input_api, output_api):
         return [output_api.PresubmitPromptWarning(warning_message)]
 
     return []
+
+
+# LINT.IfChange(GlicApiMojoms)
+# Mojom files used for the Glic web client API (see `copy_glic_api_mojo` in
+# chrome/browser/resources/glic/BUILD.gn and
+# glic_api_impl/generate_impl/parse.py).
+# Note: if adding a mojom outside `chrome/browser/glic/` or `chrome/common/`,
+# also ensure its directory's PRESUBMIT.py calls `GlicCommonChecks`.
+_GLIC_API_MOJOM_FILES = frozenset(
+    {
+        'chrome/browser/glic/host/glic.mojom',
+        'chrome/browser/glic/gemini_enterprise/gemini_enterprise.mojom',
+        'chrome/browser/glic/host/glic_features.mojom',
+        'chrome/common/actor_webui.mojom',
+        'chrome/common/glic_enums.mojom',
+    }
+)
+# LINT.ThenChange()
+
+# Pre-existing `result<...>` methods in Glic API mojoms that have not yet been
+# migrated to explicit response structs/unions. Do not add new entries here.
+_GRANDFATHERED_RESULT_METHODS = frozenset(
+    {
+        ('chrome/browser/glic/host/glic.mojom', 'CreateTask'),
+        ('chrome/browser/glic/host/glic.mojom', 'PerformActions'),
+    }
+)
+
+_MOJOM_COMMENT_OR_STRING_RE = re.compile(
+    r'//[^\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\\n])*"'
+)
+_RESULT_START_RE = re.compile(r'\bresult\s*<')
+_METHOD_BEFORE_RESULT_RE = re.compile(r'([A-Za-z_]\w*)\s*\([^()]*\)\s*=>\s*$')
+
+
+def _MaskMojomCommentsAndStrings(contents):
+    """Replaces Mojom comments and string literals with spaces while preserving
+    newlines so line numbers remain unchanged."""
+    return _MOJOM_COMMENT_OR_STRING_RE.sub(
+        lambda m: re.sub(r'[^\n]', ' ', m.group(0)), contents
+    )
+
+
+def _FindMojomResultUsages(contents):
+    """Yields (start_line, end_line, method_name) for each `result<...>` in
+    `contents`."""
+    masked = _MaskMojomCommentsAndStrings(contents)
+    last_end = 0
+    for match in _RESULT_START_RE.finditer(masked):
+        if match.start() < last_end:
+            continue
+        depth = 1
+        i = match.end()
+        n = len(masked)
+        while i < n and depth > 0:
+            ch = masked[i]
+            if ch == '<':
+                depth += 1
+            elif ch == '>':
+                depth -= 1
+            i += 1
+        end_pos = i
+        last_end = end_pos
+
+        start_line = masked.count('\n', 0, match.start()) + 1
+        end_line = masked.count('\n', 0, max(match.start(), end_pos - 1)) + 1
+
+        method_match = _METHOD_BEFORE_RESULT_RE.search(masked[: match.start()])
+        method_name = method_match.group(1) if method_match else None
+        yield start_line, end_line, method_name
+
+
+def _CheckGlicMojomNoResult(input_api, output_api):
+    errors = []
+
+    for f in _AffectedFiles(input_api, include_deletes=False):
+        local_path = f.LocalPath().replace('\\', '/')
+        if local_path not in _GLIC_API_MOJOM_FILES:
+            continue
+
+        changed_line_numbers = {line_num for line_num, _ in f.ChangedContents()}
+        if not changed_line_numbers:
+            continue
+
+        contents = '\n'.join(f.NewContents())
+        for start_line, end_line, method_name in _FindMojomResultUsages(
+            contents
+        ):
+            if (local_path, method_name) in _GRANDFATHERED_RESULT_METHODS:
+                continue
+            if not changed_line_numbers.intersection(
+                range(start_line, end_line + 1)
+            ):
+                continue
+
+            label = f'`{method_name}` ' if method_name else ''
+            errors.append(
+                f'{local_path}:{start_line}: {label}uses banned mojom '
+                '`result<...>` return type.'
+            )
+
+    if not errors:
+        return []
+
+    message = (
+        'Glic API mojom file(s) must not use `result<...>` return types.\n'
+        'Mojom `result<...>` generates JavaScript promise rejections, which are\n'
+        'not type-safe in TypeScript, are easy to forget to catch, and throw\n'
+        'non-Error values (disallowed by the JS style guide).\n'
+        'Use an explicit response struct, union, or nullable error field in\n'
+        'the response tuple instead (e.g. `=> (MyResult result)` or\n'
+        '`=> (MyResponse? response, MyErrorReason? error)`).'
+    )
+    return [output_api.PresubmitError(message, items=errors)]

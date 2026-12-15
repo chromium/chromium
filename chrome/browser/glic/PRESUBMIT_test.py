@@ -709,6 +709,235 @@ class CheckGlicInvocationSourceTest(unittest.TestCase):
     self.assertIn('go/glic-invocation-source', results[0].message)
 
 
+class CheckGlicMojomNoResultTest(unittest.TestCase):
+  def setUp(self):
+    self._old_sys_path = sys.path[:]
+    repo_root = PRESUBMIT_test_mocks._REPO_ROOT
+    if repo_root not in sys.path:
+      sys.path.insert(0, repo_root)
+    from chrome.browser.resources.glic import common_checks
+
+    common_checks.ResetCommonChecksForTesting()
+    self._common_checks = common_checks
+
+  def tearDown(self):
+    sys.path = self._old_sys_path
+
+  def _RunCheck(self, change_files):
+    mock_input_api = PRESUBMIT_test_mocks.MockInputApi()
+    mock_input_api.change = PRESUBMIT_test_mocks.MockChange(change_files)
+    return self._common_checks._CheckGlicMojomNoResult(
+      mock_input_api, PRESUBMIT_test_mocks.MockOutputApi()
+    )
+
+  def testNoAffectedFiles(self):
+    self.assertEqual(self._RunCheck([]), [])
+
+  def testUnrelatedMojomIgnored(self):
+    files = [
+      PRESUBMIT_test_mocks.MockFile(
+        'chrome/browser/glic/host/glic_webui.mojom',
+        ['interface Foo { Bar() => result<int32, string>; };'],
+      ),
+      PRESUBMIT_test_mocks.MockFile(
+        'chrome/browser/ui/webui/ai_overlay_dialog/tools/tools.mojom',
+        ['interface AiOverlayTools { OpenUrl() => result<int32, string>; };'],
+      ),
+      PRESUBMIT_test_mocks.MockFile(
+        'chrome/browser/other/foo.mojom',
+        ['interface Foo { Bar() => result<int32, string>; };'],
+      ),
+    ]
+    self.assertEqual(self._RunCheck(files), [])
+
+  def testValidGlicMojomPasses(self):
+    mock_file = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/host/glic.mojom',
+      [
+        'struct FooResult {',
+        '  int32 result;',
+        '};',
+        'interface WebClientHandler {',
+        '  GetFoo() => (FooResult result);',
+        '  CheckBar() => (bool success);',
+        '};',
+      ],
+    )
+    self.assertEqual(self._RunCheck([mock_file]), [])
+
+  def testFlagsResultInGlicMojom(self):
+    mock_file = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/host/glic.mojom',
+      [
+        'interface WebClientHandler {',
+        '  DoFoo(int32 a) => result<int32, FooError>;',
+        '};',
+      ],
+    )
+    results = self._RunCheck([mock_file])
+    self.assertEqual(len(results), 1)
+    self.assertEqual(results[0].type, 'error')
+    self.assertIn('promise rejections', results[0].message)
+    self.assertIn('struct', results[0].message)
+    self.assertIn('chrome/browser/glic/host/glic.mojom:2:', results[0].items[0])
+    self.assertIn('`DoFoo`', results[0].items[0])
+
+  def testFlagsResultInAllGlicApiMojoms(self):
+    for path in [
+      'chrome/browser/glic/host/glic.mojom',
+      'chrome/browser/glic/gemini_enterprise/gemini_enterprise.mojom',
+      'chrome/browser/glic/host/glic_features.mojom',
+      'chrome/common/actor_webui.mojom',
+      'chrome/common/glic_enums.mojom',
+    ]:
+      with self.subTest(path=path):
+        mock_file = PRESUBMIT_test_mocks.MockFile(
+          path,
+          [
+            'interface TestHandler {',
+            '  DoThing() => result<bool, Err>;',
+            '};',
+          ],
+        )
+        results = self._RunCheck([mock_file])
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].type, 'error')
+        self.assertIn(f'{path}:2:', results[0].items[0])
+
+  def testIgnoresCommentsAndStrings(self):
+    mock_file = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/host/glic.mojom',
+      [
+        '// Do not use result<int32, FooError> here.',
+        '/* Also ignore result<int32, FooError> in block comments.',
+        ' * And multi-line: result<string, BarError>',
+        ' */',
+        'const string kDoc = "result<int32, FooError>";',
+        'const string kEscaped = "quote \\" // result<int32, FooError>";',
+        'interface WebClientHandler {',
+        '  // Foo() => result<int32, FooError>;',
+        '  GetFoo() => (FooResult result); // result<int32, FooError>',
+        '  GetBar() => (my_result<int32> r);',
+        '};',
+      ],
+    )
+    self.assertEqual(self._RunCheck([mock_file]), [])
+
+  def testFlagsMultilineAndNestedResult(self):
+    lines = [
+      'interface WebClientHandler {',
+      '  DoNested(',
+      '      int32 a)',
+      '      => result<',
+      '          // comment with > and < inside',
+      '          array<map<string, int32>>,',
+      '          MyError>;',
+      '};',
+    ]
+    # Triggered when the start line of `result<` is changed.
+    mock_file = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/host/glic.mojom', lines
+    )
+    mock_file._changed_contents = [(4, lines[3])]
+    results = self._RunCheck([mock_file])
+    self.assertEqual(len(results), 1)
+    self.assertIn('chrome/browser/glic/host/glic.mojom:4:', results[0].items[0])
+    self.assertIn('`DoNested`', results[0].items[0])
+
+    # Also triggered when only the closing/inner line is changed.
+    mock_file_inner = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/host/glic.mojom', lines
+    )
+    mock_file_inner._changed_contents = [(7, lines[6])]
+    results = self._RunCheck([mock_file_inner])
+    self.assertEqual(len(results), 1)
+    self.assertIn('chrome/browser/glic/host/glic.mojom:4:', results[0].items[0])
+
+  def testIgnoresUnchangedLines(self):
+    mock_file = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/host/glic.mojom',
+      [
+        '// Touched comment',
+        'interface WebClientHandler {',
+        '  ExistingBad() => result<int32, FooError>;',
+        '};',
+      ],
+    )
+    mock_file._changed_contents = [(1, '// Touched comment')]
+    self.assertEqual(self._RunCheck([mock_file]), [])
+
+  def testGrandfatheredMethodsAllowedAndNewMethodsFlagged(self):
+    glic_mojom = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/host/glic.mojom',
+      [
+        'interface ActorHandler {',
+        '  CreateTask(actor.webui.mojom.TaskOptions? task_options)',
+        '      => result<int32, CreateTaskErrorReason>;',
+        '  PerformActions(array<uint8> actions_proto)',
+        '      => result<mojo_base.mojom.ProtoWrapper, PerformActionsErrorReason>;',
+        '};',
+      ],
+    )
+    self.assertEqual(self._RunCheck([glic_mojom]), [])
+
+    # A new method in glic.mojom using the same error type is still flagged.
+    new_method_in_glic = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/host/glic.mojom',
+      [
+        'interface ActorHandler {',
+        '  NewTask() => result<int32, CreateTaskErrorReason>;',
+        '};',
+      ],
+    )
+    results = self._RunCheck([new_method_in_glic])
+    self.assertEqual(len(results), 1)
+    self.assertIn('`NewTask`', results[0].items[0])
+
+    # Same method name in a different Glic API mojom is NOT grandfathered.
+    same_name_other_file = PRESUBMIT_test_mocks.MockFile(
+      'chrome/browser/glic/gemini_enterprise/gemini_enterprise.mojom',
+      [
+        'interface GeminiEnterpriseHandler {',
+        '  CreateTask() => result<int32, CreateTaskErrorReason>;',
+        '};',
+      ],
+    )
+    results = self._RunCheck([same_name_other_file])
+    self.assertEqual(len(results), 1)
+    self.assertIn('`CreateTask`', results[0].items[0])
+
+  def testWiredIntoPresubmitCheckChangeOnUpload(self):
+    mock_input_api = _MockInputApiWithChange()
+    mock_input_api.InitFiles(
+      [
+        PRESUBMIT_test_mocks.MockFile(
+          'chrome/browser/glic/gemini_enterprise/gemini_enterprise.mojom',
+          [
+            'interface GeminiEnterpriseHandler {',
+            '  BadMethod() => result<bool, OpenAuthTabResult>;',
+            '};',
+          ],
+        ),
+      ]
+    )
+    results = PRESUBMIT.CheckChangeOnUpload(
+      mock_input_api, PRESUBMIT_test_mocks.MockOutputApi()
+    )
+    self.assertEqual(len(results), 1)
+    self.assertEqual(results[0].type, 'error')
+    self.assertIn('`BadMethod`', results[0].items[0])
+
+  def testExistingRepoGlicApiMojomsPass(self):
+    repo_root = PRESUBMIT_test_mocks._REPO_ROOT
+    files = []
+    for rel_path in sorted(self._common_checks._GLIC_API_MOJOM_FILES):
+      abs_path = os.path.join(repo_root, rel_path)
+      with open(abs_path, encoding='utf-8') as f:
+        lines = f.read().splitlines()
+      files.append(PRESUBMIT_test_mocks.MockFile(rel_path, lines))
+    self.assertEqual(self._RunCheck(files), [])
+
+
 # Include tool unit tests so they execute with PRESUBMIT_test.py
 sys.path.insert(
   0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools')
