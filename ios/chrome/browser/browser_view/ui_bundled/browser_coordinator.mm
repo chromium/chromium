@@ -1058,6 +1058,8 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
       browser->GetWebStateList()->AsWeakPtr();
   _viewControllerDependencies.voiceSearchController = _voiceSearchController;
   _viewControllerDependencies.safeAreaProvider = _safeAreaProvider;
+  _viewControllerDependencies.browserLayoutState =
+      browser->GetBrowserLayoutState();
 }
 
 // Setup step executed after the view controller has been created.

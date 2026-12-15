@@ -741,3 +741,40 @@ TEST_F(MainToolbarCoordinatorTest, VerticalSidebarFollowsOmniboxMoves) {
   feature_list_.InitWithFeatures({kChromeNextIa}, {});
   ExpectVerticalSidebarFollowsOmniboxMoves();
 }
+
+// Tests that when the tab strip is shown in Next IA, the collapsed primary
+// toolbar uses `kToolbarHeightFullscreen` while the tab strip shares the status
+// band (iPhone Duo unfolded), which then collapses to the top of the screen, so
+// that the collapsed location bar isn't clipped, and
+// `kTopToolbarIPadHeightFullscreen` otherwise.
+TEST_F(MainToolbarCoordinatorTest, CollapsedPrimaryToolbarHeightInStatusBand) {
+  feature_list_.InitAndEnableFeature(kChromeNextIa);
+  coordinator_ = [[MainToolbarCoordinator alloc] initWithBrowser:browser()];
+  [coordinator_ start];
+
+  UIViewController* primary_toolbar =
+      [coordinator_ primaryToolbarViewController];
+  primary_toolbar.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  primary_toolbar.traitOverrides.verticalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  [primary_toolbar updateTraitsIfNeeded];
+  ASSERT_TRUE(CanShowTabStrip(primary_toolbar));
+  EXPECT_EQ(kTopToolbarIPadHeightFullscreen,
+            [coordinator_ collapsedPrimaryToolbarHeight]);
+
+  BrowserLayoutState* browser_layout_state = browser()->GetBrowserLayoutState();
+  [browser_layout_state
+      setStatusBandActive:YES
+                  passKey:layout_state::LayoutStateTestPassKeyFactory::
+                              CreateBrowserKey()];
+  EXPECT_EQ(kToolbarHeightFullscreen,
+            [coordinator_ collapsedPrimaryToolbarHeight]);
+
+  [browser_layout_state
+      setStatusBandActive:NO
+                  passKey:layout_state::LayoutStateTestPassKeyFactory::
+                              CreateBrowserKey()];
+  EXPECT_EQ(kTopToolbarIPadHeightFullscreen,
+            [coordinator_ collapsedPrimaryToolbarHeight]);
+}

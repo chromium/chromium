@@ -193,6 +193,13 @@ inline LayoutStateScenePassKey PassKey() {
   [self updateAssistantTopConstraints:self.layoutState.containedLayoutActive];
 }
 
+// The visible content decides whether the status bar shows: the tab grid, which
+// forwards to the browser layout while browsing, so that unfolded fullscreen on
+// iPhone Duo can hide it.
+- (UIViewController*)childViewControllerForStatusBarHidden {
+  return _tabGridViewController;
+}
+
 #if defined(__IPHONE_27_1) && __IPHONE_OS_VERSION_MAX_ALLOWED >= __IPHONE_27_1
 // As the window root, owns the vertical bar decision for the whole scene.
 - (UIVerticalBarBehavior)preferredVerticalBarBehavior {

@@ -145,6 +145,11 @@ enum class TabGridPageConfiguration {
 @property(nonatomic, weak, readwrite)
     UIViewController* childViewControllerForStatusBarStyle;
 
+// Readwrite override of the `UIViewController` property. This object will
+// ignore the value supplied by `UIViewController`.
+@property(nonatomic, weak, readwrite)
+    UIViewController* childViewControllerForStatusBarHidden;
+
 // Child view controllers.
 @property(nonatomic, strong)
     RegularGridViewController* regularTabsViewController;

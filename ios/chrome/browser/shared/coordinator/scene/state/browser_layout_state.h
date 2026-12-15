@@ -45,6 +45,14 @@ enum class ToolbarPosition {
 // Whether the tab strip is visible.
 @property(nonatomic, readonly) BOOL tabStripVisible;
 
+// Whether the tab strip shares the status band with the status bar (iPhone Duo
+// unfolded). The primary toolbar then starts at the bottom of the measured
+// band, which the browser layout reports to fullscreen as the topmost header,
+// so the browser view must not report the top safe area inset, which changes
+// with the status bar, and the toolbar collapses to the top of the screen. The
+// fullscreen obscured inset range is updated after this changes.
+@property(nonatomic, readonly, getter=isStatusBandActive) BOOL statusBandActive;
+
 // Sets the position of the toolbar. Secured by passkey.
 - (void)setToolbarPosition:(ToolbarPosition)toolbarPosition
                    passKey:(LayoutStateToolbarPassKey)passKey;
@@ -52,6 +60,10 @@ enum class ToolbarPosition {
 // Sets whether the tab strip is visible. Secured by passkey.
 - (void)setTabStripVisible:(BOOL)tabStripVisible
                    passKey:(LayoutStateBrowserPassKey)passKey;
+
+// Sets whether the tab strip shares the status band. Secured by passkey.
+- (void)setStatusBandActive:(BOOL)statusBandActive
+                    passKey:(LayoutStateBrowserPassKey)passKey;
 
 // Adds an observer to be notified of browser layout state changes.
 - (void)addObserver:(id<BrowserLayoutStateObserver>)observer;

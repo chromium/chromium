@@ -58,6 +58,7 @@
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/layout_state_test_passkey_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -417,6 +418,7 @@ class BrowserViewControllerTest : public BlockCleanupTest {
         LayoutGuideCenterForBrowser(browser_.get());
     dependencies.webStateList = browser_->GetWebStateList()->AsWeakPtr();
     dependencies.safeAreaProvider = safe_area_provider_;
+    dependencies.browserLayoutState = browser_->GetBrowserLayoutState();
     dependencies.sceneHandler = mock_application_handler_;
     dependencies.ntpCoordinator = NTPCoordinator_;
     dependencies.isOffTheRecord = browser_->GetProfile()->IsOffTheRecord();
@@ -795,6 +797,9 @@ constexpr NSUInteger kVerticalSidebarButtonCount = 5;
 
 // Bottom safe area inset of an iPhone in portrait.
 constexpr CGFloat kSafeAreaBottom = 34.0;
+
+// Top safe area inset of an iPhone in portrait.
+constexpr CGFloat kSafeAreaTop = 59.0;
 
 // Height of the expanded Next IA bottom toolbar.
 constexpr CGFloat kExpandedToolbarHeight = 64.0;
@@ -1343,7 +1348,6 @@ TEST_F(BrowserViewControllerChromeNextIaTest,
 // inset in landscape (`AppBarPosition::kLeft`).
 TEST_F(BrowserViewControllerChromeNextIaTest,
        TestGetSafeAreaInsetsInPortrait_ChromeNextIa) {
-  static constexpr CGFloat kSafeAreaTop = 59.0;
   static constexpr CGFloat kCollapsedToolbarHeight = 25.0;
 
   safe_area_provider_.fakeSafeArea =
@@ -1476,6 +1480,61 @@ TEST_F(BrowserViewControllerChromeNextIaTest,
   }
 
   [toolbar_coordinator_mock stopMocking];
+}
+
+// Tests that while the tab strip shares the status band (iPhone Duo unfolded),
+// the BVC doesn't report the top safe area inset to fullscreen, as its
+// container reports the measured band instead.
+TEST_F(BrowserViewControllerChromeNextIaTest, StatusBandSkipsTopSafeAreaInset) {
+  // Top safe area inset of the iPhone Duo inner display, the bottom of the
+  // status band.
+  static constexpr CGFloat kStatusBandSafeAreaTop = 82.0;
+  safe_area_provider_.fakeSafeArea =
+      UIEdgeInsetsMake(kStatusBandSafeAreaTop, 0, 0, 0);
+  FullscreenBrowserAgent* fullscreen_agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_TRUE(fullscreen_agent);
+  fullscreen_agent->InvalidateInsetRange();
+  const CGFloat max_top = fullscreen_agent->max_insets().top;
+  ASSERT_GE(max_top, kStatusBandSafeAreaTop);
+
+  // The browser layout updates the inset range after changing
+  // `statusBandActive`.
+  BrowserLayoutState* browser_layout_state = browser_->GetBrowserLayoutState();
+  [browser_layout_state
+      setStatusBandActive:YES
+                  passKey:layout_state::LayoutStateTestPassKeyFactory::
+                              CreateBrowserKey()];
+  fullscreen_agent->InvalidateInsetRange();
+  EXPECT_EQ(fullscreen_agent->max_insets().top,
+            max_top - kStatusBandSafeAreaTop);
+
+  [browser_layout_state
+      setStatusBandActive:NO
+                  passKey:layout_state::LayoutStateTestPassKeyFactory::
+                              CreateBrowserKey()];
+  fullscreen_agent->InvalidateInsetRange();
+  EXPECT_EQ(fullscreen_agent->max_insets().top, max_top);
+}
+
+// Tests that on iPhone Duo, a change of the top safe area inset after the
+// layout settled (the status bar showing again after folding in fullscreen)
+// updates the fullscreen insets.
+TEST_F(BrowserViewControllerChromeNextIaTest,
+       TopSafeAreaChangeUpdatesFullscreenInsetsOnDuo) {
+  ScopedDuoVerticalBarSupportedForTesting duo_supported;
+  FullscreenBrowserAgent* fullscreen_agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_TRUE(fullscreen_agent);
+  // A non-zero bottom inset keeps the BVC on the fake safe area.
+  safe_area_provider_.fakeSafeArea = UIEdgeInsetsMake(0, 0, kSafeAreaBottom, 0);
+  fullscreen_agent->InvalidateInsetRange();
+  const CGFloat max_top = fullscreen_agent->max_insets().top;
+
+  safe_area_provider_.fakeSafeArea =
+      UIEdgeInsetsMake(kSafeAreaTop, 0, kSafeAreaBottom, 0);
+  [bvc_ viewSafeAreaInsetsDidChange];
+  EXPECT_EQ(fullscreen_agent->max_insets().top, max_top + kSafeAreaTop);
 }
 
 // Tests that requiring Incognito authentication resigns first responder, blocks

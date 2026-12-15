@@ -63,4 +63,19 @@ TEST_F(BrowserLayoutStateTest, UpdatesToolbarPositionAndNotifiesObservers) {
   [layout_state_ removeObserver:mock_observer];
 }
 
+// Tests that `statusBandActive` defaults to NO and follows its setter.
+TEST_F(BrowserLayoutStateTest, UpdatesStatusBandActive) {
+  EXPECT_FALSE(layout_state_.statusBandActive);
+
+  [layout_state_
+      setStatusBandActive:YES
+                  passKey:LayoutStateTestPassKeyFactory::CreateBrowserKey()];
+  EXPECT_TRUE(layout_state_.statusBandActive);
+
+  [layout_state_
+      setStatusBandActive:NO
+                  passKey:LayoutStateTestPassKeyFactory::CreateBrowserKey()];
+  EXPECT_FALSE(layout_state_.statusBandActive);
+}
+
 }  // namespace

@@ -7,7 +7,10 @@
 #import <optional>
 
 #import "base/apple/foundation_util.h"
+#import "base/run_loop.h"
 #import "base/scoped_observation.h"
+#import "base/task/sequenced_task_runner.h"
+#import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/browser_view/ui_bundled/fake_browser_view_controller.h"
 #import "ios/chrome/browser/browser_view/ui_bundled/safe_area_provider.h"
@@ -54,12 +57,22 @@ namespace {
 // (951pt wide, landscape), where the status bar takes the top right corner.
 // Both sides include the bar's normal edge margin.
 constexpr UIEdgeInsets kStatusBandInsets = {26, 16, 599, 144};
+// Top bar layout region insets once the status bar moved to the left edge, e.g.
+// after a 180-degree rotation.
+constexpr UIEdgeInsets kSwappedStatusBandInsets = {
+    kStatusBandInsets.top, kStatusBandInsets.right, kStatusBandInsets.bottom,
+    kStatusBandInsets.left};
 // Additional safe area insets of the tab strip for `kStatusBandInsets`: only
 // the status bar's width beyond the bar's edge margin, on its side.
 constexpr UIEdgeInsets kStatusBandTabStripSafeAreaInsets = {
     0, 0, 0, kStatusBandInsets.right - kStatusBandInsets.left};
-// Top safe area inset of the iPhone Duo inner display, the bottom of the
-// status band.
+// Additional safe area insets of the tab strip once the status bar moved to the
+// other edge, e.g. after a 180-degree rotation.
+constexpr UIEdgeInsets kSwappedStatusBandTabStripSafeAreaInsets = {
+    0, kStatusBandTabStripSafeAreaInsets.right, 0, 0};
+// Top safe area inset of the iPhone Duo inner display with the status bar
+// shown, the bottom of the status band. It drops to 0 when the status bar is
+// hidden.
 constexpr CGFloat kStatusBandBottom = 82;
 
 // Fullscreen observer contributing a top toolbar range, like the main toolbar.
@@ -79,20 +92,6 @@ class TopToolbarRangeObserver : public FullscreenBrowserAgentObserver {
   const CGFloat expanded_height_;
 };
 
-// Fullscreen observer contributing `kStatusBandBottom` as a fixed top inset,
-// like the BVC does with the top safe area inset.
-class TopSafeAreaObserver : public FullscreenBrowserAgentObserver {
- public:
-  void WillUpdateObscuredInsetRange(FullscreenBrowserAgent* agent) override {
-    agent->AddObscuredInsetRange(UIRectEdgeTop, kStatusBandBottom,
-                                 kStatusBandBottom);
-  }
-
-  void WillUpdateState(FullscreenBrowserAgent* agent) override {
-    agent->AddObscuredInset(UIRectEdgeTop, kStatusBandBottom);
-  }
-};
-
 // Returns the hidden subview of `view` that is constrained to one of its layout
 // guides, which follows the status band's region, or nil if there is none.
 UIView* StatusBandRegionTracker(UIView* view) {
@@ -108,20 +107,35 @@ UIView* StatusBandRegionTracker(UIView* view) {
 
 }  // namespace
 
-// `SafeAreaProvider` reporting `kStatusBandBottom` as the top inset.
+// `SafeAreaProvider` reporting `topInset` as the top inset.
 @interface FixedSafeAreaProvider : SafeAreaProvider
+// The top safe area inset, which drops to 0 while the status bar is hidden.
+@property(nonatomic, assign) CGFloat topInset;
 @end
 
 @implementation FixedSafeAreaProvider
 - (UIEdgeInsets)safeArea {
-  return UIEdgeInsetsMake(kStatusBandBottom, 0, 0, 0);
+  return UIEdgeInsetsMake(self.topInset, 0, 0, 0);
 }
 @end
 
 class BrowserLayoutCoordinatorTest : public PlatformTest {
  protected:
-  BrowserLayoutCoordinatorTest() {
-    feature_list_.InitAndEnableFeature(kFullscreenRefactoring);
+  // The fullscreen engine that a fixture runs with.
+  enum class FullscreenEngine { kRefactored, kLegacy };
+
+  explicit BrowserLayoutCoordinatorTest(
+      FullscreenEngine engine = FullscreenEngine::kRefactored) {
+    switch (engine) {
+      case FullscreenEngine::kRefactored:
+        feature_list_.InitAndEnableFeature(kFullscreenRefactoring);
+        break;
+      case FullscreenEngine::kLegacy:
+        // Chrome Next IA implies the refactored engine.
+        feature_list_.InitWithFeatures({},
+                                       {kFullscreenRefactoring, kChromeNextIa});
+        break;
+    }
     profile_ = TestProfileIOS::Builder().Build();
     scene_state_ = [[SceneState alloc] init];
     LayoutGuideSceneAgent* layout_guide_scene_agent =
@@ -155,6 +169,7 @@ class BrowserLayoutCoordinatorTest : public PlatformTest {
     BrowserLayoutViewController* view_controller = coordinator.viewController;
     safe_area_provider_ =
         [[FixedSafeAreaProvider alloc] initWithBrowser:browser_.get()];
+    safe_area_provider_.topInset = kStatusBandBottom;
     view_controller.safeAreaProvider = safe_area_provider_;
     FakeBrowserViewController* browser_view_controller =
         [[FakeBrowserViewController alloc] init];
@@ -173,14 +188,72 @@ class BrowserLayoutCoordinatorTest : public PlatformTest {
     return browser_view_controller;
   }
 
-  // Creates the fullscreen agent, with observers contributing the top safe area
-  // inset and a top toolbar range, like the BVC and the main toolbar. Returns
-  // the agent.
+  // Reports the status band region without the status bar: its right inset
+  // shrinks to the bar's edge margin.
+  void SwizzleHiddenStatusBarRegion() {
+    UIEdgeInsets hidden_insets = kStatusBandInsets;
+    hidden_insets.right = kStatusBandInsets.left;
+    SwizzleStatusBandRegion(hidden_insets);
+  }
+
+  // Simulates UIKit reporting the status bar hidden: the region loses it and
+  // the top safe area inset drops to 0, and `view_controller` lays out.
+  void SimulateStatusBarHidden(BrowserLayoutViewController* view_controller) {
+    SwizzleHiddenStatusBarRegion();
+    safe_area_provider_.topInset = 0;
+    [view_controller viewSafeAreaInsetsDidChange];
+    [view_controller viewDidLayoutSubviews];
+  }
+
+  // Updates `view_controller` for fullscreen moving the status band up by
+  // `offset`, with the iPhone Duo unfolded inset range: the expanded toolbar
+  // below the status band, and the toolbar collapsed to the top.
+  void SetFullscreenOffset(BrowserLayoutViewController* view_controller,
+                           CGFloat offset) {
+    const CGFloat expanded_top_inset =
+        kStatusBandBottom + expanded_toolbar_height_;
+    [view_controller
+        updateForFullscreenMinViewportInsets:UIEdgeInsetsMake(
+                                                 collapsed_toolbar_height_, 0,
+                                                 0, 0)
+                           maxViewportInsets:UIEdgeInsetsMake(
+                                                 expanded_top_inset, 0, 0, 0)];
+    const CGFloat range = expanded_top_inset - collapsed_toolbar_height_;
+    [view_controller updateForFullscreenProgress:1.0 - offset / range];
+  }
+
+  // Returns whether `view_controller` hides the status bar once the pending
+  // fullscreen update is done.
+  bool IsStatusBarHidden(BrowserLayoutViewController* view_controller) {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+    return view_controller.prefersStatusBarHidden;
+  }
+
+  // Updates `view_controller` for fullscreen moving the status band up by the
+  // tab strip height, well past the small offset that hides the status bar.
+  // Returns whether it's hidden.
+  bool ScrollPastStatusBarHideOffset(
+      BrowserLayoutViewController* view_controller) {
+    SetFullscreenOffset(view_controller,
+                        TabStripCollectionViewConstants.height);
+    return IsStatusBarHidden(view_controller);
+  }
+
+  // Returns whether the browser layout state has the tab strip in the status
+  // band.
+  bool IsStatusBandActive() {
+    return browser_->GetBrowserLayoutState().statusBandActive;
+  }
+
+  // Creates the fullscreen agent, with an observer contributing a top toolbar
+  // range like the main toolbar. Returns the agent.
   FullscreenBrowserAgent* CreateFullscreenAgent() {
     FullscreenBrowserAgent::CreateForBrowser(browser_.get());
     FullscreenBrowserAgent* agent =
         FullscreenBrowserAgent::FromBrowser(browser_.get());
-    safe_area_observation_.Observe(agent);
     toolbar_observation_.Observe(agent);
     return agent;
   }
@@ -192,7 +265,7 @@ class BrowserLayoutCoordinatorTest : public PlatformTest {
   std::unique_ptr<TestBrowser> browser_;
   SceneState* scene_state_;
   // Keeps the provider alive, as `BrowserLayoutViewController` holds it weakly.
-  SafeAreaProvider* safe_area_provider_;
+  FixedSafeAreaProvider* safe_area_provider_;
   // Reports the status band region once `StartWithStatusBand()` runs.
   std::optional<ScopedBlockSwizzler> status_band_swizzler_;
   // Whether `StartWithStatusBand()` supports the iPhone Duo layout, which the
@@ -204,14 +277,10 @@ class BrowserLayoutCoordinatorTest : public PlatformTest {
       ToolbarCollapsedHeight(UIContentSizeCategoryLarge);
   const CGFloat expanded_toolbar_height_ =
       ToolbarExpandedHeight(UIContentSizeCategoryLarge);
-  TopSafeAreaObserver safe_area_observer_;
   TopToolbarRangeObserver toolbar_observer_{collapsed_toolbar_height_,
                                             expanded_toolbar_height_};
-  // Declared after `browser_`, so that they stop observing before the
+  // Declared after `browser_`, so that it stops observing before the
   // fullscreen agent goes away.
-  base::ScopedObservation<FullscreenBrowserAgent,
-                          FullscreenBrowserAgentObserver>
-      safe_area_observation_{&safe_area_observer_};
   base::ScopedObservation<FullscreenBrowserAgent,
                           FullscreenBrowserAgentObserver>
       toolbar_observation_{&toolbar_observer_};
@@ -336,6 +405,7 @@ TEST_F(BrowserLayoutCoordinatorTest, TabStripSharesStatusBand) {
   ASSERT_NE(tab_strip, nil);
 
   EXPECT_EQ(browser_view_controller.topToolbarInset, kStatusBandBottom);
+  EXPECT_TRUE(IsStatusBandActive());
   EXPECT_EQ(CGRectGetMaxY(tab_strip.view.frame), kStatusBandBottom);
   EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
                                             kStatusBandTabStripSafeAreaInsets));
@@ -368,6 +438,51 @@ TEST_F(BrowserLayoutCoordinatorTest, TabStripMovesIntoStatusBandWhenSettled) {
   [coordinator stop];
 }
 
+// Tests that while fullscreen hides the status bar, the layout keeps the status
+// band measured while the status bar showed, rather than following the top safe
+// area inset and the region, so that nothing moves.
+TEST_F(BrowserLayoutCoordinatorTest, MeasuredStatusBandKeptWhileHidden) {
+  BrowserLayoutCoordinator* coordinator =
+      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
+  FakeBrowserViewController* browser_view_controller =
+      StartWithStatusBand(coordinator);
+  BrowserLayoutViewController* view_controller = coordinator.viewController;
+  UIViewController* tab_strip = view_controller.tabStripViewController;
+  ASSERT_NE(tab_strip, nil);
+  ASSERT_TRUE(ScrollPastStatusBarHideOffset(view_controller));
+
+  // The region loses the status bar before the top safe area inset drops.
+  SwizzleHiddenStatusBarRegion();
+  [view_controller viewDidLayoutSubviews];
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                            kStatusBandTabStripSafeAreaInsets));
+
+  SimulateStatusBarHidden(view_controller);
+  EXPECT_EQ(browser_view_controller.topToolbarInset, kStatusBandBottom);
+  EXPECT_TRUE(IsStatusBandActive());
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                            kStatusBandTabStripSafeAreaInsets));
+
+  // Until showing the status bar again is applied, UIKit still reports it
+  // hidden.
+  SetFullscreenOffset(view_controller, 0);
+  [view_controller viewDidLayoutSubviews];
+  EXPECT_EQ(browser_view_controller.topToolbarInset, kStatusBandBottom);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                            kStatusBandTabStripSafeAreaInsets));
+
+  // Applying it gives the top safe area inset and the region back.
+  safe_area_provider_.topInset = kStatusBandBottom;
+  SwizzleStatusBandRegion(kStatusBandInsets);
+  ASSERT_FALSE(IsStatusBarHidden(view_controller));
+  EXPECT_EQ(browser_view_controller.topToolbarInset, kStatusBandBottom);
+  EXPECT_TRUE(IsStatusBandActive());
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                            kStatusBandTabStripSafeAreaInsets));
+
+  [coordinator stop];
+}
+
 // Tests that the tab strip's safe area follows the status band region, e.g.
 // when a 180-degree rotation moves the status bar to the left edge.
 TEST_F(BrowserLayoutCoordinatorTest, TabStripSafeAreaFollowsStatusBandRegion) {
@@ -378,14 +493,108 @@ TEST_F(BrowserLayoutCoordinatorTest, TabStripSafeAreaFollowsStatusBandRegion) {
   UIViewController* tab_strip = view_controller.tabStripViewController;
   ASSERT_NE(tab_strip, nil);
 
-  UIEdgeInsets rotated_insets = kStatusBandInsets;
-  rotated_insets.left = kStatusBandInsets.right;
-  rotated_insets.right = kStatusBandInsets.left;
-  SwizzleStatusBandRegion(rotated_insets);
+  SwizzleStatusBandRegion(kSwappedStatusBandInsets);
   [view_controller viewDidLayoutSubviews];
-  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(
-      tab_strip.additionalSafeAreaInsets,
-      UIEdgeInsetsMake(0, kStatusBandTabStripSafeAreaInsets.right, 0, 0)));
+  EXPECT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                    kSwappedStatusBandTabStripSafeAreaInsets));
+
+  [coordinator stop];
+}
+
+// Tests that while fullscreen hides the status bar, the tab strip's safe area
+// doesn't follow the region (e.g. after a 180-degree rotation), and that it
+// does once showing the status bar is applied, even if the top safe area inset
+// doesn't change then.
+TEST_F(BrowserLayoutCoordinatorTest, RegionChangeWhileHiddenAppliesOnceShown) {
+  BrowserLayoutCoordinator* coordinator =
+      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
+  StartWithStatusBand(coordinator);
+  BrowserLayoutViewController* view_controller = coordinator.viewController;
+  UIViewController* tab_strip = view_controller.tabStripViewController;
+  ASSERT_NE(tab_strip, nil);
+  ASSERT_TRUE(ScrollPastStatusBarHideOffset(view_controller));
+  SimulateStatusBarHidden(view_controller);
+
+  // The status bar is to show at the left edge.
+  SwizzleStatusBandRegion(kSwappedStatusBandInsets);
+  [view_controller viewDidLayoutSubviews];
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                            kStatusBandTabStripSafeAreaInsets));
+
+  safe_area_provider_.topInset = kStatusBandBottom;
+  SetFullscreenOffset(view_controller, 0);
+  ASSERT_FALSE(IsStatusBarHidden(view_controller));
+  EXPECT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                    kSwappedStatusBandTabStripSafeAreaInsets));
+
+  [coordinator stop];
+}
+
+// Tests that the status band follows a region change made after fullscreen
+// requests hiding the status bar but before that's applied, which UIKit still
+// reports with the status bar, also when fullscreen expands back before it's
+// applied.
+TEST_F(BrowserLayoutCoordinatorTest, RegionChangeBeforeHideAppliedIsKept) {
+  BrowserLayoutCoordinator* coordinator =
+      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
+  StartWithStatusBand(coordinator);
+  BrowserLayoutViewController* view_controller = coordinator.viewController;
+  UIViewController* tab_strip = view_controller.tabStripViewController;
+  ASSERT_NE(tab_strip, nil);
+
+  SetFullscreenOffset(view_controller, TabStripCollectionViewConstants.height);
+  SwizzleStatusBandRegion(kSwappedStatusBandInsets);
+  [view_controller viewDidLayoutSubviews];
+  EXPECT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                    kSwappedStatusBandTabStripSafeAreaInsets));
+
+  SetFullscreenOffset(view_controller, 0);
+  ASSERT_FALSE(IsStatusBarHidden(view_controller));
+  EXPECT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                    kSwappedStatusBandTabStripSafeAreaInsets));
+
+  [coordinator stop];
+}
+
+// Tests that losing the top safe area inset and the region while the status bar
+// shows (e.g. in a window away from the top of the screen) takes the tab strip
+// out of the status band right away.
+TEST_F(BrowserLayoutCoordinatorTest, StatusBandLostWhileStatusBarShown) {
+  BrowserLayoutCoordinator* coordinator =
+      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
+  StartWithStatusBand(coordinator);
+  BrowserLayoutViewController* view_controller = coordinator.viewController;
+  UIViewController* tab_strip = view_controller.tabStripViewController;
+  ASSERT_NE(tab_strip, nil);
+  ASSERT_TRUE(IsStatusBandActive());
+
+  safe_area_provider_.topInset = 0;
+  SwizzleStatusBandRegion(UIEdgeInsetsZero);
+  [view_controller viewSafeAreaInsetsDidChange];
+  EXPECT_FALSE(IsStatusBandActive());
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
+                                            UIEdgeInsetsZero));
+
+  [coordinator stop];
+}
+
+// Tests that the status bar hides once the fullscreen update that requests it
+// is done, and that the browser layout decides it itself rather than its BVC.
+TEST_F(BrowserLayoutCoordinatorTest, StatusBarHiddenOnceFullscreenUpdateDone) {
+  BrowserLayoutCoordinator* coordinator =
+      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
+  StartWithStatusBand(coordinator);
+  BrowserLayoutViewController* view_controller = coordinator.viewController;
+  EXPECT_EQ(view_controller.childViewControllerForStatusBarHidden, nil);
+
+  SetFullscreenOffset(view_controller, TabStripCollectionViewConstants.height);
+  EXPECT_FALSE(view_controller.prefersStatusBarHidden);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return view_controller.prefersStatusBarHidden; }));
 
   [coordinator stop];
 }
@@ -424,7 +633,7 @@ TEST_F(BrowserLayoutCoordinatorTest, TabStripSafeAreaLeavesOutBarMargin) {
       coordinator.viewController.tabStripViewController;
   ASSERT_NE(tab_strip, nil);
 
-  EXPECT_EQ(CGRectGetMaxY(tab_strip.view.frame), kStatusBandBottom);
+  EXPECT_TRUE(IsStatusBandActive());
   EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
                                             UIEdgeInsetsZero));
 
@@ -443,6 +652,7 @@ TEST_F(BrowserLayoutCoordinatorTest, NoStatusBandUnderFullWidthStatusBar) {
       coordinator.viewController.tabStripViewController;
   ASSERT_NE(tab_strip, nil);
 
+  EXPECT_FALSE(IsStatusBandActive());
   EXPECT_EQ(tab_strip.view.frame.origin.y, kStatusBandBottom);
   EXPECT_EQ(browser_view_controller.topToolbarInset,
             kStatusBandBottom + TabStripCollectionViewConstants.height);
@@ -453,7 +663,8 @@ TEST_F(BrowserLayoutCoordinatorTest, NoStatusBandUnderFullWidthStatusBar) {
 }
 
 // Tests that on devices other than iPhone Duo, the layout never uses the status
-// band, even if the top bar region looks like one.
+// band, even if the top bar region looks like one, and fullscreen never hides
+// the status bar.
 TEST_F(BrowserLayoutCoordinatorTest, NoStatusBandOffDuo) {
   if (IsDuoVerticalBarSupported()) {
     GTEST_SKIP() << "Needs a device other than iPhone Duo.";
@@ -467,11 +678,13 @@ TEST_F(BrowserLayoutCoordinatorTest, NoStatusBandOffDuo) {
   UIViewController* tab_strip = view_controller.tabStripViewController;
   ASSERT_NE(tab_strip, nil);
 
+  EXPECT_FALSE(IsStatusBandActive());
   EXPECT_EQ(tab_strip.view.frame.origin.y, kStatusBandBottom);
   EXPECT_EQ(browser_view_controller.topToolbarInset,
             kStatusBandBottom + TabStripCollectionViewConstants.height);
   EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(tab_strip.additionalSafeAreaInsets,
                                             UIEdgeInsetsZero));
+  EXPECT_FALSE(ScrollPastStatusBarHideOffset(view_controller));
   EXPECT_FALSE(StatusBandRegionTracker(view_controller.view));
 
   [coordinator stop];
@@ -525,46 +738,107 @@ TEST_F(BrowserLayoutCoordinatorTest, LayoutPassAppliesStatusBandRegionChange) {
   [coordinator stop];
 }
 
-// Tests that without a tab strip, the layout doesn't enter the status band, so
-// the toolbar stays below it.
+// Tests that without a tab strip, the layout doesn't use the status band, so
+// the toolbar stays below it and the status bar shows.
 TEST_F(BrowserLayoutCoordinatorTest, NoStatusBandWithoutTabStrip) {
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   FakeBrowserViewController* browser_view_controller =
       StartWithStatusBand(coordinator);
   BrowserLayoutViewController* view_controller = coordinator.viewController;
-  ASSERT_EQ(browser_view_controller.topToolbarInset, kStatusBandBottom);
+  ASSERT_TRUE(ScrollPastStatusBarHideOffset(view_controller));
 
   view_controller.tabStripViewController = nil;
   [view_controller viewDidLayoutSubviews];
+  EXPECT_FALSE(IsStatusBandActive());
+  EXPECT_FALSE(IsStatusBarHidden(view_controller));
   EXPECT_EQ(browser_view_controller.topToolbarInset, kStatusBandBottom);
 
   [coordinator stop];
 }
 
-// Tests that with the refactored fullscreen engine, the tab strip in the status
-// band doesn't add to the top obscured inset, since it sits inside the top safe
-// area inset, while it does below the status band, and that moving between the
-// two updates the obscured insets.
-TEST_F(BrowserLayoutCoordinatorTest,
-       TabStripAddsObscuredInsetOnlyBelowStatusBand) {
+// Tests that with the refactored fullscreen engine, the status band collapses
+// like a header: it adds the measured band to the top obscured inset, down to
+// 0 (the BVC then doesn't add the top safe area inset), and that hiding the
+// status bar doesn't change that.
+TEST_F(BrowserLayoutCoordinatorTest, RefactoredFullscreenCollapsesStatusBand) {
   FullscreenBrowserAgent* agent = CreateFullscreenAgent();
 
   BrowserLayoutCoordinator* coordinator =
       [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
   StartWithStatusBand(coordinator);
+  ASSERT_TRUE(IsStatusBandActive());
   EXPECT_EQ(agent->max_insets().top,
             kStatusBandBottom + expanded_toolbar_height_);
-  EXPECT_EQ(agent->min_insets().top,
-            kStatusBandBottom + collapsed_toolbar_height_);
+  EXPECT_EQ(agent->min_insets().top, collapsed_toolbar_height_);
 
-  SwizzleStatusBandRegion(UIEdgeInsetsZero);
-  [coordinator.viewController viewDidLayoutSubviews];
+  BrowserLayoutViewController* view_controller = coordinator.viewController;
+  [view_controller updateForFullscreenProgress:0.0];
+  ASSERT_TRUE(IsStatusBarHidden(view_controller));
+  SimulateStatusBarHidden(view_controller);
+  // Recomputes the obscured insets with the status bar hidden.
+  agent->InvalidateInsetRange();
   EXPECT_EQ(agent->max_insets().top,
-            kStatusBandBottom + TabStripCollectionViewConstants.height +
-                expanded_toolbar_height_);
-  EXPECT_EQ(agent->min_insets().top,
-            kStatusBandBottom + collapsed_toolbar_height_);
+            kStatusBandBottom + expanded_toolbar_height_);
+  EXPECT_EQ(agent->min_insets().top, collapsed_toolbar_height_);
+
+  [coordinator stop];
+}
+
+// Tests that below the status band (e.g. under a status bar spanning the whole
+// width), the tab strip adds its own height to the top obscured inset instead.
+TEST_F(BrowserLayoutCoordinatorTest, TabStripAddsObscuredInsetBelowStatusBand) {
+  FullscreenBrowserAgent* agent = CreateFullscreenAgent();
+
+  BrowserLayoutCoordinator* coordinator =
+      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
+  StartWithStatusBand(coordinator, {kStatusBandBottom - 1, 0, 0, 0});
+  ASSERT_FALSE(IsStatusBandActive());
+  // Nothing about the band changed, so nothing updated the obscured insets.
+  agent->InvalidateInsetRange();
+  EXPECT_EQ(agent->max_insets().top,
+            TabStripCollectionViewConstants.height + expanded_toolbar_height_);
+  EXPECT_EQ(agent->min_insets().top, collapsed_toolbar_height_);
+
+  [coordinator stop];
+}
+
+// Tests that the status bar doesn't hide for a small nudge near the top, hides
+// once the status band starts collapsing, and shows again only once fully
+// expanded, so that scrolling back and forth near the top doesn't toggle it.
+TEST_F(BrowserLayoutCoordinatorTest,
+       StatusBarHidesPastOffsetAndShowsOnceExpanded) {
+  // A fullscreen offset below the one that hides the status bar.
+  constexpr CGFloat kNudgeOffset = 1;
+  BrowserLayoutCoordinator* coordinator =
+      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
+  StartWithStatusBand(coordinator);
+  BrowserLayoutViewController* view_controller = coordinator.viewController;
+
+  SetFullscreenOffset(view_controller, kNudgeOffset);
+  EXPECT_FALSE(IsStatusBarHidden(view_controller));
+  EXPECT_TRUE(ScrollPastStatusBarHideOffset(view_controller));
+  SetFullscreenOffset(view_controller, kNudgeOffset);
+  EXPECT_TRUE(IsStatusBarHidden(view_controller));
+  SetFullscreenOffset(view_controller, 0);
+  EXPECT_FALSE(IsStatusBarHidden(view_controller));
+
+  [coordinator stop];
+}
+
+// Tests that the status bar shows again when the tab strip can no longer show,
+// e.g. after folding.
+TEST_F(BrowserLayoutCoordinatorTest, StatusBarShownWhenTabStripHides) {
+  BrowserLayoutCoordinator* coordinator =
+      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
+  StartWithStatusBand(coordinator);
+  BrowserLayoutViewController* view_controller = coordinator.viewController;
+  ASSERT_TRUE(ScrollPastStatusBarHideOffset(view_controller));
+
+  view_controller.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassCompact;
+  [view_controller updateTraitsIfNeeded];
+  EXPECT_FALSE(IsStatusBarHidden(view_controller));
 
   [coordinator stop];
 }
@@ -588,15 +862,13 @@ TEST_F(BrowserLayoutCoordinatorTest,
   view_controller.tabStripViewController = nil;
   ASSERT_EQ(browser_view_controller.topToolbarInset, kStatusBandBottom);
   ASSERT_EQ(agent->max_insets().top,
-            kStatusBandBottom + TabStripCollectionViewConstants.height +
-                expanded_toolbar_height_);
+            TabStripCollectionViewConstants.height + expanded_toolbar_height_);
 
   view_controller.tabStripViewController = tab_strip;
   EXPECT_EQ(browser_view_controller.topToolbarInset, kStatusBandBottom);
   EXPECT_EQ(agent->max_insets().top,
             kStatusBandBottom + expanded_toolbar_height_);
-  EXPECT_EQ(agent->min_insets().top,
-            kStatusBandBottom + collapsed_toolbar_height_);
+  EXPECT_EQ(agent->min_insets().top, collapsed_toolbar_height_);
 
   [coordinator stop];
 }
@@ -624,6 +896,27 @@ TEST_F(BrowserLayoutCoordinatorTest,
                                                0, 0, 0)];
   [view_controller updateForFullscreenProgress:0];
   EXPECT_EQ(tab_strip.view.alpha, 0);
+
+  [coordinator stop];
+}
+
+// Test fixture with the legacy fullscreen engine.
+class BrowserLayoutCoordinatorLegacyFullscreenTest
+    : public BrowserLayoutCoordinatorTest {
+ protected:
+  BrowserLayoutCoordinatorLegacyFullscreenTest()
+      : BrowserLayoutCoordinatorTest(FullscreenEngine::kLegacy) {}
+};
+
+// Tests that the legacy fullscreen engine, which doesn't collapse the status
+// band, keeps the status bar.
+TEST_F(BrowserLayoutCoordinatorLegacyFullscreenTest, StatusBarStaysShown) {
+  BrowserLayoutCoordinator* coordinator =
+      [[BrowserLayoutCoordinator alloc] initWithBrowser:browser_.get()];
+  StartWithStatusBand(coordinator);
+  ASSERT_TRUE(IsStatusBandActive());
+
+  EXPECT_FALSE(ScrollPastStatusBarHideOffset(coordinator.viewController));
 
   [coordinator stop];
 }

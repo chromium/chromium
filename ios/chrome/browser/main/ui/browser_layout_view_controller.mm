@@ -10,6 +10,8 @@
 #import "base/apple/foundation_util.h"
 #import "base/auto_reset.h"
 #import "base/check_op.h"
+#import "base/functional/bind.h"
+#import "base/task/sequenced_task_runner.h"
 #import "ios/chrome/browser/browser_view/ui_bundled/safe_area_provider.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
@@ -35,6 +37,13 @@ constexpr CGFloat kContainedLayoutTabStripTopMargin = 4.0;
 // Minimum top margin between the TabStrip and the top of the screen when there
 // is no safe area top inset (e.g. unfolded Duo on iOS 27.0).
 constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
+// Fullscreen offset of the status band past which fullscreen hides the status
+// bar that shares it, so that the collapsing toolbar never slides under it. It
+// only shows again once the band is fully expanded, so scrolling back and forth
+// near the top doesn't toggle it.
+constexpr CGFloat kStatusBarHideFullscreenOffset = 4.0;
+// Duration of the status bar fade when fullscreen hides or shows it.
+constexpr NSTimeInterval kStatusBarFadeDuration = 0.1;
 }  // namespace
 
 @interface BrowserLayoutViewController () <SceneLayoutStateObserver>
@@ -56,8 +65,6 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
 
   // iPhone Duo status band (unfolded), which the tab strip can share with the
   // status bar.
-  // Whether the tab strip is in the status band, right above the toolbar.
-  BOOL _tabStripInStatusBand;
   // Layout guide of this view following the top bar layout region, i.e. the
   // part of the status band left by the status bar.
   UILayoutGuide* _statusBandRegionGuide;
@@ -68,6 +75,17 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   // can lay out this view synchronously, possibly for the contained layout
   // state that is about to change.
   BOOL _updatingStatusBandLayout;
+  // Height of the status band, measured as the top safe area inset while the
+  // status bar shows, or 0 outside of it. The layout uses this rather than the
+  // live inset, which drops to 0 shortly after fullscreen hides the status bar,
+  // so that hiding it doesn't move anything.
+  CGFloat _statusBandHeight;
+  // Whether fullscreen collapsing the status band requests the status bar to
+  // be hidden.
+  BOOL _statusBarHiddenForFullscreen;
+  // Whether the status bar is hidden for fullscreen, i.e. the last request
+  // applied to UIKit, which changes the top safe area inset synchronously.
+  BOOL _statusBarHiddenApplied;
 }
 
 #pragma mark - UIViewController
@@ -104,8 +122,10 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   [self updateLayout];
 }
 
-- (UIViewController*)childViewControllerForStatusBarHidden {
-  return self.browserViewController;
+// Unfolded fullscreen on iPhone Duo is the only reason that the browser hides
+// the status bar, so this view controller decides its visibility itself.
+- (BOOL)prefersStatusBarHidden {
+  return _statusBarHiddenApplied || [super prefersStatusBarHidden];
 }
 
 - (UIViewController*)childViewControllerForStatusBarStyle {
@@ -245,13 +265,26 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   // In the status band, cap at the fullscreen collapse range so the strip still
   // finishes fading out when the range is smaller than `topInset` (e.g. with a
   // smaller toolbar delta).
-  if (_tabStripInStatusBand && _fullscreenViewportInsetRange > 0) {
+  if (_statusBandActive && _fullscreenViewportInsetRange > 0) {
     fadeDistance = std::min(fadeDistance, _fullscreenViewportInsetRange);
   }
   CGFloat clampedOffset = std::clamp(offset, 0.0, fadeDistance);
   CGFloat alpha = 1.0 - (clampedOffset / fadeDistance);
   _fadingStatusBarView.alpha = alpha;
   _tabStripViewController.view.alpha = alpha;
+
+  // The status bar fades out once the status band collapses past
+  // `kStatusBarHideFullscreenOffset`, and back in once it's fully expanded.
+  // This is cosmetic: the layout uses the measured band. Only the refactored
+  // fullscreen engine collapses the band, so the legacy one keeps the status
+  // bar.
+  BOOL canHideStatusBar = _statusBandActive && IsFullscreenRefactoringEnabled();
+  BOOL statusBandFullyExpanded = offset <= 0;
+  if (!canHideStatusBar || statusBandFullyExpanded) {
+    [self setStatusBarHiddenForFullscreen:NO];
+  } else if (offset > kStatusBarHideFullscreenOffset) {
+    [self setStatusBarHiddenForFullscreen:YES];
+  }
 }
 
 - (void)updateForFullscreenEnabled:(BOOL)enabled {
@@ -274,7 +307,7 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   CHECK(IsFullscreenRefactoringEnabled());
   if (CanShowTabStrip(self)) {
     CGFloat progress = agent->top_progress();
-    CGFloat height = [self tabStripObscuredHeight] * progress;
+    CGFloat height = [self fullscreenObscuredTopInsetMax] * progress;
     agent->AddObscuredInset(UIRectEdgeTop, height);
     [self updateForFullscreenProgress:progress];
     if (agent->is_animating()) {
@@ -287,7 +320,7 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   CHECK(IsFullscreenRefactoringEnabled());
   if (CanShowTabStrip(self)) {
     agent->AddObscuredInsetRange(UIRectEdgeTop, 0,
-                                 [self tabStripObscuredHeight]);
+                                 [self fullscreenObscuredTopInsetMax]);
   }
 }
 
@@ -472,11 +505,14 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
                                                     containedLayout]];
 }
 
-// Returns the height of the expanded tab strip that obscures the content below
-// the top safe area inset, which the refactored fullscreen engine adds to it.
-// In the status band, the tab strip sits inside the top safe area inset.
-- (CGFloat)tabStripObscuredHeight {
-  return _tabStripInStatusBand ? 0 : TabStripCollectionViewConstants.height;
+// Returns the maximum top inset that this view controller adds to the
+// refactored fullscreen engine's obscured insets, which collapse to 0. In the
+// status band, that's the whole band, which collapses like a header (the BVC
+// then doesn't report the top safe area inset). Otherwise, that's the tab strip
+// below the top safe area inset.
+- (CGFloat)fullscreenObscuredTopInsetMax {
+  return _statusBandActive ? _statusBandHeight
+                           : TabStripCollectionViewConstants.height;
 }
 
 // Returns the top safe area inset that the layout uses for the specified
@@ -496,10 +532,10 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
                : safeAreaTop;
   }
   // In the status band, the tab strip sits right above the toolbar, which
-  // starts at the top safe area inset.
-  if (_tabStripInStatusBand) {
+  // starts at the bottom of the measured band.
+  if (_statusBandActive) {
     return std::max<CGFloat>(
-        0, safeAreaTop - TabStripCollectionViewConstants.height);
+        0, _statusBandHeight - TabStripCollectionViewConstants.height);
   }
   if (CanShowTabStrip(self) && safeAreaTop == 0) {
     return kNoSafeAreaTabStripTopMargin;
@@ -539,11 +575,11 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   return UIEdgeInsetsMake(0, left - margin, 0, right - margin);
 }
 
-// Updates whether the tab strip shares the status band for the specified
-// contained layout state and its top safe area inset `safeAreaTop`, and the
-// safe area that keeps the tab strip clear of the status bar. Returns whether
-// the tab strip moved into or out of the band, for the caller to call
-// `-notifyStatusBandChanged` once it has updated the BVC.
+// Updates the status band for the specified contained layout state and its top
+// safe area inset `safeAreaTop`: whether the tab strip shares it, its height,
+// and the safe area that keeps the tab strip clear of the status bar. Returns
+// whether it changed, for the caller to call `-notifyStatusBandChanged` once it
+// has updated the BVC's insets.
 - (BOOL)updateStatusBandForContainedLayout:(BOOL)containedLayout
                                safeAreaTop:(CGFloat)safeAreaTop {
   // The status band only exists on iPhone Duo.
@@ -553,15 +589,24 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
   UIEdgeInsets regionInsets = [self statusBandBarRegionInsets];
   _statusBandRegionInsets = regionInsets;
   UIViewController* tabStrip = self.tabStripViewController;
-  BOOL inStatusBand = NO;
+  BOOL canUseStatusBand = !containedLayout && tabStrip && CanShowTabStrip(self);
+  // While fullscreen has the status bar hidden, UIKit reports the top safe area
+  // inset and the region without it, so the layout applied while it showed
+  // stays as is, and nothing moves. UIKit only changes them when a request is
+  // applied, so this never outlasts fullscreen hiding the status bar, and any
+  // other loss of the band (e.g. in a window away from the top of the screen)
+  // applies right away.
+  if (canUseStatusBand && _statusBarHiddenApplied) {
+    return NO;
+  }
+  CGFloat height = 0;
   UIEdgeInsets tabStripSafeAreaInsets = UIEdgeInsetsZero;
   // The tab strip only fits in the band below the top of the region, e.g. not
   // under a status bar spanning the whole width.
-  if (!containedLayout && tabStrip && CanShowTabStrip(self) &&
-      regionInsets.top > 0 &&
+  if (canUseStatusBand && regionInsets.top > 0 &&
       safeAreaTop - TabStripCollectionViewConstants.height >=
           regionInsets.top) {
-    inStatusBand = YES;
+    height = safeAreaTop;
     tabStripSafeAreaInsets =
         [self tabStripSafeAreaInsetsForStatusBandRegionInsets:regionInsets];
   }
@@ -569,19 +614,61 @@ constexpr CGFloat kNoSafeAreaTabStripTopMargin = 16.0;
                                      tabStrip.additionalSafeAreaInsets)) {
     tabStrip.additionalSafeAreaInsets = tabStripSafeAreaInsets;
   }
-  if (inStatusBand == _tabStripInStatusBand) {
-    return NO;
+  BOOL inStatusBand = height > 0;
+  if (!inStatusBand) {
+    [self setStatusBarHiddenForFullscreen:NO];
   }
-  _tabStripInStatusBand = inStatusBand;
-  return YES;
+  BOOL changed =
+      inStatusBand != _statusBandActive || height != _statusBandHeight;
+  _statusBandActive = inStatusBand;
+  _statusBandHeight = height;
+  return changed;
 }
 
 // Notifies the delegate that the status band changed, which changes
-// `-tabStripObscuredHeight`, possibly with no other change to trigger a
-// fullscreen update, e.g. on first unfold, where the BVC's `topToolbarInset` is
-// the same before the tab strip is installed and once it's in the band.
+// `-fullscreenObscuredTopInsetMax` and `statusBandActive`, possibly with no
+// other change to trigger a fullscreen update, e.g. on first unfold, where the
+// BVC's `topToolbarInset` is the same before the tab strip is installed and
+// once it's in the band.
 - (void)notifyStatusBandChanged {
   [self.delegate browserLayoutViewControllerDidChangeObscuredInsetRange:self];
+}
+
+// Requests the status bar to hide while fullscreen collapses the status band,
+// or to show again. The request is applied once the current fullscreen update
+// is done, as applying it lays out the window.
+- (void)setStatusBarHiddenForFullscreen:(BOOL)statusBarHiddenForFullscreen {
+  if (_statusBarHiddenForFullscreen == statusBarHiddenForFullscreen) {
+    return;
+  }
+  _statusBarHiddenForFullscreen = statusBarHiddenForFullscreen;
+  __weak __typeof(self) weakSelf = self;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(^{
+        [weakSelf applyStatusBarHiddenForFullscreen];
+      }));
+}
+
+// Fades the status bar in or out for the latest request
+// (`preferredStatusBarUpdateAnimation` defaults to `UIStatusBarAnimationFade`).
+// UIKit updates the top safe area inset and the region synchronously.
+- (void)applyStatusBarHiddenForFullscreen {
+  if (_statusBarHiddenApplied == _statusBarHiddenForFullscreen) {
+    return;
+  }
+  _statusBarHiddenApplied = _statusBarHiddenForFullscreen;
+  __weak __typeof(self) weakSelf = self;
+  [UIView animateWithDuration:kStatusBarFadeDuration
+                   animations:^{
+                     [weakSelf setNeedsStatusBarAppearanceUpdate];
+                   }];
+  // The band may have changed while its measurement was frozen, e.g. its
+  // region after a rotation, with no top safe area inset change to measure it
+  // again.
+  if (!_statusBarHiddenApplied && self.tabStripViewController &&
+      CanShowTabStrip(self)) {
+    [self updateLayout];
+  }
 }
 
 // Updates the layout for the current contained layout state.

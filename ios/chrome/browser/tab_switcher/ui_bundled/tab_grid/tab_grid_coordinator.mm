@@ -630,6 +630,7 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
       [viewController didMoveToParentViewController:parentViewController];
     }
     _viewController.childViewControllerForStatusBarStyle = viewController;
+    _viewController.childViewControllerForStatusBarHidden = viewController;
     [_viewController setNeedsStatusBarAppearanceUpdate];
     if (completion) {
       completion();
@@ -704,7 +705,10 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
   };
 
   _viewController.childViewControllerForStatusBarStyle =
-      self.browserLayoutViewController.browserViewController;
+      viewController.browserViewController;
+  // The browser layout hides the status bar in unfolded fullscreen on iPhone
+  // Duo.
+  _viewController.childViewControllerForStatusBarHidden = viewController;
 
   [_viewController contentWillDisappearAnimated:animated];
 
@@ -880,6 +884,7 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
             shouldDisplayAndroidTabsPrompt:
                 (BOOL)shouldDisplayBringAndroidTabsPrompt {
   _viewController.childViewControllerForStatusBarStyle = nil;
+  _viewController.childViewControllerForStatusBarHidden = nil;
 
   if (IsPageActionMenuEnabled() && !IsChromeNextIaEnabled()) {
     id<GeminiCommands> geminiHandler = HandlerForProtocol(

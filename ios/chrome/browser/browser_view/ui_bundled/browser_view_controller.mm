@@ -59,6 +59,7 @@
 #import "ios/chrome/browser/popup_menu/coordinator/popup_menu_coordinator.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_browser_agent.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
+#import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
@@ -414,6 +415,12 @@ bool IsFullscreenNextIAEnabled() {
 
 @implementation BrowserViewController {
   raw_ptr<FullscreenController> _fullscreenController;
+  // The layout state of the browser, which tells whether the tab strip shares
+  // the status band.
+  __weak BrowserLayoutState* _browserLayoutState;
+  // The top safe area inset when the refactored fullscreen engine's obscured
+  // inset range was last updated.
+  CGFloat _reportedTopInset;
 }
 
 @synthesize topToolbarInset = _topToolbarInset;
@@ -459,6 +466,7 @@ bool IsFullscreenNextIAEnabled() {
     _webStateList = dependencies.webStateList;
     _voiceSearchController = dependencies.voiceSearchController;
     self.safeAreaProvider = dependencies.safeAreaProvider;
+    _browserLayoutState = dependencies.browserLayoutState;
 
     self.inNewTabAnimation = NO;
     self.fullscreenController = dependencies.fullscreenController;
@@ -1087,6 +1095,12 @@ bool IsFullscreenNextIAEnabled() {
       secondaryToolbarHeightWithInset;
   if (IsChromeNextIaEnabled()) {
     [self updateForFullscreenProgress:self.footerFullscreenProgress];
+  }
+  // On iPhone Duo, the top safe area inset can change once the layout has
+  // settled, when the status bar shows again after folding in fullscreen.
+  if (IsDuoVerticalBarSupported() && !_browserLayoutState.statusBandActive &&
+      [self topInset] != _reportedTopInset) {
+    [self invalidateFullscreenInsetRange];
   }
 }
 
@@ -1762,7 +1776,11 @@ bool IsFullscreenNextIAEnabled() {
 
 // Calls `callback` for each edge that has a safe area inset.
 - (void)getSafeAreaInsets:(void (^)(UIRectEdge edge, CGFloat amount))callback {
-  callback(UIRectEdgeTop, [self topInset]);
+  // In the status band, the container reports the measured band instead, as
+  // the top safe area inset changes when fullscreen hides the status bar.
+  if (!_browserLayoutState.statusBandActive) {
+    callback(UIRectEdgeTop, [self topInset]);
+  }
   // The vertical sidebar covers the system vertical bar column (iPhone Duo
   // folded), which doesn't collapse in fullscreen.
   UIEdgeInsets sidebarInsets = self.verticalSidebarInsets;
@@ -2458,6 +2476,7 @@ bool IsFullscreenNextIAEnabled() {
 - (void)fullscreenWillUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
   CHECK(IsFullscreenRefactoringEnabled());
 
+  _reportedTopInset = [self topInset];
   [self getSafeAreaInsets:^(UIRectEdge edge, CGFloat amount) {
     CGFloat min = amount, max = amount;
     if (edge == UIRectEdgeBottom &&

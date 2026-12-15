@@ -731,6 +731,14 @@ inline LayoutStateToolbarPassKey PassKey() {
       return IsFullscreenRefactoringEnabled() ? 0 : 1;
     }
     if (CanShowTabStrip(self.traitEnvironment)) {
+      // `kTopToolbarIPadHeightFullscreen` assumes the status bar safe area
+      // gives the collapsed location bar room above the toolbar. In the
+      // status band (iPhone Duo unfolded), fullscreen collapses the band and
+      // hides the status bar, so the toolbar collapses to the top of the
+      // screen and needs the full collapsed height.
+      if (_browserLayoutState.statusBandActive) {
+        return kToolbarHeightFullscreen;
+      }
       return kTopToolbarIPadHeightFullscreen;
     }
     if (IsGlassToolbarEnabled()) {

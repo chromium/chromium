@@ -170,6 +170,11 @@ inline LayoutStateBrowserPassKey PassKey() {
 
 - (void)browserLayoutViewControllerDidChangeObscuredInsetRange:
     (BrowserLayoutViewController*)viewController {
+  // Updated first, as the BVC and the toolbar read it while fullscreen updates
+  // the obscured inset range.
+  [self.browser->GetBrowserLayoutState()
+      setStatusBandActive:viewController.statusBandActive
+                  passKey:PassKey()];
   if (!IsFullscreenRefactoringEnabled()) {
     return;
   }

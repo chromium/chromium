@@ -28,6 +28,7 @@
 @class BookmarksCoordinator;
 @class BrowserContentViewController;
 @protocol BrowserCoordinatorCommands;
+@class BrowserLayoutState;
 @protocol FindInPageCommands;
 class FullscreenBrowserAgent;
 class FullscreenController;
@@ -78,6 +79,7 @@ struct BrowserViewControllerDependencies {
   raw_ptr<SnapshotBrowserAgent> snapshotBrowserAgent;
   base::WeakPtr<WebStateList> webStateList;
   SafeAreaProvider* safeAreaProvider;
+  BrowserLayoutState* browserLayoutState;
 };
 
 // The top-level view controller for the browser UI. Manages other controllers

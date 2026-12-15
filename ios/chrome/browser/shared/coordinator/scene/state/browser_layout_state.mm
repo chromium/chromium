@@ -47,6 +47,11 @@
       didChangeTabStripVisibility:tabStripVisible];
 }
 
+- (void)setStatusBandActive:(BOOL)statusBandActive
+                    passKey:(LayoutStateBrowserPassKey)passKey {
+  _statusBandActive = statusBandActive;
+}
+
 - (void)addObserver:(id<BrowserLayoutStateObserver>)observer {
   [_observers addObserver:observer];
 }

@@ -21,7 +21,8 @@
 
 // Called when the top inset range that `viewController` adds to the refactored
 // fullscreen engine's obscured insets changes, e.g. when the tab strip moves
-// into or out of the status band (iPhone Duo unfolded).
+// into or out of the status band (iPhone Duo unfolded), which also changes
+// `statusBandActive`.
 - (void)browserLayoutViewControllerDidChangeObscuredInsetRange:
     (BrowserLayoutViewController*)viewController;
 
@@ -69,6 +70,12 @@
 
 // The layout state.
 @property(nonatomic, weak) SceneLayoutState* layoutState;
+
+// Whether the tab strip shares the status band with the status bar (iPhone Duo
+// unfolded). The toolbar then starts at the bottom of the measured band, which
+// this view controller reports to fullscreen as the topmost header. Changes are
+// notified to the delegate.
+@property(nonatomic, readonly, getter=isStatusBandActive) BOOL statusBandActive;
 
 @end
 
