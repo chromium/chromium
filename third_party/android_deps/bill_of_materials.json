@@ -1562,22 +1562,22 @@
     {
         "name": "error_prone_annotation",
         "group": "com.google.errorprone",
-        "version": "2.53.0"
+        "version": "2.54.0"
     },
     {
         "name": "error_prone_annotations",
         "group": "com.google.errorprone",
-        "version": "2.53.0"
+        "version": "2.54.0"
     },
     {
         "name": "error_prone_check_api",
         "group": "com.google.errorprone",
-        "version": "2.53.0"
+        "version": "2.54.0"
     },
     {
         "name": "error_prone_test_helpers",
         "group": "com.google.errorprone",
-        "version": "2.53.0"
+        "version": "2.54.0"
     },
     {
         "name": "firebase-annotations",
@@ -1622,7 +1622,7 @@
     {
         "name": "firebase-installations",
         "group": "com.google.firebase",
-        "version": "20.0.0"
+        "version": "20.0.1"
     },
     {
         "name": "firebase-installations-interop",
@@ -1637,7 +1637,7 @@
     {
         "name": "firebase-messaging",
         "group": "com.google.firebase",
-        "version": "26.0.2"
+        "version": "26.0.3"
     },
     {
         "name": "google-java-format",
@@ -1692,7 +1692,7 @@
     {
         "name": "protobuf-javalite",
         "group": "com.google.protobuf",
-        "version": "4.37.0-RC3"
+        "version": "5.38.0-RC1"
     },
     {
         "name": "compile-testing",
@@ -1942,7 +1942,7 @@
     {
         "name": "animal-sniffer-annotations",
         "group": "org.codehaus.mojo",
-        "version": "1.29.2"
+        "version": "1.30.0"
     },
     {
         "name": "commonmark",
@@ -2047,12 +2047,12 @@
     {
         "name": "kotlinx-coroutines-test",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.9.0"
+        "version": "1.10.2"
     },
     {
         "name": "kotlinx-coroutines-test-jvm",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.9.0"
+        "version": "1.10.2"
     },
     {
         "name": "kotlinx-serialization-bom",
