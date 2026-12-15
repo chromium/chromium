@@ -9014,5 +9014,14 @@
       // crbug.com/435623334.
       name: "XSLTSpecialTrial",
     },
+    {
+      // Kill switch for building the DocumentFragment directly from libxslt's
+      // result tree when XSLTProcessor.transformToFragment() runs a stylesheet
+      // with no explicit <xsl:output method>, instead of forcing HTML
+      // serialization and HTML fragment re-parsing.
+      // https://crbug.com/581416036
+      name: "XSLTTransformToFragmentDirectDOM",
+      status: "stable",
+    },
   ],
 }

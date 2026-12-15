@@ -61,6 +61,7 @@
 #include "third_party/blink/renderer/core/xml/parser/xml_document_parser.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/platform_locale.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 
@@ -653,17 +654,24 @@ Document* XSLTProcessor::transformToDocument(Node* source_node) {
 
 DocumentFragment* XSLTProcessor::transformToFragment(Node* source_node,
                                                      Document* output_doc) {
+  if (RuntimeEnabledFeatures::XSLTTransformToFragmentDirectDOMEnabled()) {
+    return TransformToFragmentDirectDOM(source_node, *output_doc);
+  }
+
   String result_mime_type;
   String result_string;
   String result_encoding;
 
-  // If the output document is HTML, default to HTML method.
-  if (IsA<HTMLDocument>(output_doc))
+  // Legacy kill-switch fallback: if the output document is HTML, default to
+  // HTML method.
+  if (IsA<HTMLDocument>(output_doc)) {
     result_mime_type = "text/html";
+  }
 
   if (!TransformToString(source_node, result_mime_type, result_string,
-                         result_encoding))
+                         result_encoding)) {
     return nullptr;
+  }
   return CreateFragmentForTransformToFragment(result_string, result_mime_type,
                                               *output_doc);
 }

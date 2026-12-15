@@ -26,9 +26,12 @@
 #include <libxml/parserInternals.h>
 #include <libxslt/documents.h>
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 
+#include "base/gtest_prod_util.h"
+#include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -46,7 +49,7 @@ class LocalFrame;
 class Document;
 class DocumentFragment;
 
-class XSLTProcessor final : public ScriptWrappable {
+class CORE_EXPORT XSLTProcessor final : public ScriptWrappable {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
@@ -122,7 +125,14 @@ class XSLTProcessor final : public ScriptWrappable {
     // before `sheet` (members are destroyed in reverse declaration order).
     std::unique_ptr<xsltStylesheet, StylesheetDeleter> sheet;
     std::unique_ptr<xmlDoc, DocDeleter> result_doc;
+    bool has_declared_method = false;
   };
+
+  FRIEND_TEST_ALL_PREFIXES(XSLTProcessorTest, DepthLimit);
+
+  static DocumentFragment* BuildFragmentFromXMLDoc(xmlDocPtr result_doc,
+                                                   Document& output_doc,
+                                                   size_t max_depth);
 
   // Compiles the stylesheet and applies it to `source_node` (must be non-null).
   // If `force_html_output` is true and the stylesheet has no explicit output
@@ -130,6 +140,13 @@ class XSLTProcessor final : public ScriptWrappable {
   // failure.
   std::optional<TransformResult> ApplyStylesheet(Node* source_node,
                                                  bool force_html_output);
+
+  // Applies the stylesheet to `source_node` and builds a DocumentFragment owned
+  // by `output_doc`. Uses the direct DOM builder when no output method is
+  // declared and HTML output applies; otherwise falls back to serializing and
+  // re-parsing. Returns nullptr on transform or depth-limit failure.
+  DocumentFragment* TransformToFragmentDirectDOM(Node* source_node,
+                                                 Document& output_doc);
 
   Member<XSLStyleSheet> stylesheet_;
   Member<Node> stylesheet_root_node_;

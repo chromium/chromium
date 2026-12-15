@@ -20,6 +20,7 @@
  * Boston, MA 02110-1301, USA.
  */
 
+#include <libxml/HTMLtree.h>
 #include <libxml/xmlstring.h>
 #include <libxslt/imports.h>
 #include <libxslt/security.h>
@@ -28,16 +29,31 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 
+#include "base/check_op.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
 #include "base/numerics/checked_math.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
+#include "third_party/blink/renderer/core/dom/attribute.h"
+#include "third_party/blink/renderer/core/dom/comment.h"
+#include "third_party/blink/renderer/core/dom/create_element_flags.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/document_fragment.h"
+#include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/qualified_name.h"
+#include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/dom/transform_source.h"
 #include "third_party/blink/renderer/core/editing/serializers/serialization.h"
 #include "third_party/blink/renderer/core/frame/frame_console.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/html/html_document.h"
+#include "third_party/blink/renderer/core/html/html_table_element.h"
+#include "third_party/blink/renderer/core/html/html_template_element.h"
+#include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
+#include "third_party/blink/renderer/core/html/parser/html_parser_options.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/xml/parser/xml_document_parser.h"
 #include "third_party/blink/renderer/core/xml/parser/xml_document_parser_scope.h"
@@ -45,7 +61,9 @@
 #include "third_party/blink/renderer/core/xml/xslt_extensions.h"
 #include "third_party/blink/renderer/core/xml/xslt_processor.h"
 #include "third_party/blink/renderer/core/xml/xslt_unicode_sort.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_initiator_type_names.h"
 #include "third_party/blink/renderer/platform/loader/fetch/raw_resource.h"
@@ -55,16 +73,50 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_loader_options.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
+#include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_buffer.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
+#include "third_party/blink/renderer/platform/wtf/text/text_encoding.h"
 #include "third_party/blink/renderer/platform/wtf/text/utf8.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace {
 
 constexpr int kDoubleXsltMaxVars = 30000;
 
 }  // namespace
+
+namespace blink {
+
+// One open level on the iterative direct-DOM builder stack.
+// `parent` is the ContainerNode receiving child nodes (e.g., an element,
+// DocumentFragment, or `<template>` content fragment); `element_to_finish` is
+// the element whose FinishParsingChildren() runs when this level pops (null for
+// the root fragment and skipped <html>/<head>/<body> wrappers); `active_tbody`
+// tracks an implicit <tbody> opened for direct <tr> children of an HTMLTable.
+struct DirectDOMFrame {
+  DISALLOW_NEW();
+
+  void Trace(Visitor* visitor) const {
+    visitor->Trace(parent);
+    visitor->Trace(element_to_finish);
+    visitor->Trace(active_tbody);
+  }
+
+  Member<ContainerNode> parent;
+  Member<Element> element_to_finish;
+  Member<Element> active_tbody;
+};
+
+}  // namespace blink
+
+WTF_ALLOW_CLEAR_UNUSED_SLOTS_WITH_MEM_FUNCTIONS(blink::DirectDOMFrame)
 
 namespace blink {
 
@@ -338,6 +390,417 @@ static inline String ResultMIMEType(xmlDocPtr result_doc,
   return "application/xml";
 }
 
+namespace {
+
+String XMLCharToString(const xmlChar* str) {
+  if (!str || !str[0]) {
+    return g_empty_string;
+  }
+  std::string_view sv(reinterpret_cast<const char*>(str));
+  auto bytes = base::as_bytes(base::span<const char>(sv));
+  String result = String::FromUtf8(bytes);
+  if (!result.IsNull()) {
+    return result;
+  }
+  return Utf8Encoding().Decode(bytes);
+}
+
+AtomicString XMLCharToAtomicString(const xmlChar* str) {
+  if (!str || !str[0]) {
+    return g_empty_atom;
+  }
+  return AtomicString(XMLCharToString(str));
+}
+
+bool IsInertTextContainerTag(const QualifiedName& q_name,
+                             bool scripting_enabled) {
+  if (q_name.NamespaceURI() != html_names::xhtmlNamespaceURI) {
+    return false;
+  }
+  return q_name.Matches(html_names::kStyleTag) ||
+         q_name.Matches(html_names::kScriptTag) ||
+         q_name.Matches(html_names::kTitleTag) ||
+         q_name.Matches(html_names::kTextareaTag) ||
+         q_name.Matches(html_names::kXmpTag) ||
+         q_name.Matches(html_names::kIFrameTag) ||
+         q_name.Matches(html_names::kNoembedTag) ||
+         q_name.Matches(html_names::kNoframesTag) ||
+         q_name.Matches(html_names::kPlaintextTag) ||
+         (scripting_enabled && q_name.Matches(html_names::kNoscriptTag));
+}
+
+String SerializeChildrenAsHTMLText(xmlDocPtr result_doc,
+                                   xmlNodePtr parent_node) {
+  xmlNodePtr first = parent_node->children;
+  if (first && !first->next &&
+      (first->type == XML_TEXT_NODE || first->type == XML_CDATA_SECTION_NODE)) {
+    return XMLCharToString(first->content);
+  }
+
+  StringBuilder builder;
+  for (xmlNodePtr child = parent_node->children; child; child = child->next) {
+    switch (child->type) {
+      case XML_TEXT_NODE:
+      case XML_CDATA_SECTION_NODE:
+        builder.Append(XMLCharToString(child->content));
+        break;
+      default: {
+        xmlOutputBufferPtr buf = xmlAllocOutputBuffer(nullptr);
+        if (!buf) {
+          break;
+        }
+        htmlNodeDumpFormatOutput(buf, result_doc, child, /*encoding=*/nullptr,
+                                 /*format=*/0);
+        builder.Append(XMLCharToString(xmlOutputBufferGetContent(buf)));
+        xmlOutputBufferClose(buf);
+        break;
+      }
+    }
+  }
+  return builder.ReleaseString();
+}
+
+Vector<Attribute, kAttributePrealloc> CollectAttributes(
+    xmlDocPtr result_doc,
+    xmlNodePtr element_node,
+    const AtomicString& element_ns_uri,
+    AtomicString& out_is) {
+  Vector<Attribute, kAttributePrealloc> attributes;
+  HashSet<QualifiedName> seen_attrs;
+  const bool check_duplicates =
+      element_node->properties && element_node->properties->next;
+
+  for (xmlAttrPtr attr = element_node->properties; attr; attr = attr->next) {
+    if (!attr->name || !attr->name[0]) {
+      continue;
+    }
+    AtomicString raw_attr_name = XMLCharToAtomicString(attr->name);
+    AtomicString attr_uri = g_null_atom;
+    AtomicString attr_q_name;
+    if (attr->ns && attr->ns->href && attr->ns->href[0]) {
+      attr_uri = XMLCharToAtomicString(attr->ns->href);
+      if (attr->ns->prefix && attr->ns->prefix[0]) {
+        AtomicString attr_prefix = XMLCharToAtomicString(attr->ns->prefix);
+        attr_q_name = AtomicString(StrCat({attr_prefix, ":", raw_attr_name}));
+      } else {
+        attr_q_name = raw_attr_name;
+      }
+    } else {
+      if (element_ns_uri == html_names::xhtmlNamespaceURI &&
+          !raw_attr_name.GetString().ContainsNoAsciiUpper()) {
+        raw_attr_name = AtomicString(raw_attr_name.GetString().ToAsciiLower());
+      }
+      attr_q_name = raw_attr_name;
+    }
+
+    std::optional<QualifiedName> parsed_name =
+        Element::ParseAttributeName(attr_uri, attr_q_name, IGNORE_EXCEPTION);
+    if (!parsed_name.has_value()) {
+      continue;
+    }
+
+    if (check_duplicates) {
+      QualifiedName dedup_key(g_null_atom, parsed_name->LocalName(),
+                              parsed_name->NamespaceURI());
+      if (!seen_attrs.insert(dedup_key).is_new_entry) {
+        continue;
+      }
+    }
+
+    AtomicString attr_value = g_empty_atom;
+    if (xmlChar* raw_value =
+            xmlNodeListGetString(result_doc, attr->children, /*inLine=*/1)) {
+      attr_value = XMLCharToAtomicString(raw_value);
+      xmlFree(raw_value);
+    }
+
+    if (*parsed_name == html_names::kIsAttr) {
+      out_is = attr_value;
+    }
+    attributes.emplace_back(std::move(*parsed_name), std::move(attr_value));
+  }
+  return attributes;
+}
+
+class DirectDOMBuilder {
+  STACK_ALLOCATED();
+
+ public:
+  DirectDOMBuilder(xmlDocPtr result_doc, Document& output_doc, size_t max_depth)
+      : result_doc_(result_doc),
+        output_doc_(output_doc),
+        max_depth_(max_depth),
+        scripting_enabled_(HTMLParserOptions(&output_doc).scripting_flag) {}
+
+  DocumentFragment* Build() {
+    CHECK(result_doc_);
+    DocumentFragment* fragment = DocumentFragment::Create(output_doc_);
+    dom_stack_.push_back(DirectDOMFrame{.parent = fragment});
+    xml_next_stack_.push_back(result_doc_->children);
+
+    while (!dom_stack_.empty()) {
+      CHECK_EQ(dom_stack_.size(), xml_next_stack_.size());
+      xmlNodePtr cur = xml_next_stack_.back();
+      if (!cur) {
+        PopFrame();
+        continue;
+      }
+      xml_next_stack_.back() = cur->next;
+
+      switch (cur->type) {
+        case XML_TEXT_NODE:
+        case XML_CDATA_SECTION_NODE:
+          if (cur->content && cur->content[0]) {
+            AppendText(XMLCharToString(cur->content));
+          }
+          break;
+        case XML_COMMENT_NODE:
+          HandleCommentNode(cur);
+          break;
+        case XML_ELEMENT_NODE:
+          if (!HandleElementNode(cur)) {
+            return UnwindAndFail();
+          }
+          break;
+        default:
+          // Drop PIs, DTDs, and other non-DOM nodes.
+          break;
+      }
+    }
+    return fragment;
+  }
+
+ private:
+  void FlushPendingText() {
+    if (pending_text_.empty()) {
+      return;
+    }
+    ContainerNode* target = pending_text_parent_;
+    pending_text_parent_ = nullptr;
+    String text = pending_text_.ReleaseString();
+    Node* last = target->lastChild();
+    if (last && last->getNodeType() == Node::kTextNode) {
+      To<Text>(last)->ParserAppendData(text);
+    } else {
+      target->ParserAppendChild(Text::Create(target->GetDocument(), text));
+    }
+  }
+
+  void FinishActiveTbody() {
+    if (Element* tbody = dom_stack_.back().active_tbody) {
+      FlushPendingText();
+      dom_stack_.back().active_tbody = nullptr;
+      tbody->FinishParsingChildren();
+    }
+  }
+
+  void PopFrame() {
+    Element* tbody = dom_stack_.back().active_tbody;
+    Element* to_finish = dom_stack_.back().element_to_finish;
+    if (tbody || to_finish || dom_stack_.size() == 1) {
+      FlushPendingText();
+    }
+    dom_stack_.pop_back();
+    xml_next_stack_.pop_back();
+    if (tbody) {
+      tbody->FinishParsingChildren();
+    }
+    if (to_finish) {
+      to_finish->FinishParsingChildren();
+    }
+  }
+
+  DocumentFragment* UnwindAndFail() {
+    pending_text_.Clear();
+    pending_text_parent_ = nullptr;
+    while (!dom_stack_.empty()) {
+      Element* tbody = dom_stack_.back().active_tbody;
+      Element* to_finish = dom_stack_.back().element_to_finish;
+      dom_stack_.pop_back();
+      xml_next_stack_.pop_back();
+      if (tbody) {
+        tbody->FinishParsingChildren();
+      }
+      if (to_finish) {
+        to_finish->FinishParsingChildren();
+      }
+    }
+    return nullptr;
+  }
+
+  void AppendText(const String& text) {
+    ContainerNode* target_parent = dom_stack_.back().parent;
+    if (Element* tbody = dom_stack_.back().active_tbody) {
+      if (text.IsAllSpecialCharacters<IsHTMLSpace<UChar>>()) {
+        target_parent = tbody;
+      } else {
+        FinishActiveTbody();
+      }
+    }
+    if (pending_text_parent_ && pending_text_parent_ != target_parent) {
+      FlushPendingText();
+    }
+    pending_text_parent_ = target_parent;
+    pending_text_.Append(text);
+  }
+
+  void HandleCommentNode(xmlNodePtr cur) {
+    FlushPendingText();
+    ContainerNode* target_parent = dom_stack_.back().active_tbody;
+    if (!target_parent) {
+      target_parent = dom_stack_.back().parent;
+    }
+    target_parent->ParserAppendChild(Comment::Create(
+        target_parent->GetDocument(), XMLCharToString(cur->content)));
+  }
+
+  ContainerNode* ResolveElementParent(const QualifiedName& q_name) {
+    ContainerNode* target_parent = dom_stack_.back().parent;
+    if (!IsA<HTMLTableElement>(target_parent)) {
+      return target_parent;
+    }
+    if (!q_name.Matches(html_names::kTrTag)) {
+      FinishActiveTbody();
+      return target_parent;
+    }
+    Element* tbody = dom_stack_.back().active_tbody;
+    if (!tbody) {
+      Document& table_doc = target_parent->GetDocument();
+      tbody = table_doc.CreateElement(
+          html_names::kTbodyTag,
+          CreateElementFlags::ByFragmentParser(&table_doc), g_null_atom,
+          /*registry=*/nullptr);
+      tbody->BeginParsingChildren();
+      target_parent->ParserAppendChild(tbody);
+      dom_stack_.back().active_tbody = tbody;
+    }
+    return tbody;
+  }
+
+  bool HandleElementNode(xmlNodePtr cur) {
+    if (!cur->name || !cur->name[0] || dom_stack_.size() > max_depth_) {
+      return false;
+    }
+
+    AtomicString ns_uri;
+    AtomicString prefix = g_null_atom;
+    if (!cur->ns || !cur->ns->href || !cur->ns->href[0]) {
+      ns_uri = html_names::xhtmlNamespaceURI;
+    } else {
+      ns_uri = XMLCharToAtomicString(cur->ns->href);
+      if (cur->ns->prefix && cur->ns->prefix[0]) {
+        prefix = XMLCharToAtomicString(cur->ns->prefix);
+      }
+    }
+    const AtomicString local_name =
+        ns_uri == html_names::xhtmlNamespaceURI
+            ? AtomicString(XMLCharToString(cur->name).ToAsciiLower())
+            : XMLCharToAtomicString(cur->name);
+
+    QualifiedName q_name(prefix, local_name, ns_uri);
+
+    // Drop XHTML <frameset> subtrees and <frame> elements to approximate
+    // in-body fragment parsing without hoisting live <frame src> loads.
+    if (q_name.Matches(html_names::kFramesetTag) ||
+        q_name.Matches(html_names::kFrameTag)) {
+      return true;
+    }
+
+    // Skip XHTML <html>/<head>/<body> wrappers without creating elements or
+    // running ParseAttribute() side effects (e.g., <body onload>), while
+    // descending into their children.
+    if (q_name.Matches(html_names::kHTMLTag) ||
+        q_name.Matches(html_names::kHeadTag) ||
+        q_name.Matches(html_names::kBodyTag)) {
+      FinishActiveTbody();
+      if (cur->children) {
+        ContainerNode* parent = dom_stack_.back().parent;
+        dom_stack_.push_back(DirectDOMFrame{.parent = parent});
+        xml_next_stack_.push_back(cur->children);
+      }
+      return true;
+    }
+
+    FlushPendingText();
+    ContainerNode* target_parent = ResolveElementParent(q_name);
+
+    AtomicString is;
+    Vector<Attribute, kAttributePrealloc> attributes =
+        CollectAttributes(result_doc_, cur, ns_uri, is);
+
+    Document& target_doc = target_parent->GetDocument();
+    CreateElementFlags flags =
+        CreateElementFlags::ByFragmentParser(&target_doc);
+    if (q_name.Matches(html_names::kScriptTag)) {
+      // Match HTML fragment parsing with
+      // kAllowScriptingContentAndDoNotMarkAlreadyStarted so HTML <script>
+      // executes on insertion (while SVG <script> stays parser-inserted
+      // and inert).
+      flags.SetCreatedByParser(false, nullptr);
+    }
+
+    // Pass a null registry to match legacy HTML fragment parsing in
+    // CreateFragmentForTransformToFragment().
+    Element* new_element =
+        target_doc.CreateElement(q_name, flags, is, /*registry=*/nullptr);
+    new_element->ParserSetAttributes(attributes);
+    new_element->BeginParsingChildren();
+
+    if (IsInertTextContainerTag(q_name, scripting_enabled_)) {
+      // Populate the inert Text child and finish parsing before appending so
+      // that even if re-entrant JS connected `target_parent`, <script> already
+      // has its complete text before connecting.
+      if (cur->children) {
+        String text = SerializeChildrenAsHTMLText(result_doc_, cur);
+        if (!text.empty()) {
+          new_element->ParserAppendChild(Text::Create(target_doc, text));
+        }
+      }
+      new_element->FinishParsingChildren();
+      target_parent->ParserAppendChild(new_element);
+      return true;
+    }
+
+    target_parent->ParserAppendChild(new_element);
+
+    ContainerNode* child_parent = new_element;
+    if (auto* template_element = DynamicTo<HTMLTemplateElement>(new_element)) {
+      child_parent = template_element->content();
+    }
+
+    if (child_parent && cur->children) {
+      dom_stack_.push_back(DirectDOMFrame{.parent = child_parent,
+                                          .element_to_finish = new_element});
+      xml_next_stack_.push_back(cur->children);
+    } else {
+      new_element->FinishParsingChildren();
+    }
+    return true;
+  }
+
+  xmlDocPtr result_doc_;
+  Document& output_doc_;
+  size_t max_depth_;
+  bool scripting_enabled_;
+  // Keep Oilpan Members in a HeapVector and raw libxml2 pointers in a parallel
+  // stack-local Vector so no raw libxml2 pointer lives inside a GC container.
+  HeapVector<DirectDOMFrame> dom_stack_;
+  Vector<xmlNodePtr> xml_next_stack_;
+  // Buffer consecutive text (including across dropped PIs/wrappers) so merging
+  // stays O(N) instead of calling ParserAppendData repeatedly.
+  StringBuilder pending_text_;
+  ContainerNode* pending_text_parent_ = nullptr;
+};
+
+}  // namespace
+
+// static
+DocumentFragment* XSLTProcessor::BuildFragmentFromXMLDoc(xmlDocPtr result_doc,
+                                                         Document& output_doc,
+                                                         size_t max_depth) {
+  return DirectDOMBuilder(result_doc, output_doc, max_depth).Build();
+}
+
 std::optional<XSLTProcessor::TransformResult> XSLTProcessor::ApplyStylesheet(
     Node* source_node,
     bool force_html_output) {
@@ -355,6 +818,10 @@ std::optional<XSLTProcessor::TransformResult> XSLTProcessor::ApplyStylesheet(
     return std::nullopt;
   }
   stylesheet_->ClearDocuments();
+
+  const xmlChar* declared_method = nullptr;
+  XSLT_GET_IMPORT_PTR(declared_method, raw_sheet, method);
+  const bool has_declared_method = declared_method != nullptr;
 
   if (!raw_sheet->method && force_html_output) {
     raw_sheet->method = xmlCharStrdup("html");
@@ -456,6 +923,7 @@ std::optional<XSLTProcessor::TransformResult> XSLTProcessor::ApplyStylesheet(
       .sheet = std::move(sheet),
       .result_doc =
           std::unique_ptr<xmlDoc, TransformResult::DocDeleter>(result_doc),
+      .has_declared_method = has_declared_method,
   };
 }
 
@@ -478,6 +946,40 @@ bool XSLTProcessor::TransformToString(Node* source_node,
         reinterpret_cast<const char*>(transform->result_doc->encoding);
   }
   return success;
+}
+
+DocumentFragment* XSLTProcessor::TransformToFragmentDirectDOM(
+    Node* source_node,
+    Document& output_doc) {
+  CHECK(RuntimeEnabledFeatures::XSLTTransformToFragmentDirectDOMEnabled());
+  static constexpr size_t kMaxDirectDOMTreeDepth = 5000;
+
+  std::optional<TransformResult> transform =
+      ApplyStylesheet(source_node, /*force_html_output=*/false);
+  if (!transform.has_value()) {
+    return nullptr;
+  }
+
+  if (!transform->has_declared_method &&
+      (IsA<HTMLDocument>(output_doc) ||
+       transform->result_doc->type == XML_HTML_DOCUMENT_NODE)) {
+    // Free the stylesheet before walking result_doc (res->dict retains its own
+    // reference to the stylesheet dict).
+    transform->sheet.reset();
+    return BuildFragmentFromXMLDoc(transform->result_doc.get(), output_doc,
+                                   kMaxDirectDOMTreeDepth);
+  }
+
+  String result_string;
+  if (!SaveResultToString(transform->result_doc.get(), transform->sheet.get(),
+                          result_string)) {
+    return nullptr;
+  }
+  String result_mime_type =
+      ResultMIMEType(transform->result_doc.get(), transform->sheet.get());
+  transform.reset();
+  return CreateFragmentForTransformToFragment(result_string, result_mime_type,
+                                              output_doc);
 }
 
 }  // namespace blink
