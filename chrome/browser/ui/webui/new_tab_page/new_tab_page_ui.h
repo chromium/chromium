@@ -11,6 +11,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
 #include "build/build_config.h"
+#include "chrome/browser/new_tab_page/modules/chrome_shortcuts/chrome_shortcuts.mojom.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/drive_suggestion.mojom.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/google_calendar.mojom.h"
@@ -130,6 +131,9 @@ class NewTabPageUI : public ui::MojoWebUIController,
       mojo::PendingReceiver<help_bubble::mojom::HelpBubbleHandlerFactory>
           pending_receiver);
 #if !BUILDFLAG(IS_ANDROID)
+  void BindInterface(
+      mojo::PendingReceiver<ntp::chrome_shortcuts::mojom::PageHandler>
+          pending_page_handler);
   void BindInterface(mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>
                          pending_receiver);
   void BindInterface(mojo::PendingReceiver<ntp::tab_groups::mojom::PageHandler>

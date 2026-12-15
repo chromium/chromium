@@ -2979,6 +2979,7 @@ source_set("browser") {
       "//chrome/browser/accessibility/phrase_segmentation",
       "//chrome/browser/indigo/resources:indigo_strings",
       "//chrome/browser/lens/core/mojom:mojo_bindings",
+      "//chrome/browser/new_tab_page/modules/chrome_shortcuts:mojo_bindings",
       "//chrome/browser/new_tab_page/modules/file_suggestion:mojo_bindings",
       "//chrome/browser/new_tab_page/modules/v2/calendar:mojo_bindings",
       "//chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption:mojo_bindings",

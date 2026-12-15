@@ -1,0 +1,35 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module ntp.chrome_shortcuts.mojom;
+
+// Identifies a Chrome destination surfaced by the Chrome Shortcuts NTP widget.
+enum ChromeShortcutType {
+  kBookmarks,
+  kReadingList,
+  kRecentTabs,
+  kHistory,
+};
+
+// Represents a single Chrome shortcut tile displayed in the widget.
+struct ChromeShortcut {
+  ChromeShortcutType type;
+
+  // Localized display label for the shortcut tile.
+  string title;
+
+  // Number of items currently in this destination (for example, saved
+  // bookmarks, unread reading list entries, or recently closed tabs), if
+  // applicable and available.
+  uint32? item_count;
+};
+
+// Browser-side handler for requests from the Chrome Shortcuts NTP widget.
+interface PageHandler {
+  // Returns the ordered list of enabled shortcuts to display in the widget.
+  GetShortcuts() => (array<ChromeShortcut> shortcuts);
+
+  // Opens the Chrome destination corresponding to `type`.
+  OpenShortcut(ChromeShortcutType type);
+};

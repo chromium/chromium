@@ -56,6 +56,7 @@
 #include "content/public/browser/web_contents.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/new_tab_page/modules/chrome_shortcuts/chrome_shortcuts_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/calendar/outlook_calendar_page_handler.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups_page_handler.h"
@@ -239,6 +240,13 @@ void NewTabPageMojoHandlers::Bind(
 }
 
 #if !BUILDFLAG(IS_ANDROID)
+void NewTabPageMojoHandlers::Bind(
+    mojo::PendingReceiver<ntp::chrome_shortcuts::mojom::PageHandler>
+        pending_receiver) {
+  chrome_shortcuts_handler_ = std::make_unique<ChromeShortcutsPageHandler>(
+      std::move(pending_receiver), web_contents_);
+}
+
 void NewTabPageMojoHandlers::Bind(
     mojo::PendingReceiver<ntp_promo::mojom::NtpPromoHandlerFactory>
         pending_receiver) {

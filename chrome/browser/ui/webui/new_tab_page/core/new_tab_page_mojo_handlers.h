@@ -12,6 +12,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
+#include "chrome/browser/new_tab_page/modules/chrome_shortcuts/chrome_shortcuts.mojom.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/drive_suggestion.mojom.h"
 #include "chrome/browser/new_tab_page/modules/file_suggestion/microsoft_files.mojom.h"
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
@@ -57,6 +58,7 @@ class Profile;
 class RealboxHandler;
 class WidgetPlatformPageHandler;
 #if !BUILDFLAG(IS_ANDROID)
+class ChromeShortcutsPageHandler;
 class LaunchpadPageHandler;
 class MicrosoftFilesPageHandler;
 class NtpPromoHandler;
@@ -165,6 +167,8 @@ class NewTabPageMojoHandlers
       mojo::PendingReceiver<page_image_service::mojom::PageImageServiceHandler>
           pending_receiver);
 #if !BUILDFLAG(IS_ANDROID)
+  void Bind(mojo::PendingReceiver<ntp::chrome_shortcuts::mojom::PageHandler>
+                pending_receiver);
   void Bind(mojo::PendingReceiver<ntp_promo::mojom::NtpPromoHandlerFactory>
                 pending_receiver);
   void Bind(mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>
@@ -305,6 +309,7 @@ class NewTabPageMojoHandlers
   std::unique_ptr<MicrosoftFilesPageHandler> microsoft_files_handler_;
   std::unique_ptr<OutlookCalendarPageHandler> outlook_calendar_handler_;
   std::unique_ptr<TabGroupsPageHandler> tab_groups_handler_;
+  std::unique_ptr<ChromeShortcutsPageHandler> chrome_shortcuts_handler_;
 #endif  // !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<ActionChipsHandler> action_chips_handler_;
   mojo::Receiver<action_chips::mojom::ActionChipsHandlerFactory>
