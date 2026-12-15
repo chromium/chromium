@@ -249,6 +249,13 @@ inline ScopedJavaLocalRef<JType> ToJniType(CppType&& from) {
     } else {
       return ScopedJavaLocalRef<JType>(from);
     }
+  } else if constexpr (internal::IsJObjectArray<JType> &&
+                       internal::HasToJniTraitWithClass<JType, CppType>) {
+    static_assert(
+        sizeof(CppType) == 0,
+        "ToJniType<JArray<T>> requires an explicit element jclass argument "
+        "for non-builtin element types.");
+    return nullptr;
   } else {
     // Legacy V1 fallback for types not yet migrated to ToJniTrait.
     // TODO(crbug.com/495461275): Remove once all V1 conversions are migrated.

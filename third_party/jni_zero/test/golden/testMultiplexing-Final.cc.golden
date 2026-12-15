@@ -13,11 +13,10 @@ extern const int64_t kJniZeroHashPriority = 0LL;
 namespace jni_zero::internal {
 
 // Class Index Definitions.
-extern const uint16_t kClassIdx_org_jni_1zero_SampleForAnnotationProcessor = 0;
-extern const uint16_t kClassIdx_org_jni_1zero_SampleForAnnotationProcessor_00024MultiLine = 1;
-extern const uint16_t kClassIdx_org_jni_1zero_SampleForTests = 2;
-extern const uint16_t kClassIdx_org_jni_1zero_SampleForTests_00024InnerStructA = 3;
-extern const uint16_t kClassIdx_org_jni_1zero_SampleForTests_00024InnerStructB = 4;
+extern const uint16_t kClassIdx_org_jni_1zero_SampleForAnnotationProcessor_00024MultiLine = 0;
+extern const uint16_t kClassIdx_org_jni_1zero_SampleForTests = 1;
+extern const uint16_t kClassIdx_org_jni_1zero_SampleForTests_00024InnerStructA = 2;
+extern const uint16_t kClassIdx_org_jni_1zero_SampleForTests_00024InnerStructB = 3;
 
 // CalledByNative Table and Indices.
 extern const uint16_t kCbnIdx_org_jni_1zero_SampleForAnnotationProcessor_00024MultiLine_foo = 0;
@@ -44,46 +43,44 @@ extern const uint16_t kCbnIdx_org_jni_1zero_SampleForTests_00024InnerStructA_cre
 extern const uint16_t kCbnIdx_org_jni_1zero_SampleForTests_00024InnerStructB_getKey = 21;
 extern const uint16_t kCbnIdx_org_jni_1zero_SampleForTests_00024InnerStructB_getValue = 22;
 
-std::atomic<jclass> cached_jclasses[5];
+std::atomic<jclass> cached_jclasses[4];
 std::atomic<jmethodID> cached_method_ids[23];
 
 extern const char kClassNameStringPool[] =
-    "org.jni_zero.SampleForAnnotationProcessor\0"
     "org.jni_zero.SampleForAnnotationProcessor$MultiLine\0"
     "org.jni_zero.SampleForTests\0"
     "org.jni_zero.SampleForTests$InnerStructA\0"
     "org.jni_zero.SampleForTests$InnerStructB\0";
-extern const uint16_t kClassNameOffsets[5] = {
+extern const uint16_t kClassNameOffsets[4] = {
     0,
-    42,
-    94,
-    122,
-    163,};
+    52,
+    80,
+    121,};
 
 extern const CalledByNativeDescriptor kCbnDescriptors[23] = {
-  CalledByNativeDescriptor{1, 25, 114},
-  CalledByNativeDescriptor{2, 0, 177},
-  CalledByNativeDescriptor{2, 7, 455},
-  CalledByNativeDescriptor{2, 29, 258},
-  CalledByNativeDescriptor{2, 38, 606},
-  CalledByNativeDescriptor{2, 91, 295},
-  CalledByNativeDescriptor{2, 113, 114},
-  CalledByNativeDescriptor{2, 135, 171},
-  CalledByNativeDescriptor{2, 146, 183},
-  CalledByNativeDescriptor{2, 188, 114},
-  CalledByNativeDescriptor{2, 214, 118},
-  CalledByNativeDescriptor{2, 250, 414},
-  CalledByNativeDescriptor{2, 274, 114},
-  CalledByNativeDescriptor{2, 53, 25},
-  CalledByNativeDescriptor{2, 53, 122},
-  CalledByNativeDescriptor{2, 66, 67},
-  CalledByNativeDescriptor{2, 169, 340},
-  CalledByNativeDescriptor{2, 179, 381},
-  CalledByNativeDescriptor{2, 299, 587},
-  CalledByNativeDescriptor{2, 315, 118},
-  CalledByNativeDescriptor{3, 18, 193},
-  CalledByNativeDescriptor{4, 84, 0},
-  CalledByNativeDescriptor{4, 104, 4},
+  CalledByNativeDescriptor{0, 25, 114},
+  CalledByNativeDescriptor{1, 0, 177},
+  CalledByNativeDescriptor{1, 7, 455},
+  CalledByNativeDescriptor{1, 29, 258},
+  CalledByNativeDescriptor{1, 38, 606},
+  CalledByNativeDescriptor{1, 91, 295},
+  CalledByNativeDescriptor{1, 113, 114},
+  CalledByNativeDescriptor{1, 135, 171},
+  CalledByNativeDescriptor{1, 146, 183},
+  CalledByNativeDescriptor{1, 188, 114},
+  CalledByNativeDescriptor{1, 214, 118},
+  CalledByNativeDescriptor{1, 250, 414},
+  CalledByNativeDescriptor{1, 274, 114},
+  CalledByNativeDescriptor{1, 53, 25},
+  CalledByNativeDescriptor{1, 53, 122},
+  CalledByNativeDescriptor{1, 66, 67},
+  CalledByNativeDescriptor{1, 169, 340},
+  CalledByNativeDescriptor{1, 179, 381},
+  CalledByNativeDescriptor{1, 299, 587},
+  CalledByNativeDescriptor{1, 315, 118},
+  CalledByNativeDescriptor{2, 18, 193},
+  CalledByNativeDescriptor{3, 84, 0},
+  CalledByNativeDescriptor{3, 104, 4},
 };
 
 extern const char kMethodNameStringPool[] =

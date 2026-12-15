@@ -38,9 +38,7 @@ class _Context:
 
 
 def _implicit_array_class_param(native, type_resolver):
-  return_type = native.return_type
-  class_name = return_type.to_array_element_type().to_java(type_resolver)
-  return class_name + '.class'
+  return native.return_type.java_class.to_java(type_resolver) + '.class'
 
 
 def _proxy_method(sb, ctx, native, method_fqn):

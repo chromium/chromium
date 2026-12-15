@@ -479,9 +479,10 @@ class JniObject:
             add_array_element_class(param.java_type)
 
     # jclasses required for @JniType conversions.
-    for native in self.proxy_natives:
+    for native in self.natives:
       return_type = native.return_type
-      if return_type.is_object_array() and return_type.converted_type:
+      if (return_type.is_object_array() and return_type.converted_type
+          and not native.needs_implicit_array_element_class_param):
         add_array_element_class(return_type)
     # Filter out those ones that have a global variable for.
     ret = [c for c in ret if c not in java_types.JCLASS_GLOBALS_CLASSES]

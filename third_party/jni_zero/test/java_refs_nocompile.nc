@@ -7,6 +7,7 @@
 
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -89,6 +90,30 @@ void FromJniTypeDeletedRvalueAndLeaked(JNIEnv* env,
   (void)FromJniType<JavaRef<jobject>>(AdoptRef(env, raw));  // expected-error {{call to deleted function 'FromJniType'}}
   (void)FromJniType<const JavaRef<jobject>&>(JavaRef<jobject>::CreateLeaky(env, raw));  // expected-error {{call to deleted function 'FromJniType'}}
   (void)FromJniType<LeakedJavaGlobalRef<jobject>>(obj);  // expected-error@*:* {{Cannot convert to LeakedJavaGlobalRef}}
+}
+
+class _JCustomElement : public _jobject {};
+using JCustomElement = _JCustomElement*;
+
+struct CustomOnlyWithClass {};
+
+template <>
+struct ToJniTrait<JArray<JCustomElement>, CustomOnlyWithClass> {
+  static ScopedJavaLocalRef<JArray<JCustomElement>> Convert(
+      JNIEnv* env,
+      const CustomOnlyWithClass&,
+      jclass clazz) {
+    return nullptr;
+  }
+};
+
+void ToJniTypeObjectArrayRequiresClass(
+    const std::vector<ScopedJavaLocalRef<JCustomElement>>& vec,
+    const std::vector<std::vector<ScopedJavaLocalRef<JCustomElement>>>& vec2d,
+    const CustomOnlyWithClass& custom) {
+  (void)ToJniType<JArray<JCustomElement>>(vec);  // expected-error@*:* {{ToJniType<JArray<T>> requires an explicit element jclass argument}}
+  (void)ToJniType<JArray<JArray<JCustomElement>>>(vec2d);  // expected-error@*:* {{ToJniType<JArray<T>> requires an explicit element jclass argument}}
+  (void)ToJniType<JArray<JCustomElement>>(custom);  // expected-error@*:* {{ToJniType<JArray<T>> requires an explicit element jclass argument}}
 }
 
 }  // namespace jni_zero

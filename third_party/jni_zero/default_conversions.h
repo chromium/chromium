@@ -7,6 +7,7 @@
 #ifndef JNI_ZERO_DEFAULT_CONVERSIONS_H_
 #define JNI_ZERO_DEFAULT_CONVERSIONS_H_
 
+#include <atomic>
 #include <concepts>
 #include <optional>
 #include <span>
@@ -283,26 +284,176 @@ struct FromJniTrait<ContainerType, JArrayType> {
   }
 };
 
+namespace internal {
+
+// LINT.IfChange(BuiltinClass)
+enum class BuiltinClass : uint8_t {
+  kClass,
+  kBooleanArray,
+  kByteArray,
+  kCharArray,
+  kShortArray,
+  kIntArray,
+  kLongArray,
+  kFloatArray,
+  kDoubleArray,
+  kCount,
+};
+// LINT.ThenChange(//third_party/jni_zero/jni_zero.cc:BuiltinClass)
+
+ScopedJavaLocalRef<jclass> GetArrayClassForElementClass(JNIEnv* env,
+                                                        jclass element_class,
+                                                        size_t dimensions);
+
+jclass GetArrayClassForElementClass(JNIEnv* env,
+                                    jclass element_class,
+                                    std::atomic<jclass>* atomic_class_id,
+                                    size_t dimensions);
+
+jclass GetBuiltinClass(JNIEnv* env, BuiltinClass which);
+
+template <typename JType>
+concept HasBuiltinLeafClass =
+    std::same_as<JType, jobject> || std::same_as<JType, jstring> ||
+    std::same_as<JType, jclass> || IsJPrimitiveArray<JType>;
+
+template <typename JType>
+  requires HasBuiltinLeafClass<JType>
+inline jclass GetBuiltinLeafClass(JNIEnv* env) {
+  if constexpr (std::same_as<JType, jobject>) {
+    return g_object_class;
+  } else if constexpr (std::same_as<JType, jstring>) {
+    return g_string_class;
+  } else if constexpr (std::same_as<JType, jclass>) {
+    return GetBuiltinClass(env, BuiltinClass::kClass);
+  } else {
+    using Elem = typename _CanonicalJniPrimitiveType<
+        typename _JArrayElementType<JType>::type>::type;
+    if constexpr (std::same_as<Elem, bool>) {
+      return GetBuiltinClass(env, BuiltinClass::kBooleanArray);
+    } else if constexpr (std::same_as<Elem, int8_t>) {
+      return GetBuiltinClass(env, BuiltinClass::kByteArray);
+    } else if constexpr (std::same_as<Elem, uint16_t>) {
+      return GetBuiltinClass(env, BuiltinClass::kCharArray);
+    } else if constexpr (std::same_as<Elem, int16_t>) {
+      return GetBuiltinClass(env, BuiltinClass::kShortArray);
+    } else if constexpr (std::same_as<Elem, int32_t>) {
+      return GetBuiltinClass(env, BuiltinClass::kIntArray);
+    } else if constexpr (std::same_as<Elem, int64_t>) {
+      return GetBuiltinClass(env, BuiltinClass::kLongArray);
+    } else if constexpr (std::same_as<Elem, float>) {
+      return GetBuiltinClass(env, BuiltinClass::kFloatArray);
+    } else if constexpr (std::same_as<Elem, double>) {
+      return GetBuiltinClass(env, BuiltinClass::kDoubleArray);
+    } else {
+      static_assert(sizeof(Elem) == 0, "Unsupported primitive array type.");
+    }
+  }
+}
+
+template <typename JType>
+struct _LeafArrayElementType {
+  using type = JType;
+  static constexpr size_t kDimensions = 0;
+};
+
+template <typename JArrayType>
+  requires IsJObjectArray<JArrayType>
+struct _LeafArrayElementType<JArrayType> {
+  using Inner =
+      _LeafArrayElementType<typename _JArrayElementType<JArrayType>::type>;
+  using type = typename Inner::type;
+  static constexpr size_t kDimensions = Inner::kDimensions + 1;
+};
+
+// Derives and caches the array jclass for |JElementType| (where
+// IsJObjectArray<JElementType> and leaf type is concrete, not jobject) from
+// |leaf_clazz|.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunique-object-duplication"
+template <typename JElementType>
+  requires IsJObjectArray<JElementType>
+inline jclass GetCachedArrayClassFromLeaf(JNIEnv* env, jclass leaf_clazz) {
+  static std::atomic<jclass> cached_class(nullptr);
+  jclass ret = cached_class.load(std::memory_order_acquire);
+  if (!ret) {
+    ret = GetArrayClassForElementClass(
+        env, leaf_clazz, &cached_class,
+        _LeafArrayElementType<JElementType>::kDimensions);
+  }
+  return ret;
+}
+#pragma clang diagnostic pop
+
+}  // namespace internal
+
 // C++ container -> Java object array.
 template <typename JArrayType, internal::IsConvertibleContainer ContainerType>
   requires internal::IsJObjectArray<JArrayType>
 struct ToJniTrait<JArrayType, ContainerType> {
   using JElementType = typename internal::_JArrayElementType<JArrayType>::type;
 
+  // |leaf_clazz| is the leaf (non-array) element class (e.g. `Foo.class` for
+  // both `Foo[]` and `Foo[][]`), allowing multi-dimensional app-class arrays to
+  // avoid string-based FindClass lookups under R8.
   static ScopedJavaLocalRef<JArrayType> Convert(JNIEnv* env,
                                                 const ContainerType& collection,
-                                                jclass clazz) {
+                                                jclass leaf_clazz) {
     jsize array_jsize = static_cast<jsize>(collection.size());
+    ScopedJavaLocalRef<jclass> local_elem_clazz;
+    jclass elem_clazz = leaf_clazz;
+    if constexpr (internal::IsJObjectArray<JElementType>) {
+      using LeafType =
+          typename internal::_LeafArrayElementType<JElementType>::type;
+      if constexpr (!std::same_as<LeafType, jobject>) {
+        elem_clazz = internal::GetCachedArrayClassFromLeaf<JElementType>(
+            env, leaf_clazz);
+      } else {
+        // Erased `jobject` leaves may differ across callers, so avoid caching.
+        local_elem_clazz = internal::GetArrayClassForElementClass(
+            env, leaf_clazz,
+            internal::_LeafArrayElementType<JElementType>::kDimensions);
+        elem_clazz = local_elem_clazz.obj();
+      }
+    }
     ScopedJavaLocalRef<JArrayType> j_array =
-        AdoptRef(env, static_cast<JArrayType>(
-                          env->NewObjectArray(array_jsize, clazz, nullptr)));
+        AdoptRef(env, static_cast<JArrayType>(env->NewObjectArray(
+                          array_jsize, elem_clazz, nullptr)));
     CheckException(env);
     jsize i = 0;
     for (auto&& value : collection) {
-      env->SetObjectArrayElement(j_array.obj(), i++,
-                                 internal::ToJniArg<JElementType>(value).obj());
+      if constexpr (internal::IsJObjectArray<JElementType> &&
+                    internal::HasToJniTraitWithClass<JElementType,
+                                                     decltype(value)>) {
+        env->SetObjectArrayElement(
+            j_array.obj(), i++,
+            ToJniType<JElementType>(value, leaf_clazz).obj());
+      } else {
+        env->SetObjectArrayElement(
+            j_array.obj(), i++, internal::ToJniArg<JElementType>(value).obj());
+      }
     }
     return j_array;
+  }
+
+  // Intentionally supports only built-in leaf element types (jobject, jstring,
+  // jclass, and primitive arrays) so that R8 class renaming cannot break
+  // dynamic class lookups. Non-built-in object arrays must pass an explicit
+  // element jclass to the 3-arg Convert() via ToJniType<JArray<T>>(vec, clazz).
+  static ScopedJavaLocalRef<JArrayType> Convert(
+      JNIEnv* env,
+      const ContainerType& collection) {
+    using LeafType = typename internal::_LeafArrayElementType<JArrayType>::type;
+    if constexpr (internal::HasBuiltinLeafClass<LeafType>) {
+      return Convert(env, collection,
+                     internal::GetBuiltinLeafClass<LeafType>(env));
+    } else {
+      static_assert(
+          internal::HasBuiltinLeafClass<LeafType>,
+          "ToJniType<JArray<T>> requires an explicit element jclass argument "
+          "for non-builtin element types.");
+      return nullptr;
+    }
   }
 };
 
@@ -342,9 +493,15 @@ struct ToJniTrait<JCollectionType, ContainerType> {
     if (collection.size() == 0) {
       return g_empty_list.AsLocalRef(env).template As<JCollectionType>();
     }
-    ScopedJavaLocalRef<JArray<JElementType>> arr =
-        ToJniTrait<JArray<JElementType>, ContainerType>::Convert(
-            env, collection, g_object_class);
+    jsize array_jsize = static_cast<jsize>(collection.size());
+    ScopedJavaLocalRef<jobjectArray> arr = AdoptRef(
+        env, env->NewObjectArray(array_jsize, g_object_class, nullptr));
+    CheckException(env);
+    jsize i = 0;
+    for (auto&& value : collection) {
+      env->SetObjectArrayElement(arr.obj(), i++,
+                                 internal::ToJniArg<JElementType>(value).obj());
+    }
     return ArrayToList(env, arr).template As<JCollectionType>();
   }
 };

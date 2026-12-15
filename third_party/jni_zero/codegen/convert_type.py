@@ -21,10 +21,6 @@ def to_jni_expression(sb: common.StringBuilder,
         conversions when the element class must be passed from Java.
   """
   assert java_type.converted_type
-  if java_type.array_dimensions > 1:
-    raise Exception(
-        '@JniType() for multi-dimensional arrays are not yet supported. '
-        'Found ' + java_type.converted_type)
   jtype = java_type.to_jni_cpp_type()
   sb(f'jni_zero::ToJniType<{jtype}>')
   with sb.param_list() as plist:
@@ -32,7 +28,7 @@ def to_jni_expression(sb: common.StringBuilder,
     if java_type.is_object_array():
       if clazz_snippet:
         plist += [clazz_snippet]
-      else:
+      elif java_type.java_class:
         plist += [header_common.class_accessor_expression(java_type.java_class)]
 
 
@@ -61,10 +57,6 @@ def from_jni_expression(sb: common.StringBuilder,
   """
   T = java_type.converted_type
   assert T
-  if java_type.array_dimensions > 1:
-    raise Exception(
-        '@JniType() for multi-dimensional arrays are not yet supported. '
-        'Found ' + T)
   if java_type.is_primitive():
     # CallBooleanMethod / GetBooleanField return jboolean (uint8_t), so cast to
     # bool to ensure FromJniType deduces bool rather than uint8_t.

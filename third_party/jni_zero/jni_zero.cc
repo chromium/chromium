@@ -11,6 +11,7 @@
 #include <cassert>
 #include <type_traits>
 
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/generate_jni/JniPtrImpl_jni.h"
 #include "third_party/jni_zero/generate_jni/JniRawPtrImpl_jni.h"
 #include "third_party/jni_zero/generate_jni/JniUniquePtrImpl_jni.h"
@@ -423,21 +424,83 @@ jclass GetClassInternal(JNIEnv* env, const char* class_name) {
   return env->FindClass(slash_name.c_str());
 }
 
+namespace {
+
+jclass CacheGlobalClassRef(JNIEnv* env,
+                           jclass local_clazz,
+                           std::atomic<jclass>* atomic_class_id) {
+  jclass global_ref = static_cast<jclass>(env->NewGlobalRef(local_clazz));
+  jclass expected = nullptr;
+  if (atomic_class_id->compare_exchange_strong(expected, global_ref,
+                                               std::memory_order_acq_rel)) {
+    // Intentionally leak the global ref since it is stored as a raw pointer in
+    // |atomic_class_id|.
+    return global_ref;
+  }
+  env->DeleteGlobalRef(global_ref);
+  return expected;
+}
+
+}  // namespace
+
 jclass LazyGetClass(JNIEnv* env,
                     const char* class_name,
                     std::atomic<jclass>* atomic_class_id) {
   jclass ret = atomic_class_id->load(std::memory_order_acquire);
   if (ret == nullptr) {
     auto local_ref = jni_zero::AdoptRef(env, GetClassInternal(env, class_name));
-    jclass global_ref = static_cast<jclass>(env->NewGlobalRef(local_ref.obj()));
-    if (atomic_class_id->compare_exchange_strong(ret, global_ref,
-                                                 std::memory_order_acq_rel)) {
-      // We intentionally leak the global ref since we are now storing it as a
-      // raw pointer in |atomic_class_id|.
-      ret = global_ref;
-    } else {
-      env->DeleteGlobalRef(global_ref);
-    }
+    ret = CacheGlobalClassRef(env, local_ref.obj(), atomic_class_id);
+  }
+  return ret;
+}
+
+// Derives the `dimensions`-deep array jclass for `element_class` by allocating
+// 0-length arrays and querying GetObjectClass(). The allocation overhead is
+// negligible (and typically cached), and this is simpler than deriving the
+// array descriptor string and calling FindClass().
+ScopedJavaLocalRef<jclass> GetArrayClassForElementClass(JNIEnv* env,
+                                                        jclass element_class,
+                                                        size_t dimensions) {
+  JNI_ZERO_DCHECK(dimensions >= 1);
+  ScopedJavaLocalRef<jclass> local_clazz;
+  jclass cur_clazz = element_class;
+  for (size_t i = 0; i < dimensions; ++i) {
+    auto empty_arr =
+        jni_zero::AdoptRef(env, env->NewObjectArray(0, cur_clazz, nullptr));
+    CheckException(env);
+    local_clazz = jni_zero::AdoptRef(env, env->GetObjectClass(empty_arr.obj()));
+    cur_clazz = local_clazz.obj();
+  }
+  return local_clazz;
+}
+
+jclass GetArrayClassForElementClass(JNIEnv* env,
+                                    jclass element_class,
+                                    std::atomic<jclass>* atomic_class_id,
+                                    size_t dimensions) {
+  auto local_clazz =
+      GetArrayClassForElementClass(env, element_class, dimensions);
+  return CacheGlobalClassRef(env, local_clazz.obj(), atomic_class_id);
+}
+
+jclass GetBuiltinClass(JNIEnv* env, BuiltinClass which) {
+  // LINT.IfChange(BuiltinClass)
+  static constexpr std::array<const char*,
+                              static_cast<size_t>(BuiltinClass::kCount)>
+      kDescriptors = {
+          "java/lang/Class", "[Z", "[B", "[C", "[S", "[I", "[J", "[F", "[D",
+      };
+  // LINT.ThenChange(//third_party/jni_zero/default_conversions.h:BuiltinClass)
+  static std::array<std::atomic<jclass>,
+                    static_cast<size_t>(BuiltinClass::kCount)>
+      cached{};
+  size_t idx = static_cast<size_t>(which);
+  jclass ret = cached[idx].load(std::memory_order_acquire);
+  if (!ret) {
+    auto local_clazz =
+        jni_zero::AdoptRef(env, env->FindClass(kDescriptors[idx]));
+    CheckException(env);
+    ret = CacheGlobalClassRef(env, local_clazz.obj(), &cached[idx]);
   }
   return ret;
 }

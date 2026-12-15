@@ -42,9 +42,7 @@ class _Context:
 
 
 def _implicit_array_class_param(native, type_resolver):
-  return_type = native.return_type
-  class_name = return_type.to_array_element_type().to_kotlin(type_resolver)
-  return class_name.rstrip('?') + '::class.java'
+  return native.return_type.java_class.to_java(type_resolver) + '::class.java'
 
 
 def _proxy_method(sb, ctx, native, method_fqn):
