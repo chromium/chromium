@@ -472,6 +472,12 @@ void ListedElement::UpdateWillValidateCache(WillValidateReason reason) {
   will_validate_initialized_ = true;
   will_validate_ = new_will_validate;
 
+  // Whether an element matches :in-range/:out-of-range depends on
+  // `willValidate()` (i.e. `will_validate_`).
+  HTMLElement& element = ToHTMLElement();
+  element.PseudoStateChanged(CSSSelector::kPseudoInRange);
+  element.PseudoStateChanged(CSSSelector::kPseudoOutOfRange);
+
   if (reason != WillValidateReason::kForInsertionOrRemoval) {
     // Needs to force SetNeedsValidityCheck() to invalidate validity state of
     // FORM/FIELDSET. If this element updates willValidate twice and
