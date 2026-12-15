@@ -14,6 +14,14 @@ from util import resource_utils
 
 import action_helpers  # build_utils adds //build to sys.path.
 
+# Flags that only affect binary resources.arsc output (bundles enable the
+# equivalents in create_app_bundle.py). --enable-sparse-encoding is a no-op
+# when minSdkVersion < 32.
+_BINARY_OPTIMIZE_FLAGS = (
+    '--deduplicate-entry-values',
+    '--enable-sparse-encoding',
+)
+
 
 def _ParseArgs(args):
     """Parses command line options.
@@ -103,7 +111,13 @@ def _ExtractNonCollapsableResources(rtxt_path):
 
 
 def _ConvertApk(
-    aapt2_path, input_path, output_path, current_format, output_format
+    aapt2_path,
+    input_path,
+    output_path,
+    current_format,
+    output_format,
+    *,
+    optimize_binary,
 ):
     logging.debug(
         'Running aapt2 convert (%s -> %s)', current_format, output_format
@@ -116,6 +130,10 @@ def _ConvertApk(
         '-Othroughput',
         '--output-format',
         output_format,
+    ]
+    if optimize_binary:
+        convert_command += _BINARY_OPTIMIZE_FLAGS
+    convert_command += [
         '-o',
         output_path,
         input_path,
@@ -156,6 +174,7 @@ def _OptimizeApk(output, options, temp_dir, unoptimized_path, r_txt_path):
             output,
             current_format,
             output_format,
+            optimize_binary=False,
         )
         return
 
@@ -193,6 +212,8 @@ def _OptimizeApk(output, options, temp_dir, unoptimized_path, r_txt_path):
         '--resources-config-path',
         gen_config_path,
     ]
+    if current_format == 'binary' and output_format == 'binary':
+        optimize_command += _BINARY_OPTIMIZE_FLAGS
 
     optimize_command += ['--shorten-resource-paths']
     if options.resources_path_map_out_path:
@@ -216,6 +237,7 @@ def _OptimizeApk(output, options, temp_dir, unoptimized_path, r_txt_path):
             output,
             current_format,
             output_format,
+            optimize_binary=output_format == 'binary',
         )
 
 

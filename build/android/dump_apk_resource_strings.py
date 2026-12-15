@@ -490,9 +490,12 @@ def IsFilePathAnApk(input_file):
 # The following are compiled regular expressions used to recognize each
 # of line and extract relevant information.
 #
-_RE_AAPT_CONFIG = re.compile(r'^\s+config (.+):$')
-assert _RE_AAPT_CONFIG.match('   config (default):')
-assert _RE_AAPT_CONFIG.match('   config zh-rTW:')
+_RE_AAPT_CONFIG = re.compile(r'^\s+config ([^\s:]+)(?:\s+flags=.*)?:$')
+assert _RE_AAPT_CONFIG.match('   config (default):').group(1) == '(default)'
+assert _RE_AAPT_CONFIG.match('   config zh-rTW:').group(1) == 'zh-rTW'
+assert (
+    _RE_AAPT_CONFIG.match('   config zh flags=0x01 [sparse]:').group(1) == 'zh'
+)
 
 # Match an ISO 639-1 or ISO 639-2 locale.
 _RE_AAPT_ISO_639_LOCALE = re.compile(r'^[a-z]{2,3}(-r[A-Z]{2,3})?$')
