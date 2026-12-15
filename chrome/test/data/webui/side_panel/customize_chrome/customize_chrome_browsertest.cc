@@ -66,6 +66,10 @@ IN_PROC_BROWSER_TEST_F(SidePanelCustomizeChromeTest, HoverButton) {
   RunTest("side_panel/customize_chrome/hover_button_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(SidePanelCustomizeChromeTest, Presets) {
+  RunTest("side_panel/customize_chrome/presets_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SidePanelCustomizeChromeTest, Themes) {
   RunTest("side_panel/customize_chrome/themes_test.js", "mocha.run()");
 }

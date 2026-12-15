@@ -8,6 +8,7 @@ import type {AppElement} from 'chrome://customize-chrome-side-panel.top-chrome/a
 import type {BackgroundCollection, CustomizeChromePageRemote, ManagementNoticeState} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
 import {browserProxyFactory as customizeChromeBrowserProxyFactory, CustomizeChromePageHandlerRemote, CustomizeChromeSection, NewTabPageType} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
 import {browserProxyFactory as customizeToolbarBrowserProxyFactory, CustomizeToolbarHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_toolbar.mojom-webui.js';
+import {browserProxyFactory as widgetPlatformBrowserProxyFactory, PageHandlerRemote as WidgetPlatformPageHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/widget_platform.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {assertEquals, assertFalse, assertGE, assertGT, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -770,5 +771,119 @@ suite('AppTest', () => {
                 !!customizeChromeApp.shadowRoot.querySelector('#footer'));
           });
         });
+  });
+
+  suite('PresetsCardDisabled', () => {
+    let origWidgetPlatformEnabled: boolean;
+
+    suiteSetup(() => {
+      origWidgetPlatformEnabled =
+          loadTimeData.getBoolean('widgetPlatformEnabled');
+      loadTimeData.overrideValues({
+        'widgetPlatformEnabled': false,
+      });
+    });
+
+    suiteTeardown(() => {
+      loadTimeData.overrideValues({
+        'widgetPlatformEnabled': origWidgetPlatformEnabled,
+      });
+    });
+
+    test(
+        'presets card does not show when widgetPlatformEnabled is false',
+        async () => {
+          callbackRouter.attachedTabStateUpdated(
+              NewTabPageType.kFirstPartyWebUI);
+          await callbackRouter.$.flushForTesting();
+          await microtasksFinished();
+          assertFalse(
+              !!customizeChromeApp.shadowRoot.querySelector('#presets'));
+        });
+  });
+
+  suite('PresetsCardEnabled', () => {
+    let origWidgetPlatformEnabled: boolean;
+    let origModulesEnabled: boolean;
+    let widgetPlatformHandler: TestMock<WidgetPlatformPageHandlerRemote>;
+
+    suiteSetup(() => {
+      origWidgetPlatformEnabled =
+          loadTimeData.getBoolean('widgetPlatformEnabled');
+      origModulesEnabled = loadTimeData.getBoolean('modulesEnabled');
+      loadTimeData.overrideValues({
+        'widgetPlatformEnabled': true,
+        'modulesEnabled': true,
+      });
+      widgetPlatformHandler = installMock(
+          WidgetPlatformPageHandlerRemote,
+          (mock: WidgetPlatformPageHandlerRemote) => {
+            const {instance} =
+                widgetPlatformBrowserProxyFactory.createForTest(mock);
+            widgetPlatformBrowserProxyFactory.setInstance(instance);
+          });
+    });
+
+    teardown(() => {
+      widgetPlatformHandler.reset();
+    });
+
+    suiteTeardown(() => {
+      loadTimeData.overrideValues({
+        'widgetPlatformEnabled': origWidgetPlatformEnabled,
+        'modulesEnabled': origModulesEnabled,
+      });
+    });
+
+    test(
+        'mounts presets card between shortcuts and cards on first-party NTP',
+        async () => {
+          assertFalse(
+              !!customizeChromeApp.shadowRoot.querySelector('#presets'));
+          assertEquals(
+              0,
+              widgetPlatformHandler.getCallCount('updateWidgetPlatformState'));
+          assertEquals(
+              0, widgetPlatformHandler.getCallCount('updatePresetDetails'));
+
+          callbackRouter.attachedTabStateUpdated(
+              NewTabPageType.kFirstPartyWebUI);
+          await callbackRouter.$.flushForTesting();
+          await microtasksFinished();
+
+          const shortcuts =
+              customizeChromeApp.shadowRoot.querySelector('#shortcuts');
+          const presets =
+              customizeChromeApp.shadowRoot.querySelector('#presets');
+          const modules =
+              customizeChromeApp.shadowRoot.querySelector('#modules');
+          assertTrue(!!shortcuts);
+          assertTrue(!!presets);
+          assertTrue(!!modules);
+          assertTrue(!!presets.querySelector('customize-chrome-presets'));
+          assertTrue(
+              !!(shortcuts.compareDocumentPosition(presets) &
+                 Node.DOCUMENT_POSITION_FOLLOWING));
+          assertTrue(
+              !!(presets.compareDocumentPosition(modules) &
+                 Node.DOCUMENT_POSITION_FOLLOWING));
+        });
+
+    test('shows presets card only on first-party NTP', async () => {
+      const newTabPageTypes = [
+        NewTabPageType.kFirstPartyWebUI,
+        NewTabPageType.kExtension,
+        NewTabPageType.kFirstPartyWebUI,
+      ];
+
+      for (const t of newTabPageTypes) {
+        callbackRouter.attachedTabStateUpdated(t);
+        await callbackRouter.$.flushForTesting();
+        await microtasksFinished();
+        assertEquals(
+            t === NewTabPageType.kFirstPartyWebUI,
+            !!customizeChromeApp.shadowRoot.querySelector('#presets'));
+      }
+    });
   });
 });

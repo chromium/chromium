@@ -15,6 +15,7 @@ import './cards.js';
 import './categories.js';
 import './customize_toolbar/toolbar.js';
 import './footer.js';
+import './presets.js';
 import './shortcuts.js';
 import './themes.js';
 import './wallpaper_search/wallpaper_search.js';
@@ -79,6 +80,7 @@ export class AppElement extends AppElementBase {
     return {
       page_: {type: String},
       selectedCollection_: {type: Object},
+      attachedTabStateReceived_: {type: Boolean},
       extensionPolicyEnabled_: {type: Boolean},
       newTabPageType_: {type: Number},
       showEditTheme_: {type: Boolean},
@@ -103,6 +105,11 @@ export class AppElement extends AppElementBase {
       loadTimeData.getBoolean('footerEnabled');
   protected readonly wallpaperSearchEnabled_: boolean =
       loadTimeData.getBoolean('wallpaperSearchEnabled');
+  protected readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
+  // Wait for the real attached tab type before mounting #presets so non-1P
+  // tabs do not trigger WidgetPlatformPageHandler initialization.
+  protected accessor attachedTabStateReceived_: boolean = false;
   private accessor newTabPageType_: NewTabPageType =
       NewTabPageType.kFirstPartyWebUI;
   protected accessor showEditTheme_: boolean = true;
@@ -214,6 +221,7 @@ export class AppElement extends AppElementBase {
 
 
   private onAttachedTabStateUpdated_(newTabPageType: NewTabPageType) {
+    this.attachedTabStateReceived_ = true;
     if (this.newTabPageType_ === newTabPageType) {
       return;
     }

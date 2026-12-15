@@ -7239,6 +7239,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_CUSTOMIZE_MENU_MODULES_LABEL" desc="The label for the modules option in the customization menu on the New Tab Page.">
         Cards
       </message>
+      <message name="IDS_NTP_CUSTOMIZE_MENU_PRESETS_LABEL" desc="The label for the presets section in the Customize Chrome side panel for the New Tab Page, where users choose a predefined layout of cards.">
+        Presets
+      </message>
       <message name="IDS_NTP_CUSTOMIZE_NO_BACKGROUND_LABEL" desc="The label for the 'Default Chrome' tile in the customization menu on the New Tab Page">
         Default Chrome
       </message>
@@ -8601,13 +8604,13 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
 
       <!-- NTP Widget Platform Presets -->
-      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_LABEL" desc="Name of the Classic layout preset on the New Tab Page, shown in the preset chip, the presets menu, and the onboarding banner.">
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_LABEL" desc="Name of the Classic layout preset on the New Tab Page, shown in the preset chip, the presets menu, the onboarding banner, and in the Customize Chrome side panel.">
         Classic
       </message>
       <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_DESCRIPTION" desc="Short description of the Classic layout preset, shown on the preset's card in the New Tab Page onboarding banner.">
         Search and shortcuts
       </message>
-      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_LABEL" desc="Name of the Productivity layout preset on the New Tab Page, shown in the preset chip, the presets menu, and the onboarding banner.">
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_LABEL" desc="Name of the Productivity layout preset on the New Tab Page, shown in the preset chip, the presets menu, the onboarding banner, and in the Customize Chrome side panel.">
         Productivity
       </message>
       <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_DESCRIPTION" desc="Short description of the Productivity layout preset, shown on the preset's card in the New Tab Page onboarding banner.">

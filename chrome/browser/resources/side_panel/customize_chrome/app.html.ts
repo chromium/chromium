@@ -60,6 +60,16 @@ ${this.sidePanelHeaderEnabled_ ? html`
         <customize-chrome-shortcuts></customize-chrome-shortcuts>
       </div>
     ` : ''}
+    ${(this.widgetPlatformEnabled_ && this.attachedTabStateReceived_ &&
+       this.isSourceTabFirstPartyNtp_()) ? html`
+      <hr class="sp-cards-separator">
+      <div id="presets" class="section sp-card">
+        <sp-heading hide-back-button>
+          <h2 slot="heading">$i18n{presetsHeader}</h2>
+        </sp-heading>
+        <customize-chrome-presets></customize-chrome-presets>
+      </div>
+    ` : ''}
     ${(this.modulesEnabled_ && this.isSourceTabFirstPartyNtp_()) ? html`
       <hr class="sp-cards-separator">
       <div id="modules" class="section sp-card">

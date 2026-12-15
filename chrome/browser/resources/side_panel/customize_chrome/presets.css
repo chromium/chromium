@@ -1,0 +1,42 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=chrome://customize-chrome-side-panel.top-chrome/shared/sp_shared_vars.css.js
+ * #scheme=relative
+ * #css_wrapper_metadata_end */
+
+cr-radio-group {
+  display: block;
+}
+
+.option {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  padding: var(--sp-card-padding);
+}
+
+.option:hover {
+  background-color: var(--cr-hover-background-color);
+  cursor: pointer;
+}
+
+/* Visually hide screen-reader text without display:none or visibility:hidden,
+ * which screen readers ignore. */
+.button-aria-describedby {
+  clip: rect(0, 0, 0, 0);
+  display: block;
+  position: fixed;
+}
+
+customize-chrome-button-label {
+  flex: 1;
+}
+
+cr-radio-button {
+  /* #labelWrapper stays in flex flow with hide-label-text, so drop gap. */
+  gap: 0;
+}
