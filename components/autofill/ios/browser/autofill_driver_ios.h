@@ -221,6 +221,12 @@ class AutofillDriverIOS final : public AutofillDriver,
   // last interacted form.
   void SubmitLastInteractedForm(mojom::SubmissionSource submission_source);
 
+  // Returns whether there is a last interacted form, i.e. whether
+  // `SubmitLastInteractedForm()` submits a form.
+  bool HasLastInteractedForm() const {
+    return last_interacted_form_.has_value();
+  }
+
   // Unregisters the driver as a standalone node which means that the
   // corresponding frame is now invalid. It is possible to unregister without
   // deleting the frame so it is definitely possible that the frame lives while

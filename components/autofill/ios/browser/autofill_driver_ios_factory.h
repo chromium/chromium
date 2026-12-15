@@ -108,6 +108,15 @@ class AutofillDriverIOSFactory final
   web::WebFramesManager& GetWebFramesManager();
   web::WebState* web_state();
 
+  // Returns whether any frame has a last interacted form.
+  bool HasAnyLastInteractedForm() const;
+
+  // Submits the last interacted form of each frame with
+  // `mojom::SubmissionSource::PROBABLY_FORM_SUBMITTED`. Called when a script
+  // starts a navigation of the main frame to a new document, while all frames
+  // still exist.
+  void SubmitLastInteractedFormsOnNavigation();
+
   // Returns whether the most recently started cross-document navigation of the
   // main frame has not finished yet.
   bool IsCrossDocumentNavigationInProgress() const;

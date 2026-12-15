@@ -4,7 +4,9 @@
 
 #import "components/autofill/ios/browser/autofill_driver_ios_factory.h"
 
+#import <algorithm>
 #import <memory>
+#import <optional>
 #import <ranges>
 #import <vector>
 
@@ -13,6 +15,7 @@
 #import "base/feature_list.h"
 #import "base/memory/weak_ptr.h"
 #import "base/metrics/histogram_functions.h"
+#import "base/notreached.h"
 #import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #import "components/autofill/ios/browser/autofill_client_ios.h"
 #import "components/autofill/ios/browser/autofill_driver_ios.h"
@@ -20,6 +23,7 @@
 #import "components/autofill/ios/common/features.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/navigation/navigation_context.h"
+#import "ios/web/public/navigation/navigation_type.h"
 #import "ios/web/public/web_state.h"
 
 namespace autofill {
@@ -48,6 +52,44 @@ bool IsNestedIn(AutofillDriverIOS& driver, const AutofillDriverIOS& ancestor) {
     parent = parent->GetParent();
   }
   return false;
+}
+
+// Returns whether a script on the page started the cross-document navigation
+// `navigation_context`, e.g. by setting `window.location` after sending the
+// form data with XHR, as opposed to a link click, a form submission, a reload,
+// a back/forward navigation or a load that the browser started. Desktop records
+// `PROBABLY_FORM_SUBMITTED` for the same navigations.
+bool IsScriptStartedNavigation(
+    const web::NavigationContext& navigation_context) {
+  // WebKit gives the loads that the browser starts, like omnibox loads, the
+  // same type as the navigations that scripts start, so the type alone can't
+  // tell them apart.
+  if (!navigation_context.IsRendererInitiated()) {
+    return false;
+  }
+  // Like desktop, ignore the navigations whose type isn't known, such as the
+  // navigations that the browser starts through `NavigationManager`, even if
+  // they are marked as renderer-initiated.
+  std::optional<web::NavigationType> navigation_type =
+      navigation_context.GetNavigationType();
+  if (!navigation_type) {
+    return false;
+  }
+  switch (*navigation_type) {
+    case web::NavigationType::kOther:
+      return true;
+    // A link click rarely submits a form.
+    case web::NavigationType::kLinkActivated:
+    // The submit event or `HTMLFormElement.submit()` already records the
+    // submission.
+    case web::NavigationType::kFormSubmitted:
+    // These navigations show a page again rather than send the user's edits.
+    case web::NavigationType::kBackForward:
+    case web::NavigationType::kReload:
+    case web::NavigationType::kFormResubmitted:
+      return false;
+  }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -106,6 +148,16 @@ void AutofillDriverIOSFactory::DidStartNavigation(
     return;
   }
   pending_cross_document_navigation_id_ = navigation_context->GetNavigationId();
+  // Checks the navigation and the last interacted forms first, so that only the
+  // navigations that submit a form activate the field trial of the feature.
+  if (IsScriptStartedNavigation(*navigation_context) &&
+      HasAnyLastInteractedForm() &&
+      base::FeatureList::IsEnabled(kAutofillSubmissionDetectionNavigationIos)) {
+    // Submit now: when the new document commits, iOS deletes the frames in an
+    // arbitrary order, after which the form of an iframe may lack the fields of
+    // its parent frames.
+    SubmitLastInteractedFormsOnNavigation();
+  }
 }
 
 void AutofillDriverIOSFactory::DidFinishNavigation(
@@ -158,6 +210,47 @@ web::WebFramesManager& AutofillDriverIOSFactory::GetWebFramesManager() {
 
 bool AutofillDriverIOSFactory::IsCrossDocumentNavigationInProgress() const {
   return pending_cross_document_navigation_id_.has_value();
+}
+
+bool AutofillDriverIOSFactory::HasAnyLastInteractedForm() const {
+  return std::ranges::any_of(driver_map_, [](const auto& entry) {
+    const std::unique_ptr<AutofillDriverIOS>& driver = entry.second;
+    return driver && driver->HasLastInteractedForm();
+  });
+}
+
+void AutofillDriverIOSFactory::SubmitLastInteractedFormsOnNavigation() {
+  // Collect the drivers first, because a submission can run code that creates
+  // or deletes drivers. The main frame goes first, followed by the other frames
+  // without a known parent: a submission clears the last interacted form of the
+  // frame that hosts the root of the submitted form, even if that's another
+  // form of that frame.
+  std::vector<base::WeakPtr<AutofillDriverIOS>> drivers;
+  for (const auto& [frame_id, driver] : driver_map_) {
+    if (driver) {
+      drivers.push_back(driver->GetWeakPtr());
+    }
+  }
+  // TODO(b/596377963): Drop the partitions once a submission only clears the
+  // last interacted forms in the submitted form. A missing or stale parent link
+  // can still put an iframe before the iframe that hosts the root of its form.
+  std::ranges::stable_partition(
+      drivers, [](const base::WeakPtr<AutofillDriverIOS>& driver) {
+        return !driver->GetParent();
+      });
+  std::ranges::stable_partition(
+      drivers, [](const base::WeakPtr<AutofillDriverIOS>& driver) {
+        return driver->IsMain();
+      });
+  // A submission can also clear the last interacted forms of other frames of
+  // the submitted form, in which case these frames don't submit the form
+  // again.
+  for (const base::WeakPtr<AutofillDriverIOS>& driver : drivers) {
+    if (driver) {
+      driver->SubmitLastInteractedForm(
+          mojom::SubmissionSource::PROBABLY_FORM_SUBMITTED);
+    }
+  }
 }
 
 void AutofillDriverIOSFactory::WebFrameBecameAvailable(
