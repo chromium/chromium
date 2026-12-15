@@ -144,6 +144,9 @@ std::string ConcatResponses(const std::vector<std::string>& responses) {
 class SessionImplTest : public testing::Test {
  public:
   void SetUp() override {
+    if (!features::IsOnDeviceExecutionEnabled()) {
+      GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+    }
     // Mark a feature used so the model is eligible to install.
     UsageTracker(&broker_.local_state())
         .RaisePriority(ToUseCaseName(mojom::OnDeviceFeature::kTest),

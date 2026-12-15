@@ -52,6 +52,12 @@ class ManifestBrokerStateTest : public testing::Test {
  public:
   ManifestBrokerStateTest() {}
 
+  void SetUp() override {
+    if (!features::IsOnDeviceExecutionEnabled()) {
+      GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+    }
+  }
+
  protected:
   ScopedModelBrokerFeatureList scoped_feature_list_;
   base::test::TaskEnvironment task_environment_{

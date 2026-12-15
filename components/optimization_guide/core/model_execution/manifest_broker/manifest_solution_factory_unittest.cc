@@ -52,7 +52,16 @@ class ManifestSolutionFactoryTest : public testing::Test {
  public:
   ManifestSolutionFactoryTest() = default;
 
+  void SetUp() override {
+    if (!features::IsOnDeviceExecutionEnabled()) {
+      GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+    }
+  }
+
   void TearDown() override {
+    if (IsSkipped()) {
+      return;
+    }
     // Service should eventually idle out after all sessions are destroyed.
     EXPECT_TRUE(base::test::RunUntil(
         [&]() { return !fake_.launcher().is_service_running(); }));

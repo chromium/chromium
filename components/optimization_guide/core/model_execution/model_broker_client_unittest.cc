@@ -92,6 +92,9 @@ TEST(ModelBrokerClientTest, DisconnectedClientCanCreateSession) {
 }
 
 TEST(ModelBrokerClientTest, ReentrantDestructionInCanCreateSessionCallback) {
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   mojo::Remote<mojom::ModelSubscriber> remote;
   auto subscriber =
@@ -421,6 +424,9 @@ TEST(ModelBrokerClientTest, BrokerDestructionWithQueuedCheckAvailability) {
 }
 
 TEST(ModelBrokerClientTest, WaitForClientOnTransientError) {
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   mojo::Remote<mojom::ModelSubscriber> remote;
   auto subscriber =
@@ -499,6 +505,9 @@ TEST(ModelBrokerClientTest, GetClientIfAvailableResolvesNullOnPendingAssets) {
 // client will wait for the assets before resolving the callback.
 TEST(ModelBrokerClientTest, PendingClient) {
   ScopedModelBrokerFeatureList scoped_feature_list;
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   OptimizationGuideLogger logger;
   FakeManifestBroker broker;
@@ -530,6 +539,9 @@ TEST(ModelBrokerClientTest, PendingClient) {
 // Verify that CreateSession works when all the assets are provided.
 TEST(ModelBrokerClientTest, ReadyWithSetupClient) {
   ScopedModelBrokerFeatureList scoped_feature_list;
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   OptimizationGuideLogger logger;
   FakeManifestBroker broker;
@@ -551,6 +563,9 @@ TEST(ModelBrokerClientTest, ReadyWithSetupClient) {
 // custom use case string.
 TEST(ModelBrokerClientTest, ReadyWithUseCaseClient) {
   ScopedModelBrokerFeatureList scoped_feature_list;
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   OptimizationGuideLogger logger;
   FakeManifestBroker broker;

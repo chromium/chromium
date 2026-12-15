@@ -72,6 +72,12 @@ class ManifestValidatorTest : public testing::Test {
  public:
   ManifestValidatorTest() = default;
 
+  void SetUp() override {
+    if (!features::IsOnDeviceExecutionEnabled()) {
+      GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+    }
+  }
+
   std::optional<OnDeviceModelValidationResult> GetValidationResult() {
     const auto& dict = fake_.local_state().GetDict(
         model_execution::prefs::localstate::kOnDeviceModelValidationResult);

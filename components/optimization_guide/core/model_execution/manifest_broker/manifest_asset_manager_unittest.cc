@@ -176,6 +176,12 @@ class DummyManifest {
 
 class ManifestAssetManagerTest : public testing::Test {
  public:
+  void SetUp() override {
+    if (!features::IsOnDeviceExecutionEnabled()) {
+      GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+    }
+  }
+
   void UpdateManifest(const DummyManifest& manifest) {
     component_state_.UpdateManifest(manifest.BuildAsset());
   }

@@ -24,6 +24,7 @@
 #include "components/optimization_guide/core/model_execution/test/feature_config_builder.h"
 #include "components/optimization_guide/core/model_execution/test/request_builder.h"
 #include "components/optimization_guide/core/model_execution/test/response_holder.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/features/example_for_testing.pb.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "services/on_device_model/public/cpp/test_support/fake_service.h"
@@ -38,6 +39,12 @@ namespace {
 class ManifestBrokerServiceCrashTest : public testing::Test {
  public:
   ManifestBrokerServiceCrashTest() {}
+
+  void SetUp() override {
+    if (!features::IsOnDeviceExecutionEnabled()) {
+      GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+    }
+  }
 
  protected:
   ScopedModelBrokerFeatureList scoped_feature_list_;

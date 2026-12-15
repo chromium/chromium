@@ -129,6 +129,9 @@ class OnDeviceModelExecutionEnabledBrowserTest
 
 IN_PROC_BROWSER_TEST_F(OnDeviceModelExecutionEnabledBrowserTest,
                        GetOnDeviceModelEligibility) {
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   // With feature enabled, should be eligible once assets installed.
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return GetOnDeviceModelEligibility(mojom::OnDeviceFeature::kTest) ==
@@ -151,6 +154,9 @@ class LogOnDeviceMetricsOnStartupEnabledBrowserTest
 
 IN_PROC_BROWSER_TEST_F(LogOnDeviceMetricsOnStartupEnabledBrowserTest,
                        LogOnDeviceMetricsAfterStart) {
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   auto* service = OptimizationGuideKeyedServiceFactory::GetForProfile(
       browser()->GetProfile());
   base::HistogramTester histogram_tester;
