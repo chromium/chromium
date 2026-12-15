@@ -14,6 +14,7 @@
 #include <stdint.h>
 
 #include "base/at_exit.h"
+#include "base/base_paths.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
@@ -21,6 +22,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/logging.h"
 #include "base/logging/logging_settings.h"
+#include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/process/process.h"
 #include "base/threading/platform_thread.h"
@@ -95,12 +97,13 @@ int APIENTRY wWinMain(HINSTANCE hInstance,
     return ExitCodeFor(::GetLastError(), kArchiveNotFound);
   }
 
-  // Unpack into a new directory that other users can't write to: when running
-  // as SYSTEM (e.g. when run by Google Update), it is created under SystemTemp
-  // instead of C:\Windows\Temp. See base::GetSecureTempDirectory(). The
-  // directory is deleted when `temp_dir` goes out of scope.
+  // Unpack into a new directory under the system temp directory. The directory
+  // is deleted when `temp_dir` goes out of scope.
+  base::FilePath system_temp;
   base::ScopedTempDir temp_dir;
-  if (!temp_dir.CreateUniqueTempDir(FILE_PATH_LITERAL("gcp"))) {
+  if (!base::PathService::Get(base::DIR_SYSTEM_TEMP, &system_temp) ||
+      !temp_dir.CreateUniqueTempDirUnderPath(system_temp,
+                                             FILE_PATH_LITERAL("gcp"))) {
     return ExitCodeFor(::GetLastError(), kCreateTempDirFailed);
   }
   // Use LzmaUtilImpl rather than UnPackArchiveBuffer(), which doesn't return
