@@ -325,6 +325,13 @@
       <property name="ignoreComments" value="true"/>
       <property name="message" value="1-arg ShadowLooper.idleMainLooper(long) is deprecated. Use ShadowLooper.idleMainLooper(long, TimeUnit) instead."/>
     </module>
+    <module name="RegexpSinglelineJava">
+      <property name="id" value="RobolectricShadowPowerManager"/>
+      <property name="severity" value="warning"/>
+      <property name="format" value="\.(setIsInteractive|setIsScreenOn)\s*\("/>
+      <property name="ignoreComments" value="true"/>
+      <property name="message" value="ShadowPowerManager.setIsInteractive() and setIsScreenOn() are deprecated. Use turnScreenOn() instead."/>
+    </module>
   </module>
   <module name="RegexpMultiline">
     <property name="id" value="NoNonNull"/>

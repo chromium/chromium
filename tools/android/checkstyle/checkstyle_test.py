@@ -928,6 +928,48 @@ class A {
         self._check()
 
     @java("""
+import org.robolectric.shadows.ShadowPowerManager;
+class A {
+    void f(ShadowPowerManager shadowPowerManager) {
+        shadowPowerManager.setIsInteractive(true);
+    }
+}
+""")
+    def test_RobolectricShadowPowerManager_setIsInteractive(self):
+        self._check(
+            'ShadowPowerManager.setIsInteractive() and setIsScreenOn() '
+            'are deprecated.'
+        )
+
+    @java("""
+import org.robolectric.shadows.ShadowPowerManager;
+class A {
+    void f(ShadowPowerManager shadowPowerManager) {
+        shadowPowerManager.setIsScreenOn(true);
+    }
+}
+""")
+    def test_RobolectricShadowPowerManager_setIsScreenOn(self):
+        self._check(
+            'ShadowPowerManager.setIsInteractive() and setIsScreenOn() '
+            'are deprecated.'
+        )
+
+    @java("""
+import org.robolectric.shadows.ShadowPowerManager;
+class A {
+    // shadowPowerManager.setIsInteractive(true) is mentioned in a comment.
+    void setIsInteractive(boolean interactive) {}
+    void f(ShadowPowerManager shadowPowerManager) {
+        shadowPowerManager.turnScreenOn(true);
+        setIsInteractive(true);
+    }
+}
+""")
+    def test_RobolectricShadowPowerManager_good(self):
+        self._check()
+
+    @java("""
 import androidx.annotation.Nullable;
 import org.chromium.build.annotations.NullMarked;
 @NullMarked class MarkImportsAsUsed<T extends @Nullable Object> {}
