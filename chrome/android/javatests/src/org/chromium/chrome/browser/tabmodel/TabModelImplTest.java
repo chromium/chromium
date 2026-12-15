@@ -243,7 +243,7 @@ public class TabModelImplTest {
                 () -> {
                     assertEquals(1, mTabModelJni.getCount());
 
-                    GURL url = new GURL("https://www.chromium.org");
+                    GURL url = new GURL(mTestUrl);
                     Tab tab =
                             mTabModelJni.openTabProgrammatically(
                                     url, 0, TabLaunchType.FROM_TAB_LIST_INTERFACE);
@@ -274,7 +274,7 @@ public class TabModelImplTest {
                 () -> {
                     assertEquals(1, mTabModelJni.getCount());
 
-                    GURL url = new GURL("https://www.chromium.org");
+                    GURL url = new GURL(mTestUrl);
                     Tab tab =
                             mTabModelJni.openTabProgrammatically(
                                     url, 0, TabLaunchType.FROM_TAB_LIST_INTERFACE_BACKGROUND);
@@ -1473,7 +1473,7 @@ public class TabModelImplTest {
                     // Use WindowOpenDisposition.NEW_WINDOW. The other values don't matter.
                     mTabModelJni.openNewTab(
                             tabModel.getTabAt(0),
-                            new GURL("https://www.chromium.org"),
+                            new GURL(mTestUrl),
                             /* initiatorOrigin= */ null,
                             /* extraHeaders= */ "",
                             /* postData= */ ResourceRequestBody.createFromBytes(new byte[] {}),
