@@ -17,6 +17,7 @@ source_set("focus") {
   public_deps = [
     "//base",
     "//chrome/browser/ui:browser_element_identifiers",
+    "//ui/base",
     "//ui/base/unowned_user_data",
   ]
 }

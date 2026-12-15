@@ -9,8 +9,13 @@
 #include "base/check_deref.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "ui/base/base_window.h"
+#include "ui/base/class_property.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/widget/widget.h"
+
+DEFINE_UI_CLASS_PROPERTY_KEY(bool,
+                             kFocusInactivePopupForAccessibilityKey,
+                             false)
 
 DEFINE_USER_DATA(BrowserFocusController);
 

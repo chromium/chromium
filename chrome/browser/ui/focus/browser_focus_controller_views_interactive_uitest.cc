@@ -8,6 +8,8 @@
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/focus/browser_focus_controller.h"
@@ -37,6 +39,7 @@
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_delegate.h"
 
 namespace {
 
@@ -70,6 +73,64 @@ struct TestAnchoredBubble {
 
   std::unique_ptr<views::BubbleDialogModelHost> host;
   std::unique_ptr<views::Widget> widget;
+};
+
+// Client-owned inactive popup widget that does not use BubbleDialogDelegate.
+class TestInactivePopup : public views::WidgetDelegate {
+ public:
+  TestInactivePopup(views::Widget* parent_widget,
+                    bool opt_in,
+                    bool can_activate = true) {
+    views::Widget::InitParams params(
+        views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+        views::Widget::InitParams::TYPE_POPUP);
+    params.parent = parent_widget->GetNativeView();
+    params.delegate = this;
+    params.activatable = can_activate
+                             ? views::Widget::InitParams::Activatable::kYes
+                             : views::Widget::InitParams::Activatable::kNo;
+    params.bounds = gfx::Rect(parent_widget->GetWindowBoundsInScreen().origin(),
+                              gfx::Size(200, 100));
+    widget_.Init(std::move(params));
+    auto* contents = widget_.SetContentsView(std::make_unique<views::View>());
+    first_button_ =
+        contents->AddChildView(std::make_unique<views::MdTextButton>(
+            views::Button::PressedCallback(), u"First"));
+    first_button_->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+    second_button_ =
+        contents->AddChildView(std::make_unique<views::MdTextButton>(
+            views::Button::PressedCallback(), u"Second"));
+    second_button_->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
+    initially_focused_view_ = first_button_;
+    if (opt_in) {
+      widget_.SetProperty(kFocusInactivePopupForAccessibilityKey, true);
+    }
+    views::test::WidgetVisibleWaiter waiter(&widget_);
+    widget_.ShowInactive();
+    waiter.Wait();
+  }
+
+  TestInactivePopup(const TestInactivePopup&) = delete;
+  TestInactivePopup& operator=(const TestInactivePopup&) = delete;
+  ~TestInactivePopup() override = default;
+
+  // views::WidgetDelegate:
+  views::View* GetInitiallyFocusedView() override {
+    return initially_focused_view_;
+  }
+
+  void set_initially_focused_view(views::View* view) {
+    initially_focused_view_ = view;
+  }
+  views::Widget* widget() { return &widget_; }
+  views::MdTextButton* first_button() { return first_button_; }
+  views::MdTextButton* second_button() { return second_button_; }
+
+ private:
+  views::Widget widget_;
+  raw_ptr<views::MdTextButton> first_button_ = nullptr;
+  raw_ptr<views::MdTextButton> second_button_ = nullptr;
+  raw_ptr<views::View> initially_focused_view_ = nullptr;
 };
 
 using BrowserFocusControllerViewsInteractiveTest = InProcessBrowserTest;
@@ -370,6 +431,210 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusControllerViewsInteractiveTest,
   EXPECT_TRUE(initially_focused_view->HasFocus());
   EXPECT_FALSE(hidden_app_menu_bubble.widget->IsVisible());
   EXPECT_FALSE(hidden_bubble.widget->IsVisible());
+}
+
+// Verifies that `FocusInactivePopupForAccessibility()` activates opt-in popups,
+// preserves focus when active, and skips popups without a focus target.
+IN_PROC_BROWSER_TEST_F(BrowserFocusControllerViewsInteractiveTest,
+                       FocusInactivePopupForAccessibility_OptInPopupWidget) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  views::Widget* const browser_widget = GetBrowserWidget(browser());
+  ASSERT_TRUE(browser_widget);
+
+  auto* const focus_controller = BrowserFocusController::From(browser());
+  TestInactivePopup popup(browser_widget, /*opt_in=*/false);
+  EXPECT_FALSE(popup.widget()->IsActive());
+  EXPECT_FALSE(popup.first_button()->HasFocus());
+
+  // Ignores popups without the opt-in property.
+  EXPECT_FALSE(focus_controller->ActivateFirstInactiveBubbleForAccessibility());
+  EXPECT_FALSE(popup.widget()->IsActive());
+
+  // Activates the popup when the opt-in property is set.
+  popup.widget()->SetProperty(kFocusInactivePopupForAccessibilityKey, true);
+  focus_controller->FocusInactivePopupForAccessibility();
+  views::test::WaitForWidgetActive(popup.widget(), true);
+  EXPECT_TRUE(popup.first_button()->HasFocus());
+
+  // Keeps the focused view when the popup is already active.
+  popup.second_button()->RequestFocus();
+  EXPECT_TRUE(popup.second_button()->HasFocus());
+  EXPECT_TRUE(focus_controller->ActivateFirstInactiveBubbleForAccessibility());
+  EXPECT_TRUE(popup.second_button()->HasFocus());
+
+  // Skips the inactive popup when `GetInitiallyFocusedView()` returns nullptr.
+  popup.set_initially_focused_view(nullptr);
+  browser_widget->Activate();
+  views::test::WaitForWidgetActive(popup.widget(), false);
+  EXPECT_FALSE(focus_controller->ActivateFirstInactiveBubbleForAccessibility());
+  EXPECT_FALSE(popup.widget()->IsActive());
+
+  // Activates a popup with an `ACCESSIBLE_ONLY` initially focused view.
+  popup.first_button()->SetFocusBehavior(
+      views::View::FocusBehavior::ACCESSIBLE_ONLY);
+  popup.set_initially_focused_view(popup.first_button());
+  EXPECT_TRUE(focus_controller->ActivateFirstInactiveBubbleForAccessibility());
+  views::test::WaitForWidgetActive(popup.widget(), true);
+#if !BUILDFLAG(IS_MAC)
+  EXPECT_TRUE(popup.first_button()->HasFocus());
+#endif
+}
+
+// Verifies that `FocusInactivePopupForAccessibility()` skips bubble dialogs,
+// hidden popups, and unfocusable popups, then activates a valid one.
+IN_PROC_BROWSER_TEST_F(
+    BrowserFocusControllerViewsInteractiveTest,
+    FocusInactivePopupForAccessibility_OptInPopupSkipsNonFocusableWidgets) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  views::Widget* const browser_widget = GetBrowserWidget(browser());
+  ASSERT_TRUE(browser_widget);
+
+  TestInactivePopup hidden_popup(browser_widget, /*opt_in=*/true);
+  hidden_popup.widget()->Hide();
+  ASSERT_FALSE(hidden_popup.widget()->IsVisible());
+
+  TestInactivePopup non_activatable_popup(browser_widget, /*opt_in=*/true,
+                                          /*can_activate=*/false);
+  ASSERT_FALSE(non_activatable_popup.widget()->CanActivate());
+
+  TestInactivePopup no_target_popup(browser_widget, /*opt_in=*/true);
+  no_target_popup.set_initially_focused_view(nullptr);
+
+  TestInactivePopup disabled_target_popup(browser_widget, /*opt_in=*/true);
+  disabled_target_popup.first_button()->SetEnabled(false);
+
+  TestInactivePopup hidden_target_popup(browser_widget, /*opt_in=*/true);
+  hidden_target_popup.first_button()->SetVisible(false);
+
+  TestInactivePopup unfocusable_target_popup(browser_widget, /*opt_in=*/true);
+  unfocusable_target_popup.first_button()->SetFocusBehavior(
+      views::View::FocusBehavior::NEVER);
+
+  // The opt-in fallback ignores bubble dialogs even when they set the property.
+  TestAnchoredBubble bubble_dialog{
+      views::BubbleAnchor(browser_widget->GetRootView())};
+  bubble_dialog.widget->SetProperty(kFocusInactivePopupForAccessibilityKey,
+                                    true);
+
+  auto* const focus_controller = BrowserFocusController::From(browser());
+  EXPECT_FALSE(focus_controller->ActivateFirstInactiveBubbleForAccessibility());
+
+  TestInactivePopup valid_popup(browser_widget, /*opt_in=*/true);
+  EXPECT_FALSE(valid_popup.widget()->IsActive());
+
+  focus_controller->FocusInactivePopupForAccessibility();
+  views::test::WaitForWidgetActive(valid_popup.widget(), true);
+  EXPECT_TRUE(valid_popup.first_button()->HasFocus());
+  EXPECT_FALSE(hidden_popup.widget()->IsVisible());
+  EXPECT_FALSE(non_activatable_popup.widget()->IsActive());
+  EXPECT_FALSE(no_target_popup.widget()->IsActive());
+  EXPECT_FALSE(disabled_target_popup.widget()->IsActive());
+  EXPECT_FALSE(hidden_target_popup.widget()->IsActive());
+  EXPECT_FALSE(unfocusable_target_popup.widget()->IsActive());
+  EXPECT_FALSE(bubble_dialog.widget->IsActive());
+}
+
+// Verifies that anchored `BubbleDialogDelegate` bubbles take precedence over
+// opt-in popups, and the opt-in popup activates once none remain.
+IN_PROC_BROWSER_TEST_F(
+    BrowserFocusControllerViewsInteractiveTest,
+    FocusInactivePopupForAccessibility_AnchoredBubbleTakesPrecedenceOverOptInPopup) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  views::Widget* const browser_widget = GetBrowserWidget(browser());
+  ASSERT_TRUE(browser_widget);
+  BrowserElementsViews* const browser_elements =
+      BrowserElementsViews::From(browser());
+  ASSERT_TRUE(browser_elements);
+
+  auto* const focus_controller = BrowserFocusController::From(browser());
+  TestInactivePopup opt_in_popup(browser_widget, /*opt_in=*/true);
+  EXPECT_FALSE(opt_in_popup.widget()->IsActive());
+
+  // A browser-anchored bubble takes precedence.
+  views::View* const top_container =
+      browser_elements->GetView(kTopContainerElementId);
+  ASSERT_TRUE(top_container);
+  TestAnchoredBubble top_container_bubble{views::BubbleAnchor(top_container)};
+  views::View* const top_bubble_focus_view =
+      top_container_bubble.host->GetInitiallyFocusedView();
+  ASSERT_TRUE(top_bubble_focus_view);
+  EXPECT_FALSE(top_container_bubble.widget->IsActive());
+
+  focus_controller->FocusInactivePopupForAccessibility();
+  views::test::WaitForWidgetActive(top_container_bubble.widget.get(), true);
+  EXPECT_TRUE(top_bubble_focus_view->HasFocus());
+  EXPECT_FALSE(opt_in_popup.widget()->IsActive());
+
+  // An owned bubble from `GetAllOwnedWidgets()` also takes precedence.
+  top_container_bubble.widget->Hide();
+  browser_widget->Activate();
+  views::test::WaitForWidgetActive(top_container_bubble.widget.get(), false);
+
+  const ui::ElementContext document_context =
+      ui::ElementContext::CreateFakeContextForTesting(1);
+  ui::test::TestElement toolbar_element(kContextualTasksWebUIToolbarElementId,
+                                        document_context);
+  toolbar_element.SetNativeView(browser_widget->GetNativeView());
+  toolbar_element.SetScreenBounds(gfx::Rect(
+      browser_widget->GetWindowBoundsInScreen().origin(), gfx::Size(100, 32)));
+  toolbar_element.Show();
+
+  TestAnchoredBubble element_bubble{views::BubbleAnchor(&toolbar_element)};
+  views::View* const element_bubble_focus_view =
+      element_bubble.host->GetInitiallyFocusedView();
+  ASSERT_TRUE(element_bubble_focus_view);
+  EXPECT_FALSE(element_bubble.widget->IsActive());
+
+  focus_controller->FocusInactivePopupForAccessibility();
+  views::test::WaitForWidgetActive(element_bubble.widget.get(), true);
+  EXPECT_TRUE(element_bubble_focus_view->HasFocus());
+  EXPECT_FALSE(opt_in_popup.widget()->IsActive());
+
+  // With no visible anchored bubble, the opt-in popup activates.
+  element_bubble.widget->Hide();
+  browser_widget->Activate();
+  views::test::WaitForWidgetActive(element_bubble.widget.get(), false);
+
+  focus_controller->FocusInactivePopupForAccessibility();
+  views::test::WaitForWidgetActive(opt_in_popup.widget(), true);
+  EXPECT_TRUE(opt_in_popup.first_button()->HasFocus());
+}
+
+// Verifies that a browser window only activates its own opt-in popups.
+IN_PROC_BROWSER_TEST_F(
+    BrowserFocusControllerViewsInteractiveTest,
+    FocusInactivePopupForAccessibility_OptInPopupWindowIsolation) {
+  BrowserWindowInterface* const foreground_browser =
+      CreateBrowser(GetProfile());
+  ASSERT_TRUE(foreground_browser);
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(foreground_browser));
+
+  {
+    views::Widget* const background_widget = GetBrowserWidget(browser());
+    views::Widget* const foreground_widget =
+        GetBrowserWidget(foreground_browser);
+    ASSERT_TRUE(background_widget);
+    ASSERT_TRUE(foreground_widget);
+
+    auto* const foreground_focus =
+        BrowserFocusController::From(foreground_browser);
+    TestInactivePopup background_popup(background_widget, /*opt_in=*/true);
+    EXPECT_FALSE(background_popup.widget()->IsActive());
+
+    EXPECT_FALSE(
+        foreground_focus->ActivateFirstInactiveBubbleForAccessibility());
+    EXPECT_FALSE(background_popup.widget()->IsActive());
+
+    TestInactivePopup foreground_popup(foreground_widget, /*opt_in=*/true);
+    EXPECT_FALSE(foreground_popup.widget()->IsActive());
+
+    foreground_focus->FocusInactivePopupForAccessibility();
+    views::test::WaitForWidgetActive(foreground_popup.widget(), true);
+    EXPECT_TRUE(foreground_popup.first_button()->HasFocus());
+    EXPECT_FALSE(background_popup.widget()->IsActive());
+  }
+
+  CloseBrowserSynchronously(foreground_browser);
 }
 
 }  // namespace

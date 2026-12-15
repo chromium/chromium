@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_FOCUS_BROWSER_FOCUS_CONTROLLER_H_
 
 #include "base/memory/raw_ref.h"
+#include "ui/base/class_property.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 class BrowserWindowInterface;
@@ -13,6 +14,11 @@ class BrowserWindowInterface;
 namespace ui {
 class BaseWindow;
 }
+
+// Marks non-bubble popup widgets for accessibility focus shortcuts such as
+// Alt+Shift+A or F6.
+extern const ui::ClassProperty<bool>* const
+    kFocusInactivePopupForAccessibilityKey;
 
 // Manages pane focus rotation and accessibility focus for its associated
 // Browser window. This is a virtual base class.

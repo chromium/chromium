@@ -4,12 +4,17 @@
 
 #include "chrome/browser/ui/focus/browser_focus_controller_views.h"
 
+#include <vector>
+
 #include "base/check_deref.h"
+#include "base/memory/weak_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/focus/browser_focus_controller.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
@@ -25,10 +30,12 @@
 #include "components/user_education/common/help_bubble/help_bubble_factory_registry.h"
 #include "components/user_education/views/help_bubble_view.h"
 #include "ui/base/base_window.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/accessible_pane_view.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
@@ -38,13 +45,73 @@
 
 namespace {
 
+bool IsShownAndActivatable(const views::Widget* widget) {
+  return widget && !widget->IsClosed() && widget->IsVisible() &&
+         widget->CanActivate();
+}
+
 // Returns whether `dialog` is shown in a widget that can take focus. A bubble
 // stays anchored to its view while it is hidden, e.g. while its tab is in the
 // background.
 bool IsShownAndActivatable(const views::DialogDelegate& dialog) {
-  const views::Widget* const widget = dialog.GetWidget();
-  return widget && !widget->IsClosed() && widget->IsVisible() &&
-         widget->CanActivate();
+  return IsShownAndActivatable(dialog.GetWidget());
+}
+
+bool IsAccessibilityFocusTarget(views::FocusManager& focus_manager,
+                                views::View* view) {
+  return view && focus_manager.ContainsView(view) &&
+         view->GetEnabledInViewsSubtree() && view->IsDrawn() &&
+         view->GetViewAccessibility().IsAccessibilityFocusable();
+}
+
+// Focuses `focusable` and activates `widget`. On macOS, calls `Activate()` if
+// `RequestFocus()` did not (such as when Full Keyboard Access is off).
+void FocusAndActivateView(views::Widget* widget, views::View* focusable) {
+#if BUILDFLAG(IS_MAC)
+  base::WeakPtr<views::Widget> weak_widget =
+      widget ? widget->GetWeakPtr() : nullptr;
+  focusable->RequestFocus();
+  if (IsShownAndActivatable(weak_widget.get()) && !weak_widget->IsActive()) {
+    weak_widget->Activate();
+  }
+#else
+  views::FocusManager* const focus_manager = focusable->GetFocusManager();
+  if (!focusable->IsFocusable() && focus_manager &&
+      !focus_manager->keyboard_accessible() &&
+      IsAccessibilityFocusTarget(*focus_manager, focusable)) {
+    // `View::RequestFocus()` rejects `ACCESSIBLE_ONLY` views when
+    // `keyboard_accessible()` is false, but `FocusManager` allows them.
+    focus_manager->SetFocusedView(focusable);
+  } else {
+    focusable->RequestFocus();
+  }
+#endif
+}
+
+// Activates `widget` and focuses its initially focused view. Returns false if
+// `widget` has no focus target (such as in a non-actionable loading state).
+bool ActivateOptInPopupWidgetForAccessibility(views::Widget* widget) {
+  views::FocusManager* const focus_manager = widget->GetFocusManager();
+  if (!focus_manager) {
+    return false;
+  }
+
+  if (widget->IsActive() && focus_manager->GetFocusedView()) {
+    return true;
+  }
+
+  views::WidgetDelegate* const widget_delegate = widget->widget_delegate();
+  views::View* const focusable =
+      widget_delegate ? widget_delegate->GetInitiallyFocusedView() : nullptr;
+  // Reject `FocusBehavior::NEVER` views (such as inert spinners). On macOS,
+  // still activate the widget when Full Keyboard Access is off, matching
+  // `BubbleDialogDelegate` below.
+  if (!IsAccessibilityFocusTarget(*focus_manager, focusable)) {
+    return false;
+  }
+
+  FocusAndActivateView(widget, focusable);
+  return true;
 }
 
 }  // namespace
@@ -205,13 +272,7 @@ bool BrowserFocusControllerViews::
     }
 
     if (focusable) {
-      focusable->RequestFocus();
-#if BUILDFLAG(IS_MAC)
-      views::Widget* const widget = bubble->GetWidget();
-      if (widget && widget->IsVisible() && !widget->IsActive()) {
-        widget->Activate();
-      }
-#endif
+      FocusAndActivateView(bubble->GetWidget(), focusable);
       return true;
     }
 
@@ -222,6 +283,36 @@ bool BrowserFocusControllerViews::
             bubble->AsBubbleDialogDelegate();
         bubble_delegate &&
         bubble_delegate->FocusFromAnchor(/*reverse=*/false)) {
+      return true;
+    }
+  }
+
+  // Try visible, activatable owned widgets with
+  // `kFocusInactivePopupForAccessibilityKey`.
+  views::Widget* const browser_widget =
+      views::Widget::GetWidgetForNativeWindow(base_window().GetNativeWindow());
+  if (!browser_widget || !browser_widget->GetNativeView()) {
+    return false;
+  }
+
+  std::vector<base::WeakPtr<views::Widget>> opt_in_popup_widgets;
+  for (views::Widget* const child :
+       views::Widget::GetAllOwnedWidgets(browser_widget->GetNativeView())) {
+    if (!IsShownAndActivatable(child) ||
+        !child->GetProperty(kFocusInactivePopupForAccessibilityKey)) {
+      continue;
+    }
+    // Earlier paths handle bubble dialogs (including help bubbles).
+    if (child->widget_delegate() &&
+        child->widget_delegate()->AsBubbleDialogDelegate()) {
+      continue;
+    }
+    opt_in_popup_widgets.push_back(child->GetWeakPtr());
+  }
+  for (const base::WeakPtr<views::Widget>& popup_widget :
+       opt_in_popup_widgets) {
+    if (IsShownAndActivatable(popup_widget.get()) &&
+        ActivateOptInPopupWidgetForAccessibility(popup_widget.get())) {
       return true;
     }
   }
