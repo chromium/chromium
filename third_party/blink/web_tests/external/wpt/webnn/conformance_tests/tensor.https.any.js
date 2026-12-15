@@ -1890,9 +1890,8 @@ const testExportToGPU = (testName, dataType, powerPreference) => {
       return;
     }
 
-    let anotherGPUAdapter = await navigator.gpu.requestAdapter();
-    let anotherGPUDevice = await anotherGPUAdapter.requestDevice(
-        {requiredFeatures: ['shader-f16']});
+    const anotherGPUAdapter = await navigator.gpu.requestAdapter();
+    const anotherGPUDevice = await anotherGPUAdapter.requestDevice();
     let anotherMLContext = await navigator.ml.createContext(contextOptions);
     t.add_cleanup(() => anotherMLContext.destroy());
 
@@ -1916,9 +1915,8 @@ const testExportToGPU = (testName, dataType, powerPreference) => {
       return;
     }
 
-    let anotherGPUAdapter = await navigator.gpu.requestAdapter();
-    let anotherGPUDevice = await anotherGPUAdapter.requestDevice(
-        {requiredFeatures: ['shader-f16']});
+    const anotherGPUAdapter = await navigator.gpu.requestAdapter();
+    const anotherGPUDevice = await anotherGPUAdapter.requestDevice();
     let anotherMLContext = await navigator.ml.createContext(contextOptions);
     t.add_cleanup(() => anotherMLContext.destroy());
 
