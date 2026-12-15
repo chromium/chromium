@@ -23,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -60,7 +61,8 @@ import java.util.List;
 public class HistoricalTabSaverImplUnitTest {
     private static final GURL TEST_URL = new GURL("https://www.chromium.org");
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private final SettableMonotonicObservableSupplier<TabModel> mSecondaryTabModelSupplier =
             ObservableSuppliers.createMonotonic();
@@ -83,19 +85,9 @@ public class HistoricalTabSaverImplUnitTest {
         WebContentsStateJni.setInstanceForTesting(mWebContentsStateJni);
         mHistoricalTabSaver = new HistoricalTabSaverImpl(mTabModel);
 
-        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
 
         mSecondaryTabModelSupplier.set(mSecondaryTabModel);
-
-        when(mHistoricalTabSaverJni.createHistoricalTab(any(), anyInt(), any(), anyInt()))
-                .thenReturn(11);
-        when(mHistoricalTabSaverJni.createHistoricalGroup(
-                        any(), any(), any(), any(), anyInt(), any(), any(), any()))
-                .thenReturn(22);
-        when(mHistoricalTabSaverJni.createHistoricalBulkClosure(
-                        any(), any(), any(), any(), any(), any(), any(), any(), any()))
-                .thenReturn(33);
     }
 
     @After
@@ -132,7 +124,8 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests nothing is saved for an incognito tab closure. */
     @Test
     public void testCreateHistoricalBulk_Incognito() {
-        Tab tab = createMockTab(0, mIncognitoProfile);
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+        Tab tab = createFrozenMockTab(0, mIncognitoProfile);
         @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(tab);
 
         assertEquals(HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID, entryId);
@@ -142,7 +135,8 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests saving a single tab. */
     @Test
     public void testCreateHistoricalTab() {
-        Tab tab = createMockTab(0, mProfile);
+        stubCreateHistoricalTab();
+        Tab tab = createMockTab(0);
         @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(tab);
 
         assertEquals(11, entryId);
@@ -153,7 +147,7 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests nothing is saved if the secondary model has it. */
     @Test
     public void testCreateHistoricalBulk_SkipsTabsInSecondaryModel() {
-        Tab tab = createMockTab(0, mProfile);
+        Tab tab = createFrozenMockTab(0, mProfile);
         doReturn(tab).when(mSecondaryTabModel).getTabById(tab.getId());
         mHistoricalTabSaver.addSecondaryTabModelSupplier(mSecondaryTabModelSupplier);
         @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(tab);
@@ -165,7 +159,8 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests collapsing a bulk closure with a single tab into a single tab entry. */
     @Test
     public void testCreateHistoricalTab_FromBulk() {
-        Tab tab = createMockTab(0, mProfile);
+        stubCreateHistoricalTab();
+        Tab tab = createMockTab(0);
 
         @TabRestoreEntryId
         int entryId =
@@ -183,6 +178,7 @@ public class HistoricalTabSaverImplUnitTest {
      */
     @Test
     public void testCreateHistoricalTab_FromBulk_NonNullBuffer() {
+        stubCreateHistoricalTab();
         ByteBuffer buf = ByteBuffer.allocateDirect(3);
         WebContentsState tempState = new WebContentsState(buf, /* version= */ 1);
 
@@ -205,6 +201,7 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_PendingLoadParams() {
+        stubCreateHistoricalTab();
         stubPendingLoadTab(/* webContents= */ null);
         ByteBuffer buf = stubSingleNavigationState();
 
@@ -219,6 +216,7 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_PendingLoadParams_WithUnnavigatedWebContents() {
+        stubCreateHistoricalTab();
         stubPendingLoadTab(mWebContents);
         when(mWebContentsStateJni.getContentsStateAsByteBuffer(mWebContents)).thenReturn(null);
         ByteBuffer buf = stubSingleNavigationState();
@@ -237,6 +235,7 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_PendingLoadParams_WithNavigatedWebContents() {
+        stubCreateHistoricalTab();
         stubPendingLoadTab(mWebContents);
         ByteBuffer existingBuf = ByteBuffer.allocateDirect(4);
         ByteBuffer appendedBuf = ByteBuffer.allocateDirect(8);
@@ -266,7 +265,8 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_PendingLoadParams_ReworkDisabled() {
-        stubPendingLoadTab(/* webContents= */ null);
+        when(mTab.getId()).thenReturn(0);
+        when(mTab.getWebContents()).thenReturn(null);
 
         @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
 
@@ -282,7 +282,9 @@ public class HistoricalTabSaverImplUnitTest {
     @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void
             testCreateHistoricalTab_PendingLoadParams_WithNavigatedWebContents_ReworkDisabled() {
-        stubPendingLoadTab(mWebContents);
+        stubCreateHistoricalTab();
+        when(mTab.getId()).thenReturn(0);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mWebContents.getLastCommittedUrl()).thenReturn(TEST_URL);
 
         @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
@@ -300,6 +302,7 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_FromBulk_PendingLoadParams() {
+        stubCreateHistoricalTab();
         stubPendingLoadTab(/* webContents= */ null);
         ByteBuffer buf = stubSingleNavigationState();
 
@@ -323,7 +326,8 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_NavigatedWebContents_ReworkEnabled() {
-        Tab tab = createMockTab(0, mProfile);
+        stubCreateHistoricalTab();
+        Tab tab = createMockTab(0);
 
         @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(tab);
 
@@ -340,6 +344,7 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_UnnavigatedWebContents_PendingEntry() {
+        stubCreateHistoricalTab();
         GURL actualUrl = new GURL("https://actual.example.com");
         GURL virtualUrl = new GURL("https://www.google.com");
         NavigationEntry pendingEntry =
@@ -361,6 +366,7 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_UnnavigatedWebContents_PendingEntry_EmptyTabTitle() {
+        stubCreateHistoricalTab();
         GURL pendingUrl = new GURL("https://www.google.com");
         NavigationEntry pendingEntry =
                 createNavigationEntry(
@@ -382,6 +388,7 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_UnnavigatedWebContents_PendingEntry_SynthesisReturnsNull() {
+        stubCreateHistoricalTab();
         GURL pendingUrl = new GURL("https://www.google.com");
         NavigationEntry pendingEntry =
                 createNavigationEntry(
@@ -441,11 +448,9 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_UnnavigatedWebContents_PendingEntry_ReworkDisabled() {
-        GURL pendingUrl = new GURL("https://www.google.com");
-        NavigationEntry pendingEntry =
-                createNavigationEntry(
-                        pendingUrl, pendingUrl, "Google", /* isInitialEntry= */ false);
-        stubPendingEntryTab(pendingEntry, /* tabTitle= */ null);
+        when(mWebContents.getLastCommittedUrl()).thenReturn(GURL.emptyGURL());
+        when(mTab.getId()).thenReturn(0);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
 
         @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
 
@@ -460,6 +465,7 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalTab_PendingLoadParams_SynthesisReturnsNull() {
+        stubCreateHistoricalTab();
         stubPendingLoadTab(/* webContents= */ null);
         when(mWebContentsStateJni.createSingleNavigationStateAsByteBuffer(
                         mProfile, "Google", "https://www.google.com", null, 0, null))
@@ -479,7 +485,8 @@ public class HistoricalTabSaverImplUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCreateHistoricalGroup_PendingLoadParams() {
-        Tab liveTab = createMockTab(1, mProfile);
+        stubCreateHistoricalGroup();
+        Tab liveTab = createMockTab(1);
         stubPendingLoadTab(/* webContents= */ null);
         ByteBuffer synthesizedBuf = stubSingleNavigationState();
 
@@ -525,8 +532,8 @@ public class HistoricalTabSaverImplUnitTest {
         when(mWebContents.getNavigationController()).thenReturn(mNavigationController);
         when(mNavigationController.getVisibleEntry()).thenReturn(pendingEntry);
         when(mTab.getId()).thenReturn(0);
-        when(mTab.getProfile()).thenReturn(mProfile);
         if (tabTitle != null) {
+            when(mTab.getProfile()).thenReturn(mProfile);
             when(mTab.getTitle()).thenReturn(tabTitle);
         }
         when(mTab.getWebContents()).thenReturn(mWebContents);
@@ -562,8 +569,9 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests a bulk closure is collapsed to a group if there is just a group. */
     @Test
     public void testCreateHistoricalGroup_FromBulk() {
-        Tab tab0 = createMockTab(0, mProfile);
-        Tab tab1 = createMockTab(1, mProfile);
+        stubCreateHistoricalGroup();
+        Tab tab0 = createMockTab(0);
+        Tab tab1 = createMockTab(1);
 
         // Also test duplicates are allowed.
         List<Tab> tabList = List.of(tab0, tab1);
@@ -599,8 +607,9 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests a group's saved tab group sync ID is passed through to native. */
     @Test
     public void testCreateHistoricalGroup_WithSyncId() {
-        Tab tab0 = createMockTab(0, mProfile);
-        Tab tab1 = createMockTab(1, mProfile);
+        stubCreateHistoricalGroup();
+        Tab tab0 = createMockTab(0);
+        Tab tab1 = createMockTab(1);
 
         List<Tab> tabList = List.of(tab0, tab1);
         TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(728L, 324789L));
@@ -631,8 +640,10 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests incognito tabs are removed and collapse to a single tab. */
     @Test
     public void testCreateHistoricalGroup_FromGroupWithIncognito_SingleTabGroupSupported() {
-        Tab tab0 = createMockTab(0, mProfile);
-        Tab tab1 = createMockTab(1, mIncognitoProfile);
+        stubCreateHistoricalGroup();
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+        Tab tab0 = createMockTab(0);
+        Tab tab1 = createFrozenMockTab(1, mIncognitoProfile);
 
         // Also test duplicates are allowed.
         List<Tab> tabList = List.of(tab0, tab1);
@@ -666,7 +677,8 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests that collapsing is ignored if the tab has a tab group ID. */
     @Test
     public void testCreateHistoricalGroup_FromSingleTabGroup() {
-        Tab tab = createMockTab(0, mProfile);
+        stubCreateHistoricalGroup();
+        Tab tab = createMockTab(0);
 
         TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(1L, 2L));
         HistoricalEntry group =
@@ -698,9 +710,11 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests incognito tabs are removed and maintain a group. */
     @Test
     public void testCreateHistoricalGroup_FromGroupWithIncognito() {
-        Tab tab0 = createMockTab(0, mProfile);
-        Tab tab1 = createMockTab(1, mIncognitoProfile);
-        Tab tab2 = createMockTab(2, mProfile);
+        stubCreateHistoricalGroup();
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+        Tab tab0 = createMockTab(0);
+        Tab tab1 = createFrozenMockTab(1, mIncognitoProfile);
+        Tab tab2 = createMockTab(2);
 
         // Also test duplicates are allowed.
         List<Tab> tabList = List.of(tab0, tab1, tab2);
@@ -734,9 +748,11 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests the sync ID survives validation when an incognito tab is removed from the group. */
     @Test
     public void testCreateHistoricalGroup_WithSyncIdAndIncognito() {
-        Tab tab0 = createMockTab(0, mProfile);
-        Tab tab1 = createMockTab(1, mIncognitoProfile);
-        Tab tab2 = createMockTab(2, mProfile);
+        stubCreateHistoricalGroup();
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+        Tab tab0 = createMockTab(0);
+        Tab tab1 = createFrozenMockTab(1, mIncognitoProfile);
+        Tab tab2 = createMockTab(2);
 
         List<Tab> tabList = List.of(tab0, tab1, tab2);
         TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(4L, 5L));
@@ -765,7 +781,8 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests duplicates are allowed. */
     @Test
     public void testCreateHistoricalGroup_FromGroupWithDuplicates() {
-        Tab tab0 = createMockTab(0, mProfile);
+        stubCreateHistoricalGroup();
+        Tab tab0 = createMockTab(0);
 
         // Also test duplicates are allowed.
         List<Tab> tabList = List.of(tab0, tab0, tab0);
@@ -799,9 +816,11 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests a bulk closure of tabs including some invalid entries. */
     @Test
     public void testCreateHistoricalBulk_AllTabsWithInvalid() {
-        Tab tab0 = createMockTab(0, mIncognitoProfile);
-        Tab tab1 = createMockTab(1, mProfile);
-        Tab tab2 = createMockTab(2, mProfile);
+        stubCreateHistoricalBulkClosure();
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+        Tab tab0 = createFrozenMockTab(0, mIncognitoProfile);
+        Tab tab1 = createMockTab(1);
+        Tab tab2 = createMockTab(2);
 
         // Also test duplicates are allowed.
         List<HistoricalEntry> entries = new ArrayList<>();
@@ -832,25 +851,27 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests a bulk closure of tabs and groups including some invalid entries. */
     @Test
     public void testCreateHistoricalBulk_MixedWithInvalid() {
+        stubCreateHistoricalBulkClosure();
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
         // Tab.
-        Tab tab0 = createMockTab(0, mProfile);
+        Tab tab0 = createMockTab(0);
         // Incognito tab.
-        Tab tab1 = createMockTab(1, mIncognitoProfile);
+        Tab tab1 = createFrozenMockTab(1, mIncognitoProfile);
         // Incognito group.
-        Tab tab2 = createMockTab(2, mIncognitoProfile);
-        Tab tab3 = createMockTab(3, mIncognitoProfile);
+        Tab tab2 = createFrozenMockTab(2, mIncognitoProfile);
+        Tab tab3 = createFrozenMockTab(3, mIncognitoProfile);
         // Group.
-        Tab tab4 = createMockTab(4, mProfile);
-        Tab tab5 = createMockTab(5, mIncognitoProfile);
-        Tab tab6 = createMockTab(6, mProfile);
+        Tab tab4 = createMockTab(4);
+        Tab tab5 = createFrozenMockTab(5, mIncognitoProfile);
+        Tab tab6 = createMockTab(6);
         // Tab.
-        Tab tab7 = createMockTab(7, mProfile);
+        Tab tab7 = createMockTab(7);
         // Group collapse to tab.
-        Tab tab8 = createMockTab(8, mProfile);
-        Tab tab9 = createMockTab(9, mIncognitoProfile);
+        Tab tab8 = createMockTab(8);
+        Tab tab9 = createFrozenMockTab(9, mIncognitoProfile);
         // Group.
-        Tab tab10 = createMockTab(10, mProfile);
-        Tab tab11 = createMockTab(11, mProfile);
+        Tab tab10 = createMockTab(10);
+        Tab tab11 = createMockTab(11);
 
         // Also test duplicates are allowed.
         List<HistoricalEntry> entries = new ArrayList<>();
@@ -929,15 +950,17 @@ public class HistoricalTabSaverImplUnitTest {
     /** Tests a bulk closure passes each group's saved tab group sync ID through to native. */
     @Test
     public void testCreateHistoricalBulk_WithSyncId() {
+        stubCreateHistoricalBulkClosure();
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
         // Tab.
-        Tab tab0 = createMockTab(0, mProfile);
+        Tab tab0 = createMockTab(0);
         // Group with a sync ID; the incognito tab forces the entry to be rebuilt by validation.
-        Tab tab1 = createMockTab(1, mProfile);
-        Tab tab2 = createMockTab(2, mIncognitoProfile);
-        Tab tab3 = createMockTab(3, mProfile);
+        Tab tab1 = createMockTab(1);
+        Tab tab2 = createFrozenMockTab(2, mIncognitoProfile);
+        Tab tab3 = createMockTab(3);
         // Group without a sync ID.
-        Tab tab4 = createMockTab(4, mProfile);
-        Tab tab5 = createMockTab(5, mProfile);
+        Tab tab4 = createMockTab(4);
+        Tab tab5 = createMockTab(5);
 
         String syncId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
         List<HistoricalEntry> entries = new ArrayList<>();
@@ -990,11 +1013,35 @@ public class HistoricalTabSaverImplUnitTest {
                         eq(versions));
     }
 
-    private MockTab createMockTab(int id, Profile profile) {
-        MockTab tab = new MockTab(id, profile);
+    private void stubCreateHistoricalTab() {
+        when(mHistoricalTabSaverJni.createHistoricalTab(any(), anyInt(), any(), anyInt()))
+                .thenReturn(11);
+    }
+
+    private void stubCreateHistoricalGroup() {
+        when(mHistoricalTabSaverJni.createHistoricalGroup(
+                        any(), any(), any(), any(), anyInt(), any(), any(), any()))
+                .thenReturn(22);
+    }
+
+    private void stubCreateHistoricalBulkClosure() {
+        when(mHistoricalTabSaverJni.createHistoricalBulkClosure(
+                        any(), any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(33);
+    }
+
+    private MockTab createMockTab(int id) {
+        MockTab tab = new MockTab(id, mProfile);
         WebContents webContents = mock(WebContents.class);
         when(webContents.getLastCommittedUrl()).thenReturn(TEST_URL);
         tab.setWebContentsOverrideForTesting(webContents);
+        return tab;
+    }
+
+    private MockTab createFrozenMockTab(int id, Profile profile) {
+        MockTab tab = new MockTab(id, profile);
+        tab.setGurlOverrideForTesting(TEST_URL);
+        TabTestUtils.setWebContentsState(tab, WebContentsState.getTempWebContentsState());
         return tab;
     }
 }
