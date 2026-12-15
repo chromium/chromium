@@ -131,6 +131,12 @@ const TemplateURL* KeywordProvider::GetTemplateUrlForText(
     return nullptr;
   }
 
+  // Suppress non-featured "@keyword" engines superseded by an enabled agent
+  // extension owning "keyword".
+  if (client_->IsSupersededByAgentExtension(*template_url)) {
+    return nullptr;
+  }
+
   return template_url;
 }
 
@@ -248,6 +254,13 @@ void KeywordProvider::Start(const AutocompleteInput& input,
 
     // Prune any keywords for inactive search engines.
     if (!template_url->CanBeUsedForKeywordMatching()) {
+      i = turls.erase(i);
+      continue;
+    }
+
+    // Prune non-featured "@keyword" engines superseded by an enabled agent
+    // extension owning "keyword".
+    if (client_->IsSupersededByAgentExtension(*template_url)) {
       i = turls.erase(i);
       continue;
     }

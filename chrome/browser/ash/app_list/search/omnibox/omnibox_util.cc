@@ -50,6 +50,7 @@ OmniboxResultType MatchTypeToOmniboxType(
     case omnibox::AutocompleteMatchType::kPedal:
     case omnibox::AutocompleteMatchType::kHistoryCluster:
     case omnibox::AutocompleteMatchType::kStarterPack:
+    case omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch:
     case omnibox::AutocompleteMatchType::kHistoryEmbeddingsAnswer:
       return OmniboxResultType::kDomain;
 

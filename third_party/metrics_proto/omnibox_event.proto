@@ -504,6 +504,7 @@ message OmniboxEventProto {
       TAB_GROUP = 41;                   // Tab group suggestion result.
       RECENTLY_CLOSED_TAB = 42;         // A recently closed tab that can be
                                         // restored.
+      FEATURED_AGENT_EXTENSION_SEARCH = 43;  // Agent extension featured by '@'.
     }
 
     ResultType result_type = 2;

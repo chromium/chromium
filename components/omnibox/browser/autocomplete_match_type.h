@@ -97,7 +97,8 @@ enum class AutocompleteMatchType {
   kTabGroup                      = 39,  // A tab group match.
   kCrossDeviceTab                = 40,  // A tab opened on another device.
   kRecentlyClosedTab             = 41,  // A tab recently closed on this device.
-  kMaxValue                      = kRecentlyClosedTab,
+  kFeaturedAgentExtensionSearch  = 42,  // Agent extensions featured by '@'.
+  kMaxValue                      = kFeaturedAgentExtensionSearch,
 };
 // clang-format on
 

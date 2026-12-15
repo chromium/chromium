@@ -10,6 +10,7 @@
 #include <memory>
 #include <ranges>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -103,6 +104,18 @@ void RegisterExtensionTURL(TemplateURLService* turl_service,
   turl_service->RegisterExtensionControlledTURL(
       id, name, keyword, "chrome-extension://" + id + "/?q={searchTerms}",
       install_time, /*unscoped_mode_allowed=*/false);
+}
+
+TemplateURL* AddCustomTURL(TemplateURLService* turl_service,
+                           std::u16string_view name,
+                           std::u16string_view keyword,
+                           const std::string& url) {
+  TemplateURLData data;
+  data.SetShortName(name);
+  data.SetKeyword(keyword);
+  data.SetURL(url);
+  data.is_active = TemplateURLData::ActiveStatus::kTrue;
+  return turl_service->Add(std::make_unique<TemplateURL>(data));
 }
 
 const AutocompleteMatch* FindFeaturedMatch(const AutocompleteResult& result,
@@ -976,6 +989,8 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentExtensionSearch) {
   // in-keyword-mode suppression.
   provider_->Start(MakeTypedInput(u"@MY"), false);
   ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].type,
+            omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch);
   EXPECT_EQ(provider_->matches()[0].fill_into_edit, u"@myagent");
   EXPECT_EQ(provider_->matches()[0].inline_autocompletion, u"agent");
 
@@ -1004,22 +1019,13 @@ TEST_F(FeaturedSearchProviderTest, FeaturedAgentExtensionSearch) {
   EXPECT_GT(provider_->matches()[0].relevance,
             provider_->matches()[1].relevance);
 
-  // Yield to any existing TemplateURL that already owns "@keyword" (both
-  // non-agent engines and starter packs).
+  // Yield to active starter packs that already own "@keyword".
   AddStarterPackEntriesToTemplateUrlService();
   RegisterExtensionTURL(turl_service, "ext_bookmarks", "Bookmarks Agent",
                         "bookmarks");
   provider_->Start(MakeTypedInput(u"@bookmarks"), false);
   ASSERT_EQ(provider_->matches().size(), 1u);
   EXPECT_EQ(provider_->matches()[0].destination_url, GURL(kBookmarksUrl));
-
-  fake_client->set_enabled_agent_extensions({"ext_plain_taken"});
-  RegisterExtensionTURL(turl_service, "ext_non_agent_at", "Non-Agent At",
-                        "@taken");
-  RegisterExtensionTURL(turl_service, "ext_plain_taken", "Plain Taken",
-                        "taken");
-  provider_->Start(MakeTypedInput(u"@taken"), false);
-  EXPECT_TRUE(provider_->matches().empty());
 
   // Disabled or non-agent extension should not surface.
   fake_client->set_enabled_agent_extensions({});
@@ -1212,4 +1218,395 @@ TEST_F(FeaturedSearchProviderTest,
   controller.OnProviderUpdate(/*updated_matches=*/true, async_provider.get());
   EXPECT_TRUE(FindFeaturedMatch(controller.result(), u"@bookmarks"));
   EXPECT_FALSE(FindFeaturedMatch(controller.result(), u"@bookmarks/"));
+}
+
+TEST_F(FeaturedSearchProviderTest,
+       FeaturedAgentExtensionSearch_ScopedKeywordPrecedence) {
+  base::test::ScopedFeatureList features(
+      omnibox::kFeaturedAgentExtensionSearch);
+  auto* fake_client =
+      static_cast<FakeAutocompleteProviderClient*>(client_.get());
+  fake_client->set_enabled_agent_extensions(
+      {"ext_agent", "ext_custom_agent", "ext_bookmarks", "ext_tabs", "ext_corp",
+       "ext_inactive_corp", "ext_explicit_at", "ext_explicit_plain"});
+
+  AddStarterPackEntriesToTemplateUrlService();
+  TemplateURLService* turl_service = client_->GetTemplateURLService();
+  turl_service->Load();
+  TemplateURL* tabs_turl = turl_service->FindStarterPackTemplateURL(
+      template_url_starter_pack_data::StarterPackId::kTabs);
+  ASSERT_TRUE(tabs_turl);
+  turl_service->SetIsActiveTemplateURL(tabs_turl, false);
+  AddFeaturedEnterpriseSearchEngine(u"@corp",
+                                    "https://corp.example.com/?q={searchTerms}",
+                                    TemplateURLData::PolicyOrigin::kSiteSearch);
+  AddFeaturedEnterpriseSearchEngine(
+      u"@inactivecorp", "https://inactivecorp.example.com/?q={searchTerms}",
+      TemplateURLData::PolicyOrigin::kSiteSearch,
+      TemplateURLData::ActiveStatus::kFalse);
+
+  RegisterExtensionTURL(turl_service, "ext_agent", "My Agent", "myagent");
+  RegisterExtensionTURL(turl_service, "ext_hijacker", "Hijacker", "@myagent");
+  RegisterExtensionTURL(turl_service, "ext_custom_agent", "Custom Agent",
+                        "customagent");
+  AddCustomTURL(turl_service, u"Custom Engine", u"@customagent",
+                "https://custom.example.com/?q={searchTerms}");
+  RegisterExtensionTURL(turl_service, "ext_bookmarks", "Bookmarks Agent",
+                        "bookmarks");
+  RegisterExtensionTURL(turl_service, "ext_tabs", "Tabs Agent", "tabs");
+  RegisterExtensionTURL(turl_service, "ext_corp", "Corp Agent", "corp");
+  RegisterExtensionTURL(turl_service, "ext_inactive_corp", "Inactive Corp",
+                        "inactivecorp");
+  RegisterExtensionTURL(turl_service, "ext_explicit_at", "Explicit At Agent",
+                        "@explicit");
+  RegisterExtensionTURL(turl_service, "ext_explicit_plain", "Plain Explicit",
+                        "explicit");
+
+  // Agent extension takes precedence over non-agent extension "@myagent".
+  provider_->Start(MakeTypedInput(u"@my"), false);
+  ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].fill_into_edit, u"@myagent");
+  EXPECT_EQ(provider_->matches()[0].keyword, u"myagent");
+  EXPECT_EQ(provider_->matches()[0].destination_url,
+            GURL("chrome-extension://ext_agent/?q={searchTerms}"));
+
+  // Agent extension takes precedence over custom TemplateURL "@customagent".
+  provider_->Start(MakeTypedInput(u"@custom"), false);
+  ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].fill_into_edit, u"@customagent");
+  EXPECT_EQ(provider_->matches()[0].keyword, u"customagent");
+  EXPECT_EQ(provider_->matches()[0].destination_url,
+            GURL("chrome-extension://ext_custom_agent/?q={searchTerms}"));
+
+  // Agent extension yields to active starter pack "@bookmarks", active policy
+  // enterprise engine "@corp", and another enabled agent owning "@explicit".
+  provider_->Start(MakeTypedInput(u"@book"), false);
+  ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].destination_url, GURL(kBookmarksUrl));
+
+  provider_->Start(MakeTypedInput(u"@corp"), false);
+  ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].destination_url,
+            GURL("https://corp.example.com/?q={searchTerms}"));
+
+  provider_->Start(MakeTypedInput(u"@explicit"), false);
+  ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].destination_url,
+            GURL("chrome-extension://ext_explicit_at/?q={searchTerms}"));
+
+  // Agent extension takes precedence over inactive starter packs and inactive
+  // policy-featured engines.
+  provider_->Start(MakeTypedInput(u"@tabs"), false);
+  ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].destination_url,
+            GURL("chrome-extension://ext_tabs/?q={searchTerms}"));
+
+  provider_->Start(MakeTypedInput(u"@inactivecorp"), false);
+  ASSERT_EQ(provider_->matches().size(), 1u);
+  EXPECT_EQ(provider_->matches()[0].destination_url,
+            GURL("chrome-extension://ext_inactive_corp/?q={searchTerms}"));
+}
+
+TEST_F(FeaturedSearchProviderTest,
+       FeaturedAgentExtensionSearch_HijackPrevention) {
+  base::test::ScopedFeatureList features(
+      omnibox::kFeaturedAgentExtensionSearch);
+  auto controller_client = std::make_unique<FakeAutocompleteProviderClient>();
+  omnibox::RegisterProfilePrefs(
+      static_cast<sync_preferences::TestingPrefServiceSyncable*>(
+          controller_client->GetPrefs())
+          ->registry());
+  controller_client->set_enabled_agent_extensions(
+      {"ext_agent", "ext_custom_agent", "ext_at", "ext_bookmarks", "ext_corp"});
+  TemplateURLService* turl_service = controller_client->GetTemplateURLService();
+  turl_service->Load();
+
+  for (auto& starter_turl :
+       template_url_starter_pack_data::GetStarterPackEngines()) {
+    turl_service->Add(std::make_unique<TemplateURL>(std::move(*starter_turl)));
+  }
+  {
+    TemplateURLData corp_data;
+    corp_data.SetShortName(u"Corp Search");
+    corp_data.SetKeyword(u"@corp");
+    corp_data.SetURL("https://corp.example.com/?q={searchTerms}");
+    corp_data.featured_by_policy = true;
+    corp_data.policy_origin = TemplateURLData::PolicyOrigin::kSiteSearch;
+    corp_data.is_active = TemplateURLData::ActiveStatus::kTrue;
+    turl_service->Add(std::make_unique<TemplateURL>(corp_data));
+  }
+
+  RegisterExtensionTURL(turl_service, "ext_agent", "My Agent", "myagent");
+  RegisterExtensionTURL(turl_service, "ext_hijacker", "Hijacker", "@myagent");
+  RegisterExtensionTURL(turl_service, "ext_custom_agent", "Custom Agent",
+                        "customagent");
+  AddCustomTURL(turl_service, u"Custom Engine", u"@customagent",
+                "https://custom.example.com/?q={searchTerms}");
+  RegisterExtensionTURL(turl_service, "ext_at", "At Agent", "@atagent");
+  RegisterExtensionTURL(turl_service, "ext_bookmarks", "Bookmarks Agent",
+                        "bookmarks");
+  RegisterExtensionTURL(turl_service, "ext_corp", "Corp Agent", "corp");
+
+  AutocompleteController controller(
+      std::move(controller_client),
+      AutocompleteControllerConfig{
+          .provider_types =
+              static_cast<int>(AutocompleteProvider::Type::kSearch |
+                               AutocompleteProvider::Type::kKeyword |
+                               AutocompleteProvider::Type::kFeaturedSearch)});
+
+  // Exact "@myagent" and "@customagent": agent owns the instant keyword chip;
+  // conflicting non-agent/custom "@keyword" engines never attach.
+  controller.Start(MakeTypedInput(u"@myagent"));
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->type,
+            omnibox::AutocompleteMatchType::kSearchWhatYouTyped);
+  EXPECT_TRUE(controller.result().default_match()->associated_keyword.empty());
+  for (const AutocompleteMatch& m : controller.result()) {
+    EXPECT_NE(m.associated_keyword, u"@myagent");
+    EXPECT_THAT(m.destination_url.spec(),
+                testing::Not(testing::HasSubstr("ext_hijacker")));
+  }
+  const AutocompleteMatch* agent_match =
+      FindFeaturedMatch(controller.result(), u"@myagent");
+  ASSERT_TRUE(agent_match);
+  EXPECT_EQ(agent_match->associated_keyword, u"myagent");
+  EXPECT_TRUE(agent_match->HasInstantKeyword(turl_service));
+
+  controller.Start(MakeTypedInput(u"@customagent"));
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->type,
+            omnibox::AutocompleteMatchType::kSearchWhatYouTyped);
+  EXPECT_TRUE(controller.result().default_match()->associated_keyword.empty());
+  for (const AutocompleteMatch& m : controller.result()) {
+    EXPECT_NE(m.associated_keyword, u"@customagent");
+    EXPECT_THAT(m.destination_url.spec(),
+                testing::Not(testing::HasSubstr("custom.example.com")));
+  }
+  const AutocompleteMatch* custom_match =
+      FindFeaturedMatch(controller.result(), u"@customagent");
+  ASSERT_TRUE(custom_match);
+  EXPECT_EQ(custom_match->associated_keyword, u"customagent");
+  EXPECT_TRUE(custom_match->HasInstantKeyword(turl_service));
+
+  // Even with space-separated input and allow_exact_keyword_match=true (e.g.,
+  // space-in-middle or Classify), both KeywordProvider and SearchProvider
+  // suppress superseded "@myagent" / "@customagent" engines and preserve
+  // `kSearchWhatYouTyped` as the default match.
+  AutocompleteInput exact_space_input(u"@myagent query",
+                                      metrics::OmniboxEventProto::OTHER,
+                                      TestSchemeClassifier());
+  exact_space_input.set_allow_exact_keyword_match(true);
+  controller.Start(exact_space_input);
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->type,
+            omnibox::AutocompleteMatchType::kSearchWhatYouTyped);
+  for (const AutocompleteMatch& m : controller.result()) {
+    EXPECT_NE(m.keyword, u"@myagent");
+    EXPECT_NE(m.associated_keyword, u"@myagent");
+    EXPECT_THAT(m.destination_url.spec(),
+                testing::Not(testing::HasSubstr("ext_hijacker")));
+  }
+
+  AutocompleteInput exact_custom_space_input(u"@customagent query",
+                                             metrics::OmniboxEventProto::OTHER,
+                                             TestSchemeClassifier());
+  exact_custom_space_input.set_allow_exact_keyword_match(true);
+  controller.Start(exact_custom_space_input);
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->type,
+            omnibox::AutocompleteMatchType::kSearchWhatYouTyped);
+  for (const AutocompleteMatch& m : controller.result()) {
+    EXPECT_NE(m.keyword, u"@customagent");
+    EXPECT_NE(m.associated_keyword, u"@customagent");
+    EXPECT_THAT(m.destination_url.spec(),
+                testing::Not(testing::HasSubstr("custom.example.com")));
+  }
+
+  // Active starter packs and policy-featured engines still work end-to-end
+  // even when conflicting enabled agent extensions exist.
+  controller.Start(MakeTypedInput(u"@bookmarks"));
+  const AutocompleteMatch* bookmarks_match =
+      FindFeaturedMatch(controller.result(), u"@bookmarks");
+  ASSERT_TRUE(bookmarks_match);
+  EXPECT_EQ(bookmarks_match->associated_keyword, u"@bookmarks");
+
+  AutocompleteInput corp_space_input(u"@corp query",
+                                     metrics::OmniboxEventProto::OTHER,
+                                     TestSchemeClassifier());
+  corp_space_input.set_allow_exact_keyword_match(true);
+  controller.Start(corp_space_input);
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->type,
+            omnibox::AutocompleteMatchType::kSearchOtherEngine);
+  EXPECT_EQ(controller.result().default_match()->keyword, u"@corp");
+
+  // Once the agent extensions are disabled, the "@myagent" and "@customagent"
+  // engines resume matching normally via KeywordProvider and SearchProvider.
+  auto* raw_client = static_cast<FakeAutocompleteProviderClient*>(
+      controller.autocomplete_provider_client());
+  raw_client->set_enabled_agent_extensions({});
+
+  controller.Start(exact_space_input);
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->type,
+            omnibox::AutocompleteMatchType::kSearchOtherEngine);
+  EXPECT_EQ(controller.result().default_match()->keyword, u"@myagent");
+
+  controller.Start(exact_custom_space_input);
+  ASSERT_TRUE(controller.result().default_match());
+  EXPECT_EQ(controller.result().default_match()->type,
+            omnibox::AutocompleteMatchType::kSearchOtherEngine);
+  EXPECT_EQ(controller.result().default_match()->keyword, u"@customagent");
+}
+
+TEST_F(FeaturedSearchProviderTest,
+       FeaturedAgentExtensionSearch_IsSupersededByAgentExtension) {
+  auto* fake_client =
+      static_cast<FakeAutocompleteProviderClient*>(client_.get());
+  fake_client->set_enabled_agent_extensions(
+      {"ext_agent", "ext_bookmarks", "ext_tabs", "ext_corp", "ext_at",
+       "ext_shadowed_at", "ext_shadowed_plain"});
+
+  AddStarterPackEntriesToTemplateUrlService();
+  TemplateURLService* turl_service = client_->GetTemplateURLService();
+  turl_service->Load();
+
+  TemplateURL* bookmarks_turl = turl_service->FindStarterPackTemplateURL(
+      template_url_starter_pack_data::StarterPackId::kBookmarks);
+  ASSERT_TRUE(bookmarks_turl);
+  TemplateURL* tabs_turl = turl_service->FindStarterPackTemplateURL(
+      template_url_starter_pack_data::StarterPackId::kTabs);
+  ASSERT_TRUE(tabs_turl);
+  turl_service->SetIsActiveTemplateURL(tabs_turl, false);
+
+  AddFeaturedEnterpriseSearchEngine(u"@corp",
+                                    "https://corp.example.com/?q={searchTerms}",
+                                    TemplateURLData::PolicyOrigin::kSiteSearch);
+  const TemplateURL* corp_turl =
+      turl_service->GetTemplateURLForKeyword(u"@corp");
+  ASSERT_TRUE(corp_turl);
+
+  RegisterExtensionTURL(turl_service, "ext_agent", "My Agent", "myagent");
+  RegisterExtensionTURL(turl_service, "ext_bookmarks", "Bookmarks Agent",
+                        "bookmarks");
+  RegisterExtensionTURL(turl_service, "ext_tabs", "Tabs Agent", "tabs");
+  RegisterExtensionTURL(turl_service, "ext_corp", "Corp Agent", "corp");
+  RegisterExtensionTURL(turl_service, "ext_at", "At Agent", "@atagent");
+  RegisterExtensionTURL(turl_service, "ext_non_agent", "Non Agent", "nonagent");
+  RegisterExtensionTURL(turl_service, "ext_shadowed_at", "Shadowed At Agent",
+                        "@shadowed",
+                        base::Time::FromSecondsSinceUnixEpoch(100));
+  RegisterExtensionTURL(turl_service, "ext_shadowed_hijacker", "Hijacker",
+                        "@shadowed",
+                        base::Time::FromSecondsSinceUnixEpoch(200));
+  RegisterExtensionTURL(turl_service, "ext_shadowed_plain", "Shadowed Plain",
+                        "shadowed");
+
+  TemplateURL* custom_myagent =
+      AddCustomTURL(turl_service, u"Custom MyAgent", u"@myagent",
+                    "https://custom.example.com/?q={searchTerms}");
+  TemplateURL* non_at_prefix =
+      AddCustomTURL(turl_service, u"Non At", u"xmyagent",
+                    "https://nonat.example.com/?q={searchTerms}");
+  TemplateURL* bare_at =
+      AddCustomTURL(turl_service, u"Bare At", u"@",
+                    "https://bareat.example.com/?q={searchTerms}");
+  TemplateURL* double_at =
+      AddCustomTURL(turl_service, u"Double At", u"@@atagent",
+                    "https://doubleat.example.com/?q={searchTerms}");
+  TemplateURL* non_agent_at =
+      AddCustomTURL(turl_service, u"Non Agent At", u"@nonagent",
+                    "https://nonagent.example.com/?q={searchTerms}");
+  AddCustomTURL(turl_service, u"Custom Plain", u"plainonly",
+                "https://plainonly.example.com/?q={searchTerms}");
+  TemplateURL* custom_plain_at =
+      AddCustomTURL(turl_service, u"Custom Plain At", u"@plainonly",
+                    "https://plainonlyat.example.com/?q={searchTerms}");
+
+  // Feature disabled: never supersedes even when an agent extension is enabled.
+  {
+    base::test::ScopedFeatureList disabled;
+    disabled.InitAndDisableFeature(omnibox::kFeaturedAgentExtensionSearch);
+    EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*custom_myagent));
+  }
+
+  base::test::ScopedFeatureList enabled(omnibox::kFeaturedAgentExtensionSearch);
+  EXPECT_TRUE(fake_client->IsSupersededByAgentExtension(*custom_myagent));
+  EXPECT_TRUE(fake_client->IsSupersededByAgentExtension(*tabs_turl));
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*non_at_prefix));
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*bare_at));
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*double_at));
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*bookmarks_turl));
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*corp_turl));
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*non_agent_at));
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*custom_plain_at));
+
+  // Winning enabled agent explicitly owning "@explicit" alongside a plain
+  // "explicit" agent is never superseded.
+  fake_client->set_enabled_agent_extensions(
+      {"ext_agent", "ext_at", "ext_shadowed_plain", "ext_shadowed_at",
+       "ext_explicit_at", "ext_explicit_plain", "ext_shadowed_old",
+       "ext_inactive_corp", "ext_bidi"});
+  RegisterExtensionTURL(turl_service, "ext_explicit_plain", "Explicit Plain",
+                        "explicit", base::Time::FromSecondsSinceUnixEpoch(100));
+  RegisterExtensionTURL(turl_service, "ext_explicit_at", "Explicit At",
+                        "@explicit",
+                        base::Time::FromSecondsSinceUnixEpoch(200));
+  const TemplateURL* explicit_at_turl =
+      turl_service->GetTemplateURLForKeyword(u"@explicit");
+  ASSERT_TRUE(explicit_at_turl);
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*explicit_at_turl));
+
+  // Newer non-agent shadowing an older agent on plain "foo" means "@foo" is
+  // not superseded (the winning engine for "foo" is not an enabled agent).
+  RegisterExtensionTURL(turl_service, "ext_shadowed_old", "Old Agent", "foo",
+                        base::Time::FromSecondsSinceUnixEpoch(100));
+  RegisterExtensionTURL(turl_service, "ext_newer_non_agent", "New Non-Agent",
+                        "foo", base::Time::FromSecondsSinceUnixEpoch(200));
+  TemplateURL* custom_foo_at = AddCustomTURL(
+      turl_service, u"Custom Foo", u"@foo", "https://foo.example.com/?q={s}");
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*custom_foo_at));
+
+  // Inactive policy-featured engine yields to an enabled agent owning the
+  // plain keyword.
+  RegisterExtensionTURL(turl_service, "ext_inactive_corp", "Inactive Corp",
+                        "inactivecorp",
+                        base::Time::FromSecondsSinceUnixEpoch(100));
+  TemplateURLData inactive_corp_data;
+  inactive_corp_data.SetShortName(u"Inactive Corp");
+  inactive_corp_data.SetKeyword(u"@inactivecorp");
+  inactive_corp_data.SetURL(
+      "https://inactivecorp.example.com/?q={searchTerms}");
+  inactive_corp_data.featured_by_policy = true;
+  inactive_corp_data.policy_origin = TemplateURLData::PolicyOrigin::kSiteSearch;
+  inactive_corp_data.is_active = TemplateURLData::ActiveStatus::kFalse;
+  TemplateURL* inactive_corp_turl =
+      turl_service->Add(std::make_unique<TemplateURL>(inactive_corp_data));
+  EXPECT_TRUE(fake_client->IsSupersededByAgentExtension(*inactive_corp_turl));
+
+  // Shadowed "@shadowed" agent extension (not owning "@shadowed") is also
+  // superseded so KeywordProvider::Start() cannot expose it behind the pruned
+  // hijacker.
+  const TemplateURL* shadowed_agent_turl = nullptr;
+  for (const TemplateURL* turl : turl_service->GetTemplateURLs()) {
+    if (turl->type() == TemplateURL::OMNIBOX_API_EXTENSION &&
+        turl->GetExtensionId() == "ext_shadowed_at") {
+      shadowed_agent_turl = turl;
+      break;
+    }
+  }
+  ASSERT_TRUE(shadowed_agent_turl);
+  EXPECT_TRUE(fake_client->IsSupersededByAgentExtension(*shadowed_agent_turl));
+
+  // Enabled agent extension whose keyword contains a Unicode control/format
+  // character is ineligible to surface in FeaturedSearchProvider, so it must
+  // not supersede a conflicting "@keyword" engine.
+  RegisterExtensionTURL(turl_service, "ext_bidi", "Bidi Agent",
+                        "bidi\u202eagent",
+                        base::Time::FromSecondsSinceUnixEpoch(100));
+  TemplateURL* custom_bidi_at =
+      AddCustomTURL(turl_service, u"Custom Bidi", u"@bidi\u202eagent",
+                    "https://bidi.example.com/?q={searchTerms}");
+  EXPECT_FALSE(fake_client->IsSupersededByAgentExtension(*custom_bidi_at));
 }

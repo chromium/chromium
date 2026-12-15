@@ -113,10 +113,22 @@ class AutocompleteProviderClient : public OmniboxAction::Client {
   virtual std::unique_ptr<KeywordExtensionsDelegate>
   GetKeywordExtensionsDelegate(KeywordProvider* keyword_provider) = 0;
   // Returns whether `extension_id` refers to an enabled extension declaring
-  // the "agent" manifest key that is allowed in the current profile (including
-  // incognito access when off-the-record). Returns false on platforms where
-  // omnibox agent extension keywords are unsupported (e.g., iOS and Android).
+  // the "agent" manifest key that is allowed in the current profile (regular
+  // profiles only, when `features::kAgents` is enabled). Returns false on
+  // platforms where omnibox agent extension keywords are unsupported (e.g.,
+  // iOS and Android).
   virtual bool IsAgentExtensionEnabled(const std::string& extension_id) const;
+
+  // Returns true if `turl` is an `OMNIBOX_API_EXTENSION` TemplateURL backed by
+  // an enabled agent extension.
+  bool IsEnabledAgentExtension(const TemplateURL* turl) const;
+
+  // Returns true if `turl` is a non-featured "@keyword" engine (excluding
+  // "@@...", active starter packs, active policy-featured enterprise engines,
+  // and winning enabled agent extensions) that is superseded by an enabled
+  // agent extension owning "keyword" when `kFeaturedAgentExtensionSearch` is
+  // enabled.
+  bool IsSupersededByAgentExtension(const TemplateURL& turl) const;
   virtual std::unique_ptr<UnscopedExtensionProviderDelegate>
   GetUnscopedExtensionProviderDelegate(UnscopedExtensionProvider* provider) = 0;
   virtual OmniboxTriggeredFeatureService* GetOmniboxTriggeredFeatureService()

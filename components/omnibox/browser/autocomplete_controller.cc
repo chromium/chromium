@@ -1995,39 +1995,23 @@ void AutocompleteController::UpdateAssociatedKeywords(
 
   std::set<std::u16string> featured_agent_extension_keywords;
   if (featured_agent_extension_search_enabled) {
-    // Prune any stale featured matches whose underlying extension unloaded or
-    // lost agent/Incognito eligibility before an async pass, so no
-    // `IsFeaturedSearchType` match survives without a matching keyword (which
-    // would either CHECK-fail or fall through to a different engine).
+    // Prune any stale featured agent extension matches whose underlying
+    // extension unloaded or lost eligibility before an async pass, so no
+    // `kFeaturedAgentExtensionSearch` match survives without a valid engine.
     result->EraseMatchesWhere([&](const AutocompleteMatch& match) {
-      if (!AutocompleteMatch::IsFeaturedSearchType(match.type)) {
-        return false;
-      }
-      if (get_featured_agent_extension_turl(match)) {
-        return false;
-      }
-      const TemplateURL* match_turl = keyword_provider_->GetTemplateUrlForText(
-          match.fill_into_edit, template_url_service_);
-      const bool matches_builtin_or_policy =
-          is_builtin_or_policy_featured(match_turl) &&
-          match_turl->keyword() == match.fill_into_edit &&
-          (match.keyword.empty() || match_turl->keyword() == match.keyword) &&
-          (match.type !=
-               omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch ||
-           !match.provider ||
-           match.provider->type() !=
-               AutocompleteProvider::Type::kFeaturedSearch ||
-           match.destination_url == GURL(match_turl->url()));
-      return !matches_builtin_or_policy;
+      return AutocompleteMatch::IsFeaturedAgentExtensionSearchType(
+                 match.type) &&
+             get_featured_agent_extension_turl(match) == nullptr;
     });
 
-    // Collect underlying extension keywords owned by featured agent extension
-    // matches in `result` so non-featured matches do not attach a competing
-    // keyword chip or collide on `added_keywords`.
+    // Collect both the '@'-scoped display keywords and underlying extension
+    // keywords owned by surviving featured agent extension matches in `result`
+    // so non-featured matches do not attach a competing keyword chip or
+    // collide on `added_keywords`.
     for (const AutocompleteMatch& match : *result) {
-      if (const TemplateURL* ext_turl =
-              get_featured_agent_extension_turl(match)) {
-        featured_agent_extension_keywords.insert(ext_turl->keyword());
+      if (AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type)) {
+        featured_agent_extension_keywords.insert(match.fill_into_edit);
+        featured_agent_extension_keywords.insert(match.keyword);
       }
     }
   }
@@ -2081,11 +2065,11 @@ void AutocompleteController::UpdateAssociatedKeywords(
     // or they won't work. Check before `input_turl` so a custom engine owning
     // a prefix of the featured keyword cannot hijack the featured row.
     if (AutocompleteMatch::IsFeaturedSearchType(match.type)) {
-      // Resolve via `match.keyword` since `match.fill_into_edit` may carry a
-      // display '@' prefix not present on the extension's `TemplateURL`.
-      if (const TemplateURL* ext_turl =
-              get_featured_agent_extension_turl(match)) {
-        add_keyword(match, ext_turl->keyword());
+      // Surviving `kFeaturedAgentExtensionSearch` matches were validated above;
+      // use `match.keyword` directly since `match.fill_into_edit` may carry a
+      // display '@' prefix.
+      if (AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type)) {
+        add_keyword(match, match.keyword);
         continue;
       }
       const TemplateURL* match_turl = keyword_provider_->GetTemplateUrlForText(

@@ -1317,6 +1317,9 @@ TEST_F(OmniboxMetricsProviderTest, GetClientSummarizedResultType_MapsAllTypes) {
   EXPECT_EQ(ClientSummarizedResultType::kOnDevice,
             OmniboxMetricsProvider::GetClientSummarizedResultType(
                 Suggestion::NULL_RESULT_MESSAGE));
+  EXPECT_EQ(ClientSummarizedResultType::kSearch,
+            OmniboxMetricsProvider::GetClientSummarizedResultType(
+                Suggestion::FEATURED_AGENT_EXTENSION_SEARCH));
 }
 
 TEST_F(OmniboxMetricsProviderTest, RecordOmniboxEvent_FeaturesTriggered) {

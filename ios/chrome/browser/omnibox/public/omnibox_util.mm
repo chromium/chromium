@@ -93,6 +93,7 @@ OmniboxSuggestionIconType GetOmniboxSuggestionIconTypeForAutocompleteMatchType(
     case omnibox::AutocompleteMatchType::kTileRepeatableQuery:
     case omnibox::AutocompleteMatchType::kHistoryEmbeddings:
     case omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch:
+    case omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch:
     case omnibox::AutocompleteMatchType::kHistoryEmbeddingsAnswer:
     default:
       DUMP_WILL_BE_NOTREACHED()

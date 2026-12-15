@@ -232,6 +232,7 @@ OmniboxMetricsProvider::GetClientSummarizedResultType(
     case Suggestion::CLIPBOARD_IMAGE:
     case Suggestion::TILE_SUGGESTION:
     case Suggestion::FEATURED_ENTERPRISE_SEARCH:
+    case Suggestion::FEATURED_AGENT_EXTENSION_SEARCH:
       return ClientSummarizedResultType::kSearch;
     case Suggestion::EXTENSION_APP:
     case Suggestion::APP:

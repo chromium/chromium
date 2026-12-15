@@ -1090,22 +1090,9 @@ void OmniboxEditModel::OpenCurrentSelection(
 
 bool OmniboxEditModel::IsStaleFeaturedAgentExtensionMatch(
     const AutocompleteMatch& match) const {
-  if (match.type != omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch) {
-    return false;
-  }
-  const TemplateURLService* template_url_service =
-      controller_->client()->GetTemplateURLService();
-  const TemplateURL* keyword_turl =
-      (template_url_service && !match.keyword.empty())
-          ? template_url_service->GetTemplateURLForKeyword(match.keyword)
-          : nullptr;
-  const bool is_extension_featured_match =
-      (keyword_turl &&
-       keyword_turl->type() == TemplateURL::OMNIBOX_API_EXTENSION) ||
-      match.destination_url.SchemeIs("chrome-extension");
-  return is_extension_featured_match &&
+  return AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type) &&
          !FeaturedSearchProvider::GetFeaturedAgentExtensionTemplateURL(
-             match, template_url_service,
+             match, controller_->client()->GetTemplateURLService(),
              autocomplete_controller()->autocomplete_provider_client());
 }
 
@@ -2187,7 +2174,9 @@ gfx::Image OmniboxEditModel::GetMatchIcon(const AutocompleteMatch& match,
              match.type != omnibox::AutocompleteMatchType::kHistoryCluster &&
              match.type !=
                  omnibox::AutocompleteMatchType::kHistoryEmbeddingsAnswer &&
-             !AutocompleteMatch::IsStarterPackType(match.type)) {
+             !AutocompleteMatch::IsStarterPackType(match.type) &&
+             !AutocompleteMatch::IsFeaturedAgentExtensionSearchType(
+                 match.type)) {
     // Because the Views UI code calls GetMatchIcon in both the layout and
     // painting code, we may generate multiple `OnFaviconFetched` callbacks,
     // all run one after another. This seems to be harmless as the callback

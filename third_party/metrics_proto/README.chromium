@@ -22,3 +22,4 @@ blaze run //analysis/uma/proto_export:proto_export -- \
 
 Local Modifications:
 Added FORMS_AND_LABELS_ONLY and ON_SCREEN_ONLY to AXMode in system_profile.proto locally (pending upstream export in cl/996757158).
+Added FEATURED_AGENT_EXTENSION_SEARCH to OmniboxEventProto.Suggestion.ResultType in omnibox_event.proto locally (pending upstream export).
