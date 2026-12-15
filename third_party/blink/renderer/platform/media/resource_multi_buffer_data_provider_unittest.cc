@@ -3056,4 +3056,82 @@ TEST_F(ResourceMultiBufferDataProviderTest,
   StopWhenLoad();
 }
 
+// Regression test for b/590518143: responses whose URLs exceeded
+// `url::kMaxURLChars` arrive over Mojo with an empty, non-null `ResponseUrl()`
+// (`KURL(KURL(), "")`). Such responses must be rejected cleanly in
+// `DidReceiveResponse()` without tripping any `CHECK` or allowing splicing.
+TEST_F(ResourceMultiBufferDataProviderTest,
+       OverlongServiceWorkerResponseWithEmptyResponseUrlRejected) {
+  constexpr char kPageOrigin[] = "https://attacker.example";
+  constexpr char kClipUrl[] = "https://attacker.example/clip";
+  constexpr int kBlockSize = 1 << 15;
+  constexpr int kTotalLength = kBlockSize * 2;
+
+  url_index_ = std::make_unique<UrlIndex>(
+      &fetch_context_, task_environment_.GetMainThreadTaskRunner());
+  security_origin_ = SecurityOrigin::Create(KURL(kPageOrigin));
+
+  const KURL empty_deserialized_url(KURL(), "");
+  ASSERT_FALSE(empty_deserialized_url.IsNull());
+  ASSERT_TRUE(empty_deserialized_url.IsEmpty());
+
+  // 1. An opaque Service Worker response with a Mojo-emptied URL is rejected
+  // immediately and marks `url_data_` as cross-origin failed.
+  {
+    Initialize(kClipUrl, 0);
+    auto reader = CreateReader(kBlockSize);
+    ASSERT_TRUE(loader_);
+    url_data_->Use();
+    Start();
+
+    scoped_refptr<UrlData> url_data = url_data_;
+    EXPECT_CALL(*this, RedirectCallback(scoped_refptr<UrlData>(nullptr)));
+    WebURLResponse resp{KURL(kClipUrl)};
+    resp.SetHttpStatusCode(kHttpOK);
+    resp.SetHttpHeaderField(WebString::FromUtf8("Accept-Ranges"),
+                            WebString::FromUtf8("bytes"));
+    resp.SetExpectedContentLength(kTotalLength);
+    resp.SetType(network::mojom::FetchResponseType::kOpaque);
+    resp.SetWasFetchedViaServiceWorker(true);
+    resp.SetUrlListViaServiceWorker(
+        std::vector<WebURL>{WebURL(empty_deserialized_url)});
+    loader_->DidReceiveResponse(resp);
+
+    EXPECT_TRUE(url_data->HasFailed());
+    EXPECT_TRUE(url_data->is_cors_cross_origin());
+    loader_ = nullptr;
+    reader.reset();
+    StopWhenLoad();
+  }
+
+  // 2. Even a non-opaque Service Worker response with a non-empty URL list
+  // whose final URL is null/empty is rejected rather than masquerading as a
+  // synthetic `new Response()`.
+  {
+    Initialize(kClipUrl, 0);
+    auto reader = CreateReader(kBlockSize);
+    ASSERT_TRUE(loader_);
+    url_data_->Use();
+    Start();
+
+    scoped_refptr<UrlData> url_data = url_data_;
+    EXPECT_CALL(*this, RedirectCallback(scoped_refptr<UrlData>(nullptr)));
+    WebURLResponse resp{KURL(kClipUrl)};
+    resp.SetHttpStatusCode(kHttpOK);
+    resp.SetHttpHeaderField(WebString::FromUtf8("Accept-Ranges"),
+                            WebString::FromUtf8("bytes"));
+    resp.SetExpectedContentLength(kTotalLength);
+    resp.SetType(network::mojom::FetchResponseType::kBasic);
+    resp.SetWasFetchedViaServiceWorker(true);
+    resp.SetUrlListViaServiceWorker(std::vector<WebURL>{WebURL(KURL())});
+    loader_->DidReceiveResponse(resp);
+
+    EXPECT_TRUE(url_data->HasFailed());
+    EXPECT_FALSE(url_data->is_cors_cross_origin());
+    loader_ = nullptr;
+    reader.reset();
+    StopWhenLoad();
+  }
+}
+
 }  // namespace blink

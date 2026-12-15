@@ -410,8 +410,13 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
   const bool cross_origin_failure = destination_is_cors_cross_origin ||
                                     (cors_mode_ == UrlData::CORS_UNSPECIFIED &&
                                      redirect_state_.has_cross_origin_redirect);
+  const bool has_missing_response_url =
+      (!was_fetched_via_service_worker ||
+       response.HasUrlListViaServiceWorker() || is_opaque_response) &&
+      !response_url.IsValid();
 
-  if (!old_url_data->CanAcceptDataFrom(
+  if (has_missing_response_url ||
+      !old_url_data->CanAcceptDataFrom(
           response_url, is_cors_cross_origin,
           redirect_state_.has_cross_origin_redirect,
           was_fetched_via_service_worker) ||

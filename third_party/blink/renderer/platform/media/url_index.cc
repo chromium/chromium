@@ -310,6 +310,22 @@ bool UrlData::CanAcceptDataFrom(const KURL& origin,
                                 bool is_cors_cross_origin,
                                 bool has_cross_origin_redirect,
                                 bool was_fetched_via_service_worker) const {
+  // An invalid or empty `origin` (for example, a URL exceeding
+  // `url::kMaxURLChars` that Mojo replaced with an empty, non-null `KURL`) has
+  // no verifiable URL or origin identity and must not be accepted. Only a null
+  // `KURL()` representing a synthetic service worker `new Response()` (which
+  // has no URL list — either non-opaque or tainted solely by a cross-origin
+  // redirect) is permitted.
+  const bool cross_origin_invalid = is_cors_cross_origin && !origin.IsValid();
+  const bool invalid_non_sw =
+      cross_origin_invalid && !was_fetched_via_service_worker;
+  const bool invalid_direct =
+      cross_origin_invalid && !has_cross_origin_redirect;
+  const bool is_valid_or_null = origin.IsValid() || origin.IsNull();
+  if (!is_valid_or_null || invalid_non_sw || invalid_direct) {
+    return false;
+  }
+
   const bool incoming_opaque_service_worker_response =
       is_cors_cross_origin && was_fetched_via_service_worker;
   // Mixing non-opaque and opaque responses on a resource that has already
