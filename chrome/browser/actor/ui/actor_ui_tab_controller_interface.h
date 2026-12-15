@@ -64,8 +64,10 @@ class ActorUiTabControllerInterface : public ActorNavigationThrottle::Delegate {
   virtual void OnUiTabStateChange(const UiTabState& ui_tab_state,
                                   UiResultCallback callback) = 0;
 
-  // Sets the last active task id's state to paused. If there is no task
-  // associated to the active task id, this function will do nothing.
+  // Hands control of the tab's active task to the user (calling
+  // `ActorTask::TakeOver()` on desktop so the flow delegate can show its
+  // takeover UI, or `ActorTask::Pause()` on Android where takeover UI is
+  // Java-owned). Does nothing if no active task is acting on this tab.
   virtual void SetActorTaskPaused() = 0;
 
   // Sets the last active task id's state to resume. If there is no task

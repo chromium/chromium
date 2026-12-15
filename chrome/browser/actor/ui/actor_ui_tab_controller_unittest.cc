@@ -12,10 +12,13 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
+#include "chrome/browser/actor/actor_task_options.h"
+#include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/ui/actor_border_view_controller.h"
 #include "chrome/browser/actor/ui/actor_ui_metrics_types.h"
 #include "chrome/browser/actor/ui/actor_ui_tab_controller_interface.h"
@@ -280,10 +283,92 @@ class ActorUiTabControllerTest : public ChromeRenderViewHostTestHarness {
   base::WeakPtrFactory<ActorUiTabControllerTest> weak_factory_{this};
 };
 
+// Records `OnTaskTakenOver()` calls.
+class RecordingTakeOverFlowDelegate final : public ActorFlowDelegate {
+ public:
+  // ActorFlowDelegate:
+  void OnTaskTakenOver(TaskId task_id, tabs::TabHandle tab_handle) override {
+    ++takeover_count_;
+    takeover_task_id_ = task_id;
+    takeover_tab_handle_ = tab_handle;
+  }
+
+  base::WeakPtr<ActorFlowDelegate> GetWeakPtr() override {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+  int takeover_count() const { return takeover_count_; }
+  TaskId takeover_task_id() const { return takeover_task_id_; }
+  tabs::TabHandle takeover_tab_handle() const { return takeover_tab_handle_; }
+
+ private:
+  int takeover_count_ = 0;
+  TaskId takeover_task_id_;
+  tabs::TabHandle takeover_tab_handle_;
+  base::WeakPtrFactory<RecordingTakeOverFlowDelegate> weak_ptr_factory_{this};
+};
+
 TEST_F(ActorUiTabControllerTest, SetActorTaskStatePaused_SetsStateCorrectly) {
   tab_controller()->SetActorTaskPaused();
   EXPECT_EQ(actor_keyed_service()->GetTask(task_id())->GetState(),
             ActorTask::State::kPausedByUser);
+}
+
+class ActorUiTabControllerFlowDelegateTest : public ActorUiTabControllerTest {
+ protected:
+  // Replaces the fixture's task with one acting on `mock_tab()` whose flow
+  // delegate is `flow_delegate`.
+  TaskId CreateTaskWithFlowDelegate(ActorFlowDelegate& flow_delegate) {
+    actor_keyed_service()->StopTask(task_id(),
+                                    ActorTask::StoppedReason::kTaskComplete);
+    ActorTaskOptions options;
+    options.flow_delegate = flow_delegate.GetWeakPtr();
+    TaskId delegated_task_id =
+        actor_keyed_service()->CreateTaskWithOptionsForTesting(
+            TestTaskSourceInfo(), NoEnterprisePolicyChecker(),
+            std::move(options));
+    base::test::TestFuture<mojom::ActionResultPtr> add_tab_future;
+    actor_keyed_service()
+        ->GetTask(delegated_task_id)
+        ->AddActorSurface(ActorSurfaceHandle::From(mock_tab().GetHandle()),
+                          /*stop_task_on_detach=*/true,
+                          add_tab_future.GetCallback());
+    EXPECT_TRUE(IsOk(*add_tab_future.Get()));
+    return delegated_task_id;
+  }
+};
+
+TEST_F(ActorUiTabControllerFlowDelegateTest,
+       SetActorTaskPausedTakesOverAndNotifiesFlowDelegate) {
+  RecordingTakeOverFlowDelegate flow_delegate;
+  TaskId delegated_task_id = CreateTaskWithFlowDelegate(flow_delegate);
+
+  tab_controller()->SetActorTaskPaused();
+
+  ActorTask* task = actor_keyed_service()->GetTask(delegated_task_id);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kPausedByUser);
+  EXPECT_TRUE(task->IsTakenOver());
+  EXPECT_EQ(flow_delegate.takeover_count(), 1);
+  EXPECT_EQ(flow_delegate.takeover_task_id(), delegated_task_id);
+  EXPECT_EQ(flow_delegate.takeover_tab_handle(), mock_tab().GetHandle());
+
+  actor_keyed_service()->StopTask(delegated_task_id,
+                                  ActorTask::StoppedReason::kTaskComplete);
+}
+
+TEST_F(ActorUiTabControllerFlowDelegateTest,
+       SetActorTaskPausedAfterFlowDelegateDestroyedStillPauses) {
+  auto flow_delegate = std::make_unique<RecordingTakeOverFlowDelegate>();
+  TaskId delegated_task_id = CreateTaskWithFlowDelegate(*flow_delegate);
+  flow_delegate.reset();
+
+  tab_controller()->SetActorTaskPaused();
+
+  ActorTask* task = actor_keyed_service()->GetTask(delegated_task_id);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kPausedByUser);
+  EXPECT_TRUE(task->IsTakenOver());
+  actor_keyed_service()->StopTask(delegated_task_id,
+                                  ActorTask::StoppedReason::kTaskComplete);
 }
 
 TEST_F(ActorUiTabControllerTest, SetActorTaskStateResume_SetsStateCorrectly) {

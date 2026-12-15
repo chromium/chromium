@@ -4,6 +4,10 @@
 
 #include "chrome/browser/actor/ui/actor_ui_interactive_browser_test.h"
 
+#include <utility>
+
+#include "base/memory/weak_ptr.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_task_metadata.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
@@ -27,10 +31,14 @@ void ActorUiInteractiveBrowserTest::SetUpCommandLine(
 }
 
 void ActorUiInteractiveBrowserTest::StartActingOnTab(
-    actor::webui::mojom::TaskDuration duration) {
+    actor::webui::mojom::TaskDuration duration,
+    base::WeakPtr<actor::ActorFlowDelegate> flow_delegate) {
   actor::ActorTaskOptions options;
   options.webui_task_options = actor::webui::mojom::TaskOptions::New();
   options.webui_task_options->duration = duration;
+  if (flow_delegate) {
+    options.flow_delegate = std::move(flow_delegate);
+  }
   task_id_ = actor_keyed_service()->CreateTaskWithOptions(
       actor::TestTaskSourceInfo(), actor::NoEnterprisePolicyChecker(),
       actor::ui::ActorUiStateManager::Get(browser()->GetProfile()),

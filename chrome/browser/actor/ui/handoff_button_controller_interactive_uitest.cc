@@ -13,6 +13,7 @@
 #include "chrome/browser/actor/resources/grit/actor_browser_resources.h"
 #include "chrome/browser/actor/ui/actor_ui_interactive_browser_test.h"
 #include "chrome/browser/actor/ui/actor_ui_tab_controller.h"
+#include "chrome/browser/glic/actor/glic_actor_flow_delegate.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/glic/widget/glic_view.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -216,7 +217,9 @@ IN_PROC_BROWSER_TEST_F(ActorUiHandoffButtonControllerInteractiveUiTest,
 
 IN_PROC_BROWSER_TEST_F(ActorUiHandoffButtonControllerInteractiveUiTest,
                        GlicSidePanelTogglesOnWhenButtonClicked) {
-  StartActingOnTab();
+  glic::GlicActorFlowDelegate flow_delegate;
+  StartActingOnTab(actor::webui::mojom::TaskDuration::kDefault,
+                   flow_delegate.GetWeakPtr());
   RunTestSequence(ClearOmniboxFocus(), EnsureNotPresent(kSidePanelElementId),
                   EnsureNotPresent(kGlicViewElementId),
                   InAnyContext(WaitForShow(

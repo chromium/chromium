@@ -16,7 +16,6 @@
 #include "chrome/browser/actor/ui/actor_ui_tab_controller_interface.h"
 #include "chrome/browser/actor/ui/actor_ui_window_controller.h"
 #include "chrome/browser/actor/ui/handoff_button_controller.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/chrome_features.h"
@@ -249,12 +248,14 @@ bool ActorUiTabController::ComputeHandoffButtonVisibility() {
 }
 
 void ActorUiTabController::SetActorTaskPaused() {
-  if (auto* task = actor_keyed_service_->GetTaskFromActorSurface(
-          ActorSurfaceHandle::From(tab_->GetHandle()))) {
-    task->Pause(/*from_actor=*/false);
-  } else {
+  ActorTask* task = actor_keyed_service_->GetTaskFromActorSurface(
+      ActorSurfaceHandle::From(tab_->GetHandle()));
+  if (!task) {
     VLOG(1) << "There is no active task acting on this tab.";
+    return;
   }
+
+  task->TakeOver(tab_->GetHandle());
 }
 
 void ActorUiTabController::SetActorTaskResume() {
