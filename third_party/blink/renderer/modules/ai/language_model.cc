@@ -266,8 +266,7 @@ class CloneLanguageModelClient
     LanguageModel* cloned_language_model = MakeGarbageCollected<LanguageModel>(
         language_model_->GetExecutionContext(),
         std::move(language_model_remote), language_model_->GetTaskRunner(),
-        std::move(info), language_model_->has_context(),
-        language_model_->has_warned_non_balanced_thinking());
+        std::move(info), language_model_->has_context());
     GetResolver()->Resolve(cloned_language_model);
     Cleanup();
   }
@@ -521,37 +520,22 @@ LanguageModel::LanguageModel(
     mojo::PendingRemote<mojom::blink::AILanguageModel> pending_remote,
     scoped_refptr<base::SequencedTaskRunner> task_runner,
     blink::mojom::blink::AILanguageModelInstanceInfoPtr info,
-    bool has_context,
-    bool has_warned_non_balanced_thinking)
+    bool has_context)
     : ExecutionContextClient(execution_context),
       task_runner_(task_runner),
       language_model_remote_(execution_context),
       info_(std::move(info)),
-      has_context_(has_context),
-      has_warned_non_balanced_thinking_(has_warned_non_balanced_thinking) {
+      has_context_(has_context) {
   CHECK(info_);
   language_model_remote_.Bind(std::move(pending_remote), task_runner);
 }
 
-void LanguageModel::MaybeWarnNonBalancedSamplingForThinking(
-    std::optional<mojom::blink::AILanguageModelThinkingEffort>
-        prompt_thinking_effort) {
-  if (has_warned_non_balanced_thinking_) {
+void LanguageModel::MaybeWarnNonBalancedSamplingForThinking() const {
+  if (thinkingEffort().AsEnum() == V8LanguageModelThinkingEffort::Enum::kNone ||
+      info_->sampling_mode ==
+          mojom::blink::AILanguageModelSamplingMode::kBalanced) {
     return;
   }
-  const mojom::blink::AILanguageModelThinkingEffort effective_effort =
-      prompt_thinking_effort.value_or(
-          info_ ? info_->thinking_effort.value_or(
-                      mojom::blink::AILanguageModelThinkingEffort::kNone)
-                : mojom::blink::AILanguageModelThinkingEffort::kNone);
-  if (effective_effort == mojom::blink::AILanguageModelThinkingEffort::kNone) {
-    return;
-  }
-  if (info_ && info_->sampling_mode ==
-                   mojom::blink::AILanguageModelSamplingMode::kBalanced) {
-    return;
-  }
-  has_warned_non_balanced_thinking_ = true;
   if (ExecutionContext* execution_context = GetExecutionContext()) {
     execution_context->AddConsoleMessage(
         mojom::blink::ConsoleMessageSource::kJavaScript,
@@ -958,7 +942,6 @@ void LanguageModel::ExecutePrompt(
         ->Error(CreateSessionDestroyedException()->Wrap(script_state));
     return;
   }
-  MaybeWarnNonBalancedSamplingForThinking(thinking_effort);
   language_model_remote_->Prompt(std::move(prompts), std::move(constraint),
                                  thinking_effort, std::move(pending_responder));
 }
@@ -988,10 +971,10 @@ void LanguageModel::ExecuteMeasureInputUsage(
           .Then(RejectOnDestruction(resolver)));
 }
 
-bool LanguageModel::ValidateInput(ScriptState* script_state,
-                                  const V8LanguageModelPrompt* input,
-                                  AbortSignal* signal,
-                                  ExceptionState& exception_state) {
+bool LanguageModel::ValidateSessionState(
+    ScriptState* script_state,
+    AbortSignal* signal,
+    ExceptionState& exception_state) const {
   if (!script_state->ContextIsValid()) {
     ThrowInvalidContextException(exception_state);
     return false;
@@ -1006,6 +989,11 @@ bool LanguageModel::ValidateInput(ScriptState* script_state,
     return false;
   }
 
+  return true;
+}
+
+bool LanguageModel::ValidateInput(const V8LanguageModelPrompt* input,
+                                  ExceptionState& exception_state) {
   CHECK(input);
   if (input->IsLanguageModelMessageSequence()) {
     const auto& messages = input->GetAsLanguageModelMessageSequence();
@@ -1037,7 +1025,27 @@ LanguageModel::ValidateAndProcessPromptInput(
     const LanguageModelPromptOptions* options,
     ExceptionState& exception_state) {
   AbortSignal* signal = options->getSignalOr(nullptr);
-  if (!ValidateInput(script_state, input, signal, exception_state)) {
+  if (!ValidateSessionState(script_state, signal, exception_state)) {
+    return std::nullopt;
+  }
+  if (options->hasThinkingEffort()) {
+    const bool is_session_thinking_enabled =
+        thinkingEffort().AsEnum() != V8LanguageModelThinkingEffort::Enum::kNone;
+    const bool is_prompt_thinking_enabled =
+        options->thinkingEffort().AsEnum() !=
+        V8LanguageModelThinkingEffort::Enum::kNone;
+    if (is_prompt_thinking_enabled != is_session_thinking_enabled) {
+      exception_state.ThrowDOMException(
+          DOMExceptionCode::kNotSupportedError,
+          is_session_thinking_enabled
+              ? "Cannot disable \"thinkingEffort\" on a session created with "
+                "thinking enabled."
+              : "Cannot enable \"thinkingEffort\" on a session created with "
+                "thinking disabled.");
+      return std::nullopt;
+    }
+  }
+  if (!ValidateInput(input, exception_state)) {
     return std::nullopt;
   }
 
@@ -1048,15 +1056,7 @@ LanguageModel::ValidateAndProcessPromptInput(
   }
 
   // ParseConstraint() can invoke page JS getters via JSON.stringify().
-  if (!script_state->ContextIsValid()) {
-    ThrowInvalidContextException(exception_state);
-    return std::nullopt;
-  }
-  if (HandleAbortSignal(signal, script_state, exception_state)) {
-    return std::nullopt;
-  }
-  if (!language_model_remote_) {
-    ThrowSessionDestroyedException(exception_state);
+  if (!ValidateSessionState(script_state, signal, exception_state)) {
     return std::nullopt;
   }
 
@@ -1069,7 +1069,8 @@ ScriptPromise<IDLUndefined> LanguageModel::append(
     const LanguageModelAppendOptions* options,
     ExceptionState& exception_state) {
   AbortSignal* signal = options->getSignalOr(nullptr);
-  if (!ValidateInput(script_state, input, signal, exception_state)) {
+  if (!ValidateSessionState(script_state, signal, exception_state) ||
+      !ValidateInput(input, exception_state)) {
     return EmptyPromise();
   }
 
@@ -1135,18 +1136,8 @@ ScriptPromise<IDLDouble> LanguageModel::measureContextUsage(
     const V8LanguageModelPrompt* input,
     const LanguageModelPromptOptions* options,
     ExceptionState& exception_state) {
-  if (!script_state->ContextIsValid()) {
-    ThrowInvalidContextException(exception_state);
-    return EmptyPromise();
-  }
-
-  if (!language_model_remote_) {
-    ThrowSessionDestroyedException(exception_state);
-    return EmptyPromise();
-  }
-
   AbortSignal* signal = options->getSignalOr(nullptr);
-  if (HandleAbortSignal(signal, script_state, exception_state)) {
+  if (!ValidateSessionState(script_state, signal, exception_state)) {
     return EmptyPromise();
   }
 
@@ -1156,15 +1147,7 @@ ScriptPromise<IDLDouble> LanguageModel::measureContextUsage(
   }
 
   // ParseConstraint() can invoke page JS getters via JSON.stringify().
-  if (!script_state->ContextIsValid()) {
-    ThrowInvalidContextException(exception_state);
-    return EmptyPromise();
-  }
-  if (!language_model_remote_) {
-    ThrowSessionDestroyedException(exception_state);
-    return EmptyPromise();
-  }
-  if (HandleAbortSignal(signal, script_state, exception_state)) {
+  if (!ValidateSessionState(script_state, signal, exception_state)) {
     return EmptyPromise();
   }
 

@@ -491,6 +491,46 @@ class LanguageModelTest : public testing::Test {
     return promise;
   }
 
+  LanguageModel* CreateThinkingLanguageModel(
+      ExecutionContext* context,
+      mojom::blink::AILanguageModelThinkingEffort effort) {
+    auto info = mojom::blink::AILanguageModelInstanceInfo::New();
+    info->thinking_effort = effort;
+    return CreateLanguageModel(context, std::move(info));
+  }
+
+  LanguageModelPromptOptions* CreatePromptOptions(
+      V8LanguageModelThinkingEffort::Enum effort,
+      AbortSignal* signal = nullptr) {
+    auto* options = LanguageModelPromptOptions::Create();
+    options->setThinkingEffort(V8LanguageModelThinkingEffort(effort));
+    if (signal) {
+      options->setSignal(signal);
+    }
+    return options;
+  }
+
+  void ExpectPromptAndStreamingThrow(ScriptState* script_state,
+                                     LanguageModel* session,
+                                     LanguageModelPromptOptions* options,
+                                     DOMExceptionCode expected_code) {
+    {
+      DummyExceptionStateForTesting exception_state;
+      EXPECT_TRUE(session
+                      ->prompt(script_state, CreateStringPrompt("hi"), options,
+                               exception_state)
+                      .IsEmpty());
+      EXPECT_EQ(exception_state.CodeAs<DOMExceptionCode>(), expected_code);
+    }
+    {
+      DummyExceptionStateForTesting exception_state;
+      EXPECT_EQ(session->promptStreaming(script_state, CreateStringPrompt("hi"),
+                                         options, exception_state),
+                nullptr);
+      EXPECT_EQ(exception_state.CodeAs<DOMExceptionCode>(), expected_code);
+    }
+  }
+
  protected:
   test::TaskEnvironment task_environment_;
   std::unique_ptr<MockAILanguageModel> mock_remote_;
@@ -1717,6 +1757,94 @@ TEST_F(LanguageModelTest, PromptAndStreamingSendThinkingEffortOverride) {
   EXPECT_FALSE(mock_remote_->last_thinking_effort_.has_value());
 }
 
+TEST_F(LanguageModelTest, NonThinkingSessionRejectsEnablingThinking) {
+  V8TestingScope scope;
+  ScopedAIPromptAPIThinkingModeForTest scoped_thinking(true);
+  LanguageModel* session = CreateLanguageModel(scope.GetExecutionContext());
+  ASSERT_FALSE(session->has_context());
+
+  auto* low_options =
+      CreatePromptOptions(V8LanguageModelThinkingEffort::Enum::kLow);
+  ExpectPromptAndStreamingThrow(scope.GetScriptState(), session, low_options,
+                                DOMExceptionCode::kNotSupportedError);
+  EXPECT_FALSE(session->has_context());
+  EXPECT_EQ(mock_remote_->call_count_, 0);
+
+  // Aborted signal takes precedence over NotSupportedError.
+  auto* abort_controller = AbortController::Create(scope.GetScriptState());
+  abort_controller->abort(scope.GetScriptState());
+  auto* aborted_low_options = CreatePromptOptions(
+      V8LanguageModelThinkingEffort::Enum::kLow, abort_controller->signal());
+  auto expect_aborted = [&](auto&& invoke) {
+    v8::TryCatch try_catch(scope.GetIsolate());
+    DummyExceptionStateForTesting exception_state;
+    invoke(exception_state);
+    ASSERT_TRUE(try_catch.HasCaught());
+    EXPECT_FALSE(exception_state.HadException());
+    auto* dom_exception =
+        V8DOMException::ToWrappable(scope.GetIsolate(), try_catch.Exception());
+    ASSERT_TRUE(dom_exception);
+    EXPECT_EQ(static_cast<DOMExceptionCode>(dom_exception->code()),
+              DOMExceptionCode::kAbortError);
+  };
+  expect_aborted([&](ExceptionState& state) {
+    EXPECT_TRUE(session
+                    ->prompt(scope.GetScriptState(), CreateStringPrompt("hi"),
+                             aborted_low_options, state)
+                    .IsEmpty());
+  });
+  expect_aborted([&](ExceptionState& state) {
+    EXPECT_EQ(session->promptStreaming(scope.GetScriptState(),
+                                       CreateStringPrompt("hi"),
+                                       aborted_low_options, state),
+              nullptr);
+  });
+
+  // Explicit "none" matches the session and succeeds.
+  ScriptPromiseTester none_tester(
+      scope.GetScriptState(),
+      session->prompt(
+          scope.GetScriptState(), CreateStringPrompt("hi"),
+          CreatePromptOptions(V8LanguageModelThinkingEffort::Enum::kNone),
+          ASSERT_NO_EXCEPTION));
+  none_tester.WaitUntilSettled();
+  EXPECT_TRUE(none_tester.IsFulfilled());
+  EXPECT_EQ(mock_remote_->call_count_, 1);
+  EXPECT_EQ(mock_remote_->last_thinking_effort_,
+            mojom::blink::AILanguageModelThinkingEffort::kNone);
+  EXPECT_TRUE(session->has_context());
+
+  // Destroyed session takes precedence over NotSupportedError.
+  session->destroy(scope.GetScriptState(), ASSERT_NO_EXCEPTION);
+  ExpectPromptAndStreamingThrow(scope.GetScriptState(), session, low_options,
+                                DOMExceptionCode::kInvalidStateError);
+}
+
+TEST_F(LanguageModelTest, ThinkingSessionRejectsDisablingThinking) {
+  V8TestingScope scope;
+  ScopedAIPromptAPIThinkingModeForTest scoped_thinking(true);
+  LanguageModel* session = CreateThinkingLanguageModel(
+      scope.GetExecutionContext(),
+      mojom::blink::AILanguageModelThinkingEffort::kMedium);
+
+  auto* none_options =
+      CreatePromptOptions(V8LanguageModelThinkingEffort::Enum::kNone);
+  ExpectPromptAndStreamingThrow(scope.GetScriptState(), session, none_options,
+                                DOMExceptionCode::kNotSupportedError);
+  EXPECT_FALSE(session->has_context());
+  EXPECT_EQ(mock_remote_->call_count_, 0);
+
+  // measureContextUsage() ignores thinkingEffort.
+  ScriptPromiseTester usage_tester(
+      scope.GetScriptState(),
+      session->measureContextUsage(scope.GetScriptState(),
+                                   CreateStringPrompt("hi"), none_options,
+                                   ASSERT_NO_EXCEPTION));
+  usage_tester.WaitUntilSettled();
+  EXPECT_TRUE(usage_tester.IsFulfilled());
+  EXPECT_EQ(mock_remote_->call_count_, 1);
+}
+
 TEST_F(LanguageModelTest, CreateAvailabilityAndClonePreserveThinkingEffort) {
   ScopedAIPromptAPIForTest scoped_prompt_api(true);
   ScopedAIPromptAPIThinkingModeForTest scoped_thinking(true);
@@ -1773,6 +1901,10 @@ TEST_F(LanguageModelTest, CreateAvailabilityAndClonePreserveThinkingEffort) {
   ASSERT_TRUE(clone);
   EXPECT_EQ(clone->thinkingEffort(),
             V8LanguageModelThinkingEffort::Enum::kHigh);
+  ExpectPromptAndStreamingThrow(
+      script_state, clone,
+      CreatePromptOptions(V8LanguageModelThinkingEffort::Enum::kNone),
+      DOMExceptionCode::kNotSupportedError);
 
   scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
       mojom::blink::AIManager::Name_, {});
@@ -1870,8 +2002,8 @@ TEST_F(LanguageModelTest, WarnsOnceWhenThinkingUsesNonBalancedSampling) {
     EXPECT_EQ(count_thinking_warnings(), 1u);
   }
 
-  // Creating with thinking off on a non `"balanced"` session warns only on the
-  // first prompt that enables thinking.
+  // Creating with thinking off on a non `"balanced"` session does not warn,
+  // and prompts cannot enable thinking mid session.
   {
     auto* options = LanguageModelCreateOptions::Create();
     options->setSamplingMode(V8LanguageModelSamplingMode::Enum::kPredictable);
@@ -1879,33 +2011,19 @@ TEST_F(LanguageModelTest, WarnsOnceWhenThinkingUsesNonBalancedSampling) {
     ASSERT_TRUE(session);
     EXPECT_EQ(count_thinking_warnings(), 1u);
 
-    DummyExceptionStateForTesting exception_state;
     ScriptPromiseTester none_tester(
-        script_state,
-        session->prompt(script_state, CreateStringPrompt("hi"),
-                        LanguageModelPromptOptions::Create(), exception_state));
+        script_state, session->prompt(script_state, CreateStringPrompt("hi"),
+                                      LanguageModelPromptOptions::Create(),
+                                      ASSERT_NO_EXCEPTION));
     none_tester.WaitUntilSettled();
+    EXPECT_TRUE(none_tester.IsFulfilled());
     EXPECT_EQ(count_thinking_warnings(), 1u);
 
-    auto* low_options = LanguageModelPromptOptions::Create();
-    low_options->setThinkingEffort(V8LanguageModelThinkingEffort(
-        V8LanguageModelThinkingEffort::Enum::kLow));
-    ScriptPromiseTester low_tester(
-        script_state, session->prompt(script_state, CreateStringPrompt("hi"),
-                                      low_options, exception_state));
-    low_tester.WaitUntilSettled();
-    EXPECT_EQ(count_thinking_warnings(), 2u);
-
-    auto* high_options = LanguageModelPromptOptions::Create();
-    high_options->setThinkingEffort(V8LanguageModelThinkingEffort(
-        V8LanguageModelThinkingEffort::Enum::kHigh));
-    ReadableStream* stream = session->promptStreaming(
-        script_state, CreateStringPrompt("hi"), high_options, exception_state);
-    ASSERT_TRUE(stream);
-    EXPECT_TRUE(base::test::RunUntil([&]() {
-      return mock_ai_manager.mock_language_model_->call_count_ == 3;
-    }));
-    EXPECT_EQ(count_thinking_warnings(), 2u);
+    ExpectPromptAndStreamingThrow(
+        script_state, session,
+        CreatePromptOptions(V8LanguageModelThinkingEffort::Enum::kLow),
+        DOMExceptionCode::kNotSupportedError);
+    EXPECT_EQ(count_thinking_warnings(), 1u);
   }
 
   // Legacy `temperature` / `topK` with `AIPromptAPIParams` disabled (e.g.
@@ -1920,7 +2038,7 @@ TEST_F(LanguageModelTest, WarnsOnceWhenThinkingUsesNonBalancedSampling) {
         V8LanguageModelThinkingEffort::Enum::kLow));
     LanguageModel* session = create_session(options);
     ASSERT_TRUE(session);
-    EXPECT_EQ(count_thinking_warnings(), 3u);
+    EXPECT_EQ(count_thinking_warnings(), 2u);
   }
 
   scope.GetExecutionContext()->GetBrowserInterfaceBroker().SetBinderForTesting(
@@ -1998,7 +2116,9 @@ TEST_F(LanguageModelTest, ThinkingEffortUseCounterAndMetrics) {
 
   // `prompt()` and `promptStreaming()` count only the prompt UseCounter when
   // `thinkingEffort` is set.
-  LanguageModel* session = CreateLanguageModel(scope.GetExecutionContext());
+  LanguageModel* session = CreateThinkingLanguageModel(
+      scope.GetExecutionContext(),
+      mojom::blink::AILanguageModelThinkingEffort::kHigh);
   AwaitFulfilled(session->prompt(script_state, CreateStringPrompt("hi"),
                                  LanguageModelPromptOptions::Create(),
                                  ASSERT_NO_EXCEPTION));
