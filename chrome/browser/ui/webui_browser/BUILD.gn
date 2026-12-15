@@ -148,6 +148,8 @@ source_set("impl") {
     "//content/public/browser",
     "//services/network/public/mojom",
     "//ui/base",
+    "//ui/base:features",
+    "//ui/color",
     "//ui/content_accelerators",
     "//ui/views",
     "//ui/views/controls/webview",
@@ -221,7 +223,11 @@ source_set("browser_tests") {
     "//content/test:test_support",
     "//skia",
     "//ui/base",
+    "//ui/base:features",
+    "//ui/base/mojom",
+    "//ui/color",
     "//ui/gfx/geometry",
+    "//ui/views",
   ]
 
   if (!is_chromeos) {

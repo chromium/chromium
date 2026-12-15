@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+#include "chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_observer.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
@@ -45,6 +46,7 @@
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/outsets.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 
@@ -501,6 +503,36 @@ views::View* BaseTabStripRegionView::GetTabStripView() {
 
 TabHoverCardController* BaseTabStripRegionView::GetHoverCardController() {
   return hover_card_controller_.get();
+}
+
+int BaseTabStripRegionView::GetShowDelayWidth(
+    const HoverCardAnchorTarget* anchor_target) const {
+  if (orientation_ == TabStripOrientation::kVertical) {
+    return width();
+  }
+  int tab_width =
+      anchor_target ? anchor_target->GetHoverCardAnchorBoundsInScreen().width()
+                    : 0;
+  if (root_node_ && tab_strip_model_) {
+    for (int i = 0; i < tab_strip_model_->count(); ++i) {
+      tabs::TabInterface* tab = tab_strip_model_->GetTabAtIndex(i);
+      if (!tab) {
+        continue;
+      }
+      const TabCollectionNode* node =
+          root_node_->GetNodeForHandle(tab->GetHandle());
+      if (node && node->view()) {
+        tab_width = std::max(tab_width, node->view()->width());
+      }
+    }
+  }
+  return tab_width;
+}
+
+bool BaseTabStripRegionView::IsTabStripFocused() const {
+  return tab_strip_view_ && tab_strip_view_->GetFocusManager() &&
+         tab_strip_view_->Contains(
+             tab_strip_view_->GetFocusManager()->GetFocusedView());
 }
 
 bool BaseTabStripRegionView::TraverseUsingUpDownKeys() {

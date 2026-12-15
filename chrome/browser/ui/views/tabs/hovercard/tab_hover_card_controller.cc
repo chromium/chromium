@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/callback_list.h"
+#include "base/check.h"
 #include "base/check_is_test.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
@@ -19,15 +20,14 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/layout_constants.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/chrome_widget_sublevel.h"
-#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h"
+#include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_host.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_thumbnail_observer.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/common/pref_names.h"
@@ -35,6 +35,7 @@
 #include "ui/events/event.h"
 #include "ui/events/event_observer.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/views/event_monitor.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
@@ -72,8 +73,8 @@ base::TimeDelta GetPreviewImageCaptureDelay(
 }
 
 base::TimeDelta GetShowDelay(BrowserWindowInterface* browser,
-                             TabStripRegionView* tab_strip,
-                             HoverCardAnchorTarget* anchor_target) {
+                             const TabHoverCardHost* host,
+                             const HoverCardAnchorTarget* anchor_target) {
   static const int max_width_additional_delay =
       base::GetFieldTrialParamByFeatureAsInt(
           features::kTabHoverCardImages,
@@ -101,33 +102,19 @@ base::TimeDelta GetShowDelay(BrowserWindowInterface* browser,
   //           |___________________________________________ tab width
   //               |                                |
   //       minimum tab width               standard tab width
-  int tab_width = 0, tab_min_width = 0, tab_standard_width = 0;
+  const int tab_width = host->GetShowDelayWidth(anchor_target);
+  int tab_min_width = 0;
+  int tab_standard_width = 0;
   auto* vertical_tab_strip_state_controller =
       tabs::VerticalTabStripStateController::From(browser);
   if (vertical_tab_strip_state_controller &&
       vertical_tab_strip_state_controller->ShouldDisplayVerticalTabs()) {
-    // For vertical tabs, we use tab strip width instead of tab widths. The
-    // minimum width is the collapsed state while the standard width is tied to
-    // the default uncollapsed width.
-    tab_width = tab_strip->width();
-
+    // For vertical tabs, the host supplies the tab strip width instead of tab
+    // widths. The minimum width is the collapsed state while the standard width
+    // is tied to the default uncollapsed width.
     tab_min_width = tabs::kVerticalTabStripCollapsedWidth;
     tab_standard_width = tabs::kVerticalTabStripDefaultUncollapsedWidth;
   } else {
-    // Use the largest tab in the tab strip when determining the delay so that
-    // the delay is consistent for all tabs within the tab strip.
-    tab_width = anchor_target->GetView()->width();
-    for (int i = 0; i < browser->GetTabStripModel()->count(); i++) {
-      tabs::TabInterface* tab = browser->GetTabStripModel()->GetTabAtIndex(i);
-      if (!tab) {
-        continue;
-      }
-      views::View* tab_anchor = tab_strip->GetTabAnchorView(tab->GetHandle());
-      if (tab_anchor) {
-        tab_width = std::max(tab_width, tab_anchor->width());
-      }
-    }
-
     const TabStyle* tab_style = TabStyle::Get();
     tab_min_width = tab_style->GetPinnedWidth(/*is_split=*/false);
     tab_standard_width = tab_style->GetStandardWidth(/*is_split=*/false);
@@ -153,7 +140,8 @@ base::TimeDelta GetShowDelay(BrowserWindowInterface* browser,
 bool IsBrowserForSystemWebApp(
     const BrowserWindowInterface* browser_window_interface) {
 #if BUILDFLAG(IS_CHROMEOS)
-  return web_app::GetSystemWebAppType(browser_window_interface).has_value();
+  return browser_window_interface &&
+         web_app::GetSystemWebAppType(browser_window_interface).has_value();
 #else
   return false;
 #endif
@@ -185,18 +173,23 @@ class TabHoverCardController::EventSniffer : public ui::EventObserver {
  public:
   explicit EventSniffer(TabHoverCardController* controller)
       : controller_(controller) {
-    // Note that null is a valid value for the second parameter here; if for
-    // some reason there is no native window it simply falls back to
-    // application-wide event-sniffing, which for this case is better than not
-    // watching events at all.
-    event_monitor_ = views::EventMonitor::CreateWindowMonitor(
-        this,
-        controller_->tab_strip_->GetWidget()
-            ->GetTopLevelWidget()
-            ->GetNativeWindow(),
-        {ui::EventType::kKeyPressed, ui::EventType::kKeyReleased,
-         ui::EventType::kMousePressed, ui::EventType::kMouseReleased,
-         ui::EventType::kGestureBegin, ui::EventType::kGestureEnd});
+    constexpr ui::EventTypeSet kEventTypes = {
+        ui::EventType::kKeyPressed,   ui::EventType::kKeyReleased,
+        ui::EventType::kMousePressed, ui::EventType::kMouseReleased,
+        ui::EventType::kGestureBegin, ui::EventType::kGestureEnd};
+    views::Widget* host_widget = controller_->host_->GetHostWidget();
+    gfx::NativeWindow native_window =
+        host_widget && host_widget->GetTopLevelWidget()
+            ? host_widget->GetTopLevelWidget()->GetNativeWindow()
+            : gfx::NativeWindow();
+    // Monitor the host window when available; otherwise fall back to an
+    // application-wide monitor since CreateWindowMonitor requires a non-null
+    // NativeWindow.
+    event_monitor_ = native_window
+                         ? views::EventMonitor::CreateWindowMonitor(
+                               this, native_window, kEventTypes)
+                         : views::EventMonitor::CreateApplicationMonitor(
+                               this, gfx::NativeWindow(), kEventTypes);
   }
 
   ~EventSniffer() override = default;
@@ -221,10 +214,7 @@ class TabHoverCardController::EventSniffer : public ui::EventObserver {
 
  private:
   bool IsTabStripFocused() const {
-    views::View* tab_strip_view = controller_->tab_strip_->GetTabStripView();
-    return tab_strip_view && tab_strip_view->GetFocusManager() &&
-           tab_strip_view->Contains(
-               tab_strip_view->GetFocusManager()->GetFocusedView());
+    return controller_->host_->IsTabStripFocused();
   }
 
   const raw_ptr<TabHoverCardController> controller_;
@@ -238,12 +228,14 @@ class TabHoverCardController::EventSniffer : public ui::EventObserver {
 bool TabHoverCardController::disable_animations_for_testing_ = false;
 
 TabHoverCardController::TabHoverCardController(
-    TabStripRegionView* tab_strip,
+    TabHoverCardHost* host,
     BrowserWindowInterface* browser_window_interface)
-    : tab_strip_(tab_strip),
+    : host_(host),
       browser_window_interface_(browser_window_interface),
       tab_resource_usage_collector_(TabResourceUsageCollector::Get()) {
-  if (PrefService* pref_service = g_browser_process->local_state()) {
+  CHECK(host_);
+  if (PrefService* pref_service =
+          g_browser_process ? g_browser_process->local_state() : nullptr) {
     // Hovercard image previews are still not fully rolled out to all platforms
     // so we default the pref to the state of the feature rollout.
     pref_service->SetDefaultPrefValue(prefs::kHoverCardImagesEnabled,
@@ -320,20 +312,26 @@ void TabHoverCardController::UpdateHoverCard(
   if (target_tab_ != anchor_target) {
     delayed_show_timer_.Stop();
     target_tab_observation_.Reset();
+    target_tab_destroying_subscription_ = {};
     if (anchor_target) {
       // If the hover card is transitioning between tabs, we need to do a
       // cross-fade.
       start_hover_card_fade_ = target_tab_ != nullptr;
-      target_tab_observation_.Observe(anchor_target->GetView());
+      if (views::View* anchor_view = anchor_target->GetView()) {
+        target_tab_observation_.Observe(anchor_view);
+      }
+      target_tab_destroying_subscription_ =
+          anchor_target->RegisterDestroyingCallback(base::BindOnce(
+              &TabHoverCardController::UpdateHoverCard, base::Unretained(this),
+              nullptr, HoverCardUpdateType::kTabRemoved));
     }
     target_tab_ = anchor_target;
   }
 
   // If there's nothing to attach to then there's no point in creating a card.
-  // Note that this includes a check for whether the tab strip widget is
-  // visible (see crbug.com/454057267).
-  if (!hover_card_ && (!anchor_target || !tab_strip_->GetWidget() ||
-                       !tab_strip_->GetWidget()->IsVisibleOnScreen())) {
+  // Note that this includes a check for whether the host widget is visible on
+  // screen (see crbug.com/454057267).
+  if (!hover_card_ && (!anchor_target || !host_->IsVisibleOnScreen())) {
     return;
   }
 
@@ -395,8 +393,10 @@ void TabHoverCardController::OnLockDestroyed() {
 // static
 bool TabHoverCardController::AreHoverCardImagesEnabled() {
   if (base::FeatureList::IsEnabled(features::kTabHoverCardImages)) {
-    PrefService* pref_service = g_browser_process->local_state();
-    return pref_service->GetBoolean(prefs::kHoverCardImagesEnabled);
+    if (PrefService* pref_service =
+            g_browser_process ? g_browser_process->local_state() : nullptr) {
+      return pref_service->GetBoolean(prefs::kHoverCardImagesEnabled);
+    }
   }
   return false;
 }
@@ -410,7 +410,7 @@ bool TabHoverCardController::UseAnimations() {
 void TabHoverCardController::OnViewIsDeleting(views::View* observed_view) {
   if (hover_card_ == observed_view) {
     OnCardClosing();
-  } else if (target_tab_ && target_tab_->GetView() == observed_view) {
+  } else if (target_tab_observation_.IsObservingSource(observed_view)) {
     UpdateHoverCard(nullptr, HoverCardUpdateType::kTabRemoved);
     // These postconditions should always be met after calling
     // UpdateHoverCard(nullptr, ...)
@@ -423,7 +423,7 @@ void TabHoverCardController::OnViewVisibilityChanged(views::View* observed_view,
                                                      views::View* starting_view,
                                                      bool visible) {
   // Only care about target tab becoming invisible.
-  if (!target_tab_ || target_tab_->GetView() != observed_view) {
+  if (!target_tab_observation_.IsObservingSource(observed_view)) {
     return;
   }
   // If visibility anywhere in the hierarchy changed to false, then the target
@@ -694,7 +694,7 @@ void TabHoverCardController::UpdateOrShowCard(
   if (is_initial && !disable_animations_for_testing_) {
     delayed_show_timer_.Start(
         FROM_HERE,
-        GetShowDelay(browser_window_interface_, tab_strip_, anchor_target),
+        GetShowDelay(browser_window_interface_, host_, anchor_target),
         base::BindOnce(&TabHoverCardController::ShowHoverCard,
                        weak_ptr_factory_.GetWeakPtr(), true, anchor_target));
   } else {
@@ -797,13 +797,8 @@ bool TabHoverCardController::ShouldShowImmediately(
   bool within_delay_time_buffer = !last_mouse_exit_timestamp_.is_null() &&
                                   elapsed_time <= kShowWithoutDelayTimeBuffer;
   // Hover cards should be shown without delay if triggered within the time
-  // buffer or if the tab or its children have focus which indicates that the
-  // tab is keyboard focused.
-  const views::FocusManager* const tab_focus_manager =
-      anchor_target->GetView()->GetFocusManager();
-  return within_delay_time_buffer || anchor_target->GetView()->HasFocus() ||
-         (tab_focus_manager && anchor_target->GetView()->Contains(
-                                   tab_focus_manager->GetFocusedView()));
+  // buffer or if the target has keyboard focus.
+  return within_delay_time_buffer || anchor_target->HasKeyboardFocus();
 }
 
 bool TabHoverCardController::TargetTabIsValid() const {

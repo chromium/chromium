@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/frame/horizontal_tab_strip_region_view.h"
 
+#include <algorithm>
+
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
@@ -33,6 +35,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "chrome/browser/ui/views/tabs/common/unpinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+#include "chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/tabs/new_tab_button.h"
 #include "chrome/browser/ui/views/tabs/shared/new_tab_button.h"
@@ -64,6 +67,7 @@
 #include "ui/views/actions/action_view_controller.h"
 #include "ui/views/border.h"
 #include "ui/views/cascading_property.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/view_subregion_anchor.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/flex_layout_types.h"
@@ -564,6 +568,26 @@ views::View* HorizontalTabStripRegionViewOld::GetTabStripView() {
 TabHoverCardController*
 HorizontalTabStripRegionViewOld::GetHoverCardController() {
   return tab_strip_ ? tab_strip_->hover_card_controller() : nullptr;
+}
+
+int HorizontalTabStripRegionViewOld::GetShowDelayWidth(
+    const HoverCardAnchorTarget* anchor_target) const {
+  int tab_width =
+      anchor_target ? anchor_target->GetHoverCardAnchorBoundsInScreen().width()
+                    : 0;
+  if (tab_strip_) {
+    for (int i = 0; i < tab_strip_->GetTabCount(); ++i) {
+      if (const Tab* tab = tab_strip_->tab_at(i)) {
+        tab_width = std::max(tab_width, tab->width());
+      }
+    }
+  }
+  return tab_width;
+}
+
+bool HorizontalTabStripRegionViewOld::IsTabStripFocused() const {
+  return tab_strip_ && tab_strip_->GetFocusManager() &&
+         tab_strip_->Contains(tab_strip_->GetFocusManager()->GetFocusedView());
 }
 
 std::unique_ptr<ExpandOnHoverLock>

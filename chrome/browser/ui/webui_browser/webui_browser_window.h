@@ -235,6 +235,7 @@ class WebUIBrowserWindow : public BrowserWindow,
   void DeleteBrowserWindow() final;
 
  private:
+  class Widget;
   class WidgetDelegate;
   friend class WebUIBrowserExclusiveAccessContext;
 

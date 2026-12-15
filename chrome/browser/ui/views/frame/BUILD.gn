@@ -435,7 +435,10 @@ source_set("frame") {
     "tab_strip_region_view.h",
   ]
 
-  public_deps = [ ":browser_root_view" ]
+  public_deps = [
+    ":browser_root_view",
+    "//chrome/browser/ui/views/tabs/hovercard",
+  ]
 
   deps = [
     "//base",

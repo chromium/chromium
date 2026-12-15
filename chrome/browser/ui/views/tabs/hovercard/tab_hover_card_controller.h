@@ -29,8 +29,8 @@ class ImageSkia;
 
 class HoverCardAnchorTarget;
 class TabHoverCardBubbleView;
+class TabHoverCardHost;
 class TabHoverCardThumbnailObserver;
-class TabStripRegionView;
 class BrowserWindowInterface;
 
 // Controls how hover cards are shown and hidden for tabs.
@@ -48,7 +48,7 @@ class TabHoverCardController : public views::ViewObserver,
     raw_ptr<TabHoverCardController> controller_;
   };
 
-  TabHoverCardController(TabStripRegionView* tab_strip,
+  TabHoverCardController(TabHoverCardHost* host,
                          BrowserWindowInterface* browser_window_interface);
   ~TabHoverCardController() override;
 
@@ -186,13 +186,14 @@ class TabHoverCardController : public views::ViewObserver,
   base::TimeTicks last_mouse_exit_timestamp_;
 
   raw_ptr<HoverCardAnchorTarget> target_tab_ = nullptr;
-  const raw_ptr<TabStripRegionView> tab_strip_;
+  const raw_ptr<TabHoverCardHost> host_;
   raw_ptr<BrowserWindowInterface> browser_window_interface_;
   raw_ptr<TabHoverCardBubbleView> hover_card_ = nullptr;
   base::ScopedObservation<views::View, views::ViewObserver>
       hover_card_observation_{this};
   base::ScopedObservation<views::View, views::ViewObserver>
       target_tab_observation_{this};
+  base::CallbackListSubscription target_tab_destroying_subscription_;
   std::unique_ptr<EventSniffer> event_sniffer_;
 
   // These are used to track when a hover card is shown on a new tab for

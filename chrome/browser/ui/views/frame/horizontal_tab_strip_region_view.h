@@ -112,6 +112,11 @@ class HorizontalTabStripRegionViewOld : public TabStripRegionView {
       ExpandOnHoverLockType lock_type) override;
   void OnGlassFrameEligibilityChanged(bool is_eligible) override;
 
+  // TabHoverCardHost:
+  int GetShowDelayWidth(
+      const HoverCardAnchorTarget* anchor_target) const override;
+  bool IsTabStripFocused() const override;
+
   bool HasLeadingButtons() const;
 
  private:

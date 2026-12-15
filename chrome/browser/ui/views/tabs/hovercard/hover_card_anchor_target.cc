@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/tabs/hovercard/hover_card_anchor_target.h"
 
+#include <utility>
+
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/performance_controls/tab_resource_usage_tab_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
@@ -19,6 +21,7 @@
 #include "components/tabs/public/tab_group.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/view.h"
 
 namespace {
@@ -72,11 +75,17 @@ TabCardData::~TabCardData() = default;
 GroupCardData::GroupCardData() = default;
 GroupCardData::~GroupCardData() = default;
 
-HoverCardAnchorTarget::HoverCardAnchorTarget(views::View* view) : view_(view) {
-  CHECK(view);
+HoverCardAnchorTarget::HoverCardAnchorTarget(views::View* view)
+    : view_tracker_(view) {}
+
+HoverCardAnchorTarget::~HoverCardAnchorTarget() {
+  destroying_callbacks_.Notify();
 }
 
-HoverCardAnchorTarget::~HoverCardAnchorTarget() = default;
+base::CallbackListSubscription
+HoverCardAnchorTarget::RegisterDestroyingCallback(base::OnceClosure callback) {
+  return destroying_callbacks_.Add(std::move(callback));
+}
 
 void HoverCardAnchorTarget::SetHoverCardDataFrom(
     const tabs::TabData& tab_data) {
@@ -145,11 +154,28 @@ void HoverCardAnchorTarget::SetHoverCardDataFrom(
 }
 
 views::View* HoverCardAnchorTarget::GetView() {
-  return view_;
+  return view_tracker_.view();
 }
 
 const views::View* HoverCardAnchorTarget::GetView() const {
-  return view_;
+  return view_tracker_.view();
+}
+
+gfx::Rect HoverCardAnchorTarget::GetHoverCardAnchorBoundsInScreen() const {
+  if (const views::View* view = GetView()) {
+    return view->GetAnchorBoundsInScreen();
+  }
+  return gfx::Rect();
+}
+
+bool HoverCardAnchorTarget::HasKeyboardFocus() const {
+  const views::View* view = GetView();
+  if (!view) {
+    return false;
+  }
+  const views::FocusManager* const focus_manager = view->GetFocusManager();
+  return view->HasFocus() ||
+         (focus_manager && view->Contains(focus_manager->GetFocusedView()));
 }
 
 void HoverCardAnchorTarget::SetHoverCardDataFrom(

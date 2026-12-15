@@ -7,6 +7,7 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "base/notimplemented.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -64,6 +65,9 @@
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/interaction/element_tracker.h"
+#include "ui/base/theme_provider.h"
+#include "ui/base/ui_base_features.h"
+#include "ui/color/color_provider_key.h"
 #include "ui/compositor/compositor.h"
 #include "ui/content_accelerators/accelerator_util.h"
 #include "ui/views/controls/webview/webview.h"
@@ -110,6 +114,47 @@ ui::ColorProviderKey::SchemeVariant GetSchemeVariant(
 
 }  // namespace
 
+class WebUIBrowserWindow::Widget : public views::Widget {
+ public:
+  explicit Widget(WebUIBrowserWindow* window) : browser_window_(window) {}
+  ~Widget() override = default;
+
+  // views::Widget:
+  const ui::ThemeProvider* GetThemeProvider() const override {
+    if (user_color_override().has_value()) {
+      return &ThemeServiceFactory::GetForProfile(
+                  browser_window_->browser()->GetProfile())
+                  ->GetDefaultThemeProvider();
+    }
+    return browser_window_->GetThemeProvider();
+  }
+  ui::ColorProviderKey::ThemeInitializerSupplier* GetCustomTheme()
+      const override {
+    if (user_color_override().has_value()) {
+      return nullptr;
+    }
+    return browser_window_->GetThemeInitializerSupplier();
+  }
+
+ protected:
+  // views::Widget:
+  ui::ColorProviderKey GetColorProviderKey() const override {
+    ui::ColorProviderKey key = browser_window_->GetColorProviderKey();
+    if (color_mode_override().has_value()) {
+      key.color_mode = color_mode_override().value();
+    }
+    if (user_color_override().has_value()) {
+      key.user_color = user_color_override().value();
+      key.user_color_source = ui::ColorProviderKey::UserColorSource::kAccent;
+      key.custom_theme = nullptr;
+    }
+    return key;
+  }
+
+ private:
+  const raw_ptr<WebUIBrowserWindow> browser_window_;
+};
+
 class WebUIBrowserWindow::WidgetDelegate : public views::WidgetDelegate {
  public:
   explicit WidgetDelegate(
@@ -153,7 +198,7 @@ WebUIBrowserWindow::WebUIBrowserWindow(BrowserWindowInterface* browser)
       std::make_unique<WebUIBrowserWebContentsDelegate>(this);
   widget_delegate_ =
       std::make_unique<WidgetDelegate>(this, web_contents_delegate_.get());
-  widget_ = std::make_unique<views::Widget>();
+  widget_ = std::make_unique<Widget>(this);
   widget_->AddObserver(this);
   views::Widget::InitParams params(
       views::Widget::InitParams::CLIENT_OWNS_WIDGET);
@@ -195,11 +240,10 @@ WebUIBrowserWindow::WebUIBrowserWindow(BrowserWindowInterface* browser)
 
   web_view->LoadInitialURL(GURL(chrome::kChromeUIWebuiBrowserURL));
   web_view_ = widget_->SetClientContentsView(std::move(web_view));
-  // Set the ColorProviderSource after attaching to the WebView otherwise
-  // attaching overwrites it.
-  // TODO(webium): |widget_| should use |this| as its ColorProviderSource as
-  // secondary UIs need it to get the correct color mode from their parent
-  // widget.
+  // Set the ColorProviderSource after attaching to the WebView so theme
+  // notifications from `this` directly update the WebShell WebContents.
+  // Secondary UI widgets parented to `widget_` inherit `ColorProviderKey` from
+  // `WebUIBrowserWindow::Widget`.
   ui_web_contents->SetColorProviderSource(this);
 
   paint_as_active_subscription_ = widget_->RegisterPaintAsActiveChangedCallback(
@@ -449,8 +493,7 @@ bool WebUIBrowserWindow::IsOnCurrentWorkspace() const {
 }
 
 bool WebUIBrowserWindow::IsVisibleOnScreen() const {
-  NOTIMPLEMENTED_LOG_ONCE();
-  return false;
+  return widget_ && widget_->IsVisibleOnScreen();
 }
 
 void WebUIBrowserWindow::SetTopControlsShownRatio(
@@ -1012,6 +1055,26 @@ void WebUIBrowserWindow::ConfirmBrowserCloseWithPendingDownloads(
 void WebUIBrowserWindow::UserChangedTheme(
     BrowserThemeChangeType theme_change_type) {
   NotifyColorProviderChanged();
+  if (widget_) {
+    const bool optimize_theme_change =
+        base::FeatureList::IsEnabled(::features::kThemeChangeOptimization);
+    if (theme_change_type != BrowserThemeChangeType::kNativeTheme) {
+      // Force ThemeChanged() to run for browser/webapp theme updates because
+      // custom ThemeProvider image/tint assets may change without changing
+      // ColorProviderKey.
+      widget_->ResetLastColorProviderKey();
+      views::Widget::ForEachOwnedWidget(
+          widget_->GetNativeView(),
+          [](views::Widget* owned) { owned->ResetLastColorProviderKey(); });
+    }
+    widget_->ThemeChanged();
+    if (!optimize_theme_change &&
+        theme_change_type != BrowserThemeChangeType::kNativeTheme) {
+      views::Widget::ForEachOwnedWidget(
+          widget_->GetNativeView(),
+          [](views::Widget* owned) { owned->ThemeChanged(); });
+    }
+  }
   extensions_container_->NotifyOfAllActions();  // Icons may need re-rendering.
 }
 

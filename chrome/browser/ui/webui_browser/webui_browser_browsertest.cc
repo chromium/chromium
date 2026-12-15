@@ -2,11 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -79,11 +81,16 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/mojom/themes.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/ui_base_features.h"
+#include "ui/color/color_provider_key.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/widget/widget.h"
+#include "ui/views/widget/widget_observer.h"
 
 // Use an anonymous namespace here to avoid colliding with the other
 // WebUIBrowserTest defined in chrome/test/base/ash/web_ui_browser_test.h
@@ -92,7 +99,7 @@ namespace {
 class WebUIBrowserTest : public InProcessBrowserTest {
  public:
   void SetUp() override {
-    scoped_feature_list_.InitAndEnableFeature(features::kWebium);
+    scoped_feature_list_.InitWithFeatures(GetEnabledFeatures(), {});
     InProcessBrowserTest::SetUp();
   }
 
@@ -100,6 +107,11 @@ class WebUIBrowserTest : public InProcessBrowserTest {
     host_resolver()->AddRule("*", "127.0.0.1");
     ASSERT_TRUE(embedded_https_test_server().Start());
     InProcessBrowserTest::SetUpOnMainThread();
+  }
+
+ protected:
+  virtual std::vector<base::test::FeatureRef> GetEnabledFeatures() const {
+    return {features::kWebium};
   }
 
  private:
@@ -690,7 +702,122 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserTest, ColorProviderKeyIncognito) {
   EXPECT_EQ(key.user_color_source,
             ui::ColorProviderKey::UserColorSource::kGrayscale);
   EXPECT_EQ(key.custom_theme, nullptr);
+  ASSERT_TRUE(window->widget());
+  ui::ColorProviderKey widget_key =
+      window->widget()->GetColorProviderKeyForTesting();
+  EXPECT_EQ(widget_key.color_mode, ui::ColorProviderKey::ColorMode::kDark);
+  EXPECT_EQ(widget_key.user_color_source,
+            ui::ColorProviderKey::UserColorSource::kGrayscale);
+  EXPECT_EQ(widget_key.custom_theme, nullptr);
   CloseBrowserSynchronously(incognito_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserTest, IsVisibleOnScreenDelegatesToWidget) {
+  auto* window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(window->widget());
+  EXPECT_EQ(window->IsVisibleOnScreen(), window->widget()->IsVisibleOnScreen());
+#if !BUILDFLAG(IS_MAC)
+  EXPECT_TRUE(window->IsVisibleOnScreen());
+#endif
+  window->widget()->Hide();
+  EXPECT_FALSE(window->IsVisibleOnScreen());
+  EXPECT_FALSE(window->widget()->IsVisibleOnScreen());
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserTest, OwnedChildWidgetReceivesThemeChange) {
+  auto* window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(window->widget());
+
+  views::Widget child_widget;
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_CONTROL);
+  params.parent = window->widget()->GetNativeView();
+  params.bounds = gfx::Rect(0, 0, 100, 100);
+  child_widget.Init(std::move(params));
+
+  class ThemeChangedObserver : public views::WidgetObserver {
+   public:
+    explicit ThemeChangedObserver(views::Widget* widget) {
+      observation_.Observe(widget);
+    }
+    void OnWidgetThemeChanged(views::Widget* widget) override {
+      ++theme_changed_count_;
+    }
+    int theme_changed_count() const { return theme_changed_count_; }
+
+   private:
+    int theme_changed_count_ = 0;
+    base::ScopedObservation<views::Widget, views::WidgetObserver> observation_{
+        this};
+  } observer(&child_widget);
+
+  ThemeServiceFactory::GetForProfile(browser()->GetProfile())
+      ->SetUserColorAndBrowserColorVariant(
+          SK_ColorCYAN, ui::mojom::BrowserColorVariant::kTonalSpot);
+
+  EXPECT_TRUE(base::test::RunUntil(
+      [&observer]() { return observer.theme_changed_count() > 0; }));
+  EXPECT_EQ(child_widget.GetColorProviderKeyForTesting().user_color,
+            SK_ColorCYAN);
+
+  // Widget color overrides should suppress custom themes and apply to the key.
+  window->widget()->SetColorModeOverride(
+      ui::ColorProviderKey::ColorMode::kDark);
+  window->widget()->SetUserColorOverride(SK_ColorMAGENTA);
+  const ui::ColorProviderKey override_key =
+      window->widget()->GetColorProviderKeyForTesting();
+  EXPECT_EQ(override_key.color_mode, ui::ColorProviderKey::ColorMode::kDark);
+  EXPECT_EQ(override_key.user_color, SK_ColorMAGENTA);
+  EXPECT_EQ(override_key.user_color_source,
+            ui::ColorProviderKey::UserColorSource::kAccent);
+  EXPECT_EQ(override_key.custom_theme, nullptr);
+  EXPECT_EQ(window->widget()->GetCustomTheme(), nullptr);
+  EXPECT_EQ(window->widget()->GetThemeProvider(),
+            &ThemeServiceFactory::GetForProfile(browser()->GetProfile())
+                 ->GetDefaultThemeProvider());
+}
+
+class WebUIBrowserThemeOptimizationTest : public WebUIBrowserTest {
+ protected:
+  std::vector<base::test::FeatureRef> GetEnabledFeatures() const override {
+    return {features::kWebium, ::features::kThemeChangeOptimization};
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserThemeOptimizationTest,
+                       OwnedChildWidgetReceivesThemeChange) {
+  auto* window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(window->widget());
+
+  content::WebContents* const initial_tab =
+      browser()->GetTabStripModel()->GetWebContentsAt(0);
+  ASSERT_TRUE(initial_tab);
+  ASSERT_TRUE(content::WaitForLoadStop(initial_tab));
+  ASSERT_TRUE(base::test::RunUntil([initial_tab]() {
+    return initial_tab->GetOuterWebContents() != nullptr ||
+           initial_tab->GetSurfaceEmbedConnector() != nullptr;
+  }));
+
+  views::Widget child_widget;
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_CONTROL);
+  params.parent = window->widget()->GetNativeView();
+  params.bounds = gfx::Rect(0, 0, 100, 100);
+  child_widget.Init(std::move(params));
+
+  ThemeServiceFactory::GetForProfile(browser()->GetProfile())
+      ->SetUserColorAndBrowserColorVariant(
+          SK_ColorGREEN, ui::mojom::BrowserColorVariant::kTonalSpot);
+
+  EXPECT_TRUE(base::test::RunUntil([&child_widget]() {
+    return child_widget.GetColorProviderKeyForTesting().user_color ==
+           SK_ColorGREEN;
+  }));
 }
 
 class WebUIBrowserEnterpriseIsolatedTest : public WebUIBrowserTest {

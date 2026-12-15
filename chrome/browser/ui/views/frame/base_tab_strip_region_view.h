@@ -85,6 +85,11 @@ class BaseTabStripRegionView : public TabStripRegionView {
   std::unique_ptr<ExpandOnHoverLock> GetExpandOnHoverLock(
       ExpandOnHoverLockType lock_type) override;
 
+  // TabHoverCardHost:
+  int GetShowDelayWidth(
+      const HoverCardAnchorTarget* anchor_target) const override;
+  bool IsTabStripFocused() const override;
+
   // BrowserRootView::DropTarget:
   void HandleDragUpdate(
       const std::optional<BrowserRootView::DropIndex>& index) override;
