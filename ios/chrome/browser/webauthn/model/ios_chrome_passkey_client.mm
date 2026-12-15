@@ -13,6 +13,7 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/memory/weak_ptr.h"
+#import "base/sequence_checker.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/metrics/metrics_pref_names.h"
 #import "components/metrics/metrics_reporting_choice_service.h"
@@ -75,17 +76,17 @@ CoreAccountInfo GetPrimaryAccountInfo(ProfileIOS* profile) {
 
 }  // namespace
 
-// Helper class to act as a delegate for the PasskeyKeychainProviderBridge.
+// Helper class to act as a delegate for the `PasskeyKeychainProviderBridge`.
 @interface IOSChromePasskeyClientBridgeDelegate
     : NSObject <PasskeyKeychainProviderBridgeDelegate>
 
+// User verification status for the active key fetch. Must only be accessed on
+// the main thread.
+@property(nonatomic, assign)
+    webauthn::PasskeyUserVerificationStatus userVerificationStatus;
+
 - (instancetype)initWithClient:(base::WeakPtr<IOSChromePasskeyClient>)client
                   reauthModule:(id<ReauthenticationProtocol>)reauthModule;
-
-- (void)setUserVerificationStatus:
-    (webauthn::PasskeyUserVerificationStatus)status;
-
-- (webauthn::PasskeyUserVerificationStatus)userVerificationStatus;
 
 @end
 
@@ -95,6 +96,8 @@ CoreAccountInfo GetPrimaryAccountInfo(ProfileIOS* profile) {
   base::WeakPtr<IOSChromePasskeyClient> _client;
   __weak id<ReauthenticationProtocol> _reauthModule;
   webauthn::PasskeyUserVerificationStatus _userVerificationStatus;
+
+  SEQUENCE_CHECKER(_sequenceChecker);
 }
 
 - (instancetype)initWithClient:(base::WeakPtr<IOSChromePasskeyClient>)client
@@ -104,25 +107,31 @@ CoreAccountInfo GetPrimaryAccountInfo(ProfileIOS* profile) {
     CHECK(client);
     _client = std::move(client);
     _reauthModule = reauthModule;
+    _userVerificationStatus =
+        webauthn::PasskeyUserVerificationStatus::kNotRequired;
   }
   return self;
 }
 
-- (void)setUserVerificationStatus:
-    (webauthn::PasskeyUserVerificationStatus)status {
-  _userVerificationStatus = status;
-  if (status == webauthn::PasskeyUserVerificationStatus::kRequired) {
-    [_reauthModule clearAuthValidity];
-  }
-}
+#pragma mark - Properties
 
 - (webauthn::PasskeyUserVerificationStatus)userVerificationStatus {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
   return _userVerificationStatus;
 }
 
+- (void)setUserVerificationStatus:
+    (webauthn::PasskeyUserVerificationStatus)userVerificationStatus {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
+  _userVerificationStatus = userVerificationStatus;
+}
+
+#pragma mark - PasskeyKeychainProviderBridgeDelegate
+
 - (void)performUserVerificationIfNeeded:
     (UserVerificationCompletionBlock)completion {
-  if (_userVerificationStatus !=
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
+  if (self.userVerificationStatus !=
       webauthn::PasskeyUserVerificationStatus::kRequired) {
     completion(YES);
     return;
@@ -132,13 +141,21 @@ CoreAccountInfo GetPrimaryAccountInfo(ProfileIOS* profile) {
     completion(NO);
     return;
   }
+  __weak __typeof(self) weakSelf = self;
   [_reauthModule
       attemptReauthWithLocalizedReason:
           l10n_util::GetNSString(IDS_IOS_PASSKEY_CREATION_START_REAUTH_REASON)
-                  canReusePreviousAuth:YES
+                  canReusePreviousAuth:NO
                                handler:^(ReauthenticationResult result) {
-                                 completion(result !=
-                                            ReauthenticationResult::kFailure);
+                                 IOSChromePasskeyClientBridgeDelegate*
+                                     strongSelf = weakSelf;
+                                 if (!strongSelf) {
+                                   completion(NO);
+                                   return;
+                                 }
+                                 [strongSelf
+                                     handleReauthenticationResult:result
+                                                       completion:completion];
                                }];
 }
 
@@ -146,6 +163,7 @@ CoreAccountInfo GetPrimaryAccountInfo(ProfileIOS* profile) {
             (webauthn::PasskeyWelcomeScreenPurpose)purpose
                           completion:
                               (webauthn::PasskeyWelcomeScreenAction)completion {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
   if (!_client) {
     return;
   }
@@ -154,7 +172,25 @@ CoreAccountInfo GetPrimaryAccountInfo(ProfileIOS* profile) {
 }
 
 - (void)providerDidCompleteReauthentication {
-  _userVerificationStatus = webauthn::PasskeyUserVerificationStatus::kCompleted;
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
+  self.userVerificationStatus =
+      webauthn::PasskeyUserVerificationStatus::kCompleted;
+}
+
+#pragma mark - Private
+
+// Marks `userVerificationStatus` as `kCompleted` on successful
+// reauthentication and invokes `completion`.
+- (void)handleReauthenticationResult:(ReauthenticationResult)result
+                          completion:
+                              (UserVerificationCompletionBlock)completion {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(_sequenceChecker);
+  BOOL succeeded = result == ReauthenticationResult::kSuccess;
+  if (succeeded) {
+    self.userVerificationStatus =
+        webauthn::PasskeyUserVerificationStatus::kCompleted;
+  }
+  completion(succeeded);
 }
 
 @end
@@ -226,10 +262,11 @@ void IOSChromePasskeyClient::FetchTrustedVaultKeys(
       base::apple::ObjCCast<IOSChromePasskeyClientBridgeDelegate>(
           GetPasskeyKeychainProviderBridge().delegate);
 
-  [delegate setUserVerificationStatus:user_verification_status];
+  delegate.userVerificationStatus = user_verification_status;
 
   CoreAccountInfo account = GetPrimaryAccountInfo(profile_);
 
+  __weak IOSChromePasskeyClientBridgeDelegate* weak_delegate = delegate;
   auto completion_block = base::CallbackToBlock(base::BindOnce(
       [](id<IOSPasskeyClientCommands> handler,
          IOSChromePasskeyClientBridgeDelegate* delegate, bool allow_ui,
@@ -238,15 +275,18 @@ void IOSChromePasskeyClient::FetchTrustedVaultKeys(
              trusted_vault_keys,
          NSError* error) {
         bool did_complete_uv =
-            [delegate userVerificationStatus] ==
-            webauthn::PasskeyUserVerificationStatus::kCompleted;
+            delegate && error == nil && !trusted_vault_keys.empty() &&
+            delegate.userVerificationStatus ==
+                webauthn::PasskeyUserVerificationStatus::kCompleted;
+        delegate.userVerificationStatus =
+            webauthn::PasskeyUserVerificationStatus::kNotRequired;
         std::move(inner_callback)
             .Run(std::move(trusted_vault_keys), did_complete_uv);
         if (allow_ui) {
           [handler dismissPasskeyWelcomeScreen];
         }
       },
-      command_handler_, delegate, allow_ui, std::move(callback)));
+      command_handler_, weak_delegate, allow_ui, std::move(callback)));
   [GetPasskeyKeychainProviderBridge()
       fetchTrustedVaultKeysForGaia:account.gaia.ToNSString()
                         credential:nil

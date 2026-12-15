@@ -29,6 +29,8 @@
 #import "components/webauthn/ios/ios_passkey_client_commands.h"
 #import "components/webauthn/ios/passkey_types.h"
 #import "ios/chrome/browser/credential_provider/model/credential_provider_buildflags.h"
+#import "ios/chrome/browser/device_reauth/model/reauthentication_service.h"
+#import "ios/chrome/browser/device_reauth/model/reauthentication_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/testing_factories.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -40,6 +42,7 @@
 #import "ios/chrome/browser/webauthn/public/scoped_passkey_keychain_provider_override.h"
 #import "ios/chrome/common/credential_provider/passkey_keychain_provider_bridge.h"
 #import "ios/chrome/common/credential_provider/test/fake_passkey_keychain_provider.h"
+#import "ios/chrome/common/ui/reauthentication/reauthentication_protocol.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/testing_application_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -110,6 +113,9 @@ constexpr std::string_view kDeviceAuthorizationKey = "device_authorization_key";
 class IOSChromePasskeyClientTest : public PlatformTest {
  public:
   IOSChromePasskeyClientTest() {
+    mock_reauth_module_ =
+        OCMStrictProtocolMock(@protocol(ReauthenticationProtocol));
+
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         IdentityManagerFactory::GetInstance(),
@@ -121,6 +127,14 @@ class IOSChromePasskeyClientTest : public PlatformTest {
         IOSDeviceAuthorizationServiceFactory::GetInstance(),
         base::BindOnce(
             &std::make_unique<webauthn::MockDeviceAuthorizationService>));
+    builder.AddTestingFactory(
+        ReauthenticationServiceFactory::GetInstance(),
+        base::BindOnce(
+            [](id<ReauthenticationProtocol> module)
+                -> std::unique_ptr<KeyedService> {
+              return std::make_unique<ReauthenticationService>(module);
+            },
+            mock_reauth_module_));
     profile_ = std::move(builder).Build();
 
     fake_web_state_.SetBrowserState(profile_.get());
@@ -211,6 +225,8 @@ class IOSChromePasskeyClientTest : public PlatformTest {
       bool in_degraded_recoverability,
       bool allow_ui,
       bool expect_dismiss_welcome_screen,
+      webauthn::PasskeyUserVerificationStatus user_verification_status =
+          webauthn::PasskeyUserVerificationStatus::kNotRequired,
       bool* out_check_degraded_recoverability_called = nullptr) {
     signin::MakePrimaryAccountAvailable(
         IdentityManagerFactory::GetForProfile(profile_.get()),
@@ -239,10 +255,9 @@ class IOSChromePasskeyClientTest : public PlatformTest {
     base::test::TestFuture<
         std::vector<trusted_vault::TrustedVaultKeyAndVersion>, bool>
         future;
-    client_->FetchTrustedVaultKeys(
-        webauthn::ReauthenticatePurpose::kEncrypt,
-        webauthn::PasskeyUserVerificationStatus::kNotRequired, allow_ui,
-        future.GetCallback());
+    client_->FetchTrustedVaultKeys(webauthn::ReauthenticatePurpose::kEncrypt,
+                                   user_verification_status, allow_ui,
+                                   future.GetCallback());
 
     std::pair<std::vector<trusted_vault::TrustedVaultKeyAndVersion>, bool>
         result(future.Get<0>(), future.Get<1>());
@@ -261,6 +276,7 @@ class IOSChromePasskeyClientTest : public PlatformTest {
   raw_ptr<syncer::MockSyncService> sync_service_mock_ = nullptr;
   raw_ptr<webauthn::MockDeviceAuthorizationService>
       device_authorization_service_ = nullptr;
+  id<ReauthenticationProtocol> mock_reauth_module_ = nil;
   std::unique_ptr<IOSChromePasskeyClient> client_;
   CommandDispatcher* command_dispatcher_ = nil;
   id strict_commands_mock_ = nil;
@@ -643,6 +659,7 @@ TEST_F(IOSChromePasskeyClientTest,
       /*is_enrolled=*/true, {test_key},
       /*in_degraded_recoverability=*/true, /*allow_ui=*/false,
       /*expect_dismiss_welcome_screen=*/false,
+      webauthn::PasskeyUserVerificationStatus::kNotRequired,
       &check_degraded_recoverability_called);
 
   EXPECT_FALSE(check_degraded_recoverability_called);
@@ -662,12 +679,249 @@ TEST_F(IOSChromePasskeyClientTest, FetchTrustedVaultKeysInteractiveSuccess) {
       /*is_enrolled=*/true, {test_key},
       /*in_degraded_recoverability=*/false, /*allow_ui=*/true,
       /*expect_dismiss_welcome_screen=*/true,
+      webauthn::PasskeyUserVerificationStatus::kNotRequired,
       &check_degraded_recoverability_called);
 
   EXPECT_TRUE(check_degraded_recoverability_called);
   EXPECT_EQ(keys,
             std::vector<trusted_vault::TrustedVaultKeyAndVersion>{test_key});
   EXPECT_FALSE(did_complete_uv);
+}
+
+// Tests that when `user_verification_status` is `kRequired` and local
+// reauthentication succeeds, `FetchTrustedVaultKeys` returns the keys and sets
+// `did_complete_uv` to `true`.
+TEST_F(IOSChromePasskeyClientTest,
+       FetchTrustedVaultKeysLocalReauthSuccessSetsUvCompleted) {
+  const trusted_vault::TrustedVaultKeyAndVersion test_key(
+      std::vector<uint8_t>(32u, 1), /*version=*/42);
+
+  OCMExpect([mock_reauth_module_ canAttemptReauth]).andReturn(YES);
+  OCMExpect([mock_reauth_module_
+      attemptReauthWithLocalizedReason:[OCMArg any]
+                  canReusePreviousAuth:NO
+                               handler:[OCMArg checkWithBlock:^BOOL(
+                                                   ReauthenticationResultBlock
+                                                       completion) {
+                                 completion(ReauthenticationResult::kSuccess);
+                                 return YES;
+                               }]]);
+
+  auto [keys, did_complete_uv] = FetchTrustedVaultKeysWithTestProvider(
+      /*is_enrolled=*/true, {test_key},
+      /*in_degraded_recoverability=*/false, /*allow_ui=*/true,
+      /*expect_dismiss_welcome_screen=*/true,
+      webauthn::PasskeyUserVerificationStatus::kRequired);
+
+  EXPECT_EQ(keys,
+            std::vector<trusted_vault::TrustedVaultKeyAndVersion>{test_key});
+  EXPECT_TRUE(did_complete_uv);
+  EXPECT_OCMOCK_VERIFY((OCMockObject*)mock_reauth_module_);
+}
+
+// Tests that when `user_verification_status` is `kRequired` and local
+// reauthentication fails, `FetchTrustedVaultKeys` returns empty keys and sets
+// `did_complete_uv` to `false`.
+TEST_F(IOSChromePasskeyClientTest,
+       FetchTrustedVaultKeysLocalReauthFailureReturnsEmptyKeysAndUvFalse) {
+  const trusted_vault::TrustedVaultKeyAndVersion test_key(
+      std::vector<uint8_t>(32u, 1), /*version=*/42);
+
+  OCMExpect([mock_reauth_module_ canAttemptReauth]).andReturn(YES);
+  OCMExpect([mock_reauth_module_
+      attemptReauthWithLocalizedReason:[OCMArg any]
+                  canReusePreviousAuth:NO
+                               handler:[OCMArg checkWithBlock:^BOOL(
+                                                   ReauthenticationResultBlock
+                                                       completion) {
+                                 completion(ReauthenticationResult::kFailure);
+                                 return YES;
+                               }]]);
+
+  auto [keys, did_complete_uv] = FetchTrustedVaultKeysWithTestProvider(
+      /*is_enrolled=*/true, {test_key},
+      /*in_degraded_recoverability=*/false, /*allow_ui=*/true,
+      /*expect_dismiss_welcome_screen=*/true,
+      webauthn::PasskeyUserVerificationStatus::kRequired);
+
+  EXPECT_TRUE(keys.empty());
+  EXPECT_FALSE(did_complete_uv);
+  EXPECT_OCMOCK_VERIFY((OCMockObject*)mock_reauth_module_);
+}
+
+// Tests that when `user_verification_status` is `kRequired` and local
+// reauthentication returns `kSkipped`, `FetchTrustedVaultKeys` treats it as a
+// failure and sets `did_complete_uv` to `false`.
+TEST_F(IOSChromePasskeyClientTest,
+       FetchTrustedVaultKeysLocalReauthSkippedTreatedAsFailure) {
+  const trusted_vault::TrustedVaultKeyAndVersion test_key(
+      std::vector<uint8_t>(32u, 1), /*version=*/42);
+
+  OCMExpect([mock_reauth_module_ canAttemptReauth]).andReturn(YES);
+  OCMExpect([mock_reauth_module_
+      attemptReauthWithLocalizedReason:[OCMArg any]
+                  canReusePreviousAuth:NO
+                               handler:[OCMArg checkWithBlock:^BOOL(
+                                                   ReauthenticationResultBlock
+                                                       completion) {
+                                 completion(ReauthenticationResult::kSkipped);
+                                 return YES;
+                               }]]);
+
+  auto [keys, did_complete_uv] = FetchTrustedVaultKeysWithTestProvider(
+      /*is_enrolled=*/true, {test_key},
+      /*in_degraded_recoverability=*/false, /*allow_ui=*/true,
+      /*expect_dismiss_welcome_screen=*/true,
+      webauthn::PasskeyUserVerificationStatus::kRequired);
+
+  EXPECT_TRUE(keys.empty());
+  EXPECT_FALSE(did_complete_uv);
+  EXPECT_OCMOCK_VERIFY((OCMockObject*)mock_reauth_module_);
+}
+
+// Tests that when `user_verification_status` is `kRequired` and
+// `canAttemptReauth` returns `NO`, `FetchTrustedVaultKeys` returns empty keys
+// with `did_complete_uv` set to `false` without attempting reauthentication.
+TEST_F(IOSChromePasskeyClientTest,
+       FetchTrustedVaultKeysLocalReauthUnavailableReturnsEmptyKeysAndUvFalse) {
+  const trusted_vault::TrustedVaultKeyAndVersion test_key(
+      std::vector<uint8_t>(32u, 1), /*version=*/42);
+
+  OCMExpect([mock_reauth_module_ canAttemptReauth]).andReturn(NO);
+
+  auto [keys, did_complete_uv] = FetchTrustedVaultKeysWithTestProvider(
+      /*is_enrolled=*/true, {test_key},
+      /*in_degraded_recoverability=*/false, /*allow_ui=*/true,
+      /*expect_dismiss_welcome_screen=*/true,
+      webauthn::PasskeyUserVerificationStatus::kRequired);
+
+  EXPECT_TRUE(keys.empty());
+  EXPECT_FALSE(did_complete_uv);
+  EXPECT_OCMOCK_VERIFY((OCMockObject*)mock_reauth_module_);
+}
+
+// Tests that when provider reauthentication succeeds (marking
+// `userVerificationStatus` as `kCompleted`) but a subsequent degraded
+// recoverability check fails, `FetchTrustedVaultKeys` returns empty keys and
+// sets `did_complete_uv` to `false`.
+TEST_F(
+    IOSChromePasskeyClientTest,
+    FetchTrustedVaultKeysReauthSuccessThenDegradedRecoverabilityErrorReturnsUvFalse) {
+  signin::MakePrimaryAccountAvailable(
+      IdentityManagerFactory::GetForProfile(profile_.get()), "user@example.com",
+      signin::ConsentLevel::kSignin);
+
+  const trusted_vault::TrustedVaultKeyAndVersion test_key(
+      std::vector<uint8_t>(32u, 1), /*version=*/42);
+  auto provider = std::make_unique<FakePasskeyKeychainProvider>();
+  provider->SetIsEnrolled(true);
+  provider->SetReauthenticateResult({test_key});
+  provider->SetInDegradedRecoverability(
+      false, [NSError errorWithDomain:@"TestErrorDomain" code:1 userInfo:nil]);
+  FakePasskeyKeychainProvider* provider_ptr = provider.get();
+  PasskeyKeychainProviderBridge* bridge = [[PasskeyKeychainProviderBridge alloc]
+      initWithPasskeyKeychainProvider:std::move(provider)];
+  std::unique_ptr<ScopedPasskeyKeychainProviderBridgeOverride> bridge_override =
+      ScopedPasskeyKeychainProviderBridgeOverride::MakeAndArmForTesting(bridge);
+
+  id<IOSPasskeyClientCommands> mock_passkey_client_handler =
+      OCMStrictProtocolMock(@protocol(IOSPasskeyClientCommands));
+  OCMExpect([mock_passkey_client_handler
+      showPasskeyWelcomeScreenForPurpose:webauthn::PasskeyWelcomeScreenPurpose::
+                                             kReauthenticate
+                              completion:
+                                  [OCMArg
+                                      checkWithBlock:^BOOL(
+                                          webauthn::PasskeyWelcomeScreenAction
+                                              completion) {
+                                        completion(nil);
+                                        return YES;
+                                      }]]);
+  OCMExpect([mock_passkey_client_handler dismissPasskeyWelcomeScreen]);
+  client_->SetIOSPasskeyClientCommandsHandler(mock_passkey_client_handler);
+
+  base::test::TestFuture<std::vector<trusted_vault::TrustedVaultKeyAndVersion>,
+                         bool>
+      future;
+  client_->FetchTrustedVaultKeys(
+      webauthn::ReauthenticatePurpose::kEncrypt,
+      webauthn::PasskeyUserVerificationStatus::kRequired, /*allow_ui=*/true,
+      future.GetCallback());
+
+  EXPECT_EQ(provider_ptr->reauthenticate_call_count(), 1);
+  EXPECT_EQ(provider_ptr->check_degraded_recoverability_call_count(), 1);
+  EXPECT_TRUE(future.Get<0>().empty());
+  EXPECT_FALSE(future.Get<1>());
+  EXPECT_OCMOCK_VERIFY((OCMockObject*)mock_passkey_client_handler);
+  EXPECT_OCMOCK_VERIFY((OCMockObject*)mock_reauth_module_);
+}
+
+// Tests that destroying `IOSChromePasskeyClient` and its owning `WebState`
+// while a local reauthentication prompt is active causes a late reauth callback
+// to complete cleanly with empty keys and `did_complete_uv` set to `false`.
+TEST_F(IOSChromePasskeyClientTest,
+       FetchTrustedVaultKeysClientAndWebStateDestroyedDuringLocalReauth) {
+  signin::MakePrimaryAccountAvailable(
+      IdentityManagerFactory::GetForProfile(profile_.get()), "user@example.com",
+      signin::ConsentLevel::kSignin);
+
+  const trusted_vault::TrustedVaultKeyAndVersion test_key(
+      std::vector<uint8_t>(32u, 1), /*version=*/42);
+
+  __block ReauthenticationResultBlock captured_completion = nil;
+  OCMExpect([mock_reauth_module_ canAttemptReauth]).andReturn(YES);
+  OCMExpect([mock_reauth_module_
+      attemptReauthWithLocalizedReason:[OCMArg any]
+                  canReusePreviousAuth:NO
+                               handler:[OCMArg checkWithBlock:^BOOL(
+                                                   ReauthenticationResultBlock
+                                                       completion) {
+                                 captured_completion = [completion copy];
+                                 return YES;
+                               }]]);
+
+  id<IOSPasskeyClientCommands> mock_passkey_client_handler =
+      OCMStrictProtocolMock(@protocol(IOSPasskeyClientCommands));
+  OCMExpect([mock_passkey_client_handler dismissPasskeyWelcomeScreen]);
+
+  base::test::TestFuture<std::vector<trusted_vault::TrustedVaultKeyAndVersion>,
+                         bool>
+      future;
+
+  @autoreleasepool {
+    auto provider = std::make_unique<FakePasskeyKeychainProvider>(
+        std::vector<trusted_vault::TrustedVaultKeyAndVersion>{test_key});
+    provider->SetIsEnrolled(true);
+    provider->SetInDegradedRecoverability(false);
+    PasskeyKeychainProviderBridge* bridge =
+        [[PasskeyKeychainProviderBridge alloc]
+            initWithPasskeyKeychainProvider:std::move(provider)];
+    std::unique_ptr<ScopedPasskeyKeychainProviderBridgeOverride>
+        bridge_override =
+            ScopedPasskeyKeychainProviderBridgeOverride::MakeAndArmForTesting(
+                bridge);
+
+    auto local_web_state = std::make_unique<web::FakeWebState>();
+    local_web_state->SetBrowserState(profile_.get());
+    auto local_client =
+        std::make_unique<IOSChromePasskeyClient>(local_web_state.get());
+    local_client->SetIOSPasskeyClientCommandsHandler(
+        mock_passkey_client_handler);
+    local_client->FetchTrustedVaultKeys(
+        webauthn::ReauthenticatePurpose::kEncrypt,
+        webauthn::PasskeyUserVerificationStatus::kRequired, /*allow_ui=*/true,
+        future.GetCallback());
+
+    ASSERT_TRUE(captured_completion);
+    EXPECT_FALSE(future.IsReady());
+  }
+
+  captured_completion(ReauthenticationResult::kSuccess);
+
+  EXPECT_TRUE(future.Get<0>().empty());
+  EXPECT_FALSE(future.Get<1>());
+  EXPECT_OCMOCK_VERIFY((OCMockObject*)mock_passkey_client_handler);
+  EXPECT_OCMOCK_VERIFY((OCMockObject*)mock_reauth_module_);
 }
 
 #if BUILDFLAG(IOS_CREDENTIAL_PROVIDER_ENABLED)
