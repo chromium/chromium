@@ -32,6 +32,7 @@
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"  // nogncheck https://crbug.com/40279225
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"  // nogncheck https://crbug.com/40279225
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/web_applications/navigation_capturing_process.h"  // nogncheck https://crbug.com/377760841
 #include "chrome/browser/web_applications/chromeos_web_app_experiments.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -452,6 +453,13 @@ ThrottleCheckResult ChromeOsReimplNavigationCapturingThrottle::HandleRequest() {
   // in an unsandboxed app container and close the sandboxed contents.
   // `NavigationCapturingProcess` does not capture these navigations either.
   if (web_app::HasInheritedSandboxFlags(*handle)) {
+    return content::NavigationThrottle::PROCEED;
+  }
+
+  // Do not launch an app window via link capturing while any browser is
+  // blocked by locked state. `NavigationCapturingProcess` does not capture
+  // these navigations either.
+  if (IsAnyBrowserNavigationBlockedByLockedState()) {
     return content::NavigationThrottle::PROCEED;
   }
 

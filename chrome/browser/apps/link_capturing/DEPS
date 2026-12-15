@@ -2,3 +2,9 @@ include_rules = [
   "+components/web_package",
   "+components/webapps/services/web_app_origin_association/test",
 ]
+
+specific_include_rules = {
+  "chromeos_reimpl_navigation_capturing_throttle_browsertest\\.cc": [
+    "+ash/wm/window_pin_util.h",
+  ],
+}

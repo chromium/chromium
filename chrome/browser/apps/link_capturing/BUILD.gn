@@ -60,6 +60,7 @@ source_set("link_capturing") {
     deps += [
       "//ash/webui/projector_app/public/cpp",
       "//chrome/browser/apps/app_service",
+      "//chrome/browser/ui/navigator",
       "//chromeos/ash/experiences/arc",
       "//components/webapps/browser",
     ]
@@ -159,6 +160,7 @@ source_set("app_service_browser_tests") {
     sources +=
         [ "chromeos_reimpl_navigation_capturing_throttle_browsertest.cc" ]
     deps += [
+      "//ash",
       "//base",
       "//base/test:test_support",
       "//chrome/browser/apps/app_service",
@@ -178,6 +180,7 @@ source_set("app_service_browser_tests") {
       "//testing/gmock",
       "//testing/gtest",
       "//third_party/blink/public/common:headers",
+      "//ui/aura",
       "//ui/base",
       "//url",
     ]

@@ -7,6 +7,7 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
+#include "build/build_config.h"
 
 namespace content {
 class NavigationHandle;
@@ -31,5 +32,12 @@ base::WeakPtr<content::NavigationHandle> Navigate(NavigateParams* params);
 void Navigate(NavigateParams* params,
               base::OnceCallback<void(base::WeakPtr<content::NavigationHandle>)>
                   callback);
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Returns true if any open browser window is currently in a locked state that
+// disallows browser navigation (for example extension locked fullscreen, while
+// excluding OnTask locked sessions).
+bool IsAnyBrowserNavigationBlockedByLockedState();
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #endif  // CHROME_BROWSER_UI_NAVIGATOR_BROWSER_NAVIGATOR_H_

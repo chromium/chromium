@@ -68,6 +68,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
+#include "chrome/browser/ui/navigator/browser_navigator.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace web_app {
@@ -667,6 +668,14 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
     return HandleIsolatedWebAppNavigation(params);
   }
 
+#if BUILDFLAG(IS_CHROMEOS)
+  // Do not capture navigations into new or existing app windows while any
+  // browser is blocked by locked state.
+  if (IsAnyBrowserNavigationBlockedByLockedState()) {
+    return CapturingDisabled();
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   CHECK(!isolated_web_app_navigation_);
   // Handle service worker related navigations if any here.
   if (params.is_service_worker_open_window && !navigation_capturing_enabled_) {
@@ -1058,6 +1067,16 @@ NavigationCapturingProcess::HandleIsolatedWebAppNavigation(
     return CapturingDisabled();
   }
 
+#if BUILDFLAG(IS_CHROMEOS)
+  // Cancel IWA capturing while any browser is blocked by locked state so
+  // navigations cannot open or focus another IWA window, while still allowing
+  // `kCurrentTab` and first-tab loads in an existing IWA browser above.
+  if (IsAnyBrowserNavigationBlockedByLockedState()) {
+    return CancelInitialNavigation(
+        NavigationCapturingInitialResult::kNavigationCanceled);
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   // Cancel the navigation if the new contents inherit sandbox flags:
   // - These contents can never load the app. Isolated Web Apps always send
   //   `Cross-Origin-Opener-Policy: same-origin`, and content blocks a
@@ -1332,6 +1351,17 @@ NavigationCapturingProcess::HandleRedirectImpl() {
     redirection_result_ = NavigationCapturingRedirectionResult::kSameContext;
     return {content::NavigationThrottle::PROCEED, launched_app_id_};
   }
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Do not reparent or focus another window on redirect if a browser entered
+  // locked state after the navigation started; clear launch params since the
+  // redirect left `first_navigation_app_id_`'s scope.
+  if (IsAnyBrowserNavigationBlockedByLockedState()) {
+    debug_data_.Set("!redirection_result", "locked_state");
+    redirection_result_ = NavigationCapturingRedirectionResult::kNotHandled;
+    return {content::NavigationThrottle::PROCEED, std::nullopt};
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // After this point:
   // - The browsing context is a top-level browsing context.

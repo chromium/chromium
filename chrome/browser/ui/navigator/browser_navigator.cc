@@ -168,19 +168,6 @@ bool IsBrowserNavigationBlockedByLockedState(BrowserWindowInterface* browser) {
   return !on_task_controller || !on_task_controller->is_locked_for_on_task();
 }
 
-bool IsAnyBrowserNavigationBlockedByLockedState() {
-  bool blocked = false;
-  GlobalBrowserCollection::GetInstance()->ForEach(
-      [&blocked](BrowserWindowInterface* browser) {
-        if (IsBrowserNavigationBlockedByLockedState(browser)) {
-          blocked = true;
-          return false;
-        }
-        return true;
-      });
-  return blocked;
-}
-
 bool IsNewWindowDisposition(ui::mojom::WindowOpenDisposition disposition) {
   switch (disposition) {
     case ui::mojom::WindowOpenDisposition::kNewPopup:
@@ -1410,3 +1397,18 @@ void Navigate(NavigateParams* params,
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindOnce(std::move(callback), handle));
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+bool IsAnyBrowserNavigationBlockedByLockedState() {
+  bool blocked = false;
+  GlobalBrowserCollection::GetInstance()->ForEach(
+      [&blocked](BrowserWindowInterface* browser) {
+        if (IsBrowserNavigationBlockedByLockedState(browser)) {
+          blocked = true;
+          return false;
+        }
+        return true;
+      });
+  return blocked;
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
