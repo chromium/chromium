@@ -94,61 +94,6 @@ BASE_FEATURE(kAndroidSpeechRecognitionAudioLevels,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_ANDROID)
 
-// Warm up a spare renderer after each navigation on Android.
-BASE_FEATURE(kAndroidWarmUpSpareRendererWithTimeout,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Create the spare renderer in DidStopLoading rather than in
-// SpareRenderProcessHostManager::PrepareForFutureRequests.
-const base::FeatureParam<std::string> kAndroidSpareRendererCreationTiming{
-    &kAndroidWarmUpSpareRendererWithTimeout, "spare_renderer_creation_timing",
-    kAndroidSpareRendererCreationAfterLoading};
-
-// Whether to add a navigation throttle on Android to wait for the
-// priority of the spare renderer to be graduated before starting
-// the network request.
-const base::FeatureParam<bool> kAndroidSpareRendererAddNavigationThrottle{
-    &kAndroidWarmUpSpareRendererWithTimeout, "add_navigation_throttle", false};
-
-// The delay for creating the Android spare renderer in
-// SpareRenderProcessHostManager::PrepareForFutureRequests.
-// The parameter will not be effective if
-// `spare_renderer_creation_after_stop_loading` is enabled.
-// Since the function is called during loading, a delay is introduced to avoid
-// interfering with critical loading procedures.
-const base::FeatureParam<int> kAndroidSpareRendererCreationDelayMs{
-    &kAndroidWarmUpSpareRendererWithTimeout, "spare_renderer_creation_delay_ms",
-    2000};
-
-// The timeout for the created spare renderer after each navigation on Android.
-// The created renderer will be destroyed after the timeout.
-// A negative value indicates that no timeout will be set for the spare
-// renderer.
-const base::FeatureParam<int> kAndroidSpareRendererTimeoutSeconds{
-    &kAndroidWarmUpSpareRendererWithTimeout, "spare_renderer_timeout_seconds",
-    60};
-
-// The lower memory limit to create a spare renderer after each navigation on
-// Android.
-const base::FeatureParam<int> kAndroidSpareRendererMemoryThreshold{
-    &kAndroidWarmUpSpareRendererWithTimeout, "spare_renderer_memory_threshold",
-    1077};
-
-// Kill the spare renderer when the browser goes to the background to free
-// resources.
-const base::FeatureParam<bool> kAndroidSpareRendererKillWhenBackgrounded{
-    &kAndroidWarmUpSpareRendererWithTimeout, "kill_when_backgrounded", false};
-
-// Only allow the navigation related allocation to use the spare renderer.
-const base::FeatureParam<bool> kAndroidSpareRendererOnlyForNavigation{
-    &kAndroidWarmUpSpareRendererWithTimeout, "only_for_navigation", false};
-
-// Only allow the navigation related allocation to use the spare renderer.
-const base::FeatureParam<bool>
-    kAndroidSpareRendererOnlyWarmupAfterWebPageLoaded{
-        &kAndroidWarmUpSpareRendererWithTimeout,
-        "only_warmup_after_web_page_loaded", false};
-
 // Whether to allow attaching an inner WebContents not owned by the outer
 // WebContents. This is for prototyping purposes and should not be enabled in
 // production.

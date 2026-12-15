@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "base/stl_util.h"
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/preloading/scoped_prewarm_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
@@ -28,13 +27,12 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "content/public/common/content_features.h"
-#else
+#if !BUILDFLAG(IS_ANDROID)
 #include "base/functional/callback_helpers.h"
 #include "base/memory_coordinator/memory_limit.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -51,7 +49,7 @@
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "content/public/common/content_features.h"
 #endif  // BUILDFLAG(ENABLE_WEBUI_GENERATE_CODE_CACHE)
-#endif  // BUILDFLAG(IS_ANDROID)
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace {
 
@@ -109,17 +107,7 @@ std::set<content::ChildProcessId> LiveRenderProcessHostIds() {
 
 class WebUiNtpBrowserTest : public PlatformBrowserTest {
  public:
-  WebUiNtpBrowserTest() {
-#if BUILDFLAG(IS_ANDROID)
-    // When `AndroidWarmUpSpareRendererWithTimeout` is enabled with
-    // `only_for_navigation=true` (e.g. via the fieldtrial testing config),
-    // root frame initialization (`kRFHInitRoot`) during new-tab creation
-    // cannot consume a spare renderer. Disable it so `SpareRenderer` behaves
-    // the same regardless of the field trial configuration.
-    feature_list_.InitAndDisableFeature(
-        features::kAndroidWarmUpSpareRendererWithTimeout);
-#endif
-  }
+  WebUiNtpBrowserTest() = default;
 
   ~WebUiNtpBrowserTest() override = default;
 
@@ -153,9 +141,6 @@ class WebUiNtpBrowserTest : public PlatformBrowserTest {
   // existing tests run with the prewarm feature enabled.
   test::ScopedPrewarmFeatureList scoped_prewarm_feature_list_{
       test::ScopedPrewarmFeatureList::PrewarmState::kDisabled};
-#if BUILDFLAG(IS_ANDROID)
-  base::test::ScopedFeatureList feature_list_;
-#endif
 };
 
 // Verify that the WebUI NTP commits in a SiteInstance with the WebUI URL.

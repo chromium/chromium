@@ -738,7 +738,6 @@ def run_benchmark(benchmark: Benchmark, args: OptionsNamespace):
         # profile data too early during benchmarks which would result in
         # incomplete profraw files. See https://crbug.com/366235732.
         'SpareRendererForSitePerProcess',
-        'AndroidWarmUpSpareRendererWithTimeout',
         *_HANG_WATCHER_FEATURES,
     ]
 

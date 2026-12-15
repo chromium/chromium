@@ -2399,9 +2399,6 @@ class CONTENT_EXPORT WebContentsImpl
   void UpdateFocusedViewForTextInputManager();
   void HandleFocusedViewUpdateForTextInputManager();
 
-  // WarmUp a spare render process for future navigations.
-  void WarmUpAndroidSpareRenderer();
-
   // Creates a new ForwardingAudioStreamFactory.
   std::unique_ptr<ForwardingAudioStreamFactory> CreateAudioStreamFactory();
 

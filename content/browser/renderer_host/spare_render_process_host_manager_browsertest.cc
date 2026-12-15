@@ -12,7 +12,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory_coordinator/memory_limit.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_amount_of_physical_memory_override.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/test/test_timeouts.h"
@@ -52,8 +51,8 @@ using testing::Contains;
 using testing::Not;
 using testing::Property;
 
-class SpareRenderProcessHostManagerTestBase : public ContentBrowserTest,
-                                              public RenderProcessHostObserver {
+class SpareRenderProcessHostManagerTest : public ContentBrowserTest,
+                                          public RenderProcessHostObserver {
  public:
   void SetUpOnMainThread() override {
     // Support multiple sites on the test server.
@@ -81,15 +80,6 @@ class SpareRenderProcessHostManagerTestBase : public ContentBrowserTest,
     observation_.Observe(rph);
   }
 
-  void CreateSpareRendererWithoutTimeout() {
-    SpareRenderProcessHostManagerImpl::Get().WarmupSpare(browser_context());
-  }
-
-  void CreateSpareRendererWithTimeout(base::TimeDelta timeout) {
-    SpareRenderProcessHostManagerImpl::Get().WarmupSpare(browser_context(),
-                                                         timeout);
-  }
-
   // RenderProcessHostObserver:
   void RenderProcessExited(RenderProcessHost* host,
                            const ChildProcessTerminationInfo& info) override {
@@ -106,21 +96,6 @@ class SpareRenderProcessHostManagerTestBase : public ContentBrowserTest,
   base::ScopedObservation<RenderProcessHost, RenderProcessHostObserver>
       observation_{this};
   base::OnceClosure process_exit_callback_;
-};
-
-class SpareRenderProcessHostManagerTest
-    : public SpareRenderProcessHostManagerTestBase {
- public:
-  SpareRenderProcessHostManagerTest() {
-    // The AndroidWarmUpSpareRendererWithTimeout will stop
-    // PrepareForFutureRequests from creating a delayed process. Disable so that
-    // we can test the defer behavior.
-    scoped_feature_list_.InitAndDisableFeature(
-        features::kAndroidWarmUpSpareRendererWithTimeout);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // The test verifies that no spare renderer is present when the manager
@@ -229,8 +204,8 @@ IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
       "BrowserRenderProcessHost.SpareProcessDelayTime", 1);
 }
 
-// The test verifies the deferred render process creation is only overridden
-// when WarmupSpare is called without a timeout
+// Verifies that calling WarmupSpare during a deferred spare render process
+// creation creates the spare immediately and records the delay time.
 IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
                        WarmupSpareDuringDefer) {
   constexpr base::TimeDelta kDelay = base::Seconds(1);
@@ -241,29 +216,14 @@ IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
   auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
   spare_manager.SetDeferTimerTaskRunnerForTesting(task_runner);
 
-  // Check that a delayed spare render host creation will be cancelled if
-  // WarmupSpare is called without a timeout.
   spare_manager.PrepareForFutureRequests(browser_context(), kDelay);
   spare_manager.WarmupSpare(browser_context());
   EXPECT_EQ(spare_manager.GetSpares().size(), 1u);
   histogram_tester.ExpectTotalCount(
       "BrowserRenderProcessHost.SpareProcessDelayTime", 1);
-  // Reset the spare renderer manager.
-  spare_manager.CleanupSparesForTesting();
-  EXPECT_TRUE(spare_manager.GetSpares().empty());
-
-  // Check that a delayed spare render host creation will not be cancelled if
-  // WarmupSpare is called with a timeout.
-  constexpr base::TimeDelta kTimeout = base::Milliseconds(500);
-  spare_manager.PrepareForFutureRequests(browser_context(), kDelay);
-  spare_manager.WarmupSpare(browser_context(), kTimeout);
-  EXPECT_EQ(spare_manager.GetSpares().size(), 1u);
-  task_runner->FastForwardBy(kTimeout);
-  EXPECT_TRUE(spare_manager.GetSpares().empty());
-  task_runner->FastForwardBy(kDelay - kTimeout);
-  EXPECT_EQ(spare_manager.GetSpares().size(), 1u);
 
   spare_manager.CleanupSparesForTesting();
+  EXPECT_TRUE(spare_manager.GetSpares().empty());
 }
 
 IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
@@ -388,140 +348,6 @@ IN_PROC_BROWSER_TEST_F(PrivilegedWebContentsSpareDisabledTest,
   EXPECT_TRUE(rph->IsPrivileged());
   EXPECT_NE(spare_id, rph->GetID());
   EXPECT_THAT(spare_manager.GetSpareIds(), Contains(spare_id));
-}
-
-// Verifies that creating a spare renderer without a timeout
-// will create a spare renderer and destroy it after the timeout.
-IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
-                       CreateWithTimeoutDestroyedAfterTimeout) {
-  base::HistogramTester histogram_tester;
-  scoped_refptr<base::TestMockTimeTaskRunner> task_runner =
-      new base::TestMockTimeTaskRunner();
-  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
-  spare_manager.SetDeferTimerTaskRunnerForTesting(task_runner);
-  base::TimeDelta kTimeout = base::Seconds(1);
-
-  // Setup a spare renderer with a timeout
-  CreateSpareRendererWithTimeout(kTimeout);
-  EXPECT_EQ(spare_manager.GetSpares().size(), 1u);
-  // After the timeout the spare renderer shall be destroyed
-  task_runner->FastForwardBy(kTimeout);
-  base::RunLoop().RunUntilIdle();
-  EXPECT_EQ(spare_manager.GetSpares().size(), 0u);
-  histogram_tester.ExpectUniqueSample(
-      "BrowserRenderProcessHost.SpareRendererDispatchResult",
-      SpareRendererDispatchResult::kTimeout, 1);
-
-  BrowserContext* browser_context =
-      ShellContentBrowserClient::Get()->browser_context();
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL test_url = embedded_test_server()->GetURL("/simple_page.html");
-  scoped_refptr<SiteInstance> test_site_instance =
-      SiteInstance::CreateForURL(browser_context, test_url);
-  // No spare renderer will be assigned for navigations
-  EXPECT_FALSE(spare_manager.MaybeTakeSpare(
-      browser_context, static_cast<SiteInstanceImpl*>(test_site_instance.get()),
-      ProcessAllocationContext{
-          ProcessAllocationSource::kNavigationRequest,
-          NavigationProcessAllocationContext{
-              ProcessAllocationNavigationStage::kBeforeNetworkRequest,
-              /*navigation_id=*/0, RequiresNewProcessForCoop(false),
-              IsOutermostMainFrame(true)}}));
-  histogram_tester.ExpectUniqueSample(
-      "BrowserRenderProcessHost.NoSparePresentReason2",
-      NoSpareRendererReason::kTimeout, 1);
-  histogram_tester.ExpectUniqueSample(
-      "BrowserRenderProcessHost.NoSpareRenderer.AllocationSource.Timeout",
-      ProcessAllocationSource::kNavigationRequest, 1);
-  histogram_tester.ExpectUniqueSample(
-      "BrowserRenderProcessHost.NoSpareRenderer.NavigationStage.Timeout",
-      ProcessAllocationNavigationStage::kBeforeNetworkRequest, 1);
-  histogram_tester.ExpectUniqueSample(
-      "BrowserRenderProcessHost.NoSpareRenderer.ForCOOP.Timeout", false, 1);
-  // The base::ElapsedTimer will record the wall time rather than the time
-  // elapsed in the TestMockTimeTaskRunner. We can only verify the sample
-  // count.
-  histogram_tester.ExpectTotalCount(
-      "BrowserRenderProcessHost.SpareProcessMaybeTakeTime", 1);
-}
-
-// Verifies that creating a spare renderer without a timeout
-// shall compare the timeout with the current renderer.
-IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
-                       MultipleCreateOverrideBehavior) {
-  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
-  scoped_refptr<base::TestMockTimeTaskRunner> task_runner =
-      new base::TestMockTimeTaskRunner();
-  spare_manager.SetDeferTimerTaskRunnerForTesting(task_runner);
-  base::TimeDelta kTimeoutShort = base::Seconds(1);
-  base::TimeDelta kTimeoutLong = base::Seconds(2);
-
-  // Setup a spare renderer without a timeout
-  CreateSpareRendererWithoutTimeout();
-  ASSERT_EQ(spare_manager.GetSpares().size(), 1u);
-  RenderProcessHost* created_renderer = spare_manager.GetSpares()[0];
-  EXPECT_NE(nullptr, created_renderer);
-  // Creating a spare renderer with a timeout shall not override
-  // the timeout.
-  CreateSpareRendererWithTimeout(kTimeoutShort);
-  task_runner->FastForwardBy(kTimeoutShort);
-  base::RunLoop().RunUntilIdle();
-  // Verify that the spare render process itself does not get recreated
-  ASSERT_EQ(spare_manager.GetSpares().size(), 1u);
-  EXPECT_EQ(created_renderer, spare_manager.GetSpares()[0]);
-  spare_manager.CleanupSparesForTesting();
-  EXPECT_EQ(spare_manager.GetSpares().size(), 0u);
-
-  // Setup a spare renderer with a timeout
-  CreateSpareRendererWithTimeout(kTimeoutShort);
-  ASSERT_EQ(spare_manager.GetSpares().size(), 1u);
-  created_renderer = spare_manager.GetSpares()[0];
-  EXPECT_NE(nullptr, created_renderer);
-  // Creating a spare renderer without a timeout cancels the timer.
-  CreateSpareRendererWithoutTimeout();
-  task_runner->FastForwardBy(kTimeoutShort);
-  base::RunLoop().RunUntilIdle();
-  // Verify that the spare render process itself does not get recreated
-  ASSERT_EQ(spare_manager.GetSpares().size(), 1u);
-  EXPECT_EQ(created_renderer, spare_manager.GetSpares()[0]);
-  spare_manager.CleanupSparesForTesting();
-  EXPECT_EQ(spare_manager.GetSpares().size(), 0u);
-
-  // First create a spare renderer with a long timeout
-  CreateSpareRendererWithTimeout(kTimeoutLong);
-  ASSERT_EQ(spare_manager.GetSpares().size(), 1u);
-  created_renderer = spare_manager.GetSpares()[0];
-  EXPECT_NE(nullptr, created_renderer);
-  // Creating a spare renderer with a short timeout shall not override
-  // the timeout.
-  CreateSpareRendererWithTimeout(kTimeoutShort);
-  task_runner->FastForwardBy(kTimeoutShort);
-  base::RunLoop().RunUntilIdle();
-  // Verify that the spare render process itself does not get recreated
-  ASSERT_EQ(spare_manager.GetSpares().size(), 1u);
-  EXPECT_EQ(created_renderer, spare_manager.GetSpares()[0]);
-  // The spare renderer shall be destroyed after the long timeout.
-  task_runner->FastForwardBy(kTimeoutLong - kTimeoutShort);
-  base::RunLoop().RunUntilIdle();
-  EXPECT_EQ(spare_manager.GetSpares().size(), 0u);
-
-  // First create a spare renderer with a short timeout
-  CreateSpareRendererWithTimeout(kTimeoutShort);
-  ASSERT_EQ(spare_manager.GetSpares().size(), 1u);
-  created_renderer = spare_manager.GetSpares()[0];
-  EXPECT_NE(nullptr, created_renderer);
-  // Creating a spare renderer with a long timeout shall override
-  // the timeout.
-  CreateSpareRendererWithTimeout(kTimeoutLong);
-  task_runner->FastForwardBy(kTimeoutShort);
-  base::RunLoop().RunUntilIdle();
-  // Verify that the spare render process itself does not get recreated
-  ASSERT_EQ(spare_manager.GetSpares().size(), 1u);
-  EXPECT_EQ(created_renderer, spare_manager.GetSpares()[0]);
-  // The spare renderer shall be destroyed after the long timeout.
-  task_runner->FastForwardBy(kTimeoutLong - kTimeoutShort);
-  base::RunLoop().RunUntilIdle();
-  EXPECT_EQ(spare_manager.GetSpares().size(), 0u);
 }
 
 IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
@@ -930,25 +756,6 @@ IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
   // tear down.
 }
 
-// Verifies that the destroy timeout triggered after closing
-// is correctly handled.
-IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
-                       DestroyTimeoutDuringClosing) {
-  base::TimeDelta kTimeout = base::Seconds(1);
-  scoped_refptr<base::TestMockTimeTaskRunner> task_runner =
-      new base::TestMockTimeTaskRunner();
-  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
-  spare_manager.SetDeferTimerTaskRunnerForTesting(task_runner);
-  spare_manager.WarmupSpare(shell()->web_contents()->GetBrowserContext(),
-                            kTimeout);
-  shell()->web_contents()->Close();
-  task_runner->FastForwardBy(kTimeout);
-  base::RunLoop().RunUntilIdle();
-
-  // The verification is that there are no DCHECKs or UaF anywhere during test
-  // tear down.
-}
-
 // This test verifies that SpareRenderProcessHostManager correctly accounts
 // for StoragePartition differences when handing out the spare process.
 IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
@@ -1177,147 +984,6 @@ IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerTest,
       "ForCOOP",
       true, 1);
 }
-
-#if BUILDFLAG(IS_ANDROID)
-
-class SpareRenderProcessHostManagerMemoryThresholdBrowserTest
-    : public SpareRenderProcessHostManagerTestBase {
- public:
-  SpareRenderProcessHostManagerMemoryThresholdBrowserTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        features::kAndroidWarmUpSpareRendererWithTimeout,
-        {{"spare_renderer_available_memory_threshold_enabled", "true"},
-         {"large_memory_device_threshold_mb", "4200"},
-         {"limited_memory_device_available_memory_threshold_mb", "100"},
-         {"large_memory_device_available_memory_threshold_mb", "150"}});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(SpareRenderProcessHostManagerMemoryThresholdBrowserTest,
-                       CorrectThresholdLogic) {
-  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
-
-  {
-    base::test::ScopedAmountOfPhysicalMemoryOverride memory_override(
-        base::MiB(2048));
-    EXPECT_FALSE(
-        spare_manager.ShouldCreateSpareRendererWithAvailableMemory(50));
-    EXPECT_TRUE(
-        spare_manager.ShouldCreateSpareRendererWithAvailableMemory(120));
-  }
-
-  {
-    base::test::ScopedAmountOfPhysicalMemoryOverride memory_override(
-        base::MiB(8192));
-    EXPECT_FALSE(
-        spare_manager.ShouldCreateSpareRendererWithAvailableMemory(120));
-    EXPECT_TRUE(
-        spare_manager.ShouldCreateSpareRendererWithAvailableMemory(180));
-  }
-}
-
-class AndroidSpareRendererProcessHostManagerTest
-    : public SpareRenderProcessHostManagerTest {
- public:
-  AndroidSpareRendererProcessHostManagerTest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        features::kAndroidWarmUpSpareRendererWithTimeout,
-        {
-            {"spare_renderer_available_memory_threshold_enabled", "false"},
-            {features::kAndroidSpareRendererKillWhenBackgrounded.name, "true"},
-            {features::kAndroidSpareRendererOnlyForNavigation.name, "true"},
-            {features::kAndroidSpareRendererAddNavigationThrottle.name, "true"},
-        });
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(AndroidSpareRendererProcessHostManagerTest,
-                       KillSpareRendererWhenAppBackgrounded) {
-  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
-  // Notify a foreground state to start the test as foreground.
-  base::android::ApplicationStatusListener::NotifyApplicationStateChange(
-      base::android::ApplicationState::
-          APPLICATION_STATE_HAS_RUNNING_ACTIVITIES);
-  BrowserContext* browser_context =
-      ShellContentBrowserClient::Get()->browser_context();
-  spare_manager.WarmupSpare(browser_context);
-  EXPECT_EQ(spare_manager.GetSpares().size(), 1u);
-  RenderProcessHost* rph = spare_manager.GetSpares().back();
-
-  // Send backgrounded event
-  base::android::ApplicationStatusListener::NotifyApplicationStateChange(
-      base::android::ApplicationState::
-          APPLICATION_STATE_HAS_STOPPED_ACTIVITIES);
-  RenderProcessHostWatcher process_watcher(
-      rph, RenderProcessHostWatcher::WATCH_FOR_HOST_DESTRUCTION);
-  process_watcher.Wait();
-  EXPECT_TRUE(spare_manager.GetSpares().empty());
-}
-
-IN_PROC_BROWSER_TEST_F(AndroidSpareRendererProcessHostManagerTest,
-                       OnlyForNavigationWithThrottle) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  auto& spare_manager = SpareRenderProcessHostManagerImpl::Get();
-  BrowserContext* browser_context =
-      ShellContentBrowserClient::Get()->browser_context();
-  spare_manager.WarmupSpare(browser_context);
-  EXPECT_EQ(spare_manager.GetSpares().size(), 1u);
-
-  GURL test_url = embedded_test_server()->GetURL("/simple_page.html");
-  scoped_refptr<SiteInstance> test_site_instance =
-      SiteInstance::CreateForURL(browser_context, test_url);
-  base::HistogramTester histogram_tester;
-
-  // Emulate a non-navigation process allocation. The
-  // kServiceWorkerProcessManager source is only used for testing.
-  // Since the feature AndroidSpareRendererOnlyForNavigation is enabled,
-  // the allocation will not get a spare renderer.
-  EXPECT_FALSE(spare_manager.MaybeTakeSpare(
-      browser_context, static_cast<SiteInstanceImpl*>(test_site_instance.get()),
-      ProcessAllocationContext{
-          ProcessAllocationSource::kServiceWorkerProcessManager}));
-  // Also verify that the SpareProcessMaybeTakeAction UMA correctly records the
-  // reason.
-  histogram_tester.ExpectBucketCount(
-      "BrowserRenderProcessHost.SpareProcessMaybeTakeAction",
-      content::RenderProcessHostImpl::SpareProcessMaybeTakeAction::
-          kRefusedNonNavigation,
-      1);
-
-  // Navigation request after network response cannot allocate a spare renderer.
-  EXPECT_FALSE(spare_manager.MaybeTakeSpare(
-      browser_context, static_cast<SiteInstanceImpl*>(test_site_instance.get()),
-      ProcessAllocationContext{
-          ProcessAllocationSource::kNavigationRequest,
-          NavigationProcessAllocationContext{
-              ProcessAllocationNavigationStage::kAfterResponse,
-              /*navigation_id=*/0, RequiresNewProcessForCoop(false),
-              IsOutermostMainFrame(true)}}));
-  histogram_tester.ExpectBucketCount(
-      "BrowserRenderProcessHost.SpareProcessMaybeTakeAction",
-      content::RenderProcessHostImpl::SpareProcessMaybeTakeAction::
-          kCannotAddThrottle,
-      1);
-
-  // Navigation request before network response can still allocate a spare
-  // renderer.
-  EXPECT_TRUE(spare_manager.MaybeTakeSpare(
-      browser_context, static_cast<SiteInstanceImpl*>(test_site_instance.get()),
-      ProcessAllocationContext{
-          ProcessAllocationSource::kNavigationRequest,
-          NavigationProcessAllocationContext{
-              ProcessAllocationNavigationStage::kBeforeNetworkRequest,
-              /*navigation_id=*/0, RequiresNewProcessForCoop(false),
-              IsOutermostMainFrame(true)}}));
-}
-#endif
 
 struct MemoryPressureTestParams {
   bool kill_spare_on_memory_pressure;

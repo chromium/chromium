@@ -263,8 +263,6 @@ class ChildProcessLauncherHelper
 #if BUILDFLAG(IS_ANDROID)
   void OnChildProcessStarted(JNIEnv* env, int32_t handle);
 
-  void OnSpareRendererPriorityGraduatedOnClientThread(bool is_alive);
-
   base::android::ChildBindingState GetEffectiveChildBindingState();
 
   bool HasIsolatedUid() const;

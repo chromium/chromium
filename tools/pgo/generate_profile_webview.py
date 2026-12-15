@@ -255,7 +255,6 @@ def _get_cb_arg_fragments(
     adb_bin_path_arg_fragment = f',"adb_bin":"{adb_bin_path}"'
     disable_features = [
         'SpareRendererForSitePerProcess',
-        'AndroidWarmUpSpareRendererWithTimeout',
         'WebViewPrefetchNativeLibrary',
     ]
     return CrossbenchArgumentFragments(

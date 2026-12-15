@@ -1809,9 +1809,7 @@ RenderProcessHostImpl::RenderProcessHostImpl(
       storage_partition_impl_(storage_partition_impl),
       flags_(flags),
 #if BUILDFLAG(IS_ANDROID)
-      spare_renderer_priority_status_(
-          is_spare_renderer ? SpareRendererPriorityStatus::kSpare
-                            : SpareRendererPriorityStatus::kNormal),
+      has_spare_renderer_priority_(is_spare_renderer),
       next_launch_for_initial_outermost_main_frame_(
           is_for_outermost_main_frame),
 #endif
@@ -2018,15 +2016,6 @@ bool RenderProcessHostImpl::Init() {
       *base::CommandLine::ForCurrentProcess();
   renderer_prefix =
       browser_command_line.GetSwitchValueNative(switches::kRendererCmdPrefix);
-
-#if BUILDFLAG(IS_ANDROID)
-  // If the spare renderer gets killed when graduating the priority to normal,
-  // we will set the priority to normal during re-initialization.
-  if (spare_renderer_priority_status_ ==
-      SpareRendererPriorityStatus::kGraduating) {
-    spare_renderer_priority_status_ = SpareRendererPriorityStatus::kNormal;
-  }
-#endif
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
   int flags = renderer_prefix.empty() ? (ChildProcessHost::CHILD_ALLOW_SELF |
@@ -3515,16 +3504,10 @@ bool RenderProcessHostImpl::GetIntersectsViewport() {
 
 #if BUILDFLAG(IS_ANDROID)
 void RenderProcessHostImpl::GraduateSpareToNormalRendererPriority() {
-  if (spare_renderer_priority_status_ == SpareRendererPriorityStatus::kSpare) {
-    spare_renderer_priority_status_ = SpareRendererPriorityStatus::kGraduating;
+  if (has_spare_renderer_priority_) {
+    has_spare_renderer_priority_ = false;
     UpdateProcessPriority();
   }
-}
-
-bool RenderProcessHostImpl::
-    ShouldThrottleNavigationForSpareRendererGraduation() {
-  return !is_dead_ && spare_renderer_priority_status_ !=
-                          SpareRendererPriorityStatus::kNormal;
 }
 
 ChildProcessImportance RenderProcessHostImpl::GetEffectiveImportance() {
@@ -3747,22 +3730,16 @@ bool RenderProcessHostImpl::IsSpareProcessKeptAtAllTimes() {
   // The comparison below is using 1077 rather than 1024 because this helps
   // ensure that devices with exactly 1GB of RAM won't get included because of
   // inaccuracies or off-by-one errors.
-  if (base::SysInfo::AmountOfTotalPhysicalMemory() <=
-      base::MiB(base::saturated_cast<uint64_t>(
-          features::kAndroidSpareRendererMemoryThreshold.Get()))) {
+  if (base::SysInfo::AmountOfTotalPhysicalMemory() <= base::MiB(1077)) {
     return false;
   }
 
-  bool android_spare_process_override = base::FeatureList::IsEnabled(
-      features::kAndroidWarmUpSpareRendererWithTimeout);
-  if (!SiteIsolationPolicy::UseDedicatedProcessesForAllSites() &&
-      !android_spare_process_override) {
+  if (!SiteIsolationPolicy::UseDedicatedProcessesForAllSites()) {
     return false;
   }
 
   if (!base::FeatureList::IsEnabled(
-          features::kSpareRendererForSitePerProcess) &&
-      !android_spare_process_override) {
+          features::kSpareRendererForSitePerProcess)) {
     return false;
   }
 
@@ -6313,8 +6290,7 @@ void RenderProcessHostImpl::UpdateProcessPriority() {
       boost_for_loading_count_ > 0, is_discarding_,
       boost_for_background_execution_count_ > 0,
 #if BUILDFLAG(IS_ANDROID)
-      spare_renderer_priority_status_ == SpareRendererPriorityStatus::kSpare,
-      GetEffectiveImportance()
+      has_spare_renderer_priority_, GetEffectiveImportance()
 #else
       priority_override_
 #endif
@@ -6597,15 +6573,7 @@ void RenderProcessHostImpl::OnProcessLaunchFailed(int error_code) {
 
 #if BUILDFLAG(IS_ANDROID)
 bool RenderProcessHostImpl::HasSpareRendererPriority() {
-  return spare_renderer_priority_status_ !=
-         SpareRendererPriorityStatus::kNormal;
-}
-
-void RenderProcessHostImpl::OnSpareRendererPriorityGraduated(bool is_alive) {
-  spare_renderer_priority_status_ = SpareRendererPriorityStatus::kNormal;
-  for (auto& observer : observers_) {
-    observer.SpareRendererPriorityGraduated(this, is_alive);
-  }
+  return has_spare_renderer_priority_;
 }
 
 bool RenderProcessHostImpl::IsForOutermostMainFrame() {

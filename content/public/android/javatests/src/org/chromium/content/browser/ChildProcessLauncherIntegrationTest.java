@@ -137,13 +137,11 @@ public class ChildProcessLauncherIntegrationTest {
 
     @Test
     @MediumTest
-    // This test may run with --site-per-process or AndroidWarmUpSpareRendererWithTimeout, which
-    // also enables a feature to maintain a spare renderer process.
-    // The spare process interferes with assertions on the number of process connections in this
-    // test, so disable it.
-    @CommandLineFlags.Add({
-        "disable-features=SpareRendererForSitePerProcess,AndroidWarmUpSpareRendererWithTimeout"
-    })
+    // This test may run with --site-per-process, which also enables a feature
+    // to maintain a spare renderer process. The spare process interferes with
+    // assertions on the number of process connections in this test, so disable
+    // it.
+    @CommandLineFlags.Add({"disable-features=SpareRendererForSitePerProcess"})
     @DisabledTest(message = "https://crbug.com/563051722")
     public void testCrossDomainNavigationDoNotLoseImportance() throws Throwable {
         testCrossDomainNavigationDoNotLoseImportance(null);
@@ -151,13 +149,11 @@ public class ChildProcessLauncherIntegrationTest {
 
     @Test
     @MediumTest
-    // This test may run with --site-per-process or AndroidWarmUpSpareRendererWithTimeout, which
-    // also enables a feature to maintain a spare renderer process.
-    // The spare process interferes with assertions on the number of process connections in this
-    // test, so disable it.
-    @CommandLineFlags.Add({
-        "disable-features=SpareRendererForSitePerProcess,AndroidWarmUpSpareRendererWithTimeout"
-    })
+    // This test may run with --site-per-process, which also enables a feature
+    // to maintain a spare renderer process. The spare process interferes with
+    // assertions on the number of process connections in this test, so disable
+    // it.
+    @CommandLineFlags.Add({"disable-features=SpareRendererForSitePerProcess"})
     @DisabledTest(message = "No released Android version which supports this yet")
     public void testCrossDomainNavigationJavaless() throws Throwable {
         testCrossDomainNavigationDoNotLoseImportance(
@@ -209,13 +205,11 @@ public class ChildProcessLauncherIntegrationTest {
 
     @Test
     @MediumTest
-    // This test may run with --site-per-process or AndroidWarmUpSpareRendererWithTimeout, which
-    // also enables a feature to maintain a spare renderer process.
-    // The spare process interferes with assertions on the number of process connections in this
-    // test, so disable it.
-    @CommandLineFlags.Add({
-        "disable-features=SpareRendererForSitePerProcess,AndroidWarmUpSpareRendererWithTimeout"
-    })
+    // This test may run with --site-per-process, which also enables a feature
+    // to maintain a spare renderer process. The spare process interferes with
+    // assertions on the number of process connections in this test, so disable
+    // it.
+    @CommandLineFlags.Add({"disable-features=SpareRendererForSitePerProcess"})
     public void testIntentionalKillToFreeServiceSlot() throws Throwable {
         final TestChildProcessConnectionFactory factory = new TestChildProcessConnectionFactory();
         final List<TestChildProcessConnection> connections = factory.getConnections();

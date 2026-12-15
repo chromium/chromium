@@ -30,12 +30,10 @@ chromium-metrics-reviews@google.com.
   <variant name="NotYetCreated"/>
   <variant name="NotYetCreatedAfterWarmup"/>
   <variant name="NotYetCreatedFirstLaunch"/>
-  <variant name="OnceBackgrounded"/>
   <variant name="ProcessExited"/>
   <variant name="ProcessHostDestroyed"/>
   <variant name="ProcessLimit"/>
   <variant name="TakenByPreviousNavigation"/>
-  <variant name="Timeout"/>
 </variants>
 
 <!-- LINT.ThenChange(//content/browser/renderer_host/spare_render_process_host_manager_impl.h:NoSpareRendererReason) -->
@@ -94,7 +92,6 @@ chromium-metrics-reviews@google.com.
 <!-- LINT.IfChange(SpareProcessMaybeTakeAction) -->
 
 <variants name="SpareProcessMaybeTakeAction">
-  <variant name="CannotAddThrottle"/>
   <variant name="MismatchedBrowserContext"/>
   <variant name="MismatchedStoragePartition"/>
   <variant name="NoSparePresent"/>
@@ -103,7 +100,6 @@ chromium-metrics-reviews@google.com.
   <variant name="RefusedForJitMismatch"/>
   <variant name="RefusedForPdfContent"/>
   <variant name="RefusedForV8OptimizationMismatch"/>
-  <variant name="RefusedNonNavigation"/>
   <variant name="SpareTaken"/>
 </variants>
 

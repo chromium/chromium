@@ -101,7 +101,6 @@
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "content/browser/renderer_host/android_spare_renderer_navigation_throttle.h"
 #include "content/public/browser/android/child_process_importance.h"
 #endif
 
@@ -301,7 +300,6 @@ class CONTENT_EXPORT RenderProcessHostImpl
   void ClearPriorityOverride() override;
 #if BUILDFLAG(IS_ANDROID)
   void GraduateSpareToNormalRendererPriority() override;
-  bool ShouldThrottleNavigationForSpareRendererGraduation() override;
   ChildProcessImportance GetEffectiveImportance() override;
   base::android::ChildBindingState GetEffectiveChildBindingState() override;
   void DumpProcessStack() override;
@@ -408,7 +406,6 @@ class CONTENT_EXPORT RenderProcessHostImpl
   void OnProcessLaunchFailed(int error_code) override;
 #if BUILDFLAG(IS_ANDROID)
   bool HasSpareRendererPriority() override;
-  void OnSpareRendererPriorityGraduated(bool is_alive) override;
   bool IsForOutermostMainFrame() override;
 #endif
 
@@ -644,9 +641,9 @@ class CONTENT_EXPORT RenderProcessHostImpl
     kRefusedForPdfContent = 6,
     kRefusedForJitMismatch = 7,
     kRefusedForV8OptimizationMismatch = 8,
-    kRefusedNonNavigation = 9,
-    kCannotAddThrottle = 10,
-    kMaxValue = kCannotAddThrottle
+    // Obsolete: kRefusedNonNavigation = 9,
+    // Obsolete: kCannotAddThrottle = 10,
+    kMaxValue = kRefusedForV8OptimizationMismatch
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/browser/histograms.xml:SpareProcessMaybeTakeAction)
 
@@ -1039,14 +1036,6 @@ class CONTENT_EXPORT RenderProcessHostImpl
     // Only used on desktop.
     kForTopChromeWebUI = 1 << 5,
   };
-
-#if BUILDFLAG(IS_ANDROID)
-  enum class SpareRendererPriorityStatus {
-    kNormal = 0,
-    kSpare = 1,
-    kGraduating = 2,
-  };
-#endif  // BUILDFLAG(IS_ANDROID)
 
   // A RenderProcessHostImpl's IO thread implementation of the
   // |mojom::ChildProcessHost| interface. This exists to allow the process host
@@ -1776,14 +1765,10 @@ class CONTENT_EXPORT RenderProcessHostImpl
   size_t max_outermost_main_frames_ = 0;
 
 #if BUILDFLAG(IS_ANDROID)
-  // The spare renderer priority status of the process.
-  // The attribute starts out as kNormal and is set to kSpare if this renderer
-  // process is launched as a spare process. When the process is taken for
-  // navigation, the value be set to kGraduating when
-  // GraduateSpareToNormalRendererPriority is called. The value will be further
-  // updated to kNormal when we receive the OnSpareRendererPriorityGraduated
-  // callback.
-  SpareRendererPriorityStatus spare_renderer_priority_status_;
+  // True if this renderer process was launched as a spare process and has not
+  // yet graduated to normal renderer priority via
+  // `GraduateSpareToNormalRendererPriority()`.
+  bool has_spare_renderer_priority_;
   bool next_launch_for_initial_outermost_main_frame_ = false;
 #endif  // BUILDFLAG(IS_ANDROID)
 

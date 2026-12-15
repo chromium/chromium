@@ -50,30 +50,6 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(kAndroidReplayDelKeyEvent);
 #if BUILDFLAG(IS_ANDROID)
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kAndroidSpeechRecognitionAudioLevels);
 #endif  // BUILDFLAG(IS_ANDROID)
-CONTENT_EXPORT BASE_DECLARE_FEATURE(kAndroidWarmUpSpareRendererWithTimeout);
-CONTENT_EXPORT extern const base::FeatureParam<std::string>
-    kAndroidSpareRendererCreationTiming;
-inline constexpr const char kAndroidSpareRendererCreationAfterLoading[] =
-    "after-loading";
-inline constexpr const char kAndroidSpareRendererCreationAfterFirstPaint[] =
-    "after-first-paint";
-inline constexpr const char
-    kAndroidSpareRendererCreationDelayedDuringLoading[] =
-        "delayed-during-loading";
-CONTENT_EXPORT extern const base::FeatureParam<bool>
-    kAndroidSpareRendererAddNavigationThrottle;
-CONTENT_EXPORT extern const base::FeatureParam<int>
-    kAndroidSpareRendererCreationDelayMs;
-CONTENT_EXPORT extern const base::FeatureParam<int>
-    kAndroidSpareRendererTimeoutSeconds;
-CONTENT_EXPORT extern const base::FeatureParam<int>
-    kAndroidSpareRendererMemoryThreshold;
-CONTENT_EXPORT extern const base::FeatureParam<bool>
-    kAndroidSpareRendererKillWhenBackgrounded;
-CONTENT_EXPORT extern const base::FeatureParam<bool>
-    kAndroidSpareRendererOnlyForNavigation;
-CONTENT_EXPORT extern const base::FeatureParam<bool>
-    kAndroidSpareRendererOnlyWarmupAfterWebPageLoaded;
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kArtificialUIDelay);
 CONTENT_EXPORT BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kInitialWebUIDelayDuration);
 CONTENT_EXPORT BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kViewsUIDelayDuration);

@@ -18,10 +18,8 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/timer/elapsed_timer.h"
-#include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
@@ -36,7 +34,6 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/spare_render_process_host_manager.h"
-#include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/dns/mock_host_resolver.h"
@@ -313,16 +310,6 @@ class GlicInitializationBenchmark
     // multiplexed H2 connection, so that cost is a harness artifact.
     set_glic_https_test_server(&h2_server_);
 
-#if BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID)
-    // Mobile Android does not warm a spare renderer by default in production
-    // (neither kSitePerProcess nor kAndroidWarmUpSpareRendererWithTimeout is
-    // enabled by default). Disable the fieldtrial_testing_config.json study so
-    // the benchmark measures Mobile Android's real no-spare behavior rather
-    // than warming a one-off spare after the warmup tab loads.
-    feature_list_.InitAndDisableFeature(
-        ::features::kAndroidWarmUpSpareRendererWithTimeout);
-#endif
-
     if (IsProdMode()) {
       // Use real Gaia sign-in with the OTA rather than fake IdentityManager.
       glic_test_environment().SetForceSigninAndModelExecutionCapability(false);
@@ -490,9 +477,6 @@ class GlicInitializationBenchmark
           });
     }));
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_P(GlicInitializationBenchmark, MeasureInitializationTime) {

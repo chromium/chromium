@@ -6170,16 +6170,6 @@ ChromeContentBrowserClient::GetSpareRendererDelayForSiteURL(
     return base::Seconds(2);
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  // Delay the creation of the renderer on Android since the CPU tends
-  // to be busy during loading.
-  if (base::FeatureList::IsEnabled(
-          features::kAndroidWarmUpSpareRendererWithTimeout)) {
-    return base::Milliseconds(
-        features::kAndroidSpareRendererCreationDelayMs.Get());
-  }
-#endif
-
   return std::nullopt;
 }
 
