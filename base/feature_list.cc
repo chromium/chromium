@@ -23,8 +23,12 @@
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/dcheck_is_on.h"
 #include "base/debug/crash_logging.h"
 #include "base/debug/dump_without_crashing.h"
+#if DCHECK_IS_ON()
+#include "base/debug/stack_trace.h"
+#endif
 #include "base/feature_list_internal.h"
 #include "base/feature_visitor.h"
 #include "base/functional/callback.h"
@@ -32,6 +36,7 @@
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_param_associator.h"
 #include "base/metrics/field_trial_params.h"
@@ -44,6 +49,7 @@
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/pickle.h"
+#include "base/sequence_checker_impl.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
@@ -61,6 +67,17 @@ FeatureList* g_feature_list_instance = nullptr;
 
 using FeatureStateCache = base::Feature::FeatureStateCache;
 using base::internal::RuntimeMutabilityResult;
+
+void CheckSequence(const base::SequenceCheckerImpl& sequence_checker) {
+#if DCHECK_IS_ON()
+  std::unique_ptr<base::debug::StackTrace> bound_at;
+  CHECK(sequence_checker.CalledOnValidSequence(&bound_at))
+      << (bound_at ? "\nWas attached to sequence at:\n" + bound_at->ToString()
+                   : "");
+#else
+  CHECK(sequence_checker.CalledOnValidSequence());
+#endif
+}
 using enum base::FeatureList::OverrideState;
 
 // Logs the result of a runtime feature update attempt to UMA.
@@ -566,7 +583,7 @@ void FeatureList::EnableRuntimeMutability(
     const base::Feature& feature,
     OnRuntimeMutableFeatureStateChangedCallback pre_mutation_callback,
     OnRuntimeMutableFeatureStateChangedCallback post_mutation_callback) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
 
   // EnableRuntimeMutability() may only be called during initialization and on
   // the main sequence.
@@ -606,7 +623,7 @@ void FeatureList::EnableRuntimeMutability(
 const base::flat_map<std::string, internal::RuntimeMutableFeatureState>&
 FeatureList::GetRuntimeMutableFeatureState(
     PassKey<metrics::RuntimeMutableFeaturesHandlerBase> pass_key) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   return runtime_mutable_overrides_;
 }
 
@@ -615,12 +632,15 @@ FeatureList::RuntimeMutableFeatureUpdate::RuntimeMutableFeatureUpdate(
     RuntimeFieldTrialInfo* override_info,
     OverrideState override_state,
     bool old_is_enabled,
-    bool new_is_enabled)
+    bool new_is_enabled,
+    const SequenceCheckerImpl* sequence_checker)
     : state_entry_(&state_entry),
       override_info_(override_info),
       override_state_(override_state),
       old_is_enabled_(old_is_enabled),
-      new_is_enabled_(new_is_enabled) {
+      new_is_enabled_(new_is_enabled),
+      sequence_checker_(
+          raw_ref<const SequenceCheckerImpl>::from_ptr(sequence_checker)) {
   CHECK(override_info_);
 }
 
@@ -631,7 +651,8 @@ FeatureList::RuntimeMutableFeatureUpdate::RuntimeMutableFeatureUpdate(
       override_state_(other.override_state_),
       old_is_enabled_(other.old_is_enabled_),
       new_is_enabled_(other.new_is_enabled_),
-      stage_(std::exchange(other.stage_, Stage::kMovedFrom)) {}
+      stage_(std::exchange(other.stage_, Stage::kMovedFrom)),
+      sequence_checker_(std::move(other.sequence_checker_)) {}
 
 FeatureList::RuntimeMutableFeatureUpdate&
 FeatureList::RuntimeMutableFeatureUpdate::operator=(
@@ -645,6 +666,7 @@ FeatureList::RuntimeMutableFeatureUpdate::operator=(
     old_is_enabled_ = other.old_is_enabled_;
     new_is_enabled_ = other.new_is_enabled_;
     stage_ = std::exchange(other.stage_, Stage::kMovedFrom);
+    sequence_checker_ = std::move(other.sequence_checker_);
   }
   return *this;
 }
@@ -655,6 +677,7 @@ FeatureList::RuntimeMutableFeatureUpdate::~RuntimeMutableFeatureUpdate() {
 }
 
 void FeatureList::RuntimeMutableFeatureUpdate::RunPreMutationCallback() {
+  CheckSequence(*sequence_checker_);
   CHECK_EQ(stage_, Stage::kInitial);
   stage_ = Stage::kPreMutationRun;
   if (!state_entry_->pre_mutation_callback.is_null()) {
@@ -665,6 +688,7 @@ void FeatureList::RuntimeMutableFeatureUpdate::RunPreMutationCallback() {
 }
 
 void FeatureList::RuntimeMutableFeatureUpdate::UpdateState() {
+  CheckSequence(*sequence_checker_);
   CHECK_EQ(stage_, Stage::kPreMutationRun);
   stage_ = Stage::kStateUpdated;
   state_entry_->override_state = override_state_;
@@ -674,6 +698,7 @@ void FeatureList::RuntimeMutableFeatureUpdate::UpdateState() {
 }
 
 void FeatureList::RuntimeMutableFeatureUpdate::RunPostMutationCallback() {
+  CheckSequence(*sequence_checker_);
   CHECK_EQ(stage_, Stage::kStateUpdated);
   stage_ = Stage::kPostMutationRun;
   if (!state_entry_->post_mutation_callback.is_null()) {
@@ -708,7 +733,7 @@ FeatureList::PrepareRuntimeMutableFeatureStateUpdateImpl(
     RuntimeFieldTrialInfo* override_info,
     std::string_view feature_name,
     OverrideState override_state) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   CHECK(override_info);
 
   // Don't allow runtime mutability to override a feature that is already
@@ -742,12 +767,17 @@ FeatureList::PrepareRuntimeMutableFeatureStateUpdateImpl(
   const bool new_is_enabled =
       IsFeatureEnabledForOverrideState(feature, override_state);
   return RuntimeMutableFeatureUpdate(it->second, override_info, override_state,
-                                     old_is_enabled, new_is_enabled);
+                                     old_is_enabled, new_is_enabled,
+                                     &sequence_checker_);
+}
+
+void FeatureList::CheckCalledOnValidSequence() const {
+  CheckSequence(sequence_checker_);
 }
 
 bool FeatureList::HasRuntimeMutabilityEnabledByFeatureName(
     std::string_view feature_name) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   CHECK(initialized_);
   DCHECK(IsValidFeatureOrFieldTrialName(feature_name)) << feature_name;
 
@@ -757,7 +787,7 @@ bool FeatureList::HasRuntimeMutabilityEnabledByFeatureName(
 std::optional<const RuntimeFieldTrialInfo*>
 FeatureList::GetAssociatedRuntimeFieldTrialOverrideInfoByFeatureName(
     std::string_view feature_name) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   CHECK(initialized_);
   DCHECK(IsValidFeatureOrFieldTrialName(feature_name)) << feature_name;
 
@@ -771,7 +801,7 @@ FeatureList::GetAssociatedRuntimeFieldTrialOverrideInfoByFeatureName(
 FeatureList::ControllingTrialInfo
 FeatureList::GetControllingTrialInfoByFeatureName(
     std::string_view feature_name) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   CHECK(initialized_);
   DCHECK(IsValidFeatureOrFieldTrialName(feature_name)) << feature_name;
 
@@ -799,7 +829,7 @@ base::flat_set<std::string> FeatureList::GetFeaturesAssociatedWithTrial(
   CHECK(initialized_);
 
   if (controlling_trial_info.is_runtime_override) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    CheckCalledOnValidSequence();
     // TODO(crbug.com/482450632): Optimize this code path. This iterates over
     // every runtime mutable features, so may become slow as more and more
     // features are enabled for runtime mutability.
@@ -1103,6 +1133,11 @@ void FeatureList::SetInstance(std::unique_ptr<FeatureList> instance) {
   // Note: Intentional leak of global singleton.
   g_feature_list_instance = instance.release();
 
+  // Eagerly initialize `RuntimeFieldTrialOverrides` so its sequence checker
+  // binds to the main sequence during single-threaded startup rather than
+  // lazily on the first caller.
+  RuntimeFieldTrialOverrides::GetInstance();
+
   EarlyFeatureAccessTracker::GetInstance()->AssertNoAccess();
 
 #if BUILDFLAG(DCHECK_IS_CONFIGURABLE)
@@ -1175,7 +1210,7 @@ void FeatureList::ClearFeatureCachedValueForTesting(const Feature& feature) {
 
 bool FeatureList::IsRuntimeMutabilityEnabledForTesting(
     const Feature& feature) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   return runtime_mutable_overrides_.contains(feature.name);
 }
 
@@ -1430,7 +1465,7 @@ FeatureList::MaybeGetRuntimeOverrideState(
     bool activate_trial) const {
   const bool is_runtime_mutable = FeatureIsRuntimeMutable(current_cached_value);
   if (is_runtime_mutable) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    CheckCalledOnValidSequence();
     // The feature is runtime-mutable, so we should use the override state if
     // it is set.
     auto it = runtime_mutable_overrides_.find(feature.name);

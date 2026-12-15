@@ -25,9 +25,11 @@
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/metrics/field_trial_params.h"
-#include "base/sequence_checker.h"
+#include "base/sequence_checker_impl.h"
 #include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/types/pass_key.h"
 #include "build/build_config.h"
 
@@ -208,6 +210,9 @@ class BASE_EXPORT FeatureList {
   // CHECKs enforce that once pre-mutation callbacks are run, all phases are
   // called in order and complete before destruction. Destruction before
   // running pre-mutation callbacks (kInitial) is permitted.
+  //
+  // This class is not thread-safe; its methods must only be called on the main
+  // sequence.
   class BASE_EXPORT [[nodiscard]] RuntimeMutableFeatureUpdate {
    public:
     enum class Stage {
@@ -243,12 +248,15 @@ class BASE_EXPORT FeatureList {
    private:
     friend class FeatureList;
 
+    // `override_info` and `sequence_checker` must be non-null and outlive this
+    // `RuntimeMutableFeatureUpdate`.
     RuntimeMutableFeatureUpdate(
         internal::RuntimeMutableFeatureState& state_entry,
         RuntimeFieldTrialInfo* override_info,
         OverrideState override_state,
         bool old_is_enabled,
-        bool new_is_enabled);
+        bool new_is_enabled,
+        const SequenceCheckerImpl* sequence_checker);
 
     raw_ptr<internal::RuntimeMutableFeatureState> state_entry_ = nullptr;
     base::raw_ptr<RuntimeFieldTrialInfo> override_info_;
@@ -257,6 +265,7 @@ class BASE_EXPORT FeatureList {
     bool old_is_enabled_;
     bool new_is_enabled_;
     Stage stage_ = Stage::kInitial;
+    raw_ref<const SequenceCheckerImpl> sequence_checker_;
   };
 
   // Initializes feature overrides via command-line flags `--enable-features=`
@@ -842,6 +851,11 @@ class BASE_EXPORT FeatureList {
   // features in `allowed_feature_names_` can be checked.
   bool AllowFeatureAccess(const Feature& feature) const;
 
+  // Verifies that the current call is on the main sequence, crashing via CHECK
+  // (even in release builds) if violated.
+  void CheckCalledOnValidSequence() const
+      ASSERT_EXCLUSIVE_LOCK(sequence_checker_);
+
   // Map from feature name to an OverrideEntry struct for the feature, if it
   // exists. These overrides are logically const after initialization.
   base::flat_map<std::string, OverrideEntry> overrides_;
@@ -868,7 +882,7 @@ class BASE_EXPORT FeatureList {
   // Map from feature name to the state of the feature, if it is a runtime
   // mutable feature and has been enabled for runtime mutability.
   base::flat_map<std::string, internal::RuntimeMutableFeatureState>
-      runtime_mutable_overrides_ GUARDED_BY_CONTEXT(sequence_checker_);
+      runtime_mutable_overrides_ GUARDED_BY(sequence_checker_);
 
   // Locked map that keeps track of seen features, to ensure a single feature is
   // only defined once. This verification is only done in builds with DCHECKs
@@ -908,8 +922,10 @@ class BASE_EXPORT FeatureList {
   std::string variation_country_;
 
   // Sequence checker for the main thread/sequence, used to ensure that runtime
-  // mutable features are only accessed on the main thread.
-  SEQUENCE_CHECKER(sequence_checker_);
+  // mutable features are only accessed on the main sequence. Uses
+  // `SequenceCheckerImpl` directly so that sequence violations crash via CHECK
+  // even in release builds.
+  SequenceCheckerImpl sequence_checker_;
 };
 
 }  // namespace base

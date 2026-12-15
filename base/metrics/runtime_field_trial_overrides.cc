@@ -4,14 +4,35 @@
 
 #include "base/metrics/runtime_field_trial_overrides.h"
 
+#include <memory>
 #include <string>
 
 #include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/dcheck_is_on.h"
+#if DCHECK_IS_ON()
+#include "base/debug/stack_trace.h"
+#endif
 #include "base/no_destructor.h"
+#include "base/sequence_checker_impl.h"
 
 namespace base {
+
+namespace {
+
+void CheckSequence(const SequenceCheckerImpl& sequence_checker) {
+#if DCHECK_IS_ON()
+  std::unique_ptr<debug::StackTrace> bound_at;
+  CHECK(sequence_checker.CalledOnValidSequence(&bound_at))
+      << (bound_at ? "\nWas attached to sequence at:\n" + bound_at->ToString()
+                   : "");
+#else
+  CHECK(sequence_checker.CalledOnValidSequence());
+#endif
+}
+
+}  // namespace
 
 RuntimeFieldTrialOverrides::~RuntimeFieldTrialOverrides() = default;
 
@@ -25,7 +46,7 @@ bool RuntimeFieldTrialOverrides::ApplyRuntimeOverride(
     base::PassKey<variations::VariationsService>,
     std::unique_ptr<RuntimeFieldTrialInfo> override_info,
     std::string_view previous_override_trial_name) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
 
   // Observers must not apply overrides while they are being notified. A nested
   // call could remove the override that the notification is about while it is
@@ -96,7 +117,7 @@ bool RuntimeFieldTrialOverrides::ApplyRuntimeOverride(
   // `NotifyRuntimeOverrideActivated()` until after the loop guarantees that
   // every observer receives `OnRuntimeFieldTrialOverride()` for this trial
   // before `OnRuntimeFieldTrialOverrideActivated()`.
-  new_override.trial_registered_ = true;
+  new_override.MarkRegistered();
   if (new_override.is_active()) {
     NotifyRuntimeOverrideActivated(new_override);
   }
@@ -105,20 +126,20 @@ bool RuntimeFieldTrialOverrides::ApplyRuntimeOverride(
 
 bool RuntimeFieldTrialOverrides::IsRuntimeOverrideActive(
     std::string_view trial_name) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   auto it = overrides_.find(trial_name);
   return it != overrides_.end() && it->second->is_active();
 }
 
 const flat_map<std::string, std::unique_ptr<RuntimeFieldTrialInfo>>&
 RuntimeFieldTrialOverrides::GetRuntimeOverrides() const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   return overrides_;
 }
 
 RuntimeFieldTrialInfo* RuntimeFieldTrialOverrides::GetRuntimeOverride(
     std::string_view trial_name) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   auto it = overrides_.find(trial_name);
   if (it == overrides_.end()) {
     return nullptr;
@@ -133,7 +154,7 @@ bool RuntimeFieldTrialOverrides::IsFieldTrialOverridden(
 
 bool RuntimeFieldTrialOverrides::IsTrialNameOverridden(
     std::string_view trial_name) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   for (const auto& [name, override_info] : overrides_) {
     if (override_info->overridden_trial() &&
         override_info->overridden_trial()->trial_name() == trial_name) {
@@ -144,17 +165,17 @@ bool RuntimeFieldTrialOverrides::IsTrialNameOverridden(
 }
 
 void RuntimeFieldTrialOverrides::AddObserver(Observer* observer) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   observers_.AddObserver(observer);
 }
 
 void RuntimeFieldTrialOverrides::RemoveObserver(Observer* observer) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   observers_.RemoveObserver(observer);
 }
 
 void RuntimeFieldTrialOverrides::ResetForTesting() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   overrides_.clear();
   observers_.Clear();
 }
@@ -163,13 +184,17 @@ RuntimeFieldTrialOverrides::RuntimeFieldTrialOverrides() = default;
 
 void RuntimeFieldTrialOverrides::NotifyRuntimeOverrideActivated(
     const RuntimeFieldTrialInfo& override_info) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CheckCalledOnValidSequence();
   // This can be nested (an observer may activate another override), in which
   // case `AutoReset` keeps the flag set until the outermost call returns.
   AutoReset<bool> notifying_observers(&is_notifying_observers_, true);
   for (auto& observer : observers_) {
     observer.OnRuntimeFieldTrialOverrideActivated(override_info);
   }
+}
+
+void RuntimeFieldTrialOverrides::CheckCalledOnValidSequence() const {
+  CheckSequence(sequence_checker_);
 }
 
 RuntimeFieldTrialInfo::RuntimeFieldTrialInfo(std::string trial_name,
@@ -184,15 +209,49 @@ RuntimeFieldTrialInfo::RuntimeFieldTrialInfo(std::string trial_name,
   CHECK(!group_name_.empty());
 }
 
-RuntimeFieldTrialInfo::~RuntimeFieldTrialInfo() = default;
+RuntimeFieldTrialInfo::~RuntimeFieldTrialInfo() {
+  CheckCalledOnValidSequence();
+}
+
+const std::string& RuntimeFieldTrialInfo::trial_name() const {
+  CheckCalledOnValidSequence();
+  return trial_name_;
+}
+
+const std::string& RuntimeFieldTrialInfo::group_name() const {
+  CheckCalledOnValidSequence();
+  return group_name_;
+}
+
+const base::FieldTrialParams& RuntimeFieldTrialInfo::params() const {
+  CheckCalledOnValidSequence();
+  return params_;
+}
+
+const FieldTrial* RuntimeFieldTrialInfo::overridden_trial() const {
+  CheckCalledOnValidSequence();
+  return overridden_trial_;
+}
+
+uint64_t RuntimeFieldTrialInfo::applied_generation_id() const {
+  CheckCalledOnValidSequence();
+  return applied_generation_id_;
+}
 
 void RuntimeFieldTrialInfo::set_applied_generation_id(uint64_t generation_id) {
+  CheckCalledOnValidSequence();
   CHECK_EQ(applied_generation_id_, 0u);
   CHECK_GT(generation_id, 0u);
   applied_generation_id_ = generation_id;
 }
 
+bool RuntimeFieldTrialInfo::is_active() const {
+  CheckCalledOnValidSequence();
+  return is_active_;
+}
+
 void RuntimeFieldTrialInfo::Activate() {
+  CheckCalledOnValidSequence();
   if (is_active_) {
     return;
   }
@@ -201,6 +260,15 @@ void RuntimeFieldTrialInfo::Activate() {
     RuntimeFieldTrialOverrides::GetInstance()->NotifyRuntimeOverrideActivated(
         *this);
   }
+}
+
+void RuntimeFieldTrialInfo::MarkRegistered() {
+  CheckCalledOnValidSequence();
+  trial_registered_ = true;
+}
+
+void RuntimeFieldTrialInfo::CheckCalledOnValidSequence() const {
+  CheckSequence(sequence_checker_);
 }
 
 }  // namespace base

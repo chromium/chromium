@@ -5,14 +5,19 @@
 #include "base/metrics/runtime_field_trial_overrides.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
+#include "base/test/bind.h"
 #include "base/test/gtest_util.h"
+#include "base/threading/simple_thread.h"
 #include "base/types/pass_key.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -761,4 +766,137 @@ TEST_F(RuntimeFieldTrialOverridesTest, AppliedGenerationIdWriteOnce) {
   EXPECT_CHECK_DEATH(info.set_applied_generation_id(4u));
 }
 
+namespace {
+
+class RunCallbackThread final : public SimpleThread {
+ public:
+  explicit RunCallbackThread(OnceClosure callback)
+      : SimpleThread("RunCallbackThread"), callback_(std::move(callback)) {}
+  RunCallbackThread(const RunCallbackThread&) = delete;
+  RunCallbackThread& operator=(const RunCallbackThread&) = delete;
+
+ private:
+  void Run() override { std::move(callback_).Run(); }
+
+  OnceClosure callback_;
+};
+
+void RunOnBackgroundThread(OnceClosure callback) {
+  RunCallbackThread thread(std::move(callback));
+  thread.Start();
+  thread.Join();
+}
+
+}  // namespace
+
+TEST_F(RuntimeFieldTrialOverridesDeathTest, OffSequenceAccessCheckFails) {
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
+
+  EXPECT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "Trial", "Group", base::FieldTrialParams(), nullptr),
+      ""));
+
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(BindLambdaForTesting(
+            [&] { (void)overrides->GetRuntimeOverrides(); }));
+      },
+      "CalledOnValidSequence");
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(BindLambdaForTesting(
+            [&] { (void)overrides->GetRuntimeOverride("Trial"); }));
+      },
+      "CalledOnValidSequence");
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(BindLambdaForTesting(
+            [&] { (void)overrides->IsRuntimeOverrideActive("Trial"); }));
+      },
+      "CalledOnValidSequence");
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(BindLambdaForTesting(
+            [&] { (void)overrides->IsTrialNameOverridden("Trial"); }));
+      },
+      "CalledOnValidSequence");
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(BindLambdaForTesting([&] {
+          overrides->ApplyRuntimeOverride(
+              pass_key,
+              std::make_unique<base::RuntimeFieldTrialInfo>(
+                  "OtherTrial", "OtherGroup", base::FieldTrialParams(),
+                  nullptr),
+              "");
+        }));
+      },
+      "CalledOnValidSequence");
+}
+
+TEST_F(RuntimeFieldTrialOverridesDeathTest, InfoOffSequenceAccessCheckFails) {
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
+
+  EXPECT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<base::RuntimeFieldTrialInfo>(
+          "Trial", "Group", base::FieldTrialParams(), nullptr),
+      ""));
+  RuntimeFieldTrialInfo* override_info = overrides->GetRuntimeOverride("Trial");
+  ASSERT_NE(override_info, nullptr);
+
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(
+            BindLambdaForTesting([&] { override_info->Activate(); }));
+      },
+      "CalledOnValidSequence");
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(
+            BindLambdaForTesting([&] { (void)override_info->is_active(); }));
+      },
+      "CalledOnValidSequence");
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(
+            BindLambdaForTesting([&] { (void)override_info->trial_name(); }));
+      },
+      "CalledOnValidSequence");
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(BindLambdaForTesting(
+            [&] { (void)override_info->applied_generation_id(); }));
+      },
+      "CalledOnValidSequence");
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(BindLambdaForTesting(
+            [&] { override_info->set_applied_generation_id(1u); }));
+      },
+      "CalledOnValidSequence");
+
+  // Also verify unregistered RuntimeFieldTrialInfo::Activate() and destructor
+  // check sequence.
+  RuntimeFieldTrialInfo unregistered_info("UnregisteredTrial",
+                                          "UnregisteredGroup",
+                                          base::FieldTrialParams(), nullptr);
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        RunOnBackgroundThread(
+            BindLambdaForTesting([&] { unregistered_info.Activate(); }));
+      },
+      "CalledOnValidSequence");
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        auto heap_info = std::make_unique<RuntimeFieldTrialInfo>(
+            "HeapTrial", "HeapGroup", base::FieldTrialParams(), nullptr);
+        RunOnBackgroundThread(BindLambdaForTesting([&] { heap_info.reset(); }));
+      },
+      "CalledOnValidSequence");
+}
 }  // namespace base

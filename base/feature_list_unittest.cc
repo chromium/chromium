@@ -10,6 +10,8 @@
 #include <array>
 #include <atomic>
 #include <limits>
+#include <memory>
+#include <optional>
 #include <ostream>
 #include <set>
 #include <string>
@@ -32,9 +34,12 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_entropy_provider.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/threading/simple_thread.h"
 #include "base/types/pass_key.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1345,9 +1350,12 @@ TEST_F(FeatureListTest, ParseFeatureString_WithIllegalFeatures) {
   }
 }
 
+#if defined(GTEST_HAS_DEATH_TEST)
+using FeatureListDeathTest = FeatureListTest;
+#endif
+
 #if BUILDFLAG(ENABLE_BANNED_BASE_FEATURE_PREFIX) && \
     defined(GTEST_HAS_DEATH_TEST)
-using FeatureListDeathTest = FeatureListTest;
 TEST_F(FeatureListDeathTest, DiesWithBadFeatureName) {
   // TODO(dcheng): Add a nocompile version of this test. In general, people
   // should not be constructing features at runtime anyway but just in case...
@@ -2982,6 +2990,119 @@ TEST_F(FeatureListTest,
         update->RunPreMutationCallback();
       },
       "");
+}
+
+TEST_F(FeatureListDeathTest, RuntimeMutableOffSequenceAccessCheckFails) {
+  class RunCallbackThread final : public SimpleThread {
+   public:
+    explicit RunCallbackThread(OnceClosure callback)
+        : SimpleThread("RunCallbackThread"), callback_(std::move(callback)) {}
+
+   private:
+    void Run() override { std::move(callback_).Run(); }
+    OnceClosure callback_;
+  };
+  auto run_on_background_thread = [](OnceClosure callback) {
+    RunCallbackThread thread(std::move(callback));
+    thread.Start();
+    thread.Join();
+  };
+
+  auto override_info = std::make_unique<base::RuntimeFieldTrialInfo>(
+      "TrialA", "GroupA", base::FieldTrialParams(), nullptr);
+  test::ScopedFeatureList scoped_feature_list;
+  {
+    auto feature_list = std::make_unique<FeatureList>();
+    feature_list->EnableRuntimeMutability(kRuntimeMutableFeature,
+                                          /*pre_mutation_callback=*/{},
+                                          /*post_mutation_callback=*/{});
+    scoped_feature_list.InitWithFeatureList(std::move(feature_list));
+  }
+
+  // Querying a runtime-mutable feature off the main sequence must CHECK fail
+  // even in release builds.
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        run_on_background_thread(BindLambdaForTesting(
+            [] { (void)FeatureList::IsEnabled(kRuntimeMutableFeature); }));
+      },
+      "CalledOnValidSequence");
+
+  // Preparing or applying a runtime-mutable update off the main sequence must
+  // CHECK fail across all update stages.
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        run_on_background_thread(BindLambdaForTesting([&] {
+          (void)FeatureList::GetInstance()
+              ->PrepareRuntimeMutableFeatureStateUpdateForTesting(
+                  pass_key(), override_info.get(), kRuntimeMutableFeature.name,
+                  FeatureList::OVERRIDE_DISABLE_FEATURE);
+        }));
+      },
+      "CalledOnValidSequence");
+
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        std::optional<FeatureList::RuntimeMutableFeatureUpdate> update =
+            FeatureList::GetInstance()
+                ->PrepareRuntimeMutableFeatureStateUpdateForTesting(
+                    pass_key(), override_info.get(),
+                    kRuntimeMutableFeature.name,
+                    FeatureList::OVERRIDE_DISABLE_FEATURE);
+        ASSERT_TRUE(update.has_value());
+        run_on_background_thread(
+            BindLambdaForTesting([&] { update->RunPreMutationCallback(); }));
+        // Complete remaining stages so `~RuntimeMutableFeatureUpdate()` does
+        // not mask a missing sequence CHECK on builds without CHECK streams.
+        update->UpdateState();
+        update->RunPostMutationCallback();
+      },
+      "CalledOnValidSequence");
+
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        std::optional<FeatureList::RuntimeMutableFeatureUpdate> update =
+            FeatureList::GetInstance()
+                ->PrepareRuntimeMutableFeatureStateUpdateForTesting(
+                    pass_key(), override_info.get(),
+                    kRuntimeMutableFeature.name,
+                    FeatureList::OVERRIDE_DISABLE_FEATURE);
+        ASSERT_TRUE(update.has_value());
+        update->RunPreMutationCallback();
+        run_on_background_thread(
+            BindLambdaForTesting([&] { update->UpdateState(); }));
+        // Complete remaining stage so `~RuntimeMutableFeatureUpdate()` does not
+        // mask a missing sequence CHECK on builds without CHECK streams.
+        update->RunPostMutationCallback();
+      },
+      "CalledOnValidSequence");
+
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        std::optional<FeatureList::RuntimeMutableFeatureUpdate> update =
+            FeatureList::GetInstance()
+                ->PrepareRuntimeMutableFeatureStateUpdateForTesting(
+                    pass_key(), override_info.get(),
+                    kRuntimeMutableFeature.name,
+                    FeatureList::OVERRIDE_DISABLE_FEATURE);
+        ASSERT_TRUE(update.has_value());
+        update->RunPreMutationCallback();
+        update->UpdateState();
+        run_on_background_thread(
+            BindLambdaForTesting([&] { update->RunPostMutationCallback(); }));
+      },
+      "CalledOnValidSequence");
+
+  // Querying runtime-mutable metadata off the main sequence must CHECK fail.
+  EXPECT_CHECK_DEATH_WITH(
+      {
+        run_on_background_thread(BindLambdaForTesting([] {
+          (void)FeatureList::GetInstance()
+              ->GetAssociatedRuntimeFieldTrialOverrideInfoByFeatureName(
+                  kRuntimeMutableFeature.name);
+        }));
+      },
+      "CalledOnValidSequence");
 }
 #endif  // defined(GTEST_HAS_DEATH_TEST)
 
