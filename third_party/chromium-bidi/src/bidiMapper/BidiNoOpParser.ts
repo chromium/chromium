@@ -24,6 +24,7 @@ import type {
   GoogSession,
   Emulation,
   GoogBrowsingContext,
+  GoogWebmcp,
   Input,
   Network,
   Script,
@@ -223,6 +224,21 @@ export class BidiNoOpParser implements BidiCommandParameterParser {
     params: unknown,
   ): GoogBrowsingContext.GetAccessibilityTreeParameters {
     return params as GoogBrowsingContext.GetAccessibilityTreeParameters;
+  }
+  // keep-sorted end
+
+  // Goog WebMCP module
+  // keep-sorted start block=yes
+  parseCancelInvocationParams(
+    params: unknown,
+  ): GoogWebmcp.CancelInvocationParameters {
+    return params as GoogWebmcp.CancelInvocationParameters;
+  }
+  parseGetToolsParams(params: unknown): GoogWebmcp.GetToolsParameters {
+    return params as GoogWebmcp.GetToolsParameters;
+  }
+  parseInvokeToolParams(params: unknown): GoogWebmcp.InvokeToolParameters {
+    return params as GoogWebmcp.InvokeToolParameters;
   }
   // keep-sorted end
 

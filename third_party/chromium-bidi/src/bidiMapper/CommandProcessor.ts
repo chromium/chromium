@@ -390,6 +390,28 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
         );
       // keep-sorted end
 
+      // Goog WebMCP module
+      // keep-sorted start block=yes
+      case 'goog:webmcp.cancelInvocation':
+        // Validate parameters even while command handling is unimplemented.
+        this.#parser.parseCancelInvocationParams(command.params);
+        throw new UnsupportedOperationException(
+          `Method ${command.method} is not implemented.`,
+        );
+      case 'goog:webmcp.getTools':
+        // Validate parameters even while command handling is unimplemented.
+        this.#parser.parseGetToolsParams(command.params);
+        throw new UnsupportedOperationException(
+          `Method ${command.method} is not implemented.`,
+        );
+      case 'goog:webmcp.invokeTool':
+        // Validate parameters even while command handling is unimplemented.
+        this.#parser.parseInvokeToolParams(command.params);
+        throw new UnsupportedOperationException(
+          `Method ${command.method} is not implemented.`,
+        );
+      // keep-sorted end
+
       // DigitalCredentials module
       // keep-sorted start block=yes
       case 'digitalCredentials.setVirtualWalletBehavior':

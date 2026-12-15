@@ -37,7 +37,10 @@ GoogCommand = (
   goog_cdp.ResolveRealm //
   goog_cdp.SendCommand //
   goog_session.RequestAccess //
-  goog_session.RevokeAccess
+  goog_session.RevokeAccess //
+  goog_webmcp.CancelInvocation //
+  goog_webmcp.GetTools //
+  goog_webmcp.InvokeTool
 )
 
 GoogResult = (
@@ -45,12 +48,18 @@ GoogResult = (
   goog_cdp.GetSessionResult /
   goog_cdp.ResolveRealmResult /
   goog_cdp.SendCommandResult /
-  goog_session.RequestAccessResult
+  goog_session.RequestAccessResult /
+  goog_webmcp.GetToolsResult /
+  goog_webmcp.InvokeToolResult
 )
 
 GoogEvent = (
   goog_cdp.Event //
-  goog_session.Changed
+  goog_session.Changed //
+  goog_webmcp.ToolInvoked //
+  goog_webmcp.ToolResponded //
+  goog_webmcp.ToolsAdded //
+  goog_webmcp.ToolsRemoved
 )
 
 ; `goog:browsingContext` module: extensions of the `browsingContext` module.
@@ -242,4 +251,158 @@ goog_session.Changed = (
 goog_session.ChangedParameters = {
   grants: [* goog_session.AccessGrant],
   ? reason: text,
+}
+
+; `goog:webmcp` module: the WebMCP tools registered by documents.
+; https://webmachinelearning.github.io/webmcp
+;
+; The module mirrors the CDP `WebMCP` domain with WebDriver BiDi types. The
+; shapes match the `webmcp` module of the WebMCP specification draft, without
+; the `goog:` prefix. Unresolved design choices are listed in the draft.
+; * Tools are scoped to the browsing context of the document that registered
+;   them. Events are emitted per browsing context.
+; * Known limitation: tools that a same-process iframe registered before the
+;   mapper enabled the CDP `WebMCP` domain are missing, because
+;   `WebMCP.enable` replays only the tools of the target's root frame.
+
+goog_webmcp.ToolId = text
+
+goog_webmcp.InvocationId = text
+
+; The status of a finished tool invocation.
+goog_webmcp.InvocationStatus = "completed" / "canceled" / "error"
+
+; Tool annotations. An absent field is false.
+goog_webmcp.Annotations = {
+  ? readOnly: bool,
+  ? untrustedContent: bool,
+  ? consequential: bool,
+  ? debugging: bool,
+  ? autosubmit: bool,
+}
+
+; A registered tool.
+goog_webmcp.ToolInfo = {
+  tool: goog_webmcp.ToolId,
+  context: browsingContext.BrowsingContext,
+  name: text,
+  description: text,
+  ? inputSchema: { * text => any },
+  ? outputSchema: { * text => any },
+  ? annotations: goog_webmcp.Annotations,
+  ; The stack trace at the time of the registration.
+  ? stackTrace: script.StackTrace,
+}
+
+; A removed tool.
+goog_webmcp.RemovedToolInfo = {
+  tool: goog_webmcp.ToolId,
+  name: text,
+}
+
+; Returns the tools registered in the given browsing context and its
+; descendants, like `browsingContext.getTree` with `root`, since a page's tools
+; include those of its iframes. The tools are ordered by browsing context, in
+; tree order (the context, then the subtree of each child in the order the
+; children were attached), and by registration within a browsing context.
+goog_webmcp.GetTools = (
+  method: "goog:webmcp.getTools",
+  params: goog_webmcp.GetToolsParameters
+)
+
+goog_webmcp.GetToolsParameters = {
+  context: browsingContext.BrowsingContext,
+}
+
+goog_webmcp.GetToolsResult = {
+  tools: [* goog_webmcp.ToolInfo],
+}
+
+; Starts an invocation of a tool registered in the given browsing context. The
+; result is reported by the `goog:webmcp.toolResponded` event.
+goog_webmcp.InvokeTool = (
+  method: "goog:webmcp.invokeTool",
+  params: goog_webmcp.InvokeToolParameters
+)
+
+goog_webmcp.InvokeToolParameters = {
+  context: browsingContext.BrowsingContext,
+  tool: goog_webmcp.ToolId,
+  input: { * text => any },
+}
+
+goog_webmcp.InvokeToolResult = {
+  invocation: goog_webmcp.InvocationId,
+}
+
+; Cancels a pending tool invocation in the given browsing context. `context`
+; is required even though `invocation` is unique: the access rules of restricted
+; sessions apply per browsing context, and it selects the CDP session. Returns
+; `EmptyResult`.
+goog_webmcp.CancelInvocation = (
+  method: "goog:webmcp.cancelInvocation",
+  params: goog_webmcp.CancelInvocationParameters
+)
+
+goog_webmcp.CancelInvocationParameters = {
+  context: browsingContext.BrowsingContext,
+  invocation: goog_webmcp.InvocationId,
+}
+
+; Tools were registered in the browsing context.
+goog_webmcp.ToolsAdded = (
+  method: "goog:webmcp.toolsAdded",
+  params: goog_webmcp.ToolsAddedParameters
+)
+
+goog_webmcp.ToolsAddedParameters = {
+  context: browsingContext.BrowsingContext,
+  tools: [+ goog_webmcp.ToolInfo],
+}
+
+; Tools were unregistered in the browsing context.
+goog_webmcp.ToolsRemoved = (
+  method: "goog:webmcp.toolsRemoved",
+  params: goog_webmcp.ToolsRemovedParameters
+)
+
+goog_webmcp.ToolsRemovedParameters = {
+  context: browsingContext.BrowsingContext,
+  tools: [+ goog_webmcp.RemovedToolInfo],
+}
+
+; A registered tool started running in the browsing context, by any caller.
+; `input` is the JSON value the tool was called with, normally an object. It is
+; the raw input text if the caller passed text that is not valid JSON. An
+; invocation of a tool that is not registered emits no `toolInvoked` event,
+; only a `toolResponded` event with status "error".
+goog_webmcp.ToolInvoked = (
+  method: "goog:webmcp.toolInvoked",
+  params: goog_webmcp.ToolInvokedParameters
+)
+
+goog_webmcp.ToolInvokedParameters = {
+  context: browsingContext.BrowsingContext,
+  invocation: goog_webmcp.InvocationId,
+  tool: goog_webmcp.ToolId,
+  name: text,
+  input: any,
+}
+
+; A tool invocation finished. `output` is untrusted content of the page: the
+; JSON value the tool returned (e.g. `null` or `{}`), present only if `status`
+; is "completed". A primitive that is not valid JSON once converted to text,
+; e.g. `undefined` or a string, is reported as that text.
+goog_webmcp.ToolResponded = (
+  method: "goog:webmcp.toolResponded",
+  params: goog_webmcp.ToolRespondedParameters
+)
+
+goog_webmcp.ToolRespondedParameters = {
+  context: browsingContext.BrowsingContext,
+  invocation: goog_webmcp.InvocationId,
+  status: goog_webmcp.InvocationStatus,
+  ? output: any,
+  ? errorText: text,
+  ? exception: script.RemoteValue,
 }

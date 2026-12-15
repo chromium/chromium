@@ -648,6 +648,36 @@ export namespace GoogSession {
   // keep-sorted end
 }
 
+/** @see `src/protocol/goog.cddl` */
+export namespace GoogWebmcp {
+  // keep-sorted start block=yes
+  export function parseCancelInvocationParams(
+    params: unknown,
+  ): Protocol.GoogWebmcp.CancelInvocationParameters {
+    return parseObject(
+      params,
+      WebDriverBidiGoog.GoogWebmcp.CancelInvocationParametersSchema,
+    );
+  }
+  export function parseGetToolsParams(
+    params: unknown,
+  ): Protocol.GoogWebmcp.GetToolsParameters {
+    return parseObject(
+      params,
+      WebDriverBidiGoog.GoogWebmcp.GetToolsParametersSchema,
+    );
+  }
+  export function parseInvokeToolParams(
+    params: unknown,
+  ): Protocol.GoogWebmcp.InvokeToolParameters {
+    return parseObject(
+      params,
+      WebDriverBidiGoog.GoogWebmcp.InvokeToolParametersSchema,
+    );
+  }
+  // keep-sorted end
+}
+
 export namespace Permissions {
   // keep-sorted start block=yes
 

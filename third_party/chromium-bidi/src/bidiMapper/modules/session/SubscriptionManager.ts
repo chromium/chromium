@@ -73,6 +73,9 @@ export function unrollEvents(
       case ChromiumBidi.BiDiModule.Speculation:
         addEvents(Object.values(ChromiumBidi.Speculation.EventNames));
         break;
+      case ChromiumBidi.BiDiModule.WebMcp:
+        addEvents(Object.values(ChromiumBidi.GoogWebmcp.EventNames));
+        break;
       default:
         allEvents.add(event);
     }

@@ -29,14 +29,25 @@ export type GoogCommand =
   | GoogCdp.ResolveRealm
   | GoogCdp.SendCommand
   | GoogSession.RequestAccess
-  | GoogSession.RevokeAccess;
+  | GoogSession.RevokeAccess
+  | GoogWebmcp.CancelInvocation
+  | GoogWebmcp.GetTools
+  | GoogWebmcp.InvokeTool;
 export type GoogResult =
   | GoogBrowsingContext.GetAccessibilityTreeResult
   | GoogCdp.GetSessionResult
   | GoogCdp.ResolveRealmResult
   | GoogCdp.SendCommandResult
-  | GoogSession.RequestAccessResult;
-export type GoogEvent = GoogCdp.Event | GoogSession.Changed;
+  | GoogSession.RequestAccessResult
+  | GoogWebmcp.GetToolsResult
+  | GoogWebmcp.InvokeToolResult;
+export type GoogEvent =
+  | GoogCdp.Event
+  | GoogSession.Changed
+  | GoogWebmcp.ToolInvoked
+  | GoogWebmcp.ToolResponded
+  | GoogWebmcp.ToolsAdded
+  | GoogWebmcp.ToolsRemoved;
 export namespace GoogBrowsingContext {
   export type AccessibilityNode = {
     accessibilityId: string;
@@ -204,5 +215,154 @@ export namespace GoogSession {
   export type ChangedParameters = {
     grants: [...GoogSession.AccessGrant[]];
     reason?: string;
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolId = string;
+}
+export namespace GoogWebmcp {
+  export type InvocationId = string;
+}
+export namespace GoogWebmcp {
+  export const InvocationStatus = {
+    Completed: 'completed',
+    Canceled: 'canceled',
+    Error: 'error',
+  } as const;
+  export type InvocationStatus =
+    (typeof InvocationStatus)[keyof typeof InvocationStatus];
+}
+export namespace GoogWebmcp {
+  export type Annotations = {
+    readOnly?: boolean;
+    untrustedContent?: boolean;
+    consequential?: boolean;
+    debugging?: boolean;
+    autosubmit?: boolean;
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolInfo = {
+    tool: GoogWebmcp.ToolId;
+    context: BrowsingContext.BrowsingContext;
+    name: string;
+    description: string;
+    inputSchema?: {
+      [key: string]: any;
+    };
+    outputSchema?: {
+      [key: string]: any;
+    };
+    annotations?: GoogWebmcp.Annotations;
+    stackTrace?: Script.StackTrace;
+  };
+}
+export namespace GoogWebmcp {
+  export type RemovedToolInfo = {
+    tool: GoogWebmcp.ToolId;
+    name: string;
+  };
+}
+export namespace GoogWebmcp {
+  export type GetTools = {
+    method: 'goog:webmcp.getTools';
+    params: GoogWebmcp.GetToolsParameters;
+  };
+}
+export namespace GoogWebmcp {
+  export type GetToolsParameters = {
+    context: BrowsingContext.BrowsingContext;
+  };
+}
+export namespace GoogWebmcp {
+  export type GetToolsResult = {
+    tools: [...GoogWebmcp.ToolInfo[]];
+  };
+}
+export namespace GoogWebmcp {
+  export type InvokeTool = {
+    method: 'goog:webmcp.invokeTool';
+    params: GoogWebmcp.InvokeToolParameters;
+  };
+}
+export namespace GoogWebmcp {
+  export type InvokeToolParameters = {
+    context: BrowsingContext.BrowsingContext;
+    tool: GoogWebmcp.ToolId;
+    input: {
+      [key: string]: any;
+    };
+  };
+}
+export namespace GoogWebmcp {
+  export type InvokeToolResult = {
+    invocation: GoogWebmcp.InvocationId;
+  };
+}
+export namespace GoogWebmcp {
+  export type CancelInvocation = {
+    method: 'goog:webmcp.cancelInvocation';
+    params: GoogWebmcp.CancelInvocationParameters;
+  };
+}
+export namespace GoogWebmcp {
+  export type CancelInvocationParameters = {
+    context: BrowsingContext.BrowsingContext;
+    invocation: GoogWebmcp.InvocationId;
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolsAdded = {
+    method: 'goog:webmcp.toolsAdded';
+    params: GoogWebmcp.ToolsAddedParameters;
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolsAddedParameters = {
+    context: BrowsingContext.BrowsingContext;
+    tools: [GoogWebmcp.ToolInfo, ...GoogWebmcp.ToolInfo[]];
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolsRemoved = {
+    method: 'goog:webmcp.toolsRemoved';
+    params: GoogWebmcp.ToolsRemovedParameters;
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolsRemovedParameters = {
+    context: BrowsingContext.BrowsingContext;
+    tools: [GoogWebmcp.RemovedToolInfo, ...GoogWebmcp.RemovedToolInfo[]];
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolInvoked = {
+    method: 'goog:webmcp.toolInvoked';
+    params: GoogWebmcp.ToolInvokedParameters;
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolInvokedParameters = {
+    context: BrowsingContext.BrowsingContext;
+    invocation: GoogWebmcp.InvocationId;
+    tool: GoogWebmcp.ToolId;
+    name: string;
+    input: any;
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolResponded = {
+    method: 'goog:webmcp.toolResponded';
+    params: GoogWebmcp.ToolRespondedParameters;
+  };
+}
+export namespace GoogWebmcp {
+  export type ToolRespondedParameters = {
+    context: BrowsingContext.BrowsingContext;
+    invocation: GoogWebmcp.InvocationId;
+    status: GoogWebmcp.InvocationStatus;
+    output?: any;
+    errorText?: string;
+    exception?: Script.RemoteValue;
   };
 }

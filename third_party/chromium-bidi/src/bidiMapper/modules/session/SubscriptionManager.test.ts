@@ -688,6 +688,18 @@ describe('SubscriptionManager', () => {
       );
     });
 
+    it('all goog:webmcp events', () => {
+      assert.sameMembers(
+        unrollEventsToArray([ChromiumBidi.BiDiModule.WebMcp]),
+        [
+          ChromiumBidi.GoogWebmcp.EventNames.ToolInvoked,
+          ChromiumBidi.GoogWebmcp.EventNames.ToolResponded,
+          ChromiumBidi.GoogWebmcp.EventNames.ToolsAdded,
+          ChromiumBidi.GoogWebmcp.EventNames.ToolsRemoved,
+        ],
+      );
+    });
+
     it('discrete events', () => {
       assert.sameMembers(
         unrollEventsToArray([

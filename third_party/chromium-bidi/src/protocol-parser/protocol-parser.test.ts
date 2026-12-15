@@ -25,6 +25,7 @@ import {
   GoogBrowsingContext,
   GoogCdp,
   GoogSession,
+  GoogWebmcp,
   parseObject,
 } from './protocol-parser.js';
 
@@ -380,6 +381,93 @@ describe('Bluetooth', () => {
           InvalidArgumentException,
         );
       }
+    });
+  });
+});
+
+describe('GoogWebmcp', () => {
+  describe('parseGetToolsParams', () => {
+    it('should parse the context', () => {
+      const result: unknown = GoogWebmcp.parseGetToolsParams({
+        context: 'context-1',
+      });
+      assert.deepEqual(result, {context: 'context-1', 'goog:params': {}});
+    });
+
+    it('should throw without a context', () => {
+      assert.throws(
+        () => GoogWebmcp.parseGetToolsParams({}),
+        InvalidArgumentException,
+      );
+    });
+
+    it('should throw if the context is not a string', () => {
+      assert.throws(
+        () => GoogWebmcp.parseGetToolsParams({context: 123}),
+        InvalidArgumentException,
+      );
+    });
+  });
+
+  describe('parseInvokeToolParams', () => {
+    it('should parse the context, tool and input', () => {
+      const result: unknown = GoogWebmcp.parseInvokeToolParams({
+        context: 'context-1',
+        tool: 'tool-1',
+        input: {query: 'value', nested: {count: 1}},
+      });
+      assert.deepEqual(result, {
+        context: 'context-1',
+        tool: 'tool-1',
+        input: {query: 'value', nested: {count: 1}},
+        'goog:params': {},
+      });
+    });
+
+    for (const [name, params] of [
+      ['the tool is missing', {context: 'context-1', input: {}}],
+      ['the input is missing', {context: 'context-1', tool: 'tool-1'}],
+      [
+        'the input is not an object',
+        {context: 'context-1', tool: 'tool-1', input: 'value'},
+      ],
+      ['the context is missing', {tool: 'tool-1', input: {}}],
+    ] as const) {
+      it(`should throw if ${name}`, () => {
+        assert.throws(
+          () => GoogWebmcp.parseInvokeToolParams(params),
+          InvalidArgumentException,
+        );
+      });
+    }
+  });
+
+  describe('parseCancelInvocationParams', () => {
+    it('should parse the context and invocation', () => {
+      const result: unknown = GoogWebmcp.parseCancelInvocationParams({
+        context: 'context-1',
+        invocation: 'invocation-1',
+      });
+      assert.deepEqual(result, {
+        context: 'context-1',
+        invocation: 'invocation-1',
+        'goog:params': {},
+      });
+    });
+
+    it('should throw if the invocation is missing', () => {
+      assert.throws(
+        () => GoogWebmcp.parseCancelInvocationParams({context: 'context-1'}),
+        InvalidArgumentException,
+      );
+    });
+
+    it('should throw if the context is missing', () => {
+      assert.throws(
+        () =>
+          GoogWebmcp.parseCancelInvocationParams({invocation: 'invocation-1'}),
+        InvalidArgumentException,
+      );
     });
   });
 });
