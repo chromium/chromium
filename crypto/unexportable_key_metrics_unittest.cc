@@ -33,7 +33,11 @@
 #if BUILDFLAG(IS_MAC)
 #include "base/check_deref.h"
 #include "crypto/apple/scoped_fake_keychain_v2.h"
-#endif  // BUILDFLAG(IS_MAC)
+#elif BUILDFLAG(IS_WIN)
+#include <winerror.h>
+
+#include "crypto/unexportable_key_win.h"
+#endif  // BUILDFLAG(IS_MAC) / BUILDFLAG(IS_WIN)
 
 namespace crypto {
 
@@ -41,9 +45,13 @@ namespace {
 
 #if BUILDFLAG(IS_WIN)
 using ::testing::AnyOf;
+using ::testing::ElementsAreArray;
 #endif  // BUILDFLAG(IS_WIN)
 using ::testing::IsEmpty;
 using ::testing::NiceMock;
+#if BUILDFLAG(IS_WIN)
+using ::testing::Optional;
+#endif  // BUILDFLAG(IS_WIN)
 using ::testing::Return;
 using ::testing::SizeIs;
 #if BUILDFLAG(IS_MAC)
@@ -521,6 +529,99 @@ TEST(UnexportableKeyMetricNoProviderTest, RecordsMldsaSupport) {
           BucketsAre(base::Bucket(WinMldsaSupport::kAlgorithmNotSupported, 1)),
           BucketsAre(base::Bucket(WinMldsaSupport::kKeyCreationFailed, 1)),
           BucketsAre(base::Bucket(WinMldsaSupport::kSupported, 1))));
+}
+
+constexpr auto kAllSoftwareProbeAlgorithms =
+    std::to_array<internal::KeyAlgorithm>({
+        internal::KeyAlgorithm::kEcdsaP256Sha256,
+        internal::KeyAlgorithm::kEcdsaP384Sha384,
+        internal::KeyAlgorithm::kEcdsaP521Sha512,
+        internal::KeyAlgorithm::kRsa2048Pkcs1Sha256,
+        internal::KeyAlgorithm::kRsa3072Pkcs1Sha256,
+        internal::KeyAlgorithm::kMldsa44,
+        internal::KeyAlgorithm::kMldsa65,
+        internal::KeyAlgorithm::kMldsa87,
+    });
+
+bool IsMldsaAlgorithm(internal::KeyAlgorithm algorithm) {
+  return algorithm == internal::KeyAlgorithm::kMldsa44 ||
+         algorithm == internal::KeyAlgorithm::kMldsa65 ||
+         algorithm == internal::KeyAlgorithm::kMldsa87;
+}
+
+// Matches the result of a probed operation that succeeded.
+MATCHER(Succeeded, "") {
+  *result_listener << absl::StrFormat("whose status is 0x%08x",
+                                      static_cast<uint32_t>(arg.status));
+  return arg.Succeeded();
+}
+
+// Exercises the real Windows CNG VBS probe against the local machine.
+TEST(UnexportableKeyWinProbeTest, VbsKeys) {
+  const internal::SoftwareKeyProbeResult result =
+      ProbeSoftwareKeysWin(internal::SoftwareKeyKind::kVbs);
+
+  ASSERT_EQ(result.provider_open_error, std::nullopt);
+  ASSERT_THAT(base::ToVector(result.algorithms,
+                             &internal::SoftwareKeyAlgorithmResult::algorithm),
+              ElementsAreArray(kAllSoftwareProbeAlgorithms));
+
+  // On a machine without VBS (NTE_VBS_UNAVAILABLE) or a Windows version without
+  // VBS-isolated keys (NTE_NOT_SUPPORTED, e.g. Windows 10), no key can be
+  // created.
+  const int32_t p256_status = result.algorithms[0].new_key_creation.status;
+  const bool has_vbs_keys =
+      p256_status != NTE_VBS_UNAVAILABLE && p256_status != NTE_NOT_SUPPORTED;
+
+  for (const internal::SoftwareKeyAlgorithmResult& alg : result.algorithms) {
+    SCOPED_TRACE(absl::StrFormat("%v", alg.algorithm));
+    const bool is_mldsa = IsMldsaAlgorithm(alg.algorithm);
+    // Whether the provider has ML-DSA depends on the Windows version.
+    if (!has_vbs_keys ||
+        (is_mldsa && alg.new_key_creation.status == NTE_NOT_SUPPORTED)) {
+      EXPECT_THAT(alg.new_key_creation.status,
+                  AnyOf(NTE_VBS_UNAVAILABLE, NTE_NOT_SUPPORTED));
+      EXPECT_EQ(alg.message_signing, std::nullopt);
+      EXPECT_EQ(alg.new_attestation_key_creation, std::nullopt);
+      EXPECT_EQ(alg.key_certification, std::nullopt);
+      continue;
+    }
+    EXPECT_THAT(alg.new_key_creation, Succeeded());
+    EXPECT_THAT(alg.message_signing, Optional(Succeeded()));
+    EXPECT_THAT(alg.new_attestation_key_creation, Optional(Succeeded()));
+    // Windows cannot certify ML-DSA keys yet (`NTE_INTERNAL_ERROR` on Windows
+    // 11 25H2), so only require that it was attempted.
+    EXPECT_NE(alg.key_certification, std::nullopt);
+    if (!is_mldsa) {
+      EXPECT_THAT(alg.key_certification, Optional(Succeeded()));
+    }
+  }
+}
+
+// Exercises the real Windows CNG plain software key probe against the local
+// machine.
+TEST(UnexportableKeyWinProbeTest, PlainSoftwareKeys) {
+  const internal::SoftwareKeyProbeResult result =
+      ProbeSoftwareKeysWin(internal::SoftwareKeyKind::kPlain);
+
+  ASSERT_EQ(result.provider_open_error, std::nullopt);
+  ASSERT_THAT(base::ToVector(result.algorithms,
+                             &internal::SoftwareKeyAlgorithmResult::algorithm),
+              ElementsAreArray(kAllSoftwareProbeAlgorithms));
+
+  for (const internal::SoftwareKeyAlgorithmResult& alg : result.algorithms) {
+    SCOPED_TRACE(absl::StrFormat("%v", alg.algorithm));
+    EXPECT_EQ(alg.new_attestation_key_creation, std::nullopt);
+    EXPECT_EQ(alg.key_certification, std::nullopt);
+    // Whether the provider has ML-DSA depends on the Windows version.
+    if (IsMldsaAlgorithm(alg.algorithm) &&
+        alg.new_key_creation.status == NTE_NOT_SUPPORTED) {
+      EXPECT_EQ(alg.message_signing, std::nullopt);
+      continue;
+    }
+    EXPECT_THAT(alg.new_key_creation, Succeeded());
+    EXPECT_THAT(alg.message_signing, Optional(Succeeded()));
+  }
 }
 #endif  // BUILDFLAG(IS_WIN)
 

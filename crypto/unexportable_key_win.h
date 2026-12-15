@@ -13,6 +13,8 @@
 #include "crypto/unexportable_key.h"
 
 namespace crypto::internal {
+enum class SoftwareKeyKind;
+struct SoftwareKeyProbeResult;
 enum class WinKeyHardwareSupport;
 enum class WinMldsaSupport;
 }  // namespace crypto::internal
@@ -57,6 +59,17 @@ internal::WinMldsaSupport GetMicrosoftSoftwareMldsaSupportWin();
 // with virtualization-based security (VBS). If the provider supports ML-DSA,
 // key creation still fails on machines without VBS.
 internal::WinMldsaSupport GetMicrosoftSoftwareVbsMldsaSupportWin();
+
+// Probes ephemeral keys of `kind` in the Microsoft Software Key Storage
+// Provider for a fixed list of ECDSA, RSA and ML-DSA algorithms. Measures
+// signing key creation (including public key export and parsing) and message
+// signing for both kinds, and additionally attestation key creation and VBS
+// identity claim certification for `SoftwareKeyKind::kVbs`. Every
+// algorithm is probed on its own: if VBS is turned off or the Windows version
+// does not support VBS-isolated keys, creating the signing key fails for each
+// of them. Blocks.
+CRYPTO_EXPORT internal::SoftwareKeyProbeResult ProbeSoftwareKeysWin(
+    internal::SoftwareKeyKind kind);
 
 }  // namespace crypto
 

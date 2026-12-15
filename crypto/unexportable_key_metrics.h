@@ -5,9 +5,13 @@
 #ifndef CRYPTO_UNEXPORTABLE_KEY_METRICS_H_
 #define CRYPTO_UNEXPORTABLE_KEY_METRICS_H_
 
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "base/notreached.h"
+#include "base/time/time.h"
 #include "crypto/crypto_export.h"
 #include "crypto/sign.h"
 #include "crypto/unexportable_key.h"
@@ -180,6 +184,98 @@ enum class MacKeyHardwareSupport {
 
 // Exported for testing
 CRYPTO_EXPORT void MeasureTpmOperationsInternalForTesting();
+
+// Key algorithms measured by provider-path key telemetry histograms and by
+// `ProbeSoftwareKeysWin()`.
+// LINT.IfChange(KeyAlgorithm)
+enum class KeyAlgorithm {
+  kEcdsaP256Sha256,
+  kEcdsaP384Sha384,
+  kEcdsaP521Sha512,
+  kRsa2048Pkcs1Sha256,
+  // TODO(crbug.com/544560849): Also measure RSA-3072 on Hardware.
+  kRsa3072Pkcs1Sha256,
+  kMldsa44,
+  kMldsa65,
+  kMldsa87,
+};
+
+// Formats `algorithm` as the name it has in histograms.
+template <typename Sink>
+void AbslStringify(Sink& sink, KeyAlgorithm algorithm) {
+  switch (algorithm) {
+    case KeyAlgorithm::kEcdsaP256Sha256:
+      sink.Append("ECDSA_P256_SHA256");
+      return;
+    case KeyAlgorithm::kEcdsaP384Sha384:
+      sink.Append("ECDSA_P384_SHA384");
+      return;
+    case KeyAlgorithm::kEcdsaP521Sha512:
+      sink.Append("ECDSA_P521_SHA512");
+      return;
+    case KeyAlgorithm::kRsa2048Pkcs1Sha256:
+      sink.Append("RSA2048_PKCS1_SHA256");
+      return;
+    case KeyAlgorithm::kRsa3072Pkcs1Sha256:
+      sink.Append("RSA3072_PKCS1_SHA256");
+      return;
+    case KeyAlgorithm::kMldsa44:
+      sink.Append("MLDSA_44");
+      return;
+    case KeyAlgorithm::kMldsa65:
+      sink.Append("MLDSA_65");
+      return;
+    case KeyAlgorithm::kMldsa87:
+      sink.Append("MLDSA_87");
+      return;
+  }
+  NOTREACHED();
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/crypto/histograms.xml:KeyAlgorithm)
+
+// Kind of ephemeral key in the Windows Microsoft Software Key Storage Provider
+// probed at startup.
+enum class SoftwareKeyKind {
+  // Plain software key (no VBS isolation, creation flags 0). Only signing key
+  // creation and message signing are probed.
+  kPlain,
+  // VBS-isolated key (`NCRYPT_USE_VIRTUAL_ISOLATION_FLAG`). Also probes
+  // attestation key creation and VBS identity claim certification.
+  kVbs,
+};
+
+// Result of a single operation on an ephemeral Windows software/VBS key.
+struct SoftwareKeyOperationResult {
+  // S_OK (0) on success, otherwise the failing SECURITY_STATUS / HRESULT.
+  int32_t status = 0;
+  // Wall-clock duration of the operation, whether or not it succeeded.
+  base::TimeDelta duration;
+
+  bool Succeeded() const { return status >= 0; }
+};
+
+// Results of probing one algorithm on ephemeral Windows software/VBS keys.
+struct SoftwareKeyAlgorithmResult {
+  KeyAlgorithm algorithm = KeyAlgorithm::kEcdsaP256Sha256;
+  // For `SoftwareKeyKind::kVbs`, fails for every algorithm if VBS is turned off
+  // or the Windows version lacks VBS-isolated keys.
+  SoftwareKeyOperationResult new_key_creation;
+  // Populated only when `new_key_creation` succeeded.
+  std::optional<SoftwareKeyOperationResult> message_signing;
+  // Populated only for `SoftwareKeyKind::kVbs` when `new_key_creation`
+  // succeeded.
+  std::optional<SoftwareKeyOperationResult> new_attestation_key_creation;
+  // Populated only for `SoftwareKeyKind::kVbs` when `new_key_creation` and
+  // `new_attestation_key_creation` succeeded.
+  std::optional<SoftwareKeyOperationResult> key_certification;
+};
+
+// Plain results returned by the Windows software/VBS key startup probe.
+struct SoftwareKeyProbeResult {
+  // Set if opening `MS_KEY_STORAGE_PROVIDER` failed; `algorithms` is empty.
+  std::optional<int32_t> provider_open_error;
+  std::vector<SoftwareKeyAlgorithmResult> algorithms;
+};
 }  // namespace internal
 
 }  // namespace crypto

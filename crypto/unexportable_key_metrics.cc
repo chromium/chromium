@@ -15,7 +15,6 @@
 
 #include "base/containers/span.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
@@ -35,38 +34,14 @@ namespace crypto {
 
 namespace {
 
+using internal::KeyAlgorithm;
+
 #if BUILDFLAG(IS_APPLE)
 // Appended to the keychain access group to form the application tag of the
 // benchmark keys. Keys under this tag belong to no feature, so the benchmark
 // may delete any it finds.
 constexpr std::string_view kTpmMetricsApplicationTagSuffix = ".tpm-metrics";
 #endif  // BUILDFLAG(IS_APPLE)
-
-// Key algorithms measured by provider-path key telemetry histograms.
-// TODO(crbug.com/544560849): Add ML-DSA and possibly RSA-3072.
-// LINT.IfChange(KeyAlgorithm)
-enum class KeyAlgorithm {
-  kEcdsaP256Sha256,
-  kEcdsaP384Sha384,
-  kRsa2048Pkcs1Sha256,
-};
-
-template <typename Sink>
-void AbslStringify(Sink& sink, KeyAlgorithm algorithm) {
-  switch (algorithm) {
-    case KeyAlgorithm::kEcdsaP256Sha256:
-      sink.Append("ECDSA_P256_SHA256");
-      return;
-    case KeyAlgorithm::kEcdsaP384Sha384:
-      sink.Append("ECDSA_P384_SHA384");
-      return;
-    case KeyAlgorithm::kRsa2048Pkcs1Sha256:
-      sink.Append("RSA2048_PKCS1_SHA256");
-      return;
-  }
-  NOTREACHED();
-}
-// LINT.ThenChange(//tools/metrics/histograms/metadata/crypto/histograms.xml:KeyAlgorithm)
 
 // Whether the hardware provider can generate a key of some algorithm and
 // produce a valid signature with it.
