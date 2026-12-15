@@ -707,7 +707,7 @@ bool BtmDatabase::ClearTimestamps(const base::Time& delete_begin,
 
   ClearExpiredRows();
 
-  if ((type & BtmEventRemovalType::kHistory) == BtmEventRemovalType::kHistory) {
+  if (BtmRemovalIncludesHistory(type)) {
     static constexpr char kClearUserActivationSql[] =  // clang-format off
         "UPDATE bounces SET "
             "first_user_activation_time=NULL,"
@@ -747,7 +747,7 @@ bool BtmDatabase::ClearTimestamps(const base::Time& delete_begin,
     }
   }
 
-  if ((type & BtmEventRemovalType::kStorage) == BtmEventRemovalType::kStorage) {
+  if (BtmRemovalIncludesStorage(type)) {
     static constexpr char kClearBounceSql[] =  // clang-format off
         "UPDATE bounces SET "
             "first_bounce_time=NULL,"
@@ -789,7 +789,7 @@ bool BtmDatabase::AdjustFirstTimestamps(const base::Time& delete_begin,
     return true;
   }
 
-  if ((type & BtmEventRemovalType::kHistory) == BtmEventRemovalType::kHistory) {
+  if (BtmRemovalIncludesHistory(type)) {
     static constexpr char kUpdateFirstUserActivationSql[] =  // clang-format off
         "UPDATE bounces SET first_user_activation_time=?2 "
             "WHERE first_user_activation_time>=?1 AND "
@@ -824,7 +824,7 @@ bool BtmDatabase::AdjustFirstTimestamps(const base::Time& delete_begin,
     }
   }
 
-  if ((type & BtmEventRemovalType::kStorage) == BtmEventRemovalType::kStorage) {
+  if (BtmRemovalIncludesStorage(type)) {
     static constexpr char kUpdateFirstBounceSql[] =  // clang-format off
         "UPDATE bounces SET first_bounce_time=?2 "
             "WHERE first_bounce_time>=?1 AND "
@@ -862,7 +862,7 @@ bool BtmDatabase::AdjustLastTimestamps(const base::Time& delete_begin,
     return true;
   }
 
-  if ((type & BtmEventRemovalType::kHistory) == BtmEventRemovalType::kHistory) {
+  if (BtmRemovalIncludesHistory(type)) {
     static constexpr char kUpdateLastUserActivationSql[] =  // clang-format off
         "UPDATE bounces SET last_user_activation_time=?1 "
             "WHERE last_user_activation_time>?1 AND "
@@ -897,7 +897,7 @@ bool BtmDatabase::AdjustLastTimestamps(const base::Time& delete_begin,
     }
   }
 
-  if ((type & BtmEventRemovalType::kStorage) == BtmEventRemovalType::kStorage) {
+  if (BtmRemovalIncludesStorage(type)) {
     static constexpr char kUpdateLastBounceSql[] =  // clang-format off
         "UPDATE bounces SET last_bounce_time=?1 "
             "WHERE last_bounce_time>?1 AND "
@@ -930,7 +930,7 @@ bool BtmDatabase::ClearTimestampsBySite(bool preserve,
   std::string placeholders =
       base::JoinString(std::vector<std::string_view>(sites.size(), "?"), ",");
 
-  if ((type & BtmEventRemovalType::kStorage) == BtmEventRemovalType::kStorage) {
+  if (BtmRemovalIncludesStorage(type)) {
     sql::Statement s_clear_storage(db_->GetUniqueStatement(  // clang-format off
         base::StrCat({"UPDATE bounces SET "
                           "first_bounce_time=NULL,"

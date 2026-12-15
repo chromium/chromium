@@ -411,7 +411,7 @@ void BtmServiceImpl::RemoveEvents(const base::Time& delete_begin,
                                   const base::Time& delete_end,
                                   network::mojom::ClearDataFilterPtr filter,
                                   BtmEventRemovalType type) {
-  if ((type & BtmEventRemovalType::kHistory) == BtmEventRemovalType::kHistory) {
+  if (BtmRemovalIncludesHistory(type)) {
     const base::Time now = base::Time::Now();
     // Like BtmStorage::RemoveEvents(), treat a null `delete_end` as unbounded.
     const base::Time removal_end =

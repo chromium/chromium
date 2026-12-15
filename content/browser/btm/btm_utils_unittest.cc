@@ -167,4 +167,18 @@ TEST(HasCHIPS, TrueOnlyWhenHasAtLeastOnePartitionedCookie) {
   EXPECT_TRUE(HasCHIPS(cookie_access_result_list_with_partitioned));
 }
 
+TEST(BtmEventRemovalTypeTest, BtmRemovalIncludesStorage) {
+  EXPECT_FALSE(BtmRemovalIncludesStorage(BtmEventRemovalType::kNone));
+  EXPECT_FALSE(BtmRemovalIncludesStorage(BtmEventRemovalType::kHistory));
+  EXPECT_TRUE(BtmRemovalIncludesStorage(BtmEventRemovalType::kStorage));
+  EXPECT_TRUE(BtmRemovalIncludesStorage(BtmEventRemovalType::kAll));
+}
+
+TEST(BtmEventRemovalTypeTest, BtmRemovalIncludesHistory) {
+  EXPECT_FALSE(BtmRemovalIncludesHistory(BtmEventRemovalType::kNone));
+  EXPECT_TRUE(BtmRemovalIncludesHistory(BtmEventRemovalType::kHistory));
+  EXPECT_FALSE(BtmRemovalIncludesHistory(BtmEventRemovalType::kStorage));
+  EXPECT_TRUE(BtmRemovalIncludesHistory(BtmEventRemovalType::kAll));
+}
+
 }  // namespace content
