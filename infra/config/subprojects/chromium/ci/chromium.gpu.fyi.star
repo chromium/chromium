@@ -974,6 +974,7 @@ shared_gpu.ci.linux_builder(
                 "amd64-generic-vm",
             ],
         ),
+        gn_check_generated = True,
         run_tests_serially = True,
     ),
     gn_args = gn_args.config(
@@ -1241,6 +1242,7 @@ shared_gpu.ci.linux_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.LINUX,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1276,6 +1278,7 @@ shared_gpu.ci.linux_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.LINUX,
         ),
+        gn_check_generated = True,
         run_tests_serially = True,
     ),
     gn_args = gn_args.config(
@@ -1372,6 +1375,7 @@ shared_gpu.ci.mac_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -1445,6 +1449,7 @@ shared_gpu.ci.mac_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -3909,6 +3914,7 @@ gpu_fyi_windows_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.WIN,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -3945,6 +3951,7 @@ gpu_fyi_windows_builder(
             target_bits = 32,
             target_platform = builder_config.target_platform.WIN,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -4021,6 +4028,7 @@ gpu_fyi_windows_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.WIN,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -4055,6 +4063,7 @@ gpu_fyi_windows_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.WIN,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -4092,6 +4101,7 @@ gpu_fyi_windows_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.WIN,
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -4127,6 +4137,7 @@ gpu_fyi_windows_builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.WIN,
         ),
+        gn_check_generated = True,
         # This causes the builder to upload isolates to a location where
         # Pinpoint can access them in addition to the usual isolate
         # server. This is necessary because "Win10 FYI x64 Release XR
