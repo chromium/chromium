@@ -24,12 +24,7 @@ BrowserElementsWebUiBrowser* BrowserElementsWebUiBrowser::From(
 }
 
 void BrowserElementsWebUiBrowser::Init(views::Widget* browser_widget) {
-  // TODO(webium): Fix ChromeOS. On ChromeOS, browser_widget is null because of
-  // a memory issue in WebUIBrowserWindow::GetNativeWindow(). See the comment
-  // there.
-#if !BUILDFLAG(IS_CHROMEOS)
   CHECK(browser_widget);
-#endif
   browser_widget_ = browser_widget;
 }
 

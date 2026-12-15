@@ -53,6 +53,7 @@
 #include "chrome/browser/ui/tabs/tab_group_strings.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/bubble/webui_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
 #include "chrome/browser/ui/views/data_sharing/data_sharing_utils.h"
@@ -65,6 +66,7 @@
 #include "chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h"
 #include "chrome/browser/ui/views/user_education/browser_help_bubble.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_feature_promo_controller.h"
+#include "chrome/browser/ui/views/user_education/impl/browser_user_education_context.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/searchbox_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/searchbox/realbox_handler.h"
@@ -97,6 +99,7 @@
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/user_education/common/user_education_context.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/devtools_agent_host.h"
@@ -122,6 +125,7 @@
 #include "ui/color/color_provider_key.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/controls/webview/webview.h"
@@ -155,6 +159,15 @@ class WebUIBrowserTest : public InProcessBrowserTest {
  protected:
   virtual std::vector<base::test::FeatureRef> GetEnabledFeatures() const {
     return {features::kWebium};
+  }
+
+  void WaitForTabEmbedded(content::WebContents* tab_contents) {
+    ASSERT_TRUE(tab_contents);
+    ASSERT_TRUE(content::WaitForLoadStop(tab_contents));
+    ASSERT_TRUE(base::test::RunUntil([tab_contents]() {
+      return tab_contents->GetOuterWebContents() != nullptr ||
+             tab_contents->GetSurfaceEmbedConnector() != nullptr;
+    }));
   }
 
  private:
@@ -949,6 +962,141 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
   // Closing the window while a side panel is active and another is cached must
   // tear down side panel views before the Widget/FocusManager is destroyed.
   CloseBrowserSynchronously(second_browser);
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
+                       UserEducationInitializedForWebUIBrowser) {
+  ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(browser()));
+  auto* window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(window->widget());
+
+  EXPECT_NE(gfx::NativeWindow(), window->GetNativeWindow());
+  EXPECT_EQ(window->widget()->GetNativeWindow(), window->GetNativeWindow());
+
+  auto* user_education = BrowserUserEducationInterface::From(browser());
+  ASSERT_TRUE(user_education);
+  const auto context = user_education->GetUserEducationContextForTesting();
+  ASSERT_TRUE(context);
+  EXPECT_TRUE(context->IsValid());
+
+  auto* browser_context = context->AsA<BrowserUserEducationContext>();
+  ASSERT_TRUE(browser_context);
+  EXPECT_EQ(browser(), browser_context->GetBrowser());
+  EXPECT_EQ(BrowserElements::From(browser())->GetContext(),
+            browser_context->GetElementContext());
+  EXPECT_EQ(window->GetAcceleratorProvider(),
+            browser_context->GetAcceleratorProvider());
+  EXPECT_NE(nullptr, BrowserElements::From(browser())->GetElement(
+                         kBrowserViewElementId));
+
+  // Wait for the initial tab to finish embedding so in-flight
+  // GetGuestIdForTabId calls cannot race with test teardown.
+  ASSERT_NO_FATAL_FAILURE(
+      WaitForTabEmbedded(browser()->GetTabStripModel()->GetWebContentsAt(0)));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
+                       OwnedChildWidgetClosesBeforeFeaturesTeardown) {
+  // Wait for the primary browser's initial tab to finish embedding so
+  // in-flight GetGuestIdForTabId calls cannot race with test teardown.
+  ASSERT_NO_FATAL_FAILURE(
+      WaitForTabEmbedded(browser()->GetTabStripModel()->GetWebContentsAt(0)));
+
+  class DestroyingObserver : public views::WidgetObserver {
+   public:
+    DestroyingObserver(BrowserWindowInterface* browser,
+                       views::Widget* parent_widget,
+                       views::Widget* child_widget)
+        : browser_(browser->GetWeakPtr()),
+          parent_widget_(parent_widget->GetWeakPtr()) {
+      observation_.Observe(child_widget);
+    }
+
+    void OnWidgetDestroying(views::Widget* widget) override {
+      destroyed_ = true;
+      parent_widget_closed_ = parent_widget_ && parent_widget_->IsClosed();
+      features_alive_ = browser_ && DesktopBrowserWindowCapabilities::From(
+                                        browser_.get()) != nullptr;
+      observation_.Reset();
+    }
+
+    bool destroyed() const { return destroyed_; }
+    bool parent_widget_closed() const { return parent_widget_closed_; }
+    bool features_alive() const { return features_alive_; }
+
+   private:
+    const base::WeakPtr<BrowserWindowInterface> browser_;
+    const base::WeakPtr<views::Widget> parent_widget_;
+    bool destroyed_ = false;
+    bool parent_widget_closed_ = false;
+    bool features_alive_ = false;
+    base::ScopedObservation<views::Widget, views::WidgetObserver> observation_{
+        this};
+  };
+
+  for (const bool close_via_tabs : {false, true}) {
+    BrowserWindowInterface* second_browser =
+        CreateBrowser(browser()->GetProfile());
+    auto* window = WebUIBrowserWindow::FromBrowser(second_browser);
+    ASSERT_TRUE(window);
+    ASSERT_TRUE(window->widget());
+    ASSERT_NO_FATAL_FAILURE(WaitForTabEmbedded(
+        second_browser->GetTabStripModel()->GetWebContentsAt(0)));
+
+    views::Widget child_widget;
+    views::Widget::InitParams params(
+        views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+        views::Widget::InitParams::TYPE_POPUP);
+    params.parent = window->widget()->GetNativeView();
+    params.bounds = gfx::Rect(0, 0, 100, 100);
+    child_widget.Init(std::move(params));
+
+    DestroyingObserver observer(second_browser, window->widget(),
+                                &child_widget);
+
+    if (close_via_tabs) {
+      base::WeakPtr<BrowserWindowInterface> browser_weak =
+          second_browser->GetWeakPtr();
+      second_browser->GetTabStripModel()->CloseAllTabs();
+      ASSERT_TRUE(base::test::RunUntil([&]() { return !browser_weak; }));
+    } else {
+      CloseBrowserSynchronously(second_browser);
+    }
+
+    EXPECT_TRUE(observer.destroyed());
+    EXPECT_TRUE(observer.parent_widget_closed());
+    EXPECT_TRUE(observer.features_alive());
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
+                       ExternalWidgetCloseNowDestroysBrowserSynchronously) {
+  // Wait for the primary browser's initial tab to finish embedding so
+  // in-flight GetGuestIdForTabId calls cannot race with test teardown.
+  ASSERT_NO_FATAL_FAILURE(
+      WaitForTabEmbedded(browser()->GetTabStripModel()->GetWebContentsAt(0)));
+
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  auto* window = WebUIBrowserWindow::FromBrowser(second_browser);
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(window->widget());
+
+  ASSERT_NO_FATAL_FAILURE(WaitForTabEmbedded(
+      second_browser->GetTabStripModel()->GetWebContentsAt(0)));
+
+  bool browser_did_close = false;
+  base::CallbackListSubscription close_subscription =
+      second_browser->RegisterBrowserDidClose(base::BindLambdaForTesting(
+          [&](BrowserWindowInterface*) { browser_did_close = true; }));
+  base::WeakPtr<BrowserWindowInterface> browser_weak =
+      second_browser->GetWeakPtr();
+
+  window->widget()->CloseNow();
+
+  EXPECT_TRUE(browser_did_close);
+  EXPECT_FALSE(browser_weak);
 }
 
 IN_PROC_BROWSER_TEST_F(WebUIBrowserTest, TabAndGroupAccessibility) {

@@ -983,6 +983,8 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
 
   if (browser_view) {
     user_education_->Init(browser_view->GetWidget());
+  } else if (webui_browser_window) {
+    user_education_->Init(webui_browser_window->widget());
   }
 
 #if BUILDFLAG(IS_MAC)

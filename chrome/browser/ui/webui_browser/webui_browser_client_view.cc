@@ -18,12 +18,14 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/draggable_region.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/view_class_properties.h"
 
 WebUIBrowserClientView::WebUIBrowserClientView(
     WebUIBrowserWebContentsDelegate* web_contents_delegate,
     views::Widget* widget,
     views::View* view)
     : ClientView(widget, view), web_contents_delegate_(web_contents_delegate) {
+  SetProperty(views::kElementIdentifierKey, kBrowserViewElementId);
   web_contents_delegate_->AddObserver(this);
 }
 

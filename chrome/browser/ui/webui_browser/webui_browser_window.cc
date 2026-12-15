@@ -4,10 +4,13 @@
 
 #include "chrome/browser/ui/webui_browser/webui_browser_window.h"
 
+#include <utility>
+
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notimplemented.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -25,6 +28,7 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_init_state.h"
+#include "chrome/browser/ui/browser_manager_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window_state.h"
@@ -70,6 +74,7 @@
 #include "ui/color/color_provider_key.h"
 #include "ui/compositor/compositor.h"
 #include "ui/content_accelerators/accelerator_util.h"
+#include "ui/gfx/native_ui_types.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/widget/widget.h"
@@ -119,6 +124,8 @@ class WebUIBrowserWindow::Widget : public views::Widget {
   explicit Widget(WebUIBrowserWindow* window) : browser_window_(window) {}
   ~Widget() override = default;
 
+  void MarkClosed() { set_widget_closed(); }
+
   // views::Widget:
   const ui::ThemeProvider* GetThemeProvider() const override {
     if (user_color_override().has_value()) {
@@ -138,6 +145,28 @@ class WebUIBrowserWindow::Widget : public views::Widget {
 
  protected:
   // views::Widget:
+  void OnNativeWidgetDestroyed() override {
+    // If the native widget is destroyed externally before
+    // ~WebUIBrowserWindow() clears `widget_`, notify UnloadController and
+    // destroy the browser synchronously to match BrowserWidget so
+    // BrowserClosed observers clean up immediately.
+    const bool external_destroy = browser_window_->widget() != nullptr;
+    base::WeakPtr<BrowserWindowInterface> browser =
+        external_destroy ? browser_window_->browser()->GetWeakPtr() : nullptr;
+    if (external_destroy) {
+      auto* const unload_controller =
+          UnloadController::From(browser_window_->browser());
+      if (unload_controller && !unload_controller->is_delete_scheduled()) {
+        unload_controller->set_force_skip_warning_user_on_close(true);
+        unload_controller->OnWindowClosing();
+      }
+    }
+    views::Widget::OnNativeWidgetDestroyed();
+    if (browser) {
+      BrowserManagerService::SynchronouslyDestroyBrowser(browser.get());
+    }
+  }
+
   ui::ColorProviderKey GetColorProviderKey() const override {
     ui::ColorProviderKey key = browser_window_->GetColorProviderKey();
     if (color_mode_override().has_value()) {
@@ -217,8 +246,7 @@ WebUIBrowserWindow::WebUIBrowserWindow(BrowserWindowInterface* browser)
 
   auto* browser_elements =
       BrowserElements::From(browser_)->AsA<BrowserElementsWebUiBrowser>();
-  browser_elements->Init(
-      views::Widget::GetWidgetForNativeWindow(GetNativeWindow()));
+  browser_elements->Init(widget_.get());
 
   auto web_view = std::make_unique<views::WebView>(browser_->GetProfile());
 
@@ -276,6 +304,19 @@ WebUIBrowserWindow::WebUIBrowserWindow(BrowserWindowInterface* browser)
 }
 
 WebUIBrowserWindow::~WebUIBrowserWindow() {
+  // Mark the widget closed before destroying owned child widgets or tearing
+  // down BrowserWindowFeatures, matching BrowserWidget::~BrowserWidget().
+  static_cast<Widget*>(widget_.get())->MarkClosed();
+
+  // Synchronously destroy owned child widgets (such as bubbles and dialogs)
+  // before tearing down BrowserWindowFeatures so child widgets cannot observe
+  // partially torn-down features or a destroyed native window.
+  views::Widget::ForEachOwnedWidget(widget_->GetNativeView(),
+                                    [this](views::Widget* owned) {
+                                      if (owned != widget_.get()) {
+                                        owned->CloseNow();
+                                      }
+                                    });
   browser_->GetFeatures().TearDownPreBrowserWindowDestruction();
   web_view_ = nullptr;
   // We want to destroy the extensions container before the `widget_` since
@@ -283,7 +324,10 @@ WebUIBrowserWindow::~WebUIBrowserWindow() {
   scoped_extensions_container_user_data_.reset();
   extensions_container_.reset();
   widget_->RemoveObserver(this);
-  widget_.reset();
+  // Clear `widget_` before destroying it so any observers invoked during
+  // native widget teardown see a null native window rather than a dying one.
+  std::unique_ptr<views::Widget> widget = std::move(widget_);
+  widget.reset();
 }
 
 // static
@@ -430,7 +474,7 @@ void WebUIBrowserWindow::Hide() {
 }
 
 bool WebUIBrowserWindow::IsVisible() const {
-  return widget_->IsVisible();
+  return widget_ && widget_->IsVisible();
 }
 
 void WebUIBrowserWindow::SetBounds(const gfx::Rect& bounds) {
@@ -458,7 +502,7 @@ void WebUIBrowserWindow::Deactivate() {
 }
 
 bool WebUIBrowserWindow::IsActive() const {
-  return widget_->IsActive();
+  return widget_ && widget_->IsActive();
 }
 
 void WebUIBrowserWindow::FlashFrame(bool flash) {
@@ -475,16 +519,7 @@ void WebUIBrowserWindow::SetZOrderLevel(ui::ZOrderLevel order) {
 }
 
 gfx::NativeWindow WebUIBrowserWindow::GetNativeWindow() const {
-#if BUILDFLAG(IS_CHROMEOS)
-  // Ash ChromeOS has a UaF on widget's aura::Window during browser shutdown.
-  // The window is stored in apps::InstanceRegistry which becomes dangling after
-  // the BrowserWindow is destroyed.
-  // TODO(webium): Fix ChromeOS. Run WebUIBrowserTest.StartupAndShutdown
-  // to verify.
-  return gfx::NativeWindow();
-#else
-  return widget_->GetNativeWindow();
-#endif
+  return widget_ ? widget_->GetNativeWindow() : gfx::NativeWindow();
 }
 
 bool WebUIBrowserWindow::IsOnCurrentWorkspace() const {
@@ -685,6 +720,9 @@ void WebUIBrowserWindow::OnWidgetBoundsChanged(views::Widget* widget,
 }
 
 gfx::Rect WebUIBrowserWindow::GetContentsBoundsInScreen() const {
+  if (!widget_) {
+    return gfx::Rect();
+  }
   ui::TrackedElement* content_region =
       ui::ElementTracker::GetElementTracker()->GetFirstMatchingElement(
           kContentsContainerViewElementId,
@@ -722,6 +760,10 @@ void WebUIBrowserWindow::ProcessFullscreen(bool fullscreen) {
 }
 
 void WebUIBrowserWindow::DeleteBrowserWindow() {
+  // Save window placement before tearing down the widget, since
+  // MakeCloseSynchronous() intercepts Widget::CloseWithReason() before
+  // Widget::SaveWindowPlacement().
+  widget_->SaveWindowPlacementIfNeeded();
   delete this;
 }
 
@@ -816,6 +858,9 @@ std::vector<StatusBubble*> WebUIBrowserWindow::GetStatusBubbles() {
 }
 
 void WebUIBrowserWindow::UpdateTitleBar() {
+  if (!widget_) {
+    return;
+  }
   widget_->UpdateWindowTitle();
   // TODO(webium): The icon might also need updating.
 }
@@ -1279,23 +1324,23 @@ BrowserView* WebUIBrowserWindow::AsBrowserView() {
 }
 
 gfx::Rect WebUIBrowserWindow::GetBounds() const {
-  return widget_->GetWindowBoundsInScreen();
+  return widget_ ? widget_->GetWindowBoundsInScreen() : gfx::Rect();
 }
 
 bool WebUIBrowserWindow::IsMaximized() const {
-  return widget_->IsMaximized();
+  return widget_ && widget_->IsMaximized();
 }
 
 bool WebUIBrowserWindow::IsMinimized() const {
-  return widget_->IsMinimized();
+  return widget_ && widget_->IsMinimized();
 }
 
 bool WebUIBrowserWindow::IsFullscreen() const {
-  return widget_->IsFullscreen();
+  return widget_ && widget_->IsFullscreen();
 }
 
 gfx::Rect WebUIBrowserWindow::GetRestoredBounds() const {
-  return widget_->GetRestoredBounds();
+  return widget_ ? widget_->GetRestoredBounds() : gfx::Rect();
 }
 
 ui::mojom::WindowShowState WebUIBrowserWindow::GetRestoredState() const {
@@ -1329,13 +1374,16 @@ void WebUIBrowserWindow::OnWindowCloseRequested(
     return;
   }
 
-  UnloadController::From(browser_)->OnWindowClosing();
   if (!browser_->tab_strip_model()->empty()) {
     // Tab strip isn't empty.  Hide the frame (so it appears to have closed
     // immediately) and close all the tabs, allowing the renderers to shut
-    // down. When the tab strip is empty we'll be called back again.
+    // down. Re-arm the synchronous close callback so TabStripEmpty() re-enters
+    // here instead of falling through to native widget close.
+    widget_->MakeCloseSynchronous(base::BindOnce(
+        &WebUIBrowserWindow::OnWindowCloseRequested, base::Unretained(this)));
     widget_->Hide();
   }
+  UnloadController::From(browser_)->OnWindowClosing();
 }
 
 WebUIBrowserWindow::WidgetDelegate::WidgetDelegate(
