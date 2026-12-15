@@ -4355,7 +4355,8 @@ Node::InsertionNotificationRequest Element::InsertedInto(
         }
       }
 
-      if (auto* context = rare_data->GetDisplayLockContext()) {
+      if (auto* context = rare_data->GetDisplayLockContext();
+          context && !GetDocument().StatePreservingAtomicMoveInProgress()) {
         context->ElementConnected();
       }
 
@@ -4779,10 +4780,10 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
         element_animations->CssAnimations().Cancel(document);
         element_animations->CssImageAnimations().Clear();
       }
-    }
 
-    if (auto* context = data->GetDisplayLockContext()) {
-      context->ElementDisconnected();
+      if (auto* context = data->GetDisplayLockContext()) {
+        context->ElementDisconnected();
+      }
     }
 
     DCHECK(!data->HasPseudoElements() ||

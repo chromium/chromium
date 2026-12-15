@@ -4535,4 +4535,24 @@ TEST_F(DisplayLockContextTest,
   EXPECT_FALSE(weak_state2);
 }
 
+TEST_F(DisplayLockContextTest, MoveBeforePreservesLockedElement) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <div id="parent1">
+      <div id="lock" style="content-visibility: hidden">a</div>
+    </div>
+    <div id="parent2"></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* parent2 = GetDocument().getElementById(AtomicString("parent2"));
+  auto* lock = GetDocument().getElementById(AtomicString("lock"));
+  ASSERT_TRUE(parent2 && lock);
+  ASSERT_TRUE(lock->GetDisplayLockContext()->IsLocked());
+
+  parent2->moveBefore(lock, nullptr, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(lock->GetDisplayLockContext()->IsLocked());
+}
+
 }  // namespace blink
