@@ -39,6 +39,10 @@ class RenderFrameHost;
 class WebContents;
 }  // namespace content
 
+namespace gfx {
+class Size;
+}  // namespace gfx
+
 namespace input {
 struct NativeWebKeyboardEvent;
 }  // namespace input
@@ -149,6 +153,8 @@ class PrivilegedWebContents : public content::WebContentsDelegate,
     virtual void DraggableRegionsChanged(
         const std::vector<blink::mojom::DraggableRegionPtr>& regions,
         content::WebContents* contents);
+    virtual void ResizeDueToAutoResize(content::WebContents* source,
+                                       const gfx::Size& new_size);
     // Gives the embedder the opportunity to handle an off-PWC window creation
     // request (such as window.open() or target=_blank link navigation) before
     // related window creation is denied. `user_gesture` has been validated
@@ -259,6 +265,8 @@ class PrivilegedWebContents : public content::WebContentsDelegate,
   void DraggableRegionsChanged(
       const std::vector<blink::mojom::DraggableRegionPtr>& regions,
       content::WebContents* contents) override;
+  void ResizeDueToAutoResize(content::WebContents* source,
+                             const gfx::Size& new_size) override;
 
   // content::WebContentsObserver:
   // Disables the back-forward cache for every committed document, so a

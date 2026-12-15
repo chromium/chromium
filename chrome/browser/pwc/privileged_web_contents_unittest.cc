@@ -48,6 +48,7 @@
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -242,6 +243,13 @@ class TestEmbedderDelegate : public PrivilegedWebContents::EmbedderDelegate {
     last_draggable_regions_size_ = regions.size();
   }
 
+  void ResizeDueToAutoResize(content::WebContents* source,
+                             const gfx::Size& new_size) override {
+    auto_resize_count_++;
+    last_auto_resize_source_ = source;
+    last_auto_resize_size_ = new_size;
+  }
+
   bool HandleWindowCreation(content::RenderFrameHost* opener,
                             const GURL& target_url,
                             ui::mojom::WindowOpenDisposition disposition,
@@ -294,6 +302,10 @@ class TestEmbedderDelegate : public PrivilegedWebContents::EmbedderDelegate {
       last_draggable_regions_contents_ = nullptr;
   size_t last_draggable_regions_size_ = 0;
   int draggable_regions_count_ = 0;
+
+  raw_ptr<content::WebContents> last_auto_resize_source_ = nullptr;
+  std::optional<gfx::Size> last_auto_resize_size_;
+  int auto_resize_count_ = 0;
 
   raw_ptr<content::WebContents, DisableDanglingPtrDetection>
       last_pre_keyboard_source_ = nullptr;
@@ -897,6 +909,11 @@ TEST_F(PrivilegedWebContentsTest, DefaultEmbedderDelegateMethods) {
   std::vector<blink::mojom::DraggableRegionPtr> regions;
   default_delegate.DraggableRegionsChanged(regions, web_contents());
 
+  // Default ResizeDueToAutoResize is a no-op.
+  default_delegate.ResizeDueToAutoResize(web_contents(), gfx::Size(320, 240));
+  default_delegate.ResizeDueToAutoResize(/*source=*/nullptr,
+                                         gfx::Size(320, 240));
+
   // Default PreHandleKeyboardEvent returns NOT_HANDLED.
   input::NativeWebKeyboardEvent key_event(
       blink::WebInputEvent::Type::kRawKeyDown,
@@ -1014,6 +1031,40 @@ TEST_F(PrivilegedWebContentsTest,
   // 2. Null WebContents is rejected.
   pwc->web_contents()->GetDelegate()->DraggableRegionsChanged(regions, nullptr);
   EXPECT_EQ(delegate.draggable_regions_count_, 0);
+}
+
+TEST_F(PrivilegedWebContentsTest,
+       ForwardsResizeDueToAutoResizeToEmbedderDelegate) {
+  std::unique_ptr<PrivilegedWebContents> pwc = PrivilegedWebContents::Create(
+      PrivilegedComponent::kTestComponent, profile(), MakeTestDelegate());
+  TestEmbedderDelegate delegate;
+  content::WebContents* pwc_contents = pwc->web_contents();
+  const gfx::Size target_size(400, 520);
+
+  // 1. When no embedder delegate is set, does nothing and does not crash.
+  pwc_contents->GetDelegate()->ResizeDueToAutoResize(pwc_contents, target_size);
+  EXPECT_EQ(delegate.auto_resize_count_, 0);
+
+  pwc->SetEmbedderDelegate(&delegate);
+
+  // 2. Embedder delegate receives ResizeDueToAutoResize for matching source.
+  pwc_contents->GetDelegate()->ResizeDueToAutoResize(pwc_contents, target_size);
+  EXPECT_EQ(delegate.auto_resize_count_, 1);
+  EXPECT_EQ(delegate.last_auto_resize_source_, pwc_contents);
+  EXPECT_EQ(delegate.last_auto_resize_size_, target_size);
+
+  // 3. Unrelated or null WebContents sources are ignored.
+  pwc_contents->GetDelegate()->ResizeDueToAutoResize(web_contents(),
+                                                     gfx::Size(500, 600));
+  pwc_contents->GetDelegate()->ResizeDueToAutoResize(nullptr,
+                                                     gfx::Size(500, 600));
+  EXPECT_EQ(delegate.auto_resize_count_, 1);
+
+  // 4. Clearing the delegate stops forwarding.
+  pwc->SetEmbedderDelegate(nullptr);
+  pwc_contents->GetDelegate()->ResizeDueToAutoResize(pwc_contents,
+                                                     gfx::Size(400, 300));
+  EXPECT_EQ(delegate.auto_resize_count_, 1);
 }
 
 TEST_F(PrivilegedWebContentsTest,

@@ -35,6 +35,7 @@
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -277,6 +278,10 @@ void PrivilegedWebContents::EmbedderDelegate::DraggableRegionsChanged(
     const std::vector<blink::mojom::DraggableRegionPtr>& regions,
     content::WebContents* contents) {}
 
+void PrivilegedWebContents::EmbedderDelegate::ResizeDueToAutoResize(
+    content::WebContents* source,
+    const gfx::Size& new_size) {}
+
 bool PrivilegedWebContents::EmbedderDelegate::HandleWindowCreation(
     content::RenderFrameHost* opener,
     const GURL& target_url,
@@ -506,6 +511,17 @@ void PrivilegedWebContents::DraggableRegionsChanged(
 
   if (embedder_delegate_) {
     embedder_delegate_->DraggableRegionsChanged(regions, contents);
+  }
+}
+
+void PrivilegedWebContents::ResizeDueToAutoResize(content::WebContents* source,
+                                                  const gfx::Size& new_size) {
+  if (source != web_contents_.get()) {
+    return;
+  }
+
+  if (embedder_delegate_) {
+    embedder_delegate_->ResizeDueToAutoResize(source, new_size);
   }
 }
 
