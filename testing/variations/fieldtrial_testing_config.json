@@ -21373,6 +21373,27 @@
             ]
         }
     ],
+    "UnmapUploadFileBeforeCompletionCallback": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop",
+                "chromeos",
+                "ios",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261214",
+                    "enable_features": [
+                        "UnmapUploadFileBeforeCompletionCallback"
+                    ]
+                }
+            ]
+        }
+    ],
     "UseAndroidCustomFrameDeadlines": [
         {
             "platforms": [
