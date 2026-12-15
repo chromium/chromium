@@ -4,23 +4,47 @@
 
 #include "third_party/blink/renderer/modules/bluetooth/bluetooth.h"
 
+#include <cstdint>
+#include <memory>
 #include <optional>
 
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/bluetooth/web_bluetooth_device_id.h"
 #include "third_party/blink/public/mojom/bluetooth/web_bluetooth.mojom-blink.h"
+#include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_value.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_watch_advertisements_options.h"
+#include "third_party/blink/renderer/core/dom/abort_controller.h"
+#include "third_party/blink/renderer/core/dom/abort_signal.h"
+#include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/navigator.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/modules/bluetooth/bluetooth_advertising_event.h"
 #include "third_party/blink/renderer/modules/bluetooth/bluetooth_device.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "v8/include/v8.h"
 
 namespace blink {
 
@@ -66,7 +90,73 @@ class BluetoothTestHelper {
   static size_t ReceiverMapSize(Bluetooth* bluetooth) {
     return bluetooth->client_receiver_world_map_.size();
   }
+
+  static mojo::PendingReceiver<mojom::blink::WebBluetoothService>
+  BindServiceForTesting(Bluetooth* bluetooth) {
+    bluetooth->service_.reset();
+    return bluetooth->service_.BindNewPipeAndPassReceiver(
+        bluetooth->GetExecutionContext()->GetTaskRunner(
+            TaskType::kMiscPlatformAPI));
+  }
 };
+
+namespace {
+
+BluetoothDevice* CreateTestBluetoothDevice(Bluetooth* bluetooth,
+                                           ScriptState* script_state) {
+  auto device_ptr = mojom::blink::WebBluetoothDevice::New();
+  device_ptr->id = WebBluetoothDeviceId::Create();
+  device_ptr->name = "Test Device";
+  return BluetoothTestHelper::GetOrCreateBluetoothDevice(
+      bluetooth, script_state, device_ptr, bluetooth->GetExecutionContext());
+}
+
+void ExpectCrossWorldAbortUsesResolverRealm(Bluetooth* bluetooth,
+                                            ScriptState* watch_script_state,
+                                            ScriptState* abort_script_state) {
+  auto* controller = AbortController::Create(abort_script_state);
+  BluetoothDevice* device =
+      CreateTestBluetoothDevice(bluetooth, watch_script_state);
+
+  ScriptState::Scope watch_scope(watch_script_state);
+  auto* options = WatchAdvertisementsOptions::Create();
+  options->setSignal(controller->signal());
+  DummyExceptionStateForTesting exception_state;
+  ScriptPromise<IDLUndefined> promise =
+      device->watchAdvertisements(watch_script_state, options, exception_state);
+  EXPECT_FALSE(exception_state.HadException());
+  ASSERT_FALSE(promise.IsEmpty());
+  EXPECT_TRUE(device->watchingAdvertisements());
+
+  ScriptPromiseTester tester(watch_script_state, promise);
+  {
+    ScriptState::Scope abort_scope(abort_script_state);
+    controller->abort(abort_script_state);
+  }
+
+  EXPECT_FALSE(device->watchingAdvertisements());
+  tester.WaitUntilSettled();
+  ASSERT_TRUE(tester.IsRejected());
+
+  v8::Isolate* isolate = watch_script_state->GetIsolate();
+  v8::Local<v8::Value> reason = tester.Value().V8Value();
+  ASSERT_TRUE(reason->IsObject());
+  v8::Local<v8::Object> reason_obj = reason.As<v8::Object>();
+  v8::Local<v8::Context> watch_context = watch_script_state->GetContext();
+  EXPECT_EQ(reason_obj->GetCreationContextChecked(isolate), watch_context);
+  EXPECT_EQ(ScriptState::ForRelevantRealm(isolate, reason_obj),
+            watch_script_state);
+
+  auto* dom_exception = V8DOMException::ToWrappable(isolate, reason);
+  ASSERT_TRUE(dom_exception);
+  EXPECT_EQ(dom_exception->name(), "AbortError");
+  EXPECT_EQ(dom_exception->code(),
+            static_cast<uint16_t>(DOMExceptionCode::kAbortError));
+  EXPECT_TRUE(reason_obj->Has(watch_context, V8String(isolate, "stack"))
+                  .FromMaybe(false));
+}
+
+}  // namespace
 
 TEST(BluetoothTest, WorldIsolatedCacheEnabled) {
   test::TaskEnvironment task_environment;
@@ -304,6 +394,91 @@ TEST(BluetoothTest, AdvertisingEventTargetedRouting) {
 
   // Reset fake receiver
   BluetoothTestHelper::SetFakeCurrentReceiver(bluetooth, std::nullopt);
+}
+
+// Regression test for crbug.com/585365952.
+TEST(BluetoothTest, AbortWatchAdvertisementsCrossWorldUsesResolverRealm) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope(KURL("https://example.com"));
+
+  Bluetooth* bluetooth = Bluetooth::bluetooth(*scope.GetWindow().navigator());
+  ASSERT_TRUE(bluetooth);
+  // Keep the Mojo pipe open so watchAdvertisements() remains pending.
+  auto service_receiver = BluetoothTestHelper::BindServiceForTesting(bluetooth);
+
+  ScriptState* main_script_state = scope.GetScriptState();
+  auto* isolated_world =
+      DOMWrapperWorld::EnsureIsolatedWorld(scope.GetIsolate(), 1);
+  LocalFrame& frame = scope.GetFrame();
+  frame.GetWindowProxy(*isolated_world);
+  ScriptState* isolated_script_state = ToScriptState(&frame, *isolated_world);
+  ASSERT_TRUE(isolated_script_state);
+  EXPECT_NE(isolated_script_state->GetContext(),
+            main_script_state->GetContext());
+
+  // Main-world watch aborted from an isolated world.
+  ExpectCrossWorldAbortUsesResolverRealm(bluetooth, main_script_state,
+                                         isolated_script_state);
+  // Isolated-world watch aborted from the main world.
+  ExpectCrossWorldAbortUsesResolverRealm(bluetooth, isolated_script_state,
+                                         main_script_state);
+}
+
+// Regression test for crbug.com/585365952.
+TEST(BluetoothTest, AbortWatchAdvertisementsAfterContextDetached) {
+  test::TaskEnvironment task_environment;
+  {
+    V8TestingScope outer_scope(KURL("https://example.com"));
+    v8::Isolate* isolate = outer_scope.GetIsolate();
+    ScriptState* outer_script_state = outer_scope.GetScriptState();
+    auto* controller = AbortController::Create(outer_script_state);
+
+    auto inner_page =
+        DummyPageHolder::CreateAndCommitNavigation(KURL("https://example.com"));
+    LocalFrame& inner_frame = inner_page->GetFrame();
+    inner_frame.GetSettings()->SetScriptEnabled(true);
+    ScriptState* inner_script_state = ToScriptStateForMainWorld(&inner_frame);
+    ASSERT_TRUE(inner_script_state);
+
+    Bluetooth* inner_bluetooth =
+        Bluetooth::bluetooth(*inner_frame.DomWindow()->navigator());
+    ASSERT_TRUE(inner_bluetooth);
+    // Keep the Mojo pipe open so watchAdvertisements() remains pending.
+    auto service_receiver =
+        BluetoothTestHelper::BindServiceForTesting(inner_bluetooth);
+
+    Persistent<BluetoothDevice> device =
+        CreateTestBluetoothDevice(inner_bluetooth, inner_script_state);
+    v8::Global<v8::Promise> v8_promise;
+    {
+      ScriptState::Scope inner_scope(inner_script_state);
+      auto* options = WatchAdvertisementsOptions::Create();
+      options->setSignal(controller->signal());
+      DummyExceptionStateForTesting exception_state;
+      ScriptPromise<IDLUndefined> promise = device->watchAdvertisements(
+          inner_script_state, options, exception_state);
+      EXPECT_FALSE(exception_state.HadException());
+      ASSERT_FALSE(promise.IsEmpty());
+      v8_promise.Reset(isolate, promise.V8Promise());
+      EXPECT_TRUE(device->watchingAdvertisements());
+    }
+
+    // Detach the inner page while watchAdvertisements() is still pending.
+    inner_page.reset();
+    EXPECT_FALSE(inner_script_state->ContextIsValid());
+    EXPECT_FALSE(device->GetExecutionContext());
+
+    // Aborting from the outer context while `device` is still alive must not
+    // crash, mint a cross-context exception, or settle the detached promise.
+    controller->abort(outer_script_state);
+    EXPECT_FALSE(device->watchingAdvertisements());
+    EXPECT_EQ(v8_promise.Get(isolate)->State(), v8::Promise::kPending);
+  }
+
+  // Verify GCing the detached resolver does not hit the detach DCHECK in
+  // ScriptPromiseResolverBase::Dispose().
+  ThreadState::Current()->CollectAllGarbageForTesting(
+      ThreadState::StackState::kNoHeapPointers);
 }
 
 }  // namespace blink

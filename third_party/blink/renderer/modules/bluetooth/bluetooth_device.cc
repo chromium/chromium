@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_watch_advertisements_options.h"
@@ -19,6 +20,7 @@
 #include "third_party/blink/renderer/modules/bluetooth/bluetooth_error.h"
 #include "third_party/blink/renderer/modules/bluetooth/bluetooth_remote_gatt_server.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
@@ -182,6 +184,8 @@ ScriptPromise<IDLUndefined> BluetoothDevice::watchAdvertisements(
 
 // https://webbluetoothcg.github.io/web-bluetooth/#abort-watchadvertisements
 void BluetoothDevice::AbortWatchAdvertisements(AbortSignal* signal) {
+  CHECK(signal);
+
   // 1. Set this.[[watchAdvertisementsState]] to 'not-watching'.
   // 2. Set device.watchingAdvertisements to false.
   // 3.1. If no more BluetoothDevices in the whole UA have
@@ -191,16 +195,14 @@ void BluetoothDevice::AbortWatchAdvertisements(AbortSignal* signal) {
   // reconfigure the scan to avoid receiving reports for this device.
   client_receiver_.reset();
 
+  abort_handle_map_.erase(signal);
+
   // https://webbluetoothcg.github.io/web-bluetooth/#dom-bluetoothdevice-watchadvertisements
   // 1.2.2. Reject promise with AbortError
   if (watch_advertisements_resolver_) {
-    watch_advertisements_resolver_->RejectWithDOMException(
+    watch_advertisements_resolver_.Release()->RejectWithDOMException(
         DOMExceptionCode::kAbortError, kAbortErrorMessage);
-    watch_advertisements_resolver_.Clear();
   }
-
-  DCHECK(signal);
-  abort_handle_map_.erase(signal);
 }
 
 ScriptPromise<IDLUndefined> BluetoothDevice::forget(
