@@ -9,17 +9,6 @@ import("//build/config/gclient_args.gni")
 # Chrome does not (and should not) depend on `libpng`.
 visibility = []
 
-# Dependency edges that are used in projects outside of Chromium that pull in
-# this directory (e.g. ones only needed in standalone PDFium builds).
-if (!build_with_chromium) {
-  # PDFium => libpng dependency (when `!pdf_enable_rust_png` or
-  # `!pdf_use_skia`).
-  #
-  # TODO(https://crbug.com/458078747): Remove if/when PDFium stops supporting
-  # `libpng`.
-  visibility += [ "//third_party:png" ]
-}
-
 # Dependencies that do not really flow into Chrome binaries.
 visibility += [
   # `build/config/android/*.gni` =>
