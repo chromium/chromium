@@ -40,7 +40,7 @@ class PolicyTestLocalFonts : public PolicyTest {
   }
 };
 
-IN_PROC_BROWSER_TEST_F(PolicyTestLocalFonts, DefaultSetting) {
+IN_PROC_BROWSER_TEST_F(PolicyTestLocalFonts, LocalFontsSettings) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL url(embedded_test_server()->GetURL("/empty.html"));
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
@@ -48,86 +48,78 @@ IN_PROC_BROWSER_TEST_F(PolicyTestLocalFonts, DefaultSetting) {
 
   HostContentSettingsMap* host_content_settings_map =
       HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
-  EXPECT_EQ(CONTENT_SETTING_ASK,
-            host_content_settings_map->GetDefaultContentSetting(
-                ContentSettingsType::LOCAL_FONTS, nullptr));
-  EXPECT_EQ(CONTENT_SETTING_ASK,
-            host_content_settings_map->GetContentSetting(
-                url, url, ContentSettingsType::LOCAL_FONTS));
-  EXPECT_EQ("prompt", EvalJs(tab, kCheckPermission));
 
-  // Update policy to change the default permission value to 'block'.
-  PolicyMap policies;
-  SetPolicy(&policies, key::kDefaultLocalFontsSetting, base::Value(2));
-  UpdateProviderPolicy(policies);
+  {
+    SCOPED_TRACE("DefaultSetting");
+    EXPECT_EQ(CONTENT_SETTING_ASK,
+              host_content_settings_map->GetDefaultContentSetting(
+                  ContentSettingsType::LOCAL_FONTS, nullptr));
+    EXPECT_EQ(CONTENT_SETTING_ASK,
+              host_content_settings_map->GetContentSetting(
+                  url, url, ContentSettingsType::LOCAL_FONTS));
+    EXPECT_EQ("prompt", EvalJs(tab, kCheckPermission));
 
-  EXPECT_EQ(CONTENT_SETTING_BLOCK,
-            host_content_settings_map->GetDefaultContentSetting(
-                ContentSettingsType::LOCAL_FONTS, nullptr));
-  EXPECT_EQ(CONTENT_SETTING_BLOCK,
-            host_content_settings_map->GetContentSetting(
-                url, url, ContentSettingsType::LOCAL_FONTS));
-  EXPECT_EQ("denied", EvalJs(tab, kCheckPermission));
+    // Update policy to change the default permission value to 'block'.
+    PolicyMap policies;
+    SetPolicy(&policies, key::kDefaultLocalFontsSetting, base::Value(2));
+    UpdateProviderPolicy(policies);
 
-  // Update policy to change the default permission value to 'ask'.
-  SetPolicy(&policies, key::kDefaultLocalFontsSetting, base::Value(3));
-  UpdateProviderPolicy(policies);
+    EXPECT_EQ(CONTENT_SETTING_BLOCK,
+              host_content_settings_map->GetDefaultContentSetting(
+                  ContentSettingsType::LOCAL_FONTS, nullptr));
+    EXPECT_EQ(CONTENT_SETTING_BLOCK,
+              host_content_settings_map->GetContentSetting(
+                  url, url, ContentSettingsType::LOCAL_FONTS));
+    EXPECT_EQ("denied", EvalJs(tab, kCheckPermission));
 
-  EXPECT_EQ(CONTENT_SETTING_ASK,
-            host_content_settings_map->GetDefaultContentSetting(
-                ContentSettingsType::LOCAL_FONTS, nullptr));
-  EXPECT_EQ(CONTENT_SETTING_ASK,
-            host_content_settings_map->GetContentSetting(
-                url, url, ContentSettingsType::LOCAL_FONTS));
-  EXPECT_EQ("prompt", EvalJs(tab, kCheckPermission));
-}
+    // Update policy to change the default permission value to 'ask'.
+    SetPolicy(&policies, key::kDefaultLocalFontsSetting, base::Value(3));
+    UpdateProviderPolicy(policies);
 
-IN_PROC_BROWSER_TEST_F(PolicyTestLocalFonts, AllowedForUrlsSettings) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  const GURL url(embedded_test_server()->GetURL("/empty.html"));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  auto* tab = browser()->tab_strip_model()->GetActiveWebContents();
+    EXPECT_EQ(CONTENT_SETTING_ASK,
+              host_content_settings_map->GetDefaultContentSetting(
+                  ContentSettingsType::LOCAL_FONTS, nullptr));
+    EXPECT_EQ(CONTENT_SETTING_ASK,
+              host_content_settings_map->GetContentSetting(
+                  url, url, ContentSettingsType::LOCAL_FONTS));
+    EXPECT_EQ("prompt", EvalJs(tab, kCheckPermission));
+  }
 
-  PolicyMap policies;
-  base::ListValue list;
-  list.Append(url.spec());
-  SetPolicy(&policies, key::kLocalFontsAllowedForUrls,
-            base::Value(std::move(list)));
-  UpdateProviderPolicy(policies);
+  {
+    SCOPED_TRACE("AllowedForUrlsSettings");
+    PolicyMap policies;
+    base::ListValue list;
+    list.Append(url.spec());
+    SetPolicy(&policies, key::kLocalFontsAllowedForUrls,
+              base::Value(std::move(list)));
+    UpdateProviderPolicy(policies);
 
-  HostContentSettingsMap* host_content_settings_map =
-      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
-  EXPECT_EQ(CONTENT_SETTING_ASK,
-            host_content_settings_map->GetDefaultContentSetting(
-                ContentSettingsType::LOCAL_FONTS, nullptr));
-  EXPECT_EQ(CONTENT_SETTING_ALLOW,
-            host_content_settings_map->GetContentSetting(
-                url, url, ContentSettingsType::LOCAL_FONTS));
-  EXPECT_EQ("granted", EvalJs(tab, kCheckPermission));
-}
+    EXPECT_EQ(CONTENT_SETTING_ASK,
+              host_content_settings_map->GetDefaultContentSetting(
+                  ContentSettingsType::LOCAL_FONTS, nullptr));
+    EXPECT_EQ(CONTENT_SETTING_ALLOW,
+              host_content_settings_map->GetContentSetting(
+                  url, url, ContentSettingsType::LOCAL_FONTS));
+    EXPECT_EQ("granted", EvalJs(tab, kCheckPermission));
+  }
 
-IN_PROC_BROWSER_TEST_F(PolicyTestLocalFonts, BlockedForUrlsSettings) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  const GURL url(embedded_test_server()->GetURL("/empty.html"));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  auto* tab = browser()->tab_strip_model()->GetActiveWebContents();
+  {
+    SCOPED_TRACE("BlockedForUrlsSettings");
+    PolicyMap policies;
+    base::ListValue list;
+    list.Append(url.spec());
+    SetPolicy(&policies, key::kLocalFontsBlockedForUrls,
+              base::Value(std::move(list)));
+    UpdateProviderPolicy(policies);
 
-  PolicyMap policies;
-  base::ListValue list;
-  list.Append(url.spec());
-  SetPolicy(&policies, key::kLocalFontsBlockedForUrls,
-            base::Value(std::move(list)));
-  UpdateProviderPolicy(policies);
-
-  HostContentSettingsMap* host_content_settings_map =
-      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
-  EXPECT_EQ(CONTENT_SETTING_ASK,
-            host_content_settings_map->GetDefaultContentSetting(
-                ContentSettingsType::LOCAL_FONTS, nullptr));
-  EXPECT_EQ(CONTENT_SETTING_BLOCK,
-            host_content_settings_map->GetContentSetting(
-                url, url, ContentSettingsType::LOCAL_FONTS));
-  EXPECT_EQ("denied", EvalJs(tab, kCheckPermission));
+    EXPECT_EQ(CONTENT_SETTING_ASK,
+              host_content_settings_map->GetDefaultContentSetting(
+                  ContentSettingsType::LOCAL_FONTS, nullptr));
+    EXPECT_EQ(CONTENT_SETTING_BLOCK,
+              host_content_settings_map->GetContentSetting(
+                  url, url, ContentSettingsType::LOCAL_FONTS));
+    EXPECT_EQ("denied", EvalJs(tab, kCheckPermission));
+  }
 }
 
 }  // namespace
