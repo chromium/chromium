@@ -5,10 +5,13 @@
 #import "base/memory/ptr_util.h"
 #import "base/notreached.h"
 #import "base/test/ios/wait_util.h"
+#import "base/test/scoped_feature_list.h"
+#import "ios/web/favicon/favicon_java_script_feature.h"
 #import "ios/web/public/favicon/favicon_url.h"
 #import "ios/web/public/test/web_test_with_web_state.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_observer.h"
+#import "testing/gtest/include/gtest/gtest.h"
 
 using base::test::ios::kWaitForActionTimeout;
 using base::test::ios::WaitUntilConditionOrTimeout;
@@ -47,9 +50,15 @@ class FaviconUrlObserver : public WebStateObserver {
 }  // namespace
 
 // Test fixture for WebStateDelegate::FaviconUrlUpdated and integration tests.
-class FaviconCallbackTest : public web::WebTestWithWebState {
+// Parameterized on `kValidateFaviconScriptMessageOrigin` to verify both kill
+// switch states.
+class FaviconCallbackTest : public web::WebTestWithWebState,
+                            public testing::WithParamInterface<bool> {
  public:
-  FaviconCallbackTest() = default;
+  FaviconCallbackTest() {
+    scoped_feature_list_.InitWithFeatureState(
+        kValidateFaviconScriptMessageOrigin, GetParam());
+  }
 
   FaviconCallbackTest(const FaviconCallbackTest&) = delete;
   FaviconCallbackTest& operator=(const FaviconCallbackTest&) = delete;
@@ -67,11 +76,12 @@ class FaviconCallbackTest : public web::WebTestWithWebState {
   FaviconUrlObserver* observer() { return &observer_; }
 
  private:
+  base::test::ScopedFeatureList scoped_feature_list_;
   FaviconUrlObserver observer_;
 };
 
 // Tests page with shortcut icon link.
-TEST_F(FaviconCallbackTest, ShortcutIconFavicon) {
+TEST_P(FaviconCallbackTest, ShortcutIconFavicon) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(@"<link rel='shortcut icon' href='http://fav.ico'>");
 
@@ -88,7 +98,7 @@ TEST_F(FaviconCallbackTest, ShortcutIconFavicon) {
 }
 
 // Tests page with icon link and no sizes attribute.
-TEST_F(FaviconCallbackTest, IconFavicon) {
+TEST_P(FaviconCallbackTest, IconFavicon) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(@"<link rel='icon' href='http://fav.ico'>");
 
@@ -105,7 +115,7 @@ TEST_F(FaviconCallbackTest, IconFavicon) {
 }
 
 // Tests page with apple-touch-icon link.
-TEST_F(FaviconCallbackTest, AppleTouchIconFavicon) {
+TEST_P(FaviconCallbackTest, AppleTouchIconFavicon) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(@"<link rel='apple-touch-icon' href='http://fav.ico'>",
            GURL("https://chromium.test"));
@@ -126,7 +136,7 @@ TEST_F(FaviconCallbackTest, AppleTouchIconFavicon) {
 }
 
 // Tests page with apple-touch-icon-precomposed link.
-TEST_F(FaviconCallbackTest, AppleTouchIconPrecomposedFavicon) {
+TEST_P(FaviconCallbackTest, AppleTouchIconPrecomposedFavicon) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(@"<link rel='apple-touch-icon-precomposed' href='http://fav.ico'>",
            GURL("https://chromium.test"));
@@ -147,7 +157,7 @@ TEST_F(FaviconCallbackTest, AppleTouchIconPrecomposedFavicon) {
 }
 
 // Tests page without favicon link.
-TEST_F(FaviconCallbackTest, NoFavicon) {
+TEST_P(FaviconCallbackTest, NoFavicon) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(@"<html></html>", GURL("https://chromium.test/test/test.html"));
 
@@ -164,7 +174,7 @@ TEST_F(FaviconCallbackTest, NoFavicon) {
 }
 
 // Tests page without favicon link but with a query and a ref in the URL.
-TEST_F(FaviconCallbackTest, NoFaviconWithQuery) {
+TEST_P(FaviconCallbackTest, NoFaviconWithQuery) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(@"<html></html>",
            GURL("https://chromium.test/test/test.html?q1#h1"));
@@ -182,7 +192,7 @@ TEST_F(FaviconCallbackTest, NoFaviconWithQuery) {
 }
 
 // Tests page with multiple favicon links.
-TEST_F(FaviconCallbackTest, MultipleFavicons) {
+TEST_P(FaviconCallbackTest, MultipleFavicons) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(@"<link rel='shortcut icon' href='http://fav.ico'>"
             "<link rel='icon' href='http://fav1.ico'>"
@@ -211,7 +221,7 @@ TEST_F(FaviconCallbackTest, MultipleFavicons) {
 }
 
 // Tests page with invalid favicon url.
-TEST_F(FaviconCallbackTest, InvalidFaviconUrl) {
+TEST_P(FaviconCallbackTest, InvalidFaviconUrl) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(@"<html><head><link rel='icon' href='http://'></head></html>",
            GURL("https://chromium.test"));
@@ -229,7 +239,7 @@ TEST_F(FaviconCallbackTest, InvalidFaviconUrl) {
 }
 
 // Tests page with empty favicon url.
-TEST_F(FaviconCallbackTest, EmptyFaviconUrl) {
+TEST_P(FaviconCallbackTest, EmptyFaviconUrl) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(@"<head><link rel='icon' href=''></head>");
 
@@ -247,7 +257,7 @@ TEST_F(FaviconCallbackTest, EmptyFaviconUrl) {
 }
 
 // Tests page with icon links and a sizes attribute.
-TEST_F(FaviconCallbackTest, IconFaviconSizes) {
+TEST_P(FaviconCallbackTest, IconFaviconSizes) {
   ASSERT_TRUE(observer()->favicon_url_candidates().empty());
   LoadHtml(
       @"<link rel='icon' href='http://fav.ico' sizes='10x20 30x40'><link "
@@ -276,5 +286,13 @@ TEST_F(FaviconCallbackTest, IconFaviconSizes) {
   EXPECT_EQ(10, favicons[1].icon_sizes[0].width());
   EXPECT_EQ(20, favicons[1].icon_sizes[0].height());
 }
+
+INSTANTIATE_TEST_SUITE_P(,
+                         FaviconCallbackTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "OriginValidationEnabled"
+                                             : "OriginValidationDisabled";
+                         });
 
 }  // namespace web
