@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/sequence_checker.h"
 #include "base/time/time.h"
 #include "third_party/abseil-cpp/absl/algorithm/container.h"
 #include "third_party/webrtc/api/rtc_error.h"
@@ -50,9 +51,7 @@ BridgeIceController::BridgeIceController(
     IceAgentInterface* ice_agent,
     std::unique_ptr<webrtc::IceControllerInterface> native_controller)
     : network_task_runner_(std::move(network_task_runner)),
-      interaction_proxy_(
-          base::MakeRefCounted<IceInteractionProxy>(this,
-                                                    network_task_runner_)),
+      interaction_proxy_(base::MakeRefCounted<IceInteractionProxy>(this)),
       native_controller_(std::move(native_controller)),
       agent_(*ice_agent),
       weak_factory_(this) {
@@ -72,11 +71,13 @@ BridgeIceController::BridgeIceController(
                           ice_agent,
                           std::move(native_controller)) {}
 
-BridgeIceController::~BridgeIceController() = default;
+BridgeIceController::~BridgeIceController() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+}
 
 void BridgeIceController::AttachObserver(
     IceControllerObserverInterface* observer) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   bool changed = observer_ != observer;
   IceControllerObserverInterface* previous_observer = observer_;
   observer_ = observer;
@@ -89,6 +90,7 @@ void BridgeIceController::AttachObserver(
 }
 
 void BridgeIceController::SetIceConfig(const IceConfig& config) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   native_controller_->SetIceConfig(config);
 }
 
@@ -96,13 +98,13 @@ bool BridgeIceController::GetUseCandidateAttribute(
     const Connection* connection,
     NominationMode mode,
     IceMode remote_ice_mode) const {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return native_controller_->GetUseCandidateAttr(connection, mode,
                                                  remote_ice_mode);
 }
 
 void BridgeIceController::OnConnectionAdded(const Connection* connection) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   native_controller_->AddConnection(connection);
   if (observer_) {
     observer_->OnConnectionAdded(IceConnection(connection));
@@ -110,19 +112,19 @@ void BridgeIceController::OnConnectionAdded(const Connection* connection) {
 }
 
 void BridgeIceController::OnConnectionPinged(const Connection* connection) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   native_controller_->MarkConnectionPinged(connection);
 }
 
 void BridgeIceController::OnConnectionUpdated(const Connection* connection) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (observer_) {
     observer_->OnConnectionUpdated(IceConnection(connection));
   }
 }
 
 void BridgeIceController::OnConnectionSwitched(const Connection* connection) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   selected_connection_ = connection;
   native_controller_->SetSelectedConnection(connection);
   if (observer_) {
@@ -131,7 +133,7 @@ void BridgeIceController::OnConnectionSwitched(const Connection* connection) {
 }
 
 void BridgeIceController::OnConnectionDestroyed(const Connection* connection) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   IceConnection deleted_connection = IceConnection(connection);
   native_controller_->OnConnectionDestroyed(connection);
   if (observer_) {
@@ -140,7 +142,7 @@ void BridgeIceController::OnConnectionDestroyed(const Connection* connection) {
 }
 
 void BridgeIceController::MaybeStartPinging() {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (started_pinging_) {
     return;
   }
@@ -163,7 +165,7 @@ void BridgeIceController::MaybeStartPinging() {
 // proposals and ignoring any stale proposals.
 
 void BridgeIceController::SelectAndPingConnection() {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   agent_.UpdateConnectionStates();
 
   IceControllerInterface::PingResult result =
@@ -184,7 +186,7 @@ void BridgeIceController::SelectAndPingConnection() {
 
 void BridgeIceController::OnPingProposalAccepted(
     const IcePingProposal& proposal) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(proposal.reply_expected())
       << "Can't accept an unsolicited ping proposal";
   DCHECK(proposal.connection().has_value())
@@ -204,7 +206,7 @@ void BridgeIceController::OnPingProposalAccepted(
 
 void BridgeIceController::OnPingProposalRejected(
     const IcePingProposal& proposal) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(proposal.reply_expected())
       << "Can't reject an unsolicited ping proposal";
 
@@ -214,14 +216,14 @@ void BridgeIceController::OnPingProposalRejected(
 
 void BridgeIceController::DoPerformPing(
     const webrtc::IceControllerInterface::PingResult result) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DoPerformPing(result.connection.value_or(nullptr),
                 result.recheck_delay().ms());
 }
 
 void BridgeIceController::DoPerformPing(const webrtc::Connection* connection,
                                         std::optional<int> recheck_delay_ms) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   if (connection) {
     agent_.SendPingRequest(connection);
@@ -235,7 +237,7 @@ void BridgeIceController::DoPerformPing(const webrtc::Connection* connection,
 // could probably also be batched to optimize the JS round trip.
 void BridgeIceController::DoSchedulePingRecheck(
     std::optional<int> recheck_delay_ms) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (recheck_delay_ms.has_value()) {
     network_task_runner_->PostDelayedTask(
         FROM_HERE,
@@ -247,7 +249,7 @@ void BridgeIceController::DoSchedulePingRecheck(
 
 void BridgeIceController::OnSortAndSwitchRequest(
     webrtc::IceSwitchReason reason) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!sort_pending_) {
     // To avoid recursion, enqueue a task to sort connections and check if a
     // better connection is available (this may lead to connection state changes
@@ -267,7 +269,7 @@ void BridgeIceController::OnSortAndSwitchRequest(
 
 void BridgeIceController::SortAndSwitchToBestConnection(
     webrtc::IceSwitchReason reason) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!sort_pending_) {
     return;
   }
@@ -277,13 +279,13 @@ void BridgeIceController::SortAndSwitchToBestConnection(
 
 void BridgeIceController::OnImmediateSortAndSwitchRequest(
     webrtc::IceSwitchReason reason) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DoSortAndSwitchToBestConnection(reason);
 }
 
 void BridgeIceController::DoSortAndSwitchToBestConnection(
     webrtc::IceSwitchReason reason) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // Make sure the connection states are up-to-date since this affects how they
   // will be sorted.
@@ -313,7 +315,7 @@ void BridgeIceController::DoSortAndSwitchToBestConnection(
 bool BridgeIceController::OnImmediateSwitchRequest(
     webrtc::IceSwitchReason reason,
     const Connection* selected) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   IceControllerInterface::SwitchResult result =
       native_controller_->ShouldSwitchConnection(reason, selected);
   if (observer_) {
@@ -327,7 +329,7 @@ bool BridgeIceController::OnImmediateSwitchRequest(
 
 void BridgeIceController::OnSwitchProposalAccepted(
     const IceSwitchProposal& proposal) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(proposal.reply_expected())
       << "Can't accept an unsolicited switch proposal";
   DCHECK(proposal.connection().has_value())
@@ -369,7 +371,7 @@ void BridgeIceController::OnSwitchProposalAccepted(
 
 void BridgeIceController::OnSwitchProposalRejected(
     const IceSwitchProposal& proposal) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(proposal.reply_expected())
       << "Can't reject an unsolicited switch proposal";
 
@@ -392,7 +394,7 @@ void BridgeIceController::OnSwitchProposalRejected(
 void BridgeIceController::DoPerformSwitch(
     webrtc::IceSwitchReason reason_for_switch,
     const IceControllerInterface::SwitchResult result) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DoPerformSwitch(reason_for_switch, result.connection.value_or(nullptr),
                   result.recheck_event, result.connections_to_forget_state_on);
 }
@@ -403,7 +405,7 @@ void BridgeIceController::DoPerformSwitch(
     std::optional<webrtc::IceRecheckEvent> recheck_event,
     base::span<const webrtc::Connection* const>
         connections_to_forget_state_on) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // Perform the switch.
   if (connection) {
@@ -421,7 +423,7 @@ void BridgeIceController::DoPerformSwitch(
 
 void BridgeIceController::DoScheduleSwitchRecheck(
     std::optional<webrtc::IceRecheckEvent> recheck_event) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   if (recheck_event.has_value()) {
     // If we do not switch to the connection because it missed the receiving
@@ -437,7 +439,7 @@ void BridgeIceController::DoScheduleSwitchRecheck(
 }
 
 void BridgeIceController::UpdateStateOnConnectionsResorted() {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   PruneConnections();
 
   // Defer the rest of state update until after the pruning is complete, to
@@ -445,7 +447,7 @@ void BridgeIceController::UpdateStateOnConnectionsResorted() {
 }
 
 void BridgeIceController::PruneConnections() {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // The controlled side can prune only if the selected connection has been
   // nominated because otherwise it may prune the connection that will be
@@ -474,7 +476,7 @@ void BridgeIceController::PruneConnections() {
 }
 
 void BridgeIceController::UpdateStateOnPrune() {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // Update the internal state of the ICE agentl.
   agent_.UpdateState();
@@ -489,7 +491,7 @@ void BridgeIceController::UpdateStateOnPrune() {
 
 void BridgeIceController::OnPruneProposalAccepted(
     const IcePruneProposal& proposal) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(proposal.reply_expected())
       << "Can't reject an unsolicited prune proposal";
 
@@ -510,7 +512,7 @@ void BridgeIceController::OnPruneProposalAccepted(
 
 void BridgeIceController::OnPruneProposalRejected(
     const IcePruneProposal& proposal) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(proposal.reply_expected())
       << "Can't reject an unsolicited prune proposal";
 
@@ -523,19 +525,19 @@ void BridgeIceController::OnPruneProposalRejected(
 
 void BridgeIceController::DoPerformPrune(
     base::span<const webrtc::Connection* const> connections) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   agent_.PruneConnections(connections);
 }
 
 // Only for unit tests
 const Connection* BridgeIceController::FindNextPingableConnection() {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return native_controller_->FindNextPingableConnection();
 }
 
 webrtc::RTCError BridgeIceController::OnPingRequested(
     const IceConnection& ice_connection) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // TODO(crbug.com/1369096) add rate-limiting checks.
 
@@ -553,7 +555,7 @@ webrtc::RTCError BridgeIceController::OnPingRequested(
 
 webrtc::RTCError BridgeIceController::OnSwitchRequested(
     const IceConnection& ice_connection) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // TODO(crbug.com/1369096) should we check with the native controller about
   // this switch, similar to an ImmediateSwitchRequest?
@@ -573,7 +575,7 @@ webrtc::RTCError BridgeIceController::OnSwitchRequested(
 
 webrtc::RTCError BridgeIceController::OnPruneRequested(
     base::span<const IceConnection> ice_connections_to_prune) {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   std::vector<const webrtc::Connection*> connections_to_prune;
   for (const IceConnection& ice_connection : ice_connections_to_prune) {
@@ -597,7 +599,7 @@ webrtc::RTCError BridgeIceController::OnPruneRequested(
 
 const webrtc::Connection* BridgeIceController::FindConnection(
     uint32_t id) const {
-  DCHECK(network_task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::span<const Connection* const> conns =
       native_controller_->GetConnections();
   auto it = absl::c_find_if(
@@ -610,62 +612,61 @@ const webrtc::Connection* BridgeIceController::FindConnection(
 }
 
 BridgeIceController::IceInteractionProxy::IceInteractionProxy(
-    BridgeIceController* controller,
-    scoped_refptr<base::SequencedTaskRunner> task_runner)
-    : controller_(controller), task_runner_(std::move(task_runner)) {}
+    BridgeIceController* controller)
+    : controller_(controller) {}
 
 void BridgeIceController::IceInteractionProxy::AcceptPingProposal(
     const IcePingProposal& proposal) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   controller_->OnPingProposalAccepted(proposal);
 }
 
 void BridgeIceController::IceInteractionProxy::RejectPingProposal(
     const IcePingProposal& proposal) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   controller_->OnPingProposalRejected(proposal);
 }
 
 void BridgeIceController::IceInteractionProxy::AcceptSwitchProposal(
     const IceSwitchProposal& proposal) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   controller_->OnSwitchProposalAccepted(proposal);
 }
 
 void BridgeIceController::IceInteractionProxy::RejectSwitchProposal(
     const IceSwitchProposal& proposal) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   controller_->OnSwitchProposalRejected(proposal);
 }
 
 void BridgeIceController::IceInteractionProxy::AcceptPruneProposal(
     const IcePruneProposal& proposal) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   controller_->OnPruneProposalAccepted(proposal);
 }
 
 void BridgeIceController::IceInteractionProxy::RejectPruneProposal(
     const IcePruneProposal& proposal) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   controller_->OnPruneProposalRejected(proposal);
 }
 
 webrtc::RTCError BridgeIceController::IceInteractionProxy::PingIceConnection(
     const IceConnection& connection) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return controller_->OnPingRequested(connection);
 }
 
 webrtc::RTCError
 BridgeIceController::IceInteractionProxy::SwitchToIceConnection(
     const IceConnection& connection) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return controller_->OnSwitchRequested(connection);
 }
 
 webrtc::RTCError BridgeIceController::IceInteractionProxy::PruneIceConnections(
     base::span<const IceConnection> connections_to_prune) {
-  DCHECK(task_runner_->RunsTasksInCurrentSequence());
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return controller_->OnPruneRequested(connections_to_prune);
 }
 

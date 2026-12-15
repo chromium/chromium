@@ -12,7 +12,9 @@
 #include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/thread_annotations.h"
 #include "third_party/webrtc/api/rtc_error.h"
 #include "third_party/webrtc/p2p/base/active_ice_controller_interface.h"
 #include "third_party/webrtc/p2p/base/connection.h"
@@ -127,8 +129,7 @@ class RTC_EXPORT BridgeIceController
   // to act on as appropriate.
   class IceInteractionProxy : public IceInteractionInterface {
    public:
-    IceInteractionProxy(BridgeIceController* controller,
-                        scoped_refptr<base::SequencedTaskRunner> task_runner);
+    explicit IceInteractionProxy(BridgeIceController* controller);
     ~IceInteractionProxy() override = default;
 
     void AcceptPingProposal(const IcePingProposal& proposal) override;
@@ -148,26 +149,32 @@ class RTC_EXPORT BridgeIceController
         base::span<const IceConnection> connections_to_prune) override;
 
    private:
-    BridgeIceController* controller_;
-    scoped_refptr<base::SequencedTaskRunner> task_runner_;
+    SEQUENCE_CHECKER(sequence_checker_);
+    BridgeIceController* controller_ GUARDED_BY_CONTEXT(sequence_checker_);
   };
 
   void DoPerformPrune(base::span<const webrtc::Connection* const> connections);
 
   const webrtc::Connection* FindConnection(uint32_t id) const;
 
+  SEQUENCE_CHECKER(sequence_checker_);
   const scoped_refptr<base::SequencedTaskRunner> network_task_runner_;
 
-  bool started_pinging_ = false;
-  bool sort_pending_ = false;
-  const webrtc::Connection* selected_connection_ = nullptr;
+  bool started_pinging_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  bool sort_pending_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  const webrtc::Connection* selected_connection_
+      GUARDED_BY_CONTEXT(sequence_checker_) = nullptr;
 
-  scoped_refptr<IceInteractionProxy> interaction_proxy_;
-  const std::unique_ptr<webrtc::IceControllerInterface> native_controller_;
-  webrtc::IceAgentInterface& agent_;
-  IceControllerObserverInterface* observer_ = nullptr;
+  scoped_refptr<IceInteractionProxy> interaction_proxy_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  const std::unique_ptr<webrtc::IceControllerInterface> native_controller_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  webrtc::IceAgentInterface& agent_ GUARDED_BY_CONTEXT(sequence_checker_);
+  IceControllerObserverInterface* observer_
+      GUARDED_BY_CONTEXT(sequence_checker_) = nullptr;
 
-  base::WeakPtrFactory<BridgeIceController> weak_factory_;
+  base::WeakPtrFactory<BridgeIceController> weak_factory_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 };
 
 }  // namespace blink
