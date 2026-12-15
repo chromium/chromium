@@ -341,6 +341,10 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
                             return;
                         }
                         maybeSyncOffsetsFromTab(tab);
+                        // E.g. a web page replaced a native page. Its renderer wasn't told where
+                        // the controls are, since the state updates for the navigation arrived
+                        // while the native page was showing.
+                        syncRendererWithControls(tab);
                     }
 
                     @Override
@@ -593,15 +597,7 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
             // renderer it was sent to might have been replaced since, e.g. by the new document's
             // after the navigation commits, so send the animation to the renderer again for the
             // time left. The Android controls keep animating as they are.
-            long remainingMs =
-                    Math.max(
-                            0,
-                            mControlsAnimator.getDuration()
-                                    - mControlsAnimator.getCurrentPlayTime());
-            startRendererControlsAnimation(
-                    mControlsAnimatorTargetTopVisibleHeight,
-                    mControlsAnimatorTargetBottomVisibleHeight,
-                    getRendererAnimationDurationMs(remainingMs));
+            sendControlsAnimatorToRenderer();
         }
     }
 
@@ -640,6 +636,9 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
             if (tab != null) {
                 mBrowserVisibilityDelegate.showControlsTransient();
                 if (tab.isUserInteractable()) restoreControlsPositions();
+                // The tab's renderer might not know where the controls are, e.g. if its state
+                // updates arrived before the tab became the current tab.
+                syncRendererWithControls(tab);
             }
         }
 
@@ -1497,6 +1496,40 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
         return offsetHelper.offsetInitialized()
                 && (offsetHelper.topControlsOffset() != 0
                         || offsetHelper.bottomControlsOffset() != 0);
+    }
+
+    /**
+     * With Controls-in-Browser, moves the tab's renderer viewport to the position of the controls,
+     * or sends it the running animation for the time left. The renderer is otherwise only told
+     * about changes to the position, so a renderer that missed them would keep the wrong viewport.
+     */
+    private void syncRendererWithControls(Tab tab) {
+        if (!BrowserControlsUtils.isBrowserPositioningControls()) return;
+        if (tab != getTab() || tab.isNativePage()) return;
+        if (mControlsAnimator != null) {
+            sendControlsAnimatorToRenderer();
+            return;
+        }
+        startRendererControlsAnimation(
+                getTopControlsHeight() + getTopControlOffset(),
+                getBottomControlsHeight() - getBottomControlOffset(),
+                /* durationMs= */ 0);
+    }
+
+    /**
+     * With Controls-in-Browser, sends the running {@link #mControlsAnimator} to the renderer for
+     * the time left, e.g. if the renderer it was sent to was replaced since.
+     */
+    private void sendControlsAnimatorToRenderer() {
+        assert mControlsAnimator != null;
+        long remainingMs =
+                Math.max(
+                        0,
+                        mControlsAnimator.getDuration() - mControlsAnimator.getCurrentPlayTime());
+        startRendererControlsAnimation(
+                mControlsAnimatorTargetTopVisibleHeight,
+                mControlsAnimatorTargetBottomVisibleHeight,
+                getRendererAnimationDurationMs(remainingMs));
     }
 
     private void maybeSyncOffsetsFromTab(Tab tab) {
