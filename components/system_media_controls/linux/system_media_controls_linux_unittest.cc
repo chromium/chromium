@@ -12,7 +12,10 @@
 #include "base/containers/flat_map.h"
 #include "base/environment.h"
 #include "base/functional/bind.h"
+#include "base/nix/xdg_util.h"
 #include "base/run_loop.h"
+#include "base/scoped_environment_variable_override.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
@@ -294,6 +297,42 @@ TEST_F(SystemMediaControlsLinuxTest, DesktopEntryProperty) {
   EXPECT_EQ(desktop_entry + ".desktop",
             version_info::nix::GetDesktopName(*env));
   EXPECT_FALSE(desktop_entry.empty());
+}
+
+TEST(SystemMediaControlsLinuxServiceNameTest, Default) {
+  base::nix::ScopedAppSandboxOverrideForTesting sandbox(
+      base::nix::AppSandbox::kNone);
+  base::test::TaskEnvironment task_environment;
+  SystemMediaControlsLinux service(kTestProductName);
+  EXPECT_TRUE(base::StartsWith(service.GetServiceName(),
+                               "org.mpris.MediaPlayer2.chromium.instance"));
+}
+
+TEST(SystemMediaControlsLinuxServiceNameTest, SnapUsesInstanceName) {
+  base::nix::ScopedAppSandboxOverrideForTesting sandbox(
+      base::nix::AppSandbox::kSnap);
+  base::ScopedEnvironmentVariableOverride instance_name("SNAP_INSTANCE_NAME",
+                                                        "google-chrome_beta");
+  base::test::TaskEnvironment task_environment;
+  SystemMediaControlsLinux service(kTestProductName);
+  EXPECT_TRUE(
+      base::StartsWith(service.GetServiceName(),
+                       "org.mpris.MediaPlayer2.google-chrome_beta.instance"));
+}
+
+TEST(SystemMediaControlsLinuxServiceNameTest, InvalidSnapNameFallsBack) {
+  base::nix::ScopedAppSandboxOverrideForTesting sandbox(
+      base::nix::AppSandbox::kSnap);
+  base::test::TaskEnvironment task_environment;
+  // A leading digit, and a name that only exceeds the bus name length limit
+  // once the ".instance<pid>" suffix is added.
+  for (const std::string& name : {std::string("0ad"), std::string(225, 'a')}) {
+    base::ScopedEnvironmentVariableOverride instance_name("SNAP_INSTANCE_NAME",
+                                                          name);
+    SystemMediaControlsLinux service(kTestProductName);
+    EXPECT_TRUE(base::StartsWith(service.GetServiceName(),
+                                 "org.mpris.MediaPlayer2.chromium.instance"));
+  }
 }
 
 TEST_F(SystemMediaControlsLinuxTest, GetUnknownPropertyReturnsError) {

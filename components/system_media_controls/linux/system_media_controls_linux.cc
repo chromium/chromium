@@ -4,7 +4,11 @@
 
 #include "components/system_media_controls/linux/system_media_controls_linux.h"
 
+#include <dbus/dbus.h>
+
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "base/environment.h"
@@ -14,6 +18,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/ref_counted_memory.h"
+#include "base/nix/xdg_util.h"
 #include "base/notimplemented.h"
 #include "base/observer_list.h"
 #include "base/process/process.h"
@@ -151,17 +156,43 @@ std::string GetDesktopEntry() {
 }  // namespace
 
 const char kMprisAPIServiceNameFormatString[] =
-    "org.mpris.MediaPlayer2.chromium.instance%i";
+    "org.mpris.MediaPlayer2.%s.instance%i";
 const char kMprisAPIObjectPath[] = "/org/mpris/MediaPlayer2";
 const char kMprisAPIInterfaceName[] = "org.mpris.MediaPlayer2";
 const char kMprisAPIPlayerInterfaceName[] = "org.mpris.MediaPlayer2.Player";
 const char kMprisAPISignalSeeked[] = "Seeked";
 
+namespace {
+
+// Returns the MPRIS bus name. snapd's mpris interface only lets a snap own
+// org.mpris.MediaPlayer2.$SNAP_INSTANCE_NAME{,.*}, so use the snap's instance
+// name there. The name comes from the environment, so it is validated first:
+// libdbus aborts on an invalid name in RequestOwnership.
+std::string GetMprisServiceName() {
+  const int pid = base::Process::Current().Pid();
+  if (base::nix::GetAppSandbox() == base::nix::AppSandbox::kSnap) {
+    std::unique_ptr<base::Environment> env = base::Environment::Create();
+    std::optional<std::string> name = env->GetVar("SNAP_INSTANCE_NAME");
+    if (!name || name->empty()) {
+      name = env->GetVar("SNAP_NAME");
+    }
+    if (name && !name->empty() && name->find('.') == std::string::npos) {
+      std::string service_name = base::StringPrintf(
+          kMprisAPIServiceNameFormatString, name->c_str(), pid);
+      if (dbus_validate_bus_name(service_name.c_str(), nullptr)) {
+        return service_name;
+      }
+    }
+  }
+  return base::StringPrintf(kMprisAPIServiceNameFormatString, "chromium", pid);
+}
+
+}  // namespace
+
 SystemMediaControlsLinux::SystemMediaControlsLinux(
     const std::string& product_name)
     : product_name_(product_name),
-      service_name_(base::StringPrintf(kMprisAPIServiceNameFormatString,
-                                       base::Process::Current().Pid())),
+      service_name_(GetMprisServiceName()),
       file_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
           {base::MayBlock(), base::TaskPriority::USER_VISIBLE})) {}
 
