@@ -241,9 +241,10 @@ void ExclusiveAccessBubbleViews::Update(
   const bool entering_tab_fullscreen =
       !IsTabFullscreenType(params_.type) && IsTabFullscreenType(params.type);
 
-  // When a request to notify about a download is made, the bubble type and
-  // origin should be preserved from the old value, and not be updated.
-  if (!params.has_download) {
+  // A download notice without a type keeps the current type and origin. Any
+  // other update replaces both, so that the origin always belongs to the type.
+  if (!params.has_download ||
+      params.type != EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE) {
     params_.origin = params.origin;
     params_.type = params.type;
   }
@@ -407,9 +408,9 @@ void ExclusiveAccessBubbleViews::UpdateViewContent(
   const int client_width =
       bubble_view_context_->GetClientAreaBoundsInScreen().width();
   if (base::FeatureList::IsEnabled(features::kFullscreenBubbleElideOrigin) &&
-      origin_display_name && !params_.has_download && client_width > 0 &&
-      !exclusive_access_bubble::IsExclusiveAccessModeBrowserFullscreen(
-          params_.type)) {
+      origin_display_name && client_width > 0 &&
+      exclusive_access_bubble::ShouldDisplayOrigin(params_.type,
+                                                   params_.has_download)) {
     const std::u16string elided_origin = view_->ElideTextToFit(
         *origin_display_name, instruction_text, client_width);
     if (elided_origin != *origin_display_name) {

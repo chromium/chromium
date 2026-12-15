@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/exclusive_access/exclusive_access_bubble_views.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 
@@ -535,13 +536,32 @@ IN_PROC_BROWSER_TEST_P(ExclusiveAccessBubbleViewsOriginTest,
 
 IN_PROC_BROWSER_TEST_P(ExclusiveAccessBubbleViewsOriginTest,
                        DownloadWithLongOrigin) {
-  SetBrowserWidth(800);
+  // Download notices with an origin are wider than regular exit notices; size
+  // the client area so an elided origin with the registrable domain fits
+  // regardless of platform font metrics while still eliding the full host.
+  const std::u16string sample_elided_origin =
+      std::u16string(gfx::kEllipsisUTF16) + u"com.summa.sbs";
+  SubtleNotificationView measurement_view;
+  measurement_view.UpdateContent(
+      GetExpectedInstruction(sample_elided_origin, /*has_download=*/true));
+  const int width = std::max(800, measurement_view.GetPreferredSize().width());
+  SetBrowserWidth(width);
+  GetContext()->set_client_width(width);
+
   auto params = GetParams();
   params.has_download = true;
   bubble_view_ = std::make_unique<ExclusiveAccessBubbleViews>(
       GetContext(), params, base::NullCallback());
-  EXPECT_EQ(GetExpectedInstruction(std::nullopt, /*has_download=*/true),
-            GetInstructionViewText());
+  if (GetParam() == EXCLUSIVE_ACCESS_BUBBLE_TYPE_POINTERLOCK_EXIT_INSTRUCTION) {
+    EXPECT_EQ(GetExpectedInstruction(std::nullopt, /*has_download=*/true),
+              GetInstructionViewText());
+  } else {
+    const std::u16string text = GetInstructionViewText();
+    EXPECT_TRUE(text.starts_with(gfx::kEllipsisUTF16));
+    EXPECT_TRUE(text.contains(u"summa.sbs"));
+    EXPECT_TRUE(text.ends_with(
+        GetExpectedInstruction(std::nullopt, /*has_download=*/true)));
+  }
   ExpectBubbleFits();
 }
 
@@ -711,6 +731,59 @@ IN_PROC_BROWSER_TEST_F(ExclusiveAccessBubbleViewsTest,
   EXPECT_TRUE(base::StartsWith(
       GetInstructionViewText(),
       CreateInstructionText(UserGoal::kSeeDownload, Shortcut::kPressEsc)));
+}
+
+IN_PROC_BROWSER_TEST_F(ExclusiveAccessBubbleViewsTest,
+                       DownloadNotificationPreservesOrigin) {
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+  bubble_view_->Update(
+      {.origin = origin,
+       .type = EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_EXIT_INSTRUCTION,
+       .force_update = true},
+      base::NullCallback());
+  ASSERT_TRUE(GetInstructionViewText().contains(u"example.com"));
+
+  // A download starting right after fullscreen entry must keep the site origin
+  // in the combined exit-and-download notice (crbug.com/566861756).
+  bubble_view_->Update({.has_download = true, .force_update = true},
+                       base::NullCallback());
+  EXPECT_TRUE(GetInstructionViewText().contains(u"example.com"));
+  EXPECT_TRUE(GetInstructionViewText().contains(u"is in full screen"));
+  EXPECT_TRUE(GetInstructionViewText().contains(u"see download"));
+
+  // Adopting fresh non-opaque origin and type passed by
+  // DownloadDisplayController updates a reused bubble to the current fullscreen
+  // site.
+  const url::Origin other_origin =
+      url::Origin::Create(GURL("https://other.test"));
+  bubble_view_->Update(
+      {.origin = other_origin,
+       .type = EXCLUSIVE_ACCESS_BUBBLE_TYPE_KEYBOARD_LOCK_EXIT_INSTRUCTION,
+       .has_download = true,
+       .force_update = true},
+      base::NullCallback());
+  EXPECT_TRUE(GetInstructionViewText().contains(u"other.test"));
+  EXPECT_TRUE(GetInstructionViewText().contains(u"is in full screen"));
+  EXPECT_TRUE(GetInstructionViewText().contains(u"press and hold"));
+
+  // A download notice with a type replaces the origin too, even with an opaque
+  // one such as a data: URL in fullscreen.
+  bubble_view_->Update(
+      {.type = EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_EXIT_INSTRUCTION,
+       .has_download = true,
+       .force_update = true},
+      base::NullCallback());
+  const std::u16string no_origin_text = CreateInstructionText(
+      UserGoal::kExitFullscreenAndSeeDownload, Shortcut::kPressEsc);
+  EXPECT_EQ(no_origin_text, GetInstructionViewText());
+
+  // A download notice without a type keeps the type and origin even if it
+  // names an origin, as it does for a silent pointer lock in browser
+  // fullscreen.
+  bubble_view_->Update(
+      {.origin = origin, .has_download = true, .force_update = true},
+      base::NullCallback());
+  EXPECT_EQ(no_origin_text, GetInstructionViewText());
 }
 
 // Tests updating the bubble first with the type, then a second time for a

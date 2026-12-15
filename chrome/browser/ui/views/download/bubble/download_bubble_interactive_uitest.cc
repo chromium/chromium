@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/exclusive_access/browser_view_exclusive_access_context.h"
+#include "chrome/browser/ui/exclusive_access/exclusive_access_bubble_type.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_test.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/download/bubble/download_bubble_contents_view.h"
@@ -36,6 +37,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/download_test_observer.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/browser_commands.h"
@@ -209,6 +211,20 @@ class DownloadBubbleInteractiveUiTest
       return for_download ==
              (bubble &&
               ExclusiveAccessTest::IsBubbleDownloadNotification(bubble));
+    });
+  }
+
+  // Whether the exclusive access bubble, if any, attributes tab fullscreen to
+  // the test server's origin.
+  auto IsExclusiveAccessBubbleForTabFullscreenOrigin() {
+    return base::BindLambdaForTesting([this]() {
+      ExclusiveAccessBubbleViews* bubble =
+          BrowserViewExclusiveAccessContext::From(browser())
+              ->exclusive_access_bubble();
+      return bubble &&
+             bubble->params().type ==
+                 EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_EXIT_INSTRUCTION &&
+             bubble->params().origin == embedded_test_server()->GetOrigin();
     });
   }
 
@@ -458,6 +474,21 @@ IN_PROC_BROWSER_TEST_F(
             "Exclusive access bubble is displayed after starting a download"),
       Check(IsExclusiveAccessBubbleForDownload(true),
             "Exclusive access bubble is for a download"),
+      Check(IsExclusiveAccessBubbleForTabFullscreenOrigin(),
+            "Exclusive access bubble keeps the fullscreen origin and type"),
+      // With no fullscreen notice left to update, a download notice gets the
+      // fullscreen origin and type from DownloadDisplayController.
+      Do([this]() {
+        BrowserViewExclusiveAccessContext::From(browser())
+            ->DestroyAnyExclusiveAccessBubble();
+      }),
+      InAnyContext(WaitForHide(kExclusiveAccessBubbleViewElementId)),
+      Do(DownloadTestFile()),
+      InAnyContext(WaitForShow(kExclusiveAccessBubbleViewElementId)),
+      Check(IsExclusiveAccessBubbleForDownload(true),
+            "New exclusive access bubble is for a download"),
+      Check(IsExclusiveAccessBubbleForTabFullscreenOrigin(),
+            "New exclusive access bubble has the fullscreen origin and type"),
 
       // Now exit fullscreen, and the partial view, if enabled, should be shown.
       InParallel(RunSubsequence(SendAccelerator(kBrowserViewElementId,

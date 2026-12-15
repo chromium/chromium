@@ -137,9 +137,14 @@ void DownloadDisplayController::OnNewItem(bool show_animation) {
   if (display_->ShouldShowExclusiveAccessBubble()) {
     fullscreen_notification_shown_ = true;
     // ExclusiveAccessContext can be null in tests.
-    if (auto* context = ExclusiveAccessManager::From(browser_)->context()) {
+    auto* manager = ExclusiveAccessManager::From(browser_);
+    if (auto* context = manager->context()) {
       context->UpdateExclusiveAccessBubble(
-          {.has_download = true, .force_update = true}, base::NullCallback());
+          {.origin = manager->GetExclusiveAccessBubbleOrigin(),
+           .type = manager->GetExclusiveAccessExitBubbleType(),
+           .has_download = true,
+           .force_update = true},
+          base::NullCallback());
     }
   } else {
     DownloadDisplay::IconUpdateInfo updates;

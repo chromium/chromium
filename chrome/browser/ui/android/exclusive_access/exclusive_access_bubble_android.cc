@@ -189,9 +189,10 @@ void ExclusiveAccessBubbleAndroid::Update(
 
   first_hide_callback_ = std::move(first_hide_callback);
 
-  // When a request to notify about a download is made, the bubble type and
-  // origin should be preserved from the old value, and not be updated.
-  if (!params.has_download) {
+  // A download notice without a type keeps the current type and origin. Any
+  // other update replaces both, so that the origin always belongs to the type.
+  if (!params.has_download ||
+      params.type != EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE) {
     params_.origin = params.origin;
     params_.type = params.type;
   }

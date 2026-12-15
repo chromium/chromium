@@ -43,20 +43,29 @@ std::u16string GetInstructionTextForType(
     bool has_download,
     bool notify_overridden) {
   if (has_download) {
-    if (notify_overridden) {
-      return IsHoldRequiredToExit(type)
-                 ? l10n_util::GetStringFUTF16(
-                       IDS_FULLSCREEN_HOLD_TO_SEE_DOWNLOADS_AND_EXIT,
-                       accelerator)
-                 : l10n_util::GetStringFUTF16(
-                       IDS_FULLSCREEN_PRESS_TO_SEE_DOWNLOADS_AND_EXIT,
-                       accelerator);
+    const bool hold = IsHoldRequiredToExit(type);
+    if (origin_display_name && ShouldDisplayOrigin(type, has_download)) {
+      if (notify_overridden) {
+        return l10n_util::GetStringFUTF16(
+            hold ? IDS_FULLSCREEN_HOLD_TO_SEE_DOWNLOADS_AND_EXIT_WITH_ORIGIN
+                 : IDS_FULLSCREEN_PRESS_TO_SEE_DOWNLOADS_AND_EXIT_WITH_ORIGIN,
+            *origin_display_name, accelerator);
+      }
+      return l10n_util::GetStringFUTF16(
+          hold ? IDS_FULLSCREEN_HOLD_TO_SEE_DOWNLOADS_WITH_ORIGIN
+               : IDS_FULLSCREEN_PRESS_TO_SEE_DOWNLOADS_WITH_ORIGIN,
+          *origin_display_name, accelerator);
     }
-    return IsHoldRequiredToExit(type)
-               ? l10n_util::GetStringFUTF16(
-                     IDS_FULLSCREEN_HOLD_TO_SEE_DOWNLOADS, accelerator)
-               : l10n_util::GetStringFUTF16(
-                     IDS_FULLSCREEN_PRESS_TO_SEE_DOWNLOADS, accelerator);
+    if (notify_overridden) {
+      return l10n_util::GetStringFUTF16(
+          hold ? IDS_FULLSCREEN_HOLD_TO_SEE_DOWNLOADS_AND_EXIT
+               : IDS_FULLSCREEN_PRESS_TO_SEE_DOWNLOADS_AND_EXIT,
+          accelerator);
+    }
+    return l10n_util::GetStringFUTF16(
+        hold ? IDS_FULLSCREEN_HOLD_TO_SEE_DOWNLOADS
+             : IDS_FULLSCREEN_PRESS_TO_SEE_DOWNLOADS,
+        accelerator);
   }
 
   switch (type) {
@@ -114,6 +123,13 @@ std::u16string GetInstructionTextForTypeTouchBased(
     bool has_download,
     bool notify_overridden) {
   if (has_download) {
+    if (origin_display_name && ShouldDisplayOrigin(type, has_download)) {
+      return l10n_util::GetStringFUTF16(
+          notify_overridden
+              ? IDS_FULLSCREEN_TOUCH_BASED_INSTRUCTIONS_TO_SEE_DOWNLOADS_AND_EXIT_WITH_ORIGIN
+              : IDS_FULLSCREEN_TOUCH_BASED_INSTRUCTIONS_TO_SEE_DOWNLOADS_WITH_ORIGIN,
+          *origin_display_name);
+    }
     if (notify_overridden) {
       return l10n_util::GetStringUTF16(
           IDS_FULLSCREEN_TOUCH_BASED_INSTRUCTIONS_TO_SEE_DOWNLOADS_AND_EXIT);
@@ -167,6 +183,22 @@ bool IsExclusiveAccessModeBrowserFullscreen(ExclusiveAccessBubbleType type) {
       return false;
     case EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE:
       NOTREACHED();
+  }
+  NOTREACHED();
+}
+
+bool ShouldDisplayOrigin(ExclusiveAccessBubbleType type, bool has_download) {
+  switch (type) {
+    case EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_EXIT_INSTRUCTION:
+    case EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_POINTERLOCK_EXIT_INSTRUCTION:
+    case EXCLUSIVE_ACCESS_BUBBLE_TYPE_KEYBOARD_LOCK_EXIT_INSTRUCTION:
+      return true;
+    case EXCLUSIVE_ACCESS_BUBBLE_TYPE_POINTERLOCK_EXIT_INSTRUCTION:
+      return !has_download;
+    case EXCLUSIVE_ACCESS_BUBBLE_TYPE_BROWSER_FULLSCREEN_EXIT_INSTRUCTION:
+    case EXCLUSIVE_ACCESS_BUBBLE_TYPE_EXTENSION_FULLSCREEN_EXIT_INSTRUCTION:
+    case EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE:
+      return false;
   }
   NOTREACHED();
 }

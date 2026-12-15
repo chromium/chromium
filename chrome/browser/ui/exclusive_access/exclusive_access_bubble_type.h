@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_EXCLUSIVE_ACCESS_EXCLUSIVE_ACCESS_BUBBLE_TYPE_H_
 #define CHROME_BROWSER_UI_EXCLUSIVE_ACCESS_EXCLUSIVE_ACCESS_BUBBLE_TYPE_H_
 
+#include <optional>
 #include <string>
 
 #include "url/origin.h"
@@ -43,7 +44,8 @@ struct ExclusiveAccessBubbleParams {
   // fullscreen.
   url::Origin origin;
   // The type of bubble to show, which directly informs the text content.
-  // Note: *_NONE and `has_download` means the current type should be kept.
+  // Note: *_NONE and `has_download` means the current type and origin should
+  // be kept.
   // TODO(msw): Use std::optional and nullopt to signify no type change.
   ExclusiveAccessBubbleType type = EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE;
   // Whether the bubble should also mention a new download.
@@ -94,6 +96,10 @@ std::u16string GetInstructionTextForTypeTouchBased(
 
 // Helpers to categorize different types of ExclusiveAccessBubbleType.
 bool IsExclusiveAccessModeBrowserFullscreen(ExclusiveAccessBubbleType type);
+
+// Returns true if the instruction text for `type` and `has_download` includes
+// the requesting origin when available.
+bool ShouldDisplayOrigin(ExclusiveAccessBubbleType type, bool has_download);
 
 }  // namespace exclusive_access_bubble
 

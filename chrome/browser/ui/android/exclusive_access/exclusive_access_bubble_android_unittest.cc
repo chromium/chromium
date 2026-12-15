@@ -644,4 +644,82 @@ TEST_F(ExclusiveAccessBubbleAndroidTest,
   EXPECT_CALL(*mock_bridge_ptr, Hide()).Times(1);
 }
 
+TEST_F(ExclusiveAccessBubbleAndroidTest, DownloadNotificationPreservesOrigin) {
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+  ExclusiveAccessBubbleParams initial_params;
+  initial_params.origin = origin;
+  initial_params.type =
+      EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_EXIT_INSTRUCTION;
+
+  auto mock_bridge = std::make_unique<MockBridge>();
+  auto* mock_bridge_ptr = mock_bridge.get();
+
+  std::u16string last_text;
+  EXPECT_CALL(*mock_bridge_ptr, IsVisible()).WillOnce(Return(false));
+  EXPECT_CALL(*mock_bridge_ptr, IsKeyboardConnected()).WillOnce(Return(false));
+  EXPECT_CALL(*mock_bridge_ptr, GetCustomFullscreenExitInstruction(_))
+      .WillOnce(Return(std::u16string()));
+  EXPECT_CALL(*mock_bridge_ptr, Update(_, false))
+      .WillOnce(testing::SaveArg<0>(&last_text));
+  EXPECT_CALL(*mock_bridge_ptr, Show()).Times(1);
+
+  ExclusiveAccessBubbleAndroid bubble(initial_params, base::DoNothing(),
+                                      std::move(mock_bridge));
+  EXPECT_TRUE(last_text.contains(u"example.com"));
+
+  auto update_download = [&](const ExclusiveAccessBubbleParams& params) {
+    testing::Mock::VerifyAndClearExpectations(mock_bridge_ptr);
+    EXPECT_CALL(*mock_bridge_ptr, IsVisible()).WillOnce(Return(true));
+    EXPECT_CALL(*mock_bridge_ptr, IsKeyboardConnected())
+        .WillOnce(Return(false));
+    EXPECT_CALL(*mock_bridge_ptr, Update(_, false))
+        .WillOnce(testing::SaveArg<0>(&last_text));
+    EXPECT_CALL(*mock_bridge_ptr, Show()).Times(1);
+    bubble.Update(params, base::DoNothing());
+  };
+
+  // Download update with NONE type preserves the active origin and type.
+  update_download({.has_download = true, .force_update = true});
+  EXPECT_EQ(bubble.params().origin, origin);
+  EXPECT_EQ(bubble.params().type,
+            EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_EXIT_INSTRUCTION);
+  EXPECT_TRUE(last_text.contains(u"example.com"));
+
+  // Download update with an explicit type replaces both origin and type.
+  const url::Origin other_origin =
+      url::Origin::Create(GURL("https://other.test"));
+  update_download(
+      {.origin = other_origin,
+       .type = EXCLUSIVE_ACCESS_BUBBLE_TYPE_KEYBOARD_LOCK_EXIT_INSTRUCTION,
+       .has_download = true,
+       .force_update = true});
+  EXPECT_EQ(bubble.params().origin, other_origin);
+  EXPECT_EQ(bubble.params().type,
+            EXCLUSIVE_ACCESS_BUBBLE_TYPE_KEYBOARD_LOCK_EXIT_INSTRUCTION);
+  EXPECT_TRUE(last_text.contains(u"other.test"));
+  EXPECT_FALSE(last_text.contains(u"example.com"));
+
+  // Download update with an explicit type and opaque origin clears the stale
+  // origin.
+  update_download(
+      {.type = EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_EXIT_INSTRUCTION,
+       .has_download = true,
+       .force_update = true});
+  EXPECT_TRUE(bubble.params().origin.opaque());
+  EXPECT_EQ(bubble.params().type,
+            EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_EXIT_INSTRUCTION);
+  EXPECT_FALSE(last_text.contains(u"other.test"));
+
+  // Download update with NONE type keeps the opaque origin even when incoming
+  // params carry an origin.
+  update_download(
+      {.origin = origin, .has_download = true, .force_update = true});
+  EXPECT_TRUE(bubble.params().origin.opaque());
+  EXPECT_EQ(bubble.params().type,
+            EXCLUSIVE_ACCESS_BUBBLE_TYPE_FULLSCREEN_EXIT_INSTRUCTION);
+  EXPECT_FALSE(last_text.contains(u"example.com"));
+
+  EXPECT_CALL(*mock_bridge_ptr, Hide()).Times(1);
+}
+
 }  // namespace
