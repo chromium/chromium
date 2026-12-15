@@ -9,17 +9,19 @@
 
 #include "third_party/blink/renderer/modules/mediacapturefromelement/auto_canvas_draw_listener.h"
 #include "third_party/blink/renderer/modules/mediacapturefromelement/canvas_capture_handler.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
 
 namespace blink {
 
-class OnRequestCanvasDrawListener : public AutoCanvasDrawListener {
+class MODULES_EXPORT OnRequestCanvasDrawListener
+    : public AutoCanvasDrawListener {
  public:
   explicit OnRequestCanvasDrawListener(std::unique_ptr<CanvasCaptureHandler>);
   ~OnRequestCanvasDrawListener() override;
 
-  NewFrameCallback GetNewFrameCallback() final;
+  NewFrameCallback GetNewFrameCallback() override;
 
   void Trace(Visitor*) const override;
 };

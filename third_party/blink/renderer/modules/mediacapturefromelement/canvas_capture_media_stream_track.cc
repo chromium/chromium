@@ -70,8 +70,8 @@ CanvasCaptureMediaStreamTrack::CanvasCaptureMediaStreamTrack(
     draw_listener_ =
         MakeGarbageCollected<OnRequestCanvasDrawListener>(std::move(handler));
   } else {
-    draw_listener_ = TimedCanvasDrawListener::Create(std::move(handler),
-                                                     frame_rate, context);
+    draw_listener_ = MakeGarbageCollected<TimedCanvasDrawListener>(
+        std::move(handler), frame_rate);
   }
   canvas_element_->AddListener(draw_listener_.Get());
 }

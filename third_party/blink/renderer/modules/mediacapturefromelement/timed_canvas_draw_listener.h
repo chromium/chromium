@@ -6,35 +6,33 @@
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_MEDIACAPTUREFROMELEMENT_TIMED_CANVAS_DRAW_LISTENER_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/time/time.h"
 #include "third_party/blink/renderer/modules/mediacapturefromelement/canvas_capture_handler.h"
 #include "third_party/blink/renderer/modules/mediacapturefromelement/on_request_canvas_draw_listener.h"
-#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
-#include "third_party/blink/renderer/platform/timer.h"
-#include "third_party/skia/include/core/SkRefCnt.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 
 namespace blink {
-class ExecutionContext;
 
-class TimedCanvasDrawListener final : public OnRequestCanvasDrawListener {
+class MODULES_EXPORT TimedCanvasDrawListener final
+    : public OnRequestCanvasDrawListener {
  public:
   TimedCanvasDrawListener(std::unique_ptr<CanvasCaptureHandler>,
-                          double frame_rate,
-                          ExecutionContext*);
+                          double frame_rate);
   ~TimedCanvasDrawListener() override;
 
-  static TimedCanvasDrawListener* Create(std::unique_ptr<CanvasCaptureHandler>,
-                                         double frame_rate,
-                                         ExecutionContext*);
-  void Trace(Visitor*) const override;
+  NewFrameCallback GetNewFrameCallback() final;
 
  private:
-  // Implementation of TimerFiredFunction.
-  void RequestFrameTimerFired(TimerBase*);
+  bool IsFrameCaptureRequested(base::TimeTicks now) const final;
 
-  base::TimeDelta frame_interval_;
-  HeapTaskRunnerTimer<TimedCanvasDrawListener> request_frame_timer_;
+  // Frame ticks are at `start_time_` + k * `frame_interval_`. Ticks missed
+  // during a gap without paints, e.g. a system suspend, are skipped.
+  const base::TimeTicks start_time_;
+  const base::TimeDelta frame_interval_;
+  // The first tick after the last capture, if any.
+  std::optional<base::TimeTicks> next_frame_time_;
 };
 
 }  // namespace blink

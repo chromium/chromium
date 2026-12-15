@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "base/time/time.h"
 #include "media/base/limits.h"
 #include "third_party/blink/renderer/platform/graphics/web_graphics_context_3d_provider_wrapper.h"
 #include "third_party/skia/include/core/SkImage.h"
@@ -27,7 +28,12 @@ bool AutoCanvasDrawListener::CanDiscardAlpha() const {
 }
 
 bool AutoCanvasDrawListener::NeedsNewFrame() const {
-  if (!frame_capture_requested_ || !handler_->NeedsNewFrame()) {
+  if (!handler_->NeedsNewFrame()) {
+    return false;
+  }
+
+  const base::TimeTicks now = base::TimeTicks::Now();
+  if (!IsFrameCaptureRequested(now)) {
     return false;
   }
 
@@ -35,12 +41,16 @@ bool AutoCanvasDrawListener::NeedsNewFrame() const {
     return true;
   }
 
-  base::TimeDelta elapsed = base::TimeTicks::Now() - last_frame_time_;
+  base::TimeDelta elapsed = now - last_frame_time_;
   return elapsed >= base::Seconds(1.0 / media::limits::kMaxFramesPerSecond);
 }
 
 void AutoCanvasDrawListener::RequestFrame() {
   frame_capture_requested_ = true;
+}
+
+bool AutoCanvasDrawListener::IsFrameCaptureRequested(base::TimeTicks) const {
+  return frame_capture_requested_;
 }
 
 }  // namespace blink

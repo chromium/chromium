@@ -30,6 +30,9 @@ class MODULES_EXPORT AutoCanvasDrawListener
   void Trace(Visitor*) const override {}
 
  protected:
+  // Whether a capture is due at `now`.
+  virtual bool IsFrameCaptureRequested(base::TimeTicks now) const;
+
   std::unique_ptr<CanvasCaptureHandler> handler_;
   bool frame_capture_requested_;
   base::TimeTicks last_frame_time_;

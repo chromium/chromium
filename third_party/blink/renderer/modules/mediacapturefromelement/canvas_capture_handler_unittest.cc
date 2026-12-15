@@ -8,6 +8,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/time/time.h"
 #include "media/base/limits.h"
 #include "media/base/video_frame_converter.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -15,6 +16,7 @@
 #include "third_party/blink/public/platform/scheduler/test/renderer_scheduler_test_support.h"
 #include "third_party/blink/public/web/web_heap.h"
 #include "third_party/blink/renderer/modules/mediacapturefromelement/auto_canvas_draw_listener.h"
+#include "third_party/blink/renderer/modules/mediacapturefromelement/timed_canvas_draw_listener.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream_video_capturer_source.h"
 #include "third_party/blink/renderer/platform/graphics/static_bitmap_image_to_video_frame_copier.h"
 #include "third_party/blink/renderer/platform/graphics/unaccelerated_static_bitmap_image.h"
@@ -399,6 +401,104 @@ TEST_F(AutoCanvasDrawListenerRateLimitingTest, RateLimiting) {
   EXPECT_TRUE(listener->NeedsNewFrame());
 
   source->StopCapture();
+}
+
+using TimedCanvasDrawListenerTest = AutoCanvasDrawListenerRateLimitingTest;
+
+TEST_F(TimedCanvasDrawListenerTest, PostsNoTasks) {
+  task_environment_.FastForwardUntilNoTasksRemain();
+
+  // CanvasCaptureMediaStream-creation.html passes this rate. A repeating timer
+  // would fire every 15 us.
+  auto* listener = MakeGarbageCollected<TimedCanvasDrawListener>(
+      std::move(canvas_capture_handler_), 65438);
+  EXPECT_EQ(task_environment_.GetPendingMainThreadTaskCount(), 0u);
+  ASSERT_TRUE(listener->NeedsNewFrame());
+
+  listener->GetNewFrameCallback();
+  EXPECT_EQ(task_environment_.GetPendingMainThreadTaskCount(), 0u);
+}
+
+TEST_F(TimedCanvasDrawListenerTest, PacesOnCreationGrid) {
+  auto* listener = MakeGarbageCollected<TimedCanvasDrawListener>(
+      std::move(canvas_capture_handler_), 30);
+
+  // Capture a first draw at 5 ms; the next tick stays anchored at 33.3 ms.
+  task_environment_.FastForwardBy(base::Milliseconds(5));
+  ASSERT_TRUE(listener->NeedsNewFrame());
+  listener->GetNewFrameCallback();
+
+  task_environment_.FastForwardBy(base::Milliseconds(20));
+  EXPECT_FALSE(listener->NeedsNewFrame());
+
+  // A slightly late draw at 36 ms still anchors the next tick to 66.7 ms, so a
+  // draw 31 ms later (at 67 ms) is captured on cadence.
+  task_environment_.FastForwardBy(base::Milliseconds(11));
+  ASSERT_TRUE(listener->NeedsNewFrame());
+  listener->GetNewFrameCallback();
+
+  task_environment_.FastForwardBy(base::Milliseconds(31));
+  EXPECT_TRUE(listener->NeedsNewFrame());
+}
+
+TEST_F(TimedCanvasDrawListenerTest, SkipsMissedTicksAfterLongGap) {
+  auto* listener = MakeGarbageCollected<TimedCanvasDrawListener>(
+      std::move(canvas_capture_handler_), 10);
+
+  ASSERT_TRUE(listener->NeedsNewFrame());
+  listener->GetNewFrameCallback();
+
+  // A long gap without draws, such as a system suspend where TimeTicks keeps
+  // advancing, captures a single frame afterwards.
+  task_environment_.FastForwardBy(base::Hours(8) + base::Milliseconds(30));
+  ASSERT_TRUE(listener->NeedsNewFrame());
+  listener->GetNewFrameCallback();
+
+  // The next tick is still on the creation grid, 70 ms later.
+  task_environment_.FastForwardBy(base::Milliseconds(70) -
+                                  base::Microseconds(1));
+  EXPECT_FALSE(listener->NeedsNewFrame());
+  task_environment_.FastForwardBy(base::Microseconds(1));
+  EXPECT_TRUE(listener->NeedsNewFrame());
+}
+
+TEST_F(TimedCanvasDrawListenerTest, RequestFrameCapturesMidInterval) {
+  auto* listener = MakeGarbageCollected<TimedCanvasDrawListener>(
+      std::move(canvas_capture_handler_), 30);
+
+  ASSERT_TRUE(listener->NeedsNewFrame());
+  listener->GetNewFrameCallback();
+
+  const base::TimeDelta min_interval =
+      base::Hertz(media::limits::kMaxFramesPerSecond);
+  task_environment_.FastForwardBy(min_interval);
+  EXPECT_FALSE(listener->NeedsNewFrame());
+
+  listener->RequestFrame();
+  ASSERT_TRUE(listener->NeedsNewFrame());
+  listener->GetNewFrameCallback();
+
+  // The explicit requestFrame() does not shift the regular 30 fps tick.
+  task_environment_.FastForwardBy(base::Hertz(30) - min_interval -
+                                  base::Microseconds(1));
+  EXPECT_FALSE(listener->NeedsNewFrame());
+  task_environment_.FastForwardBy(base::Microseconds(1));
+  EXPECT_TRUE(listener->NeedsNewFrame());
+}
+
+TEST_F(TimedCanvasDrawListenerTest, HandlesTinyFrameRate) {
+  // Tiny positive rates saturate base::Hertz() to TimeDelta::Max().
+  auto* listener = MakeGarbageCollected<TimedCanvasDrawListener>(
+      std::move(canvas_capture_handler_), 1e-20);
+
+  ASSERT_TRUE(listener->NeedsNewFrame());
+  listener->GetNewFrameCallback();
+
+  task_environment_.FastForwardBy(base::Days(1));
+  EXPECT_FALSE(listener->NeedsNewFrame());
+
+  listener->RequestFrame();
+  EXPECT_TRUE(listener->NeedsNewFrame());
 }
 
 INSTANTIATE_TEST_SUITE_P(

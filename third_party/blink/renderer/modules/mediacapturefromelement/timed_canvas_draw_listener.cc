@@ -4,47 +4,49 @@
 
 #include "third_party/blink/renderer/modules/mediacapturefromelement/timed_canvas_draw_listener.h"
 
+#include <algorithm>
 #include <memory>
-#include "third_party/blink/public/platform/task_type.h"
-#include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include <utility>
+
+#include "base/check_op.h"
+#include "base/time/time.h"
+#include "media/base/limits.h"
 #include "third_party/blink/renderer/modules/mediacapturefromelement/canvas_capture_handler.h"
-#include "third_party/skia/include/core/SkImage.h"
 
 namespace blink {
 
 TimedCanvasDrawListener::TimedCanvasDrawListener(
     std::unique_ptr<CanvasCaptureHandler> handler,
-    double frame_rate,
-    ExecutionContext* context)
+    double frame_rate)
     : OnRequestCanvasDrawListener(std::move(handler)),
-      frame_interval_(base::Seconds(1 / frame_rate)),
-      request_frame_timer_(context->GetTaskRunner(TaskType::kInternalMedia),
-                           this,
-                           &TimedCanvasDrawListener::RequestFrameTimerFired) {}
+      start_time_(base::TimeTicks::Now()),
+      // AutoCanvasDrawListener already limits captures to this rate. Capping
+      // here also keeps the interval non-zero.
+      frame_interval_(
+          std::max(base::Hertz(frame_rate),
+                   base::Hertz(media::limits::kMaxFramesPerSecond))) {
+  CHECK_GT(frame_rate, 0.0);
+}
 
 TimedCanvasDrawListener::~TimedCanvasDrawListener() = default;
 
-// static
-TimedCanvasDrawListener* TimedCanvasDrawListener::Create(
-    std::unique_ptr<CanvasCaptureHandler> handler,
-    double frame_rate,
-    ExecutionContext* context) {
-  TimedCanvasDrawListener* listener =
-      MakeGarbageCollected<TimedCanvasDrawListener>(std::move(handler),
-                                                    frame_rate, context);
-  listener->request_frame_timer_.StartRepeating(listener->frame_interval_,
-                                                FROM_HERE);
-  return listener;
+CanvasDrawListener::NewFrameCallback
+TimedCanvasDrawListener::GetNewFrameCallback() {
+  auto callback = OnRequestCanvasDrawListener::GetNewFrameCallback();
+  if (!frame_interval_.is_max()) {
+    // The first tick strictly after `last_frame_time_`, so a late draw does
+    // not shift the cadence.
+    next_frame_time_ =
+        last_frame_time_ +
+        (frame_interval_ - (last_frame_time_ - start_time_) % frame_interval_);
+  }
+  return callback;
 }
 
-void TimedCanvasDrawListener::RequestFrameTimerFired(TimerBase*) {
-  // TODO(emircan): Measure the jitter and log, see crbug.com/589974.
-  frame_capture_requested_ = true;
-}
-
-void TimedCanvasDrawListener::Trace(Visitor* visitor) const {
-  visitor->Trace(request_frame_timer_);
-  OnRequestCanvasDrawListener::Trace(visitor);
+bool TimedCanvasDrawListener::IsFrameCaptureRequested(
+    base::TimeTicks now) const {
+  return frame_capture_requested_ ||
+         (next_frame_time_ && now >= *next_frame_time_);
 }
 
 }  // namespace blink
