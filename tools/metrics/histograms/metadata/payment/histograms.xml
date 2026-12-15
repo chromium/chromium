@@ -454,6 +454,11 @@ chromium-metrics-reviews@google.com.
     Environment (TEE). Recorded each time AndroidKeyStore key generation is
     attempted.
 
+    Below Android 12, KeyInfo exposes only whether a key is inside secure
+    hardware, not its security level, so non-StrongBox keys reported as
+    hardware-backed on Android 10-11 are recorded as unknown secure hardware
+    rather than as TEE.
+
     This complements
     PaymentRequest.SecurePaymentConfirmation.BrowserBoundKeyStoreCreate by
     splitting creation outcomes per store. Totals can differ, since that

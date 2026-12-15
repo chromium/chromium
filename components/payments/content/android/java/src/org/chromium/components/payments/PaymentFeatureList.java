@@ -54,6 +54,8 @@ public abstract class PaymentFeatureList {
     public static final String SECURE_PAYMENT_CONFIRMATION = "SecurePaymentConfirmationBrowser";
     public static final String SECURE_PAYMENT_CONFIRMATION_BBKS_ALLOW_TEE_STORAGE =
             "SecurePaymentConfirmationBbksAllowTeeStorage";
+    public static final String SECURE_PAYMENT_CONFIRMATION_BBKS_ALLOW_TEE_STORAGE_PRE_S =
+            "SecurePaymentConfirmationBbksAllowTeeStoragePreS";
     public static final String THREE_D_SECURE_TELEMETRY = "ThreeDSecureTelemetry";
 
     /**

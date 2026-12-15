@@ -30,8 +30,14 @@ BASE_DECLARE_FEATURE(kOmitParametersInReadyToPay);
 BASE_DECLARE_FEATURE(kReconnectOnLostConnectionToUpdatePaymentDetailsService);
 
 // If enabled, browser bound keys for Secure Payment Confirmation can be stored
-// in a Trusted Execution Environment (TEE) on devices without StrongBox.
+// in a Trusted Execution Environment (TEE) on Android 12+ devices without
+// StrongBox (and on Android 10-11 if the PreS flag below is also enabled).
 BASE_DECLARE_FEATURE(kSecurePaymentConfirmationBbksAllowTeeStorage);
+
+// If enabled alongside kSecurePaymentConfirmationBbksAllowTeeStorage, browser
+// bound keys for Secure Payment Confirmation can also be stored in a Trusted
+// Execution Environment (TEE) on Android 10-11 devices without StrongBox.
+BASE_DECLARE_FEATURE(kSecurePaymentConfirmationBbksAllowTeeStoragePreS);
 
 // If enabled, then Clank displays an alert dialog with the content of the
 // IS_READY_TO_PAY intent, whenever Clank fires this intent.

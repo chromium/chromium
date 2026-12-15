@@ -15,6 +15,7 @@ import static org.junit.Assume.assumeTrue;
 
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.security.KeyChain;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyInfo;
 import android.security.keystore.KeyProperties;
@@ -50,7 +51,10 @@ import java.util.List;
 @RunWith(BaseJUnit4ClassRunner.class)
 @MediumTest
 @Batch(Batch.UNIT_TESTS)
-@EnableFeatures(PaymentFeatureList.SECURE_PAYMENT_CONFIRMATION_BBKS_ALLOW_TEE_STORAGE)
+@EnableFeatures({
+    PaymentFeatureList.SECURE_PAYMENT_CONFIRMATION_BBKS_ALLOW_TEE_STORAGE,
+    PaymentFeatureList.SECURE_PAYMENT_CONFIRMATION_BBKS_ALLOW_TEE_STORAGE_PRE_S
+})
 public class BrowserBoundKeyStoreTest {
     private static final List<PublicKeyCredentialParameters> ALLOWED_ALGORITHMS =
             Arrays.asList(
@@ -67,20 +71,27 @@ public class BrowserBoundKeyStoreTest {
                 .hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE);
     }
 
+    // Mirrors the non-StrongBox capability check in BrowserBoundKeyStore. isBoundKeyAlgorithm() is
+    // deprecated but still meaningful below Android S, where FEATURE_HARDWARE_KEYSTORE is absent.
+    @SuppressWarnings("deprecation")
     private static boolean isHardwareKeyStoreAvailable() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && InstrumentationRegistry.getInstrumentation()
-                        .getTargetContext()
-                        .getPackageManager()
-                        .hasSystemFeature(PackageManager.FEATURE_HARDWARE_KEYSTORE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return InstrumentationRegistry.getInstrumentation()
+                    .getTargetContext()
+                    .getPackageManager()
+                    .hasSystemFeature(PackageManager.FEATURE_HARDWARE_KEYSTORE);
+        }
+        return KeyChain.isBoundKeyAlgorithm(KeyProperties.KEY_ALGORITHM_EC);
     }
 
     private static boolean isHardwareBackedKeyAvailable() {
         return isStrongBoxAvailable() || isHardwareKeyStoreAvailable();
     }
 
-    /** Returns whether an EC key created with the Android KeyStore is stored in a TEE. */
-    @RequiresApi(Build.VERSION_CODES.S)
+    /**
+     * Returns whether an EC key created with the Android KeyStore is stored in a TEE. Below Android
+     * S, where KeyInfo has no security level, this is whether the key is inside secure hardware.
+     */
     private static boolean isTeeKeystoreHardwareBacked() throws Exception {
         if (sIsTeeKeystoreHardwareBacked != null) {
             return sIsTeeKeystoreHardwareBacked;
@@ -100,10 +111,17 @@ public class BrowserBoundKeyStoreTest {
                                     keyPair.getPrivate().getAlgorithm(),
                                     BrowserBoundKeyStore.ANDROID_KEY_STORE)
                             .getKeySpec(keyPair.getPrivate(), KeyInfo.class);
-            int securityLevel = keyInfo.getSecurityLevel();
-            sIsTeeKeystoreHardwareBacked =
-                    securityLevel == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT
-                            || securityLevel == KeyProperties.SECURITY_LEVEL_UNKNOWN_SECURE;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                int securityLevel = keyInfo.getSecurityLevel();
+                sIsTeeKeystoreHardwareBacked =
+                        securityLevel == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT
+                                || securityLevel == KeyProperties.SECURITY_LEVEL_UNKNOWN_SECURE;
+            } else {
+                // isInsideSecureHardware() is deprecated in S, but it is the only signal below S.
+                @SuppressWarnings("deprecation")
+                boolean isInsideSecureHardware = keyInfo.isInsideSecureHardware();
+                sIsTeeKeystoreHardwareBacked = isInsideSecureHardware;
+            }
             return sIsTeeKeystoreHardwareBacked;
         } finally {
             KeyStore keyStore = KeyStore.getInstance(BrowserBoundKeyStore.ANDROID_KEY_STORE);
@@ -130,12 +148,10 @@ public class BrowserBoundKeyStoreTest {
     @RequiresApi(Build.VERSION_CODES.P)
     public void testCreatesNewEcKey() throws Exception {
         assumeTrue(isHardwareBackedKeyAvailable());
-        // Emulators declare a hardware keystore but create software keys, so allow those keys here
-        // to still exercise the non-StrongBox path on them. Devices with real StrongBox or TEE
-        // hardware keep the override off so they test the production behaviour.
-        if (!isStrongBoxAvailable()
-                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                && !isTeeKeystoreHardwareBacked()) {
+        // Emulators may report hardware keystore support but create software keys, so allow those
+        // keys here to still exercise the non-StrongBox path on them. Devices with real StrongBox
+        // or TEE hardware keep the override off so they test the production behaviour.
+        if (!isStrongBoxAvailable() && !isTeeKeystoreHardwareBacked()) {
             BrowserBoundKeyStore.setAllowSoftwareKeysForTesting(true);
         }
         BrowserBoundKeyStore browserBoundKeyStore = BrowserBoundKeyStore.getInstance();
@@ -165,13 +181,15 @@ public class BrowserBoundKeyStoreTest {
             } else {
                 assertEquals(KeyProperties.SECURITY_LEVEL_SOFTWARE, keyInfo.getSecurityLevel());
             }
-        } else {
+        } else if (isStrongBoxAvailable() || isTeeKeystoreHardwareBacked()) {
             assertTrue(keyInfo.isInsideSecureHardware());
+        } else {
+            assertFalse(keyInfo.isInsideSecureHardware());
         }
     }
 
     @Test
-    @RequiresApi(Build.VERSION_CODES.S)
+    @RequiresApi(Build.VERSION_CODES.P)
     public void testDoesNotCreateSoftwareKeyWhenTeeKeystoreIsNotHardwareBacked() throws Exception {
         assumeFalse(isStrongBoxAvailable());
         assumeTrue(isHardwareKeyStoreAvailable());
@@ -211,6 +229,7 @@ public class BrowserBoundKeyStoreTest {
     @Test
     @RequiresApi(Build.VERSION_CODES.S)
     public void testRecordsTeeCreateKeyResult() throws Exception {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S);
         assumeFalse(isStrongBoxAvailable());
         assumeTrue(isHardwareKeyStoreAvailable());
         assumeTrue(isTeeKeystoreHardwareBacked());
@@ -248,7 +267,29 @@ public class BrowserBoundKeyStoreTest {
     }
 
     @Test
-    @RequiresApi(Build.VERSION_CODES.S)
+    @RequiresApi(Build.VERSION_CODES.P)
+    public void testRecordsInsideSecureHardwareCreateKeyResultBelowAndroidS() throws Exception {
+        assumeTrue(Build.VERSION.SDK_INT < Build.VERSION_CODES.S);
+        assumeFalse(isStrongBoxAvailable());
+        assumeTrue(isHardwareKeyStoreAvailable());
+        assumeTrue(isTeeKeystoreHardwareBacked());
+        BrowserBoundKeyStore browserBoundKeyStore = BrowserBoundKeyStore.getInstance();
+        HistogramWatcher histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "PaymentRequest.SecurePaymentConfirmation.BrowserBoundKeyStore"
+                                + ".Android.CreateKeyResult",
+                        BrowserBoundKeyStore.CreateKeyResult.UNKNOWN_SECURE);
+
+        BrowserBoundKey bbk =
+                browserBoundKeyStore.getOrCreateBrowserBoundKeyForCredentialId(
+                        BBK_ID, ALLOWED_ALGORITHMS);
+
+        assertNotNull(bbk);
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    @RequiresApi(Build.VERSION_CODES.P)
     public void testRecordsSoftwareCreateKeyResultWhenRejected() throws Exception {
         assumeFalse(isStrongBoxAvailable());
         assumeTrue(isHardwareKeyStoreAvailable());
@@ -269,7 +310,7 @@ public class BrowserBoundKeyStoreTest {
     }
 
     @Test
-    @RequiresApi(Build.VERSION_CODES.S)
+    @RequiresApi(Build.VERSION_CODES.P)
     public void testRecordsSoftwareCreateKeyResultWhenAllowedForTesting() throws Exception {
         assumeFalse(isStrongBoxAvailable());
         assumeTrue(isHardwareKeyStoreAvailable());
