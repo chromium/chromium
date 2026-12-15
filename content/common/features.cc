@@ -48,11 +48,6 @@ BASE_FEATURE(kAncestorThrottleEvaluateRedirectSource,
 // Enables desktop-style scrollbars.
 BASE_FEATURE(kAndroidDesktopStyleScrollbars, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Allows Blink to request fonts from the Android Downloadable Fonts API through
-// the service implemented on the Java side.
-BASE_FEATURE(kAndroidDownloadableFontsMatching,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 #if BUILDFLAG(IS_ANDROID)
 // Restarts input before showing the keyboard when a previous restartInput()
 // was skipped while the keyboard was hidden. Kill switch for b/500230096.

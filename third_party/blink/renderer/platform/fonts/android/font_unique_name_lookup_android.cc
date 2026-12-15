@@ -12,7 +12,6 @@
 #include "third_party/blink/public/common/font_unique_name_lookup/icu_fold_case_util.h"
 #include "third_party/blink/public/common/thread_safe_browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/platform.h"
-#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/skia/include/core/SkData.h"
 #include "third_party/skia/include/core/SkFontMgr.h"
@@ -21,6 +20,8 @@
 
 namespace blink {
 namespace {
+
+bool g_startup_prefetch_disabled_for_testing = false;
 
 }  // namespace
 
@@ -92,26 +93,25 @@ sk_sp<SkTypeface> FontUniqueNameLookupAndroid::MatchUniqueName(
       MatchUniqueNameFromFirmwareFonts(font_unique_name);
   if (result_font)
     return result_font;
-  if (RuntimeEnabledFeatures::AndroidDownloadableFontsMatchingEnabled()) {
-    return MatchUniqueNameFromDownloadableFonts(font_unique_name);
-  } else {
-    return nullptr;
-  }
+  return MatchUniqueNameFromDownloadableFonts(font_unique_name);
+}
+
+// static
+void FontUniqueNameLookupAndroid::DisableStartupPrefetchForTesting() {
+  g_startup_prefetch_disabled_for_testing = true;
 }
 
 void FontUniqueNameLookupAndroid::Init() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (RuntimeEnabledFeatures::AndroidDownloadableFontsMatchingEnabled()) {
-    EnsureServiceConnected();
-    if (android_font_lookup_service_) {
-      // blink::Unretained is safe here because |this| owns
-      // |android_font_lookup_service_|.
-      android_font_lookup_service_->FetchAllFontFiles(blink::BindOnce(
-          &FontUniqueNameLookupAndroid::FontsPrefetched, Unretained(this)));
-    }
+  if (g_startup_prefetch_disabled_for_testing) {
+    return;
   }
-  if (base::FeatureList::IsEnabled(features::kPrefetchFontLookupTables) &&
-      RuntimeEnabledFeatures::AndroidDownloadableFontsMatchingEnabled()) {
+  EnsureServiceConnected();
+  // blink::Unretained is safe here because |this| owns
+  // |android_font_lookup_service_|.
+  android_font_lookup_service_->FetchAllFontFiles(blink::BindOnce(
+      &FontUniqueNameLookupAndroid::FontsPrefetched, Unretained(this)));
+  if (base::FeatureList::IsEnabled(features::kPrefetchFontLookupTables)) {
     // This call primes IsFontUniqueNameLookupReadyForSyncLookup() by
     // asynchronously fetching the font table so it will be ready when needed.
     // It isn't needed now, so base::DoNothing() is passed as the callback.
@@ -120,18 +120,16 @@ void FontUniqueNameLookupAndroid::Init() {
 }
 
 void FontUniqueNameLookupAndroid::EnsureServiceConnected() {
-  if (firmware_font_lookup_service_ &&
-      (!RuntimeEnabledFeatures::AndroidDownloadableFontsMatchingEnabled() ||
-       android_font_lookup_service_))
+  if (firmware_font_lookup_service_ && android_font_lookup_service_) {
     return;
+  }
 
   if (!firmware_font_lookup_service_) {
     Platform::Current()->GetBrowserInterfaceBroker()->GetInterface(
         firmware_font_lookup_service_.BindNewPipeAndPassReceiver());
   }
 
-  if (RuntimeEnabledFeatures::AndroidDownloadableFontsMatchingEnabled() &&
-      !android_font_lookup_service_) {
+  if (!android_font_lookup_service_) {
     Platform::Current()->GetBrowserInterfaceBroker()->GetInterface(
         android_font_lookup_service_.BindNewPipeAndPassReceiver());
   }

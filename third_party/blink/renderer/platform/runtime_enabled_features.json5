@@ -737,11 +737,6 @@
       status: "stable",
     },
     {
-      name: "AndroidDownloadableFontsMatching",
-      base_feature: "none",
-      public: true,
-    },
-    {
       // https://chromestatus.com/feature/6046278267043840
       name: "AnimationEventAnimation",
       status: "stable",
