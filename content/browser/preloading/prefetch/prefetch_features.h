@@ -177,17 +177,6 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(kPrefetchMatchResolverUnblockAsync);
 // - "Accept" request header is added on non-UI thread.
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kPrefetchRevampAcceptHeader);
 
-// Schedules `PrefetchStreamingURLLoader`'s `URLLoaderClient` callbacks and
-// `PrefetchMatchResolver`'s async unblock on the
-// `BrowserTaskType::kNavigationNetworkResponse` UI task runner so they run
-// ahead of default-priority UI tasks.
-// Note: `PrefetchCookieListener::OnCookieChange()` remains on the default UI
-// task runner, so `OnReceiveResponse()` may preempt an already-queued cookie
-// change notification when the default queue is backlogged. This is an accepted
-// tradeoff because `CookieChangeListener` and `URLLoaderClient` are already
-// separate Mojo pipes without cross-pipe ordering guarantees.
-CONTENT_EXPORT BASE_DECLARE_FEATURE(kPrefetchResponseOnNavigationResponseQueue);
-
 }  // namespace features
 
 #endif  // CONTENT_BROWSER_PRELOADING_PREFETCH_PREFETCH_FEATURES_H_

@@ -16,7 +16,6 @@
 #include "content/browser/service_worker/service_worker_main_resource_handle.h"
 #include "content/browser/service_worker/service_worker_main_resource_loader_interceptor.h"
 #include "content/public/browser/browser_context.h"
-#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_features.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -60,18 +59,13 @@ void PrefetchStreamingURLLoader::Start(
 
   // `is_outermost_main_frame` is true here because the prefetched result is
   // served only for outermost main frames.
-  scoped_refptr<base::SingleThreadTaskRunner> client_task_runner =
-      base::FeatureList::IsEnabled(
-          features::kPrefetchResponseOnNavigationResponseQueue)
-          ? GetUIThreadTaskRunner({BrowserTaskType::kNavigationNetworkResponse})
-          : base::SingleThreadTaskRunner::GetCurrentDefault();
   url_loader_factory->CreateLoaderAndStart(
       prefetch_url_loader_.BindNewPipeAndPassReceiver(), /*request_id=*/0,
       NavigationURLLoader::GetURLLoaderOptions(
           /*is_outermost_main_frame=*/true),
       new_request,
       prefetch_url_loader_client_receiver_.BindNewPipeAndPassRemote(
-          std::move(client_task_runner)),
+          base::SingleThreadTaskRunner::GetCurrentDefault()),
       net::MutableNetworkTrafficAnnotationTag(network_traffic_annotation));
   // We call `DisconnectPrefetchURLLoaderMojo()` in `OnComplete()`, so
   // disconnection reaching this handler is always unexpected disconnection

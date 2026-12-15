@@ -155,7 +155,4 @@ BASE_FEATURE(kPrefetchMatchResolverUnblockAsync,
 
 BASE_FEATURE(kPrefetchRevampAcceptHeader, base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kPrefetchResponseOnNavigationResponseQueue,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 }  // namespace features

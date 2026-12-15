@@ -443,15 +443,8 @@ void MakeServableStreamingURLLoadersWithNetworkTransitionRedirectForTest(
   observer.WaitForComplete();
 
   // `weak_first_streaming_loader` should be deleted after
-  // `HandleRedirect(kSwitchNetworkContext)`. When
-  // `kPrefetchResponseOnNavigationResponseQueue` is enabled, its `DeleteSoon`
-  // task on the default UI queue may be preempted by
-  // `weak_second_streaming_loader`'s navigation-response queue tasks, so allow
-  // it to still be scheduled for deletion.
-  CHECK(!weak_first_streaming_loader ||
-        (base::FeatureList::IsEnabled(
-             features::kPrefetchResponseOnNavigationResponseQueue) &&
-         weak_first_streaming_loader->IsDeletionScheduledForCHECK()));
+  // `HandleRedirect(kSwitchNetworkContext)`.
+  CHECK(!weak_first_streaming_loader);
 
   CHECK(weak_second_streaming_loader);
   CHECK(weak_second_response_reader);
