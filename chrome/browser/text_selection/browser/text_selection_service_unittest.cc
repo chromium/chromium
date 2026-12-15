@@ -12,10 +12,16 @@
 #include <vector>
 
 #include "base/containers/flat_set.h"
+#include "base/i18n/language_tag.h"
+#include "base/i18n/test/scoped_icu_locale.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/icu_test_util.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "chrome/browser/text_selection/browser/selection_action_provider.h"
 #include "chrome/browser/text_selection/browser/text_selection_service_factory.h"
+#include "chrome/browser/text_selection/features.h"
 #include "chrome/browser/text_selection/selection_classifier.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
@@ -27,7 +33,9 @@
 namespace text_selection {
 namespace {
 
+using ::testing::AnyOf;
 using ::testing::IsEmpty;
+using ::testing::Return;
 using ::testing::UnorderedElementsAre;
 
 class FakeClassifier : public SelectionClassifier {
@@ -88,7 +96,24 @@ class FakeActionProvider : public SelectionActionProvider {
   raw_ptr<int> build_calls_;
 };
 
+// Initialized before `ChromeRenderViewHostTestHarness` constructs
+// `content::BrowserTaskEnvironment` (and destroyed after it) to avoid TSan
+// races with ThreadPool reads of `base::FeatureList`.
+class EnabledFeatureHolder {
+ protected:
+  EnabledFeatureHolder() {
+    scoped_feature_list_.InitAndEnableFeature(features::kTextSelectionActions);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
 class TextSelectionServiceTest : public ChromeRenderViewHostTestHarness {};
+
+class TextSelectionServiceEnabledTest : public EnabledFeatureHolder,
+                                        public ChromeRenderViewHostTestHarness {
+};
 
 TEST_F(TextSelectionServiceTest,
        GetEligibleCategoriesAggregatesOnlyEnabledProviders) {
@@ -197,9 +222,43 @@ TEST_F(TextSelectionServiceTest,
       TestingProfile::Builder().SetGuestSession().Build();
   EXPECT_EQ(TextSelectionServiceFactory::GetForProfile(guest_profile.get()),
             nullptr);
+}
+
+TEST_F(TextSelectionServiceEnabledTest,
+       FactoryWiresDefaultClassifierAndConvertForMeActionProvider) {
+  base::i18n::ScopedDefaultIcuLocale scoped_locale(
+      base::i18n::GetKnownLanguageTag("en-US"));
+  base::test::ScopedRestoreDefaultTimezone scoped_tz("America/Los_Angeles");
+
+  TextSelectionService* service =
+      TextSelectionServiceFactory::GetForProfile(profile());
+  ASSERT_NE(service, nullptr);
 
   tabs::MockTabInterface tab;
-  EXPECT_THAT(service->GetEligibleCategories(tab), IsEmpty());
+  ON_CALL(tab, GetProfile()).WillByDefault(Return(profile()));
+  ON_CALL(tab, GetContents()).WillByDefault(Return(web_contents()));
+
+  const base::flat_set<SelectionCategory> eligible =
+      service->GetEligibleCategories(tab);
+  EXPECT_THAT(eligible,
+              UnorderedElementsAre(SelectionCategory::kForeignTimezone));
+
+  base::test::TestFuture<std::optional<ClassifiedSelection>> classified_future;
+  service->classifier().ClassifySelection(u"Call at 3:00 PM CET today",
+                                          gfx::Range(8, 19), eligible, "US",
+                                          classified_future.GetCallback());
+  const std::optional<ClassifiedSelection>& classified =
+      classified_future.Get();
+  ASSERT_TRUE(classified.has_value());
+  EXPECT_EQ(classified->category(), SelectionCategory::kForeignTimezone);
+
+  std::vector<SelectionAction> actions =
+      service->BuildActions(tab, *classified);
+  ASSERT_EQ(actions.size(), 1u);
+  EXPECT_THAT(actions[0].pill_label, AnyOf(u"6:00\u202FAM PST \u00B7 Copy",
+                                           u"7:00\u202FAM PDT \u00B7 Copy"));
+  EXPECT_THAT(actions[0].menu_label,
+              AnyOf(u"Copy 6:00\u202FAM PST", u"Copy 7:00\u202FAM PDT"));
 }
 
 }  // namespace

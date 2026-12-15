@@ -20,6 +20,10 @@ BASE_DECLARE_FEATURE(kTextSelectionActions);
 // immediately preceding whole-word label prefix).
 BASE_DECLARE_FEATURE_PARAM(int, kMaxExtraSelectionChars);
 
+// Enables foreign timezone detection and conversion actions in
+// `ConvertForMeActionProvider`.
+BASE_DECLARE_FEATURE_PARAM(bool, kEnableForeignTimezone);
+
 }  // namespace text_selection::features
 
 #endif  // CHROME_BROWSER_TEXT_SELECTION_FEATURES_H_

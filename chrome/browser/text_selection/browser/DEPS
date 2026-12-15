@@ -1,12 +1,28 @@
 include_rules = [
+  "+chrome/browser/enterprise/data_protection",
   "+chrome/browser/profiles",
   "+chrome/browser/text_selection/browser",
+  "+components/enterprise/buildflags",
   "+components/keyed_service",
+  "+components/tabs/public",
+  "+content/public/browser",
+  "+ui/base/clipboard",
+  "+ui/base/data_transfer_policy",
+  "+ui/base/l10n",
+  "+ui/gfx",
+  "+ui/strings/grit/ui_strings.h",
 ]
 
 specific_include_rules = {
   ".*_unittest\\.cc": [
+    "+chrome/browser/enterprise/connectors",
+    "+chrome/browser/policy/dm_token_utils.h",
     "+chrome/test/base",
-    "+components/tabs/public",
+    "+components/enterprise/connectors/core",
+    "+components/enterprise/data_controls/content/browser",
+    "+components/enterprise/data_controls/core/browser",
+    "+components/policy/core/common/cloud/dm_token.h",
+    "+content/public/test",
+    "+ui/views",
   ],
 }

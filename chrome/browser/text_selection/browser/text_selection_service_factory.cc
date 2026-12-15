@@ -10,6 +10,7 @@
 
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
+#include "chrome/browser/text_selection/browser/convert_for_me_action_provider.h"
 #include "chrome/browser/text_selection/browser/selection_action_provider.h"
 #include "chrome/browser/text_selection/browser/text_selection_service.h"
 #include "chrome/browser/text_selection/composite_selection_classifier.h"
@@ -43,6 +44,7 @@ std::unique_ptr<KeyedService>
 TextSelectionServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   std::vector<std::unique_ptr<SelectionActionProvider>> providers;
+  providers.push_back(std::make_unique<ConvertForMeActionProvider>());
   return std::make_unique<TextSelectionService>(
       CompositeSelectionClassifier::CreateDefault(), std::move(providers));
 }

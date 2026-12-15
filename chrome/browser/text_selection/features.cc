@@ -10,4 +10,6 @@ BASE_FEATURE(kTextSelectionActions, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE_PARAM(int, kMaxExtraSelectionChars, &kTextSelectionActions, 15);
 
+BASE_FEATURE_PARAM(bool, kEnableForeignTimezone, &kTextSelectionActions, true);
+
 }  // namespace text_selection::features
