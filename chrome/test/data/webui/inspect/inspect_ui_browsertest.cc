@@ -8,6 +8,7 @@
 #include "chrome/browser/devtools/device/adb/adb_device_provider.h"
 #include "chrome/browser/devtools/device/adb/mock_adb_server.h"
 #include "chrome/browser/devtools/device/devtools_android_bridge.h"
+#include "chrome/browser/devtools/devtools_ui_bindings.h"
 #include "chrome/browser/devtools/features.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_settings_factory.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -19,6 +20,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/privacy_sandbox/privacy_sandbox_settings.h"
+#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/navigation_details.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -232,6 +234,69 @@ IN_PROC_BROWSER_TEST_F(InspectUIRemoteDebuggingTest, DynamicPolicyChange) {
   EXPECT_EQ(true,
             content::EvalJs(web_contents,
                             "assertRemoteDebuggingCheckbox(false, false);"));
+}
+
+using InspectTracesRecorderTest = InProcessBrowserTest;
+
+IN_PROC_BROWSER_TEST_F(InspectTracesRecorderTest,
+                       RemoteTracesRecorderViaDevToolsHost) {
+  scoped_refptr<content::DevToolsAgentHost> browser_agent_host =
+      content::DevToolsAgentHost::CreateForBrowser(
+          nullptr, content::DevToolsAgentHost::CreateServerSocketCallback());
+
+  WebContents* front_end = browser()->tab_strip_model()->GetActiveWebContents();
+  auto bindings = std::make_unique<DevToolsUIBindings>(front_end);
+  bindings->AttachTo(browser_agent_host);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                           GURL("chrome://traces/recorder")));
+
+  // Verify DevToolsHost was injected into chrome://traces/recorder.
+  EXPECT_EQ(true,
+            content::EvalJs(front_end, "window.DevToolsHost !== undefined"));
+
+  // Start and stop a trace session over CDP and verify a non-empty trace is
+  // received by onTraceComplete_.
+  EXPECT_EQ(true, content::EvalJs(front_end, R"(
+    (async () => {
+      const app = document.querySelector('traces-app');
+      const recorder = app.shadowRoot.querySelector('trace-recorder');
+      const tracePromise = new Promise(resolve => {
+        recorder.downloadData_ = (trace, uuid) => {
+          if (!trace || !trace.sharedMemory || trace.sharedMemory.size <= 0 ||
+              !uuid) {
+            resolve(false);
+            return;
+          }
+          const {result, buffer} = trace.sharedMemory.bufferHandle.mapBuffer(
+              0, trace.sharedMemory.size);
+          resolve(result === Mojo.RESULT_OK &&
+                  buffer.byteLength === trace.sharedMemory.size);
+        };
+      });
+      await recorder.onStartTracingClick_();
+      if (recorder.tracingState !== 'Recording') {
+        return false;
+      }
+      // Snapshot button should be disabled when connected to remote DevTools.
+      if (recorder.isCloneEnabled()) {
+        return false;
+      }
+      await recorder.onStopTracingClick_();
+      return await tracePromise;
+    })()
+  )"));
+
+  // Verify getTrackEventCategories populates categories via CDP
+  // Tracing.getTrackEventDescriptor.
+  EXPECT_EQ(true, content::EvalJs(front_end, R"(
+    (async () => {
+      const app = document.querySelector('traces-app');
+      const recorder = app.shadowRoot.querySelector('trace-recorder');
+      await recorder.loadEventCategories_();
+      return recorder.trackEventCategories.length > 0;
+    })()
+  )"));
 }
 
 }  // namespace

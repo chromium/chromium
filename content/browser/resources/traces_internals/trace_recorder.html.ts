@@ -33,7 +33,7 @@ export function getHtml(this: TraceRecorderElement) {
       Stop Tracing
     </cr-button>
     <cr-button @click="${this.onCloneTraceSessionClick_}"
-        ?disabled="${!this.isRecording()}">
+        ?disabled="${!this.isCloneEnabled()}">
       Snapshot Trace
     </cr-button>
   </div>

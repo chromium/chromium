@@ -847,8 +847,7 @@ GURL DevToolsUIBindings::SanitizeFrontendURL(const GURL& url) {
 // static
 bool DevToolsUIBindings::IsValidFrontendURL(const GURL& url) {
   if (url.SchemeIs(content::kChromeUIScheme) &&
-      url.GetHost() == content::kChromeUITracingHost && !url.has_query() &&
-      !url.has_ref()) {
+      url.GetHost() == content::kChromeUITracesHost && !url.has_ref()) {
     return true;
   }
 

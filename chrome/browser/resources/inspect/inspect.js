@@ -24,7 +24,7 @@ const WEBRTC_SERIAL = 'WEBRTC';
 let HOST_CHROME_VERSION;
 
 const queryParamsObject = {};
-let browserInspector = 'chrome://tracing';
+let browserInspector = 'chrome://traces/recorder';
 let browserInspectorTitle = 'trace';
 let staleDataCounter = 0;
 

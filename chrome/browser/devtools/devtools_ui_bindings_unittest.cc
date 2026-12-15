@@ -1313,6 +1313,22 @@ TEST_F(DevToolsUIBindingsNavigationTest,
 }
 
 TEST_F(DevToolsUIBindingsNavigationTest,
+       TracesRecorderNavigationCreatesFrontendHost) {
+  content::WebContents* web_contents = CreateWebContents();
+  auto bindings = std::make_unique<DevToolsUIBindings>(web_contents);
+  EXPECT_FALSE(bindings->has_frontend_host_for_testing());
+
+  content::MockNavigationHandle handle(GURL("chrome://traces/recorder"),
+                                       web_contents->GetPrimaryMainFrame());
+  handle.set_is_in_primary_main_frame(true);
+  handle.set_is_renderer_initiated(false);
+
+  bindings->ReadyToCommitNavigationForTesting(&handle);
+
+  EXPECT_TRUE(bindings->has_frontend_host_for_testing());
+}
+
+TEST_F(DevToolsUIBindingsNavigationTest,
        OpenerWithoutDevToolsBindingsRejected) {
   content::WebContents* opener_contents = CreateWebContents();
   content::WebContents* web_contents = CreateWebContents();

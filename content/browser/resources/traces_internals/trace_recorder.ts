@@ -28,7 +28,7 @@ import type {EtwConfig} from './perfetto_config.js';
 import {getCss} from './trace_recorder.css.js';
 import {getHtml} from './trace_recorder.html.js';
 import {downloadTraceData} from './trace_util.js';
-import {browserProxyFactory} from './traces_internals.mojom-webui.js';
+import {getTracesBrowserProxy, isRemoteDevToolsConnected} from './traces_browser_proxy.js';
 import type {BrowserProxy, TraceCategory} from './traces_internals.mojom-webui.js';
 
 enum TracingState {
@@ -136,7 +136,7 @@ export class TraceRecorderElement extends CrLitElement {
     };
   }
 
-  private browserProxy_: BrowserProxy = browserProxyFactory.getInstance();
+  private browserProxy_: BrowserProxy = getTracesBrowserProxy();
 
   // Bound method for router events
   private boundLoadConfigFromUrl_ = this.loadConfigFromUrl_.bind(this);
@@ -249,6 +249,10 @@ export class TraceRecorderElement extends CrLitElement {
 
   protected isRecording(): boolean {
     return this.tracingState === TracingState.RECORDING;
+  }
+
+  protected isCloneEnabled(): boolean {
+    return this.isRecording() && !isRemoteDevToolsConnected();
   }
 
   protected getStatusClass(): string {
@@ -699,26 +703,6 @@ export class TraceRecorderElement extends CrLitElement {
     // </if>
   }
 
-  // Decodes a Base64 string into a Uint8Array.
-  private base64ToUint8Array_(base64String: string): Uint8Array {
-    const binaryString = atob(base64String);
-    const len = binaryString.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-    return bytes;
-  }
-
-  // Encode from Uint8Array into a Base64 string.
-  private uint8ArrayToBase64_(bytes: Uint8Array): string {
-    let binary = '';
-    for (const byte of bytes) {
-      binary += String.fromCharCode(byte);
-    }
-    return btoa(binary);
-  }
-
   private serializeTraceConfigToBigBuffer_(): BigBuffer|undefined {
     if (!this.traceConfig) {
       return;
@@ -766,7 +750,7 @@ export class TraceRecorderElement extends CrLitElement {
     }
 
     this.encodedConfigString = newConfig;
-    const serializedConfig = this.base64ToUint8Array_(newConfig);
+    const serializedConfig = Uint8Array.fromBase64(newConfig);
 
     if (serializedConfig.length === 0) {
       this.initializeDefaultConfig_();
@@ -821,7 +805,7 @@ export class TraceRecorderElement extends CrLitElement {
       const writer = TraceConfig.encode(this.traceConfig);
 
       // Convert to Base64 and update the URL
-      const newEncodedConfigString = this.uint8ArrayToBase64_(writer.finish());
+      const newEncodedConfigString = writer.finish().toBase64();
       if (this.encodedConfigString === newEncodedConfigString) {
         return;
       }
