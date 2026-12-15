@@ -14,6 +14,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.startsWith;
+import static org.junit.Assert.assertTrue;
 
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.espresso.ViewInteraction;
@@ -30,6 +31,7 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.AppHooks;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkEditActivity;
 import org.chromium.chrome.browser.app.bookmarks.BookmarkFolderPickerActivity;
@@ -177,6 +179,30 @@ public class BookmarkTestUtil {
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         return (ChromeTabbedActivity) ApplicationStatus.getLastTrackedFocusedActivity();
+    }
+
+    /**
+     * Opens the bookmark manager on phones by calling the "Bookmarks" menu handler of {@code
+     * activity} directly, without the app menu UI. For tests that don't hold a Station; tests that
+     * do should click the app menu item with PageAppMenuFacility#openBookmarksPhone().
+     */
+    // TODO(crbug.com/433553616): Move BookmarkTest and ReadingListTest onto Stations and remove
+    // this.
+    public static BookmarkActivity openBookmarkManagerFromMenuHandler(ChromeActivity activity) {
+        return ActivityTestUtils.waitForActivity(
+                InstrumentationRegistry.getInstrumentation(),
+                BookmarkActivity.class,
+                () -> {
+                    // Assert on this thread: waitForActivity() swallows exceptions thrown by
+                    // runOnUiThreadBlocking().
+                    boolean handled =
+                            ThreadUtils.runOnUiThreadBlocking(
+                                    () ->
+                                            activity.onMenuOrKeyboardAction(
+                                                    R.id.all_bookmarks_menu_id,
+                                                    /* fromMenu= */ true));
+                    assertTrue("Could not open bookmarks from the menu handler.", handled);
+                });
     }
 
     public static BookmarkActivity waitForBookmarkActivity() {

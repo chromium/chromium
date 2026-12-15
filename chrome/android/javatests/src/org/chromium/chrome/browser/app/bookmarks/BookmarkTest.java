@@ -119,7 +119,6 @@ import org.chromium.chrome.browser.ui.signin.signin_promo.SigninPromoCoordinator
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.util.ActivityTestUtils;
 import org.chromium.chrome.test.util.BookmarkTestUtil;
 import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
@@ -2136,13 +2135,8 @@ public class BookmarkTest {
         } else {
             // Phone.
             mBookmarkActivity =
-                    ActivityTestUtils.waitForActivity(
-                            InstrumentationRegistry.getInstrumentation(),
-                            BookmarkActivity.class,
-                            new MenuUtils.MenuActivityTrigger(
-                                    InstrumentationRegistry.getInstrumentation(),
-                                    mActivityTestRule.getActivity(),
-                                    R.id.all_bookmarks_menu_id));
+                    BookmarkTestUtil.openBookmarkManagerFromMenuHandler(
+                            mActivityTestRule.getActivity());
             waitForView(mBookmarkActivity, withId(R.id.selectable_list));
             ThreadUtils.runOnUiThreadBlocking(
                     () -> {

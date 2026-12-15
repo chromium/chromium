@@ -21,7 +21,6 @@ import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getO
 
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.filters.MediumTest;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.hamcrest.Matchers;
 import org.junit.After;
@@ -50,10 +49,9 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
+import org.chromium.chrome.test.transit.page.PageAppMenuFacility;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.ActivityTestUtils;
 import org.chromium.chrome.test.util.BookmarkTestUtil;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.browser_ui.widget.RecyclerViewTestUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
@@ -63,6 +61,7 @@ import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /** Tests for the bookmark opener. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -102,7 +101,8 @@ public class BookmarkOpenerTest {
      * Opens the bookmark manager and waits for it to be ready. Passing pageStation since some tests
      * could open bookmark in another window.
      */
-    private void openBookmarkManager(CtaPageStation pageStation) {
+    private void openBookmarkManager(
+            CtaPageStation pageStation, Supplier<? extends PageAppMenuFacility<?>> openAppMenu) {
         SigninPromoCoordinator.disablePromoForTesting();
 
         if (pageStation.getActivity().isTablet()) {
@@ -118,13 +118,7 @@ public class BookmarkOpenerTest {
         } else {
             // Phone
             BookmarkActivity bookmarkActivity =
-                    ActivityTestUtils.waitForActivity(
-                            InstrumentationRegistry.getInstrumentation(),
-                            BookmarkActivity.class,
-                            new MenuUtils.MenuActivityTrigger(
-                                    InstrumentationRegistry.getInstrumentation(),
-                                    mActivityTestRule.getActivity(),
-                                    R.id.all_bookmarks_menu_id));
+                    openAppMenu.get().openBookmarksPhone().getActivity();
             mBookmarkManagerCoordinator =
                     ThreadUtils.runOnUiThreadBlocking(bookmarkActivity::getManagerForTesting);
         }
@@ -192,7 +186,7 @@ public class BookmarkOpenerTest {
         BookmarkId id = addMobileBookmark("test", url);
 
         ChromeTabbedActivity cta = mPage.getActivity();
-        openBookmarkManager(mPage);
+        openBookmarkManager(mPage, mPage::openRegularTabAppMenu);
         openMobileBookmarks();
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -215,7 +209,7 @@ public class BookmarkOpenerTest {
         BookmarkId id = addReadingListBookmark("test", url);
 
         ChromeTabbedActivity cta = mPage.getActivity();
-        openBookmarkManager(mPage);
+        openBookmarkManager(mPage, mPage::openRegularTabAppMenu);
         openReadingList();
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -240,7 +234,7 @@ public class BookmarkOpenerTest {
 
         IncognitoNewTabPageStation incognitoPageStation = mPage.openNewIncognitoTabOrWindowFast();
         ChromeTabbedActivity cta = incognitoPageStation.getActivity();
-        openBookmarkManager(incognitoPageStation);
+        openBookmarkManager(incognitoPageStation, incognitoPageStation::openAppMenu);
         openMobileBookmarks();
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -259,7 +253,7 @@ public class BookmarkOpenerTest {
         ids.add(addMobileBookmark("test2", new GURL(getOriginalNtpUrl())));
 
         ChromeTabbedActivity cta = mPage.getActivity();
-        openBookmarkManager(mPage);
+        openBookmarkManager(mPage, mPage::openRegularTabAppMenu);
         openMobileBookmarks();
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -290,7 +284,7 @@ public class BookmarkOpenerTest {
 
         IncognitoNewTabPageStation incognitoPageStation = mPage.openNewIncognitoTabOrWindowFast();
         ChromeTabbedActivity cta = incognitoPageStation.getActivity();
-        openBookmarkManager(incognitoPageStation);
+        openBookmarkManager(incognitoPageStation, incognitoPageStation::openAppMenu);
         openMobileBookmarks();
 
         ThreadUtils.runOnUiThreadBlocking(
@@ -309,7 +303,7 @@ public class BookmarkOpenerTest {
         ChromeTabbedActivity cta = incognitoPageStation.getActivity();
         Tab incognitoTab = incognitoPageStation.getTab();
         Profile otrProfile = ThreadUtils.runOnUiThreadBlocking(incognitoTab::getProfile);
-        openBookmarkManager(incognitoPageStation);
+        openBookmarkManager(incognitoPageStation, incognitoPageStation::openAppMenu);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
