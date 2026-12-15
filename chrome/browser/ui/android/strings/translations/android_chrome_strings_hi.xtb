@@ -202,7 +202,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="1779766957982586368">विंडो बंद करें</translation>
 <translation id="1780023393214832643"><ph name="USERNAME" /> में सेव किए गए पासवर्ड</translation>
 <translation id="1789543093145556097">हमेशा छिपाएं</translation>
-<translation id="1791662854739702043">इंस्‍टॉल किया गया</translation>
 <translation id="1792959175193046959">डिफ़ॉल्ट डाउनलोड स्थान किसी भी समय बदलें</translation>
 <translation id="1796666869097395659">बाद में देखने के लिए, टैब को छोटा करें</translation>
 <translation id="1799920918471566157">Chrome से जुड़ी सलाह</translation>
@@ -902,7 +901,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 बुकमार्क}one{# बुकमार्क}other{# बुकमार्क}}</translation>
 <translation id="4464892890754749268">एक टैप में अपना ब्राउज़िंग इतिहास मिटाएं</translation>
 <translation id="4478161224666880173">इस साइट पर, अपने <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> खाते का इस्तेमाल किया जा सकता है. जारी रखने के लिए, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> खाते में साइन इन करें.</translation>
-<translation id="4479972344484327217">Chrome के लिए <ph name="MODULE" /> इंस्टॉल किया जा रहा है…</translation>
 <translation id="4487967297491345095">Chrome का सभी ऐप्लिकेशन डेटा हमेशा केे लिए हटा दिया जाएगा. इसमें सभी फ़ाइलें, सेटिंग, खाते, डेटाबेस वगैरह शामिल हैं.</translation>
 <translation id="4494806687727322324">आपके एडमिन ने पासवर्ड सेव करने की सुविधा को चालू किया है</translation>
 <translation id="4508528996305412043">फ़ीड कार्ड मेन्यू खुल गया है</translation>
@@ -1006,7 +1004,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="4850886885716139402">देखें</translation>
 <translation id="4860895144060829044">कॉल करें</translation>
 <translation id="4864369630010738180">प्रवेश कर रहा है...</translation>
-<translation id="4866368707455379617">Chrome के लिए <ph name="MODULE" /> इंस्टॉल नहीं किया जा सका</translation>
 <translation id="4875775213178255010">सामग्री के सुझाव</translation>
 <translation id="4876880121961092787">बुकमार्क बार छिपाएं</translation>
 <translation id="4877678010818027629">गुप्त मोड में जाएं</translation>
@@ -1261,7 +1258,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="5865733239029070421">Google को इस्तेमाल के आंकड़े और गड़बड़ी की रिपोर्ट अपने-आप भेजती है</translation>
 <translation id="5869522115854928033">सेव किए गए पासवर्ड</translation>
 <translation id="5870416898561279542">डुप्लीकेट या <ph name="DAYS_INACTIVE" /> दिनों से इस्तेमाल नहीं किए गए टैब या ग्रुप को यहां मूव कर दिया जाता है <ph name="AUTODELETE_SECTION" />. <ph name="DECLUTTER_SETTINGS_TITLE" /> में जाकर, इसे किसी भी समय बदला जा सकता है.</translation>
-<translation id="5882488054564514114">अपने सभी डिवाइसों पर डेटा ऐक्सेस करने और अपनी दिलचस्पी के हिसाब से अनुभव पाने के लिए, साइन इन करें.</translation>
 <translation id="5885378508678660271">सूचनाएं <ph name="SEPARATOR" /> Chrome ने इस साइट के लिए यह अनुमति हटा दी है, क्योंकि यह सुरक्षित नहीं है</translation>
 <translation id="5895138241574237353">फिर से प्रारंभ करें</translation>
 <translation id="5896944002928653773">एंटरप्राइज़ सिग्नल के डिसक्लेमर वाली बॉटम शीट बंद की गई</translation>
@@ -1291,7 +1287,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="6022659036123304283">Chrome को अपने मुताबिक बनाएं</translation>
 <translation id="6023820583797130428">वापस जाने के लिए मेन्यू खोलें</translation>
 <translation id="6026538407078977628">बड़ा करके फ़ुल स्क्रीन पर दिखाएं</translation>
-<translation id="6027619584715411062">अपने सभी डिवाइसों पर बुकमार्क, पासवर्ड वगैरह का ऐक्सेस पाने के लिए साइन इन करें.</translation>
 <translation id="6039379616847168523">सीधे अगले टैब पर जाएं</translation>
 <translation id="6040143037577758943">बंद करें</translation>
 <translation id="604124094241169006">ऑटोमेटिक</translation>
@@ -2025,7 +2020,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="8570677896027847510">फ़ाइल सुरक्षित तरीके से डाउनलोड नहीं की जा सकी</translation>
 <translation id="8571213806525832805">पिछले चार हफ़्ते</translation>
 <translation id="8580435650274205305">खत्म होने की तारीख डालना ज़रूरी है</translation>
-<translation id="8584698523080138290">Chrome को कभी भी, कहीं भी इस्तेमाल करें</translation>
 <translation id="8585103689515290060">जानकारी अपने-आप भरने वाली सेवाएं</translation>
 <translation id="8586116786993312006">Chrome में ब्राउज़िंग डेटा मिटाने के लिए टैप करें</translation>
 <translation id="859046281437143747">'ज़्यादा विकल्प' बटन से कीमत ट्रैक करें</translation>
@@ -2101,7 +2095,6 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="8866771569205959287">पसंदीदा भाषाएं, अनुवाद</translation>
 <translation id="886968456388055613">ब्राउज़ करने वाले के हिसाब से फ़िल्टर करें</translation>
 <translation id="8872506776304248286">ऐप्लिकेशन में खोलें</translation>
-<translation id="8876112961028111440">अपने सभी डिवाइसों पर बुकमार्क, पासवर्ड, ऑटोमैटिक तरीके से भरी जाने वाली जानकारी वगैरह का ऐक्सेस पाने के लिए साइन इन करें.</translation>
 <translation id="8880275451109933094">दो पेजों वाला व्यू</translation>
 <translation id="8890668505403261809">अपने गुप्त टैब खोजें</translation>
 <translation id="8892234476517513962">आपने पहले से साइन इन किया हुआ है</translation>

@@ -889,6 +889,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="1947136734041527201">Lets you sign in to websites using the account that you have with an identity service</translation>
 <translation id="1949054568937504107">Popular in your region</translation>
 <translation id="1949332606889020901">Crash IDs</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> live)</translation>
 <translation id="1949980990364952348">App name</translation>
 <translation id="1951823516285577843">Find alternative</translation>
 <translation id="1953626242273481999">Allow remote debugging?</translation>
@@ -2110,6 +2111,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="3275464924531706548">Collapse <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Open as window</translation>
 <translation id="3277325180914877290">Make text larger</translation>
+<translation id="3278775704893809168">Keep page titles visible and easily manage tab groups by switching to vertical tabs</translation>
 <translation id="3280237271814976245">Save &amp;as...</translation>
 <translation id="3280243678470289153">Stay in Chrome</translation>
 <translation id="3282210178675490297">Sharing a tab to <ph name="APP_NAME" /></translation>
@@ -2853,6 +2855,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="4029556917477724407">Back from <ph name="PAGE_TITLE" /> page</translation>
 <translation id="4031179711345676612">Microphone allowed</translation>
 <translation id="4031527940632463547">Sensors blocked</translation>
+<translation id="4032175885665689035">Crowded tabs?</translation>
 <translation id="4033471457476425443">Add new folder</translation>
 <translation id="4033963223187371752">Secure sites might embed content like images or web frames that aren't secure</translation>
 <translation id="4034824040120875894">Printer</translation>
@@ -6446,6 +6449,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8018298733481692628">Delete this profile?</translation>
 <translation id="8018313076035239964">Control what information websites can use and what content they can show you</translation>
 <translation id="801927266093816478">Manage how sites use cookies and your data</translation>
+<translation id="8019287756929464919">Some of these features send data to Google. Review the relevant settings for details</translation>
 <translation id="802154636333426148">Download failed</translation>
 <translation id="8023133589013344428">Manage languages in Chrome OS Flex settings</translation>
 <translation id="8023801379949507775">Update extensions now</translation>
@@ -6586,6 +6590,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8163152278172770963">Don't allow sites to enter picture-in-picture automatically</translation>
 <translation id="8163708146810922598">oldest</translation>
 <translation id="8164842729077473463">Continue blocking this site from using identifiers to play protected content</translation>
+<translation id="8165789580595874008">Try it now</translation>
 <translation id="8168423969194642240">You can now browse with Gemini that's built for work. It can find info or provide answers grounded in your organisation's files and services.</translation>
 <translation id="8168435359814927499">Content</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Add Tab to Reading List}other{Add Tabs to Reading List}}</translation>
@@ -6677,6 +6682,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8260177673299865994">Improve download protection</translation>
 <translation id="8261378640211443080">This extension is not listed in the <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> and may have been added without your knowledge.</translation>
 <translation id="8261506727792406068">Delete</translation>
+<translation id="8262511836401011407">See more of your page titles</translation>
 <translation id="8263149565724023141">Related applications</translation>
 <translation id="8263228331881858381">Passkey saved</translation>
 <translation id="8264024885325823677">This setting is managed by your administrator.</translation>
@@ -6799,6 +6805,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
 <translation id="8398877366907290961">Proceed anyway</translation>
 <translation id="8399282673057829204">View password</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Bookmarks}=1{Bookmark ({SELECTED_ITEMS})}other{Bookmarks ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Try moving your tabs to the side</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> can check your passwords when you save them</translation>
 <translation id="8405118833120731611">{0,plural, =1{Close this profile}other{Close this profile (# windows)}}</translation>
 <translation id="8407199357649073301">Log level:</translation>

@@ -202,7 +202,6 @@ Kun personer med din adgangssætning kan læse dine krypterede data. Adgangssæt
 <translation id="1779766957982586368">Luk vindue</translation>
 <translation id="1780023393214832643">Adgangskoderne er gemt på <ph name="USERNAME" /></translation>
 <translation id="1789543093145556097">Skjul altid</translation>
-<translation id="1791662854739702043">Installeret</translation>
 <translation id="1792959175193046959">Du kan til enhver tid skifte standardplaceringen for downloads</translation>
 <translation id="1796666869097395659">Minimer fanen, så du kan vende tilbage til den senere</translation>
 <translation id="1799920918471566157">Tips til Chrome</translation>
@@ -902,7 +901,6 @@ Kun personer med din adgangssætning kan læse dine krypterede data. Adgangssæt
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 bogmærke}one{# bogmærke}other{# bogmærker}}</translation>
 <translation id="4464892890754749268">Slet din browserhistorik med ét tryk</translation>
 <translation id="4478161224666880173">Du kan bruge din <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />-konto på dette website. Du kan fortsætte ved at logge ind på <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
-<translation id="4479972344484327217">Installerer <ph name="MODULE" /> til Chrome…</translation>
 <translation id="4487967297491345095">Alle Chromes appdata slettes permanent. Dette omfatter alle filer, indstillinger, konti, databaser osv.</translation>
 <translation id="4494806687727322324">Din administrator har aktiveret lagring af adgangskoder</translation>
 <translation id="4508528996305412043">Feedkortmenuen er åbnet</translation>
@@ -1006,7 +1004,6 @@ Din Google-konto kan have andre former for browserhistorik, f.eks. søgninger og
 <translation id="4850886885716139402">Se</translation>
 <translation id="4860895144060829044">Ring op</translation>
 <translation id="4864369630010738180">Logger ind...</translation>
-<translation id="4866368707455379617"><ph name="MODULE" /> kunne ikke installeres til Chrome</translation>
 <translation id="4875775213178255010">Indholdsforslag</translation>
 <translation id="4876880121961092787">Skjul bogmærkelinje</translation>
 <translation id="4877678010818027629">Slå inkognitotilstand til</translation>
@@ -1261,7 +1258,6 @@ Din Google-konto kan have andre former for browserhistorik, f.eks. søgninger og
 <translation id="5865733239029070421">Sender automatisk brugsstatistikker og nedbrudsrapporter til Google</translation>
 <translation id="5869522115854928033">Gemte adgangskoder</translation>
 <translation id="5870416898561279542">Dubletter af faner og grupper eller faner og grupper, der ikke er blevet brugt i <ph name="DAYS_INACTIVE" /> dage, flyttes hertil<ph name="AUTODELETE_SECTION" />. Du kan til enhver tid ændre dette i <ph name="DECLUTTER_SETTINGS_TITLE" />.</translation>
-<translation id="5882488054564514114">Log ind for at få adgang til dine data på alle dine enheder og tilpasse din brugeroplevelse til dig personligt.</translation>
 <translation id="5885378508678660271">Notifikationer <ph name="SEPARATOR" /> Chrome har fjernet disse tilladelser, fordi dette website er farligt</translation>
 <translation id="5895138241574237353">Genstart</translation>
 <translation id="5896944002928653773">Feltet i bunden med ansvarsfraskrivelse for virksomhedssignaler er lukket</translation>
@@ -1291,7 +1287,6 @@ Din Google-konto kan have andre former for browserhistorik, f.eks. søgninger og
 <translation id="6022659036123304283">Gør Chrome til din egen</translation>
 <translation id="6023820583797130428">Åbn menuen for at gå tilbage</translation>
 <translation id="6026538407078977628">Udvid til fuld skærm</translation>
-<translation id="6027619584715411062">Log ind for at få dine bogmærker, adgangskoder og meget mere på alle dine enheder.</translation>
 <translation id="6039379616847168523">Gå til den næste fane</translation>
 <translation id="6040143037577758943">Luk</translation>
 <translation id="604124094241169006">Automatisk</translation>
@@ -2025,7 +2020,6 @@ Du kan ændre denne indstilling ved at <ph name="BEGIN_LINK" />slette Chrome-dat
 <translation id="8570677896027847510">Filen kan ikke downloades sikkert</translation>
 <translation id="8571213806525832805">Seneste 4 uger</translation>
 <translation id="8580435650274205305">Udløbsdato, påkrævet</translation>
-<translation id="8584698523080138290">Tag Chrome med dig</translation>
 <translation id="8585103689515290060">Tjenester til autofyld</translation>
 <translation id="8586116786993312006">Tryk for at slette browserdata i Chrome</translation>
 <translation id="859046281437143747">Hold øje med prisen ved hjælp af knappen Flere valgmuligheder</translation>
@@ -2101,7 +2095,6 @@ Du kan ændre denne indstilling ved at <ph name="BEGIN_LINK" />slette Chrome-dat
 <translation id="8866771569205959287">Foretrukne sprog, oversættelser</translation>
 <translation id="886968456388055613">Filtrér efter, hvem der har browset</translation>
 <translation id="8872506776304248286">Åbn i app</translation>
-<translation id="8876112961028111440">Log ind for at få adgang til dine bogmærker, adgangskoder, oplysninger til Autofyld og meget mere på alle dine enheder.</translation>
 <translation id="8880275451109933094">Tosidet visning</translation>
 <translation id="8890668505403261809">Søg i dine inkognitofaner</translation>
 <translation id="8892234476517513962">Du er allerede logget ind</translation>

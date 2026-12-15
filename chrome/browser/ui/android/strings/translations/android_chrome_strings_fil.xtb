@@ -202,7 +202,6 @@ Ang taong may passphrase mo lang ang makakabasa ng iyong naka-encrypt na data. H
 <translation id="1779766957982586368">Isara ang window</translation>
 <translation id="1780023393214832643">Mga password na naka-save sa <ph name="USERNAME" /></translation>
 <translation id="1789543093145556097">Palaging itago</translation>
-<translation id="1791662854739702043">Na-install</translation>
 <translation id="1792959175193046959">Baguhin ang default na lokasyon ng pag-download anumang oras</translation>
 <translation id="1796666869097395659">I-minimize ang tab para mabalikan ito sa ibang pagkakataon</translation>
 <translation id="1799920918471566157">Mga Tip sa Chrome</translation>
@@ -902,7 +901,6 @@ Ang taong may passphrase mo lang ang makakabasa ng iyong naka-encrypt na data. H
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 bookmark}one{# bookmark}other{# na bookmark}}</translation>
 <translation id="4464892890754749268">I-delete ang iyong history ng pag-browse sa isang pag-tap</translation>
 <translation id="4478161224666880173">Magagamit mo ang iyong <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> account sa site na ito. Para magpatuloy, mag-sign in sa <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
-<translation id="4479972344484327217">Ini-install ang <ph name="MODULE" /> para sa Chrome…</translation>
 <translation id="4487967297491345095">Permanenteng ide-delete ang lahat ng data ng app ng Chrome. Kabilang dito ang lahat ng file, setting, account, database, atbp.</translation>
 <translation id="4494806687727322324">In-on ng iyong administrator ang pag-save ng password</translation>
 <translation id="4508528996305412043">Nakabukas ang menu ng feed card</translation>
@@ -1006,7 +1004,6 @@ Maaaring may ibang uri ng history ng pag-browse ang iyong Google account tulad n
 <translation id="4850886885716139402">View</translation>
 <translation id="4860895144060829044">Tawagan</translation>
 <translation id="4864369630010738180">Nagsa-sign in...</translation>
-<translation id="4866368707455379617">Hindi ma-install ang <ph name="MODULE" /> para sa Chrome</translation>
 <translation id="4875775213178255010">Mga Iminumungkahing Content</translation>
 <translation id="4876880121961092787">I-hide ang bookmarks bar</translation>
 <translation id="4877678010818027629">Pumasok sa Incognito mode</translation>
@@ -1261,7 +1258,6 @@ Maaaring may ibang uri ng history ng pag-browse ang iyong Google account tulad n
 <translation id="5865733239029070421">Awtomatikong nagpapadala sa Google ng mga istatistika ng paggamit at ulat ng pag-crash</translation>
 <translation id="5869522115854928033">Mga naka-save na password</translation>
 <translation id="5870416898561279542">Ililipat dito ang mga duplicate na tab at grupo o ang mga hindi ginamit sa loob ng <ph name="DAYS_INACTIVE" /> (na) araw<ph name="AUTODELETE_SECTION" />. Puwede mo itong baguhin anumang oras sa <ph name="DECLUTTER_SETTINGS_TITLE" />.</translation>
-<translation id="5882488054564514114">Mag-sign in para makuha ang iyong data sa lahat ng device mo at i-personalize ang iyong experience.</translation>
 <translation id="5885378508678660271">Mga Notification <ph name="SEPARATOR" /> Inalis ng Chrome ang mga pahintulot na ito dahil mapanganib ang site na ito</translation>
 <translation id="5895138241574237353">I-restart</translation>
 <translation id="5896944002928653773">Isinara ang bottom sheet ng disclaimer ng mga signal ng enterprise</translation>
@@ -1291,7 +1287,6 @@ Maaaring may ibang uri ng history ng pag-browse ang iyong Google account tulad n
 <translation id="6022659036123304283">Gawing iyo ang Chrome</translation>
 <translation id="6023820583797130428">Buksan ang menu para bumalik</translation>
 <translation id="6026538407078977628">I-expand sa full screen</translation>
-<translation id="6027619584715411062">Mag-sign in para makuha ang iyong mga bookmark, password, at higit pa sa lahat ng device mo.</translation>
 <translation id="6039379616847168523">Pumunta sa susunod na tab</translation>
 <translation id="6040143037577758943">Isara</translation>
 <translation id="604124094241169006">Awtomatiko</translation>
@@ -2025,7 +2020,6 @@ Para baguhin ang setting na ito, <ph name="BEGIN_LINK" />i-delete ang data sa Ch
 <translation id="8570677896027847510">Hindi secure na mada-download ang mga file</translation>
 <translation id="8571213806525832805">Huling 4 na linggo</translation>
 <translation id="8580435650274205305">Nire-require ang petsa ng pag-expire</translation>
-<translation id="8584698523080138290">Dalhin mo ang Chrome</translation>
 <translation id="8585103689515290060">Mga serbisyo ng autofill</translation>
 <translation id="8586116786993312006">I-tap para i-delete ang data ng pag-browse sa Chrome</translation>
 <translation id="859046281437143747">Subaybayan ang presyo mula sa button na Higit pang opsyon</translation>
@@ -2101,7 +2095,6 @@ Para baguhin ang setting na ito, <ph name="BEGIN_LINK" />i-delete ang data sa Ch
 <translation id="8866771569205959287">Mga gustong wika, pagsasalin</translation>
 <translation id="886968456388055613">I-filter ayon sa kung sino ang nag-browse</translation>
 <translation id="8872506776304248286">Buksan sa app</translation>
-<translation id="8876112961028111440">Mag-sign in para makuha ang iyong mga bookmark, password, impormasyon sa Autofill, at higit pa sa lahat ng device mo.</translation>
 <translation id="8880275451109933094">Dalawang page na view</translation>
 <translation id="8890668505403261809">Maghanap sa iyong mga tab na Incognito</translation>
 <translation id="8892234476517513962">Naka-sign in ka na</translation>

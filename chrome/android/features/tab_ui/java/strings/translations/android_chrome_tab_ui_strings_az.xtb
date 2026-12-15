@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Kartı qapadın.</translation>
 <translation id="4861953997778766866">Hər kəs paylaşılan tab qruplarınıza dəyişiklik edə bilər</translation>
 <translation id="4871719318659334896">Qrupu bağlayın</translation>
+<translation id="4873349390401707819">Axtarışınıza tablar əlavə edin</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{<ph name="TITLE_OF_GROUP" /> tab qrupunu <ph name="TABS_COUNT_ONE" /> tab, <ph name="COLOR_NAME" /> rəngi ilə bərpa edin və açın.}other{<ph name="TITLE_OF_GROUP" /> tab qrupunu <ph name="TABS_COUNT_MANY" /> tab, <ph name="COLOR_NAME" /> rəngi ilə bərpa edin və açın.}}</translation>
 <translation id="4881695831933465202">Açın</translation>
 <translation id="4894777338623123366">Tab ekranı paylaşılır</translation>

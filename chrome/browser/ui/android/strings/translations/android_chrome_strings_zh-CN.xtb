@@ -202,7 +202,6 @@
 <translation id="1779766957982586368">关闭窗口</translation>
 <translation id="1780023393214832643">密码已保存到 <ph name="USERNAME" /> 中</translation>
 <translation id="1789543093145556097">一律隐藏</translation>
-<translation id="1791662854739702043">安装位置</translation>
 <translation id="1792959175193046959">随时更改默认的下载内容保存位置</translation>
 <translation id="1796666869097395659">将标签页最小化以便稍后返回</translation>
 <translation id="1799920918471566157">Chrome 提示</translation>
@@ -902,7 +901,6 @@
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 个书签}other{# 个书签}}</translation>
 <translation id="4464892890754749268">点按一下即可删除浏览记录</translation>
 <translation id="4478161224666880173">您可以在此网站上使用 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 账号。如需继续，请登录 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />。</translation>
-<translation id="4479972344484327217">正在为 Chrome 安装<ph name="MODULE" />…</translation>
 <translation id="4487967297491345095">Chrome 的所有应用数据都将被永久删除，其中包括所有文件、设置、账号、数据库等。</translation>
 <translation id="4494806687727322324">您的管理员已开启密码保存功能</translation>
 <translation id="4508528996305412043">动态卡片上的菜单已打开</translation>
@@ -1006,7 +1004,6 @@
 <translation id="4850886885716139402">查看</translation>
 <translation id="4860895144060829044">致电</translation>
 <translation id="4864369630010738180">正在登录…</translation>
-<translation id="4866368707455379617">无法为 Chrome 安装<ph name="MODULE" /></translation>
 <translation id="4875775213178255010">内容建议</translation>
 <translation id="4876880121961092787">隐藏书签栏</translation>
 <translation id="4877678010818027629">进入无痕模式</translation>
@@ -1261,7 +1258,6 @@
 <translation id="5865733239029070421">自动将使用情况统计信息和崩溃报告发送给 Google</translation>
 <translation id="5869522115854928033">已保存的密码</translation>
 <translation id="5870416898561279542">重复的标签页和分组或已闲置 <ph name="DAYS_INACTIVE" /> 天的标签页和分组会移至此处，<ph name="AUTODELETE_SECTION" />。您随时可在<ph name="DECLUTTER_SETTINGS_TITLE" />中更改此设置。</translation>
-<translation id="5882488054564514114">登录后即可跨设备获取您的数据，并获享个性化体验。</translation>
 <translation id="5885378508678660271">通知 <ph name="SEPARATOR" /> Chrome 撤消了这些权限，因为此网站具有危险性</translation>
 <translation id="5895138241574237353">重新启动</translation>
 <translation id="5896944002928653773">企业信号免责声明底栏已关闭</translation>
@@ -1291,7 +1287,6 @@
 <translation id="6022659036123304283">定制您的专属 Chrome</translation>
 <translation id="6023820583797130428">打开菜单即可返回</translation>
 <translation id="6026538407078977628">展开为全屏</translation>
-<translation id="6027619584715411062">登录后即可跨设备同步您的书签、密码等信息。</translation>
 <translation id="6039379616847168523">跳转到下一个标签页</translation>
 <translation id="6040143037577758943">关闭</translation>
 <translation id="604124094241169006">自动</translation>
@@ -2023,7 +2018,6 @@
 <translation id="8570677896027847510">无法安全地下载文件</translation>
 <translation id="8571213806525832805">过去 4 周</translation>
 <translation id="8580435650274205305">失效日期（必填）</translation>
-<translation id="8584698523080138290">随时随地使用 Chrome</translation>
 <translation id="8585103689515290060">自动填充服务</translation>
 <translation id="8586116786993312006">点按即可删除 Chrome 中的浏览数据</translation>
 <translation id="859046281437143747">通过“更多选项”按钮跟踪价格</translation>
@@ -2099,7 +2093,6 @@
 <translation id="8866771569205959287">首选语言、翻译</translation>
 <translation id="886968456388055613">按浏览者过滤</translation>
 <translation id="8872506776304248286">在应用中打开</translation>
-<translation id="8876112961028111440">登录后即可在所有设备上获取保存的书签、密码、自动填充信息等内容。</translation>
 <translation id="8880275451109933094">双页视图</translation>
 <translation id="8890668505403261809">搜索无痕式标签页</translation>
 <translation id="8892234476517513962">您已登录</translation>

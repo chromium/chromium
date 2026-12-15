@@ -202,7 +202,6 @@
 <translation id="1779766957982586368">Փակել պատուհանը</translation>
 <translation id="1780023393214832643"><ph name="USERNAME" /> հաշվում պահված գաղտնաբառեր</translation>
 <translation id="1789543093145556097">Միշտ թաքցնել</translation>
-<translation id="1791662854739702043">Տեղադրվեց</translation>
 <translation id="1792959175193046959">Դուք ցանկացած ժամանակ կարող եք փոխել ներբեռնումների կանխադրված պանակը</translation>
 <translation id="1796666869097395659">Ծալեք ներդիրը՝ դրան ավելի ուշ վերադառնալու համար</translation>
 <translation id="1799920918471566157">Chrome-ին վերաբերող խորհուրդներ</translation>
@@ -902,7 +901,6 @@
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 էջանիշ}one{# էջանիշ}other{# էջանիշ}}</translation>
 <translation id="4464892890754749268">Մեկ հպումով ջնջեք ձեր այցելությունների պատմությունը</translation>
 <translation id="4478161224666880173">Այս կայքում կարող եք օգտագործել ձեր <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> հաշիվը։ Շարունակելու համար մուտք գործեք <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />։</translation>
-<translation id="4479972344484327217">«<ph name="MODULE" />» բաղադրիչը տեղադրվում է Chrome-ի համար…</translation>
 <translation id="4487967297491345095">Chrome հավելվածի բոլոր տվյալներն ընդմիշտ կջնջվեն, ներառյալ` բոլոր ֆայլերը, կարգավորումները, հաշիվները, տվյալների շտեմարանները և այլն:</translation>
 <translation id="4494806687727322324">Ձեր ադմինիստրատորը միացրել է գաղտնաբառերի պահումը</translation>
 <translation id="4508528996305412043">Լրահոսի քարտի ընտրացանկը բացված է</translation>
@@ -1006,7 +1004,6 @@
 <translation id="4850886885716139402">Տեսք</translation>
 <translation id="4860895144060829044">Զանգել</translation>
 <translation id="4864369630010738180">Մուտք...</translation>
-<translation id="4866368707455379617">Չհաջողվեց տեղադրել «<ph name="MODULE" />» բաղադրիչը Chrome-ի համար</translation>
 <translation id="4875775213178255010">Բովանդակության առաջարկներ</translation>
 <translation id="4876880121961092787">Թաքցնել էջանիշների գոտին</translation>
 <translation id="4877678010818027629">Մտնել ինկոգնիտո ռեժիմ</translation>
@@ -1261,7 +1258,6 @@
 <translation id="5865733239029070421">Ավտոմատ Google-ին է ուղարկում օգտագործման վիճակագրությունը և խափանումների մասին հաշվետվությունները</translation>
 <translation id="5869522115854928033">Պահված գաղտնաբառեր</translation>
 <translation id="5870416898561279542">Կրկնօրինակ կամ <ph name="DAYS_INACTIVE" /> օր չօգտագործված ներդիրներն ու խմբերը տեղափոխվում են այստեղ<ph name="AUTODELETE_SECTION" />։ Սա ցանկացած ժամանակ կարող եք փոխել <ph name="DECLUTTER_SETTINGS_TITLE" />ում։</translation>
-<translation id="5882488054564514114">Մուտք գործեք՝ ձեր տվյալները բոլոր սարքերում օգտագործելու և դիտարկիչի աշխատանքն անհատականացնելու համար։</translation>
 <translation id="5885378508678660271">Ծանուցումներ <ph name="SEPARATOR" /> Chrome-ը հեռացրել է այս թույլտվությունները, քանի որ այս կայքը վտանգավոր է</translation>
 <translation id="5895138241574237353">Վերագործարկել</translation>
 <translation id="5896944002928653773">Enterprise ազդանշանների վերաբերյալ հրաժարագրով ներքևի էկրանը փակված է</translation>
@@ -1291,7 +1287,6 @@
 <translation id="6022659036123304283">Անհատականացրեք Chrome դիտարկիչը</translation>
 <translation id="6023820583797130428">Բացեք ընտրացանկը՝ հետ գնալու համար</translation>
 <translation id="6026538407078977628">Ցուցադրել լիաէկրան ռեժիմում</translation>
-<translation id="6027619584715411062">Մուտք գործեք՝ ձեր էջանիշները, գաղտնաբառերը և մյուս տվյալները ձեր բոլոր սարքերում օգտագործելու համար։</translation>
 <translation id="6039379616847168523">Անցնել հաջորդ ներդիր</translation>
 <translation id="6040143037577758943">Փակել</translation>
 <translation id="604124094241169006">Ավտոմատ</translation>
@@ -2025,7 +2020,6 @@
 <translation id="8570677896027847510">Ֆայլը հնարավոր չէ ներբեռնել անվտանգ եղանակով</translation>
 <translation id="8571213806525832805">Վերջին 4 շաբաթվա</translation>
 <translation id="8580435650274205305">Վավերականության ժամկետ, պարտադիր է</translation>
-<translation id="8584698523080138290">Chrome-ը ամենուր ձեզ հետ է</translation>
 <translation id="8585103689515290060">Ինքնալրացման ծառայություններ</translation>
 <translation id="8586116786993312006">Հպեք՝ Chrome-ում այցելությունների պատմությունը ջնջելու համար</translation>
 <translation id="859046281437143747">Հետևել գներին «Այլ ընտրանքներ» կոճակի օգնությամբ</translation>
@@ -2101,7 +2095,6 @@
 <translation id="8866771569205959287">Նախընտրած լեզուներ, թարգմանություններ</translation>
 <translation id="886968456388055613">Զտել ըստ այցելուի</translation>
 <translation id="8872506776304248286">Բացել հավելվածում</translation>
-<translation id="8876112961028111440">Մուտք գործեք՝ ձեր էջանիշները, գաղտնաբառերը, ինքնալրացման տվյալները և այլ տեղեկություններ բոլոր սարքերում օգտագործելու համար։</translation>
 <translation id="8880275451109933094">Դիտել երկու էջով</translation>
 <translation id="8890668505403261809">Որոնեք ձեր ինկոգնիտո ներդիրներում</translation>
 <translation id="8892234476517513962">Արդեն մուտք եք գործել</translation>

@@ -202,7 +202,6 @@
 <translation id="1779766957982586368">విండోను మూసివేస్తుంది</translation>
 <translation id="1780023393214832643">పాస్‌వర్డ్‌లు <ph name="USERNAME" />‌లో సేవ్ చేయబడ్డాయి</translation>
 <translation id="1789543093145556097">ఎల్లప్పుడూ దాచు</translation>
-<translation id="1791662854739702043">వ్యవస్థాపించబడింది</translation>
 <translation id="1792959175193046959">డిఫాల్ట్ డౌన్‌లోడ్ స్థానాన్ని ఎప్పుడైనా మార్చుకోండి</translation>
 <translation id="1796666869097395659">తర్వాత చూడటానికి, ట్యాబ్‌ను కనిష్టీకరించండి</translation>
 <translation id="1799920918471566157">Chrome చిట్కాలు</translation>
@@ -902,7 +901,6 @@
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 బుక్‌మార్క్}other{# బుక్‌మార్క్‌లు}}</translation>
 <translation id="4464892890754749268">ఒక ట్యాప్‌తో మీ బ్రౌజింగ్ హిస్టరీని తొలగించండి</translation>
 <translation id="4478161224666880173">మీరు ఈ సైట్‌లోని మీ <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> ఖాతాను ఉపయోగించవచ్చు. కొనసాగించడానికి, <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />‌కు సైన్ ఇన్ చేయండి.</translation>
-<translation id="4479972344484327217">Chromeలో <ph name="MODULE" /> ఇన్‌స్టాల్ చేయబడుతోంది…</translation>
 <translation id="4487967297491345095">Chrome యాప్‌ డేటా మొత్తం శాశ్వతంగా తొలగించబడుతుంది. డేటాలో అన్ని ఫైళ్లు, సెట్టింగ్‌లు, ఖాతాలు, డేటాబేస్‌లు మొదలైనవి ఉంటాయి.</translation>
 <translation id="4494806687727322324">మీ అడ్మినిస్ట్రేటర్, పాస్‌వర్డ్‌ను సేవ్ చేసే ఫీచర్‌ను ఆన్ చేశారు</translation>
 <translation id="4508528996305412043">ఫీడ్ కార్డ్ మెనూ తెరవబడింది</translation>
@@ -1006,7 +1004,6 @@
 <translation id="4850886885716139402">వీక్షణ</translation>
 <translation id="4860895144060829044">కాల్ చేయండి</translation>
 <translation id="4864369630010738180">సైన్ ఇన్ అవుతోంది...</translation>
-<translation id="4866368707455379617">Chromeలో <ph name="MODULE" />ని ఇన్‌స్టాల్ చేయడం సాధ్యపడలేదు</translation>
 <translation id="4875775213178255010">కంటెంట్ సూచనలు</translation>
 <translation id="4876880121961092787">బుక్‌మార్క్‌ల బార్ దాచండి</translation>
 <translation id="4877678010818027629">అజ్ఞాత మోడ్‌లోకి ఎంటర్ అవ్వండి</translation>
@@ -1261,7 +1258,6 @@
 <translation id="5865733239029070421">వినియోగ గణాంకాలను, క్రాష్ రిపోర్ట్‌లను ఆటోమేటిక్‌గా Googleకు పంపుతుంది</translation>
 <translation id="5869522115854928033">సేవ్  చేసిన పాస్‌వర్డ్‌లు</translation>
 <translation id="5870416898561279542">డూప్లికేట్ ట్యాబ్‌లు, గ్రూప్‌లు లేదా <ph name="DAYS_INACTIVE" /> రోజులుగా ఉపయోగించనివి ఇక్కడికి తరలించబడతాయి<ph name="AUTODELETE_SECTION" />. మీరు దీన్ని ఏ సమయంలోనైనా <ph name="DECLUTTER_SETTINGS_TITLE" />‌లో మార్చవచ్చు.</translation>
-<translation id="5882488054564514114">మీ డివైజ్‌లన్నింటిలో మీ డేటాను పొందడానికి, మీ ఎక్స్‌పీరియన్స్‌ను వ్యక్తిగతీకరించడానికి సైన్ ఇన్ చేయండి.</translation>
 <translation id="5885378508678660271">నోటిఫికేషన్‌లు <ph name="SEPARATOR" /> ఈ సైట్ ప్రమాదకరమైనది కాబట్టి Chrome ఈ అనుమతులను తీసివేసింది</translation>
 <translation id="5895138241574237353">మళ్ళీ ప్రారంభించండి</translation>
 <translation id="5896944002928653773">ఎంటర్‌ప్రైజ్ సిగ్నల్స్ నిరాకరణ దిగువున ఉన్న షీట్ క్లోజ్ అయింది</translation>
@@ -1291,7 +1287,6 @@
 <translation id="6022659036123304283">Chromeని మీకు నచ్చినట్లు తయారు చేసుకోండి</translation>
 <translation id="6023820583797130428">వెనుకకు వెళ్లడానికి మెనూను తెరవండి</translation>
 <translation id="6026538407078977628">ఫుల్ స్క్రీన్‌కు విస్తరింపజేయండి</translation>
-<translation id="6027619584715411062">మీ అన్ని పరికరాలలో మీ బుక్‌మార్క్‌లు, పాస్‌వర్డ్‌లు, అలాగే మరిన్నింటిని పొందడానికి సైన్ ఇన్ చేయండి.</translation>
 <translation id="6039379616847168523">తదుపరి ట్యాబ్‌కు వెళ్లండి</translation>
 <translation id="6040143037577758943">మూసివేయండి</translation>
 <translation id="604124094241169006">ఆటోమేటిక్‌గా</translation>
@@ -2023,7 +2018,6 @@
 <translation id="8570677896027847510">ఫైల్‌ను సురక్షితంగా డౌన్‌లోడ్ చేయడం సాధ్యపడదు</translation>
 <translation id="8571213806525832805">గత 4 వారాలు</translation>
 <translation id="8580435650274205305">గడువు ముగింపు తేదీ, అవసరం</translation>
-<translation id="8584698523080138290">Chromeను మీతో పాటు తీసుకెళ్లవచ్చు</translation>
 <translation id="8585103689515290060">ఆటోఫిల్ సర్వీసులు</translation>
 <translation id="8586116786993312006">Chromeలో బ్రౌజింగ్ డేటాను తొలగించడానికి ట్యాప్ చేయండి</translation>
 <translation id="859046281437143747">'మరిన్ని ఆప్షన్‌లు' బటన్ ఉపయోగించి ధరను ట్రాక్ చేయండి</translation>
@@ -2099,7 +2093,6 @@
 <translation id="8866771569205959287">ప్రాధాన్య భాషలు, అనువాదాలు</translation>
 <translation id="886968456388055613">బ్రౌజ్ చేసిన వారి ఆధారంగా ఫిల్టర్ చేయండి</translation>
 <translation id="8872506776304248286">యాప్‌లో తెరువు</translation>
-<translation id="8876112961028111440">మీ డివైజ్‌లన్నింటిలో మీ బుక్‌మార్క్‌లు, పాస్‌వర్డ్‌లు, ఆటోఫిల్ సమాచారం, ఇంకా మరిన్నింటిని పొందడానికి సైన్-ఇన్ చేయండి.</translation>
 <translation id="8880275451109933094">రెండు పేజీల వీక్షణ</translation>
 <translation id="8890668505403261809">మీ అజ్ఞాత ట్యాబ్‌లను సెర్చ్ చేయండి</translation>
 <translation id="8892234476517513962">మీరు ఇప్పటికే సైన్ ఇన్ చేశారు</translation>

@@ -202,7 +202,6 @@ Hanya orang yang memiliki frasa sandi Anda yang dapat membaca data terenkripsi A
 <translation id="1779766957982586368">Tutup jendela</translation>
 <translation id="1780023393214832643">Sandi disimpan ke <ph name="USERNAME" /></translation>
 <translation id="1789543093145556097">Selalu sembunyikan</translation>
-<translation id="1791662854739702043">Terinstal</translation>
 <translation id="1792959175193046959">Ubah lokasi download default kapan saja</translation>
 <translation id="1796666869097395659">Perkecil tab untuk membukanya kembali pada lain waktu</translation>
 <translation id="1799920918471566157">Tips untuk Chrome</translation>
@@ -902,7 +901,6 @@ Hanya orang yang memiliki frasa sandi Anda yang dapat membaca data terenkripsi A
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 bookmark}other{# bookmark}}</translation>
 <translation id="4464892890754749268">Hapus histori penjelajahan Anda dengan sekali ketuk</translation>
 <translation id="4478161224666880173">Anda dapat menggunakan akun <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> Anda di situs ini. Untuk melanjutkan, login ke <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
-<translation id="4479972344484327217">Menginstal <ph name="MODULE" /> untuk Chrome…</translation>
 <translation id="4487967297491345095">Semua data aplikasi Chrome akan dihapus secara permanen. Hal ini meliputi semua file, setelan, akun, database, dll.</translation>
 <translation id="4494806687727322324">Penyimpanan sandi diaktifkan oleh administrator Anda</translation>
 <translation id="4508528996305412043">Menu kartu feed terbuka</translation>
@@ -1006,7 +1004,6 @@ Akun Google Anda mungkin memiliki bentuk histori penjelajahan lain seperti penel
 <translation id="4850886885716139402">Lihat</translation>
 <translation id="4860895144060829044">Telepon</translation>
 <translation id="4864369630010738180">Login...</translation>
-<translation id="4866368707455379617">Tidak dapat menginstal <ph name="MODULE" /> untuk Chrome</translation>
 <translation id="4875775213178255010">Saran Konten</translation>
 <translation id="4876880121961092787">Sembunyikan kolom bookmark</translation>
 <translation id="4877678010818027629">Masuk mode Samaran</translation>
@@ -1261,7 +1258,6 @@ Akun Google Anda mungkin memiliki bentuk histori penjelajahan lain seperti penel
 <translation id="5865733239029070421">Secara otomatis mengirimkan statistik penggunaan dan laporan kerusakan ke Google</translation>
 <translation id="5869522115854928033">Sandi tersimpan</translation>
 <translation id="5870416898561279542">Tab dan grup duplikat atau yang tidak digunakan selama <ph name="DAYS_INACTIVE" /> hari akan dipindahkan ke sini<ph name="AUTODELETE_SECTION" />. Anda dapat mengubahnya kapan saja di <ph name="DECLUTTER_SETTINGS_TITLE" />.</translation>
-<translation id="5882488054564514114">Login untuk mendapatkan data Anda di berbagai perangkat dan mempersonalisasi pengalaman Anda.</translation>
 <translation id="5885378508678660271">Notifikasi <ph name="SEPARATOR" /> Chrome menghapus izin ini karena situs ini berbahaya</translation>
 <translation id="5895138241574237353">Mulai Ulang</translation>
 <translation id="5896944002928653773">Panel bawah pernyataan penyangkalan sinyal perusahaan ditutup</translation>
@@ -1291,7 +1287,6 @@ Akun Google Anda mungkin memiliki bentuk histori penjelajahan lain seperti penel
 <translation id="6022659036123304283">Sesuaikan Chrome dengan selera Anda</translation>
 <translation id="6023820583797130428">Buka menu untuk kembali</translation>
 <translation id="6026538407078977628">Luaskan ke layar penuh</translation>
-<translation id="6027619584715411062">Login untuk mendapatkan bookmark dan sandi yang telah Anda simpan, serta lainnya di semua perangkat Anda.</translation>
 <translation id="6039379616847168523">Beralih ke tab berikutnya</translation>
 <translation id="6040143037577758943">Tutup</translation>
 <translation id="604124094241169006">Otomatis</translation>
@@ -2025,7 +2020,6 @@ Untuk mengubah setelan ini, <ph name="BEGIN_LINK" />hapus data Chrome di akun An
 <translation id="8570677896027847510">File tidak dapat didownload dengan aman</translation>
 <translation id="8571213806525832805">4 minggu terakhir</translation>
 <translation id="8580435650274205305">Tanggal habis masa berlaku, wajib diisi</translation>
-<translation id="8584698523080138290">Gunakan Chrome Anda di mana saja</translation>
 <translation id="8585103689515290060">Layanan isi otomatis</translation>
 <translation id="8586116786993312006">Ketuk untuk menghapus data penjelajahan di Chrome</translation>
 <translation id="859046281437143747">Pantau harga dari tombol opsi Lainnya</translation>
@@ -2101,7 +2095,6 @@ Untuk mengubah setelan ini, <ph name="BEGIN_LINK" />hapus data Chrome di akun An
 <translation id="8866771569205959287">Bahasa pilihan, terjemahan</translation>
 <translation id="886968456388055613">Filter menurut yang menjelajah</translation>
 <translation id="8872506776304248286">Buka di aplikasi</translation>
-<translation id="8876112961028111440">Login untuk mendapatkan bookmark, sandi, informasi Isi Otomatis, dan lainnya di semua perangkat Anda.</translation>
 <translation id="8880275451109933094">Tampilan dua halaman</translation>
 <translation id="8890668505403261809">Telusuri tab Samaran Anda</translation>
 <translation id="8892234476517513962">Anda sudah login</translation>

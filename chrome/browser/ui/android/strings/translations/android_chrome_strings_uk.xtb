@@ -202,7 +202,6 @@
 <translation id="1779766957982586368">Закрити вікно</translation>
 <translation id="1780023393214832643">Паролі, збережені в обліковому записі <ph name="USERNAME" /></translation>
 <translation id="1789543093145556097">Завжди ховати</translation>
-<translation id="1791662854739702043">Установлено</translation>
 <translation id="1792959175193046959">Будь-коли змінюйте папку для завантажень за умовчанням</translation>
 <translation id="1796666869097395659">Згорнути вкладку, щоб повернутися на неї пізніше</translation>
 <translation id="1799920918471566157">Поради щодо Chrome</translation>
@@ -902,7 +901,6 @@
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 закладка}one{# закладка}few{# закладки}many{# закладок}other{# закладки}}</translation>
 <translation id="4464892890754749268">Видаляйте історію вебперегляду одним дотиком</translation>
 <translation id="4478161224666880173">На цьому сайті можна використовувати обліковий запис, наданий <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />. Щоб продовжити, увійдіть в обліковий запис через сайт <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
-<translation id="4479972344484327217">Встановлення модуля <ph name="MODULE" /> для Chrome…</translation>
 <translation id="4487967297491345095">Усі дані Chrome буде видалено назавжди. Це стосується всіх файлів, налаштувань, облікових записів, баз даних тощо.</translation>
 <translation id="4494806687727322324">Адміністратор увімкнув можливість зберігати паролі</translation>
 <translation id="4508528996305412043">Відкрито меню картки зі стрічки</translation>
@@ -1006,7 +1004,6 @@
 <translation id="4850886885716139402">Перегляд</translation>
 <translation id="4860895144060829044">Зателефонувати</translation>
 <translation id="4864369630010738180">Вхід…</translation>
-<translation id="4866368707455379617">Не вдалося встановити модуль <ph name="MODULE" /> для Chrome</translation>
 <translation id="4875775213178255010">Пропозиції вмісту</translation>
 <translation id="4876880121961092787">Сховати панель закладок</translation>
 <translation id="4877678010818027629">Увімкнути режим анонімного перегляду</translation>
@@ -1261,7 +1258,6 @@
 <translation id="5865733239029070421">Автоматично надсилає статистику використання та звіти про аварійне завершення роботи в Google</translation>
 <translation id="5869522115854928033">Збережені паролі</translation>
 <translation id="5870416898561279542">Повторювані або неактивні протягом <ph name="DAYS_INACTIVE" /> дн. вкладки й групи переміщуються сюди <ph name="AUTODELETE_SECTION" /> Це можна будь-коли змінити в розділі "<ph name="DECLUTTER_SETTINGS_TITLE" />".</translation>
-<translation id="5882488054564514114">Увійдіть в обліковий запис, щоб отримати доступ до своїх даних на всіх пристроях і персоналізувати роботу з Chrome.</translation>
 <translation id="5885378508678660271">Сповіщення <ph name="SEPARATOR" /> Chrome скасував ці дозволи, оскільки сайт небезпечний</translation>
 <translation id="5895138241574237353">Перезапустити</translation>
 <translation id="5896944002928653773">Нижню панель із застереженням щодо корпоративних сигналів закрито</translation>
@@ -1291,7 +1287,6 @@
 <translation id="6022659036123304283">Ваш персональний Chrome</translation>
 <translation id="6023820583797130428">Щоб повернутися, відкрийте меню</translation>
 <translation id="6026538407078977628">Розгорнути на весь екран</translation>
-<translation id="6027619584715411062">Увійдіть в обліковий запис, щоб отримати доступ до закладок, паролів і інших даних на всіх пристроях.</translation>
 <translation id="6039379616847168523">Перейти до наступної вкладки</translation>
 <translation id="6040143037577758943">Закрити</translation>
 <translation id="604124094241169006">Автоматично</translation>
@@ -2025,7 +2020,6 @@
 <translation id="8570677896027847510">Не можна безпечно завантажити файл</translation>
 <translation id="8571213806525832805">Останні 4 тижні</translation>
 <translation id="8580435650274205305">Термін дії, обов’язкове поле</translation>
-<translation id="8584698523080138290">Візьміть Chrome із собою</translation>
 <translation id="8585103689515290060">Сервіси автозаповнення</translation>
 <translation id="8586116786993312006">Натисніть, щоб видалити дані вебперегляду в Chrome</translation>
 <translation id="859046281437143747">Відстежувати ціну через кнопку "Більше опцій"</translation>
@@ -2101,7 +2095,6 @@
 <translation id="8866771569205959287">Бажані мови, переклади</translation>
 <translation id="886968456388055613">Фільтрувати за користувачем, який переглядав вебсторінки</translation>
 <translation id="8872506776304248286">Відкрити в додатку</translation>
-<translation id="8876112961028111440">Увійдіть в обліковий запис, щоб отримати доступ до своїх закладок, паролів, даних автозаповнення й іншої інформації на всіх пристроях.</translation>
 <translation id="8880275451109933094">Перегляд по дві сторінки</translation>
 <translation id="8890668505403261809">Пошук на анонімних вкладках</translation>
 <translation id="8892234476517513962">Ви вже ввійшли в обліковий запис</translation>
