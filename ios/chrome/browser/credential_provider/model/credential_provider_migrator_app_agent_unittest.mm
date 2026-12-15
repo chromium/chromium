@@ -273,6 +273,19 @@ class CredentialProviderMigratorAppAgentTest : public PlatformTest {
     return TestPasskeyCredential(overrides);
   }
 
+  // Connects a new background `SceneState` to `profile_state` and returns it.
+  SceneState* ConnectScene(ProfileState* profile_state) {
+    SceneState* scene = [[SceneState alloc] init];
+    scene.activationLevel = SceneActivationLevelBackground;
+    [profile_state sceneStateConnected:scene];
+    return scene;
+  }
+
+  BOOL IsMultiProfileSettingEnabled() const {
+    return [app_group::GetGroupUserDefaults()
+        boolForKey:AppGroupUserDefaultsCredentialProviderMultiProfileSetting()];
+  }
+
   void ClearAppGroupUserDefaults() {
     NSUserDefaults* user_defaults = app_group::GetGroupUserDefaults();
     [user_defaults removeObjectForKey:
@@ -1058,6 +1071,142 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
                         webauthn::PasskeyModel::AnyRp(),
                         webauthn::PasskeyModel::ShadowedCredentials::kInclude)
                     .size());
+}
+
+// Tests that `MultiProfileSetting` tracks scene connections, disconnections,
+// and profile teardown across pre-existing and newly created profiles.
+TEST_F(CredentialProviderMigratorAppAgentTest,
+       UpdatesMultiProfileSettingOnSceneConnectAndDisconnect) {
+  EXPECT_FALSE(IsMultiProfileSettingEnabled());
+
+  // Multiple scenes on the single pre-existing profile are not multi-profile.
+  SceneState* first_scene = ConnectScene(profile_state_);
+  SceneState* first_profile_extra_scene = ConnectScene(profile_state_);
+  EXPECT_FALSE(IsMultiProfileSettingEnabled());
+
+  // A second profile starts with zero connected scenes (as in
+  // `ProfileController`); connecting a scene enables `MultiProfileSetting`.
+  ProfileState* second_profile_state =
+      [[ProfileState alloc] initWithAppState:app_state_];
+  [app_state_ profileStateCreated:second_profile_state];
+  EXPECT_FALSE(IsMultiProfileSettingEnabled());
+
+  SceneState* second_scene = ConnectScene(second_profile_state);
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+
+  // Dropping one scene on the first profile keeps two active profiles;
+  // dropping the second profile's sole scene clears the setting immediately.
+  first_profile_extra_scene.activationLevel = SceneActivationLevelDisconnected;
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+  second_scene.activationLevel = SceneActivationLevelDisconnected;
+  EXPECT_FALSE(IsMultiProfileSettingEnabled());
+
+  // Reconnect and destroy the second profile: setting clears, the destroyed
+  // profile is no longer observed, and the pre-existing profile remains active.
+  SceneState* second_scene_reconnected = ConnectScene(second_profile_state);
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+  [app_state_ profileStateDestroyed:second_profile_state];
+  EXPECT_FALSE(IsMultiProfileSettingEnabled());
+
+  [app_group::GetGroupUserDefaults()
+      setObject:@YES
+         forKey:AppGroupUserDefaultsCredentialProviderMultiProfileSetting()];
+  second_scene_reconnected.activationLevel = SceneActivationLevelDisconnected;
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+
+  first_scene.activationLevel = SceneActivationLevelDisconnected;
+  EXPECT_FALSE(IsMultiProfileSettingEnabled());
+}
+
+// Tests that attaching the agent to an `AppState` with already-connected
+// profiles immediately enables `MultiProfileSetting` and observes disconnects.
+TEST_F(CredentialProviderMigratorAppAgentTest,
+       SetAppStateInitializesMultiProfileSettingForConnectedProfiles) {
+  FakeStartupInformation* startup_information =
+      [[FakeStartupInformation alloc] init];
+  AppState* local_app_state =
+      [[AppState alloc] initWithStartupInformation:startup_information];
+  [local_app_state updateInitStage:AppInitStage::kFinal];
+
+  ProfileState* first_profile_state =
+      [[ProfileState alloc] initWithAppState:local_app_state];
+  ConnectScene(first_profile_state);
+  [local_app_state profileStateCreated:first_profile_state];
+
+  ProfileState* second_profile_state =
+      [[ProfileState alloc] initWithAppState:local_app_state];
+  SceneState* second_scene = ConnectScene(second_profile_state);
+  [local_app_state profileStateCreated:second_profile_state];
+
+  ClearAppGroupUserDefaults();
+  CredentialProviderMigratorAppAgent* local_agent =
+      [[CredentialProviderMigratorAppAgent alloc] init];
+  [local_app_state addAgent:local_agent];
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+
+  second_scene.activationLevel = SceneActivationLevelDisconnected;
+  EXPECT_FALSE(IsMultiProfileSettingEnabled());
+}
+
+// Tests that `MultiProfileSetting` is preserved during startup before
+// `AppInitStage::kFinal` (including Safe Mode attachment and 0-scene background
+// launches) and during app termination when profiles shut down sequentially.
+TEST_F(CredentialProviderMigratorAppAgentTest,
+       PreservesMultiProfileSettingBeforeFinalInitAndDuringTermination) {
+  [app_group::GetGroupUserDefaults()
+      setObject:@YES
+         forKey:AppGroupUserDefaultsCredentialProviderMultiProfileSetting()];
+
+  FakeStartupInformation* startup_information =
+      [[FakeStartupInformation alloc] init];
+  AppState* local_app_state =
+      [[AppState alloc] initWithStartupInformation:startup_information];
+  [local_app_state updateInitStage:AppInitStage::kSafeMode];
+
+  // Attaching the agent at `kSafeMode` with no profiles must not clear `@YES`.
+  CredentialProviderMigratorAppAgent* local_agent =
+      [[CredentialProviderMigratorAppAgent alloc] init];
+  [local_app_state addAgent:local_agent];
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+
+  // Creating a profile and connecting/disconnecting a scene before `kFinal`
+  // exercises `-updateMultiProfileSetting`'s pre-`kFinal` guard and must not
+  // clear `@YES`.
+  [local_app_state
+      updateInitStage:AppInitStage::kBrowserObjectsForBackgroundHandlers];
+  ProfileState* first_profile_state =
+      [[ProfileState alloc] initWithAppState:local_app_state];
+  [local_app_state profileStateCreated:first_profile_state];
+  SceneState* startup_scene = ConnectScene(first_profile_state);
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+  startup_scene.activationLevel = SceneActivationLevelDisconnected;
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+
+  // Transitioning to `kFinal` with zero connected scenes (such as a background
+  // launch) notifies observers and exercises the zero-scene guard, preserving
+  // `@YES`.
+  [local_app_state updateInitStage:AppInitStage::kEnterprise];
+  [local_app_state queueTransitionToNextInitStage];
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+
+  // Connect two profiles' scenes, then simulate clean app termination:
+  // disconnecting scenes and destroying profiles sequentially must preserve
+  // `@YES`.
+  SceneState* first_scene = ConnectScene(first_profile_state);
+  ProfileState* second_profile_state =
+      [[ProfileState alloc] initWithAppState:local_app_state];
+  [local_app_state profileStateCreated:second_profile_state];
+  SceneState* second_scene = ConnectScene(second_profile_state);
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+
+  startup_information.isTerminating = YES;
+  first_scene.activationLevel = SceneActivationLevelDisconnected;
+  [local_app_state profileStateDestroyed:first_profile_state];
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
+
+  second_scene.activationLevel = SceneActivationLevelDisconnected;
+  [local_app_state profileStateDestroyed:second_profile_state];
+  EXPECT_TRUE(IsMultiProfileSettingEnabled());
 }
 
 }  // namespace
