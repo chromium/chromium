@@ -8,26 +8,29 @@
 
 #import <Cocoa/Cocoa.h>
 
-#include "base/apple/foundation_util.h"
+#include <map>
+#include <set>
+#include <utility>
+
 #include "base/check.h"
+#include "base/containers/hashing_lru_cache.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
+#include "base/no_destructor.h"
 #include "base/notimplemented.h"
 #include "base/strings/sys_string_conversions.h"
-#include "base/time/time.h"
+#include "base/task/single_thread_task_runner.h"
 #include "components/spellcheck/common/spellcheck_common.h"
 #include "components/spellcheck/common/spellcheck_decoration.h"
 #include "components/spellcheck/common/spellcheck_result.h"
-#include "content/public/browser/browser_thread.h"
 
 class PlatformSpellChecker;
-
-using base::TimeTicks;
-using content::BrowserThread;
 
 namespace {
 // The number of characters in the first part of the language code.
 const unsigned int kShortLanguageCodeSize = 2;
+
+// Per-document LRU capacity (distinct misspellings only).
+constexpr size_t kMaxCachedMisspelledWordsPerDocument = 512;
 
 // +[NSSpellChecker sharedSpellChecker] can throw exceptions depending
 // on the state of the pasteboard, or possibly as a result of
@@ -105,6 +108,105 @@ std::string ConvertLanguageCodeFromMac(NSString* lang_code) {
                              substringFromIndex:(kShortLanguageCodeSize + 1)]]);
   }
   return base::SysNSStringToUTF8(lang_code);
+}
+
+// Maps each open document's misspelled words to the language detected in
+// RequestTextCheck(), for CheckSpelling() and FillSuggestionList().
+// Known limitation: keyed by word only since those lookups have no position
+// info, so the last processed result wins on cross-language collisions.
+// Main-thread only (alongside NSSpellChecker).
+struct DocumentWordLanguageCache {
+  std::set<int> open_tags;
+  std::map<int, base::HashingLRUCache<std::u16string, std::string>>
+      word_languages;
+};
+
+DocumentWordLanguageCache& GetDocumentWordLanguageCache() {
+  CHECK(NSThread.isMainThread);
+  static base::NoDestructor<DocumentWordLanguageCache> cache;
+  return *cache;
+}
+
+bool IsDocumentTagOpen(int document_tag) {
+  return GetDocumentWordLanguageCache().open_tags.contains(document_tag);
+}
+
+// Normalize to NFKC to match the renderer's SpellcheckWordIterator.
+std::u16string NormalizeWordForCacheKey(NSString* word) {
+  return base::SysNSStringToUTF16(
+      [word precomposedStringWithCompatibilityMapping]);
+}
+
+NSString* LookupCachedWordLanguage(NSSpellChecker* checker,
+                                   int document_tag,
+                                   NSString* word) {
+  if (!checker.automaticallyIdentifiesLanguages) {
+    return nil;
+  }
+  auto& word_languages = GetDocumentWordLanguageCache().word_languages;
+  auto doc_it = word_languages.find(document_tag);
+  if (doc_it == word_languages.end()) {
+    return nil;
+  }
+  auto word_it = doc_it->second.Get(NormalizeWordForCacheKey(word));
+  if (word_it == doc_it->second.end()) {
+    return nil;
+  }
+  return base::SysUTF8ToNSString(word_it->second);
+}
+
+void OnTextCheckCompleted(
+    int document_tag,
+    NSString* text_to_check,
+    NSArray<NSTextCheckingResult*>* results,
+    NSOrthography* orthography,
+    spellcheck_platform::TextCheckCompleteCallback callback) {
+  NSSpellChecker* checker = SharedSpellChecker();
+  bool auto_identifies_languages = checker.automaticallyIdentifiesLanguages;
+  bool is_document_open = IsDocumentTagOpen(document_tag);
+  if (is_document_open && !auto_identifies_languages) {
+    GetDocumentWordLanguageCache().word_languages.erase(document_tag);
+  }
+
+  std::vector<SpellCheckResult> check_results;
+
+  for (NSTextCheckingResult* result in results) {
+    // Deliberately ignore non-spelling results. macOS at the very least
+    // delivers a result of NSTextCheckingTypeOrthography for the whole
+    // fragment, which underlines the entire checked range.
+    if (result.resultType != NSTextCheckingTypeSpelling) {
+      continue;
+    }
+
+    if (is_document_open && auto_identifies_languages) {
+      std::u16string key = NormalizeWordForCacheKey(
+          [text_to_check substringWithRange:result.range]);
+      NSString* language = orthography
+                               ? [checker languageForWordRange:result.range
+                                                      inString:text_to_check
+                                                   orthography:orthography]
+                               : nil;
+      auto& word_languages = GetDocumentWordLanguageCache().word_languages;
+      if (language.length > 0) {
+        auto [doc_it, _] = word_languages.try_emplace(
+            document_tag, kMaxCachedMisspelledWordsPerDocument);
+        doc_it->second.Put(std::move(key), base::SysNSStringToUTF8(language));
+      } else if (auto doc_it = word_languages.find(document_tag);
+                 doc_it != word_languages.end()) {
+        if (auto it = doc_it->second.Peek(key); it != doc_it->second.end()) {
+          doc_it->second.Erase(it);
+        }
+      }
+    }
+
+    // In this use case, the spell checker should never return anything but a
+    // single range per result.
+    check_results.emplace_back(spellcheck::Decoration::SPELLING,
+                               static_cast<int>(result.range.location),
+                               static_cast<int>(result.range.length));
+  }
+
+  std::move(callback).Run(check_results);
 }
 
 } // namespace
@@ -212,13 +314,15 @@ bool CheckSpelling(const std::u16string& word_to_check, int tag) {
 
   // Convert the word to an NSString.
   NSString* NS_word_to_check = base::SysUTF16ToNSString(word_to_check);
+  NSSpellChecker* checker = SharedSpellChecker();
+  NSString* language = LookupCachedWordLanguage(checker, tag, NS_word_to_check);
   // Check the spelling, starting at the beginning of the word.
-  spell_range = [SharedSpellChecker() checkSpellingOfString:NS_word_to_check
-                                                 startingAt:0
-                                                   language:nil
-                                                       wrap:NO
-                                     inSpellDocumentWithTag:tag
-                                                  wordCount:nullptr];
+  spell_range = [checker checkSpellingOfString:NS_word_to_check
+                                    startingAt:0
+                                      language:language
+                                          wrap:NO
+                        inSpellDocumentWithTag:tag
+                                     wordCount:nullptr];
 
   // If the length of the misspelled word == 0,
   // then there is no misspelled word.
@@ -230,7 +334,11 @@ void FillSuggestionList(const std::u16string& wrong_word,
                         std::vector<std::u16string>* optional_suggestions) {
   NSString* ns_wrong_word = base::SysUTF16ToNSString(wrong_word);
   NSSpellChecker* checker = SharedSpellChecker();
-  NSString* language = [checker language];
+  NSString* language =
+      LookupCachedWordLanguage(checker, last_seen_tag_, ns_wrong_word);
+  if (!language) {
+    language = [checker language];
+  }
   NSArray* guesses =
       [checker guessesForWordRange:NSMakeRange(0, ns_wrong_word.length)
                           inString:ns_wrong_word
@@ -264,7 +372,9 @@ bool IsUserAddedWord(PlatformSpellChecker* spell_checker_instance,
 
 int GetDocumentTag() {
   NSInteger doc_tag = [NSSpellChecker uniqueSpellDocumentTag];
-  return static_cast<int>(doc_tag);
+  int tag = static_cast<int>(doc_tag);
+  GetDocumentWordLanguageCache().open_tags.insert(tag);
+  return tag;
 }
 
 void IgnoreWord(PlatformSpellChecker* spell_checker_instance,
@@ -274,6 +384,9 @@ void IgnoreWord(PlatformSpellChecker* spell_checker_instance,
 }
 
 void CloseDocumentWithTag(int tag) {
+  auto& cache = GetDocumentWordLanguageCache();
+  cache.open_tags.erase(tag);
+  cache.word_languages.erase(tag);
   [SharedSpellChecker() closeSpellDocumentWithTag:static_cast<NSInteger>(tag)];
 }
 
@@ -283,6 +396,9 @@ void RequestTextCheck(PlatformSpellChecker* spell_checker_instance,
                       TextCheckCompleteCallback passed_callback) {
   NSString* text_to_check = base::SysUTF16ToNSString(text);
   NSRange range_to_check = NSMakeRange(0, text_to_check.length);
+  scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+      base::SingleThreadTaskRunner::TryGetMainThreadDefault();
+  CHECK(task_runner);
   __block TextCheckCompleteCallback callback(std::move(passed_callback));
 
   [SharedSpellChecker()
@@ -292,27 +408,14 @@ void RequestTextCheck(PlatformSpellChecker* spell_checker_instance,
                       options:nil
        inSpellDocumentWithTag:document_tag
             completionHandler:^(NSInteger,
-                                NSArray *results,
-                                NSOrthography*,
-                                NSInteger) {
-          std::vector<SpellCheckResult> check_results;
-          for (NSTextCheckingResult* result in results) {
-            // Deliberately ignore non-spelling results. macOS at the very least
-            // delivers a result of NSTextCheckingTypeOrthography for the
-            // whole fragment, which underlines the entire checked range.
-            if (result.resultType != NSTextCheckingTypeSpelling) {
-              continue;
-            }
-
-            // In this use case, the spell checker should never
-            // return anything but a single range per result.
-            check_results.emplace_back(spellcheck::Decoration::SPELLING,
-                                       result.range.location,
-                                       result.range.length);
-          }
-          // TODO(groby): Verify we don't need to post from here.
-          std::move(callback).Run(check_results);
-      }];
+                                NSArray<NSTextCheckingResult*>* results,
+                                NSOrthography* orthography, NSInteger) {
+              task_runner->PostTask(
+                  FROM_HERE,
+                  base::BindOnce(&OnTextCheckCompleted, document_tag,
+                                 text_to_check, [results copy],
+                                 [orthography copy], std::move(callback)));
+            }];
 }
 
 class SpellcheckerStateInternal {

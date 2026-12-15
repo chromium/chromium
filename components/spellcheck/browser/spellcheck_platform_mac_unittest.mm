@@ -4,16 +4,21 @@
 
 #include "components/spellcheck/browser/spellcheck_platform.h"
 
+#import <AppKit/AppKit.h>
 #include <stddef.h>
 
+#include <algorithm>
+#include <string>
+#include <vector>
+
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
-#include "base/strings/string_util.h"
+#include "base/strings/utf_ostream_operators.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
 #include "components/spellcheck/common/spellcheck_result.h"
-#include "content/public/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
@@ -393,6 +398,149 @@ TEST_F(SpellcheckPlatformMacTest, SpellCheckIgnoresOrthography)  {
   WaitForCallback();
   EXPECT_TRUE(callback_finished_);
   EXPECT_EQ(1U, results_.size());
+}
+
+class SpellcheckPlatformMacAutoDetectTest : public testing::Test {
+ protected:
+  SpellcheckPlatformMacAutoDetectTest() {
+    NSSpellChecker* checker = NSSpellChecker.sharedSpellChecker;
+    saved_language_ = [checker.language copy];
+    saved_auto_identifies_languages_ = checker.automaticallyIdentifiesLanguages;
+    [checker setLanguage:@"en"];
+    checker.automaticallyIdentifiesLanguages = YES;
+  }
+
+  ~SpellcheckPlatformMacAutoDetectTest() override {
+    NSSpellChecker* checker = NSSpellChecker.sharedSpellChecker;
+    if (saved_language_) {
+      [checker setLanguage:saved_language_];
+    }
+    checker.automaticallyIdentifiesLanguages = saved_auto_identifies_languages_;
+  }
+
+  // Automatic language identification only considers `userPreferredLanguages`.
+  bool CanAutoDetectFrench() const {
+    auto has_french = [](NSArray<NSString*>* langs) {
+      for (NSString* lang in langs) {
+        if ([lang isEqualToString:@"fr"] || [lang hasPrefix:@"fr_"] ||
+            [lang hasPrefix:@"fr-"]) {
+          return true;
+        }
+      }
+      return false;
+    };
+    NSSpellChecker* checker = NSSpellChecker.sharedSpellChecker;
+    return has_french(checker.availableLanguages) &&
+           has_french(checker.userPreferredLanguages);
+  }
+
+  std::vector<SpellCheckResult> CheckText(int doc_tag,
+                                          const std::u16string& text) {
+    base::RunLoop loop;
+    std::vector<SpellCheckResult> check_results;
+    spellcheck_platform::RequestTextCheck(
+        nullptr, doc_tag, text,
+        base::BindOnce(
+            [](std::vector<SpellCheckResult>* output_results,
+               base::OnceClosure quit,
+               const std::vector<SpellCheckResult>& results) {
+              *output_results = results;
+              std::move(quit).Run();
+            },
+            &check_results, loop.QuitClosure()));
+    loop.Run();
+    return check_results;
+  }
+
+ private:
+  base::test::SingleThreadTaskEnvironment task_environment_{
+      base::test::SingleThreadTaskEnvironment::MainThreadType::UI};
+  NSString* saved_language_ = nil;
+  BOOL saved_auto_identifies_languages_ = NO;
+};
+
+TEST_F(SpellcheckPlatformMacAutoDetectTest,
+       ResolvesSuggestionsOnDemandInDetectedLanguage) {
+  if (!CanAutoDetectFrench()) {
+    GTEST_SKIP() << "French spellcheck dictionary not active on host";
+  }
+
+  int doc_tag = spellcheck_platform::GetDocumentTag();
+  base::ScopedClosureRunner close_doc(
+      base::BindOnce(&spellcheck_platform::CloseDocumentWithTag, doc_tag));
+
+  // Misspelled French word ("exmple") whose isolated lookup under the fallback
+  // English language would return "example" instead of "exemple".
+  std::vector<SpellCheckResult> results = CheckText(
+      doc_tag, u"Bonjour tout le monde, ceci est un exmple en français.");
+  ASSERT_EQ(1U, results.size());
+  EXPECT_FALSE(spellcheck_platform::CheckSpelling(u"exmple", doc_tag));
+  std::vector<std::u16string> exmple_suggestions;
+  spellcheck_platform::FillSuggestionList(u"exmple", &exmple_suggestions);
+  EXPECT_TRUE(std::ranges::contains(exmple_suggestions, u"exemple"));
+  EXPECT_FALSE(std::ranges::contains(exmple_suggestions, u"example"));
+
+  // Misspelled French word ("methode") that isolated checkSpellingOfString:
+  // with a nil language accepts as valid; with "fr" cached, CheckSpelling flags
+  // it and FillSuggestionList suggests "méthode".
+  results = CheckText(
+      doc_tag, u"Nous devons developper une nouvelle methode rapidement.");
+  auto methode_it = std::ranges::find_if(
+      results, [](const auto& r) { return r.location == 36 && r.length == 7; });
+  ASSERT_NE(methode_it, results.end());
+  EXPECT_FALSE(spellcheck_platform::CheckSpelling(u"methode", doc_tag));
+  std::vector<std::u16string> methode_suggestions;
+  spellcheck_platform::FillSuggestionList(u"methode", &methode_suggestions);
+  EXPECT_TRUE(std::ranges::contains(methode_suggestions, u"méthode"));
+
+  // Decomposed NFD text in RequestTextCheck matches NFKC-normalized
+  // synchronous queries from the renderer's SpellcheckWordIterator.
+  std::u16string nfd_sentence = u"Bonjour tout le monde, voici une re";
+  nfd_sentence += char16_t{0x0301};
+  nfd_sentence += u"ponce en français.";
+  results = CheckText(doc_tag, nfd_sentence);
+  ASSERT_EQ(1U, results.size());
+  EXPECT_FALSE(spellcheck_platform::CheckSpelling(u"réponce", doc_tag));
+  std::vector<std::u16string> normalized_word_suggestions;
+  spellcheck_platform::FillSuggestionList(u"réponce",
+                                          &normalized_word_suggestions);
+  EXPECT_TRUE(std::ranges::contains(normalized_word_suggestions, u"réponse"));
+}
+
+TEST_F(SpellcheckPlatformMacAutoDetectTest,
+       ClosedDocumentTagClearsCachedStateWithoutRepopulating) {
+  if (!CanAutoDetectFrench()) {
+    GTEST_SKIP() << "French spellcheck dictionary not active on host";
+  }
+
+  constexpr char16_t kFrenchSentence[] =
+      u"Bonjour tout le monde, ceci est un exmple en français.";
+  int doc_tag = spellcheck_platform::GetDocumentTag();
+  CheckText(doc_tag, kFrenchSentence);
+  EXPECT_FALSE(spellcheck_platform::CheckSpelling(u"exmple", doc_tag));
+  std::vector<std::u16string> suggestions;
+  spellcheck_platform::FillSuggestionList(u"exmple", &suggestions);
+  EXPECT_TRUE(std::ranges::contains(suggestions, u"exemple"));
+  EXPECT_FALSE(std::ranges::contains(suggestions, u"example"));
+
+  spellcheck_platform::CloseDocumentWithTag(doc_tag);
+
+  // Closing `doc_tag` clears its cached French entry so suggestions fall back
+  // to English, and a late RequestTextCheck on the closed tag still returns
+  // results without re-caching `doc_tag`.
+  EXPECT_FALSE(spellcheck_platform::CheckSpelling(u"exmple", doc_tag));
+  suggestions.clear();
+  spellcheck_platform::FillSuggestionList(u"exmple", &suggestions);
+  EXPECT_TRUE(std::ranges::contains(suggestions, u"example"));
+  EXPECT_FALSE(std::ranges::contains(suggestions, u"exemple"));
+
+  std::vector<SpellCheckResult> results = CheckText(doc_tag, kFrenchSentence);
+  EXPECT_FALSE(results.empty());
+  EXPECT_FALSE(spellcheck_platform::CheckSpelling(u"exmple", doc_tag));
+  suggestions.clear();
+  spellcheck_platform::FillSuggestionList(u"exmple", &suggestions);
+  EXPECT_TRUE(std::ranges::contains(suggestions, u"example"));
+  EXPECT_FALSE(std::ranges::contains(suggestions, u"exemple"));
 }
 
 }  // namespace

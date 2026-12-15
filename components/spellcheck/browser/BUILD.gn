@@ -79,6 +79,7 @@ source_set("unit_tests") {
 
   if (is_mac) {
     sources += [ "spellcheck_platform_mac_unittest.mm" ]
+    frameworks = [ "AppKit.framework" ]
   }
 
   deps = [
