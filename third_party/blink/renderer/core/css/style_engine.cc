@@ -4405,6 +4405,42 @@ void StyleEngine::RecalcStyleForOutOfFlow(
   CHECK_EQ(before_display, element.ComputedStyleRef().Display());
 }
 
+void StyleEngine::RecalcStyleForInterleavedValidationRetry(
+    Element& interleaving_root) {
+  // Restyle descendants dirtied by display-lock containment validation during
+  // an interleaved update without re-running size-container or @position-try
+  // effects on `interleaving_root` itself.
+  if (auto* pseudo_element = DynamicTo<PseudoElement>(&interleaving_root)) {
+    // Pseudo-elements cannot go through `RecalcStyle()` because
+    // `StyleRecalcRoot::RootElement()` walks up to the originating element
+    // outside `interleaving_root`. Recalc the pseudo-element directly and clear
+    // `style_recalc_root_` along with the ancestor child-dirty bits that
+    // `SetNeedsStyleRecalc()` marked during validation.
+    RecalcPositionTryStyleForPseudoElement(
+        *pseudo_element, StyleRecalcChange(),
+        StyleRecalcContext::FromAncestors(interleaving_root));
+    for (ContainerNode* ancestor = pseudo_element->GetStyleRecalcParent();
+         ancestor; ancestor = ancestor->GetStyleRecalcParent()) {
+      ancestor->ClearChildNeedsStyleRecalc();
+    }
+    style_recalc_root_.Clear();
+    return;
+  }
+
+  CHECK(NeedsStyleRecalc());
+  Element& root_element = style_recalc_root_.RootElement();
+  CHECK(FlatTreeTraversal::ContainsIncludingPseudoElement(interleaving_root,
+                                                          root_element));
+  // Suppress recalc when starting at `interleaving_root` itself so
+  // `Element::RecalcStyle()` does not restyle it or skip it if it is a size
+  // container.
+  StyleRecalcChange retry_change;
+  if (&root_element == &interleaving_root) {
+    retry_change = retry_change.SuppressRecalc();
+  }
+  RecalcStyle(retry_change, StyleRecalcContext::FromAncestors(root_element));
+}
+
 void StyleEngine::RebuildLayoutTreeForInterleavingRoot(
     Element& interleaving_root) {
   if (InContainerQueryStyleRecalc() &&
@@ -4437,27 +4473,29 @@ void StyleEngine::RecalcStyleAndRebuildLayoutTree(
   interleaving_root_ = interleaving_root;
   absl::Cleanup reset_interleaving_root = [&] { interleaving_root_ = nullptr; };
 
-  // Normally runs once; loops only when post-rebuild display-lock containment
-  // validation toggles a lock and requires another style/layout-tree pass.
   DisplayLockDocumentState::ValidationLoopScope validation_loop(GetDocument());
-  do {
+  if (!interleaving_root) {
+    RecalcStyleAndRebuildLayoutTreeForDocument();
+  } else {
+    if (InContainerQueryStyleRecalc()) {
+      RecalcStyleForSizeContainer(*interleaving_root, change);
+    } else {
+      RecalcStyleForOutOfFlow(*interleaving_root, change,
+                              *style_recalc_context);
+    }
+    RebuildLayoutTreeForInterleavingRoot(*interleaving_root);
+  }
+
+  // Loop only when post-rebuild display-lock containment validation toggles a
+  // lock and requires another style/layout-tree pass.
+  while (validation_loop.ValidateAndContinue(interleaving_root)) {
     if (!interleaving_root) {
       RecalcStyleAndRebuildLayoutTreeForDocument();
     } else {
-      if (InContainerQueryStyleRecalc()) {
-        RecalcStyleForSizeContainer(*interleaving_root, change);
-      } else {
-        RecalcStyleForOutOfFlow(*interleaving_root, change,
-                                *style_recalc_context);
-      }
+      RecalcStyleForInterleavedValidationRetry(*interleaving_root);
       RebuildLayoutTreeForInterleavingRoot(*interleaving_root);
     }
-
-    // Clear the triggering interleaved `change` (e.g. ForceRecalcChildren or
-    // ForceMarkReattachLayoutTree) so retries only recalc the elements marked
-    // dirty by validation rather than re-applying the initial change.
-    change = StyleRecalcChange();
-  } while (validation_loop.ValidateAndContinue(interleaving_root));
+  }
 }
 
 void StyleEngine::UpdateStyleAndLayoutTree() {
@@ -4606,20 +4644,13 @@ void StyleEngine::UpdateStyleRecalcRoot(ContainerNode* ancestor,
   // the style recalc root will be cleared after the style recalc traversal
   // finishes and updating it may just trigger sanity DCHECKs in
   // StyleTraversalRoot. Just return here instead.
-  if (GetDocument().InStyleRecalc()) {
-    if (!GetDocument()
-             .GetDisplayLockDocumentState()
-             .InContainmentValidation()) {
-      DCHECK(allow_mark_style_dirty_from_recalc_);
-      return;
-    }
-    if (InInterleavedStyleRecalc()) {
-      // Interleaved retries explicitly root `style_recalc_root_` at the
-      // interleaving root before calling `RecalcStyle()`.
-      return;
-    }
+  const bool in_display_lock_validation =
+      GetDocument().GetDisplayLockDocumentState().InContainmentValidation();
+  if (GetDocument().InStyleRecalc() && !in_display_lock_validation) {
+    CHECK(allow_mark_style_dirty_from_recalc_);
+    return;
   }
-  DCHECK(!interleaving_root_);
+  CHECK(!interleaving_root_ || in_display_lock_validation);
   DCHECK(!InRebuildLayoutTree());
   if (InDOMRemoval()) {
     ancestor = nullptr;

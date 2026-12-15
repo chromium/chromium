@@ -47,6 +47,7 @@
 #include "third_party/blink/renderer/core/css/style_scope_frame.h"
 #include "third_party/blink/renderer/core/css/style_sheet_collection.h"
 #include "third_party/blink/renderer/core/css/style_sheet_contents.h"
+#include "third_party/blink/renderer/core/display_lock/display_lock_context.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/first_letter_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/scriptable_document_parser.h"
@@ -9562,6 +9563,64 @@ TEST_F(StyleEngineTest, InterleavedContainerReattachMultipleSubtrees) {
   EXPECT_TRUE(c->GetLayoutObject()->IsLayoutInline());
   EXPECT_FALSE(GetStyleEngine().NeedsLayoutTreeRebuild());
   EXPECT_FALSE(GetStyleEngine().NeedsStyleRecalc());
+}
+
+TEST_F(StyleEngineTest, InterleavedValidationRetrySkipsSizeContainerEffects) {
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      #cq {
+        container-type: inline-size;
+        width: 100px;
+      }
+      #cq::selection {
+        color: red;
+      }
+      @container (width > 150px) {
+        #cq::selection {
+          color: green;
+        }
+        #other {
+          color: blue;
+        }
+        #img {
+          content: linear-gradient(red, blue) linear-gradient(red, blue);
+          content-visibility: hidden;
+        }
+      }
+    </style>
+    <div id="cq">
+      <div id="other">other</div>
+    </div>
+  )HTML");
+  // Build `<img>` with a child via DOM (HTML parser treats `<img>` as void)
+  // so it becomes an ineligible `LayoutInline` and triggers a display-lock
+  // validation retry inside `#cq`.
+  Element* cq = GetElementById("cq");
+  Element* img = GetDocument().CreateRawElement(html_names::kImgTag);
+  img->setAttribute(html_names::kIdAttr, AtomicString("img"));
+  Element* child = GetDocument().CreateRawElement(html_names::kSpanTag);
+  child->setTextContent("visible");
+  img->AppendChild(child);
+  cq->AppendChild(img);
+  UpdateAllLifecyclePhases();
+  ASSERT_FALSE(img->GetDisplayLockContext());
+
+  unsigned start_count = GetStyleEngine().StyleForElementCount();
+  cq->SetInlineStyleProperty(CSSPropertyID::kWidth, "200px");
+  UpdateAllLifecyclePhases();
+
+  // Pass 0 resolves `#cq`, `#cq::selection` (twice: once during regular recalc
+  // and once in `RecalcHighlightStylesForSizeContainer`), `#other`, and `#img`.
+  // Pass 1 (display-lock validation retry) must only resolve `#img` and its
+  // newly unlocked `<span>` child without re-running
+  // `RecalcStyleForSizeContainer()` (which would resolve `#cq::selection` and
+  // `#other` again).
+  EXPECT_EQ(GetStyleEngine().StyleForElementCount() - start_count, 7u);
+  ASSERT_TRUE(img->GetDisplayLockContext());
+  EXPECT_FALSE(img->GetDisplayLockContext()->IsLocked());
+  EXPECT_TRUE(img->GetDisplayLockContext()->IsForceUnlocked());
+  EXPECT_TRUE(child->GetComputedStyle());
+  EXPECT_TRUE(child->GetLayoutObject());
 }
 
 }  // namespace blink

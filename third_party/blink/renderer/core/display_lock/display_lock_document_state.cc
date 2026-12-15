@@ -850,11 +850,6 @@ bool DisplayLockDocumentState::ValidationLoopScope::ValidatePendingDisplayLocks(
   if (!did_dirty_style) {
     return false;
   }
-  if (interleaving_root) {
-    DCHECK(!style_engine.NeedsStyleRecalc());
-    return interleaving_root->ChildNeedsStyleRecalc() &&
-           !interleaving_root->ChildStyleRecalcBlockedByDisplayLock();
-  }
   return style_engine.NeedsStyleRecalc();
 }
 

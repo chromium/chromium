@@ -1087,6 +1087,7 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   void RecalcStyleForOutOfFlow(Element& element,
                                StyleRecalcChange change,
                                const StyleRecalcContext& style_recalc_context);
+  void RecalcStyleForInterleavedValidationRetry(Element& interleaving_root);
   void RebuildLayoutTreeForInterleavingRoot(Element& interleaving_root);
 
   // Separate path for layout tree rebuild for re-attaching children of a
