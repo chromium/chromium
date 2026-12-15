@@ -11,22 +11,24 @@
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/recent_tabs_sub_menu_model.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_drag_and_drop_delegate.h"
 #include "components/favicon_base/favicon_types.h"
+#include "components/sync_device_info/device_info_tracker.h"
 #include "ui/actions/actions.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
 // This class is meant to support the dynamic content needed for the recent tabs
 // submenu
-class RecentTabsDynamicMenu {
+class RecentTabsDynamicMenu : public syncer::DeviceInfoTracker::Observer {
  public:
   RecentTabsDynamicMenu(BrowserWindowInterface* browser,
                         AppMenuDragAndDropDelegate::Host* host);
-  ~RecentTabsDynamicMenu();
+  ~RecentTabsDynamicMenu() override;
 
   base::WeakPtr<RecentTabsDynamicMenu> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
@@ -69,9 +71,15 @@ class RecentTabsDynamicMenu {
   actions::ActionItem::InvokeActionCallback GetInvokeCallback(
       RecentTabItem recent_item);
 
+  // syncer::DeviceInfoTracker::Observer:
+  void OnDeviceInfoChange() override;
+
   raw_ptr<BrowserWindowInterface> browser_window_interface_;
   raw_ptr<AppMenuDragAndDropDelegate::Host> host_;
   base::CallbackListSubscription foreign_session_updated_subscription_;
+  base::ScopedObservation<syncer::DeviceInfoTracker,
+                          syncer::DeviceInfoTracker::Observer>
+      device_info_tracker_observation_{this};
   base::CancelableTaskTracker cancelable_task_tracker_;
   base::WeakPtrFactory<RecentTabsDynamicMenu> weak_ptr_factory_{this};
 };

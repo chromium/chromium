@@ -5,24 +5,30 @@
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/notreached.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/ui/accelerator_table.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
@@ -42,8 +48,13 @@
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
 #include "components/sync_device_info/device_info.h"
+#include "components/sync_device_info/device_info_sync_service.h"
+#include "components/sync_device_info/device_info_tracker.h"
+#include "components/sync_device_info/device_name_util.h"
+#include "components/sync_device_info/local_device_info_provider.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_sync_service.h"
 #include "components/sync_sessions/synced_session.h"
@@ -321,6 +332,84 @@ RecentTabItem BuildEntryItem(const sessions::tab_restore::Entry& entry) {
   NOTREACHED();
 }
 
+// Appends header rows (and leading dividers when `items` is non-empty) for
+// non-stale remote Chrome devices with history sync off that are not already
+// represented in `sessions`, ordered most-recently-updated first.
+void AppendHistorySyncOffDevices(
+    Profile* profile,
+    base::span<const sync_sessions::SyncedSession* const> sessions,
+    std::vector<RecentTabItem>& items) {
+  syncer::DeviceInfoSyncService* device_info_sync_service =
+      DeviceInfoSyncServiceFactory::GetForProfile(profile);
+  if (!device_info_sync_service) {
+    return;
+  }
+  syncer::DeviceInfoTracker* device_info_tracker =
+      device_info_sync_service->GetDeviceInfoTracker();
+  if (!device_info_tracker || !device_info_tracker->IsSyncing()) {
+    return;
+  }
+
+  const base::flat_set<std::string_view> session_tags =
+      base::MakeFlatSet<std::string_view>(
+          sessions, {}, &sync_sessions::SyncedSession::GetSessionTag);
+  const base::Time now = base::Time::Now();
+  // Match the foreign-session expiry window in `OpenTabsUIDelegateImpl`
+  // (14 days under `kSyncCrossDevice14DayExpiry`, 28 days otherwise).
+  const base::TimeDelta stale_device_threshold =
+      base::FeatureList::IsEnabled(syncer::kSyncCrossDevice14DayExpiry)
+          ? base::Days(14)
+          : base::Days(28);
+  std::vector<const syncer::DeviceInfo*> history_sync_off_devices;
+  std::vector<const syncer::DeviceInfo*> active_session_devices;
+  for (const syncer::DeviceInfo* device :
+       device_info_tracker->GetAllChromeDeviceInfo()) {
+    if (session_tags.contains(device->guid())) {
+      active_session_devices.push_back(device);
+      continue;
+    }
+    if (now - device->last_updated_timestamp() > stale_device_threshold ||
+        device_info_tracker->IsRecentLocalCacheGuid(device->guid())) {
+      continue;
+    }
+    if (!device->interested_data_types().empty() &&
+        !device->interested_data_types().Has(syncer::SESSIONS)) {
+      history_sync_off_devices.push_back(device);
+    }
+  }
+  if (history_sync_off_devices.empty()) {
+    return;
+  }
+
+  std::ranges::sort(history_sync_off_devices, std::greater(),
+                    &syncer::DeviceInfo::last_updated_timestamp);
+  // Include active synced devices in disambiguation so channel suffixes appear
+  // when a history-sync-off device shares a base name with an active device.
+  const size_t num_history_sync_off = history_sync_off_devices.size();
+  history_sync_off_devices.insert(history_sync_off_devices.end(),
+                                  active_session_devices.begin(),
+                                  active_session_devices.end());
+
+  const syncer::LocalDeviceInfoProvider* local_provider =
+      device_info_sync_service->GetLocalDeviceInfoProvider();
+  const syncer::DeviceInfo* local_device =
+      local_provider ? local_provider->GetLocalDeviceInfo() : nullptr;
+  const std::vector<std::string> display_names =
+      syncer::GetDeviceDisplayNames(history_sync_off_devices, local_device);
+  for (size_t i = 0; i < num_history_sync_off; ++i) {
+    if (base::TrimWhitespaceASCII(display_names[i], base::TRIM_ALL).empty()) {
+      continue;
+    }
+    if (!items.empty()) {
+      items.emplace_back(RecentTabItem::Type::kDivider, u"");
+    }
+    items.emplace_back(
+        RecentTabItem::Type::kHeader,
+        l10n_util::GetStringFUTF16(IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF,
+                                   base::UTF8ToUTF16(display_names[i])));
+  }
+}
+
 }  // namespace
 
 RecentTabItem::RecentTabItem(Type type, std::u16string title)
@@ -577,12 +666,9 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
   if (!open_tabs) {
     return items;
   }
-  std::vector<const sync_sessions::SyncedSession*> sessions =
+  const std::vector<const sync_sessions::SyncedSession*> sessions =
       open_tabs->GetAllForeignSessions(
           sync_sessions::OpenTabsUIDelegate::ForeignSessionFilter::kAll);
-  if (sessions.empty()) {
-    return items;
-  }
 
   // `sessions` is already ordered by recency.
   // The more devices are listed, the fewer tabs each shows inline.
@@ -625,5 +711,7 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
     }
     items.push_back(std::move(more_tabs_item));
   }
+
+  AppendHistorySyncOffDevices(profile, sessions, items);
   return items;
 }

@@ -27,7 +27,9 @@
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
+#include "chrome/browser/sync/sync_invalidations_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -80,10 +82,15 @@
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings.h"
 #include "components/sync/test/mock_commit_queue.h"
+#include "components/sync/test/mock_sync_invalidations_service.h"
 #include "components/sync_device_info/device_info.h"
+#include "components/sync_device_info/fake_device_info_sync_service.h"
+#include "components/sync_device_info/fake_device_info_tracker.h"
+#include "components/sync_device_info/test_device_info_builder.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_store.h"
 #include "components/sync_sessions/session_sync_service.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -363,10 +370,9 @@ INSTANTIATE_TEST_SUITE_P(All,
 using AppMenuInteractiveTest = InteractiveBrowserTest;
 
 IN_PROC_BROWSER_TEST_F(AppMenuInteractiveTest, DoNotCrashOnBrowserClose) {
-  RunTestSequence(
-      PressButton(kToolbarAppMenuButtonElementId),
-      Do([this]() { browser()->GetWindow()->Close(); }),
-      WaitForHide(kBrowserViewElementId));
+  RunTestSequence(PressButton(kToolbarAppMenuButtonElementId),
+                  Do([this]() { browser()->GetWindow()->Close(); }),
+                  WaitForHide(kBrowserViewElementId));
 }
 
 class AppMenuSearchInteractiveTest : public InteractiveBrowserTest {
@@ -702,6 +708,25 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
   AppMenuOtherDeviceTabsInteractiveTest()
       : AppMenuOtherDeviceTabsInteractiveTest(/*glow_up=*/false) {}
 
+  // InteractiveBrowserTest:
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    InteractiveBrowserTest::SetUpBrowserContextKeyedServices(context);
+    SyncInvalidationsServiceFactory::GetInstance()->SetTestingFactory(
+        context,
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<
+                  testing::NiceMock<syncer::MockSyncInvalidationsService>>();
+            }));
+    DeviceInfoSyncServiceFactory::GetInstance()->SetTestingFactory(
+        context,
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<syncer::FakeDeviceInfoSyncService>();
+            }));
+  }
+
   void SignIn() {
     signin::IdentityManager* identity_manager =
         IdentityManagerFactory::GetForProfile(browser()->GetProfile());
@@ -732,6 +757,17 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
     sync_processor_ = std::move(activation_response.Take()->type_processor);
     sync_processor_->ConnectSync(
         std::make_unique<testing::NiceMock<syncer::MockCommitQueue>>());
+    // Complete initial sync so GetOpenTabsUIDelegate() is non-null.
+    SendSessionSpecifics({}, base::Time::Now());
+  }
+
+  void AddRemoteHistorySyncOffDevice(const std::string& guid,
+                                     const std::string& client_name) {
+    if (!sync_processor_) {
+      SignInAndStartSessionSync();
+    }
+    device_info_tracker()->Add(
+        BuildRemoteDeviceInfo(guid, client_name, /*has_sessions=*/false));
   }
 
   // Syncs the first `num_devices` of the devices below, most recent first.
@@ -872,6 +908,29 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
   }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
+  // Opens the submenu when a remote device has History sync off, verifies the
+  // disabled title row, and captures a screenshot.
+  auto ShowSubmenuRemoteHistorySyncOffAndScreenshot() {
+    return Steps(
+        MoveMouseTo(kToolbarAppMenuButtonElementId),
+        PressButton(kToolbarAppMenuButtonElementId),
+        SelectMenuItem(AppMenuModel::kOtherDeviceTabsMenuItem, kMouse),
+        NameMenuItemWithTitle(
+            kRemoteHistorySyncOffRow,
+            l10n_util::GetStringFUTF16(IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF,
+                                       u"iPad Air")),
+        CheckView(kRemoteHistorySyncOffRow,
+                  [](views::MenuItemView* item) {
+                    return item->GetType() ==
+                               views::MenuItemView::Type::kTitle &&
+                           !item->GetEnabled();
+                  }),
+        SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
+                                kSkipPixelTestsReason),
+        ScreenshotSurface(kRemoteHistorySyncOffRow, "other_device_tabs_menu",
+                          kRemoteHistorySyncOffBaselineCl));
+  }
+
   // From the open submenu, opens the last tab of the laptop's flyout after
   // taking a screenshot of the flyout.
   auto OpenFlyoutTab() {
@@ -914,6 +973,9 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
   static constexpr char kSyncHistoryRow[] = "sync_history_row";
   static constexpr char kLocalHistorySyncOffBaselineCl[] = "8815561";
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+  static constexpr char kRemoteHistorySyncOffRow[] =
+      "remote_history_sync_off_row";
+  static constexpr char kRemoteHistorySyncOffBaselineCl[] = "8795550";
   static constexpr char16_t kLastTab[] = u"Tab 11";
   static constexpr char kSkipPixelTestsReason[] =
       "Should only run in pixel_tests.";
@@ -998,6 +1060,27 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
 
   syncer::DataTypeProcessor* sync_processor() { return sync_processor_.get(); }
 
+  syncer::FakeDeviceInfoTracker* device_info_tracker() {
+    return static_cast<syncer::FakeDeviceInfoSyncService*>(
+               DeviceInfoSyncServiceFactory::GetForProfile(
+                   browser()->GetProfile()))
+        ->GetDeviceInfoTracker();
+  }
+
+  std::unique_ptr<syncer::DeviceInfo> BuildRemoteDeviceInfo(
+      const std::string& guid,
+      const std::string& client_name,
+      bool has_sessions) {
+    return syncer::TestDeviceInfoBuilder(syncer::DeviceInfo::OsType::kLinux)
+        .WithGuid(guid)
+        .WithClientName(client_name)
+        .WithInterestedDataTypes(
+            has_sessions
+                ? syncer::DataTypeSet({syncer::DEVICE_INFO, syncer::SESSIONS})
+                : syncer::DataTypeSet({syncer::DEVICE_INFO}))
+        .Build();
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<syncer::DataTypeProcessor> sync_processor_;
@@ -1047,6 +1130,12 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsInteractiveTest,
   RunTestSequence(ShowSubmenuLocalHistorySyncOffAndActivate());
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsInteractiveTest,
+                       ShowSubmenuRemoteHistorySyncOff) {
+  AddRemoteHistorySyncOffDevice("remote_guid_1", "iPad Air");
+  RunTestSequence(ShowSubmenuRemoteHistorySyncOffAndScreenshot());
+}
 
 // Like inline tabs, a Ctrl/Cmd-clicked flyout tab opens without closing the
 // menu. Replays what the menu does on such a click, as synthetic modifier
@@ -1117,6 +1206,12 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpInteractiveTest,
   RunTestSequence(ShowSubmenuLocalHistorySyncOffAndActivate());
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpInteractiveTest,
+                       ShowSubmenuRemoteHistorySyncOff) {
+  AddRemoteHistorySyncOffDevice("remote_guid_1", "iPad Air");
+  RunTestSequence(ShowSubmenuRemoteHistorySyncOffAndScreenshot());
+}
 
 // Separate fixture name so this non-pixel test is not matched by
 // `AppMenuOtherDeviceTabs*.*` in pixel_tests.filter.
@@ -1206,6 +1301,74 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuOtherDeviceTabsInteractiveTest,
   EXPECT_EQ(
       expected_url,
       browser()->GetTabStripModel()->GetActiveWebContents()->GetVisibleURL());
+
+  menu_control->CloseMenu();
+}
+
+IN_PROC_BROWSER_TEST_F(ActionAppMenuOtherDeviceTabsInteractiveTest,
+                       OtherDeviceTabsSubmenuRemoteHistorySyncOff) {
+  SignInAndStartSessionSync();
+
+  std::unique_ptr<syncer::DeviceInfo> off_device = BuildRemoteDeviceInfo(
+      "remote_guid_1", "iPad Air", /*has_sessions=*/false);
+  const syncer::DeviceInfo* off_device_ptr = off_device.get();
+  device_info_tracker()->Add(std::move(off_device));
+
+  AppMenuControl* menu_control =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->toolbar_button_provider()
+          ->GetAppMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+  views::MenuItemView* other_device_tabs_item =
+      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
+          kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  other_device_tabs_item->GetMenuController()->SelectItemAndOpenSubmenu(
+      other_device_tabs_item);
+  ASSERT_TRUE(other_device_tabs_item->GetSubmenu()->IsShowing());
+
+  const std::u16string expected_header = l10n_util::GetStringFUTF16(
+      IDS_OTHER_DEVICE_TABS_HISTORY_SYNC_OFF, u"iPad Air");
+  EXPECT_THAT(GetSubmenuItemTitles(other_device_tabs_item),
+              ElementsAre(expected_header));
+  views::MenuItemView* header_item = FindMenuItemWithTitle(
+      other_device_tabs_item->GetSubmenu(), expected_header);
+  ASSERT_TRUE(header_item);
+  EXPECT_EQ(views::MenuItemView::Type::kTitle, header_item->GetType());
+  EXPECT_FALSE(header_item->GetEnabled());
+
+  // Mixed state: synced device alongside remote device with history sync off.
+  RecentTabsBuilderTestHelper helper;
+  helper.AddSession();
+  helper.AddWindow(0);
+  helper.AddTabWithInfo(0, 0, base::Time::Now() - base::Minutes(5),
+                        u"Remote Tab");
+  helper.ExportToSessionSync(sync_processor());
+  EXPECT_THAT(
+      GetSubmenuItemTitles(other_device_tabs_item),
+      ElementsAre(GetSessionName(helper, 0), u"Remote Tab", expected_header));
+
+  // Live rebuild on `OnDeviceInfoChange()` when remote device turns SESSIONS
+  // on.
+  std::unique_ptr<syncer::DeviceInfo> on_device =
+      BuildRemoteDeviceInfo("remote_guid_1", "iPad Air", /*has_sessions=*/true);
+  const syncer::DeviceInfo* on_device_ptr = on_device.get();
+  device_info_tracker()->Remove(off_device_ptr);
+  device_info_tracker()->Add(std::move(on_device));
+  EXPECT_THAT(GetSubmenuItemTitles(other_device_tabs_item),
+              ElementsAre(GetSessionName(helper, 0), u"Remote Tab"));
+
+  // Live rebuild when remote device turns SESSIONS back off.
+  device_info_tracker()->Remove(on_device_ptr);
+  device_info_tracker()->Add(BuildRemoteDeviceInfo("remote_guid_1", "iPad Air",
+                                                   /*has_sessions=*/false));
+  EXPECT_THAT(
+      GetSubmenuItemTitles(other_device_tabs_item),
+      ElementsAre(GetSessionName(helper, 0), u"Remote Tab", expected_header));
 
   menu_control->CloseMenu();
 }

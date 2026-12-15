@@ -23,14 +23,14 @@
 class RecentTabItem {
  public:
   enum class Type {
-    kHeader,   // Title / section header
-    kCommand,  // Actionable command (History, side panel, sync promo, etc.)
-    kTab,      // Local or remote tab
-    kWindow,   // Recently closed window
-    kGroup,    // Recently closed tab group
-    kSplit,    // Recently closed split view
-    kDevice,   // Remote device session
-    kDivider,  // Divider / separator
+    kHeader,    // Title / section header
+    kCommand,   // Actionable command (History, side panel, sync promo, etc.)
+    kTab,       // Local or remote tab
+    kWindow,    // Recently closed window
+    kGroup,     // Recently closed tab group
+    kSplit,     // Recently closed split view
+    kDevice,    // Remote device session
+    kDivider,   // Divider / separator
     kMoreTabs,  // Submenu with the tabs of a device that don't fit inline
   };
 
@@ -119,12 +119,13 @@ class RecentTabsBuilder {
   static std::vector<RecentTabItem> BuildLocalEntries(Profile* profile);
   static std::vector<RecentTabItem> BuildRemoteEntries(Profile* profile);
 
-  // Builds the items (`kHeader` device titles, `kTab` rows, `kMoreTabs`
-  // submenus for the tabs beyond the per-device cap, `kDivider` separators
-  // between devices, or a `kHeader` + `kCommand` prompt when history or tab
-  // sync is disabled) for the "Other device tabs" submenu, ordered by recency.
-  // Returns an empty vector if `profile` is ineligible, or when syncing with
-  // no foreign sessions.
+  // Builds the items for the "Other device tabs" submenu: active foreign
+  // sessions (`kHeader`, `kTab`, `kMoreTabs`) ordered by recency, followed by
+  // `kHeader` rows for remote devices with history sync off ordered by recency
+  // (with `kDivider` separators between devices), or a `kHeader` + `kCommand`
+  // prompt when local history or tab sync is disabled. Returns an empty vector
+  // if `profile` is ineligible, or when syncing with no foreign sessions or
+  // history-sync-off devices.
   static std::vector<RecentTabItem> BuildOtherDeviceTabs(Profile* profile);
 };
 

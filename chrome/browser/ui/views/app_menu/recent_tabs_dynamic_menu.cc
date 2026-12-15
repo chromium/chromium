@@ -16,6 +16,7 @@
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/favicon/history_ui_favicon_request_handler_factory.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
@@ -36,6 +37,8 @@
 #include "components/sessions/core/live_tab_context.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sessions/core/tab_restore_service.h"
+#include "components/sync_device_info/device_info_sync_service.h"
+#include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_sync_service.h"
 #include "ui/actions/actions.h"
@@ -110,11 +113,25 @@ void RecentTabsDynamicMenu::BuildOtherDeviceTabsActions(
               base::Unretained(host_.get()), kActionOtherDeviceTabsSubmenu));
     }
   }
+  if (!device_info_tracker_observation_.IsObserving()) {
+    if (syncer::DeviceInfoSyncService* device_info_sync_service =
+            DeviceInfoSyncServiceFactory::GetForProfile(
+                browser_window_interface_->GetProfile())) {
+      if (syncer::DeviceInfoTracker* device_info_tracker =
+              device_info_sync_service->GetDeviceInfoTracker()) {
+        device_info_tracker_observation_.Observe(device_info_tracker);
+      }
+    }
+  }
   parent_item->ResetActionList();
   // Populate device headers, open tabs, and dividers ordered by recency.
   CreateRecentTabsAction(parent_item,
                          RecentTabsBuilder::BuildOtherDeviceTabs(
                              browser_window_interface_->GetProfile()));
+}
+
+void RecentTabsDynamicMenu::OnDeviceInfoChange() {
+  host_->RebuildSubmenu(kActionOtherDeviceTabsSubmenu);
 }
 
 void RecentTabsDynamicMenu::ExecuteRecentTab(

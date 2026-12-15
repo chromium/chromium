@@ -13,12 +13,15 @@
 #include "base/notreached.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
+#include "components/sync_device_info/device_info_sync_service.h"
+#include "components/sync_device_info/device_info_tracker.h"
 #include "components/sync_sessions/session_sync_service.h"
 #include "ui/base/models/menu_model_delegate.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -38,9 +41,15 @@ OtherDeviceTabsSubMenuModel::OtherDeviceTabsSubMenuModel(
   // Unretained is safe because `this` owns the subscription.
   foreign_session_updated_subscription_ =
       session_sync_service_->SubscribeToForeignSessionsChanged(
-          base::BindRepeating(
-              &OtherDeviceTabsSubMenuModel::OnForeignSessionUpdated,
-              base::Unretained(this)));
+          base::BindRepeating(&OtherDeviceTabsSubMenuModel::Rebuild,
+                              base::Unretained(this)));
+  if (syncer::DeviceInfoSyncService* device_info_sync_service =
+          DeviceInfoSyncServiceFactory::GetForProfile(browser->GetProfile())) {
+    if (syncer::DeviceInfoTracker* device_info_tracker =
+            device_info_sync_service->GetDeviceInfoTracker()) {
+      device_info_tracker_observation_.Observe(device_info_tracker);
+    }
+  }
   Build();
 }
 
@@ -107,7 +116,11 @@ void OtherDeviceTabsSubMenuModel::Build() {
   }
 }
 
-void OtherDeviceTabsSubMenuModel::OnForeignSessionUpdated() {
+void OtherDeviceTabsSubMenuModel::OnDeviceInfoChange() {
+  Rebuild();
+}
+
+void OtherDeviceTabsSubMenuModel::Rebuild() {
   Clear();
   more_tabs_sub_menus_.clear();
   favicon_weak_ptr_factory_.InvalidateWeakPtrs();

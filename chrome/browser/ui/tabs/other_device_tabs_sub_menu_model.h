@@ -13,7 +13,9 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "components/sessions/core/session_id.h"
+#include "components/sync_device_info/device_info_tracker.h"
 #include "ui/menus/simple_menu_model.h"
 
 class BrowserWindowInterface;
@@ -27,7 +29,8 @@ class SessionSyncService;
 // show and the items themselves come from `RecentTabsBuilder`; this class only
 // renders them as a `ui::SimpleMenuModel`.
 class OtherDeviceTabsSubMenuModel : public ui::SimpleMenuModel,
-                                    public ui::SimpleMenuModel::Delegate {
+                                    public ui::SimpleMenuModel::Delegate,
+                                    public syncer::DeviceInfoTracker::Observer {
  public:
   // Callback invoked to log menu metrics. The `int` argument passed to this
   // callback is a command ID (e.g. `IDC_OPEN_OTHER_DEVICE_TAB`).
@@ -44,11 +47,15 @@ class OtherDeviceTabsSubMenuModel : public ui::SimpleMenuModel,
   void ExecuteCommand(int command_id, int event_flags) override;
 
  private:
+  // syncer::DeviceInfoTracker::Observer:
+  void OnDeviceInfoChange() override;
+
   // Populates the menu for the current state of `browser_`'s profile.
   void Build();
 
-  // Rebuilds the menu and notifies the delegate when foreign sessions change.
-  void OnForeignSessionUpdated();
+  // Rebuilds the menu and notifies the delegate when synced sessions or device
+  // info change.
+  void Rebuild();
 
   // Opens the history sync opt-in flow from the prompt item.
   void SyncHistory(int event_flags);
@@ -72,6 +79,9 @@ class OtherDeviceTabsSubMenuModel : public ui::SimpleMenuModel,
   std::vector<std::unique_ptr<ui::SimpleMenuModel>> more_tabs_sub_menus_;
 
   base::CallbackListSubscription foreign_session_updated_subscription_;
+  base::ScopedObservation<syncer::DeviceInfoTracker,
+                          syncer::DeviceInfoTracker::Observer>
+      device_info_tracker_observation_{this};
 
   // Invalidated on every rebuild so stale favicon callbacks are dropped.
   base::WeakPtrFactory<OtherDeviceTabsSubMenuModel> favicon_weak_ptr_factory_{
