@@ -2343,6 +2343,19 @@ public class TabUnitTest {
     }
 
     @Test
+    public void testRestoreFieldsFromState_NullDisplayTitleDefaultsToEmpty() {
+        WebContentsState mockState = mock(WebContentsState.class);
+        when(mockState.getDisplayTitleFromState()).thenReturn(null);
+        TabState tabState = new TabState();
+        tabState.contentsState = mockState;
+
+        mTab.restoreFieldsFromState(tabState);
+
+        assertTrue(mTab.isFrozen());
+        assertEquals("", mTab.getTitle());
+    }
+
+    @Test
     public void testInitialize_RestoredOpenerAppId() {
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
         RevenueStats.setInstanceForTesting(mock(RevenueStats.class));

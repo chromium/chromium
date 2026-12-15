@@ -1839,7 +1839,8 @@ class TabImpl implements Tab {
         setLastNavigationCommittedTimestampMillis(state.lastNavigationCommittedTimestampMillis);
         assumeNonNull(state.contentsState);
         mUrl = new GURL(state.contentsState.getVirtualUrlFromState());
-        setTitle(assumeNonNull(state.contentsState.getDisplayTitleFromState()));
+        String displayTitle = state.contentsState.getDisplayTitleFromState();
+        setTitle(displayTitle != null ? displayTitle : "");
         mTabLaunchTypeAtCreation = state.tabLaunchTypeAtCreation;
         if (mParentId == INVALID_TAB_ID) {
             mParentId = state.parentId;
