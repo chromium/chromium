@@ -43,11 +43,6 @@ export class ContextualTasksToolbarAppElement extends CrLitElement {
         type: Boolean,
         reflect: true,
       },
-      debugUiBorders_: {
-        type: Boolean,
-        reflect: true,
-        attribute: 'debug-ui-borders',
-      },
       onboardingTooltipShowing_: {type: Boolean},
       // <if expr="not is_android">
       layoutConstantsVersion_: {type: Number},
@@ -61,9 +56,6 @@ export class ContextualTasksToolbarAppElement extends CrLitElement {
       loadTimeData.getBoolean('isAimEligible');
   protected readonly isUserSignedIn_: boolean =
       loadTimeData.getBoolean('isSignedIn');
-  protected accessor debugUiBorders_: boolean =
-      loadTimeData.valueExists('debugUiBordersEnabled') &&
-      loadTimeData.getBoolean('debugUiBordersEnabled');
   protected accessor onboardingTooltipShowing_: boolean = false;
   // <if expr="not is_android">
   protected accessor layoutConstantsVersion_: number = 0;

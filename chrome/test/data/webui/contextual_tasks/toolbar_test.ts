@@ -207,30 +207,4 @@ suite('ToolbarAppTest', () => {
         assertEquals('layout_constants_v1.css', link.getAttribute('href'));
       });
   // </if>
-
-  test('applies debug UI border when enabled in loadTimeData', async () => {
-    await toolbarApp.updateComplete;
-    assertFalse(toolbarApp.hasAttribute('debug-ui-borders'));
-
-    loadTimeData.overrideValues({debugUiBordersEnabled: true});
-    const enabledToolbar =
-        document.createElement('contextual-tasks-toolbar-app');
-    try {
-      document.body.appendChild(enabledToolbar);
-      await enabledToolbar.updateComplete;
-      assertTrue(enabledToolbar.hasAttribute('debug-ui-borders'));
-
-      const afterStyle = getComputedStyle(enabledToolbar, '::after');
-      // Fractional DPR displays (e.g. Android Desktop) snap 2px CSS borders to
-      // physical pixels (e.g. ~1.83px).
-      assertTrue(Math.abs(parseFloat(afterStyle.borderTopWidth) - 2) < 0.5);
-      assertEquals('dashed', afterStyle.borderTopStyle);
-      assertEquals('rgb(255, 0, 0)', afterStyle.borderTopColor);
-      assertEquals('none', afterStyle.pointerEvents);
-      assertEquals('fixed', afterStyle.position);
-    } finally {
-      enabledToolbar.remove();
-      loadTimeData.overrideValues({debugUiBordersEnabled: false});
-    }
-  });
 });
