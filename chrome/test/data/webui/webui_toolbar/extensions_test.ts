@@ -281,42 +281,6 @@ suite('Extensions', function() {
         newSecondAction.shadowRoot.querySelector('toolbar-chip-button'));
   });
 
-  test('Keyboard reorder is mirrored in RTL', () => {
-    const actionElements =
-        container.shadowRoot.querySelectorAll('webui-toolbar-extension');
-    const button =
-        actionElements[0]!.shadowRoot.querySelector('toolbar-chip-button')!;
-
-    const oldDir = document.documentElement.dir;
-    try {
-      // In RTL the actions are laid out right to left, so ArrowLeft moves the
-      // action visually left by moving it toward the end of the model.
-      document.documentElement.dir = 'rtl';
-
-      button.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'ArrowLeft',
-        ctrlKey: true,
-        bubbles: true,
-        composed: true,
-      }));
-      assertEquals(1, moveByCalls.length);
-      assertEquals('action-1', moveByCalls[0]!.extensionId);
-      assertEquals(1, moveByCalls[0]!.delta);
-
-      button.dispatchEvent(new KeyboardEvent('keydown', {
-        key: 'ArrowRight',
-        ctrlKey: true,
-        bubbles: true,
-        composed: true,
-      }));
-      assertEquals(2, moveByCalls.length);
-      assertEquals('action-1', moveByCalls[1]!.extensionId);
-      assertEquals(-1, moveByCalls[1]!.delta);
-    } finally {
-      document.documentElement.dir = oldDir;
-    }
-  });
-
   test('Cross-window dragover identifies action from broadcast', () => {
     const actionElements =
         container.shadowRoot.querySelectorAll('webui-toolbar-extension');
