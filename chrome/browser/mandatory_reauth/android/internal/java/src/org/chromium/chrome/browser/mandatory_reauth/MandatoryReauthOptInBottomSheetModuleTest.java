@@ -7,11 +7,15 @@ package org.chromium.chrome.browser.mandatory_reauth;
 import static androidx.test.espresso.matcher.ViewMatchers.assertThat;
 
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyBoolean;
 import static org.mockito.Mockito.anyInt;
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +31,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -37,6 +42,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.autofill.PaymentsUiClosedReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 
@@ -52,6 +58,7 @@ public class MandatoryReauthOptInBottomSheetModuleTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private BottomSheetController mController;
+    @Mock private BottomSheetContent mOtherSheetContent;
     @Mock private MandatoryReauthOptInBottomSheetControllerBridge.Natives mControllerBridgeJniMock;
 
     private JniRawPtr<
@@ -80,23 +87,85 @@ public class MandatoryReauthOptInBottomSheetModuleTest {
     }
 
     private void setUpBottomSheetController() {
-        when(mController.requestShowContent(any(), anyBoolean())).thenReturn(true);
-        doNothing().when(mController).addObserver(mObserverCaptor.capture());
+        when(mController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
+    }
+
+    private void showAndCaptureContentAndObserver(@ShowContentResult int result) {
+        when(mController.requestShowContentWithResult(any(), anyBoolean())).thenReturn(result);
+        assertTrue(mViewBridge.show());
+        verify(mController).requestShowContentWithResult(mContentCaptor.capture(), eq(true));
+        verify(mController).addObserver(mObserverCaptor.capture());
+    }
+
+    private void verifyNotClosed() {
+        verify(mController, never()).removeObserver(any());
+        verify(mController, never()).hideContent(any(), anyBoolean());
+        verify(mController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mControllerBridgeJniMock, never()).onClosed(any(), anyInt());
+    }
+
+    private void verifyClosedInOrder(
+            @StateChangeReason int hideReason, @PaymentsUiClosedReason int closedReason) {
+        InOrder inOrder = inOrder(mController, mControllerBridgeJniMock);
+        inOrder.verify(mController).removeObserver(mObserverCaptor.getValue());
+        inOrder.verify(mController)
+                .hideContent(mContentCaptor.getValue(), /* animate= */ true, hideReason);
+        inOrder.verify(mControllerBridgeJniMock).onClosed(mPlaceholderNativePointer, closedReason);
     }
 
     @Test
     public void testShowsBottomSheet() {
-        mViewBridge.show();
+        assertTrue(mViewBridge.show());
 
-        verify(mController).requestShowContent(any(), anyBoolean());
+        verify(mController).requestShowContentWithResult(any(), eq(true));
         verify(mController).addObserver(any());
+        verifyNotClosed();
+    }
+
+    @Test
+    public void testShowsBottomSheetQueued() {
+        showAndCaptureContentAndObserver(ShowContentResult.QUEUED);
+
+        verifyNotClosed();
+    }
+
+    @Test
+    public void testShowsBottomSheetFailed() {
+        when(mController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.FAILED);
+
+        assertFalse(mViewBridge.show());
+
+        verify(mController).requestShowContentWithResult(any(), eq(true));
+        verify(mController, never()).addObserver(any());
+        verifyNotClosed();
+    }
+
+    @Test
+    public void testOtherSheetClosedIgnored() {
+        showAndCaptureContentAndObserver(ShowContentResult.SHOWN);
+
+        when(mController.getCurrentSheetContent()).thenReturn(mOtherSheetContent);
+        mObserverCaptor.getValue().onSheetClosed(StateChangeReason.SWIPE);
+
+        verifyNotClosed();
+    }
+
+    @Test
+    public void testCloseRemovesObserverHidesAndNotifiesDelegate() {
+        showAndCaptureContentAndObserver(ShowContentResult.QUEUED);
+
+        mViewBridge.close();
+
+        verifyClosedInOrder(StateChangeReason.NONE, PaymentsUiClosedReason.NOT_INTERACTED);
     }
 
     @Test
     public void testBottomSheetContents() {
         mViewBridge.show();
 
-        verify(mController).requestShowContent(mContentCaptor.capture(), anyBoolean());
+        verify(mController).requestShowContentWithResult(mContentCaptor.capture(), anyBoolean());
 
         TextView titleView = (TextView) getView(R.id.mandatory_reauth_opt_in_title);
         TextView explanationView = (TextView) getView(R.id.mandatory_reauth_opt_in_explanation);
@@ -121,39 +190,38 @@ public class MandatoryReauthOptInBottomSheetModuleTest {
     public void testPromptAcceptedByUser() {
         mViewBridge.show();
 
-        verify(mController).requestShowContent(mContentCaptor.capture(), anyBoolean());
+        verify(mController).requestShowContentWithResult(mContentCaptor.capture(), anyBoolean());
+        verify(mController).addObserver(mObserverCaptor.capture());
 
         Button acceptButton = (Button) getView(R.id.mandatory_reauth_opt_in_accept_button);
         acceptButton.performClick();
 
-        verify(mController).hideContent(any(), anyBoolean(), anyInt());
-        // verify(mController).removeObserver(mObserverCaptor.getValue());
         // Verify that when the accept button is clicked, user acceptance is relayed via the
         // delegate.
-        verify(mControllerBridgeJniMock)
-                .onClosed(mPlaceholderNativePointer, PaymentsUiClosedReason.ACCEPTED);
+        verifyClosedInOrder(
+                StateChangeReason.INTERACTION_COMPLETE, PaymentsUiClosedReason.ACCEPTED);
     }
 
     @Test
     public void testPromptCancelledByUser() {
         mViewBridge.show();
 
-        verify(mController).requestShowContent(mContentCaptor.capture(), anyBoolean());
+        verify(mController).requestShowContentWithResult(mContentCaptor.capture(), anyBoolean());
+        verify(mController).addObserver(mObserverCaptor.capture());
 
         Button cancelButton = (Button) getView(R.id.mandatory_reauth_opt_in_cancel_button);
         cancelButton.performClick();
 
-        verify(mController).hideContent(any(), anyBoolean(), anyInt());
-        // verify(mController).removeObserver(mObserverCaptor.getValue());
         // Verify that when the cancel button is clicked, user cancellation is relayed via the
         // delegate.
-        verify(mControllerBridgeJniMock)
-                .onClosed(mPlaceholderNativePointer, PaymentsUiClosedReason.CANCELLED);
+        verifyClosedInOrder(
+                StateChangeReason.INTERACTION_COMPLETE, PaymentsUiClosedReason.CANCELLED);
     }
 
     @Test
     public void testPromptClosedByUser() {
-        mViewBridge.show();
+        showAndCaptureContentAndObserver(ShowContentResult.SHOWN);
+        when(mController.getCurrentSheetContent()).thenReturn(mContentCaptor.getValue());
 
         mObserverCaptor.getValue().onSheetClosed(StateChangeReason.SWIPE);
 
@@ -166,7 +234,8 @@ public class MandatoryReauthOptInBottomSheetModuleTest {
 
     @Test
     public void testPromptClosedWithoutInteraction() {
-        mViewBridge.show();
+        showAndCaptureContentAndObserver(ShowContentResult.SHOWN);
+        when(mController.getCurrentSheetContent()).thenReturn(mContentCaptor.getValue());
 
         mObserverCaptor.getValue().onSheetClosed(StateChangeReason.NONE);
 

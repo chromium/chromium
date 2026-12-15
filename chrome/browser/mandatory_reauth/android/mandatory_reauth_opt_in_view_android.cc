@@ -6,6 +6,9 @@
 
 #include <jni.h>
 
+#include <utility>
+
+#include "base/android/scoped_java_ref.h"
 #include "base/notreached.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
@@ -58,8 +61,13 @@ bool MandatoryReauthOptInViewAndroid::Show(
 
 void MandatoryReauthOptInViewAndroid::Hide() {
   if (java_view_bridge_) {
+    // Move `java_view_bridge_` to a local variable before calling into Java
+    // because `close()` synchronously invokes `OnBubbleClosed()`, which resets
+    // `view_android_` and destroys `this`.
+    base::android::ScopedJavaGlobalRef<jobject> java_view_bridge =
+        std::move(java_view_bridge_);
     Java_MandatoryReauthOptInBottomSheetViewBridge_close(
-        base::android::AttachCurrentThread(), java_view_bridge_);
+        base::android::AttachCurrentThread(), java_view_bridge);
   }
 }
 

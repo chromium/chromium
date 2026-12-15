@@ -9,6 +9,7 @@ import android.content.Context;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.autofill.PaymentsUiClosedReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 
@@ -26,6 +27,9 @@ class MandatoryReauthOptInBottomSheetCoordinator
             new BottomSheetObserver() {
                 @Override
                 public void onSheetClosed(@StateChangeReason int reason) {
+                    if (mController.getCurrentSheetContent() != mView) {
+                        return;
+                    }
                     switch (reason) {
                         case StateChangeReason.BACK_PRESS: // Intentional fallthrough.
                         case StateChangeReason.SWIPE: // Intentional fallthrough.
@@ -39,8 +43,6 @@ class MandatoryReauthOptInBottomSheetCoordinator
                         case StateChangeReason.OMNIBOX_FOCUS: // Intentional fallthrough.
                         case StateChangeReason.NONE:
                             mDelegate.onClosed(PaymentsUiClosedReason.NOT_INTERACTED);
-                            break;
-                        case StateChangeReason.INTERACTION_COMPLETE:
                             break;
                     }
                     mController.removeObserver(this);
@@ -58,27 +60,32 @@ class MandatoryReauthOptInBottomSheetCoordinator
 
     @Override
     public boolean show() {
-        mController.addObserver(mObserver);
-        if (mController.requestShowContent(mView, /* animate= */ true)) {
+        @ShowContentResult
+        int result = mController.requestShowContentWithResult(mView, /* animate= */ true);
+        if (result == ShowContentResult.SHOWN || result == ShowContentResult.QUEUED) {
+            mController.addObserver(mObserver);
             return true;
         }
-        mController.removeObserver(mObserver);
         return false;
     }
 
     @Override
     public void close(@PaymentsUiClosedReason int closedReason) {
+        @StateChangeReason int hideReason;
         switch (closedReason) {
             case PaymentsUiClosedReason.ACCEPTED: // Intentional fallthrough.
             case PaymentsUiClosedReason.CANCELLED:
-                mController.hideContent(mView, true, StateChangeReason.INTERACTION_COMPLETE);
-                mDelegate.onClosed(closedReason);
+                hideReason = StateChangeReason.INTERACTION_COMPLETE;
                 break;
             case PaymentsUiClosedReason.NOT_INTERACTED:
-                mController.hideContent(mView, true, StateChangeReason.NONE);
+                hideReason = StateChangeReason.NONE;
                 break;
             default:
                 assert false;
+                return;
         }
+        mController.removeObserver(mObserver);
+        mController.hideContent(mView, /* animate= */ true, hideReason);
+        mDelegate.onClosed(closedReason);
     }
 }
