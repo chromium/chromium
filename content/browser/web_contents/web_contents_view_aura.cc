@@ -1896,9 +1896,9 @@ void WebContentsViewAura::OnDropExit(uint64_t drag_session_id) {
 // may filter that data according to specific criteria, and may even block the
 // drop altogether.  For example, some enterprise policies may block
 // sensitive data from being dropped on unsanctioned web pages.  This step is
-// kicked off by calling MaybeLetDelegateProcessDrop() and the async response is
-// handled by GotModifiedDropDataFromDelegate().  In tests it's possible that
-// no delegate exists, in which case CompleteDrop() is called
+// kicked off by calling ProcessDropWithDelegateOrCompleteDrop() and the async
+// response is handled by GotModifiedDropDataFromDelegate().  In tests it's
+// possible that no delegate exists, in which case CompleteDrop() is called
 // directly.
 //
 // GotModifiedDropDataFromDelegate() is called only when a delegate exists and
@@ -1982,10 +1982,10 @@ void WebContentsViewAura::PerformDropCallback(
   }
 #endif
 
-  MaybeLetDelegateProcessDrop(std::move(drop_context));
+  ProcessDropWithDelegateOrCompleteDrop(std::move(drop_context));
 }
 
-void WebContentsViewAura::MaybeLetDelegateProcessDrop(
+void WebContentsViewAura::ProcessDropWithDelegateOrCompleteDrop(
     OnPerformingDropContext drop_context) {
   // |delegate_| may be null in unit tests.
   // TODO(crbug.com/40274271): Tests should use a delegate.
@@ -2193,7 +2193,7 @@ void WebContentsViewAura::OnGotVirtualFilesAsTempFiles(
     }
   }
 
-  MaybeLetDelegateProcessDrop(std::move(drop_context));
+  ProcessDropWithDelegateOrCompleteDrop(std::move(drop_context));
 }
 #endif
 

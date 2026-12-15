@@ -431,9 +431,9 @@ class CONTENT_EXPORT WebContentsViewAura
   // Completes a drag exit operation by communicating with the renderer process.
   void CompleteDragExit();
 
-  // Called from MaybeLetDelegateProcessDrop() to finish processing the drop.
-  // The override with `drop_data` updates `current_drag_data_` before
-  // completing the drop.
+  // Called from ProcessDropWithDelegateOrCompleteDrop() to finish processing
+  // the drop. The override with `drop_data` updates `current_drag_data_`
+  // before completing the drop.
   void GotModifiedDropDataFromDelegate(OnPerformingDropContext drop_context,
                                        std::optional<DropData> drop_data);
 
@@ -490,8 +490,9 @@ class CONTENT_EXPORT WebContentsViewAura
   DropCallbackForTesting drop_callback_for_testing_;
 
   // Calls the delegate's OnPerformingDrop() if a delegate is present, otherwise
-  // finishes performing the drop by calling FinishOnPerformingDrop().
-  void MaybeLetDelegateProcessDrop(OnPerformingDropContext drop_context);
+  // finishes performing the drop by calling CompleteDrop().
+  void ProcessDropWithDelegateOrCompleteDrop(
+      OnPerformingDropContext drop_context);
 
   // If this callback is initialized it must be run after the drop operation is
   // done to send dragend event in EndDrag function.
