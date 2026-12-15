@@ -351,7 +351,7 @@ vars = {
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling BoringSSL
   # and whatever else without interference from each other.
-  'boringssl_revision': '6544d4b8536be443aeacb3bc66bd53f75824d715',
+  'boringssl_revision': 'baf9b7195fd3dd7550003659fb036d5d56a16af7',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling Fuchsia sdk
   # and whatever else without interference from each other.
