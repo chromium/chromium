@@ -1502,7 +1502,7 @@ deps = {
       'packages': [
         {
           'package': 'chromium/third_party/updater/chrome_win_x86_64',
-          'version': 'version:2@159.0.8140.0',
+          'version': 'version:2@160.0.8193.0',
         },
       ],
   },
