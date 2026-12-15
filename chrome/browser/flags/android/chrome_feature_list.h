@@ -165,6 +165,7 @@ BASE_DECLARE_FEATURE(kChromeShareScreenshot);
 BASE_DECLARE_FEATURE(kChromeSharingHubLaunchAdjacent);
 BASE_DECLARE_FEATURE(kChromeSurveyNextAndroid);
 BASE_DECLARE_FEATURE(kClampAutomotiveScaling);
+BASE_DECLARE_FEATURE(kClankBubbles);
 BASE_DECLARE_FEATURE(kClankGlicContextMenu);
 BASE_DECLARE_FEATURE(kClankOmniboxMinimization);
 BASE_DECLARE_FEATURE(kClankStartupLatencyInjection);

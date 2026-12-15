@@ -539,6 +539,7 @@ public abstract class ChromeFeatureList {
     public static final String CHROME_SEARCH_ONLY_CLAY_SCOPE = "ChromeSearchOnlyClayScope";
     public static final String CHROME_SURVEY_NEXT_ANDROID = "ChromeSurveyNextAndroid";
     public static final String CLAMP_AUTOMOTIVE_SCALING = "ClampAutomotiveScaling";
+    public static final String CLANK_BUBBLES = "ClankBubbles";
     public static final String CLANK_DEFAULT_SEARCH_API = "ClankDefaultSearchApi";
     public static final String CLANK_GLIC_CONTEXT_MENU = "ClankGlicContextMenu";
     public static final String CLANK_OMNIBOX_MINIMIZATION = "ClankOmniboxMinimization";
@@ -1205,6 +1206,7 @@ public abstract class ChromeFeatureList {
             newCachedFlag(CHROME_NATIVE_URL_OVERRIDING, BuildConfig.IS_DESKTOP_ANDROID);
     public static final CachedFlag sClampAutomotiveScaling =
             newCachedFlag(CLAMP_AUTOMOTIVE_SCALING, true);
+    public static final CachedFlag sClankBubbles = newCachedFlag(CLANK_BUBBLES, false);
     public static final CachedFlag sClankOmniboxMinimization =
             newCachedFlag(CLANK_OMNIBOX_MINIMIZATION, false);
     public static final CachedFlag sClankStartupLatencyInjection =
@@ -1639,6 +1641,7 @@ public abstract class ChromeFeatureList {
                     sChoiceEngineDseActuation,
                     sChromeNativeUrlOverriding,
                     sClampAutomotiveScaling,
+                    sClankBubbles,
                     sClankOmniboxMinimization,
                     sClankStartupLatencyInjection,
                     sClankStartupTabOptimizations,

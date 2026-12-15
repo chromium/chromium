@@ -8754,6 +8754,7 @@ from previous Chrome versions.
   <int value="-1858284725" label="TabGroupsFeedback:enabled"/>
   <int value="-1856902397" label="LoadingWithMojo:enabled"/>
   <int value="-1856813766" label="TabStripDeclutter:enabled"/>
+  <int value="-1856622371" label="ClankBubbles:disabled"/>
   <int value="-1856535971" label="GlicClientZoomControl:enabled"/>
   <int value="-1856118202" label="AdvancedDocumentScanAPI:disabled"/>
   <int value="-1856080892" label="UseAdHocSigningForWebAppShims:disabled"/>
@@ -10593,6 +10594,7 @@ from previous Chrome versions.
   <int value="-1327982727" label="IsolatedWebAppAllowlist:enabled"/>
   <int value="-1327678473" label="SyncJourney:disabled"/>
   <int value="-1327676774" label="disable-accelerated-mjpeg-decode"/>
+  <int value="-1326832869" label="ClankBubbles:enabled"/>
   <int value="-1326671705" label="TrustTokens:enabled"/>
   <int value="-1326597785"
       label="AutoPictureInPictureOnWindowOccluded:disabled"/>

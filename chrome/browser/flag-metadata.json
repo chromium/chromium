@@ -2110,6 +2110,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "clank-bubbles",
+    "owners": [ "sinansahin@google.com", "clank-app-team@google.com" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "clank-omnibox-minimization",
     "owners": [ "lukedeng@chromium.org" ],
     "expiry_milestone": 175

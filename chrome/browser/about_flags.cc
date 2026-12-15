@@ -9845,6 +9845,10 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kBottomSheetTypesDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(browser_ui::kBottomSheetTypes)},
 
+    {"clank-bubbles", flag_descriptions::kClankBubblesName,
+     flag_descriptions::kClankBubblesDescription, kOsAndroid,
+     FEATURE_VALUE_TYPE(chrome::android::kClankBubbles)},
+
     {"dialogs-on-large-form-factors",
      flag_descriptions::kDialogsOnLargeFormFactorsName,
      flag_descriptions::kDialogsOnLargeFormFactorsDescription, kOsAndroid,

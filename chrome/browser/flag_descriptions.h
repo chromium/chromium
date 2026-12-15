@@ -6002,6 +6002,10 @@ inline constexpr char kChromeFindsInternalsName[] = "Chrome Finds Internals";
 inline constexpr char kChromeFindsInternalsDescription[] =
     "Enables the chrome://chrome-finds-internals page.";
 
+inline constexpr char kClankBubblesName[] = "Clank Bubbles";
+inline constexpr char kClankBubblesDescription[] =
+    "Enables Clank bubbles (anchored dialogs) on large form factors.";
+
 inline constexpr char kClankOmniboxMinimizationName[] =
     "Clank Omnibox Minimization";
 inline constexpr char kClankOmniboxMinimizationDescription[] =
