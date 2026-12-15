@@ -10,23 +10,22 @@ include_rules = [
   # Existing dependencies within //chrome. There is an active effort to
   # refactor //chrome/browser/ash to break these dependencies; see b/332804822.
   # Whenever possible, avoid adding new //chrome dependencies to this list.
-  "+chrome/browser/ash/login/users/fake_chrome_user_manager.h",
   "+chrome/browser/ash/magic_boost",
   "+chrome/browser/profiles",
   "+chrome/browser/ui/webui/ash/lobster",
   "+chrome/browser/ui/webui/ash/mako",
-  "+chrome/test/base/chrome_ash_test_base.h",
-  "+chrome/test/base/testing_browser_process.h",
-  "+chrome/test/base/testing_profile.h",
-  "+chrome/test/base/testing_profile_manager.h",
-
-  "+content/public/test/test_browser_context.h",
 ]
 
 specific_include_rules = {
   # Only tests need these //chrome dependencies.
   ".*_(unittest|browsertest|apitest|uitest)\\.cc": [
+    "+chrome/browser/ash/login/users/fake_chrome_user_manager.h",
     "+chrome/browser/feedback",
+    "+chrome/test/base/chrome_ash_test_base.h",
+    "+chrome/test/base/testing_browser_process.h",
+    "+chrome/test/base/testing_profile.h",
+    "+chrome/test/base/testing_profile_manager.h",
+    "+content/public/test/test_browser_context.h",
   ],
   "lobster_announcer\\.cc": [
     "+chrome/browser/ui/ash/input_method/announcement_view.h",
