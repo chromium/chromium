@@ -203,6 +203,35 @@ public class AutocompleteInputUnitTest {
     }
 
     @Test
+    public void userInputDiffersFromInitial() {
+        // Default empty initial and empty user text match.
+        assertFalse(mInput.userInputDiffersFromInitial());
+
+        // Matching non-empty initial and user text.
+        mInput.setInitialUserText("en.wikipedia.org/wiki/Main_Page");
+        mInput.setUserText("en.wikipedia.org/wiki/Main_Page");
+        assertFalse(mInput.userInputDiffersFromInitial());
+
+        // Modified user text differs from initial.
+        mInput.setUserText("catseye");
+        assertTrue(mInput.userInputDiffersFromInitial());
+
+        // Clearing non-empty initial text also differs from initial.
+        mInput.setUserText("");
+        assertTrue(mInput.userInputDiffersFromInitial());
+
+        // Restoring initial text no longer differs.
+        mInput.restoreInitialInput();
+        assertFalse(mInput.userInputDiffersFromInitial());
+
+        // Active site search differs even when user text matches initial text.
+        mInput.setInitialUserText("");
+        mInput.setUserText("");
+        mInput.setSiteSearchData(new SiteSearchData("example.com", "Example"));
+        assertTrue(mInput.userInputDiffersFromInitial());
+    }
+
+    @Test
     public void getPageClassification() {
         // Test initial value
         assertEquals(PageClassification.BLANK, mInput.getPageClassification());

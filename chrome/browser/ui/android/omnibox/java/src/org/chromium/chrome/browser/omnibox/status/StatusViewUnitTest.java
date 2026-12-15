@@ -265,4 +265,22 @@ public class StatusViewUnitTest {
                 new StatusIconResource(SearchEngineIcon.fromBitmap(bitmap), Resources.ID_NULL));
         assertNotEquals(bitmapRes, tintedRes);
     }
+
+    @Test
+    public void testSetStatusClickListener_ownsClickableState() {
+        // Setting a description without a click listener must not make the view clickable.
+        mStatusModel.set(
+                StatusProperties.STATUS_ICON_DESCRIPTION_RES, R.string.accessibility_menu_info);
+        assertFalse(mStatusView.isClickable());
+
+        mStatusModel.set(StatusProperties.STATUS_CLICK_LISTENER, v -> {});
+        assertTrue(mStatusView.isClickable());
+
+        // Clearing the description while a click listener is attached must preserve clickability.
+        mStatusModel.set(StatusProperties.STATUS_ICON_DESCRIPTION_RES, Resources.ID_NULL);
+        assertTrue(mStatusView.isClickable());
+
+        mStatusModel.set(StatusProperties.STATUS_CLICK_LISTENER, null);
+        assertFalse(mStatusView.isClickable());
+    }
 }

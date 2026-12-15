@@ -1079,6 +1079,178 @@ public final class StatusMediatorUnitTest {
     }
 
     @Test
+    public void testDraftingNoFocus_searchQueryOnWebPage_showsSearchEngineIcon() {
+        doReturn(false).when(mNewTabPageDelegate).isCurrentlyVisible();
+        mMediator.updateSecurityIcon(R.drawable.ic_settings_tune_24dp, 0, 0);
+        mAutocompleteInput.setInitialUserText("en.wikipedia.org/wiki/Main_Page");
+        mAutocompleteInput.setUserText("catseye");
+        mMediator.beginInput(mFuseboxSessionState);
+
+        mAutocompleteInput.setAutocompleteState(AutocompleteState.STANDBY);
+        mAutocompleteInput.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
+
+        assertTrue(mMediator.shouldDisplaySearchEngineIcon());
+        assertEquals(R.drawable.ic_logo_googleg_20dp, getModelIconID());
+        assertNull(mModel.get(StatusProperties.STATUS_CLICK_LISTENER));
+    }
+
+    @Test
+    public void testDraftingNoFocus_clearedTextOnWebPage_showsSearchEngineIcon() {
+        doReturn(false).when(mNewTabPageDelegate).isCurrentlyVisible();
+        mMediator.updateSecurityIcon(R.drawable.ic_settings_tune_24dp, 0, 0);
+        mAutocompleteInput.setInitialUserText("en.wikipedia.org/wiki/Main_Page");
+        mAutocompleteInput.setUserText("");
+        mMediator.beginInput(mFuseboxSessionState);
+
+        mAutocompleteInput.setAutocompleteState(AutocompleteState.STANDBY);
+        mAutocompleteInput.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
+
+        assertTrue(mMediator.shouldDisplaySearchEngineIcon());
+        assertEquals(R.drawable.ic_logo_googleg_20dp, getModelIconID());
+        assertNull(mModel.get(StatusProperties.STATUS_CLICK_LISTENER));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_PAGE_INFO_AS_APP_MENU_ITEM)
+    public void testStandby_revertToInitialTextOnWebPage_showsSecurityIcon() {
+        doReturn(false).when(mNewTabPageDelegate).isCurrentlyVisible();
+        mMediator.updateSecurityIcon(
+                R.drawable.ic_settings_tune_24dp, 0, R.string.accessibility_menu_info);
+        mAutocompleteInput.setInitialInput(
+                "en.wikipedia.org/wiki/Main_Page", JUnitTestGURLs.BLUE_1);
+        mAutocompleteInput.setUserText("catseye");
+        mMediator.beginInput(mFuseboxSessionState);
+
+        // Entering standby with drafted text (e.g. first Escape) retains search engine icon.
+        mAutocompleteInput.setAutocompleteState(AutocompleteState.STANDBY);
+        mAutocompleteInput.setDisplayState(DisplayState.DRAFTING);
+        assertTrue(mMediator.shouldDisplaySearchEngineIcon());
+        assertEquals(R.drawable.ic_logo_googleg_20dp, getModelIconID());
+
+        // Reverting text back to initial URL while still in standby immediately restores the
+        // security icon via the user-text observer without waiting for an async favicon callback.
+        mAutocompleteInput.restoreInitialInput();
+        assertFalse(mMediator.shouldDisplaySearchEngineIcon());
+        assertEquals(R.drawable.ic_settings_tune_24dp, getModelIconID());
+        assertNotNull(mModel.get(StatusProperties.STATUS_CLICK_LISTENER));
+        assertEquals(
+                R.string.accessibility_menu_info,
+                mModel.get(StatusProperties.STATUS_ICON_DESCRIPTION_RES));
+
+        // Async favicon arrival (or globe fallback) must not override the security icon.
+        mMediator.onFaviconFetched(JUnitTestGURLs.BLUE_1, mMockFaviconDrawable);
+        assertEquals(R.drawable.ic_settings_tune_24dp, getModelIconID());
+        mMediator.onFaviconFetched(JUnitTestGURLs.BLUE_1, null);
+        assertEquals(R.drawable.ic_settings_tune_24dp, getModelIconID());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_PAGE_INFO_AS_APP_MENU_ITEM)
+    public void testStandby_focusedWithInitialPreviewUrlOnWebPage_showsSecurityIcon() {
+        doReturn(false).when(mNewTabPageDelegate).isCurrentlyVisible();
+        mMediator.updateSecurityIcon(
+                R.drawable.ic_settings_tune_24dp, 0, R.string.accessibility_menu_info);
+        mAutocompleteInput.setInitialInput(
+                "en.wikipedia.org/wiki/Main_Page", JUnitTestGURLs.BLUE_1);
+        mAutocompleteInput.setUserText("en.wikipedia.org/wiki/Main_Page");
+        mAutocompleteInput.setPreviewMatchUrl(JUnitTestGURLs.BLUE_1);
+        mAutocompleteInput.setAutocompleteState(AutocompleteState.STANDBY);
+        mAutocompleteInput.setDisplayState(DisplayState.DRAFTING);
+        mMediator.beginInput(mFuseboxSessionState);
+
+        mMediator.onFaviconFetched(JUnitTestGURLs.BLUE_1, mMockFaviconDrawable);
+        assertFalse(mMediator.shouldDisplaySearchEngineIcon());
+        assertEquals(R.drawable.ic_settings_tune_24dp, getModelIconID());
+        assertNotNull(mModel.get(StatusProperties.STATUS_CLICK_LISTENER));
+        assertEquals(
+                R.string.accessibility_menu_info,
+                mModel.get(StatusProperties.STATUS_ICON_DESCRIPTION_RES));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_PAGE_INFO_AS_APP_MENU_ITEM)
+    public void testSearchEngineIcon_clearsSecurityAccessibilityProperties() {
+        doReturn(false).when(mNewTabPageDelegate).isCurrentlyVisible();
+        mMediator.updateSecurityIcon(
+                R.drawable.ic_settings_tune_24dp, 0, R.string.accessibility_menu_info);
+        assertEquals(
+                R.string.accessibility_menu_info,
+                mModel.get(StatusProperties.STATUS_ICON_DESCRIPTION_RES));
+        assertEquals(
+                R.string.accessibility_menu_info,
+                mModel.get(StatusProperties.STATUS_ACCESSIBILITY_TOAST_RES));
+        assertEquals(
+                R.string.accessibility_toolbar_view_site_info,
+                mModel.get(StatusProperties.STATUS_ACCESSIBILITY_DOUBLE_TAP_DESCRIPTION_RES));
+        assertNotNull(mModel.get(StatusProperties.STATUS_CLICK_LISTENER));
+
+        // Transitioning directly from SECURITY to SEARCH_ENGINE (e.g. tab switch back to a
+        // DRAFTING_NO_FOCUS tab) must clear stale security accessibility properties.
+        mAutocompleteInput.setInitialUserText("en.wikipedia.org/wiki/Main_Page");
+        mAutocompleteInput.setUserText("catseye");
+        mAutocompleteInput.setAutocompleteState(AutocompleteState.STANDBY);
+        mAutocompleteInput.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
+        mMediator.beginInput(mFuseboxSessionState);
+
+        assertEquals(R.drawable.ic_logo_googleg_20dp, getModelIconID());
+        assertEquals(Resources.ID_NULL, mModel.get(StatusProperties.STATUS_ICON_DESCRIPTION_RES));
+        assertEquals(
+                Resources.ID_NULL, mModel.get(StatusProperties.STATUS_ACCESSIBILITY_TOAST_RES));
+        assertEquals(
+                Resources.ID_NULL,
+                mModel.get(StatusProperties.STATUS_ACCESSIBILITY_DOUBLE_TAP_DESCRIPTION_RES));
+        assertNull(mModel.get(StatusProperties.STATUS_CLICK_LISTENER));
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_PAGE_INFO_AS_APP_MENU_ITEM)
+    public void testSearchEngineIcon_incognitoDraftingNoFocus_clearsSecurityAccessibility() {
+        doReturn(false).when(mNewTabPageDelegate).isCurrentlyVisible();
+        doReturn(true).when(mLocationBarDataProvider).isIncognitoBranded();
+        mMediator.updateSecurityIcon(
+                R.drawable.ic_settings_tune_24dp, 0, R.string.accessibility_menu_info);
+        assertEquals(
+                R.string.accessibility_menu_info,
+                mModel.get(StatusProperties.STATUS_ICON_DESCRIPTION_RES));
+        assertEquals(
+                R.string.accessibility_menu_info,
+                mModel.get(StatusProperties.STATUS_ACCESSIBILITY_TOAST_RES));
+        assertEquals(
+                R.string.accessibility_toolbar_view_site_info,
+                mModel.get(StatusProperties.STATUS_ACCESSIBILITY_DOUBLE_TAP_DESCRIPTION_RES));
+        assertNotNull(mModel.get(StatusProperties.STATUS_CLICK_LISTENER));
+
+        mAutocompleteInput.setInitialUserText("en.wikipedia.org/wiki/Main_Page");
+        mAutocompleteInput.setUserText("catseye");
+        mAutocompleteInput.setAutocompleteState(AutocompleteState.STANDBY);
+        mAutocompleteInput.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
+        mMediator.beginInput(mFuseboxSessionState);
+
+        assertEquals(R.drawable.ic_logo_googleg_20dp, getModelIconID());
+        assertEquals(Resources.ID_NULL, mModel.get(StatusProperties.STATUS_ICON_DESCRIPTION_RES));
+        assertEquals(
+                Resources.ID_NULL, mModel.get(StatusProperties.STATUS_ACCESSIBILITY_TOAST_RES));
+        assertEquals(
+                Resources.ID_NULL,
+                mModel.get(StatusProperties.STATUS_ACCESSIBILITY_DOUBLE_TAP_DESCRIPTION_RES));
+        assertNull(mModel.get(StatusProperties.STATUS_CLICK_LISTENER));
+    }
+
+    @Test
+    public void testDraftingNoFocus_siteSearchOnWebPage_showsSearchEngineIcon() {
+        doReturn(false).when(mNewTabPageDelegate).isCurrentlyVisible();
+        mMediator.updateSecurityIcon(R.drawable.ic_settings_tune_24dp, 0, 0);
+        mAutocompleteInput.setSiteSearchData(new SiteSearchData("wiki", "Wikipedia"));
+        mMediator.beginInput(mFuseboxSessionState);
+
+        mAutocompleteInput.setAutocompleteState(AutocompleteState.STANDBY);
+        mAutocompleteInput.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
+
+        assertTrue(mMediator.shouldDisplaySearchEngineIcon());
+        assertNotEquals(R.drawable.ic_settings_tune_24dp, getModelIconID());
+    }
+
+    @Test
     @EnableFeatures(OmniboxFeatureList.OMNIBOX_MULTIMODAL_INPUT + ":show_ntp_plus_button/true")
     public void testShowNtpPlusButton_unfocused_allConditionsMet() {
         doReturn(true).when(mNewTabPageDelegate).isCurrentlyVisible();
@@ -1352,6 +1524,7 @@ public final class StatusMediatorUnitTest {
         assertTrue(mAutocompleteInput.getPreviewMatchUrlSupplier().hasObservers());
         assertTrue(mAutocompleteInput.getDisplayStateSupplier().hasObservers());
         assertTrue(mAutocompleteInput.getAutocompleteStateSupplier().hasObservers());
+        assertTrue(mAutocompleteInput.getUserTextSupplier().hasObservers());
 
         mMediator.destroy();
 
@@ -1360,6 +1533,7 @@ public final class StatusMediatorUnitTest {
         assertFalse(mAutocompleteInput.getPreviewMatchUrlSupplier().hasObservers());
         assertFalse(mAutocompleteInput.getDisplayStateSupplier().hasObservers());
         assertFalse(mAutocompleteInput.getAutocompleteStateSupplier().hasObservers());
+        assertFalse(mAutocompleteInput.getUserTextSupplier().hasObservers());
     }
 
     @Test

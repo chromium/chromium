@@ -143,6 +143,7 @@ public class StatusMediator
             this::onDisplayStateChanged;
     private final Callback<@AutocompleteState Integer> mOnAutocompleteStateChanged =
             this::onAutocompleteStateChanged;
+    private final Callback<String> mOnUserTextChanged = this::onUserTextChanged;
     private final Callback<Profile> mOnProfileChanged = this::onProfileChanged;
 
     private boolean mVerboseStatusSpaceAvailable;
@@ -408,6 +409,7 @@ public class StatusMediator
             input.getPreviewMatchUrlSupplier().removeObserver(mOnPreviewMatchUrlChanged);
             input.getDisplayStateSupplier().removeObserver(mOnDisplayStateChanged);
             input.getAutocompleteStateSupplier().removeObserver(mOnAutocompleteStateChanged);
+            input.getUserTextSupplier().removeObserver(mOnUserTextChanged);
         }
 
         mInputSessionState = sessionState;
@@ -421,6 +423,7 @@ public class StatusMediator
             input.getPreviewMatchUrlSupplier().addSyncObserverAndCall(mOnPreviewMatchUrlChanged);
             input.getDisplayStateSupplier().addSyncObserver(mOnDisplayStateChanged);
             input.getAutocompleteStateSupplier().addSyncObserver(mOnAutocompleteStateChanged);
+            input.getUserTextSupplier().addSyncObserver(mOnUserTextChanged);
         }
     }
 
@@ -721,9 +724,10 @@ public class StatusMediator
             displayState = mInputSessionState.getAutocompleteInput().getDisplayState();
         }
         boolean shouldShowFavicon =
-                displayState == DisplayState.SUGGESTIONS
-                        || displayState == DisplayState.DRAFTING
-                        || displayState == DisplayState.DRAFTING_NO_FOCUS;
+                !isInStandbyOnWebpage()
+                        && (displayState == DisplayState.SUGGESTIONS
+                                || displayState == DisplayState.DRAFTING
+                                || displayState == DisplayState.DRAFTING_NO_FOCUS);
 
         if (shouldShowFavicon && mShowPreviewMatchGlobe) {
             return StatusIconType.PREVIEW_GLOBE;
@@ -787,9 +791,16 @@ public class StatusMediator
         updateLocationBarIcon(IconTransitionType.CROSSFADE);
     }
 
+    private void onUserTextChanged(String text) {
+        if (isInInputSession() && mInputSessionState.getAutocompleteInput().isStandby()) {
+            updateLocationBarIcon(IconTransitionType.CROSSFADE);
+        }
+    }
+
     private boolean isInStandbyOnWebpage() {
         return isInInputSession()
                 && mInputSessionState.getAutocompleteInput().isStandby()
+                && !mInputSessionState.getAutocompleteInput().userInputDiffersFromInitial()
                 && !isNtpVisible()
                 && !isIncognitoNtpVisible();
     }
@@ -810,6 +821,11 @@ public class StatusMediator
     private void applySearchEngineIcon(boolean isHubOrTabSearch) {
         mModel.set(
                 StatusProperties.STATUS_ICON_RESOURCE, getStatusIconResourceForSearchEngineIcon());
+        mModel.set(StatusProperties.STATUS_ICON_DESCRIPTION_RES, Resources.ID_NULL);
+        mModel.set(StatusProperties.STATUS_ACCESSIBILITY_TOAST_RES, Resources.ID_NULL);
+        mModel.set(
+                StatusProperties.STATUS_ACCESSIBILITY_DOUBLE_TAP_DESCRIPTION_RES,
+                Resources.ID_NULL);
         setStatusClickListener(null, isHubOrTabSearch);
         updateStatusViewVisibility(isHubOrTabSearch);
     }
@@ -920,7 +936,9 @@ public class StatusMediator
             return R.string.hub_search_status_view_back_button_icon_description;
         }
 
-        if (isInInputSession() && !mLocationBarDataProvider.isIncognitoBranded()) {
+        if (isInInputSession()
+                && !isInStandbyOnWebpage()
+                && !mLocationBarDataProvider.isIncognitoBranded()) {
             return 0;
         }
         if (isPageInfoMovedAndConnectionNotSecure()) {

@@ -3399,9 +3399,7 @@ public class LocationBarMediator
      */
     @VisibleForTesting
     /* package */ boolean userInputDiffersFromInitial() {
-        return mCurrentInput != null
-                && (mCurrentInput.getSiteSearchData() != null
-                        || !mCurrentInput.getUserText().equals(mCurrentInput.getInitialUserText()));
+        return mCurrentInput != null && mCurrentInput.userInputDiffersFromInitial();
     }
 
     /** Clear focus from the url bar if we haven't already. */

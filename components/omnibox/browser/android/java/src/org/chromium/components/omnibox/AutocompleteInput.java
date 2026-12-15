@@ -637,6 +637,14 @@ public class AutocompleteInput implements UserData {
                         || TextUtils.equals(mUserText.get(), mInitialUserText));
     }
 
+    /**
+     * Returns whether the current input has an active site search chip or user text differing from
+     * the initial text.
+     */
+    public boolean userInputDiffersFromInitial() {
+        return getSiteSearchData() != null || !TextUtils.equals(mUserText.get(), mInitialUserText);
+    }
+
     public void setHasAttachments(boolean hasAttachments) {
         mHasAttachments = hasAttachments;
     }
