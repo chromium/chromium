@@ -8,6 +8,7 @@ import './internal/icons.html.js';
 import './searched_label.js';
 import './shared_icons.html.js';
 import '/strings.m.js';
+import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
 import 'chrome://resources/cr_elements/cr_collapse/cr_collapse.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
@@ -136,6 +137,9 @@ export class HistoryItemElement extends HistoryItemElementBase {
       loadTimeData.getBoolean('isBrowsingHistoryCollapsibleDayCardsEnabled');
   protected accessor isCriticalActionsEnabled_: boolean =
       loadTimeData.getBoolean('isCriticalActionsEnabled');
+  private readonly isActionLevelChatLinkoutsEnabled_: boolean =
+      loadTimeData.getBoolean(
+          'isCriticalActionsActionLevelChatLinkoutsEnabled');
   private eventTracker_: EventTracker = new EventTracker();
   accessor item: HistoryEntry|undefined;
   accessor hasTimeGap: boolean = false;
@@ -394,16 +398,44 @@ export class HistoryItemElement extends HistoryItemElementBase {
     return !!action.serviceLinkoutUrl;
   }
 
+  // Whether the action has a chat linkout ("Open chat") to reopen the Gemini
+  // conversation at the action's turn.
+  protected hasChatLinkout_(action: CriticalAction): boolean {
+    return this.isActionLevelChatLinkoutsEnabled_ && action.canOpenChat;
+  }
+
   // Whether the action's label should be a non-actionable FocusRow stop. This
   // is the case when the row has no actionable control, so that keyboard and
   // screen reader users can still reach and hear the action.
   protected isLabelFocusStop_(action: CriticalAction): boolean {
-    return !this.hasServiceLinkout_(action);
+    return !this.hasServiceLinkout_(action) && !this.hasChatLinkout_(action);
   }
 
   protected getServiceLinkoutAriaLabel_(action: CriticalAction): string {
     return loadTimeData.getStringF(
         'criticalActionServiceLinkoutA11yLabel', action.tooltip);
+  }
+
+  protected getChatLinkoutAriaLabel_(action: CriticalAction): string {
+    return loadTimeData.getStringF(
+        'criticalActionOpenChatA11yLabel', action.label);
+  }
+
+  protected onChatLinkoutClick_(e: Event) {
+    // Defensive: #collapse already stops click propagation, so this click
+    // can't select the history row. Mirrors onServiceLinkoutClick_.
+    e.stopPropagation();
+    const index = Number((e.currentTarget as HTMLElement).dataset['index']);
+    const action = this.getCriticalActions_()[index];
+    if (!action) {
+      return;
+    }
+    const browserProxy = BrowserProxyImpl.getInstance();
+    browserProxy.recordAction('HistoryPage_CriticalActionOpenChat');
+    browserProxy.recordHistogram(
+        'HistoryPage.CriticalAction.OpenChatClick', action.actionType,
+        CriticalActionType.MAX_VALUE + 1);
+    this.fire('open-critical-action-chat', {actionId: action.id});
   }
 
   protected onServiceLinkoutClick_(e: Event) {

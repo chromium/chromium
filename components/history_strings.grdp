@@ -261,6 +261,14 @@
   <message name="IDS_HISTORY_CRITICAL_ACTION_NO_ACTIONS_LOGGED" desc="Shown in an expanded history item next to the time of the latest visit to the page that day, when Gemini took no key browsing actions during that visit. The earlier visits' actions are listed below it.">
     No actions logged
   </message>
+  <!-- TODO(b/582777578): Make the Open chat strings below translatable when UX
+       copy is finalized. -->
+  <message name="IDS_HISTORY_CRITICAL_ACTION_OPEN_CHAT" desc="Button label on a critical action row in Chrome history to open the Gemini conversation at the turn where the action occurred." translateable="false">
+    Open chat
+  </message>
+  <message name="IDS_HISTORY_CRITICAL_ACTION_OPEN_CHAT_A11Y_LABEL" desc="Accessibility label for the Open chat button on a critical action row in Chrome history." translateable="false">
+    Open chat for <ph name="ACTION_LABEL">$1<ex>Contact info filled</ex></ph>
+  </message>
   <message name="IDS_HISTORY_CRITICAL_ACTION_PASSWORD_FILLED" desc="Label for password filled critical action in history item.">
     Signed in using a Google service like Password Manager
   </message>

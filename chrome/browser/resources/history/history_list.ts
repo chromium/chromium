@@ -48,6 +48,10 @@ type ToggleCollapseEvent = CustomEvent<{
   index: number,
 }>;
 
+export type OpenCriticalActionChatEvent = CustomEvent<{
+  actionId: string,
+}>;
+
 export interface HistoryListElement {
   $: {
     errorToast: CrToastElement,
@@ -62,6 +66,7 @@ declare global {
   interface HTMLElementEventMap {
     'domain-filter-selected': CustomEvent<{domain: string}>;
     'history-checkbox-select': HistoryCheckboxSelectEvent;
+    'open-critical-action-chat': OpenCriticalActionChatEvent;
     'open-menu': OpenMenuEvent;
     'remove-bookmark-stars': CustomEvent<string>;
     'toggle-card-collapse': ToggleCollapseEvent;
@@ -213,6 +218,8 @@ export class HistoryListElement extends HistoryListElementBase {
     this.setAttribute('aria-roledescription', this.i18n('ariaRoleDescription'));
 
     this.addEventListener('history-checkbox-select', this.onItemSelected_);
+    this.addEventListener(
+        'open-critical-action-chat', this.onOpenCriticalActionChat_);
     this.addEventListener('open-menu', this.onOpenMenu_);
     this.addEventListener(
         'remove-bookmark-stars', e => this.onRemoveBookmarkStars_(e));
@@ -606,9 +613,32 @@ export class HistoryListElement extends HistoryListElementBase {
         loadTimeData.getBoolean('isCriticalActionsChatLinkoutsEnabled');
   }
 
+  private isActionLevelChatLinkoutsEnabled_(): boolean {
+    return loadTimeData.getBoolean(
+        'isCriticalActionsActionLevelChatLinkoutsEnabled');
+  }
+
   protected canShowGoToGeminiChat_(): boolean {
     return this.isCriticalActionsEnabled_() && this.isChatLinkoutsEnabled_() &&
+        !this.isActionLevelChatLinkoutsEnabled_() &&
         (this.actionMenuModel_?.item.criticalActions?.length ?? 0) > 0;
+  }
+
+  private async onOpenCriticalActionChat_(e: OpenCriticalActionChatEvent) {
+    let result: OpenConversationResult;
+    try {
+      ({result} = await BrowserProxyImpl.getInstance()
+                      .handler.openCriticalActionConversation(
+                          e.detail.actionId,
+                          OpenConversationSource.kCriticalActionRow));
+    } catch {
+      // The Mojo call rejects if the handler is disconnected. Treat that like
+      // any other failure to open the conversation.
+      result = OpenConversationResult.kErrorInternal;
+    }
+    if (result !== OpenConversationResult.kSuccess) {
+      this.$.errorToast.show();
+    }
   }
 
   protected async onGoToGeminiChatClick_() {

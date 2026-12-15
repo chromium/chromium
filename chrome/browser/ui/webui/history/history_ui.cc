@@ -92,8 +92,9 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
   const bool is_critical_actions_enabled = base::FeatureList::IsEnabled(
       critical_actions::features::kCriticalActionHistory);
   const bool is_critical_actions_chat_linkouts_enabled =
-      is_critical_actions_enabled &&
-      critical_actions::features::kEnableChatLinkouts.Get();
+      critical_actions::features::IsChatLinkoutsEnabled();
+  const bool is_critical_actions_action_level_chat_linkouts_enabled =
+      critical_actions::features::IsActionLevelChatLinkoutsEnabled();
 
   source->AddString(
       "sidebarFooterGMAOnly",
@@ -152,6 +153,8 @@ content::WebUIDataSource* CreateAndAddHistoryUIHTMLSource(Profile* profile) {
   source->AddBoolean("isCriticalActionsEnabled", is_critical_actions_enabled);
   source->AddBoolean("isCriticalActionsChatLinkoutsEnabled",
                      is_critical_actions_chat_linkouts_enabled);
+  source->AddBoolean("isCriticalActionsActionLevelChatLinkoutsEnabled",
+                     is_critical_actions_action_level_chat_linkouts_enabled);
   source->AddBoolean("isHistoryPageRefreshEnabled",
                      features::IsHistoryPageRefreshEnabled());
 #if !BUILDFLAG(IS_ANDROID)

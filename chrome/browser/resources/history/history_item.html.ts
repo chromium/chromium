@@ -152,6 +152,21 @@ export function getHtml(this: HistoryItemElement) {
                               across action rows on purpose: moving focus to an
                               adjacent history row lands on that row's first
                               control of the same kind. -->
+                            ${this.hasChatLinkout_(action) ? html`
+                              <cr-button
+                                  id="critical-action-chat-linkout-${
+                                      flatIndex}"
+                                  class="critical-action-chat-linkout-button"
+                                  data-index="${flatIndex}" focus-row-control
+                                  focus-type="critical-action-chat-linkout"
+                                  aria-label="${
+                                      this.getChatLinkoutAriaLabel_(action)}"
+                                  aria-describedby="critical-action-time-${
+                                      groupIndex}"
+                                  @click="${this.onChatLinkoutClick_}">
+                                $i18n{criticalActionOpenChat}
+                              </cr-button>
+                            ` : ''}
                             ${this.hasServiceLinkout_(action) ? html`
                               <cr-icon-button
                                   id="critical-action-service-linkout-${

@@ -52,6 +52,10 @@ suite('HistoryListTest', function() {
     CrRouter.resetForTesting();
     testProxy = new TestHistoryBrowserProxy();
     BrowserProxyImpl.setInstance(testProxy);
+    // Don't depend on the browser-side default; tests that need action-level
+    // chat linkouts opt in via enableActionLevelChatLinkouts().
+    loadTimeData.overrideValues(
+        {isCriticalActionsActionLevelChatLinkoutsEnabled: false});
 
     app = document.createElement('history-app');
   });
@@ -1089,6 +1093,204 @@ suite('HistoryListTest', function() {
     assertEquals('action-123', actionId);
     assertEquals(OpenConversationSource.kEntryMenu, source);
     assertFalse(element.$.errorToast.open);
+  });
+
+  // Enables critical actions with action-level chat linkouts. Returns a
+  // function that restores the overridden loadTimeData values.
+  function enableActionLevelChatLinkouts(): () => void {
+    const previousValues = {
+      isCriticalActionsEnabled:
+          loadTimeData.getBoolean('isCriticalActionsEnabled'),
+      isCriticalActionsChatLinkoutsEnabled:
+          loadTimeData.getBoolean('isCriticalActionsChatLinkoutsEnabled'),
+      isCriticalActionsActionLevelChatLinkoutsEnabled: loadTimeData.getBoolean(
+          'isCriticalActionsActionLevelChatLinkoutsEnabled'),
+    };
+    loadTimeData.overrideValues({
+      isCriticalActionsEnabled: true,
+      isCriticalActionsChatLinkoutsEnabled: true,
+      isCriticalActionsActionLevelChatLinkoutsEnabled: true,
+    });
+    return () => loadTimeData.overrideValues(previousValues);
+  }
+
+  test(
+      'GoToGeminiChatHiddenWhenActionLevelChatLinkoutsEnabled',
+      async function() {
+        const restoreFlags = enableActionLevelChatLinkouts();
+        try {
+          const historyEntry =
+              createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
+          historyEntry.isActorVisit = true;
+          historyEntry.criticalActions = [
+            {
+              id: 'action-123',
+              label: 'Downloaded item',
+              tooltip: 'Downloads',
+              serviceLinkoutUrl: 'chrome://downloads',
+              actionType: CriticalActionType.kDownload,
+              canOpenChat: true,
+              visitTime: new Date('2016-03-16T10:00:00'),
+              isFirstInVisit: true,
+            },
+          ];
+          await finishSetup([historyEntry]);
+
+          const item = element.shadowRoot.querySelector('history-item');
+          assertTrue(!!item);
+          item.$.menuButton.click();
+          await microtasksFinished();
+
+          element.$.sharedMenu.get();
+          const goToGeminiChatButton =
+              element.shadowRoot.querySelector<HTMLElement>(
+                  '#menuGoToGeminiChatButton');
+          assertTrue(!!goToGeminiChatButton);
+          assertTrue(goToGeminiChatButton.hidden);
+
+          const reviewButton = element.shadowRoot.querySelector<HTMLElement>(
+              '#menuReviewGeminiActivityButton');
+          assertTrue(!!reviewButton);
+          assertTrue(reviewButton.hidden);
+
+          const hr = element.shadowRoot.querySelector<HTMLElement>('.hr');
+          assertTrue(!!hr);
+          assertTrue(hr.hidden);
+        } finally {
+          restoreFlags();
+        }
+      });
+
+  test('OpenCriticalActionChatFromRow', async function() {
+    const restoreFlags = enableActionLevelChatLinkouts();
+    try {
+      const historyEntry =
+          createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
+      historyEntry.isActorVisit = true;
+      historyEntry.criticalActions = [
+        {
+          id: 'action-456',
+          label: 'Contact info filled',
+          tooltip: 'Go to contact info',
+          serviceLinkoutUrl: 'chrome://settings/addresses',
+          actionType: CriticalActionType.kFormFill,
+          canOpenChat: true,
+          visitTime: new Date('2016-03-16T10:00:00'),
+          isFirstInVisit: true,
+        },
+      ];
+      await finishSetup([historyEntry]);
+
+      const item = element.shadowRoot.querySelector('history-item');
+      assertTrue(!!item);
+      const expandButton =
+          item.shadowRoot.querySelector<HTMLElement>('#expand-button');
+      assertTrue(!!expandButton);
+      expandButton.click();
+      await microtasksFinished();
+
+      const openChatButton = item.shadowRoot.querySelector<HTMLElement>(
+          '.critical-action-chat-linkout-button');
+      assertTrue(!!openChatButton);
+      openChatButton.click();
+      await microtasksFinished();
+
+      const [actionId, source] =
+          await testProxy.handler.whenCalled('openCriticalActionConversation');
+      assertEquals('action-456', actionId);
+      assertEquals(OpenConversationSource.kCriticalActionRow, source);
+      assertFalse(element.$.errorToast.open);
+    } finally {
+      restoreFlags();
+    }
+  });
+
+  test('OpenCriticalActionChatShowsErrorToastOnFailure', async function() {
+    const restoreFlags = enableActionLevelChatLinkouts();
+    testProxy.handler.setResultFor(
+        'openCriticalActionConversation', Promise.resolve({
+          result: OpenConversationResult.kErrorInternal,
+        }));
+    try {
+      const historyEntry =
+          createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
+      historyEntry.isActorVisit = true;
+      historyEntry.criticalActions = [
+        {
+          id: 'action-789',
+          label: 'Contact info filled',
+          tooltip: 'Go to contact info',
+          serviceLinkoutUrl: 'chrome://settings/addresses',
+          actionType: CriticalActionType.kFormFill,
+          canOpenChat: true,
+          visitTime: new Date('2016-03-16T10:00:00'),
+          isFirstInVisit: true,
+        },
+      ];
+      await finishSetup([historyEntry]);
+
+      const item = element.shadowRoot.querySelector('history-item');
+      assertTrue(!!item);
+      item.shadowRoot.querySelector<HTMLElement>('#expand-button')!.click();
+      await microtasksFinished();
+
+      assertFalse(element.$.errorToast.open);
+      item.shadowRoot
+          .querySelector<HTMLElement>(
+              '.critical-action-chat-linkout-button')!.click();
+      await microtasksFinished();
+
+      const [actionId, source] =
+          await testProxy.handler.whenCalled('openCriticalActionConversation');
+      assertEquals('action-789', actionId);
+      assertEquals(OpenConversationSource.kCriticalActionRow, source);
+      assertTrue(element.$.errorToast.open);
+    } finally {
+      restoreFlags();
+    }
+  });
+
+  test('OpenCriticalActionChatShowsErrorToastOnRejection', async function() {
+    const restoreFlags = enableActionLevelChatLinkouts();
+    // The Mojo call rejects when the page handler is disconnected. Create the
+    // rejection lazily so it isn't reported as unhandled before the call.
+    testProxy.handler.setResultMapperFor(
+        'openCriticalActionConversation',
+        () => Promise.reject(new Error('handler disconnected')));
+    try {
+      const historyEntry =
+          createHistoryEntry('2025-08-26 10:00', 'http://www.google.com');
+      historyEntry.isActorVisit = true;
+      historyEntry.criticalActions = [
+        {
+          id: 'action-790',
+          label: 'Contact info filled',
+          tooltip: 'Go to contact info',
+          serviceLinkoutUrl: 'chrome://settings/addresses',
+          actionType: CriticalActionType.kFormFill,
+          canOpenChat: true,
+          visitTime: new Date('2016-03-16T10:00:00'),
+          isFirstInVisit: true,
+        },
+      ];
+      await finishSetup([historyEntry]);
+
+      const item = element.shadowRoot.querySelector('history-item');
+      assertTrue(!!item);
+      item.shadowRoot.querySelector<HTMLElement>('#expand-button')!.click();
+      await microtasksFinished();
+
+      assertFalse(element.$.errorToast.open);
+      item.shadowRoot
+          .querySelector<HTMLElement>(
+              '.critical-action-chat-linkout-button')!.click();
+      await testProxy.handler.whenCalled('openCriticalActionConversation');
+      await microtasksFinished();
+
+      assertTrue(element.$.errorToast.open);
+    } finally {
+      restoreFlags();
+    }
   });
 
   test('DeleteDisabledWhilePending', async function() {

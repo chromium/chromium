@@ -153,4 +153,89 @@ suite('<history-item> focus test', function() {
           {isCriticalActionsEnabled: wasCriticalActionsEnabled});
     }
   });
+
+  test('FocusRowNavigatesCriticalActionOpenChatButtons', async () => {
+    const previousValues = {
+      isCriticalActionsEnabled:
+          loadTimeData.getBoolean('isCriticalActionsEnabled'),
+      isCriticalActionsActionLevelChatLinkoutsEnabled: loadTimeData.getBoolean(
+          'isCriticalActionsActionLevelChatLinkoutsEnabled'),
+    };
+    loadTimeData.overrideValues({
+      isCriticalActionsEnabled: true,
+      isCriticalActionsActionLevelChatLinkoutsEnabled: true,
+    });
+    try {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      item = document.createElement('history-item');
+      const entry =
+          createHistoryEntry('2016-03-16 10:00', 'http://www.google.com');
+      const visitTime = new Date(entry.time);
+      entry.criticalActions = [
+        {
+          id: 'action-0',
+          label: 'Filled contact info',
+          tooltip: 'Go to contact info',
+          serviceLinkoutUrl: 'chrome://settings/addresses',
+          actionType: CriticalActionType.kFormFill,
+          canOpenChat: true,
+          visitTime,
+          isFirstInVisit: true,
+        },
+        {
+          id: 'action-1',
+          label: 'Used a WebMCP tool',
+          tooltip: 'Website actions',
+          serviceLinkoutUrl: null,
+          actionType: CriticalActionType.kWebMcpTool,
+          canOpenChat: true,
+          visitTime,
+          isFirstInVisit: false,
+        },
+      ];
+      item.item = entry;
+      document.body.appendChild(item);
+      await microtasksFinished();
+
+      const expandButton =
+          item.shadowRoot.querySelector<HTMLElement>('#expand-button');
+      assertTrue(!!expandButton);
+      expandButton.click();
+      await microtasksFinished();
+
+      const chat0 = item.shadowRoot.querySelector<HTMLElement>(
+          '#critical-action-chat-linkout-0');
+      const linkout0 = item.shadowRoot.querySelector<HTMLElement>(
+          '#critical-action-service-linkout-0');
+      const chat1 = item.shadowRoot.querySelector<HTMLElement>(
+          '#critical-action-chat-linkout-1');
+      assertTrue(!!chat0);
+      assertTrue(!!linkout0);
+      assertTrue(!!chat1);
+
+      // Each row's Open chat button comes before its linkout button.
+      expandButton.focus();
+      pressAndReleaseKeyOn(expandButton, 39, [], 'ArrowRight');
+      await microtasksFinished();
+      assertEquals(chat0, item.shadowRoot.activeElement);
+
+      pressAndReleaseKeyOn(chat0, 39, [], 'ArrowRight');
+      await microtasksFinished();
+      assertEquals(linkout0, item.shadowRoot.activeElement);
+
+      pressAndReleaseKeyOn(linkout0, 39, [], 'ArrowRight');
+      await microtasksFinished();
+      assertEquals(chat1, item.shadowRoot.activeElement);
+
+      pressAndReleaseKeyOn(chat1, 39, [], 'ArrowRight');
+      await microtasksFinished();
+      assertEquals(item.$.menuButton, item.shadowRoot.activeElement);
+
+      pressAndReleaseKeyOn(item.$.menuButton, 37, [], 'ArrowLeft');
+      await microtasksFinished();
+      assertEquals(chat1, item.shadowRoot.activeElement);
+    } finally {
+      loadTimeData.overrideValues(previousValues);
+    }
+  });
 });

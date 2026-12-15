@@ -90,6 +90,9 @@ content::WebUIDataSource* HistoryUtil::PopulateCommonSourceForHistory(
       // merged into one entry.
       {"criticalActionNoActionsLogged",
        IDS_HISTORY_CRITICAL_ACTION_NO_ACTIONS_LOGGED},
+      {"criticalActionOpenChat", IDS_HISTORY_CRITICAL_ACTION_OPEN_CHAT},
+      {"criticalActionOpenChatA11yLabel",
+       IDS_HISTORY_CRITICAL_ACTION_OPEN_CHAT_A11Y_LABEL},
       {"searchPrompt", IDS_HISTORY_SEARCH_PROMPT},
       {"searchResult", IDS_HISTORY_SEARCH_RESULT},
       {"searchResults", IDS_HISTORY_SEARCH_RESULTS},

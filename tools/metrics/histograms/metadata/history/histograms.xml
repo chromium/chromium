@@ -2066,7 +2066,24 @@ chromium-metrics-reviews@google.com.
     Space the service linkout button on an expanded critical action row), and in
     the native history UI on Android. Prior to November 2026, the
     chrome://history WebUI recorded this on a click anywhere in the critical
-    action row.
+    action row. Not recorded for the chat linkout (Open chat) button; see
+    HistoryPage.CriticalAction.OpenChatClick.
+  </summary>
+</histogram>
+
+<histogram name="HistoryPage.CriticalAction.OpenChatClick"
+    enum="CriticalActionType" expires_after="2027-11-01">
+  <owner>heychirag@google.com</owner>
+  <owner>kalinino@google.com</owner>
+  <owner>polonium@google.com</owner>
+  <summary>
+    Records the category of critical action whose Open chat button was clicked
+    on an expanded critical action row on chrome://history. Only recorded when
+    action-level chat linkouts are enabled, since the button isn't shown
+    otherwise. Recorded on click, before and regardless of whether the
+    conversation is successfully opened. The outcome of the resulting open
+    attempt is recorded in
+    CriticalActions.OpenConversationResult.CriticalActionRow.
   </summary>
 </histogram>
 
