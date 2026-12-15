@@ -57,7 +57,7 @@
 #include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
 #include "chrome/browser/ash/policy/enrollment/enrollment_config.h"
 #include "chrome/browser/ash/settings/device_settings_service.h"
-#include "chrome/browser/ash/system/device_disabling_manager.h"
+#include "chrome/browser/ash/system/device_disabled_state_tracker.h"
 #include "chrome/browser/ash/system/input_device_settings.h"
 #include "chrome/browser/ash/system/timezone_resolver_manager.h"
 #include "chrome/browser/browser_process.h"
@@ -201,12 +201,12 @@ bool ShouldShowSigninScreen(const PrefService& local_state,
 
 void MaybeShowDeviceDisabledScreen() {
   CHECK(LoginDisplayHost::default_host(), base::NotFatalUntil::M162);
-  if (!g_browser_process->platform_part()->device_disabling_manager()) {
-    // Device disabled check will be done in the DeviceDisablingManager.
+  if (!g_browser_process->platform_part()->device_disabled_state_tracker()) {
+    // Device disabled check will be done in DeviceDisablingEnforcer.
     return;
   }
 
-  if (!system::DeviceDisablingManager::
+  if (!system::DeviceDisabledStateTracker::
           IsDeviceDisabledDuringNormalOperation()) {
     return;
   }

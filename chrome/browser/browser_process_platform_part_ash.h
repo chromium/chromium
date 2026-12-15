@@ -40,7 +40,7 @@ class UserImageManagerRegistry;
 
 namespace system {
 class AutomaticRebootManager;
-class DeviceDisablingManager;
+class DeviceDisabledStateTracker;
 class TimeZoneResolverManager;
 class SystemClock;
 }  // namespace system
@@ -80,8 +80,8 @@ class BrowserProcessPlatformPart : public BrowserProcessPlatformPartBase {
   void InitializeDeviceRestrictionScheduleController();
   void ShutdownDeviceRestrictionScheduleController();
 
-  void InitializeDeviceDisablingManager();
-  void ShutdownDeviceDisablingManager();
+  void InitializeDeviceDisabledStateTracker();
+  void ShutdownDeviceDisabledStateTracker();
 
   void InitializeSessionManager();
   void ShutdownSessionManager();
@@ -145,8 +145,8 @@ class BrowserProcessPlatformPart : public BrowserProcessPlatformPartBase {
     return device_restriction_schedule_controller_.get();
   }
 
-  ash::system::DeviceDisablingManager* device_disabling_manager() {
-    return device_disabling_manager_.get();
+  ash::system::DeviceDisabledStateTracker* device_disabled_state_tracker() {
+    return device_disabled_state_tracker_.get();
   }
 
   scoped_refptr<component_updater::ComponentManagerAsh>
@@ -214,8 +214,8 @@ class BrowserProcessPlatformPart : public BrowserProcessPlatformPartBase {
   std::unique_ptr<policy::DeviceRestrictionScheduleController>
       device_restriction_schedule_controller_;
 
-  std::unique_ptr<ash::system::DeviceDisablingManager>
-      device_disabling_manager_;
+  std::unique_ptr<ash::system::DeviceDisabledStateTracker>
+      device_disabled_state_tracker_;
   std::unique_ptr<ash::DeviceDisablingEnforcer> device_disabling_enforcer_;
 
   std::unique_ptr<ash::system::TimeZoneResolverManager>

@@ -340,7 +340,7 @@ class WizardControllerTestBase : public ::testing::Test {
         ->InitializeDeviceRestrictionScheduleController();
     TestingBrowserProcess::GetGlobal()
         ->platform_part()
-        ->InitializeDeviceDisablingManager();
+        ->InitializeDeviceDisabledStateTracker();
 
     wallpaper_controller_client_ = std::make_unique<
         WallpaperControllerClientImpl>(
@@ -374,7 +374,7 @@ class WizardControllerTestBase : public ::testing::Test {
 
     TestingBrowserProcess::GetGlobal()
         ->platform_part()
-        ->ShutdownDeviceDisablingManager();
+        ->ShutdownDeviceDisabledStateTracker();
     TestingBrowserProcess::GetGlobal()
         ->platform_part()
         ->ShutdownDeviceRestrictionScheduleController();

@@ -9,7 +9,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ash/login/screens/base_screen.h"
-#include "chrome/browser/ash/system/device_disabling_manager.h"
+#include "chrome/browser/ash/system/device_disabled_state_tracker.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller.h"
 
 namespace ash {
@@ -19,7 +19,7 @@ class DeviceDisabledScreenView;
 // Screen informing the user that the device has been disabled by its owner.
 class DeviceDisabledScreen
     : public BaseScreen,
-      public system::DeviceDisablingManager::Observer,
+      public system::DeviceDisabledStateTracker::Observer,
       public policy::DeviceRestrictionScheduleController::Observer {
  public:
   // `device_restriction_schedule_controller` must be non-null and must outlive
@@ -33,7 +33,7 @@ class DeviceDisabledScreen
 
   ~DeviceDisabledScreen() override;
 
-  // system::DeviceDisablingManager::Observer:
+  // system::DeviceDisabledStateTracker::Observer:
   void OnDisabledMessageChanged(const std::string& disabled_message) override;
   void OnLocationTrackingEnabledChanged(
       bool location_tracking_enabled) override;
@@ -49,8 +49,9 @@ class DeviceDisabledScreen
   const raw_ref<policy::DeviceRestrictionScheduleController>
       device_restriction_schedule_controller_;
   base::WeakPtr<DeviceDisabledScreenView> view_;
-  base::ScopedObservation<system::DeviceDisablingManager, DeviceDisabledScreen>
-      device_disabling_manager_observation_{this};
+  base::ScopedObservation<system::DeviceDisabledStateTracker,
+                          DeviceDisabledScreen>
+      device_disabled_state_tracker_observation_{this};
   base::ScopedObservation<policy::DeviceRestrictionScheduleController,
                           policy::DeviceRestrictionScheduleController::Observer>
       restriction_schedule_observation_{this};

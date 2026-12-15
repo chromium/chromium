@@ -22,7 +22,7 @@
 #include "chrome/browser/ash/accessibility/accessibility_manager.h"
 #include "chrome/browser/ash/login/chrome_restart_request.h"
 #include "chrome/browser/ash/shimless_rma/diagnostics_app_profile_helper.h"
-#include "chrome/browser/ash/system/device_disabling_manager.h"
+#include "chrome/browser/ash/system/device_disabled_state_tracker.h"
 #include "chrome/browser/ui/webui/ash/diagnostics_dialog/diagnostics_dialog.h"
 #include "chromeos/ash/experiences/extensions/common/telemetry/chromeos_system_extension_info.h"
 #include "components/qr_code_generator/bitmap_generator.h"
@@ -61,7 +61,8 @@ void ChromeShimlessRmaDelegate::ExitRmaThenRestartChrome() {
 
 void ChromeShimlessRmaDelegate::ShowDiagnosticsDialog() {
   // Don't launch Diagnostics if device is disabled.
-  if (system::DeviceDisablingManager::IsDeviceDisabledDuringNormalOperation()) {
+  if (system::DeviceDisabledStateTracker::
+          IsDeviceDisabledDuringNormalOperation()) {
     return;
   }
 

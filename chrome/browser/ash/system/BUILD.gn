@@ -9,8 +9,8 @@ static_library("system") {
     "automatic_reboot_manager.cc",
     "automatic_reboot_manager.h",
     "automatic_reboot_manager_observer.h",
-    "device_disabling_manager.cc",
-    "device_disabling_manager.h",
+    "device_disabled_state_tracker.cc",
+    "device_disabled_state_tracker.h",
     "fake_input_device_settings.cc",
     "fake_input_device_settings.h",
     "input_device_settings.cc",
@@ -144,7 +144,7 @@ source_set("unit_tests") {
 
   sources = [
     "automatic_reboot_manager_unittest.cc",
-    "device_disabling_manager_unittest.cc",
+    "device_disabled_state_tracker_unittest.cc",
     "user_removal_manager_unittest.cc",
   ]
 

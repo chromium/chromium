@@ -515,8 +515,8 @@ void ChromeBrowserMainExtraPartsAsh::PostProfileInit(Profile* profile,
               ash::BrowserContextHelper::Get()->GetSigninBrowserContext())
               ->GetOriginalProfile());
   // https://crbug.com/41413838 ensuring that LoginScreenClientImpl is
-  // initialized before using it InitializeDeviceDisablingManager.
-  g_browser_process->platform_part()->InitializeDeviceDisablingManager();
+  // initialized before using it in InitializeDeviceDisabledStateTracker.
+  g_browser_process->platform_part()->InitializeDeviceDisabledStateTracker();
 
   media_client_ = std::make_unique<MediaClientImpl>();
   media_client_->Init();

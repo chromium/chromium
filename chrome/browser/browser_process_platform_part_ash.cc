@@ -34,7 +34,7 @@
 #include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/ash/settings/cros_settings_holder.h"
 #include "chrome/browser/ash/system/automatic_reboot_manager.h"
-#include "chrome/browser/ash/system/device_disabling_manager.h"
+#include "chrome/browser/ash/system/device_disabled_state_tracker.h"
 #include "chrome/browser/ash/system/system_clock.h"
 #include "chrome/browser/ash/system/timezone_resolver_manager.h"
 #include "chrome/browser/ash/system/timezone_util.h"
@@ -211,17 +211,17 @@ void BrowserProcessPlatformPart::
 }
 
 void BrowserProcessPlatformPart::ShutdownDeviceRestrictionScheduleController() {
-  CHECK(!device_disabling_manager_);
+  CHECK(!device_disabled_state_tracker_);
   device_restriction_schedule_controller_.reset();
 }
 
-void BrowserProcessPlatformPart::InitializeDeviceDisablingManager() {
-  CHECK(!device_disabling_manager_);
+void BrowserProcessPlatformPart::InitializeDeviceDisabledStateTracker() {
+  CHECK(!device_disabled_state_tracker_);
   CHECK(!device_disabling_enforcer_);
   CHECK(device_restriction_schedule_controller_);
 
-  device_disabling_manager_ =
-      std::make_unique<ash::system::DeviceDisablingManager>(
+  device_disabled_state_tracker_ =
+      std::make_unique<ash::system::DeviceDisabledStateTracker>(
           g_browser_process->local_state(),
           device_restriction_schedule_controller_.get(),
           ash::CrosSettings::Get());
@@ -229,13 +229,14 @@ void BrowserProcessPlatformPart::InitializeDeviceDisablingManager() {
   // some unit tests (e.g., `WizardControllerTest`) create their own
   // `SessionManager` instead of calling `InitializeSessionManager()`.
   device_disabling_enforcer_ = std::make_unique<ash::DeviceDisablingEnforcer>(
-      session_manager::SessionManager::Get(), device_disabling_manager_.get());
+      session_manager::SessionManager::Get(),
+      device_disabled_state_tracker_.get());
   device_disabling_enforcer_->Start();
 }
 
-void BrowserProcessPlatformPart::ShutdownDeviceDisablingManager() {
+void BrowserProcessPlatformPart::ShutdownDeviceDisabledStateTracker() {
   device_disabling_enforcer_.reset();
-  device_disabling_manager_.reset();
+  device_disabled_state_tracker_.reset();
 }
 
 void BrowserProcessPlatformPart::InitializeSessionManager() {

@@ -15,17 +15,19 @@ namespace ash {
 
 DeviceDisablingEnforcer::DeviceDisablingEnforcer(
     session_manager::SessionManager* session_manager,
-    system::DeviceDisablingManager* device_disabling_manager)
+    system::DeviceDisabledStateTracker* device_disabled_state_tracker)
     : session_manager_(CHECK_DEREF(session_manager)),
-      device_disabling_manager_(CHECK_DEREF(device_disabling_manager)) {}
+      device_disabled_state_tracker_(
+          CHECK_DEREF(device_disabled_state_tracker)) {}
 
 DeviceDisablingEnforcer::~DeviceDisablingEnforcer() = default;
 
 void DeviceDisablingEnforcer::Start() {
-  CHECK(!device_disabling_manager_observation_.IsObserving());
-  device_disabling_manager_observation_.Observe(
-      &device_disabling_manager_.get());
-  if (device_disabling_manager_->device_disabled_during_normal_operation()) {
+  CHECK(!device_disabled_state_tracker_observation_.IsObserving());
+  device_disabled_state_tracker_observation_.Observe(
+      &device_disabled_state_tracker_.get());
+  if (device_disabled_state_tracker_
+          ->device_disabled_during_normal_operation()) {
     EnforceDeviceDisabled();
   }
 }

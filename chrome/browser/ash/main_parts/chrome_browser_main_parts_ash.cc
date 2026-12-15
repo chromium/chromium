@@ -1225,7 +1225,7 @@ void ChromeBrowserMainPartsAsh::PreProfileInit() {
   // Must be created after `ChromeBrowserMainPartsLinux::PreProfileInit()`
   // (which initializes `Shell` and `MessageCenter`), before
   // `if (immediate_login)` (same reason as above), and before
-  // `DeviceDisablingManager` registers its observer in
+  // `DeviceDisabledStateTracker` registers its observer in
   // `ChromeBrowserMainExtraPartsAsh::PostProfileInit()` (so that
   // `kDeviceRestrictionScheduleShowPostLogoutNotification` is set before
   // `RestartToLoginScreen()` commits local state before exiting).
@@ -1856,9 +1856,9 @@ void ChromeBrowserMainPartsAsh::PostMainMessageLoopRun() {
   // has no URLRequest pending (see http://crbug.com/41039243).
   g_browser_process->platform_part()->ShutdownUserManager();
 
-  // Let the DeviceDisablingManager unregister itself as an observer of the
+  // Let the DeviceDisabledStateTracker unregister itself as an observer of the
   // CrosSettings singleton before it is destroyed.
-  g_browser_process->platform_part()->ShutdownDeviceDisablingManager();
+  g_browser_process->platform_part()->ShutdownDeviceDisabledStateTracker();
 
   // `PostLogoutNotificationController` and
   // `UpcomingLogoutNotificationController` must be destroyed before
@@ -1866,8 +1866,8 @@ void ChromeBrowserMainPartsAsh::PostMainMessageLoopRun() {
   // `ChromeBrowserMainPartsLinux::PostMainMessageLoopRun()` destroys `Shell`
   // (`MessageCenter`), and before `ShutdownSessionManager()`.
   // `ShutdownDeviceRestrictionScheduleController()` must run after
-  // `ShutdownDeviceDisablingManager()` and both notification controllers, which
-  // observe it.
+  // `ShutdownDeviceDisabledStateTracker()` and both notification controllers,
+  // which observe it.
   restriction_schedule_post_logout_notification_controller_.reset();
   restriction_schedule_upcoming_logout_notification_controller_.reset();
   g_browser_process->platform_part()

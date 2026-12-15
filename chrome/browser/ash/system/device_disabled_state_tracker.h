@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_ASH_SYSTEM_DEVICE_DISABLING_MANAGER_H_
-#define CHROME_BROWSER_ASH_SYSTEM_DEVICE_DISABLING_MANAGER_H_
+#ifndef CHROME_BROWSER_ASH_SYSTEM_DEVICE_DISABLED_STATE_TRACKER_H_
+#define CHROME_BROWSER_ASH_SYSTEM_DEVICE_DISABLED_STATE_TRACKER_H_
 
 #include <string>
 
@@ -43,7 +43,7 @@ namespace system {
 //   and location tracking state, and notifies observers when any of these
 //   change. Enforcement actions (such as signing out an active session or
 //   showing the device disabled screen) are done by `DeviceDisablingEnforcer`.
-class DeviceDisablingManager
+class DeviceDisabledStateTracker
     : public policy::DeviceRestrictionScheduleController::Observer {
  public:
   using DeviceDisabledCheckCallback = base::OnceCallback<void(bool)>;
@@ -69,15 +69,16 @@ class DeviceDisablingManager
 
   // `local_state`, `device_restriction_schedule_controller`, and
   // `cros_settings` must be non-null and must outlive `this`.
-  DeviceDisablingManager(const PrefService* local_state,
-                         policy::DeviceRestrictionScheduleController*
-                             device_restriction_schedule_controller,
-                         CrosSettings* cros_settings);
+  DeviceDisabledStateTracker(const PrefService* local_state,
+                             policy::DeviceRestrictionScheduleController*
+                                 device_restriction_schedule_controller,
+                             CrosSettings* cros_settings);
 
-  DeviceDisablingManager(const DeviceDisablingManager&) = delete;
-  DeviceDisablingManager& operator=(const DeviceDisablingManager&) = delete;
+  DeviceDisabledStateTracker(const DeviceDisabledStateTracker&) = delete;
+  DeviceDisabledStateTracker& operator=(const DeviceDisabledStateTracker&) =
+      delete;
 
-  ~DeviceDisablingManager() override;
+  ~DeviceDisabledStateTracker() override;
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
@@ -159,10 +160,10 @@ class DeviceDisablingManager
   // A cached copy of whether location tracking is enabled.
   bool location_tracking_enabled_ = false;
 
-  base::WeakPtrFactory<DeviceDisablingManager> weak_factory_{this};
+  base::WeakPtrFactory<DeviceDisabledStateTracker> weak_factory_{this};
 };
 
 }  // namespace system
 }  // namespace ash
 
-#endif  // CHROME_BROWSER_ASH_SYSTEM_DEVICE_DISABLING_MANAGER_H_
+#endif  // CHROME_BROWSER_ASH_SYSTEM_DEVICE_DISABLED_STATE_TRACKER_H_

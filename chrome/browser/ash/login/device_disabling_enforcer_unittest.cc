@@ -11,7 +11,7 @@
 #include "base/scoped_observation.h"
 #include "chrome/browser/ash/settings/scoped_testing_cros_settings.h"
 #include "chrome/browser/ash/settings/stub_cros_settings_provider.h"
-#include "chrome/browser/ash/system/device_disabling_manager.h"
+#include "chrome/browser/ash/system/device_disabled_state_tracker.h"
 #include "chrome/browser/browser_process_platform_part.h"
 #include "chrome/browser/ui/ash/login/mock_login_display_host.h"
 #include "chrome/browser/ui/webui/ash/login/device_disabled_screen_handler.h"
@@ -65,7 +65,8 @@ class DeviceDisablingEnforcerTest : public testing::Test {
     session_manager_observation_.Observe(
         session_manager::SessionManager::Get());
 
-    // DeviceDisablingManager depends on DeviceRestrictionScheduleController.
+    // DeviceDisabledStateTracker depends on
+    // DeviceRestrictionScheduleController.
     TestingBrowserProcess::GetGlobal()
         ->platform_part()
         ->InitializeDeviceRestrictionScheduleController();
@@ -78,7 +79,7 @@ class DeviceDisablingEnforcerTest : public testing::Test {
 
   void TearDown() override {
     device_disabling_enforcer_.reset();
-    device_disabling_manager_.reset();
+    device_disabled_state_tracker_.reset();
     mock_login_display_host_.reset();
     TestingBrowserProcess::GetGlobal()
         ->platform_part()
@@ -87,9 +88,9 @@ class DeviceDisablingEnforcerTest : public testing::Test {
     user_session_test_environment_.reset();
   }
 
-  void CreateManagerAndEnforcer() {
-    device_disabling_manager_ =
-        std::make_unique<system::DeviceDisablingManager>(
+  void CreateTrackerAndEnforcer() {
+    device_disabled_state_tracker_ =
+        std::make_unique<system::DeviceDisabledStateTracker>(
             TestingBrowserProcess::GetGlobal()->local_state(),
             TestingBrowserProcess::GetGlobal()
                 ->platform_part()
@@ -97,7 +98,7 @@ class DeviceDisablingEnforcerTest : public testing::Test {
             CrosSettings::Get());
     device_disabling_enforcer_ = std::make_unique<DeviceDisablingEnforcer>(
         session_manager::SessionManager::Get(),
-        device_disabling_manager_.get());
+        device_disabled_state_tracker_.get());
   }
 
   void SetDeviceDisabled(bool disabled) {
@@ -111,7 +112,8 @@ class DeviceDisablingEnforcerTest : public testing::Test {
 
  protected:
   content::BrowserTaskEnvironment task_environment_;
-  // DeviceDisablingManager honors disabling only on enterprise-managed devices.
+  // DeviceDisabledStateTracker honors disabling only on enterprise-managed
+  // devices.
   ScopedStubInstallAttributes install_attributes_{
       StubInstallAttributes::CreateCloudManaged(kEnrollmentDomain, kDeviceId)};
   ScopedTestingCrosSettings cros_settings_;
@@ -123,7 +125,8 @@ class DeviceDisablingEnforcerTest : public testing::Test {
       session_manager_observation_{&session_manager_observer_};
   std::unique_ptr<testing::NiceMock<MockLoginDisplayHost>>
       mock_login_display_host_;
-  std::unique_ptr<system::DeviceDisablingManager> device_disabling_manager_;
+  std::unique_ptr<system::DeviceDisabledStateTracker>
+      device_disabled_state_tracker_;
   std::unique_ptr<DeviceDisablingEnforcer> device_disabling_enforcer_;
 };
 
@@ -135,7 +138,7 @@ TEST_F(DeviceDisablingEnforcerTest, DisabledOnLoginScreen) {
 
   EXPECT_CALL(session_manager_observer_, OnSignOutRequested()).Times(0);
   EXPECT_CALL(*mock_login_display_host_, StartWizard(_)).Times(0);
-  CreateManagerAndEnforcer();
+  CreateTrackerAndEnforcer();
   Mock::VerifyAndClearExpectations(&session_manager_observer_);
   Mock::VerifyAndClearExpectations(mock_login_display_host_.get());
 
@@ -156,7 +159,7 @@ TEST_F(DeviceDisablingEnforcerTest, DisableAndReEnableOnLoginScreen) {
   // requested.
   EXPECT_CALL(session_manager_observer_, OnSignOutRequested()).Times(0);
   EXPECT_CALL(*mock_login_display_host_, StartWizard(_)).Times(0);
-  CreateManagerAndEnforcer();
+  CreateTrackerAndEnforcer();
   device_disabling_enforcer_->Start();
   Mock::VerifyAndClearExpectations(&session_manager_observer_);
   Mock::VerifyAndClearExpectations(mock_login_display_host_.get());
@@ -198,7 +201,7 @@ TEST_F(DeviceDisablingEnforcerTest, DisableDuringSession) {
   // requested.
   EXPECT_CALL(session_manager_observer_, OnSignOutRequested()).Times(0);
   EXPECT_CALL(*mock_login_display_host_, StartWizard(_)).Times(0);
-  CreateManagerAndEnforcer();
+  CreateTrackerAndEnforcer();
   device_disabling_enforcer_->Start();
   Mock::VerifyAndClearExpectations(&session_manager_observer_);
   Mock::VerifyAndClearExpectations(mock_login_display_host_.get());

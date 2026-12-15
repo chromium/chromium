@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/ash/system/device_disabling_manager.h"
+#include "chrome/browser/ash/system/device_disabled_state_tracker.h"
 
 #include <string>
 
@@ -24,9 +24,9 @@
 namespace ash {
 namespace system {
 
-DeviceDisablingManager::Observer::~Observer() = default;
+DeviceDisabledStateTracker::Observer::~Observer() = default;
 
-DeviceDisablingManager::DeviceDisablingManager(
+DeviceDisabledStateTracker::DeviceDisabledStateTracker(
     const PrefService* local_state,
     policy::DeviceRestrictionScheduleController*
         device_restriction_schedule_controller,
@@ -43,15 +43,15 @@ DeviceDisablingManager::DeviceDisablingManager(
   }
 
   device_disabled_subscription_ = cros_settings_->AddSettingsObserver(
-      kDeviceDisabled, base::BindRepeating(&DeviceDisablingManager::Update,
+      kDeviceDisabled, base::BindRepeating(&DeviceDisabledStateTracker::Update,
                                            weak_factory_.GetWeakPtr()));
   disabled_message_subscription_ = cros_settings_->AddSettingsObserver(
       kDeviceDisabledMessage,
-      base::BindRepeating(&DeviceDisablingManager::Update,
+      base::BindRepeating(&DeviceDisabledStateTracker::Update,
                           weak_factory_.GetWeakPtr()));
   location_tracking_enabled_subscription_ = cros_settings_->AddSettingsObserver(
       kDeviceDisabledLocationTrackingEnabled,
-      base::BindRepeating(&DeviceDisablingManager::Update,
+      base::BindRepeating(&DeviceDisabledStateTracker::Update,
                           weak_factory_.GetWeakPtr()));
 
   restriction_schedule_observation_.Observe(
@@ -60,37 +60,41 @@ DeviceDisablingManager::DeviceDisablingManager(
   Update();
 }
 
-DeviceDisablingManager::~DeviceDisablingManager() = default;
+DeviceDisabledStateTracker::~DeviceDisabledStateTracker() = default;
 
-void DeviceDisablingManager::AddObserver(Observer* observer) {
+void DeviceDisabledStateTracker::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }
 
-void DeviceDisablingManager::RemoveObserver(Observer* observer) {
+void DeviceDisabledStateTracker::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
 }
 
-void DeviceDisablingManager::CacheDisabledMessageAndNotify(
+void DeviceDisabledStateTracker::CacheDisabledMessageAndNotify(
     const std::string& disabled_message) {
-  if (disabled_message == disabled_message_)
+  if (disabled_message == disabled_message_) {
     return;
+  }
 
   disabled_message_ = disabled_message;
-  for (auto& observer : observers_)
+  for (auto& observer : observers_) {
     observer.OnDisabledMessageChanged(disabled_message_);
+  }
 }
 
-void DeviceDisablingManager::CacheLocationTrackingEnabledAndNotify(
+void DeviceDisabledStateTracker::CacheLocationTrackingEnabledAndNotify(
     bool location_tracking_enabled) {
-  if (location_tracking_enabled == location_tracking_enabled_)
+  if (location_tracking_enabled == location_tracking_enabled_) {
     return;
+  }
 
   location_tracking_enabled_ = location_tracking_enabled;
-  for (auto& observer : observers_)
+  for (auto& observer : observers_) {
     observer.OnLocationTrackingEnabledChanged(location_tracking_enabled_);
+  }
 }
 
-void DeviceDisablingManager::CheckWhetherDeviceDisabledDuringOOBE(
+void DeviceDisabledStateTracker::CheckWhetherDeviceDisabledDuringOOBE(
     DeviceDisabledCheckCallback callback) {
   if (policy::GetDeviceStateMode(local_state_.get()) !=
           policy::RESTORE_MODE_DISABLED ||
@@ -124,7 +128,7 @@ void DeviceDisablingManager::CheckWhetherDeviceDisabledDuringOOBE(
 }
 
 // static
-bool DeviceDisablingManager::IsDeviceDisabledDuringNormalOperation() {
+bool DeviceDisabledStateTracker::IsDeviceDisabledDuringNormalOperation() {
   // TODO(crbug.com/404133899): Pass it from the caller.
   auto* device_restriction_schedule_controller =
       g_browser_process->platform_part()
@@ -145,7 +149,7 @@ bool DeviceDisablingManager::IsDeviceDisabledDuringNormalOperation() {
 }
 
 // static
-bool DeviceDisablingManager::HonorDeviceDisablingDuringNormalOperation() {
+bool DeviceDisabledStateTracker::HonorDeviceDisablingDuringNormalOperation() {
   // Device disabling should be honored when the device is enterprise managed
   // and device disabling has not been turned off by flag.
   return ash::InstallAttributes::Get()->IsEnterpriseManaged() &&
@@ -153,13 +157,14 @@ bool DeviceDisablingManager::HonorDeviceDisablingDuringNormalOperation() {
              switches::kDisableDeviceDisabling);
 }
 
-void DeviceDisablingManager::OnRestrictionScheduleStateChanged(bool enabled) {
+void DeviceDisabledStateTracker::OnRestrictionScheduleStateChanged(
+    bool enabled) {
   Update();
 }
 
-void DeviceDisablingManager::Update() {
+void DeviceDisabledStateTracker::Update() {
   if (cros_settings_->PrepareTrustedValues(base::BindOnce(
-          &DeviceDisablingManager::Update, weak_factory_.GetWeakPtr())) !=
+          &DeviceDisabledStateTracker::Update, weak_factory_.GetWeakPtr())) !=
       CrosSettingsProvider::TRUSTED) {
     // If the cros settings are not trusted yet, request to be called back
     // later.

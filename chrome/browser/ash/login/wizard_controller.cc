@@ -154,7 +154,7 @@
 #include "chrome/browser/ash/policy/enrollment/auto_enrollment_controller.h"
 #include "chrome/browser/ash/policy/enrollment/enrollment_requisition_manager.h"
 #include "chrome/browser/ash/settings/stats_reporting_controller.h"
-#include "chrome/browser/ash/system/device_disabling_manager.h"
+#include "chrome/browser/ash/system/device_disabled_state_tracker.h"
 #include "chrome/browser/ash/system/timezone_resolver_manager.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browser_process_platform_part.h"
@@ -2429,10 +2429,10 @@ void WizardController::OnAutoEnrollmentCheckScreenExit(
   // Check whether the device is disabled. OnDeviceDisabledChecked() will be
   // invoked when the result of this check is known. Until then, the current
   // screen will remain visible and will continue showing a spinner.
-  auto* device_disabling_manager =
-      g_browser_process->platform_part()->device_disabling_manager();
-  CHECK(device_disabling_manager);
-  device_disabling_manager->CheckWhetherDeviceDisabledDuringOOBE(
+  auto* device_disabled_state_tracker =
+      g_browser_process->platform_part()->device_disabled_state_tracker();
+  CHECK(device_disabled_state_tracker);
+  device_disabled_state_tracker->CheckWhetherDeviceDisabledDuringOOBE(
       base::BindRepeating(&WizardController::OnDeviceDisabledChecked,
                           weak_factory_.GetWeakPtr()));
 }
@@ -3856,9 +3856,10 @@ void WizardController::AutoLaunchKioskApp(const KioskApp& app) {
     return;
   }
 
-  if (system::DeviceDisablingManager::IsDeviceDisabledDuringNormalOperation()) {
+  if (system::DeviceDisabledStateTracker::
+          IsDeviceDisabledDuringNormalOperation()) {
     // If the device is disabled, bail out. A device disabled screen will be
-    // shown by the DeviceDisablingManager.
+    // shown by DeviceDisablingEnforcer.
     return;
   }
 
