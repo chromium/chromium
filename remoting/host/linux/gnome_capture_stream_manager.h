@@ -69,11 +69,16 @@ class GnomeCaptureStreamManager final : public CaptureStreamManager {
   base::flat_map<webrtc::ScreenId, base::WeakPtr<CaptureStream>>
   GetActiveStreams() override;
 
-  // Initializes the stream manager. Must be call once before calling other
+  // Initializes the stream manager. Must be called once before calling other
   // methods of this class. `connection` must outlive `this`.
+  // `on_frame_rate_change`, if non-null, is passed only to virtual streams (not
+  // physical monitor streams) and is invoked before a stream updates its
+  // PipeWire frame rate.
   void Init(GDBusConnectionRef* connection,
             base::WeakPtr<GnomeDisplayConfigMonitor> display_config_monitor,
-            gvariant::ObjectPath screencast_session_path);
+            gvariant::ObjectPath screencast_session_path,
+            PipewireCaptureStream::FrameRateChangeCallback
+                on_frame_rate_change = base::NullCallback());
 
   // Returns a weak pointer to this object.
   base::WeakPtr<GnomeCaptureStreamManager> GetWeakPtr();
@@ -170,6 +175,8 @@ class GnomeCaptureStreamManager final : public CaptureStreamManager {
   base::WeakPtr<GnomeDisplayConfigMonitor> display_config_monitor_
       GUARDED_BY_CONTEXT(sequence_checker_);
   gvariant::ObjectPath screencast_session_path_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  PipewireCaptureStream::FrameRateChangeCallback on_frame_rate_change_
       GUARDED_BY_CONTEXT(sequence_checker_);
   std::unique_ptr<GnomeDisplayConfigMonitor::Subscription>
       monitors_changed_subscription_;

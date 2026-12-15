@@ -71,13 +71,15 @@ GnomeCaptureStreamManager::AddObserver(Observer* observer) {
 void GnomeCaptureStreamManager::Init(
     GDBusConnectionRef* connection,
     base::WeakPtr<GnomeDisplayConfigMonitor> display_config_monitor,
-    gvariant::ObjectPath screencast_session_path) {
+    gvariant::ObjectPath screencast_session_path,
+    PipewireCaptureStream::FrameRateChangeCallback on_frame_rate_change) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(connection);
   DCHECK(display_config_monitor);
 
   connection_ = connection;
   screencast_session_path_ = std::move(screencast_session_path);
+  on_frame_rate_change_ = std::move(on_frame_rate_change);
 
   if (display_config_monitor) {
     monitors_changed_subscription_ = display_config_monitor->AddCallback(
@@ -207,9 +209,11 @@ void GnomeCaptureStreamManager::MaybeAddStreamForCurrentRequest() {
   // Include the cursor in the Pipewire stream metadata.
   constexpr std::uint32_t kCursorModeMetadata = 2;
 
-  pending_stream_ = std::make_unique<PipewireCaptureStream>();
   auto& current_request = pending_add_stream_requests_.front();
-  if (current_request.virtual_stream_info.has_value()) {
+  bool is_virtual_stream = current_request.virtual_stream_info.has_value();
+  pending_stream_ = std::make_unique<PipewireCaptureStream>(
+      is_virtual_stream ? on_frame_rate_change_ : base::NullCallback());
+  if (is_virtual_stream) {
     // Add virtual stream.
     connection_->Call<org_gnome_Mutter_ScreenCast_Session::RecordVirtual>(
         kScreenCastBusName, screencast_session_path_,

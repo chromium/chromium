@@ -11,6 +11,8 @@
 #include <string>
 #include <string_view>
 
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/sequence_checker.h"
@@ -69,13 +71,22 @@ class PipewireCaptureStream : public CaptureStream {
     ScreenCastStream();
   };
 
+  // Invoked immediately before PipeWire frame-rate renegotiation so the desktop
+  // resizer can snapshot scale and layout before GNOME Mutter switches modes.
+  // `expected_resolution` is nullopt for active in-place updates.
+  using FrameRateChangeCallback = base::RepeatingCallback<void(
+      webrtc::ScreenId screen_id,
+      std::optional<webrtc::DesktopSize> expected_resolution)>;
+
   // Inherit overloads from the base class.
   using CaptureStream::SetPipeWireStream;
 
   static std::unique_ptr<PipewireCaptureStream> CreateForTesting(
-      std::unique_ptr<ScreenCastStream> stream);
+      std::unique_ptr<ScreenCastStream> stream,
+      FrameRateChangeCallback on_frame_rate_change = base::NullCallback());
 
-  PipewireCaptureStream();
+  explicit PipewireCaptureStream(
+      FrameRateChangeCallback on_frame_rate_change = base::NullCallback());
   PipewireCaptureStream(const PipewireCaptureStream&) = delete;
   PipewireCaptureStream& operator=(const PipewireCaptureStream&) = delete;
   ~PipewireCaptureStream() override;
@@ -112,7 +123,11 @@ class PipewireCaptureStream : public CaptureStream {
  private:
   class CallbackProxy;
 
-  explicit PipewireCaptureStream(std::unique_ptr<ScreenCastStream> stream);
+  // Matches `webrtc::SharedScreenCastStream`'s initial 60 FPS default.
+  static constexpr std::uint32_t kDefaultFrameRate = 60;
+
+  PipewireCaptureStream(std::unique_ptr<ScreenCastStream> stream,
+                        FrameRateChangeCallback on_frame_rate_change);
   // Recaptures (i.e. invokes `callback_` again with) the latest available frame
   // in the current call stack, with the entire frame marked as dirty, if video
   // capture is started, `callback_` is set, and no frame is currently being
@@ -126,6 +141,8 @@ class PipewireCaptureStream : public CaptureStream {
   void RecaptureLatestFrameAsDirty();
   void RemoveCursorObserver(CursorObserver* observer);
   void OnIdleFrameTimer();
+  void NotifyFrameRateChange(
+      std::optional<webrtc::DesktopSize> expected_resolution);
 
   // Called by the callback proxy.
   void OnFrameCaptureStart(int capture_session_token,
@@ -137,11 +154,16 @@ class PipewireCaptureStream : public CaptureStream {
   void OnCursorPositionChanged(int capture_session_token);
   void OnCursorShapeChanged(int capture_session_token);
 
+  FrameRateChangeCallback on_frame_rate_change_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+
   int pipewire_fd_ GUARDED_BY_CONTEXT(sequence_checker_) =
       webrtc::kInvalidPipeWireFd;
   std::uint32_t pipewire_node_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 
   webrtc::DesktopSize resolution_ GUARDED_BY_CONTEXT(sequence_checker_);
+  std::uint32_t max_frame_rate_ GUARDED_BY_CONTEXT(sequence_checker_) =
+      kDefaultFrameRate;
   bool video_capture_started_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
 
   // Emits periodic empty frames when no frames are received from PipeWire (e.g.

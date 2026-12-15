@@ -9,10 +9,12 @@
 #include <optional>
 #include <utility>
 
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "remoting/host/linux/fake_capture_stream.h"
@@ -118,7 +120,9 @@ class PipewireCaptureStreamTest : public testing::Test {
   }
 
   void CreateStream(
-      const webrtc::DesktopSize& initial_resolution = kDefaultSize) {
+      const webrtc::DesktopSize& initial_resolution = kDefaultSize,
+      PipewireCaptureStream::FrameRateChangeCallback on_frame_rate_change =
+          base::NullCallback()) {
     auto mock_stream =
         std::make_unique<testing::StrictMock<MockScreenCastStream>>();
     mock_stream_ = mock_stream.get();
@@ -126,7 +130,8 @@ class PipewireCaptureStreamTest : public testing::Test {
         .WillOnce([this](webrtc::SharedScreenCastStream::Observer* observer) {
           proxy_observer_ = observer;
         });
-    stream_ = PipewireCaptureStream::CreateForTesting(std::move(mock_stream));
+    stream_ = PipewireCaptureStream::CreateForTesting(
+        std::move(mock_stream), std::move(on_frame_rate_change));
     stream_->SetPipeWireStream(kTestNodeId, initial_resolution, kTestMappingId,
                                webrtc::kInvalidPipeWireFd);
     testing::Mock::VerifyAndClearExpectations(mock_stream_);
@@ -175,6 +180,28 @@ class PipewireCaptureStreamTest : public testing::Test {
                 OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _));
     EmitFrameFromPipeWire(CreateFrame(kDefaultSize));
     testing::Mock::VerifyAndClearExpectations(&callback_);
+  }
+
+  void ExpectFrameRateNotify(
+      testing::StrictMock<base::MockCallback<
+          PipewireCaptureStream::FrameRateChangeCallback>>& cb,
+      webrtc::ScreenId screen_id,
+      std::optional<webrtc::DesktopSize> expected_resolution) {
+    EXPECT_CALL(cb, Run(screen_id, _))
+        .WillOnce(
+            [expected_resolution](webrtc::ScreenId,
+                                  std::optional<webrtc::DesktopSize> actual) {
+              ASSERT_EQ(actual.has_value(), expected_resolution.has_value());
+              if (expected_resolution.has_value()) {
+                EXPECT_TRUE(actual->equals(*expected_resolution));
+              }
+            });
+  }
+
+  void SetRateWhileStopped(std::uint32_t frame_rate) {
+    EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(frame_rate));
+    stream_->SetMaxFrameRate(frame_rate);
+    testing::Mock::VerifyAndClearExpectations(mock_stream_);
   }
 
   base::test::SingleThreadTaskEnvironment task_environment_{
@@ -825,6 +852,69 @@ TEST_F(PipewireCaptureStreamTest,
                                    CreateFrame(kDefaultSize));
   EXPECT_EQ(task_environment_.GetPendingMainThreadTaskCount(), pending_tasks);
   task_environment_.FastForwardBy(base::Seconds(2));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       NotifiesFrameRateChangeCallbackAndDeduplicatesRate) {
+  constexpr webrtc::ScreenId kScreenId = 9;
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(kDefaultSize, on_frame_rate_change.Get());
+  stream_->set_screen_id(kScreenId);
+  StartCaptureWithCallback();
+
+  // Setting the initial default frame rate (60 FPS) on a fresh stream is a
+  // no-op and must not notify or renegotiate.
+  stream_->SetMaxFrameRate(60);
+
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, std::nullopt);
+    EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(30));
+  }
+  stream_->SetMaxFrameRate(30);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Duplicate rate is a no-op and must not notify or renegotiate.
+  stream_->SetMaxFrameRate(30);
+
+  // Post-clamp deduplication: 1 FPS followed by 0 FPS (which clamps to 1 FPS)
+  // must notify and forward only once.
+  {
+    testing::InSequence seq;
+    ExpectFrameRateNotify(on_frame_rate_change, kScreenId, std::nullopt);
+    EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(1));
+  }
+  stream_->SetMaxFrameRate(1);
+  testing::Mock::VerifyAndClearExpectations(&on_frame_rate_change);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  stream_->SetMaxFrameRate(0);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       SkipsFrameRateNotificationWhileStoppedOrUnassignedScreenId) {
+  testing::StrictMock<
+      base::MockCallback<PipewireCaptureStream::FrameRateChangeCallback>>
+      on_frame_rate_change;
+  CreateStream(kDefaultSize, on_frame_rate_change.Get());
+
+  // While stopped, rate updates forward without notifying the resizer.
+  SetRateWhileStopped(30);
+  // Duplicate stopped rate is a no-op.
+  stream_->SetMaxFrameRate(30);
+
+  // Active stream with unassigned screen_id (kFullDesktopScreenId or
+  // kInvalidScreenId) still skips notification.
+  StartCaptureWithCallback();
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(20));
+  stream_->SetMaxFrameRate(20);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  stream_->set_screen_id(webrtc::kInvalidScreenId);
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(15));
+  stream_->SetMaxFrameRate(15);
 }
 
 }  // namespace

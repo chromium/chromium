@@ -343,9 +343,12 @@ void GnomeRemoteDesktopSession::OnDisplayConfigReceived(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   display_config_subscription_.reset();
-  capture_stream_manager_.Init(&connection_,
-                               display_config_monitor_.GetWeakPtr(),
-                               screencast_session_path_);
+  capture_stream_manager_.Init(
+      &connection_, display_config_monitor_.GetWeakPtr(),
+      screencast_session_path_,
+      base::BindRepeating(
+          &GnomeDesktopResizer::PreserveLayoutForFrameRateChange,
+          desktop_resizer_.GetWeakPtr()));
   // This is a hack to make IT2ME work -- in IT2ME mode, the remote desktop
   // session will be started with pre-existing monitors, so we skip starting the
   // persistent display layout manager in that case, which prevents attempts to

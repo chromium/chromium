@@ -237,16 +237,22 @@ void PipewireCaptureStream::CallbackProxy::OnFrameRateChanged(
 
 // static
 std::unique_ptr<PipewireCaptureStream> PipewireCaptureStream::CreateForTesting(
-    std::unique_ptr<ScreenCastStream> stream) {
-  return base::WrapUnique(new PipewireCaptureStream(std::move(stream)));
+    std::unique_ptr<ScreenCastStream> stream,
+    FrameRateChangeCallback on_frame_rate_change) {
+  return base::WrapUnique(new PipewireCaptureStream(
+      std::move(stream), std::move(on_frame_rate_change)));
 }
 
-PipewireCaptureStream::PipewireCaptureStream()
-    : PipewireCaptureStream(std::make_unique<DefaultScreenCastStream>()) {}
+PipewireCaptureStream::PipewireCaptureStream(
+    FrameRateChangeCallback on_frame_rate_change)
+    : PipewireCaptureStream(std::make_unique<DefaultScreenCastStream>(),
+                            std::move(on_frame_rate_change)) {}
 
 PipewireCaptureStream::PipewireCaptureStream(
-    std::unique_ptr<ScreenCastStream> stream)
-    : stream_(std::move(stream)) {
+    std::unique_ptr<ScreenCastStream> stream,
+    FrameRateChangeCallback on_frame_rate_change)
+    : on_frame_rate_change_(std::move(on_frame_rate_change)),
+      stream_(std::move(stream)) {
   CHECK(stream_);
   callback_proxy_ =
       std::make_unique<CallbackProxy>(weak_ptr_factory_.GetWeakPtr());
@@ -365,6 +371,13 @@ void PipewireCaptureStream::SetMaxFrameRate(std::uint32_t frame_rate) {
   // fails PipeWire format filtering. Detach the callback via
   // SetCallback(nullptr) to pause frame delivery instead.
   frame_rate = std::max<uint32_t>(1u, frame_rate);
+  if (max_frame_rate_ == frame_rate) {
+    return;
+  }
+  max_frame_rate_ = frame_rate;
+  if (video_capture_started_) {
+    NotifyFrameRateChange(std::nullopt);
+  }
   // SharedScreenCastStream caches the frame rate while stopped and preserves it
   // across restarts, so forwarding even while stopped lets the next
   // StartScreenCastStream() connect directly at the updated rate.
@@ -560,6 +573,15 @@ void PipewireCaptureStream::OnIdleFrameTimer() {
   }
   OnCaptureResult(stream_token, callback_token,
                   webrtc::DesktopCapturer::Result::SUCCESS, std::move(frame));
+}
+
+void PipewireCaptureStream::NotifyFrameRateChange(
+    std::optional<webrtc::DesktopSize> expected_resolution) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (on_frame_rate_change_ && screen_id_ != webrtc::kInvalidScreenId &&
+      screen_id_ != webrtc::kFullDesktopScreenId) {
+    on_frame_rate_change_.Run(screen_id_, expected_resolution);
+  }
 }
 
 void PipewireCaptureStream::OnCursorPositionChanged(int capture_session_token) {
