@@ -384,6 +384,35 @@ IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
+                       RejectsInternalPageTab) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                           GURL(chrome::kChromeUIVersionURL)));
+  tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  const int32_t tab_id = tab->GetHandle().raw_value();
+
+  base::test::TestFuture<const std::optional<std::string>&> preview_future;
+  handler_->GetTabPreview(tab_id, preview_future.GetCallback());
+  EXPECT_FALSE(preview_future.Get().has_value());
+
+  const std::vector<base::UnguessableToken> tokens_before =
+      handler_->GetUploadedContextTokens();
+  base::test::TestFuture<base::expected<
+      base::UnguessableToken, contextual_search::ContextUploadErrorType>>
+      context_future;
+  handler_->AddTabContext(tab_id, /*delay_upload=*/false,
+                          searchbox::mojom::TabAttachmentSource::kOther,
+                          context_future.GetCallback());
+  base::expected<base::UnguessableToken,
+                 contextual_search::ContextUploadErrorType>
+      result = context_future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(),
+            contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+  EXPECT_EQ(handler_->GetUploadedContextTokens(), tokens_before);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
                        WaitForTabFaviconLoad_RejectsTabFromDifferentProfile) {
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL url =
@@ -1003,6 +1032,14 @@ IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerBrowserTest,
   ASSERT_NE(same_window_bg_tab, browser()->GetTabStripModel()->GetActiveTab());
   ASSERT_NE(same_window_bg_tab->GetContents(), popup_contents_.get());
 
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), GURL(chrome::kChromeUIVersionURL),
+      ui::mojom::WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  tabs::TabInterface* internal_page_tab =
+      browser()->GetTabStripModel()->GetTabAtIndex(2);
+  ASSERT_TRUE(internal_page_tab);
+
   BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser();
   tabs::TabInterface* incognito_tab =
       incognito_browser->GetTabStripModel()->GetActiveTab();
@@ -1019,6 +1056,7 @@ IN_PROC_BROWSER_TEST_F(WebuiOmniboxHandlerBrowserTest,
   std::vector<std::pair<std::string_view, int32_t>> rejected_tabs = {
       {"incognito", incognito_tab->GetHandle().raw_value()},
       {"other_window", other_window_tab->GetHandle().raw_value()},
+      {"internal_page", internal_page_tab->GetHandle().raw_value()},
   };
 #if !BUILDFLAG(IS_CHROMEOS)
   Profile& other_profile = CreateSecondaryProfile();

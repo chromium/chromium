@@ -516,6 +516,11 @@ class ContextualSearchboxHandler
   // Resolves `tab_id` and returns the tab only if it belongs to `profile_`.
   tabs::TabInterface* GetTabForProfile(int32_t tab_id);
 
+  // Like `GetTabForProfile()`, but also returns null if the tab shows an
+  // internal page. Use this to gate reads of the tab's contents (screenshots
+  // and page context).
+  tabs::TabInterface* GetShareableTabForProfile(int32_t tab_id);
+
   base::WeakPtr<contextual_search::InputStateModel>
   GetOrCreateInputStateModel();
 

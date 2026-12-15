@@ -517,7 +517,7 @@ void ContextualSearchboxHandler::GetTabPreview(int32_t tab_id,
     return;
   }
 
-  tabs::TabInterface* const tab = GetTabForProfile(tab_id);
+  tabs::TabInterface* const tab = GetShareableTabForProfile(tab_id);
   if (!tab) {
     std::move(callback).Run(std::nullopt);
     return;
@@ -1412,7 +1412,7 @@ void ContextualSearchboxHandler::ContinueAddTabContext(
     AddTabContextCallback callback) {
   // TODO(crbug.com/458050417): Move more of the tab context logic to
   // ContextualSessionHandle.
-  tabs::TabInterface* const tab = GetTabForProfile(tab_id);
+  tabs::TabInterface* const tab = GetShareableTabForProfile(tab_id);
   lens::TabContextualizationController* const tab_contextualization_controller =
       tab ? lens::TabContextualizationController::From(tab) : nullptr;
   if (!tab || !tab_contextualization_controller) {
@@ -1516,7 +1516,7 @@ void ContextualSearchboxHandler::AddTabContext(
   // Validate before mutating session state or minting a token;
   // `ContinueAddTabContext()` re-checks for subclass callers that mint their
   // own token directly.
-  tabs::TabInterface* const tab = GetTabForProfile(tab_id);
+  tabs::TabInterface* const tab = GetShareableTabForProfile(tab_id);
   if (!tab || !lens::TabContextualizationController::From(tab)) {
     std::move(callback).Run(base::unexpected(
         contextual_search::ContextUploadErrorType::kBrowserProcessingError));
@@ -2017,6 +2017,17 @@ bool ContextualSearchboxHandler::IsContextualSearchTabSharingEligible() const {
 tabs::TabInterface* ContextualSearchboxHandler::GetTabForProfile(
     int32_t tab_id) {
   return contextual_tasks::GetTabForProfile(tab_id, profile_);
+}
+
+tabs::TabInterface* ContextualSearchboxHandler::GetShareableTabForProfile(
+    int32_t tab_id) {
+  tabs::TabInterface* const tab = GetTabForProfile(tab_id);
+  content::WebContents* const contents = tab ? tab->GetContents() : nullptr;
+  if (contents &&
+      contextual_tasks::IsInternalPageUrl(contents->GetLastCommittedURL())) {
+    return nullptr;
+  }
+  return tab;
 }
 
 void ContextualSearchboxHandler::RecordTabAddedMetric(
@@ -2542,6 +2553,13 @@ void ContextualSearchboxHandler::OnGetTabPageContext(
   auto tab_context_fetch = TakeTabContextFetch(context_token);
   if (!tab_context_fetch) {
     return;
+  }
+
+  // A deferred fetch can capture the tab after it navigated to an internal
+  // page; treat that as a failed fetch.
+  if (page_content_data && page_content_data->page_url &&
+      contextual_tasks::IsInternalPageUrl(*page_content_data->page_url)) {
+    page_content_data.reset();
   }
 
   if (tab_context_fetch->session) {
