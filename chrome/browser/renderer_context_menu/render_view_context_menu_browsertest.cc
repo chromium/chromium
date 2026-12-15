@@ -4578,6 +4578,91 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(nav_observer.last_navigation_succeeded());
   EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, nav_observer.last_net_error_code());
 }
+
+IN_PROC_BROWSER_TEST_F(
+    PdfPluginContextMenuBrowserTest,
+    ExtensionPdfIframeRemovedWhileMenuOpenBlocksPrivateResource) {
+  extensions::TestExtensionDir dir;
+  WriteExtensionWithPdfAndScopedResource(dir, GetTestResourcesParentDir());
+
+  const extensions::Extension* extension = LoadExtension(dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  net::test_server::EmbeddedTestServer host_server;
+  host_server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("text/html");
+        response->set_content(base::StringPrintf(
+            "<!doctype html><html><body><iframe "
+            "src='%s'></iframe></body></html>",
+            extension->GetResourceURL("test.pdf").spec().c_str()));
+        return response;
+      }));
+  ASSERT_TRUE(host_server.Start());
+
+  WebContents* web_contents = GetActiveWebContents();
+  CreateTestMimeHandlerStreamManager(web_contents);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
+                                           host_server.GetURL("/host.html")));
+  ASSERT_TRUE(GetTestMimeHandlerStreamManager(web_contents)
+                  ->WaitUntilPdfLoadedInFirstChild());
+
+  content::RenderFrameHost* content_frame =
+      pdf_extension_test_util::GetOnlyPdfPluginFrame(web_contents);
+  ASSERT_TRUE(content_frame);
+  ASSERT_TRUE(content_frame->GetProcess()->IsPdf());
+  ASSERT_EQ(extension->origin().GetTupleOrPrecursorTupleIfOpaque(),
+            content_frame->GetLastCommittedOrigin()
+                .GetTupleOrPrecursorTupleIfOpaque());
+  scoped_refptr<content::SiteInstance> pdf_site_instance =
+      content_frame->GetSiteInstance();
+
+  const GURL partner_url = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), partner_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  TabStripModel* const tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_EQ(2, tab_strip_model->count());
+  tab_strip_model->ActivateTabAt(0);
+  tab_strip_model->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  WebContents* partner_contents = tab_strip_model->GetWebContentsAt(1);
+  ASSERT_EQ(partner_url, partner_contents->GetLastCommittedURL());
+
+  const GURL target_url = extension->GetResourceURL("scoped.txt");
+  content::ContextMenuParams params;
+  params.page_url = web_contents->GetLastCommittedURL();
+  params.frame_url = content_frame->GetLastCommittedURL();
+  params.frame_origin = content_frame->GetLastCommittedOrigin();
+  params.link_url = target_url;
+  params.unfiltered_link_url = target_url;
+  params.is_subframe = true;
+  params.media_type = blink::mojom::ContextMenuDataMediaType::kPlugin;
+  TestRenderViewContextMenu menu(*content_frame, params);
+  menu.Init();
+
+  content::RenderProcessHostWatcher pdf_process_exit(
+      content_frame->GetProcess(),
+      content::RenderProcessHostWatcher::WATCH_FOR_HOST_DESTRUCTION);
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "document.querySelector('iframe').remove();"));
+  pdf_process_exit.Wait();
+  EXPECT_FALSE(pdf_site_instance->HasProcess());
+
+  content::TestNavigationObserver nav_observer(partner_contents);
+  menu.ExecuteCommand(IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW, 0);
+  nav_observer.Wait();
+
+  EXPECT_EQ(target_url, nav_observer.last_navigation_url());
+  EXPECT_FALSE(nav_observer.last_navigation_succeeded());
+  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, nav_observer.last_net_error_code());
+}
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #endif  // BUILDFLAG(ENABLE_PDF)
