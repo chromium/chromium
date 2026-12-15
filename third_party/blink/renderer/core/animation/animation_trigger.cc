@@ -457,7 +457,7 @@ void AnimationTrigger::UpdateCompositorTrigger(
 bool AnimationTrigger::IsTriggeredOnCompositor(
     Animation* animation,
     const std::pair<Behavior, Behavior>& behaviors) {
-  if (!compositor_trigger_) {
+  if (!compositor_trigger_ || !animation->HasActiveAnimationsOnCompositor()) {
     return false;
   }
 

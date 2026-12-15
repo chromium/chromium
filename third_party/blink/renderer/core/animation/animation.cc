@@ -3577,7 +3577,7 @@ bool Animation::StartTriggeredAnimationOnCompositor(
   }
 
   if (has_cc_animation) {
-    return true;
+    return HasActiveAnimationsOnCompositor();
   }
 
   // We would like to avoid the CheckCanComposite check as it can be expensive.

@@ -6253,6 +6253,55 @@ TEST_F(CompositorTimelineTriggerBehaviorTest,
             V8AnimationPlayState::Enum::kIdle);
 }
 
+TEST_F(CompositorTimelineTriggerBehaviorTest,
+       StartTriggeredAnimationOnCompositorRejectsPendingCancel) {
+  Initialize("play", "none");
+  ASSERT_TRUE(blink_animation_->HasActiveAnimationsOnCompositor());
+
+  target_->SetInlineStyleProperty(CSSPropertyID::kTransform, CSSValueID::kNone,
+                                  /*important=*/true);
+  GetDocument().UpdateStyleAndLayoutTree();
+  ASSERT_TRUE(blink_animation_->CompositorPendingCancel());
+  ASSERT_NE(blink_animation_->GetCompositorAnimation(), nullptr);
+
+  EXPECT_FALSE(blink_animation_->StartTriggeredAnimationOnCompositor(
+      GetDocument().View()->GetPaintArtifactCompositor()));
+  EXPECT_TRUE(blink_animation_->CompositorPendingCancel());
+}
+
+// Regression test for crbug.com/593904839: a compositor trigger activation
+// must not overwrite a pending cancel (e.g. from an !important override)
+// queued before the activation notification runs.
+TEST_F(CompositorTimelineTriggerBehaviorTest,
+       PendingCancelNotOverwrittenByCompositorTriggerActivation) {
+  Initialize("play", "none");
+  ASSERT_TRUE(blink_animation_->HasActiveAnimationsOnCompositor());
+
+  // Scroll into the activation range so the impl trigger queues an activation
+  // notification before Blink executes it on the next frame.
+  source_->scrollIntoView(nullptr);
+  DoBeginFrame();
+  ASSERT_EQ(blink_animation_->CalculateAnimationPlayState(),
+            V8AnimationPlayState::Enum::kPaused);
+
+  // Override transform with !important before the notification runs, queuing a
+  // pending cancel of the composited animation.
+  target_->SetInlineStyleProperty(CSSPropertyID::kTransform, CSSValueID::kNone,
+                                  /*important=*/true);
+  GetDocument().UpdateStyleAndLayoutTree();
+  ASSERT_TRUE(blink_animation_->CompositorPendingCancel());
+  ASSERT_FALSE(blink_animation_->HasActiveAnimationsOnCompositor());
+
+  // Next frame executes the trigger notification and PreCommit. The pending
+  // cancel must survive so the cc::Animation is torn down.
+  DoBeginFrame();
+  EXPECT_EQ(blink_animation_->CalculateAnimationPlayState(),
+            V8AnimationPlayState::Enum::kRunning);
+  EXPECT_FALSE(blink_animation_->HasActiveAnimationsOnCompositor());
+  EXPECT_EQ(blink_animation_->GetCompositorAnimation(), nullptr);
+  EXPECT_TRUE(GetMainCcTrigger()->GetAnimationDataForTest().empty());
+}
+
 TEST_F(CompositorAnimationTriggerTest, InactiveTimeline) {
   SimRequest request("https://example.com/test.html", "text/html");
   LoadURL("https://example.com/test.html");
