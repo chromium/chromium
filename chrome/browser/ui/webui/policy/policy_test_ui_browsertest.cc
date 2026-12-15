@@ -41,6 +41,8 @@
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/core/common/policy_utils.h"
+#include "components/policy/core/common/schema.h"
+#include "components/policy/core/common/schema_registry.h"
 #include "components/policy/policy_constants.h"
 #include "components/policy/resources/webui/mojom/policy.mojom-forward.h"
 #include "components/prefs/pref_service.h"
@@ -1044,6 +1046,27 @@ IN_PROC_BROWSER_TEST_P(PolicyTestUITest, GetSchema) {
                 {"normal_number", policy::mojom::PolicyValueType::kNumber},
             }),
             mojo_schema.at(kExtensionId));
+}
+
+IN_PROC_BROWSER_TEST_P(PolicyTestUITest, GetSchemaSkipsInvalidExtensionSchema) {
+  constexpr char kInvalidExtensionId[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  policy::SchemaRegistry* registry =
+      GetProfile()->GetPolicySchemaRegistryService()->registry();
+  registry->RegisterComponent(
+      policy::PolicyNamespace(policy::POLICY_DOMAIN_EXTENSIONS,
+                              kInvalidExtensionId),
+      policy::Schema());
+
+  base::Value schema = PolicyUI::GetSchema(GetProfile());
+  EXPECT_EQ(nullptr, schema.GetDict().Find(kInvalidExtensionId));
+  EXPECT_NE(nullptr, schema.GetDict().FindDict("chrome"));
+  EXPECT_NE(nullptr, schema.GetDict().FindDict(kExtensionId));
+
+  policy::utils::PolicySchemaMap mojo_schema =
+      PolicyUI::GetSchemaMojo(GetProfile());
+  EXPECT_FALSE(mojo_schema.contains(kInvalidExtensionId));
+  EXPECT_TRUE(mojo_schema.contains("chrome"));
+  EXPECT_TRUE(mojo_schema.contains(kExtensionId));
 }
 
 IN_PROC_BROWSER_TEST_P(PolicyTestUITest, TestExtensionPoliciesIncluded) {

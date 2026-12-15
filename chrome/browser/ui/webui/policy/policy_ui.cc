@@ -405,6 +405,10 @@ base::Value PolicyUI::GetSchema(Profile* profile) {
       continue;
     }
     for (const auto& [component_id, schema] : *components) {
+      // Extensions may be registered with an invalid schema.
+      if (!schema.valid()) {
+        continue;
+      }
       CHECK_EQ(schema.type(), base::Value::Type::DICT,
                base::NotFatalUntil::M162);
       base::ListValue policy_names;
@@ -445,6 +449,10 @@ policy::utils::PolicySchemaMap PolicyUI::GetSchemaMojo(Profile* profile) {
       continue;
     }
     for (const auto& [component_id, schema] : *components) {
+      // Extensions may be registered with an invalid schema.
+      if (!schema.valid()) {
+        continue;
+      }
       CHECK_EQ(schema.type(), base::Value::Type::DICT,
                base::NotFatalUntil::M162);
       if (schema.type() != base::Value::Type::DICT) {
