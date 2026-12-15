@@ -9,6 +9,8 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -20,6 +22,7 @@
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
 #include "components/cbor/diagnostic_writer.h"
@@ -234,29 +237,39 @@ void ReportMakeCredentialResponseTransport(
   }
 }
 
-void RecordSecurityKeySupportedAlgorithms(FidoAuthenticator* authenticator) {
-  if (authenticator->IsVirtual() ||
-      authenticator->GetType() != AuthenticatorType::kOther) {
+void RecordAuthenticatorSupportedAlgorithms(FidoAuthenticator* authenticator) {
+  if (authenticator->IsVirtual()) {
     return;
   }
+  std::string_view authenticator_name;
+  switch (authenticator->GetType()) {
+    case AuthenticatorType::kOther:
+      authenticator_name = "SecurityKey";
+      break;
+    case AuthenticatorType::kPhone:
+      authenticator_name = "Phone";
+      break;
+    default:
+      return;
+  }
 
+  const std::string bitfield_histogram =
+      base::StrCat({"WebAuthentication.MakeCredential.", authenticator_name,
+                    "SupportedAlgorithmsBitfield"});
   const std::optional<base::span<const int32_t>> algorithms =
       authenticator->GetAlgorithms();
   if (!algorithms) {
-    base::UmaHistogramSparse(
-        "WebAuthentication.MakeCredential."
-        "SecurityKeySupportedAlgorithmsBitfield",
-        0);
+    base::UmaHistogramSparse(bitfield_histogram, 0);
     return;
   }
-  base::UmaHistogramSparse(
-      "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithmsBitfield",
-      CoseAlgorithmsToBitfield(*algorithms));
+  base::UmaHistogramSparse(bitfield_histogram,
+                           CoseAlgorithmsToBitfield(*algorithms));
+  const std::string algorithms_histogram =
+      base::StrCat({"WebAuthentication.MakeCredential.", authenticator_name,
+                    "SupportedAlgorithms"});
   for (int32_t algorithm :
        base::flat_set<int32_t>(algorithms->begin(), algorithms->end())) {
-    base::UmaHistogramSparse(
-        "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithms",
-        algorithm);
+    base::UmaHistogramSparse(algorithms_histogram, algorithm);
   }
 }
 
@@ -485,7 +498,7 @@ void MakeCredentialRequestHandler::DispatchRequest(
     return;
   }
 
-  RecordSecurityKeySupportedAlgorithms(authenticator);
+  RecordAuthenticatorSupportedAlgorithms(authenticator);
 
   const std::string authenticator_name = authenticator->GetDisplayName();
   switch (fido_filter::Evaluate(

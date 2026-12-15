@@ -890,11 +890,15 @@ TEST_F(FidoMakeCredentialHandlerTest, ReportTransportMetric) {
                                 1);
 }
 
-TEST_F(FidoMakeCredentialHandlerTest, ReportSecurityKeySupportedAlgorithms) {
-  constexpr char kBitfieldHistogram[] =
+TEST_F(FidoMakeCredentialHandlerTest, ReportAuthenticatorSupportedAlgorithms) {
+  constexpr char kSecurityKeyBitfieldHistogram[] =
       "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithmsBitfield";
-  constexpr char kAlgorithmsHistogram[] =
+  constexpr char kSecurityKeyAlgorithmsHistogram[] =
       "WebAuthentication.MakeCredential.SecurityKeySupportedAlgorithms";
+  constexpr char kPhoneBitfieldHistogram[] =
+      "WebAuthentication.MakeCredential.PhoneSupportedAlgorithmsBitfield";
+  constexpr char kPhoneAlgorithmsHistogram[] =
+      "WebAuthentication.MakeCredential.PhoneSupportedAlgorithms";
   constexpr int32_t kEs256 =
       static_cast<int32_t>(CoseAlgorithmIdentifier::kEs256);
   constexpr int32_t kMlDsa44 =
@@ -909,7 +913,9 @@ TEST_F(FidoMakeCredentialHandlerTest, ReportSecurityKeySupportedAlgorithms) {
         FidoTransportProtocol::kUsbHumanInterfaceDevice;
     std::optional<std::vector<int32_t>> device_algorithms;
     MakeCredentialStatus expected_status = MakeCredentialStatus::kSuccess;
-    std::optional<int32_t> expected_bitfield;
+    const char* expected_bitfield_histogram;
+    const char* expected_algorithms_histogram;
+    int32_t expected_bitfield;
     std::vector<int32_t> expected_algorithms;
   };
   const TestCase kCases[] = {
@@ -917,6 +923,8 @@ TEST_F(FidoMakeCredentialHandlerTest, ReportSecurityKeySupportedAlgorithms) {
       {
           .device_algorithms =
               std::vector<int32_t>{kEs256, kEs256, kMlDsa44, kUnknownAlg},
+          .expected_bitfield_histogram = kSecurityKeyBitfieldHistogram,
+          .expected_algorithms_histogram = kSecurityKeyAlgorithmsHistogram,
           .expected_bitfield = kCoseAlgorithmBitEs256 |
                                kCoseAlgorithmBitMlDsa44 |
                                kCoseAlgorithmBitUnknown,
@@ -925,27 +933,45 @@ TEST_F(FidoMakeCredentialHandlerTest, ReportSecurityKeySupportedAlgorithms) {
       // CTAP2.0 key omitting the algorithms field in GetInfo.
       {
           .device_algorithms = std::nullopt,
+          .expected_bitfield_histogram = kSecurityKeyBitfieldHistogram,
+          .expected_algorithms_histogram = kSecurityKeyAlgorithmsHistogram,
           .expected_bitfield = 0,
           .expected_algorithms = {},
       },
-      // CTAP2 key with no common algorithms still records on touch.
+      // CTAP2 key with no common algorithms still records on dispatch.
       {
           .device_algorithms = std::vector<int32_t>{kMlDsa65},
           .expected_status = MakeCredentialStatus::kNoCommonAlgorithms,
+          .expected_bitfield_histogram = kSecurityKeyBitfieldHistogram,
+          .expected_algorithms_histogram = kSecurityKeyAlgorithmsHistogram,
           .expected_bitfield = kCoseAlgorithmBitMlDsa65,
           .expected_algorithms = {kMlDsa65},
       },
       // U2F security key implicitly supports ES256.
       {
           .is_u2f = true,
+          .expected_bitfield_histogram = kSecurityKeyBitfieldHistogram,
+          .expected_algorithms_histogram = kSecurityKeyAlgorithmsHistogram,
           .expected_bitfield = kCoseAlgorithmBitEs256,
           .expected_algorithms = {kEs256},
       },
-      // Hybrid (kPhone) authenticator is not a security key; do not record.
+      // Hybrid (kPhone) authenticator records under PhoneSupportedAlgorithms*.
       {
           .transport = FidoTransportProtocol::kHybrid,
-          .device_algorithms = std::vector<int32_t>{kEs256},
-          .expected_bitfield = std::nullopt,
+          .device_algorithms = std::vector<int32_t>{kEs256, kMlDsa44},
+          .expected_bitfield_histogram = kPhoneBitfieldHistogram,
+          .expected_algorithms_histogram = kPhoneAlgorithmsHistogram,
+          .expected_bitfield =
+              kCoseAlgorithmBitEs256 | kCoseAlgorithmBitMlDsa44,
+          .expected_algorithms = {kEs256, kMlDsa44},
+      },
+      // Hybrid (kPhone) authenticator omitting algorithms records 0 bitfield.
+      {
+          .transport = FidoTransportProtocol::kHybrid,
+          .device_algorithms = std::nullopt,
+          .expected_bitfield_histogram = kPhoneBitfieldHistogram,
+          .expected_algorithms_histogram = kPhoneAlgorithmsHistogram,
+          .expected_bitfield = 0,
           .expected_algorithms = {},
       },
   };
@@ -993,16 +1019,13 @@ TEST_F(FidoMakeCredentialHandlerTest, ReportSecurityKeySupportedAlgorithms) {
     EXPECT_TRUE(future().Wait());
     EXPECT_EQ(test_case.expected_status, std::get<0>(future().Get()));
 
-    if (test_case.expected_bitfield) {
-      histograms.ExpectUniqueSample(kBitfieldHistogram,
-                                    *test_case.expected_bitfield, 1);
-    } else {
-      histograms.ExpectTotalCount(kBitfieldHistogram, 0);
-    }
-    histograms.ExpectTotalCount(kAlgorithmsHistogram,
+    histograms.ExpectUniqueSample(test_case.expected_bitfield_histogram,
+                                  test_case.expected_bitfield, 1);
+    histograms.ExpectTotalCount(test_case.expected_algorithms_histogram,
                                 test_case.expected_algorithms.size());
     for (int32_t alg : test_case.expected_algorithms) {
-      histograms.ExpectBucketCount(kAlgorithmsHistogram, alg, 1);
+      histograms.ExpectBucketCount(test_case.expected_algorithms_histogram, alg,
+                                   1);
     }
   }
 }
