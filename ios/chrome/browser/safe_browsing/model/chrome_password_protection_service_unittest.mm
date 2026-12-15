@@ -8,9 +8,13 @@
 #import <string>
 #import <vector>
 
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/scoped_refptr.h"
+#import "base/memory/weak_ptr.h"
+#import "base/run_loop.h"
 #import "base/strings/utf_string_conversions.h"
+#import "base/test/bind.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/mock_callback.h"
 #import "base/test/scoped_feature_list.h"
@@ -24,6 +28,7 @@
 #import "components/prefs/pref_service.h"
 #import "components/safe_browsing/core/browser/db/test_database_manager.h"
 #import "components/safe_browsing/core/browser/password_protection/metrics_util.h"
+#import "components/safe_browsing/core/browser/password_protection/password_protection_request.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/account_info.h"
@@ -45,6 +50,8 @@
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "ios/web/public/thread/web_task_traits.h"
+#import "ios/web/public/thread/web_thread.h"
 #import "ios/web/public/web_state.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/platform_test.h"
@@ -113,6 +120,27 @@ class UncheckedSafeBrowsingDatabaseManager
   ~UncheckedSafeBrowsingDatabaseManager() override = default;
 };
 
+// Database manager that allows URL checks and returns `AsyncMatch::NO_MATCH`
+// for CSD allowlist lookups so requests proceed past allowlist evaluation and
+// remain pending in tests.
+class FakeAllowlistNoMatchDatabaseManager
+    : public safe_browsing::TestSafeBrowsingDatabaseManager {
+ public:
+  FakeAllowlistNoMatchDatabaseManager()
+      : safe_browsing::TestSafeBrowsingDatabaseManager(
+            web::GetUIThreadTaskRunner({})) {}
+
+  // safe_browsing::SafeBrowsingDatabaseManager:
+  void CancelCheck(Client* client) override {}
+  bool CanCheckUrl(const GURL& url) const override { return true; }
+  safe_browsing::AsyncMatch CheckCsdAllowlistUrl(const GURL& url,
+                                                 Client* client) override {
+    return safe_browsing::AsyncMatch::NO_MATCH;
+  }
+
+ protected:
+  ~FakeAllowlistNoMatchDatabaseManager() override = default;
+};
 }  // namespace
 
 class FakeChromePasswordProtectionService
@@ -1240,4 +1268,475 @@ TEST_F(ChromePasswordProtectionServiceFeatureDisabledTest,
                                 std::move(login_urls));
   profile_->GetPrefs()->SetString(prefs::kPasswordProtectionChangePasswordURL,
                                   kChangePasswordURL);
+}
+
+// Tests that destroying a `web::WebState` while a request is pending in
+// `pending_requests_` cancels and destroys the request and removes it from
+// `pending_requests_`.
+TEST_F(ChromePasswordProtectionServiceTest,
+       WebStateDestroyedDuringPendingRequest) {
+  auto fake_sb_service = base::MakeRefCounted<FakeSafeBrowsingService>();
+  fake_sb_service->SetDatabaseManager(
+      base::MakeRefCounted<FakeAllowlistNoMatchDatabaseManager>());
+  auto local_service = std::make_unique<FakeChromePasswordProtectionService>(
+      fake_sb_service.get(), profile_.get(),
+      ios::HistoryServiceFactory::GetForProfile(profile_.get()),
+      SafeBrowsingMetricsCollectorFactory::GetForProfile(profile_.get()),
+      IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()),
+      base::DoNothing(), base::DoNothing());
+  auto local_web_state =
+      web::WebState::Create(web::WebState::CreateParams(profile_.get()));
+
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {"https://example.test", GURL("https://example.test"), u"username"}};
+  local_service->StartRequest(
+      local_web_state.get(), GURL("https://example.test/login"), "username",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true, base::DoNothing());
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(1u, local_service->get_pending_requests_for_testing().size());
+
+  base::WeakPtr<safe_browsing::PasswordProtectionRequest> weak_request =
+      local_service->get_pending_requests_for_testing()
+          .begin()
+          ->get()
+          ->AsWeakPtr();
+  local_web_state.reset();
+
+  EXPECT_FALSE(weak_request);
+  EXPECT_TRUE(local_service->get_pending_requests_for_testing().empty());
+  local_service->Shutdown();
+}
+
+// Tests that destroying a `web::WebState` synchronously inside the
+// `ShowModalWarning()` callback keeps the request alive until completion,
+// clears warning tracking, and makes later `completion_callback` calls no-ops.
+TEST_F(ChromePasswordProtectionServiceTest,
+       WebStateDestroyedDuringShowModalWarningCallback) {
+  auto fake_sb_service = base::MakeRefCounted<FakeSafeBrowsingService>();
+  fake_sb_service->SetDatabaseManager(
+      base::MakeRefCounted<FakeAllowlistNoMatchDatabaseManager>());
+  auto local_service = std::make_unique<FakeChromePasswordProtectionService>(
+      fake_sb_service.get(), profile_.get(),
+      ios::HistoryServiceFactory::GetForProfile(profile_.get()),
+      SafeBrowsingMetricsCollectorFactory::GetForProfile(profile_.get()),
+      IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()),
+      base::DoNothing(), base::DoNothing());
+  auto local_web_state =
+      web::WebState::Create(web::WebState::CreateParams(profile_.get()));
+
+  bool callback_invoked = false;
+  safe_browsing::PasswordProtectionService::WarningCompletionCallback
+      captured_completion;
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {"https://example.test", GURL("https://example.test"), u"username"}};
+  local_service->StartRequest(
+      local_web_state.get(), GURL("https://example.test/login"), "username",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true,
+      base::BindLambdaForTesting([&](const std::u16string&, const GURL&,
+                                     safe_browsing::PasswordProtectionService::
+                                         WarningCompletionCallback completion) {
+        callback_invoked = true;
+        captured_completion = std::move(completion);
+        local_web_state.reset();
+      }));
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(1u, local_service->get_pending_requests_for_testing().size());
+
+  // Keep only a raw pointer and WeakPtr so `pending_requests_` holds the sole
+  // scoped_refptr across ShowModalWarning().
+  safe_browsing::PasswordProtectionRequest* raw_request =
+      local_service->get_pending_requests_for_testing().begin()->get();
+  base::WeakPtr<safe_browsing::PasswordProtectionRequest> weak_request =
+      raw_request->AsWeakPtr();
+
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  raw_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                  std::move(response));
+
+  EXPECT_TRUE(callback_invoked);
+  EXPECT_FALSE(weak_request);
+  EXPECT_TRUE(local_service->get_pending_requests_for_testing().empty());
+  EXPECT_TRUE(local_service->get_warning_requests_for_testing().empty());
+
+  // Invoking the completion callback after WebState destruction must be a
+  // no-op.
+  ASSERT_TRUE(captured_completion);
+  std::move(captured_completion).Run(safe_browsing::WarningAction::CLOSE);
+  local_service->Shutdown();
+}
+
+// Tests that destroying `ChromePasswordProtectionService` synchronously inside
+// the `ShowModalWarning()` callback safely unwinds without UAF and makes later
+// `completion_callback` calls no-ops.
+TEST_F(ChromePasswordProtectionServiceTest,
+       ServiceDestroyedDuringShowModalWarningCallback) {
+  auto fake_sb_service = base::MakeRefCounted<FakeSafeBrowsingService>();
+  fake_sb_service->SetDatabaseManager(
+      base::MakeRefCounted<FakeAllowlistNoMatchDatabaseManager>());
+  auto local_service = std::make_unique<FakeChromePasswordProtectionService>(
+      fake_sb_service.get(), profile_.get(),
+      ios::HistoryServiceFactory::GetForProfile(profile_.get()),
+      SafeBrowsingMetricsCollectorFactory::GetForProfile(profile_.get()),
+      IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()),
+      base::DoNothing(), base::DoNothing());
+  auto local_web_state =
+      web::WebState::Create(web::WebState::CreateParams(profile_.get()));
+
+  bool callback_invoked = false;
+  safe_browsing::PasswordProtectionService::WarningCompletionCallback
+      captured_completion;
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {"https://example.test", GURL("https://example.test"), u"username"}};
+  local_service->StartRequest(
+      local_web_state.get(), GURL("https://example.test/login"), "username",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true,
+      base::BindLambdaForTesting([&](const std::u16string&, const GURL&,
+                                     safe_browsing::PasswordProtectionService::
+                                         WarningCompletionCallback completion) {
+        callback_invoked = true;
+        captured_completion = std::move(completion);
+        local_service.reset();
+      }));
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(1u, local_service->get_pending_requests_for_testing().size());
+
+  safe_browsing::PasswordProtectionRequest* raw_request =
+      local_service->get_pending_requests_for_testing().begin()->get();
+  base::WeakPtr<safe_browsing::PasswordProtectionRequest> weak_request =
+      raw_request->AsWeakPtr();
+
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  raw_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                  std::move(response));
+
+  EXPECT_TRUE(callback_invoked);
+  EXPECT_EQ(nullptr, local_service);
+  EXPECT_FALSE(weak_request);
+
+  ASSERT_TRUE(captured_completion);
+  std::move(captured_completion).Run(safe_browsing::WarningAction::CLOSE);
+}
+
+// Tests that `Shutdown()` cancels both active `warning_requests_` and
+// `pending_requests_` and empties both tracking sets.
+TEST_F(ChromePasswordProtectionServiceTest,
+       ShutdownCancelsPendingAndWarningRequests) {
+  auto fake_sb_service = base::MakeRefCounted<FakeSafeBrowsingService>();
+  fake_sb_service->SetDatabaseManager(
+      base::MakeRefCounted<FakeAllowlistNoMatchDatabaseManager>());
+  auto local_service = std::make_unique<FakeChromePasswordProtectionService>(
+      fake_sb_service.get(), profile_.get(),
+      ios::HistoryServiceFactory::GetForProfile(profile_.get()),
+      SafeBrowsingMetricsCollectorFactory::GetForProfile(profile_.get()),
+      IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()),
+      base::DoNothing(), base::DoNothing());
+  auto local_web_state =
+      web::WebState::Create(web::WebState::CreateParams(profile_.get()));
+
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {"https://example.test", GURL("https://example.test"), u"username"}};
+  safe_browsing::PasswordProtectionService::WarningCompletionCallback
+      held_completion;
+  local_service->StartRequest(
+      local_web_state.get(), GURL("https://example.test/warning"), "username1",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true,
+      base::BindLambdaForTesting([&](const std::u16string&, const GURL&,
+                                     safe_browsing::PasswordProtectionService::
+                                         WarningCompletionCallback completion) {
+        held_completion = std::move(completion);
+      }));
+  local_service->StartRequest(
+      local_web_state.get(), GURL("https://example.test/pending"), "username2",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true, base::DoNothing());
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(2u, local_service->get_pending_requests_for_testing().size());
+
+  safe_browsing::PasswordProtectionRequest* warning_request = nullptr;
+  safe_browsing::PasswordProtectionRequest* pending_request = nullptr;
+  for (const auto& request :
+       local_service->get_pending_requests_for_testing()) {
+    if (request->main_frame_url() == GURL("https://example.test/warning")) {
+      warning_request = request.get();
+    } else {
+      pending_request = request.get();
+    }
+  }
+  ASSERT_TRUE(warning_request);
+  ASSERT_TRUE(pending_request);
+  base::WeakPtr<safe_browsing::PasswordProtectionRequest> weak_warning =
+      warning_request->AsWeakPtr();
+  base::WeakPtr<safe_browsing::PasswordProtectionRequest> weak_pending =
+      pending_request->AsWeakPtr();
+
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  warning_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                      std::move(response));
+
+  ASSERT_TRUE(weak_warning);
+  ASSERT_TRUE(weak_pending);
+  EXPECT_EQ(1u, local_service->get_warning_requests_for_testing().size());
+  EXPECT_EQ(1u, local_service->get_pending_requests_for_testing().size());
+
+  local_service->Shutdown();
+
+  EXPECT_FALSE(weak_warning);
+  EXPECT_FALSE(weak_pending);
+  EXPECT_TRUE(local_service->get_warning_requests_for_testing().empty());
+  EXPECT_TRUE(local_service->get_pending_requests_for_testing().empty());
+}
+
+// Tests that calling `Shutdown()` synchronously inside `ShowWarningCallback`
+// invalidates weak pointers before canceling requests and skips post-shutdown
+// `RequestFinished()` reporting/persistence work.
+TEST_F(ChromePasswordProtectionServiceTest,
+       ShutdownDuringShowModalWarningCallbackSkipsPostShutdownWork) {
+  auto fake_sb_service = base::MakeRefCounted<FakeSafeBrowsingService>();
+  fake_sb_service->SetDatabaseManager(
+      base::MakeRefCounted<FakeAllowlistNoMatchDatabaseManager>());
+  auto local_service = std::make_unique<FakeChromePasswordProtectionService>(
+      fake_sb_service.get(), profile_.get(),
+      ios::HistoryServiceFactory::GetForProfile(profile_.get()),
+      SafeBrowsingMetricsCollectorFactory::GetForProfile(profile_.get()),
+      IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()),
+      mock_add_callback_.Get(), mock_remove_callback_.Get());
+  auto local_web_state =
+      web::WebState::Create(web::WebState::CreateParams(profile_.get()));
+
+  base::WeakPtr<ChromePasswordProtectionService> weak_ios =
+      local_service->weak_factory_.GetWeakPtr();
+  base::WeakPtr<safe_browsing::PasswordProtectionServiceBase> weak_base =
+      local_service->GetWeakPtr();
+  ASSERT_TRUE(weak_ios);
+  ASSERT_TRUE(weak_base);
+
+  bool callback_invoked = false;
+  safe_browsing::PasswordProtectionService::WarningCompletionCallback
+      held_completion;
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {"https://example.test", GURL("https://example.test"), u"username"}};
+  local_service->StartRequest(
+      local_web_state.get(), GURL("https://example.test/login"), "username",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true,
+      base::BindLambdaForTesting([&](const std::u16string&, const GURL&,
+                                     safe_browsing::PasswordProtectionService::
+                                         WarningCompletionCallback completion) {
+        callback_invoked = true;
+        held_completion = std::move(completion);
+        local_service->Shutdown();
+      }));
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(1u, local_service->get_pending_requests_for_testing().size());
+
+  safe_browsing::PasswordProtectionRequest* raw_request =
+      local_service->get_pending_requests_for_testing().begin()->get();
+  base::WeakPtr<safe_browsing::PasswordProtectionRequest> weak_request =
+      raw_request->AsWeakPtr();
+
+  EXPECT_CALL(mock_add_callback_, Run(_, _)).Times(0);
+
+  auto response = std::make_unique<LoginReputationClientResponse>();
+  response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  raw_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                  std::move(response));
+
+  EXPECT_TRUE(callback_invoked);
+  EXPECT_FALSE(weak_ios);
+  EXPECT_FALSE(weak_base);
+  EXPECT_FALSE(weak_request);
+  EXPECT_TRUE(local_service->get_pending_requests_for_testing().empty());
+  EXPECT_TRUE(local_service->get_warning_requests_for_testing().empty());
+
+  ASSERT_TRUE(held_completion);
+  std::move(held_completion).Run(safe_browsing::WarningAction::CLOSE);
+}
+
+// Tests that `ShowModalWarning()` skips `ShowWarningCallback` and clears
+// warning tracking when the callback's bound `WeakPtr` is invalidated before
+// the verdict arrives, so subsequent warnings for the same `WebState` are not
+// blocked.
+TEST_F(ChromePasswordProtectionServiceTest,
+       ShowModalWarningSkipsCancelledCallback) {
+  struct CallbackTarget {
+    void OnShowWarning(
+        const std::u16string&,
+        const GURL&,
+        safe_browsing::PasswordProtectionService::WarningCompletionCallback) {}
+    base::WeakPtrFactory<CallbackTarget> weak_factory{this};
+  };
+
+  auto fake_sb_service = base::MakeRefCounted<FakeSafeBrowsingService>();
+  fake_sb_service->SetDatabaseManager(
+      base::MakeRefCounted<FakeAllowlistNoMatchDatabaseManager>());
+  auto local_service = std::make_unique<FakeChromePasswordProtectionService>(
+      fake_sb_service.get(), profile_.get(),
+      ios::HistoryServiceFactory::GetForProfile(profile_.get()),
+      SafeBrowsingMetricsCollectorFactory::GetForProfile(profile_.get()),
+      IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()),
+      base::DoNothing(), base::DoNothing());
+  auto local_web_state =
+      web::WebState::Create(web::WebState::CreateParams(profile_.get()));
+
+  auto target = std::make_unique<CallbackTarget>();
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {"https://example.test", GURL("https://example.test"), u"username"}};
+  local_service->StartRequest(
+      local_web_state.get(), GURL("https://example.test/cancelled"), "username",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true,
+      base::BindOnce(&CallbackTarget::OnShowWarning,
+                     target->weak_factory.GetWeakPtr()));
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(1u, local_service->get_pending_requests_for_testing().size());
+
+  safe_browsing::PasswordProtectionRequest* first_request =
+      local_service->get_pending_requests_for_testing().begin()->get();
+  base::WeakPtr<safe_browsing::PasswordProtectionRequest> weak_first =
+      first_request->AsWeakPtr();
+  target.reset();
+
+  auto first_response = std::make_unique<LoginReputationClientResponse>();
+  first_response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  first_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                    std::move(first_response));
+
+  EXPECT_FALSE(weak_first);
+  EXPECT_FALSE(
+      local_service->IsModalWarningShowingInWebState(local_web_state.get()));
+  EXPECT_TRUE(local_service->get_warning_requests_for_testing().empty());
+
+  // A subsequent request for the same WebState should still be able to show a
+  // modal warning.
+  bool second_callback_invoked = false;
+  local_service->StartRequest(
+      local_web_state.get(), GURL("https://example.test/active"), "username",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true,
+      base::BindLambdaForTesting([&](const std::u16string&, const GURL&,
+                                     safe_browsing::PasswordProtectionService::
+                                         WarningCompletionCallback) {
+        second_callback_invoked = true;
+      }));
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(1u, local_service->get_pending_requests_for_testing().size());
+
+  safe_browsing::PasswordProtectionRequest* second_request =
+      local_service->get_pending_requests_for_testing().begin()->get();
+  auto second_response = std::make_unique<LoginReputationClientResponse>();
+  second_response->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  second_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                     std::move(second_response));
+
+  EXPECT_TRUE(second_callback_invoked);
+  EXPECT_TRUE(
+      local_service->IsModalWarningShowingInWebState(local_web_state.get()));
+  local_service->Shutdown();
+}
+
+// Tests that `ShowModalWarning()` and `OnUserAction()` become no-ops and clean
+// up warning tracking when `WebState::IsBeingDestroyed()` is true, even while
+// `WeakPtr<web::WebState>` is still valid.
+TEST_F(ChromePasswordProtectionServiceTest,
+       WebStateBeingDestroyedSkipsModalWarningAndUserAction) {
+  class DestroyableFakeWebState : public web::FakeWebState {
+   public:
+    bool IsBeingDestroyed() const override { return is_being_destroyed_; }
+    void SetIsBeingDestroyed(bool is_being_destroyed) {
+      is_being_destroyed_ = is_being_destroyed;
+    }
+
+   private:
+    bool is_being_destroyed_ = false;
+  };
+
+  auto fake_sb_service = base::MakeRefCounted<FakeSafeBrowsingService>();
+  fake_sb_service->SetDatabaseManager(
+      base::MakeRefCounted<FakeAllowlistNoMatchDatabaseManager>());
+  auto local_service = std::make_unique<FakeChromePasswordProtectionService>(
+      fake_sb_service.get(), profile_.get(),
+      ios::HistoryServiceFactory::GetForProfile(profile_.get()),
+      SafeBrowsingMetricsCollectorFactory::GetForProfile(profile_.get()),
+      IOSChromePasswordReuseManagerFactory::GetForProfile(profile_.get()),
+      base::DoNothing(), base::DoNothing());
+  DestroyableFakeWebState destroying_web_state;
+  destroying_web_state.SetBrowserState(profile_.get());
+
+  const std::vector<password_manager::MatchingReusedCredential> credentials = {
+      {"https://example.test", GURL("https://example.test"), u"username"}};
+
+  // Case 1: WebState enters teardown before ShowModalWarning() runs.
+  bool skipped_callback_invoked = false;
+  local_service->StartRequest(
+      &destroying_web_state, GURL("https://example.test/before"), "username",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true,
+      base::BindLambdaForTesting([&](const std::u16string&, const GURL&,
+                                     safe_browsing::PasswordProtectionService::
+                                         WarningCompletionCallback) {
+        skipped_callback_invoked = true;
+      }));
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(1u, local_service->get_pending_requests_for_testing().size());
+
+  destroying_web_state.SetIsBeingDestroyed(true);
+  safe_browsing::PasswordProtectionRequest* skipped_request =
+      local_service->get_pending_requests_for_testing().begin()->get();
+  auto response1 = std::make_unique<LoginReputationClientResponse>();
+  response1->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  skipped_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                      std::move(response1));
+
+  EXPECT_FALSE(skipped_callback_invoked);
+  EXPECT_TRUE(local_service->get_warning_requests_for_testing().empty());
+
+  // Case 2: WebState enters teardown synchronously during ShowWarningCallback.
+  destroying_web_state.SetIsBeingDestroyed(false);
+  base::UserActionTester user_action_tester;
+  safe_browsing::PasswordProtectionService::WarningCompletionCallback
+      captured_completion;
+  local_service->StartRequest(
+      &destroying_web_state, GURL("https://example.test/during"), "username",
+      PasswordType::SAVED_PASSWORD, credentials,
+      LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
+      /*password_field_exists=*/true,
+      base::BindLambdaForTesting([&](const std::u16string&, const GURL&,
+                                     safe_browsing::PasswordProtectionService::
+                                         WarningCompletionCallback completion) {
+        captured_completion = std::move(completion);
+        destroying_web_state.SetIsBeingDestroyed(true);
+      }));
+  base::RunLoop().RunUntilIdle();
+  ASSERT_EQ(1u, local_service->get_pending_requests_for_testing().size());
+
+  safe_browsing::PasswordProtectionRequest* during_request =
+      local_service->get_pending_requests_for_testing().begin()->get();
+  auto response2 = std::make_unique<LoginReputationClientResponse>();
+  response2->set_verdict_type(LoginReputationClientResponse::PHISHING);
+  during_request->finish_for_testing(RequestOutcome::SUCCEEDED,
+                                     std::move(response2));
+
+  EXPECT_TRUE(local_service->get_warning_requests_for_testing().empty());
+  ASSERT_TRUE(captured_completion);
+  std::move(captured_completion).Run(safe_browsing::WarningAction::CLOSE);
+  EXPECT_EQ(0, user_action_tester.GetActionCount(
+                   "PasswordProtection.ModalWarning.CloseWarning"));
+
+  local_service->Shutdown();
 }

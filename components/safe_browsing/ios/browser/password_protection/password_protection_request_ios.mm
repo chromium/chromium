@@ -53,6 +53,13 @@ PasswordProtectionRequestIOS::AsWeakPtr() {
   return weak_factory_.GetWeakPtr();
 }
 
+void PasswordProtectionRequestIOS::Cancel(bool timed_out) {
+  if (!timed_out) {
+    web_state_ = nullptr;
+  }
+  PasswordProtectionRequest::Cancel(timed_out);
+}
+
 void PasswordProtectionRequestIOS::MaybeLogPasswordReuseLookupEvent(
     RequestOutcome outcome,
     const LoginReputationClientResponse* response) {

@@ -221,10 +221,11 @@ ChromePasswordProtectionService::~ChromePasswordProtectionService() = default;
 
 void ChromePasswordProtectionService::Shutdown() {
   pref_change_registrar_.RemoveAll();
-  CancelPendingRequests();
-  show_warning_callbacks_.clear();
-  warning_requests_.clear();
   weak_factory_.InvalidateWeakPtrs();
+  InvalidateWeakPtrsAndCancelTasks();
+  show_warning_callbacks_.clear();
+  CancelPendingRequests();
+  CancelWarningRequests();
   password_reuse_manager_ = nullptr;
   profile_ = nullptr;
 }
@@ -236,9 +237,14 @@ void ChromePasswordProtectionService::RequestFinished(
     safe_browsing::PasswordProtectionRequest* request,
     RequestOutcome outcome,
     std::unique_ptr<LoginReputationClientResponse> response) {
+  base::WeakPtr<ChromePasswordProtectionService> weak_this =
+      weak_factory_.GetWeakPtr();
   // Ensure parent class method runs before removing callback.
   PasswordProtectionService::RequestFinished(request, outcome,
                                              std::move(response));
+  if (!weak_this) {
+    return;
+  }
   show_warning_callbacks_.erase(request);
   if (outcome == RequestOutcome::CANCELED) {
     std::erase_if(warning_requests_, [request](const auto& warning_request) {
@@ -252,34 +258,69 @@ void ChromePasswordProtectionService::ShowModalWarning(
     LoginReputationClientResponse::VerdictType verdict_type,
     const std::string& verdict_token,
     ReusedPasswordAccountType password_type) {
+  scoped_refptr<safe_browsing::PasswordProtectionRequest> request_holder(
+      request);
   safe_browsing::PasswordProtectionRequestIOS* request_ios =
       static_cast<safe_browsing::PasswordProtectionRequestIOS*>(request);
-  web::WebState* web_state = request_ios->web_state();
-  CHECK(web_state);
+  web::WebState* raw_web_state = request_ios->web_state();
+  if (!raw_web_state || raw_web_state->IsBeingDestroyed()) {
+    request->set_is_modal_warning_showing(false);
+    show_warning_callbacks_.erase(request);
+    return;
+  }
   // Don't show warning again if there is already a modal warning showing.
-  if (IsModalWarningShowingInWebState(web_state)) {
+  // Leave `is_modal_warning_showing` unchanged so a concurrent pending request
+  // for this WebState remains tracked in `warning_requests_` until the
+  // existing modal warning is dismissed.
+  if (IsModalWarningShowingInWebState(raw_web_state)) {
+    show_warning_callbacks_.erase(request);
     return;
   }
 
-  auto callback = std::move(show_warning_callbacks_[request]);
-  if (callback) {
-    ReusedPasswordAccountType reused_password_account_type =
-        GetPasswordProtectionReusedPasswordAccountType(request->password_type(),
-                                                       request->username());
-    const std::u16string warning_text =
-        GetWarningDetailText(reused_password_account_type);
-    const GURL change_password_url =
-        reused_password_account_type.account_type() ==
-                ReusedPasswordAccountType::NON_GAIA_ENTERPRISE
-            ? GetEnterpriseChangePasswordURL()
-            : GURL();
-    base::WeakPtr<web::WebState> weak_web_state = web_state->GetWeakPtr();
-    // Partial bind WebState and password_type.
-    auto completion_callback = base::BindOnce(
-        &ChromePasswordProtectionService::OnUserAction,
-        weak_factory_.GetWeakPtr(), weak_web_state, password_type);
-    std::move(callback).Run(warning_text, change_password_url,
-                            std::move(completion_callback));
+  auto callback_it = show_warning_callbacks_.find(request);
+  if (callback_it == show_warning_callbacks_.end() || !callback_it->second ||
+      callback_it->second.IsCancelled()) {
+    if (callback_it != show_warning_callbacks_.end()) {
+      show_warning_callbacks_.erase(callback_it);
+    }
+    request->set_is_modal_warning_showing(false);
+    return;
+  }
+  ShowWarningCallback callback = std::move(callback_it->second);
+  show_warning_callbacks_.erase(callback_it);
+
+  // Mark the warning active and register `request` in `warning_requests_`
+  // before running `callback` so re-entrant teardown cleans it up cleanly.
+  request->set_is_modal_warning_showing(true);
+  MaybeTrackWarningRequest(request);
+
+  ReusedPasswordAccountType reused_password_account_type =
+      GetPasswordProtectionReusedPasswordAccountType(request->password_type(),
+                                                     request->username());
+  const std::u16string warning_text =
+      GetWarningDetailText(reused_password_account_type);
+  const GURL change_password_url =
+      reused_password_account_type.account_type() ==
+              ReusedPasswordAccountType::NON_GAIA_ENTERPRISE
+          ? GetEnterpriseChangePasswordURL()
+          : GURL();
+  base::WeakPtr<ChromePasswordProtectionService> weak_this =
+      weak_factory_.GetWeakPtr();
+  base::WeakPtr<web::WebState> web_state = raw_web_state->GetWeakPtr();
+  // Partial bind WebState and password_type.
+  auto completion_callback =
+      base::BindOnce(&ChromePasswordProtectionService::OnUserAction, weak_this,
+                     web_state, password_type);
+  std::move(callback).Run(warning_text, change_password_url,
+                          std::move(completion_callback));
+
+  if (!weak_this) {
+    request->set_is_modal_warning_showing(false);
+    return;
+  }
+  if (!web_state || web_state->IsBeingDestroyed()) {
+    request->set_is_modal_warning_showing(false);
+    RemoveWarningRequest(request);
   }
 }
 
@@ -781,6 +822,9 @@ void ChromePasswordProtectionService::OnUserAction(
     base::WeakPtr<web::WebState> web_state,
     ReusedPasswordAccountType password_type,
     WarningAction action) {
+  if (!web_state || web_state->IsBeingDestroyed()) {
+    return;
+  }
   CHECK(IsSupportedWarningAccountType(password_type));
   LogWarningAction(safe_browsing::WarningUIType::MODAL_DIALOG, action,
                    password_type);
@@ -795,9 +839,7 @@ void ChromePasswordProtectionService::OnUserAction(
     default:
       NOTREACHED();
   }
-  if (web_state) {
-    RemoveWarningRequestsByWebState(web_state.get());
-  }
+  RemoveWarningRequestsByWebState(web_state.get());
 }
 
 bool ChromePasswordProtectionService::IsModalWarningShowingInWebState(
@@ -815,10 +857,14 @@ bool ChromePasswordProtectionService::IsModalWarningShowingInWebState(
 
 void ChromePasswordProtectionService::RemoveWarningRequestsByWebState(
     web::WebState* web_state) {
+  if (!web_state) {
+    return;
+  }
   for (auto it = warning_requests_.begin(); it != warning_requests_.end();) {
     safe_browsing::PasswordProtectionRequestIOS* request_ios =
         static_cast<safe_browsing::PasswordProtectionRequestIOS*>(it->get());
     if (request_ios->web_state() == web_state) {
+      request_ios->set_is_modal_warning_showing(false);
       it = warning_requests_.erase(it);
     } else {
       ++it;

@@ -219,6 +219,22 @@ class ChromePasswordProtectionService
   FRIEND_TEST_ALL_PREFIXES(
       ChromePasswordProtectionServiceTest,
       WebStateDestroyedWhileModalWarningShowingCleansUpWarningRequest);
+  FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
+                           WebStateDestroyedDuringPendingRequest);
+  FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
+                           WebStateDestroyedDuringShowModalWarningCallback);
+  FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
+                           ServiceDestroyedDuringShowModalWarningCallback);
+  FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
+                           ShutdownCancelsPendingAndWarningRequests);
+  FRIEND_TEST_ALL_PREFIXES(
+      ChromePasswordProtectionServiceTest,
+      ShutdownDuringShowModalWarningCallbackSkipsPostShutdownWork);
+  FRIEND_TEST_ALL_PREFIXES(ChromePasswordProtectionServiceTest,
+                           ShowModalWarningSkipsCancelledCallback);
+  FRIEND_TEST_ALL_PREFIXES(
+      ChromePasswordProtectionServiceTest,
+      WebStateBeingDestroyedSkipsModalWarningAndUserAction);
 
   void FillUserPopulation(
       const GURL& main_frame_url,

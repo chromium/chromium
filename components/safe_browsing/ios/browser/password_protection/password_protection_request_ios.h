@@ -40,6 +40,9 @@ class PasswordProtectionRequestIOS final : public PasswordProtectionRequest {
       PasswordProtectionServiceBase* pps,
       int request_timeout_in_ms);
 
+  // CancelableRequest implementation:
+  void Cancel(bool timed_out) override;
+
   web::WebState* web_state() const { return web_state_; }
   base::WeakPtr<PasswordProtectionRequest> AsWeakPtr() override;
 

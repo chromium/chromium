@@ -28,7 +28,9 @@ RequestCancelerIOS::~RequestCancelerIOS() {
 void RequestCancelerIOS::WebStateDestroyed(web::WebState* web_state) {
   web_state_->RemoveObserver(this);
   web_state_ = nullptr;
-  request_->Cancel(/*timed_out=*/false);
+  if (request_) {
+    request_->Cancel(/*timed_out=*/false);
+  }
 }
 
 }  // namespace safe_browsing
