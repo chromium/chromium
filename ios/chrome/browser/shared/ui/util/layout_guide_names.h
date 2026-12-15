@@ -27,6 +27,11 @@ extern GuideName* const kSecondaryToolbarGuide;
 // A guide that is constrained to match the frame of the omnibox when it's in
 // the primary toolbar.
 extern GuideName* const kTopOmniboxGuide;
+// A guide that is constrained to match the frame of the active location bar
+// steady view, whether it is in the primary or secondary toolbar. Note that
+// the referenced view may be hidden (e.g. during Glass Toolbar fullscreen or
+// when the location bar is hidden on the NTP).
+extern GuideName* const kLocationBarSteadyViewGuide;
 // A guide that is constrained to match the frame of the leading image view in
 // the omnibox.
 extern GuideName* const kOmniboxLeadingImageGuide;

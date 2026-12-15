@@ -33,6 +33,7 @@
 #import "ios/chrome/browser/omnibox/ui/omnibox_focus_delegate.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_scene_agent.h"
+#import "ios/chrome/browser/shared/coordinator/layout_guide/layout_guide_util.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -56,6 +57,8 @@
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/toolbar_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
+#import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/fullscreen/toolbars_size_browser_agent.h"
@@ -476,6 +479,79 @@ TEST_F(LocationBarCoordinatorTest, NoShareButtonWhenDuoFoldedNextIa) {
       chrome_test_util::FindViewById(view, kOmniboxShareButtonIdentifier));
   window.hidden = YES;
   window.rootViewController = nil;
+}
+
+// Tests that `kLocationBarSteadyViewGuide` references a view inside the
+// location bar when `kChromeNextIa` is disabled.
+TEST_F(LocationBarCoordinatorTest, RegistersLocationBarSteadyViewGuideLegacy) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kChromeNextIa);
+
+  LayoutGuideCenter* layout_guide_center =
+      LayoutGuideCenterForBrowser(browser_.get());
+  ASSERT_EQ(nil, [layout_guide_center
+                     referencedViewUnderName:kLocationBarSteadyViewGuide]);
+
+  [coordinator_ start];
+  UIView* location_bar_view = coordinator_.locationBarViewController.view;
+  UIView* referenced_view =
+      [layout_guide_center referencedViewUnderName:kLocationBarSteadyViewGuide];
+  EXPECT_NE(nil, referenced_view);
+  EXPECT_NE(location_bar_view, referenced_view);
+  EXPECT_TRUE([referenced_view isDescendantOfView:location_bar_view]);
+}
+
+// Tests that `kLocationBarSteadyViewGuide` tracks the active location bar when
+// `kChromeNextIa` is enabled and ignores text-only instances.
+TEST_F(LocationBarCoordinatorTest,
+       LocationBarSteadyViewGuideTracksActiveLocationBarNextIa) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kChromeNextIa);
+
+  LayoutGuideCenter* layout_guide_center =
+      LayoutGuideCenterForBrowser(browser_.get());
+
+  // Start primary (`coordinator_`), secondary, and text-only location bars.
+  [coordinator_ start];
+  [coordinator_ setLocationBarActive:YES];
+  UIView* primary_view = coordinator_.locationBarViewController.view;
+
+  LocationBarCoordinator* secondary_coordinator =
+      [[LocationBarCoordinator alloc] initWithBrowser:browser_.get()];
+  secondary_coordinator.delegate = delegate_;
+  [secondary_coordinator setLocationBarActive:NO];
+  [secondary_coordinator start];
+  UIView* secondary_view = secondary_coordinator.locationBarViewController.view;
+
+  LocationBarCoordinator* text_only_coordinator =
+      [[LocationBarCoordinator alloc] initWithBrowser:browser_.get()
+                                             textOnly:YES];
+  text_only_coordinator.delegate = delegate_;
+  [text_only_coordinator start];
+  [text_only_coordinator setLocationBarActive:YES];
+  [text_only_coordinator.locationBarViewController loadViewIfNeeded];
+
+  UIView* referenced_view =
+      [layout_guide_center referencedViewUnderName:kLocationBarSteadyViewGuide];
+  EXPECT_NE(nil, referenced_view);
+  EXPECT_TRUE([referenced_view isDescendantOfView:primary_view]);
+
+  // Activate the secondary location bar before deactivating the primary; the
+  // primary's deactivation must not clear the secondary's guide.
+  [secondary_coordinator setLocationBarActive:YES];
+  [coordinator_ setLocationBarActive:NO];
+  referenced_view =
+      [layout_guide_center referencedViewUnderName:kLocationBarSteadyViewGuide];
+  EXPECT_NE(nil, referenced_view);
+  EXPECT_TRUE([referenced_view isDescendantOfView:secondary_view]);
+
+  // Deactivating the active secondary location bar clears the guide.
+  [secondary_coordinator setLocationBarActive:NO];
+  EXPECT_EQ(nil, [layout_guide_center
+                     referencedViewUnderName:kLocationBarSteadyViewGuide]);
+
+  [secondary_coordinator stop];
+  [text_only_coordinator stop];
 }
 
 }  // namespace

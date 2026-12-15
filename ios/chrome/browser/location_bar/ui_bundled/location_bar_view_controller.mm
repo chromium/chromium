@@ -355,14 +355,9 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
   BOOL isShareButtonActive =
       isActive && self.trailingButtonState == kShareButton &&
       !self.hideShareButtonWhileOnIncognitoNTP && self.shareButtonEnabled;
-  UIView* trailingButton = self.locationBarSteadyView.trailingButton;
-  if (isShareButtonActive) {
-    [self.layoutGuideCenter referenceView:trailingButton
-                                underName:kShareButtonGuide];
-  } else if ([self.layoutGuideCenter
-                 referencedViewUnderName:kShareButtonGuide] == trailingButton) {
-    [self.layoutGuideCenter referenceView:nil underName:kShareButtonGuide];
-  }
+  [self updateLayoutGuide:kShareButtonGuide
+                  forView:self.locationBarSteadyView.trailingButton
+                   active:isShareButtonActive];
 }
 
 - (id<ContextualPanelEntrypointVisibilityDelegate>)
@@ -1040,50 +1035,44 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
         forControlEvents:UIControlEventTouchUpInside];
 }
 
+// Registers `view` under `guide` when `active` is YES, or clears `guide` if it
+// currently references `view` when `active` is NO.
+- (void)updateLayoutGuide:(GuideName*)guide
+                  forView:(UIView*)view
+                   active:(BOOL)active {
+  if (!view) {
+    return;
+  }
+  LayoutGuideCenter* layoutGuideCenter = self.layoutGuideCenter;
+  if (active) {
+    [layoutGuideCenter referenceView:view underName:guide];
+  } else if ([layoutGuideCenter referencedViewUnderName:guide] == view) {
+    [layoutGuideCenter referenceView:nil underName:guide];
+  }
+}
+
 // Updates the layout guides to point to the entrypoints in this toolbar.
 - (void)updateLayoutGuides {
-  if (!self.isViewLoaded || _textOnly) {
+  if (!self.viewLoaded || _textOnly) {
     return;
   }
   [self updateShareButtonGuide];
   // The _active flag is only used when NextIA is enabled. When it is disabled,
   // the location bar should always be treated as active for layout guides.
   BOOL isActive = _active || !IsChromeNextIaEnabled();
-  if (isActive) {
-    if (self.readerModeChipView) {
-      [self.layoutGuideCenter referenceView:self.readerModeChipView
-                                  underName:kReaderModeOptionsEntrypointGuide];
-    }
-    if (_pageActionMenuEntrypointView) {
-      [self.layoutGuideCenter referenceView:_pageActionMenuEntrypointView
-                                  underName:kPageActionMenuEntrypointGuide];
-    }
-    if (IsLensOverlayAllowedByPolicy(_profilePrefs)) {
-      [self.layoutGuideCenter referenceView:_lensOverlayPlaceholderView
-                                  underName:kLensOverlayEntrypointGuide];
-    }
-  } else {
-    if (self.readerModeChipView &&
-        [self.layoutGuideCenter
-            referencedViewUnderName:kReaderModeOptionsEntrypointGuide] ==
-            self.readerModeChipView) {
-      [self.layoutGuideCenter referenceView:nil
-                                  underName:kReaderModeOptionsEntrypointGuide];
-    }
-    if (_pageActionMenuEntrypointView &&
-        [self.layoutGuideCenter
-            referencedViewUnderName:kPageActionMenuEntrypointGuide] ==
-            _pageActionMenuEntrypointView) {
-      [self.layoutGuideCenter referenceView:nil
-                                  underName:kPageActionMenuEntrypointGuide];
-    }
-    if (IsLensOverlayAllowedByPolicy(_profilePrefs) &&
-        [self.layoutGuideCenter
-            referencedViewUnderName:kLensOverlayEntrypointGuide] ==
-            _lensOverlayPlaceholderView) {
-      [self.layoutGuideCenter referenceView:nil
-                                  underName:kLensOverlayEntrypointGuide];
-    }
+  [self updateLayoutGuide:kLocationBarSteadyViewGuide
+                  forView:self.locationBarSteadyView
+                   active:isActive];
+  [self updateLayoutGuide:kReaderModeOptionsEntrypointGuide
+                  forView:self.readerModeChipView
+                   active:isActive];
+  [self updateLayoutGuide:kPageActionMenuEntrypointGuide
+                  forView:_pageActionMenuEntrypointView
+                   active:isActive];
+  if (IsLensOverlayAllowedByPolicy(_profilePrefs)) {
+    [self updateLayoutGuide:kLensOverlayEntrypointGuide
+                    forView:_lensOverlayPlaceholderView
+                     active:isActive];
   }
 }
 
