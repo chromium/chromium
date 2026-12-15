@@ -11,7 +11,7 @@ export function getHtml(this: HistorySyncPromoElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
 ${this.shown_ ? html`
-  <div id="promo" role="dialog">
+  <div id="promo" role="dialog" aria-labelledby="title">
     <cr-icon-button id="close" iron-icon="cr:close"
         aria-label="$i18n{historyPromoClose}" @click="${this.onCloseClick_}">
     </cr-icon-button>
@@ -22,7 +22,7 @@ ${this.shown_ ? html`
     ` : ''}
 
     <div class="promo-content">
-      <h2 class="title">
+      <h2 id="title" class="title">
         $i18n{historySyncPromoTitle}
       </h2>
 

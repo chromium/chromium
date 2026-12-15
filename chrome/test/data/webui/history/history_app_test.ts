@@ -281,6 +281,32 @@ suite('HistoryAppHistorySyncPromoTest', () => {
         historySyncPromo, '#sign-in-pending-not-syncing-history-description'));
     assertFalse(isChildVisible(historySyncPromo, '#verify-its-you-button'));
   });
+
+  test('HistorySyncPromoDialogHasAccessibleName', async () => {
+    browserProxy.pageRemote.onIdentityStateChanged({
+      signIn: HistorySignInState.kSignedIn,
+      tabsSync: SyncState.kTurnedOff,
+      historySync: SyncState.kTurnedOff,
+    });
+    await browserProxy.pageRemote.$.flushForTesting();
+    await microtasksFinished();
+
+    assertTrue(
+        isChildVisible(element, 'history-sync-promo'), 'Promo should be shown');
+    const historySyncPromo =
+        element.shadowRoot.querySelector('history-sync-promo');
+    assertTrue(historySyncPromo !== null);
+
+    const promoDialog =
+        historySyncPromo.shadowRoot.querySelector<HTMLElement>('#promo');
+    const title =
+        historySyncPromo.shadowRoot.querySelector<HTMLElement>('#title');
+    assertTrue(promoDialog !== null);
+    assertTrue(title !== null);
+    assertEquals('dialog', promoDialog.getAttribute('role'));
+    assertEquals('title', promoDialog.getAttribute('aria-labelledby'));
+    assertTrue(title.textContent.trim().length > 0);
+  });
 });
 // </if>
 

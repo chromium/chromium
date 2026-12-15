@@ -8,7 +8,7 @@ import type {HistoryCrossDeviceSigninPromoElement} from './history_cross_device_
 
 export function getHtml(this: HistoryCrossDeviceSigninPromoElement) {
   return html`<!--_html_template_start_-->
-<div id="promo" role="dialog">
+<div id="promo" role="dialog" aria-labelledby="title">
   <cr-icon-button id="close" iron-icon="cr:close"
       aria-label="${this.i18n('historyPromoClose')}"
       @click="${this.onCloseClick_}">
@@ -17,7 +17,7 @@ export function getHtml(this: HistoryCrossDeviceSigninPromoElement) {
   <img id="sync-history-illustration" class="sync-history-illustration" alt="">
 
   <div class="promo-content">
-    <h2 class="title">
+    <h2 id="title" class="title">
       ${this.i18n('signinOnPhonePromoTitle')}
     </h2>
 

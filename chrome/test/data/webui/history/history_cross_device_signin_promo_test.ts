@@ -190,4 +190,15 @@ suite('HistoryCrossDeviceSigninPromoTest', function() {
     await microtasksFinished();
     assertTrue(element.$.actionButton.disabled);
   });
+
+  test('Promo dialog is labelled by its heading', () => {
+    const promoDialog =
+        element.shadowRoot.querySelector<HTMLElement>('#promo');
+    const title = element.shadowRoot.querySelector<HTMLElement>('#title');
+    assertTrue(promoDialog !== null);
+    assertTrue(title !== null);
+    assertEquals('dialog', promoDialog.getAttribute('role'));
+    assertEquals('title', promoDialog.getAttribute('aria-labelledby'));
+    assertTrue(title.textContent.trim().length > 0);
+  });
 });
