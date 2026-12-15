@@ -2095,7 +2095,7 @@ deps = {
     Var('chromium_git') + '/angle/angle.git' + '@' +  Var('angle_revision'),
 
   'src/third_party/anonymous_tokens/src':
-    Var('chromium_git') + '/external/github.com/google/anonymous-tokens.git' + '@' + 'a3101cb168162fcafc493a3cf375703302e13362',
+    Var('chromium_git') + '/external/github.com/google/anonymous-tokens.git' + '@' + 'f8fbe2a44649772208bb630844b7309ea699cb66',
 
   'src/third_party/tink/src':
     Var('chromium_git') + '/external/github.com/tink-crypto/tink-cc.git' + '@' + '85ed2ff92bea107c13062978295efbde0dc3c036',
