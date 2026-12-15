@@ -31,6 +31,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -71,7 +72,9 @@ import java.util.function.BooleanSupplier;
 /** Unit tests for the {@link ChromeActionModeHandler}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ChromeActionModeHandlerUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private Tab mTab;
     @Mock private ActionModeCallbackHelper mActionModeCallbackHelper;
     @Mock private ActionMode mActionMode;
@@ -86,8 +89,6 @@ public class ChromeActionModeHandlerUnitTest {
     @Mock private GlicSelectionMenuTracker mGlicSelectionMenuTracker;
     @Mock private Profile mProfile;
     @Mock private Profile mOriginalProfile;
-
-    private Activity mActivity;
 
     private class TestChromeActionModeCallback
             extends ChromeActionModeHandler.ChromeActionModeCallback {
@@ -115,31 +116,13 @@ public class ChromeActionModeHandlerUnitTest {
     private TestChromeActionModeCallback mActionModeCallback;
 
     @Before
-    @SuppressWarnings("DirectInvocationOnMock")
     public void setUp() {
-        mActivity = Robolectric.buildActivity(Activity.class).get();
         DataProtectionBridge.setInstanceForTesting(mDataProtectionBridgeJniMock);
-        Mockito.when(mDataProtectionBridgeJniMock.isSearchWithAllowed(any())).thenReturn(true);
 
         mActionModeCallback =
                 Mockito.spy(
                         new TestChromeActionModeCallback(
                                 mTab, mActionModeCallbackHelper, mGlicSelectionMenuTracker));
-        Mockito.when(mTab.getWindowAndroid()).thenReturn(mWindowAndroid);
-        Mockito.when(mTab.getWebContents()).thenReturn(mWebContents);
-        Mockito.when(mTab.getProfile()).thenReturn(mProfile);
-        Mockito.when(mProfile.getOriginalProfile()).thenReturn(mOriginalProfile);
-        Mockito.when(mWebContents.isDestroyed()).thenReturn(false);
-        Mockito.when(mWebContents.getTopLevelNativeWindow()).thenReturn(mWindowAndroid);
-        Mockito.when(mWindowAndroid.getActivity()).thenReturn(mWeakActivityRef);
-        Mockito.when(mWeakActivityRef.get()).thenReturn(mActivity);
-        Mockito.doAnswer(
-                        invocation ->
-                                (float)
-                                        (mControlsState.getTopControlsHeight()
-                                                + mControlsState.getTopControlOffset()))
-                .when(mControlsState)
-                .getTopVisibleContentOffset();
     }
 
     @After
@@ -164,6 +147,7 @@ public class ChromeActionModeHandlerUnitTest {
     @Features.DisableFeatures(ChromeFeatureList.DATA_CONTROLS_SEARCH_WITH)
     public void testOptionsAfterFre() {
         FirstRunStatus.setFirstRunFlowComplete(true);
+        Mockito.when(mTab.getWebContents()).thenReturn(mWebContents);
 
         mActionModeCallback.onCreateActionMode(mActionMode, mMenu);
 
@@ -178,6 +162,7 @@ public class ChromeActionModeHandlerUnitTest {
     @Features.EnableFeatures(ChromeFeatureList.DATA_CONTROLS_SEARCH_WITH)
     public void testOptionsAfterFre_SearchBlocked() {
         FirstRunStatus.setFirstRunFlowComplete(true);
+        Mockito.when(mTab.getWebContents()).thenReturn(mWebContents);
         Mockito.when(mDataProtectionBridgeJniMock.isSearchWithAllowed(any())).thenReturn(false);
 
         mActionModeCallback.onCreateActionMode(mActionMode, mMenu);
@@ -192,6 +177,14 @@ public class ChromeActionModeHandlerUnitTest {
     public void testShareTriggersSearchPromo() {
         FirstRunStatus.setFirstRunFlowComplete(true);
 
+        Activity activity = Robolectric.buildActivity(Activity.class).get();
+        Mockito.when(mTab.getWebContents()).thenReturn(mWebContents);
+        Mockito.when(mTab.getProfile()).thenReturn(mProfile);
+        Mockito.when(mProfile.getOriginalProfile()).thenReturn(mOriginalProfile);
+        Mockito.when(mWebContents.isDestroyed()).thenReturn(false);
+        Mockito.when(mWebContents.getTopLevelNativeWindow()).thenReturn(mWindowAndroid);
+        Mockito.when(mWindowAndroid.getActivity()).thenReturn(mWeakActivityRef);
+        Mockito.when(mWeakActivityRef.get()).thenReturn(activity);
         Mockito.when(mActionModeCallbackHelper.isActionModeValid()).thenReturn(true);
         Mockito.when(mActionModeCallbackHelper.getSelectedText()).thenReturn("OhHai");
 
@@ -284,6 +277,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testShare() {
+        Mockito.when(mTab.getWindowAndroid()).thenReturn(mWindowAndroid);
         Mockito.when(mActionModeCallbackHelper.isActionModeValid()).thenReturn(true);
         MenuItem shareItem = Mockito.mock(MenuItem.class);
         Mockito.when(shareItem.getItemId()).thenReturn(R.id.select_action_menu_share);
@@ -318,6 +312,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithTopControls() {
+        setUpTopVisibleContentOffset();
         final int topControlsHeight = 150;
         final int height = 80;
         final int viewHeight = 2000;
@@ -326,7 +321,6 @@ public class ChromeActionModeHandlerUnitTest {
 
         // Set up for the case where top controls are hidden.
         Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(1.f);
-        Mockito.when(mControlsState.getTopControlOffset()).thenReturn(topControlsHeight);
 
         // If there's enough space between the selected text and the top of the content view for
         // action mode, the content rect is left untouched.
@@ -365,6 +359,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithTopControls_LargeSelection() {
+        setUpTopVisibleContentOffset();
         final int topControlsHeight = 150;
         final int viewHeight = 2000;
         Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
@@ -384,6 +379,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithTopControls_SelectionUnderTopControls() {
+        setUpTopVisibleContentOffset();
         final int topControlsHeight = 150;
         final int viewHeight = 2000;
         Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
@@ -403,6 +399,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithBottomControls() {
+        setUpTopVisibleContentOffset();
         final int topControlsHeight = 150;
         final int bottomControlsHeight = 100;
         final int viewHeight = 2000;
@@ -428,12 +425,9 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithBottomControls_TopControlsHidden() {
-        final int topControlsHeight = 150;
         final int bottomControlsHeight = 100;
         final int viewHeight = 2000;
-        Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
         Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(1.f);
-        Mockito.when(mControlsState.getTopControlOffset()).thenReturn(-topControlsHeight);
         Mockito.when(mControlsState.getBottomControlsHeight()).thenReturn(bottomControlsHeight);
         Mockito.when(mControlsState.getBottomControlHiddenRatio()).thenReturn(0.f);
         Mockito.when(mControlsState.getBottomControlOffset()).thenReturn(0);
@@ -452,12 +446,9 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithBottomControls_LargeSelectionWithTopControlsHidden() {
-        final int topControlsHeight = 150;
         final int bottomControlsHeight = 100;
         final int viewHeight = 2000;
-        Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
         Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(1.f);
-        Mockito.when(mControlsState.getTopControlOffset()).thenReturn(-topControlsHeight);
         Mockito.when(mControlsState.getBottomControlsHeight()).thenReturn(bottomControlsHeight);
         Mockito.when(mControlsState.getBottomControlHiddenRatio()).thenReturn(0.f);
         Mockito.when(mControlsState.getBottomControlOffset()).thenReturn(0);
@@ -477,6 +468,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithTopControls_FrameworkToolbarHeightBudget() {
+        setUpTopVisibleContentOffset();
         // Default Robolectric density is mdpi (1dp == 1px), so framework toolbar height with
         // vertical margins is 48 + 2 * 8 = 64px.
         final int statusBarHeight = 24;
@@ -520,6 +512,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithTopControls_ViewportFitCoverNavBarInset() {
+        setUpTopVisibleContentOffset();
         // Simulates edge-to-edge with viewport-fit=cover: bottom chin is hidden
         // (visibleBottomControlsHeight == 0), while getWindowVisibleDisplayFrame still excludes the
         // navigation bar inset.
@@ -531,7 +524,6 @@ public class ChromeActionModeHandlerUnitTest {
         Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
         Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(0.f);
         Mockito.when(mControlsState.getTopControlOffset()).thenReturn(0);
-        Mockito.when(mControlsState.getBottomControlsHeight()).thenReturn(0);
         Mockito.when(mControlsState.getBottomControlHiddenRatio()).thenReturn(1.f);
 
         View view =
@@ -564,7 +556,6 @@ public class ChromeActionModeHandlerUnitTest {
         final int viewHeight = 1000;
         final int viewportBottom = viewHeight - navBarInset; // 976
         final int bottomControlsTop = viewHeight - bottomControlsHeight; // 920
-        Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(0);
         Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(1.f);
         Mockito.when(mControlsState.getBottomControlsHeight()).thenReturn(bottomControlsHeight);
         Mockito.when(mControlsState.getBottomControlHiddenRatio()).thenReturn(0.f);
@@ -600,6 +591,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithTopControls_ShortViewportOverflowFallback() {
+        setUpTopVisibleContentOffset();
         // Short viewport (e.g. landscape or IME visible): 288px tall at mdpi.
         // With topControlsHeight = 56, toolbarHeight = 64, maxMinOverflowHeight = 184:
         // a selection at [170, 240] has top >= 56 + 64 = 120, yet fails both above-overflow
@@ -627,6 +619,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithControls_OutOfBoundsSelectionUntouched() {
+        setUpTopVisibleContentOffset();
         final int topControlsHeight = 150;
         final int bottomControlsHeight = 100;
         final int viewHeight = 2000;
@@ -655,6 +648,7 @@ public class ChromeActionModeHandlerUnitTest {
     @Test
     @Config(qualifiers = "xxhdpi")
     public void testAvoidOverlapWithTopControls_HighDensityFrameworkBudget() {
+        setUpTopVisibleContentOffset();
         // At xxhdpi (3x density), 64dp = 192px (48dp = 144px, 8dp = 24px), while 56dp = 168px.
         final int topControlsHeight = 168;
         final int viewHeight = 2000;
@@ -679,6 +673,7 @@ public class ChromeActionModeHandlerUnitTest {
 
     @Test
     public void testAvoidOverlapWithControls_PartialTopControlsScroll() {
+        setUpTopVisibleContentOffset();
         final int topControlsHeight = 150;
         final int viewHeight = 2000;
         Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
@@ -702,6 +697,17 @@ public class ChromeActionModeHandlerUnitTest {
         mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
         Assert.assertEquals(0, outRect.top);
         Assert.assertEquals(top + height, outRect.bottom);
+    }
+
+    @SuppressWarnings("DirectInvocationOnMock")
+    private void setUpTopVisibleContentOffset() {
+        Mockito.doAnswer(
+                        invocation ->
+                                (float)
+                                        (mControlsState.getTopControlsHeight()
+                                                + mControlsState.getTopControlOffset()))
+                .when(mControlsState)
+                .getTopVisibleContentOffset();
     }
 
     private View createView(int height) {
