@@ -112,6 +112,8 @@ class CORE_EXPORT IntersectionObserverController
   // This is 'true' if any tracked node is the target of an observer for
   // which observer->trackVisibility() is true.
   bool needs_occlusion_tracking_ = false;
+  // True while we are processing intersection updates; used to detect reentry.
+  bool computing_intersections_ = false;
 };
 
 }  // namespace blink
