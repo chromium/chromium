@@ -59,6 +59,7 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
         run_tests_serially = True,
     ),
     gn_args = gn_args.config(
@@ -116,6 +117,7 @@ ci.builder(
             target_bits = 64,
             target_platform = builder_config.target_platform.MAC,
         ),
+        gn_check_generated = True,
         run_tests_serially = True,
     ),
     gn_args = gn_args.config(

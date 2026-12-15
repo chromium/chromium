@@ -187,6 +187,7 @@ def ci_builder(
         gn_extra_configs = [],
         console_category = None,
         console_short_name = None,
+        gn_check_generated = None,
         **kwargs):
     gn_configs = ["remoteexec"] + gn_extra_configs
 
@@ -244,6 +245,7 @@ def ci_builder(
             ),
             android_config = android_config,
             clusterfuzz_archive = clusterfuzz_archive,
+            gn_check_generated = gn_check_generated,
         ),
         gn_args = gn_args.config(configs = gn_configs),
         console_view_entry = consoles.console_view_entry(
@@ -291,6 +293,7 @@ def browser_builder(
         ),
         console_category = console_category,
         console_short_name = console_short_name or default_console_short_name,
+        gn_check_generated = True,
         **kwargs
     )
 
@@ -462,6 +465,7 @@ def fuzz_target_builder(
         console_short_name = console_short_name + "-tests",
         gclient_apply_configs = gclient_apply_configs,
         gn_extra_configs = gn_configs,
+        gn_check_generated = True,
         **kwargs
     )
 
@@ -609,6 +613,7 @@ ci.builder(
             gs_acl = "public-read",
             gs_bucket = "chromium-browser-asan",
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -670,6 +675,7 @@ ci_builder(
 
     # Same as chromium.android.desktop builders.
     gclient_apply_configs = ["android"],
+    gn_check_generated = True,
 
     # Largely cribbed from android-desktop-x64-compile-rel.
     gn_extra_configs = [
