@@ -95,6 +95,7 @@ android_library("helper_java") {
     ":jni_headers_java",
     "//base:base_java",
     "//chrome/browser/tab:java",
+    "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/jni_zero:jni_zero_java",
   ]
   resources_package = "org.chromium.chrome.browser.glic"
@@ -305,6 +306,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/glic/GlicContextMenuUtilsUnitTest.java",
     "java/src/org/chromium/chrome/browser/glic/GlicExperimentalOptInBridgeTest.java",
     "java/src/org/chromium/chrome/browser/glic/GlicHelperUnitTest.java",
+    "java/src/org/chromium/chrome/browser/glic/GlicInstanceHelperUnitTest.java",
     "java/src/org/chromium/chrome/browser/glic/GlicKeyedServiceImplUnitTest.java",
     "java/src/org/chromium/chrome/browser/glic/GlicMetricsUnitTest.java",
     "java/src/org/chromium/chrome/browser/glic/GlicTabPickerBridgeUnitTest.java",
@@ -330,6 +332,7 @@ robolectric_library("junit") {
   ]
   deps = [
     ":common_java",
+    ":helper_java",
     ":java",
     ":java_resources",
     ":jni_headers_java",

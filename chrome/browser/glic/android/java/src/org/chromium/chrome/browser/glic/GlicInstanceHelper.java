@@ -4,12 +4,19 @@
 
 package org.chromium.chrome.browser.glic;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
+import android.util.LongSparseArray;
+
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ObserverList;
+import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tab.Tab;
 
@@ -28,24 +35,69 @@ public class GlicInstanceHelper {
         void onInstanceChanged();
     }
 
+    // UI-thread confined to ensure thread-safe access to LongSparseArray without synchronization.
+    // Use LongSparseArray to store refs to Java objects without boxing. This avoids holding a
+    // ScopedJavaGlobalRef per tab in C++.
+    private static final LongSparseArray<GlicInstanceHelper> sHelperMap = new LongSparseArray<>();
+
     private final ObserverList<Observer> mObservers = new ObserverList<>();
 
-    private String mConversationId = "";
-    private String mConversationTitle = "";
+    private String mConversationId;
+    private String mConversationTitle;
     private int mTaskId;
 
-    @CalledByNative
-    private GlicInstanceHelper() {}
-
-    @CalledByNative
-    private void onInstanceChanged(
-            @JniType("std::string") String conversationId,
-            @JniType("std::string") String conversationTitle,
-            int taskId) {
+    private GlicInstanceHelper(String conversationId, String conversationTitle, int taskId) {
         mConversationId = conversationId;
         mConversationTitle = conversationTitle;
         mTaskId = taskId;
-        for (Observer observer : mObservers) {
+    }
+
+    @CalledByNative
+    @VisibleForTesting
+    static GlicInstanceHelper createJavaObject(
+            long nativePtr,
+            @JniType("std::string") String conversationId,
+            @JniType("std::string") String conversationTitle,
+            int taskId) {
+        ThreadUtils.assertOnUiThread();
+        assert nativePtr != 0;
+        assert sHelperMap.indexOfKey(nativePtr) < 0;
+        GlicInstanceHelper helper =
+                new GlicInstanceHelper(conversationId, conversationTitle, taskId);
+        sHelperMap.put(nativePtr, helper);
+        return helper;
+    }
+
+    @CalledByNative
+    private static GlicInstanceHelper getJavaObject(long nativePtr) {
+        ThreadUtils.assertOnUiThread();
+        return assertNonNull(sHelperMap.get(nativePtr));
+    }
+
+    @CalledByNative
+    @VisibleForTesting
+    static void destroy(long nativePtr) {
+        ThreadUtils.assertOnUiThread();
+        int index = sHelperMap.indexOfKey(nativePtr);
+        assert index >= 0;
+        GlicInstanceHelper helper = sHelperMap.valueAt(index);
+        sHelperMap.removeAt(index);
+        helper.mObservers.clear();
+    }
+
+    @CalledByNative
+    @VisibleForTesting
+    static void onInstanceChanged(
+            long nativePtr,
+            @JniType("std::string") String conversationId,
+            @JniType("std::string") String conversationTitle,
+            int taskId) {
+        ThreadUtils.assertOnUiThread();
+        GlicInstanceHelper helper = assertNonNull(sHelperMap.get(nativePtr));
+        helper.mConversationId = conversationId;
+        helper.mConversationTitle = conversationTitle;
+        helper.mTaskId = taskId;
+        for (Observer observer : helper.mObservers) {
             observer.onInstanceChanged();
         }
     }

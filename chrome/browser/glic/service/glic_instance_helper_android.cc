@@ -4,11 +4,13 @@
 
 #include "chrome/browser/glic/service/glic_instance_helper.h"
 
+#include <cstdint>
 #include <string>
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "chrome/browser/android/tab_android.h"
+#include "content/public/browser/browser_thread.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after headers that provide symbols used by @JniType.
@@ -16,28 +18,38 @@
 
 namespace glic {
 
-void GlicInstanceHelper::InitJavaObject() {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_ref_ = base::android::ScopedJavaGlobalRef<jobject>(
-      Java_GlicInstanceHelper_Constructor(env));
+void GlicInstanceHelper::DestroyJavaObject() {
+  if (!has_java_object_) {
+    return;
+  }
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  has_java_object_ = false;
+  Java_GlicInstanceHelper_destroy(jni_zero::AttachCurrentThread(),
+                                  reinterpret_cast<intptr_t>(this));
 }
 
 void GlicInstanceHelper::NotifyJavaInstanceChanged() {
-  if (!java_ref_) return;
-
-  std::string conversation_id =
-      bound_instance_ ? bound_instance_->conversation_id().value_or("") : "";
-  std::string conversation_title =
-      bound_instance_ ? bound_instance_->conversation_title() : "";
-  int task_id = bound_instance_ ? bound_instance_->task_id().value_or(0) : 0;
-
-  Java_GlicInstanceHelper_onInstanceChanged(jni_zero::AttachCurrentThread(),
-                                            java_ref_, conversation_id,
-                                            conversation_title, task_id);
+  if (!has_java_object_) {
+    return;
+  }
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  Java_GlicInstanceHelper_onInstanceChanged(
+      jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
+      GetConversationId().value_or(""), GetConversationTitle(),
+      GetTaskId().value_or(0));
 }
 
 base::android::ScopedJavaLocalRef<jobject> GlicInstanceHelper::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>(java_ref_);
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+  intptr_t native_ptr = reinterpret_cast<intptr_t>(this);
+  if (has_java_object_) {
+    return Java_GlicInstanceHelper_getJavaObject(env, native_ptr);
+  }
+  has_java_object_ = true;
+  return Java_GlicInstanceHelper_createJavaObject(
+      env, native_ptr, GetConversationId().value_or(""), GetConversationTitle(),
+      GetTaskId().value_or(0));
 }
 
 static base::android::ScopedJavaLocalRef<jobject>

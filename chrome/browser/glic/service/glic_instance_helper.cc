@@ -23,15 +23,14 @@ GlicInstanceHelper* GlicInstanceHelper::From(tabs::TabInterface* tab) {
 GlicInstanceHelper::GlicInstanceHelper(tabs::TabInterface* tab)
     : tab_(tab),
       metrics_(std::make_unique<GlicInstanceHelperMetrics>(tab->GetProfile())),
-      scoped_unowned_user_data_(tab->GetUnownedUserDataHost(), *this) {
-#if BUILDFLAG(IS_ANDROID)
-  InitJavaObject();
-#endif
-}
+      scoped_unowned_user_data_(tab->GetUnownedUserDataHost(), *this) {}
 
 GlicInstanceHelper::~GlicInstanceHelper() {
   CHECK(tab_);
   on_destroy_callback_list_.Notify(tab_);
+#if BUILDFLAG(IS_ANDROID)
+  DestroyJavaObject();
+#endif
 }
 
 std::optional<InstanceId> GlicInstanceHelper::GetInstanceId() const {

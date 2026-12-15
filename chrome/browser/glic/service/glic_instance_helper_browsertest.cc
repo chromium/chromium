@@ -19,6 +19,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/android/jni_android.h"
+#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "content/public/browser/android/child_process_importance.h"
 #endif
@@ -189,6 +191,35 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceHelperBrowserTest,
 
   // Eligible again.
   EXPECT_OK(run_until_importance_is(content::ChildProcessImportance::NORMAL));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceHelperBrowserTest,
+                       GetJavaObjectIsLazyAndStable) {
+  // Use a background tab so ActorControlStateTracker does not eagerly fetch
+  // GlicInstanceHelper.from(tab) on active-tab selection.
+  tabs::TabInterface* tab = CreateBackgroundTab(GetSimpleTestUrl());
+  ASSERT_TRUE(tab);
+
+  GlicInstanceHelper* helper = GlicInstanceHelper::From(tab);
+  ASSERT_TRUE(helper);
+  EXPECT_FALSE(helper->has_java_object_for_testing());
+
+  // Notifying Java of instance changes must not materialize a peer.
+  helper->OnInstanceChanged();
+  EXPECT_FALSE(helper->has_java_object_for_testing());
+
+  base::android::ScopedJavaLocalRef<jobject> first = helper->GetJavaObject();
+  ASSERT_FALSE(first.is_null());
+  EXPECT_TRUE(helper->has_java_object_for_testing());
+
+  // Notifying an existing peer goes through JNI and must keep the same peer.
+  helper->OnInstanceChanged();
+
+  base::android::ScopedJavaLocalRef<jobject> second = helper->GetJavaObject();
+  ASSERT_FALSE(second.is_null());
+
+  JNIEnv* env = base::android::AttachCurrentThread();
+  EXPECT_TRUE(env->IsSameObject(first.obj(), second.obj()));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
