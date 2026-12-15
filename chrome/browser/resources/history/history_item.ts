@@ -387,42 +387,45 @@ export class HistoryItemElement extends HistoryItemElementBase {
         undefined, {hour: 'numeric', minute: '2-digit'});
   }
 
-  protected hasLinkout_(action: CriticalAction): boolean {
-    return !!action.linkoutUrl;
+  // Whether the action has a service linkout (e.g. chrome://settings or
+  // chrome://downloads), as opposed to a chat linkout that opens the Gemini
+  // conversation.
+  protected hasServiceLinkout_(action: CriticalAction): boolean {
+    return !!action.serviceLinkoutUrl;
   }
 
-  protected getCriticalActionAriaLabel_(action: CriticalAction): string {
+  protected getServiceLinkoutAriaLabel_(action: CriticalAction): string {
     return loadTimeData.getStringF(
-        'criticalActionLinkoutA11yLabel', action.tooltip);
+        'criticalActionServiceLinkoutA11yLabel', action.tooltip);
   }
 
   protected getCriticalActionAriaDescribedBy_(
       action: CriticalAction, flatIndex: number, groupIndex: number): string {
     const ids = [`critical-action-time-${groupIndex}`];
-    if (this.hasLinkout_(action)) {
+    if (this.hasServiceLinkout_(action)) {
       ids.push(`critical-action-icon-${flatIndex}`);
     }
     return ids.join(' ');
   }
 
-  protected onCriticalActionClick_(e: Event) {
+  protected onServiceLinkoutClick_(e: Event) {
     e.stopPropagation();
     const index = Number((e.currentTarget as HTMLElement).dataset['index']);
     const action = this.getCriticalActions_()[index];
-    if (action?.linkoutUrl) {
+    if (action?.serviceLinkoutUrl) {
       if (action.actionType !== undefined) {
         BrowserProxyImpl.getInstance().recordHistogram(
             'HistoryPage.CriticalAction.Click', action.actionType,
             CriticalActionType.MAX_VALUE + 1);
       }
-      window.open(action.linkoutUrl, '_blank', 'noopener,noreferrer');
+      window.open(action.serviceLinkoutUrl, '_blank', 'noopener,noreferrer');
     }
   }
 
-  protected onCriticalActionKeydown_(e: KeyboardEvent) {
+  protected onServiceLinkoutKeydown_(e: KeyboardEvent) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      this.onCriticalActionClick_(e);
+      this.onServiceLinkoutClick_(e);
     }
   }
 

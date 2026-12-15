@@ -84,7 +84,7 @@ content::WebUIDataSource* HistoryUtil::PopulateCommonSourceForHistory(
       {"reviewGeminiActivity", IDS_HISTORY_REVIEW_GEMINI_ACTIVITY},
       {"geminiKeyBrowsingActionsTitle",
        IDS_HISTORY_GEMINI_KEY_BROWSING_ACTIONS_TITLE},
-      {"criticalActionLinkoutA11yLabel",
+      {"criticalActionServiceLinkoutA11yLabel",
        IDS_HISTORY_CRITICAL_ACTION_LINKOUT_A11Y_LABEL},
       // TODO(crbug.com/595528329): Remove once separate visits are no longer
       // merged into one entry.

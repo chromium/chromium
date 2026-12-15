@@ -463,8 +463,9 @@ history::mojom::HistoryEntryPtr HistoryEntryToMojom(
        entry.critical_actions) {
     auto action_mojom = history::mojom::CriticalAction::New();
     action_mojom->id = action.critical_action_id;
-    action_mojom->linkout_url = critical_actions::GetCriticalActionLinkoutUrl(
-        action.action_type, entry.url);
+    action_mojom->service_linkout_url =
+        critical_actions::GetCriticalActionServiceLinkoutUrl(action.action_type,
+                                                             entry.url);
     action_mojom->label = action.GetLabel();
     action_mojom->tooltip = action.GetTooltip();
     action_mojom->action_type =

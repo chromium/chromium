@@ -25,14 +25,15 @@ class TabInterface;
 
 namespace critical_actions {
 
-// Returns the destination linkout URL for a critical action of type
-// `action_type`, or `std::nullopt` if the action type has no linkout
-// destination. `page_url` is the URL of the history visit the action is
-// associated with; it refines the destination for action types that are
-// page-specific. It may be empty, in which case a generic destination is
-// returned.
-std::optional<std::string> GetCriticalActionLinkoutUrl(ActionType action_type,
-                                                       const GURL& page_url);
+// Returns the service linkout URL (e.g. chrome://settings or
+// chrome://downloads) for a critical action of type `action_type`, or
+// `std::nullopt` if the action type has no service linkout destination.
+// `page_url` is the URL of the history visit the action is associated with; it
+// refines the destination for action types that are page-specific. It may be
+// empty, in which case a generic destination is returned.
+std::optional<std::string> GetCriticalActionServiceLinkoutUrl(
+    ActionType action_type,
+    const GURL& page_url);
 
 // Invoked with the result of `OpenCriticalActionConversation()`.
 using OpenConversationCallback =

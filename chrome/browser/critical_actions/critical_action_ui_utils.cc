@@ -224,8 +224,9 @@ std::string GetContactInfoLinkoutUrl() {
 
 }  // namespace
 
-std::optional<std::string> GetCriticalActionLinkoutUrl(ActionType action_type,
-                                                       const GURL& page_url) {
+std::optional<std::string> GetCriticalActionServiceLinkoutUrl(
+    ActionType action_type,
+    const GURL& page_url) {
   switch (action_type) {
     case ActionType::kCredentialAccess:
     case ActionType::kGooglePasswordManager:

@@ -183,9 +183,11 @@ struct CriticalAction {
   // Tooltip describing the action category.
   string tooltip;
 
-  // Destination management URL for the action. Null if the action has no
-  // linkout, in which case the UI renders the action as a plain label.
-  string? linkout_url;
+  // Service linkout URL for the action (e.g. chrome://settings or
+  // chrome://downloads), as opposed to a chat linkout that opens the Gemini
+  // conversation. Null if the action has no service linkout, in which case the
+  // UI renders the action without a service linkout control.
+  string? service_linkout_url;
 
   // Category type of the critical action.
   CriticalActionType action_type;

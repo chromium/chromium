@@ -1221,7 +1221,7 @@ TEST_P(BrowsingHistoryHandlerCriticalActionsVisitTypeTest,
   EXPECT_EQ(
       results->value[0]->critical_actions[0]->tooltip,
       l10n_util::GetStringUTF8(IDS_HISTORY_CRITICAL_ACTION_PASSWORD_TOOLTIP));
-  EXPECT_EQ(results->value[0]->critical_actions[0]->linkout_url,
+  EXPECT_EQ(results->value[0]->critical_actions[0]->service_linkout_url,
             "chrome://password-manager/passwords/actor-example.com");
   EXPECT_EQ(
       results->value[0]->critical_actions[0]->action_type,
@@ -1318,7 +1318,7 @@ TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
   ASSERT_EQ(results->value.size(), 1u);
   ASSERT_EQ(results->value[0]->critical_actions.size(), 1u);
   EXPECT_EQ(results->value[0]->critical_actions[0]->id, "e2e-action-id");
-  EXPECT_EQ(results->value[0]->critical_actions[0]->linkout_url,
+  EXPECT_EQ(results->value[0]->critical_actions[0]->service_linkout_url,
             "chrome://password-manager/passwords/actor-example.com");
 
   histogram_tester.ExpectTotalCount("HistoryPage.CriticalActionsQueryTime", 1);

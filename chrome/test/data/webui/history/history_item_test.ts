@@ -39,7 +39,7 @@ function createCriticalAction(overrides: Partial<CriticalAction> = {}):
     id: 'action-1',
     label: 'Card details filled',
     tooltip: 'Payment methods',
-    linkoutUrl: 'chrome://settings/payments',
+    serviceLinkoutUrl: 'chrome://settings/payments',
     actionType: CriticalActionType.kFormFillPayments,
     canOpenChat: false,
     visitTime: new Date('2016-03-16T14:05:00'),
@@ -508,7 +508,7 @@ suite('<history-item> integration test', function() {
         id: 'phone',
         label: 'Phone number filled',
         tooltip: 'Contact info',
-        linkoutUrl: 'chrome://settings/addresses',
+        serviceLinkoutUrl: 'chrome://settings/addresses',
         actionType: CriticalActionType.kFormFill,
         canOpenChat: false,
         visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
@@ -518,7 +518,7 @@ suite('<history-item> integration test', function() {
         id: 'email',
         label: 'Email filled',
         tooltip: 'Contact info',
-        linkoutUrl: 'chrome://settings/addresses',
+        serviceLinkoutUrl: 'chrome://settings/addresses',
         actionType: CriticalActionType.kFormFill,
         canOpenChat: false,
         visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
@@ -528,7 +528,7 @@ suite('<history-item> integration test', function() {
         id: 'payment',
         label: 'Payment method filled',
         tooltip: 'Payment methods',
-        linkoutUrl: 'chrome://settings/payments',
+        serviceLinkoutUrl: 'chrome://settings/payments',
         actionType: CriticalActionType.kFormFill,
         canOpenChat: false,
         visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
@@ -640,7 +640,7 @@ suite('<history-item> integration test', function() {
         return null;
       };
       actionRows[0]!.click();
-      assertEquals(expectedCriticalActions[0]!.linkoutUrl, openedUrl);
+      assertEquals(expectedCriticalActions[0]!.serviceLinkoutUrl, openedUrl);
       assertEquals(
           1,
           testProxy.histogramMap['HistoryPage.CriticalAction.Click']!
@@ -673,7 +673,7 @@ suite('<history-item> integration test', function() {
             id: 'phone',
             label: 'Phone number filled',
             tooltip: 'Contact info',
-            linkoutUrl: 'chrome://settings/addresses',
+            serviceLinkoutUrl: 'chrome://settings/addresses',
             actionType: CriticalActionType.kFormFill,
             canOpenChat: false,
             visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
@@ -683,7 +683,7 @@ suite('<history-item> integration test', function() {
             id: 'webmcp',
             label: 'Used a WebMCP tool',
             tooltip: 'Website actions',
-            linkoutUrl: null,
+            serviceLinkoutUrl: null,
             actionType: CriticalActionType.kWebMcpTool,
             canOpenChat: false,
             visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
@@ -817,7 +817,7 @@ suite('<history-item> integration test', function() {
             id: 'action-456',
             label: 'Password filled',
             tooltip: 'Saved passwords',
-            linkoutUrl: 'chrome://password-manager',
+            serviceLinkoutUrl: 'chrome://password-manager',
             actionType: CriticalActionType.kCredentialAccess,
             canOpenChat: false,
             visitTime: new Date('2016-03-16T10:00:00'),
@@ -894,7 +894,7 @@ suite('<history-item> integration test', function() {
                 {id: 'a2', visitTime: firstVisitTime, isFirstInVisit: false}),
             createCriticalAction({
               id: 'a3',
-              linkoutUrl: 'chrome://downloads',
+              serviceLinkoutUrl: 'chrome://downloads',
               actionType: CriticalActionType.kDownload,
               visitTime: secondVisitTime,
             }),

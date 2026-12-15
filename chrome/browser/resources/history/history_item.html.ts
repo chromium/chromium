@@ -128,7 +128,7 @@ export function getHtml(this: HistoryItemElement) {
                       ${group.actions.map(({action, flatIndex}) => html`
                         <div
                             class="critical-action-row ${
-                                     this.hasLinkout_(action) ?
+                                     this.hasServiceLinkout_(action) ?
                                 'with-linkout' :
                                 ''}"
                             role="listitem" data-index="${flatIndex}"
@@ -137,17 +137,17 @@ export function getHtml(this: HistoryItemElement) {
                             aria-describedby="${
                                 this.getCriticalActionAriaDescribedBy_(
                                     action, flatIndex, groupIndex)}"
-                            @click="${this.onCriticalActionClick_}"
-                            @keydown="${this.onCriticalActionKeydown_}">
+                            @click="${this.onServiceLinkoutClick_}"
+                            @keydown="${this.onServiceLinkoutKeydown_}">
                           <span class="critical-action-label">
                             ${action.label}
                           </span>
-                          ${this.hasLinkout_(action) ? html`
+                          ${this.hasServiceLinkout_(action) ? html`
                             <cr-icon id="critical-action-icon-${flatIndex}"
                                 class="critical-action-button"
                                 icon="cr:open-in-new" role="img"
                                 title="${action.tooltip}" aria-label="${
-                                    this.getCriticalActionAriaLabel_(action)}">
+                                    this.getServiceLinkoutAriaLabel_(action)}">
                             </cr-icon>
                           ` : ''}
                         </div>
