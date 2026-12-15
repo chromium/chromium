@@ -27,6 +27,7 @@
 #include "chrome/browser/extensions/theme_installed_infobar_delegate.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
 #include "chrome/browser/infobars/infobar_features.h"
+#include "chrome/browser/infobars/infobar_spec.h"
 #include "chrome/browser/infobars/test_support/infobar_observer.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service.h"
@@ -61,6 +62,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/crx_file/crx_verifier.h"
 #include "components/infobars/content/content_infobar_manager.h"
+#include "components/infobars/core/confirm_infobar_delegate.h"
 #include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "components/strings/grit/components_strings.h"
@@ -187,7 +189,8 @@ class InfoBarUiTest : public TestInfoBar,
            {"MigratedExtensionDevTools", "true"},
            {"MigratedAutomation", "true"},
            {"MigratedBadFlags", "true"},
-           {"MigratedJsOptimizations", "true"}});
+           {"MigratedJsOptimizations", "true"},
+           {"MigratedWebAuthFlow", "true"}});
     } else {
       feature_list_.InitAndDisableFeature(
           infobars::kCentralizedInfoBarFramework);
@@ -499,9 +502,16 @@ void InfoBarUiTest::ShowUi(const std::string& name) {
         auto* browser_infobar_manager =
             infobars::BrowserInfoBarManager::From(g_browser_process);
         CHECK(browser_infobar_manager);
+
+        infobars::InfoBarShowParams params;
+        params.substitutions = {
+            MessageSubstitution(u"Test Extension", /*is_link=*/false,
+                                /*accessible_name=*/std::nullopt)};
         browser_infobar_manager->Show(
-            GetTab(), infobars::InfoBarDelegate::
-                          EXTENSIONS_WEB_AUTH_FLOW_INFOBAR_DELEGATE);
+            GetTab(),
+            infobars::InfoBarDelegate::
+                EXTENSIONS_WEB_AUTH_FLOW_INFOBAR_DELEGATE,
+            std::move(params));
       } else {
         extensions::WebAuthFlowInfoBarDelegate::Create(GetWebContents(),
                                                        "Test Extension");

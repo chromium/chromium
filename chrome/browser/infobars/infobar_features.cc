@@ -166,7 +166,7 @@ BASE_FEATURE_PARAM(bool,
 BASE_FEATURE_PARAM(bool,
                    kMigratedWebAuthFlow,
                    &kCentralizedInfoBarFramework,
-                   false);
+                   true);
 
 const base::FeatureParam<bool>* GetInfoBarMigrationParam(
     InfoBarDelegate::InfoBarIdentifier infobar_id) {
