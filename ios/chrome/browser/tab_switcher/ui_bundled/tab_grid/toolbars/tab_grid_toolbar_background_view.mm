@@ -45,6 +45,7 @@ constexpr CGFloat kTopBackgroundBlackAlpha = 0.5;
 - (instancetype)initWithPosition:(TabGridToolbarBackgroundPosition)position {
   self = [super initWithFrame:CGRectZero];
   if (self) {
+    self.userInteractionEnabled = NO;
     BOOL isTop = position == TabGridToolbarBackgroundPosition::kTop;
 
     _lowestBackground = [self createLowestBackgroundForTop:isTop];

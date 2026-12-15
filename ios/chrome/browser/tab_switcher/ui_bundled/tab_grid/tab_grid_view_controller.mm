@@ -722,45 +722,39 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   UIView* topToolbar = self.topToolbar;
   UIView* bottomToolbar = self.bottomToolbar;
 
-  // Only use the edge effects for compact layout (not large width).
-  BOOL shouldUseCompactLayout = [self shouldUseCompactLayout];
+  // Show edge effects across all layouts on iOS 26+, and only in compact layout
+  // on pre-iOS 26.
+  BOOL shouldShowEdgeEffects = [self shouldUseCompactLayout];
+  if (@available(iOS 26, *)) {
+    shouldShowEdgeEffects = YES;
+  }
 
-  if (shouldUseCompactLayout) {
+  if (shouldShowEdgeEffects) {
     UIView* view = self.view;
 
     // `_topToolbarBackground` is only instantiated on iOS 26+.
     if (_topToolbarBackground && !_topToolbarBackground.superview) {
       [view insertSubview:_topToolbarBackground belowSubview:topToolbar];
-      [NSLayoutConstraint activateConstraints:@[
-        [_topToolbarBackground.leadingAnchor
-            constraintEqualToAnchor:view.leadingAnchor],
-        [_topToolbarBackground.trailingAnchor
-            constraintEqualToAnchor:view.trailingAnchor],
-        [_topToolbarBackground.topAnchor
-            constraintEqualToAnchor:view.topAnchor],
-        [_topToolbarBackground.bottomAnchor
-            constraintEqualToAnchor:topToolbar.bottomAnchor],
-      ]];
+      AddSameConstraintsToSides(_topToolbarBackground, view,
+                                LayoutSides::kTop | LayoutSides::kHorizontal);
+      [_topToolbarBackground.bottomAnchor
+          constraintEqualToAnchor:topToolbar.bottomAnchor]
+          .active = YES;
     }
 
     // `_bottomToolbarBackground` is instantiated on iOS 26+ and on pre-iOS 26
     // when ChromeNextIA is enabled.
     if (_bottomToolbarBackground && !_bottomToolbarBackground.superview) {
       [view insertSubview:_bottomToolbarBackground belowSubview:bottomToolbar];
-      [NSLayoutConstraint activateConstraints:@[
-        [_bottomToolbarBackground.leadingAnchor
-            constraintEqualToAnchor:view.leadingAnchor],
-        [_bottomToolbarBackground.trailingAnchor
-            constraintEqualToAnchor:view.trailingAnchor],
-        [_bottomToolbarBackground.topAnchor
-            constraintEqualToAnchor:bottomToolbar.topAnchor],
-        [_bottomToolbarBackground.bottomAnchor
-            constraintEqualToAnchor:view.bottomAnchor],
-      ]];
+      AddSameConstraintsToSides(
+          _bottomToolbarBackground, view,
+          LayoutSides::kBottom | LayoutSides::kHorizontal);
+      [_bottomToolbarBackground.topAnchor
+          constraintEqualToAnchor:bottomToolbar.topAnchor]
+          .active = YES;
     }
 
   } else {
-    [_topToolbarBackground removeFromSuperview];
     [_bottomToolbarBackground removeFromSuperview];
   }
 }
