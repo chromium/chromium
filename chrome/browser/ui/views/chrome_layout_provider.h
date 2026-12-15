@@ -204,9 +204,6 @@ enum ChromeDistanceMetric {
   DISTANCE_INFOBAR_BUTTON_HORIZONTAL_PADDING,
   // Size of vector icons in the Action App Menu.
   DISTANCE_ACTION_APP_MENU_DEFAULT_ICON_SIZE,
-  // Size of vector icons in notification items in the Action App
-  // Menu.
-  DISTANCE_ACTION_APP_MENU_NOTIFICATION_ICON_SIZE,
   // Full height of a Action App Menu item row.
   DISTANCE_ACTION_APP_MENU_FULL_ITEM_HEIGHT,
   // Height of a medium Action App Menu item row (e.g.

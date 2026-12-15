@@ -1152,12 +1152,8 @@ void ActionAppMenu::ConfigureMenuItem(views::MenuItemView* menu_item,
                                       bool add_top_padding,
                                       bool add_bottom_padding) {
   const auto* provider = ChromeLayoutProvider::Get();
-  const bool is_notification =
-      child_base->GetProperty(AppMenuActionItem::kDisplayTypeKey) ==
-      AppMenuActionItem::DisplayType::kNotification;
-  const int default_icon_size = provider->GetDistanceMetric(
-      is_notification ? DISTANCE_ACTION_APP_MENU_NOTIFICATION_ICON_SIZE
-                      : DISTANCE_ACTION_APP_MENU_DEFAULT_ICON_SIZE);
+  const int default_icon_size =
+      provider->GetDistanceMetric(DISTANCE_ACTION_APP_MENU_DEFAULT_ICON_SIZE);
 
   if (const std::u16string* minor_text =
           child_base->GetProperty(AppMenuActionItem::kMinorTextKey);

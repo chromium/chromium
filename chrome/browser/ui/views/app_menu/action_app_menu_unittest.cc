@@ -4808,9 +4808,18 @@ TEST_F(ActionAppMenuTest, UpgradeNotificationRowStyling) {
   ASSERT_TRUE(upgrade_item);
   EXPECT_TRUE(upgrade_item->GetVisible());
   EXPECT_EQ(upgrade_item->title(), u"Update Chrome");
-  EXPECT_EQ(upgrade_item->GetIcon().Size(), gfx::Size(18, 18));
-  EXPECT_EQ(upgrade_item->GetTopMargin(), 9);
-  EXPECT_EQ(upgrade_item->GetBottomMargin(), 9);
+  // Notification rows use the default icon size, centered in the medium row.
+  const auto* provider = ChromeLayoutProvider::Get();
+  const int icon_size =
+      provider->GetDistanceMetric(DISTANCE_ACTION_APP_MENU_DEFAULT_ICON_SIZE);
+  const int expected_margin =
+      (provider->GetDistanceMetric(
+           DISTANCE_ACTION_APP_MENU_MEDIUM_ITEM_HEIGHT) -
+       icon_size) /
+      2;
+  EXPECT_EQ(upgrade_item->GetIcon().Size(), gfx::Size(icon_size, icon_size));
+  EXPECT_EQ(upgrade_item->GetTopMargin(), expected_margin);
+  EXPECT_EQ(upgrade_item->GetBottomMargin(), expected_margin);
   AppMenuMinorTextView* minor_text_view = nullptr;
   for (views::View* child : upgrade_item->children()) {
     if (auto* candidate = views::AsViewClass<AppMenuMinorTextView>(child)) {
@@ -4845,7 +4854,6 @@ TEST_F(ActionAppMenuTest, UpgradeNotificationRowStyling) {
   const gfx::Insets* block_margins =
       block_view->GetProperty(views::kMarginsKey);
   ASSERT_TRUE(block_margins);
-  const auto* provider = ChromeLayoutProvider::Get();
   gfx::Insets expected_margins =
       provider->GetInsetsMetric(INSETS_ACTION_APP_MENU_BLOCK_MARGIN);
   expected_margins.set_top(expected_margins.top() +
@@ -4978,7 +4986,7 @@ TEST_F(ActionAppMenuTest, MenuItemVerticalMarginExpandedHeight) {
       (provider->GetDistanceMetric(
            DISTANCE_ACTION_APP_MENU_MEDIUM_ITEM_HEIGHT) -
        provider->GetDistanceMetric(
-           DISTANCE_ACTION_APP_MENU_NOTIFICATION_ICON_SIZE)) /
+           DISTANCE_ACTION_APP_MENU_DEFAULT_ICON_SIZE)) /
       2;
   const int expected_extra_large_margin =
       (provider->GetDistanceMetric(

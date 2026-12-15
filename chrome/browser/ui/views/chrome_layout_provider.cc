@@ -259,8 +259,6 @@ int ChromeLayoutProvider::GetDistanceMetric(int metric) const {
       return 12;
     case DISTANCE_ACTION_APP_MENU_DEFAULT_ICON_SIZE:
       return 16;
-    case DISTANCE_ACTION_APP_MENU_NOTIFICATION_ICON_SIZE:
-      return 18;
     case DISTANCE_ACTION_APP_MENU_FULL_ITEM_HEIGHT:
       return 30;
     case DISTANCE_ACTION_APP_MENU_MEDIUM_ITEM_HEIGHT:

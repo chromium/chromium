@@ -131,12 +131,8 @@ AppMenuItemView::AppMenuItemView(views::MenuItemView* parent,
                                  BrowserWindowInterface* browser_window)
     : views::MenuItemView(parent, command, type) {
   const auto* provider = ChromeLayoutProvider::Get();
-  const bool is_notification =
-      base_action->GetProperty(AppMenuActionItem::kDisplayTypeKey) ==
-      AppMenuActionItem::DisplayType::kNotification;
-  default_icon_size_ = provider->GetDistanceMetric(
-      is_notification ? DISTANCE_ACTION_APP_MENU_NOTIFICATION_ICON_SIZE
-                      : DISTANCE_ACTION_APP_MENU_DEFAULT_ICON_SIZE);
+  default_icon_size_ =
+      provider->GetDistanceMetric(DISTANCE_ACTION_APP_MENU_DEFAULT_ICON_SIZE);
 
   const ui::ColorId foreground_color =
       base_action->GetProperty(AppMenuActionItem::kForegroundColorKey);
