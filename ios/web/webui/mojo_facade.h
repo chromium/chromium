@@ -152,7 +152,8 @@ class MojoFacade : public web::WebStateObserver,
   void WebFrameBecameAvailable(WebFramesManager* web_frames_manager,
                                WebFrame* web_frame) override;
   void WebFrameBecameUnavailable(WebFramesManager* web_frames_manager,
-                                 const std::string& frame_id) override;
+                                 const std::string& frame_id,
+                                 bool removing_all_frames) override;
 
   // Returns the main WebFrame for `web_state_`, or nullptr if none.
   web::WebFrame* GetMainWebFrame() const;

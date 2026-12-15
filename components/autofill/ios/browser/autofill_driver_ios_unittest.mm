@@ -322,7 +322,8 @@ class AutofillDriverIOSTest : public web::WebTest {
   // exercise re-entrant teardown.
   void NotifyWebFrameBecameUnavailable(const std::string& frame_id) {
     static_cast<web::WebFramesManager::Observer&>(driver_factory())
-        .WebFrameBecameUnavailable(web_frames_manager_, frame_id);
+        .WebFrameBecameUnavailable(web_frames_manager_, frame_id,
+                                   /*removing_all_frames=*/false);
   }
 
   // Removes the frame of `driver` from the frames manager, which makes the

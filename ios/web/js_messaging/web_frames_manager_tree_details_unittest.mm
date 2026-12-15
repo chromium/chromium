@@ -188,8 +188,8 @@ TEST_F(WebFramesManagerTreeDetailsTest, RemoveFrameCleansPendingTokens) {
                                                   kMainFakeFrameId);
   tree_details->ChildFrameWasCreatedWithToken("token_child", kChildFakeFrameId);
 
-  manager().RemoveFrameWithId(kMainFakeFrameId);
-  manager().RemoveFrameWithId(kChildFakeFrameId);
+  manager().RemoveFrameWithId(kMainFakeFrameId, /*removing_all_frames=*/false);
+  manager().RemoveFrameWithId(kChildFakeFrameId, /*removing_all_frames=*/false);
 
   auto main_frame = CreateFrame(kMainFakeFrameId, /*is_main_frame=*/true);
   WebFrame* main_ptr = main_frame.get();
@@ -263,7 +263,7 @@ TEST_F(WebFramesManagerTreeDetailsTest, DuplicateRegistrationIgnoredAfterLink) {
   // Re-registering child token while already linked must not store a pending
   // child entry that could link after the original parent is removed.
   tree_details->ChildFrameWasCreatedWithToken("token_456", kChildFakeFrameId);
-  manager().RemoveFrameWithId(kMainFakeFrameId);
+  manager().RemoveFrameWithId(kMainFakeFrameId, /*removing_all_frames=*/false);
   tree_details->ParentDidReceiveChildRegistration("token_456",
                                                   kChildFakeFrameId2);
   EXPECT_EQ(nullptr, GetTreeDetails(child_ptr)->GetParent());

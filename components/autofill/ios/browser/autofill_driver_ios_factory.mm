@@ -177,7 +177,8 @@ void AutofillDriverIOSFactory::WebFrameBecameAvailable(
 
 void AutofillDriverIOSFactory::WebFrameBecameUnavailable(
     web::WebFramesManager* web_frames_manager,
-    const std::string& frame_id) {
+    const std::string& frame_id,
+    bool removing_all_frames) {
   // Keep a null driver for `frame_id` in the map to block DriverForFrame() from
   // creating a driver for the frame.
   std::unique_ptr<AutofillDriverIOS>& driver = driver_map_[frame_id];

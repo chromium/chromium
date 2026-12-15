@@ -49,7 +49,8 @@ TEST_F(WebFramesManagerObserverBridgeTest, FrameBecameUnavailable) {
   ASSERT_FALSE([observer_ lastWebFramesManager]);
 
   observer_bridge_.WebFrameBecameUnavailable(&fake_web_frames_manager_,
-                                             fake_web_frame_->GetFrameId());
+                                             fake_web_frame_->GetFrameId(),
+                                             /*removing_all_frames=*/false);
   EXPECT_TRUE([observer_ lastWebFramesManager]);
   EXPECT_EQ(&fake_web_frames_manager_, [observer_ lastWebFramesManager]);
   EXPECT_EQ(fake_web_frame_->GetFrameId(), [observer_ lastUnavailableFrameId]);

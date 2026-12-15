@@ -89,7 +89,8 @@ class ChildFrameRegistrar : public web::WebStateUserData<ChildFrameRegistrar>,
 
   // web::WebFramesManager::Observer:
   void WebFrameBecameUnavailable(web::WebFramesManager* web_frames_manager,
-                                 const std::string& frame_id) override;
+                                 const std::string& frame_id,
+                                 bool removing_all_frames) override;
 
   // web::WebStateObserver
   void WebStateDestroyed(web::WebState* web_state) override;

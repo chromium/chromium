@@ -154,7 +154,8 @@ void ContentWebFramesManager::RenderFrameDeleted(
 
   if (available_frame_hosts_.count(content_id)) {
     for (auto& observer : observers_) {
-      observer.WebFrameBecameUnavailable(this, web_id_it->second);
+      observer.WebFrameBecameUnavailable(this, web_id_it->second,
+                                         /*removing_all_frames=*/false);
     }
     available_frame_hosts_.erase(content_id);
   }

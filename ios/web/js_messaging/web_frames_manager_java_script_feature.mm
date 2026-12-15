@@ -222,7 +222,8 @@ void WebFramesManagerJavaScriptFeature::FrameUnavailableMessageReceived(
   WebFramesManagerImpl& web_frames_manager =
       WebStateImpl::FromWebState(web_state)->GetWebFramesManagerImpl(
           content_world_);
-  web_frames_manager.RemoveFrameWithId(frame_id);
+  web_frames_manager.RemoveFrameWithId(frame_id,
+                                       /*removing_all_frames=*/false);
 }
 
 }  // namespace web

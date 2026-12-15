@@ -278,7 +278,8 @@ void PageStabilityMonitor::WebStateDestroyed(web::WebState* web_state) {
 
 void PageStabilityMonitor::WebFrameBecameUnavailable(
     web::WebFramesManager* web_frames_manager,
-    const std::string& frame_id) {
+    const std::string& frame_id,
+    bool removing_all_frames) {
   if (target_frame_ && target_frame_->GetFrameId() != frame_id) {
     return;
   }

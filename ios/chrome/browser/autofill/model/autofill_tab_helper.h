@@ -83,7 +83,8 @@ class AutofillTabHelper : public web::WebStateObserver,
 
   // web::WebFramesManager::Observer implementation.
   void WebFrameBecameUnavailable(web::WebFramesManager* web_frames_manager,
-                                 const std::string& frame_id) override;
+                                 const std::string& frame_id,
+                                 bool removing_all_frames) override;
 
   // autofill::ChildFrameRegistrarObserver implementation.
   void OnDidDoubleRegistration(autofill::LocalFrameToken local) override;

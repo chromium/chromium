@@ -58,9 +58,10 @@ bool WebFramesManagerImpl::AddFrame(
   return true;
 }
 
-void WebFramesManagerImpl::RemoveFrameWithId(const std::string& frame_id) {
+void WebFramesManagerImpl::RemoveFrameWithId(const std::string& frame_id,
+                                             bool removing_all_frames) {
   for (auto& observer : observers_) {
-    observer.WebFrameBecameUnavailable(this, frame_id);
+    observer.WebFrameBecameUnavailable(this, frame_id, removing_all_frames);
   }
 
   DCHECK(!frame_id.empty());
@@ -98,7 +99,7 @@ void WebFramesManagerImpl::RemoveAllWebFrames() {
     frame_ids.insert(it.first);
   }
   for (std::string frame_id : frame_ids) {
-    RemoveFrameWithId(frame_id);
+    RemoveFrameWithId(frame_id, /*removing_all_frames=*/true);
   }
 }
 

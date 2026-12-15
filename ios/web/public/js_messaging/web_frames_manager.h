@@ -36,8 +36,17 @@ class WebFramesManager {
     // `web_frame` before it is removed from the WebFramesManager. Receivers of
     // this callback must clear any stored references to the `web_frame` with
     // `frame_id`.
+    //
+    // `removing_all_frames` is true if the frame is removed together with all
+    // the other frames, e.g. when the main frame commits a new document, a
+    // navigation fails, the web view is removed or the web content process
+    // crashes. It is false if the frame is removed on its own because its
+    // document was unloaded, e.g. because the page removed an iframe. Frames
+    // can also unload one by one when the main frame navigates away, so false
+    // doesn't imply that the other frames remain.
     virtual void WebFrameBecameUnavailable(WebFramesManager* web_frames_manager,
-                                           const std::string& frame_id) {}
+                                           const std::string& frame_id,
+                                           bool removing_all_frames) {}
   };
 
   WebFramesManager(const WebFramesManager&) = delete;

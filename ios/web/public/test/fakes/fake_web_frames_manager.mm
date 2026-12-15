@@ -4,6 +4,9 @@
 
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 
+#import <set>
+#import <string>
+
 #import "base/strings/string_util.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 
@@ -52,8 +55,23 @@ void FakeWebFramesManager::AddWebFrame(std::unique_ptr<WebFrame> frame) {
 }
 
 void FakeWebFramesManager::RemoveWebFrame(const std::string& frame_id) {
+  RemoveFrame(frame_id, /*removing_all_frames=*/false);
+}
+
+void FakeWebFramesManager::RemoveAllWebFrames() {
+  std::set<std::string> frame_ids;
+  for (const auto& [frame_id, frame] : web_frames_) {
+    frame_ids.insert(frame_id);
+  }
+  for (const std::string& frame_id : frame_ids) {
+    RemoveFrame(frame_id, /*removing_all_frames=*/true);
+  }
+}
+
+void FakeWebFramesManager::RemoveFrame(const std::string& frame_id,
+                                       bool removing_all_frames) {
   for (auto& observer : observers_) {
-    observer.WebFrameBecameUnavailable(this, frame_id);
+    observer.WebFrameBecameUnavailable(this, frame_id, removing_all_frames);
   }
 
   // If the removed frame is a main frame, it should be the current one.

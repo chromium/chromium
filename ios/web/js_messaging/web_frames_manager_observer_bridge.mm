@@ -24,7 +24,8 @@ void WebFramesManagerObserverBridge::WebFrameBecameAvailable(
 
 void WebFramesManagerObserverBridge::WebFrameBecameUnavailable(
     WebFramesManager* web_frames_manager,
-    const std::string& frame_id) {
+    const std::string& frame_id,
+    bool removing_all_frames) {
   SEL selector = @selector(webFramesManager:frameBecameUnavailable:);
   if ([observer_ respondsToSelector:selector]) {
     [observer_ webFramesManager:web_frames_manager

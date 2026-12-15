@@ -110,7 +110,8 @@ void IOSWebAuthnCredentialsDelegateFactory::GetDelegateForRemoteFrameToken(
 
 void IOSWebAuthnCredentialsDelegateFactory::WebFrameBecameUnavailable(
     web::WebFramesManager* web_frames_manager,
-    const std::string& frame_id) {
+    const std::string& frame_id,
+    bool removing_all_frames) {
   delegate_map_.erase(frame_id);
 }
 

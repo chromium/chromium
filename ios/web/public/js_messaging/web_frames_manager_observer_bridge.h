@@ -48,7 +48,8 @@ class WebFramesManagerObserverBridge : public WebFramesManager::Observer {
   void WebFrameBecameAvailable(WebFramesManager* web_frames_manager,
                                WebFrame* web_frame) override;
   void WebFrameBecameUnavailable(WebFramesManager* web_frames_manager,
-                                 const std::string& frame_id) override;
+                                 const std::string& frame_id,
+                                 bool removing_all_frames) override;
 
  private:
   __weak id<CRWWebFramesManagerObserver> observer_ = nil;

@@ -171,7 +171,8 @@ void AutofillTabHelper::FormActivityRegistered(
 
 void AutofillTabHelper::WebFrameBecameUnavailable(
     web::WebFramesManager* web_frames_manager,
-    const std::string& frame_id) {
+    const std::string& frame_id,
+    bool removing_all_frames) {
   if (!IsAutofillBAMSuggestionFlowEnabled()) {
     return;
   }

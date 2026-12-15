@@ -159,7 +159,8 @@ ChildFrameRegistrar::ChildFrameRegistrar(web::WebState* web_state) {
 
 void ChildFrameRegistrar::WebFrameBecameUnavailable(
     web::WebFramesManager* web_frames_manager,
-    const std::string& frame_id) {
+    const std::string& frame_id,
+    bool removing_all_frames) {
   // Now that the frame with `frame_id` is gone, remove all stale entries in
   // `lookup_map_` containing `frame_id` as local frame token.
   RemoveFrameID(frame_id);

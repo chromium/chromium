@@ -61,7 +61,8 @@ class MockWebFramesManagerObserver : public web::WebFramesManager::Observer {
   MOCK_METHOD(void,
               WebFrameBecameUnavailable,
               (web::WebFramesManager * web_frames_manager,
-               const std::string& frame_id),
+               const std::string& frame_id,
+               bool removing_all_frames),
               (override));
 };
 

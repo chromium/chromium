@@ -468,7 +468,8 @@ void MojoFacade::WebFrameBecameAvailable(WebFramesManager* web_frames_manager,
 }
 
 void MojoFacade::WebFrameBecameUnavailable(WebFramesManager* web_frames_manager,
-                                           const std::string& frame_id) {
+                                           const std::string& frame_id,
+                                           bool removing_all_frames) {
   DCHECK_CURRENTLY_ON(WebThread::UI);
   if (main_frame_ && main_frame_->GetFrameId() == frame_id) {
     main_frame_.reset();

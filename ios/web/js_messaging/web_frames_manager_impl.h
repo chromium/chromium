@@ -38,9 +38,11 @@ class WebFramesManagerImpl : public WebFramesManager {
                 std::optional<std::string> parent_child_token = std::nullopt);
   // Removes the web frame with `frame_id`, if one exists, from the list of
   // associated web frames. If the frame manager does not contain a frame with
-  // `frame_id`, operation is a no-op.
-  void RemoveFrameWithId(const std::string& frame_id);
-  // Removes all the associated web frames.
+  // `frame_id`, operation is a no-op. `removing_all_frames` tells the observers
+  // whether the frame is removed together with all the other frames.
+  void RemoveFrameWithId(const std::string& frame_id, bool removing_all_frames);
+  // Removes all the associated web frames, telling the observers that each
+  // frame is removed together with all the other frames.
   void RemoveAllWebFrames();
 
   // WebFramesManager overrides.

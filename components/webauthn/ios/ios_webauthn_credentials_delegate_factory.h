@@ -65,7 +65,8 @@ class IOSWebAuthnCredentialsDelegateFactory
 
   // web::WebFramesManager::Observer:
   void WebFrameBecameUnavailable(web::WebFramesManager* web_frames_manager,
-                                 const std::string& frame_id) override;
+                                 const std::string& frame_id,
+                                 bool removing_all_frames) override;
 
   // Maps a frame ID to an IOSWebAuthnCredentialsDelegate.
   base::flat_map<std::string, std::unique_ptr<IOSWebAuthnCredentialsDelegate>>

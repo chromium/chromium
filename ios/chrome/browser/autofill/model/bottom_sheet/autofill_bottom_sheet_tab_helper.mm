@@ -820,7 +820,8 @@ void AutofillBottomSheetTabHelper::WebFrameBecameAvailable(
 
 void AutofillBottomSheetTabHelper::WebFrameBecameUnavailable(
     web::WebFramesManager* web_frames_manager,
-    const std::string& frame_id) {
+    const std::string& frame_id,
+    bool removing_all_frames) {
   // Drop tracked renderer IDs for detached or navigated frames; the frame's DOM
   // is already being torn down, so no JavaScript detach call is needed.
   registered_password_renderer_ids_.erase(frame_id);

@@ -510,7 +510,8 @@ TEST_F(AutofillTabHelperPipelineDisabledTest,
   static_cast<autofill::FormActivityObserver*>(tab_helper)
       ->FormActivityRegistered(web_state_.get(), frame.get(), focus_params);
   static_cast<web::WebFramesManager::Observer*>(tab_helper)
-      ->WebFrameBecameUnavailable(frames_manager(), web::kMainFakeFrameId);
+      ->WebFrameBecameUnavailable(frames_manager(), web::kMainFakeFrameId,
+                                  /*removing_all_frames=*/false);
   FinishNavigation(/*same_document=*/false);
   web_state_->WasHidden();
 

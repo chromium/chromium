@@ -207,7 +207,8 @@ class AutofillBottomSheetTabHelper
   void WebFrameBecameAvailable(web::WebFramesManager* web_frames_manager,
                                web::WebFrame* web_frame) override;
   void WebFrameBecameUnavailable(web::WebFramesManager* web_frames_manager,
-                                 const std::string& frame_id) override;
+                                 const std::string& frame_id,
+                                 bool removing_all_frames) override;
 
   // autofill::AutofillManager::Observer:
   void OnAutofillManagerStateChanged(
