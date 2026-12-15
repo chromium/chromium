@@ -39,5 +39,6 @@ source_set("tabstrip_ntb") {
     "//components/browser_apis/tab_strip:service",
     "//components/browser_apis/tab_strip/resources",
     "//content/public/browser",
+    "//ui/base:features",
   ]
 }

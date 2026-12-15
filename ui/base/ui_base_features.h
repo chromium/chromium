@@ -384,6 +384,13 @@ BASE_DECLARE_FEATURE(kColorIdCssStyleSheetOptimization);
 COMPONENT_EXPORT(UI_BASE_FEATURES)
 BASE_DECLARE_FEATURE(kColorIdCssStyleSheetCache);
 
+// Versions `chrome://theme/colors.css` URLs by `ColorProvider::unique_id()`
+// for opted-in InitialWebUIs and passes the provider version through
+// `ColorChangeHandler` so `ColorChangeUpdater` skips redundant reloads and
+// reuses Blink's `MemoryCache` across windows.
+COMPONENT_EXPORT(UI_BASE_FEATURES)
+BASE_DECLARE_FEATURE(kWebUIVersionedColorsCss);
+
 COMPONENT_EXPORT(UI_BASE_FEATURES)
 BASE_DECLARE_FEATURE(kOmitNativeFrameOnShadowlessMenus);
 

@@ -30,7 +30,9 @@
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/webui/webui_util.h"
+#include "url/origin.h"
 
 #if !BUILDFLAG(OPTIMIZE_WEBUI)
 #include "chrome/grit/tab_strip_api_resources_map.h"
@@ -134,6 +136,10 @@ TabStripNtbUI::TabStripNtbUI(content::WebUI* web_ui)
 #endif  // !BUILDFLAG(OPTIMIZE_WEBUI)
 
   source->AddLocalizedString("newTabButtonAccName", IDS_ACCNAME_NEWTAB);
+  // Default empty fallback when versioned `colors.css` is disabled or outside
+  // InitialWebUI; overwritten in `PopulateLocalResourceLoaderConfig()` when
+  // enabled.
+  source->AddString(ThemeColorsSourceManager::kColorsCssVersionParamKey, "");
 
   TabStripServiceUserData::GetOrCreateForWebContents(web_ui->GetWebContents())
       ->Connect(tab_strip_client_end_.InitWithNewPipeAndPassReceiver());
@@ -188,8 +194,12 @@ void TabStripNtbUI::PopulateLocalResourceLoaderConfig(
   if (!theme_colors_manager) {
     return;
   }
+  content::WebContents* web_contents = web_ui()->GetWebContents();
+  const bool use_versioned_url =
+      base::FeatureList::IsEnabled(features::kWebUIVersionedColorsCss) &&
+      web_contents->IsForInitialWebUI();
   theme_colors_manager->PopulateLocalResourceLoaderConfig(
-      config, requesting_origin, web_ui()->GetWebContents());
+      config, requesting_origin, web_contents, use_versioned_url);
 }
 
 WEB_UI_CONTROLLER_TYPE_IMPL(TabStripNtbUI)

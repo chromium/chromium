@@ -5,6 +5,8 @@
 #ifndef UI_WEBUI_COLOR_CHANGE_LISTENER_COLOR_CHANGE_HANDLER_H_
 #define UI_WEBUI_COLOR_CHANGE_LISTENER_COLOR_CHANGE_HANDLER_H_
 
+#include <string>
+
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -40,6 +42,8 @@ class ColorChangeHandler : public content::WebContentsObserver,
 
  private:
   friend content::DocumentUserData<ColorChangeHandler>;
+
+  std::string GetColorProviderVersion() const;
 
   mojo::Remote<color_change_listener::mojom::Page> page_;
   mojo::Receiver<color_change_listener::mojom::PageHandler> receiver_{this};

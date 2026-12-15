@@ -4,10 +4,17 @@
 
 #include "ui/webui/color_change_listener/color_change_handler.h"
 
+#include <string>
+#include <utility>
+
+#include "base/feature_list.h"
+#include "base/strings/string_number_conversions.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "mojo/public/cpp/bindings/message.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/base/webui/resource_path.h"
+#include "ui/color/color_provider.h"
 
 namespace ui {
 
@@ -48,13 +55,21 @@ void ColorChangeHandler::SetPage(
   // TODO(crbug.com/532226039): Investigate whether we can improve the
   // performance, such as creating ColorChangeHandler earlier than the mojo
   // binding.
-  page_->OnColorProviderChanged();
+  page_->OnColorProviderChanged(GetColorProviderVersion());
 }
 
 void ColorChangeHandler::OnColorProviderChanged() {
   if (page_.is_bound()) {
-    page_->OnColorProviderChanged();
+    page_->OnColorProviderChanged(GetColorProviderVersion());
   }
+}
+
+std::string ColorChangeHandler::GetColorProviderVersion() const {
+  if (!base::FeatureList::IsEnabled(features::kWebUIVersionedColorsCss) ||
+      !web_contents()) {
+    return std::string();
+  }
+  return base::NumberToString(web_contents()->GetColorProvider().unique_id());
 }
 
 DOCUMENT_USER_DATA_KEY_IMPL(ColorChangeHandler);

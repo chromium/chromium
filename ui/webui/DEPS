@@ -6,6 +6,7 @@ include_rules = [
   "+services/network/public/mojom/content_security_policy.mojom.h",
   "+services/service_manager/public/cpp/binder_registry.h",
   "+ui/base",
+  "+ui/color",
   "+ui/gfx",
   "+components/content_settings/core",
   "+components/page_image_service",

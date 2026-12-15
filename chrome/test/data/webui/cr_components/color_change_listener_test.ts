@@ -2,15 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
-import {COLORS_CSS_SELECTOR, ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
-// <if expr="is_chromeos">
-import {COLOR_PROVIDER_CHANGED} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
-// </if>
-
+import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, COLORS_CSS_SELECTOR, ColorsCssRefreshResult} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import {getTrustedHTML} from 'chrome://resources/js/static_types.js';
-import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-// clang-format on
+import {assertEquals, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 
 suite('ColorChangeListenerTest', () => {
   let updater: ColorChangeUpdater;
@@ -44,7 +38,8 @@ suite('ColorChangeListenerTest', () => {
 
     // refreshColorsCss() should append search params to the chrome://theme
     // href.
-    assertTrue(await updater.refreshColorsCss());
+    assertEquals(
+        ColorsCssRefreshResult.REFRESHED, await updater.refreshColorsCss());
 
     let version = getSearchParam('chrome://theme/colors.css', 'version');
     assertNotEquals(version, null);
@@ -54,9 +49,11 @@ suite('ColorChangeListenerTest', () => {
     // Wait 1 millisecond before refresh. Otherwise the timestamp-based
     // version might not yet be updated.
     await new Promise(resolve => setTimeout(resolve, 1));
-    assertTrue(await updater.refreshColorsCss());
+    assertEquals(
+        ColorsCssRefreshResult.REFRESHED, await updater.refreshColorsCss());
     // refreshColorsCss() should append search params to the colors CSS href.
-    assertTrue(await updater.refreshColorsCss());
+    assertEquals(
+        ColorsCssRefreshResult.REFRESHED, await updater.refreshColorsCss());
 
     version = getSearchParam('chrome://theme/colors.css', 'version');
     assertTrue(!!version);
@@ -70,7 +67,8 @@ suite('ColorChangeListenerTest', () => {
     assertEquals(
         getSearchParam('chrome://resources/colors.css', 'version'), null);
 
-    assertFalse(await updater.refreshColorsCss());
+    assertEquals(
+        ColorsCssRefreshResult.NOT_FOUND, await updater.refreshColorsCss());
 
     assertEquals(
         getSearchParam('chrome://resources/colors.css', 'version'), null);
@@ -84,7 +82,8 @@ suite('ColorChangeListenerTest', () => {
     `;
     assertEquals(getSearchParam('//theme/colors.css', 'version'), null);
 
-    assertTrue(await updater.refreshColorsCss());
+    assertEquals(
+        ColorsCssRefreshResult.REFRESHED, await updater.refreshColorsCss());
 
     assertTrue(!!getSearchParam('//theme/colors.css', 'version'));
   });
@@ -94,11 +93,13 @@ suite('ColorChangeListenerTest', () => {
     // malformed.
     document.body.innerHTML =
         getTrustedHTML`<link rel="stylesheet" bad_href="chrome://theme/colors.css?sets=ui"/>`;
-    assertFalse(await updater.refreshColorsCss());
+    assertEquals(
+        ColorsCssRefreshResult.NOT_FOUND, await updater.refreshColorsCss());
 
     // Handles the case where the link element does not exist.
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    assertFalse(await updater.refreshColorsCss());
+    assertEquals(
+        ColorsCssRefreshResult.NOT_FOUND, await updater.refreshColorsCss());
   });
 
   test('HandlesCasesWhereColorCssIsRefreshedMultipleTimes', async () => {
@@ -109,6 +110,64 @@ suite('ColorChangeListenerTest', () => {
 
     // Verify only one colors.css exists.
     assertEquals(1, document.querySelectorAll(COLORS_CSS_SELECTOR).length);
+  });
+
+  test('ComparesVersionAgainstLatestLinkOnConcurrentRefreshes', async () => {
+    assertEquals(
+        ColorsCssRefreshResult.REFRESHED, await updater.refreshColorsCss('1'));
+
+    // Do not await the first call so that multiple refreshes are in flight at
+    // the same time; each call must compare against the most recently appended
+    // `<link>`, not the stale first one.
+    const toV2 = updater.refreshColorsCss('2');
+    const duplicateV2 = updater.refreshColorsCss('2');
+    const backToV1 = updater.refreshColorsCss('1');
+
+    const [toV2Result, duplicateV2Result, backToV1Result] =
+        await Promise.all([toV2, duplicateV2, backToV1]);
+    assertEquals(ColorsCssRefreshResult.REFRESHED, toV2Result);
+    assertEquals(ColorsCssRefreshResult.UNCHANGED, duplicateV2Result);
+    assertEquals(ColorsCssRefreshResult.REFRESHED, backToV1Result);
+
+    // Verify only one `colors.css` exists and matches the latest version.
+    assertEquals(1, document.querySelectorAll(COLORS_CSS_SELECTOR).length);
+    assertEquals('1', getSearchParam('chrome://theme/colors.css', 'version'));
+  });
+
+  test('SkipsReloadWhenVersionMatchesAndUsesVersionOnChange', async () => {
+    let eventCount = 0;
+    const listener = () => eventCount++;
+    updater.eventTarget.addEventListener(COLOR_PROVIDER_CHANGED, listener);
+
+    try {
+      // Version "0" is a valid `ColorProvider::unique_id()` and must not be
+      // treated as falsy.
+      assertEquals(
+          ColorsCssRefreshResult.REFRESHED,
+          await updater.refreshColorsCss('0'));
+      assertEquals('0', getSearchParam('chrome://theme/colors.css', 'version'));
+
+      // Matching version skips reloading without touching the DOM or firing
+      // `COLOR_PROVIDER_CHANGED`.
+      const existingLink = document.querySelector(COLORS_CSS_SELECTOR);
+      assertEquals(
+          ColorsCssRefreshResult.UNCHANGED,
+          await updater.refreshColorsCss('0'));
+      await updater.onColorProviderChanged('0');
+      assertEquals(0, eventCount);
+      assertEquals(existingLink, document.querySelector(COLORS_CSS_SELECTOR));
+
+      // A new version reloads with that exact version instead of a timestamp
+      // and fires `COLOR_PROVIDER_CHANGED`.
+      await updater.onColorProviderChanged('42');
+      assertEquals(1, eventCount);
+      assertEquals(
+          '42', getSearchParam('chrome://theme/colors.css', 'version'));
+      assertNotEquals(
+          existingLink, document.querySelector(COLORS_CSS_SELECTOR));
+    } finally {
+      updater.eventTarget.removeEventListener(COLOR_PROVIDER_CHANGED, listener);
+    }
   });
 
   // <if expr="is_chromeos">

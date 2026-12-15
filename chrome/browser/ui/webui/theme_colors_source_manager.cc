@@ -13,6 +13,7 @@
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service.h"
@@ -22,6 +23,11 @@
 #include "chrome/common/chrome_features.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_utils.h"
+#include "net/base/url_util.h"
+#include "net/http/http_request_headers.h"
+#include "net/http/http_response_headers.h"
+#include "net/http/http_version.h"
+#include "services/network/public/cpp/cors/cors.h"
 #include "third_party/blink/public/mojom/loader/local_resource_loader_config.mojom.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/color/color_provider.h"
@@ -49,7 +55,12 @@ ThemeColorsSourceManager::~ThemeColorsSourceManager() = default;
 void ThemeColorsSourceManager::PopulateLocalResourceLoaderConfig(
     blink::mojom::LocalResourceLoaderConfig* config,
     const url::Origin& requesting_origin,
-    content::WebContents* web_contents) {
+    content::WebContents* web_contents,
+    bool use_versioned_url) {
+  if (use_versioned_url) {
+    CHECK(web_contents && web_contents->IsForInitialWebUI());
+  }
+
   const ui::ColorProvider* color_provider = nullptr;
   if (color_provider_for_testing_) {
     CHECK_IS_TEST();
@@ -91,7 +102,8 @@ void ThemeColorsSourceManager::PopulateLocalResourceLoaderConfig(
   }
   CHECK(color_provider);
 
-  PopulateLocalResourceLoaderConfig(config, requesting_origin, *color_provider);
+  PopulateLocalResourceLoaderConfigInternal(config, requesting_origin,
+                                            *color_provider, use_versioned_url);
 }
 
 // static
@@ -99,6 +111,16 @@ void ThemeColorsSourceManager::PopulateLocalResourceLoaderConfig(
     blink::mojom::LocalResourceLoaderConfig* config,
     const url::Origin& requesting_origin,
     const ui::ColorProvider& color_provider) {
+  PopulateLocalResourceLoaderConfigInternal(
+      config, requesting_origin, color_provider, /*use_versioned_url=*/false);
+}
+
+// static
+void ThemeColorsSourceManager::PopulateLocalResourceLoaderConfigInternal(
+    blink::mojom::LocalResourceLoaderConfig* config,
+    const url::Origin& requesting_origin,
+    const ui::ColorProvider& color_provider,
+    bool use_versioned_url) {
   GURL theme_url(kThemeColorsCssUrl);
 
   std::optional<std::string> css_content =
@@ -106,6 +128,12 @@ void ThemeColorsSourceManager::PopulateLocalResourceLoaderConfig(
 
   if (!css_content) {
     return;
+  }
+
+  std::string version;
+  if (use_versioned_url) {
+    version = base::NumberToString(color_provider.unique_id());
+    theme_url = net::AppendQueryParameter(theme_url, "version", version);
   }
 
   // Add the generated CSS to the config.
@@ -118,11 +146,20 @@ void ThemeColorsSourceManager::PopulateLocalResourceLoaderConfig(
   // Allow the requesting origin to access this resource.
   // Since the resource is served from `chrome://theme/`, we must explicitly
   // allow the `requesting_origin` via Access-Control-Allow-Origin if it
-  // differs.
+  // differs. Keep `serialized_origin` alive until `Build()` copies header
+  // views.
+  net::HttpResponseHeaders::Builder headers_builder(net::HttpVersion(1, 1),
+                                                    "200 OK");
+  std::string serialized_origin;
   if (!requesting_origin.IsSameOriginWith(theme_origin)) {
-    source->headers =
-        "Access-Control-Allow-Origin: " + requesting_origin.Serialize();
+    serialized_origin = requesting_origin.Serialize();
+    headers_builder.AddHeader(
+        network::cors::header_names::kAccessControlAllowOrigin,
+        serialized_origin);
+    headers_builder.AddHeader(net::HttpResponseHeaders::kVary,
+                              net::HttpRequestHeaders::kOrigin);
   }
+  source->headers = headers_builder.Build()->raw_headers();
 
   auto resource_path = std::string(theme_url.path());
   if (!resource_path.empty() && resource_path[0] == '/') {
@@ -137,6 +174,13 @@ void ThemeColorsSourceManager::PopulateLocalResourceLoaderConfig(
   source->path_to_resource_map[resource_path] =
       blink::mojom::LocalResourceValue::NewResponseBody(
           std::move(*css_content));
+
+  if (use_versioned_url) {
+    auto it = config->sources.find(requesting_origin);
+    CHECK(it != config->sources.end() && it->second);
+    it->second->replacement_strings[kColorsCssVersionParamKey] =
+        base::StrCat({"&version=", version});
+  }
 }
 
 void ThemeColorsSourceManager::SetColorProviderForTesting(

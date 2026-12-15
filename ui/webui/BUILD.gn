@@ -40,6 +40,7 @@ if (use_blink) {
     ]
 
     if (!is_ios) {
+      deps += [ "//ui/color" ]
       public_deps +=
           [ "//ui/webui/resources/cr_components/color_change_listener:mojom" ]
       sources += [
@@ -95,6 +96,16 @@ if (use_blink) {
       "//ui/base",
       "//ui/base:test_support",
     ]
+
+    if (!is_ios) {
+      sources += [ "color_change_listener/color_change_handler_unittest.cc" ]
+      deps += [
+        "//base/test:test_support",
+        "//content/test:test_support",
+        "//mojo/public/cpp/bindings",
+        "//ui/color",
+      ]
+    }
   }
 }  # !is_ios
 

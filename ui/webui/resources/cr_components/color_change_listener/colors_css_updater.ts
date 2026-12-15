@@ -22,6 +22,12 @@ let documentInstance: ColorChangeUpdater|null = null;
 // Event fired after updated colors have been fetched and applied.
 export const COLOR_PROVIDER_CHANGED: string = 'color-provider-changed';
 
+export enum ColorsCssRefreshResult {
+  REFRESHED = 'refreshed',
+  UNCHANGED = 'unchanged',
+  NOT_FOUND = 'not_found',
+}
+
 export class ColorChangeUpdater {
   private listenerId_: null|number = null;
   private root_: Document|ShadowRoot;
@@ -50,35 +56,50 @@ export class ColorChangeUpdater {
   // TODO(dpapad): Figure out how to properly trigger
   // `callbackRouter.onColorProviderChanged` listeners from tests and make this
   // method private.
-  async onColorProviderChanged() {
-    await this.refreshColorsCss();
-    this.eventTarget.dispatchEvent(new CustomEvent(COLOR_PROVIDER_CHANGED));
+  async onColorProviderChanged(version: string = '') {
+    const result = await this.refreshColorsCss(version);
+    if (result !== ColorsCssRefreshResult.UNCHANGED) {
+      this.eventTarget.dispatchEvent(new CustomEvent(COLOR_PROVIDER_CHANGED));
+    }
   }
 
   /**
    * Forces `root_` to refresh its colors.css stylesheet. This is used to
    * fetch an updated stylesheet when the ColorProvider associated with the
    * WebUI has changed.
-   * @return A promise which resolves to true once the new colors are loaded and
-   *     installed into the DOM. In the case of an error returns false. When a
+   * @param version Optional `ColorProvider` version identifier. When provided
+   *     and already matching the latest `<link>`'s `version` query param, skips
+   *     reloading and returns `ColorsCssRefreshResult.UNCHANGED`.
+   * @return A promise resolving to `REFRESHED` once the new colors are loaded
+   *     and installed into the DOM, `UNCHANGED` if the version already matches,
+   *     or `NOT_FOUND` if no matching `<link>` with an `href` exists. When a
    *     new colors.css is loaded, this will always freshly query the existing
    *     colors.css, allowing multiple calls to successfully remove existing,
    *     outdated CSS.
    */
-  async refreshColorsCss(): Promise<boolean> {
-    const colorCssNode = this.root_.querySelector(COLORS_CSS_SELECTOR);
+  async refreshColorsCss(version: string = ''):
+      Promise<ColorsCssRefreshResult> {
+    // Multiple links may exist while a previous refresh is still loading; check
+    // the most recently appended one so we compare against the latest version.
+    const colorCssNodes = this.root_.querySelectorAll(COLORS_CSS_SELECTOR);
+    const colorCssNode = colorCssNodes[colorCssNodes.length - 1];
     if (!colorCssNode) {
-      return false;
+      return ColorsCssRefreshResult.NOT_FOUND;
     }
 
     const href = colorCssNode.getAttribute('href');
     if (!href) {
-      return false;
+      return ColorsCssRefreshResult.NOT_FOUND;
     }
 
     const hrefURL = new URL(href, location.href);
     const params = new URLSearchParams(hrefURL.search);
-    params.set('version', new Date().getTime().toString());
+    const hasVersion = version !== '';
+    if (hasVersion && params.get('version') === version) {
+      return ColorsCssRefreshResult.UNCHANGED;
+    }
+    params.set(
+        'version', hasVersion ? version : new Date().getTime().toString());
     const newHref = `${hrefURL.origin}${hrefURL.pathname}?${params.toString()}`;
 
     // A flickering effect may take place when setting the href property of
@@ -104,7 +125,7 @@ export class ColorChangeUpdater {
     if (oldColorCssNode) {
       oldColorCssNode.remove();
     }
-    return true;
+    return ColorsCssRefreshResult.REFRESHED;
   }
 
   static forDocument(): ColorChangeUpdater {

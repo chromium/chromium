@@ -551,6 +551,8 @@ BASE_FEATURE(kColorIdCssStyleSheetOptimization,
 
 BASE_FEATURE(kColorIdCssStyleSheetCache, base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kWebUIVersionedColorsCss, base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kOmitNativeFrameOnShadowlessMenus,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

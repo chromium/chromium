@@ -13,5 +13,8 @@ interface PageHandler {
 // WebUI-side handler for requests from the browser.
 interface Page {
   // Notifies the WebUI that its associated ColorProvider has changed.
-  OnColorProviderChanged();
+  // When non-empty, `version` identifies the active `ColorProvider` so the page
+  // can skip redundant reloads when its `colors.css` already matches and use
+  // the provider version instead of a timestamp on theme changes.
+  OnColorProviderChanged(string version);
 };
