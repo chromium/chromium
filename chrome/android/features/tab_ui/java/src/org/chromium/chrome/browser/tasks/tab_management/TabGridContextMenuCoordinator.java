@@ -245,7 +245,8 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T
 
         GroupWindowChecker windowChecker =
                 new GroupWindowChecker(mActivity, mTabGroupSyncService, mTabModel);
-        boolean hasTabGroups = windowChecker.hasOtherGroups(tab.getTabGroupId());
+        TabGroupId tabGroupId = tab.getTabGroupId();
+        boolean hasTabGroups = windowChecker.hasOtherGroups(tabGroupId);
         if (!hasTabGroups) {
             itemList.add(
                     new ListItemBuilder()
@@ -256,9 +257,7 @@ public class TabGridContextMenuCoordinator extends TabOverflowMenuCoordinator<@T
                             .build());
         } else {
             @StringRes
-            int title =
-                    TabGroupUiUtils.getAddToGroupMenuItemString(
-                            TabGroupId.toOptionalToken(tab.getTabGroupId()), hasTabGroups);
+            int title = TabGroupUiUtils.getAddToGroupMenuItemString(tabGroupId, hasTabGroups);
             itemList.add(
                     new ListItemBuilder()
                             .withTitleRes(title)

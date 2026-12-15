@@ -12,7 +12,6 @@ import android.graphics.drawable.InsetDrawable;
 import androidx.annotation.IdRes;
 import androidx.annotation.StringRes;
 
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -180,7 +179,7 @@ import java.util.function.Supplier;
         String title =
                 TabGroupUiUtils.getAddToGroupMenuItemTitle(
                         mContext,
-                        TabGroupId.toOptionalToken(currentGroupId),
+                        currentGroupId,
                         windowChecker.hasOtherGroups(currentGroupId),
                         Math.max(1, targetTabs.size()));
         if (TabbedAppMenuPropertiesDelegate.isSubmenusEnabled(mContext)) {
@@ -325,7 +324,7 @@ import java.util.function.Supplier;
             String title =
                     TabGroupUiUtils.getAddToGroupMenuItemTitle(
                             mContext,
-                            TabGroupId.toOptionalToken(currentGroupId),
+                            currentGroupId,
                             /* hasOtherGroups= */ true,
                             Math.max(1, targetTabs.size()));
             ListItem addToGroupItem =
@@ -433,9 +432,7 @@ import java.util.function.Supplier;
         if (MultiWindowUtils.isLinkNavigationToNewWindowSupported()) {
             boolean isHeadlessOtherWindow =
                     tabGroup.groupWindowState == GroupWindowState.IN_ANOTHER
-                            && TabGroupUiUtils.getTabModelForGroup(
-                                                    tabModel,
-                                                    TabGroupId.toOptionalToken(tabGroup.localId))
+                            && TabGroupUiUtils.getTabModelForGroup(tabModel, tabGroup.localId)
                                             .getTabModelType()
                                     == TabModelType.HEADLESS;
             submenuItems.add(
@@ -509,8 +506,8 @@ import java.util.function.Supplier;
             return buildSubmenuForRemoteGroup(tabGroup, tabModel);
         }
 
-        Token groupId = tabGroup.localId.getToken();
-        List<Tab> tabs = TabGroupUiUtils.getLocalOrCrossWindowTabsInGroup(tabModel, groupId);
+        List<Tab> tabs =
+                TabGroupUiUtils.getLocalOrCrossWindowTabsInGroup(tabModel, tabGroup.localId);
         if (tabs.isEmpty()) {
             if (TabGroupUiUtils.isRemoteGroupOperationsEnabled() && tabGroup.syncId != null) {
                 return buildSubmenuForRemoteGroup(tabGroup, tabModel);

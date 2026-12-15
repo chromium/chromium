@@ -146,7 +146,7 @@ public class GroupWindowChecker {
             return model;
         }
         return TabGroupUiUtils.getTabModelForGroup(
-                mCurrentTabModel, savedTabGroup.localId.tabGroupId.getToken());
+                mCurrentTabModel, savedTabGroup.localId.tabGroupId);
     }
 
     private void addLocalTabGroups(

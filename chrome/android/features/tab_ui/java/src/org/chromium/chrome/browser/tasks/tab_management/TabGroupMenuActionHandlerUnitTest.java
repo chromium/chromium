@@ -33,7 +33,6 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -176,7 +175,7 @@ public class TabGroupMenuActionHandlerUnitTest {
         SavedTabGroup group = new SavedTabGroup();
         group.syncId = "sync_id";
         group.savedTabs = List.of(new SavedTabGroupTab());
-        group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(Token.createRandom()));
+        group.localId = new LocalTabGroupId(TabGroupId.generateNew());
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync_id"});
         when(mTabGroupSyncService.getGroup("sync_id")).thenReturn(group);
         assertTrue(mHandler.handleAddToGroupAction(List.of(mTab)));
@@ -205,12 +204,10 @@ public class TabGroupMenuActionHandlerUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS})
     public void testHandleAddToGroupAction_crossWindowGroups() {
-        Token otherGroupId = Token.createRandom();
+        TabGroupId otherGroupId = TabGroupId.generateNew();
         TabModel otherModel = mock(TabModel.class);
-        when(otherModel.getAllTabGroupIds())
-                .thenReturn(Collections.singleton(TabGroupId.fromRawToken(otherGroupId)));
-        when(otherModel.containsTabGroup(TabGroupId.fromOptionalToken(otherGroupId)))
-                .thenReturn(true);
+        when(otherModel.getAllTabGroupIds()).thenReturn(Collections.singleton(otherGroupId));
+        when(otherModel.containsTabGroup(otherGroupId)).thenReturn(true);
         when(mProfileTabWindowLookup.getAllTabModels()).thenReturn(List.of(otherModel));
         ThreadUtils.runOnUiThreadBlocking(
                 () -> TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager));
@@ -233,12 +230,11 @@ public class TabGroupMenuActionHandlerUnitTest {
     }
 
     @Test
-    @SuppressWarnings("DirectInvocationOnMock")
     public void testOnTabGroupCreation_withCoordinator() {
         SavedTabGroup group = new SavedTabGroup();
         group.syncId = "sync_id";
         group.savedTabs = List.of(new SavedTabGroupTab());
-        group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(Token.createRandom()));
+        group.localId = new LocalTabGroupId(TabGroupId.generateNew());
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync_id"});
         when(mTabGroupSyncService.getGroup("sync_id")).thenReturn(group);
         mHandler.handleAddToGroupAction(List.of(mTab));
@@ -283,7 +279,7 @@ public class TabGroupMenuActionHandlerUnitTest {
         SavedTabGroup group = new SavedTabGroup();
         group.syncId = "sync_id";
         group.savedTabs = List.of(new SavedTabGroupTab());
-        group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(Token.createRandom()));
+        group.localId = new LocalTabGroupId(TabGroupId.generateNew());
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync_id"});
         when(mTabGroupSyncService.getGroup("sync_id")).thenReturn(group);
 
@@ -350,11 +346,10 @@ public class TabGroupMenuActionHandlerUnitTest {
     @Test
     public void testHandleAddToExistingGroupAction() {
         UserActionTester actionTester = new UserActionTester();
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab destTab = mock(Tab.class);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(destTab));
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(destTab));
+        when(mTabModel.containsTabGroup(groupId)).thenReturn(true);
 
         assertTrue(
                 mHandler.handleAddToExistingGroupAction(
@@ -363,7 +358,7 @@ public class TabGroupMenuActionHandlerUnitTest {
         verify(mTabModel)
                 .mergeListOfTabsToExistingGroup(
                         eq(List.of(mTab)),
-                        eq(TabGroupId.fromRawToken(groupId)),
+                        eq(groupId),
                         /* indexInGroup= */ isNull(),
                         eq(TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP));
         assertTrue(actionTester.getActions().contains("MobileMenuAddToExistingGroup"));
@@ -401,18 +396,17 @@ public class TabGroupMenuActionHandlerUnitTest {
     public void testHandleAddToExistingGroupAction_emptyTabs() {
         assertFalse(
                 mHandler.handleAddToExistingGroupAction(
-                        List.of(), Token.createRandom(), /* syncGroupId= */ null));
+                        List.of(), TabGroupId.generateNew(), /* syncGroupId= */ null));
         verify(mTabModel, never()).mergeListOfTabsToExistingGroup(any(), any(), any(), anyInt());
     }
 
     @Test
     public void testHandleAddToExistingGroupAction_multiTab() {
         UserActionTester actionTester = new UserActionTester();
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab destTab = mock(Tab.class);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(destTab));
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(destTab));
+        when(mTabModel.containsTabGroup(groupId)).thenReturn(true);
 
         assertTrue(
                 mHandler.handleAddToExistingGroupAction(
@@ -421,7 +415,7 @@ public class TabGroupMenuActionHandlerUnitTest {
         verify(mTabModel)
                 .mergeListOfTabsToExistingGroup(
                         eq(List.of(mTab, mTab2)),
-                        eq(TabGroupId.fromRawToken(groupId)),
+                        eq(groupId),
                         /* indexInGroup= */ isNull(),
                         eq(TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP));
         assertTrue(actionTester.getActions().contains("MobileMenuAddToExistingGroup"));
@@ -461,17 +455,15 @@ public class TabGroupMenuActionHandlerUnitTest {
         MultiInstanceOrchestrator orchestrator = mock(MultiInstanceOrchestrator.class);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(orchestrator);
 
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab groupTab = mock(Tab.class);
         when(groupTab.getId()).thenReturn(1);
-        when(groupTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(groupId));
+        when(groupTab.getTabGroupId()).thenReturn(groupId);
         when(groupTab.getUrl()).thenReturn(JUnitTestGURLs.URL_1);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(groupTab));
+        when(mTabModel.containsTabGroup(groupId)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(groupTab));
 
-        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(groupId)).thenReturn(0);
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
 
         assertTrue(
@@ -496,12 +488,11 @@ public class TabGroupMenuActionHandlerUnitTest {
     @Test
     public void testHandleDeleteGroupAction_inCurrent_noConfirmationNeeded() {
         UserActionTester actionTester = new UserActionTester();
-        Token groupId = Token.createRandom();
+        TabGroupId groupId = TabGroupId.generateNew();
         Tab groupTab = mock(Tab.class);
         TabRemover tabRemover = mock(TabRemover.class);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(groupId)))
-                .thenReturn(List.of(groupTab));
+        when(mTabModel.containsTabGroup(groupId)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(groupId)).thenReturn(List.of(groupTab));
         when(mTabModel.getTabRemover()).thenReturn(tabRemover);
 
         assertTrue(mHandler.handleDeleteGroupAction(groupId, /* syncGroupId= */ null));

@@ -4790,8 +4790,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             ? mTabModelSelector.getCurrentModel().getOrderedMultiSelectedTabs()
                             : List.of(currentTab);
             return createTabGroupMenuActionHandler()
-                    .handleAddToExistingGroupAction(
-                            targetTabs, TabGroupId.toOptionalToken(groupId), syncGroupId);
+                    .handleAddToExistingGroupAction(targetTabs, groupId, syncGroupId);
         } else if (id == R.id.tab_group_open_group_menu_id
                 || id == R.id.tab_group_open_in_new_window_menu_id
                 || id == R.id.tab_group_delete_group_menu_id) {
@@ -4815,10 +4814,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 return handler.handleOpenGroupAction(syncGroupId);
             } else if (id == R.id.tab_group_open_in_new_window_menu_id) {
                 return handler.handleOpenGroupInNewWindowAction(
-                        TabGroupId.toOptionalToken(groupId), syncGroupId, mMultiInstanceManager);
+                        groupId, syncGroupId, mMultiInstanceManager);
             } else {
-                return handler.handleDeleteGroupAction(
-                        TabGroupId.toOptionalToken(groupId), syncGroupId);
+                return handler.handleDeleteGroupAction(groupId, syncGroupId);
             }
         } else if (id == R.id.create_new_tab_group_menu_id) {
             RecordUserAction.record("MobileMenuCreateTabGroup");

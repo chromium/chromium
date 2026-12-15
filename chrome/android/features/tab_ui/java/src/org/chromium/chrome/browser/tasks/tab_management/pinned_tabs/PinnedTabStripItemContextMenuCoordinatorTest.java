@@ -27,7 +27,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
@@ -88,26 +87,25 @@ public class PinnedTabStripItemContextMenuCoordinatorTest {
     private ModelList mMenuItemList;
     private Activity mActivity;
     private GURL mUrl;
-    private Token mTabGroupId;
+    private TabGroupId mTabGroupId;
 
     @Before
     public void setUp() {
-        mTabGroupId = Token.createRandom();
+        mTabGroupId = TabGroupId.generateNew();
         when(mTabBookmarkerSupplier.get()).thenReturn(mTabBookmarker);
 
         when(mTabModel.getTabGroupCount()).thenReturn(1);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mTabGroupId)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(mTabGroupId)).thenReturn(true);
         SavedTabGroup savedGroup = new SavedTabGroup();
         savedGroup.syncId = "sync_group_id";
-        savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(mTabGroupId));
+        savedGroup.localId = new LocalTabGroupId(mTabGroupId);
         SavedTabGroupTab savedTab = new SavedTabGroupTab();
         savedGroup.savedTabs.add(savedTab);
         when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"sync_group_id"});
         when(mTabGroupSyncService.getGroup("sync_group_id")).thenReturn(savedGroup);
         when(mTabModel.getTabRemover()).thenReturn(mTabRemover);
         when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(mTabGroupId));
+        when(mTab.getTabGroupId()).thenReturn(mTabGroupId);
 
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);
@@ -176,7 +174,7 @@ public class PinnedTabStripItemContextMenuCoordinatorTest {
                 /* collaborationId= */ null,
                 /* listViewTouchTracker= */ null);
         verify(mTabModel).createSingleTabGroup(mTab);
-        verify(mTabGroupCreationDialogManager).showDialog(mTabGroupId, mTabModel);
+        verify(mTabGroupCreationDialogManager).showDialog(mTabGroupId.getToken(), mTabModel);
     }
 
     @Test

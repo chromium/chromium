@@ -948,10 +948,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         boolean hasOtherGroups = windowChecker.hasOtherGroups(groupToNotBeIncluded);
         String title =
                 TabGroupUiUtils.getAddToGroupMenuItemTitle(
-                        mActivity,
-                        TabGroupId.toOptionalToken(groupToNotBeIncluded),
-                        hasOtherGroups,
-                        tabs.size());
+                        mActivity, groupToNotBeIncluded, hasOtherGroups, tabs.size());
         if (!hasOtherGroups) {
             return new ListItemBuilder()
                     .withTitle(title)
@@ -1385,7 +1382,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                         mActivity,
                         tabModel,
                         mTabGroupSyncService,
-                        TabGroupId.toOptionalToken(tabGroup.localId),
+                        tabGroup.localId,
                         tabGroup.syncId);
         if (liveTabGroup == null) {
             return;

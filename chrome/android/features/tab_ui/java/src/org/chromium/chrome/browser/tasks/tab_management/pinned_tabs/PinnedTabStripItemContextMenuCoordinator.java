@@ -13,7 +13,6 @@ import androidx.annotation.IdRes;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -154,8 +153,7 @@ public class PinnedTabStripItemContextMenuCoordinator
         } else {
             @StringRes
             int title =
-                    TabGroupUiUtils.getAddToGroupMenuItemString(
-                            TabGroupId.toOptionalToken(tab.getTabGroupId()), hasTabGroups);
+                    TabGroupUiUtils.getAddToGroupMenuItemString(tab.getTabGroupId(), hasTabGroups);
             return new ListItemBuilder()
                     .withTitleRes(title)
                     .withMenuId(R.id.add_to_tab_group)
@@ -224,8 +222,8 @@ public class PinnedTabStripItemContextMenuCoordinator
 
             if (menuId == R.id.add_to_new_tab_group) {
                 tabModel.createSingleTabGroup(tab);
-                Token groupId = assumeNonNull(TabGroupId.toOptionalToken(tab.getTabGroupId()));
-                dialogManager.showDialog(groupId, tabModel);
+                TabGroupId groupId = assumeNonNull(tab.getTabGroupId());
+                dialogManager.showDialog(groupId.getToken(), tabModel);
                 recordUserActionWithPrefix("AddToNewGroup");
             } else if (menuId == R.id.add_to_tab_group) {
                 coordinator.showBottomSheet(List.of(tab));

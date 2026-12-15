@@ -34,7 +34,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -113,28 +112,26 @@ public class TabGridContextMenuCoordinatorUnitTest {
     private ModelList mMenuItemList;
     private Activity mActivity;
     private GURL mUrl;
-    private Token mTabGroupId;
+    private TabGroupId mTabGroupId;
     private SettableNonNullObservableSupplier<TabBookmarker> mTabBookmarkerSupplier;
 
     @Before
     public void setUp() {
-        mTabGroupId = Token.createRandom();
-        Token otherGroupId = Token.createRandom();
+        mTabGroupId = TabGroupId.generateNew();
+        TabGroupId otherGroupId = TabGroupId.generateNew();
         mTabBookmarkerSupplier = ObservableSuppliers.createNonNull(mTabBookmarker);
 
         when(mTabModel.getTabGroupCount()).thenReturn(2);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mTabGroupId)))
-                .thenReturn(true);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(otherGroupId)))
-                .thenReturn(true);
+        when(mTabModel.containsTabGroup(mTabGroupId)).thenReturn(true);
+        when(mTabModel.containsTabGroup(otherGroupId)).thenReturn(true);
         SavedTabGroup savedGroup = new SavedTabGroup();
         savedGroup.syncId = "sync_group_id";
-        savedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(mTabGroupId));
+        savedGroup.localId = new LocalTabGroupId(mTabGroupId);
         SavedTabGroupTab savedTab = new SavedTabGroupTab();
         savedGroup.savedTabs.add(savedTab);
         SavedTabGroup otherSavedGroup = new SavedTabGroup();
         otherSavedGroup.syncId = "other_sync_group_id";
-        otherSavedGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(otherGroupId));
+        otherSavedGroup.localId = new LocalTabGroupId(otherGroupId);
         SavedTabGroupTab otherSavedTab = new SavedTabGroupTab();
         otherSavedGroup.savedTabs.add(otherSavedTab);
         when(mTabGroupSyncService.getAllGroupIds())
@@ -145,7 +142,7 @@ public class TabGridContextMenuCoordinatorUnitTest {
         when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mShareDelegateSupplier.get()).thenReturn(mShareDelegate);
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(mTabGroupId));
+        when(mTab.getTabGroupId()).thenReturn(mTabGroupId);
 
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
         MultiInstanceOrchestratorFactory.setInstanceForTesting(mMultiInstanceOrchestrator);
@@ -273,7 +270,7 @@ public class TabGridContextMenuCoordinatorUnitTest {
                 TAB_ID,
                 /* collaborationId= */ null,
                 /* listViewTouchTracker= */ null);
-        verify(mTabGroupCreationDialogManager).showDialog(mTabGroupId, mTabModel);
+        verify(mTabGroupCreationDialogManager).showDialog(mTabGroupId.getToken(), mTabModel);
     }
 
     @Test

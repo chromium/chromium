@@ -1237,9 +1237,8 @@ public abstract class AppMenuPropertiesDelegateImpl implements AppMenuProperties
                         ? TabGroupSyncServiceFactory.getForProfile(profile)
                         : null;
         GroupWindowChecker windowChecker = new GroupWindowChecker(mContext, syncService, tabModel);
-        var currentTabGroupToken = TabGroupId.toOptionalToken(currentTabGroupId);
         return TabGroupUiUtils.getAddToGroupMenuItemString(
-                currentTabGroupToken, windowChecker.hasOtherGroups(currentTabGroupId));
+                currentTabGroupId, windowChecker.hasOtherGroups(currentTabGroupId));
     }
 
     /** Returns whether to show the open in app menu item. */

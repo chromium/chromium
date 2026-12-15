@@ -8,7 +8,6 @@ import android.content.Context;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -110,7 +109,7 @@ public class TabGroupMenuActionHandler {
         }
         GroupWindowChecker windowChecker =
                 new GroupWindowChecker(mContext, mTabGroupSyncService, mTabModel);
-        @Nullable TabGroupId sharedGroupId = TabGroupUtils.findSingleTabGroupIfPresent(tabs);
+        TabGroupId sharedGroupId = TabGroupUtils.findSingleTabGroupIfPresent(tabs);
         if (!windowChecker.hasOtherGroups(sharedGroupId)) {
             TabGroupUtils.createNewGroupForTabs(
                     tabs, mTabModel, /* tabMovedCallback= */ null, this::onTabGroupCreation);
@@ -152,7 +151,7 @@ public class TabGroupMenuActionHandler {
      * @return Whether the action was handled.
      */
     public boolean handleAddToExistingGroupAction(
-            List<Tab> tabs, @Nullable Token groupId, @Nullable String syncGroupId) {
+            List<Tab> tabs, @Nullable TabGroupId groupId, @Nullable String syncGroupId) {
         if (tabs.isEmpty()) {
             return false;
         }
@@ -201,7 +200,7 @@ public class TabGroupMenuActionHandler {
      * @return Whether the action was handled.
      */
     public boolean handleOpenGroupInNewWindowAction(
-            @Nullable Token groupId,
+            @Nullable TabGroupId groupId,
             @Nullable String syncGroupId,
             MultiInstanceManager multiInstanceManager) {
         GroupWindowInfo groupInfo =
@@ -226,7 +225,8 @@ public class TabGroupMenuActionHandler {
      * @param syncGroupId The target sync group ID for remote groups.
      * @return Whether the action was handled.
      */
-    public boolean handleDeleteGroupAction(@Nullable Token groupId, @Nullable String syncGroupId) {
+    public boolean handleDeleteGroupAction(
+            @Nullable TabGroupId groupId, @Nullable String syncGroupId) {
         GroupWindowInfo groupInfo =
                 TabGroupUiUtils.getGroupWindowInfo(
                         mContext, mTabModel, mTabGroupSyncService, groupId, syncGroupId);
@@ -254,7 +254,7 @@ public class TabGroupMenuActionHandler {
 
     private void onDeleteGroupConfirmed(
             @ActionConfirmationResult int result,
-            @Nullable Token groupId,
+            @Nullable TabGroupId groupId,
             @Nullable String syncGroupId) {
         if (result == ActionConfirmationResult.CONFIRMATION_NEGATIVE) return;
 
