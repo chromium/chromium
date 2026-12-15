@@ -2759,6 +2759,26 @@ TEST_F(FormFillerTest, RefillAddress_MutatingGenericToSensitiveIsSkipped) {
   FormsSeen({form});
 }
 
+// Tests that filling an Autofill AI entity does not initialize a refill
+// context or trigger a refill when new fields are dynamically added.
+TEST_F(FormFillerTest, RefillAutofillAi_DoesNotRefill) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillAiWithDataSchema};
+  EntityInstance passport = test::GetPassportEntityInstance();
+  FormData form = FormSeen({.fields = {{.server_type = PASSPORT_NUMBER}}});
+
+  form = AutofillForm(form, form.fields().front(), &passport);
+  ASSERT_TRUE(form.fields()[0].is_autofilled_according_to_renderer());
+
+  FormFieldData passport_name = test::CreateTestFormField(
+      "Name", "name", "", FormControlType::kInputText, "name");
+  passport_name.set_origin(form.main_frame_origin());
+  test_api(form).Append(std::move(passport_name));
+
+  EXPECT_CALL(autofill_driver(), ApplyFormAction).Times(0);
+  FormsSeen({form});
+}
+
 struct RefillOptionsMayRefillTestCase {
   std::string_view name;
   FieldTypeSet originally_filled;
@@ -2771,8 +2791,8 @@ class RefillOptionsMayRefillTest
     : public testing::TestWithParam<RefillOptionsMayRefillTestCase> {};
 
 // Tests `FormFiller::RefillOptions::may_refill()` per-group sensitivity rules
-// for credit card, address, phone, and name fields, cross-group isolation,
-// multi-type fields, empty type sets, and the
+// for credit card, address, phone, and name fields, non-refillable groups,
+// cross-group isolation, multi-type fields, empty type sets, and the
 // `kAutofillRestrictRefillFieldTypes` kill switch.
 TEST_P(RefillOptionsMayRefillTest, MayRefill) {
   const RefillOptionsMayRefillTestCase& test_case = GetParam();
@@ -2898,6 +2918,29 @@ INSTANTIATE_TEST_SUITE_P(
          .allowed = {{CREDIT_CARD_NAME_FULL},
                      {CREDIT_CARD_STANDALONE_VERIFICATION_CODE}},
          .disallowed = {{CREDIT_CARD_NUMBER}, {CREDIT_CARD_VERIFICATION_CODE}}},
+        {.name = "AutofillAi",
+         .originally_filled = {PASSPORT_ISSUING_COUNTRY, PASSPORT_NUMBER,
+                               VEHICLE_MAKE, ADDRESS_HOME_COUNTRY},
+         .allowed = {{ADDRESS_HOME_COUNTRY}},
+         .disallowed = {{PASSPORT_ISSUING_COUNTRY},
+                        {PASSPORT_NUMBER},
+                        {PASSPORT_EXPIRATION_DATE},
+                        {VEHICLE_MAKE},
+                        {VEHICLE_VIN},
+                        {DRIVERS_LICENSE_NUMBER},
+                        {ADDRESS_HOME_COUNTRY, PASSPORT_ISSUING_COUNTRY}}},
+        {.name = "NonRefillableGroups",
+         .originally_filled = {EMAIL_ADDRESS, COMPANY_NAME, IBAN_VALUE,
+                               PASSWORD, USERNAME, ONE_TIME_CODE,
+                               LOYALTY_MEMBERSHIP_ID, UNKNOWN_TYPE, PRICE},
+         .allowed = {{EMAIL_ADDRESS}, {COMPANY_NAME}},
+         .disallowed = {{IBAN_VALUE},
+                        {PASSWORD},
+                        {USERNAME},
+                        {ONE_TIME_CODE},
+                        {LOYALTY_MEMBERSHIP_ID},
+                        {UNKNOWN_TYPE},
+                        {PRICE}}},
         {.name = "KillSwitchDisabled",
          .originally_filled = {ADDRESS_HOME_COUNTRY, PHONE_HOME_COUNTRY_CODE,
                                NAME_FIRST, CREDIT_CARD_NAME_FULL},
@@ -2910,6 +2953,18 @@ INSTANTIATE_TEST_SUITE_P(
          .originally_filled = {CREDIT_CARD_VERIFICATION_CODE},
          .allowed = {{CREDIT_CARD_NAME_FULL}, {CREDIT_CARD_VERIFICATION_CODE}},
          .disallowed = {{CREDIT_CARD_NUMBER}},
+         .restrict_profile_refills = false},
+        {.name = "KillSwitchDisabled_NonRefillableGroups",
+         .originally_filled = {PASSPORT_ISSUING_COUNTRY, PASSPORT_NUMBER,
+                               IBAN_VALUE, PASSWORD, ONE_TIME_CODE,
+                               LOYALTY_MEMBERSHIP_ID},
+         .disallowed = {{PASSPORT_ISSUING_COUNTRY},
+                        {PASSPORT_NUMBER},
+                        {PASSPORT_EXPIRATION_DATE},
+                        {IBAN_VALUE},
+                        {PASSWORD},
+                        {ONE_TIME_CODE},
+                        {LOYALTY_MEMBERSHIP_ID}},
          .restrict_profile_refills = false},
     }),
     [](const testing::TestParamInfo<RefillOptionsMayRefillTestCase>& info) {

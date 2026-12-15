@@ -120,9 +120,10 @@ class FormFiller {
     //
     // To avoid unexpectedly filling more specific user data during a refill
     // (e.g., filling only a country should not refill a street address), every
-    // type in `field_types_of_field` must belong to a `FieldTypeGroup` that was
-    // filled initially, and sensitive types may only be refilled if a
-    // qualifying sensitive type in that group was also filled initially.
+    // type in `field_types_of_field` must belong to a refillable
+    // `FieldTypeGroup` that was filled initially, and sensitive types may only
+    // be refilled if a qualifying sensitive type in that group was also filled
+    // initially.
     bool may_refill(const FieldTypeSet& field_types_of_field) const;
 
     // Returns the trigger reason for a refill, or `std::nullopt` if
