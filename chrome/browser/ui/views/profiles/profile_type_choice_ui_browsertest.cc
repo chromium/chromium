@@ -21,6 +21,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/view_tracker.h"
 
 // Tests for the chrome://profile-picker/new-profile WebUI page. They live here
 // and not in the webui directory because they manipulate views.
@@ -95,7 +96,7 @@ class ProfileTypeChoiceUIPixelTest
     content::TestNavigationObserver observer(profile_type_choice_url);
     observer.StartWatchingNewWebContents();
 
-    profile_picker_view_ = new ProfileManagementStepTestView(
+    auto* view = new ProfileManagementStepTestView(
         ProfilePicker::Params::FromEntryPoint(
             ProfilePicker::EntryPoint::kProfileMenuAddNewProfile),
         ProfileManagementFlowController::Step::kProfilePicker,
@@ -105,15 +106,15 @@ class ProfileTypeChoiceUIPixelTest
               return ProfileManagementStepController::CreateForProfilePickerApp(
                   host, profile_type_choice_url);
             }));
-    profile_picker_view_->ShowAndWait(
-        GetParam().pixel_test_param.window_size);
+    profile_picker_view_tracker_.SetView(view);
+    view->ShowAndWait(GetParam().pixel_test_param.window_size);
     observer.Wait();
 
     // We need to remove the avatar icon because it will be generated
     // randomly with a different color every time we run the test. Not removing
     // it will cause the test to be flaky.
-    EXPECT_EQ(true, content::EvalJs(profile_picker_view_->GetPickerContents(),
-                                    kRemoveAvatarIconJS));
+    EXPECT_EQ(true,
+              content::EvalJs(view->GetPickerContents(), kRemoveAvatarIconJS));
   }
 
   bool VerifyUi() override {
@@ -130,16 +131,15 @@ class ProfileTypeChoiceUIPixelTest
 
   void WaitForUserDismissal() override {
     DCHECK(GetWidgetForScreenshot());
-    ViewDeletedWaiter(profile_picker_view_).Wait();
+    ViewDeletedWaiter(profile_picker_view_tracker_.view()).Wait();
   }
 
  private:
   views::Widget* GetWidgetForScreenshot() {
-    return profile_picker_view_->GetWidget();
+    return profile_picker_view_tracker_.view()->GetWidget();
   }
 
-  raw_ptr<ProfileManagementStepTestView, DanglingUntriaged>
-      profile_picker_view_;
+  views::ViewTracker profile_picker_view_tracker_;
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
