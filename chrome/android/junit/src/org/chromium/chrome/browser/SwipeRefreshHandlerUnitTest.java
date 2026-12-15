@@ -31,6 +31,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowLooper;
 
@@ -87,7 +88,8 @@ public class SwipeRefreshHandlerUnitTest {
     private static final int PARTIAL_REVEAL_BOTTOM_CONTROLS_OFFSET = 14;
     private static final int FULL_REVEAL_BOTTOM_CONTROLS_OFFSET = 0;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile;
     @Mock private TabDelegateFactory mTabDelegateFactory;
