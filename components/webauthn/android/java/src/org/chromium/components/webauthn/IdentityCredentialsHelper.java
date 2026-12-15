@@ -130,6 +130,7 @@ public class IdentityCredentialsHelper {
                                         .setMakeCredentialResult(
                                                 CredentialRequestResult
                                                         .ANDROID_IDENTITY_CREDENTIALS_SUCCESS)
+                                        .setMakeCredentialAlgorithm(response.publicKeyAlgo)
                                         .build()));
     }
 

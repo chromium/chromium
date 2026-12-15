@@ -564,6 +564,30 @@ public final class AuthenticatorImpl implements Authenticator, AuthenticationCon
                     result.getMakeCredentialResult(),
                     CredentialRequestResult.MAX_VALUE + 1);
         }
+        if (result.getMakeCredentialAlgorithm() != null) {
+            int algorithm = result.getMakeCredentialAlgorithm();
+            RecordHistogram.recordSparseHistogram(
+                    "WebAuthentication.MakeCredential.CredentialAlgorithm", algorithm);
+            Integer makeCredentialResult = result.getMakeCredentialResult();
+            if (makeCredentialResult != null) {
+                String authenticator =
+                        switch (makeCredentialResult) {
+                            case CredentialRequestResult.ANDROID_FIDO2_SUCCESS -> "AndroidFido2";
+                            case CredentialRequestResult.ANDROID_CRED_MAN_SUCCESS ->
+                                    "AndroidCredman";
+                            case CredentialRequestResult.ANDROID_IDENTITY_CREDENTIALS_SUCCESS ->
+                                    "AndroidIdentityCredentials";
+                            default -> null;
+                        };
+                if (authenticator != null) {
+                    RecordHistogram.recordSparseHistogram(
+                            "WebAuthentication.MakeCredential."
+                                    + authenticator
+                                    + ".CredentialAlgorithm",
+                            algorithm);
+                }
+            }
+        }
         if (result.getBrowserAssistedLoginType() != null) {
             RecordHistogram.recordEnumeratedHistogram(
                     "PasswordManager.BrowserAssistedLogin.Type",

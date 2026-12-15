@@ -237,6 +237,7 @@ public class CredManHelper {
                                                 .setMakeCredentialResult(
                                                         CredentialRequestResult
                                                                 .ANDROID_CRED_MAN_SUCCESS)
+                                                .setMakeCredentialAlgorithm(response.publicKeyAlgo)
                                                 .build()));
                         mMetricsHelper.recordCredManCreateRequestHistogram(
                                 CredManCreateRequestEnum.SUCCESS);

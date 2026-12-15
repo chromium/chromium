@@ -1850,7 +1850,8 @@ public class Fido2CredentialRequest implements WebauthnBrowserBridge.Provider {
                                 requestType, /* success= */ true, /* ukmOutcome= */ null);
                 RequestMetrics.Builder builder =
                         new RequestMetrics.Builder()
-                                .setMakeCredentialOutcome(MakeCredentialOutcome.SUCCESS);
+                                .setMakeCredentialOutcome(MakeCredentialOutcome.SUCCESS)
+                                .setMakeCredentialAlgorithm(creationResponse.publicKeyAlgo);
                 if (makeCredentialResult != null) {
                     builder.setMakeCredentialResult(makeCredentialResult);
                 }

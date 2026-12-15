@@ -52,6 +52,10 @@ chromium-metrics-reviews@google.com.
 
 <variants name="WebAuthenticationAuthenticator">
   <variant name="" summary="all authenticators"/>
+  <variant name=".AndroidCredman" summary="Android Credential Manager"/>
+  <variant name=".AndroidFido2" summary="Android FIDO2"/>
+  <variant name=".AndroidIdentityCredentials"
+      summary="Android Identity Credentials"/>
   <variant name=".GPM" summary="Google Password Manager"/>
   <variant name=".ICloudKeychain" summary="iCloud Keychain"/>
   <variant name=".Phone" summary="hybrid phone authenticators"/>
