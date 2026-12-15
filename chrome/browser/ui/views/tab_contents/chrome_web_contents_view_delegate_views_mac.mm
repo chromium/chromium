@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 
+#include "base/feature_list.h"
 #import "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
@@ -26,12 +27,22 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/user_browser_context.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_guard.h"
 #include "content/public/common/drop_data.h"
 #include "third_party/blink/public/common/context_menu_data/edit_flags.h"
 #include "ui/base/base_window.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
 #include "ui/views/widget/widget.h"
+
+namespace {
+
+// Killswitch for forbidding synchronous WebContents destruction while building
+// a context menu on macOS.
+BASE_FEATURE(kPreventWebContentsDestructionDuringMacBuildMenu,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+}  // namespace
 
 ChromeWebContentsViewDelegateViewsMac::ChromeWebContentsViewDelegateViewsMac(
     content::WebContents* web_contents)
@@ -196,6 +207,11 @@ std::unique_ptr<RenderViewContextMenuBase>
 ChromeWebContentsViewDelegateViewsMac::BuildMenu(
     content::RenderFrameHost& render_frame_host,
     const content::ContextMenuParams& params) {
+  std::optional<content::WebContentsGuard> guard;
+  if (base::FeatureList::IsEnabled(
+          kPreventWebContentsDestructionDuringMacBuildMenu)) {
+    guard.emplace(*web_contents_);
+  }
   std::unique_ptr<RenderViewContextMenuMac> menu;
   if (remote_cocoa::IsWindowRemote(GetNativeWindow())) {
     menu = std::make_unique<RenderViewContextMenuMacRemoteCocoa>(
