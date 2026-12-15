@@ -147,6 +147,9 @@ class ConvertToVariantFn : public ToolRequestVisitorFunctor {
   void Apply(const SwitchTabToolRequest& tr) override {
     var_ = ToolRequestVariant(tr);
   }
+  void Apply(const TemplateUrlSearchToolRequest& tr) override {
+    var_ = ToolRequestVariant(tr);
+  }
   void Apply(const TranslatePageToolRequest& tr) override {
     var_ = ToolRequestVariant(tr);
   }

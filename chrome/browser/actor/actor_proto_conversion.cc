@@ -1186,6 +1186,7 @@ constexpr absl::Overload kGetCapabilityFn{
     ToUnknown<SiteBasedSearchToolRequest>,
     ToUnknown<SwitchTabToolRequest>,
     ToUnknown<UndoCloseTabToolRequest>,
+    ToUnknown<TemplateUrlSearchToolRequest>,
 };
 
 }  // namespace

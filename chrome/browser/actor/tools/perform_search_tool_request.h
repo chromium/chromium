@@ -5,20 +5,17 @@
 #ifndef CHROME_BROWSER_ACTOR_TOOLS_PERFORM_SEARCH_TOOL_REQUEST_H_
 #define CHROME_BROWSER_ACTOR_TOOLS_PERFORM_SEARCH_TOOL_REQUEST_H_
 
-#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 
-#include "base/types/expected.h"
+#include "chrome/browser/actor/tools/registry/tool_definition.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "components/actor/core/actor_surface_handle.h"
-#include "components/actor/public/mojom/actor_types.mojom-forward.h"
-#include "url/gurl.h"
-
-class Profile;
+#include "components/actor/core/task_id.h"
 
 namespace actor {
+class ToolDelegate;
 class ToolRequestVisitorFunctor;
 
 // Navigates a specified tab to a search url constructed using a provided
@@ -38,14 +35,6 @@ class PerformSearchToolRequest : public TabToolRequest {
 
   // Returns the `ToolId::kPerformSearch` tool schema definition.
   static std::optional<ToolDefinition> GetToolDefinition();
-
-  // Returns the URL of the profile's default search engine's results page for
-  // `query`, or an error result if the query is blank or the default search
-  // engine can't produce a search URL. This is where `PerformSearchTool`
-  // navigates; other tools that fall back to a default search can use it too.
-  static base::expected<GURL, mojom::ActionResultPtr> ResolveDefaultSearchUrl(
-      Profile& profile,
-      std::string_view query);
 
   bool ActsOnWebContents() const override;
   bool RequiresUrlCheckInCurrentTab() const override;

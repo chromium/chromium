@@ -26,12 +26,12 @@ class ToolRequestVisitorFunctor;
 // site's search TemplateURL, which Chrome learns from the site's OpenSearch
 // Description Document (OSDD) or from searchable forms.
 //
-// This is a composite tool: it doesn't create a Tool itself, but resolves the
-// search synchronously and runs an existing tool. If the profile has a search
-// TemplateURL for the site, it runs a `NavigateToolRequest` to the site's
-// search results URL. Otherwise it runs a `PerformSearchToolRequest` that
-// searches the default search engine for the query restricted to the site, e.g.
-// "hats site:example.com".
+// This is a composite tool: it doesn't create a Tool itself, but runs other
+// tool requests. It first runs a `TemplateUrlSearchToolRequest` for the site,
+// which navigates to the site's search results URL if the profile has a usable
+// search TemplateURL for the site. If it doesn't, it then runs a
+// `TemplateUrlSearchToolRequest` with no site URL (using the default search
+// engine) for the query restricted to the site, e.g. "hats site:example.com".
 // TODO(b/586637613): Consider adding option to open the site in a new tab.
 class SiteBasedSearchToolRequest : public TabToolRequest {
  public:

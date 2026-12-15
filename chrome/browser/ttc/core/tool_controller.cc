@@ -49,6 +49,7 @@
 #include "chrome/browser/actor/tools/site_based_search_tool_request.h"
 #include "chrome/browser/actor/tools/switch_tab_tool_request.h"
 #include "chrome/browser/actor/tools/tab_management_tool_request.h"
+#include "chrome/browser/actor/tools/template_url_search_tool_request.h"
 #include "chrome/browser/actor/tools/tool_request.h"
 #include "chrome/browser/actor/tools/tool_result.h"
 #include "chrome/browser/actor/tools/translate_page_tool_request.h"
@@ -936,7 +937,7 @@ void ToolController::ContinueOpenUrlAfterLookalikeCheck(
   GURL target_url = std::move(parsed_url);
   if (decision.action == OpenUrlPolicyAction::kFallbackToSearch) {
     base::expected<GURL, actor::mojom::ActionResultPtr> search_url =
-        actor::PerformSearchToolRequest::ResolveDefaultSearchUrl(
+        actor::TemplateUrlSearchToolRequest::ResolveDefaultSearchUrl(
             *GetProfile(), decision.fallback_search_query);
     if (!search_url.has_value()) {
       std::move(callback).Run(ToolResponse::Error(search_url.error()->code,

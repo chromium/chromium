@@ -111,6 +111,7 @@ chromium-metrics-reviews@google.com.
   <variant name="Select" summary="Select"/>
   <variant name="SiteBasedSearch" summary="SiteBasedSearch tool"/>
   <variant name="SwitchTab" summary="Switch Tab"/>
+  <variant name="TemplateUrlSearch" summary="TemplateUrlSearch tool"/>
   <variant name="TranslatePage" summary="Translate Page"/>
   <variant name="Type" summary="Type"/>
   <variant name="UndoCloseTab" summary="Undo Close Tab"/>
