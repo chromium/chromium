@@ -611,8 +611,10 @@ class MetricsService {
   std::unique_ptr<MetricsLog> CreateLog(MetricsLog::LogType log_type);
 
   // Handle completion of PrepareProviderMetricsLog which is run as a
-  // background task.
+  // background task. |generation| is compared against |recording_generation_|
+  // so logs from before a stop or purge are discarded.
   void PrepareProviderMetricsLogDone(
+      uint64_t generation,
       std::unique_ptr<IndependentMetricsLoader> loader,
       bool success);
 
@@ -700,6 +702,14 @@ class MetricsService {
 
   // Indicates if loading of independent metrics is currently active.
   bool independent_loader_active_ = false;
+
+  // Indicates whether PrepareProviderMetricsTask() is currently scheduled.
+  bool provider_metrics_task_scheduled_ = false;
+
+  // Monotonically incremented on DisableRecording() and Purge() so in-flight
+  // independent logs from before a stop or purge are discarded even if
+  // recording is re-enabled before they finish.
+  uint64_t recording_generation_ = 0;
 
   // Indicates whether or not there is currently a periodic ongoing log being
   // finalized (or is scheduled to be finalized).

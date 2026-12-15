@@ -484,6 +484,7 @@ int MetricsService::GetLowEntropySource() {
 
 void MetricsService::Purge() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ++recording_generation_;
   reporting_service_.metrics_log_store()->Purge();
   if (state_ >= INITIALIZED) {
     delegating_provider_.OnClientStateCleared();
@@ -549,6 +550,18 @@ void MetricsService::EnableRecording() {
     OpenNewLog();
   }
 
+  // If recording is being re-enabled after an opt-out earlier in the session,
+  // PrepareProviderMetricsTask() stopped rescheduling itself while inactive.
+  // Restart it here so independent logs can be collected again.
+  if (state_ > INITIALIZED && !provider_metrics_task_scheduled_) {
+    provider_metrics_task_scheduled_ = true;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE,
+        base::BindOnce(&MetricsService::PrepareProviderMetricsTask,
+                       self_ptr_factory_.GetWeakPtr()),
+        2 * GetInitializationDelay());
+  }
+
   delegating_provider_.OnRecordingEnabled();
 
   // Fill in the system profile in the log and persist it (to prefs, .pma
@@ -570,6 +583,7 @@ void MetricsService::DisableRecording() {
   if (recording_state_ == INACTIVE)
     return;
   recording_state_ = INACTIVE;
+  ++recording_generation_;
 
   base::RemoveActionCallback(action_callback_);
 
@@ -1027,6 +1041,7 @@ void MetricsService::OpenNewLog(bool call_providers) {
                        self_ptr_factory_.GetWeakPtr()),
         initialization_delay);
 
+    provider_metrics_task_scheduled_ = true;
     base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&MetricsService::PrepareProviderMetricsTask,
@@ -1628,13 +1643,14 @@ void MetricsService::RecordCurrentEnvironment(
 }
 
 void MetricsService::PrepareProviderMetricsLogDone(
+    uint64_t generation,
     std::unique_ptr<IndependentMetricsLoader> loader,
     bool success) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(independent_loader_active_);
   DCHECK(loader);
 
-  if (success) {
+  if (success && recording_active() && generation == recording_generation_) {
     // If not already done, finalize the log that was created independently by
     // the metrics provider.
     if (!loader->HasFinalizedLog()) {
@@ -1654,6 +1670,10 @@ void MetricsService::PrepareProviderMetricsLogDone(
 
 bool MetricsService::PrepareProviderMetricsLog() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+  if (!recording_active()) {
+    return false;
+  }
 
   // If something is still pending, stop now and indicate that there is
   // still work to do.
@@ -1685,7 +1705,8 @@ bool MetricsService::PrepareProviderMetricsLog() {
       IndependentMetricsLoader* loader_ptr = loader.get();
       loader_ptr->Run(
           base::BindOnce(&MetricsService::PrepareProviderMetricsLogDone,
-                         self_ptr_factory_.GetWeakPtr(), std::move(loader)),
+                         self_ptr_factory_.GetWeakPtr(), recording_generation_,
+                         std::move(loader)),
           provider.get());
 
       // Something was found so there may still be more work to do.
@@ -1699,8 +1720,13 @@ bool MetricsService::PrepareProviderMetricsLog() {
 
 void MetricsService::PrepareProviderMetricsTask() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  provider_metrics_task_scheduled_ = false;
+  if (!recording_active()) {
+    return;
+  }
   bool found = PrepareProviderMetricsLog();
   base::TimeDelta next_check = found ? base::Seconds(5) : base::Minutes(15);
+  provider_metrics_task_scheduled_ = true;
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
       base::BindOnce(&MetricsService::PrepareProviderMetricsTask,
