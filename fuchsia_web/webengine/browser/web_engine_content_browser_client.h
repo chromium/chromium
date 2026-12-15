@@ -78,6 +78,8 @@ class WEB_ENGINE_EXPORT WebEngineContentBrowserClient final
       content::NavigationUIData* navigation_ui_data,
       content::FrameTreeNodeId frame_tree_node_id,
       std::optional<int64_t> navigation_id) override;
+  FetchLaterURLLoaderThrottleFactory CreateFetchLaterURLLoaderThrottleFactory(
+      content::WebContents* web_contents) override;
   void ConfigureNetworkContextParams(
       content::BrowserContext* context,
       bool in_memory,

@@ -86,6 +86,11 @@ class ApplicationClient : public ApplicationStateObserver {
       const base::RepeatingCallback<content::WebContents*()>& wc_getter,
       content::FrameTreeNodeId frame_tree_node_id,
       CorsExemptHeaderCallback is_cors_exempt_header_cb);
+  using FetchLaterURLLoaderThrottleFactory = base::RepeatingCallback<
+      std::vector<std::unique_ptr<blink::URLLoaderThrottle>>()>;
+  FetchLaterURLLoaderThrottleFactory CreateFetchLaterURLLoaderThrottleFactory(
+      content::WebContents* web_contents,
+      CorsExemptHeaderCallback is_cors_exempt_header_cb);
 
   // ApplicationStateObserver implementation:
   void OnForegroundApplicationChanged(RuntimeApplication* app) final;

@@ -64,6 +64,14 @@ class ContentBrowserClientMixins {
       content::FrameTreeNodeId frame_tree_node_id,
       CorsExemptHeaderCallback is_cors_exempt_header_cb) = 0;
 
+  // To be called by the ContentBrowserClient function of the same name.
+  using FetchLaterURLLoaderThrottleFactory = base::RepeatingCallback<
+      std::vector<std::unique_ptr<blink::URLLoaderThrottle>>()>;
+  virtual FetchLaterURLLoaderThrottleFactory
+  CreateFetchLaterURLLoaderThrottleFactory(
+      content::WebContents* web_contents,
+      CorsExemptHeaderCallback is_cors_exempt_header_cb) = 0;
+
   // Creates a new RuntimeApplicationDispatcher.
   //
   // |TEmbedderApplication| must implement EmbedderApplication.

@@ -9,7 +9,9 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/icubridge/default_icu_locale.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
@@ -23,6 +25,7 @@
 #include "components/site_isolation/features.h"
 #include "components/site_isolation/preloaded_isolated_origins.h"
 #include "components/strings/grit/components_locale_settings.h"
+#include "components/url_rewrite/browser/url_request_rewrite_rules_manager.h"
 #include "components/url_rewrite/common/url_loader_throttle.h"
 #include "components/url_rewrite/common/url_request_rewrite_rules.h"
 #include "components/version_info/version_info.h"
@@ -409,6 +412,21 @@ WebEngineContentBrowserClient::CreateURLLoaderThrottles(
         rules, base::BindRepeating(&IsHeaderCorsExempt)));
   }
   return throttles;
+}
+
+content::ContentBrowserClient::FetchLaterURLLoaderThrottleFactory
+WebEngineContentBrowserClient::CreateFetchLaterURLLoaderThrottleFactory(
+    content::WebContents* web_contents) {
+  if (!web_contents) {
+    return base::NullCallback();
+  }
+  auto* frame_impl = FrameImpl::FromWebContents(web_contents);
+  if (!frame_impl) {
+    return base::NullCallback();
+  }
+  return frame_impl->url_request_rewrite_rules_manager()
+      ->CreateURLLoaderThrottleFactory(
+          base::BindRepeating(&IsHeaderCorsExempt));
 }
 
 void WebEngineContentBrowserClient::ConfigureNetworkContextParams(

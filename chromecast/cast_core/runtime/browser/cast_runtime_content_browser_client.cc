@@ -146,6 +146,13 @@ CastRuntimeContentBrowserClient::CreateURLLoaderThrottles(
       base::BindRepeating(&IsCorsExemptHeader));
 }
 
+content::ContentBrowserClient::FetchLaterURLLoaderThrottleFactory
+CastRuntimeContentBrowserClient::CreateFetchLaterURLLoaderThrottleFactory(
+    content::WebContents* web_contents) {
+  return cast_browser_client_mixins_->CreateFetchLaterURLLoaderThrottleFactory(
+      web_contents, base::BindRepeating(&IsCorsExemptHeader));
+}
+
 CastRuntimeContentBrowserClient::Observer::~Observer() = default;
 
 bool CastRuntimeContentBrowserClient::Observer::IsBufferingEnabled() const {

@@ -46,6 +46,14 @@ ContentBrowserClientMixinsImpl::CreateURLLoaderThrottles(
       std::move(is_cors_exempt_header_cb));
 }
 
+ContentBrowserClientMixins::FetchLaterURLLoaderThrottleFactory
+ContentBrowserClientMixinsImpl::CreateFetchLaterURLLoaderThrottleFactory(
+    content::WebContents* web_contents,
+    CorsExemptHeaderCallback is_cors_exempt_header_cb) {
+  return application_client_.CreateFetchLaterURLLoaderThrottleFactory(
+      web_contents, std::move(is_cors_exempt_header_cb));
+}
+
 ApplicationClient& ContentBrowserClientMixinsImpl::GetApplicationClient() {
   return application_client_;
 }

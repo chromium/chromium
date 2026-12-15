@@ -42,6 +42,9 @@ class ContentBrowserClientMixinsImpl : public ContentBrowserClientMixins {
       const base::RepeatingCallback<content::WebContents*()>& wc_getter,
       content::FrameTreeNodeId frame_tree_node_id,
       CorsExemptHeaderCallback is_cors_exempt_header_cb) override;
+  FetchLaterURLLoaderThrottleFactory CreateFetchLaterURLLoaderThrottleFactory(
+      content::WebContents* web_contents,
+      CorsExemptHeaderCallback is_cors_exempt_header_cb) override;
   ApplicationClient& GetApplicationClient() override;
 
  private:

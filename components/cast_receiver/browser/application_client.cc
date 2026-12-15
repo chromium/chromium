@@ -4,6 +4,9 @@
 
 #include "components/cast_receiver/browser/application_client.h"
 
+#include <utility>
+
+#include "base/functional/callback_helpers.h"
 #include "base/supports_user_data.h"
 #include "components/media_control/browser/media_blocker.h"
 #include "components/url_rewrite/browser/url_request_rewrite_rules_manager.h"
@@ -110,6 +113,24 @@ ApplicationClient::CreateURLLoaderThrottles(
     }
   }
   return throttles;
+}
+
+ApplicationClient::FetchLaterURLLoaderThrottleFactory
+ApplicationClient::CreateFetchLaterURLLoaderThrottleFactory(
+    content::WebContents* web_contents,
+    CorsExemptHeaderCallback is_cors_exempt_header_cb) {
+  if (!web_contents) {
+    return base::NullCallback();
+  }
+
+  auto* controls = static_cast<ApplicationControlsImpl*>(
+      web_contents->GetUserData(&kApplicationControlsUserDataKey));
+  if (!controls) {
+    return base::NullCallback();
+  }
+
+  return controls->GetUrlRequestRewriteRulesManager()
+      .CreateURLLoaderThrottleFactory(std::move(is_cors_exempt_header_cb));
 }
 
 void ApplicationClient::OnForegroundApplicationChanged(
