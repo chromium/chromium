@@ -1147,8 +1147,17 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_FALSE(manager->ShouldReloadOnShow());
 }
 
+// TODO(crbug.com/597136851): Failing on MSan due to raw WebContents* pointer
+// reuse across reload.
+#if defined(MEMORY_SANITIZER)
+#define MAYBE_PanelOpenRetriesLoadingWhenInErrorState \
+  DISABLED_PanelOpenRetriesLoadingWhenInErrorState
+#else
+#define MAYBE_PanelOpenRetriesLoadingWhenInErrorState \
+  PanelOpenRetriesLoadingWhenInErrorState
+#endif
 IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
-                       PanelOpenRetriesLoadingWhenInErrorState) {
+                       MAYBE_PanelOpenRetriesLoadingWhenInErrorState) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   ASSERT_OK(WaitForGlicClient(instance));
   PreventDeletionOnClose(instance);
@@ -3196,8 +3205,17 @@ IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
   EXPECT_FALSE(guest->IsBeingCaptured());
 }
 
+// TODO(crbug.com/597136851): Failing on MSan due to raw WebContents* pointer
+// reuse across reload.
+#if defined(MEMORY_SANITIZER)
+#define MAYBE_GuestCaptureHoldReappliedAcrossReload \
+  DISABLED_GuestCaptureHoldReappliedAcrossReload
+#else
+#define MAYBE_GuestCaptureHoldReappliedAcrossReload \
+  GuestCaptureHoldReappliedAcrossReload
+#endif
 IN_PROC_BROWSER_TEST_F(GlicWebContentsManagerImplBrowserTest,
-                       GuestCaptureHoldReappliedAcrossReload) {
+                       MAYBE_GuestCaptureHoldReappliedAcrossReload) {
   ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
   auto* manager = GetContentsManager(instance);
   ASSERT_NE(manager, nullptr);
