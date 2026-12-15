@@ -16,5 +16,4 @@ include_rules = [
   "+components/security_state/content/android",
   "+components/web_distiller/core/android",
   "+content/public/android",
-  "+ui/edge_to_edge",
 ]

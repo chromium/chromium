@@ -3,7 +3,6 @@ include_rules = [
   "+components/content_settings/core/common",
   "+components/dbus",
   "+components/device_event_log",
-  "+components/location",
   "+components/permissions",
   "+dbus",
   "+net/base",

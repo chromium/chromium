@@ -6,9 +6,7 @@ include_rules = [
   "+chrome/android/java/src/org/chromium/chrome/browser/FileProviderHelper.java",
   "+chrome/android/java/src/org/chromium/chrome/browser/IntentHandler.java",
   "+chrome/android/java/src/org/chromium/chrome/browser/LaunchIntentDispatcher.java",
-  "+chrome/android/java/src/org/chromium/chrome/browser/ShortcutHelper.java",
   "+chrome/android/java/src/org/chromium/chrome/browser/document/ChromeLauncherActivity.java",
-  "+chrome/android/java/src/org/chromium/chrome/browser/feedback/HelpAndFeedbackLauncherImpl.java",
   "+chrome/android/java/src/org/chromium/chrome/browser/init/ChromeBrowserInitializer.java",
   "+chrome/android/java/src/org/chromium/chrome/browser/sync",
   "+chrome/android/java/src/org/chromium/chrome/browser/notifications",
@@ -19,12 +17,9 @@ include_rules = [
   "+components/browser_ui/notifications/android",
   "+components/browser_ui/share/android",
   "+components/favicon/android",
-  "+components/infobars/android",
   "+components/qr_code_generator",
   "+components/shared_highlighting/core/common",
   "+components/sync/android",
-  "+content/public/android/java/src/org/chromium/content_public/browser/RenderWidgetHostView.java",
-  "+content/public/android/java/src/org/chromium/content_public/browser/UiThreadTaskTraits.java",
   "+content/public/android/java/src/org/chromium/content_public/browser/WebContents.java",
   "+content/public/android/java/src/org/chromium/content_public/browser/RenderFrameHost.java"
 ]

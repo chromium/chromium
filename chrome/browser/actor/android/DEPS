@@ -1,9 +1,7 @@
 include_rules = [
-  "+components/browser_ui/bottomsheet",
   "+components/browser_ui/notifications",
   "+components/browser_ui/modaldialog/android",
   "+components/browser_ui/widget",
   "+components/messages/android",
   "+components/omnibox/common",
-  "+chrome/browser/android/lifecycle",
 ]
