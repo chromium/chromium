@@ -58,6 +58,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/display/screen.h"
 #include "ui/events/devices/device_data_manager.h"
 #include "ui/events/devices/haptic_touchpad_effects.h"
@@ -768,10 +769,8 @@ void DeskBarViewBase::MaybeSetupBackgroundView() {
   const bool type_is_desk_button = type_ == Type::kDeskButton;
 
   if (!type_is_desk_button) {
-    SetPaintToLayer();
-    auto* bar_layer = layer();
-    bar_layer->SetFillsBoundsOpaquely(false);
-    bar_layer->SetName("DeskBarViewBase:Background");
+    SetPaintToLayer(ui::LAYER_NOT_DRAWN);
+    layer()->SetName("DeskBarViewBase:Background");
     // Forest feature needs a transparent desks bar background. Still needs the
     // view layer to perform animations.
     return;
@@ -1970,14 +1969,13 @@ void DeskBarViewBase::InitScrolling() {
                           base::Unretained(this)),
       /*is_left_arrow=*/false, this));
   right_scroll_button_->RemoveFromFocusList();
-  // If this is a desk button desk bar, the bar does not paint to a layer,
-  // therefore, the scroll arrow buttons need to be painted.
-  if (type_ == Type::kDeskButton) {
-    left_scroll_button_->SetPaintToLayer();
-    left_scroll_button_->layer()->SetFillsBoundsOpaquely(false);
-    right_scroll_button_->SetPaintToLayer();
-    right_scroll_button_->layer()->SetFillsBoundsOpaquely(false);
-  }
+  // The desk bar itself does not paint to a textured layer (either it has no
+  // layer in `Type::kDeskButton` or uses `ui::LAYER_NOT_DRAWN` in
+  // `Type::kOverview`), so the scroll arrow buttons need their own layers.
+  left_scroll_button_->SetPaintToLayer();
+  left_scroll_button_->layer()->SetFillsBoundsOpaquely(false);
+  right_scroll_button_->SetPaintToLayer();
+  right_scroll_button_->layer()->SetFillsBoundsOpaquely(false);
 
   // Since we created a `ScrollView` with scrolling with layers enabled, it will
   // automatically create a layer for our contents.
