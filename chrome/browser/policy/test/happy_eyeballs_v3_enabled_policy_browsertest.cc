@@ -65,20 +65,8 @@ class HappyEyeballsV3EnabledPolicyTest
     return *enabled;
   }
 
-  void TestDynamicRefresh(bool enabled) {
-    if (GetParam().value_or(
-            base::FeatureList::IsEnabled(net::features::kHappyEyeballsV3))) {
-      ASSERT_TRUE(IsHappyEyeballsV3EnabledInNetworkService());
-    } else {
-      ASSERT_FALSE(IsHappyEyeballsV3EnabledInNetworkService());
-    }
-
-    PolicyMap policies;
-    policies.Set(policy::key::kHappyEyeballsV3Enabled, POLICY_LEVEL_MANDATORY,
-                 POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD, base::Value(enabled),
-                 /*external_data_fetcher=*/nullptr);
-    UpdateProviderPolicy(policies);
-    ASSERT_EQ(IsHappyEyeballsV3EnabledInNetworkService(), enabled);
+  void VerifyNetworkServiceAndRequest(bool expected_enabled) {
+    ASSERT_EQ(IsHappyEyeballsV3EnabledInNetworkService(), expected_enabled);
 
     // Ensure a loading request succeeds.
     GURL url = embedded_test_server()->GetURL("/empty.html");
@@ -89,33 +77,27 @@ class HappyEyeballsV3EnabledPolicyTest
                                        url);
     ASSERT_EQ(rv, net::OK);
   }
+
+  void UpdateAndVerifyPolicy(bool enabled) {
+    PolicyMap policies;
+    policies.Set(policy::key::kHappyEyeballsV3Enabled, POLICY_LEVEL_MANDATORY,
+                 POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD, base::Value(enabled),
+                 /*external_data_fetcher=*/nullptr);
+    UpdateProviderPolicy(policies);
+    VerifyNetworkServiceAndRequest(enabled);
+  }
 };
 
-IN_PROC_BROWSER_TEST_P(HappyEyeballsV3EnabledPolicyTest, RespectPolicy) {
-  if (GetParam().value_or(
-          base::FeatureList::IsEnabled(net::features::kHappyEyeballsV3))) {
-    ASSERT_TRUE(IsHappyEyeballsV3EnabledInNetworkService());
-  } else {
-    ASSERT_FALSE(IsHappyEyeballsV3EnabledInNetworkService());
-  }
-
-  // Ensure a loading request succeeds.
-  GURL url = embedded_test_server()->GetURL("/empty.html");
-  int rv = content::LoadBasicRequest(browser()
-                                         ->GetProfile()
-                                         ->GetDefaultStoragePartition()
-                                         ->GetNetworkContext(),
-                                     url);
-  ASSERT_EQ(rv, net::OK);
-}
-
-IN_PROC_BROWSER_TEST_P(HappyEyeballsV3EnabledPolicyTest, DynamicRefreshEnable) {
-  TestDynamicRefresh(true);
-}
-
 IN_PROC_BROWSER_TEST_P(HappyEyeballsV3EnabledPolicyTest,
-                       DynamicRefreshDisable) {
-  TestDynamicRefresh(false);
+                       RespectPolicyAndDynamicRefresh) {
+  const bool initial_enabled = GetParam().value_or(
+      base::FeatureList::IsEnabled(net::features::kHappyEyeballsV3));
+  VerifyNetworkServiceAndRequest(initial_enabled);
+
+  // Dynamically toggle the policy to the opposite state and back so both
+  // enable and disable transitions are verified for every initial policy state.
+  UpdateAndVerifyPolicy(!initial_enabled);
+  UpdateAndVerifyPolicy(initial_enabled);
 }
 
 INSTANTIATE_TEST_SUITE_P(
