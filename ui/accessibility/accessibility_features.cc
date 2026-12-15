@@ -242,13 +242,6 @@ bool IsAccessibilityManifestV3EnabledForChromeVox() {
       ::features::kAccessibilityManifestV3ChromeVox);
 }
 
-BASE_FEATURE(kAccessibilityManifestV3GoogleTts,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-bool IsAccessibilityManifestV3EnabledForGoogleTts() {
-  return base::FeatureList::IsEnabled(
-      ::features::kAccessibilityManifestV3GoogleTts);
-}
-
 BASE_FEATURE(kAccessibilityChromeVoxJapaneseBraille,
              base::FEATURE_ENABLED_BY_DEFAULT);
 bool IsAccessibilityChromeVoxJapaneseBrailleEnabled() {

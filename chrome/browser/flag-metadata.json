@@ -3413,15 +3413,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "enable-accessibility-manifest-v3-google-tts",
-    "owners": [
-      "mwoj@google.com",
-      "akihiroota@chromium.org",
-      "//ui/accessibility/OWNERS"
-    ],
-    "expiry_milestone": 150
-  },
-  {
     "name": "enable-accessibility-map-to-new-document-structure-class-names",
     "owners": [ "kavyamehta@google.com", "kyraseevers@chromium.org", "//ui/accessibility/OWNERS" ],
     "expiry_milestone": 177

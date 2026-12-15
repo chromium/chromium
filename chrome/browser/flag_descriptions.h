@@ -7772,11 +7772,6 @@ inline constexpr char kAccessibilityManifestV3ChromeVoxName[] =
 inline constexpr char kAccessibilityManifestV3ChromeVoxDescription[] =
     "Experimental migration of ChromeVox from extension manifest v2 to v3.";
 
-inline constexpr char kAccessibilityManifestV3GoogleTtsName[] =
-    "Changes accessibility extension Google TTS manifest v2 to v3.";
-inline constexpr char kAccessibilityManifestV3GoogleTtsDescription[] =
-    "Experimental migration of Google TTS from extension manifest v2 to v3.";
-
 inline constexpr char kExperimentalAccessibilitySwitchAccessTextName[] =
     "Enable enhanced Switch Access text input.";
 inline constexpr char kExperimentalAccessibilitySwitchAccessTextDescription[] =

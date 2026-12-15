@@ -11,7 +11,6 @@
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
 #include "chrome/browser/ash/accessibility/accessibility_manager.h"
 #include "chrome/browser/ash/accessibility/chromevox_panel.h"
@@ -21,7 +20,6 @@
 #include "extensions/browser/browsertest_util.h"
 #include "extensions/browser/extension_host_test_helper.h"
 #include "extensions/browser/process_manager.h"
-#include "ui/accessibility/accessibility_features.h"
 #include "ui/base/interaction/interactive_test.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/events/keycodes/keyboard_codes_posix.h"
@@ -61,12 +59,6 @@ IN_PROC_BROWSER_TEST_F(SpokenFeedbackIntegrationTest, KeyboardShortcut) {
 class GoogleTtsIntegrationTest : public AshIntegrationTest {
  public:
   GoogleTtsIntegrationTest() {
-    // Disable MV3 before the test is updated.
-    // TODO(crbug.com/425939574): Remove after making it work with MV3.
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{},
-        /*disabled_features=*/{features::kAccessibilityManifestV3GoogleTts});
-
     // Google TTS files are mounted by upstart when the UI job is started.
     // However, Crosier (which is the UI job in this context) is started by a
     // test script, not upstart. The result is that Google TTS will never get
@@ -137,12 +129,14 @@ class GoogleTtsIntegrationTest : public AshIntegrationTest {
         /*extension_id=*/extension_misc::kGoogleSpeechSynthesisExtensionId,
         /*script=*/script);
   }
-
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // TODO(crbug.com/468917699): Flaky on ChromeOS, which is the only platform that
 // runs this test.
+// TODO(crbug.com/425939574): Update `EnableGoogleTts()` (use
+// `ExtensionRegistryTestHelper::WaitForServiceWorkerStart()` instead of
+// `ExtensionHostTestHelper`) and `google_tts_test_support.js` (avoid `window`)
+// for MV3 service workers before re-enabling.
 IN_PROC_BROWSER_TEST_F(GoogleTtsIntegrationTest, DISABLED_Speak) {
   SetupContextWidget();
   RunTestSequence(Log("Setting up Google TTS extension"), Do([this] {

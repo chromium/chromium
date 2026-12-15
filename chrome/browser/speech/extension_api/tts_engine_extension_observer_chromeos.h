@@ -71,7 +71,7 @@ class TtsEngineExtensionObserverChromeOS
 
  private:
   // Methods used to update the keep alive count for the Google TTS extension
-  // background page or service worker.
+  // service worker.
   void UpdateGoogleSpeechSynthesisKeepAliveCountHelper(
       content::BrowserContext* context,
       bool increment);
@@ -80,12 +80,6 @@ class TtsEngineExtensionObserverChromeOS
       bool increment);
   void UpdateGoogleSpeechSynthesisKeepAliveCountOnReload(
       content::BrowserContext* browser_context);
-  void UpdateGoogleSpeechSynthesisKeepAliveCountManifestV2(
-      content::BrowserContext* context,
-      bool increment);
-  void UpdateGoogleSpeechSynthesisKeepAliveCountManifestV3(
-      content::BrowserContext* context,
-      bool increment);
   bool IsLoadedTtsEngine(const std::string& extension_id);
 
   void OnAccessibilityStatusChanged(

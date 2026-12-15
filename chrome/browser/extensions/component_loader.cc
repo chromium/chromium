@@ -885,11 +885,8 @@ void ComponentLoader::AddComponentFromDir(const base::FilePath& root_directory,
 void ComponentLoader::AddChromeOsSpeechSynthesisExtensions() {
   if (!ExistsOrPendingAdd(extension_misc::kGoogleSpeechSynthesisExtensionId)) {
     AddComponentFromDir(
-        ::features::IsAccessibilityManifestV3EnabledForGoogleTts()
-            ? base::FilePath(
-                  extension_misc::kGoogleSpeechSynthesisManifestV3ExtensionPath)
-            : base::FilePath(
-                  extension_misc::kGoogleSpeechSynthesisExtensionPath),
+        base::FilePath(
+            extension_misc::kGoogleSpeechSynthesisManifestV3ExtensionPath),
         extension_misc::kGoogleSpeechSynthesisExtensionId,
         base::BindRepeating(
             &ComponentLoader::FinishLoadSpeechSynthesisExtension,

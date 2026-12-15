@@ -18,7 +18,6 @@
 #include "content/public/browser/tts_controller.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/common/permissions/permissions_data.h"
-#include "ui/accessibility/accessibility_features.h"
 
 namespace {
 
@@ -28,29 +27,7 @@ using ::ash::AccessibilityNotificationType;
 }  // namespace
 
 void TtsEngineExtensionObserverChromeOS::
-    UpdateGoogleSpeechSynthesisKeepAliveCountManifestV2(
-        content::BrowserContext* context,
-        bool increment) {
-  extensions::ProcessManager* pm = extensions::ProcessManager::Get(context);
-  extensions::ExtensionRegistry* registry =
-      extensions::ExtensionRegistry::Get(context);
-  const extensions::Extension* extension =
-      registry->enabled_extensions().GetByID(
-          extension_misc::kGoogleSpeechSynthesisExtensionId);
-  if (!extension)
-    return;
-
-  if (increment) {
-    pm->IncrementLazyKeepaliveCount(
-        extension, extensions::Activity::ACCESSIBILITY, std::string());
-  } else {
-    pm->DecrementLazyKeepaliveCount(
-        extension, extensions::Activity::ACCESSIBILITY, std::string());
-  }
-}
-
-void TtsEngineExtensionObserverChromeOS::
-    UpdateGoogleSpeechSynthesisKeepAliveCountManifestV3(
+    UpdateGoogleSpeechSynthesisKeepAliveCountHelper(
         content::BrowserContext* context,
         bool increment) {
   extensions::ProcessManager* pm = extensions::ProcessManager::Get(context);
@@ -95,17 +72,6 @@ void TtsEngineExtensionObserverChromeOS::
         ++it;
       }
     }
-  }
-}
-
-void TtsEngineExtensionObserverChromeOS::
-    UpdateGoogleSpeechSynthesisKeepAliveCountHelper(
-        content::BrowserContext* context,
-        bool increment) {
-  if (::features::IsAccessibilityManifestV3EnabledForGoogleTts()) {
-    UpdateGoogleSpeechSynthesisKeepAliveCountManifestV3(context, increment);
-  } else {
-    UpdateGoogleSpeechSynthesisKeepAliveCountManifestV2(context, increment);
   }
 }
 
