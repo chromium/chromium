@@ -3336,6 +3336,329 @@ TEST_P(ServiceWorkerVersionTest,
   version_->FinishRequest(expired_id, /*was_handled=*/true);
 }
 
+TEST_P(ServiceWorkerVersionTest, OpenNewTab_BlocksPopupDelegation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  ServiceWorkerRequestId request_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  GURL url = scope_.Resolve("page.html");
+  base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                         const std::optional<std::string>&>
+      future;
+  service_worker->host()->OpenNewTab(url, future.GetCallback());
+  EXPECT_TRUE(future.Wait());
+  EXPECT_FALSE(bad_message_observer.got_bad_message());
+
+  // The pending NOTIFICATION_CLICK was consumed by OpenNewTab(), so popup
+  // delegation is no longer available for this event.
+  EXPECT_FALSE(version_->ConsumePendingNotificationClickForPopupDelegation());
+
+  version_->FinishRequest(request_id, /*was_handled=*/true);
+}
+
+TEST_P(ServiceWorkerVersionTest, PopupDelegation_BlocksOpenNewTab) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  mojo::test::BadMessageObserver bad_message_observer;
+
+  ServiceWorkerRequestId request_id = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  ASSERT_TRUE(version_->ConsumePendingNotificationClickForPopupDelegation());
+
+  GURL url = scope_.Resolve("page.html");
+  base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                         const std::optional<std::string>&>
+      future;
+  service_worker->host()->OpenNewTab(url, future.GetCallback());
+  EXPECT_TRUE(future.Wait());
+  EXPECT_FALSE(bad_message_observer.got_bad_message());
+  EXPECT_FALSE(std::get<0>(future.Get()));
+  EXPECT_EQ(std::optional<std::string>("Not allowed to open a window."),
+            std::get<2>(future.Get()));
+
+  version_->FinishRequest(request_id, /*was_handled=*/true);
+}
+
+TEST_P(ServiceWorkerVersionTest,
+       PopupDelegation_DoesNotBlockOtherEventsOpenNewTab) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  GURL url = scope_.Resolve("page.html");
+
+  // 1. Two concurrent NOTIFICATION_CLICK requests: delegating popup on one
+  // leaves the second available for OpenNewTab().
+  ServiceWorkerRequestId click1 = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  ServiceWorkerRequestId click2 = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  ASSERT_TRUE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  {
+    base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                           const std::optional<std::string>&>
+        future;
+    service_worker->host()->OpenNewTab(url, future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_NE(std::optional<std::string>("Not allowed to open a window."),
+              std::get<2>(future.Get()));
+  }
+  version_->FinishRequest(click1, /*was_handled=*/true);
+  version_->FinishRequest(click2, /*was_handled=*/true);
+
+  // 2. NOTIFICATION_CLICK with popup delegation + active PAYMENT_REQUEST:
+  // OpenNewTab() is allowed once (consuming the active PAYMENT_REQUEST), and a
+  // second OpenNewTab() is blocked (no 2N + 1 bypass).
+  ServiceWorkerRequestId click3 = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  ServiceWorkerRequestId payment = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::PAYMENT_REQUEST, base::DoNothing());
+  ASSERT_TRUE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  {
+    base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                           const std::optional<std::string>&>
+        future;
+    service_worker->host()->OpenNewTab(url, future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_NE(std::optional<std::string>("Not allowed to open a window."),
+              std::get<2>(future.Get()));
+  }
+  {
+    base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                           const std::optional<std::string>&>
+        future;
+    service_worker->host()->OpenNewTab(url, future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_FALSE(std::get<0>(future.Get()));
+    EXPECT_EQ(std::optional<std::string>("Not allowed to open a window."),
+              std::get<2>(future.Get()));
+  }
+  version_->FinishRequest(click3, /*was_handled=*/true);
+  version_->FinishRequest(payment, /*was_handled=*/true);
+
+  // 2b. Opposite order: OpenNewTab() consumes PAYMENT_REQUEST first, leaving
+  // the concurrent NOTIFICATION_CLICK able to delegate popup.
+  ServiceWorkerRequestId click3b = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  ServiceWorkerRequestId payment2 = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::PAYMENT_REQUEST, base::DoNothing());
+  {
+    base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                           const std::optional<std::string>&>
+        future;
+    service_worker->host()->OpenNewTab(url, future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_NE(std::optional<std::string>("Not allowed to open a window."),
+              std::get<2>(future.Get()));
+  }
+  EXPECT_TRUE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  {
+    base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                           const std::optional<std::string>&>
+        future;
+    service_worker->host()->OpenNewTab(url, future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_FALSE(std::get<0>(future.Get()));
+    EXPECT_EQ(std::optional<std::string>("Not allowed to open a window."),
+              std::get<2>(future.Get()));
+  }
+  version_->FinishRequest(click3b, /*was_handled=*/true);
+  version_->FinishRequest(payment2, /*was_handled=*/true);
+
+  // 2c. Deterministic FIFO ordering across overlapping NOTIFICATION_CLICKs:
+  // delegating popup on click_first leaves click_second unconsumed even after
+  // click_first finishes.
+  ServiceWorkerRequestId click_first = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  task_environment_.AdvanceClock(base::Milliseconds(10));
+  ServiceWorkerRequestId click_second = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  EXPECT_TRUE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  version_->FinishRequest(click_first, /*was_handled=*/true);
+  EXPECT_TRUE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  EXPECT_FALSE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  version_->FinishRequest(click_second, /*was_handled=*/true);
+
+  // 3. NOTIFICATION_CLICK strictly permits only one OpenNewTab() call even
+  // without popup delegation.
+  ServiceWorkerRequestId click4 = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  {
+    base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                           const std::optional<std::string>&>
+        future;
+    service_worker->host()->OpenNewTab(url, future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_NE(std::optional<std::string>("Not allowed to open a window."),
+              std::get<2>(future.Get()));
+  }
+  {
+    base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                           const std::optional<std::string>&>
+        future;
+    service_worker->host()->OpenNewTab(url, future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_FALSE(std::get<0>(future.Get()));
+    EXPECT_EQ(std::optional<std::string>("Not allowed to open a window."),
+              std::get<2>(future.Get()));
+  }
+  version_->FinishRequest(click4, /*was_handled=*/true);
+  EXPECT_FALSE(bad_message_observer.got_bad_message());
+}
+
+TEST_P(ServiceWorkerVersionTest,
+       PopupDelegationSkipsExpiredClickWithoutBlockingItsOpenNewTab) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+  SetupTestTickClock();
+  tick_clock_.SetNowTicks(base::TimeTicks::Now());
+
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  ServiceWorkerRequestId click1 = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  tick_clock_.Advance(blink::kPopupCapabilityDelegationLifespan);
+  ServiceWorkerRequestId click2 = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+  tick_clock_.Advance(base::Milliseconds(1));
+
+  // Popup delegation skips expired click1 and consumes fresh click2.
+  ASSERT_TRUE(version_->ConsumePendingNotificationClickForPopupDelegation());
+  version_->FinishRequest(click2, /*was_handled=*/true);
+
+  // click1 remains unconsumed for OpenNewTab() after click2 finishes.
+  base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                         const std::optional<std::string>&>
+      future;
+  service_worker->host()->OpenNewTab(scope_.Resolve("page.html"),
+                                     future.GetCallback());
+  EXPECT_TRUE(future.Wait());
+  EXPECT_NE(std::optional<std::string>("Not allowed to open a window."),
+            std::get<2>(future.Get()));
+
+  version_->FinishRequest(click1, /*was_handled=*/true);
+  EXPECT_FALSE(bad_message_observer.got_bad_message());
+}
+
+TEST_P(ServiceWorkerVersionTest,
+       OpenPaymentHandlerWindow_ConsumesOnlyPaymentRequestCredit) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      blink::features::kCapabilityDelegationPopup);
+
+  auto* service_worker =
+      helper_->AddNewPendingServiceWorker<FakeServiceWorker>(helper_.get());
+  ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk,
+            StartServiceWorker(version_.get()));
+  service_worker->RunUntilInitializeGlobalScope();
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  const GURL url = scope_.Resolve("payment_handler.html");
+  auto open_payment_window = [&]() {
+    base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                           const std::optional<std::string>&>
+        future;
+    service_worker->host()->OpenPaymentHandlerWindow(
+        url, blink::mojom::PaymentHandlerOpenWindowOptions::New(),
+        future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    return future.Take();
+  };
+  auto open_new_tab = [&]() {
+    base::test::TestFuture<bool, ServiceWorkerClientInfoPtr,
+                           const std::optional<std::string>&>
+        future;
+    service_worker->host()->OpenNewTab(url, future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    return future.Take();
+  };
+
+  // Mirror PaymentEventDispatcher + InvokeRespondWithCallback: only the primary
+  // dispatch request carries a window-interaction allowance.
+  ServiceWorkerRequestId payment = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::PAYMENT_REQUEST, base::DoNothing());
+  ServiceWorkerRequestId payment_keepalive = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::PAYMENT_REQUEST, base::DoNothing());
+  version_->DisableWindowInteractionForRequest(payment_keepalive);
+  ServiceWorkerRequestId click = version_->StartRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK, base::DoNothing());
+
+  // First OpenPaymentHandlerWindow() spends the primary PAYMENT_REQUEST credit.
+  EXPECT_NE(std::optional<std::string>(
+                "Not allowed to open a window without user activation."),
+            std::get<2>(open_payment_window()));
+  // A second OpenPaymentHandlerWindow() cannot spend the companion keepalive or
+  // the concurrent NOTIFICATION_CLICK credit.
+  auto second_payment = open_payment_window();
+  EXPECT_FALSE(std::get<0>(second_payment));
+  EXPECT_EQ(std::optional<std::string>(
+                "Not allowed to open a window without user activation."),
+            std::get<2>(second_payment));
+  // OpenNewTab() spends the remaining NOTIFICATION_CLICK credit (not the
+  // disabled payment keepalive), exhausting popup delegation as well.
+  EXPECT_NE(std::optional<std::string>("Not allowed to open a window."),
+            std::get<2>(open_new_tab()));
+  auto second_tab = open_new_tab();
+  EXPECT_FALSE(std::get<0>(second_tab));
+  EXPECT_EQ(std::optional<std::string>("Not allowed to open a window."),
+            std::get<2>(second_tab));
+  EXPECT_FALSE(version_->ConsumePendingNotificationClickForPopupDelegation());
+
+  version_->FinishRequest(click, /*was_handled=*/true);
+  version_->FinishRequest(payment, /*was_handled=*/true);
+  EXPECT_FALSE(bad_message_observer.got_bad_message());
+
+  // With only the disabled companion keepalive still in flight,
+  // OpenPaymentHandlerWindow() is rejected as a bad message rather than
+  // treating the keepalive as an active PaymentRequestEvent.
+  service_worker->host()->OpenPaymentHandlerWindow(
+      url, blink::mojom::PaymentHandlerOpenWindowOptions::New(),
+      base::DoNothing());
+  EXPECT_EQ(
+      "Received PaymentRequestEvent#openWindow() request without a pending "
+      "PaymentRequestEvent.",
+      bad_message_observer.WaitForBadMessage());
+  version_->FinishRequest(payment_keepalive, /*was_handled=*/true);
+}
+
 // Verifies that OpenNewTab() accepts calls for a service worker that has a
 // pending BACKGROUND_FETCH_CLICK event.
 TEST_P(ServiceWorkerVersionTest,

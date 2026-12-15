@@ -33,6 +33,10 @@ RespondWithCallback::RespondWithCallback(
   request_id_ = service_worker_version->StartRequest(
       event_type, base::BindOnce(&RespondWithCallback::OnServiceWorkerError,
                                  weak_ptr_factory_.GetWeakPtr()));
+  // Tracks the respondWith() callback pipe separately from the event-dispatch
+  // request started by PaymentEventDispatcher, so it must not grant an extra
+  // window-interaction allowance.
+  service_worker_version->DisableWindowInteractionForRequest(request_id_);
 }
 
 RespondWithCallback::~RespondWithCallback() {

@@ -858,6 +858,13 @@ ServiceWorkerRequestId ServiceWorkerVersion::StartRequestWithCustomTimeout(
   return request_id;
 }
 
+void ServiceWorkerVersion::DisableWindowInteractionForRequest(
+    ServiceWorkerRequestId request_id) {
+  InflightRequest* request = inflight_requests_.Lookup(request_id);
+  CHECK(request);
+  request->allows_window_interaction = false;
+}
+
 ServiceWorkerExternalRequestResult ServiceWorkerVersion::StartExternalRequest(
     const base::Uuid& request_uuid,
     ServiceWorkerExternalRequestTimeoutType timeout_type) {
@@ -1983,6 +1990,27 @@ void ServiceWorkerVersion::OpenNewTab(const GURL& url,
     receiver_.reset();
     return;
   }
+  if (base::FeatureList::IsEnabled(
+          blink::features::kCapabilityDelegationPopup)) {
+    // Consume least-capable to most-specialized, matching Blink's
+    // `ConsumeWindowInteractionForOpenWindow()`.
+    InflightRequest* request = FindEarliestUnconsumedRequest(
+        ServiceWorkerMetrics::EventType::BACKGROUND_FETCH_CLICK);
+    if (!request) {
+      request = FindEarliestUnconsumedRequest(
+          ServiceWorkerMetrics::EventType::PAYMENT_REQUEST);
+    }
+    if (!request) {
+      request = FindEarliestUnconsumedRequest(
+          ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK);
+    }
+    if (!request) {
+      std::move(callback).Run(/*success=*/false, /*client=*/nullptr,
+                              std::string("Not allowed to open a window."));
+      return;
+    }
+    request->window_interaction_consumed = true;
+  }
   // TODO(crbug.com/40177656): After StorageKey implements partitioning update
   // this to reject with InvalidAccessError if key_ is partitioned.
   OpenWindow(url, service_worker_client_utils::WindowType::NEW_TAB_WINDOW,
@@ -2047,6 +2075,19 @@ void ServiceWorkerVersion::OpenPaymentHandlerWindow(
     }
   }
 
+  if (base::FeatureList::IsEnabled(
+          blink::features::kCapabilityDelegationPopup)) {
+    InflightRequest* request = FindEarliestUnconsumedRequest(
+        ServiceWorkerMetrics::EventType::PAYMENT_REQUEST);
+    if (!request) {
+      std::move(callback).Run(
+          /*success=*/false, /*client=*/nullptr,
+          std::string("Not allowed to open a window without user activation."));
+      return;
+    }
+    request->window_interaction_consumed = true;
+  }
+
   // `PaymentHandlerSupport::ShowPaymentHandlerWindow` implements API
   // `PaymentRequestEvent: openWindow()` with two different paths.
   // - Main path: Uses `PaymentHandlerWebFlowViewController` to open the window.
@@ -2095,8 +2136,12 @@ bool ServiceWorkerVersion::HasPendingPaymentRequestEvent() {
   // over (to update bookkeeping state).
   InflightRequestMap::const_iterator iter(&inflight_requests_);
   while (!iter.IsAtEnd()) {
-    if (iter.GetCurrentValue()->event_type ==
-        ServiceWorkerMetrics::EventType::PAYMENT_REQUEST) {
+    const InflightRequest* request = iter.GetCurrentValue();
+    if (request->event_type ==
+            ServiceWorkerMetrics::EventType::PAYMENT_REQUEST &&
+        (request->allows_window_interaction ||
+         !base::FeatureList::IsEnabled(
+             blink::features::kCapabilityDelegationPopup))) {
       return true;
     }
     iter.Advance();
@@ -2110,11 +2155,17 @@ bool ServiceWorkerVersion::HasPendingWindowInteractionEvent() {
   // over (to update bookkeeping state).
   InflightRequestMap::const_iterator iter(&inflight_requests_);
   while (!iter.IsAtEnd()) {
-    switch (iter.GetCurrentValue()->event_type) {
+    const InflightRequest* request = iter.GetCurrentValue();
+    switch (request->event_type) {
       case ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK:
       case ServiceWorkerMetrics::EventType::PAYMENT_REQUEST:
       case ServiceWorkerMetrics::EventType::BACKGROUND_FETCH_CLICK:
-        return true;
+        if (request->allows_window_interaction ||
+            !base::FeatureList::IsEnabled(
+                blink::features::kCapabilityDelegationPopup)) {
+          return true;
+        }
+        break;
       case ServiceWorkerMetrics::EventType::ACTIVATE:
       case ServiceWorkerMetrics::EventType::INSTALL:
       case ServiceWorkerMetrics::EventType::SYNC:
@@ -2156,21 +2207,36 @@ bool ServiceWorkerVersion::ConsumePendingNotificationClickForPopupDelegation() {
   if (ancestor_frame_type_ == blink::mojom::AncestorFrameType::kFencedFrame) {
     return false;
   }
-  // Stamped at StartRequest() (before dispatch IPC), so matching Blink's exact
-  // 5s lifespan fails closed if a grant crosses 5s in transit while avoiding
-  // browser consumption of a click Blink already skipped as expired.
-  const base::TimeTicks now = tick_clock_->NowTicks();
+  // `start_time_ticks` is stamped at StartRequest() (before dispatch IPC), so
+  // matching Blink's exact 5s lifespan fails closed if a grant crosses 5s in
+  // transit while avoiding browser consumption of a click Blink already skipped
+  // as expired.
+  InflightRequest* request = FindEarliestUnconsumedRequest(
+      ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK,
+      blink::kPopupCapabilityDelegationLifespan);
+  if (!request) {
+    return false;
+  }
+  request->window_interaction_consumed = true;
+  return true;
+}
+
+ServiceWorkerVersion::InflightRequest*
+ServiceWorkerVersion::FindEarliestUnconsumedRequest(
+    ServiceWorkerMetrics::EventType event_type,
+    std::optional<base::TimeDelta> max_age) {
+  const base::TimeTicks now =
+      max_age ? tick_clock_->NowTicks() : base::TimeTicks();
   InflightRequest* earliest_request = nullptr;
   ServiceWorkerRequestId earliest_key;
   InflightRequestMap::iterator iter(&inflight_requests_);
   while (!iter.IsAtEnd()) {
     InflightRequest* request = iter.GetCurrentValue();
     ServiceWorkerRequestId key = iter.GetCurrentKey();
-    if (request->event_type ==
-            ServiceWorkerMetrics::EventType::NOTIFICATION_CLICK &&
-        !request->popup_delegated &&
-        now - request->start_time_ticks <=
-            blink::kPopupCapabilityDelegationLifespan &&
+    if (request->event_type == event_type &&
+        request->allows_window_interaction &&
+        !request->window_interaction_consumed &&
+        (!max_age || now - request->start_time_ticks <= *max_age) &&
         (!earliest_request ||
          std::tie(request->start_time_ticks, key) <
              std::tie(earliest_request->start_time_ticks, earliest_key))) {
@@ -2179,11 +2245,7 @@ bool ServiceWorkerVersion::ConsumePendingNotificationClickForPopupDelegation() {
     }
     iter.Advance();
   }
-  if (!earliest_request) {
-    return false;
-  }
-  earliest_request->popup_delegated = true;
-  return true;
+  return earliest_request;
 }
 
 void ServiceWorkerVersion::DidShowPaymentHandlerWindow(

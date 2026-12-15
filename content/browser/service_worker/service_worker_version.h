@@ -425,6 +425,11 @@ class CONTENT_EXPORT ServiceWorkerVersion
       const base::TimeDelta& timeout,
       TimeoutBehavior timeout_behavior);
 
+  // Marks an existing in-flight request as ineligible to authorize window-open
+  // or popup-delegation calls (for secondary keepalive requests such as
+  // `RespondWithCallback` that accompany a primary event-dispatch request).
+  void DisableWindowInteractionForRequest(ServiceWorkerRequestId request_id);
+
   // Starts a request of type EventType::EXTERNAL_REQUEST.
   // Provides a mechanism to external clients to keep the worker running.
   // |request_uuid| is a GUID for clients to identify the request.
@@ -1018,9 +1023,13 @@ class CONTENT_EXPORT ServiceWorkerVersion
     // When true, FinishRequestWithFetchCount() will check for a stale
     // registration and schedule a soft update (spec step 8).
     bool soft_update_on_completion = false;
-    // True if this NOTIFICATION_CLICK request has already delegated the
-    // `kPopup` capability via `Client#postMessage({delegate: 'popup'})`.
-    bool popup_delegated = false;
+    // False for secondary keepalive requests (such as `RespondWithCallback`)
+    // marked ineligible via `DisableWindowInteractionForRequest()`.
+    bool allows_window_interaction = true;
+    // True if this window-interaction request (`NOTIFICATION_CLICK`,
+    // `PAYMENT_REQUEST`, or `BACKGROUND_FETCH_CLICK`) has already authorized a
+    // window open or `kPopup` capability delegation.
+    bool window_interaction_consumed = false;
     // Points to this request's entry in `request_timeouts_` when
     // `features::kServiceWorkerInlineRequestTimeouts` is disabled.
     // TODO(crbug.com/499449324): Remove once the kill switch is removed.
@@ -1241,6 +1250,15 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // Checks if there is an active and pending PAYMENT_REQUEST event
   // for the current service worker version.
   bool HasPendingPaymentRequestEvent();
+
+  // Returns the earliest eligible, unconsumed in-flight request (ordered by
+  // `(start_time_ticks, key)`) matching `event_type` and, when `max_age` is
+  // set, whose elapsed time since `start_time_ticks` is at most `*max_age`.
+  // Does not mutate request state (cannot be marked const due to
+  // `base::IDMap::Iterator`).
+  InflightRequest* FindEarliestUnconsumedRequest(
+      ServiceWorkerMetrics::EventType event_type,
+      std::optional<base::TimeDelta> max_age = std::nullopt);
 
   void DidShowPaymentHandlerWindow(
       const GURL& url,
