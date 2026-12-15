@@ -52,9 +52,16 @@ const base::FeatureParam<WiggleDetectorType> kGlicShakeTriggerDetector{
     &features::kGlicShakeTrigger, "detector", WiggleDetectorType::kLegacyShake,
     &kDetectorTypes};
 
-// Finch can override each value of the build's timing.
-WiggleTiming GetWiggleTiming() {
-  WiggleTiming timing = GetDefaultWiggleTiming();
+// Without Finch, the legacy shake keeps its old timing (none), and the wiggle
+// levels use Android's. Finch can override each value for every detector.
+WiggleTiming GetWiggleTiming(WiggleDetectorType type) {
+  WiggleTiming timing;
+  if (type != WiggleDetectorType::kLegacyShake) {
+    timing = {.cooldown = base::Seconds(1),
+              .ignore_after_click = base::Milliseconds(300),
+              .pause_threshold = base::Seconds(15),
+              .ignore_after_pause = base::Seconds(2)};
+  }
   const base::Feature& feature = features::kGlicShakeTrigger;
   timing.cooldown = base::GetFieldTrialParamByFeatureAsTimeDelta(
       feature, "cooldown", timing.cooldown);
@@ -74,16 +81,6 @@ bool IsDragging(const blink::WebMouseEvent& mouse_event) {
                                     blink::WebInputEvent::kBackButtonDown |
                                     blink::WebInputEvent::kForwardButtonDown;
   return mouse_event.GetModifiers() & kMouseButtonsDown;
-}
-
-WiggleDetectorType GetTriggerDetectorType() {
-  WiggleDetectorType type = kGlicShakeTriggerDetector.Get();
-  // Finch can pick a detector this build doesn't have, e.g. a non-branded
-  // build signed in to a Google account.
-  if (!std::ranges::contains(GetAvailableWiggleDetectorTypes(), type)) {
-    return WiggleDetectorType::kLegacyShake;
-  }
-  return type;
 }
 
 base::span<const WiggleDetectorType> GetCountOnlyDetectorTypes() {
@@ -143,7 +140,9 @@ class ActiveMouseMinuteTracker : public base::SupportsUserData::Data {
 }  // namespace
 
 ShakeTrigger::Detector::Detector(WiggleDetectorType type)
-    : type(type), detector(CreateWiggleDetector(type)) {}
+    : type(type),
+      detector(CreateWiggleDetector(type)),
+      timing(GetWiggleTiming(type)) {}
 ShakeTrigger::Detector::Detector(Detector&&) noexcept = default;
 ShakeTrigger::Detector& ShakeTrigger::Detector::operator=(Detector&&) noexcept =
     default;
@@ -159,8 +158,7 @@ ShakeTrigger::ShakeTrigger(content::WebContents* web_contents,
       client_(client),
       metric_reporter_(
           Profile::FromBrowserContext(web_contents->GetBrowserContext())),
-      timing_(GetWiggleTiming()),
-      trigger_detector_(GetTriggerDetectorType()) {
+      trigger_detector_(kGlicShakeTriggerDetector.Get()) {
   for (WiggleDetectorType type : GetCountOnlyDetectorTypes()) {
     count_only_detectors_.emplace_back(type);
   }
@@ -177,13 +175,17 @@ void ShakeTrigger::OnInputEvent(const blink::WebInputEvent& event) {
     case blink::WebInputEvent::Type::kMouseMove:
       ProcessMouseMove(static_cast<const blink::WebMouseEvent&>(event));
       break;
-    case blink::WebInputEvent::Type::kMouseUp:
+    case blink::WebInputEvent::Type::kMouseUp: {
       ResetDetectors();
-      // Updates the click deadline. However mouse move could have already
-      // bumped the deadline, hence std::max.
-      ignore_until_ = std::max(
-          ignore_until_, base::TimeTicks::Now() + timing_.ignore_after_click);
+      // A mouse move could have already pushed the deadline later, hence
+      // std::max.
+      base::TimeTicks now = base::TimeTicks::Now();
+      ForEachDetector([now](Detector& detector) {
+        detector.ignore_until = std::max(
+            detector.ignore_until, now + detector.timing.ignore_after_click);
+      });
       break;
+    }
     case blink::WebInputEvent::Type::kMouseDown:
     case blink::WebInputEvent::Type::kPointerDown:
     case blink::WebInputEvent::Type::kGestureTapDown:
@@ -267,23 +269,22 @@ void ShakeTrigger::ProcessMouseMove(const blink::WebMouseEvent& mouse_event) {
         Profile::FromBrowserContext(web_contents_->GetBrowserContext()), now,
         metric_reporter_);
   }
-  bool moved_after_pause = !last_move_time_.is_null() &&
-                           now - last_move_time_ >= timing_.pause_threshold;
+  base::TimeDelta idle =
+      last_move_time_.is_null() ? base::TimeDelta() : now - last_move_time_;
   last_move_time_ = now;
 
   if (IsDragging(mouse_event)) {
     ResetDetectors();
     return;
   }
-  if (moved_after_pause) {
-    ResetDetectors();
-    // Updates the mouse move deadline. However the mouse click might have
-    // already bumped the deadline, hence std::max.
-    ignore_until_ = std::max(ignore_until_, now + timing_.ignore_after_pause);
-  }
-  if (now < ignore_until_) {
-    return;
-  }
+  // A click could have already pushed the deadline later, hence std::max.
+  ForEachDetector([now, idle](Detector& detector) {
+    if (idle >= detector.timing.pause_threshold) {
+      detector.detector->Reset();
+      detector.ignore_until = std::max(
+          detector.ignore_until, now + detector.timing.ignore_after_pause);
+    }
+  });
 
   gfx::PointF position = mouse_event.PositionInWidget();
   for (Detector& detector : count_only_detectors_) {
@@ -299,21 +300,26 @@ void ShakeTrigger::ProcessMouseMove(const blink::WebMouseEvent& mouse_event) {
 bool ShakeTrigger::AddSample(Detector& detector,
                              gfx::PointF position,
                              base::TimeTicks timestamp) {
-  if (timestamp < detector.cooldown_end) {
+  if (timestamp < detector.ignore_until) {
     return false;
   }
   if (!detector.detector->AddSample(position, timestamp)) {
     return false;
   }
-  detector.cooldown_end = timestamp + timing_.cooldown;
+  detector.ignore_until = timestamp + detector.timing.cooldown;
   return true;
 }
 
-void ShakeTrigger::ResetDetectors() {
-  trigger_detector_.detector->Reset();
+void ShakeTrigger::ForEachDetector(
+    base::FunctionRef<void(Detector&)> function) {
+  function(trigger_detector_);
   for (Detector& detector : count_only_detectors_) {
-    detector.detector->Reset();
+    function(detector);
   }
+}
+
+void ShakeTrigger::ResetDetectors() {
+  ForEachDetector([](Detector& detector) { detector.detector->Reset(); });
 }
 
 void ShakeTrigger::RecordDetection(WiggleDetectorType type) {

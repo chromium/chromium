@@ -9,6 +9,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -38,6 +39,15 @@ class ShakeTriggerClient {
   virtual bool IsTextSelectionSharingEnabled() const = 0;
   // Returns true if the Glic side panel is open.
   virtual bool IsSidePanelOpen() const = 0;
+};
+
+// How long to ignore the pointer after a detection, after a click, and after
+// it rests for `pause_threshold`.
+struct WiggleTiming {
+  base::TimeDelta cooldown;
+  base::TimeDelta ignore_after_click;
+  base::TimeDelta pause_threshold = base::TimeDelta::Max();
+  base::TimeDelta ignore_after_pause;
 };
 
 // Watches pointer movement for a wiggle and starts region capture when one is
@@ -79,8 +89,10 @@ class ShakeTrigger {
 
     WiggleDetectorType type;
     std::unique_ptr<WiggleDetector> detector;
-    // Samples before this time are ignored.
-    base::TimeTicks cooldown_end;
+    WiggleTiming timing;
+    // Mouse moves before this time are ignored: after a detection, a click,
+    // or a pause.
+    base::TimeTicks ignore_until;
   };
 
   void ProcessMouseMove(const blink::WebMouseEvent& mouse_event);
@@ -88,6 +100,7 @@ class ShakeTrigger {
   bool AddSample(Detector& detector,
                  gfx::PointF position,
                  base::TimeTicks timestamp);
+  void ForEachDetector(base::FunctionRef<void(Detector&)> function);
   void ResetDetectors();
   void RecordDetection(WiggleDetectorType type);
   void RecordFollowedUp(WiggleDetectorType type, bool followed);
@@ -98,14 +111,11 @@ class ShakeTrigger {
   const raw_ref<ShakeTriggerClient> client_;
   const GlicMetricReporter metric_reporter_;
 
-  const WiggleTiming timing_;
   Detector trigger_detector_;
   // Only with the "should_count" param. Detections are not acted on.
   std::vector<Detector> count_only_detectors_;
 
   base::TimeTicks last_move_time_;
-  // Mouse moves or clicks before this time are ignored.
-  base::TimeTicks ignore_until_;
 
   // For each detection, there is a 10s window where the user can trigger
   // glic. This list holds one timer for each of those 10s windows.

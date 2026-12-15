@@ -30,6 +30,7 @@
 #include "chrome/browser/glic/public/provider_features.h"
 #include "chrome/browser/glic/selection/quick_answers_tool.h"
 #include "chrome/browser/glic/selection/selection_context_sender.h"
+#include "chrome/browser/glic/selection/wiggle_detector_factory.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/test_support/fake_glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/test_support/mock_glic_instance.h"
@@ -393,7 +394,12 @@ class GlicSelectionObserverTest : public ChromeRenderViewHostTestHarness {
   void EnableWiggleCounting(base::test::ScopedFeatureList& feature_list) {
     feature_list.InitAndEnableFeatureWithParameters(
         features::kGlicShakeTrigger,
-        {{"should_trigger", "false"}, {"should_count", "true"}});
+        {{"should_trigger", "false"},
+         {"should_count", "true"},
+         // Pin the timing so the tests don't depend on the defaults.
+         {"cooldown", "0s"},
+         {"ignore_after_click", "0s"},
+         {"ignore_after_pause", "0s"}});
     RecreateObserver();
     NavigateAndCommit(GURL("https://example.com/"));
   }
@@ -1162,7 +1168,9 @@ TEST_F(GlicSelectionObserverTest, WiggleFollowedUpBySelection) {
   base::HistogramTester histogram_tester;
 
   SimulateMouseShake();
-  histogram_tester.ExpectTotalCount("Glic.Wiggle.Detected", 1);
+  // The levels also run, so only check the legacy shake.
+  histogram_tester.ExpectBucketCount("Glic.Wiggle.Detected",
+                                     WiggleDetectorType::kLegacyShake, 1);
 
   // Too short to count.
   GetObserver()->OnTextSelectionChanged(nullptr, u"ab");

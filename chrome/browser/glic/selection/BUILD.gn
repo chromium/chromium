@@ -50,7 +50,6 @@ source_set("selection") {
 
   deps = [
     ":wiggle_detector",
-    ":wiggle_detector_factory",
     "//base",
     "//build:branding_buildflags",
     "//chrome/browser:browser_process",
@@ -122,19 +121,15 @@ source_set("wiggle_detector") {
     "legacy_shake_detector.cc",
     "legacy_shake_detector.h",
     "wiggle_detector.h",
+    "wiggle_detector_factory.cc",
     "wiggle_detector_factory.h",
+    "wiggle_detector_impl.cc",
+    "wiggle_detector_impl.h",
   ]
   public_deps = [
     "//base",
     "//ui/gfx/geometry",
   ]
-}
-
-# Kept apart from `wiggle_detector` so that other builds can provide their own
-# detectors.
-source_set("wiggle_detector_factory") {
-  sources = [ "wiggle_detector_factory_default.cc" ]
-  deps = [ ":wiggle_detector" ]
 }
 
 mojom("mojo_bindings") {
@@ -276,7 +271,10 @@ source_set("unit_tests") {
     "selection_overlay_prewarmer_unittest.cc",
     "selection_suggestion_tool_unittest.cc",
     "shake_trigger_unittest.cc",
+    "wiggle_detector_impl_golden_unittest.cc",
+    "wiggle_detector_impl_unittest.cc",
   ]
+  data = [ "test/data/wiggle_golden.json" ]
   deps = [
     ":selection",
     ":wiggle_detector",

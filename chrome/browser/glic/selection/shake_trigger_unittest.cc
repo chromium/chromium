@@ -317,7 +317,12 @@ class ShakeTriggerCountOnlyTest : public ShakeTriggerTest {
   ShakeTriggerCountOnlyTest() {
     feature_list_.InitAndEnableFeatureWithParameters(
         features::kGlicShakeTrigger,
-        {{"should_trigger", "false"}, {"should_count", "true"}});
+        {{"should_trigger", "false"},
+         {"should_count", "true"},
+         // Pin the timing so the tests don't depend on the defaults.
+         {"cooldown", "0s"},
+         {"ignore_after_click", "0s"},
+         {"ignore_after_pause", "0s"}});
   }
 
  protected:
@@ -330,10 +335,11 @@ class ShakeTriggerCountOnlyTest : public ShakeTriggerTest {
 TEST_F(ShakeTriggerCountOnlyTest, RecordsDetection) {
   SimulateMouseShake();
   EXPECT_FALSE(trigger_->trigger_region_capture_called());
-  histogram_tester_.ExpectUniqueSample("Glic.Wiggle.Detected",
-                                       WiggleDetectorType::kLegacyShake, 1);
-  histogram_tester_.ExpectUniqueSample("Glic.Consumer.Wiggle.Detected",
-                                       WiggleDetectorType::kLegacyShake, 1);
+  // The levels also run, so only check the legacy shake.
+  histogram_tester_.ExpectBucketCount("Glic.Wiggle.Detected",
+                                      WiggleDetectorType::kLegacyShake, 1);
+  histogram_tester_.ExpectBucketCount("Glic.Consumer.Wiggle.Detected",
+                                      WiggleDetectorType::kLegacyShake, 1);
 }
 
 TEST_F(ShakeTriggerCountOnlyTest, RecordsActiveMouseMinutes) {
@@ -419,6 +425,27 @@ TEST_F(ShakeTriggerCountOnlyTest, PendingDetectionRecordedOnDestruction) {
                                        false, 1);
 }
 
+TEST_F(ShakeTriggerCountOnlyTest, RecordsAndFollowsUpAllDetectorTypes) {
+  // 9 alternating 100 DIP moves (16 ms apart) fire all 5 detectors once each
+  // (kLegacyShake and kLevel3 at move 5, kLevel2 at 6, kLevel1 and kLevel0
+  // at 7).
+  for (int i = 0; i < 9; ++i) {
+    SimulateMouseMove(i % 2 == 0 ? 0.0f : 100.0f, 0.0f);
+  }
+  EXPECT_FALSE(trigger_->trigger_region_capture_called());
+  for (WiggleDetectorType type : GetAvailableWiggleDetectorTypes()) {
+    histogram_tester_.ExpectBucketCount("Glic.Wiggle.Detected", type, 1);
+  }
+
+  trigger_->OnFollowUpAction();
+  for (const char* histogram :
+       {"Glic.Wiggle.FollowedUp.Level0", "Glic.Wiggle.FollowedUp.Level1",
+        "Glic.Wiggle.FollowedUp.Level2", "Glic.Wiggle.FollowedUp.Level3",
+        "Glic.Wiggle.FollowedUp.LegacyShake"}) {
+    histogram_tester_.ExpectUniqueSample(histogram, true, 1);
+  }
+}
+
 // With the trigger on, its own region capture would count as a follow-up.
 TEST_F(ShakeTriggerTest, NoFollowUpWhileTriggerEnabled) {
   base::test::ScopedFeatureList feature_list;
@@ -430,12 +457,55 @@ TEST_F(ShakeTriggerTest, NoFollowUpWhileTriggerEnabled) {
 
   SimulateMouseShake();
   EXPECT_TRUE(trigger_->trigger_region_capture_called());
-  histogram_tester.ExpectUniqueSample("Glic.Wiggle.Detected",
-                                      WiggleDetectorType::kLegacyShake, 1);
+  histogram_tester.ExpectBucketCount("Glic.Wiggle.Detected",
+                                     WiggleDetectorType::kLegacyShake, 1);
 
   trigger_->OnFollowUpAction();
   Wait(base::Seconds(10));
   histogram_tester.ExpectTotalCount("Glic.Wiggle.FollowedUp.LegacyShake", 0);
+}
+
+TEST_F(ShakeTriggerTest, UsesConfiguredWiggleDetectorLevel) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(features::kGlicShakeTrigger,
+                                                  {{"detector", "level2"}});
+  RecreateTrigger();
+  profile()->GetPrefs()->SetBoolean(prefs::kGlicShakeTriggerEnabled, true);
+
+  // 20 DIP moves trigger the legacy shake, but are shorter than level 2's
+  // 22 DIP minimum.
+  SimulateMouseShake();
+  EXPECT_FALSE(trigger_->trigger_region_capture_called());
+
+  // 30 DIP reversals pass level 2's 730 degree threshold.
+  for (int i = 0; i < 20 && !trigger_->trigger_region_capture_called(); ++i) {
+    SimulateMouseMove(i % 2 == 0 ? 0.0f : 30.0f, 0.0f);
+  }
+  EXPECT_TRUE(trigger_->trigger_region_capture_called());
+}
+
+// Without timing params, the wiggle levels cool down for 1s like Android's,
+// and the legacy shake doesn't.
+TEST_F(ShakeTriggerTest, WiggleLevelsCoolDownByDefault) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kGlicShakeTrigger,
+      {{"should_trigger", "false"}, {"should_count", "true"}});
+  RecreateTrigger();
+  base::HistogramTester histogram_tester;
+
+  // 30 alternating 100 DIP moves, 16 ms apart, take under 0.5 s.
+  for (int i = 0; i < 30; ++i) {
+    SimulateMouseMove(i % 2 == 0 ? 0.0f : 100.0f, 0.0f);
+  }
+  for (WiggleDetectorType type :
+       {WiggleDetectorType::kLevel0, WiggleDetectorType::kLevel1,
+        WiggleDetectorType::kLevel2, WiggleDetectorType::kLevel3}) {
+    histogram_tester.ExpectBucketCount("Glic.Wiggle.Detected", type, 1);
+  }
+  EXPECT_GT(histogram_tester.GetBucketCount("Glic.Wiggle.Detected",
+                                            WiggleDetectorType::kLegacyShake),
+            1);
 }
 
 }  // namespace glic
