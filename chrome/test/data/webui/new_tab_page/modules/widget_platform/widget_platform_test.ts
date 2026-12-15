@@ -240,6 +240,31 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         `Expected ${actual} to be within 1px of ${expected}`);
   }
 
+  // Asserts that `slotted` wraps onto a row below the card of module
+  // `aboveId`, starting in the first column (the column of module `a`).
+  function assertWrapsBelow(
+      grid: WidgetPlatformElement, slotted: HTMLElement, aboveId: string) {
+    const slottedRect = slotted.getBoundingClientRect();
+    assertNearPx(
+        getCard(grid, 'a').getBoundingClientRect().left, slottedRect.left);
+    assertTrue(
+        slottedRect.top >=
+            getCard(grid, aboveId).getBoundingClientRect().bottom,
+        `Expected the slotted element below ${aboveId}`);
+  }
+
+  // Asserts that `slotted` sits on the same row as the card of module
+  // `besideId`, after it.
+  function assertSharesRowWith(
+      grid: WidgetPlatformElement, slotted: HTMLElement, besideId: string) {
+    const slottedRect = slotted.getBoundingClientRect();
+    const cardRect = getCard(grid, besideId).getBoundingClientRect();
+    assertNearPx(cardRect.top, slottedRect.top);
+    assertTrue(
+        slottedRect.left >= cardRect.right,
+        `Expected the slotted element after ${besideId}`);
+  }
+
   test('expands and shrinks columns with the available width', async () => {
     const grid = await createGrid(['a', 'b', 'c', 'd', 'e'], 1720);
 
@@ -554,12 +579,16 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
           const grid = document.createElement('ntp-widget-platform');
           grid.containerWidth = null;
           grid.disabledModules = {all: false, ids: []};
-          grid.moduleInstances = ['a', 'b', 'c'].map(id => createInstance(id));
+          grid.moduleInstances =
+              ['a', 'b', 'c', 'd'].map(id => createInstance(id));
           const slotted = createElement();
           grid.appendChild(slotted);
           document.body.appendChild(grid);
           await microtasksFinished();
+          // The 4 modules fill row 1; the slotted element wraps onto row 2 and
+          // spans all 4 columns: 4 * 312 + 3 * 8 = 1272px.
           assertEquals('4', grid.style.getPropertyValue('--ntp-grid-cols'));
+          assertEquals('span 4', slotted.style.gridColumn);
           assertEquals(0, slotted.getAnimations().length);
 
           // 1390px -> 1294px still fits 4 columns, so nothing moves.
@@ -570,33 +599,35 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
           assertEquals(0, getCard(grid, 'c').getAnimations().length);
           assertEquals(0, slotted.getAnimations().length);
 
-          // 1280px fits 3 columns: the slotted element wraps onto row 2 and
-          // expands across all 3 columns (`312px` -> `952px`).
+          // 1280px fits 3 columns: `d` wraps onto row 2 and the slotted element
+          // moves next to it, shrinking to the 2 remaining columns
+          // (`1272px` -> `632px`).
           document.body.style.width = '1280px';
           window.dispatchEvent(new Event('resize'));
           await microtasksFinished();
           assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
-          assertEquals('span 3', slotted.style.gridColumn);
+          assertEquals('span 2', slotted.style.gridColumn);
           let glide = getOnlyGlideKeyframes(slotted);
-          assertNearPx(312, parseFloat(String(glide.from['width'])));
-          assertNearPx(952, parseFloat(String(glide.to['width'])));
+          assertNearPx(1272, parseFloat(String(glide.from['width'])));
+          assertNearPx(632, parseFloat(String(glide.to['width'])));
           assertTrue(!!glide.from['transform']);
           glide.animation.finish();
-          assertNearPx(952, slotted.getBoundingClientRect().width);
+          assertNearPx(632, slotted.getBoundingClientRect().width);
 
           // 740px fits 2 columns: `c` wraps onto row 2 and the slotted element
-          // shrinks back to 1 column (`952px` -> `312px`).
+          // wraps onto a row of its own, spanning both columns. Its width
+          // holds (`632px`), so it only glides to its new position.
           document.body.style.width = '740px';
           window.dispatchEvent(new Event('resize'));
           await microtasksFinished();
           assertEquals('2', grid.style.getPropertyValue('--ntp-grid-cols'));
-          assertEquals('', slotted.style.gridColumn);
+          assertEquals('span 2', slotted.style.gridColumn);
           assertEquals(1, getCard(grid, 'c').getAnimations().length);
           glide = getOnlyGlideKeyframes(slotted);
-          assertNearPx(952, parseFloat(String(glide.from['width'])));
-          assertNearPx(312, parseFloat(String(glide.to['width'])));
+          assertTrue(!!glide.from['transform']);
+          assertEquals(undefined, glide.from['width']);
           glide.animation.finish();
-          assertNearPx(312, slotted.getBoundingClientRect().width);
+          assertNearPx(632, slotted.getBoundingClientRect().width);
         } finally {
           document.body.style.width = '';
         }
@@ -1505,51 +1536,84 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       });
 
   test(
-      'slotted element spans remaining columns alongside 1x1 modules',
+      'slotted element takes 1 column next to a single row of modules',
       async () => {
-        // 1 module (1x1) + 1 slotted at 1280px (3 cols) -> module stays 312px
-        // narrow, slotted spans remaining 2 cols: 2 * 312 + 8 = 632px.
+        // 3 columns fit at 1280px. 1 module (1x1) uses 1 of them and the
+        // slotted element takes 1 more column in the same row, without
+        // spanning the rest.
         const grid = await createGrid(['a'], 1280);
         const slotted = createElement();
         grid.appendChild(slotted);
         await microtasksFinished();
 
-        assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+        assertEquals(3, grid.breakpointCols);
+        assertColumnTracks(grid, 2);
         assertEquals(
             'narrow', grid.moduleInstances[0]!.element.getAttribute('format'));
         assertEquals(312, grid.moduleInstances[0]!.element.clientWidth);
-        assertEquals('span 2', slotted.style.gridColumn);
-        assertEquals('wide', slotted.getAttribute('format'));
-        assertEquals(632, slotted.clientWidth);
-
-        // 2 modules (1x1) + 1 slotted at 1280px (3 cols) -> slotted occupies
-        // remaining 1 col at 312px narrow.
-        grid.moduleInstances = [createInstance('a'), createInstance('b')];
-        await microtasksFinished();
-
         assertEquals('', slotted.style.gridColumn);
         assertEquals('narrow', slotted.getAttribute('format'));
         assertEquals(312, slotted.clientWidth);
+        assertSharesRowWith(grid, slotted, 'a');
+
+        // 2 modules (1x1) use 2 columns and the slotted element takes the
+        // 3rd column in the same row.
+        grid.moduleInstances = [createInstance('a'), createInstance('b')];
+        await microtasksFinished();
+
+        assertColumnTracks(grid, 3);
+        assertEquals('', slotted.style.gridColumn);
+        assertEquals('narrow', slotted.getAttribute('format'));
+        assertEquals(312, slotted.clientWidth);
+        assertSharesRowWith(grid, slotted, 'b');
       });
 
   test(
-      'slotted element respects colSpan of preceding wide module', async () => {
-        const grid =
-            await createGrid(['a'], 1280, {a: {colSpan: 2, rowSpan: 1}});
+      'slotted element does not take a column that holds no module',
+      async () => {
+        // 4 columns fit at 1400px, but the modules pack best into 3: `a` (1x1)
+        // and `b` (2x1) on row 1, `c` (3x2) below them. The slotted element
+        // must not open a 4th column next to `c`: it wraps below `c` and
+        // spans the 3 columns of that row: 3 * 312 + 2 * 8 = 952px.
+        const grid = await createGrid(['a', 'b', 'c'], 1400, {
+          b: {colSpan: 2, rowSpan: 1},
+          c: {colSpan: 3, rowSpan: 2},
+        });
         const slotted = createElement();
         grid.appendChild(slotted);
         await microtasksFinished();
 
-        assertEquals('', slotted.style.gridColumn);
-        assertEquals('narrow', slotted.getAttribute('format'));
-        assertEquals(312, slotted.clientWidth);
+        assertEquals(4, grid.breakpointCols);
+        assertColumnTracks(grid, 3);
+        assertDeepEquals([['a', 'c'], ['b'], []], grid.renderedColumns);
+        assertEquals('span 3', slotted.style.gridColumn);
+        assertEquals('wide', slotted.getAttribute('format'));
+        assertEquals(952, slotted.clientWidth);
+        assertWrapsBelow(grid, slotted, 'c');
       });
+
+  test('slotted element takes 1 column next to a wide module', async () => {
+    // 1 module (2x1) uses 2 of the 3 columns that fit. The slotted element
+    // takes the 3rd column in the same row.
+    const grid = await createGrid(['a'], 1280, {a: {colSpan: 2, rowSpan: 1}});
+    const slotted = createElement();
+    grid.appendChild(slotted);
+    await microtasksFinished();
+
+    assertColumnTracks(grid, 3);
+    assertEquals('', slotted.style.gridColumn);
+    assertEquals('narrow', slotted.getAttribute('format'));
+    assertEquals(312, slotted.clientWidth);
+    assertSharesRowWith(grid, slotted, 'a');
+  });
 
   test(
       'removing slotted element keeps grid columns unchanged and updates ' +
           'remaining slotted span',
       async () => {
-        const grid = await createGrid(['a'], 1280);
+        // 4 modules at 1280px (3 cols) -> `d` and both slotted elements share
+        // row 2.
+        const grid = await createGrid(['a', 'b', 'c', 'd'], 1280);
         const firstSlotted = createElement();
         const secondSlotted = createElement();
         grid.appendChild(firstSlotted);
@@ -1573,14 +1637,14 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         firstSlotted.remove();
         await microtasksFinished();
 
-        assertEquals('1', grid.style.getPropertyValue('--ntp-grid-cols'));
+        assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
         assertEquals(
             'narrow', grid.moduleInstances[0]!.element.getAttribute('format'));
         assertEquals(312, grid.moduleInstances[0]!.element.clientWidth);
       });
 
   test('hidden slotted element is excluded from slotted layout', async () => {
-    const grid = await createGrid(['a'], 1280);
+    const grid = await createGrid(['a', 'b', 'c', 'd'], 1280);
     const visibleSlotted = createElement();
     const hiddenSlotted = createElement();
     hiddenSlotted.hidden = true;
@@ -1597,8 +1661,8 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
 
   test(
       'final slotted element spans remaining columns in last row', async () => {
-        // 3 modules + 1 slotted at 1280px (3 cols) -> slotted spans all 3 cols
-        // on the second row: 3 * 312 + 2 * 8 = 952px.
+        // 3 modules + 1 slotted at 1280px (3 cols) -> slotted wraps onto a row
+        // of its own and spans all 3 cols: 3 * 312 + 2 * 8 = 952px.
         const grid = await createGrid(['a', 'b', 'c'], 1280);
         const slotted = createElement();
         grid.appendChild(slotted);
@@ -1607,6 +1671,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         assertEquals('span 3', slotted.style.gridColumn);
         assertEquals('wide', slotted.getAttribute('format'));
         assertEquals(952, slotted.clientWidth);
+        assertWrapsBelow(grid, slotted, 'c');
 
         // 4 modules + 1 slotted at 1280px (3 cols) -> slotted spans 2 remaining
         // cols on the second row: 2 * 312 + 8 = 632px.
@@ -1651,25 +1716,31 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
             createInstance('a'),
             createInstance('b'),
             createInstance('c'),
+            createInstance('d'),
           ];
           const slotted = createElement();
           grid.appendChild(slotted);
           document.body.appendChild(grid);
           await microtasksFinished();
 
+          // 1400px fits 4 columns: the modules fill row 1 and the slotted
+          // element spans all 4 columns on a row of its own:
+          // 4 * 312 + 3 * 8 = 1272px.
           assertEquals('4', grid.style.getPropertyValue('--ntp-grid-cols'));
-          assertEquals('', slotted.style.gridColumn);
-          assertEquals('narrow', slotted.getAttribute('format'));
-          assertEquals(312, slotted.clientWidth);
+          assertEquals('span 4', slotted.style.gridColumn);
+          assertEquals('wide', slotted.getAttribute('format'));
+          assertEquals(1272, slotted.clientWidth);
 
           document.body.style.width = '1280px';
           window.dispatchEvent(new Event('resize'));
           await microtasksFinished();
 
+          // 1280px fits 3 columns: `d` wraps onto row 2 and the slotted
+          // element spans the 2 columns that remain next to it.
           assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
-          assertEquals('span 3', slotted.style.gridColumn);
+          assertEquals('span 2', slotted.style.gridColumn);
           assertEquals('wide', slotted.getAttribute('format'));
-          assertEquals(952, slotted.clientWidth);
+          assertEquals(632, slotted.clientWidth);
         } finally {
           document.body.style.width = '';
         }
@@ -1697,7 +1768,9 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
   test(
       'resizing a module column span updates trailing slotted element',
       async () => {
-        const grid = await createGrid(['a'], 1280);
+        // 4 modules at 1280px (3 cols) -> `d` starts row 2 and the slotted
+        // element spans the 2 columns that remain next to it.
+        const grid = await createGrid(['a', 'b', 'c', 'd'], 1280);
         const slotted = createElement();
         grid.appendChild(slotted);
         await microtasksFinished();
@@ -1737,12 +1810,14 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         }));
         await microtasksFinished();
 
+        // `a` (2x1) and `b` fill row 1; `c` and `d` leave 1 column for the
+        // slotted element on row 2.
         assertEquals(2, cardA.colSpan);
         assertEquals('', slotted.style.gridColumn);
         assertEquals('narrow', slotted.getAttribute('format'));
         assertEquals(312, slotted.clientWidth);
         assertNearPx(
-            cardA.getBoundingClientRect().top,
+            getCard(grid, 'd').getBoundingClientRect().top,
             slotted.getBoundingClientRect().top);
 
         handle.dispatchEvent(new PointerEvent('pointerup', {
@@ -1805,6 +1880,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         grid.appendChild(slotted);
         await microtasksFinished();
 
+        // The slotted element is alone on row 2 and spans all 3 columns.
         assertEquals('span 3', slotted.style.gridColumn);
         assertEquals('wide', slotted.getAttribute('format'));
         assertEquals(952, slotted.clientWidth);
@@ -1840,6 +1916,8 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         }));
         await microtasksFinished();
 
+        // `a` (1x2) now reaches into row 2, so the slotted element spans the 2
+        // columns that remain next to it.
         assertEquals(2, cardA.rowSpan);
         assertEquals('span 2', slotted.style.gridColumn);
         assertEquals('wide', slotted.getAttribute('format'));

@@ -2042,15 +2042,15 @@ suite('NewTabPageModulesModulesV2Test', () => {
           modulesElement.appendChild(slotted);
           await microtasksFinished();
 
-          // SAMPLE_SCREEN_WIDTH (1080) - 96 = 984 -> breakpointCols = 3 ->
-          // 1 module takes 1 track (312px) and slotted spans remaining 2 cols:
-          // 2 * 312 + 8 = 632px.
+          // SAMPLE_SCREEN_WIDTH (1080) - 96 = 984 -> breakpointCols = 3.
+          // 1 module takes 1 track (312px) and the slotted element takes 1
+          // more track (312px) in the same row.
           assertTrue(modulesElement.modulesShownToUser);
           assertEquals(NARROW_WIDTH.name, moduleElement.getAttribute('format'));
           assertEquals(NARROW_WIDTH.value, moduleElement.clientWidth);
-          assertEquals(WIDE_WIDTH.name, slotted.getAttribute('format'));
-          assertEquals('span 2', slotted.style.gridColumn);
-          assertEquals(632, slotted.clientWidth);
+          assertEquals(NARROW_WIDTH.name, slotted.getAttribute('format'));
+          assertEquals('', slotted.style.gridColumn);
+          assertEquals(NARROW_WIDTH.value, slotted.clientWidth);
 
           slotted.remove();
           await microtasksFinished();
