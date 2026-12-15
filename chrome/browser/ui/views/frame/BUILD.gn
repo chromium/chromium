@@ -1987,6 +1987,13 @@ if (is_mac) {
     ]
   }
 
+  source_set("macos_glass_tint_observer") {
+    public = [ "macos_glass_tint_observer.h" ]
+    sources = [ "macos_glass_tint_observer.mm" ]
+    public_deps = [ "//base" ]
+    frameworks = [ "Foundation.framework" ]
+  }
+
   source_set("browser_native_widget_mac") {
     public = [ "browser_native_widget_mac.h" ]
     public_deps = [
@@ -2228,6 +2235,11 @@ source_set("unit_tests") {
       ":browser_frame_view_linux",
       "//ui/linux:linux_ui",
     ]
+  }
+
+  if (is_mac) {
+    sources += [ "macos_glass_tint_observer_unittest.mm" ]
+    deps += [ ":macos_glass_tint_observer" ]
   }
 
   if (is_win) {
