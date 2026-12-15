@@ -11,8 +11,6 @@ static_library("system") {
     "automatic_reboot_manager_observer.h",
     "device_disabling_manager.cc",
     "device_disabling_manager.h",
-    "device_disabling_manager_default_delegate.cc",
-    "device_disabling_manager_default_delegate.h",
     "fake_input_device_settings.cc",
     "fake_input_device_settings.h",
     "input_device_settings.cc",
@@ -40,7 +38,6 @@ static_library("system") {
     "//chromeos/ash/components/dbus/update_engine",
     "//chromeos/ash/components/geolocation",
     "//chromeos/ash/components/login/login_state",
-    "//chromeos/ash/components/settings",
     "//chromeos/ash/components/timezone",
     "//chromeos/dbus/power",
     "//components/prefs",
@@ -65,6 +62,7 @@ static_library("system") {
     "//chromeos/ash/components/install_attributes",
     "//chromeos/ash/components/login/session",
     "//chromeos/ash/components/policy",
+    "//chromeos/ash/components/settings",
     "//chromeos/ash/components/system",
     "//chromeos/ash/components/timezone:util",
     "//components/policy/core/common:common_constants",
@@ -73,17 +71,6 @@ static_library("system") {
     "//third_party/icu:icui18n",
     "//third_party/icu:icuuc_public",
     "//ui/ozone",
-
-    # TODO(crbug.com/353408109): Use //chrome/browser/ash/login instead after
-    # fixing cyclic dependency.
-    "//chrome/browser/apps/almanac_api_client/proto",
-    "//chrome/browser/ash/login/fjord_oobe/proto",
-    "//chrome/browser/ash/login/oobe_apps_service/proto",
-    "//chrome/browser/ui/webui/ash/login/mojom",
-    "//chromeos/ash/components/drivefs",
-    "//chromeos/ash/services/auth_factor_config/public/mojom",
-    "//components/paint_preview/buildflags",
-    "//ui/webui/resources/cr_components/color_change_listener:mojom",
   ]
 }
 
@@ -179,6 +166,7 @@ source_set("unit_tests") {
     "//chromeos/ash/components/install_attributes:test_support",
     "//chromeos/ash/components/login/session",
     "//chromeos/ash/components/policy/device_policy:test_support",
+    "//chromeos/ash/components/settings",
     "//chromeos/dbus/power",
     "//components/account_id",
     "//components/ownership",
@@ -189,7 +177,6 @@ source_set("unit_tests") {
     "//components/session_manager:base",
     "//components/session_manager/core",
     "//components/session_manager/core:test_support",
-    "//components/session_manager/test:test_support",
     "//components/user_manager",
     "//components/user_manager:test_support",
     "//content/public/browser",

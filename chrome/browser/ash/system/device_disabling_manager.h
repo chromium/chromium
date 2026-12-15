@@ -5,24 +5,23 @@
 #ifndef CHROME_BROWSER_ASH_SYSTEM_DEVICE_DISABLING_MANAGER_H_
 #define CHROME_BROWSER_ASH_SYSTEM_DEVICE_DISABLING_MANAGER_H_
 
-#include <memory>
 #include <string>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
+#include "base/scoped_observation.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller.h"
-#include "chromeos/ash/components/settings/cros_settings.h"
 
 class PrefService;
 
-namespace session_manager {
-class SessionManager;
-}
-
 namespace ash {
+
+class CrosSettings;
+
 namespace system {
 
 // If an enrolled device is lost or stolen, it can be remotely disabled by its
@@ -39,16 +38,11 @@ namespace system {
 // - If the device has not been wiped, the disabled state is retrieved with
 //   every device policy fetch as part of the |PolicyData| protobuf, parsed and
 //   written to the |chromeos::kDeviceDisabled| cros setting. This class
-//   monitors the cros setting. When the device becomes disabled, one of two
-//   actions is taken:
-//   1) If no session is in progress, the device disabled screen is shown
-//      immediately.
-//   2) If a session is in progress, the session is terminated. After Chrome has
-//      restarted on the login screen, the disabled screen is shown per 1).
-//   This ensures that when a device is disabled, there is never any user
-//   session running in the background.
-//   When the device is re-enabled, Chrome is restarted once more to resume the
-//   regular login screen flows from a known-good point.
+//   monitors the cros setting and the device restriction schedule, tracks
+//   whether the device is currently disabled along with the disabled message
+//   and location tracking state, and notifies observers when any of these
+//   change. Enforcement actions (such as signing out an active session or
+//   showing the device disabled screen) are done by `DeviceDisablingEnforcer`.
 class DeviceDisablingManager
     : public policy::DeviceRestrictionScheduleController::Observer {
  public:
@@ -60,62 +54,55 @@ class DeviceDisablingManager
 
     ~Observer() override;
 
-    virtual void OnDisabledMessageChanged(
-        const std::string& disabled_message) = 0;
+    // Called when `device_disabled_during_normal_operation()` changes (after
+    // updating the cached domain, message, and location tracking state when
+    // becoming true). Not called by `CheckWhetherDeviceDisabledDuringOOBE()`.
+    virtual void OnDeviceDisabledDuringNormalOperationChanged(
+        bool device_disabled) {}
+
+    virtual void OnDisabledMessageChanged(const std::string& disabled_message) {
+    }
 
     virtual void OnLocationTrackingEnabledChanged(
-        bool location_tracking_enabled) = 0;
+        bool location_tracking_enabled) {}
   };
 
-  class Delegate {
-   public:
-    Delegate& operator=(const Delegate&) = delete;
-
-    virtual ~Delegate();
-
-    // Terminate the current session (if any) and restart Chrome to show the
-    // login screen.
-    virtual void RestartToLoginScreen() = 0;
-
-    // Show the device disabled screen.
-    virtual void ShowDeviceDisabledScreen() = 0;
-  };
-
-  // Following pointers must be non-null, and must outlive `this`:
-  // - `local_state`
-  // - `device_restriction_schedule_controller`
-  // - `session_manager`
-  // `delegate` must outlive `this`.
-  DeviceDisablingManager(
-      const PrefService* local_state,
-      policy::DeviceRestrictionScheduleController*
-          device_restriction_schedule_controller,
-      Delegate* delegate,
-      CrosSettings* cros_settings,
-      session_manager::SessionManager* session_manager);
+  // `local_state`, `device_restriction_schedule_controller`, and
+  // `cros_settings` must be non-null and must outlive `this`.
+  DeviceDisablingManager(const PrefService* local_state,
+                         policy::DeviceRestrictionScheduleController*
+                             device_restriction_schedule_controller,
+                         CrosSettings* cros_settings);
 
   DeviceDisablingManager(const DeviceDisablingManager&) = delete;
   DeviceDisablingManager& operator=(const DeviceDisablingManager&) = delete;
 
   ~DeviceDisablingManager() override;
 
-  // Must be called after construction.
-  void Init();
-
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
+  // Returns whether the device is currently disabled during normal operation.
+  bool device_disabled_during_normal_operation() const {
+    return device_disabled_during_normal_operation_;
+  }
+
   // Returns the cached domain that owns the device. The domain is only
-  // guaranteed to be up to date if the disabled screen was triggered.
+  // guaranteed to be up to date while the device is disabled (i.e.,
+  // `device_disabled_during_normal_operation()` is true or
+  // `CheckWhetherDeviceDisabledDuringOOBE()` reported disabled).
   const std::string& enrollment_domain() const { return enrollment_domain_; }
 
   // Returns the cached disabled message. The message is only guaranteed to be
-  // up to date if the disabled screen was triggered.
+  // up to date while the device is disabled (i.e.,
+  // `device_disabled_during_normal_operation()` is true or
+  // `CheckWhetherDeviceDisabledDuringOOBE()` reported disabled).
   const std::string& disabled_message() const { return disabled_message_; }
 
   // Returns whether location tracking is enabled for the disabled device. The
-  // value is only guaranteed to be up to date if the disabled screen was
-  // triggered.
+  // value is only guaranteed to be up to date while the device is disabled
+  // (i.e., `device_disabled_during_normal_operation()` is true or
+  // `CheckWhetherDeviceDisabledDuringOOBE()` reported disabled).
   bool location_tracking_enabled() const { return location_tracking_enabled_; }
 
   // Performs a check whether the device is disabled during OOBE. |callback|
@@ -148,20 +135,20 @@ class DeviceDisablingManager
   const raw_ref<const PrefService> local_state_;
   const raw_ref<policy::DeviceRestrictionScheduleController>
       device_restriction_schedule_controller_;
-
-  raw_ptr<Delegate> delegate_;
-  raw_ptr<CrosSettings> cros_settings_;
-  const raw_ref<session_manager::SessionManager> session_manager_;
+  const raw_ref<CrosSettings> cros_settings_;
 
   base::ObserverList<Observer> observers_;
 
+  base::ScopedObservation<policy::DeviceRestrictionScheduleController,
+                          policy::DeviceRestrictionScheduleController::Observer>
+      restriction_schedule_observation_{this};
   base::CallbackListSubscription device_disabled_subscription_;
   base::CallbackListSubscription disabled_message_subscription_;
   base::CallbackListSubscription location_tracking_enabled_subscription_;
 
   // Indicates whether the device was disabled when the cros settings were last
   // read.
-  bool device_disabled_;
+  bool device_disabled_during_normal_operation_ = false;
 
   // A cached copy of the domain that owns the device.
   std::string enrollment_domain_;

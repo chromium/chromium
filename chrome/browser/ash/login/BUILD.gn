@@ -18,6 +18,8 @@ static_library("login") {
     "chrome_restart_request.h",
     "configuration_keys.cc",
     "configuration_keys.h",
+    "device_disabling_enforcer.cc",
+    "device_disabling_enforcer.h",
     "enterprise_user_session_metrics.cc",
     "enterprise_user_session_metrics.h",
     "error_screens_histogram_helper.cc",
@@ -274,7 +276,6 @@ static_library("login") {
     "//chrome/browser/ash/policy/core",
     "//chrome/browser/ash/policy/enrollment",
     "//chrome/browser/ash/policy/handlers",
-    "//chrome/browser/ash/system",
     "//chrome/browser/ui/webui/help",
   ]
 }
@@ -577,6 +578,7 @@ source_set("unit_tests") {
 
   sources = [
     "chrome_restart_request_unittest.cc",
+    "device_disabling_enforcer_unittest.cc",
     "enterprise_user_session_metrics_unittest.cc",
     "error_screens_histogram_helper_unittest.cc",
     "existing_user_controller_auto_login_unittest.cc",
@@ -619,6 +621,7 @@ source_set("unit_tests") {
     "//chrome/browser/ash/profiles:signin_profile_handler",
     "//chrome/browser/ash/settings",
     "//chrome/browser/ash/settings:test_support",
+    "//chrome/browser/ash/system",
     "//chrome/browser/ash/wallpaper_handlers:test_support",
     "//chrome/browser/extensions",
     "//chrome/browser/extensions:test_support",
@@ -628,6 +631,7 @@ source_set("unit_tests") {
     "//chrome/browser/ui/ash/login:test_support",
     "//chrome/browser/ui/ash/wallpaper",
     "//chrome/browser/ui/ash/wallpaper:test_support",
+    "//chrome/browser/ui/webui/ash/login",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_browser_process",
     "//chrome/test/base:testing_profile",
@@ -658,6 +662,7 @@ source_set("unit_tests") {
     "//components/session_manager:base",
     "//components/session_manager/core",
     "//components/session_manager/core:test_support",
+    "//components/session_manager/test:test_support",
     "//components/sync_preferences:test_support",
     "//components/user_manager",
     "//components/user_manager:multi_user",

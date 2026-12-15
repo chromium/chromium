@@ -351,7 +351,6 @@ static_library("login") {
     "//chrome/browser/ash/login/screens/osauth",
     "//chrome/browser/ash/login/session",
     "//chrome/browser/ash/policy/handlers",
-    "//chrome/browser/ash/system",
     "//chrome/browser/ui/ash/login",
     "//chrome/browser/ui/webui/ash/login/debug",
     "//chrome/browser/ui/webui/ash/login/osauth",

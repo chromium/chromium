@@ -29,6 +29,7 @@ class AutoSignOutService;
 class BrowserContextFlusher;
 class ChromeSessionManager;
 class CrosSettingsHolder;
+class DeviceDisablingEnforcer;
 class InSessionPasswordChangeManager;
 class PolicyUserManagerController;
 class ProfileHelper;
@@ -40,7 +41,6 @@ class UserImageManagerRegistry;
 namespace system {
 class AutomaticRebootManager;
 class DeviceDisablingManager;
-class DeviceDisablingManagerDefaultDelegate;
 class TimeZoneResolverManager;
 class SystemClock;
 }  // namespace system
@@ -214,10 +214,9 @@ class BrowserProcessPlatformPart : public BrowserProcessPlatformPartBase {
   std::unique_ptr<policy::DeviceRestrictionScheduleController>
       device_restriction_schedule_controller_;
 
-  std::unique_ptr<ash::system::DeviceDisablingManagerDefaultDelegate>
-      device_disabling_manager_delegate_;
   std::unique_ptr<ash::system::DeviceDisablingManager>
       device_disabling_manager_;
+  std::unique_ptr<ash::DeviceDisablingEnforcer> device_disabling_enforcer_;
 
   std::unique_ptr<ash::system::TimeZoneResolverManager>
       timezone_resolver_manager_;

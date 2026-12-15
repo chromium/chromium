@@ -918,6 +918,7 @@ if (is_chromeos) {
       "//chrome/browser:browser_process_platform_part",
       "//chrome/browser/ash/app_list/search/essential_search",
       "//chrome/browser/ash/boot_times_recorder",
+      "//chrome/browser/ash/login",
       "//chrome/browser/ash/login/saml",
       "//chrome/browser/ash/login/session",
       "//chrome/browser/ash/login/users",

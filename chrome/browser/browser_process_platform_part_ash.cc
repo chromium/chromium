@@ -17,6 +17,7 @@
 #include "base/time/tick_clock.h"
 #include "chrome/browser/ash/app_list/search/essential_search/essential_search_manager.h"
 #include "chrome/browser/ash/boot_times_recorder/boot_times_recorder.h"
+#include "chrome/browser/ash/login/device_disabling_enforcer.h"
 #include "chrome/browser/ash/login/saml/in_session_password_change_manager.h"
 #include "chrome/browser/ash/login/session/chrome_session_manager.h"
 #include "chrome/browser/ash/login/session/session_manager_delegate_impl.h"
@@ -34,7 +35,6 @@
 #include "chrome/browser/ash/settings/cros_settings_holder.h"
 #include "chrome/browser/ash/system/automatic_reboot_manager.h"
 #include "chrome/browser/ash/system/device_disabling_manager.h"
-#include "chrome/browser/ash/system/device_disabling_manager_default_delegate.h"
 #include "chrome/browser/ash/system/system_clock.h"
 #include "chrome/browser/ash/system/timezone_resolver_manager.h"
 #include "chrome/browser/ash/system/timezone_util.h"
@@ -211,26 +211,31 @@ void BrowserProcessPlatformPart::
 }
 
 void BrowserProcessPlatformPart::ShutdownDeviceRestrictionScheduleController() {
+  CHECK(!device_disabling_manager_);
   device_restriction_schedule_controller_.reset();
 }
 
 void BrowserProcessPlatformPart::InitializeDeviceDisablingManager() {
-  CHECK(!device_disabling_manager_, base::NotFatalUntil::M163);
+  CHECK(!device_disabling_manager_);
+  CHECK(!device_disabling_enforcer_);
+  CHECK(device_restriction_schedule_controller_);
 
-  device_disabling_manager_delegate_ =
-      std::make_unique<ash::system::DeviceDisablingManagerDefaultDelegate>();
   device_disabling_manager_ =
       std::make_unique<ash::system::DeviceDisablingManager>(
           g_browser_process->local_state(),
           device_restriction_schedule_controller_.get(),
-          device_disabling_manager_delegate_.get(), ash::CrosSettings::Get(),
-          session_manager::SessionManager::Get());
-  device_disabling_manager_->Init();
+          ash::CrosSettings::Get());
+  // Use `SessionManager::Get()` rather than `session_manager_.get()` because
+  // some unit tests (e.g., `WizardControllerTest`) create their own
+  // `SessionManager` instead of calling `InitializeSessionManager()`.
+  device_disabling_enforcer_ = std::make_unique<ash::DeviceDisablingEnforcer>(
+      session_manager::SessionManager::Get(), device_disabling_manager_.get());
+  device_disabling_enforcer_->Start();
 }
 
 void BrowserProcessPlatformPart::ShutdownDeviceDisablingManager() {
+  device_disabling_enforcer_.reset();
   device_disabling_manager_.reset();
-  device_disabling_manager_delegate_.reset();
 }
 
 void BrowserProcessPlatformPart::InitializeSessionManager() {

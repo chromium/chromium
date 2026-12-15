@@ -11,54 +11,30 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
-#include "chrome/browser/ash/login/existing_user_controller.h"
 #include "chrome/browser/ash/policy/server_backed_state/server_backed_device_state.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browser_process_platform_part.h"
 #include "chromeos/ash/components/install_attributes/install_attributes.h"
 #include "chromeos/ash/components/policy/restriction_schedule/device_restriction_schedule_controller.h"
+#include "chromeos/ash/components/settings/cros_settings.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "chromeos/ash/components/settings/cros_settings_provider.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
-#include "components/session_manager/core/session_manager.h"
 
 namespace ash {
 namespace system {
 
 DeviceDisablingManager::Observer::~Observer() = default;
 
-DeviceDisablingManager::Delegate::~Delegate() = default;
-
 DeviceDisablingManager::DeviceDisablingManager(
     const PrefService* local_state,
     policy::DeviceRestrictionScheduleController*
         device_restriction_schedule_controller,
-    Delegate* delegate,
-    CrosSettings* cros_settings,
-    session_manager::SessionManager* session_manager)
+    CrosSettings* cros_settings)
     : local_state_(CHECK_DEREF(local_state)),
       device_restriction_schedule_controller_(
           CHECK_DEREF(device_restriction_schedule_controller)),
-      delegate_(delegate),
-      cros_settings_(cros_settings),
-      session_manager_(CHECK_DEREF(session_manager)),
-      device_disabled_(false) {
-  CHECK(delegate_);
-}
-
-DeviceDisablingManager::~DeviceDisablingManager() {
-  device_restriction_schedule_controller_->RemoveObserver(this);
-}
-
-void DeviceDisablingManager::AddObserver(Observer* observer) {
-  observers_.AddObserver(observer);
-}
-
-void DeviceDisablingManager::RemoveObserver(Observer* observer) {
-  observers_.RemoveObserver(observer);
-}
-
-void DeviceDisablingManager::Init() {
+      cros_settings_(CHECK_DEREF(cros_settings)) {
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kDisableDeviceDisabling)) {
     // If device disabling is turned off by flags, do not start monitoring cros
@@ -78,9 +54,20 @@ void DeviceDisablingManager::Init() {
       base::BindRepeating(&DeviceDisablingManager::Update,
                           weak_factory_.GetWeakPtr()));
 
-  device_restriction_schedule_controller_->AddObserver(this);
+  restriction_schedule_observation_.Observe(
+      &device_restriction_schedule_controller_.get());
 
   Update();
+}
+
+DeviceDisablingManager::~DeviceDisablingManager() = default;
+
+void DeviceDisablingManager::AddObserver(Observer* observer) {
+  observers_.AddObserver(observer);
+}
+
+void DeviceDisablingManager::RemoveObserver(Observer* observer) {
+  observers_.RemoveObserver(observer);
 }
 
 void DeviceDisablingManager::CacheDisabledMessageAndNotify(
@@ -184,19 +171,15 @@ void DeviceDisablingManager::Update() {
     // managed, (b) device disabling has been turned off by flag, or (c)
     // cros settings indicates that device should not be disabled.
 
-    if (!device_disabled_) {
+    if (!device_disabled_during_normal_operation_) {
       // If the device is currently not disabled, there is nothing to do.
       return;
     }
 
     // Re-enable the device.
-    device_disabled_ = false;
-
-    // The device was disabled and has been re-enabled. Normal function should
-    // be resumed. Since the device disabled screen abruptly interrupts the
-    // regular login screen flows, Chrome should be restarted to return to a
-    // well-defined state.
-    delegate_->RestartToLoginScreen();
+    device_disabled_during_normal_operation_ = false;
+    observers_.Notify(&Observer::OnDeviceDisabledDuringNormalOperationChanged,
+                      /*device_disabled=*/false);
     return;
   }
 
@@ -211,30 +194,18 @@ void DeviceDisablingManager::Update() {
                              &location_tracking_enabled);
   CacheLocationTrackingEnabledAndNotify(location_tracking_enabled);
 
-  if (device_disabled_) {
-    // If the device was disabled already, updating the disabled message is the
-    // only action required.
-    return;
-  }
-  device_disabled_ = true;
-
-  const ExistingUserController* existing_user_controller =
-      ExistingUserController::current_controller();
-  if (session_manager_->GetActiveSession() ||
-      (existing_user_controller &&
-       existing_user_controller->IsSigninInProgress())) {
-    // If a session or a login is in progress, restart Chrome and return to the
-    // login screen. Chrome will show the device disabled screen after the
-    // restart.
-    delegate_->RestartToLoginScreen();
+  if (device_disabled_during_normal_operation_) {
+    // If the device was disabled already, updating the disabled message and
+    // location tracking state is the only action required.
     return;
   }
 
   // Cache the enrollment domain.
   enrollment_domain_ = InstallAttributes::Get()->GetDomain();
 
-  // If no session or login is in progress, show the device disabled screen.
-  delegate_->ShowDeviceDisabledScreen();
+  device_disabled_during_normal_operation_ = true;
+  observers_.Notify(&Observer::OnDeviceDisabledDuringNormalOperationChanged,
+                    /*device_disabled=*/true);
 }
 
 }  // namespace system

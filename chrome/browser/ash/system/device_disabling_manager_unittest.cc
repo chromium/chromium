@@ -21,17 +21,14 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
 #include "chromeos/ash/components/policy/device_policy/device_policy_builder.h"
-#include "components/account_id/account_id.h"
+#include "chromeos/ash/components/settings/cros_settings.h"
 #include "components/ownership/mock_owner_key_util.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/prefs/testing_pref_service.h"
-#include "components/session_manager/core/session_manager.h"
-#include "components/session_manager/test/user_session_test_environment.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_utils.h"
-#include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -43,8 +40,6 @@ namespace system {
 
 namespace {
 
-const char kTestUser[] = "user@example.com";
-const char kTestGaiaId[] = "1234567890";
 const char kEnrollmentDomain[] = "example.com";
 const char kDeviceId[] = "fake-id";
 const char kDisabledMessage1[] = "Device disabled 1.";
@@ -52,8 +47,7 @@ const char kDisabledMessage2[] = "Device disabled 2.";
 
 }  // namespace
 
-class DeviceDisablingManagerTestBase : public testing::Test,
-                                       public DeviceDisablingManager::Delegate {
+class DeviceDisablingManagerTestBase : public testing::Test {
  public:
   DeviceDisablingManagerTestBase();
 
@@ -68,11 +62,6 @@ class DeviceDisablingManagerTestBase : public testing::Test,
 
   virtual void CreateDeviceDisablingManager();
   virtual void DestroyDeviceDisablingManager();
-  void LogIn();
-
-  // DeviceDisablingManager::Delegate:
-  MOCK_METHOD0(RestartToLoginScreen, void());
-  MOCK_METHOD0(ShowDeviceDisabledScreen, void());
 
   DeviceDisablingManager* GetDeviceDisablingManager() {
     return device_disabling_manager_.get();
@@ -86,20 +75,12 @@ class DeviceDisablingManagerTestBase : public testing::Test,
  private:
   content::BrowserTaskEnvironment task_environment_;
   ScopedCrosSettingsTestHelper cros_settings_test_helper_;
-  std::unique_ptr<ash::test::UserSessionTestEnvironment>
-      user_session_test_environment_;
   std::unique_ptr<DeviceDisablingManager> device_disabling_manager_;
 };
 
 DeviceDisablingManagerTestBase::DeviceDisablingManagerTestBase() = default;
 
 void DeviceDisablingManagerTestBase::SetUp() {
-  user_session_test_environment_ =
-      std::make_unique<ash::test::UserSessionTestEnvironment>(
-          TestingBrowserProcess::GetGlobal()->local_state());
-  ASSERT_TRUE(user_session_test_environment_->AddRegularUser(
-      AccountId::FromUserEmailGaiaId(kTestUser, GaiaId(kTestGaiaId))));
-
   // DeviceDisablingManager depends on DeviceRestrictionScheduleController.
   TestingBrowserProcess::GetGlobal()
       ->platform_part()
@@ -112,7 +93,6 @@ void DeviceDisablingManagerTestBase::TearDown() {
   TestingBrowserProcess::GetGlobal()
       ->platform_part()
       ->ShutdownDeviceRestrictionScheduleController();
-  user_session_test_environment_.reset();
 }
 
 void DeviceDisablingManagerTestBase::CreateDeviceDisablingManager() {
@@ -121,17 +101,11 @@ void DeviceDisablingManagerTestBase::CreateDeviceDisablingManager() {
       TestingBrowserProcess::GetGlobal()
           ->platform_part()
           ->device_restriction_schedule_controller(),
-      this, CrosSettings::Get(), session_manager::SessionManager::Get());
-  device_disabling_manager_->Init();
+      CrosSettings::Get());
 }
 
 void DeviceDisablingManagerTestBase::DestroyDeviceDisablingManager() {
   device_disabling_manager_.reset();
-}
-
-void DeviceDisablingManagerTestBase::LogIn() {
-  user_session_test_environment_->LogIn(
-      AccountId::FromUserEmailGaiaId(kTestUser, GaiaId(kTestGaiaId)));
 }
 
 void DeviceDisablingManagerTestBase::SetUnowned() {
@@ -160,7 +134,6 @@ class DeviceDisablingManagerOOBETest : public DeviceDisablingManagerTestBase {
 
   // DeviceDisablingManagerTestBase:
   void SetUp() override;
-  void TearDown() override;
 
   bool device_disabled() const { return device_disabled_; }
 
@@ -176,18 +149,11 @@ class DeviceDisablingManagerOOBETest : public DeviceDisablingManagerTestBase {
   bool device_disabled_ = false;
 };
 
-DeviceDisablingManagerOOBETest::DeviceDisablingManagerOOBETest() {
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
-}
+DeviceDisablingManagerOOBETest::DeviceDisablingManagerOOBETest() = default;
 
 void DeviceDisablingManagerOOBETest::SetUp() {
   DeviceDisablingManagerTestBase::SetUp();
   CreateDeviceDisablingManager();
-}
-
-void DeviceDisablingManagerOOBETest::TearDown() {
-  DeviceDisablingManagerTestBase::TearDown();
 }
 
 void DeviceDisablingManagerOOBETest::CheckWhetherDeviceDisabledDuringOOBE() {
@@ -230,6 +196,8 @@ void DeviceDisablingManagerOOBETest::OnDeviceDisabledChecked(
 TEST_F(DeviceDisablingManagerOOBETest, NotDisabledByDefault) {
   CheckWhetherDeviceDisabledDuringOOBE();
   EXPECT_FALSE(device_disabled());
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
 }
 
 // Verifies that the device is not considered disabled during OOBE when it is
@@ -238,6 +206,8 @@ TEST_F(DeviceDisablingManagerOOBETest, NotDisabledWhenExplicitlyNotDisabled) {
   SetDeviceDisabled(false);
   CheckWhetherDeviceDisabledDuringOOBE();
   EXPECT_FALSE(device_disabled());
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
 }
 
 // Verifies that the device is not considered disabled during OOBE when device
@@ -248,6 +218,8 @@ TEST_F(DeviceDisablingManagerOOBETest, NotDisabledWhenTurnedOffBySwitch) {
   SetDeviceDisabled(true);
   CheckWhetherDeviceDisabledDuringOOBE();
   EXPECT_FALSE(device_disabled());
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
 }
 
 // Verifies that the device is considered disabled during OOBE when it is marked
@@ -259,6 +231,8 @@ TEST_F(DeviceDisablingManagerOOBETest, ShowWhenDisabledAndNotOwned) {
   SetDeviceDisabled(true, true);
   CheckWhetherDeviceDisabledDuringOOBE();
   EXPECT_TRUE(device_disabled());
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
   EXPECT_EQ(kEnrollmentDomain,
             GetDeviceDisablingManager()->enrollment_domain());
   EXPECT_EQ(kDisabledMessage1, GetDeviceDisablingManager()->disabled_message());
@@ -266,6 +240,8 @@ TEST_F(DeviceDisablingManagerOOBETest, ShowWhenDisabledAndNotOwned) {
 
   SetDeviceDisabled(true, false);
   CheckWhetherDeviceDisabledDuringOOBE();
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
   EXPECT_FALSE(GetDeviceDisablingManager()->location_tracking_enabled());
 }
 
@@ -286,8 +262,12 @@ class DeviceDisablingManagerTest : public DeviceDisablingManagerTestBase,
   void DestroyDeviceDisablingManager() override;
 
   // DeviceDisablingManager::Observer:
-  MOCK_METHOD1(OnDisabledMessageChanged, void(const std::string&));
-  MOCK_METHOD1(OnLocationTrackingEnabledChanged, void(bool));
+  MOCK_METHOD(void,
+              OnDeviceDisabledDuringNormalOperationChanged,
+              (bool),
+              (override));
+  MOCK_METHOD(void, OnDisabledMessageChanged, (const std::string&), (override));
+  MOCK_METHOD(void, OnLocationTrackingEnabledChanged, (bool), (override));
 
   void MakeCrosSettingsTrusted();
 
@@ -373,11 +353,12 @@ TEST_F(DeviceDisablingManagerTest, NotDisabledByDefault) {
   SetEnterpriseOwned();
   MakeCrosSettingsTrusted();
 
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(_)).Times(0);
   EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
   CreateDeviceDisablingManager();
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
 }
 
 // Verifies that the device is not considered disabled when it is explicitly
@@ -387,11 +368,12 @@ TEST_F(DeviceDisablingManagerTest, NotDisabledWhenExplicitlyNotDisabled) {
   MakeCrosSettingsTrusted();
   SetDeviceDisabled(false);
 
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(_)).Times(0);
   EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
   CreateDeviceDisablingManager();
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
 }
 
 // Verifies that the device is not considered disabled when device disabling is
@@ -404,11 +386,12 @@ TEST_F(DeviceDisablingManagerTest,
   MakeCrosSettingsTrusted();
   SetDeviceDisabled(true);
 
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(_)).Times(0);
   EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
   CreateDeviceDisablingManager();
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
 }
 
 // Verifies that the device is not considered disabled when it is owned by a
@@ -418,106 +401,88 @@ TEST_F(DeviceDisablingManagerTest, NotDisabledWhenConsumerOwned) {
   MakeCrosSettingsTrusted();
   SetDeviceDisabled(true);
 
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(_)).Times(0);
   EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
   CreateDeviceDisablingManager();
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
 }
 
-// Verifies that the device disabled screen is shown immediately when the device
-// is already marked as disabled on start-up.
-TEST_F(DeviceDisablingManagerTest, DisabledOnLoginScreen) {
+// Verifies that the device is marked as disabled immediately when it is already
+// disabled on start-up.
+TEST_F(DeviceDisablingManagerTest, DisabledOnStartup) {
   SetEnterpriseOwned();
   MakeCrosSettingsTrusted();
   SetDisabledMessage(kDisabledMessage1);
   SetDeviceDisabled(true);
 
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(1);
-  EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
-  EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
   CreateDeviceDisablingManager();
+  EXPECT_TRUE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
   EXPECT_EQ(kEnrollmentDomain,
             GetDeviceDisablingManager()->enrollment_domain());
   EXPECT_EQ(kDisabledMessage1, GetDeviceDisablingManager()->disabled_message());
 }
 
-// Verifies that the device disabled screen is shown immediately when the device
-// becomes disabled while the login screen is showing. Also verifies that Chrome
-// restarts when the device becomes enabled again.
-TEST_F(DeviceDisablingManagerTest, DisableAndReEnableOnLoginScreen) {
+// Verifies that observers are notified when the device becomes disabled, when
+// the disabled message changes, and when the device becomes enabled again.
+TEST_F(DeviceDisablingManagerTest, DisableAndReEnable) {
   SetEnterpriseOwned();
   MakeCrosSettingsTrusted();
   SetDisabledMessage(kDisabledMessage1);
 
-  // Verify that initially, the disabled screen is not shown and Chrome does not
-  // restart.
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
+  // Verify that initially, the device is not disabled and no observer methods
+  // are called.
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(_)).Times(0);
   EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
   CreateDeviceDisablingManager();
   Mock::VerifyAndClearExpectations(this);
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
 
-  // Mark the device as disabled. Verify that the device disabled screen is
-  // shown.
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(1);
+  // Mark the device as disabled. Verify that the message is updated before
+  // observers are notified of the disabled state change.
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(_)).Times(0);
   EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
-  EXPECT_CALL(*this, OnDisabledMessageChanged(kDisabledMessage1)).Times(1);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*this, OnDisabledMessageChanged(kDisabledMessage1)).Times(1);
+    EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(true))
+        .Times(1);
+  }
   SetDeviceDisabled(true);
   Mock::VerifyAndClearExpectations(this);
+  EXPECT_TRUE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
   EXPECT_EQ(kEnrollmentDomain,
             GetDeviceDisablingManager()->enrollment_domain());
   EXPECT_EQ(kDisabledMessage1, GetDeviceDisablingManager()->disabled_message());
   EXPECT_FALSE(GetDeviceDisablingManager()->location_tracking_enabled());
 
-  // Update the disabled message. Verify that the device disabled screen is
-  // updated.
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
+  // Update the disabled message. Verify that only the message observer is
+  // notified.
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(_)).Times(0);
   EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
   EXPECT_CALL(*this, OnDisabledMessageChanged(kDisabledMessage2)).Times(1);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
   SetDisabledMessage(kDisabledMessage2);
   Mock::VerifyAndClearExpectations(this);
+  EXPECT_TRUE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
   EXPECT_EQ(kDisabledMessage2, GetDeviceDisablingManager()->disabled_message());
   EXPECT_FALSE(GetDeviceDisablingManager()->location_tracking_enabled());
 
-  // Mark the device as enabled again. Verify that Chrome restarts.
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(1);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
+  // Mark the device as enabled again. Verify that observers are notified.
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(false))
+      .Times(1);
   EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
   SetDeviceDisabled(false);
-}
-
-// Verifies that Chrome restarts when the device becomes disabled while a
-// session is in progress.
-TEST_F(DeviceDisablingManagerTest, DisableDuringSession) {
-  SetEnterpriseOwned();
-  MakeCrosSettingsTrusted();
-  SetDisabledMessage(kDisabledMessage1);
-  LogIn();
-
-  // Verify that initially, the disabled screen is not shown and Chrome does not
-  // restart.
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
-  EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
-  EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
-  CreateDeviceDisablingManager();
-  Mock::VerifyAndClearExpectations(this);
-
-  // Mark the device as disabled. Verify that Chrome restarts.
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(1);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(0);
-  EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(0);
-  EXPECT_CALL(*this, OnDisabledMessageChanged(kDisabledMessage1)).Times(1);
-  EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
-  SetDeviceDisabled(true);
+  EXPECT_FALSE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
 }
 
 // Verifies that the HonorDeviceDisablingDuringNormalOperation() method returns
@@ -591,22 +556,21 @@ TEST_F(DeviceDisablingManagerTest, LocationTracking) {
   MakeCrosSettingsTrusted();
   SetDeviceDisabled(true);
 
-  EXPECT_CALL(*this, RestartToLoginScreen()).Times(0);
-  EXPECT_CALL(*this, ShowDeviceDisabledScreen()).Times(1);
-  EXPECT_CALL(*this, OnDisabledMessageChanged(_)).Times(testing::AnyNumber());
   // The initial state is false.
-  EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(_)).Times(0);
   CreateDeviceDisablingManager();
+  EXPECT_TRUE(
+      GetDeviceDisablingManager()->device_disabled_during_normal_operation());
   EXPECT_FALSE(GetDeviceDisablingManager()->location_tracking_enabled());
-  Mock::VerifyAndClearExpectations(this);
 
   // Enable location tracking.
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(_)).Times(0);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(true)).Times(1);
   SetLocationTrackingEnabled(true);
   EXPECT_TRUE(GetDeviceDisablingManager()->location_tracking_enabled());
   Mock::VerifyAndClearExpectations(this);
 
   // Disable location tracking.
+  EXPECT_CALL(*this, OnDeviceDisabledDuringNormalOperationChanged(_)).Times(0);
   EXPECT_CALL(*this, OnLocationTrackingEnabledChanged(false)).Times(1);
   SetLocationTrackingEnabled(false);
   EXPECT_FALSE(GetDeviceDisablingManager()->location_tracking_enabled());
