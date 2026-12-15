@@ -48,6 +48,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "url/url_util.h"
@@ -805,6 +806,70 @@ IN_PROC_BROWSER_TEST_F(RegisterProtocolHandlerExtensionBrowserTest,
                   prompt_window->widget_delegate()->GetAccessibleWindowTitle()),
               testing::HasSubstr(
                   "Open geo links through example.com instead of old.com"));
+}
+
+// The same handler can be requested from two tabs before the user answers,
+// and each tab then shows its own prompt. Closing one tab cancels its prompt,
+// which is recorded as a refusal of the handler. Accepting the other prompt
+// afterwards must leave the handler registered only, so that it is removed
+// when the extension is uninstalled.
+IN_PROC_BROWSER_TEST_F(RegisterProtocolHandlerExtensionBrowserTest,
+                       HandlerAcceptedAfterCancelledPromptRemovedOnUninstall) {
+#if BUILDFLAG(IS_MAC)
+  ASSERT_TRUE(test::RegisterAppWithLaunchServices());
+#endif
+
+  const extensions::Extension* extension =
+      LoadExtension(test_data_dir_.AppendASCII("protocol_handler"));
+  ASSERT_NE(nullptr, extension);
+  const std::string extension_id = extension->id();
+  const GURL page_url = extension->GetResourceURL("test.html");
+  const std::string kHandlerUrl("https://other.example/handler?q=%s");
+
+  ProtocolHandlerRegistry* registry =
+      ProtocolHandlerRegistryFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  ProtocolHandler handler = ProtocolHandler::CreateExtensionProtocolHandler(
+      "geo", GURL(kHandlerUrl), extension_id);
+
+  // The first tab asks and is left unanswered.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+  WebContents* first_tab = browser()->tab_strip_model()->GetActiveWebContents();
+  RegisterAndWaitForPrompt(
+      first_tab,
+      permissions::PermissionRequestManager::FromWebContents(first_tab), "geo",
+      kHandlerUrl);
+
+  // The second tab asks for the same handler.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), page_url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  WebContents* second_tab =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_NE(first_tab, second_tab);
+  permissions::PermissionRequestManager* second_manager =
+      permissions::PermissionRequestManager::FromWebContents(second_tab);
+  RegisterAndWaitForPrompt(second_tab, second_manager, "geo", kHandlerUrl);
+  ASSERT_FALSE(registry->IsIgnored(handler));
+
+  // Closing the first tab cancels its prompt.
+  browser()->tab_strip_model()->CloseWebContents(first_tab,
+                                                 TabCloseTypes::CLOSE_NONE);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return registry->IsIgnored(handler);
+  })) << "The cancelled prompt was not recorded as a refusal";
+  ASSERT_FALSE(registry->IsHandledProtocol("geo"));
+
+  // The user accepts the prompt that is still showing.
+  ASSERT_EQ(1u, second_manager->Requests().size());
+  second_manager->Accept(/*prompt_options=*/std::monostate());
+  EXPECT_TRUE(registry->IsDefault(handler));
+  EXPECT_FALSE(registry->IsIgnored(handler));
+  ASSERT_EQ(1u, registry->GetExtensionProtocolHandlers(extension_id).size());
+
+  UninstallExtension(extension_id);
+  EXPECT_FALSE(registry->IsHandledProtocol("geo"));
+  EXPECT_TRUE(registry->GetExtensionProtocolHandlers().empty());
 }
 
 // Two handlers an extension page asks to register for the same scheme, and

@@ -2418,4 +2418,81 @@ TEST_F(ProtocolHandlerRegistryTest,
   EXPECT_TRUE(registry()->IsProtocolHandlerConfirmed("news"));
 }
 
+// Accepting a handler revokes an earlier refusal, so that a single
+// RemoveHandler() call removes it.
+TEST_F(ProtocolHandlerRegistryTest, AcceptingRevokesAnEarlierRefusal) {
+  ProtocolHandler handler = CreateProtocolHandler("mailto", "refused.example");
+  registry()->OnIgnoreRegisterProtocolHandler(handler);
+  ASSERT_TRUE(registry()->IsIgnored(handler));
+
+  registry()->OnAcceptRegisterProtocolHandler(handler);
+
+  EXPECT_TRUE(registry()->IsDefault(handler));
+  EXPECT_FALSE(registry()->IsIgnored(handler));
+
+  // The refusal is gone from the prefs as well.
+  RecreateRegistry(/*initialize=*/true);
+  EXPECT_TRUE(registry()->IsDefault(handler));
+  EXPECT_FALSE(registry()->IsIgnored(handler));
+
+  registry()->RemoveHandler(handler);
+
+  EXPECT_FALSE(registry()->IsRegistered(handler));
+  EXPECT_FALSE(registry()->IsHandledProtocol("mailto"));
+}
+
+// Prefs saved before accepting revoked a refusal may list a handler as both
+// registered and ignored. The refusal wins when they are loaded: a handler
+// that kept its registration couldn't be removed, because removing it only
+// removes the refusal.
+TEST_F(ProtocolHandlerRegistryTest, LoadingDropsRegistrationOfIgnoredHandler) {
+  const std::string kUrl("https://refused.example/%s");
+  const std::string kOtherUrl("https://other.example/%s");
+  base::ListValue registered_handlers;
+  registered_handlers.Append(GetProtocolHandlerValueWithDefault(
+      "mailto", kOtherUrl, /*is_default=*/false));
+  registered_handlers.Append(
+      GetProtocolHandlerValueWithDefault("mailto", kUrl, /*is_default=*/true));
+  GetPrefs()->SetList(custom_handlers::prefs::kRegisteredProtocolHandlers,
+                      std::move(registered_handlers));
+  base::ListValue ignored_handlers;
+  ignored_handlers.Append(GetProtocolHandlerValue("mailto", kUrl));
+  GetPrefs()->SetList(custom_handlers::prefs::kIgnoredProtocolHandlers,
+                      std::move(ignored_handlers));
+
+  RecreateRegistry(/*initialize=*/true);
+
+  ProtocolHandler handler = CreateProtocolHandler("mailto", GURL(kUrl));
+  EXPECT_TRUE(registry()->IsIgnored(handler));
+  EXPECT_FALSE(registry()->IsRegistered(handler));
+  // The handler that is left takes over as the default.
+  EXPECT_TRUE(
+      registry()->IsDefault(CreateProtocolHandler("mailto", GURL(kOtherUrl))));
+  // The prefs are fixed as well.
+  EXPECT_EQ(1, InPrefHandlerCount());
+  EXPECT_EQ(1, InPrefIgnoredHandlerCount());
+}
+
+// The policy's refusal of a handler can't be removed, so a registration the
+// user made for that handler before could never be removed either. It is
+// dropped when the prefs are loaded.
+TEST_F(ProtocolHandlerRegistryTest,
+       LoadingDropsRegistrationOfHandlerIgnoredByPolicy) {
+  const std::string kUrl("https://refused.example/%s");
+  ProtocolHandler handler = CreateProtocolHandler("mailto", GURL(kUrl));
+  registry()->OnAcceptRegisterProtocolHandler(handler);
+  ASSERT_TRUE(registry()->IsDefault(handler));
+  base::ListValue handlers_ignored_by_policy;
+  handlers_ignored_by_policy.Append(GetProtocolHandlerValue("mailto", kUrl));
+  GetPrefs()->SetList(custom_handlers::prefs::kPolicyIgnoredProtocolHandlers,
+                      std::move(handlers_ignored_by_policy));
+
+  RecreateRegistry(/*initialize=*/true);
+
+  EXPECT_TRUE(registry()->IsIgnored(handler));
+  EXPECT_FALSE(registry()->IsRegistered(handler));
+  EXPECT_FALSE(registry()->IsHandledProtocol("mailto"));
+  EXPECT_EQ(0, InPrefHandlerCount());
+}
+
 }  // namespace custom_handlers

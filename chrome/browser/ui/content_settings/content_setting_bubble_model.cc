@@ -605,14 +605,6 @@ void ContentSettingRPHBubbleModel::CommitChanges() {
 }
 
 void ContentSettingRPHBubbleModel::RegisterProtocolHandler() {
-  // A no-op if the handler hasn't been ignored, but needed in case the user
-  // selects sequences like register/ignore/register.
-  // TODO(crbug.com/553146562): Move this into
-  // OnAcceptRegisterProtocolHandler(), so that accepting revokes an earlier
-  // refusal from any surface, e.g. "Set as default" in
-  // chrome://settings/handlers, and not only from this bubble.
-  registry_->RemoveIgnoredHandler(pending_handler_);
-
   registry_->OnAcceptRegisterProtocolHandler(pending_handler_);
   PageSpecificContentSettingsDelegate::FromWebContents(web_contents())
       ->set_pending_protocol_handler_setting(CONTENT_SETTING_ALLOW);

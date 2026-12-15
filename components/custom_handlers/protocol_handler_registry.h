@@ -127,11 +127,8 @@ class ProtocolHandlerRegistry : public KeyedService {
   void HandleUnregisterHandlerRequest(const ProtocolHandler& handler);
 
   // Called when the user accepts the registration of a given protocol handler,
-  // which becomes the default one for its protocol.
-  // TODO(crbug.com/553146562): Revoke an earlier refusal here
-  // (RemoveIgnoredHandler()) once the registration succeeded, instead of
-  // leaving that to the content setting bubble; "Set as default" in
-  // chrome://settings/handlers reaches this too.
+  // which becomes the default one for its protocol. An earlier refusal of the
+  // handler by the user is revoked; a refusal by the policy can't be.
   void OnAcceptRegisterProtocolHandler(const ProtocolHandler& handler);
 
   // Registers the given protocol handler without making it the default: the
@@ -167,7 +164,8 @@ class ProtocolHandlerRegistry : public KeyedService {
 
   // Initializes default protocol settings and loads them from prefs.
   // This method must be called to complete initialization of the
-  // registry after creation, and prior to use.
+  // registry after creation, and prior to use. A handler the prefs list as
+  // both registered by the user and ignored is loaded as ignored only.
   void InitProtocolSettings();
 
   // Returns the offset in the list of handlers for a protocol of the default

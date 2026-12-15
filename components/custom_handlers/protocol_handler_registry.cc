@@ -139,6 +139,11 @@ void ProtocolHandlerRegistry::OnAcceptRegisterProtocolHandler(
     return;
   }
   SetDefault(effective_handler);
+  // Accepting a handler revokes an earlier refusal: a handler must not be both
+  // registered and ignored. The refusal may be newer than the question the
+  // user just answered, e.g. when the same handler was requested in two tabs
+  // and the other prompt was cancelled in the meantime.
+  RemoveIgnoredHandler(effective_handler, /*save=*/false);
   Save();
   NotifyChanged();
 }
@@ -287,7 +292,29 @@ void ProtocolHandlerRegistry::InitProtocolSettings() {
   IgnoreProtocolHandlersFromPref(prefs::kPolicyIgnoredProtocolHandlers, POLICY);
   IgnoreProtocolHandlersFromPref(prefs::kIgnoredProtocolHandlers, USER);
 
+  // A handler must not be both registered and ignored; RemoveHandler() relies
+  // on that. The prefs may list one as both: the policy may ignore a handler
+  // the user registered, and earlier versions could save both. The refusal
+  // wins: the registration is dropped, also from the prefs, so it doesn't come
+  // back if the policy stops ignoring the handler.
+  //
+  // Removing after registering leaves the protocol registered with the
+  // delegate; in Chrome, as a web-safe scheme in ChildProcessSecurityPolicy.
+  // No observer is attached yet, so nobody is notified.
+  bool removed_ignored_registrations = false;
+  for (const ProtocolHandler& ignored_handler : ignored_protocol_handlers_) {
+    if (const ProtocolHandler* registered_handler =
+            FindUserRegisteredHandler(ignored_handler)) {
+      RemoveRegisteredHandler(*registered_handler, /*save=*/false);
+      removed_ignored_registrations = true;
+    }
+  }
+
   is_loading_ = false;
+
+  if (removed_ignored_registrations) {
+    Save();
+  }
 
   // For each default protocol handler, check that we are still registered
   // with the OS as the default application.
