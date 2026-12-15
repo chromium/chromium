@@ -71,8 +71,7 @@ ${this.loading ? html`
     return html`<div>${item}</div>`;
   })}
   ${messagesToRender.map(item =>
-      this.fancyTitle ? html`<b>${item}</b>` :
-                        html`<span>${item}</span>`)}
+      this.fancyTitle ? html`<b>${item}</b>` : html`<span>${item}</span>`)}
   ${(() => {
     switch (this.loadProgress) {
       case 0:

@@ -439,9 +439,11 @@ export function waitFor(predicate: () => boolean): Promise<void> {
   if (predicate()) {
     return Promise.resolve();
   }
-  return new Promise(resolve => setTimeout(() => {
-                       resolve(waitFor(predicate));
-                     }, 0));
+  return new Promise(resolve => {
+    setTimeout(() => {
+      resolve(waitFor(predicate));
+    }, 0);
+  });
 }
 
 export function createWheelEvent(

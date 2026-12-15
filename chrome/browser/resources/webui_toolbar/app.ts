@@ -729,8 +729,10 @@ export class ToolbarAppElement extends AppElementBase {
   private async runWhenControlsReady_(
       sessionId: number, onReady: () => void,
       stopIfPageInitialized: boolean = false) {
-    const isStillValid = () => sessionId === this.initializeSessionId_ &&
-        this.isConnected && !(stopIfPageInitialized && this.isPageInitialized_);
+    const isStillValid = () => {
+      return sessionId === this.initializeSessionId_ && this.isConnected &&
+          !(stopIfPageInitialized && this.isPageInitialized_);
+    };
     if (!isStillValid()) {
       return;
     }

@@ -271,8 +271,10 @@ function getCategoryItemMap(): Map<ContentSettingsTypes, CategoryListItem> {
       route: routes.OFFER_WRITING_HELP,
       id: Id.OFFER_WRITING_HELP,
       label: 'siteSettingsOfferWritingHelp',
-      shouldShow: () => !!routes.OFFER_WRITING_HELP &&
-          loadTimeData.getBoolean('enableComposeProactiveNudge'),
+      shouldShow: () => {
+        return !!routes.OFFER_WRITING_HELP &&
+            loadTimeData.getBoolean('enableComposeProactiveNudge');
+      },
     },
     {
       route: routes.SITE_SETTINGS_PAYMENT_HANDLER,

@@ -17,10 +17,9 @@ class MockViewport {
     this.tracker_.add(
         target, 'set-zoom',
         (e: Event) => this.setZoom((e as CustomEvent<number>).detail));
-    this.tracker_.add(
-        target, 'update-zoom-from-browser',
-        (e: Event) => this.updateZoomFromBrowserChange(
-            (e as CustomEvent<number>).detail));
+    this.tracker_.add(target, 'update-zoom-from-browser', (e: Event) => {
+      this.updateZoomFromBrowserChange((e as CustomEvent<number>).detail);
+    });
   }
 
   removeListeners() {

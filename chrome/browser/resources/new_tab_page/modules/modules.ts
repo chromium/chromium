@@ -373,9 +373,10 @@ export class ModulesElement extends ModulesElementBase {
         spansChanged = true;
       }
     }
-    const sorted = [...instances].sort(
-        (a, b) => (layoutById.get(a.descriptor.id)?.index ?? Infinity) -
-            (layoutById.get(b.descriptor.id)?.index ?? Infinity));
+    const sorted = [...instances].sort((a, b) => {
+      return (layoutById.get(a.descriptor.id)?.index ?? Infinity) -
+          (layoutById.get(b.descriptor.id)?.index ?? Infinity);
+    });
     const orderChanged =
         sorted.some((instance, i) => instance !== instances[i]);
     return {sorted, changed: orderChanged || spansChanged};
@@ -407,9 +408,10 @@ export class ModulesElement extends ModulesElementBase {
 
     let loadedModules: Array<Module|null>;
     try {
-      loadedModules = await Promise.all(idsToLoad.map(
-          id => ModuleRegistry.getInstance().initializeModuleById(
-              id, this.modulesLoadTimeout_)));
+      loadedModules = await Promise.all(idsToLoad.map(id => {
+        return ModuleRegistry.getInstance().initializeModuleById(
+            id, this.modulesLoadTimeout_);
+      }));
     } finally {
       for (const id of idsToLoad) {
         this.loadingWidgetModuleIds_.delete(id);
