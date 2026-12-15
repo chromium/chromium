@@ -4,17 +4,13 @@
 
 #import "chrome/browser/webshare/mac/sharing_service_operation.h"
 
-#include <AppKit/AppKit.h>
-
 #include <utility>
 
 #include "base/functional/bind.h"
 #include "base/i18n/file_util_icu.h"
 #include "base/no_destructor.h"
 #include "base/rand_util.h"
-#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
-#include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/webshare/prepare_directory_task.h"
@@ -26,8 +22,6 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
-#include "net/base/filename_util.h"
-#include "storage/browser/blob/blob_storage_context.h"
 #include "url/gurl.h"
 
 using content::BrowserContext;
