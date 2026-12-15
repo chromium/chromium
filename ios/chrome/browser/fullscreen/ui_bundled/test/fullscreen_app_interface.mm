@@ -76,6 +76,11 @@ UIScrollView* ActiveWebStateScrollView() {
   return keyWindow ? keyWindow.safeAreaInsets : UIEdgeInsetsZero;
 }
 
++ (CGFloat)currentWindowHeight {
+  UIWindow* keyWindow = GetAnyKeyWindow();
+  return keyWindow ? CGRectGetHeight(keyWindow.bounds) : 0.0;
+}
+
 + (BOOL)isFullscreenRefactoringEnabled {
   return IsFullscreenRefactoringEnabled();
 }

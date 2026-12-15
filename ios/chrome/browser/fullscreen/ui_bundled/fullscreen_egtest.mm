@@ -1142,12 +1142,16 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 // Waits for `#fixed` element's screen bottom to align with the bottom toolbar
 // or safe area, allowing 1pt for `@3x` subpixel rounding.
 - (void)verifyFixedElementBottomAlignment:(NSString*)failureContext {
-  CGFloat screenHeight =
-      [ChromeEarlGrey screenPositionOfScreenWithNumber:0].size.height;
-
   __block CGFloat lastScreenBottom = 0.0;
   __block CGFloat lastExpectedScreenBottom = 0.0;
+  __block CGFloat lastWindowHeight = 0.0;
+  __block UIEdgeInsets lastInsets = UIEdgeInsetsZero;
   ConditionBlock aligned = ^{
+    CGFloat windowHeight = [FullscreenAppInterface currentWindowHeight];
+    if (windowHeight <= 0.0) {
+      return NO;
+    }
+    lastWindowHeight = windowHeight;
     std::optional<double> elementBottom =
         [ChromeEarlGrey
             evaluateJavaScript:
@@ -1159,14 +1163,16 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
     }
     UIEdgeInsets insets = [FullscreenAppInterface currentViewportInsets];
 
+    lastInsets = insets;
     lastScreenBottom = insets.top + *elementBottom;
-    lastExpectedScreenBottom = screenHeight - insets.bottom;
+    lastExpectedScreenBottom = windowHeight - insets.bottom;
     return std::abs(lastScreenBottom - lastExpectedScreenBottom) <= 1.0;
   };
   GREYAssert(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, aligned),
              @"Fixed element bottom (%.1f) should align with expected "
-             @"position (%.1f) %@.",
-             lastScreenBottom, lastExpectedScreenBottom, failureContext);
+             @"position (%.1f) %@ (windowHeight=%.1f, insets=%@).",
+             lastScreenBottom, lastExpectedScreenBottom, failureContext,
+             lastWindowHeight, NSStringFromUIEdgeInsets(lastInsets));
 }
 
 // Tests that a bottom-fixed element stays aligned with the bottom toolbar
@@ -1185,6 +1191,34 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGreyUI waitForToolbarVisible:NO];
 
   [self verifyFixedElementBottomAlignment:@"after scroll"];
+}
+
+// Tests that a bottom-fixed element stays aligned with the bottom toolbar
+// or safe area before and after device rotation.
+- (void)testFixedElementBottomAfterRotation {
+  _responses["/fixed-bottom"] = GetFixedBottomHtml();
+
+  GURL URL = self.testServer->GetURL("/fixed-bottom");
+  [ChromeEarlGrey loadURL:URL];
+  [ChromeEarlGrey waitForWebStateContainingText:"Fixed"];
+
+  [self verifyFixedElementBottomAlignment:@"in portrait"];
+
+  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationLandscapeLeft
+                                   error:nil];
+  GREYAssertTrue(
+      UIInterfaceOrientationIsLandscape([ChromeEarlGrey interfaceOrientation]),
+      @"Interface should be in landscape.");
+
+  [self verifyFixedElementBottomAlignment:@"in landscape"];
+
+  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
+                                   error:nil];
+  GREYAssertTrue(
+      UIInterfaceOrientationIsPortrait([ChromeEarlGrey interfaceOrientation]),
+      @"Interface should be back in portrait.");
+
+  [self verifyFixedElementBottomAlignment:@"after rotating back to portrait"];
 }
 
 // Tests that focusing an input does not cause a fixed bottom bar to obscure the

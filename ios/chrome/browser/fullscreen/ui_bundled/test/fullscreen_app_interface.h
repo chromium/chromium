@@ -21,6 +21,10 @@ typedef NS_ENUM(NSInteger, GREYDirection);
 // Returns the safe area insets of the key window.
 + (UIEdgeInsets)currentWindowSafeArea;
 
+// Returns the height of the key window in its current interface orientation, or
+// 0 if unavailable.
++ (CGFloat)currentWindowHeight;
+
 // Returns whether FullscreenRefactoring is enabled.
 + (BOOL)isFullscreenRefactoringEnabled;
 
