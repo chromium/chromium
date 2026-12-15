@@ -1005,7 +1005,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
             r'chromeos/ash/components/memory/userspace_swap/swap_storage_unittest\.cc',
             r'chromeos/ash/components/memory/userspace_swap/userspace_swap\.cc',
             r'components/omnibox/browser/history_quick_provider_performance_unittest\.cc',
-            r'components/zucchini/disassembler_elf_unittest\.cc',
             r'components/regional_capabilities/regional_capabilities_utils.cc',
             # Do not add new entries to this list. If you have a use case which is
             # not satisfied by the current APIs (i.e. you need an explicitly-seeded

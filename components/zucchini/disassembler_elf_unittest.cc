@@ -10,12 +10,12 @@
 #include <algorithm>
 #include <array>
 #include <memory>
-#include <random>
 #include <ranges>
 #include <string>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/rand_util.h"
 #include "components/zucchini/buffer_view.h"
 #include "components/zucchini/disassembler.h"
 #include "components/zucchini/image_utils.h"
@@ -143,9 +143,7 @@ TEST(DisassemblerElfTest, QuickDetect) {
   EXPECT_FALSE(DisassemblerElfX64::QuickDetect(image));
 
   // Random.
-  std::random_device rd;
-  std::mt19937 gen{rd()};
-  std::generate(image_data.begin(), image_data.end(), gen);
+  base::RandBytes(image_data);
   image = {image_data.data(), image_data.size()};
   EXPECT_FALSE(DisassemblerElfX86::QuickDetect(image));
   EXPECT_FALSE(DisassemblerElfX64::QuickDetect(image));
