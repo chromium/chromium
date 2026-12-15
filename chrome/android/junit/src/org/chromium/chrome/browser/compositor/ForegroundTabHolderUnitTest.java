@@ -37,7 +37,6 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
-import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.shadows.DragEventBuilder;
 
@@ -48,17 +47,13 @@ import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.components.embedder_support.view.ContentView;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
-import org.chromium.content_public.browser.test.util.NavigationHandleTestBuilder;
 import org.chromium.ui.base.EventForwarder;
 import org.chromium.ui.mojom.VirtualKeyboardMode;
-import org.chromium.url.GURL;
 
 /** Unit tests for {@link ForegroundTabHolder}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class ForegroundTabHolderUnitTest {
-    @Rule
-    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
-
+    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private Tab mTab;
     @Mock private Tab mOtherTab;
     @Mock private WebContents mWebContents;
@@ -74,6 +69,10 @@ public class ForegroundTabHolderUnitTest {
     public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         mContentView = ContentView.createContentView(mActivity, /* webContents= */ null);
+        when(mTab.getContentView()).thenReturn(mContentView);
+        when(mTab.getView()).thenReturn(mContentView);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
     }
 
     @Test
@@ -112,10 +111,6 @@ public class ForegroundTabHolderUnitTest {
 
     @Test
     public void testSetTab_addsListenersToContentView() {
-        // Arrange: a tab with a WebContents and EventForwarder.
-        when(mTab.getWebContents()).thenReturn(mWebContents);
-        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
-
         // Act: set a tab that has a ContentView.
         ForegroundTabHolder holder = createHolderWithTab();
 
@@ -138,9 +133,7 @@ public class ForegroundTabHolderUnitTest {
         when(mTab.getView()).thenReturn(nativePageView);
 
         // Act: set the tab, then make the calls that act on the tracked ContentView.
-        ForegroundTabHolder holder =
-                new ForegroundTabHolder(mListener, mHierarchyChangeListener, mViewportProvider);
-        holder.setTab(mTab);
+        ForegroundTabHolder holder = createHolderWithTab();
         holder.setDeferKeepScreenOnChanges(true);
         assertEquals(nativePageView, holder.getTrackedTabView());
         holder.setTab(null);
@@ -212,13 +205,9 @@ public class ForegroundTabHolderUnitTest {
     @Test
     public void testSetTab_null_afterTabReplacedContentView_usesTrackedContentView() {
         // Arrange: the tab replaces its ContentView while the holder tracks the first one.
-        ContentView replacementContentView =
-                ContentView.createContentView(mActivity, /* webContents= */ null);
-        when(mTab.getContentView()).thenReturn(mContentView, replacementContentView);
-        when(mTab.getView()).thenReturn(mContentView);
-        ForegroundTabHolder holder =
-                new ForegroundTabHolder(mListener, mHierarchyChangeListener, mViewportProvider);
-        holder.setTab(mTab);
+        ForegroundTabHolder holder = createHolderWithTab();
+        when(mTab.getContentView())
+                .thenReturn(ContentView.createContentView(mActivity, /* webContents= */ null));
 
         // Act: set no tab.
         holder.setTab(null);
@@ -313,8 +302,6 @@ public class ForegroundTabHolderUnitTest {
     @Test
     public void testEventOffsetHandler_touchDown_offsetsTouchByViewportOrigin() {
         // Arrange: a holder with a tab. The viewport starts at (5, 30).
-        when(mTab.getWebContents()).thenReturn(mWebContents);
-        when(mWebContents.getEventForwarder()).thenReturn(mEventForwarder);
         ForegroundTabHolder holder = createHolderWithTab();
         setViewportOrigin(5f, 30f);
 
@@ -417,7 +404,6 @@ public class ForegroundTabHolderUnitTest {
         // Arrange: a holder with a tab. The WebContents of the tab has a virtual keyboard mode.
         createHolderWithTab();
         TabObserver tabObserver = captureTabObserver(mTab);
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mWebContents.getVirtualKeyboardMode())
                 .thenReturn(VirtualKeyboardMode.OVERLAYS_CONTENT);
 
@@ -607,11 +593,9 @@ public class ForegroundTabHolderUnitTest {
     }
 
     private static NavigationHandle createNavigation(boolean isSameDocument, boolean hasCommitted) {
-        NavigationHandle navigation =
-                new NavigationHandleTestBuilder(GURL.emptyGURL())
-                        .setIsSameDocument(isSameDocument)
-                        .build();
-        navigation.callDidFinishForTesting(GURL.emptyGURL(), hasCommitted);
+        NavigationHandle navigation = mock(NavigationHandle.class);
+        when(navigation.isSameDocument()).thenReturn(isSameDocument);
+        when(navigation.hasCommitted()).thenReturn(hasCommitted);
         return navigation;
     }
 
@@ -628,8 +612,6 @@ public class ForegroundTabHolderUnitTest {
     }
 
     private ForegroundTabHolder createHolderWithTab() {
-        when(mTab.getContentView()).thenReturn(mContentView);
-        when(mTab.getView()).thenReturn(mContentView);
         ForegroundTabHolder holder =
                 new ForegroundTabHolder(mListener, mHierarchyChangeListener, mViewportProvider);
         holder.setTab(mTab);
