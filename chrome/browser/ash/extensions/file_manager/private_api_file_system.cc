@@ -100,6 +100,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_util.h"
@@ -1585,6 +1586,10 @@ FileManagerPrivateInternalStartIOTaskFunction::Run() {
   const std::optional<Params> params = Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
 
+  if (!render_frame_host() || !render_frame_host()->GetProcess()) {
+    return RespondNow(Error("Invalid state"));
+  }
+
   auto* const profile = Profile::FromBrowserContext(browser_context());
   scoped_refptr<storage::FileSystemContext> file_system_context =
       file_manager::util::GetFileSystemContextForRenderFrameHost(
@@ -1596,6 +1601,19 @@ FileManagerPrivateInternalStartIOTaskFunction::Run() {
     return RespondNow(Error("Cannot find VolumeManager"));
   }
 
+  auto type = IoTaskTypeToChromeEnum(params->type);
+  if (!type) {
+    return RespondNow(Error("Invalid I/O task type given."));
+  }
+
+  const std::vector<Profile*> profiles =
+      g_browser_process && g_browser_process->profile_manager()
+          ? g_browser_process->profile_manager()->GetLoadedProfiles()
+          : std::vector<Profile*>();
+  auto* const security_policy = ChildProcessSecurityPolicy::GetInstance();
+  const content::ChildProcessId child_process_id =
+      render_frame_host()->GetProcess()->GetID();
+
   storage::ExternalMountPoints* mount_points =
       storage::ExternalMountPoints::GetSystemInstance();
 
@@ -1605,6 +1623,12 @@ FileManagerPrivateInternalStartIOTaskFunction::Run() {
     storage::FileSystemURL cracked_url =
         file_system_context->CrackURLInFirstPartyContext(gurl);
     if (!cracked_url.is_valid()) {
+      return RespondNow(Error("Invalid source URL *", Redact(url)));
+    }
+    if (BelongsToOtherProfile(profile, profiles, /*crack_profile=*/nullptr,
+                              cracked_url) &&
+        (type.value() != file_manager::io_task::OperationType::kCopy ||
+         !security_policy->CanReadFile(child_process_id, cracked_url.path()))) {
       return RespondNow(Error("Invalid source URL *", Redact(url)));
     }
     base::FilePath virtual_path;
@@ -1620,19 +1644,25 @@ FileManagerPrivateInternalStartIOTaskFunction::Run() {
     cracked_url = mount_points->CreateCrackedFileSystemURL(
         cracked_url.storage_key(), storage::kFileSystemTypeExternal,
         virtual_path);
+    if (BelongsToOtherProfile(profile, profiles, /*crack_profile=*/nullptr,
+                              cracked_url) &&
+        (type.value() != file_manager::io_task::OperationType::kCopy ||
+         !security_policy->CanReadFile(child_process_id, cracked_url.path()))) {
+      return RespondNow(Error("Invalid source URL *", Redact(url)));
+    }
     source_urls.push_back(std::move(cracked_url));
-  }
-
-  auto type = IoTaskTypeToChromeEnum(params->type);
-  if (!type) {
-    return RespondNow(Error("Invalid I/O task type given."));
   }
 
   storage::FileSystemURL destination_folder_url;
   if (params->params.destination_folder_url) {
     destination_folder_url = file_system_context->CrackURLInFirstPartyContext(
         GURL(*(params->params.destination_folder_url)));
-    if (!destination_folder_url.is_valid()) {
+    // `startIOTask` is always invoked from the destination Files app window
+    // (e.g., paste, drop, or extract target), so legitimate destination folders
+    // always belong to the calling profile.
+    if (!destination_folder_url.is_valid() ||
+        BelongsToOtherProfile(profile, profiles, /*crack_profile=*/nullptr,
+                              destination_folder_url)) {
       return RespondNow(Error("Invalid destination folder url."));
     }
   }
