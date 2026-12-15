@@ -50,6 +50,10 @@ class FakeWebUIDataSource : public content::WebUIDataSource {
     return it->second;
   }
 
+  bool replace_i18n_in_js_enabled() const {
+    return replace_i18n_in_js_enabled_;
+  }
+
   // content::WebUIDataSource:
   void AddString(std::string_view name, std::u16string_view value) override {}
   void AddString(std::string_view name, std::string_view value) override {}
@@ -82,7 +86,7 @@ class FakeWebUIDataSource : public content::WebUIDataSource {
   void DisableTrustedTypesCSP() override {}
   void DisableDenyXFrameOptions() override {}
   void AddFrameAncestor(const GURL& frame_ancestor) override {}
-  void EnableReplaceI18nInJS() override {}
+  void EnableReplaceI18nInJS() override { replace_i18n_in_js_enabled_ = true; }
   std::string GetSource() override { return source_name_; }
   url::Origin GetOrigin() override { return url::Origin(); }
   void SetSupportedScheme(std::string_view scheme) override {}
@@ -90,6 +94,7 @@ class FakeWebUIDataSource : public content::WebUIDataSource {
  private:
   std::string source_name_;
   base::flat_map<network::mojom::CSPDirectiveName, std::string> csp_overrides_;
+  bool replace_i18n_in_js_enabled_ = false;
 };
 
 class UiWebUIUtilTest : public testing::Test {
@@ -161,6 +166,30 @@ TEST_F(UiWebUIUtilTest, SetupWebUIDataSourceIncludesImportMapCSP) {
                 kExpectedImportMapHash + "';",
             source.GetContentSecurityPolicy(
                 network::mojom::CSPDirectiveName::ScriptSrc));
+}
+
+TEST_F(UiWebUIUtilTest, SetJSModuleDefaultsEnableReplaceI18nInJS) {
+  FakeWebUIDataSource default_source("my-webui");
+  SetJSModuleDefaults(&default_source);
+  EXPECT_TRUE(default_source.replace_i18n_in_js_enabled());
+
+  FakeWebUIDataSource opt_out_source("my-webui");
+  SetJSModuleDefaults(&opt_out_source, /*enable_replace_i18n_in_js=*/false);
+  EXPECT_FALSE(opt_out_source.replace_i18n_in_js_enabled());
+}
+
+TEST_F(UiWebUIUtilTest, SetupWebUIDataSourceEnableReplaceI18nInJS) {
+  EXPECT_CALL(delegate_, LoadDataResourceString(kTestHtmlResourceId))
+      .WillRepeatedly(testing::Return(std::string(kHtmlWithImportMap)));
+
+  FakeWebUIDataSource default_source("my-webui");
+  SetupWebUIDataSource(&default_source, {}, kTestHtmlResourceId);
+  EXPECT_TRUE(default_source.replace_i18n_in_js_enabled());
+
+  FakeWebUIDataSource opt_out_source("my-webui");
+  SetupWebUIDataSource(&opt_out_source, {}, kTestHtmlResourceId,
+                       /*enable_replace_i18n_in_js=*/false);
+  EXPECT_FALSE(opt_out_source.replace_i18n_in_js_enabled());
 }
 
 }  // namespace

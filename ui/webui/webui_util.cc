@@ -45,7 +45,8 @@ std::string GetBaseScriptSrc(std::string_view scheme) {
 
 }  // namespace
 
-void SetJSModuleDefaults(content::WebUIDataSource* source) {
+void SetJSModuleDefaults(content::WebUIDataSource* source,
+                         bool enable_replace_i18n_in_js) {
   std::string scheme(GetScheme(source));
   // Set the default src to 'self' only. Generally necessary overrides are set
   // below. Additional overrides should generally be added for individual
@@ -93,7 +94,9 @@ void SetJSModuleDefaults(content::WebUIDataSource* source) {
           scheme.c_str(), scheme.c_str()));
 
   source->UseStringsJs();
-  source->EnableReplaceI18nInJS();
+  if (enable_replace_i18n_in_js) {
+    source->EnableReplaceI18nInJS();
+  }
   source->AddResourcePath("test_loader.js", IDR_WEBUI_JS_TEST_LOADER_JS);
   source->AddResourcePath("test_loader_util.js",
                           IDR_WEBUI_JS_TEST_LOADER_UTIL_JS);
@@ -102,8 +105,9 @@ void SetJSModuleDefaults(content::WebUIDataSource* source) {
 
 void SetupWebUIDataSource(content::WebUIDataSource* source,
                           base::span<const ResourcePath> resources,
-                          int default_resource) {
-  SetJSModuleDefaults(source);
+                          int default_resource,
+                          bool enable_replace_i18n_in_js) {
+  SetJSModuleDefaults(source, enable_replace_i18n_in_js);
   EnableTrustedTypesCSP(source);
   EnableImportMapCSP(source, default_resource);
   source->AddResourcePaths(resources);
