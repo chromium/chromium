@@ -77,6 +77,7 @@ BASE_DECLARE_FEATURE(kWebViewInvokeZoomPickerOnGSU);
 BASE_DECLARE_FEATURE(kWebViewLatchedCookiePolicy);
 BASE_DECLARE_FEATURE(kWebViewLimitCrossOriginNonActivatedPaintHolding);
 BASE_DECLARE_FEATURE(kWebViewLowerWarmUpProcessPriority);
+BASE_DECLARE_FEATURE(kWebViewMediaAccessRequiresSecureOrigin);
 BASE_DECLARE_FEATURE(kWebViewMemoryProfilingClient);
 BASE_DECLARE_FEATURE(kWebViewMigrateVisitedLinks);
 BASE_DECLARE_FEATURE(kWebViewMixedContentAutoupgrades);

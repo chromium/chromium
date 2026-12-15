@@ -35,12 +35,14 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
 #include "net/base/filename_util.h"
+#include "net/base/is_potentially_trustworthy.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwWebContentsDelegate_jni.h"
@@ -57,6 +59,26 @@ using content::GlobalRenderFrameHostId;
 using content::WebContents;
 
 namespace android_webview {
+
+namespace {
+
+bool IsMediaAccessOriginPotentiallyTrustworthy(
+    content::RenderFrameHost* render_frame_host,
+    const url::Origin& requesting_origin) {
+  if (!render_frame_host ||
+      !net::IsOriginPotentiallyTrustworthy(requesting_origin)) {
+    return false;
+  }
+  for (content::RenderFrameHost* frame = render_frame_host; frame;
+       frame = frame->GetParentOrOuterDocument()) {
+    if (!net::IsOriginPotentiallyTrustworthy(frame->GetLastCommittedOrigin())) {
+      return false;
+    }
+  }
+  return true;
+}
+
+}  // namespace
 
 AwWebContentsDelegate::AwWebContentsDelegate(
     JNIEnv* env,
@@ -281,6 +303,19 @@ void AwWebContentsDelegate::RequestMediaAccessPermission(
         nullptr);
     return;
   }
+  if (base::FeatureList::IsEnabled(
+          features::kWebViewMediaAccessRequiresSecureOrigin)) {
+    content::RenderFrameHost* render_frame_host =
+        content::RenderFrameHost::FromID(request.render_process_id,
+                                         request.render_frame_id);
+    if (!IsMediaAccessOriginPotentiallyTrustworthy(render_frame_host,
+                                                   request.url_origin)) {
+      std::move(callback).Run(
+          blink::mojom::StreamDevicesSet(),
+          blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED, nullptr);
+      return;
+    }
+  }
   AwSettings* aw_settings = AwSettings::FromWebContents(web_contents);
   bool allow_file_access_from_file_urls =
       aw_settings->GetAllowFileAccessFromFileURLs();
@@ -299,6 +334,12 @@ bool AwWebContentsDelegate::CheckMediaAccessPermission(
   WebContents* web_contents =
       WebContents::FromRenderFrameHost(render_frame_host);
   if (!web_contents) {
+    return false;
+  }
+  if (base::FeatureList::IsEnabled(
+          features::kWebViewMediaAccessRequiresSecureOrigin) &&
+      !IsMediaAccessOriginPotentiallyTrustworthy(render_frame_host,
+                                                 security_origin)) {
     return false;
   }
   AwSettings* aw_settings = AwSettings::FromWebContents(web_contents);

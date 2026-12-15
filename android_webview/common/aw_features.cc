@@ -311,6 +311,11 @@ BASE_FEATURE(kWebViewLimitCrossOriginNonActivatedPaintHolding,
 BASE_FEATURE(kWebViewLowerWarmUpProcessPriority,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Kill switch to require potentially trustworthy origins for media capture
+// permission requests in WebView.
+BASE_FEATURE(kWebViewMediaAccessRequiresSecureOrigin,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Install the profiling client with memory_system::Initializer. If this is
 // enabled the profiler MAY be started by
 // HeapProfilerController::StartIfEnabled, which is controlled by the

@@ -1565,6 +1565,10 @@ public final class ProductionSupportedFlagList {
                 "Lowers the priority of the renderer process warmed up during startup if it is"
                         + " still unused after a delay (10 seconds by default)."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_MEDIA_ACCESS_REQUIRES_SECURE_ORIGIN,
+                "Requires potentially trustworthy origins for media capture permission requests"
+                        + " in WebView."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_MEMORY_PROFILING_CLIENT, "Enables Heap Profiler support"),
         Flag.baseFeature(
                 AwFeatures.WEBVIEW_MIGRATE_VISITED_LINKS,

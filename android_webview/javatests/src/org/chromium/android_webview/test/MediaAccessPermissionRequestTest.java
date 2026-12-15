@@ -4,6 +4,8 @@
 
 package org.chromium.android_webview.test;
 
+import android.net.Uri;
+
 import androidx.test.filters.SmallTest;
 
 import org.junit.After;
@@ -16,13 +18,20 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.UseParametersRunnerFactory;
 
 import org.chromium.android_webview.AwContents;
+import org.chromium.android_webview.common.AwFeatures;
 import org.chromium.android_webview.permission.AwPermissionRequest;
+import org.chromium.android_webview.permission.Resource;
 import org.chromium.android_webview.test.util.CommonResources;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Feature;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.content_public.common.ContentSwitches;
 import org.chromium.net.test.util.TestWebServer;
+
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Test MediaAccessPermissionRequest. */
 @RunWith(Parameterized.class)
@@ -64,6 +73,21 @@ public class MediaAccessPermissionRequestTest extends AwParameterizedTest {
           </body>
         </html>
         """;
+
+    private static final String SPEECH_DATA =
+            """
+            <html>
+              <script>
+                var recognition = new webkitSpeechRecognition();
+                recognition.onerror = function(event) {
+                  var msg = 'error:' + event.error;
+                  window.document.title = msg;
+                  if (window.parent !== window) window.parent.postMessage(msg, '*');
+                };
+                recognition.start();
+              </script>
+            </html>
+            """;
 
     private TestWebServer mTestWebServer;
     private String mWebRtcPage;
@@ -211,5 +235,145 @@ public class MediaAccessPermissionRequestTest extends AwParameterizedTest {
         mActivityTestRule.loadUrlAsync(awContents, mWebRtcPage, null);
         helper.waitForCallback(callCount);
         Assert.assertTrue(helper.canceled());
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @SmallTest
+    @CommandLineFlags.Add(ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1")
+    public void testDenyInsecureHttpOrigin() throws Throwable {
+        String speechUrl =
+                mTestWebServer.setResponse(
+                        "/Speech", SPEECH_DATA, CommonResources.getTextHtmlHeaders(true));
+        Uri parsed = Uri.parse(speechUrl);
+        String insecureUrl =
+                parsed.buildUpon()
+                        .encodedAuthority("a.test:" + parsed.getPort())
+                        .build()
+                        .toString();
+
+        final OnPermissionRequestHelper helper = new OnPermissionRequestHelper();
+        TestAwContentsClient contentsClient =
+                new TestAwContentsClient() {
+                    @Override
+                    public void onPermissionRequest(AwPermissionRequest awPermissionRequest) {
+                        awPermissionRequest.grant();
+                        helper.notifyCalled();
+                    }
+                };
+        final AwTestContainerView testContainerView =
+                mActivityTestRule.createAwTestContainerViewOnMainSync(contentsClient);
+        final AwContents awContents = testContainerView.getAwContents();
+        AwActivityTestRule.enableJavaScriptOnUiThread(awContents);
+
+        mActivityTestRule.loadUrlAsync(awContents, insecureUrl, null);
+        pollTitleAs("error:not-allowed", awContents);
+        Assert.assertEquals(0, helper.getCallCount());
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @SmallTest
+    @CommandLineFlags.Add(ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1")
+    public void testDenyTrustworthyIframeInInsecureHttpOrigin() throws Throwable {
+        var headers = CommonResources.getTextHtmlHeaders(true);
+        String iframeUrl = mTestWebServer.setResponse("/SpeechIframe", SPEECH_DATA, headers);
+        String parentHtml =
+                "<script>onmessage = e => document.title = e.data;</script>"
+                        + "<iframe src='"
+                        + iframeUrl
+                        + "' allow='microphone'></iframe>";
+        String parentUrl =
+                mTestWebServer
+                        .setResponse("/InsecureParent", parentHtml, headers)
+                        .replaceFirst("://localhost:", "://a.test:");
+
+        var helper = new OnPermissionRequestHelper();
+        var client =
+                new TestAwContentsClient() {
+                    @Override
+                    public void onPermissionRequest(AwPermissionRequest request) {
+                        request.grant();
+                        helper.notifyCalled();
+                    }
+                };
+        AwContents awContents =
+                mActivityTestRule.createAwTestContainerViewOnMainSync(client).getAwContents();
+        AwActivityTestRule.enableJavaScriptOnUiThread(awContents);
+        mActivityTestRule.loadUrlAsync(awContents, parentUrl, null);
+        pollTitleAs("error:not-allowed", awContents);
+        Assert.assertEquals(0, helper.getCallCount());
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @SmallTest
+    @CommandLineFlags.Add(ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1")
+    @DisableFeatures(AwFeatures.WEBVIEW_MEDIA_ACCESS_REQUIRES_SECURE_ORIGIN)
+    public void testInsecureHttpOriginAllowedWhenKillSwitchDisabled() throws Throwable {
+        String speechUrl =
+                mTestWebServer.setResponse(
+                        "/SpeechKillSwitch", SPEECH_DATA, CommonResources.getTextHtmlHeaders(true));
+        Uri parsed = Uri.parse(speechUrl);
+        String insecureUrl =
+                parsed.buildUpon()
+                        .encodedAuthority("a.test:" + parsed.getPort())
+                        .build()
+                        .toString();
+
+        final OnPermissionRequestHelper helper = new OnPermissionRequestHelper();
+        final AtomicReference<Uri> requestedOrigin = new AtomicReference<>();
+        final AtomicLong requestedResources = new AtomicLong();
+        TestAwContentsClient contentsClient =
+                new TestAwContentsClient() {
+                    @Override
+                    public void onPermissionRequest(AwPermissionRequest awPermissionRequest) {
+                        requestedOrigin.set(awPermissionRequest.getOrigin());
+                        requestedResources.set(awPermissionRequest.getResources());
+                        awPermissionRequest.deny();
+                        helper.notifyCalled();
+                    }
+                };
+        final AwTestContainerView testContainerView =
+                mActivityTestRule.createAwTestContainerViewOnMainSync(contentsClient);
+        final AwContents awContents = testContainerView.getAwContents();
+        AwActivityTestRule.enableJavaScriptOnUiThread(awContents);
+
+        int callCount = helper.getCallCount();
+        mActivityTestRule.loadUrlAsync(awContents, insecureUrl, null);
+        helper.waitForCallback(callCount);
+        Assert.assertEquals("http", requestedOrigin.get().getScheme());
+        Assert.assertEquals("a.test", requestedOrigin.get().getHost());
+        Assert.assertTrue((requestedResources.get() & Resource.AUDIO_CAPTURE) != 0);
+    }
+
+    @Test
+    @Feature({"AndroidWebView"})
+    @SmallTest
+    @CommandLineFlags.Add(ContentSwitches.USE_FAKE_DEVICE_FOR_MEDIA_STREAM)
+    public void testGrantAccessFromContentOrigin() throws Throwable {
+        String target = "media_access_content_test.html";
+        TestContentProvider.register(target, "text/html", DATA.getBytes(StandardCharsets.UTF_8));
+        String contentUrl = TestContentProvider.createContentUrl(target);
+
+        final OnPermissionRequestHelper helper = new OnPermissionRequestHelper();
+        TestAwContentsClient contentsClient =
+                new TestAwContentsClient() {
+                    @Override
+                    public void onPermissionRequest(AwPermissionRequest awPermissionRequest) {
+                        awPermissionRequest.grant();
+                        helper.notifyCalled();
+                    }
+                };
+        final AwTestContainerView testContainerView =
+                mActivityTestRule.createAwTestContainerViewOnMainSync(contentsClient);
+        final AwContents awContents = testContainerView.getAwContents();
+        AwActivityTestRule.enableJavaScriptOnUiThread(awContents);
+        awContents.getSettings().setAllowContentAccess(true);
+
+        int callCount = helper.getCallCount();
+        mActivityTestRule.loadUrlAsync(awContents, contentUrl, null);
+        helper.waitForCallback(callCount);
+        pollTitleAs("grant", awContents);
     }
 }
