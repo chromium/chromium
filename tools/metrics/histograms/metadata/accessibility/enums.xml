@@ -2805,6 +2805,9 @@ Unknown properties are collapsed to zero. -->
   <int value="-1274156918" label="feishu-uaes.exe"/>
   <int value="-1269415642" label="magnify.exe">Windows Magnifier</int>
   <int value="-1255218607" label="qmaiservice64.exe"/>
+  <int value="-1245416053" label="bingwallpaper.exe">
+    Microsoft Bing Wallpaper
+  </int>
   <int value="-1227327270" label="nanovault_service.exe"/>
   <int value="-1205497923" label="myzenv2s.exe"/>
   <int value="-1185400973" label="opera.exe">Opera and Opera GX</int>
