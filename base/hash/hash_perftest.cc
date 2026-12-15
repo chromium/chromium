@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/containers/span.h"
-#include "base/hash/sha1.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -22,10 +21,6 @@
 
 namespace base {
 namespace {
-
-void Sha1Hash(base::span<const uint8_t> data) {
-  SHA1Hash(data);
-}
 
 void FastHash(base::span<const uint8_t> data) {
   base::FastHash(data);
@@ -85,12 +80,6 @@ void RunTest(const char* hash_name,
 }
 
 }  // namespace
-
-TEST(SHA1PerfTest, Speed) {
-  for (int shift : {1, 5, 6, 7}) {
-    RunTest("SHA1.", Sha1Hash, 1024 * 1024U >> shift);
-  }
-}
 
 TEST(HashPerfTest, Speed) {
   for (int shift : {1, 5, 6, 7}) {
