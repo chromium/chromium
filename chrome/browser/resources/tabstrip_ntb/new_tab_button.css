@@ -4,7 +4,6 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
- * #import=//resources/cr_elements/cr_shared_vars.css.js
  * #scheme=relative
  * #css_wrapper_metadata_end */
 
@@ -17,14 +16,48 @@
   pointer-events: none;
 }
 
-cr-icon-button {
-  --cr-icon-button-fill-color: var(--color-sys-on-surface);
-  --cr-icon-button-hover-background-color: transparent;
-  --cr-icon-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z'/></svg>");
+#button {
+  -webkit-tap-highlight-color: transparent;
+  align-items: center;
+  background-color: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 32px;
+  justify-content: center;
   margin: 0;
+  outline: none;
+  padding: 0;
+  user-select: none;
+  width: 32px;
 }
 
-:host([hovered]) cr-icon-button {
-  --cr-icon-button-hover-background-color: var(--cr-hover-background-color);
-  background-color: var(--cr-hover-background-color);
+/* Paint the icon in a pseudo-element so mask-image clips only the 20px icon
+ * without clipping #button's 32px hover/pressed background or focus ring,
+ * and without adding an extra DOM node. */
+#button::before {
+  background-color: var(--color-sys-on-surface);
+  content: '';
+  display: block;
+  height: 20px;
+  /* Plus (+) icon tinted via background-color. */
+  mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z'/></svg>");
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: 20px;
+  width: 20px;
+}
+
+:host([hovered]) #button {
+  background-color: var(--color-sys-state-hover);
+}
+
+:host([hovered]) #button:active {
+  background-color: var(--color-sys-state-pressed);
+}
+
+#button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-sys-state-focus-ring);
 }

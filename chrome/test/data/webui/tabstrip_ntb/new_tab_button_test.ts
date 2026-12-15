@@ -5,7 +5,7 @@
 import 'chrome://tabstrip-ntb.top-chrome/app.js';
 
 import type {TabstripNtbAppElement} from 'chrome://tabstrip-ntb.top-chrome/app.js';
-import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 
 suite('NewTabButtonTest', function() {
   let app: TabstripNtbAppElement;
@@ -22,7 +22,7 @@ suite('NewTabButtonTest', function() {
     assertTrue(!!newTabButton);
     await newTabButton.updateComplete;
     const button =
-        newTabButton.shadowRoot.querySelector<HTMLElement>('cr-icon-button');
+        newTabButton.shadowRoot.querySelector<HTMLButtonElement>('button');
     assertTrue(!!button);
     button.click();
   });
@@ -32,8 +32,9 @@ suite('NewTabButtonTest', function() {
     assertTrue(!!newTabButton);
     await newTabButton.updateComplete;
     const button =
-        newTabButton.shadowRoot.querySelector<HTMLElement>('cr-icon-button');
+        newTabButton.shadowRoot.querySelector<HTMLButtonElement>('button');
     assertTrue(!!button);
+    newTabButton.style.setProperty('--color-sys-state-hover', 'rgb(1, 2, 3)');
 
     assertFalse(newTabButton.hovered);
     assertFalse(newTabButton.hasAttribute('hovered'));
@@ -60,8 +61,7 @@ suite('NewTabButtonTest', function() {
     await newTabButton.updateComplete;
     assertTrue(newTabButton.hovered);
     assertTrue(newTabButton.hasAttribute('hovered'));
-    assertNotEquals(
-        'rgba(0, 0, 0, 0)', getComputedStyle(button).backgroundColor);
+    assertEquals('rgb(1, 2, 3)', getComputedStyle(button).backgroundColor);
 
     button.dispatchEvent(new PointerEvent('pointerleave', {
       pointerType: 'mouse',
