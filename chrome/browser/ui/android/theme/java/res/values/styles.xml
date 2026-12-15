@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<resources>
+    <!-- First Run and Bookmark/recent-tabs dialogs.
+        TODO(crbug.com/41374924): Remove textAppearance when all TextViews have text style
+        explicitly specified. -->
+    <style name="Base.Theme.Chromium.DialogWhenLarge"
+        parent="Theme.BrowserUI.DayNight.DialogWhenLarge">
+        <item name="android:windowBackground">@drawable/bg_white_dialog</item>
+        <item name="android:textAppearance">@style/TextAppearance.TextMedium.Primary</item>
+        <item name="android:textColorLink">@macro/default_text_color_link</item>
+        <item name="colorPrimaryDark">@android:color/black</item>
+        <item name="colorAccent">@macro/default_control_color_active</item>
+        <item name="colorControlHighlight">@color/control_highlight_color</item>
+        <item name="spinnerStyle">@style/SpinnerStyle</item>
+        <item name="textInputStyle">@style/Widget.BrowserUI.TextInputLayout</item>
+        <item name="android:navigationBarColor">@macro/bottom_system_nav_color</item>
+        <item name="android:navigationBarDividerColor">@macro/bottom_system_nav_divider_color</item>
+        <item name="android:windowLightNavigationBar">@bool/window_light_navigation_bar</item>
+        <item name="android:statusBarColor">@macro/default_bg_color</item>
+        <item name="android:windowLightStatusBar">@bool/window_light_status_bar</item>
+
+        <!-- Remove ActionBar -->
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionBar">false</item>
+    </style>
+    <style name="Theme.Chromium.DialogWhenLarge" parent="Base.Theme.Chromium.DialogWhenLarge" />
+</resources>
