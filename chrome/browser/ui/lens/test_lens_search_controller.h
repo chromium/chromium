@@ -6,7 +6,9 @@
 #define CHROME_BROWSER_UI_LENS_TEST_LENS_SEARCH_CONTROLLER_H_
 
 #include <memory>
+#include <optional>
 
+#include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "chrome/browser/ui/lens/lens_overlay_query_controller.h"
@@ -14,7 +16,15 @@
 #include "chrome/browser/ui/lens/lens_search_contextualization_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
+#include "components/lens/lens_bitmap_processing.h"
+#include "components/lens/lens_overlay_mime_type.h"
 #include "testing/gmock/include/gmock/gmock.h"
+
+class GURL;
+
+namespace base {
+class UnguessableToken;
+}  // namespace base
 
 namespace variations {
 class VariationsClient;
@@ -26,6 +36,8 @@ class MockContextualSearchContextController;
 }  // namespace contextual_search
 
 namespace lens {
+
+struct ContextualInputData;
 
 class MockLensSearchController : public LensSearchController {
  public:
@@ -83,6 +95,32 @@ class FakeLensQueryFlowRouter : public LensQueryFlowRouter {
   bool IsActiveTabContextEligible() const override;
   TabContextualizationController* GetTabContextualizationController()
       const override;
+
+  contextual_search::FileInfo* mock_file_info() {
+    return mock_file_info_.get();
+  }
+
+  // Called by the default `StartTabContextUploadFlow` mock action. Subclasses
+  // may override to record uploaded context or customize the upload status.
+  virtual void HandleStartTabContextUploadFlow(
+      const base::UnguessableToken& token,
+      std::unique_ptr<lens::ContextualInputData> contextual_input_data,
+      std::optional<lens::ImageEncodingOptions> image_options);
+
+  // Called by the default `CreateSearchUrl` mock action. Subclasses may
+  // override to record the request or customize the returned URL.
+  virtual void HandleCreateSearchUrl(
+      std::unique_ptr<lens::CreateSearchUrlRequestInfo> request_info,
+      base::OnceCallback<void(GURL)> callback);
+
+  // Notifies this router and all registered `ContextUploadStatusObserver`s of
+  // an upload status transition.
+  void NotifyContextUploadStatusChanged(
+      const base::UnguessableToken& token,
+      lens::MimeType mime_type,
+      contextual_search::ContextUploadStatus status,
+      const std::optional<contextual_search::ContextUploadErrorType>&
+          error_type);
 
  private:
   std::unique_ptr<contextual_search::MockContextualSearchSessionHandle>
