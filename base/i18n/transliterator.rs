@@ -13,7 +13,7 @@ mod ffi {
         type TransliteratorWrapper;
         fn create_from_id(id: &[u8]) -> Box<TransliteratorWrapper>;
         fn is_valid(t: &TransliteratorWrapper) -> bool;
-        fn transliterate(t: &TransliteratorWrapper, text: &str) -> String;
+        fn transliterate_utf16(t: &TransliteratorWrapper, text: &[u16]) -> String;
     }
 }
 
@@ -28,9 +28,26 @@ fn is_valid(t: &TransliteratorWrapper) -> bool {
     t.0.is_some()
 }
 
-fn transliterate(t: &TransliteratorWrapper, text: &str) -> String {
+/// Decodes a UTF-16 slice to a UTF-8 `String`, replacing any unpaired
+/// surrogates with U+FFFD and fast-pathing any contiguous ASCII prefix.
+fn utf16_to_string(text: &[u16]) -> String {
+    let mut out = String::with_capacity(text.len());
+    let non_ascii_pos = text.iter().position(|&u| u >= 0x80).unwrap_or(text.len());
+    let (ascii_prefix, rest) = text.split_at(non_ascii_pos);
+    out.extend(ascii_prefix.iter().map(|&u| u as u8 as char));
+    if !rest.is_empty() {
+        out.extend(
+            char::decode_utf16(rest.iter().copied())
+                .map(|r| r.unwrap_or(char::REPLACEMENT_CHARACTER)),
+        );
+    }
+    out
+}
+
+fn transliterate_utf16(t: &TransliteratorWrapper, text: &[u16]) -> String {
+    let input = utf16_to_string(text);
     match &t.0 {
-        Some(chain) => chain.transliterate(text.to_string()),
-        None => text.to_string(),
+        Some(chain) => chain.transliterate(input),
+        None => input,
     }
 }

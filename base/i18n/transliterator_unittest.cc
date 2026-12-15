@@ -167,17 +167,70 @@ TEST_P(TransliteratorTest, CustomBcp47RuleSets) {
   EXPECT_EQ(width_folder->Transliterate(u"\u20A9"), u"\u20A9");
 }
 
+TEST_P(TransliteratorTest, EmptyAndAsciiInputs) {
+  std::unique_ptr<Transliterator> transliterator(
+      CreateTransliterator("Lower;Latin-ASCII"));
+  ASSERT_TRUE(transliterator);
+
+  EXPECT_EQ(transliterator->Transliterate(std::u16string_view()), u"");
+  EXPECT_EQ(transliterator->Transliterate(u""), u"");
+
+  const std::u16string long_ascii(100, u'A');
+  EXPECT_EQ(transliterator->Transliterate(long_ascii),
+            std::u16string(100, u'a'));
+
+  const std::u16string long_ascii_with_non_ascii_tail =
+      std::u16string(80, u'B') + u"ÄÖÜ";
+  EXPECT_EQ(transliterator->Transliterate(long_ascii_with_non_ascii_tail),
+            std::u16string(80, u'b') + u"aou");
+}
+
+TEST_P(TransliteratorTest, SupplementaryPlaneSurrogatePairs) {
+  std::unique_ptr<Transliterator> transliterator(CreateTransliterator("Lower"));
+  ASSERT_TRUE(transliterator);
+
+  // Deseret Capital Letter Long I (U+10400) -> Small Letter Long I (U+10428).
+  EXPECT_EQ(transliterator->Transliterate(u"\U00010400"), u"\U00010428");
+  EXPECT_EQ(transliterator->Transliterate(u"ABC\U00010400XYZ\U00010401"),
+            u"abc\U00010428xyz\U00010429");
+}
+
 TEST_P(TransliteratorTest, UnpairedSurrogatesHandledSafely) {
   std::unique_ptr<Transliterator> transliterator(
       CreateTransliterator("Lower;Latin-ASCII"));
   ASSERT_TRUE(transliterator);
-  const std::u16string unpaired = {u'Ä', 0xd800, u'Ö'};
-  std::u16string result = transliterator->Transliterate(unpaired);
-  if (use_icu4x()) {
-    EXPECT_EQ(result, (std::u16string{u'a', 0xfffd, u'o'}));
-  } else {
-    EXPECT_EQ(result, (std::u16string{u'a', 0xd800, u'o'}));
-  }
+
+  const char16_t kExpectedSurrogate = use_icu4x() ? u'\uFFFD' : 0xd800;
+  const char16_t kExpectedTrail = use_icu4x() ? u'\uFFFD' : 0xdc00;
+
+  EXPECT_EQ(transliterator->Transliterate(std::u16string{0xd800}),
+            (std::u16string{kExpectedSurrogate}));
+  EXPECT_EQ(transliterator->Transliterate(std::u16string{0xdc00}),
+            (std::u16string{kExpectedTrail}));
+
+  EXPECT_EQ(transliterator->Transliterate(std::u16string{0xd800, u'Ä'}),
+            (std::u16string{kExpectedSurrogate, u'a'}));
+  EXPECT_EQ(transliterator->Transliterate(std::u16string{0xdc00, u'Ä'}),
+            (std::u16string{kExpectedTrail, u'a'}));
+
+  EXPECT_EQ(transliterator->Transliterate(std::u16string{u'Ä', 0xd800, u'Ö'}),
+            (std::u16string{u'a', kExpectedSurrogate, u'o'}));
+  EXPECT_EQ(transliterator->Transliterate(std::u16string{u'Ä', 0xdc00, u'Ö'}),
+            (std::u16string{u'a', kExpectedTrail, u'o'}));
+
+  EXPECT_EQ(transliterator->Transliterate(std::u16string{u'Ä', 0xd800}),
+            (std::u16string{u'a', kExpectedSurrogate}));
+  EXPECT_EQ(transliterator->Transliterate(std::u16string{u'Ä', 0xdc00}),
+            (std::u16string{u'a', kExpectedTrail}));
+
+  EXPECT_EQ(transliterator->Transliterate(std::u16string{0xdc00, 0xd800}),
+            (std::u16string{kExpectedTrail, kExpectedSurrogate}));
+
+  // Unpaired lead surrogate followed by a valid Deseret surrogate pair
+  // (U+10400 = 0xD801 0xDC00 -> U+10428 = 0xD801 0xDC28).
+  EXPECT_EQ(
+      transliterator->Transliterate(std::u16string{0xd800, 0xd801, 0xdc00}),
+      (std::u16string{kExpectedSurrogate, 0xd801, 0xdc28}));
 }
 
 TEST_P(TransliteratorTest, InvalidIdDeath) {

@@ -4,6 +4,7 @@
 
 #include "base/i18n/transliterator.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -40,9 +41,12 @@ class ICU4XTransliterator : public Transliterator {
   ~ICU4XTransliterator() override = default;
 
   std::u16string Transliterate(std::u16string_view text) const override {
-    std::string utf8_input = UTF16ToUTF8(text);
-    rust::String result = translit_ffi::transliterate(
-        *delegate_, StringViewToRustStrUTF8(utf8_input));
+    static_assert(sizeof(char16_t) == sizeof(uint16_t) &&
+                  alignof(char16_t) == alignof(uint16_t));
+    rust::String result = translit_ffi::transliterate_utf16(
+        *delegate_,
+        rust::Slice<const uint16_t>(
+            reinterpret_cast<const uint16_t*>(text.data()), text.size()));
     return UTF8ToUTF16(RustStrToStringView(rust::Str(result)));
   }
 
