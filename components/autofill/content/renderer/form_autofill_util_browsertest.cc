@@ -12,6 +12,7 @@
 #include <variant>
 #include <vector>
 
+#include "base/check.h"
 #include "base/containers/extend.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/map_util.h"
@@ -19,13 +20,13 @@
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/metrics/field_trial.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
 #include "base/types/optional_util.h"
@@ -49,6 +50,7 @@
 #include "components/autofill/core/common/test_utils/autofill_form_test_util.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "content/public/renderer/render_frame.h"
+#include "content/public/renderer/render_frame_observer.h"
 #include "content/public/test/render_view_test.h"
 #include "content/public/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -126,6 +128,21 @@ class ScopedWebRuntimeFeature {
 
  private:
   const std::string name_;
+};
+
+class RenderFrameDestructionWaiter : public content::RenderFrameObserver {
+ public:
+  explicit RenderFrameDestructionWaiter(content::RenderFrame* render_frame)
+      : content::RenderFrameObserver(render_frame) {
+    CHECK(render_frame);
+  }
+
+  void Wait() { run_loop_.Run(); }
+
+ private:
+  void OnDestruct() override { run_loop_.Quit(); }
+
+  base::RunLoop run_loop_;
 };
 
 struct AutofillFieldUtilCase {
@@ -1461,9 +1478,13 @@ TEST_F(FormAutofillUtilsTest,
   ASSERT_TRUE(input);
   ASSERT_NE(child_doc.GetFrame(), nullptr);
 
+  RenderFrameDestructionWaiter frame_destruction_waiter(
+      content::RenderFrame::FromWebFrame(child_doc.GetFrame()));
+
   EXPECT_NE(FindFormAndFieldForFormControlElement(child_doc, input),
             std::nullopt);
-  EXPECT_TRUE(base::test::RunUntil([&] { return !child_doc.GetFrame(); }));
+  frame_destruction_waiter.Wait();
+  EXPECT_EQ(child_doc.GetFrame(), nullptr);
 }
 
 // Tests that Autofill form ownership follows Blink form's association, which,
