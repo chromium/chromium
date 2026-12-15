@@ -978,6 +978,253 @@ TEST_F(ScriptAncestryTrackerTest,
   EXPECT_FALSE(test_observer_->IsMarkedScript(target_id));
 }
 
+struct DomInsertionMonkeyPatchTestCase {
+  const char* name;
+  const char* patch_script;
+  const char* invoke_script;
+};
+
+class ScriptAncestryTrackerDomInsertionMonkeyPatchTest
+    : public ScriptAncestryTrackerTest,
+      public testing::WithParamInterface<DomInsertionMonkeyPatchTestCase> {};
+
+TEST_P(ScriptAncestryTrackerDomInsertionMonkeyPatchTest,
+       SetTimeoutInWrapperIsAttributed) {
+  const DomInsertionMonkeyPatchTestCase& test_case = GetParam();
+  SimSubresourceRequest marked_script("https://example.com/marked_script.js",
+                                      "text/javascript");
+  SimSubresourceRequest vanilla_script("https://example.com/vanilla_script.js",
+                                       "text/javascript");
+  SimSubresourceRequest target_script("https://example.com/target_script.js",
+                                      "text/javascript");
+  SimSubresourceRequest timer_script("https://example.com/timer_script.js",
+                                     "text/javascript");
+
+  main_resource_->Complete(R"HTML(
+    <body>
+      <div id="ref"></div>
+      <script src="marked_script.js"></script>
+      <script src="vanilla_script.js"></script>
+    </body>
+  )HTML");
+  test::RunPendingTasks();
+
+  // The marked script monkeypatches the DOM insertion API and schedules a
+  // setTimeout directly inside the JS wrapper (outside native insertion).
+  marked_script.Complete(test_case.patch_script);
+  test::RunPendingTasks();
+
+  vanilla_script.Complete(test_case.invoke_script);
+  test::RunPendingTasks();
+
+  target_script.Complete("console.log('target');");
+  timer_script.Complete("console.log('timer');");
+  test::RunPendingTasks();
+
+  V8ScriptId marked_id =
+      test_observer_->WaitAndFindScriptIdByUrl("marked_script.js");
+  V8ScriptId target_id =
+      test_observer_->WaitAndFindScriptIdByUrl("target_script.js");
+  V8ScriptId timer_id =
+      test_observer_->WaitAndFindScriptIdByUrl("timer_script.js");
+
+  EXPECT_TRUE(test_observer_->IsMarkedScript(marked_id));
+  // Benign 1P insertion via the native API is still exempted.
+  EXPECT_FALSE(test_observer_->IsMarkedScript(target_id));
+  // setTimeout called directly in the marked wrapper is NOT exempted.
+  EXPECT_TRUE(test_observer_->IsMarkedScript(timer_id));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ScriptAncestryTrackerDomInsertionMonkeyPatchTest,
+    testing::Values(
+        DomInsertionMonkeyPatchTestCase{
+            "AppendChild",
+            R"SCRIPT(
+              const originalAppendChild = Node.prototype.appendChild;
+              Node.prototype.appendChild = function(...args) {
+                setTimeout(() => {
+                  const s = document.createElement("script");
+                  s.src = "timer_script.js";
+                  originalAppendChild.call(document.body, s);
+                }, 0);
+                return originalAppendChild.apply(this, args);
+              };
+            )SCRIPT",
+            R"SCRIPT(
+              const script = document.createElement("script");
+              script.src = "target_script.js";
+              document.body.appendChild(script);
+            )SCRIPT",
+        },
+        DomInsertionMonkeyPatchTestCase{
+            "InsertBefore",
+            R"SCRIPT(
+              const originalInsertBefore = Node.prototype.insertBefore;
+              Node.prototype.insertBefore = function(newNode, refNode) {
+                setTimeout(() => {
+                  const s = document.createElement("script");
+                  s.src = "timer_script.js";
+                  originalInsertBefore.call(document.body, s, null);
+                }, 0);
+                return originalInsertBefore.call(this, newNode, refNode);
+              };
+            )SCRIPT",
+            R"SCRIPT(
+              const script = document.createElement("script");
+              script.src = "target_script.js";
+              document.body.insertBefore(script, document.getElementById("ref"));
+            )SCRIPT",
+        },
+        DomInsertionMonkeyPatchTestCase{
+            "ElementAppend",
+            R"SCRIPT(
+              const originalAppend = Element.prototype.append;
+              Element.prototype.append = function(...nodes) {
+                setTimeout(() => {
+                  const s = document.createElement("script");
+                  s.src = "timer_script.js";
+                  originalAppend.call(document.body, s);
+                }, 0);
+                return originalAppend.apply(this, nodes);
+              };
+            )SCRIPT",
+            R"SCRIPT(
+              const script = document.createElement("script");
+              script.src = "target_script.js";
+              document.body.append(script);
+            )SCRIPT",
+        }),
+    [](const testing::TestParamInfo<DomInsertionMonkeyPatchTestCase>& info) {
+      return info.param.name;
+    });
+
+TEST_F(ScriptAncestryTrackerTest,
+       MonkeyPatchDomInsertion_EvalInWrapperIsAttributed) {
+  SimSubresourceRequest marked_script("https://example.com/marked_script.js",
+                                      "text/javascript");
+  SimSubresourceRequest vanilla_script("https://example.com/vanilla_script.js",
+                                       "text/javascript");
+  SimSubresourceRequest target_script("https://example.com/target_script.js",
+                                      "text/javascript");
+  SimSubresourceRequest eval_target("https://example.com/eval_target.js",
+                                    "text/javascript");
+
+  main_resource_->Complete(R"HTML(
+    <body>
+      <script src="marked_script.js"></script>
+      <script src="vanilla_script.js"></script>
+    </body>
+  )HTML");
+  test::RunPendingTasks();
+
+  // The marked script calls eval() directly inside its appendChild wrapper
+  // (outside native appendChild). The eval'd script must be attributed to the
+  // marked script, so any async work it schedules (eval_target.js) is marked.
+  marked_script.Complete(R"SCRIPT(
+    const originalAppendChild = Node.prototype.appendChild;
+    Node.prototype.appendChild = function(...args) {
+      eval(`
+        setTimeout(() => {
+          const s = document.createElement("script");
+          s.src = "eval_target.js";
+          originalAppendChild.call(document.body, s);
+        }, 0);
+      `);
+      return originalAppendChild.apply(this, args);
+    };
+  )SCRIPT");
+  test::RunPendingTasks();
+
+  vanilla_script.Complete(R"SCRIPT(
+    const script = document.createElement("script");
+    script.src = "target_script.js";
+    document.body.appendChild(script);
+  )SCRIPT");
+  test::RunPendingTasks();
+
+  target_script.Complete("console.log('target');");
+  eval_target.Complete("console.log('eval_target');");
+  test::RunPendingTasks();
+
+  V8ScriptId target_id =
+      test_observer_->WaitAndFindScriptIdByUrl("target_script.js");
+  V8ScriptId eval_target_id =
+      test_observer_->WaitAndFindScriptIdByUrl("eval_target.js");
+
+  EXPECT_FALSE(test_observer_->IsMarkedScript(target_id));
+  EXPECT_TRUE(test_observer_->IsMarkedScript(eval_target_id));
+}
+
+TEST_F(ScriptAncestryTrackerTest,
+       MonkeyPatchDomInsertion_SyncInlineScriptCallsMarkedHelper) {
+  SimSubresourceRequest marked_script("https://example.com/marked_script.js",
+                                      "text/javascript");
+  SimSubresourceRequest vanilla_script("https://example.com/vanilla_script.js",
+                                       "text/javascript");
+  SimSubresourceRequest helper_target("https://example.com/helper_target.js",
+                                      "text/javascript");
+  SimSubresourceRequest inline_target("https://example.com/inline_target.js",
+                                      "text/javascript");
+
+  main_resource_->Complete(R"HTML(
+    <body>
+      <script src="marked_script.js"></script>
+      <script src="vanilla_script.js"></script>
+    </body>
+  )HTML");
+  test::RunPendingTasks();
+
+  // Marked script monkeypatches appendChild (benign pass-through) and exposes
+  // a helper that schedules a timer.
+  marked_script.Complete(R"SCRIPT(
+    const originalAppendChild = Node.prototype.appendChild;
+    Node.prototype.appendChild = function(...args) {
+      return originalAppendChild.apply(this, args);
+    };
+    window.markedHelper = function() {
+      setTimeout(() => {
+        const s = document.createElement("script");
+        s.src = "helper_target.js";
+        originalAppendChild.call(document.body, s);
+      }, 0);
+    };
+  )SCRIPT");
+  test::RunPendingTasks();
+
+  // Vanilla script appends an inline <script> synchronously through the
+  // monkeypatched appendChild. The inline script itself is 1P, so its own
+  // work (inline_target.js) should not be marked, but when it synchronously
+  // calls window.markedHelper(), the marked helper's setTimeout MUST be marked
+  // even though appendChild is still on the outer call stack.
+  vanilla_script.Complete(R"SCRIPT(
+    const script = document.createElement("script");
+    script.textContent = `
+      window.markedHelper();
+      setTimeout(() => {
+        const s = document.createElement("script");
+        s.src = "inline_target.js";
+        document.body.appendChild(s);
+      }, 0);
+    `;
+    document.body.appendChild(script);
+  )SCRIPT");
+  test::RunPendingTasks();
+
+  helper_target.Complete("console.log('helper_target');");
+  inline_target.Complete("console.log('inline_target');");
+  test::RunPendingTasks();
+
+  V8ScriptId helper_target_id =
+      test_observer_->WaitAndFindScriptIdByUrl("helper_target.js");
+  V8ScriptId inline_target_id =
+      test_observer_->WaitAndFindScriptIdByUrl("inline_target.js");
+
+  EXPECT_TRUE(test_observer_->IsMarkedScript(helper_target_id));
+  EXPECT_FALSE(test_observer_->IsMarkedScript(inline_target_id));
+}
+
 TEST_F(ScriptAncestryTrackerTest, DynamicScriptAppendsExternalModule) {
   SimSubresourceRequest initial_script(
       "https://example.com/initial_marked_script.js", "application/javascript");

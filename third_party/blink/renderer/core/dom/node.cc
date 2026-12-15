@@ -37,6 +37,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_node_string_trustedscript.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_string_trustedscript.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
+#include "third_party/blink/renderer/core/ad_tracker/script_initiation_monitor.h"
 #include "third_party/blink/renderer/core/animation/scroll_timeline.h"
 #include "third_party/blink/renderer/core/css/css_selector.h"
 #include "third_party/blink/renderer/core/css/resolver/style_resolver.h"
@@ -181,6 +182,16 @@
 #endif
 
 namespace blink {
+
+namespace {
+
+ScriptInitiationMonitor* GetScriptInitiationMonitorForInsertion(
+    const Node& node) {
+  LocalFrame* frame = node.GetDocument().GetFrame();
+  return frame ? frame->GetScriptInitiationMonitor() : nullptr;
+}
+
+}  // namespace
 
 using ReattachHookScope = LayoutShiftTracker::ReattachHookScope;
 
@@ -741,6 +752,8 @@ Node* Node::getRootNode(const GetRootNodeOptions* options) const {
 Node* Node::insertBefore(Node* new_child,
                          Node* ref_child,
                          ExceptionState& exception_state) {
+  ScriptInitiationMonitor::ScopedNativeApiExecutionMonitor native_api_scope(
+      GetScriptInitiationMonitorForInsertion(*this), kDomInsertionApis);
   auto* this_node = DynamicTo<ContainerNode>(this);
   if (this_node) {
     return this_node->InsertBefore(new_child, ref_child, exception_state);
@@ -936,6 +949,8 @@ Node* Node::removeChild(Node* old_child) {
 }
 
 Node* Node::appendChild(Node* new_child, ExceptionState& exception_state) {
+  ScriptInitiationMonitor::ScopedNativeApiExecutionMonitor native_api_scope(
+      GetScriptInitiationMonitorForInsertion(*this), kDomInsertionApis);
   auto* this_node = DynamicTo<ContainerNode>(this);
   if (this_node) {
     return this_node->AppendChild(new_child, exception_state);
@@ -1100,6 +1115,8 @@ void Node::prepend(
 void Node::append(
     const HeapVector<Member<V8UnionNodeOrStringOrTrustedScript>>& nodes,
     ExceptionState& exception_state) {
+  ScriptInitiationMonitor::ScopedNativeApiExecutionMonitor native_api_scope(
+      GetScriptInitiationMonitorForInsertion(*this), kDomInsertionApis);
   auto* this_node = DynamicTo<ContainerNode>(this);
   if (!this_node) {
     exception_state.ThrowDOMException(

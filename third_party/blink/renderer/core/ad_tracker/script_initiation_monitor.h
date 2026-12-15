@@ -8,6 +8,7 @@
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "third_party/blink/renderer/core/ad_tracker/lazy_stack_trace.h"
+#include "third_party/blink/renderer/core/ad_tracker/monkey_patchable_api.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/bindings/callback_script_ancestry.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
@@ -195,6 +196,49 @@ class CORE_EXPORT ScriptInitiationMonitor
     ScriptInitiationMonitor& monitor_;
   };
 
+  // Stack-allocated RAII scope that marks execution as being inside one or more
+  // native C++ implementations of monkey-patchable APIs (e.g.,
+  // Node::appendChild, Node::insertBefore, Node::append, History::pushState).
+  // Used to gate monkey-patch heuristics so that JS wrappers cannot exploit
+  // them outside the corresponding native API call.
+  class ScopedNativeApiExecutionMonitor {
+    STACK_ALLOCATED();
+
+   public:
+    // `monitor` may be nullptr (making this scope a no-op). If non-null,
+    // `monitor` must outlive this `ScopedNativeApiExecutionMonitor` instance.
+    ScopedNativeApiExecutionMonitor(ScriptInitiationMonitor* monitor,
+                                    MonkeyPatchableApiSet apis)
+        : monitor_(monitor) {
+      if (monitor_) {
+        previous_apis_ = monitor_->active_native_apis_;
+        monitor_->active_native_apis_.PutAll(apis);
+      }
+    }
+    ScopedNativeApiExecutionMonitor(ScriptInitiationMonitor* monitor,
+                                    MonkeyPatchableApi api)
+        : ScopedNativeApiExecutionMonitor(monitor, MonkeyPatchableApiSet{api}) {
+    }
+    ScopedNativeApiExecutionMonitor(const ScopedNativeApiExecutionMonitor&) =
+        delete;
+    ScopedNativeApiExecutionMonitor& operator=(
+        const ScopedNativeApiExecutionMonitor&) = delete;
+    ~ScopedNativeApiExecutionMonitor() {
+      if (monitor_) {
+        monitor_->active_native_apis_ = previous_apis_;
+      }
+    }
+
+   private:
+    ScriptInitiationMonitor* monitor_ = nullptr;
+    MonkeyPatchableApiSet previous_apis_;
+  };
+
+  // Returns the set of native C++ monkey-patchable APIs currently active on the
+  // call stack (excluding any nested JS execution triggered synchronously
+  // during those calls).
+  MonkeyPatchableApiSet ActiveNativeApis() const { return active_native_apis_; }
+
   // Returns the extension/injector ID for the currently executing injected
   // script, or an empty String if none.
   String CurrentScriptInjectorId() const {
@@ -224,6 +268,8 @@ class CORE_EXPORT ScriptInitiationMonitor
   Member<LocalFrame> local_root_;
   HeapHashSet<WeakMember<Observer>> observers_;
   Vector<String> injected_script_injector_ids_;
+  Vector<MonkeyPatchableApiSet, 8> saved_active_native_apis_;
+  MonkeyPatchableApiSet active_native_apis_;
 };
 
 }  // namespace blink

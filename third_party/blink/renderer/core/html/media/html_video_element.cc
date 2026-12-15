@@ -189,10 +189,9 @@ Node::InsertionNotificationRequest HTMLVideoElement::InsertedInto(
     if (LocalFrame* frame = GetDocument().GetFrame()) {
       if (AdTracker* ad_tracker = frame->GetAdTracker()) {
         AdTracker::AdScriptAncestry ad_script_ancestry;
-        if (!IsAdRelated() &&
-            ad_tracker->IsAdScriptInStack(
-                /*ignore_monkey_patches=*/AdTracker::kDomInsertionApis,
-                &ad_script_ancestry)) {
+        if (!IsAdRelated() && ad_tracker->IsAdScriptInStack(
+                                  /*ignore_monkey_patches=*/kDomInsertionApis,
+                                  &ad_script_ancestry)) {
           AdProvenance ad_provenance =
               !ad_script_ancestry.ancestry_chain.empty()
                   ? AdProvenance(ad_script_ancestry.ancestry_chain[0].id)
