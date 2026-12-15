@@ -5,6 +5,7 @@
 #include "components/sync/engine/commit_contribution_impl.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -388,15 +389,15 @@ TEST_F(CommitContributionImplTest, ShouldPopulateAttachment) {
   EXPECT_THAT(entity.attachment(), EqualsProto(attachment_metadata.ToProto()));
 }
 
-// Verifies that `PopulateCommitProto` copies a timestamp-only attachment into
-// `SyncEntity::attachment`.
-TEST_F(CommitContributionImplTest,
-       ShouldPopulateExistingAttachmentModificationTime) {
+// Verifies that `PopulateCommitProto` copies an existing attachment's
+// `attachment_id` into `SyncEntity::attachment`.
+TEST_F(CommitContributionImplTest, ShouldPopulateExistingAttachmentId) {
   std::unique_ptr<EntityData> data = CreateDefaultPreferenceEntityData();
   sync_pb::Attachment attachment_proto;
-  attachment_proto.set_modification_time_unix_epoch_millis(987654321);
-  const AttachmentMetadata attachment_metadata =
+  attachment_proto.set_attachment_id("attachment_id_123");
+  const std::optional<AttachmentMetadata> attachment_metadata =
       AttachmentMetadata::FromProto(attachment_proto);
+  ASSERT_TRUE(attachment_metadata.has_value());
   data->attachment_metadata = attachment_metadata;
 
   SyncEntity entity;
@@ -404,10 +405,7 @@ TEST_F(CommitContributionImplTest,
       PREFERENCES, *CreateCommitRequestData(std::move(data)), &entity);
 
   EXPECT_TRUE(entity.has_attachment());
-  EXPECT_FALSE(entity.attachment().has_temporary_blob_id());
-  EXPECT_EQ(entity.attachment().modification_time_unix_epoch_millis(),
-            987654321);
-  EXPECT_THAT(entity.attachment(), EqualsProto(attachment_metadata.ToProto()));
+  EXPECT_THAT(entity.attachment(), EqualsProto(attachment_proto));
 }
 
 // Verifies that `PopulateCommitProto` leaves `SyncEntity::attachment` unset

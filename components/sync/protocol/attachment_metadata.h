@@ -9,8 +9,11 @@
 #include <iosfwd>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <variant>
 
-#include "base/time/time.h"
+#include "base/compiler_specific.h"
+#include "base/types/strong_alias.h"
 
 namespace sync_pb {
 class Attachment;
@@ -19,14 +22,20 @@ class Attachment;
 namespace syncer {
 
 // Metadata associated with a blob attachment referenced by a Sync entity.
+// Represents either a newly uploaded (uncommitted) attachment identified by a
+// `temporary_blob_id`, or an already-committed attachment identified by a
+// server-assigned `attachment_id`.
 class AttachmentMetadata {
  public:
   // Creates an `AttachmentMetadata` with a non-empty `temporary_blob_id` ready
   // to be committed to the Sync server.
   static AttachmentMetadata ForNew(std::string temporary_blob_id);
 
-  // Constructs an `AttachmentMetadata` from the given `proto`.
-  static AttachmentMetadata FromProto(const sync_pb::Attachment& proto);
+  // Constructs an `AttachmentMetadata` from the given `proto`, or returns
+  // `std::nullopt` if `proto` does not carry a non-empty `temporary_blob_id` or
+  // `attachment_id`.
+  static std::optional<AttachmentMetadata> FromProto(
+      const sync_pb::Attachment& proto);
 
   AttachmentMetadata(const AttachmentMetadata& other);
   AttachmentMetadata& operator=(const AttachmentMetadata& other);
@@ -34,14 +43,13 @@ class AttachmentMetadata {
   AttachmentMetadata& operator=(AttachmentMetadata&& other);
   ~AttachmentMetadata();
 
-  // The temporary blob ID assigned when uploading a new attachment (may be
-  // empty).
-  const std::string& temporary_blob_id() const { return temporary_blob_id_; }
+  // The non-empty temporary blob ID assigned when uploading a new attachment,
+  // or `std::nullopt` if this metadata references a committed attachment.
+  std::optional<std::string_view> GetTemporaryBlobId() const LIFETIME_BOUND;
 
-  // The server-assigned modification time of an existing attachment (if set).
-  std::optional<base::Time> server_provided_modification_time() const {
-    return server_provided_modification_time_;
-  }
+  // The non-empty server-assigned ID of a committed attachment, or
+  // `std::nullopt` if this metadata carries an uncommitted temporary blob ID.
+  std::optional<std::string_view> GetAttachmentId() const LIFETIME_BOUND;
 
   sync_pb::Attachment ToProto() const;
 
@@ -54,15 +62,14 @@ class AttachmentMetadata {
   friend void PrintTo(const AttachmentMetadata& attachment_metadata,
                       std::ostream* os);
 
-  AttachmentMetadata(
-      std::string temporary_blob_id,
-      std::optional<base::Time> server_provided_modification_time);
+  using TemporaryBlobId =
+      base::StrongAlias<class TemporaryBlobIdTag, std::string>;
+  using AttachmentId = base::StrongAlias<class AttachmentIdTag, std::string>;
+  using BlobRef = std::variant<TemporaryBlobId, AttachmentId>;
 
-  // Populated when committing a newly uploaded attachment to the Sync server.
-  std::string temporary_blob_id_;
-  // Populated for an already-committed attachment with its server-assigned
-  // modification time.
-  std::optional<base::Time> server_provided_modification_time_;
+  explicit AttachmentMetadata(BlobRef blob_ref);
+
+  BlobRef blob_ref_;
 };
 
 // gMock printer helper.

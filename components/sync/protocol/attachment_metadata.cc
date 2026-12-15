@@ -8,33 +8,40 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <variant>
 
 #include "base/check.h"
-#include "base/time/time.h"
 #include "base/trace_event/memory_usage_estimator.h"
-#include "components/sync/base/time.h"
 #include "components/sync/protocol/attachment.pb.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 
 namespace syncer {
 
 // static
 AttachmentMetadata AttachmentMetadata::ForNew(std::string temporary_blob_id) {
   CHECK(!temporary_blob_id.empty());
-  return AttachmentMetadata(std::move(temporary_blob_id),
-                            /*server_provided_modification_time=*/std::nullopt);
+  return AttachmentMetadata(TemporaryBlobId(std::move(temporary_blob_id)));
 }
 
 // static
-AttachmentMetadata AttachmentMetadata::FromProto(
+std::optional<AttachmentMetadata> AttachmentMetadata::FromProto(
     const sync_pb::Attachment& proto) {
-  std::optional<base::Time> server_provided_modification_time;
-  if (proto.has_modification_time_unix_epoch_millis()) {
-    server_provided_modification_time =
-        ProtoTimeToTime(proto.modification_time_unix_epoch_millis());
+  switch (proto.blob_ref_case()) {
+    case sync_pb::Attachment::kTemporaryBlobId:
+      if (proto.temporary_blob_id().empty()) {
+        return std::nullopt;
+      }
+      return AttachmentMetadata(TemporaryBlobId(proto.temporary_blob_id()));
+    case sync_pb::Attachment::kAttachmentId:
+      if (proto.attachment_id().empty()) {
+        return std::nullopt;
+      }
+      return AttachmentMetadata(AttachmentId(proto.attachment_id()));
+    case sync_pb::Attachment::BLOB_REF_NOT_SET:
+      return std::nullopt;
   }
-  return AttachmentMetadata(proto.temporary_blob_id(),
-                            server_provided_modification_time);
 }
 
 AttachmentMetadata::AttachmentMetadata(const AttachmentMetadata& other) =
@@ -46,37 +53,55 @@ AttachmentMetadata& AttachmentMetadata::operator=(AttachmentMetadata&& other) =
     default;
 AttachmentMetadata::~AttachmentMetadata() = default;
 
+std::optional<std::string_view> AttachmentMetadata::GetTemporaryBlobId() const {
+  if (const auto* id = std::get_if<TemporaryBlobId>(&blob_ref_)) {
+    return id->value();
+  }
+  return std::nullopt;
+}
+
+std::optional<std::string_view> AttachmentMetadata::GetAttachmentId() const {
+  if (const auto* id = std::get_if<AttachmentId>(&blob_ref_)) {
+    return id->value();
+  }
+  return std::nullopt;
+}
+
 sync_pb::Attachment AttachmentMetadata::ToProto() const {
   sync_pb::Attachment proto;
-  if (!temporary_blob_id_.empty()) {
-    proto.set_temporary_blob_id(temporary_blob_id_);
-  }
-  if (server_provided_modification_time_.has_value()) {
-    proto.set_modification_time_unix_epoch_millis(
-        TimeToProtoTime(*server_provided_modification_time_));
-  }
+  std::visit(absl::Overload{
+                 [&proto](const TemporaryBlobId& id) {
+                   proto.set_temporary_blob_id(id.value());
+                 },
+                 [&proto](const AttachmentId& id) {
+                   proto.set_attachment_id(id.value());
+                 },
+             },
+             blob_ref_);
   return proto;
 }
 
 size_t AttachmentMetadata::EstimateMemoryUsage() const {
-  return base::trace_event::EstimateMemoryUsage(temporary_blob_id_);
+  return std::visit(
+      [](const auto& id) {
+        return base::trace_event::EstimateMemoryUsage(id.value());
+      },
+      blob_ref_);
 }
 
-AttachmentMetadata::AttachmentMetadata(
-    std::string temporary_blob_id,
-    std::optional<base::Time> server_provided_modification_time)
-    : temporary_blob_id_(std::move(temporary_blob_id)),
-      server_provided_modification_time_(server_provided_modification_time) {}
+AttachmentMetadata::AttachmentMetadata(BlobRef blob_ref)
+    : blob_ref_(std::move(blob_ref)) {}
 
 void PrintTo(const AttachmentMetadata& attachment_metadata, std::ostream* os) {
-  *os << "{ temporary_blob_id: '" << attachment_metadata.temporary_blob_id_
-      << "', server_provided_modification_time: ";
-  if (attachment_metadata.server_provided_modification_time_.has_value()) {
-    *os << *attachment_metadata.server_provided_modification_time_;
-  } else {
-    *os << "nullopt";
-  }
-  *os << " }";
+  std::visit(absl::Overload{
+                 [os](const AttachmentMetadata::TemporaryBlobId& id) {
+                   *os << "{ temporary_blob_id: '" << id.value() << "' }";
+                 },
+                 [os](const AttachmentMetadata::AttachmentId& id) {
+                   *os << "{ attachment_id: '" << id.value() << "' }";
+                 },
+             },
+             attachment_metadata.blob_ref_);
 }
 
 }  // namespace syncer

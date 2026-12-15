@@ -376,7 +376,14 @@ message CommitResponse {
 
     // If the commit updated an attachment, echoes back the server-assigned
     // modification time of the attachment (in milliseconds since Unix epoch).
-    optional int64 attachment_modification_time_unix_epoch_millis = 12;
+    // Deprecated in M161; replaced by `attachment_id`.
+    optional int64 attachment_modification_time_unix_epoch_millis = 12
+        [deprecated = true];
+
+    // If the commit uploaded an attachment, echoes back the server-generated
+    // UUID linking to the committed blob. Replaces
+    // `attachment_modification_time_unix_epoch_millis` in M161.
+    optional string attachment_id = 13;
   }
 }
 
