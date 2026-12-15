@@ -101,12 +101,28 @@ static_library("test_support") {
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }
 
+source_set("video_benchmark_config") {
+  testonly = true
+
+  sources = [
+    "video_benchmark_config.cc",
+    "video_benchmark_config.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//remoting/codec:encoder",
+    "//third_party/webrtc_overrides:webrtc_component",
+  ]
+}
+
 if (enable_remoting_host) {
   source_set("unit_tests") {
     testonly = true
 
     sources = [
       "benchmark_profiler_unittest.cc",
+      "video_benchmark_config_unittest.cc",
       "video_pipeline_client_components_unittest.cc",
       "video_pipeline_runner_unittest.cc",
       "video_pipeline_telemetry_unittest.cc",
@@ -115,6 +131,7 @@ if (enable_remoting_host) {
     deps = [
       ":benchmark_profiler",
       ":test_support",
+      ":video_benchmark_config",
       "//base",
       "//base/test:test_support",
       "//remoting/protocol",
