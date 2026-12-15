@@ -276,16 +276,27 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
       self;
 
   if (!_host) {
+    ui::ClearLeftMousePressForDragForView(self);
     std::move(callback).Run(/*started=*/false);
     return;
   }
 
-  // Refuse drags when initiation is disallowed or an in-shim window move loop
-  // or mouse capture already owns the held mouse button (out-of-process PWAs
-  // only check browser-process globals in `WebContentsViewMac`).
+  // Refuse renderer drags if initiation is disallowed, or if an in-shim window
+  // move loop or mouse capture already owns the held mouse button
+  // (out-of-process PWAs only check browser-process globals in
+  // `WebContentsViewMac`). Also refuse unless `ConsumeLeftMousePressForDrag`
+  // finds an unconsumed left press on a visible descendant in a visible,
+  // non-miniaturized window. Applied to every drag source because
+  // `DragEventSource` is renderer-supplied and macOS always synthesizes an
+  // `NSEventTypeLeftMouseDragged` event.
   if (!ui::IsDragSessionInitiationAllowed() ||
       remote_cocoa::CocoaWindowMoveLoop::IsActive() ||
-      remote_cocoa::CocoaMouseCapture::GetGlobalCaptureWindow() != nil) {
+      remote_cocoa::CocoaMouseCapture::GetGlobalCaptureWindow() != nil ||
+      !ui::ConsumeLeftMousePressForDrag(self)) {
+    // Clear any press on this subtree so a press left unconsumed by an early
+    // refusal (an active drag or tracking session, window move loop, or mouse
+    // capture) cannot start a later drag.
+    ui::ClearLeftMousePressForDragForView(self);
     std::move(callback).Run(/*started=*/false);
     return;
   }

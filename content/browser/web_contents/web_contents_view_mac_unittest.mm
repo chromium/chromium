@@ -538,16 +538,23 @@ class WebContentsViewMacDragStartTest : public WebContentsViewMacTest {
     NSView* web_contents_view = view()->GetNativeView().GetNativeNSView();
     web_contents_view.frame = NSMakeRect(0, 0, 100, 100);
     [window_.contentView addSubview:web_contents_view];
+    content_subview_ =
+        [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)];
+    [web_contents_view addSubview:content_subview_];
+    sibling_view_ = [[NSView alloc] initWithFrame:NSMakeRect(100, 0, 100, 100)];
+    [window_.contentView addSubview:sibling_view_];
+    ui::SetPressedMouseButtonsForTesting(/*buttons=*/0u);
+    ui::SetMouseEventCountersForTesting(std::pair{1u, 1u});
+    ui::ClearLeftMousePressForDrag();
   }
 
   void TearDown() override {
-    if (last_dragging_source_ && last_dragging_session_) {
-      [last_dragging_source_ draggingSession:last_dragging_session_
-                                endedAtPoint:NSZeroPoint
-                                   operation:NSDragOperationNone];
-      last_dragging_source_ = nil;
-      last_dragging_session_ = nil;
-    }
+    EndSimulatedDraggingSession();
+    ui::SetMouseEventCountersForTesting(/*counters=*/std::nullopt);
+    ui::SetPressedMouseButtonsForTesting(/*buttons=*/std::nullopt);
+    ui::ClearLeftMousePressForDrag();
+    [content_subview_ removeFromSuperview];
+    [sibling_view_ removeFromSuperview];
     [view()->GetNativeView().GetNativeNSView() removeFromSuperview];
     [window_ close];
     window_ = nil;
@@ -576,10 +583,30 @@ class WebContentsViewMacDragStartTest : public WebContentsViewMacTest {
   }
 
  protected:
+  void PressLeftMouseOnWebContents() {
+    ui::SetPressedMouseButtonsForTesting(/*buttons=*/1u << 0);
+    ui::RecordLeftMousePressForDrag(content_subview_);
+  }
+
+  void EndSimulatedDraggingSession() {
+    if (last_dragging_source_ && last_dragging_session_) {
+      [last_dragging_source_ draggingSession:last_dragging_session_
+                                endedAtPoint:NSZeroPoint
+                                   operation:NSDragOperationNone];
+      last_dragging_source_ = nil;
+      last_dragging_session_ = nil;
+    }
+  }
+
   // Delegate counting `HandleDragEnded()` notifications on the WebContents.
   RecordingWebContentsDelegate drag_delegate_;
-  // Window hosting `WebContentsViewCocoa`.
+  // Window hosting `WebContentsViewCocoa` and `sibling_view_`.
   CocoaTestHelperWindow* __strong window_;
+  // Subview of `WebContentsViewCocoa` standing in for
+  // `RenderWidgetHostViewCocoa`.
+  NSView* __strong content_subview_;
+  // Sibling view standing in for browser chrome or another tab.
+  NSView* __strong sibling_view_;
   // Swizzles `-beginDraggingSessionWithItems:event:source:`.
   std::unique_ptr<base::apple::ScopedObjCClassSwizzler> drag_swizzler_;
   // Total swizzled drag sessions attempted.
@@ -597,6 +624,7 @@ class WebContentsViewMacDragStartTest : public WebContentsViewMacTest {
 
 TEST_F(WebContentsViewMacDragStartTest,
        AbortsWhenBeginDraggingSessionReturnsNil) {
+  PressLeftMouseOnWebContents();
   return_nil_session_ = true;
   StartSampleDrag();
   EXPECT_EQ(session_count_, 1);
@@ -604,6 +632,7 @@ TEST_F(WebContentsViewMacDragStartTest,
   ASSERT_TRUE(WaitAndExpectAbortedDragEnded());
   EXPECT_EQ(drag_delegate_.drag_ended_count(), 0);
 
+  PressLeftMouseOnWebContents();
   return_nil_session_ = false;
   StartSampleDrag();
   EXPECT_EQ(session_count_, 2);
@@ -612,6 +641,7 @@ TEST_F(WebContentsViewMacDragStartTest,
 
 TEST_F(WebContentsViewMacDragStartTest,
        AbortsWhenDragSessionInitiationDisallowedAndPreservesDrop) {
+  PressLeftMouseOnWebContents();
   [view()->drag_dest() setDropInProgressForTesting];
   NSView* other_view = [[NSView alloc] initWithFrame:NSZeroRect];
   ui::SetDragSessionInProgress(other_view);
@@ -623,10 +653,13 @@ TEST_F(WebContentsViewMacDragStartTest,
   EXPECT_TRUE([view()->drag_dest() dropInProgressForTesting]);
   EXPECT_TRUE(WaitAndExpectAbortedDragEnded());
   EXPECT_EQ(drag_delegate_.drag_ended_count(), 0);
+  StartSampleDrag();
+  EXPECT_EQ(session_count_, 0);
 }
 
 TEST_F(WebContentsViewMacDragStartTest,
        AbortsWhenMouseCaptureAcquiredBeforeShimStartDrag) {
+  PressLeftMouseOnWebContents();
   TestMouseCaptureDelegate capture_delegate(window_);
   std::unique_ptr<remote_cocoa::CocoaMouseCapture> capture;
   fake_client().set_on_policy_check(base::BindLambdaForTesting([&] {
@@ -643,6 +676,7 @@ TEST_F(WebContentsViewMacDragStartTest,
 }
 
 TEST_F(WebContentsViewMacDragStartTest, StartsWhenWillBeginAtPointIsDeferred) {
+  PressLeftMouseOnWebContents();
   invoke_will_begin_synchronously_ = false;
   StartSampleDrag();
 
@@ -659,6 +693,7 @@ TEST_F(WebContentsViewMacDragStartTest, StartsWhenWillBeginAtPointIsDeferred) {
 }
 
 TEST_F(WebContentsViewMacDragStartTest, AbortsWhenNSViewHasNoHost) {
+  PressLeftMouseOnWebContents();
   WebContentsViewCocoa* cocoa_view =
       base::apple::ObjCCastStrict<WebContentsViewCocoa>(
           view()->GetNativeView().GetNativeNSView());
@@ -673,6 +708,7 @@ TEST_F(WebContentsViewMacDragStartTest, AbortsWhenNSViewHasNoHost) {
 
 TEST_F(WebContentsViewMacDragStartTest,
        AbortsWhenWindowMoveLoopActivatedBeforeShimStartDrag) {
+  PressLeftMouseOnWebContents();
   std::optional<base::AutoReset<bool>> active_move_loop;
   fake_client().set_on_policy_check(base::BindLambdaForTesting([&] {
     active_move_loop.emplace(
@@ -690,6 +726,7 @@ TEST_F(WebContentsViewMacDragStartTest,
 
 TEST_F(WebContentsViewMacDragStartTest,
        RejectsReentrantStartDraggingWhileStartDragInFlight) {
+  PressLeftMouseOnWebContents();
   bool saw_pending_reentrancy = false;
   on_begin_dragging_session_ = base::BindLambdaForTesting([&] {
     saw_pending_reentrancy = true;
@@ -706,6 +743,7 @@ TEST_F(WebContentsViewMacDragStartTest,
 
 TEST_F(WebContentsViewMacDragStartTest,
        OnStartDragResultSurvivesDeferredCloseInvalidation) {
+  PressLeftMouseOnWebContents();
   return_nil_session_ = true;
   on_begin_dragging_session_ = base::BindLambdaForTesting(
       [&] { EXPECT_TRUE(view()->CloseTabAfterEventTrackingIfNeeded()); });
@@ -714,12 +752,76 @@ TEST_F(WebContentsViewMacDragStartTest,
   EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
   ASSERT_TRUE(WaitAndExpectAbortedDragEnded());
 
+  PressLeftMouseOnWebContents();
   return_nil_session_ = false;
   on_begin_dragging_session_ = base::BindLambdaForTesting(
       [&] { EXPECT_TRUE(view()->CloseTabAfterEventTrackingIfNeeded()); });
   StartSampleDrag();
   EXPECT_EQ(session_count_, 2);
   EXPECT_TRUE([view()->drag_dest() didInitiateDrag]);
+}
+
+TEST_F(WebContentsViewMacDragStartTest, RefusedByPolicyClearsPress) {
+  PressLeftMouseOnWebContents();
+  fake_client().set_allow_drag(/*allow_drag=*/false);
+  StartSampleDrag();
+  fake_client().set_allow_drag(/*allow_drag=*/true);
+  StartSampleDrag();
+  EXPECT_EQ(session_count_, 0);
+}
+
+TEST_F(WebContentsViewMacDragStartTest, RefusedByMouseCaptureClearsPress) {
+  TestMouseCaptureDelegate capture_delegate(window_);
+  auto capture =
+      std::make_unique<remote_cocoa::CocoaMouseCapture>(&capture_delegate);
+  PressLeftMouseOnWebContents();
+  StartSampleDrag();
+  capture.reset();
+  StartSampleDrag();
+  EXPECT_EQ(session_count_, 0);
+}
+
+TEST_F(WebContentsViewMacDragStartTest, RefusedWithoutPress) {
+  StartSampleDrag();
+  EXPECT_EQ(session_count_, 0);
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+  EXPECT_TRUE(WaitAndExpectAbortedDragEnded());
+}
+
+TEST_F(WebContentsViewMacDragStartTest, RefusedOnTouchSource) {
+  StartSampleDrag(ui::mojom::DragEventSource::kTouch);
+  EXPECT_EQ(session_count_, 0);
+}
+
+TEST_F(WebContentsViewMacDragStartTest, RefusedForSiblingPress) {
+  ui::SetPressedMouseButtonsForTesting(/*buttons=*/1u << 0);
+  ui::RecordLeftMousePressForDrag(sibling_view_);
+  StartSampleDrag();
+  EXPECT_EQ(session_count_, 0);
+  EXPECT_TRUE(ui::ConsumeLeftMousePressForDrag(sibling_view_));
+}
+
+TEST_F(WebContentsViewMacDragStartTest, AllowedWithLeftPressAndConsumedOnce) {
+  PressLeftMouseOnWebContents();
+  StartSampleDrag();
+  EXPECT_EQ(session_count_, 1);
+  EndSimulatedDraggingSession();
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+
+  // Left button stays held, but the already-consumed press cannot start drag 2.
+  StartSampleDrag();
+  EXPECT_EQ(session_count_, 1);
+
+  PressLeftMouseOnWebContents();
+  StartSampleDrag();
+  EXPECT_EQ(session_count_, 2);
+}
+
+TEST_F(WebContentsViewMacDragStartTest, RefusedAfterCancelDrag) {
+  PressLeftMouseOnWebContents();
+  view()->CancelDrag();
+  StartSampleDrag();
+  EXPECT_EQ(session_count_, 0);
 }
 
 // Fake out-of-process `WebContentsNSView` that holds `StartDrag` callbacks so

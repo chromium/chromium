@@ -248,6 +248,8 @@ void WebContentsViewMac::StartDragging(
   // A window move loop already owns the held mouse button; refuse to start a
   // dragging session that would interfere with it.
   if (remote_cocoa::CocoaWindowMoveLoop::IsActive()) {
+    // Clear any recorded left mouse press so a later drag cannot reuse it.
+    CancelDrag();
     NotifyDragAborted(source_rwh);
     return;
   }
@@ -255,6 +257,8 @@ void WebContentsViewMac::StartDragging(
   // drag, or an open menu) owns the held mouse button; refuse to start a
   // dragging session that would interfere with its gesture.
   if (remote_cocoa::CocoaMouseCapture::GetGlobalCaptureWindow()) {
+    // Clear any recorded left mouse press so a later drag cannot reuse it.
+    CancelDrag();
     NotifyDragAborted(source_rwh);
     return;
   }
@@ -275,6 +279,8 @@ void WebContentsViewMac::StartDragging(
   // Checks if the drag operation is allowed by enterprise policies
   if (!GetContentClient()->browser()->IsDragAllowedByPolicy(source_endpoint,
                                                             drop_data)) {
+    // Clear any recorded left mouse press so a later drag cannot reuse it.
+    CancelDrag();
     web_contents_->SystemDragEnded(source_rwh);
     return;
   }

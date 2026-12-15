@@ -163,6 +163,7 @@ void WebContentsNSViewBridge::StartDrag(
 }
 
 void WebContentsNSViewBridge::CancelDrag() {
+  ui::ClearLeftMousePressForDragForView(ns_view_);
   ui::CancelDragSessionInProgressForView(ns_view_);
 }
 
