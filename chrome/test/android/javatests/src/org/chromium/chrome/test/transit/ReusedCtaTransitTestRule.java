@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.test.transit;
 
-import android.annotation.SuppressLint;
-
 import androidx.core.util.Function;
 
 import org.junit.rules.RuleChain;
@@ -15,9 +13,7 @@ import org.junit.runners.model.Statement;
 
 import org.chromium.base.test.transit.BatchedPublicTransitRule;
 import org.chromium.base.test.transit.Station;
-import org.chromium.base.test.transit.TrafficControl;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.ChromeActivityTestRule;
@@ -31,13 +27,6 @@ import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
 @NullMarked
 public class ReusedCtaTransitTestRule<HostStationT extends Station<? extends ChromeTabbedActivity>>
         implements TestRule {
-    @SuppressLint("StaticFieldLeak")
-    private static @Nullable ChromeTabbedActivity sActivity;
-
-    static {
-        TrafficControl.addHopOffListener(ReusedCtaTransitTestRule::clearActivity);
-    }
-
     private final ChromeTabbedActivityTestRule mActivityTestRule;
     private final Function<ChromeTabbedActivityTestRule, HostStationT> mEntryPointFunction;
     private final BatchedPublicTransitRule<HostStationT> mBatchedRule;
@@ -68,10 +57,10 @@ public class ReusedCtaTransitTestRule<HostStationT extends Station<? extends Chr
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
-            sActivity = mActivityTestRule.getActivity();
         } else {
-            mActivityTestRule.setActivity(sActivity);
-            ChromeActivityTestRule.ensureActivityFocused(sActivity);
+            ChromeTabbedActivity activity = station.getActivity();
+            mActivityTestRule.setActivity(activity);
+            ChromeActivityTestRule.ensureActivityFocused(activity);
         }
         return station;
     }
@@ -86,9 +75,5 @@ public class ReusedCtaTransitTestRule<HostStationT extends Station<? extends Chr
 
     public Profile getProfile(boolean incognito) {
         return mActivityTestRule.getProfile(incognito);
-    }
-
-    static void clearActivity() {
-        sActivity = null;
     }
 }

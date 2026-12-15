@@ -35,7 +35,12 @@ import org.chromium.base.Log;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.ui.KeyboardUtils;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * A replacement for ActivityTestRule, designed for use in Chromium. This implementation supports
@@ -56,6 +61,12 @@ import java.util.EnumSet;
  */
 public class BaseActivityTestRule<T extends Activity> extends ExternalResource {
     private static final String TAG = "BaseActivityTestRule";
+
+    // Weakly-held rules currently tracking a non-null Activity so controlled Activity recreation
+    // transitions (e.g. Public Transit's Outcome#inRecreatedActivity()) can update their tracked
+    // instance without masking unexpected recreations.
+    private static final Set<BaseActivityTestRule<?>> sActiveRules =
+            Collections.newSetFromMap(new WeakHashMap<>());
 
     private final Class<T> mActivityClass;
     private boolean mFinishActivity = true;
@@ -126,8 +137,14 @@ public class BaseActivityTestRule<T extends Activity> extends ExternalResource {
         try {
             ensureSoftKeyboardIsHidden();
         } finally {
-            if ((mIsClassRule || mFinishActivity) && mActivity != null) {
-                finishActivity();
+            try {
+                if ((mIsClassRule || mFinishActivity) && mActivity != null) {
+                    finishActivity();
+                }
+            } finally {
+                synchronized (sActiveRules) {
+                    sActiveRules.remove(this);
+                }
             }
         }
     }
@@ -161,6 +178,35 @@ public class BaseActivityTestRule<T extends Activity> extends ExternalResource {
     /** Set the Activity to be used by this TestRule. */
     public void setActivity(T activity) {
         mActivity = activity;
+        synchronized (sActiveRules) {
+            if (activity != null) {
+                sActiveRules.add(this);
+            } else {
+                sActiveRules.remove(this);
+            }
+        }
+    }
+
+    /**
+     * Updates any active {@link BaseActivityTestRule} currently tracking {@code oldActivity} to
+     * {@code newActivity}. Called only by controlled Activity recreation transitions (such as
+     * Public Transit's {@code Outcome#inRecreatedActivity()}) so unexpected recreations are not
+     * silently masked.
+     */
+    public static void onActivityRecreated(Activity oldActivity, Activity newActivity) {
+        List<BaseActivityTestRule<?>> rules;
+        synchronized (sActiveRules) {
+            rules = new ArrayList<>(sActiveRules);
+        }
+        for (BaseActivityTestRule<?> rule : rules) {
+            rule.replaceActivityIfMatching(oldActivity, newActivity);
+        }
+    }
+
+    private void replaceActivityIfMatching(Activity oldActivity, Activity newActivity) {
+        if (mActivity == oldActivity && mActivityClass.isInstance(newActivity)) {
+            setActivity(mActivityClass.cast(newActivity));
+        }
     }
 
     protected Intent getActivityIntent() {
@@ -197,11 +243,11 @@ public class BaseActivityTestRule<T extends Activity> extends ExternalResource {
                 (startIntent.getFlags() & Intent.FLAG_ACTIVITY_SINGLE_TOP) != 0
                         ? EnumSet.of(Stage.PAUSED, Stage.CREATED)
                         : EnumSet.of(Stage.CREATED);
-        mActivity =
+        setActivity(
                 ApplicationTestUtils.waitForActivityWithClass(
                         mActivityClass,
                         targetStages,
-                        () -> ContextUtils.getApplicationContext().startActivity(intent));
+                        () -> ContextUtils.getApplicationContext().startActivity(intent)));
         return mActivity;
     }
 

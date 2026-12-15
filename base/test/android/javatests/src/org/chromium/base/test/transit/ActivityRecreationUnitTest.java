@@ -23,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 
+import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.transit.ConditionalState.Phase;
 import org.chromium.base.test.transit.PublicTransitUnitTestRule.AsyncTransition;
@@ -366,5 +367,66 @@ public class ActivityRecreationUnitTest {
         ConditionStatus status = enterCondition.check();
         assertFalse(status.isFulfilled());
         assertThat(status.getMessage(), containsString("Activity not in expected task"));
+    }
+
+    @Test
+    public void testRecreate_updatesMatchingBaseActivityTestRuleOnly() throws Throwable {
+        ActivityController<TaskActivity> window1Controller =
+                buildResumed(TaskActivity.class, /* taskId= */ 1);
+        TaskActivity oldWindow1 = window1Controller.get();
+        TaskStation window1 = hopOn(oldWindow1);
+
+        TaskStation window2 = new TaskStation();
+        window2.getActivityElement().allowSubclasses();
+        AsyncTransition openWindow2 =
+                mTransitRule.startTransition(
+                        () -> window1.noopTo().reach(Outcome.enter(window2).inNewTask()));
+        ActivityController<SubTaskActivity> window2Controller =
+                buildResumed(SubTaskActivity.class, /* taskId= */ 2);
+        SubTaskActivity oldWindow2 = window2Controller.get();
+        openWindow2.join();
+
+        BaseActivityTestRule<TaskActivity> window1Rule =
+                new BaseActivityTestRule<>(TaskActivity.class);
+        BaseActivityTestRule<SubTaskActivity> window2Rule =
+                new BaseActivityTestRule<>(SubTaskActivity.class);
+        window1Rule.setActivity(oldWindow1);
+        window2Rule.setActivity(oldWindow2);
+        try {
+            // Recreate window 1: only window1Rule updates; window2Rule stays on oldWindow2.
+            TaskStation window1Recreated = new TaskStation();
+            AsyncTransition recreateWindow1 =
+                    mTransitRule.startTransition(
+                            () ->
+                                    window1.noopTo()
+                                            .reach(
+                                                    Outcome.enter(window1Recreated)
+                                                            .inRecreatedActivity()));
+            window1Controller.pause().stop().destroy();
+            TaskActivity newWindow1 = buildResumed(TaskActivity.class, /* taskId= */ 1).get();
+            recreateWindow1.join();
+
+            assertSame(newWindow1, window1Rule.getActivity());
+            assertSame(oldWindow2, window2Rule.getActivity());
+
+            // Recreate window 2: only window2Rule updates; window1Rule stays on newWindow1.
+            TaskStation window2Recreated = new TaskStation();
+            AsyncTransition recreateWindow2 =
+                    mTransitRule.startTransition(
+                            () ->
+                                    window2.noopTo()
+                                            .reach(
+                                                    Outcome.enter(window2Recreated)
+                                                            .inRecreatedActivity()));
+            window2Controller.pause().stop().destroy();
+            SubTaskActivity newWindow2 = buildResumed(SubTaskActivity.class, /* taskId= */ 2).get();
+            recreateWindow2.join();
+
+            assertSame(newWindow1, window1Rule.getActivity());
+            assertSame(newWindow2, window2Rule.getActivity());
+        } finally {
+            window1Rule.setActivity(null);
+            window2Rule.setActivity(null);
+        }
     }
 }

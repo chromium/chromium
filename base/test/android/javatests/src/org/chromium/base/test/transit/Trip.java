@@ -4,6 +4,9 @@
 
 package org.chromium.base.test.transit;
 
+import android.app.Activity;
+
+import org.chromium.base.test.BaseActivityTestRule;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -63,6 +66,16 @@ public class Trip extends Transition {
                     mDestinationStation != null
                             ? List.of(mDestinationStation)
                             : Collections.emptyList());
+        }
+        if (mInRecreatedActivity) {
+            assert mOriginStation != null && mDestinationStation != null;
+            ActivityElement<? extends Activity> originActivityElement =
+                    mOriginStation.getActivityElement();
+            ActivityElement<? extends Activity> destinationActivityElement =
+                    mDestinationStation.getActivityElement();
+            assert originActivityElement != null && destinationActivityElement != null;
+            BaseActivityTestRule.onActivityRecreated(
+                    originActivityElement.getFromPast(), destinationActivityElement.value());
         }
     }
 
