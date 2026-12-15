@@ -486,7 +486,7 @@ Refer to README.md for content description and update process.
  <item id="glic_private_api_prompt_fetcher" added_in_milestone="149" content_hash_code="05d8618d" os_list="linux,windows,chromeos,mac" file_path="chrome/browser/extensions/api/glic_private/glic_private_api.cc" />
  <item id="finds_model_execution" added_in_milestone="148" content_hash_code="0673f0db" os_list="linux,windows,android,chromeos,mac" file_path="components/optimization_guide/core/model_execution/remote_model_execution_common.cc" />
  <item id="device_management_enrollment" added_in_milestone="149" content_hash_code="0446a753" os_list="linux,windows,android,chromeos,mac" file_path="components/policy/core/common/cloud/device_management_service.cc" />
- <item id="device_management_reporting" added_in_milestone="149" content_hash_code="07f8910c" os_list="linux,windows,android,chromeos,mac" file_path="components/policy/core/common/cloud/device_management_service.cc" />
+ <item id="device_management_reporting" added_in_milestone="149" content_hash_code="07c2b0ab" os_list="linux,windows,android,chromeos,mac" file_path="components/policy/core/common/cloud/device_management_service.cc" />
  <item id="device_management_remote_commands" added_in_milestone="149" content_hash_code="02f9a08a" os_list="linux,windows,android,chromeos,mac" file_path="components/policy/core/common/cloud/device_management_service.cc" />
  <item id="private_verification_tokens_service_get_tokens" added_in_milestone="149" content_hash_code="04a115b2" os_list="linux,windows,android,chromeos,mac" file_path="components/private_verification_tokens/common/private_verification_tokens_fetcher.cc" />
  <item id="private_verification_tokens_service_get_proxied_tokens" added_in_milestone="158" content_hash_code="02fe7704" os_list="linux,windows,android,chromeos,mac" file_path="components/private_verification_tokens/common/private_verification_tokens_fetcher.cc" />
@@ -561,4 +561,5 @@ Refer to README.md for content description and update process.
  <item id="proxy_config_mac_resolver" added_in_milestone="161" content_hash_code="020fdedb" os_list="mac" file_path="net/proxy_resolution/mac/mac_system_proxy_resolution_request.cc" />
  <item id="glic_network_warmer" added_in_milestone="161" content_hash_code="031d1080" os_list="linux,windows,android,chromeos,mac" file_path="chrome/browser/glic/host/glic_network_warmer.cc" />
  <item id="browser_actuator_flow_logging" added_in_milestone="161" content_hash_code="0239a6cd" os_list="linux,windows,android,mac,chromeos" file_path="components/browser_actuator/internal/logging/record_logs_client.cc" />
+ <item id="device_management_realtime_and_encrypted_reporting" added_in_milestone="161" content_hash_code="01eac831" os_list="linux,windows,android,mac,chromeos" file_path="components/policy/core/common/cloud/device_management_service.cc" />
 </annotations>

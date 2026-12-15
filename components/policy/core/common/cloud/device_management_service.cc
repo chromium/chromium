@@ -463,27 +463,64 @@ JobConfigurationBase::GetTrafficAnnotationTag() {
     case DeviceManagementService::JobConfiguration::TYPE_UPLOAD_STATUS:
     case DeviceManagementService::JobConfiguration::TYPE_CHROME_DESKTOP_REPORT:
     case DeviceManagementService::JobConfiguration::TYPE_CHROME_PROFILE_REPORT:
-    case DeviceManagementService::JobConfiguration::
-        TYPE_UPLOAD_REAL_TIME_REPORT:
-    case DeviceManagementService::JobConfiguration::TYPE_REQUEST_SAML_URL:
-    case DeviceManagementService::JobConfiguration::
-        TYPE_UPLOAD_ENCRYPTED_REPORT:
       return net::DefineNetworkTrafficAnnotation("device_management_reporting",
                                                  R"(
         semantics {
           sender: "Cloud Policy"
           description:
-            "Sends status reports, inventory data, and telemetry from the "
-            "managed browser to the Cloud Policy backend. This includes both "
-            "periodic inventory and real-time security events."
+            "Sends periodic status reports, browser/profile inventory data, "
+            "and telemetry from the managed browser to the Cloud Policy "
+            "backend."
           trigger:
-            "Periodic inventory timers (e.g., every 24 hours) or immediate "
-            "triggers from security events (e.g., data loss prevention or "
-            "malware detection triggers)."
+            "Periodic inventory timers (e.g., every 24 hours) or status "
+            "upload triggers."
           data:
-            "Browser inventory (extension IDs, versions), security event "
-            "metadata (URLs, file hashes, user names), and basic system "
-            "telemetry (CPU/RAM usage)."
+            "Browser and profile inventory (extension IDs, versions), basic "
+            "system telemetry (CPU/RAM usage), and device/authentication "
+            "identifiers."
+          user_data {
+            type: ACCESS_TOKEN
+            type: DEVICE_ID
+            type: PROFILE_DATA
+            type: USAGE_AND_PERFORMANCE_METRICS
+          }
+          destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://m.google.com/devicemanagement/data/api"
+          last_reviewed: "2026-12-09"
+          internal {
+            contacts {
+              email: "cbe-eng@google.com"
+            }
+          }
+        }
+        policy {
+          cookies_allowed: NO
+          setting:
+            "This feature cannot be controlled by Chrome settings, but users "
+            "can sign out of Chrome to prevent signin-based management."
+          policy_exception_justification:
+            "Must be configured explicitly by the admin."
+        })");
+
+    case DeviceManagementService::JobConfiguration::
+        TYPE_UPLOAD_REAL_TIME_REPORT:
+    case DeviceManagementService::JobConfiguration::
+        TYPE_UPLOAD_ENCRYPTED_REPORT:
+      return net::DefineNetworkTrafficAnnotation(
+          "device_management_realtime_and_encrypted_reporting", R"(
+        semantics {
+          sender: "Cloud Policy"
+          description:
+            "Sends real-time security events and encrypted reporting records "
+            "from the managed browser to the Chrome Reporting API."
+          trigger:
+            "Immediate triggers from security events (e.g., data loss "
+            "prevention or malware detection triggers) or scheduled encrypted "
+            "reporting uploads."
+          data:
+            "Security event metadata (URLs, file hashes, user names), "
+            "encrypted reporting payloads, and authentication/device "
+            "identifiers."
           user_data {
             type: ACCESS_TOKEN
             type: DEVICE_ID
@@ -493,7 +530,8 @@ JobConfigurationBase::GetTrafficAnnotationTag() {
             type: FILE_DATA
           }
           destination: GOOGLE_OWNED_SERVICE
-          last_reviewed: "2026-04-29"
+          api_service_name: "chromereporting-pa.googleapis.com"
+          last_reviewed: "2026-12-09"
           internal {
             contacts {
               email: "cbe-eng@google.com"
@@ -565,6 +603,7 @@ JobConfigurationBase::GetTrafficAnnotationTag() {
     case DeviceManagementService::JobConfiguration::TYPE_GCM_ID_UPDATE:
     case DeviceManagementService::JobConfiguration::
         TYPE_UPLOAD_FM_REGISTRATION_TOKEN:
+    case DeviceManagementService::JobConfiguration::TYPE_REQUEST_SAML_URL:
     case DeviceManagementService::JobConfiguration::TYPE_INVALID:
     // TODO: crbug.com/507736506 - These are platform-specific
     // (ChromeOS/Android) and should be annotated appropriately.
