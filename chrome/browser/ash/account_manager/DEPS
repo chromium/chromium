@@ -18,7 +18,6 @@ include_rules = [
   "+chrome/browser/ash/net",
   "+chrome/browser/profiles",
   "+chrome/browser/ui/webui/ash/edu_coexistence",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -34,5 +33,8 @@ specific_include_rules = {
   ".*browsertest\\.cc": [
     "+chrome/browser/browser_process.h",
     "+chrome/browser/browser_process_platform_part.h",
+  ],
+  ".*_(unittest|browsertest)\\.cc": [
+    "+chrome/test/base",
   ],
 }

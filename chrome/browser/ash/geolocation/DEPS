@@ -15,10 +15,12 @@ include_rules = [
   # individually. Other dependencies within //chrome are listed on a per-
   # directory basis. See //tools/chromeos/gen_deps.sh for details.
   "+chrome/browser/ash/privacy_hub",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  ".*_(unittest|browsertest)\\.cc": [
+    "+chrome/test/base",
+  ],
   "system_geolocation_source_browsertest\\.cc": [
     "+chrome/browser/ash/login",
     "+chrome/browser/ui/ash/login",

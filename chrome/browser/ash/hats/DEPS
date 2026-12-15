@@ -17,10 +17,13 @@ include_rules = [
   "+chrome/app/vector_icons",
   "+chrome/browser/ash/login",
   "+chrome/browser/ui/dialogs/browser_dialogs.h",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+chrome/test/base",
+  ],
+
   "hats_notification_controller\\.cc": [
     "+chrome/browser/themes/theme_service.h",
     "+ui/message_center/message_center.h",
