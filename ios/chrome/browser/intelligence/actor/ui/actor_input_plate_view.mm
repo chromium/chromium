@@ -28,6 +28,10 @@ const float kShadowOpacity = 0.1;
 const CGFloat kShadowRadius = 8.0;
 const CGSize kShadowOffset = {0.0, 2.0};
 
+// Width of the plate's border, which outlines the plate in dark mode where the
+// shadow is invisible.
+const CGFloat kBorderWidth = 1.0;
+
 // Returns the default localized placeholder for the input plate.
 NSString* DefaultPlaceholder() {
   return l10n_util::GetNSString(IDS_IOS_ACTOR_INPUT_PLATE_PLACEHOLDER);
@@ -55,6 +59,9 @@ NSString* TrimmedText(NSString* text) {
     [self setupSubviews];
     [self setupConstraints];
     [self updateSendButtonState];
+    [self updateBorderColor];
+    [self registerForTraitChanges:@[ [UITraitUserInterfaceStyle class] ]
+                       withAction:@selector(updateBorderColor)];
   }
   return self;
 }
@@ -111,13 +118,21 @@ NSString* TrimmedText(NSString* text) {
 
 #pragma mark - Private
 
-// Configures the plate's background and shadow.
+// Configures the plate's background, shadow and border width.
 - (void)setupAppearance {
   self.backgroundColor = [UIColor colorNamed:kPrimaryBackgroundColor];
   self.layer.shadowColor = UIColor.blackColor.CGColor;
   self.layer.shadowOpacity = kShadowOpacity;
   self.layer.shadowRadius = kShadowRadius;
   self.layer.shadowOffset = kShadowOffset;
+  self.layer.borderWidth = kBorderWidth;
+}
+
+// Updates the border color, as `CGColor` does not adapt to trait changes.
+- (void)updateBorderColor {
+  UIColor* borderColor = [[UIColor colorNamed:kSeparatorColor]
+      resolvedColorWithTraitCollection:self.traitCollection];
+  self.layer.borderColor = borderColor.CGColor;
 }
 
 // Creates and adds the text field and send button.
