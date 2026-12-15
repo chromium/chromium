@@ -4,15 +4,25 @@
 
 #include "third_party/blink/renderer/core/fetch/fetch_manager.h"
 
+#include <stddef.h>
+
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "base/containers/span.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/time.h"
@@ -23,17 +33,23 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe.h"
 #include "net/base/net_errors.h"
+#include "net/cookies/site_for_cookies.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/network/public/cpp/integrity_metadata.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/mojom/integrity_algorithm.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/lifecycle.mojom-blink.h"
 #include "third_party/blink/public/mojom/loader/fetch_later.mojom.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/public/platform/url_conversion.h"
 #include "third_party/blink/public/platform/web_url_error.h"
 #include "third_party/blink/public/platform/web_url_request.h"
 #include "third_party/blink/public/platform/web_url_response.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
@@ -41,22 +57,31 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_request_duplex.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_request_init.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_request_redirect.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_response.h"
 #include "third_party/blink/renderer/core/dom/abort_controller.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/fetch/fetch_later_result.h"
 #include "third_party/blink/renderer/core/fetch/fetch_later_test_util.h"
 #include "third_party/blink/renderer/core/fetch/fetch_request_data.h"
 #include "third_party/blink/renderer/core/fetch/request.h"
+#include "third_party/blink/renderer/core/fetch/response.h"
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
+#include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/page/scoped_page_pauser.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
+#include "third_party/blink/renderer/platform/loader/fetch/loader_freeze_mode.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource.h"
+#include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_load_priority.h"
+#include "third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader.h"
 #include "third_party/blink/renderer/platform/loader/fetch/url_loader/url_loader_client.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_associated_receiver.h"
+#include "third_party/blink/renderer/platform/scheduler/public/page_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -65,6 +90,7 @@
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "v8/include/v8.h"
 
 namespace blink {
 namespace {
@@ -1187,6 +1213,679 @@ TEST_F(FetchManagerTest, RecordsCategoryUkmOnContextDetached) {
                                  0);
   ukm_recorder.ExpectEntryMetric(entries[0], UkmEntry::kIsContextDetachedName,
                                  1);
+}
+
+// Tests that FetchManager::Loader::IntegrityVerifier defers verification and
+// promise settlement until the execution context resumes from a frozen state
+// (e.g. back/forward cache, where body loading continues on an unfreezable
+// task runner).
+class FetchManagerIntegrityTest : public testing::Test {
+ protected:
+  static constexpr char kSourcePageUrl[] = "https://example.com/";
+  static constexpr char kTargetUrl[] = "https://example.com/resource";
+  static constexpr char kRedirectUrl[] = "https://example.com/destination";
+  static constexpr std::string_view kResponseBody = "hello";
+  static constexpr char kEmptyBodySha256Base64[] =
+      "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
+  static constexpr char kMatchingSha256Base64[] =
+      "LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=";
+  static constexpr char kMatchingIntegrity[] =
+      "sha256-LPJNul+wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ=";
+  static constexpr char kMismatchingSha256Base64[] =
+      "iBCtWB5Z8rw5KLJhcHpxMI9+E56wSCA2bcTVwY2YAiU=";
+  static constexpr char kMismatchingIntegrity[] =
+      "sha256-iBCtWB5Z8rw5KLJhcHpxMI9+E56wSCA2bcTVwY2YAiU=";
+
+  // Drives response headers, body chunks, and completion directly on an
+  // unfreezable body-loader task runner, matching in-flight loading in
+  // back/forward cache.
+  class ControlledURLLoader final : public URLLoader {
+   public:
+    ControlledURLLoader() = default;
+    ~ControlledURLLoader() override = default;
+
+    void LoadSynchronously(
+        std::unique_ptr<network::ResourceRequest>,
+        scoped_refptr<const SecurityOrigin>,
+        bool,
+        bool,
+        base::TimeDelta,
+        URLLoaderClient*,
+        WebURLResponse&,
+        std::optional<WebURLError>&,
+        scoped_refptr<SharedBuffer>&,
+        int64_t&,
+        uint64_t&,
+        scoped_refptr<BlobDataHandle>&,
+        std::unique_ptr<ResourceLoadInfoNotifierWrapper>) override {
+      NOTREACHED();
+    }
+
+    void LoadAsynchronously(std::unique_ptr<network::ResourceRequest> request,
+                            scoped_refptr<const SecurityOrigin>,
+                            bool,
+                            std::unique_ptr<ResourceLoadInfoNotifierWrapper>,
+                            CodeCacheHost*,
+                            bool,
+                            URLLoaderClient* client) override {
+      site_for_cookies_ = request->site_for_cookies;
+      client_ = client;
+    }
+
+    void Freeze(LoaderFreezeMode) override {}
+    void DidChangePriority(WebURLRequest::Priority, int) override {}
+
+    scoped_refptr<base::SingleThreadTaskRunner> GetTaskRunnerForBodyLoader()
+        override {
+      return base::SingleThreadTaskRunner::GetCurrentDefault();
+    }
+
+    void SendResponse(const WebURLResponse& response) {
+      ASSERT_TRUE(client_);
+      const MojoCreateDataPipeOptions options{
+          .struct_size = sizeof(MojoCreateDataPipeOptions),
+          .flags = MOJO_CREATE_DATA_PIPE_FLAG_NONE,
+          .element_num_bytes = 1,
+          .capacity_num_bytes = static_cast<uint32_t>(kResponseBody.size()),
+      };
+      mojo::ScopedDataPipeConsumerHandle consumer;
+      ASSERT_EQ(mojo::CreateDataPipe(&options, producer_, consumer),
+                MOJO_RESULT_OK);
+      client_->DidReceiveResponse(response, std::move(consumer),
+                                  /*cached_metadata=*/std::nullopt);
+      // Signal network completion before freezing so DataPipeBytesConsumer
+      // reaches kDone once the body pipe closes while frozen (ResourceLoader
+      // defers DidFinishLoading until ResponseBodyLoader reports body EOF).
+      client_->DidFinishLoading(base::TimeTicks::Now(), kResponseBody.size(),
+                                kResponseBody.size(), kResponseBody.size());
+    }
+
+    void WriteAndCloseBody(std::string_view data) {
+      ASSERT_TRUE(producer_.is_valid());
+      size_t written = 0;
+      ASSERT_EQ(producer_->WriteData(base::as_byte_span(data),
+                                     MOJO_WRITE_DATA_FLAG_ALL_OR_NONE, written),
+                MOJO_RESULT_OK);
+      ASSERT_EQ(written, data.size());
+      // Wait until the consumer drains the full-capacity pipe, confirming the
+      // unfreezable body-loader task ran while frozen.
+      ASSERT_TRUE(base::test::RunUntil(
+          [&] { return producer_->QuerySignalsState().writable(); }));
+      producer_.reset();
+    }
+
+    bool SendRedirect(const WebURL& new_url,
+                      const WebURLResponse& redirect_response) {
+      CHECK(client_);
+      bool report_raw_headers = false;
+      std::vector<std::string> removed_headers;
+      net::HttpRequestHeaders modified_headers;
+      return client_->WillFollowRedirect(
+          new_url, site_for_cookies_, WebString(),
+          network::mojom::ReferrerPolicy::kDefault, WebString("GET"),
+          redirect_response, report_raw_headers, &removed_headers,
+          modified_headers, /*insecure_scheme_was_upgraded=*/false);
+    }
+
+    base::WeakPtr<ControlledURLLoader> GetWeakPtr() {
+      return weak_factory_.GetWeakPtr();
+    }
+
+   private:
+    net::SiteForCookies site_for_cookies_;
+    raw_ptr<URLLoaderClient> client_ = nullptr;
+    mojo::ScopedDataPipeProducerHandle producer_;
+    base::WeakPtrFactory<ControlledURLLoader> weak_factory_{this};
+  };
+
+  class ControlledLocalFrameClient final : public EmptyLocalFrameClient {
+   public:
+    std::unique_ptr<URLLoader> CreateURLLoaderForTesting() override {
+      auto loader = std::make_unique<ControlledURLLoader>();
+      last_loader_ = loader->GetWeakPtr();
+      return loader;
+    }
+
+    ControlledURLLoader* last_loader() const { return last_loader_.get(); }
+
+   private:
+    base::WeakPtr<ControlledURLLoader> last_loader_;
+  };
+
+  FetchManagerIntegrityTest() {
+    feature_list_.InitWithFeatures(
+        {features::kLoadingTasksUnfreezable,
+         features::kAllowDatapipeDrainedAsBytesConsumerInBFCache},
+        {});
+  }
+
+  std::unique_ptr<DummyPageHolder> CreatePageHolder(
+      ControlledLocalFrameClient* frame_client) {
+    return DummyPageHolder::CreateAndCommitNavigation(
+        KURL(kSourcePageUrl), /*initial_view_size=*/gfx::Size(),
+        /*chrome_client=*/nullptr, frame_client);
+  }
+
+  static ScriptPromise<Response> StartIntegrityFetch(
+      V8TestingScope& scope,
+      const String& integrity,
+      AbortSignal* signal = nullptr,
+      V8RequestRedirect::Enum redirect = V8RequestRedirect::Enum::kFollow,
+      bool keepalive = false) {
+    auto* request_init = RequestInit::Create();
+    request_init->setMethod("GET");
+    request_init->setRedirect(redirect);
+    if (!integrity.IsNull()) {
+      request_init->setIntegrity(integrity);
+    }
+    if (signal) {
+      request_init->setSignal(signal);
+    }
+    if (keepalive) {
+      request_init->setKeepalive(true);
+    }
+    auto& exception_state = scope.GetExceptionState();
+    auto* request = Request::Create(scope.GetScriptState(), kTargetUrl,
+                                    request_init, exception_state);
+    EXPECT_FALSE(exception_state.HadException());
+
+    auto* fetch_manager =
+        MakeGarbageCollected<FetchManager>(scope.GetExecutionContext());
+    auto promise = fetch_manager->Fetch(
+        scope.GetScriptState(),
+        request->PassRequestData(scope.GetScriptState(), exception_state),
+        request->signal(), exception_state);
+    EXPECT_FALSE(exception_state.HadException());
+    return promise;
+  }
+
+  static WebURLResponse CreateRedirectResponse(
+      std::optional<std::string_view> unencoded_digest_base64 = std::nullopt) {
+    WebURLResponse response{KURL(kTargetUrl)};
+    response.SetHttpStatusCode(302);
+    response.SetHttpHeaderField("Location", kRedirectUrl);
+    if (unencoded_digest_base64) {
+      auto digest = network::IntegrityMetadata::CreateFromBase64(
+          network::mojom::IntegrityAlgorithm::kSha256,
+          *unencoded_digest_base64);
+      CHECK(digest.has_value());
+      response.SetUnencodedDigests({*digest});
+    }
+    return response;
+  }
+
+  static WebURLResponse CreateOkResponse(
+      std::optional<std::string_view> unencoded_digest_base64 = std::nullopt) {
+    WebURLResponse response{KURL(kTargetUrl)};
+    response.SetHttpStatusCode(200);
+    response.SetMimeType("text/plain");
+    if (unencoded_digest_base64) {
+      auto digest = network::IntegrityMetadata::CreateFromBase64(
+          network::mojom::IntegrityAlgorithm::kSha256,
+          *unencoded_digest_base64);
+      CHECK(digest.has_value());
+      response.SetUnencodedDigests({*digest});
+    }
+    return response;
+  }
+
+  static void FreezeForBackForwardCache(V8TestingScope& scope) {
+    scope.GetPage().GetPageScheduler()->SetPageVisible(false);
+    scope.GetPage().GetPageScheduler()->SetPageBackForwardCached(true);
+    scope.GetPage().GetPageScheduler()->SetPageFrozen(true);
+  }
+
+  static void ResumeFromBackForwardCache(V8TestingScope& scope) {
+    scope.GetPage().GetPageScheduler()->SetPageFrozen(false);
+    scope.GetPage().GetPageScheduler()->SetPageVisible(true);
+    scope.GetPage().GetPageScheduler()->SetPageBackForwardCached(false);
+  }
+
+  // Delivers `kResponseBody` and closes the data pipe, then flushes unfrozen
+  // tasks so EOF reaches IntegrityVerifier while frozen.
+  static void DeliverBodyWhileFrozen(ControlledURLLoader* loader,
+                                     V8TestingScope& scope) {
+    loader->WriteAndCloseBody(kResponseBody);
+    // Flush pending unfrozen tasks so EOF reaches IntegrityVerifier; no
+    // specific event fires because settlement is deferred while frozen.
+    test::RunPendingTasks();
+    scope.PerformMicrotaskCheckpoint();
+  }
+
+  // Drains queued tasks on the freezable networking task runner (e.g. to
+  // verify a cancelled deferred task does not touch a settled loader).
+  static void FlushNetworkingTasks(V8TestingScope& scope) {
+    base::RunLoop flush_networking;
+    scope.GetExecutionContext()
+        ->GetTaskRunner(TaskType::kNetworking)
+        ->PostTask(FROM_HERE, flush_networking.QuitClosure());
+    flush_networking.Run();
+  }
+
+  const base::HistogramTester& Histogram() const { return histogram_; }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  ScopedBackForwardCacheForTest bfcache_enabled_{true};
+  test::TaskEnvironment task_environment_;
+  base::HistogramTester histogram_;
+};
+
+TEST_F(FetchManagerIntegrityTest, ResolvesAfterUnfreezeWithMatchingIntegrity) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  ScriptPromise<Response> promise =
+      StartIntegrityFetch(scope, kMatchingIntegrity);
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(CreateOkResponse());
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+  EXPECT_EQ(v8::Promise::kPending, promise.V8Promise()->State());
+
+  ResumeFromBackForwardCache(scope);
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  ASSERT_TRUE(tester.IsFulfilled());
+  Response* response =
+      V8Response::ToWrappable(scope.GetIsolate(), tester.Value().V8Value());
+  ASSERT_TRUE(response);
+  ScriptPromiseTester text_tester(
+      scope.GetScriptState(),
+      response->text(scope.GetScriptState(), scope.GetExceptionState()));
+  text_tester.WaitUntilSettled();
+  ASSERT_TRUE(text_tester.IsFulfilled());
+  EXPECT_EQ(text_tester.ValueAsString(), String(kResponseBody));
+  Histogram().ExpectUniqueSample(FetchManager::kErrorCodesHistogramName,
+                                 -net::OK, 1);
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       RejectsAfterUnfreezeWithMismatchingIntegrity) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  ScriptPromise<Response> promise =
+      StartIntegrityFetch(scope, kMismatchingIntegrity);
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(CreateOkResponse());
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+  EXPECT_EQ(v8::Promise::kPending, promise.V8Promise()->State());
+
+  ResumeFromBackForwardCache(scope);
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  EXPECT_TRUE(tester.IsRejected());
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       ResolvesAfterUnfreezeWithMatchingUnencodedDigest) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  ScriptPromise<Response> promise = StartIntegrityFetch(scope, String());
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(
+      CreateOkResponse(kMatchingSha256Base64));
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+  EXPECT_EQ(v8::Promise::kPending, promise.V8Promise()->State());
+
+  ResumeFromBackForwardCache(scope);
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  EXPECT_TRUE(tester.IsFulfilled());
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       RejectsAfterUnfreezeWithMismatchingUnencodedDigest) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  ScriptPromise<Response> promise = StartIntegrityFetch(scope, String());
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(
+      CreateOkResponse(kMismatchingSha256Base64));
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+  EXPECT_EQ(v8::Promise::kPending, promise.V8Promise()->State());
+
+  ResumeFromBackForwardCache(scope);
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  EXPECT_TRUE(tester.IsRejected());
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       ResolvesAfterUnfreezeWhenDidFinishLoadingRunsFirst) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  ScriptPromise<Response> promise =
+      StartIntegrityFetch(scope, kMatchingIntegrity);
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(CreateOkResponse());
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+
+  // Resume the ResourceFetcher before unfreezing TaskType::kNetworking so
+  // ResponseBodyLoader::Resume() delivers DidFinishLoading() on the
+  // unfreezable runner before the deferred IntegrityVerifier task runs.
+  // DidFinishLoading() holds completion without an observable event while the
+  // deferred task is pending, so flush pending unfrozen tasks.
+  scope.GetDocument().Fetcher()->SetDefersLoading(LoaderFreezeMode::kNone);
+  test::RunPendingTasks();
+  ResumeFromBackForwardCache(scope);
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  EXPECT_TRUE(tester.IsFulfilled());
+  Histogram().ExpectUniqueSample(FetchManager::kErrorCodesHistogramName,
+                                 -net::OK, 1);
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       RejectsAfterUnfreezeWhenDidFinishLoadingRunsFirst) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  ScriptPromise<Response> promise =
+      StartIntegrityFetch(scope, kMismatchingIntegrity);
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(CreateOkResponse());
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+
+  // DidFinishLoading() holds completion without an observable event while the
+  // deferred task is pending, so flush pending unfrozen tasks.
+  scope.GetDocument().Fetcher()->SetDefersLoading(LoaderFreezeMode::kNone);
+  test::RunPendingTasks();
+  ResumeFromBackForwardCache(scope);
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  EXPECT_TRUE(tester.IsRejected());
+  Histogram().ExpectTotalCount(FetchManager::kErrorCodesHistogramName, 0);
+  Histogram().ExpectTotalCount(FetchManager::kAbortedReasonHistogramName, 0);
+}
+
+TEST_F(FetchManagerIntegrityTest, AbortBeforeDeferredFinishRejectsWithAbort) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  auto* controller = AbortController::Create(scope.GetScriptState());
+  ScriptPromise<Response> promise =
+      StartIntegrityFetch(scope, kMatchingIntegrity, controller->signal());
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(CreateOkResponse());
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+
+  ResumeFromBackForwardCache(scope);
+  controller->abort(scope.GetScriptState());
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+  FlushNetworkingTasks(scope);
+
+  EXPECT_TRUE(tester.IsRejected());
+  EXPECT_EQ(tester.ValueAsString(),
+            "AbortError: signal is aborted without reason");
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       AbortAfterDidFinishLoadingBeforeDeferredFinishRejectsWithAbort) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  auto* controller = AbortController::Create(scope.GetScriptState());
+  ScriptPromise<Response> promise =
+      StartIntegrityFetch(scope, kMatchingIntegrity, controller->signal());
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(CreateOkResponse());
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+
+  // DidFinishLoading() holds completion without an observable event while the
+  // deferred task is pending, so flush pending unfrozen tasks.
+  scope.GetDocument().Fetcher()->SetDefersLoading(LoaderFreezeMode::kNone);
+  test::RunPendingTasks();
+  ResumeFromBackForwardCache(scope);
+  controller->abort(scope.GetScriptState());
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+  FlushNetworkingTasks(scope);
+
+  EXPECT_TRUE(tester.IsRejected());
+  EXPECT_EQ(tester.ValueAsString(),
+            "AbortError: signal is aborted without reason");
+  Histogram().ExpectUniqueSample(FetchManager::kErrorCodesHistogramName,
+                                 -net::ERR_ABORTED, 1);
+  Histogram().ExpectUniqueSample(FetchManager::kAbortedReasonHistogramName,
+                                 FetchAbortedReason::kAbortSignal, 1);
+}
+
+TEST_F(
+    FetchManagerIntegrityTest,
+    ContextDestroyedAfterDidFinishLoadingBeforeDeferredFinishRecordsAborted) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  {
+    V8TestingScope scope(CreatePageHolder(frame_client));
+
+    StartIntegrityFetch(scope, kMatchingIntegrity);
+    ASSERT_TRUE(frame_client->last_loader());
+    frame_client->last_loader()->SendResponse(CreateOkResponse());
+    FreezeForBackForwardCache(scope);
+    DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+
+    // DidFinishLoading() holds completion without an observable event while the
+    // deferred task is pending, so flush pending unfrozen tasks before tearing
+    // down the page.
+    scope.GetDocument().Fetcher()->SetDefersLoading(LoaderFreezeMode::kNone);
+    test::RunPendingTasks();
+    ResumeFromBackForwardCache(scope);
+  }
+
+  // Drain any queued tasks so we verify the cancelled deferred task does not
+  // fire after teardown; no specific event occurs after cancellation.
+  test::RunPendingTasks();
+
+  Histogram().ExpectUniqueSample(FetchManager::kErrorCodesHistogramName,
+                                 -net::ERR_ABORTED, 1);
+  Histogram().ExpectUniqueSample(FetchManager::kAbortedReasonHistogramName,
+                                 FetchAbortedReason::kFrameDetaching, 1);
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       AbortedDuringDeferredFinishResolutionRecordsAborted) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  auto* controller = AbortController::Create(scope.GetScriptState());
+  ASSERT_TRUE(scope.GetContext()
+                  ->Global()
+                  ->Set(scope.GetContext(),
+                        v8::String::NewFromUtf8Literal(scope.GetIsolate(),
+                                                       "testAbortController"),
+                        ToV8Traits<AbortController>::ToV8(
+                            scope.GetScriptState(), controller))
+                  .FromMaybe(false));
+  v8::Local<v8::Script> script;
+  ASSERT_TRUE(v8::Script::Compile(
+                  scope.GetContext(),
+                  v8::String::NewFromUtf8Literal(
+                      scope.GetIsolate(),
+                      "Object.defineProperty(Response.prototype, 'then', "
+                      "{ configurable: true, get() { "
+                      "testAbortController.abort(); } });"))
+                  .ToLocal(&script));
+  ASSERT_FALSE(script->Run(scope.GetContext()).IsEmpty());
+
+  ScriptPromise<Response> promise =
+      StartIntegrityFetch(scope, kMatchingIntegrity, controller->signal());
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(CreateOkResponse());
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+
+  // DidFinishLoading() holds completion without an observable event while the
+  // deferred task is pending, so flush pending unfrozen tasks.
+  scope.GetDocument().Fetcher()->SetDefersLoading(LoaderFreezeMode::kNone);
+  test::RunPendingTasks();
+  ResumeFromBackForwardCache(scope);
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+  FlushNetworkingTasks(scope);
+
+  EXPECT_TRUE(controller->signal()->aborted());
+  EXPECT_TRUE(tester.IsFulfilled());
+  Histogram().ExpectUniqueSample(FetchManager::kErrorCodesHistogramName,
+                                 -net::ERR_ABORTED, 1);
+  Histogram().ExpectUniqueSample(FetchManager::kAbortedReasonHistogramName,
+                                 FetchAbortedReason::kAbortSignal, 1);
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       KeepaliveContextDestroyedAfterDidFinishLoadingDoesNotRecordAborted) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  {
+    V8TestingScope scope(CreatePageHolder(frame_client));
+
+    StartIntegrityFetch(scope, kMatchingIntegrity, /*signal=*/nullptr,
+                        V8RequestRedirect::Enum::kFollow, /*keepalive=*/true);
+    ASSERT_TRUE(frame_client->last_loader());
+    frame_client->last_loader()->SendResponse(CreateOkResponse());
+    FreezeForBackForwardCache(scope);
+    DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+
+    // DidFinishLoading() holds completion without an observable event while the
+    // deferred task is pending, so flush pending unfrozen tasks before tearing
+    // down the page.
+    scope.GetDocument().Fetcher()->SetDefersLoading(LoaderFreezeMode::kNone);
+    test::RunPendingTasks();
+    ResumeFromBackForwardCache(scope);
+  }
+
+  // Drain any queued tasks so we verify the cancelled deferred task does not
+  // fire after teardown; no specific event occurs after cancellation.
+  test::RunPendingTasks();
+
+  Histogram().ExpectTotalCount(FetchManager::kErrorCodesHistogramName, 0);
+  Histogram().ExpectTotalCount(FetchManager::kAbortedReasonHistogramName, 0);
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       KeepaliveAbortedAfterDidFinishLoadingRecordsAborted) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  auto* controller = AbortController::Create(scope.GetScriptState());
+  ScriptPromise<Response> promise =
+      StartIntegrityFetch(scope, kMatchingIntegrity, controller->signal(),
+                          V8RequestRedirect::Enum::kFollow, /*keepalive=*/true);
+  ASSERT_TRUE(frame_client->last_loader());
+  frame_client->last_loader()->SendResponse(CreateOkResponse());
+  FreezeForBackForwardCache(scope);
+  DeliverBodyWhileFrozen(frame_client->last_loader(), scope);
+
+  // DidFinishLoading() holds completion without an observable event while the
+  // deferred task is pending, so flush pending unfrozen tasks.
+  scope.GetDocument().Fetcher()->SetDefersLoading(LoaderFreezeMode::kNone);
+  test::RunPendingTasks();
+  ResumeFromBackForwardCache(scope);
+  controller->abort(scope.GetScriptState());
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+  FlushNetworkingTasks(scope);
+
+  EXPECT_TRUE(tester.IsRejected());
+  EXPECT_EQ(tester.ValueAsString(),
+            "AbortError: signal is aborted without reason");
+  Histogram().ExpectUniqueSample(FetchManager::kErrorCodesHistogramName,
+                                 -net::ERR_ABORTED, 1);
+  Histogram().ExpectUniqueSample(FetchManager::kAbortedReasonHistogramName,
+                                 FetchAbortedReason::kAbortSignal, 1);
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       ManualRedirectWithUnencodedDigestWhilePausedResolvesAfterResume) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  ScriptPromise<Response> promise = StartIntegrityFetch(
+      scope, String(), /*signal=*/nullptr, V8RequestRedirect::Enum::kManual);
+  ASSERT_TRUE(frame_client->last_loader());
+  std::optional<ScopedPagePauser> pauser(std::in_place);
+  EXPECT_FALSE(frame_client->last_loader()->SendRedirect(
+      KURL(kRedirectUrl), CreateRedirectResponse(kEmptyBodySha256Base64)));
+  // Flush pending unfrozen tasks so any eager settlement would have run; no
+  // specific event fires because settlement is deferred while paused.
+  test::RunPendingTasks();
+  scope.PerformMicrotaskCheckpoint();
+  EXPECT_EQ(v8::Promise::kPending, promise.V8Promise()->State());
+  Histogram().ExpectTotalCount(FetchManager::kErrorCodesHistogramName, 0);
+
+  pauser.reset();
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  EXPECT_TRUE(tester.IsFulfilled());
+  Histogram().ExpectUniqueSample(FetchManager::kErrorCodesHistogramName,
+                                 -net::OK, 1);
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       ManualRedirectWithIntegrityWhilePausedRejectsAfterResume) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  ScriptPromise<Response> promise =
+      StartIntegrityFetch(scope, kMatchingIntegrity, /*signal=*/nullptr,
+                          V8RequestRedirect::Enum::kManual);
+  ASSERT_TRUE(frame_client->last_loader());
+  std::optional<ScopedPagePauser> pauser(std::in_place);
+  EXPECT_FALSE(frame_client->last_loader()->SendRedirect(
+      KURL(kRedirectUrl), CreateRedirectResponse()));
+
+  pauser.reset();
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+
+  EXPECT_TRUE(tester.IsRejected());
+  Histogram().ExpectTotalCount(FetchManager::kErrorCodesHistogramName, 0);
+  Histogram().ExpectTotalCount(FetchManager::kAbortedReasonHistogramName, 0);
+}
+
+TEST_F(FetchManagerIntegrityTest,
+       ManualRedirectWithUnencodedDigestAbortedWhilePausedRecordsAborted) {
+  auto* frame_client = MakeGarbageCollected<ControlledLocalFrameClient>();
+  V8TestingScope scope(CreatePageHolder(frame_client));
+
+  auto* controller = AbortController::Create(scope.GetScriptState());
+  ScriptPromise<Response> promise = StartIntegrityFetch(
+      scope, String(), controller->signal(), V8RequestRedirect::Enum::kManual);
+  ASSERT_TRUE(frame_client->last_loader());
+  std::optional<ScopedPagePauser> pauser(std::in_place);
+  EXPECT_FALSE(frame_client->last_loader()->SendRedirect(
+      KURL(kRedirectUrl), CreateRedirectResponse(kEmptyBodySha256Base64)));
+
+  controller->abort(scope.GetScriptState());
+  pauser.reset();
+  ScriptPromiseTester tester(scope.GetScriptState(), promise);
+  tester.WaitUntilSettled();
+  FlushNetworkingTasks(scope);
+
+  EXPECT_TRUE(tester.IsRejected());
+  EXPECT_EQ(tester.ValueAsString(),
+            "AbortError: signal is aborted without reason");
+  Histogram().ExpectUniqueSample(FetchManager::kErrorCodesHistogramName,
+                                 -net::ERR_ABORTED, 1);
+  Histogram().ExpectUniqueSample(FetchManager::kAbortedReasonHistogramName,
+                                 FetchAbortedReason::kAbortSignal, 1);
 }
 
 }  // namespace blink

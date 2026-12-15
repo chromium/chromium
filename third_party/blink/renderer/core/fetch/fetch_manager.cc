@@ -13,6 +13,7 @@
 
 #include "base/check.h"
 #include "base/feature_list.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
@@ -107,6 +108,7 @@
 #include "third_party/blink/renderer/platform/network/http_names.h"
 #include "third_party/blink/renderer/platform/network/network_utils.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/scheduler/public/post_cancellable_task.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/weborigin/scheme_registry.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
@@ -523,13 +525,22 @@ class FetchManager::Loader final
       OnStateChange();
     }
 
-    void Cancel() { body_->Cancel(); }
+    void Cancel() {
+      deferred_finish_task_handle_.Cancel();
+      finished_ = true;
+      buffer_.Clear();
+      body_->Cancel();
+    }
 
     void OnStateChange() override {
       using Result = BytesConsumer::Result;
 
       DCHECK(loader_);
       DCHECK(response_);
+
+      if (finished_ || deferred_finish_task_handle_.IsActive()) {
+        return;
+      }
 
       Result result = Result::kOk;
       while (result == Result::kOk) {
@@ -541,6 +552,36 @@ class FetchManager::Loader final
         }
         if (result == Result::kShouldWait)
           return;
+      }
+
+      ExecutionContext* execution_context = loader_->GetExecutionContext();
+      if (execution_context && !execution_context->IsContextDestroyed() &&
+          execution_context->IsContextFrozenOrPaused()) {
+        if (result != Result::kDone) {
+          buffer_.Clear();
+        }
+        // Defer verification and promise settlement to the freezable networking
+        // task runner while the context is frozen or paused.
+        deferred_finish_task_handle_ = PostCancellableTask(
+            *execution_context->GetTaskRunner(TaskType::kNetworking), FROM_HERE,
+            BindOnce(&IntegrityVerifier::Finish, WrapPersistent(this), result));
+        return;
+      }
+
+      Finish(result);
+    }
+
+   private:
+    void Finish(BytesConsumer::Result result) {
+      using Result = BytesConsumer::Result;
+      if (finished_) {
+        return;
+      }
+      ExecutionContext* execution_context = loader_->GetExecutionContext();
+      if (!execution_context || execution_context->IsContextDestroyed()) {
+        finished_ = true;
+        buffer_.Clear();
+        return;
       }
 
       String error_message;
@@ -577,6 +618,7 @@ class FetchManager::Loader final
               MakeGarbageCollected<FormDataBytesConsumer>(std::move(buffer_)));
           loader_->response_resolver_->Resolve(response_);
           loader_->response_resolver_.Clear();
+          loader_->DidFinishIntegrityVerification();
           return;
         }
       }
@@ -587,9 +629,13 @@ class FetchManager::Loader final
       loader_->PerformNetworkError(error_message);
     }
 
+   public:
     String DebugName() const override { return "IntegrityVerifier"; }
 
     bool IsFinished() const { return finished_; }
+    bool HasPendingDeferredFinish() const {
+      return deferred_finish_task_handle_.IsActive();
+    }
 
     void Trace(Visitor* visitor) const override {
       visitor->Trace(body_);
@@ -608,12 +654,14 @@ class FetchManager::Loader final
     KURL url_;
     SegmentedBuffer buffer_;
     bool finished_ = false;
+    TaskHandle deferred_finish_task_handle_;
   };
 
  private:
   bool IsDeferred() const override;
   void Abort() override;
   void NotifyFinished();
+  void DidFinishIntegrityVerification();
   void CreateLoader(
       ResourceRequest request,
       const ResourceLoaderOptions& resource_loader_options) override;
@@ -631,8 +679,9 @@ class FetchManager::Loader final
   FetchAbortedReason DeduceAbortedReason() const;
 
   // Records the terminal state of this fetch() request. Called at most once,
-  // from DidFinishLoading(), WillFollowRedirect() (for manual redirects), or
-  // DidFail().
+  // from DidReceiveResponse() (for empty-Location redirects),
+  // DidFinishLoading(), WillFollowRedirect() (for manual redirects), DidFail(),
+  // or Dispose() (when aborted after DidFinishLoading() was deferred).
   void RecordFetchCompletion(int net_error);
 
   Member<FetchManager> fetch_manager_;
@@ -641,6 +690,9 @@ class FetchManager::Loader final
   Member<PlaceHolderBytesConsumer> place_holder_body_;
   bool failed_;
   bool finished_;
+  // Set when DidFinishLoading() is deferred while `integrity_verifier_` has a
+  // pending deferred completion task.
+  bool did_finish_loading_ = false;
   int response_http_status_code_;
   bool response_has_no_store_header_ = false;
   // Distinguishes the two failures script can observe: a failure while this is
@@ -710,6 +762,18 @@ bool FetchManager::Loader::WillFollowRedirect(
     DidStartLoadingResponseBody(*BytesConsumer::CreateClosed());
 
     if (threadable_loader_) {
+      if (integrity_verifier_ &&
+          integrity_verifier_->HasPendingDeferredFinish()) {
+        did_finish_loading_ = true;
+        auto loader = threadable_loader_;
+        threadable_loader_ = nullptr;
+        if (GetFetchRequestData()->Keepalive()) {
+          loader->Detach();
+        } else {
+          loader->Cancel();
+        }
+        return false;
+      }
       finished_ = true;
       RecordFetchCompletion(net::OK);
       NotifyFinished();
@@ -880,6 +944,11 @@ void FetchManager::Loader::DidFinishLoading(uint64_t) {
   DCHECK(!place_holder_body_);
   DCHECK(!failed_);
 
+  if (integrity_verifier_ && integrity_verifier_->HasPendingDeferredFinish()) {
+    did_finish_loading_ = true;
+    return;
+  }
+
   finished_ = true;
   RecordFetchCompletion(net::OK);
 
@@ -903,6 +972,13 @@ void FetchManager::Loader::DidFinishLoading(uint64_t) {
 
 void FetchManager::Loader::DidFail(uint64_t identifier,
                                    const ResourceError& error) {
+  if (did_finish_loading_) {
+    // WillFollowRedirect() in manual mode cancels `threadable_loader_` after
+    // deferring completion to `integrity_verifier_`; ignore the resulting
+    // ERR_ABORTED.
+    return;
+  }
+
   // Dispose() cancels `threadable_loader_` after a request has already
   // completed (e.g. `redirect: 'manual'`) or failed a pre-network check (e.g.
   // `redirect: 'error'`), which synchronously re-enters DidFail(ERR_ABORTED).
@@ -1065,8 +1141,21 @@ void FetchManager::Loader::Dispose() {
     }
     threadable_loader_ = nullptr;
   }
-  if (integrity_verifier_)
+  if (integrity_verifier_) {
     integrity_verifier_->Cancel();
+  }
+  if (did_finish_loading_ && !finished_) {
+    did_finish_loading_ = false;
+    if (!failed_ &&
+        (!GetFetchRequestData()->Keepalive() || Signal()->aborted())) {
+      failed_ = true;
+      RecordFetchCompletion(net::ERR_ABORTED);
+      if (GetExecutionContext()) {
+        GetExecutionContext()->MaybeRecordFetchError(net::ERR_ABORTED,
+                                                     GetFetchRequestData());
+      }
+    }
+  }
   SetExecutionContext(nullptr);
 }
 
@@ -1380,6 +1469,12 @@ void FetchManager::Loader::Failed(
 void FetchManager::Loader::NotifyFinished() {
   if (fetch_manager_)
     fetch_manager_->OnLoaderFinished(this);
+}
+
+void FetchManager::Loader::DidFinishIntegrityVerification() {
+  if (did_finish_loading_ && !failed_ && !finished_ && fetch_manager_) {
+    DidFinishLoading(0);
+  }
 }
 
 namespace {
