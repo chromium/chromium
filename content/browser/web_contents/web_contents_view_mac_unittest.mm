@@ -4,6 +4,7 @@
 
 #include "content/browser/web_contents/web_contents_view_mac.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -18,12 +19,14 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "components/remote_cocoa/app_shim/mouse_capture.h"
 #include "components/remote_cocoa/app_shim/mouse_capture_delegate.h"
 #include "components/remote_cocoa/app_shim/window_move_loop.h"
+#include "components/remote_cocoa/common/application.mojom.h"
 #import "content/app_shim_remote_cocoa/web_contents_view_cocoa.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
@@ -32,6 +35,7 @@
 #include "content/common/web_contents_ns_view_bridge.mojom.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_view_delegate.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/drop_data.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/fake_frame_widget.h"
@@ -39,8 +43,17 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_associated_receiver.h"
+#include "mojo/public/cpp/bindings/pending_associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/page/drag_operation.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/drag/drag.mojom.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/clipboard/clipboard_util_mac.h"
@@ -52,6 +65,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image_skia.h"
+#include "url/origin.h"
 
 @interface NSView (WebContentsViewMacDragStartTestDonor)
 - (NSDraggingSession*)
@@ -405,11 +419,15 @@ TEST_F(WebContentsViewMacTest, DragPromisedFileTo_DownloadURL) {
   EXPECT_EQ(target_path, actual_path);
 }
 
-class TestViewsHost : public ui::ViewsHostableView::Host {
+class TestViewsHost final : public ui::ViewsHostableView::Host {
  public:
+  explicit TestViewsHost(
+      remote_cocoa::mojom::Application* application = nullptr)
+      : application_(application) {}
+
   ui::Layer* GetUiLayer() const override { return nullptr; }
   remote_cocoa::mojom::Application* GetRemoteCocoaApplication() const override {
-    return nullptr;
+    return application_;
   }
   uint64_t GetNSViewId() const override { return 0; }
   void OnHostableViewDestroying() override {}
@@ -425,6 +443,9 @@ class TestViewsHost : public ui::ViewsHostableView::Host {
  private:
   void DecrementLocks() { --active_locks_; }
 
+  // Optional remote Cocoa application returned by
+  // `GetRemoteCocoaApplication()`.
+  raw_ptr<remote_cocoa::mojom::Application> application_ = nullptr;
   int active_locks_ = 0;
   base::WeakPtrFactory<TestViewsHost> weak_factory_{this};
 };
@@ -699,6 +720,246 @@ TEST_F(WebContentsViewMacDragStartTest,
   StartSampleDrag();
   EXPECT_EQ(session_count_, 2);
   EXPECT_TRUE([view()->drag_dest() didInitiateDrag]);
+}
+
+// Fake out-of-process `WebContentsNSView` that holds `StartDrag` callbacks so
+// tests can inspect browser state while the Mojo request is in flight.
+class FakeWebContentsNSView : public remote_cocoa::mojom::WebContentsNSView {
+ public:
+  // Binds the associated host remote and view receiver from `Application`.
+  void Bind(
+      mojo::PendingAssociatedRemote<remote_cocoa::mojom::WebContentsNSViewHost>
+          host,
+      mojo::PendingAssociatedReceiver<remote_cocoa::mojom::WebContentsNSView>
+          receiver) {
+    host_.Bind(std::move(host));
+    receiver_.Bind(std::move(receiver));
+  }
+
+  // remote_cocoa::mojom::WebContentsNSView:
+  void SetParentNSView(uint64_t parent_ns_view_id) override {}
+  void ResetParentNSView() override {}
+  void SetBounds(const gfx::Rect& bounds_in_superview,
+                 int32_t superview_height) override {}
+  void SetVisible(bool visible) override {}
+  void MakeFirstResponder() override {}
+  void TakeFocus(bool reverse) override {}
+  void StartDrag(content::ChildProcessId render_process_id,
+                 const blink::DocumentToken& document_token,
+                 const url::Origin& source_origin,
+                 const content::DropData& drop_data,
+                 uint32_t operation_mask,
+                 const gfx::ImageSkia& image,
+                 const gfx::Vector2d& image_offset,
+                 bool is_privileged,
+                 StartDragCallback callback) override {
+    pending_start_drag_callback_ = std::move(callback);
+  }
+  void CancelDrag() override {}
+  void Destroy() override {
+    receiver_.reset();
+    host_.reset();
+    pending_start_drag_callback_.Reset();
+  }
+
+  bool has_pending_start_drag() const {
+    return !pending_start_drag_callback_.is_null();
+  }
+  remote_cocoa::mojom::WebContentsNSViewHost* host() { return host_.get(); }
+
+  // Replies to the pending `StartDrag()` Mojo request with `started`.
+  void ReplyStartDrag(bool started) {
+    ASSERT_TRUE(pending_start_drag_callback_);
+    std::move(pending_start_drag_callback_).Run(started);
+  }
+
+ private:
+  // Held `StartDrag()` reply callback awaiting test completion. Declared
+  // before `receiver_` so the receiver closes before any uninvoked callback is
+  // destroyed.
+  StartDragCallback pending_start_drag_callback_;
+  // Associated Mojo host remote back to `WebContentsViewMac`.
+  mojo::AssociatedRemote<remote_cocoa::mojom::WebContentsNSViewHost> host_;
+  // Associated Mojo receiver for `WebContentsNSView` calls.
+  mojo::AssociatedReceiver<remote_cocoa::mojom::WebContentsNSView> receiver_{
+      this};
+};
+
+// Fake `remote_cocoa::mojom::Application` binding `FakeWebContentsNSView`.
+class FakeRemoteCocoaApplication : public remote_cocoa::mojom::Application {
+ public:
+  // remote_cocoa::mojom::Application:
+  void CreateAlert(mojo::PendingReceiver<remote_cocoa::mojom::AlertBridge>
+                       bridge_receiver) override {}
+  void CreateNativeWidgetNSWindow(
+      uint64_t bridge_id,
+      mojo::PendingAssociatedReceiver<remote_cocoa::mojom::NativeWidgetNSWindow>
+          bridge_receiver,
+      mojo::PendingAssociatedRemote<
+          remote_cocoa::mojom::NativeWidgetNSWindowHost> host,
+      mojo::PendingAssociatedRemote<remote_cocoa::mojom::TextInputHost>
+          text_input_host) override {}
+  void CreateRenderWidgetHostNSView(
+      uint64_t view_id,
+      mojo::PendingAssociatedRemote<remote_cocoa::mojom::StubInterface> host,
+      mojo::PendingAssociatedReceiver<remote_cocoa::mojom::StubInterface>
+          view_receiver) override {}
+  void CreateSystemMediaControlsBridge(
+      mojo::PendingReceiver<system_media_controls::mojom::SystemMediaControls>
+          receiver,
+      mojo::PendingRemote<
+          system_media_controls::mojom::SystemMediaControlsObserver> host)
+      override {}
+  void CreateWebContentsNSView(
+      uint64_t view_id,
+      mojo::PendingAssociatedRemote<remote_cocoa::mojom::StubInterface> host,
+      mojo::PendingAssociatedReceiver<remote_cocoa::mojom::StubInterface>
+          view_receiver) override {
+    ns_view_.Bind(
+        mojo::PendingAssociatedRemote<
+            remote_cocoa::mojom::WebContentsNSViewHost>(host.PassHandle(),
+                                                        /*version=*/0),
+        mojo::PendingAssociatedReceiver<remote_cocoa::mojom::WebContentsNSView>(
+            view_receiver.PassHandle()));
+  }
+  void ForwardCutCopyPaste(
+      remote_cocoa::mojom::CutCopyPasteCommand command) override {}
+
+  FakeWebContentsNSView& ns_view() { return ns_view_; }
+
+ private:
+  // Remote NSView bound when `CreateWebContentsNSView()` arrives.
+  FakeWebContentsNSView ns_view_;
+};
+
+// Fixture exercising `WebContentsViewMac::StartDragging()` over
+// `remote_ns_view_` (out-of-process PWA mode).
+class WebContentsViewMacRemoteDragTest : public WebContentsViewMacTest {
+ public:
+  // WebContentsViewMacTest:
+  void SetUp() override {
+    WebContentsViewMacTest::SetUp();
+    contents()->SetDelegate(&drag_delegate_);
+    fake_client().set_allow_drag(/*allow_drag=*/true);
+    app_receiver_.Bind(app_remote_.BindNewPipeAndPassReceiver());
+    remote_views_host_ = std::make_unique<TestViewsHost>(app_remote_.get());
+    view()->ViewsHostableAttach(remote_views_host_.get());
+    attached_ = true;
+  }
+
+  void TearDown() override {
+    DetachRemoteView();
+    remote_views_host_.reset();
+    app_remote_.reset();
+    app_receiver_.reset();
+    contents()->SetDelegate(nullptr);
+    WebContentsViewMacTest::TearDown();
+  }
+
+  // Blocks until `FakeWebContentsNSView::StartDrag()` receives the request.
+  [[nodiscard]] bool WaitForStartDrag() {
+    return base::test::RunUntil(
+        [&] { return fake_app_.ns_view().has_pending_start_drag(); });
+  }
+
+  // Detaches `view()` from `remote_views_host_` if still attached.
+  void DetachRemoteView() {
+    if (attached_) {
+      view()->ViewsHostableDetach();
+      attached_ = false;
+    }
+  }
+
+  // Destroys the fake remote view and flushes the associated pipe so
+  // `remote_ns_view_` observes the disconnect before returning.
+  void DisconnectRemoteView() {
+    app_remote_.FlushForTesting();
+    remote_view().Destroy();
+    app_remote_.FlushForTesting();
+  }
+
+  FakeWebContentsNSView& remote_view() { return fake_app_.ns_view(); }
+  RecordingWebContentsDelegate& drag_delegate() { return drag_delegate_; }
+
+ private:
+  // Delegate counting `HandleDragEnded()` notifications on the WebContents.
+  RecordingWebContentsDelegate drag_delegate_;
+  // Fake remote app shim handling `CreateWebContentsNSView()`.
+  FakeRemoteCocoaApplication fake_app_;
+  // Mojo receiver and remote wiring `WebContentsViewMac` to `fake_app_`.
+  mojo::Receiver<remote_cocoa::mojom::Application> app_receiver_{&fake_app_};
+  mojo::Remote<remote_cocoa::mojom::Application> app_remote_;
+  // Host adapter passed to `ViewsHostableAttach()`.
+  std::unique_ptr<TestViewsHost> remote_views_host_;
+  // True while `view()` is attached to `remote_views_host_`.
+  bool attached_ = false;
+};
+
+TEST_F(WebContentsViewMacRemoteDragTest,
+       DefersDragSecurityInfoUntilRemoteStartDragSucceeds) {
+  StartSampleDrag();
+  ASSERT_TRUE(WaitForStartDrag());
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+
+  // A reentrant drag request while `StartDrag` is in flight must be rejected.
+  StartSampleDrag();
+  EXPECT_EQ(fake_client().call_count(), 1);
+
+  remote_view().ReplyStartDrag(/*started=*/true);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return [view()->drag_dest() didInitiateDrag]; }));
+
+  remote_view().host()->EndDrag(NSDragOperationCopy, gfx::PointF(),
+                                gfx::PointF());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return drag_delegate().drag_ended_count() == 1; }));
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+}
+
+TEST_F(WebContentsViewMacRemoteDragTest,
+       RefusedRemoteStartDragLeavesSecurityInfoUntouchedAndSkipsDelegate) {
+  StartSampleDrag();
+  ASSERT_TRUE(WaitForStartDrag());
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+
+  remote_view().ReplyStartDrag(/*started=*/false);
+  EXPECT_TRUE(WaitAndExpectAbortedDragEnded());
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+  EXPECT_EQ(drag_delegate().drag_ended_count(), 0);
+}
+
+TEST_F(WebContentsViewMacRemoteDragTest,
+       DetachingRemoteViewAbortsPendingStartDrag) {
+  StartSampleDrag();
+  ASSERT_TRUE(WaitForStartDrag());
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+
+  DetachRemoteView();
+  EXPECT_TRUE(WaitAndExpectAbortedDragEnded());
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+  EXPECT_EQ(drag_delegate().drag_ended_count(), 0);
+}
+
+TEST_F(WebContentsViewMacRemoteDragTest,
+       RemoteDisconnectAbortsPendingStartDrag) {
+  StartSampleDrag();
+  ASSERT_TRUE(WaitForStartDrag());
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+
+  remote_view().Destroy();
+  EXPECT_TRUE(WaitAndExpectAbortedDragEnded());
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+  EXPECT_EQ(drag_delegate().drag_ended_count(), 0);
+}
+
+TEST_F(WebContentsViewMacRemoteDragTest,
+       StartDraggingAfterRemoteDisconnectAbortsPendingDrag) {
+  DisconnectRemoteView();
+
+  StartSampleDrag();
+  EXPECT_TRUE(WaitAndExpectAbortedDragEnded());
+  EXPECT_FALSE([view()->drag_dest() didInitiateDrag]);
+  EXPECT_EQ(drag_delegate().drag_ended_count(), 0);
 }
 
 }  // namespace
