@@ -256,7 +256,9 @@ class HTMLConstructionSite final {
 
   CreateElementFlags GetCreateElementFlags() const;
   bool ShouldMarkScriptAlreadyStarted() const;
-  Element* CreateElement(AtomicHTMLToken*, const AtomicString& namespace_uri);
+  Element* CreateElement(AtomicHTMLToken*,
+                         const AtomicString& namespace_uri,
+                         bool* has_custom_element_definition = nullptr);
 
   void MergeAttributesFromTokenIntoElement(AtomicHTMLToken*, Element*);
 

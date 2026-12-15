@@ -30,6 +30,7 @@
 #include "base/containers/span.h"
 #include "third_party/blink/renderer/core/dom/document_fragment.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/html/html_template_element.h"
 #include "third_party/blink/renderer/core/html/parser/atomic_html_token.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/mathml_names.h"
@@ -138,6 +139,14 @@ class HTMLStackItem final : public GarbageCollected<HTMLStackItem> {
   bool IsElementNode() const { return !is_document_fragment_node_; }
 
   const AtomicString& NamespaceURI() const { return namespace_uri_; }
+
+  // https://html.spec.whatwg.org/C/#parser-namespace
+  const AtomicString& ParserNamespace() const {
+    if (MatchesHTMLTag(html_names::HTMLTag::kTemplate)) {
+      return To<HTMLTemplateElement>(node_.Get())->TemplateContentNamespace();
+    }
+    return namespace_uri_;
+  }
   const AtomicString& LocalName() const { return token_name_.GetLocalName(); }
 
   const HTMLTokenName& GetTokenName() const { return token_name_; }
@@ -162,6 +171,15 @@ class HTMLStackItem final : public GarbageCollected<HTMLStackItem> {
   Attribute* GetAttributeItem(const QualifiedName& attribute_name) {
     DCHECK(LocalName());
     return FindAttributeInVector(Attributes(), attribute_name);
+  }
+  const Attribute* GetAttributeItem(const QualifiedName& attribute_name) const {
+    DCHECK(LocalName());
+    for (const Attribute& attr : Attributes()) {
+      if (attr.GetName().Matches(attribute_name)) {
+        return &attr;
+      }
+    }
+    return nullptr;
   }
 
   html_names::HTMLTag GetHTMLTag() const { return token_name_.GetHTMLTag(); }
@@ -213,6 +231,12 @@ class HTMLStackItem final : public GarbageCollected<HTMLStackItem> {
     return NamespaceURI() == html_names::xhtmlNamespaceURI ||
            IsDocumentFragmentNode();  // FIXME: Does this also apply to
                                       // ShadowRoot?
+  }
+
+  // DocumentFragment stands in for <html> during fragment parsing.
+  bool IsInHTMLParserNamespace() const {
+    return ParserNamespace() == html_names::xhtmlNamespaceURI ||
+           IsDocumentFragmentNode();
   }
 
   bool IsNumberedHeaderElement() const {
@@ -332,6 +356,9 @@ class HTMLStackItem final : public GarbageCollected<HTMLStackItem> {
   }
 
   HTMLStackItem* NextItemInStack() { return next_item_in_stack_.Get(); }
+  const HTMLStackItem* NextItemInStack() const {
+    return next_item_in_stack_.Get();
+  }
 
   bool IsAboveItemInStack(const HTMLStackItem* item) const {
     DCHECK(item);

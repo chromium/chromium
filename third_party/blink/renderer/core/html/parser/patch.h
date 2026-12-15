@@ -31,7 +31,8 @@ class Patch : public GarbageCollected<Patch> {
   static Patch* Prepare(ContainerNode* scope,
                         Element* context_element,
                         const AtomicString& target,
-                        HTMLTemplateElement*,
+                        HTMLTemplateElement&,
+                        bool is_customized_builtin,
                         StreamingSanitizer* parent_sanitizer,
                         ParserContentPolicy content_policy,
                         std::optional<const PatchMarkerMap*>

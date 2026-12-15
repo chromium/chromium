@@ -359,14 +359,14 @@
       await after_task(t);
       assert_array_equals(window.events, ["slow"]);
       assert_not_equals(abortPromise, null, "customized built-in template constructor ran at microtask checkpoint");
-      assert_equals(patchedTextAtUpgrade, "New",
-                    "marker was patched before backup element queue upgraded the template");
-      assert_equals(target.querySelector("#patched").textContent, "New");
-      assert_equals(target.querySelector("template"), null,
-                    "<template for> is not inserted into target");
+      assert_equals(patchedTextAtUpgrade, "Old",
+                    "customized built-in <template for> must not patch");
+      assert_equals(target.querySelector("#patched").textContent, "Old");
+      assert_not_equals(target.querySelector("template"), null,
+                        "customized built-in <template for> remains in target");
       await failOnTimeout(abortPromise);
       await promise_rejects_exactly(t, "aborted-from-template-for-ctor", writer.closed);
-    }, `${method}: customized built-in <template for> upgrades at microtask checkpoint after patching`);
+    }, `${method}: customized built-in <template for> does not patch and upgrades at microtask checkpoint`);
 
     promise_test(async (t) => {
       const target = document.getElementById("target");

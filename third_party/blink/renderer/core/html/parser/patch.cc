@@ -31,9 +31,13 @@
 #include "third_party/blink/renderer/core/html/parser/external_patch_loader.h"
 #include "third_party/blink/renderer/core/html/parser/html_construction_site.h"
 #include "third_party/blink/renderer/core/html/parser/html_document_parser.h"
+#include "third_party/blink/renderer/core/html/parser/html_element_stack.h"
 #include "third_party/blink/renderer/core/html/parser/text_resource_decoder.h"
 #include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/core/mathml/mathml_element.h"
+#include "third_party/blink/renderer/core/mathml_names.h"
 #include "third_party/blink/renderer/core/sanitizer/sanitizer.h"
+#include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
@@ -136,30 +140,47 @@ ProcessingInstruction* FindTargetMarker(
   return nullptr;
 }
 
-// <template> contents are tokenized and built in the HTML namespace, so
+// <template> contents are tokenized and built in the HTML namespace when
+// ForeignContentPatching is disabled (or for external <template for src>), so
 // patching into non-HTML targets (such as SVG or MathML elements, or fragments
 // parsed with a non-HTML context element) is disallowed.
 bool IsAllowedPatchTarget(const ContainerNode* target,
                           const Element* context_element) {
-  if (!RuntimeEnabledFeatures::HTMLPatchingOnlyHTMLTargetEnabled()) {
-    return true;
-  }
   if (!target) {
     return false;
   }
   if (const auto* element = DynamicTo<Element>(target)) {
     return IsA<HTMLElement>(*element);
   }
-  if (const auto* shadow_root = DynamicTo<ShadowRoot>(target)) {
-    return IsA<HTMLElement>(shadow_root->host());
-  }
   if (const auto* fragment = DynamicTo<DocumentFragment>(target)) {
-    if (fragment->IsTemplateContent()) {
-      return true;
+    if (const Element* host = fragment->Host()) {
+      return IsA<HTMLElement>(*host);
     }
     return !context_element || IsA<HTMLElement>(*context_element);
   }
   return false;
+}
+
+// https://html.spec.whatwg.org/C/#resolve-a-parser-context-namespace
+const AtomicString& ResolveParserContextNamespace(const Node* node) {
+  if (const auto* fragment = DynamicTo<DocumentFragment>(node)) {
+    node = fragment->Host();
+  }
+  const auto* element = DynamicTo<Element>(node);
+  if (!element) {
+    return html_names::xhtmlNamespaceURI;
+  }
+  if (const auto* template_element = DynamicTo<HTMLTemplateElement>(element)) {
+    return template_element->TemplateContentNamespace();
+  }
+  if (HTMLElementStack::IsHTMLIntegrationPoint(*element)) {
+    return html_names::xhtmlNamespaceURI;
+  }
+  const AtomicString& ns = element->namespaceURI();
+  if (ns == svg_names::kNamespaceURI || ns == mathml_names::kNamespaceURI) {
+    return ns;
+  }
+  return html_names::xhtmlNamespaceURI;
 }
 
 }  // namespace
@@ -168,11 +189,18 @@ Patch* Patch::Prepare(
     ContainerNode* scope,
     Element* context_element,
     const AtomicString& marker_name,
-    HTMLTemplateElement* template_element,
+    HTMLTemplateElement& template_element,
+    bool is_customized_builtin,
     StreamingSanitizer* parent_sanitizer,
     ParserContentPolicy content_policy,
     std::optional<const PatchMarkerMap*> fragment_patch_markers) {
   if (marker_name.empty()) {
+    return nullptr;
+  }
+
+  // https://html.spec.whatwg.org/C/#prepare-content-patching
+  if (is_customized_builtin &&
+      RuntimeEnabledFeatures::ForeignContentPatchingEnabled()) {
     return nullptr;
   }
 
@@ -200,16 +228,34 @@ Patch* Patch::Prepare(
   ProcessingInstruction* processing_instruction =
       FindTargetMarker(*scope, marker_name, *kMarkerTarget, *kStartTarget,
                        fragment_patch_markers);
-  if (!processing_instruction ||
-      !IsAllowedPatchTarget(processing_instruction->parentNode(),
-                            context_element)) {
+  if (!processing_instruction) {
     return nullptr;
   }
 
   const bool has_external_src =
-      template_element &&
       RuntimeEnabledFeatures::DeclarativeFragmentEnabled() &&
-      !template_element->FastGetAttribute(html_names::kSrcAttr).empty();
+      !template_element.FastGetAttribute(html_names::kSrcAttr).empty();
+
+  if (!has_external_src &&
+      RuntimeEnabledFeatures::ForeignContentPatchingEnabled()) {
+    const Node* patch_target = processing_instruction->parentNode();
+    if (const auto* fragment = DynamicTo<DocumentFragment>(patch_target);
+        fragment && !fragment->Host()) {
+      patch_target = context_element;
+    }
+    if (const auto* target_element = DynamicTo<Element>(patch_target);
+        target_element &&
+        (target_element->HasTagName(mathml_names::kAnnotationXmlTag) ||
+         HTMLElementStack::IsMathMLTextIntegrationPoint(*target_element))) {
+      return nullptr;
+    }
+    template_element.SetTemplateContentNamespace(
+        ResolveParserContextNamespace(patch_target));
+  } else if (!IsAllowedPatchTarget(processing_instruction->parentNode(),
+                                   context_element)) {
+    return nullptr;
+  }
+
   const bool track_active_template =
       RuntimeEnabledFeatures::MutationObserverActiveTemplateEnabled() &&
       !has_external_src;
@@ -226,7 +272,7 @@ Patch* Patch::Prepare(
     end_marker = processing_instruction;
     had_end_marker = true;
     if (track_active_template) {
-      invocation = ActiveTemplateInvocation::Create(template_element, parent);
+      invocation = ActiveTemplateInvocation::Create(&template_element, parent);
       if (parent && invocation) {
         MutationObserverInterestGroup::EnqueueActiveTemplateRecord(
             *parent, V8MutationRecordActiveTemplateStatus::Enum::kStart,
@@ -268,7 +314,7 @@ Patch* Patch::Prepare(
     }
 
     if (track_active_template && parent) {
-      invocation = ActiveTemplateInvocation::Create(template_element, parent);
+      invocation = ActiveTemplateInvocation::Create(&template_element, parent);
       remove_scope.SetActiveTemplate(invocation, parent, start_marker);
     }
   }
@@ -279,7 +325,7 @@ Patch* Patch::Prepare(
 
   return MakeGarbageCollected<Patch>(
       base::PassKey<Patch>(), parent, start_marker, end_marker, had_end_marker,
-      template_element, invocation, parent_sanitizer, content_policy);
+      &template_element, invocation, parent_sanitizer, content_policy);
 }
 
 void Patch::Apply(HTMLConstructionSite::InsertionLocation& location) {

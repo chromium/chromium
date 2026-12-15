@@ -24,6 +24,8 @@
 
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/node_cloning_data.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/dom/template_content_document_fragment.h"
 #include "third_party/blink/renderer/core/dom/tree_scope.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/html/parser/html_document_parser.h"
@@ -113,6 +115,17 @@ void DocumentFragment::ForgetChildren() {
 
   SetFirstChild(nullptr);
   SetLastChild(nullptr);
+}
+
+Element* DocumentFragment::Host() const {
+  if (const auto* shadow_root = DynamicTo<ShadowRoot>(this)) {
+    return &shadow_root->host();
+  }
+  if (const auto* template_content =
+          DynamicTo<TemplateContentDocumentFragment>(this)) {
+    return template_content->Host();
+  }
+  return nullptr;
 }
 
 void DocumentFragment::Trace(Visitor* visitor) const {

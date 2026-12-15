@@ -280,6 +280,7 @@ class HTMLTreeBuilder final : public GarbageCollected<HTMLTreeBuilder> {
 
   inline HTMLStackItem* AdjustedCurrentStackItem() const;
   inline bool ShouldProcessTokenInForeignContent(AtomicHTMLToken*);
+  bool ShouldIgnoreForeignContentBreakout() const;
   void ProcessTokenInForeignContent(AtomicHTMLToken*);
 
   void CallTheAdoptionAgency(AtomicHTMLToken*);

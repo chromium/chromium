@@ -28,6 +28,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_DOM_TEMPLATE_CONTENT_DOCUMENT_FRAGMENT_H_
 
 #include "third_party/blink/renderer/core/dom/document_fragment.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 
 namespace blink {
 
@@ -47,6 +48,19 @@ class TemplateContentDocumentFragment final : public DocumentFragment {
   bool IsTemplateContent() const override { return true; }
 
   Member<Element> host_;
+};
+
+template <>
+struct DowncastTraits<TemplateContentDocumentFragment> {
+  static bool AllowFrom(const Node& node) {
+    if (const auto* fragment = DynamicTo<DocumentFragment>(node)) {
+      return fragment->IsTemplateContent();
+    }
+    return false;
+  }
+  static bool AllowFrom(const DocumentFragment& fragment) {
+    return fragment.IsTemplateContent();
+  }
 };
 
 }  // namespace blink

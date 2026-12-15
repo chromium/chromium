@@ -36,7 +36,9 @@
 #include "third_party/blink/renderer/core/html/html_html_element.h"
 #include "third_party/blink/renderer/core/html/html_template_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/core/mathml/mathml_element.h"
 #include "third_party/blink/renderer/core/mathml_names.h"
+#include "third_party/blink/renderer/core/svg/svg_element.h"
 #include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
@@ -137,7 +139,7 @@ inline bool IsTableRowScopeMarker(HTMLStackItem* item) {
   return item->IsDocumentFragmentNode();
 }
 
-inline bool IsForeignContentScopeMarker(HTMLStackItem* item) {
+inline bool IsForeignContentScopeMarker(const HTMLStackItem* item) {
   return item->IsInHTMLNamespace() ||
          HTMLElementStack::IsMathMLTextIntegrationPoint(item) ||
          HTMLElementStack::IsHTMLIntegrationPoint(item);
@@ -261,34 +263,74 @@ void HTMLElementStack::PopUntilTableRowScopeMarker() {
     Pop();
 }
 
+namespace {
+
+template <typename T>
+bool IsMathMLTextIntegrationPointImpl(const T& node) {
+  return node.HasTagName(mathml_names::kMiTag) ||
+         node.HasTagName(mathml_names::kMoTag) ||
+         node.HasTagName(mathml_names::kMnTag) ||
+         node.HasTagName(mathml_names::kMsTag) ||
+         node.HasTagName(mathml_names::kMtextTag);
+}
+
+const AtomicString& GetEncodingAttribute(const HTMLStackItem& item) {
+  const Attribute* attr = item.GetAttributeItem(mathml_names::kEncodingAttr);
+  return attr ? attr->Value() : g_null_atom;
+}
+
+const AtomicString& GetEncodingAttribute(const Element& element) {
+  return element.FastGetAttribute(mathml_names::kEncodingAttr);
+}
+
+template <typename T>
+bool IsHTMLIntegrationPointImpl(const T& node) {
+  if (node.HasTagName(mathml_names::kAnnotationXmlTag)) {
+    const AtomicString& encoding = GetEncodingAttribute(node);
+    return encoding &&
+           (EqualIgnoringAsciiCase(encoding, "text/html") ||
+            EqualIgnoringAsciiCase(encoding, "application/xhtml+xml"));
+  }
+  return node.HasTagName(svg_names::kForeignObjectTag) ||
+         node.HasTagName(svg_names::kDescTag) ||
+         node.HasTagName(svg_names::kTitleTag);
+}
+
+}  // namespace
+
 // http://www.whatwg.org/specs/web-apps/current-work/multipage/tree-construction.html#mathml-text-integration-point
-bool HTMLElementStack::IsMathMLTextIntegrationPoint(HTMLStackItem* item) {
+// static
+bool HTMLElementStack::IsMathMLTextIntegrationPoint(const HTMLStackItem* item) {
   if (!item->IsElementNode())
     return false;
-  return item->HasTagName(mathml_names::kMiTag) ||
-         item->HasTagName(mathml_names::kMoTag) ||
-         item->HasTagName(mathml_names::kMnTag) ||
-         item->HasTagName(mathml_names::kMsTag) ||
-         item->HasTagName(mathml_names::kMtextTag);
+  return IsMathMLTextIntegrationPointImpl(*item);
+}
+
+// static
+bool HTMLElementStack::IsMathMLTextIntegrationPoint(const Element& element) {
+  return IsMathMLTextIntegrationPointImpl(element);
 }
 
 // http://www.whatwg.org/specs/web-apps/current-work/multipage/tree-construction.html#html-integration-point
-bool HTMLElementStack::IsHTMLIntegrationPoint(HTMLStackItem* item) {
+// static
+bool HTMLElementStack::IsHTMLIntegrationPoint(const HTMLStackItem* item) {
   if (!item->IsElementNode())
     return false;
-  if (item->HasTagName(mathml_names::kAnnotationXmlTag)) {
-    Attribute* encoding_attr =
-        item->GetAttributeItem(mathml_names::kEncodingAttr);
-    if (encoding_attr) {
-      const String& encoding = encoding_attr->Value();
-      return EqualIgnoringAsciiCase(encoding, "text/html") ||
-             EqualIgnoringAsciiCase(encoding, "application/xhtml+xml");
+  return IsHTMLIntegrationPointImpl(*item);
+}
+
+// static
+bool HTMLElementStack::IsHTMLIntegrationPoint(const Element& element) {
+  return IsHTMLIntegrationPointImpl(element);
+}
+
+const HTMLStackItem* HTMLElementStack::ForeignContentScopeMarker() const {
+  for (const HTMLStackItem* item = top_; item; item = item->NextItemInStack()) {
+    if (IsForeignContentScopeMarker(item)) {
+      return item;
     }
-    return false;
   }
-  return item->HasTagName(svg_names::kForeignObjectTag) ||
-         item->HasTagName(svg_names::kDescTag) ||
-         item->HasTagName(svg_names::kTitleTag);
+  return nullptr;
 }
 
 void HTMLElementStack::PopUntilForeignContentScopeMarker() {

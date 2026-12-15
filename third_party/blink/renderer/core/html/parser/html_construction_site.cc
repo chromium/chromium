@@ -958,8 +958,9 @@ void HTMLConstructionSite::InsertHTMLTemplateElement(
   // Shadow Root (has a valid attribute value and parent element), then the
   // template is only added to the stack of open elements, but is not attached
   // to the DOM tree.
-  auto* template_element = To<HTMLTemplateElement>(
-      CreateElement(token, html_names::xhtmlNamespaceURI));
+  bool is_customized_builtin = false;
+  auto* template_element = To<HTMLTemplateElement>(CreateElement(
+      token, html_names::xhtmlNamespaceURI, &is_customized_builtin));
 
   AtomicString patch_target =
       template_element->FastGetAttribute(html_names::kForAttr);
@@ -1059,10 +1060,11 @@ void HTMLConstructionSite::InsertHTMLTemplateElement(
   } else {
     patch_content_policy = kAllowScriptingContentAndMarkAsParserInserted;
   }
-  if (Patch* patch = Patch::Prepare(
-          current_insertion_location.parent, context_element_.Get(),
-          patch_target, template_element, sanitizer_.Get(),
-          patch_content_policy, FragmentPatchMarkersForLookup())) {
+  if (Patch* patch = Patch::Prepare(current_insertion_location.parent,
+                                    context_element_.Get(), patch_target,
+                                    *template_element, is_customized_builtin,
+                                    sanitizer_.Get(), patch_content_policy,
+                                    FragmentPatchMarkersForLookup())) {
     UseCounter::Count(OwnerDocumentForCurrentNode(), WebFeature::kHTMLPatching);
     template_element->SetPatch(patch);
 
@@ -1370,7 +1372,8 @@ CustomElementDefinition* HTMLConstructionSite::LookUpCustomElementDefinition(
 // https://html.spec.whatwg.org/C/#create-an-element-for-the-token
 Element* HTMLConstructionSite::CreateElement(
     AtomicHTMLToken* token,
-    const AtomicString& namespace_uri) {
+    const AtomicString& namespace_uri,
+    bool* has_custom_element_definition) {
   // "3. Let document be intended parent's node document."
   Document& document = OwnerDocumentForCurrentNode();
 
@@ -1464,6 +1467,9 @@ Element* HTMLConstructionSite::CreateElement(
   if (!sanitizer_ || sanitizer_->IsElementAllowed(tag_name)) {
     definition =
         LookUpCustomElementDefinition(document, tag_name, is, registry);
+  }
+  if (has_custom_element_definition) {
+    *has_custom_element_definition = definition != nullptr;
   }
   // "5. If definition is non-null and the parser was not originally created
   // for the HTML fragment parsing algorithm, then let will execute script

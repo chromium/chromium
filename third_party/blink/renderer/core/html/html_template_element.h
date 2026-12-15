@@ -84,6 +84,12 @@ class CORE_EXPORT HTMLTemplateElement final : public HTMLElement {
   void SetClosedNormally() { closed_normally_ = true; }
   bool ClosedNormally() const { return closed_normally_; }
 
+  // https://html.spec.whatwg.org/C/#template-content-namespace
+  const AtomicString& TemplateContentNamespace() const {
+    return template_content_namespace_;
+  }
+  void SetTemplateContentNamespace(const AtomicString& ns);
+
  private:
   void CloneNonAttributePropertiesFrom(const Element&,
                                        NodeCloningData&) override;
@@ -94,6 +100,7 @@ class CORE_EXPORT HTMLTemplateElement final : public HTMLElement {
 
   Member<ContainerNode> override_insertion_target_;
   Member<Patch> patch_;
+  AtomicString template_content_namespace_;
   bool closed_normally_ = false;
 };
 

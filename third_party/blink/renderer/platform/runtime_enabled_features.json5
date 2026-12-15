@@ -3757,6 +3757,13 @@
       name: "ForceReduceMotion",
     },
     {
+      // Enables SVG and MathML <template for> patch targets per
+      // https://github.com/whatwg/html/pull/13389.
+      // https://crbug.com/431374376
+      name: "ForeignContentPatching",
+      status: "experimental",
+    },
+    {
       // Kill switch for early formdata/dialog blocking. crbug.com/574302196.
       name: "FormSubmissionSandboxCheckBeforeFormData",
       status: "stable",
@@ -4175,12 +4182,6 @@
       // <template for> lookup is O(1) instead of walking the DOM tree.
       // https://crbug.com/590209746
       name: "HTMLPatchingMarkerMap",
-      status: "stable",
-    },
-    {
-      // Kill switch for rejecting non-HTML (e.g. SVG/MathML) targets in
-      // <template for> DOM patching.
-      name: "HTMLPatchingOnlyHTMLTarget",
       status: "stable",
     },
     {

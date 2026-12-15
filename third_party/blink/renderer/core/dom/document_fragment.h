@@ -56,6 +56,9 @@ class CORE_EXPORT DocumentFragment : public ContainerNode {
   bool CanContainRangeEndPoint() const final { return true; }
   virtual bool IsTemplateContent() const { return false; }
 
+  // https://dom.spec.whatwg.org/#concept-documentfragment-host
+  Element* Host() const;
+
   // These represent whether this DocumentFragment is one that holds
   // children that have not had Node::InsertedInto called.  We use such
   // DocumentFragment objects internally for temporary storage of
