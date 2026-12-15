@@ -156,7 +156,7 @@ std::optional<omnibox::ModelKey> GetActiveModelFromUrl(
   size_t max_matched_params = 0;
 
   for (const auto& model_config : model_configs) {
-    if (!std::ranges::contains(allowed_models, model_config.model())) {
+    if (!std::ranges::contains(allowed_models, model_config.model_key())) {
       continue;
     }
     if (model_config.aim_url_params().empty()) {
@@ -175,7 +175,7 @@ std::optional<omnibox::ModelKey> GetActiveModelFromUrl(
     }
     if (all_params_match) {
       if (!best_model.has_value() || matched_count > max_matched_params) {
-        best_model = model_config.model();
+        best_model = model_config.model_key();
         max_matched_params = matched_count;
       } else if (matched_count == max_matched_params) {
         DLOG(WARNING) << "Ambiguous model match tie!";
@@ -201,7 +201,7 @@ std::optional<omnibox::ToolKey> GetActiveToolFromUrl(
       net::GetValueForKeyInQuery(active_url, kNemParamKey, nullptr);
 
   for (const auto& tool_config : tool_configs) {
-    if (!std::ranges::contains(allowed_tools, tool_config.tool())) {
+    if (!std::ranges::contains(allowed_tools, tool_config.tool_key())) {
       continue;
     }
     if (tool_config.aim_url_params().empty()) {
@@ -226,7 +226,7 @@ std::optional<omnibox::ToolKey> GetActiveToolFromUrl(
     }
     if (all_params_match) {
       if (!best_tool.has_value() || matched_count > max_matched_params) {
-        best_tool = tool_config.tool();
+        best_tool = tool_config.tool_key();
         max_matched_params = matched_count;
       } else if (matched_count == max_matched_params) {
         DLOG(WARNING) << "Ambiguous tool match tie!";
@@ -289,7 +289,7 @@ InputStateModel::InputStateModel(
   }
   PopulateConfig(config);
 
-  state_.active_tool = omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
+  state_.active_tool = omnibox::kUnspecifiedToolKey;
   state_.is_canvas_query_submitted = false;
   if (auto parsed_tool = GetActiveToolFromUrl(active_url, state_.tool_configs,
                                               state_.allowed_tools);
@@ -319,6 +319,7 @@ void InputStateModel::PopulateConfig(const SearchboxConfig& config) {
   serialized_config_ = config.SerializeAsString();
 
   SearchboxConfig mutable_config = config;
+  omnibox::FillMissingKeys(mutable_config);
   MaybePopulateBrowserTabInputTypeRule(&mutable_config);
   MaybePopulateDriveInputTypeRule(&mutable_config);
 
@@ -329,7 +330,7 @@ void InputStateModel::PopulateConfig(const SearchboxConfig& config) {
     state_.allowed_models.clear();
     state_.allowed_models.reserve(mutable_config.model_configs().size());
     for (const auto& model_config : mutable_config.model_configs()) {
-      state_.allowed_models.push_back(model_config.model());
+      state_.allowed_models.push_back(model_config.model_key());
     }
     configured_input_types_.clear();
     configured_input_types_.reserve(mutable_config.input_type_configs().size());
@@ -417,9 +418,9 @@ bool InputStateModel::UpdateConfig(const SearchboxConfig& config) {
   if (!std::ranges::contains(state_.allowed_models, state_.active_model)) {
     state_.active_model = state_.GetDefaultModel();
   }
-  if (state_.active_tool != omnibox::ToolMode::TOOL_MODE_UNSPECIFIED &&
+  if (state_.active_tool != omnibox::kUnspecifiedToolKey &&
       !std::ranges::contains(state_.allowed_tools, state_.active_tool)) {
-    state_.active_tool = omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
+    state_.active_tool = omnibox::kUnspecifiedToolKey;
   }
 
   UpdateDisabledState();
@@ -485,14 +486,15 @@ std::vector<ToolKey> InputStateModel::GetAllowedTools(
     if (tool_config.hide_from_menu()) {
       continue;
     }
-    if (tool_config.tool() == omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD) {
+    if (tool_config.tool_key() ==
+        omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD) {
       continue;
     }
     if (is_off_the_record &&
-        tool_config.tool() == omnibox::ToolMode::TOOL_MODE_IMAGE_GEN) {
+        tool_config.tool_key() == omnibox::ToolMode::TOOL_MODE_IMAGE_GEN) {
       continue;
     }
-    allowed_tools.push_back(tool_config.tool());
+    allowed_tools.push_back(tool_config.tool_key());
   }
   return allowed_tools;
 }
@@ -547,7 +549,7 @@ std::vector<omnibox::InputType> InputStateModel::GetEffectiveInputTypes()
       GetCurrentInputTypes(session_handle_.get());
   if (is_smart_tab_sharing_active_) {
     bool is_browser_tab_allowed = true;
-    if (state_.active_tool != omnibox::ToolMode::TOOL_MODE_UNSPECIFIED) {
+    if (state_.active_tool != omnibox::kUnspecifiedToolKey) {
       const omnibox::ToolRule* rule = GetToolRule(state_.active_tool);
       if (!rule || (!rule->allow_all_input_types() &&
                     !std::ranges::contains(
@@ -557,7 +559,7 @@ std::vector<omnibox::InputType> InputStateModel::GetEffectiveInputTypes()
       }
     }
     const ModelKey rules_model = GetModelForRules();
-    if (rules_model != omnibox::ModelMode::MODEL_MODE_UNSPECIFIED) {
+    if (rules_model != omnibox::kUnspecifiedModelKey) {
       const omnibox::ModelRule* rule = GetModelRule(rules_model);
       if (!rule || (!rule->allow_all_input_types() &&
                     !std::ranges::contains(
@@ -611,7 +613,7 @@ void InputStateModel::SetActiveTool(ToolKey tool) {
   if (tool != state_.active_tool) {
     user_modified_tool_in_thread_ = true;
   }
-  if (tool == omnibox::ToolMode::TOOL_MODE_UNSPECIFIED) {
+  if (tool == omnibox::kUnspecifiedToolKey) {
     state_.is_canvas_query_submitted = false;
   }
   UpdateSelectedState(tool, state_.active_model);
@@ -622,7 +624,7 @@ void InputStateModel::SetActiveModel(ModelKey model) {
     // The page doesn't auto-select a model in this mode, so a model set by the
     // page (e.g. from the model menu) means AI Mode, and clearing it (e.g. on
     // close) leaves AI Mode. Routing turns it back on if still needed.
-    aim_mode_active_ = model != omnibox::ModelMode::MODEL_MODE_UNSPECIFIED;
+    aim_mode_active_ = model != omnibox::kUnspecifiedModelKey;
   }
   UpdateSelectedState(state_.active_tool, model);
 }
@@ -792,10 +794,11 @@ bool InputStateModel::IsSearchContentSharingEnabled() const {
 }
 
 const omnibox::ModelRule* InputStateModel::GetModelRule(ModelKey model) const {
-  auto it = std::find_if(state_.model_configs.begin(),
-                         state_.model_configs.end(), [&](const auto& config) {
-                           return config.model() == model && config.has_rule();
-                         });
+  auto it =
+      std::find_if(state_.model_configs.begin(), state_.model_configs.end(),
+                   [&](const auto& config) {
+                     return config.model_key() == model && config.has_rule();
+                   });
 
   if (it != state_.model_configs.end()) {
     return &it->rule();
@@ -805,17 +808,18 @@ const omnibox::ModelRule* InputStateModel::GetModelRule(ModelKey model) const {
 
 ModelKey InputStateModel::GetModelForRules() const {
   if (dynamic_aim_fulfillment_enabled_ &&
-      state_.active_model == omnibox::ModelMode::MODEL_MODE_UNSPECIFIED) {
+      state_.active_model == omnibox::kUnspecifiedModelKey) {
     return state_.GetDefaultModel();
   }
   return state_.active_model;
 }
 
 const omnibox::ToolRule* InputStateModel::GetToolRule(ToolKey tool) const {
-  auto it = std::find_if(state_.tool_configs.begin(), state_.tool_configs.end(),
-                         [&](const auto& config) {
-                           return config.tool() == tool && config.has_rule();
-                         });
+  auto it =
+      std::find_if(state_.tool_configs.begin(), state_.tool_configs.end(),
+                   [&](const auto& config) {
+                     return config.tool_key() == tool && config.has_rule();
+                   });
 
   if (it != state_.tool_configs.end()) {
     return &it->rule();
@@ -840,9 +844,9 @@ void InputStateModel::UpdateDisabledTools() {
     }
 
     bool incompatible_with_model =
-        rules_model != omnibox::ModelMode::MODEL_MODE_UNSPECIFIED &&
-        model_rule && !model_rule->allow_all_tools() &&
-        !std::ranges::contains(model_rule->allowed_tools(), tool);
+        rules_model != omnibox::kUnspecifiedModelKey && model_rule &&
+        !model_rule->allow_all_tools() &&
+        !std::ranges::contains(model_rule->allowed_tool_keys(), tool);
 
     const omnibox::ToolRule* tool_rule = GetToolRule(tool);
     bool incompatible_with_inputs =
@@ -872,9 +876,9 @@ void InputStateModel::UpdateDisabledModels() {
     const omnibox::ModelRule* model_rule = GetModelRule(model);
 
     bool incompatible_with_tool =
-        state_.active_tool != omnibox::ToolMode::TOOL_MODE_UNSPECIFIED &&
+        state_.active_tool != omnibox::kUnspecifiedToolKey &&
         (!model_rule || (!model_rule->allow_all_tools() &&
-                         !std::ranges::contains(model_rule->allowed_tools(),
+                         !std::ranges::contains(model_rule->allowed_tool_keys(),
                                                 state_.active_tool)));
 
     bool incompatible_with_inputs =
@@ -932,12 +936,12 @@ void InputStateModel::UpdateDisabledInputTypes() {
     }
 
     bool incompatible_with_model =
-        rules_model != omnibox::ModelMode::MODEL_MODE_UNSPECIFIED &&
-        model_rule && !model_rule->allow_all_input_types() &&
+        rules_model != omnibox::kUnspecifiedModelKey && model_rule &&
+        !model_rule->allow_all_input_types() &&
         !std::ranges::contains(model_rule->allowed_input_types(), input_type);
 
     bool incompatible_with_tool =
-        state_.active_tool != omnibox::ToolMode::TOOL_MODE_UNSPECIFIED &&
+        state_.active_tool != omnibox::kUnspecifiedToolKey &&
         active_tool_rule && !active_tool_rule->allow_all_input_types() &&
         !std::ranges::contains(active_tool_rule->allowed_input_types(),
                                input_type);
@@ -1095,9 +1099,10 @@ void InputStateModel::RebuildAllowedInputTypes() {
 std::map<std::string, std::string> InputStateModel::GetAdditionalQueryParams() {
   std::map<std::string, std::string> additional_params;
   bool disable_active_model_selection = false;
-  if (state_.active_tool != omnibox::ToolMode::TOOL_MODE_UNSPECIFIED) {
-    const auto tool_it = std::ranges::find(
-        state_.tool_configs, state_.active_tool, &omnibox::ToolConfig::tool);
+  if (state_.active_tool != omnibox::kUnspecifiedToolKey) {
+    const auto tool_it =
+        std::ranges::find(state_.tool_configs, state_.active_tool,
+                          &omnibox::ToolConfig::tool_key);
     if (tool_it != state_.tool_configs.end()) {
       disable_active_model_selection =
           tool_it->disable_active_model_selection();
@@ -1107,11 +1112,11 @@ std::map<std::string, std::string> InputStateModel::GetAdditionalQueryParams() {
     }
   }
   if (!disable_active_model_selection &&
-      state_.active_model != omnibox::ModelMode::MODEL_MODE_UNSPECIFIED) {
+      state_.active_model != omnibox::kUnspecifiedModelKey) {
     const auto model_it =
         std::find_if(state_.model_configs.begin(), state_.model_configs.end(),
                      [&](const omnibox::ModelConfig& config) {
-                       return config.model() == state_.active_model;
+                       return config.model_key() == state_.active_model;
                      });
     if (model_it != state_.model_configs.end()) {
       for (const auto& param : model_it->aim_url_params()) {

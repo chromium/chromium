@@ -65,8 +65,8 @@ void MergeParams(
 // Returns the config for `tool`, or null if there's none.
 const omnibox::ToolConfig* FindToolConfig(const omnibox::InputState& state,
                                           omnibox::ToolKey tool) {
-  auto it =
-      std::ranges::find(state.tool_configs, tool, &omnibox::ToolConfig::tool);
+  auto it = std::ranges::find(state.tool_configs, tool,
+                              &omnibox::ToolConfig::tool_key);
   return it != state.tool_configs.end() ? &*it : nullptr;
 }
 
@@ -74,7 +74,7 @@ const omnibox::ToolConfig* FindToolConfig(const omnibox::InputState& state,
 const omnibox::ModelConfig* FindModelConfig(const omnibox::InputState& state,
                                             omnibox::ModelKey model) {
   auto it = std::ranges::find(state.model_configs, model,
-                              &omnibox::ModelConfig::model);
+                              &omnibox::ModelConfig::model_key);
   return it != state.model_configs.end() ? &*it : nullptr;
 }
 
@@ -212,8 +212,7 @@ FulfillmentDecision ComputeFulfillment(const omnibox::InputState& state,
                                        const AttachmentCounts& attachments,
                                        const SrpEligibleAttachments& eligible,
                                        bool has_valid_config) {
-  const bool has_tool =
-      state.active_tool != omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
+  const bool has_tool = state.active_tool != omnibox::kUnspecifiedToolKey;
   const omnibox::ToolConfig* tool_config =
       has_tool ? FindToolConfig(state, state.active_tool) : nullptr;
   UrlParams params;

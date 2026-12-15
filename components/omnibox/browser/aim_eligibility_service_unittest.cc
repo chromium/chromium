@@ -986,6 +986,41 @@ TEST_F(AimEligibilityServiceTest, IsCsbEligible) {
   EXPECT_FALSE(aim_eligibility_service_->IsCsbEligible());
 }
 
+// Tests that tool eligibility reads `tool_key`, which is all the server sends
+// once it clears the deprecated `tool` field.
+TEST_F(AimEligibilityServiceTest, ToolEligibilityReadsToolKey) {
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  response.mutable_searchbox_config()->add_tool_configs()->set_tool_key(
+      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  aim_eligibility_service_->SetAimEligibilityResponse(std::move(response));
+
+  EXPECT_TRUE(aim_eligibility_service_->IsDeepSearchEligible());
+  EXPECT_FALSE(aim_eligibility_service_->IsCanvasEligible());
+}
+
+// Tests that responses without keys get them from the deprecated fields, also
+// when loaded from prefs.
+TEST_F(AimEligibilityServiceTest, FillsMissingKeys) {
+  omnibox::AimEligibilityResponse response;
+  response.set_is_eligible(true);
+  response.mutable_searchbox_config()->add_tool_configs()->set_tool(
+      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  aim_eligibility_service_->SetAimEligibilityResponse(std::move(response));
+  const omnibox::SearchboxConfig* config =
+      aim_eligibility_service_->GetSearchboxConfig();
+  ASSERT_EQ(config->tool_configs_size(), 1);
+  EXPECT_EQ(config->tool_configs(0).tool_key(),
+            omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+
+  // Re-create the service to load the response from prefs.
+  CreateService();
+  config = aim_eligibility_service_->GetSearchboxConfig();
+  ASSERT_EQ(config->tool_configs_size(), 1);
+  EXPECT_EQ(config->tool_configs(0).tool_key(),
+            omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+}
+
 TEST_F(AimEligibilityServiceTest, LogsFuseboxEligibilityHistogram) {
   base::HistogramTester histogram_tester;
   omnibox::AimEligibilityResponse response;

@@ -21,6 +21,8 @@
 
 namespace omnibox {
 
+class SearchboxConfig;
+
 inline constexpr int kDefaultMaxTotalInputs = 10;
 
 using ToolKey = int32_t;
@@ -73,6 +75,13 @@ struct InputState {
   bool will_fulfill_in_aim = true;
 };
 // LINT.ThenChange(//components/omnibox/composebox/composebox_query.mojom:InputState)
+
+// Sets the `*_key` fields in `config` that are 0 or empty from the deprecated
+// enum fields they replace, since configs from before the server populated the
+// keys (e.g. cached responses) only have the enums.
+// TODO(crbug.com/584321720): Remove once the server clears the deprecated
+// fields for Chrome and tests set the keys.
+void FillMissingKeys(SearchboxConfig& config);
 
 }  // namespace omnibox
 
