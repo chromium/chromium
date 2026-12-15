@@ -26,6 +26,7 @@
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notimplemented.h"
 #include "base/strings/string_util.h"
@@ -893,10 +894,16 @@ void HWNDMessageHandler::Show(ui::mojom::WindowShowState show_state,
               is_maximized_or_arranged ? SW_SHOW : SW_SHOWNORMAL;
         }
         break;
-      case ui::mojom::WindowShowState::kFullscreen:
+      case ui::mojom::WindowShowState::kFullscreen: {
         native_show_state = SW_SHOWNORMAL;
+        base::WeakPtr<HWNDMessageHandler> ref =
+            msg_handler_weak_factory_.GetWeakPtr();
         SetFullscreen(true, display::kInvalidDisplayId);
+        if (!ref || IsDestroyed()) {
+          return;
+        }
         break;
+      }
       default:
         native_show_state = delegate_->GetInitialShowState();
         break;
@@ -943,7 +950,12 @@ void HWNDMessageHandler::Hide() {
 
 void HWNDMessageHandler::Maximize() {
   if (IsFullscreen()) {
+    base::WeakPtr<HWNDMessageHandler> ref =
+        msg_handler_weak_factory_.GetWeakPtr();
     SetFullscreen(false, display::kInvalidDisplayId);
+    if (!ref || IsDestroyed()) {
+      return;
+    }
   }
   StopIgnoringPosChanges();
   ExecuteSystemMenuCommand(SC_MAXIMIZE);
@@ -967,8 +979,10 @@ void HWNDMessageHandler::Restore() {
 void HWNDMessageHandler::Activate() {
   if (IsMinimized()) {
     notify_restore_on_activate_ = true;
+    base::WeakPtr<HWNDMessageHandler> ref =
+        msg_handler_weak_factory_.GetWeakPtr();
     ::ShowWindow(hwnd(), SW_RESTORE);
-    if (IsDestroyed()) {
+    if (!ref || IsDestroyed()) {
       return;
     }
     notify_restore_on_activate_ = false;
@@ -1194,8 +1208,14 @@ void HWNDMessageHandler::SetFullscreen(bool fullscreen,
 
   background_fullscreen_hack_ = false;
   StopIgnoringPosChanges();
+  // The fullscreen transition may spin a nested message loop that deletes
+  // `this` (not just the HWND) when invoked outside `OnWndProc`
+  // (`message_handling_depth_ == 0`), so guard with a WeakPtr before checking
+  // `IsDestroyed()`.
+  base::WeakPtr<HWNDMessageHandler> ref =
+      msg_handler_weak_factory_.GetWeakPtr();
   fullscreen_handler()->SetFullscreen(fullscreen, target_display_id);
-  if (IsDestroyed()) {
+  if (!ref || IsDestroyed()) {
     return;
   }
 

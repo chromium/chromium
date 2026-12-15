@@ -9,6 +9,8 @@
 
 #include <wrl/client.h>
 
+#include <utility>
+
 #include "base/memory/weak_ptr.h"
 
 namespace gfx {
@@ -39,6 +41,11 @@ class FullscreenHandler {
   gfx::Rect GetRestoreBounds() const;
 
   bool fullscreen() const { return fullscreen_; }
+
+  void set_task_bar_list_for_testing(
+      Microsoft::WRL::ComPtr<ITaskbarList2> task_bar_list) {
+    task_bar_list_ = std::move(task_bar_list);
+  }
 
  private:
   // Information saved before going into fullscreen mode, used to restore the

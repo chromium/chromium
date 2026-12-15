@@ -4,6 +4,10 @@
 
 #include "ui/views/win/fullscreen_handler.h"
 
+#include <shobjidl.h>
+
+#include <wrl/client.h>
+
 #include <memory>
 
 #include "base/win/win_util.h"
@@ -49,8 +53,10 @@ void FullscreenHandler::MarkFullscreen(bool fullscreen) {
   // is activated. If the window is not fullscreen, the Shell falls back to
   // heuristics to determine how the window should be treated, which means
   // that it could still consider the window as fullscreen. :(
-  if (task_bar_list_) {
-    task_bar_list_->MarkFullscreenWindow(hwnd_, !!fullscreen);
+  // Hold a local reference so the COM object stays alive if `this` is
+  // destroyed re-entrantly during `MarkFullscreenWindow()`.
+  if (Microsoft::WRL::ComPtr<ITaskbarList2> task_bar_list = task_bar_list_) {
+    task_bar_list->MarkFullscreenWindow(hwnd_, !!fullscreen);
   }
 }
 
@@ -136,6 +142,9 @@ void FullscreenHandler::ProcessFullscreen(bool fullscreen,
     ::SetWindowPos(hwnd_, nullptr, window_rect.x(), window_rect.y(),
                    window_rect.width(), window_rect.height(),
                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    if (!ref) {
+      return;
+    }
 
     const int final_dpi = display::win::GetScreenWin()->GetDPIForHWND(hwnd_);
     if (final_dpi != saved_window_info_.dpi || final_dpi != fullscreen_dpi) {

@@ -4,7 +4,11 @@
 
 #include "ui/views/win/hwnd_message_handler.h"
 
+#include <shobjidl.h>
 #include <windows.h>
+
+#include <wrl/client.h>
+#include <wrl/implements.h>
 
 #include <algorithm>
 #include <iterator>
@@ -28,12 +32,14 @@
 #include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/base/win/foreground_helper.h"
 #include "ui/base/win/window_event_target.h"
+#include "ui/display/types/display_constants.h"
 #include "ui/events/event_constants.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/win/hwnd_util.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/views_features.h"
+#include "ui/views/win/fullscreen_handler.h"
 #include "ui/views/win/hwnd_message_handler_delegate.h"
 
 namespace views {
@@ -192,6 +198,36 @@ class ActivatableHWNDMessageHandlerDelegate
  public:
   // TestHWNDMessageHandlerDelegate:
   bool CanActivate() const override { return true; }
+};
+
+class FakeTaskbarList2
+    : public Microsoft::WRL::RuntimeClass<
+          Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
+          ITaskbarList2> {
+ public:
+  FakeTaskbarList2() = default;
+
+  void set_mark_fullscreen_callback(base::OnceClosure callback) {
+    mark_fullscreen_callback_ = std::move(callback);
+  }
+
+  // ITaskbarList:
+  IFACEMETHODIMP HrInit() override { return S_OK; }
+  IFACEMETHODIMP AddTab(HWND hwnd) override { return E_NOTIMPL; }
+  IFACEMETHODIMP DeleteTab(HWND hwnd) override { return E_NOTIMPL; }
+  IFACEMETHODIMP ActivateTab(HWND hwnd) override { return E_NOTIMPL; }
+  IFACEMETHODIMP SetActiveAlt(HWND hwnd) override { return E_NOTIMPL; }
+
+  // ITaskbarList2:
+  IFACEMETHODIMP MarkFullscreenWindow(HWND hwnd, BOOL fullscreen) override {
+    if (mark_fullscreen_callback_) {
+      std::move(mark_fullscreen_callback_).Run();
+    }
+    return S_OK;
+  }
+
+ private:
+  base::OnceClosure mark_fullscreen_callback_;
 };
 
 // Brings `hwnd` to the foreground. ::SetForegroundWindow() fails if a window of
@@ -608,6 +644,109 @@ TEST_F(HWNDMessageHandlerTest, DeferredOnCloseAfterDestroyHandler) {
 
   EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_handler; }));
   EXPECT_EQ(0, delegate.close_count());
+  EXPECT_FALSE(weak_handler);
+}
+
+TEST_F(HWNDMessageHandlerTest, DeferredDestructionDuringSetFullscreen) {
+  TestHWNDMessageHandlerDelegate delegate;
+  HWNDMessageHandler* handler =
+      HWNDMessageHandler::Create(&delegate, "test").release();
+  ASSERT_TRUE(handler);
+  handler->Init(nullptr, gfx::Rect(0, 0, 100, 100));
+  ASSERT_TRUE(handler->hwnd());
+
+  base::WeakPtr<HWNDMessageHandler> weak_handler = handler->GetWeakPtr();
+  ASSERT_TRUE(weak_handler);
+
+  bool mark_fullscreen_called = false;
+  auto fake_taskbar_list = Microsoft::WRL::Make<FakeTaskbarList2>();
+  fake_taskbar_list->set_mark_fullscreen_callback(
+      base::BindLambdaForTesting([&]() {
+        mark_fullscreen_called = true;
+        handler->CloseNow();
+        handler->DestroyHandler();
+        // Pump posted tasks as a native modal loop during MarkFullscreenWindow
+        // can, causing DeleteIfStackUnwound() to delete `handler` while
+        // SetFullscreen() is still on the stack.
+        base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, run_loop.QuitClosure());
+        run_loop.Run();
+        EXPECT_FALSE(weak_handler);
+      }));
+  handler->fullscreen_handler()->set_task_bar_list_for_testing(
+      fake_taskbar_list);
+
+  handler->SetFullscreen(true, display::kInvalidDisplayId);
+  EXPECT_TRUE(mark_fullscreen_called);
+  EXPECT_FALSE(weak_handler);
+}
+
+TEST_F(HWNDMessageHandlerTest, DeferredDestructionDuringShowFullscreen) {
+  TestHWNDMessageHandlerDelegate delegate;
+  HWNDMessageHandler* handler =
+      HWNDMessageHandler::Create(&delegate, "test").release();
+  ASSERT_TRUE(handler);
+  handler->Init(nullptr, gfx::Rect(0, 0, 100, 100));
+  ASSERT_TRUE(handler->hwnd());
+
+  base::WeakPtr<HWNDMessageHandler> weak_handler = handler->GetWeakPtr();
+  ASSERT_TRUE(weak_handler);
+
+  bool mark_fullscreen_called = false;
+  auto fake_taskbar_list = Microsoft::WRL::Make<FakeTaskbarList2>();
+  fake_taskbar_list->set_mark_fullscreen_callback(
+      base::BindLambdaForTesting([&]() {
+        mark_fullscreen_called = true;
+        handler->CloseNow();
+        handler->DestroyHandler();
+        base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, run_loop.QuitClosure());
+        run_loop.Run();
+        EXPECT_FALSE(weak_handler);
+      }));
+  handler->fullscreen_handler()->set_task_bar_list_for_testing(
+      fake_taskbar_list);
+
+  handler->Show(ui::mojom::WindowShowState::kFullscreen, gfx::Rect());
+  EXPECT_TRUE(mark_fullscreen_called);
+  EXPECT_FALSE(weak_handler);
+}
+
+TEST_F(HWNDMessageHandlerTest,
+       DeferredDestructionDuringMaximizeFromFullscreen) {
+  TestHWNDMessageHandlerDelegate delegate;
+  HWNDMessageHandler* handler =
+      HWNDMessageHandler::Create(&delegate, "test").release();
+  ASSERT_TRUE(handler);
+  handler->Init(nullptr, gfx::Rect(0, 0, 100, 100));
+  ASSERT_TRUE(handler->hwnd());
+
+  base::WeakPtr<HWNDMessageHandler> weak_handler = handler->GetWeakPtr();
+  ASSERT_TRUE(weak_handler);
+
+  auto fake_taskbar_list = Microsoft::WRL::Make<FakeTaskbarList2>();
+  handler->fullscreen_handler()->set_task_bar_list_for_testing(
+      fake_taskbar_list);
+  handler->SetFullscreen(true, display::kInvalidDisplayId);
+  ASSERT_TRUE(handler->IsFullscreen());
+
+  bool mark_fullscreen_called = false;
+  fake_taskbar_list->set_mark_fullscreen_callback(
+      base::BindLambdaForTesting([&]() {
+        mark_fullscreen_called = true;
+        handler->CloseNow();
+        handler->DestroyHandler();
+        base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, run_loop.QuitClosure());
+        run_loop.Run();
+        EXPECT_FALSE(weak_handler);
+      }));
+
+  handler->Maximize();
+  EXPECT_TRUE(mark_fullscreen_called);
   EXPECT_FALSE(weak_handler);
 }
 
