@@ -61,6 +61,10 @@ class TitledUrlIndex {
   // Invoked when a folder has been removed from the model.
   void RemovePath(const TitledUrlNode* node);
 
+  // Clears all indexed title/URL and path entries while preserving any
+  // configured node sorter.
+  void Clear();
+
   // Returns up to `max_count` of matches containing each term from the text
   // `query` in either the title, URL, or the titles of ancestor nodes.
   // `matching_algorithm` determines the algorithm used by QueryParser

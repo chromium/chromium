@@ -598,6 +598,42 @@ TEST_F(TitledUrlIndexTest, Remove_PathIndex) {
   ASSERT_EQ(1U, GetResultsMatching("foo", 10).size());
 }
 
+TEST_F(TitledUrlIndexTest, Clear) {
+  const GURL kLowUrl("http://low.example.com/");
+  const GURL kHighUrl("http://high.example.com/");
+  std::map<GURL, int> typed_count_map = {
+      {kLowUrl, 10},
+      {kHighUrl, 100},
+  };
+  BookmarkClientMock bookmark_client(typed_count_map);
+  index()->SetNodeSorter(std::make_unique<TypedCountSorter>(&bookmark_client));
+
+  TitledUrlNode* foo_node =
+      AddNode("foo", GURL("http://foo.example.com/"), "oldfolder").first;
+  ASSERT_EQ(1U, GetResultsMatching("foo oldfolder", 10).size());
+
+  index()->Clear();
+
+  EXPECT_EQ(0U, GetResultsMatching("foo", 10).size());
+  EXPECT_EQ(0U, GetResultsMatching("foo oldfolder", 10).size());
+
+  // Re-adding only the node without re-adding its path confirms `path_index_`
+  // was cleared as well.
+  index()->Add(foo_node);
+  EXPECT_EQ(1U, GetResultsMatching("foo", 10).size());
+  EXPECT_EQ(0U, GetResultsMatching("foo oldfolder", 10).size());
+
+  // Verify the configured node sorter is preserved across Clear().
+  AddNode("bar", kLowUrl);
+  AddNode("bar", kHighUrl);
+  std::vector<TitledUrlMatch> matches = GetResultsMatching("bar", 10);
+  ASSERT_EQ(2U, matches.size());
+  EXPECT_EQ(kHighUrl, matches[0].node->GetTitledUrlNodeUrl());
+  EXPECT_EQ(kLowUrl, matches[1].node->GetTitledUrlNodeUrl());
+
+  index()->SetNodeSorter(nullptr);
+}
+
 // Makes sure no more than max queries is returned.
 TEST_F(TitledUrlIndexTest, HonorMax) {
   AddNode("abcd", kAboutBlankURL);

@@ -29,6 +29,7 @@
 #include "components/bookmarks/browser/bookmark_load_details.h"
 #include "components/bookmarks/browser/bookmark_model_observer.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/browser/bookmark_node_iterator.h"
 #include "components/bookmarks/browser/bookmark_storage.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/browser/bookmark_uuids.h"
@@ -531,20 +532,55 @@ void BookmarkModel::RemoveAllUserBookmarks(const base::Location& location) {
         continue;
       }
 
-      const NodeTypeForUuidLookup type_for_uuid_lookup =
-          DetermineTypeForUuidLookupForExistingNode(permanent_node);
+      // Reset favicon state for all removed descendants in case they are
+      // restored via undo.
+      BookmarkNodeIterator it(permanent_node);
+      while (it.has_next()) {
+        BookmarkNode* mutable_node = AsMutable(it.Next());
+        CancelPendingFaviconLoadRequests(mutable_node);
+        mutable_node->InvalidateFavicon();
+      }
 
       for (int j = static_cast<int>(permanent_node->children().size() - 1);
            j >= 0; --j) {
         std::unique_ptr<BookmarkNode> node = url_index_->RemoveChildAt(
             AsMutable(permanent_node), j, &removed_urls);
-        RemoveNodeFromIndicesRecursive(node.get(), type_for_uuid_lookup);
+        // `RemoveNodeFromIndicesRecursive()` is intentionally omitted here for
+        // performance (erasing per node from `titled_url_index_` can be O(N^2)
+        // in its per-term flat_set); all lookup indices are rebuilt in bulk
+        // below.
         removed_node_data_list.push_back({permanent_node, j, std::move(node)});
       }
 
       // Note that scheduling redundant saves is a no-op so it's done here
       // inside the loop for simplicity.
       ScheduleSaveForNode(permanent_node);
+    }
+
+    if (!removed_node_data_list.empty()) {
+      // Clear all lookup indices in bulk and re-index surviving permanent and
+      // managed subtrees.
+      titled_url_index_->Clear();
+      for (auto& [type, uuid_index] : uuid_index_) {
+        uuid_index.clear();
+      }
+      id_index_.clear();
+
+      // `root_` is indexed in `uuid_index_` and `id_index_`, matching
+      // `BookmarkLoadDetails::CreateIndices()`.
+      uuid_index_[NodeTypeForUuidLookup::kLocalOrSyncableNodes].insert(
+          root_.get());
+      id_index_.insert(root_.get());
+
+      for (const BookmarkNode* permanent_node : root_->children()) {
+        CHECK(permanent_node->is_permanent_node());
+        const NodeTypeForUuidLookup type_for_uuid_lookup =
+            static_cast<const BookmarkPermanentNode*>(permanent_node)
+                    ->is_account_node()
+                ? NodeTypeForUuidLookup::kAccountNodes
+                : NodeTypeForUuidLookup::kLocalOrSyncableNodes;
+        AddNodeToIndicesRecursive(permanent_node, type_for_uuid_lookup);
+      }
     }
   }
 

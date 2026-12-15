@@ -78,6 +78,11 @@ void TitledUrlIndex::RemovePath(const TitledUrlNode* node) {
   }
 }
 
+void TitledUrlIndex::Clear() {
+  index_.clear();
+  path_index_.clear();
+}
+
 std::vector<TitledUrlMatch> TitledUrlIndex::GetResultsMatching(
     const std::u16string& input_query,
     size_t max_count,

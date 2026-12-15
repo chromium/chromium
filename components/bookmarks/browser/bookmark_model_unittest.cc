@@ -875,6 +875,91 @@ TEST_F(BookmarkModelTest, RemoveAllUserBookmarks) {
   EXPECT_EQ(permanent_node_count, model()->root_node()->children().size());
 }
 
+TEST_F(BookmarkModelTest,
+       RemoveAllUserBookmarksUpdatesIndicesAndPreservesManaged) {
+  auto client = std::make_unique<TestBookmarkClientWithUndo>();
+  TestBookmarkClientWithUndo* client_ptr = client.get();
+  BookmarkPermanentNode* managed_node = client->EnableManagedNode();
+  ResetModelWithClient(std::move(client));
+  model()->CreateAccountPermanentFolders();
+
+  const BookmarkNode* user_folder =
+      model()->AddFolder(model()->bookmark_bar_node(), 0, u"userfolder");
+  const BookmarkNode* user_url = model()->AddURL(
+      user_folder, 0, u"usertitle", GURL("https://user.example.com/"));
+  const int64_t user_url_id = user_url->id();
+  const base::Uuid user_url_uuid = user_url->uuid();
+
+  const BookmarkNode* managed_folder =
+      model()->AddFolder(managed_node, 0, u"managedfolder");
+  const BookmarkNode* managed_url = model()->AddURL(
+      managed_folder, 0, u"managedtitle", GURL("https://managed.example.com/"));
+
+  ASSERT_EQ(1u,
+            model()
+                ->GetBookmarksMatching(u"usertitle userfolder", 10,
+                                       query_parser::MatchingAlgorithm::DEFAULT)
+                .size());
+  ASSERT_EQ(1u,
+            model()
+                ->GetBookmarksMatching(u"managedtitle managedfolder", 10,
+                                       query_parser::MatchingAlgorithm::DEFAULT)
+                .size());
+
+  model()->RemoveAllUserBookmarks(FROM_HERE);
+
+  // User bookmarks and folder paths are removed from all lookup indices.
+  EXPECT_EQ(nullptr, model()->GetNodeById(user_url_id));
+  EXPECT_EQ(nullptr,
+            model()->GetNodeByUuid(
+                user_url_uuid, NodeTypeForUuidLookup::kLocalOrSyncableNodes));
+  EXPECT_TRUE(
+      model()
+          ->GetBookmarksMatching(u"usertitle", 10,
+                                 query_parser::MatchingAlgorithm::DEFAULT)
+          .empty());
+  EXPECT_TRUE(
+      model()
+          ->GetBookmarksMatching(u"usertitle userfolder", 10,
+                                 query_parser::MatchingAlgorithm::DEFAULT)
+          .empty());
+
+  // Root, permanent folders (local and account), and managed bookmarks remain
+  // indexed across all lookup indices.
+  EXPECT_EQ(model()->root_node(),
+            model()->GetNodeById(model()->root_node()->id()));
+  EXPECT_EQ(
+      model()->root_node(),
+      model()->GetNodeByUuid(model()->root_node()->uuid(),
+                             NodeTypeForUuidLookup::kLocalOrSyncableNodes));
+  EXPECT_EQ(model()->account_bookmark_bar_node(),
+            model()->GetNodeById(model()->account_bookmark_bar_node()->id()));
+  EXPECT_EQ(model()->account_bookmark_bar_node(),
+            model()->GetNodeByUuid(model()->account_bookmark_bar_node()->uuid(),
+                                   NodeTypeForUuidLookup::kAccountNodes));
+  EXPECT_EQ(managed_url, model()->GetNodeById(managed_url->id()));
+  EXPECT_EQ(managed_url, model()->GetNodeByUuid(
+                             managed_url->uuid(),
+                             NodeTypeForUuidLookup::kLocalOrSyncableNodes));
+  std::vector<TitledUrlMatch> managed_matches =
+      model()->GetBookmarksMatching(u"managedtitle managedfolder", 10,
+                                    query_parser::MatchingAlgorithm::DEFAULT);
+  ASSERT_EQ(1u, managed_matches.size());
+  EXPECT_EQ(managed_url, managed_matches[0].node);
+
+  // Restoring the removed user subtree via undo re-indexes it cleanly.
+  EXPECT_TRUE(client_ptr->RestoreLastRemovedBookmark(model()));
+  EXPECT_EQ(user_url, model()->GetNodeById(user_url_id));
+  EXPECT_EQ(user_url,
+            model()->GetNodeByUuid(
+                user_url_uuid, NodeTypeForUuidLookup::kLocalOrSyncableNodes));
+  EXPECT_EQ(1u,
+            model()
+                ->GetBookmarksMatching(u"usertitle userfolder", 10,
+                                       query_parser::MatchingAlgorithm::DEFAULT)
+                .size());
+}
+
 TEST_F(BookmarkModelTest, UpdateLastUsedTimeInRange) {
   const BookmarkNode* bookmark_bar_node = model()->bookmark_bar_node();
 
