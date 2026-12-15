@@ -608,8 +608,15 @@ public class WebViewChromiumFactoryProvider implements WebViewFactoryProvider {
                     FlagOverrideHelper helper =
                             new FlagOverrideHelper(ProductionSupportedFlagList.sFlagList);
                     flagOverrides = DeveloperModeUtils.getFlagOverrides(webViewPackageName);
-                    helper.applyFlagOverrides(flagOverrides);
-
+                    if (!flagOverrides.isEmpty()
+                            && WebViewCachedFlags.get()
+                                    .isCachedFeatureEnabled(AwFeatures.WEBVIEW_DEV_UI_PARAMS)) {
+                        Map<String, String> paramOverrides =
+                                DeveloperModeUtils.getFlagParamOverrides(webViewPackageName);
+                        helper.applyFlagOverrides(flagOverrides, paramOverrides);
+                    } else {
+                        helper.applyFlagOverrides(flagOverrides);
+                    }
                     RecordHistogram.recordCount100Histogram(
                             "Android.WebView.DevUi.ToggledFlagCount", flagOverrides.size());
                 } finally {

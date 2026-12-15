@@ -55,6 +55,7 @@ import org.chromium.base.metrics.RecordHistogram;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -631,7 +632,10 @@ public class FlagsFragment extends DevUiBaseFragment {
         @Override
         public void onServiceConnected(ComponentName name, IBinder service) {
             try {
-                IDeveloperUiService.Stub.asInterface(service).setFlagOverrides(mOverriddenFlags);
+                // TODO(crbug.com/567902624): Pass actual overridden parameters from UI instead of
+                // an empty map.
+                IDeveloperUiService.Stub.asInterface(service)
+                        .setFlagOverrides(mOverriddenFlags, Collections.emptyMap());
             } catch (RemoteException e) {
                 Log.e(TAG, "Failed to send flag overrides to service", e);
             } finally {

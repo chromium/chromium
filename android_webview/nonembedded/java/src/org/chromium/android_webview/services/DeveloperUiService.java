@@ -33,6 +33,8 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.Log;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -68,6 +70,9 @@ public final class DeveloperUiService extends Service {
     @GuardedBy("sLock")
     private static final String SHARED_PREFS_FILE = "webview_devui_flags";
 
+    @GuardedBy("sLock")
+    private static final String SHARED_PREFS_PARAMS_FILE = "webview_devui_params";
+
     private static final Map<String, String> INITIAL_SWITCHES =
             CommandLine.getInstance().getSwitches();
 
@@ -79,16 +84,22 @@ public final class DeveloperUiService extends Service {
                 // AIDL `Map` is raw: Map<String, Boolean> is not a supported AIDL type.
                 @SuppressWarnings("unchecked")
                 @Override
-                public void setFlagOverrides(Map overriddenFlags) {
+                public void setFlagOverrides(Map overriddenFlags, Map overriddenParams) {
                     if (Binder.getCallingUid() != Process.myUid()) {
                         throw new SecurityException(
                                 "setFlagOverrides() may only be called by the Developer UI app");
                     }
                     synchronized (sLock) {
                         applyFlagsToCommandLine(sOverriddenFlags, overriddenFlags);
+                        // We don't store `overriddenParams` in memory (like `sOverriddenFlags`)
+                        // because `:webview_service` does not support `base::Feature`s and
+                        // command-line switches don't use feature params, so `overriddenParams`
+                        // never needs to be applied or undone on this process's CommandLine.
                         sOverriddenFlags = overriddenFlags;
                         writeFlagsToStorageAsync(sOverriddenFlags);
+                        writeParamsToStorageAsync(overriddenParams);
                         if (sOverriddenFlags.isEmpty()) {
+                            assert overriddenParams.isEmpty();
                             disableDeveloperMode();
                         } else {
                             enableDeveloperMode();
@@ -118,23 +129,81 @@ public final class DeveloperUiService extends Service {
             flagOverrides = new HashMap<>(sOverriddenFlags);
         }
         if (flagOverrides.isEmpty()) {
-            // If the map is empty, it's probably because the Service has died. Read flags from
-            // disk to recover.
-            flagOverrides = readFlagsFromStorageSync();
-            // Send flags back to the service so it can properly restore developer mode.
-            startServiceAndSendFlags(flagOverrides);
+            // If the map is empty, it's probably because the Service has died. Read flags and
+            // params from disk together under sLock on the Binder thread to recover.
+            Map<String, String> paramOverrides;
+            synchronized (sLock) {
+                flagOverrides = readFlagsFromStorageSync();
+                paramOverrides = getFlagParamOverrides();
+                if (flagOverrides.isEmpty()) {
+                    paramOverrides = Collections.emptyMap();
+                }
+            }
+            // Send flags and params back to the service so it can properly restore developer mode.
+            startServiceAndSendFlags(flagOverrides, paramOverrides);
         }
         return flagOverrides;
     }
 
-    private static void startServiceAndSendFlags(final Map<String, Boolean> flags) {
+    public static Map<String, String> getFlagParamOverrides() {
+        synchronized (sLock) {
+            Map<String, String> paramOverrides = new HashMap<>();
+            Map<String, ?> allPreferences =
+                    ContextUtils.getApplicationContext()
+                            .getSharedPreferences(SHARED_PREFS_PARAMS_FILE, Context.MODE_PRIVATE)
+                            .getAll();
+
+            for (Map.Entry<String, ?> entry : allPreferences.entrySet()) {
+                String paramKey = entry.getKey();
+                if (!(entry.getValue() instanceof String)) {
+                    Log.e(TAG, "Expected value '" + entry.getValue() + "' to be type String");
+                    continue;
+                }
+                String paramValue = (String) entry.getValue();
+                // Since params may be persisted by a previous version, we need to filter by the
+                // current version's sFlagList (in case flags, params, or options get removed from
+                // ProductionSupportedFlagList).
+                if (!isFlagParamAllowed(paramKey, paramValue)) {
+                    Log.w(
+                            TAG,
+                            "Parameter '"
+                                    + paramKey
+                                    + "="
+                                    + paramValue
+                                    + "' is no longer supported");
+                    continue;
+                }
+                paramOverrides.put(paramKey, paramValue);
+            }
+            return paramOverrides;
+        }
+    }
+
+    private static void writeParamsToStorageAsync(Map<String, String> overriddenParams) {
+        synchronized (sLock) {
+            SharedPreferences.Editor editor =
+                    ContextUtils.getApplicationContext()
+                            .getSharedPreferences(SHARED_PREFS_PARAMS_FILE, Context.MODE_PRIVATE)
+                            .edit();
+
+            editor.clear(); // Clearing old values before writing the new state
+            for (Map.Entry<String, String> entry : overriddenParams.entrySet()) {
+                editor.putString(entry.getKey(), entry.getValue());
+            }
+            editor.apply();
+        }
+    }
+
+    private static void startServiceAndSendFlags(
+            final Map<String, Boolean> flags, final Map<String, String> params) {
         final Context context = ContextUtils.getApplicationContext();
         ServiceConnection connection =
                 new ServiceConnection() {
                     @Override
                     public void onServiceConnected(ComponentName name, IBinder service) {
                         try {
-                            IDeveloperUiService.Stub.asInterface(service).setFlagOverrides(flags);
+                            IDeveloperUiService.Stub.asInterface(service)
+                                    .setFlagOverrides(flags, params);
                         } catch (RemoteException e) {
                             Log.e(TAG, "Failed to send flag overrides to service", e);
                         } finally {
@@ -157,6 +226,24 @@ public final class DeveloperUiService extends Service {
     private static boolean isFlagAllowed(String name) {
         for (Flag flag : sFlagList) {
             if (flag.getName().equals(name)) return true;
+        }
+        return false;
+    }
+
+    @GuardedBy("sLock")
+    private static boolean isFlagParamAllowed(String paramKey, String paramValue) {
+        String[] pair = paramKey.split(":", 2);
+        if (pair.length < 2) return false;
+        String flagName = pair[0];
+        String paramName = pair[1];
+        for (Flag flag : sFlagList) {
+            if (!flag.getName().equals(flagName)) continue;
+            for (Flag.Param param : flag.getParameters()) {
+                if (param.name.equals(paramName)) {
+                    return Arrays.asList(param.options).contains(paramValue);
+                }
+            }
+            return false;
         }
         return false;
     }
@@ -289,13 +376,13 @@ public final class DeveloperUiService extends Service {
     }
 
     /**
-     * Enables developer mode. This includes requesting foreground status, toggling
-     * {@code DEVELOPER_MODE_STATE_COMPONENT}'s enabled status, posting the notification, etc.
+     * Enables developer mode. This includes requesting foreground status, toggling {@code
+     * DEVELOPER_MODE_STATE_COMPONENT}'s enabled status, posting the notification, etc.
      *
      * @throws IllegalStateException if we're on Android S+ and we're currently running with
-     * background status. In this case, {@code mDeveloperModeEnabled} will be {@code false} and
-     * {@code DEVELOPER_MODE_STATE_COMPONENT} will be unmodified so that we can call try again when
-     * the next client connects.
+     *     background status. In this case, {@code mDeveloperModeEnabled} will be {@code false} and
+     *     {@code DEVELOPER_MODE_STATE_COMPONENT} will be unmodified so that we can call try again
+     *     when the next client connects.
      */
     private void enableDeveloperMode() {
         synchronized (sLock) {
@@ -340,8 +427,8 @@ public final class DeveloperUiService extends Service {
     }
 
     /**
-     * Undoes {@code oldFlags} and applies {@code newFlags}. When undoing {@code oldFlags}, we do
-     * a best-effort attempt to restore the initial CommandLine state set by the flags file. More
+     * Undoes {@code oldFlags} and applies {@code newFlags}. When undoing {@code oldFlags}, we do a
+     * best-effort attempt to restore the initial CommandLine state set by the flags file. More
      * precisely, we default to whatever state is captured by INITIAL_SWITCHES.
      *
      * <p><b>Note:</b> {@code newFlags} are not applied atomically.
@@ -362,7 +449,11 @@ public final class DeveloperUiService extends Service {
             }
         }
 
-        // Apply newFlags
+        // Apply newFlags. Only the 1-argument overload is needed here because this only updates the
+        // local CommandLine for the `:webview_service` process, which only reads command-line
+        // switches and never initializes native `base::FeatureList` (or `WebViewCachedFlags`).
+        // Feature parameter overrides are persisted to SharedPreferences for embedded WebView
+        // processes to read via DeveloperModeContentProvider.
         FlagOverrideHelper helper = new FlagOverrideHelper(sFlagList);
         helper.applyFlagOverrides(newFlags);
     }
@@ -370,6 +461,11 @@ public final class DeveloperUiService extends Service {
     public static void clearSharedPrefsForTesting(Context context) {
         synchronized (sLock) {
             context.getSharedPreferences(DeveloperUiService.SHARED_PREFS_FILE, Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .apply();
+            context.getSharedPreferences(
+                            DeveloperUiService.SHARED_PREFS_PARAMS_FILE, Context.MODE_PRIVATE)
                     .edit()
                     .clear()
                     .apply();

@@ -46,6 +46,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kWebViewContentRestrictionSupport,
     &features::kWebViewCookieManagerSimplerUrlFixups,
     &features::kWebViewCrossOriginAllowlistApi,
+    &features::kWebViewDevUiParams,
     &features::kWebViewEarlyStartupTracing,
     &features::kWebViewEarlyTracingInit,
     &features::kWebViewEnableApiCallUserActions,

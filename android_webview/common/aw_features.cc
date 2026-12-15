@@ -139,6 +139,9 @@ BASE_FEATURE(kWebViewCrossOriginAllowlistApi, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebViewDeferPendingPopupRequests,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Enables adding feature parameters via WebView DevUi.
+BASE_FEATURE(kWebViewDevUiParams, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled (which is the default state) a navigation will download a
 // Favicon. When disabled (which can be done through Finch or Flag UI) a
 // navigation will not download a Favicon.

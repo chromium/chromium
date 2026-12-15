@@ -66,6 +66,23 @@ public final class DeveloperModeContentProvider extends ContentProvider {
                 cursor.addRow(new Object[] {flagName, enabled ? 1 : 0});
             }
             return cursor;
+        } else if (DeveloperModeUtils.FLAG_PARAM_OVERRIDE_URI_PATH.equals(uri.getPath())) {
+            Map<String, String> paramOverrides;
+            // DeveloperUiService will use SharedPreferences to read from disk. If this is the
+            // first time accessing SharedPreferences, then it may write to disk to create the
+            // SharedPreferences file. Use `allowDiskWrites()` to permit both reads and writes.
+            try (StrictModeContext ignored = StrictModeContext.allowDiskWrites()) {
+                paramOverrides = DeveloperUiService.getFlagParamOverrides();
+            }
+            final String[] columns = {
+                DeveloperModeUtils.FLAG_PARAM_OVERRIDE_NAME_COLUMN,
+                DeveloperModeUtils.FLAG_PARAM_OVERRIDE_VALUE_COLUMN
+            };
+            MatrixCursor cursor = new MatrixCursor(columns, paramOverrides.size());
+            for (Map.Entry<String, String> entry : paramOverrides.entrySet()) {
+                cursor.addRow(new Object[] {entry.getKey(), entry.getValue()});
+            }
+            return cursor;
         }
         return null;
     }

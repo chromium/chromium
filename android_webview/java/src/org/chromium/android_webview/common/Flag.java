@@ -7,6 +7,10 @@ package org.chromium.android_webview.common;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 /**
  * Class to represent a commandline flag. This is used by the developer UI to pass flags-to-toggle
  * over to the WebView implementation.
@@ -80,5 +84,62 @@ public class Flag {
      */
     public boolean isBaseFeature() {
         return mIsBaseFeature;
+    }
+
+    public List<Param> getParameters() {
+        return Collections.unmodifiableList(mParameters);
+    }
+
+    public boolean hasParameters() {
+        return !mParameters.isEmpty();
+    }
+
+    public static class Param {
+        public final String name;
+        public final String[] options;
+
+        public Param(String name, String[] options) {
+            this.name = name;
+            this.options = options;
+        }
+    }
+
+    private final List<Param> mParameters = new ArrayList<>();
+
+    public Flag withParam(String name, String def, String... options) {
+        String[] allOptions = new String[options.length + 1];
+        allOptions[0] = def;
+        System.arraycopy(options, 0, allOptions, 1, options.length);
+        return addParamInternal(name, allOptions);
+    }
+
+    public Flag withParam(String name, int def, int... options) {
+        String[] strOptions = new String[options.length];
+        for (int i = 0; i < options.length; i++) {
+            strOptions[i] = String.valueOf(options[i]);
+        }
+        return withParam(name, String.valueOf(def), strOptions);
+    }
+
+    public Flag withParam(String name, double def, double... options) {
+        String[] strOptions = new String[options.length];
+        for (int i = 0; i < options.length; i++) {
+            strOptions[i] = String.valueOf(options[i]);
+        }
+        return withParam(name, String.valueOf(def), strOptions);
+    }
+
+    public Flag withParam(String name, boolean def) {
+        return addParamInternal(name, new String[] {String.valueOf(def), String.valueOf(!def)});
+    }
+
+    private Flag addParamInternal(String name, String[] allOptions) {
+        if (!isBaseFeature()) {
+            throw new IllegalArgumentException(
+                    "Command-line switches only support a single param value, which must be added"
+                            + " with the 3-argument Flag.commandLine() constructor");
+        }
+        mParameters.add(new Param(name, allOptions));
+        return this;
     }
 }

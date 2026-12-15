@@ -37,6 +37,10 @@ public final class DeveloperModeUtils {
     public static final String FLAG_OVERRIDE_NAME_COLUMN = "flagName";
     public static final String FLAG_OVERRIDE_STATE_COLUMN = "flagState";
 
+    public static final String FLAG_PARAM_OVERRIDE_URI_PATH = "/flag_param_overrides";
+    public static final String FLAG_PARAM_OVERRIDE_NAME_COLUMN = "flagParamName";
+    public static final String FLAG_PARAM_OVERRIDE_VALUE_COLUMN = "flagParamValue";
+
     /**
      * Quickly determine whether developer mode is enabled. Developer mode is off-by-default.
      *
@@ -108,5 +112,47 @@ public final class DeveloperModeUtils {
             }
         }
         return flagOverrides;
+    }
+
+    /**
+     * Fetches the flag parameter overrides from the DeveloperUiService.
+     *
+     * @param webViewPackageName the package name of the WebView implementation to fetch the flags
+     *     from (generally this is the current WebView provider).
+     */
+    public static Map<String, String> getFlagParamOverrides(String webViewPackageName) {
+        // Maps "FlagName:ParamName" to "ParamValue", e.g.:
+        // {
+        //   "FlagName:Param1Name": "Param1Value",
+        //   "FlagName:Param2Name": "Param2Value"
+        // }
+        Map<String, String> paramOverrides = new HashMap<>();
+
+        Uri uri =
+                new Uri.Builder()
+                        .scheme("content")
+                        .authority(webViewPackageName + URI_AUTHORITY_SUFFIX)
+                        .path(FLAG_PARAM_OVERRIDE_URI_PATH)
+                        .build();
+        final Context context = ContextUtils.getApplicationContext();
+        try (Cursor cursor =
+                context.getContentResolver()
+                        .query(
+                                uri,
+                                /* projection= */ null,
+                                /* selection= */ null,
+                                /* selectionArgs= */ null,
+                                /* sortOrder= */ null)) {
+            assert cursor != null : "ContentProvider doesn't support querying '" + uri + "'";
+            int nameColumnIndex = cursor.getColumnIndexOrThrow(FLAG_PARAM_OVERRIDE_NAME_COLUMN);
+            int valueColumnIndex = cursor.getColumnIndexOrThrow(FLAG_PARAM_OVERRIDE_VALUE_COLUMN);
+
+            while (cursor.moveToNext()) {
+                String paramName = cursor.getString(nameColumnIndex);
+                String paramValue = cursor.getString(valueColumnIndex);
+                paramOverrides.put(paramName, paramValue);
+            }
+        }
+        return paramOverrides;
     }
 }

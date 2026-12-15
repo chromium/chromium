@@ -50,9 +50,140 @@ public class FlagOverrideHelper {
     }
 
     /**
+     * Apply the flag overrides specified in {@code overrides} and the param overrides specified in
+     * {@code params} to the {@link CommandLine} singleton. The flag names in {@code overrides} must
+     * have been already declared in the {@code flagList} passed to this instance's constructor.
+     *
+     * @param overrides a Map of flag names to override state (enabled or disabled).
+     * @param params a Map of {@code "FlagName:ParamName"} keys to override values.
+     */
+    public void applyFlagOverrides(Map<String, Boolean> overrides, Map<String, String> params) {
+        Map<String, List<String>> enabledFeatures = new HashMap<>();
+        Set<String> disabledFeatures = new HashSet<>();
+
+        populateEnabledFeatures(enabledFeatures, getCommaDelimitedSwitchValue("enable-features"));
+        disabledFeatures.addAll(getCommaDelimitedSwitchValue("disable-features"));
+
+        for (Map.Entry<String, Boolean> entry : overrides.entrySet()) {
+            Flag flag = getFlagForName(entry.getKey());
+            boolean enabled = entry.getValue();
+
+            if (flag.isBaseFeature()) {
+                enabledFeatures
+                        .keySet()
+                        .removeIf(key -> extractFeatureName(key).equals(flag.getName()));
+                disabledFeatures.removeIf(f -> extractFeatureName(f).equals(flag.getName()));
+                if (enabled) {
+                    addFeatureParamOverridesForFlag(flag, params, enabledFeatures);
+                } else {
+                    disabledFeatures.add(flag.getName());
+                }
+            } else {
+                if (enabled && flag.getEnabledStateValue() != null) {
+                    CommandLine.getInstance()
+                            .appendSwitchWithValue(flag.getName(), flag.getEnabledStateValue());
+                } else if (enabled) {
+                    CommandLine.getInstance().appendSwitch(flag.getName());
+                } else {
+                    CommandLine.getInstance().removeSwitch(flag.getName());
+                }
+            }
+        }
+
+        List<String> enabledArgs = convertFeaturesToCommandLine(enabledFeatures);
+        setCommaDelimitedSwitchValue("enable-features", enabledArgs);
+        setCommaDelimitedSwitchValue("disable-features", new ArrayList<>(disabledFeatures));
+    }
+
+    private static void populateEnabledFeatures(
+            Map<String, List<String>> enabled, List<String> args) {
+        for (String entry : args) {
+            String[] pair = entry.split(":", 2);
+            if (pair.length < 2 || pair[1].isEmpty()) {
+                enabled.put(pair[0], Collections.emptyList());
+                continue;
+            }
+            enabled.put(pair[0], Arrays.asList(pair[1].split("/", -1)));
+        }
+    }
+
+    private static String extractFeatureName(String featureSpec) {
+        int dotIndex = featureSpec.indexOf('.');
+        if (dotIndex != -1) {
+            featureSpec = featureSpec.substring(0, dotIndex);
+        }
+        int studyIndex = featureSpec.indexOf('<');
+        if (studyIndex != -1) {
+            featureSpec = featureSpec.substring(0, studyIndex);
+        }
+        if (featureSpec.startsWith("*")) {
+            featureSpec = featureSpec.substring(1);
+        }
+        return featureSpec;
+    }
+
+    private static void addFeatureParamOverridesForFlag(
+            Flag flag, Map<String, String> paramOverrides, Map<String, List<String>> enabled) {
+        if (!flag.hasParameters()) {
+            enabled.put(flag.getName(), Collections.emptyList());
+            return;
+        }
+
+        List<String> paramValues = new ArrayList<>();
+        List<Flag.Param> parameters = flag.getParameters();
+        for (Flag.Param param : parameters) {
+            String key = flag.getName() + ":" + param.name;
+            String value = paramOverrides.get(key);
+            String selectedValue =
+                    (value != null && Arrays.asList(param.options).contains(value))
+                            ? value
+                            : param.options[0];
+            paramValues.add(escapeFeatureParam(param.name));
+            paramValues.add(escapeFeatureParam(selectedValue));
+        }
+        enabled.put(flag.getName(), paramValues);
+    }
+
+    // Percent-encodes characters that act as delimiters in `--enable-features` (`%:/.,*<`),
+    // matching `base::FeatureList::InitFromCommandLine()` so native `base::UnescapeValue()` decodes
+    // them back losslessly.
+    private static String escapeFeatureParam(String value) {
+        return value.replace("%", "%25")
+                .replace(":", "%3A")
+                .replace("/", "%2F")
+                .replace(".", "%2E")
+                .replace(",", "%2C")
+                .replace("*", "%2A")
+                .replace("<", "%3C");
+    }
+
+    /**
+     * Converts the map representation of enabled features and their parameters into the format
+     * expected by the {@code --enable-features} command-line switch.
+     *
+     * <p>For example, converts a map containing:
+     *
+     * <p>{@code "FeatureA" -> ["param1", "val1", "param2", "val2"] "FeatureB" -> []}
+     *
+     * <p>into a list of command-line feature strings:
+     *
+     * <p>{@code ["FeatureA:param1/val1/param2/val2", "FeatureB"]}
+     */
+    private static List<String> convertFeaturesToCommandLine(
+            Map<String, List<String>> enabledFeatures) {
+        List<String> args = new ArrayList<>();
+        for (Map.Entry<String, List<String>> entry : enabledFeatures.entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                args.add(entry.getKey());
+            } else {
+                args.add(entry.getKey() + ":" + TextUtils.join("/", entry.getValue()));
+            }
+        }
+        return args;
+    }
+
+    /**
      * Apply the flag overrides specified in {@code overrides} to the {@link CommandLine} singleton.
-     * The flag names in {@code overrides} must have been already declared in the {@code flagList}
-     * passed to this instance's constructor.
      *
      * @param overrides a Map of flag names to override state (enabled or disabled).
      */

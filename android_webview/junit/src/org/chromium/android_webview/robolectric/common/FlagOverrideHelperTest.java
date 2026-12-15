@@ -36,6 +36,9 @@ public class FlagOverrideHelperTest {
         Flag.commandLine("flag-3", "This is flag 3", "some-value"),
         Flag.baseFeature("feature-1", "This is feature 1"),
         Flag.baseFeature("feature-2", "This is feature 2"),
+        Flag.baseFeature("feature-3", "This is feature 3")
+                .withParam("param-1", "default-1", "opt-1")
+                .withParam("param-2", 10, 20),
     };
 
     @SafeVarargs
@@ -306,5 +309,51 @@ public class FlagOverrideHelperTest {
                 "The 'flag-3' commandline flag should be added by the second FlagOverrideHelper",
                 CommandLine.getInstance().hasSwitch("flag-3"));
         assertEnabledFeatures(arrayToSet("feature-1", "feature-2"));
+    }
+
+    @Test
+    public void testEnableBaseFeature_withParams() {
+        Map<String, Boolean> flagOverrides = new HashMap<>();
+        flagOverrides.put("feature-3", true);
+
+        Map<String, String> paramOverrides = new HashMap<>();
+        paramOverrides.put("feature-3:param-1", "opt-1");
+        paramOverrides.put("feature-3:param-2", "20");
+
+        FlagOverrideHelper helper = new FlagOverrideHelper(sMockFlagList);
+        helper.applyFlagOverrides(flagOverrides, paramOverrides);
+
+        assertEnabledFeatures(arrayToSet("feature-3:param-1/opt-1/param-2/20"));
+        assertDisabledFeatures(arrayToSet());
+    }
+
+    @Test
+    public void testEnableBaseFeature_withDefaultParams() {
+        Map<String, Boolean> flagOverrides = new HashMap<>();
+        flagOverrides.put("feature-3", true);
+
+        Map<String, String> paramOverrides = new HashMap<>();
+        paramOverrides.put("feature-3:param-1", "opt-1");
+
+        FlagOverrideHelper helper = new FlagOverrideHelper(sMockFlagList);
+        helper.applyFlagOverrides(flagOverrides, paramOverrides);
+
+        assertEnabledFeatures(arrayToSet("feature-3:param-1/opt-1/param-2/10"));
+        assertDisabledFeatures(arrayToSet());
+    }
+
+    @Test
+    public void testDisableBaseFeature_alreadyEnabledWithParams() {
+        CommandLine.getInstance()
+                .appendSwitchWithValue("enable-features", "feature-3:param-1/opt-1/param-2/20");
+
+        Map<String, Boolean> flagOverrides = new HashMap<>();
+        flagOverrides.put("feature-3", false);
+
+        FlagOverrideHelper helper = new FlagOverrideHelper(sMockFlagList);
+        helper.applyFlagOverrides(flagOverrides, new HashMap<>());
+
+        assertEnabledFeatures(arrayToSet());
+        assertDisabledFeatures(arrayToSet("feature-3"));
     }
 }
