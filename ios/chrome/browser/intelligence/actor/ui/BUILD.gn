@@ -15,15 +15,29 @@ source_set("markdown_formatter") {
   frameworks = [ "UIKit.framework" ]
 }
 
-source_set("ui") {
+source_set("actor_overlay_views") {
   sources = [
-    "actor_input_plate_view.h",
-    "actor_input_plate_view.mm",
     "actor_overlay_glow_view.h",
     "actor_overlay_glow_view.mm",
     "actor_overlay_glow_view_data.h",
     "actor_overlay_scrim_view.h",
     "actor_overlay_scrim_view.mm",
+  ]
+  frameworks = [
+    "QuartzCore.framework",
+    "UIKit.framework",
+  ]
+}
+
+source_set("constants") {
+  sources = [ "actor_overlay_constants.h" ]
+  frameworks = [ "Foundation.framework" ]
+}
+
+source_set("ui") {
+  sources = [
+    "actor_input_plate_view.h",
+    "actor_input_plate_view.mm",
     "actor_overlay_view_controller.h",
     "actor_overlay_view_controller.mm",
     "actor_tool_chip_view.h",
@@ -64,6 +78,8 @@ source_set("ui") {
     "//ios/chrome/browser/intelligence/ui:constants",
   ]
   deps = [
+    ":actor_overlay_views",
+    ":constants",
     "//base",
     "//components/strings:components_strings",
     "//ios/chrome/app/strings",
@@ -114,7 +130,9 @@ source_set("unit_tests") {
     "markdown_formatter_unittest.mm",
   ]
   deps = [
+    ":actor_overlay_views",
     ":close_tab_confirmation_alert",
+    ":constants",
     ":markdown_formatter",
     ":ui",
     "//ios/chrome/app/strings",

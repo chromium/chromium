@@ -38,6 +38,8 @@ typedef NS_ENUM(NSInteger, EmptyThumbnailLayoutType);
 @property(nonatomic, copy) NSString* title;
 // The color palette for surfaces.
 @property(nonatomic, copy) TabGroupColorPalette* tabGroupColorPalette;
+// YES if the tab is actively controlled by an actor task.
+@property(nonatomic, assign, getter=isUnderActorControl) BOOL underActorControl;
 // Sets to update and keep cell alpha in sync.
 @property(nonatomic, assign) CGFloat opacity;
 // The current state which the cell should display.

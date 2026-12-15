@@ -7,6 +7,7 @@
 #import <UIKit/UIKit.h>
 
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_constants.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_glow_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_glow_view_data.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_scrim_view.h"
@@ -20,6 +21,7 @@
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
+#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "ui/base/device_form_factor.h"
 
@@ -95,6 +97,10 @@ TEST_F(ActorOverlayViewControllerTest, SetupViewAndSubviews) {
 
   EXPECT_TRUE([scrim_view isKindOfClass:[ActorOverlayScrimView class]]);
   EXPECT_TRUE([glow_view isKindOfClass:[ActorOverlayGlowView class]]);
+  EXPECT_NSEQ(scrim_view.accessibilityIdentifier,
+              kActorOverlayScrimAccessibilityIdentifier);
+  EXPECT_NSEQ(glow_view.accessibilityIdentifier,
+              kActorOverlayGlowAccessibilityIdentifier);
 
   // Both scrim and glow views should be visible by default.
   EXPECT_TRUE(view_controller_.scrimVisible);

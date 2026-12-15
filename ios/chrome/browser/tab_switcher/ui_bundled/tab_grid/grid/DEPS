@@ -6,3 +6,13 @@ include_rules = [
   "+ios/chrome/browser/saved_tab_groups/ui",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "tab_actuation_overlay_view\\.mm": [
+    # keep-sorted start
+    "+ios/chrome/browser/intelligence/actor/ui/actor_overlay_glow_view.h",
+    "+ios/chrome/browser/intelligence/actor/ui/actor_overlay_glow_view_data.h",
+    "+ios/chrome/browser/intelligence/actor/ui/actor_overlay_scrim_view.h",
+    # keep-sorted end
+  ],
+}

@@ -33,6 +33,10 @@ NSString* const kGroupGridCellColoredDotIdentifier =
 NSString* const kGridCellCloseButtonIdentifier =
     @"GridCellCloseButtonIdentifier";
 
+// Accessibility identifier for the actor actuation overlay in a grid cell.
+NSString* const kGridCellActorOverlayIdentifier =
+    @"GridCellActorOverlayIdentifier";
+
 // Accessibility identifier for the background of the grid.
 NSString* const kGridBackgroundIdentifier = @"GridBackgroundIdentifier";
 

@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/tools/test/actor_app_interface.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_constants.h"
@@ -28,14 +29,6 @@
 #import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
-
-// Accessibility identifier for the overlay scrim view.
-NSString* const kActorOverlayScrimAccessibilityIdentifier =
-    @"ActorOverlayScrimAccessibilityIdentifier";
-
-// Accessibility identifier for the overlay glow view.
-NSString* const kActorOverlayGlowAccessibilityIdentifier =
-    @"ActorOverlayGlowAccessibilityIdentifier";
 
 constexpr char kPageAPath[] = "/page_a.html";
 constexpr char kPageBPath[] = "/page_b.html";

@@ -5,10 +5,6 @@
 #import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_scrim_view.h"
 
 namespace {
-// Accessibility identifier for the overlay scrim view.
-NSString* const kActorOverlayScrimAccessibilityIdentifier =
-    @"ActorOverlayScrimAccessibilityIdentifier";
-
 // Alpha value used for the actor overlay scrim color.
 constexpr CGFloat kActorOverlayScrimViewAlpha = 0.20f;
 }  // namespace
@@ -18,7 +14,6 @@ constexpr CGFloat kActorOverlayScrimViewAlpha = 0.20f;
 - (instancetype)initWithScrimColor:(UIColor*)scrimColor {
   self = [super initWithFrame:CGRectZero];
   if (self) {
-    self.accessibilityIdentifier = kActorOverlayScrimAccessibilityIdentifier;
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.backgroundColor =
         [scrimColor colorWithAlphaComponent:kActorOverlayScrimViewAlpha];

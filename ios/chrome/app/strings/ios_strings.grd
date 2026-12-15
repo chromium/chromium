@@ -8810,6 +8810,9 @@ Handoff must also be enabled in the General section of Settings, and your device
       <message name="IDS_IOS_TAB_GRID_CANCEL_BUTTON" desc="Title of the Cancel button in the tab grid search UI. [iOS only]">
         Cancel
       </message>
+      <message name="IDS_IOS_TAB_GRID_CELL_ACTUATING" is_accessibility_with_no_ui="true" desc="Accessibility value of the title of a tab grid cell when Gemini is actively controlling the tab. Read by VoiceOver">
+        <ph name="TAB_TITLE">$1<ex>Google Search</ex></ph>, Gemini is working on this tab
+      </message>
       <message name="IDS_IOS_TAB_GRID_CELL_DESELECTED" desc="Accessibility value of a tab grid cell while the tab grid is in edit mode. This string is read by VoiceOver to describe the state of a tab grid cell which is not currently selected.">
         Not selected
       </message>

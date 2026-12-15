@@ -8,6 +8,7 @@
 
 #import "base/check.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_constants.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_glow_view.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_glow_view_data.h"
 #import "ios/chrome/browser/intelligence/actor/ui/actor_overlay_scrim_view.h"
@@ -125,9 +126,12 @@
 
 - (void)loadView {
   _scrimView = [[ActorOverlayScrimView alloc] initWithScrimColor:_scrimColor];
+  _scrimView.accessibilityIdentifier =
+      kActorOverlayScrimAccessibilityIdentifier;
   _scrimView.translatesAutoresizingMaskIntoConstraints = NO;
   _scrimView.hidden = !self.scrimVisible;
   _glowView = [[ActorOverlayGlowView alloc] initWithGlowColor:_glowColor];
+  _glowView.accessibilityIdentifier = kActorOverlayGlowAccessibilityIdentifier;
   _glowView.translatesAutoresizingMaskIntoConstraints = NO;
   UIView* view = [[ActorOverlayContainerView alloc] initWithFrame:CGRectZero];
   view.translatesAutoresizingMaskIntoConstraints = NO;

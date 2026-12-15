@@ -1881,8 +1881,9 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
   cell.layoutType =
       [self layoutTypeForContainerSize:self.collectionView.bounds.size
                             isGridCell:YES];
+  id<BaseGridMediatorItemProvider> gridProvider = self.gridProvider;
   if (self.mode == TabGridMode::kSelection) {
-    if ([self.gridProvider isItemSelected:itemIdentifier]) {
+    if ([gridProvider isItemSelected:itemIdentifier]) {
       cell.state = GridCellStateEditingSelected;
     } else {
       cell.state = GridCellStateEditingUnselected;
@@ -1931,7 +1932,8 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
   }
 
   cell.activityLabelData =
-      [self.gridProvider activityLabelDataForItem:itemIdentifier];
+      [gridProvider activityLabelDataForItem:itemIdentifier];
+  cell.underActorControl = [gridProvider isItemActuated:itemIdentifier];
 
   if (![self.pointerInteractionCells containsObject:cell]) {
     [cell addInteraction:[[UIPointerInteraction alloc] initWithDelegate:self]];

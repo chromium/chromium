@@ -12,10 +12,6 @@
 
 namespace {
 
-// Accessibility identifier for the actor overlay scrim view.
-NSString* const kActorOverlayScrimAccessibilityIdentifier =
-    @"ActorOverlayScrimAccessibilityIdentifier";
-
 // Alpha value matching production `ActorOverlayScrimView` background alpha.
 constexpr CGFloat kActorOverlayScrimViewAlpha = 0.20f;
 
@@ -29,8 +25,7 @@ TEST_F(ActorOverlayScrimViewTest, CustomScrimColor) {
   UIColor* expected_color =
       [black_color colorWithAlphaComponent:kActorOverlayScrimViewAlpha];
   EXPECT_NSEQ(scrim_view.backgroundColor, expected_color);
-  EXPECT_NSEQ(scrim_view.accessibilityIdentifier,
-              kActorOverlayScrimAccessibilityIdentifier);
+  EXPECT_EQ(scrim_view.accessibilityIdentifier, nil);
   EXPECT_FALSE(scrim_view.translatesAutoresizingMaskIntoConstraints);
   EXPECT_TRUE(scrim_view.userInteractionEnabled);
 }

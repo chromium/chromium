@@ -41,6 +41,9 @@ extern NSString* const kGroupGridCellColoredDotIdentifier;
 // Accessibility identifier for the close button in a grid cell.
 extern NSString* const kGridCellCloseButtonIdentifier;
 
+// Accessibility identifier for the actor actuation overlay in a grid cell.
+extern NSString* const kGridCellActorOverlayIdentifier;
+
 // Accessibility identifier for the background of the grid.
 extern NSString* const kGridBackgroundIdentifier;
 
