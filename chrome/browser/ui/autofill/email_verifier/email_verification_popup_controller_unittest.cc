@@ -12,7 +12,10 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/rtl.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/mock_callback.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_popup_view.h"
@@ -24,7 +27,11 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "ui/events/keycodes/dom/dom_key.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
@@ -68,6 +75,13 @@ class EmailVerificationPopupControllerTest
 
   EmailVerificationPopupController& controller() { return *controller_; }
   void ResetController() { controller_.reset(); }
+
+  void FlushPostedTasks() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
 
   std::unique_ptr<MockEmailVerificationPopupView> SetupMockViewFactory() {
     auto mock_view = std::make_unique<MockEmailVerificationPopupView>();
@@ -275,6 +289,192 @@ TEST_F(EmailVerificationPopupControllerTest, UserInteractionIgnoredWhenNoView) {
   blink::WebMouseEvent mouse_event;
   controller().DidGetUserInteraction(mouse_event);
   EXPECT_FALSE(controller().is_loading());
+}
+
+// Tests that when `WebContents` loses focus to something other than the popup
+// (e.g., browser chrome or another app), the inactive popup is dismissed once
+// activation settles.
+TEST_F(EmailVerificationPopupControllerTest,
+       WebContentsLostFocusDismissesWhenPopupInactive) {
+  auto mock_view = SetupMockViewFactory();
+  ON_CALL(*mock_view, IsActive).WillByDefault(Return(false));
+
+  TestFuture<EmailVerificationPermissionUiStatus> future;
+  controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
+
+  EXPECT_CALL(*mock_view, Hide);
+  controller().OnWebContentsLostFocus(/*render_widget_host=*/nullptr);
+  // Dismissal is deferred so focus moving into the popup can settle first.
+  EXPECT_FALSE(future.IsReady());
+  ASSERT_TRUE(future.Wait());
+  EXPECT_EQ(future.Get(), EmailVerificationPermissionUiStatus::kUserAborted);
+}
+
+// Tests that when `WebContents` loses focus because the popup itself became
+// active, the popup is not dismissed.
+TEST_F(EmailVerificationPopupControllerTest,
+       WebContentsLostFocusDoesNotDismissWhenPopupActive) {
+  auto mock_view = SetupMockViewFactory();
+  ON_CALL(*mock_view, IsActive).WillByDefault(Return(true));
+
+  TestFuture<EmailVerificationPermissionUiStatus> future;
+  controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
+
+  EXPECT_CALL(*mock_view, Hide).Times(0);
+  controller().OnWebContentsLostFocus(/*render_widget_host=*/nullptr);
+  FlushPostedTasks();
+  EXPECT_FALSE(future.IsReady());
+
+  testing::Mock::VerifyAndClearExpectations(mock_view.get());
+  EXPECT_CALL(*mock_view, Hide);
+  controller().Dismiss();
+}
+
+// Tests that `WebContents` losing focus while the popup is in the loading state
+// does not dismiss the popup.
+TEST_F(EmailVerificationPopupControllerTest,
+       WebContentsLostFocusIgnoredWhenLoading) {
+  auto mock_view = SetupMockViewFactory();
+  ON_CALL(*mock_view, IsActive).WillByDefault(Return(false));
+
+  TestFuture<EmailVerificationPermissionUiStatus> future;
+  controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
+
+  EXPECT_CALL(*mock_view, ShowLoadingState);
+  mock_view->RunDecisionCallback(true);
+  ASSERT_TRUE(controller().is_loading());
+
+  EXPECT_CALL(*mock_view, Hide).Times(0);
+  controller().OnWebContentsLostFocus(/*render_widget_host=*/nullptr);
+  FlushPostedTasks();
+  EXPECT_TRUE(controller().is_loading());
+
+  testing::Mock::VerifyAndClearExpectations(mock_view.get());
+  EXPECT_CALL(*mock_view, Hide);
+  controller().Dismiss();
+}
+
+// Tests that non-Escape browser keyboard shortcuts (such as Alt+Shift+A or F6)
+// do not dismiss the popup before the shortcut executes.
+TEST_F(EmailVerificationPopupControllerTest,
+       UserInteractionBrowserShortcutDoesNotDismiss) {
+  auto mock_view = SetupMockViewFactory();
+
+  TestFuture<EmailVerificationPermissionUiStatus> future;
+  controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
+
+  EXPECT_CALL(*mock_view, Hide).Times(0);
+
+  static constexpr struct {
+    ui::KeyboardCode key_code;
+    int modifiers;
+  } kBrowserShortcuts[] = {
+      {ui::VKEY_A,
+       blink::WebInputEvent::kAltKey | blink::WebInputEvent::kShiftKey},
+      {ui::VKEY_F6, blink::WebInputEvent::kNoModifiers},
+      {ui::VKEY_F6, blink::WebInputEvent::kShiftKey},
+  };
+  for (const auto& shortcut : kBrowserShortcuts) {
+    blink::WebKeyboardEvent key_event(
+        blink::WebInputEvent::Type::kRawKeyDown, shortcut.modifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    key_event.windows_key_code = shortcut.key_code;
+    key_event.is_browser_shortcut = true;
+    controller().DidGetUserInteraction(key_event);
+  }
+
+  EXPECT_FALSE(future.IsReady());
+
+  testing::Mock::VerifyAndClearExpectations(mock_view.get());
+  EXPECT_CALL(*mock_view, Hide);
+  controller().Dismiss();
+}
+
+// Tests that standalone modifier keydowns (pressed while entering a focus
+// shortcut chord like Alt+Shift+A, Shift+F6, or Fn+F6) do not dismiss the
+// popup.
+TEST_F(EmailVerificationPopupControllerTest,
+       UserInteractionModifierKeyDoesNotDismiss) {
+  static constexpr ui::DomKey kModifierDomKeys[] = {
+      ui::DomKey::SHIFT,     ui::DomKey::CONTROL, ui::DomKey::ALT,
+      ui::DomKey::ALT_GRAPH, ui::DomKey::META,    ui::DomKey::FN,
+      ui::DomKey::CAPS_LOCK,
+  };
+
+  auto mock_view = SetupMockViewFactory();
+
+  TestFuture<EmailVerificationPermissionUiStatus> future;
+  controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
+                    kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                    base::DoNothing());
+
+  EXPECT_CALL(*mock_view, Hide).Times(0);
+  for (ui::DomKey dom_key : kModifierDomKeys) {
+    blink::WebKeyboardEvent modifier_event(
+        blink::WebInputEvent::Type::kRawKeyDown,
+        blink::WebInputEvent::kNoModifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    modifier_event.dom_key = dom_key;
+    controller().DidGetUserInteraction(modifier_event);
+  }
+  EXPECT_FALSE(future.IsReady());
+
+  testing::Mock::VerifyAndClearExpectations(mock_view.get());
+  EXPECT_CALL(*mock_view, Hide);
+  controller().Dismiss();
+}
+
+// Tests that regular keys and Escape (including when marked as a browser
+// shortcut via IDC_CLOSE_FIND_OR_STOP) dismiss the popup with kUserAborted.
+TEST_F(EmailVerificationPopupControllerTest,
+       UserInteractionRegularKeyDismisses) {
+  static constexpr struct {
+    ui::KeyboardCode key_code;
+    ui::DomKey dom_key;
+    int modifiers;
+    bool is_browser_shortcut;
+  } kDismissingKeys[] = {
+      {ui::VKEY_A, ui::DomKey::FromCharacter('a'),
+       blink::WebInputEvent::kNoModifiers, false},
+      {ui::VKEY_TAB, ui::DomKey::TAB, blink::WebInputEvent::kNoModifiers,
+       false},
+      {ui::VKEY_ESCAPE, ui::DomKey::ESCAPE, blink::WebInputEvent::kNoModifiers,
+       false},
+      {ui::VKEY_ESCAPE, ui::DomKey::ESCAPE, blink::WebInputEvent::kNoModifiers,
+       true},
+  };
+
+  for (const auto& test_case : kDismissingKeys) {
+    SCOPED_TRACE(testing::Message()
+                 << "KeyCode: " << static_cast<int>(test_case.key_code)
+                 << ", is_browser_shortcut: " << test_case.is_browser_shortcut);
+    auto mock_view = SetupMockViewFactory();
+
+    TestFuture<EmailVerificationPermissionUiStatus> future;
+    controller().Show(kDefaultBounds, DefaultOrigin(), gfx::Image(),
+                      kDefaultEmail, future.GetCallback(), base::DoNothing(),
+                      base::DoNothing());
+
+    EXPECT_CALL(*mock_view, Hide);
+    blink::WebKeyboardEvent key_event(
+        blink::WebInputEvent::Type::kRawKeyDown, test_case.modifiers,
+        blink::WebInputEvent::GetStaticTimeStampForTests());
+    key_event.windows_key_code = test_case.key_code;
+    key_event.dom_key = test_case.dom_key;
+    key_event.is_browser_shortcut = test_case.is_browser_shortcut;
+    controller().DidGetUserInteraction(key_event);
+
+    ASSERT_TRUE(future.IsReady());
+    EXPECT_EQ(future.Get(), EmailVerificationPermissionUiStatus::kUserAborted);
+  }
 }
 
 // Tests mapping of SuggestionHidingReason to

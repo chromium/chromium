@@ -10,6 +10,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/cancelable_callback.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -84,9 +85,9 @@ class PopupBaseView : public PopupRowView::AccessibilitySelectionDelegate,
                 bool show_arrow_pointer = true);
   ~PopupBaseView() override;
 
-  // Show this popup. Idempotent. Returns |true| if popup is shown, |false|
-  // otherwise.
-  bool DoShow();
+  // Show this popup. Idempotent. If `show_inactive` is `true`, show it without
+  // taking native activation. Returns `true` if shown, `false` otherwise.
+  bool DoShow(bool show_inactive = false);
 
   // Hide the widget and delete |this|.
   void DoHide();
@@ -144,6 +145,7 @@ class PopupBaseView : public PopupRowView::AccessibilitySelectionDelegate,
   void OnNativeFocusChanged(gfx::NativeView focused_now) override;
 
   // views::WidgetObserver implementation.
+  void OnWidgetActivationChanged(views::Widget* widget, bool active) override;
   void OnWidgetBoundsChanged(views::Widget* widget,
                              const gfx::Rect& new_bounds) override;
   void OnWidgetDestroying(views::Widget* widget) override;
@@ -156,6 +158,13 @@ class PopupBaseView : public PopupRowView::AccessibilitySelectionDelegate,
 
   // Stop observing the widget.
   void RemoveWidgetObservers();
+
+  // Schedules `HideIfInactive()` if not already pending.
+  void ScheduleHideIfInactive();
+
+  // Hides the popup if its widget is still inactive after a native blur or
+  // parent deactivation event.
+  void HideIfInactive();
 
   // Return the web contents related to this.
   content::WebContents* GetWebContents() const;
@@ -176,6 +185,9 @@ class PopupBaseView : public PopupRowView::AccessibilitySelectionDelegate,
 
   const bool show_arrow_pointer_;
 
+  // Whether `DoShow()` showed this popup without taking native activation.
+  bool shown_inactive_ = false;
+
   // Ensures that the menu start event is not fired redundantly.
   bool is_ax_menu_start_event_fired_ = false;
 
@@ -185,13 +197,18 @@ class PopupBaseView : public PopupRowView::AccessibilitySelectionDelegate,
   // Responsible for blocking (and re-enabling) custom cursors across all
   // browser windows.
   CustomCursorSuppressor custom_cursor_suppressor_;
-
 #if defined(USE_AURA)
   // Observes Aura transient window additions to hide this popup if a
   // renderer-owned HTML form popup is opened in the same outermost
   // `WebContents` tree.
   std::unique_ptr<HtmlFormPopupObserver> html_form_popup_observer_;
 #endif
+
+  // Defers focus-loss dismissal by one task for inactive activatable popups so
+  // activation can settle. Popup activation and `DoHide()` cancel this closure.
+  // Keep this member last so pending `base::Unretained(this)` callbacks cancel
+  // before other members are destroyed.
+  base::CancelableOnceClosure hide_if_inactive_closure_;
 };
 
 }  // namespace autofill

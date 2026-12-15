@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/config/ui.gni")
+
 assert(is_win || is_mac || is_linux || is_chromeos)
 
 source_set("email_verifier") {
@@ -12,11 +14,13 @@ source_set("email_verifier") {
     "//base",
     "//chrome/browser/ui/autofill/email_verifier",
     "//chrome/browser/ui/views/autofill/popup",
+    "//ui/base",
     "//ui/views",
     "//url",
   ]
 
   deps = [
+    "//chrome/app:generated_resources",
     "//chrome/browser/ui/autofill",
     "//chrome/browser/ui/autofill/email_verifier:prompt_utils",
     "//chrome/browser/ui/views:layout_provider",
@@ -26,7 +30,6 @@ source_set("email_verifier") {
     "//components/vector_icons",
     "//net",
     "//skia",
-    "//ui/base",
     "//ui/events",
     "//ui/gfx",
   ]
@@ -40,13 +43,61 @@ source_set("unit_tests") {
   deps = [
     ":email_verifier",
     "//base/test:test_support",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/ui/focus",
     "//chrome/test:test_support",
     "//components/autofill/core/browser",
+    "//ui/accessibility:ax_enums_mojo",
     "//ui/base",
+    "//ui/events",
     "//ui/events:events_base",
     "//ui/events:test_support",
     "//ui/gfx",
     "//ui/gfx:test_support",
+    "//ui/views",
     "//ui/views:test_support",
+  ]
+
+  if (use_aura) {
+    deps += [ "//ui/aura" ]
+  }
+}
+
+source_set("interactive_ui_tests") {
+  testonly = true
+
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+
+  sources = [ "email_verification_popup_view_interactive_uitest.cc" ]
+
+  deps = [
+    ":email_verifier",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/app:command_ids",
+    "//chrome/browser/ui/autofill/email_verifier",
+    "//chrome/browser/ui/autofill/email_verifier:impl",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/focus",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/browser/ui/views/interaction",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/base:interactive_test_utils",
+    "//chrome/test/base:ui_test_utils",
+    "//components/autofill/core/browser",
+    "//components/autofill/core/common:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gtest",
+    "//ui/base",
+    "//ui/base:test_support",
+    "//ui/events",
+    "//ui/events:events_base",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//ui/views",
+    "//ui/views:test_support",
+    "//url",
   ]
 }

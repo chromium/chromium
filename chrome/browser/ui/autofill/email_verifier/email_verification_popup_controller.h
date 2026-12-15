@@ -24,6 +24,7 @@ class Widget;
 }  // namespace views
 
 namespace content {
+class RenderWidgetHost;
 class WebContents;
 }  // namespace content
 
@@ -72,6 +73,8 @@ class EmailVerificationPopupController : public AutofillPopupViewDelegate,
 
   // content::WebContentsObserver:
   void DidGetUserInteraction(const blink::WebInputEvent& event) override;
+  void OnWebContentsLostFocus(
+      content::RenderWidgetHost* render_widget_host) override;
 
   // Immediately closes the popup view and cleans up controller state. Called by
   // EmailVerificationController when the popup should be dismissed. If the
@@ -107,6 +110,7 @@ class EmailVerificationPopupController : public AutofillPopupViewDelegate,
   void OnConfirm();
   void OnCancel();
   void OnSettingsLinkClicked();
+  void HideOnFocusLostIfInactive();
   void HideImpl(AutofillClient::EmailVerificationPermissionUiStatus status);
   bool OverlapsWithPictureInPictureWindow() const;
 

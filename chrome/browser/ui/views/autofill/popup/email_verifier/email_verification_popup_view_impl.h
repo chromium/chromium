@@ -13,6 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_popup_view.h"
 #include "chrome/browser/ui/views/autofill/popup/popup_base_view.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/controls/button/md_text_button_with_spinner.h"
 #include "ui/views/input_event_activation_protector.h"
@@ -44,6 +45,8 @@ class EmailVerificationPopupViewImpl : public EmailVerificationPopupView,
                                        public PopupBaseView {
   METADATA_HEADER(EmailVerificationPopupViewImpl, PopupBaseView)
  public:
+  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kElementId);
+
   enum class PopupViewId {
     kNone = 0,
     kConfirmButton,
@@ -85,6 +88,9 @@ class EmailVerificationPopupViewImpl : public EmailVerificationPopupView,
       const views::SizeBounds& available_size) const override;
   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
 
+  // views::WidgetDelegate:
+  views::View* GetInitiallyFocusedView() override;
+
   views::Throbber* throbber_for_testing();
   views::ImageView* icon_view_for_testing() { return icon_view_; }
   views::StyledLabel* description_label_for_testing() {
@@ -94,7 +100,7 @@ class EmailVerificationPopupViewImpl : public EmailVerificationPopupView,
   views::MdTextButton* cancel_button_for_testing() { return cancel_button_; }
 
  private:
-  void Show();
+  bool Show();
   void OnConfirm(const ui::Event& event);
   void OnCancel(const ui::Event& event);
   void OnSettingsLinkClicked(const ui::Event& event);

@@ -1030,7 +1030,7 @@ TEST_F(EmailVerificationControllerFocusTest,
   controller().ShowPopup(kDefaultBounds, DefaultOrigin(), gfx::Image(),
                          kDefaultEmail, future.GetCallback());
   ASSERT_TRUE(mock_view);
-  // The popup is activatable, so it takes focus when it's shown.
+  // The popup is activatable and may take focus upon user interaction.
   ON_CALL(*mock_view, IsActive).WillByDefault(Return(true));
 
   const int focus_count_before = focus_count();

@@ -10,6 +10,7 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/weak_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_popup_controller.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_prompt_utils.h"
 #include "chrome/browser/ui/views/autofill/popup/popup_view_utils.h"
@@ -53,6 +54,7 @@
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/style/typography.h"
 #include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
 
 namespace autofill {
@@ -88,6 +90,9 @@ ui::ImageModel CreateHeaderIcon(const gfx::Image& issuer_logo) {
 }
 }  // namespace
 
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(EmailVerificationPopupViewImpl,
+                                      kElementId);
+
 EmailVerificationPopupViewImpl::EmailVerificationPopupViewImpl(
     base::WeakPtr<EmailVerificationPopupController> controller,
     views::Widget* parent_widget,
@@ -102,10 +107,20 @@ EmailVerificationPopupViewImpl::EmailVerificationPopupViewImpl(
       callback_(std::move(callback)),
       on_settings_link_clicked_(std::move(on_settings_link_clicked)) {
   CHECK(on_settings_link_clicked_);
+  SetProperty(views::kElementIdentifierKey, kElementId);
+  // Match `LocationBarBubbleDelegateView` for bubbles shown automatically
+  // without stealing focus so assistive technologies announce the prompt.
+  if constexpr (BUILDFLAG(IS_WIN)) {
+    SetAccessibleWindowRole(ax::mojom::Role::kAlert);
+  } else {
+    SetAccessibleWindowRole(ax::mojom::Role::kAlertDialog);
+  }
+  SetAccessibleTitle(
+      l10n_util::GetStringUTF16(IDS_AUTOFILL_EMAIL_VERIFIER_PROMPT_TITLE));
   SetBackground(views::CreateSolidBackground(ui::kColorDropdownBackground));
-  // The popup is activatable, so key presses go to its widget rather than to
-  // the page. Handle Esc here so that it dismisses the popup on every
-  // platform.
+  // Once the popup is activated (e.g., via click or keyboard focus shortcut),
+  // key presses go to its widget rather than to the page. Handle Esc here so
+  // that it dismisses the popup on every platform.
   AddAccelerator(ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE));
 
   views::BoxLayout* box_layout =
@@ -259,9 +274,21 @@ void EmailVerificationPopupViewImpl::Hide() {
   DoHide();
 }
 
-void EmailVerificationPopupViewImpl::Show() {
-  DoShow();
+bool EmailVerificationPopupViewImpl::Show() {
+  if (!DoShow(/*show_inactive=*/true)) {
+    return false;
+  }
   input_protector_.VisibilityChanged(true);
+  if (views::Widget* widget = GetWidget()) {
+    views::View* root_view = widget->GetRootView();
+    root_view->GetViewAccessibility().SetDescription(
+        l10n_util::GetStringUTF16(IDS_SHOW_BUBBLE_INACTIVE_DESCRIPTION));
+    // On Windows, a native accessibility event can synchronously re-enter the
+    // UI thread and destroy `this`. Do not access members after this call.
+    root_view->GetViewAccessibility().NotifyEvent(ax::mojom::Event::kAlert,
+                                                  /*send_native_event=*/true);
+  }
+  return true;
 }
 
 bool EmailVerificationPopupViewImpl::OverlapsWithPictureInPictureWindow()
@@ -292,6 +319,14 @@ bool EmailVerificationPopupViewImpl::AcceleratorPressed(
     return true;
   }
   return PopupBaseView::AcceleratorPressed(accelerator);
+}
+
+views::View* EmailVerificationPopupViewImpl::GetInitiallyFocusedView() {
+  // Default keyboard focus (e.g., via Alt+Shift+A / F6) to the safe "Not now"
+  // button rather than a body link or "Verify". Return nullptr while loading so
+  // focus shortcuts skip the non-actionable spinner state.
+  return cancel_button_ && cancel_button_->GetEnabled() ? cancel_button_.get()
+                                                        : nullptr;
 }
 
 void EmailVerificationPopupViewImpl::OnConfirm(const ui::Event& event) {
@@ -349,8 +384,12 @@ EmailVerificationPopupViewImpl::Show(
   auto* view = new EmailVerificationPopupViewImpl(
       controller, parent_widget, issuer_origin, issuer_logo, email,
       std::move(callback), std::move(on_settings_link_clicked));
-  view->Show();
-  return view->weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<EmailVerificationPopupViewImpl> weak_ptr =
+      view->weak_ptr_factory_.GetWeakPtr();
+  if (!view->Show() && weak_ptr) {
+    weak_ptr->Hide();
+  }
+  return weak_ptr;
 }
 
 }  // namespace autofill

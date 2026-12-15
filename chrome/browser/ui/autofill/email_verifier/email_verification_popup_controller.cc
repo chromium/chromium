@@ -7,8 +7,15 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ui/autofill/email_verifier/email_verification_popup_view.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_keyboard_event.h"
+#include "ui/events/keycodes/dom/dom_key.h"
+#include "ui/events/keycodes/dom/keycode_converter.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/widget/widget.h"
 
 namespace autofill {
@@ -248,7 +255,40 @@ void EmailVerificationPopupController::DidGetUserInteraction(
   if (!view_ || is_loading_) {
     return;
   }
+  if (blink::WebInputEvent::IsKeyboardEventType(event.GetType())) {
+    const auto& key_event = static_cast<const blink::WebKeyboardEvent&>(event);
+    // Ignore non-Escape browser shortcuts (such as Alt+Shift+A or F6 to focus
+    // the popup) and standalone modifier keys from those chords. Escape
+    // (`IDC_CLOSE_FIND_OR_STOP`) still dismisses the popup.
+    if ((key_event.is_browser_shortcut &&
+         key_event.windows_key_code != ui::VKEY_ESCAPE) ||
+        ui::KeycodeConverter::IsDomKeyForModifier(
+            ui::DomKey(key_event.dom_key))) {
+      return;
+    }
+  }
   HideImpl(EmailVerificationPermissionUiStatus::kUserAborted);
+}
+
+void EmailVerificationPopupController::OnWebContentsLostFocus(
+    content::RenderWidgetHost* render_widget_host) {
+  if (!view_ || is_loading_) {
+    return;
+  }
+  // `hide_on_web_contents_lost_focus` is false so activating the popup does not
+  // dismiss it. Defer the focus check until activation settles. Dismiss the
+  // popup if focus moved elsewhere (e.g., browser chrome or another app).
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          &EmailVerificationPopupController::HideOnFocusLostIfInactive,
+          GetWeakPtr()));
+}
+
+void EmailVerificationPopupController::HideOnFocusLostIfInactive() {
+  if (view_ && !is_loading_ && !HasFocus()) {
+    Hide(SuggestionHidingReason::kFocusChanged);
+  }
 }
 
 void EmailVerificationPopupController::HideImpl(

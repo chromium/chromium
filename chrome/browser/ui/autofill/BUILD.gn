@@ -535,6 +535,7 @@ if (!is_android && !is_chromeos_device) {
         "//chrome/browser/ui/views/autofill:save_address_profile_view",
         "//chrome/browser/ui/views/autofill:update_address_profile_view",
         "//chrome/browser/ui/views/autofill/one_time_tokens",
+        "//chrome/browser/ui/views/autofill/popup/email_verifier:interactive_ui_tests",
         "//chrome/browser/ui/views/frame:browser_view_header",
         "//chrome/browser/ui/views/location_bar",
         "//components/application_locale_storage",

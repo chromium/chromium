@@ -11,12 +11,15 @@
 
 #include "base/dcheck_is_on.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
+#include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/focus/browser_focus_controller.h"
 #include "chrome/browser/ui/views/autofill/popup/custom_cursor_suppressor.h"
 #include "chrome/browser/ui/views/autofill/popup/popup_view_utils.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
@@ -47,7 +50,6 @@
 #endif
 
 #if defined(USE_AURA)
-#include "base/functional/bind.h"
 #include "chrome/browser/ui/views/autofill/popup/html_form_popup_observer.h"
 #include "ui/aura/env.h"
 #endif
@@ -295,12 +297,20 @@ BrowserWindowInterface* PopupBaseView::GetBrowser() {
       web_contents);
 }
 
-bool PopupBaseView::DoShow() {
+bool PopupBaseView::DoShow(bool show_inactive) {
   if (base::FeatureList::IsEnabled(features::kAutofillPopupUseDeleteSoon) &&
       is_hiding_) {
     return false;
   }
   if (!delegate_) {
+    return false;
+  }
+
+  // Do not show an inactive popup when the parent window is already in the
+  // background. No deactivation event will fire, so on Windows and macOS the
+  // `ZOrderLevel::kSecuritySurface` popup would float over other apps.
+  if (show_inactive && parent_widget_ && !parent_widget_->IsActive()) {
+    HideController(SuggestionHidingReason::kFocusChanged);
     return false;
   }
 
@@ -353,7 +363,16 @@ bool PopupBaseView::DoShow() {
   }
 #endif
 
-  GetWidget()->Show();
+  shown_inactive_ = show_inactive;
+  if (show_inactive) {
+    if (new_widget_activatable_ ==
+        views::Widget::InitParams::Activatable::kYes) {
+      GetWidget()->SetProperty(kFocusInactivePopupForAccessibilityKey, true);
+    }
+    GetWidget()->ShowInactive();
+  } else {
+    GetWidget()->Show();
+  }
 
   // Showing the widget can change native focus (which would result in an
   // immediate hiding of the popup). Only start observing after shown.
@@ -402,6 +421,7 @@ void PopupBaseView::DoHide() {
   // The controller is no longer valid after it hides us.
   delegate_ = nullptr;
 
+  hide_if_inactive_closure_.Cancel();
   RemoveWidgetObservers();
 
   if (GetWidget()) {
@@ -468,6 +488,24 @@ void PopupBaseView::NotifyAXSelection(views::View& selected_view) {
 #endif
 }
 
+void PopupBaseView::OnWidgetActivationChanged(views::Widget* widget,
+                                              bool active) {
+  CHECK(widget == parent_widget_ || widget == GetWidget());
+  if (widget == GetWidget() && active) {
+    // Cancel any hide deferred from parent blur or deactivation.
+    hide_if_inactive_closure_.Cancel();
+    return;
+  }
+  if (widget == parent_widget_ && !active && shown_inactive_ &&
+      new_widget_activatable_ == views::Widget::InitParams::Activatable::kYes &&
+      GetWidget() && !GetWidget()->IsActive()) {
+    // On Aura, moving to another window from a focused web page deactivates the
+    // parent window without firing `OnNativeFocusChanged`. Defer hiding so
+    // clicking the popup can still activate it and cancel the hide.
+    ScheduleHideIfInactive();
+  }
+}
+
 void PopupBaseView::OnWidgetBoundsChanged(views::Widget* widget,
                                           const gfx::Rect& new_bounds) {
   CHECK(widget == parent_widget_ || widget == GetWidget());
@@ -485,13 +523,9 @@ void PopupBaseView::OnWidgetDestroying(views::Widget* widget) {
 
   // Normally this happens at destruct-time or hide-time, but because it depends
   // on |parent_widget_| (which is about to go away), it needs to happen sooner
-  // in this case.
+  // in this case. This also clears |parent_widget_| so it is not accessed
+  // during destruction.
   RemoveWidgetObservers();
-
-  // Because the parent widget is about to be destroyed, we null out the weak
-  // reference to it and protect against possibly accessing it during
-  // destruction (e.g., by attempting to remove observers).
-  parent_widget_ = nullptr;
 
   HideController(SuggestionHidingReason::kWidgetChanged);
 }
@@ -499,6 +533,9 @@ void PopupBaseView::OnWidgetDestroying(views::Widget* widget) {
 void PopupBaseView::RemoveWidgetObservers() {
   if (parent_widget_) {
     parent_widget_->RemoveObserver(this);
+    // Clear `parent_widget_` so it cannot dangle if the parent is destroyed
+    // before asynchronous deletion (`Close()` or `DeleteSoon()`) completes.
+    parent_widget_ = nullptr;
   }
   if (views::Widget* widget = GetWidget()) {
     widget->RemoveObserver(this);
@@ -710,16 +747,48 @@ void PopupBaseView::OnHtmlFormPopupShown() {
 #endif
 
 void PopupBaseView::OnNativeFocusChanged(gfx::NativeView focused_now) {
+  if (!GetWidget()) {
+    return;
+  }
+
   // TODO(crbug.com/330303918): The focus change is triggered sometimes
   // (reproduced on a Linux release build, on a debug one - no) with
   // `focused_now` == `nullptr` during activatable popup opening, no other
   // widget gets focus then and this widget remains active.
-  // The `!GetWidget()->IsActive()` piece handles this case and prevents
+  // The `GetWidget()->IsActive()` piece handles this case and prevents
   // immediate popup closing.
   // Investigate the reason and either fix it on the appropriate side or make
   // this TODO a regular comment if it works as intended.
-  if (GetWidget() && GetWidget()->GetNativeView() != focused_now &&
-      !GetWidget()->IsActive()) {
+  if (GetWidget()->GetNativeView() == focused_now || GetWidget()->IsActive()) {
+    hide_if_inactive_closure_.Cancel();
+    return;
+  }
+
+  // On Windows and macOS, an inactive activatable popup is a separate top-level
+  // window. Activating it blurs the parent (`focused_now == gfx::NativeView()`)
+  // before the OS activates the popup. Defer hiding until activation settles so
+  // focusing the popup does not dismiss it.
+  if (shown_inactive_ &&
+      new_widget_activatable_ == views::Widget::InitParams::Activatable::kYes &&
+      focused_now == gfx::NativeView()) {
+    ScheduleHideIfInactive();
+    return;
+  }
+
+  HideController(SuggestionHidingReason::kFocusChanged);
+}
+
+void PopupBaseView::ScheduleHideIfInactive() {
+  if (hide_if_inactive_closure_.IsCancelled()) {
+    hide_if_inactive_closure_.Reset(
+        base::BindOnce(&PopupBaseView::HideIfInactive, base::Unretained(this)));
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, hide_if_inactive_closure_.callback());
+  }
+}
+
+void PopupBaseView::HideIfInactive() {
+  if (GetWidget() && !GetWidget()->IsActive()) {
     HideController(SuggestionHidingReason::kFocusChanged);
   }
 }

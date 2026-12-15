@@ -89,6 +89,7 @@ source_set("popup_impl") {
     "//chrome/browser/themes",
     "//chrome/browser/ui/autofill",
     "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/focus",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/extensions:extension_popup",
     "//chrome/browser/ui/views/frame:browser_view_header",
