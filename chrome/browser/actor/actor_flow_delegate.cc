@@ -21,6 +21,9 @@ ActorTaskUiOptions ActorFlowDelegate::GetUiOptions() const {
 void ActorFlowDelegate::OnTabAddedToTask(TaskId task_id,
                                          tabs::TabHandle tab_handle) {}
 
+void ActorFlowDelegate::OnTaskTakenOver(TaskId task_id,
+                                        tabs::TabHandle tab_handle) {}
+
 DisabledUiActorFlowDelegate::DisabledUiActorFlowDelegate() = default;
 
 DisabledUiActorFlowDelegate::~DisabledUiActorFlowDelegate() = default;

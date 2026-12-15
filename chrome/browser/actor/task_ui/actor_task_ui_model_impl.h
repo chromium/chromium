@@ -23,6 +23,7 @@
 namespace actor {
 
 class ActorKeyedService;
+class ActorSurfaceHandle;
 class ActorTask;
 
 // The `ActorTaskUiModel` that `ActorKeyedService` owns. Lists the profile's
@@ -88,6 +89,11 @@ class ActorTaskUiModelImpl : public ActorTaskUiModel {
   void PostControl(TaskUiId id, Control control);
   // Refreshes the task view and runs `control` on `id` if still allowed.
   void RunControl(TaskUiId id, Control control);
+  // Activates `actor_surface_handle`'s tab and, if the task and tab remain
+  // valid for takeover, takes over `actor_task_id`.
+  void RunTakeOver(TaskId actor_task_id,
+                   const ActorTask& task,
+                   ActorSurfaceHandle actor_surface_handle);
 
   SEQUENCE_CHECKER(sequence_checker_);
 

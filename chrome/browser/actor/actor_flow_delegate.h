@@ -36,6 +36,13 @@ class ActorFlowDelegate {
   // surface is promoted to a tab.
   virtual void OnTabAddedToTask(TaskId task_id, tabs::TabHandle tab_handle);
 
+  // Called synchronously from `ActorTask::TakeOver()` after state-change
+  // observers have run when the user takes over control of `task_id` on
+  // `tab_handle` (for example via the in-tab handoff button) so the flow can
+  // show its takeover UI. Callers targeting tab-scoped takeover UI should
+  // activate `tab_handle` beforehand. Does nothing by default.
+  virtual void OnTaskTakenOver(TaskId task_id, tabs::TabHandle tab_handle);
+
   // Returns a weak pointer to this delegate. Implementations vend it from a
   // WeakPtrFactory declared as their last member.
   virtual base::WeakPtr<ActorFlowDelegate> GetWeakPtr() = 0;

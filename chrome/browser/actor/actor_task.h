@@ -266,9 +266,11 @@ class ActorTask : public base::SupportsUserData {
   void Resume();
 
   // Pauses the task as the user if the actor controls it and records that the
-  // user took over. Does nothing once the task has completed or is already
-  // taken over.
-  void TakeOver();
+  // user took over on `tab_handle`, then lets the task's flow delegate show
+  // takeover UI. The pause and the record happen once per takeover, but the
+  // flow delegate is told on every call so a repeated takeover can re-show its
+  // UI. Does nothing once the task has completed.
+  void TakeOver(tabs::TabHandle tab_handle);
 
   // Whether the user took over the task. Cleared when the actor controls the
   // task again or the task completes.

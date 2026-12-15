@@ -13,6 +13,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/state_transitions.h"
 #include "base/strings/to_string.h"
@@ -454,9 +455,9 @@ void ActorTask::SetState(State new_state) {
   if (flow_logger_ && old_state != new_state) {
     RecordFlowStateTransition(old_state, new_state);
   }
-  service_->NotifyTaskStateChanged(*this);
 
-  // If the state is to be finished/cancelled record a histogram.
+  // If the state is to be finished/cancelled record completion histograms
+  // before notifying observers, which may synchronously destroy `this`.
   if (state_ == kFinished || state_ == kCancelled || state_ == kFailed) {
     CHECK(stopped_reason_.has_value());
     RecordActorTaskVisibilityDurationHistograms(
@@ -466,6 +467,8 @@ void ActorTask::SetState(State new_state) {
         total_actor_controlled_active_time_, total_number_of_interruptions_,
         total_number_of_actions_, glic_initial_invocation_source_);
   }
+
+  service_->NotifyTaskStateChanged(*this);
 }
 
 void ActorTask::Act(std::vector<std::unique_ptr<ToolRequest>>&& actions,
@@ -684,25 +687,35 @@ void ActorTask::Resume() {
   SetState(State::kReflecting);
 }
 
-void ActorTask::TakeOver() {
+void ActorTask::TakeOver(tabs::TabHandle tab_handle) {
   if (IsCompleted()) {
     return;
   }
+  base::WeakPtr<ActorTask> weak_this = weak_ptr_factory_.GetWeakPtr();
   if (taken_over_) {
     CHECK(!IsUnderActorControl());
+  } else {
+    journal_->Log(
+        GURL(), id(), "ActorTask::TakeOver",
+        JournalDetailsBuilder().Add("state", ToString(state_)).Build());
+    // Recorded first, so that observers of the state change see it.
+    taken_over_ = true;
+    if (IsUnderActorControl()) {
+      Pause(/*from_actor=*/false);
+    } else {
+      // The user already has the page, so the state doesn't change. Only tell
+      // the service's observers that the task changed.
+      service_->NotifyTaskStateChanged(*this);
+    }
+  }
+  // Observers above run synchronously and may destroy, stop, or resume the
+  // task; only show takeover UI if the task is still active and taken over.
+  if (!weak_this || IsCompleted() || !IsTakenOver()) {
     return;
   }
-  journal_->Log(GURL(), id(), "ActorTask::TakeOver",
-                JournalDetailsBuilder().Add("state", ToString(state_)).Build());
-  // Recorded first, so that observers of the state change see it.
-  taken_over_ = true;
-  if (IsUnderActorControl()) {
-    Pause(/*from_actor=*/false);
-    return;
+  if (flow_delegate_) {
+    flow_delegate_->OnTaskTakenOver(id_, tab_handle);
   }
-  // The user already has the page, so the state doesn't change. Only tell the
-  // service's observers that the task changed.
-  service_->NotifyTaskStateChanged(*this);
 }
 
 bool ActorTask::IsTakenOver() const {
@@ -732,7 +745,11 @@ void ActorTask::Uninterrupt(std::optional<State> new_state) {
   const bool was_under_user_control = interrupted_task_needs_user_control_;
   interrupt_reason_ = std::nullopt;
   interrupted_task_needs_user_control_ = false;
+  base::WeakPtr<ActorTask> weak_this = weak_ptr_factory_.GetWeakPtr();
   SetState(next_state);
+  if (!weak_this) {
+    return;
+  }
   if (was_under_user_control && IsUnderActorControl()) {
     for (const auto& [actor_surface_handle, controlled_state] :
          controlled_tabs_) {

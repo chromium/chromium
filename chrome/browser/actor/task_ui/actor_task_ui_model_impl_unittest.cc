@@ -23,6 +23,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/actor/actor_keyed_service_fake.h"
@@ -76,6 +77,37 @@ class RecordingObserver : public ActorTaskUiModel::Observer {
 
   std::vector<TaskView> updated;
   std::vector<TaskUiId> removed;
+};
+
+class MockActorFlowDelegate : public ActorFlowDelegate {
+ public:
+  // ActorFlowDelegate:
+  MOCK_METHOD(void,
+              OnTaskTakenOver,
+              (TaskId task_id, tabs::TabHandle tab_handle),
+              (override));
+
+  base::WeakPtr<ActorFlowDelegate> GetWeakPtr() override {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+ private:
+  base::WeakPtrFactory<MockActorFlowDelegate> weak_ptr_factory_{this};
+};
+
+// Wires a mock browser window, tab list, and base window to `tab`.
+struct MockTabWindow {
+  explicit MockTabWindow(tabs::MockTabInterface& tab)
+      : tab_list_registration(window.GetUnownedUserDataHost(), tab_list) {
+    ON_CALL(tab, GetBrowserWindowInterface())
+        .WillByDefault(testing::Return(&window));
+    ON_CALL(window, GetWindow()).WillByDefault(testing::Return(&base_window));
+  }
+
+  MockBrowserWindowInterface window;
+  testing::NiceMock<MockTabListInterface> tab_list;
+  ::ui::ScopedUnownedUserData<TabListInterface> tab_list_registration;
+  testing::NiceMock<::ui::MockBaseWindow> base_window;
 };
 
 class ActorTaskUiModelImplTest : public testing::Test {
@@ -481,7 +513,7 @@ INSTANTIATE_TEST_SUITE_P(
         AllowedControlsCase{"TakenOver",
                             [](ActorKeyedService&, ActorTask& task) {
                               task.SetState(State::kReflecting);
-                              task.TakeOver();
+                              task.TakeOver(tabs::TabHandle());
                             },
                             Controls({Control::kStop, Control::kResume})},
         // Resuming or taking over would skip the answer the caller collects.
@@ -650,7 +682,7 @@ INSTANTIATE_TEST_SUITE_P(
         ControlCase{"ResumeTakenOverTask",
                     [](ActorKeyedService&, ActorTask& task) {
                       task.Pause(/*from_actor=*/true);
-                      task.TakeOver();
+                      task.TakeOver(tabs::TabHandle());
                     },
                     Control::kResume, Lifecycle::kRunning, State::kReflecting},
         ControlCase{"ResumeInterruptedTaskThatGaveUserControl",
@@ -665,7 +697,7 @@ INSTANTIATE_TEST_SUITE_P(
                       task.Interrupt(
                           /*retain_user_control=*/true,
                           ActorTask::InterruptReason::kWaitingUserTakeOver);
-                      task.TakeOver();
+                      task.TakeOver(tabs::TabHandle());
                     },
                     Control::kResume, Lifecycle::kRunning, State::kReflecting},
         ControlCase{"StopRunningTask", [](ActorKeyedService&, ActorTask&) {},
@@ -709,39 +741,124 @@ TEST_F(ActorTaskUiModelImplTest, ControlChecksTaskAgainWhenItRuns) {
 TEST_F(ActorTaskUiModelImplTest, TakeOverBringsTaskTabToFront) {
   ActorTask& task = CreateRunningTask();
   tabs::MockTabInterface& tab = AddTab(task);
-  MockBrowserWindowInterface window;
-  testing::NiceMock<MockTabListInterface> tab_list;
-  ::ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
-      window.GetUnownedUserDataHost(), tab_list);
-  ON_CALL(tab, GetBrowserWindowInterface())
-      .WillByDefault(testing::Return(&window));
-  testing::NiceMock<::ui::MockBaseWindow> base_window;
-  ON_CALL(window, GetWindow()).WillByDefault(testing::Return(&base_window));
+  MockTabWindow mock_window(tab);
 
-  EXPECT_CALL(tab_list, ActivateTab(tab.GetHandle()));
-  EXPECT_CALL(base_window, Activate());
+  EXPECT_CALL(mock_window.tab_list, ActivateTab(tab.GetHandle()));
+  EXPECT_CALL(mock_window.base_window, Activate());
   model().TakeOver(TaskViewOf(task.id()).id);
   RunPostedTasks();
   ASSERT_EQ(task.GetState(), State::kPausedByUser);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       TakeOverActivatesTabBeforeNotifyingFlowDelegate) {
+  MockActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  ActorTask& task =
+      CreateTask(TaskSourceInfo::Client::kBrowserActuator, std::move(options));
+  task.SetState(State::kReflecting);
+  tabs::MockTabInterface& tab = AddTab(task);
+  MockTabWindow mock_window(tab);
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(mock_window.tab_list, ActivateTab(tab.GetHandle()));
+    EXPECT_CALL(mock_window.base_window, Activate());
+    EXPECT_CALL(flow_delegate, OnTaskTakenOver(task.id(), tab.GetHandle()));
+  }
+
+  model().TakeOver(TaskViewOf(task.id()).id);
+  RunPostedTasks();
+  EXPECT_TRUE(task.IsTakenOver());
+}
+
+TEST_F(ActorTaskUiModelImplTest, TakeOverSkipsTaskIfActivationStopsTask) {
+  MockActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  ActorTask& task =
+      CreateTask(TaskSourceInfo::Client::kBrowserActuator, std::move(options));
+  task.SetState(State::kReflecting);
+  const TaskId task_id = task.id();
+  const TaskUiId ui_id = TaskViewOf(task_id).id;
+  base::WeakPtr<ActorTask> weak_task = task.GetWeakPtr();
+  tabs::MockTabInterface& tab = AddTab(task);
+  MockTabWindow mock_window(tab);
+
+  EXPECT_CALL(mock_window.tab_list, ActivateTab(tab.GetHandle()))
+      .WillOnce([&]() {
+        service().StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
+      });
+  EXPECT_CALL(flow_delegate, OnTaskTakenOver).Times(0);
+
+  model().TakeOver(ui_id);
+  RunPostedTasks();
+  EXPECT_FALSE(weak_task);
+  EXPECT_EQ(model().GetTask(ui_id)->lifecycle, Lifecycle::kCancelled);
+}
+
+TEST_F(ActorTaskUiModelImplTest,
+       TakeOverSkipsIfActivationInterruptsTaskWithoutUserControl) {
+  MockActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  ActorTask& task =
+      CreateTask(TaskSourceInfo::Client::kBrowserActuator, std::move(options));
+  task.SetState(State::kReflecting);
+  const TaskUiId ui_id = TaskViewOf(task.id()).id;
+  tabs::MockTabInterface& tab = AddTab(task);
+  MockTabWindow mock_window(tab);
+
+  EXPECT_CALL(mock_window.tab_list, ActivateTab(tab.GetHandle()))
+      .WillOnce([&]() {
+        task.Interrupt(/*retain_user_control=*/false,
+                       ActorTask::InterruptReason::kWaitingUserConfirmation);
+      });
+  EXPECT_CALL(flow_delegate, OnTaskTakenOver).Times(0);
+
+  model().TakeOver(ui_id);
+  RunPostedTasks();
+  EXPECT_FALSE(task.IsTakenOver());
+  EXPECT_FALSE(
+      model().GetTask(ui_id)->allowed_controls.Has(Control::kTakeOver));
+}
+
+TEST_F(ActorTaskUiModelImplTest, TakeOverRefreshesViewIfActivationClosesTab) {
+  MockActorFlowDelegate flow_delegate;
+  ActorTaskOptions options;
+  options.flow_delegate = flow_delegate.GetWeakPtr();
+  ActorTask& task =
+      CreateTask(TaskSourceInfo::Client::kBrowserActuator, std::move(options));
+  task.SetState(State::kReflecting);
+  const TaskUiId ui_id = TaskViewOf(task.id()).id;
+  tabs::MockTabInterface& tab = AddTab(task);
+  MockTabWindow mock_window(tab);
+
+  const size_t update_count = observer_.updated.size();
+  EXPECT_CALL(mock_window.tab_list, ActivateTab(tab.GetHandle()))
+      .WillOnce([&]() { tabs_.clear(); });
+  EXPECT_CALL(mock_window.base_window, Activate()).Times(0);
+  EXPECT_CALL(flow_delegate, OnTaskTakenOver).Times(0);
+
+  model().TakeOver(ui_id);
+  RunPostedTasks();
+  EXPECT_FALSE(task.IsTakenOver());
+  EXPECT_EQ(observer_.updated.size(), update_count + 1);
+  EXPECT_FALSE(
+      model().GetTask(ui_id)->allowed_controls.Has(Control::kTakeOver));
 }
 
 // For example, the tab is moving to another window.
 TEST_F(ActorTaskUiModelImplTest, TakeOverSkipsTabMissingFromTabList) {
   ActorTask& task = CreateRunningTask();
   tabs::MockTabInterface& tab = AddTab(task);
-  MockBrowserWindowInterface window;
-  testing::NiceMock<MockTabListInterface> tab_list;
-  ::ui::ScopedUnownedUserData<TabListInterface> tab_list_registration(
-      window.GetUnownedUserDataHost(), tab_list);
-  ON_CALL(tab, GetBrowserWindowInterface())
-      .WillByDefault(testing::Return(&window));
-  testing::NiceMock<::ui::MockBaseWindow> base_window;
-  ON_CALL(window, GetWindow()).WillByDefault(testing::Return(&base_window));
-  ON_CALL(tab_list, GetIndexOfTab(tab.GetHandle()))
+  MockTabWindow mock_window(tab);
+  ON_CALL(mock_window.tab_list, GetIndexOfTab(tab.GetHandle()))
       .WillByDefault(testing::Return(tab_list::kNoTabIndex));
 
-  EXPECT_CALL(tab_list, ActivateTab).Times(0);
-  EXPECT_CALL(base_window, Activate()).Times(0);
+  EXPECT_CALL(mock_window.tab_list, ActivateTab).Times(0);
+  EXPECT_CALL(mock_window.base_window, Activate()).Times(0);
   model().TakeOver(TaskViewOf(task.id()).id);
   RunPostedTasks();
   EXPECT_TRUE(task.IsTakenOver());

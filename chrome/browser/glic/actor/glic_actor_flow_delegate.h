@@ -7,6 +7,8 @@
 
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/actor/actor_flow_delegate.h"
+#include "components/actor/core/task_id.h"
+#include "components/tabs/public/tab_interface.h"
 
 namespace glic {
 
@@ -16,10 +18,14 @@ namespace glic {
 class GlicActorFlowDelegate final : public actor::ActorFlowDelegate {
  public:
   GlicActorFlowDelegate();
+  GlicActorFlowDelegate(const GlicActorFlowDelegate&) = delete;
+  GlicActorFlowDelegate& operator=(const GlicActorFlowDelegate&) = delete;
   ~GlicActorFlowDelegate() override;
 
   // actor::ActorFlowDelegate:
   actor::ActorTaskUiOptions GetUiOptions() const override;
+  void OnTaskTakenOver(actor::TaskId task_id,
+                       tabs::TabHandle tab_handle) override;
   base::WeakPtr<actor::ActorFlowDelegate> GetWeakPtr() override;
 
  private:

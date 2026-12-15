@@ -14,6 +14,7 @@
 #include "base/containers/adapters.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -148,8 +149,6 @@ Controls GetAllowedControls(Lifecycle lifecycle,
 // Selects the tab behind `actor_surface_handle`, if it still exists, and brings
 // its window to the front.
 void ActivateTab(ActorSurfaceHandle actor_surface_handle) {
-  // Observers run inside `ActorTask::TakeOver()`, and one may close the tab, so
-  // it can be gone here. The takeover still stands; there's nothing to focus.
   tabs::TabInterface* tab = actor_surface_handle.GetTabHandle().Get();
   if (!tab) {
     return;
@@ -165,6 +164,16 @@ void ActivateTab(ActorSurfaceHandle actor_surface_handle) {
       return;
     }
     tab_list->ActivateTab(tab->GetHandle());
+    // Re-resolve `tab` and `window` after activation, which runs observers
+    // synchronously and may close the tab or window.
+    tab = actor_surface_handle.GetTabHandle().Get();
+    if (!tab) {
+      return;
+    }
+    window = tab->GetBrowserWindowInterface();
+    if (!window) {
+      return;
+    }
   }
   if (::ui::BaseWindow* base_window = window->GetWindow()) {
     base_window->Activate();
@@ -370,18 +379,11 @@ void ActorTaskUiModelImpl::RunControl(TaskUiId id, Control control) {
     case Control::kPause:
       task->Pause(/*from_actor=*/false);
       return;
-    case Control::kTakeOver: {
-      // Read before `TakeOver()`, whose state change updates `task_view`.
-      const ActorSurfaceHandle actor_surface_handle =
-          task_view->actor_surface_handle;
-      // `kTakeOver` is allowed only for a live tab the task still owns, and
-      // the view was just refreshed from the task.
-      CHECK(task->HasActorSurface(actor_surface_handle));
-      CHECK(actor_surface_handle.GetTabHandle().Get());
-      task->TakeOver();
-      ActivateTab(actor_surface_handle);
+    case Control::kTakeOver:
+      // Copy `actor_surface_handle` before `RunTakeOver()` activates the tab,
+      // which may update `task_view`.
+      RunTakeOver(actor_task_id, *task, task_view->actor_surface_handle);
       return;
-    }
     case Control::kResume:
       if (task->GetState() == State::kWaitingOnUser) {
         task->Uninterrupt(std::nullopt);
@@ -391,6 +393,45 @@ void ActorTaskUiModelImpl::RunControl(TaskUiId id, Control control) {
       return;
   }
   NOTREACHED();
+}
+
+void ActorTaskUiModelImpl::RunTakeOver(
+    TaskId actor_task_id,
+    const ActorTask& task,
+    ActorSurfaceHandle actor_surface_handle) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // `kTakeOver` is allowed only for a live tab the task still owns, and
+  // the view was just refreshed from the task.
+  CHECK(task.HasActorSurface(actor_surface_handle));
+  CHECK(actor_surface_handle.GetTabHandle().Get());
+  // Activate the task's tab before `TakeOver()` so tab-scoped takeover UI
+  // opens on the task's tab rather than the previously active tab.
+  base::WeakPtr<ActorTaskUiModelImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  ActivateTab(actor_surface_handle);
+  // Tab/window activation runs observers synchronously, which may shut down
+  // `ActorKeyedService` (destroying `this`), stop/destroy/interrupt the
+  // task, or close/detach its tab.
+  if (!weak_this) {
+    return;
+  }
+  ActorTask* refreshed_task = service_->GetTask(actor_task_id);
+  if (!refreshed_task) {
+    return;
+  }
+  auto [refreshed_view, refreshed_changed] =
+      CreateOrUpdateTaskView(*refreshed_task);
+  // Also guard against activation switching the task's surface to another
+  // tab.
+  if (!refreshed_view->allowed_controls.Has(Control::kTakeOver) ||
+      !refreshed_task->HasActorSurface(actor_surface_handle) ||
+      !actor_surface_handle.GetTabHandle().Get()) {
+    if (refreshed_changed) {
+      NotifyTaskUpdated(*refreshed_view);
+    }
+    return;
+  }
+  refreshed_task->TakeOver(actor_surface_handle.GetTabHandle());
 }
 
 }  // namespace actor
