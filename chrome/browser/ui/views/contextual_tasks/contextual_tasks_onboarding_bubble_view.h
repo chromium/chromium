@@ -59,7 +59,8 @@ class ContextualTasksOnboardingBubbleView : public views::BubbleDialogDelegate,
       Variant variant,
       base::OnceClosure on_accept_callback,
       base::RepeatingClosure on_learn_more_callback,
-      gfx::NativeView parent_window = gfx::NativeView());
+      gfx::NativeView parent_window = gfx::NativeView(),
+      bool show_debug_ui_border = false);
 
   // views::BubbleDialogDelegate:
   views::View* GetContentsView() override;

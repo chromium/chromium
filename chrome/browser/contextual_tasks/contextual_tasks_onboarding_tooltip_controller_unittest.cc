@@ -12,6 +12,7 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -51,6 +52,7 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/views/window/client_view.h"
 #include "url/gurl.h"
 
 #if defined(USE_AURA)
@@ -151,6 +153,14 @@ class ContextualTasksOnboardingTooltipControllerTest
     }
   }
 
+  void ExpectBubbleHasDebugBorder(bool expected) {
+    views::Widget* widget = controller()->bubble_widget_for_testing();
+    ASSERT_NE(widget, nullptr);
+    views::ClientView* client_view = widget->client_view();
+    ASSERT_NE(client_view, nullptr);
+    EXPECT_EQ(client_view->GetBorder() != nullptr, expected);
+  }
+
   feature_engagement::test::MockTracker* mock_tracker() {
     return static_cast<feature_engagement::test::MockTracker*>(
         feature_engagement::TrackerFactory::GetForBrowserContext(
@@ -176,6 +186,39 @@ TEST_F(ContextualTasksOnboardingTooltipControllerTest,
   EXPECT_TRUE(controller()->IsBubbleShowing());
   EXPECT_EQ(controller()->active_variant_for_testing(),
             ContextualTasksOnboardingBubbleView::Variant::kOnboarding);
+}
+
+TEST_F(ContextualTasksOnboardingTooltipControllerTest,
+       DebugUiBorderReflectsProfileSetting) {
+  controller()->SetEntryPoint(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON);
+  CreateAndShowFaviconsElement();
+  ASSERT_TRUE(controller()->IsBubbleShowing());
+  ExpectBubbleHasDebugBorder(false);
+
+  controller()->CloseBubble();
+  ContextualTasksUiService::SetDebugUiBordersEnabledForProfile(profile(), true);
+  controller()->SetEntryPoint(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON);
+  ASSERT_TRUE(controller()->IsBubbleShowing());
+  EXPECT_EQ(controller()->active_variant_for_testing(),
+            ContextualTasksOnboardingBubbleView::Variant::kOnboarding);
+  ExpectBubbleHasDebugBorder(true);
+
+  controller()->SetEntryPoint(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION);
+  ASSERT_TRUE(controller()->IsBubbleShowing());
+  EXPECT_EQ(controller()->active_variant_for_testing(),
+            ContextualTasksOnboardingBubbleView::Variant::kAskGoogle);
+  ExpectBubbleHasDebugBorder(true);
+
+  controller()->CloseBubble();
+  ContextualTasksUiService::SetDebugUiBordersEnabledForProfile(profile(),
+                                                               false);
+  controller()->SetEntryPoint(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON);
+  ASSERT_TRUE(controller()->IsBubbleShowing());
+  ExpectBubbleHasDebugBorder(false);
 }
 
 TEST_F(ContextualTasksOnboardingTooltipControllerTest,
