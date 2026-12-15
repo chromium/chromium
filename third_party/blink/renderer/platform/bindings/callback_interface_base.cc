@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/bindings/callback_interface_base.h"
 
+#include <optional>
+
 #include "third_party/blink/renderer/platform/bindings/binding_security_for_platform.h"
 #include "third_party/blink/renderer/platform/bindings/exception_messages.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -55,10 +57,14 @@ void CallbackInterfaceBase::Trace(Visitor* visitor) const {
 ScriptState* CallbackInterfaceBase::CallbackRelevantScriptStateOrReportError(
     const char* interface_name,
     const char* operation_name) {
-  if (callback_relevant_script_state_)
+  if (callback_relevant_script_state_) [[likely]] {
     return callback_relevant_script_state_.Get();
+  }
 
   // Report a SecurityError due to a cross origin callback object.
+  if (!incumbent_script_state_->ContextIsValid()) {
+    return nullptr;
+  }
   ScriptState::Scope incumbent_scope(incumbent_script_state_);
   v8::TryCatch try_catch(GetIsolate());
   try_catch.SetVerbose(true);
@@ -73,12 +79,27 @@ ScriptState* CallbackInterfaceBase::CallbackRelevantScriptStateOrReportError(
 ScriptState* CallbackInterfaceBase::CallbackRelevantScriptStateOrThrowException(
     const char* interface_name,
     const char* operation_name) {
-  if (callback_relevant_script_state_)
+  if (callback_relevant_script_state_) [[likely]] {
     return callback_relevant_script_state_.Get();
+  }
 
   // Throw a SecurityError due to a cross origin callback object.
-  ScriptState::Scope incumbent_scope(incumbent_script_state_);
-  ExceptionState exception_state(GetIsolate());
+  // When called synchronously from script, a context is already entered and
+  // the exception belongs in that current realm (matching standard Web IDL and
+  // HTML cross-origin access errors) rather than |incumbent_script_state_|,
+  // which may belong to a different or detached realm. When no context is
+  // entered (for example, async InvokeAndReportException() calls from C++),
+  // fall back to |incumbent_script_state_| if it is still valid so the error
+  // can be reported in the registering realm.
+  v8::Isolate* isolate = GetIsolate();
+  std::optional<ScriptState::Scope> incumbent_scope;
+  if (!isolate->InContext()) {
+    if (!incumbent_script_state_->ContextIsValid()) {
+      return nullptr;
+    }
+    incumbent_scope.emplace(incumbent_script_state_);
+  }
+  ExceptionState exception_state(isolate);
   exception_state.ThrowSecurityError(ExceptionMessages::FailedToExecute(
       operation_name, interface_name,
       "An invocation of the provided callback failed due to cross origin "

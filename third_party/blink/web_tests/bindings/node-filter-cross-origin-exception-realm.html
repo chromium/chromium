@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cross-origin NodeFilter throws SecurityError in the caller's realm</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<body>
+<iframe id="cross-origin" sandbox></iframe>
+<script>
+"use strict";
+
+const crossOriginFrame = document.getElementById("cross-origin");
+const crossOriginWin = crossOriginFrame.contentWindow;
+
+function createIteratorInNewFrame(t) {
+  const frame = document.createElement("iframe");
+  document.body.appendChild(frame);
+  t.add_cleanup(() => frame.remove());
+  const win = frame.contentWindow;
+  win.crossOriginWin = crossOriginWin;
+  const iterator = win.eval(
+    "parent.document.createNodeIterator(parent.document.body, NodeFilter.SHOW_ELEMENT, crossOriginWin)"
+  );
+  return { frame, iterator };
+}
+
+test((t) => {
+  assert_equals(crossOriginFrame.contentDocument, null);
+  const { iterator } = createIteratorInNewFrame(t);
+  assert_throws_dom("SecurityError", DOMException, () => iterator.nextNode());
+}, "Cross-origin NodeFilter throws SecurityError in the calling realm");
+
+test((t) => {
+  const { frame, iterator } = createIteratorInNewFrame(t);
+  frame.remove();
+  assert_throws_dom("SecurityError", DOMException, () => iterator.nextNode());
+}, "Cross-origin NodeFilter throws SecurityError in the calling realm after creating frame detaches");
+</script>
+</body>

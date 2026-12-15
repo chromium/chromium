@@ -7,17 +7,24 @@
 #include "services/network/public/mojom/cors_origin_pattern.mojom-blink.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_event_handler_non_null.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_event_listener.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/weborigin/security_policy.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
+#include "v8/include/v8.h"
 
 namespace blink {
 
@@ -329,6 +336,145 @@ TEST_F(BindingSecurityIsolatedWorldTest, FeatureDisabledAllowsEverything) {
   // access check; the kill switch must restore that behaviour.
   EXPECT_TRUE(ShouldAllowAccessToContext(SameOriginChild()));
   EXPECT_TRUE(ShouldAllowAccessToContext(CrossOriginChild()));
+}
+
+class CallbackRelevantScriptStateTest : public SimTest {
+ public:
+  void SetUp() override {
+    SimTest::SetUp();
+    SimRequest main(kMainFrame, "text/html");
+    SimRequest same_origin_child(kSameOriginTarget, "text/html");
+    SimRequest cross_origin_child(kCrossOriginTarget, "text/html");
+    LoadURL(kMainFrame);
+    main.Complete(
+        Format("<!DOCTYPE html>"
+               "<iframe id='same-origin' src='{}'></iframe>"
+               "<iframe id='cross-origin' src='{}'></iframe>",
+               kSameOriginTarget, kCrossOriginTarget));
+    same_origin_child.Complete("<!DOCTYPE html>");
+    cross_origin_child.Complete("<!DOCTYPE html>");
+    test::RunPendingTasks();
+  }
+
+  ScriptState* MainScriptState() {
+    return ToScriptStateForMainWorld(Window().GetFrame());
+  }
+
+  ScriptState* SameOriginChildScriptState() {
+    return ToScriptStateForMainWorld(
+        To<LocalFrame>(GetDocument().GetFrame()->Tree().FirstChild()));
+  }
+
+  ScriptState* CrossOriginChildScriptState() {
+    return ToScriptStateForMainWorld(To<LocalFrame>(
+        GetDocument().GetFrame()->Tree().FirstChild()->Tree().NextSibling()));
+  }
+
+  void DetachSameOriginChild() {
+    GetDocument().getElementById(AtomicString("same-origin"))->remove();
+  }
+
+  template <typename CallbackType>
+  CallbackType* CreateCallbackWrappingCrossOriginGlobal(
+      ScriptState* incumbent) {
+    ScriptState::Scope scope(incumbent);
+    return CallbackType::Create(
+        CrossOriginChildScriptState()->GetContext()->Global());
+  }
+
+  template <typename CallbackType>
+  void ExpectThrowsInContext(CallbackType* callback,
+                             ScriptState* expected_realm) {
+    v8::Isolate* isolate = Window().GetIsolate();
+    v8::TryCatch try_catch(isolate);
+    EXPECT_EQ(nullptr, callback->CallbackRelevantScriptStateOrThrowException(
+                           "Interface", "operation"));
+    ASSERT_TRUE(try_catch.HasCaught());
+    ASSERT_TRUE(try_catch.Exception()->IsObject());
+    EXPECT_EQ(try_catch.Exception().As<v8::Object>()->GetCreationContextChecked(
+                  isolate),
+              expected_realm->GetContext());
+  }
+};
+
+TEST_F(CallbackRelevantScriptStateTest, ThrowsSecurityErrorInCurrentRealm) {
+  v8::HandleScope handle_scope(Window().GetIsolate());
+  auto* callback_interface =
+      CreateCallbackWrappingCrossOriginGlobal<V8EventListener>(
+          MainScriptState());
+  // V8EventHandlerNonNull has [LegacyTreatNonObjectAsNull], so it can also wrap
+  // a non-callable cross-origin object.
+  auto* callback_function =
+      CreateCallbackWrappingCrossOriginGlobal<V8EventHandlerNonNull>(
+          MainScriptState());
+
+  ScriptState* caller = CrossOriginChildScriptState();
+  ScriptState::Scope caller_scope(caller);
+  ExpectThrowsInContext(callback_interface, caller);
+  ExpectThrowsInContext(callback_function, caller);
+}
+
+TEST_F(CallbackRelevantScriptStateTest,
+       ThrowsInIncumbentRealmWhenNoCurrentContext) {
+  v8::Isolate* isolate = Window().GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  auto* callback_interface =
+      CreateCallbackWrappingCrossOriginGlobal<V8EventListener>(
+          MainScriptState());
+  auto* callback_function =
+      CreateCallbackWrappingCrossOriginGlobal<V8EventHandlerNonNull>(
+          MainScriptState());
+
+  ASSERT_FALSE(isolate->InContext());
+  ExpectThrowsInContext(callback_interface, MainScriptState());
+  ExpectThrowsInContext(callback_function, MainScriptState());
+}
+
+TEST_F(CallbackRelevantScriptStateTest,
+       ThrowsInCurrentRealmWhenIncumbentDetached) {
+  v8::HandleScope handle_scope(Window().GetIsolate());
+  ScriptState* child = SameOriginChildScriptState();
+  auto* callback_interface =
+      CreateCallbackWrappingCrossOriginGlobal<V8EventListener>(child);
+  auto* callback_function =
+      CreateCallbackWrappingCrossOriginGlobal<V8EventHandlerNonNull>(child);
+
+  DetachSameOriginChild();
+  ASSERT_FALSE(child->ContextIsValid());
+
+  ScriptState::Scope caller_scope(MainScriptState());
+  ExpectThrowsInContext(callback_interface, MainScriptState());
+  ExpectThrowsInContext(callback_function, MainScriptState());
+}
+
+TEST_F(CallbackRelevantScriptStateTest,
+       DetachedIncumbentWithoutCurrentContextDoesNotThrow) {
+  v8::Isolate* isolate = Window().GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  ScriptState* child = SameOriginChildScriptState();
+  auto* callback_interface =
+      CreateCallbackWrappingCrossOriginGlobal<V8EventListener>(child);
+  auto* callback_function =
+      CreateCallbackWrappingCrossOriginGlobal<V8EventHandlerNonNull>(child);
+
+  DetachSameOriginChild();
+  ASSERT_FALSE(child->ContextIsValid());
+  ASSERT_FALSE(isolate->InContext());
+
+  v8::TryCatch try_catch(isolate);
+  EXPECT_EQ(nullptr,
+            callback_interface->CallbackRelevantScriptStateOrThrowException(
+                "Interface", "operation"));
+  EXPECT_EQ(nullptr,
+            callback_function->CallbackRelevantScriptStateOrThrowException(
+                "Interface", "operation"));
+  EXPECT_EQ(nullptr,
+            callback_interface->CallbackRelevantScriptStateOrReportError(
+                "Interface", "operation"));
+  EXPECT_EQ(nullptr,
+            callback_function->CallbackRelevantScriptStateOrReportError(
+                "Interface", "operation"));
+  EXPECT_FALSE(try_catch.HasCaught());
 }
 
 }  // namespace blink
