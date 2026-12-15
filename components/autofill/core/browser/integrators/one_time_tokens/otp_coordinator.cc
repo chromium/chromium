@@ -126,18 +126,6 @@ OtpCoordinator::OtpCoordinator(AutofillClient* client)
 
 OtpCoordinator::~OtpCoordinator() = default;
 
-void OtpCoordinator::StartListeningForOtp(const OtpTarget& target) {
-  if (!client_->IsContextSecure()) {
-    return;
-  }
-  const std::vector<OtpTarget> eligible_targets =
-      target_field_identifier_.GetEligibleTargets();
-  if (!std::ranges::contains(eligible_targets, target)) {
-    return;
-  }
-  StartListeningForEligibleTarget(target, eligible_targets);
-}
-
 void OtpCoordinator::UpdateListeningForForm(
     FormGlobalId form_id,
     base::span<const OtpTarget> targets) {

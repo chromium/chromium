@@ -288,12 +288,11 @@ class OtpCoordinatorTest
         autofill_manager().FindCachedFormById(form_id);
     std::vector<OtpTarget> targets;
     for (size_t i = 0; i < fields; ++i) {
-      const OtpTarget target = BuildOtpTarget(autofill_manager(), *cached_form,
-                                              *cached_form->field(i));
-      if (listen) {
-        coordinator_->StartListeningForOtp(target);
-      }
-      targets.push_back(target);
+      targets.push_back(BuildOtpTarget(autofill_manager(), *cached_form,
+                                       *cached_form->field(i)));
+    }
+    if (listen) {
+      coordinator_->UpdateListeningForForm(form_id, targets);
     }
     return targets;
   }
@@ -340,7 +339,8 @@ TEST_F(OtpCoordinatorTest, IgnoresIneligibleTargets) {
   OtpTarget ineligible_target(
       url::Origin::Create(GURL(kTestUrl)), autofill_driver().GetFrameToken(),
       FormGlobalId(), FieldGlobalId(), autofill_driver().GetFrameToken());
-  coordinator_->StartListeningForOtp(ineligible_target);
+  coordinator_->UpdateListeningForForm(ineligible_target.form,
+                                       base::span_from_ref(ineligible_target));
   EXPECT_THAT(coordinator_->RenewSubscriptionsAndRetrieveAvailableTokens(
                   ineligible_target),
               IsEmpty());
@@ -367,7 +367,7 @@ TEST_F(OtpCoordinatorTest, RenewsSmsSubscriptionAfterError) {
   // A backend error ends the SMS subscription but keeps the OTP deliveries.
   EXPECT_EQ(test_api_coordinator().deliveries().size(), 2u);
 
-  coordinator_->StartListeningForOtp(targets[0]);
+  coordinator_->UpdateListeningForForm(targets[0].form, targets);
   EXPECT_EQ(sms_otp_service_->num_subscribers(), 1u);
 }
 
@@ -470,7 +470,7 @@ TEST_F(OtpCoordinatorTest,
   // in flight does not queue redundant checks, while a strictly newer candidate
   // queues a follow-up check.
   SendGmailOtp("111111", t0 + base::Seconds(10), t1_arrival);
-  coordinator_->StartListeningForOtp(targets[0]);
+  coordinator_->UpdateListeningForForm(targets[0].form, targets);
   EXPECT_EQ(phish_guard_delegate_->held_callbacks().size(), 1u);
 
   SendGmailOtp("222222", t0 + base::Seconds(20));
@@ -574,7 +574,8 @@ TEST_F(OtpCoordinatorTest, ServesCommandLineMockOtpWithoutStartingSources) {
 
   OtpCoordinator mock_coordinator(&autofill_client());
   TestFrameObserver mock_observer(&autofill_manager(), &mock_coordinator);
-  mock_coordinator.StartListeningForOtp(target);
+  mock_coordinator.UpdateListeningForForm(target.form,
+                                          base::span_from_ref(target));
   EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
   EXPECT_THAT(
       mock_coordinator.RenewSubscriptionsAndRetrieveAvailableTokens(target),
@@ -654,7 +655,8 @@ TEST_F(OtpCoordinatorTest,
   EXPECT_THAT(
       coordinator_->RenewSubscriptionsAndRetrieveAvailableTokens(site1_target),
       IsEmpty());
-  coordinator_->StartListeningForOtp(site1_target);
+  coordinator_->UpdateListeningForForm(site1_target.form,
+                                       base::span_from_ref(site1_target));
   EXPECT_THAT(
       coordinator_->RenewSubscriptionsAndRetrieveAvailableTokens(site1_target),
       IsEmpty());
@@ -675,7 +677,7 @@ TEST_F(OtpCoordinatorTest,
   test_api(split_form).field(0).set_value(u"4");
   test_api(split_form).field(1).set_value(u"2");
   coordinator_->OnOtpFormSubmitted(split_form);
-  coordinator_->StartListeningForOtp(site2_targets[0]);
+  coordinator_->UpdateListeningForForm(site2_targets[0].form, site2_targets);
   sms_otp_service_->SimulateOtpArrived(
       OneTimeToken(OneTimeTokenType::kSmsOtp, "42", base::TimeTicks::Now()));
   EXPECT_THAT(coordinator_->RenewSubscriptionsAndRetrieveAvailableTokens(
@@ -730,7 +732,9 @@ TEST_F(OtpCoordinatorTest,
   EXPECT_EQ(gmail_service_->num_callbacks(), 1u);
   coordinator_->StopListeningForForm(site2_after_submit_target.form);
   EXPECT_EQ(gmail_service_->num_callbacks(), 0u);
-  coordinator_->StartListeningForOtp(site2_after_submit_target);
+  coordinator_->UpdateListeningForForm(
+      site2_after_submit_target.form,
+      base::span_from_ref(site2_after_submit_target));
   EXPECT_EQ(gmail_service_->num_callbacks(), 1u);
 }
 
@@ -786,8 +790,8 @@ TEST_F(OtpCoordinatorTest,
   coordinator_->OnFocusChanged(autofill_driver().GetFrameToken(),
                                second_form_targets[1].form,
                                second_form_targets[1].field);
-  coordinator_->StartListeningForOtp(second_form_targets[0]);
-  coordinator_->StartListeningForOtp(second_form_targets[1]);
+  coordinator_->UpdateListeningForForm(second_form_targets[0].form,
+                                       second_form_targets);
   EXPECT_EQ(frame_observer_->otp_available_notifications(), 2u);
   EXPECT_THAT(frame_observer_->triggered_fields(),
               ElementsAre(second_form_targets[1].field));
@@ -857,7 +861,8 @@ TEST_F(OtpCoordinatorTest, SuppressesProactiveTriggerOnNonOtpFocus) {
       AddOtpForm(/*fields=*/1, GURL(kTestUrl), /*listen=*/false)[0];
   coordinator_->OnFocusChanged(autofill_driver().GetFrameToken(),
                                new_target.form, new_target.field);
-  coordinator_->StartListeningForOtp(new_target);
+  coordinator_->UpdateListeningForForm(new_target.form,
+                                       base::span_from_ref(new_target));
   EXPECT_THAT(
       coordinator_->RenewSubscriptionsAndRetrieveAvailableTokens(new_target),
       HasValue("888999"));
@@ -916,7 +921,8 @@ TEST_F(OtpCoordinatorTest,
       autofill_manager().FindCachedFormById(form_id);
   const OtpTarget otp_target =
       BuildOtpTarget(autofill_manager(), *cached_form, *cached_form->field(1));
-  coordinator_->StartListeningForOtp(otp_target);
+  coordinator_->UpdateListeningForForm(otp_target.form,
+                                       base::span_from_ref(otp_target));
   coordinator_->OnFocusChanged(autofill_driver().GetFrameToken(),
                                otp_target.form, otp_target.field);
 
@@ -1159,7 +1165,8 @@ TEST_F(OtpCoordinatorTest,
 
   coordinator_->StopListeningForForm(target.form);
   frame_observer_->clear_triggered_fields();
-  coordinator_->StartListeningForOtp(target);
+  coordinator_->UpdateListeningForForm(target.form,
+                                       base::span_from_ref(target));
   EXPECT_THAT(frame_observer_->triggered_fields(), ElementsAre(target.field));
   coordinator_->OnOtpSuggestionsShown(target.field, "135790");
   histogram_tester_.ExpectUniqueSample(
@@ -1194,7 +1201,8 @@ TEST_F(OtpCoordinatorTest,
   coordinator_->OnTabVisibilityChanged(false);
   const OtpTarget late_target =
       AddOtpForm(/*fields=*/1, GURL(kTestUrl), /*listen=*/false)[0];
-  coordinator_->StartListeningForOtp(late_target);
+  coordinator_->UpdateListeningForForm(late_target.form,
+                                       base::span_from_ref(late_target));
   coordinator_->OnTabVisibilityChanged(true);
   histogram_tester_.ExpectTotalCount(kProactiveTriggerOutcomeHistogram, 0);
 
@@ -1225,7 +1233,7 @@ TEST_F(OtpCoordinatorTest, ReactivePopupsAreNotLoggedAsProactivelyShown) {
   // `targets[1]` has focus, so no new proactive trigger is dispatched.
   coordinator_->StopListeningForForm(targets[0].form,
                                      /*except=*/{targets[1].field});
-  coordinator_->StartListeningForOtp(targets[0]);
+  coordinator_->UpdateListeningForForm(targets[0].form, targets);
   EXPECT_THAT(frame_observer_->triggered_fields(),
               ElementsAre(targets[0].field));
   coordinator_->OnFocusChanged(autofill_driver().GetFrameToken(),
@@ -1257,7 +1265,8 @@ TEST_F(OtpCoordinatorTest,
   coordinator_->OnTabVisibilityChanged(false);
   const OtpTarget late_target =
       AddOtpForm(/*fields=*/1, GURL(kTestUrl), /*listen=*/false)[0];
-  coordinator_->StartListeningForOtp(late_target);
+  coordinator_->UpdateListeningForForm(late_target.form,
+                                       base::span_from_ref(late_target));
   coordinator_->OnTabVisibilityChanged(true);
   histogram_tester_.ExpectTotalCount(kProactiveTriggerOutcomeHistogram, 0);
 }
@@ -1299,7 +1308,8 @@ TEST_F(OtpCoordinatorTest,
   // Re-registering `target` re-evaluates the Gmail copy, which is suppressed
   // again but not recorded again.
   coordinator_->StopListeningForForm(target.form);
-  coordinator_->StartListeningForOtp(target);
+  coordinator_->UpdateListeningForForm(target.form,
+                                       base::span_from_ref(target));
   histogram_tester_.ExpectTotalCount(kProactiveTriggerOutcomeHistogram, 2);
 
   // Once the Gmail copy is gone and the OTP field is cleared, re-adding
@@ -1310,7 +1320,8 @@ TEST_F(OtpCoordinatorTest,
   coordinator_->StopListeningForForm(target.form);
   coordinator_->StopListeningForForm(peer_target.form);
   frame_observer_->clear_triggered_fields();
-  coordinator_->StartListeningForOtp(target);
+  coordinator_->UpdateListeningForForm(target.form,
+                                       base::span_from_ref(target));
   phish_guard_delegate_->WaitForChecks();
   EXPECT_THAT(frame_observer_->triggered_fields(), ElementsAre(target.field));
   coordinator_->OnOtpSuggestionsShown(target.field, "424242");
@@ -1338,7 +1349,8 @@ TEST_F(OtpCoordinatorTest, RecordsDeduplicationOfAlreadyShownCandidate) {
   coordinator_->OnTabVisibilityChanged(false);
   const OtpTarget late_target =
       AddOtpForm(/*fields=*/1, GURL(kTestUrl), /*listen=*/false)[0];
-  coordinator_->StartListeningForOtp(late_target);
+  coordinator_->UpdateListeningForForm(late_target.form,
+                                       base::span_from_ref(late_target));
   coordinator_->OnTabVisibilityChanged(true);
   EXPECT_THAT(frame_observer_->triggered_fields(),
               ElementsAre(targets[0].field));
@@ -1517,21 +1529,23 @@ TEST_F(OtpCoordinatorTest,
       HasValue("666777"));
 }
 
-// Verifies that `StartListeningForOtp()` does not create a delivery or
+// Verifies that `UpdateListeningForForm()` does not create a delivery or
 // subscribe to OTP sources while the client context is insecure.
-TEST_F(OtpCoordinatorTest, StartListeningForOtpDoesNotSubscribeWhenInsecure) {
+TEST_F(OtpCoordinatorTest, UpdateListeningForFormDoesNotSubscribeWhenInsecure) {
   SetClientContextSecure(false);
-  AddOtpForm();
+  const std::vector<OtpTarget> targets =
+      AddOtpForm(/*fields=*/1, GURL(kTestUrl), /*listen=*/false);
+  coordinator_->UpdateListeningForForm(targets.front().form, targets);
 
   EXPECT_TRUE(test_api_coordinator().deliveries().empty());
   EXPECT_EQ(sms_otp_service_->num_subscribers(), 0u);
   EXPECT_EQ(gmail_service_->num_callbacks(), 0u);
 }
 
-// Verifies that `StartListeningForOtp()` does not peer-offer an existing token
-// or trigger proactively on a newly added same-site form while the client
+// Verifies that `UpdateListeningForForm()` does not peer-offer an existing
+// token or trigger proactively on a newly added same-site form while the client
 // context is insecure.
-TEST_F(OtpCoordinatorTest, StartListeningForOtpDoesNotPeerOfferWhenInsecure) {
+TEST_F(OtpCoordinatorTest, UpdateListeningForFormDoesNotPeerOfferWhenInsecure) {
   AddOtpForm();
   sms_otp_service_->SimulateOtpArrived(OneTimeToken(
       OneTimeTokenType::kSmsOtp, "111111", base::TimeTicks::Now()));
@@ -1541,14 +1555,15 @@ TEST_F(OtpCoordinatorTest, StartListeningForOtpDoesNotPeerOfferWhenInsecure) {
 
   // Add a second same-site form without listening yet, focus its field, and
   // switch the client context to insecure before calling
-  // `StartListeningForOtp()`.
+  // `UpdateListeningForForm()`.
   const OtpTarget second_form_target =
       AddOtpForm(/*fields=*/1, GURL(kTestUrl), /*listen=*/false).front();
   coordinator_->OnFocusChanged(second_form_target.frame,
                                second_form_target.form,
                                second_form_target.field);
   SetClientContextSecure(false);
-  coordinator_->StartListeningForOtp(second_form_target);
+  coordinator_->UpdateListeningForForm(second_form_target.form,
+                                       base::span_from_ref(second_form_target));
 
   EXPECT_FALSE(
       test_api_coordinator().deliveries().contains(second_form_target.field));

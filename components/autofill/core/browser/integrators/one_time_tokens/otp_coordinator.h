@@ -74,10 +74,6 @@ class OtpCoordinator : public OtpSource::Observer {
   OtpCoordinator& operator=(const OtpCoordinator&) = delete;
   ~OtpCoordinator() override;
 
-  // Starts or renews listening for OTPs for `target`. Does nothing while the
-  // client context is insecure.
-  void StartListeningForOtp(const OtpTarget& target);
-
   // Updates active OTP deliveries for `form_id` to match `targets` (every
   // target must belong to `form_id`): starts or renews listening for each
   // eligible target in `targets` and drops removed fields when the client
