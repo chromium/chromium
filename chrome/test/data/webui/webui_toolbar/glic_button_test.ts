@@ -530,12 +530,12 @@ suite('GlicButtonTest', function() {
   test('ClickSuppressionAndTrackedElementActivation', function() {
     const activatedElements: HTMLElement[] = [];
     const originalGetInstance = TrackedElementManager.getInstance;
-    const mockManager = {
+    const mockManager: Partial<TrackedElementManager> = {
       notifyElementActivated: (el: HTMLElement) => {
         activatedElements.push(el);
       },
     };
-    TrackedElementManager.setInstance(mockManager as any);
+    TrackedElementManager.setInstance(mockManager as TrackedElementManager);
 
     try {
       const dispatchMouseClick = () => {

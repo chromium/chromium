@@ -11,7 +11,7 @@ import {BrowserProxyImpl} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.
 import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
 
 suite('PerformanceInterventionButton', function() {
-  let button: any;
+  let button: HTMLElementTagNameMap['performance-intervention-button'];
   let browserProxy: TestToolbarBrowserProxy;
 
   setup(async () => {

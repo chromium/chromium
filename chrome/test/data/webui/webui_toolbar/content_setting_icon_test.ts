@@ -12,7 +12,8 @@ import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {BrowserProxyImpl, ContentSettingImageType, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {ContentSettingIconElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
-import {TestToolbarUiHandler} from './test_toolbar_browser_proxy.js';
+import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
+import type {TestToolbarUiHandler} from './test_toolbar_browser_proxy.js';
 
 const COLLAPSE_HOLD_DURATION_MS = 1800;
 const AUTO_COLLAPSE_DELAY_MS = 2400;
@@ -28,8 +29,9 @@ suite('ContentSettingIcon', function() {
   let stopTrackingCalls: HTMLElement[] = [];
 
   setup(async () => {
-    handler = new TestToolbarUiHandler();
-    BrowserProxyImpl.setInstance({toolbarUIHandler: handler} as any);
+    const browserProxy = new TestToolbarBrowserProxy();
+    handler = browserProxy.toolbarUIHandler;
+    BrowserProxyImpl.setInstance(browserProxy);
 
     const trustedTypes = window.trustedTypes!;
     document.body.innerHTML = trustedTypes.emptyHTML;

@@ -5,6 +5,7 @@
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import {CrLitElement, html} from '//resources/lit/v3_0/lit.rollup.js';
+import type {HelpBubbleOptions, Trackable} from 'chrome://resources/cr_components/help_bubble/help_bubble_controller.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {ToolbarActionMixin, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -43,9 +44,9 @@ class TestActionElement extends TestActionBase {
     return 'test-action';
   }
 
-  registerCalls: Array<[string, any, any]> = [];
+  registerCalls: Array<[string, Trackable, HelpBubbleOptions|undefined]> = [];
   unregisterCalls: string[] = [];
-  lastRegisterOptions?: any;
+  lastRegisterOptions?: HelpBubbleOptions;
 
   override getElementId(state: ActionState): string|undefined {
     return state.id ?? undefined;
@@ -55,8 +56,9 @@ class TestActionElement extends TestActionBase {
     return this.state.secondaryId ?? undefined;
   }
 
-  override registerHelpBubble(nativeId: string, trackable: any, options: any):
-      boolean {
+  override registerHelpBubble(
+      nativeId: string, trackable: Trackable,
+      options?: HelpBubbleOptions): boolean {
     this.registerCalls.push([nativeId, trackable, options]);
     this.lastRegisterOptions = options;
     return super.registerHelpBubble(nativeId, trackable, options);
@@ -91,7 +93,7 @@ suite('ToolbarActionMixinTest', function() {
     startTrackingCalls = [];
     stopTrackingCalls = [];
 
-    const mockManager = {
+    const mockManager: Partial<TrackedElementManager> = {
       startTracking: (el: HTMLElement, nativeId: string) => {
         startTrackingCalls.push([el, nativeId]);
       },
@@ -100,7 +102,7 @@ suite('ToolbarActionMixinTest', function() {
       },
       notifyElementActivated: () => {},
     };
-    TrackedElementManager.setInstance(mockManager as any);
+    TrackedElementManager.setInstance(mockManager as TrackedElementManager);
 
     element = document.createElement('test-action');
     document.body.appendChild(element);
@@ -129,7 +131,7 @@ suite('ToolbarActionMixinTest', function() {
 
     assertEquals(1, element.registerCalls.length);
     assertEquals('action-1', element.registerCalls[0]![0]);
-    assertEquals('sec-1', element.registerCalls[0]![2].secondaryId);
+    assertEquals('sec-1', element.registerCalls[0]![2]!.secondaryId);
     assertEquals(1, startTrackingCalls.length);
     assertEquals(element, startTrackingCalls[0]![0]);
     assertEquals('action-1', startTrackingCalls[0]![1]);
@@ -141,7 +143,7 @@ suite('ToolbarActionMixinTest', function() {
     assertEquals('action-1', element.unregisterCalls[0]);
     assertEquals(2, element.registerCalls.length);
     assertEquals('action-2', element.registerCalls[1]![0]);
-    assertEquals(undefined, element.registerCalls[1]![2].secondaryId);
+    assertEquals(undefined, element.registerCalls[1]![2]!.secondaryId);
     assertEquals(1, stopTrackingCalls.length);
     assertEquals(2, startTrackingCalls.length);
 
@@ -328,9 +330,9 @@ suite('ToolbarActionMixinTest', function() {
     assertTrue(!!options);
 
     assertFalse(element.trackedHighlighted);
-    options.onHighlightChanged(true);
+    options.onHighlightChanged!(true);
     assertTrue(element.trackedHighlighted);
-    options.onHighlightChanged(false);
+    options.onHighlightChanged!(false);
     assertFalse(element.trackedHighlighted);
 
     assertFalse(element.hasHelpBubble);
@@ -338,20 +340,20 @@ suite('ToolbarActionMixinTest', function() {
         'Original Tooltip',
         element.adjustTooltipForHelpBubble('Original Tooltip'));
 
-    options.onHelpBubbleShown();
+    options.onHelpBubbleShown!();
     assertTrue(element.hasHelpBubble);
     // No tooltip when help bubble shown.
     assertEquals('', element.adjustTooltipForHelpBubble('Original Tooltip'));
 
-    options.onHelpBubbleHidden();
+    options.onHelpBubbleHidden!();
     assertFalse(element.hasHelpBubble);
     assertEquals(
         'Original Tooltip',
         element.adjustTooltipForHelpBubble('Original Tooltip'));
 
     // Dropping registration on an ID change resets highlight and bubble state.
-    options.onHighlightChanged(true);
-    options.onHelpBubbleShown();
+    options.onHighlightChanged!(true);
+    options.onHelpBubbleShown!();
     assertTrue(element.trackedHighlighted);
     assertTrue(element.highlightTracker.highlighted);
     assertTrue(element.hasHelpBubble);
@@ -364,8 +366,8 @@ suite('ToolbarActionMixinTest', function() {
     await microtasksFinished();
 
     // Disconnecting while highlighted or showing a bubble also resets state.
-    element.lastRegisterOptions.onHighlightChanged(true);
-    element.lastRegisterOptions.onHelpBubbleShown();
+    element.lastRegisterOptions!.onHighlightChanged!(true);
+    element.lastRegisterOptions!.onHelpBubbleShown!();
     assertTrue(element.trackedHighlighted);
     assertTrue(element.highlightTracker.highlighted);
     assertTrue(element.hasHelpBubble);
@@ -389,7 +391,7 @@ suite('ToolbarActionMixinTest', function() {
 
     assertEquals(1, detachedEl.registerCalls.length);
     assertEquals('pre-connect-id', detachedEl.registerCalls[0]![0]);
-    assertEquals('pre-sec', detachedEl.registerCalls[0]![2].secondaryId);
+    assertEquals('pre-sec', detachedEl.registerCalls[0]![2]!.secondaryId);
     assertEquals(1, startTrackingCalls.length);
     assertEquals(detachedEl, startTrackingCalls[0]![0]);
     assertEquals('pre-connect-id', startTrackingCalls[0]![1]);
@@ -411,7 +413,7 @@ suite('ToolbarActionMixinTest', function() {
     assertEquals(1, stopTrackingCalls.length);
     assertEquals(2, element.registerCalls.length);
     assertEquals('action-2', element.registerCalls[1]![0]);
-    assertEquals('sec-2', element.registerCalls[1]![2].secondaryId);
+    assertEquals('sec-2', element.registerCalls[1]![2]!.secondaryId);
     assertEquals(2, startTrackingCalls.length);
   });
 });

@@ -7,7 +7,13 @@ import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AnimationTracker, BrowserProxyImpl, PinnedToolbarAction, PinnedToolbarActionEngagedIndicatorStyle, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
-import type {PinnedToolbarActionsElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import type {BrowserProxy, PinnedToolbarActionsElement, ToolbarUIServiceInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+
+interface DragChannelMessage {
+  type: string;
+  itemId?: string;
+  aborted?: boolean;
+}
 
 suite('PinnedToolbarActions', function() {
   let container: PinnedToolbarActionsElement;
@@ -15,33 +21,35 @@ suite('PinnedToolbarActions', function() {
   let moveByCalls: Array<{itemId: number, delta: number}> = [];
 
   let originalBroadcastChannel: typeof BroadcastChannel;
-  let channels: any[] = [];
+  let channels: MockBroadcastChannel[] = [];
 
-  suiteSetup(() => {
-    originalBroadcastChannel = window.BroadcastChannel;
-    class MockBroadcastChannel {
-      name: string;
-      onmessage: ((e: MessageEvent) => void)|null = null;
-      constructor(name: string) {
-        this.name = name;
-        channels.push(this);
-      }
-      postMessage(msg: any) {
-        for (const channel of channels) {
-          if (channel !== this && channel.name === this.name &&
-              channel.onmessage) {
-            channel.onmessage(new MessageEvent('message', {data: msg}));
-          }
-        }
-      }
-      close() {
-        const idx = channels.indexOf(this);
-        if (idx !== -1) {
-          channels.splice(idx, 1);
+  class MockBroadcastChannel {
+    name: string;
+    onmessage: ((e: MessageEvent) => void)|null = null;
+    constructor(name: string) {
+      this.name = name;
+      channels.push(this);
+    }
+    postMessage(msg: unknown) {
+      for (const channel of channels) {
+        if (channel !== this && channel.name === this.name &&
+            channel.onmessage) {
+          channel.onmessage(new MessageEvent('message', {data: msg}));
         }
       }
     }
-    window.BroadcastChannel = MockBroadcastChannel as any;
+    close() {
+      const idx = channels.indexOf(this);
+      if (idx !== -1) {
+        channels.splice(idx, 1);
+      }
+    }
+  }
+
+  suiteSetup(() => {
+    originalBroadcastChannel = window.BroadcastChannel;
+    window.BroadcastChannel =
+        MockBroadcastChannel as unknown as typeof BroadcastChannel;
   });
 
   suiteTeardown(() => {
@@ -63,7 +71,7 @@ suite('PinnedToolbarActions', function() {
     moveCalls = [];
     moveByCalls = [];
 
-    const mockHandler = {
+    const mockHandler: Partial<ToolbarUIServiceInterface> = {
       movePinnedToolbarAction: (itemId: number, index: number) => {
         moveCalls.push({itemId, index});
       },
@@ -71,14 +79,17 @@ suite('PinnedToolbarActions', function() {
         moveByCalls.push({itemId, delta});
       },
     };
-    BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
+    BrowserProxyImpl.setInstance({
+      toolbarUIHandler: mockHandler as ToolbarUIServiceInterface,
+    } as BrowserProxy);
 
-    const mockTrackedElementManager = {
+    const mockTrackedElementManager: Partial<TrackedElementManager> = {
       startTracking: () => {},
       stopTracking: () => {},
       notifyElementActivated: () => {},
     };
-    TrackedElementManager.setInstance(mockTrackedElementManager as any);
+    TrackedElementManager.setInstance(
+        mockTrackedElementManager as TrackedElementManager);
 
     container = document.createElement('pinned-toolbar-actions');
     document.body.appendChild(container);
@@ -699,17 +710,18 @@ suite('PinnedToolbarActions', function() {
     assertEquals(2, actionElements.length);
     const firstAction = actionElements[0]!;
 
-    let receivedMessage: any = null;
+    const receivedMessages: DragChannelMessage[] = [];
     const listenerChannel = new BroadcastChannel('pinned-action-drag');
     listenerChannel.onmessage = (e) => {
-      receivedMessage = e.data;
+      receivedMessages.push(e.data);
     };
 
     // Trigger dragstart on first action
     firstAction.fire('toolbar-action-drag-start', {itemId: '1'});
 
-    assertEquals('drag-start', receivedMessage?.type);
-    assertEquals('1', receivedMessage?.itemId);
+    assertEquals(1, receivedMessages.length);
+    assertEquals('drag-start', receivedMessages[0]!.type);
+    assertEquals('1', receivedMessages[0]!.itemId);
   });
 
   test('Local drag end broadcasts', () => {
@@ -721,16 +733,17 @@ suite('PinnedToolbarActions', function() {
     // Start drag first
     firstAction.fire('toolbar-action-drag-start', {itemId: '1'});
 
-    let receivedMessage: any = null;
+    const receivedMessages: DragChannelMessage[] = [];
     const listenerChannel = new BroadcastChannel('pinned-action-drag');
     listenerChannel.onmessage = (e) => {
-      receivedMessage = e.data;
+      receivedMessages.push(e.data);
     };
 
     // Trigger dragend
     container.fire('toolbar-action-drag-end');
 
-    assertEquals('drag-end', receivedMessage?.type);
+    assertEquals(1, receivedMessages.length);
+    assertEquals('drag-end', receivedMessages[0]!.type);
   });
 
   test('Cross-window dragover on itself marks as placeholder', () => {
@@ -826,10 +839,10 @@ suite('PinnedToolbarActions', function() {
     assertEquals('1', (container as any).draggedItemId_);
 
     // Set up broadcast listener to verify it broadcasts drag-end
-    let receivedMessage: any = null;
+    const receivedMessages: DragChannelMessage[] = [];
     const listenerChannel = new BroadcastChannel('pinned-action-drag');
     listenerChannel.onmessage = (e) => {
-      receivedMessage = e.data;
+      receivedMessages.push(e.data);
     };
 
     // 2. Dispatch a window-level mousemove event
@@ -841,7 +854,8 @@ suite('PinnedToolbarActions', function() {
     assertTrue(!keyedStates[0]!.dragPlaceholder);
 
     // Verify broadcast occurred
-    assertEquals('drag-end', receivedMessage?.type);
+    assertEquals(1, receivedMessages.length);
+    assertEquals('drag-end', receivedMessages[0]!.type);
   });
 
   test(
@@ -1137,7 +1151,7 @@ suite('PinnedToolbarActions', function() {
         const firstAction = actionElements[0]!;
 
         // Set up broadcast listener
-        const receivedMessages: any[] = [];
+        const receivedMessages: DragChannelMessage[] = [];
         const listenerChannel = new BroadcastChannel('pinned-action-drag');
         listenerChannel.onmessage = (e) => {
           receivedMessages.push(e.data);
@@ -1166,7 +1180,7 @@ suite('PinnedToolbarActions', function() {
 
         // Verify drag-start was broadcast
         assertEquals(1, receivedMessages.length);
-        assertEquals('drag-start', receivedMessages[0].type);
+        assertEquals('drag-start', receivedMessages[0]!.type);
 
         // 2. Simulate a backend state update during drag (removing Action 2)
         container.states = [
@@ -1198,8 +1212,8 @@ suite('PinnedToolbarActions', function() {
 
         // Verify abort message was broadcasted now
         assertEquals(2, receivedMessages.length);
-        assertEquals('drag-end', receivedMessages[1].type);
-        assertTrue(receivedMessages[1].aborted);
+        assertEquals('drag-end', receivedMessages[1]!.type);
+        assertTrue(!!receivedMessages[1]!.aborted);
 
         listenerChannel.close();
       });

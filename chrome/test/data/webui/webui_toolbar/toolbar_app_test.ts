@@ -6,7 +6,7 @@ import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 import type {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {browserProxyFactory} from 'chrome://resources/cr_components/help_bubble/help_bubble.mojom-webui.js';
-import type {HelpBubbleHandlerInterface} from 'chrome://resources/cr_components/help_bubble/help_bubble.mojom-webui.js';
+import type {HelpBubbleClosedReason, HelpBubbleHandlerInterface} from 'chrome://resources/cr_components/help_bubble/help_bubble.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import type {TrackedElementIdentifier} from 'chrome://resources/mojo/ui/webui/resources/js/tracked_element/tracked_element.mojom-webui.js';
@@ -47,7 +47,9 @@ class TestToolbarBrowserProxy extends BaseTestToolbarBrowserProxy {
     this.focusListeners_.delete(handle);
   }
 
-  fireToolbarStateListener(iconUpdates: any[], state: any) {
+  fireToolbarStateListener(
+      iconUpdates: Parameters<ToolbarStateListener>[0],
+      state: Parameters<ToolbarStateListener>[1]) {
     if (this.listener_) {
       this.listener_(iconUpdates, state);
     }
@@ -70,7 +72,7 @@ class TestHelpBubbleHandler extends TestBrowserProxy implements
     ]);
   }
 
-  bindTrackedElementHandler(_handler: any) {
+  bindTrackedElementHandler() {
     this.methodCalled('bindTrackedElementHandler');
   }
 
@@ -78,12 +80,13 @@ class TestHelpBubbleHandler extends TestBrowserProxy implements
     this.methodCalled('helpBubbleButtonPressed', id, button);
   }
 
-  helpBubbleClosed(id: TrackedElementIdentifier, reason: any) {
+  helpBubbleClosed(
+      id: TrackedElementIdentifier, reason: HelpBubbleClosedReason) {
     this.methodCalled('helpBubbleClosed', id, reason);
   }
 }
 
-function createMockToolbarState() {
+function createMockToolbarState(): Parameters<ToolbarStateListener>[1] {
   return {
     reloadControlState: {
       doubleClickInterval: {microseconds: 500000n},
@@ -95,7 +98,6 @@ function createMockToolbarState() {
     splitTabsControlState: {
       isCurrentTabSplit: false,
       location: 0,
-      isPinned: false,
       isContextMenuVisible: false,
       isActionMenuVisible: false,
       shouldBeShown: false,
@@ -112,6 +114,19 @@ function createMockToolbarState() {
       shouldBeShown: false,
       isContextMenuVisible: false,
     },
+    batterySaverControlState: {
+      shouldBeShown: false,
+      preventOverflow: false,
+    },
+    performanceInterventionControlState: {
+      shouldBeShown: false,
+    },
+    mediaControlState: {
+      enabled: true,
+      shouldBeShown: false,
+      isContextMenuVisible: false,
+      preventOverflow: false,
+    },
     locationBarState: createDefaultLocationBarState(),
     avatarControlState: {
       state: AvatarToolbarButtonState.kNormal,
@@ -123,6 +138,7 @@ function createMockToolbarState() {
       accessibilityDescription: '',
       enabled: true,
       hasLinearGradientRing: false,
+      preventOverflow: false,
     },
     appMenuControlState: {
       iconType: AppMenuIconType.kNone,
@@ -154,7 +170,9 @@ function createMockToolbarState() {
       isContextMenuVisible: false,
     },
     layoutConstantsVersion: 0,
+    touchUi: false,
     pinnedToolbarActionsState: [],
+    extensionsState: [],
     controlsAppearInactive: false,
     keyboardNavigable: false,
   };
@@ -172,7 +190,9 @@ suite('ToolbarAppTest', () => {
   let activeTracked = new Map<HTMLElement, string>();
   let highlightCallbacks = new Map<string, (highlighted: boolean) => void>();
 
-  const mockManager = {
+  const mockManager: Pick<
+      TrackedElementManager,
+      'startTracking'|'stopTracking'|'notifyElementActivated'> = {
     startTracking:
         (element: HTMLElement, nativeId: string,
          options?: {onHighlightChanged?: (highlighted: boolean) => void}) => {
@@ -197,7 +217,7 @@ suite('ToolbarAppTest', () => {
     stopTrackingCalls = [];
     activeTracked = new Map();
     highlightCallbacks = new Map();
-    TrackedElementManager.setInstance(mockManager as any);
+    TrackedElementManager.setInstance(mockManager as TrackedElementManager);
 
     const handler = new TestHelpBubbleHandler();
     const {instance} = browserProxyFactory.createForTest(handler);
@@ -485,12 +505,13 @@ suite('ToolbarAppTest', () => {
       isFallbackPrewarming: true,
     });
 
-    const activeScrollListeners = new Set<Function>();
+    const activeScrollListeners = new Set<EventListenerOrEventListenerObject>();
     const originalAdd = document.addEventListener;
     const originalRemove = document.removeEventListener;
 
     document.addEventListener = function(
-        type: string, listener: any, options?: any) {
+        type: string, listener: EventListenerOrEventListenerObject,
+        options?: boolean|AddEventListenerOptions) {
       if (type === 'scroll') {
         activeScrollListeners.add(listener);
       }
@@ -498,7 +519,8 @@ suite('ToolbarAppTest', () => {
     };
 
     document.removeEventListener = function(
-        type: string, listener: any, options?: any) {
+        type: string, listener: EventListenerOrEventListenerObject,
+        options?: boolean|EventListenerOptions) {
       if (type === 'scroll') {
         activeScrollListeners.delete(listener);
       }
@@ -583,9 +605,15 @@ suite('ToolbarAppTest', () => {
     const innerButton = avatarButton.$.button;
 
     // Helper to update state and check class
-    const checkClass = async (state: any, expectedClass: string) => {
+    type AvatarControlState =
+        Parameters<ToolbarStateListener>[1]['avatarControlState'];
+    const checkClass =
+        async (state: Partial<AvatarControlState>, expectedClass: string) => {
       const toolbarState = createMockToolbarState();
-      toolbarState.avatarControlState = state;
+      toolbarState.avatarControlState = {
+        ...toolbarState.avatarControlState,
+        ...state,
+      };
       browserProxy.fireToolbarStateListener([], toolbarState);
       await microtasksFinished();
       if (expectedClass) {
@@ -615,7 +643,6 @@ suite('ToolbarAppTest', () => {
         {
           state: AvatarToolbarButtonState.kNormal,
           text: '',
-          iconUrl: '',
           tooltip: '',
           accessibilityName: '',
           accessibilityDescription: '',
@@ -627,7 +654,6 @@ suite('ToolbarAppTest', () => {
         {
           state: AvatarToolbarButtonState.kNormal,
           text: 'Profile',
-          iconUrl: '',
           tooltip: '',
           accessibilityName: '',
           accessibilityDescription: '',
@@ -639,7 +665,6 @@ suite('ToolbarAppTest', () => {
         {
           state: AvatarToolbarButtonState.kSyncError,
           text: 'Error',
-          iconUrl: '',
           tooltip: '',
           accessibilityName: '',
           accessibilityDescription: '',
@@ -651,7 +676,6 @@ suite('ToolbarAppTest', () => {
         {
           state: AvatarToolbarButtonState.kGuestSession,
           text: 'Guest',
-          iconUrl: '',
           tooltip: '',
           accessibilityName: '',
           accessibilityDescription: '',
@@ -663,7 +687,6 @@ suite('ToolbarAppTest', () => {
         {
           state: AvatarToolbarButtonState.kIncognitoProfile,
           text: 'Incognito',
-          iconUrl: '',
           tooltip: '',
           accessibilityName: '',
           accessibilityDescription: '',
@@ -687,14 +710,9 @@ suite('ToolbarAppTest', () => {
     const checkLinearGradientRing = async (hasLinearGradientRing: boolean) => {
       const toolbarState = createMockToolbarState();
       toolbarState.avatarControlState = {
+        ...toolbarState.avatarControlState,
         state: AvatarToolbarButtonState.kNormal,
         text: 'Profile',
-        icon: {handleId: 0n},
-        hoveredIcon: {handleId: 0n},
-        tooltip: '',
-        accessibilityName: '',
-        accessibilityDescription: '',
-        enabled: true,
         hasLinearGradientRing: hasLinearGradientRing,
       };
       browserProxy.fireToolbarStateListener([], toolbarState);
@@ -949,15 +967,9 @@ suite('ToolbarAppTest', () => {
     // Simulate initial Mojo toolbar state delivery for an Incognito window.
     const toolbarState = createMockToolbarState();
     toolbarState.avatarControlState = {
+      ...toolbarState.avatarControlState,
       state: AvatarToolbarButtonState.kIncognitoProfile,
       text: 'Incognito',
-      icon: {handleId: 0n},
-      hoveredIcon: {handleId: 0n},
-      tooltip: '',
-      accessibilityName: '',
-      accessibilityDescription: '',
-      enabled: true,
-      hasLinearGradientRing: false,
     };
 
     browserProxy.fireToolbarStateListener([], toolbarState);
@@ -1009,15 +1021,9 @@ suite('ToolbarAppTest', () => {
     // Subsequent state change (e.g. sync error with label) should animate.
     const syncErrorToolbarState = createMockToolbarState();
     syncErrorToolbarState.avatarControlState = {
+      ...syncErrorToolbarState.avatarControlState,
       state: AvatarToolbarButtonState.kSyncError,
       text: 'Error',
-      icon: {handleId: 0n},
-      hoveredIcon: {handleId: 0n},
-      tooltip: '',
-      accessibilityName: '',
-      accessibilityDescription: '',
-      enabled: true,
-      hasLinearGradientRing: false,
     };
     browserProxy.fireToolbarStateListener([], syncErrorToolbarState);
     await microtasksFinished();

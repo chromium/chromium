@@ -14,7 +14,8 @@ import {hasStyle, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AnimationTracker, BrowserProxyImpl, IconTable, IconType, LhsChipIdentifier, PointerProxyImpl, SecurityChipRole} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {IconFromTableElement, LocationIconElement, PointerProxy} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
-import {TestToolbarUiHandler} from './test_toolbar_browser_proxy.js';
+import {TestToolbarBrowserProxy} from './test_toolbar_browser_proxy.js';
+import type {TestToolbarUiHandler} from './test_toolbar_browser_proxy.js';
 
 class TestPointerProxy extends TestBrowserProxy implements PointerProxy {
   constructor() {
@@ -37,8 +38,9 @@ suite('LocationIconTest', function() {
 
   setup(function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    toolbarUiHandler = new TestToolbarUiHandler();
-    BrowserProxyImpl.setInstance({toolbarUIHandler: toolbarUiHandler} as any);
+    const browserProxy = new TestToolbarBrowserProxy();
+    toolbarUiHandler = browserProxy.toolbarUIHandler;
+    BrowserProxyImpl.setInstance(browserProxy);
 
     pointerProxy = new TestPointerProxy();
     PointerProxyImpl.setInstance(pointerProxy);
@@ -652,76 +654,76 @@ suite('LocationIconTest', function() {
     // Enable GlowUp
     locationIcon.glowUpEnabled = true;
 
-    // Mock setTimeout to capture the callback
-    const originalSetTimeout = window.setTimeout;
-    let timeoutCallback: (() => void)|null = null;
-    (window as any).setTimeout = (cb: any, ms: number) => {
-      if (ms === 150) {
-        timeoutCallback = cb;
-        return 123;  // Fake timer ID
+    const flushUpdates = async () => {
+      while (!(await locationIcon.updateComplete)) {
       }
-      return originalSetTimeout(cb, ms);
     };
+    const mockTimer = new MockTimer();
+    mockTimer.install();
 
-    // Simulate bubble opening
-    locationIcon.state = {
-      ...locationIcon.state,
-      isContextMenuVisible: true,
-    };
-    await microtasksFinished();
+    try {
+      // Simulate bubble opening
+      locationIcon.state = {
+        ...locationIcon.state,
+        isContextMenuVisible: true,
+      };
+      await flushUpdates();
 
-    // Should now use cr-icon with the animated forward icon
-    assertFalse(!!locationIcon.shadowRoot.querySelector('icon-from-table'));
-    let crIcon = locationIcon.shadowRoot.querySelector('cr-icon');
-    assertTrue(!!crIcon);
-    assertEquals(
-        'webui-toolbar:info_glow_up_forward', crIcon.getAttribute('icon'));
-    assertTrue(locationIcon.hasAttribute('glow-up-active'));
-    // The pressed ripple is suppressed while GlowUp animates the icon, but the
-    // hover highlight is still allowed.
-    assertTrue(locationIcon.$.button.hasAttribute('disable-pressed-highlight'));
-    assertFalse(locationIcon.$.button.hasAttribute('disable-hover-highlight'));
+      // Should now use cr-icon with the animated forward icon
+      assertFalse(!!locationIcon.shadowRoot.querySelector('icon-from-table'));
+      let crIcon = locationIcon.shadowRoot.querySelector('cr-icon');
+      assertTrue(!!crIcon);
+      assertEquals(
+          'webui-toolbar:info_glow_up_forward', crIcon.getAttribute('icon'));
+      assertTrue(locationIcon.hasAttribute('glow-up-active'));
+      // The pressed ripple is suppressed while GlowUp animates the icon, but
+      // the hover highlight is still allowed.
+      assertTrue(
+          locationIcon.$.button.hasAttribute('disable-pressed-highlight'));
+      assertFalse(
+          locationIcon.$.button.hasAttribute('disable-hover-highlight'));
 
-    // Trigger the timeout to finish opening animation
-    assertTrue(!!timeoutCallback);
-    (timeoutCallback as any)();
-    timeoutCallback = null;
-    await microtasksFinished();
+      // Trigger the timeout to finish opening animation
+      mockTimer.tick(150);
+      await flushUpdates();
 
-    // After animation finishes, it should still be active because bubble is
-    // showing
-    assertTrue(locationIcon.hasAttribute('glow-up-active'));
-    crIcon = locationIcon.shadowRoot.querySelector('cr-icon');
-    assertTrue(!!crIcon);
-    assertEquals(
-        'webui-toolbar:info_glow_up_forward', crIcon.getAttribute('icon'));
+      // After animation finishes, it should still be active because bubble is
+      // showing
+      assertTrue(locationIcon.hasAttribute('glow-up-active'));
+      crIcon = locationIcon.shadowRoot.querySelector('cr-icon');
+      assertTrue(!!crIcon);
+      assertEquals(
+          'webui-toolbar:info_glow_up_forward', crIcon.getAttribute('icon'));
 
-    // Simulate bubble closing
-    locationIcon.state = {
-      ...locationIcon.state,
-      isContextMenuVisible: false,
-    };
-    await microtasksFinished();
+      // Simulate bubble closing
+      locationIcon.state = {
+        ...locationIcon.state,
+        isContextMenuVisible: false,
+      };
+      await flushUpdates();
 
-    // During closing animation, it should still be active but use reverse icon
-    assertTrue(locationIcon.hasAttribute('glow-up-active'));
-    crIcon = locationIcon.shadowRoot.querySelector('cr-icon');
-    assertTrue(!!crIcon);
-    assertEquals(
-        'webui-toolbar:info_glow_up_reverse', crIcon.getAttribute('icon'));
+      // During closing animation, it should still be active but use reverse
+      // icon
+      assertTrue(locationIcon.hasAttribute('glow-up-active'));
+      crIcon = locationIcon.shadowRoot.querySelector('cr-icon');
+      assertTrue(!!crIcon);
+      assertEquals(
+          'webui-toolbar:info_glow_up_reverse', crIcon.getAttribute('icon'));
 
-    // Trigger the timeout to finish closing animation
-    assertTrue(!!timeoutCallback);
-    (timeoutCallback as any)();
-    await microtasksFinished();
+      // Trigger the timeout to finish closing animation
+      mockTimer.tick(149);
+      await flushUpdates();
+      assertTrue(locationIcon.hasAttribute('glow-up-active'));
+      mockTimer.tick(1);
+      await flushUpdates();
 
-    // After closing animation finishes, it should go back to static icon
-    assertFalse(locationIcon.hasAttribute('glow-up-active'));
-    assertTrue(!!locationIcon.shadowRoot.querySelector('icon-from-table'));
-    assertFalse(!!locationIcon.shadowRoot.querySelector('cr-icon'));
-
-    // Restore
-    (window as any).setTimeout = originalSetTimeout;
+      // After closing animation finishes, it should go back to static icon
+      assertFalse(locationIcon.hasAttribute('glow-up-active'));
+      assertTrue(!!locationIcon.shadowRoot.querySelector('icon-from-table'));
+      assertFalse(!!locationIcon.shadowRoot.querySelector('cr-icon'));
+    } finally {
+      mockTimer.uninstall();
+    }
   });
 
   test('Clear timer on disconnect', async function() {
@@ -749,25 +751,26 @@ suite('LocationIconTest', function() {
 
     const originalClearTimeout = window.clearTimeout;
     let clearTimeoutCalled = false;
-    (window as any).clearTimeout = (id: any) => {
+    window.clearTimeout = (id?: number) => {
       clearTimeoutCalled = true;
       originalClearTimeout(id);
     };
 
-    // Simulate bubble opening to start timer
-    locationIcon.state = {
-      ...locationIcon.state,
-      isContextMenuVisible: true,
-    };
-    await microtasksFinished();
+    try {
+      // Simulate bubble opening to start timer
+      locationIcon.state = {
+        ...locationIcon.state,
+        isContextMenuVisible: true,
+      };
+      await microtasksFinished();
 
-    // Remove from DOM to trigger disconnectedCallback
-    locationIcon.remove();
+      // Remove from DOM to trigger disconnectedCallback
+      locationIcon.remove();
 
-    assertTrue(clearTimeoutCalled);
-
-    // Restore
-    (window as any).clearTimeout = originalClearTimeout;
+      assertTrue(clearTimeoutCalled);
+    } finally {
+      window.clearTimeout = originalClearTimeout;
+    }
   });
 
   test('Accessibility state properties', async function() {

@@ -43,6 +43,10 @@ suite('IPH', function() {
     return window.getComputedStyle(visualTarget).color;
   }
 
+  type IphElementTagName = 'app-menu-button'|'avatar-button'|
+      'back-forward-button'|'home-button'|'media-button'|
+      'pinned-toolbar-action'|'reload-button'|'split-tabs-button';
+
   /**
    * @param expectedIconColor The icon color expected during the IPH, matching
    *     native ToolbarButton::GetForegroundColor() and its overrides. Null if
@@ -50,16 +54,16 @@ suite('IPH', function() {
    * @param expectedPressedColor The pressed (ripple) color expected on top of
    *     the attention color in the pulse, matching the native ink drop ripple.
    */
-  async function testIPH(
-      tagName: string, setNormalState: (el: any) => void,
+  async function testIPH<K extends IphElementTagName>(
+      tagName: K, setNormalState: (el: HTMLElementTagNameMap[K]) => void,
       expectedIconColor: string|null = PROMO_COLOR,
       expectedPressedColor: string = RIPPLE_COLOR) {
-    const el = document.createElement(tagName) as any;
+    const el = document.createElement(tagName);
     setNormalState(el);
     document.body.appendChild(el);
     await microtasksFinished();
 
-    let button = el.shadowRoot!.querySelector(
+    let button = el.shadowRoot.querySelector(
         'cr-icon-button, cr-button, toolbar-chip-button')!;
     if (button.tagName === 'TOOLBAR-CHIP-BUTTON') {
       button = button.shadowRoot!.querySelector('#button')!;
@@ -82,9 +86,10 @@ suite('IPH', function() {
         normalTooltip, button.getAttribute('title'),
         `Button ${tagName} should restore tooltip after IPH`);
 
-    const chip = el.shadowRoot!.querySelector('toolbar-chip-button');
-    const visualTarget = el.shadowRoot!.querySelector('.iph-visual-target') ||
-        chip?.shadowRoot!.querySelector('.iph-visual-target')!;
+    const chip = el.shadowRoot.querySelector('toolbar-chip-button');
+    const visualTarget =
+        el.shadowRoot.querySelector<HTMLElement>('.iph-visual-target') ||
+        chip?.shadowRoot.querySelector<HTMLElement>('.iph-visual-target')!;
     assertTrue(
         !!visualTarget, `Button ${tagName} should have an iph-visual-target`);
 
@@ -165,13 +170,14 @@ suite('IPH', function() {
   test('BackForwardButton', async () => {
     await testIPH('back-forward-button', (el) => {
       el.direction = 'back';
-      el.state = {enabled: true, shouldBeShown: true};
+      el.state = {...el.state, enabled: true, shouldBeShown: true};
     });
   });
 
   test('ReloadButton', async () => {
     await testIPH('reload-button', (el) => {
       el.state = {
+        ...el.state,
         canShowMenu: false,
         isNavigationLoading: false,
         isContextMenuVisible: false,
@@ -182,13 +188,18 @@ suite('IPH', function() {
 
   test('HomeButton', async () => {
     await testIPH('home-button', (el) => {
-      el.state = {shouldBeShown: true, isContextMenuVisible: false};
+      el.state = {
+        ...el.state,
+        shouldBeShown: true,
+        isContextMenuVisible: false,
+      };
     });
   });
 
   test('MediaButton', async () => {
     await testIPH('media-button', (el) => {
       el.state = {
+        ...el.state,
         enabled: true,
         shouldBeShown: true,
         isContextMenuVisible: false,
@@ -202,7 +213,7 @@ suite('IPH', function() {
     // the IPH; profile pictures ignore the IPH color.
     await testIPH('avatar-button', (el) => {
       el.state = {
-        isVisible: true,
+        ...el.state,
         accessibilityDescription: 'Avatar',
         tooltip: 'Avatar',
         icon: {handleId: 0n},

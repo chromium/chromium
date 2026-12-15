@@ -8,6 +8,7 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {MenuSourceType} from 'chrome://resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
 import {assertArrayEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AnimationTracker, AppMenuIconType, AppMenuSeverity, BrowserProxyImpl, ContextMenuType, FocusRequestTarget} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -488,20 +489,12 @@ suite('AppMenuButtonTest', function() {
 
   test('Glow Up Animation Lifecycle and Ripple Suppression', async function() {
     AnimationTracker.showAnimations = true;
-    // Intercept window.setTimeout to capture and manually trigger animation
-    // timer callbacks (matching the 250ms glow-up duration) without leaking
-    // test-only hooks into production code.
-    const originalSetTimeout = window.setTimeout;
-    let timeoutCallback: (() => void)|null = null;
-    let timeoutDelay = 0;
-    (window as any).setTimeout = (cb: any, ms: number) => {
-      if (ms === 250) {
-        timeoutCallback = cb;
-        timeoutDelay = ms;
-        return -1;
+    const flushUpdates = async () => {
+      while (!(await appMenuButton.updateComplete)) {
       }
-      return originalSetTimeout(cb, ms);
     };
+    const mockTimer = new MockTimer();
+    mockTimer.install();
 
     try {
       appMenuButton.glowUpEnabled = true;
@@ -516,7 +509,7 @@ suite('AppMenuButtonTest', function() {
         ...appMenuButton.state,
         isContextMenuVisible: true,
       };
-      await microtasksFinished();
+      await flushUpdates();
 
       // Glow Up should be active, animating, and forward animation icon set
       assertTrue(appMenuButton.glowUpActive);
@@ -532,12 +525,12 @@ suite('AppMenuButtonTest', function() {
               .getPropertyValue('--toolbar-chip-ink-drop-ripple-color')
               .trim());
 
-      // 2. Advance timer to complete opening animation
-      assertTrue(!!timeoutCallback);
-      assertEquals(250, timeoutDelay);
-      (timeoutCallback as any)();
-      timeoutCallback = null;
-      await microtasksFinished();
+      // 2. Advance timer to complete opening animation (250ms)
+      mockTimer.tick(249);
+      await flushUpdates();
+      assertTrue(appMenuButton.isAnimating);
+      mockTimer.tick(1);
+      await flushUpdates();
 
       // Opening animation is complete, but menu is still open:
       // glowUpActive remains true, isAnimating becomes false
@@ -557,7 +550,7 @@ suite('AppMenuButtonTest', function() {
         ...appMenuButton.state,
         isContextMenuVisible: false,
       };
-      await microtasksFinished();
+      await flushUpdates();
 
       // During closing animation, end icon is shown, still active and
       // animating
@@ -567,13 +560,12 @@ suite('AppMenuButtonTest', function() {
       assertEquals(
           'webui-toolbar:app_menu_glow_up_end', crIcon.getAttribute('icon'));
 
-      // 4. Advance timer to complete closing animation
-      assertTrue(!!timeoutCallback);
-      assertEquals(250, timeoutDelay);
-      (timeoutCallback as any)();
-      timeoutCallback = null;
-      await microtasksFinished();
-      await appMenuButton.updateComplete;
+      // 4. Advance timer to complete closing animation (250ms)
+      mockTimer.tick(249);
+      await flushUpdates();
+      assertTrue(appMenuButton.isAnimating);
+      mockTimer.tick(1);
+      await flushUpdates();
 
       // Closing animation is complete:
       // reverts to inactive, not animating, and static icon restored
@@ -582,7 +574,7 @@ suite('AppMenuButtonTest', function() {
       assertFalse(appMenuButton.hasAttribute('glow-up-active'));
       assertEquals('webui-toolbar:more_vert', crIcon.getAttribute('icon'));
     } finally {
-      (window as any).setTimeout = originalSetTimeout;
+      mockTimer.uninstall();
     }
   });
 
@@ -592,7 +584,7 @@ suite('AppMenuButtonTest', function() {
     // the DOM properly cancels any pending animation timers.
     const originalClearTimeout = window.clearTimeout;
     let clearTimeoutCalled = false;
-    (window as any).clearTimeout = (id: any) => {
+    window.clearTimeout = (id?: number) => {
       clearTimeoutCalled = true;
       originalClearTimeout(id);
     };
@@ -614,7 +606,7 @@ suite('AppMenuButtonTest', function() {
       assertFalse(appMenuButton.isAnimating);
       assertTrue(clearTimeoutCalled);
     } finally {
-      (window as any).clearTimeout = originalClearTimeout;
+      window.clearTimeout = originalClearTimeout;
     }
   });
 

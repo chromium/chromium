@@ -7,9 +7,10 @@ import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {BrowserProxyImpl, DownloadProgressRingStatus, IconTable, IconType, PinnedToolbarActionEngagedIndicatorStyle, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import type {BrowserProxy, PinnedToolbarActionElement, ToolbarUIServiceInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 suite('PinnedToolbarAction', function() {
-  let action: any;
+  let action: PinnedToolbarActionElement;
   let startTrackingCalls: Array<[HTMLElement, string]> = [];
   let stopTrackingCalls: HTMLElement[] = [];
 
@@ -18,7 +19,7 @@ suite('PinnedToolbarAction', function() {
     startTrackingCalls = [];
     stopTrackingCalls = [];
 
-    const mockManager = {
+    const mockManager: Partial<TrackedElementManager> = {
       startTracking: (element: HTMLElement, nativeId: string) => {
         startTrackingCalls.push([element, nativeId]);
       },
@@ -27,7 +28,7 @@ suite('PinnedToolbarAction', function() {
       },
       notifyElementActivated: () => {},
     };
-    TrackedElementManager.setInstance(mockManager as any);
+    TrackedElementManager.setInstance(mockManager as TrackedElementManager);
 
     action = document.createElement('pinned-toolbar-action');
     // Set state before appending to avoid assertNotReached() in getIcon_()
@@ -110,7 +111,7 @@ suite('PinnedToolbarAction', function() {
   });
 
   test('Sets draggable attribute based on enabled state', async () => {
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button');
+    const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     assertEquals('true', button.getAttribute('draggable'));
 
     action.state = {
@@ -122,7 +123,7 @@ suite('PinnedToolbarAction', function() {
   });
 
   test('Sets draggable attribute based on reorderable state', async () => {
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button')!;
+    const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     assertEquals('true', button.getAttribute('draggable'));
 
     // The browser disallows reordering, e.g. in Incognito windows.
@@ -246,7 +247,7 @@ suite('PinnedToolbarAction', function() {
   test('Applies the icon size delta', async () => {
     action.style.setProperty('--toolbar-button-icon-size', '20px');
     const icon: HTMLElement =
-        action.shadowRoot.querySelector('icon-from-table');
+        action.shadowRoot.querySelector('icon-from-table')!;
     const getIconSize = () => {
       const style = getComputedStyle(icon);
       return [style.width, style.height];
@@ -277,7 +278,7 @@ suite('PinnedToolbarAction', function() {
   });
 
   test('Sets draggable attribute based on poppedOut state', async () => {
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button')!;
+    const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     assertEquals('true', button.getAttribute('draggable'));
 
     action.poppedOut = true;
@@ -297,16 +298,17 @@ suite('PinnedToolbarAction', function() {
   test('Keyboard left/right arrows move pinned action', () => {
     const movedByCalls: Array<[number, number]> = [];
 
-    const mockHandler = {
-
+    const mockHandler: Partial<ToolbarUIServiceInterface> = {
       movePinnedToolbarActionBy: (actionId: number, delta: number) => {
         movedByCalls.push([actionId, delta]);
       },
       invokePinnedToolbarAction: () => {},
     };
-    BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
+    BrowserProxyImpl.setInstance({
+      toolbarUIHandler: mockHandler as ToolbarUIServiceInterface,
+    } as BrowserProxy);
 
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button');
+    const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     button.dispatchEvent(new KeyboardEvent('keydown', {
       key: 'ArrowLeft',
       ctrlKey: true,
@@ -330,13 +332,15 @@ suite('PinnedToolbarAction', function() {
 
   test('Keyboard left/right arrows do not move popped-out action', async () => {
     let moveByCalls = 0;
-    const mockHandler = {
+    const mockHandler: Partial<ToolbarUIServiceInterface> = {
       movePinnedToolbarActionBy: () => {
         moveByCalls++;
       },
       invokePinnedToolbarAction: () => {},
     };
-    BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
+    BrowserProxyImpl.setInstance({
+      toolbarUIHandler: mockHandler as ToolbarUIServiceInterface,
+    } as BrowserProxy);
 
     action.poppedOut = true;
     await microtasksFinished();
@@ -346,7 +350,7 @@ suite('PinnedToolbarAction', function() {
       reorderEvents++;
     });
 
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button');
+    const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     for (const key of ['ArrowLeft', 'ArrowRight']) {
       const event = new KeyboardEvent('keydown', {
         key,
@@ -367,13 +371,15 @@ suite('PinnedToolbarAction', function() {
       'Keyboard left/right arrows do not move non-reorderable action',
       async () => {
         let moveByCalls = 0;
-        const mockHandler = {
+        const mockHandler: Partial<ToolbarUIServiceInterface> = {
           movePinnedToolbarActionBy: () => {
             moveByCalls++;
           },
           invokePinnedToolbarAction: () => {},
         };
-        BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
+        BrowserProxyImpl.setInstance({
+          toolbarUIHandler: mockHandler as ToolbarUIServiceInterface,
+        } as BrowserProxy);
 
         // The browser disallows reordering, e.g. in Incognito windows.
         action.state = {
@@ -387,7 +393,7 @@ suite('PinnedToolbarAction', function() {
           reorderEvents++;
         });
 
-        const button = action.shadowRoot!.querySelector('toolbar-chip-button');
+        const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
         for (const key of ['ArrowLeft', 'ArrowRight']) {
           button.dispatchEvent(new KeyboardEvent('keydown', {
             key,
@@ -402,8 +408,8 @@ suite('PinnedToolbarAction', function() {
       });
 
   test('Sets aria-pressed based on highlighted state', async () => {
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button')!
-                       .shadowRoot!.querySelector('#button')!;
+    const button =
+        action.shadowRoot.querySelector('toolbar-chip-button')!.$.button;
     assertEquals('false', button.getAttribute('aria-pressed'));
 
     action.state = {
@@ -466,14 +472,16 @@ suite('PinnedToolbarAction', function() {
 
   test('Skips click execution when active bubble is highlighted', async () => {
     let invokeCalls = 0;
-    const mockHandler = {
+    const mockHandler: Partial<ToolbarUIServiceInterface> = {
       invokePinnedToolbarAction: () => {
         invokeCalls++;
       },
     };
-    BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
+    BrowserProxyImpl.setInstance({
+      toolbarUIHandler: mockHandler as ToolbarUIServiceInterface,
+    } as BrowserProxy);
 
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button')!;
+    const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     // `HighlightTracker` initializes `lastUnhighlightedTime` to 0 and skips
     // clicks when `performance.now() - lastUnhighlightedTime < 100`. Ensure the
     // initial click is outside that 100ms suppression window even if the test
@@ -516,14 +524,16 @@ suite('PinnedToolbarAction', function() {
       'Skips reopening context menu when right-click dismissed it',
       async () => {
         let showContextMenuCalls = 0;
-        const mockHandler = {
+        const mockHandler: Partial<ToolbarUIServiceInterface> = {
           showContextMenu: () => {
             showContextMenuCalls++;
           },
         };
-        BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
+        BrowserProxyImpl.setInstance({
+          toolbarUIHandler: mockHandler as ToolbarUIServiceInterface,
+        } as BrowserProxy);
 
-        const button = action.shadowRoot!.querySelector('toolbar-chip-button')!;
+        const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
         const rightClick = () => {
           button.dispatchEvent(new PointerEvent(
               'pointerdown', {button: 2, pointerType: 'mouse', bubbles: true}));
@@ -573,7 +583,7 @@ suite('PinnedToolbarAction', function() {
       });
 
   test('Disabled action ignores pointer events', async () => {
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button')!;
+    const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     assertFalse(getComputedStyle(button).pointerEvents === 'none');
 
     action.state = {
@@ -593,8 +603,8 @@ suite('PinnedToolbarAction', function() {
   });
 
   test('Does not set an accessible description', () => {
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button')!
-                       .shadowRoot!.querySelector('#button')!;
+    const button =
+        action.shadowRoot.querySelector('toolbar-chip-button')!.$.button;
     assertEquals('', button.getAttribute('aria-description'));
   });
 
@@ -607,7 +617,7 @@ suite('PinnedToolbarAction', function() {
       color: {value: 0xFFFF0000},
     }]);
 
-    const button = action.shadowRoot!.querySelector('toolbar-chip-button')!;
+    const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     button.style.setProperty('--toolbar-chip-fg-color', 'rgb(0, 255, 0)');
     action.state = {
       ...action.state,
@@ -615,10 +625,10 @@ suite('PinnedToolbarAction', function() {
     };
     await microtasksFinished();
 
-    const iconFromTable = action.shadowRoot!.querySelector('icon-from-table')!;
+    const iconFromTable = action.shadowRoot.querySelector('icon-from-table')!;
     await iconFromTable.updateComplete;
     const renderer =
-        iconFromTable.shadowRoot!.querySelector('#maskIconContainer');
+        iconFromTable.shadowRoot.querySelector('#maskIconContainer');
     assertTrue(!!renderer);
     // The icon table's color is ignored in favor of the button's foreground
     // color, as in native PinnedActionToolbarButton.
@@ -636,8 +646,8 @@ suite('PinnedToolbarAction', function() {
             '--color-toolbar-button-icon-inactive', 'rgb(4, 5, 6)');
         try {
           const button =
-              action.shadowRoot!.querySelector('toolbar-chip-button')!;
-          const innerButton = button.shadowRoot!.querySelector('#button')!;
+              action.shadowRoot.querySelector('toolbar-chip-button')!;
+          const innerButton = button.$.button;
 
           action.state = {
             ...action.state,
@@ -676,10 +686,10 @@ suite('PinnedToolbarAction', function() {
     rootStyle.setProperty(
         '--color-toolbar-feature-promo-highlight', 'rgb(70, 80, 90)');
     try {
-      const button = action.shadowRoot!.querySelector('toolbar-chip-button')!;
-      const background = button.shadowRoot!.querySelector('#background')!;
-      const indicator: HTMLElement =
-          action.shadowRoot!.querySelector('.status-indicator');
+      const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
+      const background = button.$.background;
+      const indicator =
+          action.shadowRoot.querySelector<HTMLElement>('.status-indicator')!;
 
       // Default unengaged state: no underline indicator or circle highlight.
       assertTrue(indicator.hidden);

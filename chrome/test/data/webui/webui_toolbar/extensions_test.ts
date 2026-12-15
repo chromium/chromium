@@ -11,7 +11,13 @@ import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_as
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {AnimationTracker, BrowserProxyImpl, ExtensionHoverCardUpdateType, FlatEdge, helpBubbleBrowserProxyFactory, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
-import type {ExtensionActionId, ExtensionActionInfo, ExtensionsElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import type {BrowserProxy, ExtensionActionId, ExtensionActionInfo, ExtensionsElement, ToolbarUIServiceInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+
+interface DragChannelMessage {
+  type: string;
+  itemId?: string;
+  aborted?: boolean;
+}
 
 class TestHelpBubbleHandler extends TestBrowserProxy implements
     HelpBubbleHandlerInterface {
@@ -52,33 +58,35 @@ suite('Extensions', function() {
   let stopTrackingCalls: HTMLElement[] = [];
 
   let originalBroadcastChannel: typeof BroadcastChannel;
-  let channels: any[] = [];
+  let channels: MockBroadcastChannel[] = [];
 
-  suiteSetup(() => {
-    originalBroadcastChannel = window.BroadcastChannel;
-    class MockBroadcastChannel {
-      name: string;
-      onmessage: ((e: MessageEvent) => void)|null = null;
-      constructor(name: string) {
-        this.name = name;
-        channels.push(this);
-      }
-      postMessage(msg: any) {
-        for (const channel of channels) {
-          if (channel !== this && channel.name === this.name &&
-              channel.onmessage) {
-            channel.onmessage(new MessageEvent('message', {data: msg}));
-          }
-        }
-      }
-      close() {
-        const idx = channels.indexOf(this);
-        if (idx !== -1) {
-          channels.splice(idx, 1);
+  class MockBroadcastChannel {
+    name: string;
+    onmessage: ((e: MessageEvent) => void)|null = null;
+    constructor(name: string) {
+      this.name = name;
+      channels.push(this);
+    }
+    postMessage(msg: unknown) {
+      for (const channel of channels) {
+        if (channel !== this && channel.name === this.name &&
+            channel.onmessage) {
+          channel.onmessage(new MessageEvent('message', {data: msg}));
         }
       }
     }
-    window.BroadcastChannel = MockBroadcastChannel as any;
+    close() {
+      const idx = channels.indexOf(this);
+      if (idx !== -1) {
+        channels.splice(idx, 1);
+      }
+    }
+  }
+
+  suiteSetup(() => {
+    originalBroadcastChannel = window.BroadcastChannel;
+    window.BroadcastChannel =
+        MockBroadcastChannel as unknown as typeof BroadcastChannel;
   });
 
   suiteTeardown(() => {
@@ -96,7 +104,7 @@ suite('Extensions', function() {
     startTrackingCalls = [];
     stopTrackingCalls = [];
 
-    const mockHandler = {
+    const mockHandler: Partial<ToolbarUIServiceInterface> = {
       executeExtensionAction: (id: ExtensionActionId) => {
         executeCalls.push(id);
       },
@@ -116,14 +124,16 @@ suite('Extensions', function() {
             hoverCardCalls.push({extensionId, updateType});
           },
     };
-    BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
+    BrowserProxyImpl.setInstance({
+      toolbarUIHandler: mockHandler as ToolbarUIServiceInterface,
+    } as BrowserProxy);
 
     const {instance, remote} = helpBubbleBrowserProxyFactory.createForTest(
         new TestHelpBubbleHandler());
     helpBubbleBrowserProxyFactory.setInstance(instance);
     helpBubbleRemote = remote;
 
-    const mockTrackedElementManager = {
+    const mockTrackedElementManager: Partial<TrackedElementManager> = {
       startTracking:
           (el: HTMLElement, nativeId: string,
            options?: {secondaryId?: string}) => {
@@ -134,7 +144,8 @@ suite('Extensions', function() {
       },
       notifyElementActivated: () => {},
     };
-    TrackedElementManager.setInstance(mockTrackedElementManager as any);
+    TrackedElementManager.setInstance(
+        mockTrackedElementManager as TrackedElementManager);
 
     container = document.createElement('webui-toolbar-extensions');
     container.style.setProperty('--animations-enabled', '0');
@@ -329,17 +340,18 @@ suite('Extensions', function() {
     assertEquals(3, actionElements.length);
     const firstAction = actionElements[0]!;
 
-    let receivedMessage: any = null;
+    const receivedMessages: DragChannelMessage[] = [];
     const listenerChannel = new BroadcastChannel('extension-action-drag');
     listenerChannel.onmessage = (e) => {
-      receivedMessage = e.data;
+      receivedMessages.push(e.data);
     };
 
     // Trigger dragstart on first action
     firstAction.fire('toolbar-action-drag-start', {itemId: 'action-1'});
 
-    assertEquals('drag-start', receivedMessage?.type);
-    assertEquals('action-1', receivedMessage?.itemId);
+    assertEquals(1, receivedMessages.length);
+    assertEquals('drag-start', receivedMessages[0]!.type);
+    assertEquals('action-1', receivedMessages[0]!.itemId);
   });
 
   test('Local drag end broadcasts', () => {
@@ -351,17 +363,18 @@ suite('Extensions', function() {
     // Start drag first
     firstAction.fire('toolbar-action-drag-start', {itemId: 'action-1'});
 
-    let receivedMessage: any = null;
+    const receivedMessages: DragChannelMessage[] = [];
     const listenerChannel = new BroadcastChannel('extension-action-drag');
     listenerChannel.onmessage = (e) => {
-      receivedMessage = e.data;
+      receivedMessages.push(e.data);
     };
 
     // Trigger dragend
     container.fire(
         'toolbar-action-drag-end', {itemId: 'action-1', dropEffect: 'move'});
 
-    assertEquals('drag-end', receivedMessage?.type);
+    assertEquals(1, receivedMessages.length);
+    assertEquals('drag-end', receivedMessages[0]!.type);
   });
 
   test('Cross-window dragover on itself marks as placeholder', () => {
@@ -459,10 +472,10 @@ suite('Extensions', function() {
     assertEquals('action-1', (container as any).draggedItemId_);
 
     // Set up broadcast listener to verify it broadcasts drag-end
-    let receivedMessage: any = null;
+    const receivedMessages: DragChannelMessage[] = [];
     const listenerChannel = new BroadcastChannel('extension-action-drag');
     listenerChannel.onmessage = (e) => {
-      receivedMessage = e.data;
+      receivedMessages.push(e.data);
     };
 
     // 2. Dispatch a window-level mousemove event
@@ -474,7 +487,8 @@ suite('Extensions', function() {
     assertTrue(!keyedStates[0]!.dragPlaceholder);
 
     // Verify broadcast occurred
-    assertEquals('drag-end', receivedMessage?.type);
+    assertEquals(1, receivedMessages.length);
+    assertEquals('drag-end', receivedMessages[0]!.type);
   });
 
   test(

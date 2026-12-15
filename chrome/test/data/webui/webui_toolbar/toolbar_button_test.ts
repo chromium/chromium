@@ -8,7 +8,6 @@ import {isMac} from 'chrome://resources/js/platform.js';
 import {MenuSourceType} from 'chrome://resources/mojo/ui/base/mojom/menu_source_type.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
-import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {BrowserProxyImpl, ContextMenuType, getClickSourceType, getContextMenuSourceType, HighlightTracker, isMacContextClick, isPrimaryClick, PressHandler, ToolbarChipButtonElement, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {MediaButtonElement, OverflowButtonElement, SplitTabsButtonElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -941,18 +940,10 @@ suite('MediaButton', function() {
 suite('SplitTabsButton', function() {
   let splitTabsButton: SplitTabsButtonElement;
   let browserProxy: TestToolbarBrowserProxy;
-  let browserControlsHandler: TestBrowserProxy;
 
   setup(async () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     browserProxy = new TestToolbarBrowserProxy();
-    browserControlsHandler = new TestBrowserProxy(['splitActiveTab']);
-    browserProxy.browserControlsHandler = {
-      splitActiveTab: () => {
-        browserControlsHandler.methodCalled('splitActiveTab');
-        return Promise.resolve({});
-      },
-    };
     BrowserProxyImpl.setInstance(browserProxy);
 
     splitTabsButton = document.createElement('split-tabs-button');
@@ -975,7 +966,9 @@ suite('SplitTabsButton', function() {
     }));
 
     if (isMac) {
-      assertEquals(0, browserControlsHandler.getCallCount('splitActiveTab'));
+      assertEquals(
+          0,
+          browserProxy.browserControlsHandler.getCallCount('splitActiveTab'));
       button.dispatchEvent(new PointerEvent('contextmenu', {
         button: BUTTON_LEFT,
         ctrlKey: true,
@@ -988,7 +981,9 @@ suite('SplitTabsButton', function() {
           ContextMenuType.kSplitTabsContext,
           browserProxy.toolbarUIHandler.getArgs('showContextMenu')[0][0]);
     } else {
-      assertEquals(1, browserControlsHandler.getCallCount('splitActiveTab'));
+      assertEquals(
+          1,
+          browserProxy.browserControlsHandler.getCallCount('splitActiveTab'));
     }
   });
 
