@@ -2609,6 +2609,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="3786224729726357296">Eliminar datos del sitio y permisos de <ph name="SITE" /></translation>
 <translation id="3786890785076278600">Línea estática</translation>
 <translation id="3787434344076711519">Esperando traducción</translation>
+<translation id="378881628763859478">Tu próxima reunión es mañana a las <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">Archivos de SharePoint y OneDrive</translation>
 <translation id="3789493399245366422">pantalla completa, a toda pantalla, toda la pantalla, maximizar, inmersivo, ocultar barra de herramientas, presentación, F11</translation>
 <translation id="3789841737615482174">Instalar</translation>
@@ -2889,6 +2890,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Se ha guardado la configuración y se ha iniciado la sincronización.</translation>
+<translation id="4090539374356483788">No hay reuniones hoy</translation>
 <translation id="4091346685368677743">Compartir con audio del sistema. Este dispositivo se silenciará para evitar el acople.</translation>
 <translation id="4092709865241032354">Para ayudar al Gestor de contraseñas de Google a guardar tu información de inicio de sesión, añade tu nombre de usuario para este sitio</translation>
 <translation id="4093955363990068916">Archivo local:</translation>
@@ -4020,6 +4022,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="5357010010552553606">Sin permiso para activar la pantalla completa automáticamente</translation>
 <translation id="5359910752122114278">1 resultado</translation>
 <translation id="5359944933953785675"><ph name="NUM" /> pestaña</translation>
+<translation id="5361178654165527562">Las reuniones de los próximos 7 días se muestran aquí</translation>
 <translation id="5362741141255528695">Selecciona un archivo de clave privada.</translation>
 <translation id="536278396489099088">Estado del sistema e informes de ChromeOS</translation>
 <translation id="5362916924854054326">No mostrar archivos de SharePoint y OneDrive</translation>
@@ -5624,6 +5627,7 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="71200494435060621">Unirse como <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Guiones inteligentes</translation>
 <translation id="7123030151043029868">Puede descargar varios archivos automáticamente</translation>
+<translation id="7123552243137865079">Las reuniones de hoy y mañana se muestran aquí</translation>
 <translation id="7124712201233930202">No cumple las políticas de tu organización</translation>
 <translation id="7125576351373654452">Inicia sesión para acceder a tus extensiones y otra información en todos tus dispositivos</translation>
 <translation id="7127980134843952133">Historial de descargas</translation>
@@ -6571,6 +6575,7 @@ Guarda tu archivo de clave en un lugar seguro, ya que lo necesitarás para crear
 <translation id="8160775796528709999">Obtén subtítulos para tu contenido de audio y vídeo habilitando Subtítulos automáticos en los ajustes</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">Reanudar navegación</translation>
+<translation id="8162119658466024976">Tu próxima reunión es el <ph name="DAY" /> a las <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{Mover pestaña a una nueva ventana}other{Mover pestañas a una nueva ventana}}</translation>
 <translation id="8163152278172770963">No permitir que los sitios activen la función Imagen en imagen automáticamente</translation>
 <translation id="8163708146810922598">más antiguos</translation>

@@ -440,7 +440,6 @@ Muussa tapauksessa tämä estetään tietosuoja-asetuksilla. Jos sallit tämän,
 <translation id="1723636263173393300">Käytännössä voi olla korkeintaan <ph name="MAX_ITEMS_LIMIT" /> pikakuvaketta.</translation>
 <translation id="1725591448053514783">Kirjekuori 6</translation>
 <translation id="172754119609519423"><ph name="FIELD_1" />, <ph name="FIELD_2" /> tai <ph name="FIELD_3" /> on pakollinen</translation>
-<translation id="1727613060316725209">Varmenne on voimassa</translation>
 <translation id="1728677426644403582">Tämä on verkkosivun lähdekoodi.</translation>
 <translation id="173080396488393970">Tätä korttityyppiä ei tueta.</translation>
 <translation id="1731563515262205847">ML-DSA-65</translation>
@@ -3303,6 +3302,7 @@ Jos haluat piilottaa maksa myöhemmin ‑vaihtoehdot, siirry <ph name="BEGIN_LIN
 <translation id="6446608382365791566">Lisää tietoja</translation>
 <translation id="6447842834002726250">Evästeet</translation>
 <translation id="6448371595882710519">Lue lisää datan hallinnasta</translation>
+<translation id="6449111415641327648">Esitä oma kysymys</translation>
 <translation id="6450077999570164268">Quarto</translation>
 <translation id="6450212216969386944">Kirjekuori Chou 40</translation>
 <translation id="6451458296329894277">Vahvista lomakkeen uudelleenlähetys</translation>

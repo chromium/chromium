@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Llysenw</translation>
 <translation id="169048873465870056">Tynnu'r tab a dileu'r grŵp?</translation>
 <translation id="1692115862433274081">Defnyddio cyfrif arall</translation>
+<translation id="1692775886887472370">Adolygu cynllun awto-bori</translation>
 <translation id="1698090540708020240">Mewnforio cyfrineiriau…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> wedi'i ddewis</translation>
 <translation id="1702583479431863204">Gwefan wedi'i dad-binio</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Dileu mewn 1 Mis</translation>
 <translation id="2161446265348023004">Newid i ffenestr sydd ar agor</translation>
 <translation id="2164946989711475905">Mewngofnodi…</translation>
+<translation id="2169879829959363619">Mae Gemini yn dewis pa wefannau i'w defnyddio i gwblhau'r dasg, a gall rannu eich gwybodaeth bersonol. Chi sy'n gyfrifol am weithredoedd Gemini yn ystod tasgau.</translation>
 <translation id="2175927920773552910">Cod QR</translation>
 <translation id="2180338296831857171">Dileu cyfeiriadau</translation>
 <translation id="218350106843433823">Awtolenwi cyfrineiriau a chodau pas</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Eich tab agored diwethaf ar draws eich holl ddyfeisiau</translation>
 <translation id="325717987950204592">Tapiwch "Preifatrwydd a Diogelwch"</translation>
 <translation id="3259451381796379533">Ni fydd y cyfrif hwn yn gweithio gyda Gemini. Mewngofnodwch gyda Chyfrif Google gwahanol.</translation>
+<translation id="3265340268770723962">Cymeradwyo cynllun</translation>
 <translation id="3265736395246760288">Mewngofnodwch yn gyflymach o unrhyw un o'ch dyfeisiau sydd wedi'u cysoni.</translation>
 <translation id="3268166994745151153">Mae hyn yn golygu y byddwch yn colli eich cynnydd presennol</translation>
 <translation id="3272527697863656322">Canslo</translation>
@@ -1496,6 +1499,7 @@ Rhaid galluogi Handoff hefyd yn adran Cyffredinol y Gosodiadau, a rhaid i'ch dyf
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Rheoli Apiau Cysylltiedig</translation>
 <translation id="567881659373499783">Fersiwn <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Defnyddiwch Gemini yn ofalus ac yn <ph name="BEGIN_LINK" />ddiogel<ph name="END_LINK" />. Chi sy'n gyfrifol am weithredoedd Gemini yn ystod tasg, gan gynnwys camgymeriadau a <ph name="BEGIN_LINK" />chanlyniadau annisgwyl<ph name="END_LINK" /> megis pryniannau.</translation>
 <translation id="5683499062697987550">I ddefnyddio a chadw cyfrineiriau yn eich Cyfrif Google, cadarnhewch mai chi sydd yno.</translation>
 <translation id="5684761169742812828">Datgelwyd y cyfrinair hwn mewn toriad data ar y rhyngrwyd. Os nad oes gennych amser i'w newid ar hyn o bryd, mae Google yn argymell cadw'r rhybudd hwn i atgoffa'ch hun yn nes ymlaen.</translation>
 <translation id="5691020463738411542">Cysoni dewisiadau pori diogel ar draws dyfeisiau</translation>
@@ -2567,6 +2571,7 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="8900845556227858314">Ap Pori</translation>
 <translation id="8903042868629070803">Os ydych yn 18 oed neu'n hŷn, mae Google hefyd yn defnyddio'ch hanes i <ph name="BEGIN_LINK" />hyfforddi modelau AI cynhyrchiol<ph name="END_LINK" />. Gallwch <ph name="BEGIN_LINK" />ddiffodd hwn<ph name="END_LINK" /> ar gyfer sgyrsiau yn y dyfodol unrhyw bryd.</translation>
 <translation id="890565330728586731">Nôl</translation>
+<translation id="8907218563710492903">Bob Tro</translation>
 <translation id="8907722425137681851">Chwilio'r dudalen…</translation>
 <translation id="8909135823018751308">Rhannu…</translation>
 <translation id="8909459547399237818">Dewiswch Reolwr Cyfrineiriau, yna pwyswch Ychwanegu Celfigyn</translation>

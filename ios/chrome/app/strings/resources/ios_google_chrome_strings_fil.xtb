@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="fil">
+<translation id="1074351264807130949">Gumagamit ang Gemini sa Chrome ng awtomatikong pag-browse para gumana sa iyong mga tab at tulungan kang tapusin ang mga gawain, tulad ng pag-book ng mga appointment, paggawa ng mga shopping cart, at higit pa. Ipinapakita nito ang mga hakbang na ginagawa nito at sinisikap nitong magkumpirma muna bago gumawa ng mga sensitibong hakbang. Puwede mo itong ihinto o kontrolin anumang oras.</translation>
 <translation id="1076643793026027628">Awtomatikong binubuksan ng Chrome sa Incognito ang mga Incognito na link ng YouTube.</translation>
 <translation id="1081114897601629648">Hindi na-import ang mga sumusunod na password sa Google Password Manager, dahil hindi tumutugma ang mga ito sa mga requirement.</translation>
 <translation id="1086486568852410168">Maghanap gamit ang Google Lens</translation>
@@ -164,6 +165,7 @@ Hindi mase-save ang mga bagong bookmark sa iyong account hangga't hindi ka nagde
 <translation id="4647910807533196601">Buksan ang aking pinakabagong tab sa Chrome.</translation>
 <translation id="4693084815234024320">Nasa Incognito ka sa Chrome</translation>
 <translation id="4713740144985377441">Bumalik sa Chrome para i-upload ang iyong file</translation>
+<translation id="472030797110265740">Gumagamit ang Gemini sa Chrome ng awtomatikong pag-browse para gumawa sa iyong mga tab at kumumpleto ng mga gawaing ibibigay mo rito. <ph name="BEGIN_LINK" />Matuto pa<ph name="END_LINK" /></translation>
 <translation id="4724297637870447613">Gamitin ang Chrome sa lahat ng lugar</translation>
 <translation id="4733290155432110050">Dumiretso sa Chrome</translation>
 <translation id="4738647308035481133">Page ng Google Chrome</translation>
@@ -245,6 +247,7 @@ Subukang maghintay nang ilang minuto bago lumipat ng account. Kung lilipat ka ng
 <translation id="6373751563207403289">Pinapanatili kang ligtas ng Pag-check sa Kaligtasan mula sa mga breach sa data, hindi ligtas na website, at higit pa. Makatanggap ng mga alerto sa anumang isyu sa privacy o seguridad na dine-detect ng Chrome para sa iyo.</translation>
 <translation id="6389317667633680932">Mag-explore ng mga bagong feature na makakatulong sa iyong masulit ang Chrome.</translation>
 <translation id="6427126399757991875">Sine-set up ng iyong organisasyon ang Chrome...</translation>
+<translation id="6453685805545451386">Tapusin ang mga gawain gamit ang awtomatikong pag-browse ng Chrome</translation>
 <translation id="6481963882741794338">I-link ang Chrome at iba pang serbisyo ng Google para sa pag-personalize at iba pang layunin</translation>
 <translation id="6484712497741564393">Naka-sign in bilang <ph name="EMAIL" />.
 

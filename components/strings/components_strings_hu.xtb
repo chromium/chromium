@@ -415,6 +415,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="1683083957814090281">Járműadatok biztonságos frissítése</translation>
 <translation id="168693727862418163">A házirend értéke nem egyezik a sémájával, ezért a rendszer figyelmen kívül hagyja.</translation>
 <translation id="168841957122794586">A szervertanúsítvány gyenge titkosítási kulcsot tartalmaz.</translation>
+<translation id="1688473540025662423"><ph name="ATTACHMENT_TITLE" /> eltávolítása</translation>
 <translation id="1688718429648938412">Hűségkártya mentése a Walletbe</translation>
 <translation id="1689333818294560261">Egyedi név</translation>
 <translation id="1699651774646344471">Mostantól használhatja a Google-fiókjában található címeket</translation>
@@ -439,7 +440,6 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="1723636263173393300">Ebben a házirendben legfeljebb <ph name="MAX_ITEMS_LIMIT" /> gyorsparancs szerepelhet.</translation>
 <translation id="1725591448053514783">You 6 boríték</translation>
 <translation id="172754119609519423">A következők közül valamelyik megadása kötelező: <ph name="FIELD_1" />, <ph name="FIELD_2" /> vagy <ph name="FIELD_3" /></translation>
-<translation id="1727613060316725209">A tanúsítvány érvényes</translation>
 <translation id="1728677426644403582">Jelenleg weboldal forrását tekinti meg</translation>
 <translation id="173080396488393970">Ez a kártyatípus nem támogatott</translation>
 <translation id="1731563515262205847">ML-DSA-65</translation>
@@ -906,6 +906,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="2482878487686419369">Értesítések</translation>
 <translation id="248348093745724435">A számítógép házirendjei</translation>
 <translation id="248395913932153421">nap</translation>
+<translation id="2484466472376869486">Itt jelennek majd meg az előzmények</translation>
 <translation id="2491120439723279231">A szervezet tanúsítványa hibákat tartalmaz.</translation>
 <translation id="2491414235131909199">Ezt az oldalt valamelyik bővítmény blokkolja</translation>
 <translation id="2493122313108999546">Átméretezve</translation>

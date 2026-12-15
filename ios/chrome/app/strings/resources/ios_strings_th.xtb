@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">ชื่อเล่น</translation>
 <translation id="169048873465870056">นําแท็บออกและลบกลุ่มใช่ไหม</translation>
 <translation id="1692115862433274081">ใช้บัญชีอื่น</translation>
+<translation id="1692775886887472370">ตรวจสอบแผนการท่องเว็บอัตโนมัติ</translation>
 <translation id="1698090540708020240">นำเข้ารหัสผ่าน…</translation>
 <translation id="1700629756560807968">เลือก <ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> รายการ</translation>
 <translation id="1702583479431863204">เลิกปักหมุดเว็บไซต์แล้ว</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">ลบในอีก 1 เดือน</translation>
 <translation id="2161446265348023004">เปลี่ยนเพื่อเปิดหน้าต่าง</translation>
 <translation id="2164946989711475905">ลงชื่อเข้าใช้…</translation>
+<translation id="2169879829959363619">Gemini จะเลือกเว็บไซต์ที่จะใช้เพื่อทำงานให้เสร็จ และอาจแชร์ข้อมูลส่วนบุคคลของคุณ คุณเป็นผู้รับผิดชอบต่อการดำเนินการของ Gemini ระหว่างการทำงาน</translation>
 <translation id="2175927920773552910">คิวอาร์โค้ด</translation>
 <translation id="2180338296831857171">ลบที่อยู่</translation>
 <translation id="218350106843433823">ป้อนรหัสผ่านและพาสคีย์อัตโนมัติ</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">แท็บที่เปิดล่าสุดในอุปกรณ์ทั้งหมดของคุณ</translation>
 <translation id="325717987950204592">แตะ "ความเป็นส่วนตัวและความปลอดภัย"</translation>
 <translation id="3259451381796379533">บัญชีนี้จะใช้กับ Gemini ไม่ได้ ลงชื่อเข้าใช้ด้วยบัญชี Google บัญชีอื่น</translation>
+<translation id="3265340268770723962">อนุมัติแผน</translation>
 <translation id="3265736395246760288">ลงชื่อเข้าใช้ได้เร็วขึ้นจากอุปกรณ์ที่ซิงค์ไว้</translation>
 <translation id="3268166994745151153">การดำเนินการนี้จะทำให้คุณสูญเสียความคืบหน้าปัจจุบัน</translation>
 <translation id="3272527697863656322">ยกเลิก</translation>
@@ -1496,6 +1499,7 @@
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">จัดการแอปที่เชื่อมต่อ</translation>
 <translation id="567881659373499783">รุ่น <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">ใช้ Gemini อย่างรอบคอบและ<ph name="BEGIN_LINK" />ปลอดภัย<ph name="END_LINK" /> คุณเป็นผู้รับผิดชอบต่อการดำเนินการของ Gemini ระหว่างการทำงาน รวมถึงข้อผิดพลาดและ<ph name="BEGIN_LINK" />ผลลัพธ์ที่ไม่คาดคิด<ph name="END_LINK" /> เช่น การซื้อต่างๆ</translation>
 <translation id="5683499062697987550">โปรดยืนยันว่าเป็นคุณเพื่อใช้และบันทึกรหัสผ่านในบัญชี Google</translation>
 <translation id="5684761169742812828">รหัสผ่านนี้ถูกเปิดเผยจากการละเมิดข้อมูลบนอินเทอร์เน็ต หากคุณยังไม่มีเวลาเปลี่ยนรหัสในตอนนี้ Google ขอแนะนำให้เก็บคำเตือนนี้ไว้เพื่อช่วยเตือนคุณในภายหลัง</translation>
 <translation id="5691020463738411542">ซิงค์ค่ากำหนด Google Safe Browsing ในอุปกรณ์ต่างๆ</translation>
@@ -2567,6 +2571,7 @@
 <translation id="8900845556227858314">แอปเบราว์เซอร์</translation>
 <translation id="8903042868629070803">หากคุณมีอายุตั้งแต่ 18 ปีขึ้นไป Google จะใช้ประวัติของคุณเพื่อ<ph name="BEGIN_LINK" />ฝึกโมเดล Generative AI<ph name="END_LINK" /> ด้วย คุณสามารถ<ph name="BEGIN_LINK" />ปิดการตั้งค่านี้<ph name="END_LINK" />สำหรับแชทในอนาคตได้ทุกเมื่อ</translation>
 <translation id="890565330728586731">กลับ</translation>
+<translation id="8907218563710492903">เสมอ</translation>
 <translation id="8907722425137681851">ค้นหาในหน้าเว็บ…</translation>
 <translation id="8909135823018751308">แชร์…</translation>
 <translation id="8909459547399237818">เลือกเครื่องมือจัดการรหัสผ่าน แล้วแตะ "เพิ่มวิดเจ็ต"</translation>

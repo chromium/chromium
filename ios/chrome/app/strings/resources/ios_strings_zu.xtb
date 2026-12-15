@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Isiteketiso</translation>
 <translation id="169048873465870056">Susa ithebhu bese usule iqembu?</translation>
 <translation id="1692115862433274081">Sebenzisa enye i-akhawunti</translation>
+<translation id="1692775886887472370">Buyekeza uhlelo lokubhrawuza ngokuzenzekela</translation>
 <translation id="1698090540708020240">Ngenisa amaphasiwedi…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> kukhethiwe</translation>
 <translation id="1702583479431863204">Isayithi lisusiwe ukuphina</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Sula enyangeni e-1</translation>
 <translation id="2161446265348023004">Shintshela kuwindi elivuliwe</translation>
 <translation id="2164946989711475905">Ngena ngemvume…</translation>
+<translation id="2169879829959363619">IGemini ikhetha ukuthi yimaphi amasayithi okufanele asetshenziswe ukuqedela umsebenzi, futhi ingase yabelane ngemininingwane yakho yomuntu siqu. Unesibopho ngezenzo zeGemini phakathi nemisebenzi.</translation>
 <translation id="2175927920773552910">Ikhodi ye-QR</translation>
 <translation id="2180338296831857171">Sula amakheli</translation>
 <translation id="218350106843433823">Gcwalisa ngokuzenzakalela amaphasiwedi nokhiye bokudlula</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Ithebhu yakho yokugcina evuliwe kuwo wonke amadivayisi akho</translation>
 <translation id="325717987950204592">Thepha okuthi "Ubumfihlo Nokuvikeleka"</translation>
 <translation id="3259451381796379533">Le akhawunti ngeke isebenze ngeGemini. Ngena ngemvume ngeGoogle Account ehlukile.</translation>
+<translation id="3265340268770723962">Gunyaza uhlelo</translation>
 <translation id="3265736395246760288">Ngena ngemvume ngokushesha kunoma imaphi amadivayisi akho avumelanisiwe.</translation>
 <translation id="3268166994745151153">Lokhu kusho ukuthi uzolahlekelwa inqubekelaphambili yakho yamanje</translation>
 <translation id="3272527697863656322">Khansela</translation>
@@ -1398,6 +1401,7 @@
 <translation id="5355191726083956201">Ukuvikelwa Okuthuthukisiwe kuvuliwe</translation>
 <translation id="5359436665022446585">Ukuvulwa kwelinki okungcono</translation>
 <translation id="536067926684072644">Bonisa Amabhukimakhi</translation>
+<translation id="5363863932842622610">Kuhlanganisa isayithi okungenzeka linemininingwane ebucayi</translation>
 <translation id="5364647308446127983">{count,plural, =1{Ayikwazanga ukungenisa ukhiye wokudlula ongu-{count}}one{Ayikwazanga ukungenisa okhiye bokudlula abangu-{count}}other{Ayikwazanga ukungenisa okhiye bokudlula abangu-{count}}}</translation>
 <translation id="5371112366564891538">Khulisa usayizi wombhalo</translation>
 <translation id="5376135254804080693">Susa Ukukhetha konke</translation>
@@ -1495,6 +1499,7 @@ I-Handoff futhi kufanele inikwe amandla esigabeni sokuvamile zezilungiselelo, fu
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Lawula Ama-app Axhunyiwe</translation>
 <translation id="567881659373499783">Inguqulo engu-<ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Sebenzisa iGemini ngokucophelela <ph name="BEGIN_LINK" />nangokuphepha<ph name="END_LINK" />. Unesibopho sezenzo zeGemini phakathi nomsebenzi, okuhlanganisa amaphutha <ph name="BEGIN_LINK" />nemiphumela engalindelekile<ph name="END_LINK" /> njengokuthenga.</translation>
 <translation id="5683499062697987550">Ukuze usebenzise futhi ulondoloze amaphasiwedi ku-Google Account yakho, qinisekisa ukuthi nguwe.</translation>
 <translation id="5684761169742812828">Le phasiwedi idalulwe ekwephuleni umthetho kwedatha ku-inthanethi. Uma ungenaso isikhathi sokuyishintsha njengamanje, i-Google incoma ukuthi ugcine lesi sexwayiso ukuze uzikhumbuze ngokuhamba kwesikhathi.</translation>
 <translation id="5691020463738411542">Vumelanisa okuncamelayo kokubhrawuza okuphephile kuwo wonke amadivayisi</translation>
@@ -1877,6 +1882,7 @@ I-Handoff futhi kufanele inikwe amandla esigabeni sokuvamile zezilungiselelo, fu
 <translation id="6815692190508268848">Kusetshenziswe okuncamelayo kwakho kokubukeka</translation>
 <translation id="681631578600400068">Londoloza ilayisense yokushayela</translation>
 <translation id="6825078212112407882">{count,plural, =1{Ibhukhimakhi ilondolozwe kuGoogle Account yakho, ye-{email}}one{Amabhukhimakhi angu-{count} alondolozwe kuGoogle Account yakho, ye-{email}}other{Amabhukhimakhi angu-{count} alondolozwe kuGoogle Account yakho, ye-{email}}}</translation>
+<translation id="6825385364789506352">IGemini ayikwazi ukuqedela umsebenzi wakho okwamanje. Zama futhi emuva kwesikhathi.</translation>
 <translation id="6830728435402077660">Akuphephile</translation>
 <translation id="6831043979455480757">Humusha</translation>
 <translation id="6842136130964845393">Ukuze uqiniseke ukuthi ungafinyelela njalo kumaphasiwedi akho alondoloziwe, qinisekisa ukuthi uwena</translation>
@@ -2565,6 +2571,7 @@ Ungaqala kabusha noma nini.</translation>
 <translation id="8900845556227858314">I-app Yebhrawuza</translation>
 <translation id="8903042868629070803">Uma uneminyaka eyi-18 noma ngaphezulu, iGoogle iphinde isebenzise umlando wakho ukuze <ph name="BEGIN_LINK" />iqeqeshe amamodeli e-AI akhiqizayo<ph name="END_LINK" />. <ph name="BEGIN_LINK" />Ungakuvala lokhu<ph name="END_LINK" /> ezingxoxweni ezizayo noma nini.</translation>
 <translation id="890565330728586731">Emuva</translation>
+<translation id="8907218563710492903">Njalo</translation>
 <translation id="8907722425137681851">Thola ekhasini…</translation>
 <translation id="8909135823018751308">Yabelana…</translation>
 <translation id="8909459547399237818">Khetha Isiphathi Sephasiwedi, bese uthepha u-Engeza Iwijethi</translation>

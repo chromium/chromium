@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Сонгогдсон</translation>
 <translation id="1356944128023012143">Синк хийсэн төхөөрөмжүүдийн жагсаалт болон тэдгээр төхөөрөмжөөс шинэ сэргээх ажлын урсгалд сэргээхээр сонгосон табуудыг хаасан.</translation>
 <translation id="1816430105422765050">Энэ цэсийн зүйлийн дор синк хийсэн бусад төхөөрөмж рүү өөрчилнө үү.</translation>
+<translation id="2279895109976596821"><ph name="GROUP_TITLE" /> табын бүлгийг сонгох</translation>
 <translation id="2575169127313449202">Та доор жагсаасан төхөөрөмжөөс табууд авах боломжтой</translation>
 <translation id="3575801299326994724">Одоогоор сонгосон төхөөрөмжөөс сэргээх сонгосон табуудыг шалгана уу.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> таб, сүүлд шинэчилсэн: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> таб, сүүлд шинэчилсэн: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Сонгогдоогүй</translation>
 <translation id="8003146088970081079">Табууд авах хүсэлтэй байгаа төхөөрөмжөө сонгоно уу</translation>
 <translation id="8019269305087157499">Дараахаас нээх</translation>
+<translation id="8534376667493353823">Аль хэдийн нээлттэй байна</translation>
 </translationbundle>

@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="no">
+<translation id="1074351264807130949">Gemini i Chrome bruker auto-navigering til å jobbe i faner og hjelpe deg med å få ting gjort, for eksempel bestille timer, opprette handlekurver med mer. Den viser fremgangsmåtene den følger, og prøver å bekrefte før den gjør noe sensitivt. Du kan når som helst stoppe den eller ta over.</translation>
 <translation id="1076643793026027628">Chrome åpner automatisk YouTube-inkognitolinker i inkognitomodus.</translation>
 <translation id="1081114897601629648">Følgende passord ble ikke importert til Google Passordlagring fordi de ikke oppfyller kravene.</translation>
 <translation id="1086486568852410168">Søk med Google Lens</translation>
@@ -245,6 +246,7 @@ Prøv å vente i noen minutter før du bytter konto. Hvis du bytter konto nå, b
 <translation id="6373751563207403289">Sikkerhetssjekken beskytter deg mot databrudd, utrygge nettsteder med mer. Motta varsler om eventuelle personvern- eller sikkerhetsproblemer som Chrome oppdager for deg.</translation>
 <translation id="6389317667633680932">Utforsk nye funksjoner som hjelper deg med å få mest mulig ut av Chrome.</translation>
 <translation id="6427126399757991875">Organisasjonen din konfigurerer Chrome …</translation>
+<translation id="6453685805545451386">Få ting gjort med auto-navigering i Chrome</translation>
 <translation id="6481963882741794338">Knytt sammen Chrome og andre Google-tjenester for personlig tilpasning og andre formål</translation>
 <translation id="6484712497741564393">Logget på som <ph name="EMAIL" />.
 

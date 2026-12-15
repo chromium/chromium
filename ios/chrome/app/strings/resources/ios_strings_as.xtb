@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">উপনাম</translation>
 <translation id="169048873465870056">টেবটো আঁতৰাই গোটটো মচিবনে?</translation>
 <translation id="1692115862433274081">অন্য একাউণ্ট ব্যৱহাৰ কৰক</translation>
+<translation id="1692775886887472370">স্বয়ংক্ৰিয় ব্ৰাউজৰ আঁচনি পৰ্যালোচনা কৰক</translation>
 <translation id="1698090540708020240">পাছৱৰ্ড আমদানি কৰক…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> বাছনি কৰা হ’ল</translation>
 <translation id="1702583479431863204">ছাইটটো আনপিন কৰা হৈছে</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">১ মাহৰ পাছত মচা হ’ব</translation>
 <translation id="2161446265348023004">খোলা থকা ৱিণ্ড’লৈ যাওক</translation>
 <translation id="2164946989711475905">ছাইন ইন কৰক…</translation>
+<translation id="2169879829959363619">কাৰ্যটো সম্পূৰ্ণ কৰিবলৈ কোনসমূহ ছাইট ব্যৱহাৰ কৰিব লাগে Geminiএ সেয়া বাছনি কৰাৰ লগতে আপোনাৰ ব্যক্তিগত তথ্য শ্বেয়াৰ কৰিব পাৰে। কাৰ্য কৰাৰ সময়ত Geminiৰ কাৰ্যসমূহৰ বাবে আপুনিয়েই দায়বদ্ধ।</translation>
 <translation id="2175927920773552910">কিউআৰ ক’ড</translation>
 <translation id="2180338296831857171">ঠিকনাসমূহ মচক</translation>
 <translation id="218350106843433823">পাছৱৰ্ড আৰু পাছকী স্বয়ংক্রিয়ভাৱে পূৰ হোৱাৰ সুবিধা</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">আপোনাৰ সমগ্ৰ ডিভাইচত শেষবাৰৰ বাবে খোলা টেব</translation>
 <translation id="325717987950204592">"গোপনীয়তা আৰু সুৰক্ষা"ত টিপক</translation>
 <translation id="3259451381796379533">এই একাউণ্টটোৱে Geminiৰ সৈতে কাম নকৰে। এটা বেলেগ Google একাউণ্টৰ জৰিয়তে ছাইন ইন কৰক।</translation>
+<translation id="3265340268770723962">আঁচনিত অনুমোদন জনাওক</translation>
 <translation id="3265736395246760288">আপোনাৰ যিকোনো ছিংক কৰা ডিভাইচৰ পৰা অধিক দ্ৰুততাৰে ছাইন ইন কৰক।</translation>
 <translation id="3268166994745151153">ইয়াৰ অৰ্থ হৈছে আপুনি আপোনাৰ বৰ্তমানৰ অগ্ৰগতি হেৰুৱাব</translation>
 <translation id="3272527697863656322">বাতিল কৰক</translation>
@@ -1496,6 +1499,7 @@
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">কানেক্টেড এপ্‌সমূহ পৰিচালনা কৰক</translation>
 <translation id="567881659373499783">সংস্কৰণ <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">সাৱধানে আৰু <ph name="BEGIN_LINK" />সুৰক্ষিতভাৱে<ph name="END_LINK" /> Gemini ব্যৱহাৰ কৰক। এটা কাম চলি থকাৰ সময়ত Geminiৰ কাৰ্যকলাপৰ বাবে আপুনি দায়বদ্ধ, য’ত ভুল আৰু ক্ৰয়ৰ দৰে <ph name="BEGIN_LINK" />অপ্ৰত্যাশিত ফলাফল<ph name="END_LINK" /> অন্তৰ্ভুক্ত।</translation>
 <translation id="5683499062697987550">আপোনাৰ Google একাউণ্টত পাছৱৰ্ড ব্যৱহাৰ আৰু ছেভ কৰিবলৈ, এয়া আপুনিয়েই বুলি সত্যাপন কৰক।</translation>
 <translation id="5684761169742812828">এই পাছৱৰ্ডটো ইণ্টাৰনেটত হোৱা কোনো ডেটা উলংঘনৰ ঘটনাত ফাদিল হৈছিল। যদি আপোনাৰ ওচৰত এই মুহূৰ্তত ইয়াক সলনি কৰিবলৈ সময় নাই, Googleএ পাছত নিজকে মনত পেলাই দিবলৈ এই সকীয়নিটো ৰাখিবলৈ চুপাৰিছ কৰে।</translation>
 <translation id="5691020463738411542">সমগ্ৰ ডিভাইচত সুৰক্ষিত ব্ৰাউজিঙৰ অগ্ৰাধিকাৰসমূহ ছিংক কৰক</translation>
@@ -2573,6 +2577,7 @@
 <translation id="8900845556227858314">ব্ৰাউজাৰ এপ্‌</translation>
 <translation id="8903042868629070803">যদি আপোনাৰ বয়স ১৮ বছৰ বা তাতকৈ বেছি, Googleএ <ph name="BEGIN_LINK" />Generative AI মডেলক প্ৰশিক্ষণ দিবলৈ<ph name="END_LINK" /> আপোনাৰ ইতিহাসো ব্যৱহাৰ কৰে। আপুনি যিকোনো সময়তে ভৱিষ্যতৰ চাটৰ বাবে <ph name="BEGIN_LINK" />এইটো অফ কৰিব<ph name="END_LINK" /> পাৰে।</translation>
 <translation id="890565330728586731">উভতি যাওক</translation>
+<translation id="8907218563710492903">সদায়</translation>
 <translation id="8907722425137681851">পৃষ্ঠাখনত বিচাৰক…</translation>
 <translation id="8909135823018751308">শ্বেয়াৰ কৰক…</translation>
 <translation id="8909459547399237818">Password Manager বাছনি কৰক, তাৰ পাছত ৱিজেট যোগ দিয়কত টিপক</translation>

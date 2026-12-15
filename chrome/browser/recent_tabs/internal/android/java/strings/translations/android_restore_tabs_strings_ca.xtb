@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Seleccionada</translation>
 <translation id="1356944128023012143">La llista de dispositius sincronitzats i de pestanyes seleccionades d'aquests dispositius que es restauraran està tancada.</translation>
 <translation id="1816430105422765050">Canvia a altres dispositius sincronitzats en aquest element de menú.</translation>
+<translation id="2279895109976596821">Selecciona el grup de pestanyes <ph name="GROUP_TITLE" /></translation>
 <translation id="2575169127313449202">Pots recuperar les pestanyes del dispositiu que s'indica a continuació</translation>
 <translation id="3575801299326994724">Revisa les pestanyes seleccionades per restaurar-les des del dispositiu seleccionat actualment.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> pestanya; darrera actualització: <ph name="TIME_SINCE_MODIFIED" />.}other{<ph name="TABS_COUNT_MANY" /> pestanyes; darrera actualització: <ph name="TIME_SINCE_MODIFIED" />.}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Sense seleccionar</translation>
 <translation id="8003146088970081079">Tria el dispositiu del qual vulguis recuperar les pestanyes</translation>
 <translation id="8019269305087157499">Obre des de</translation>
+<translation id="8534376667493353823">Ja està obert</translation>
 </translationbundle>

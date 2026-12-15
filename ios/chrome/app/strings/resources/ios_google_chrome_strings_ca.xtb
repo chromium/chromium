@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="ca">
+<translation id="1074351264807130949">Gemini a Chrome utilitza la navegació automàtica per treballar a les teves pestanyes i ajudar-te a enllestir tasques, com ara reservar cites, crear carretons electrònics i més. Mostra els passos que segueix i prova de confirmar-ne els sensibles abans de dur-los a terme. Pots aturar-ho o prendre el control en qualsevol moment.</translation>
 <translation id="1076643793026027628">Chrome obre automàticament els enllaços d'incògnit de YouTube en el mode d'incògnit.</translation>
 <translation id="1081114897601629648">Les contrasenyes següents no s'han importat al gestor de contrasenyes de Google perquè no compleixen els requisits.</translation>
 <translation id="1086486568852410168">Cerca amb Google Lens</translation>
@@ -245,6 +246,7 @@ Espera uns quants minuts abans de canviar de compte. Si canvies de compte ara, a
 <translation id="6373751563207403289">Comprovació de seguretat et protegeix de violacions de les dades, de llocs web no segurs i més. Rep alertes sobre qualsevol problema de privadesa o de seguretat que Chrome detecti.</translation>
 <translation id="6389317667633680932">Explora funcions noves que t'ajudaran a treure el màxim partit de Chrome.</translation>
 <translation id="6427126399757991875">La teva organització està configurant Chrome...</translation>
+<translation id="6453685805545451386">Enllesteix tasques amb la navegació automàtica de Chrome</translation>
 <translation id="6481963882741794338">Enllaça Chrome i altres serveis de Google per a la personalització i altres finalitats</translation>
 <translation id="6484712497741564393">Has iniciat la sessió com a <ph name="EMAIL" />.
 

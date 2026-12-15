@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="sl">
+<translation id="1074351264807130949">Gemini v Chromu uporablja samodejno brskanje za delo na vaših zavihkih in pomoč pri izvajanju opravil, kot so rezervacija sestankov, ustvarjanje nakupovalnih košaric in drugo. Prikaže tudi svoje korake in preden izvede občutljive korake, poskusi potrditi. Kadar koli lahko ustavite ali prevzamete nadzor.</translation>
 <translation id="1076643793026027628">Chrome samodejno odpre povezave v anonimnem načinu v YouTubu v anonimnem načinu.</translation>
 <translation id="1081114897601629648">Googlov upravitelj gesel ni mogel uvoziti naslednjih gesel, ker se ne ujemajo z zahtevami.</translation>
 <translation id="1086486568852410168">Iskanje z Googlom Lens</translation>
@@ -245,6 +246,7 @@ Počakajte nekaj minut, preden preklopite račun. Če zdaj preklopite med račun
 <translation id="6373751563207403289">Varnostno preverjanje vas varuje pred podatkovnimi kršitvami, spletnimi mesti, ki niso varna, in drugim. Prejemajte opozorila o težavah z zasebnostjo ali varnostjo, ki jih Chrome zazna.</translation>
 <translation id="6389317667633680932">Raziščite nove funkcije, s katerimi boste lahko najbolje izkoristili Chrome.</translation>
 <translation id="6427126399757991875">Vaša organizacija nastavlja Chrome …</translation>
+<translation id="6453685805545451386">Izvajajte opravila s samodejnim brskanjem v Chromu</translation>
 <translation id="6481963882741794338">Povežite Chrome in druge Googlove storitve za osebno prilagajanje in druge namene</translation>
 <translation id="6484712497741564393">Prijavljeni ste kot <ph name="EMAIL" />.
 

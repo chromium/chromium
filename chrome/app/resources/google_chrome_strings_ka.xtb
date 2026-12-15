@@ -417,6 +417,7 @@
 <translation id="5152381187352661267">უნარები Chrome-ში</translation>
 <translation id="5163087008893166964">მოგესალმებით Chrome-ში; გახსნილია ბრაუზერის ახალი ფანჯარა</translation>
 <translation id="5166439563123238795">Chrome-ს სჭირდება ნებართვა თქვენი ხელების მოძრაობაზე თვალის მისადევნებლად</translation>
+<translation id="5168954962162525521">იკითხეთ ამ გვერდის შესახებ</translation>
 <translation id="5169778651486082413">გამოიყენეთ თქვენი პაროლები Chrome-ით თქვენს ტელეფონში</translation>
 <translation id="5170938038195470297">თქვენი პროფილის გამოყენება შეუძლებელია, რადგან იგი მიღებულია Google Chrome-ის უფრო ახალი ვერსიიდან.
 
@@ -867,6 +868,7 @@ Google Chrome ვერ შეძლებს თქვენი პარამ
 <translation id="93760716455950538">გადატვირთეთ ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{ჩანართის Google Search-თან გაზიარების გაუქმება}other{# ჩანართის Google Search-თან გაზიარების გაუქმება}}</translation>
 <translation id="945522503751344254">შეფასების გაგზავნა</translation>
+<translation id="977913350136942227">Google Lens-ის დახურვა</translation>
 <translation id="983803489796659991">ინსტალაცია ვერ მოხერხდა, რადგან განახლების სერვერს არ აქვს ამ აპლიკაციის ჰეშ-მონაცემები.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> გადართავს Chrome პროფილებს</translation>
 </translationbundle>

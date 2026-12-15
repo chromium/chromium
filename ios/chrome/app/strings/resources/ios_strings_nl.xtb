@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Bijnaam</translation>
 <translation id="169048873465870056">Tabblad verwijderen en groep verwijderen?</translation>
 <translation id="1692115862433274081">Een ander account gebruiken</translation>
+<translation id="1692775886887472370">Abonnement voor automatisch browsen beoordelen</translation>
 <translation id="1698090540708020240">Wachtwoorden importeren…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> geselecteerd</translation>
 <translation id="1702583479431863204">Site losgemaakt</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Over 1 maand verwijderen</translation>
 <translation id="2161446265348023004">Naar geopend venster gaan</translation>
 <translation id="2164946989711475905">Inloggen…</translation>
+<translation id="2169879829959363619">Gemini kiest welke sites worden gebruikt om de taak uit te voeren en kan je persoonlijke informatie delen. Jij bent verantwoordelijk voor de acties van Gemini tijdens taken.</translation>
 <translation id="2175927920773552910">QR-code</translation>
 <translation id="2180338296831857171">Adressen verwijderen</translation>
 <translation id="218350106843433823">Wachtwoorden en toegangssleutels automatisch invullen</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Je laatst geopende tabblad op al je apparaten</translation>
 <translation id="325717987950204592">Tik op Privacy en beveiliging</translation>
 <translation id="3259451381796379533">Dit account werkt niet met Gemini. Meld je aan met een ander Google-account.</translation>
+<translation id="3265340268770723962">Plan goedkeuren</translation>
 <translation id="3265736395246760288">Log sneller in vanaf al je gesynchroniseerde apparaten.</translation>
 <translation id="3268166994745151153">Dit betekent dat je je huidige voortgang kwijtraakt</translation>
 <translation id="3272527697863656322">Annuleren</translation>
@@ -1496,6 +1499,7 @@ Handoff moet ook aanstaan in het gedeelte Algemeen van Instellingen en je appara
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Gekoppelde apps beheren</translation>
 <translation id="567881659373499783">Versie <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Gebruik Gemini zorgvuldig en <ph name="BEGIN_LINK" />veilig<ph name="END_LINK" />. Jij bent verantwoordelijk voor de acties van Gemini tijdens een taak, waaronder fouten en <ph name="BEGIN_LINK" />onverwachte resultaten<ph name="END_LINK" /> zoals aankopen.</translation>
 <translation id="5683499062697987550">Bevestig dat jij het bent om wachtwoorden in je Google-account te gebruiken en op te slaan.</translation>
 <translation id="5684761169742812828">Dit wachtwoord is openbaar gemaakt bij een gegevenslek op internet. Als je nu geen tijd hebt om het aan te passen, raadt Google je aan deze waarschuwing ter herinnering te laten staan.</translation>
 <translation id="5691020463738411542">Voorkeuren voor Safe Browsing synchroniseren op verschillende apparaten</translation>
@@ -2567,6 +2571,7 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="8900845556227858314">Browser-app</translation>
 <translation id="8903042868629070803">Als je 18 jaar of ouder bent, gebruikt Google je geschiedenis ook om <ph name="BEGIN_LINK" />generatieve AI-modellen te trainen<ph name="END_LINK" />. Je kunt <ph name="BEGIN_LINK" />dit op elk moment uitzetten<ph name="END_LINK" /> voor toekomstige gesprekken.</translation>
 <translation id="890565330728586731">Terug</translation>
+<translation id="8907218563710492903">Altijd</translation>
 <translation id="8907722425137681851">Zoeken op pagina…</translation>
 <translation id="8909135823018751308">Delen</translation>
 <translation id="8909459547399237818">Selecteer Wachtwoordmanager en tik op Widget toevoegen</translation>

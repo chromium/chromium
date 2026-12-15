@@ -415,6 +415,7 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="1683083957814090281">Opdater køretøjet på en sikker måde</translation>
 <translation id="168693727862418163">Politikkens værdi blev ikke bekræftet i forhold til dens skema, og den ignoreres derfor.</translation>
 <translation id="168841957122794586">Servercertifikatet indeholder en svag kryptografisk nøgle.</translation>
+<translation id="1688473540025662423">Fjern <ph name="ATTACHMENT_TITLE" /></translation>
 <translation id="1688718429648938412">Gem loyalitetskort i Wallet</translation>
 <translation id="1689333818294560261">Kaldenavn</translation>
 <translation id="1699651774646344471">Du kan nu bruge adresser fra din Google-konto</translation>
@@ -439,7 +440,6 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="1723636263173393300">Denne politik må ikke have mere end <ph name="MAX_ITEMS_LIMIT" /> genveje.</translation>
 <translation id="1725591448053514783">Konvolut Dig 6</translation>
 <translation id="172754119609519423"><ph name="FIELD_1" />, <ph name="FIELD_2" /> eller <ph name="FIELD_3" /> skal udfyldes</translation>
-<translation id="1727613060316725209">Certifikatet er gyldigt</translation>
 <translation id="1728677426644403582">Du ser kilden for en webside</translation>
 <translation id="173080396488393970">Denne korttype understøttes ikke</translation>
 <translation id="1731563515262205847">ML-DSA-65</translation>
@@ -906,6 +906,7 @@ Ellers vil det blive blokeret af dine privatlivsindstillinger. Det giver det ind
 <translation id="2482878487686419369">Notifikationer</translation>
 <translation id="248348093745724435">Maskinpolitikker</translation>
 <translation id="248395913932153421">Dag</translation>
+<translation id="2484466472376869486">Din historik vises her</translation>
 <translation id="2491120439723279231">Serverens certifikat indeholder fejl.</translation>
 <translation id="2491414235131909199">En udvidelse har blokeret denne side</translation>
 <translation id="2493122313108999546">Størrelsen er tilpasset</translation>
@@ -3063,6 +3064,7 @@ Gå til <ph name="BEGIN_LINK" />betalingsindstillingerne<ph name="END_LINK" /> f
 <translation id="6060009363608157444">Ugyldig DnsOverHttps-tilstand.</translation>
 <translation id="6062405040252994646">Værktøj</translation>
 <translation id="6062937464449575061">Hold ikke længere øje med prisen</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">Stil spørgsmål om denne fane med AI-tilstand</translation>
 <translation id="6070432475334343308">En eller flere filer blev ikke uploadet til <ph name="FOLDER_NAME" /> i <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="6071503852498277813">Parsingtjeneste til indholdsbogmærker</translation>

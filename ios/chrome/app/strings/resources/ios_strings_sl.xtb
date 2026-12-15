@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Vzdevek</translation>
 <translation id="169048873465870056">Želite odstraniti zavihek in izbrisati skupino?</translation>
 <translation id="1692115862433274081">Uporaba drugega računa</translation>
+<translation id="1692775886887472370">Preglejte načrt za samodejno brskanje</translation>
 <translation id="1698090540708020240">Uvoz gesel …</translation>
 <translation id="1700629756560807968">Št. izbranih: <ph name="NUMBER_OF_SELECTED_BOOKMARKS" /></translation>
 <translation id="1702583479431863204">Spletno mesto je odpeto</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Izbriši čez 1 mesec</translation>
 <translation id="2161446265348023004">Preklop na odprto okno</translation>
 <translation id="2164946989711475905">Prijava …</translation>
+<translation id="2169879829959363619">Gemini bo izbral, katera spletna mesta bo uporabil za dokončanje opravila, in morda delil vaše osebne podatke. Odgovorni ste za Geminijeva dejanja med opravili.</translation>
 <translation id="2175927920773552910">Koda QR</translation>
 <translation id="2180338296831857171">Izbriši naslove</translation>
 <translation id="218350106843433823">Samodejno izpolnjevanje gesel in ključev za dostop</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Zadnji odprti zavihek v vseh napravah</translation>
 <translation id="325717987950204592">Dotaknite se »Zasebnost in varnost«</translation>
 <translation id="3259451381796379533">Ta račun ne bo deloval z Geminijem. Prijavite se z drugim računom Google.</translation>
+<translation id="3265340268770723962">Odobritev načrta</translation>
 <translation id="3265736395246760288">Hitreje se prijavite v vseh sinhroniziranih napravah.</translation>
 <translation id="3268166994745151153">To pomeni, da boste izgubili trenutni napredek</translation>
 <translation id="3272527697863656322">Prekliči</translation>
@@ -1496,6 +1499,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Upravljanje povezanih aplikacij</translation>
 <translation id="567881659373499783">Različica <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Geminija uporabljajte previdno in <ph name="BEGIN_LINK" />varno<ph name="END_LINK" />. Sami ste odgovorni za Geminijeva dejanja med opravilom, vključno z napakami in <ph name="BEGIN_LINK" />nepričakovanimi rezultati<ph name="END_LINK" />, kot so nakupi.</translation>
 <translation id="5683499062697987550">Če želite v računu Google uporabljati in shranjevati gesla, potrdite, da ste to vi.</translation>
 <translation id="5684761169742812828">To geslo je bilo razkrito v podatkovni kršitvi v internetu. Če trenutno nimate časa, da bi ga spremenili, Google priporoča, da to opozorilo obdržite kot opomnik za pozneje.</translation>
 <translation id="5691020463738411542">Sinhronizirajte nastavitve varnega brskanja v napravah</translation>
@@ -2567,6 +2571,7 @@ Kadar koli lahko znova začnete.</translation>
 <translation id="8900845556227858314">Brskalnik</translation>
 <translation id="8903042868629070803">Če imate najmanj 18 let, Google vašo zgodovino uporablja tudi za <ph name="BEGIN_LINK" />usposabljanje modelov generativne umetne inteligence<ph name="END_LINK" />. To lahko za prihodnje klepete kadar koli <ph name="BEGIN_LINK" />izklopite<ph name="END_LINK" />.</translation>
 <translation id="890565330728586731">Nazaj</translation>
+<translation id="8907218563710492903">Vedno</translation>
 <translation id="8907722425137681851">Najdi na strani …</translation>
 <translation id="8909135823018751308">Skupna raba …</translation>
 <translation id="8909459547399237818">Izberite upravitelja gesel in se nato dotaknite »Dodaj pripomoček«</translation>

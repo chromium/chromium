@@ -862,6 +862,7 @@ Google Chrome आपकी सेटिंग बहाल नहीं कर �
 <translation id="93760716455950538">ChromeOS Flex रीस्टार्ट करें</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Google Search के साथ टैब शेयर करना बंद करें}one{Google Search के साथ # टैब शेयर करना बंद करें}other{Google Search के साथ # टैब शेयर करना बंद करें}}</translation>
 <translation id="945522503751344254">फ़ीडबैक भेजें</translation>
+<translation id="977913350136942227">Google Lens को बंद करें</translation>
 <translation id="983803489796659991">अपडेट सर्वर में ऐप्लिकेशन के लिए हैश डेटा मौजूद नहीं होने की वजह से इंस्टॉल नहीं हो सका.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> दबाकर Chrome प्रोफ़ाइलों के बीच स्विच किया जा सकता है</translation>
 </translationbundle>

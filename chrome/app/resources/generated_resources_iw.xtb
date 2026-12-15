@@ -2961,6 +2961,7 @@
 <translation id="4172051516777682613">להציג תמיד</translation>
 <translation id="4172944993779635350">הסיסמה לאתר <ph name="URL" /> שמורה רק במכשיר הזה. כדי להשתמש בה במכשירים אחרים, צריך לשמור אותה בחשבון.</translation>
 <translation id="4173129130568053653">‏‫Gemini יכול לעזור לקבוע פגישות, ליצור עגלות קניות או לעבוד על משימות אחרות שיוקצו לו.</translation>
+<translation id="4174920474171386888">‏אפשר לחזור ל-Gemini ב-Chrome בכל שלב. ‫Gemini נמצא במרחק לחיצה אחת על הכפתור שבחלק העליון של החלון.</translation>
 <translation id="4175137578744761569">סגול בהיר ולבן</translation>
 <translation id="4176463684765177261">מושבת</translation>
 <translation id="4176864026061939326">המכשיר הזה מנוהל. האדמין של המכשיר דורש יצירת פרופיל חדש לחשבון <ph name="USER_EMAIL_ADDRESS" />.</translation>
@@ -3938,6 +3939,7 @@
 <translation id="5235050375939235066">להסיר את התקנת האפליקציה?</translation>
 <translation id="5235750401727657667">החלפת הדף שמוצג בפתיחה של כרטיסייה חדשה</translation>
 <translation id="5235961530490811036">הצעות לתיקון שגיאות איות, דקדוק ופיסוק תוך כדי הקלדה</translation>
+<translation id="5237529163603674330">בפעם הבאה שעולה שאלה לגבי דף מסוים, אפשר פשוט ללחוץ כאן</translation>
 <translation id="5238301240406177137">שמירה בחשבון</translation>
 <translation id="523862956770478816">הרשאות לאתרים</translation>
 <translation id="5240247138804326767">סידור התצוגה המפוצלת</translation>
@@ -3963,6 +3965,7 @@
 <translation id="526622169288322445">עוד פעולות לגבי <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">‏כדי להשתמש במיומנויות, צריך להיכנס ל-Chrome באמצעות חשבון Google שבו מופעל Gemini ב-Chrome</translation>
 <translation id="5267572070504076962">כדאי להפעיל את הגלישה הבטוחה ולקבל הגנה מפני אתרים מסוכנים</translation>
+<translation id="5269594127152097328">לא סגרת שום דבר לאחרונה</translation>
 <translation id="5269659747698455324">פתיחת הנעילה של מפתחות הגישה</translation>
 <translation id="5269977353971873915">ההדפסה נכשלה</translation>
 <translation id="5271124474068841290">‏שיתוף הכרטיסייה הנוכחית עם Gemini, גם במעבר בין כרטיסיות. הנתונים שלך לא ישמשו לשיפור מודלים של AI גנרטיבי.</translation>
@@ -4351,6 +4354,7 @@
 <translation id="5723508132121499792">אין יישומים פועלים ברקע</translation>
 <translation id="5724723163580775373">מיקוד גדול</translation>
 <translation id="5725112283692663422">‏שליחת משוב בנושא יצירת עיצוב באמצעות AI</translation>
+<translation id="5726517098373055214">בפעם הבאה שיש שאלה לגבי דף מסוים, אפשר ללחוץ כאן או על <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">‏תוספים, Google Apps ועיצובים עלולים לפגוע במחשב שלך. להמשיך?</translation>
 <translation id="5728072125198221967">‏שירותי Google מקושרים</translation>
 <translation id="5729712731028706266">&amp;הצגה</translation>
@@ -4840,6 +4844,7 @@
 <translation id="6273677812470008672">איכות</translation>
 <translation id="6276246115230302286">כדי להגיע במהירות לאתרים שהוספת לסימניות בכל המכשירים שלך, עליך להתחבר בתור <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">תם הזמן הקצוב לתפוגה של הרשת</translation>
+<translation id="6278129681073705328">‏בפעם הבאה שיש שאלה לגבי דף מסוים, אפשר ללחוץ על הכפתור של Gemini בחלק העליון של החלון</translation>
 <translation id="6278428485366576908">עיצוב</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">‏ניהול חשבון ‎&amp;Google שלך</translation>
@@ -5653,6 +5658,7 @@
 <translation id="7137771508221868414">הפעולה הזו תגרום למחיקת נתונים בנפח של <ph name="TOTAL_USAGE" /> שאוחסנו על ידי אתרים ואפליקציות מותקנות</translation>
 <translation id="7138678301420049075">אחר</translation>
 <translation id="7141844554192012199">בדיקה</translation>
+<translation id="7142647359534494366">‏רוצה להשתמש שוב ב-Gemini ב-Chrome? ‫Gemini נמצא תמיד במרחק לחיצה אחת בלבד.</translation>
 <translation id="714301620504747562">הגלישה והחיפוש מהירים יותר ביחס לטעינה רגילה מראש</translation>
 <translation id="7144856456372460176">&amp;התקנת <ph name="APP" />…</translation>
 <translation id="7144878232160441200">יש לנסות שוב</translation>
@@ -6472,6 +6478,7 @@
 <translation id="803771048473350947">קובץ</translation>
 <translation id="8037801708772278989">התבצעה בדיקה עכשיו</translation>
 <translation id="8038111231936746805">(ברירת מחדל)</translation>
+<translation id="8040059848165158050">הכרטיסיות והחלונות שנסגרו מופיעים כאן למשך שעה.</translation>
 <translation id="804060420274176929">‏קבלת תזכורת ב-iOS</translation>
 <translation id="8041089156583427627"> שליחת משוב</translation>
 <translation id="8041093619605951337">שמחה</translation>
@@ -7400,6 +7407,7 @@
 <translation id="9042893549633094279">פרטיות ואבטחה</translation>
 <translation id="9043264199499366189">‏הרשמה לאירועי מערכת של ChromeOS Flex</translation>
 <translation id="9046240419485318563">עיון בזיכרון</translation>
+<translation id="9047064072195978514">‏בפעם הבאה שיש שאלה לגבי דף מסוים, אפשר ללחוץ על הכפתור של Gemini בחלק העליון של החלון או על <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">ביטוי סיסמה</translation>
 <translation id="905137631551495997">תוספים</translation>
 <translation id="905145695813415387">התיקייה "<ph name="LOCAL_FOLDER" />" שמורה רק במכשיר הזה. אם התיקייה הזו תועבר אל "<ph name="LOCAL_FOLDER" />", היא לא תהיה זמינה יותר במכשירים האחרים שלך.</translation>

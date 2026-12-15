@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Google Lensৰে সন্ধান কৰক</translation>
 <translation id="1090126737595388931">নেপথ্যত কোনো এপ্ চলি থকা নাই</translation>
 <translation id="109038914521989341">অনুগ্ৰহ কৰি এই ডেটাখিনি প্ৰতিলিপি কৰাৰ এটা কাৰণ দিয়ক:</translation>
+<translation id="1092336815781089546">আপোনাৰ পৃষ্ঠাখন ফ’কাছলৈ সলনি কৰিবলৈ অফ কৰক</translation>
 <translation id="1094158807129647987">“<ph name="SELECTION" />”ৰ বিষয়ে সোধক</translation>
 <translation id="1095879482467973146">ৱেবত Google Password Manager</translation>
 <translation id="1097016918605049747">এই পৃষ্ঠাখন অনুবাদ কৰিব পৰা নগ’ল</translation>
@@ -1927,6 +1928,7 @@
 <translation id="3088052000289932193">ছাইটটোৱে MIDI ব্যৱহাৰ কৰি আছে</translation>
 <translation id="3088325635286126843">&amp;নতুন নাম দিয়ক...</translation>
 <translation id="3089137131053189723">সন্ধানৰ সমল মচা হ'ল</translation>
+<translation id="3089311951553368322">প্ৰ’ম’ অগ্ৰাহ্য কৰা হৈছে</translation>
 <translation id="3093714882666365141">ছাইটক পৰিশোধ নিয়ন্ত্ৰক ইনষ্টল কৰাৰ অনুমতি নিদিব</translation>
 <translation id="3094521107841754472">মূল্য <ph name="PREVIOUS_PRICE" />ৰ পৰা <ph name="CURRENT_PRICE" />লৈ সলনি হৈছে।</translation>
 <translation id="3099754485438181407">ছেটিঙত নতুন শৈলী ব্যৱহাৰ কৰি চাওক। আপুনি যিকোনো সময়তে ক্লাছিক ৰূপটোলৈ সলনি কৰিব পাৰে।</translation>
@@ -2940,6 +2942,7 @@
 <translation id="4135370802895537423">সোঁফালৰ ভিউত লিংক খোলক</translation>
 <translation id="4137923333452716643">আপুনি পঢ়াৰ ম’ডত দেখুৱাব বিচৰা পাঠটো হাইলাইট কৰক</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - HID ডিভাইচ সংযোগ কৰা আছে</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> ৰখা হৈছে</translation>
 <translation id="4146026355784316281">সদায় ছিষ্টেম ভিউৱাৰৰ জৰিয়তে খোলক</translation>
 <translation id="4148957013307229264">ইনষ্টল কৰি থকা হৈছে…</translation>
 <translation id="4150201353443180367">ডিছপ্লে’</translation>
@@ -4513,6 +4516,7 @@
   ৰাজহুৱা সূচক (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> বিট):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">ডেটা ছেভ কৰিবলৈ অনুমতি দিয়ক</translation>
+<translation id="5915683862610989323">পাছত কৰিবলৈ সময় নিৰ্ধাৰণ কৰক</translation>
 <translation id="5916664084637901428">অন আছে</translation>
 <translation id="59174027418879706">সক্ষম কৰা আছে</translation>
 <translation id="5922493635960054020">নতুনকৈ চোৱা ছাইটসমূহত JavaScript অপ্টিমাইজাৰৰ এক্সেছ অৱৰোধ কৰক। সুৰক্ষিত ব্ৰাউজিং লাগে</translation>
@@ -6022,6 +6026,7 @@
 <translation id="7517292544534877198">আপোনাৰ Google একাউণ্টত থকা পাছৱৰ্ডসমূহৰ বাবে Googleৰ ডিফ’ল্ট এনক্ৰিপশ্বন ব্যৱহাৰ কৰক</translation>
 <translation id="7517959947270534934">আপোনাৰ পৰিয়ালৰ সদস্যই এই মুহূৰ্তত পাছৱৰ্ড লাভ কৰিব নোৱাৰে। তেওঁলোকক Chrome আপডে’ট কৰিবলৈ আৰু তেওঁলোকৰ পাছৱৰ্ড ছিংক কৰিবলৈ কওক।</translation>
 <translation id="7518079994230200553">এই মুহূৰ্তত এই বিকল্পটো উপলব্ধ নহয়।</translation>
+<translation id="7518369641379048523">উলম্ব টেবসমূহলৈ সলনি কৰা হৈছে</translation>
 <translation id="752021853309481824">আপোনাৰ আটাইবোৰ ডিভাইচত আপোনাৰ ছেভ কৰা তথ্য আৰু অধিক পাবলৈ, <ph name="EMAIL" /> হিচাপে ছাইন ইন কৰক</translation>
 <translation id="752098910262610337">শ্বৰ্টকাট দেখুৱাওক</translation>
 <translation id="7521805955117875767">আপোনাৰ বুকমাৰ্কৰ বাৰ লুকুওৱা হৈছে কাৰণ আপুনি সেইটো শেহতীয়াকৈ ব্যৱহাৰ কৰা নাই</translation>
@@ -6470,6 +6475,7 @@
 <translation id="803639495237134713">কীব’ৰ্ডৰ শ্বৰ্টকাট কাষ্টমাইজ কৰক</translation>
 <translation id="8036504271468642248">পূৰ্বৱৰ্তী বাক্য</translation>
 <translation id="8037117027592400564">সংশ্লেষিত কথন ব্যৱহাৰ কৰি কোৱা সকলো পাঠ পঢ়ক</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" />লৈ সলনি কৰা হৈছে</translation>
 <translation id="8037357227543935929">সোধক (ডিফ'ল্ট)</translation>
 <translation id="803771048473350947">ফাইল</translation>
 <translation id="8037801708772278989">এইমাত্ৰ পৰীক্ষা কৰা হৈছে</translation>

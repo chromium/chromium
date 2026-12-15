@@ -202,7 +202,6 @@ Chỉ những người có cụm mật khẩu mới đọc được dữ liệu 
 <translation id="1779766957982586368">Đóng cửa sổ</translation>
 <translation id="1780023393214832643">Đã lưu mật khẩu vào <ph name="USERNAME" /></translation>
 <translation id="1789543093145556097">Luôn ẩn</translation>
-<translation id="1791662854739702043">Đã cài đặt</translation>
 <translation id="1792959175193046959">Thay đổi vị trí tải xuống mặc định bất cứ lúc nào</translation>
 <translation id="1796666869097395659">Thu nhỏ thẻ để quay lại sau</translation>
 <translation id="1799920918471566157">Mẹo dùng Chrome</translation>
@@ -902,7 +901,6 @@ Chỉ những người có cụm mật khẩu mới đọc được dữ liệu 
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 dấu trang}other{# dấu trang}}</translation>
 <translation id="4464892890754749268">Xoá nhật ký duyệt web bằng một lần nhấn</translation>
 <translation id="4478161224666880173">Bạn có thể sử dụng tài khoản <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> trên trang web này. Để tiếp tục, hãy đăng nhập vào <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
-<translation id="4479972344484327217">Đang cài đặt <ph name="MODULE" /> cho Chrome…</translation>
 <translation id="4487967297491345095">Tất cả dữ liệu của ứng dụng Chrome sẽ bị xóa vĩnh viễn, bao gồm tất cả các tệp, các tùy chọn cài đặt, tài khoản, cơ sở dữ liệu, v.v.</translation>
 <translation id="4494806687727322324">Quản trị viên đã bật tính năng lưu mật khẩu</translation>
 <translation id="4508528996305412043">Đã mở trình đơn thẻ nguồn cấp dữ liệu</translation>
@@ -942,6 +940,7 @@ Tài khoản Google của bạn có thể có các dạng nhật ký duyệt web
 <translation id="4628972300801601502">Hình nổi 360°</translation>
 <translation id="4634124774493850572">Dùng mật khẩu</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{Có 1 mật khẩu và một số mục khác chỉ được lưu trên thiết bị này. Để sử dụng những dữ liệu này trên các thiết bị khác, hãy lưu dữ liệu vào Tài khoản Google của bạn.}other{Có # mật khẩu và một số mục khác chỉ được lưu trên thiết bị này. Để sử dụng những dữ liệu này trên các thiết bị khác, hãy lưu dữ liệu vào Tài khoản Google của bạn.}}</translation>
+<translation id="4634967805680719927">Gemini và Chrome cần có quyền sử dụng camera của bạn</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{1 mật khẩu bị lộ}other{# mật khẩu bị lộ}}</translation>
 <translation id="4641919525231168205">Chuyển tới trang tiếp theo</translation>
 <translation id="4642472735733036929">Tính năng theo dõi giá đã dừng hoạt động</translation>
@@ -1005,7 +1004,6 @@ Tài khoản Google của bạn có thể có các dạng nhật ký duyệt web
 <translation id="4850886885716139402">Xem</translation>
 <translation id="4860895144060829044">Gọi</translation>
 <translation id="4864369630010738180">Đang đăng nhập...</translation>
-<translation id="4866368707455379617">Không thể cài đặt <ph name="MODULE" /> cho Chrome</translation>
 <translation id="4875775213178255010">Đề xuất nội dung</translation>
 <translation id="4876880121961092787">Ẩn thanh dấu trang</translation>
 <translation id="4877678010818027629">Chuyển sang chế độ Ẩn danh</translation>
@@ -1044,6 +1042,7 @@ Tài khoản Google của bạn có thể có các dạng nhật ký duyệt web
 <translation id="4996042648402406470">Tải</translation>
 <translation id="4996095658297597226">Sử dụng mật khẩu đề xuất?</translation>
 <translation id="4996275162531289114">Trải nghiệm duyệt web an toàn nhất của Google</translation>
+<translation id="4999530514893182271">Thay đổi ảnh hồ sơ</translation>
 <translation id="5007392906805964215">Xem</translation>
 <translation id="5010886807652684893">Chế độ xem hình ảnh</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> muốn kết nối</translation>
@@ -1259,7 +1258,6 @@ Tài khoản Google của bạn có thể có các dạng nhật ký duyệt web
 <translation id="5865733239029070421">Tự động gửi số liệu thống kê sử dụng và báo cáo sự cố cho Google</translation>
 <translation id="5869522115854928033">Mật khẩu đã lưu</translation>
 <translation id="5870416898561279542">Các thẻ và nhóm thẻ trùng lặp hoặc không dùng đến trong <ph name="DAYS_INACTIVE" /> ngày sẽ được chuyển đến đây<ph name="AUTODELETE_SECTION" />. Bạn có thể thay đổi chế độ này bất cứ lúc nào trong phần <ph name="DECLUTTER_SETTINGS_TITLE" />.</translation>
-<translation id="5882488054564514114">Đăng nhập để sử dụng dữ liệu trên mọi thiết bị của bạn và cá nhân hoá trải nghiệm.</translation>
 <translation id="5885378508678660271">Thông báo <ph name="SEPARATOR" /> Chrome đã loại bỏ các quyền này vì trang web này nguy hiểm</translation>
 <translation id="5895138241574237353">Khởi động lại</translation>
 <translation id="5896944002928653773">Bảng dưới cùng chứa tuyên bố từ chối trách nhiệm về tín hiệu doanh nghiệp đã đóng</translation>
@@ -1289,7 +1287,6 @@ Tài khoản Google của bạn có thể có các dạng nhật ký duyệt web
 <translation id="6022659036123304283">Tuỳ chỉnh Chrome theo cách của bạn</translation>
 <translation id="6023820583797130428">Mở trình đơn để quay lại</translation>
 <translation id="6026538407078977628">Mở chế độ toàn màn hình</translation>
-<translation id="6027619584715411062">Đăng nhập để sử dụng dấu trang, mật khẩu và nhiều nội dung khác trên mọi thiết bị của bạn.</translation>
 <translation id="6039379616847168523">Chuyển sang thẻ tiếp theo</translation>
 <translation id="6040143037577758943">Đóng</translation>
 <translation id="604124094241169006">Tự động</translation>
@@ -2023,7 +2020,6 @@ Ví dụ: một số trang web có thể phản hồi yêu cầu này bằng cá
 <translation id="8570677896027847510">Không thể tải tệp xuống một cách an toàn</translation>
 <translation id="8571213806525832805">4 tuần qua</translation>
 <translation id="8580435650274205305">Bạn cần điền ngày hết hạn</translation>
-<translation id="8584698523080138290">Sử dụng Chrome trên mọi thiết bị</translation>
 <translation id="8585103689515290060">Dịch vụ tự động điền</translation>
 <translation id="8586116786993312006">Nhấn để xoá dữ liệu duyệt web trong Chrome</translation>
 <translation id="859046281437143747">Theo dõi giá trong nút Tuỳ chọn khác</translation>
@@ -2099,7 +2095,6 @@ Ví dụ: một số trang web có thể phản hồi yêu cầu này bằng cá
 <translation id="8866771569205959287">Ngôn ngữ ưu tiên, bản dịch</translation>
 <translation id="886968456388055613">Lọc theo người đã duyệt xem</translation>
 <translation id="8872506776304248286">Mở trong ứng dụng</translation>
-<translation id="8876112961028111440">Hãy đăng nhập để sử dụng dấu trang, mật khẩu, thông tin Tự động điền và nhiều nội dung khác trên mọi thiết bị của bạn.</translation>
 <translation id="8880275451109933094">Chế độ xem hai trang</translation>
 <translation id="8890668505403261809">Tìm kiếm trong các thẻ ẩn danh</translation>
 <translation id="8892234476517513962">Bạn đã đăng nhập</translation>

@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">I-dismiss ang card.</translation>
 <translation id="4861953997778766866">Makakagawa ang lahat ng mga pagbabago sa iyong mga naka-share na grupo ng tab</translation>
 <translation id="4871719318659334896">Isara ang grupo</translation>
+<translation id="4873349390401707819">Magdagdag ng mga tab sa iyong paghahanap</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{I-restore at buksan ang grupo ng tab na <ph name="TITLE_OF_GROUP" /> na may <ph name="TABS_COUNT_ONE" /> tab, may kulay na <ph name="COLOR_NAME" />.}one{I-restore at buksan ang grupo ng tab na <ph name="TITLE_OF_GROUP" /> na may <ph name="TABS_COUNT_MANY" /> tab, may kulay na <ph name="COLOR_NAME" />.}other{I-restore at buksan ang grupo ng tab na <ph name="TITLE_OF_GROUP" /> na may <ph name="TABS_COUNT_MANY" /> na tab, may kulay na <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Buksan</translation>
 <translation id="4894777338623123366">Nagshe-share ng screen ng tab</translation>

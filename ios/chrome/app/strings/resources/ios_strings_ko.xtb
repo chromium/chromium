@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">닉네임</translation>
 <translation id="169048873465870056">탭 및 그룹을 삭제하시겠습니까?</translation>
 <translation id="1692115862433274081">다른 계정 사용</translation>
+<translation id="1692775886887472370">자동 탐색 계획 검토</translation>
 <translation id="1698090540708020240">비밀번호 가져오기…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" />개 항목 선택됨</translation>
 <translation id="1702583479431863204">사이트 고정 해제됨</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">1개월 후 삭제</translation>
 <translation id="2161446265348023004">열려 있는 다른 창으로 전환</translation>
 <translation id="2164946989711475905">로그인…</translation>
+<translation id="2169879829959363619">Gemini가 작업을 완료하기 위해 사용할 사이트를 선택하며, 사용자의 개인 정보를 공유할 수도 있습니다. 작업을 수행하는 동안 Gemini의 동작에 대한 책임은 사용자에게 있습니다.</translation>
 <translation id="2175927920773552910">QR 코드</translation>
 <translation id="2180338296831857171">주소 삭제</translation>
 <translation id="218350106843433823">비밀번호 및 패스키 자동 완성</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">모든 기기를 통틀어 마지막으로 열린 탭입니다</translation>
 <translation id="325717987950204592">'개인 정보 보호 및 보안'을 탭합니다.</translation>
 <translation id="3259451381796379533">이 계정은 Gemini에서 지원되지 않습니다. 다른 Google 계정으로 로그인하세요.</translation>
+<translation id="3265340268770723962">계획 승인</translation>
 <translation id="3265736395246760288">동기화된 기기에서 더 빠르게 로그인하세요</translation>
 <translation id="3268166994745151153">현재 진행 상황이 삭제됩니다.</translation>
 <translation id="3272527697863656322">취소</translation>
@@ -1496,6 +1499,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">연결된 앱 관리</translation>
 <translation id="567881659373499783">버전 <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Gemini를 신중하고 <ph name="BEGIN_LINK" />안전하게<ph name="END_LINK" /> 사용하세요. 작업을 수행하는 동안 Gemini가 수행하는 동작에 대한 책임은 실수 및 <ph name="BEGIN_LINK" />예상치 못한 결과<ph name="END_LINK" />(예: 구매)를 포함해 모두 사용자에게 있습니다.</translation>
 <translation id="5683499062697987550">Google 계정에서 비밀번호를 사용하고 저장하려면 본인 인증을 완료하세요.</translation>
 <translation id="5684761169742812828">이 비밀번호는 정보 유출로 인해 인터넷에 노출되었습니다. 지금 변경할 수 없는 경우 나중에 다시 참고하도록 이 경고를 유지하는 것이 좋습니다.</translation>
 <translation id="5691020463738411542">기기 간 세이프 브라우징 환경설정 동기화</translation>
@@ -2567,6 +2571,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="8900845556227858314">브라우저 앱</translation>
 <translation id="8903042868629070803">만 18세 이상인 경우 Google은 <ph name="BEGIN_LINK" />생성형 AI 모델을 학습<ph name="END_LINK" />시키는 데 사용자의 기록을 활용하기도 합니다. 언제든지 <ph name="BEGIN_LINK" />이 기능을 사용 중지<ph name="END_LINK" />하여 향후 채팅에 적용되지 않도록 할 수 있습니다.</translation>
 <translation id="890565330728586731">뒤로</translation>
+<translation id="8907218563710492903">항상</translation>
 <translation id="8907722425137681851">페이지에서 찾기…</translation>
 <translation id="8909135823018751308">공유…</translation>
 <translation id="8909459547399237818">비밀번호 관리자를 선택한 후 위젯 추가를 탭합니다.</translation>

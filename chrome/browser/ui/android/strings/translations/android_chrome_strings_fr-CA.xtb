@@ -202,7 +202,6 @@ Seule une personne connaissant votre phrase de passe peut lire vos données chif
 <translation id="1779766957982586368">Fermer la fenêtre</translation>
 <translation id="1780023393214832643">Mots de passe enregistrés au compte <ph name="USERNAME" /></translation>
 <translation id="1789543093145556097">Toujours masquer</translation>
-<translation id="1791662854739702043">Module installé</translation>
 <translation id="1792959175193046959">Changer le dossier de téléchargement par défaut en tout temps</translation>
 <translation id="1796666869097395659">Réduire l'onglet pour y revenir plus tard</translation>
 <translation id="1799920918471566157">Astuces de Chrome</translation>
@@ -902,7 +901,6 @@ Seule une personne connaissant votre phrase de passe peut lire vos données chif
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 favori}one{# favori}other{# favoris}}</translation>
 <translation id="4464892890754749268">Supprimez votre historique de navigation d'un simple toucher</translation>
 <translation id="4478161224666880173">Vous pouvez utiliser votre compte <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> sur ce site. Pour continuer, connectez-vous à <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
-<translation id="4479972344484327217">Installation du <ph name="MODULE" /> dans Chrome en cours…</translation>
 <translation id="4487967297491345095">Toutes les données des applications de Chrome seront supprimées de façon définitive. Cela comprend tous les fichiers, les paramètres, les comptes, les bases de données, etc.</translation>
 <translation id="4494806687727322324">L'enregistrement des mots de passe est activé par votre administrateur</translation>
 <translation id="4508528996305412043">Le menu de la carte du flux est ouvert</translation>
@@ -1006,7 +1004,6 @@ D'autres formes d'historique de navigation, telles que les recherches et l'activ
 <translation id="4850886885716139402">Affichage</translation>
 <translation id="4860895144060829044">Appeler</translation>
 <translation id="4864369630010738180">Connexion en cours…</translation>
-<translation id="4866368707455379617">Impossible d'installer <ph name="MODULE" /> dans Chrome</translation>
 <translation id="4875775213178255010">Suggestions de contenu</translation>
 <translation id="4876880121961092787">Masquer la barre de favoris</translation>
 <translation id="4877678010818027629">Activer le mode de navigation privée</translation>
@@ -1261,7 +1258,6 @@ D'autres formes d'historique de navigation, telles que les recherches et l'activ
 <translation id="5865733239029070421">Envoie automatiquement des statistiques d'utilisation et des rapports d'erreur à Google</translation>
 <translation id="5869522115854928033">Mots de passe enregistrés</translation>
 <translation id="5870416898561279542">Les onglets et les groupes en double ou inutilisés depuis <ph name="DAYS_INACTIVE" /> jours sont déplacés ici <ph name="AUTODELETE_SECTION" />. Vous pouvez modifier cette option en tout temps dans <ph name="DECLUTTER_SETTINGS_TITLE" />.</translation>
-<translation id="5882488054564514114">Connectez-vous pour accéder à vos données sur tous vos appareils et personnaliser votre expérience.</translation>
 <translation id="5885378508678660271">Notifications <ph name="SEPARATOR" /> Chrome a retiré ces autorisations, car ce site est dangereux</translation>
 <translation id="5895138241574237353">Redémarrer</translation>
 <translation id="5896944002928653773">La zone de contenu dans le bas de l'écran concernant la clause de non-responsabilité relative aux signaux d'Entreprise est fermée</translation>
@@ -1291,7 +1287,6 @@ D'autres formes d'historique de navigation, telles que les recherches et l'activ
 <translation id="6022659036123304283">Appropriez-vous Chrome</translation>
 <translation id="6023820583797130428">Ouvrir le menu pour revenir en arrière</translation>
 <translation id="6026538407078977628">Ouvrir la fenêtre en plein écran</translation>
-<translation id="6027619584715411062">Connectez-vous pour accéder à vos favoris, vos mots de passe et plus encore sur tous vos appareils.</translation>
 <translation id="6039379616847168523">Accéder à l'onglet suivant</translation>
 <translation id="6040143037577758943">Fermer</translation>
 <translation id="604124094241169006">Automatique</translation>
@@ -2025,7 +2020,6 @@ Pour modifier ce paramètre, <ph name="BEGIN_LINK" />supprimez les données Chro
 <translation id="8570677896027847510">Impossible de télécharger le fichier en toute sécurité</translation>
 <translation id="8571213806525832805">Quatre dernières semaines</translation>
 <translation id="8580435650274205305">Date d'expiration, requise</translation>
-<translation id="8584698523080138290">Emportez Chrome avec vous</translation>
 <translation id="8585103689515290060">Services de remplissage automatique</translation>
 <translation id="8586116786993312006">Touchez pour supprimer les données de navigation dans Chrome</translation>
 <translation id="859046281437143747">Suivez le prix à partir du bouton Plus d'options</translation>
@@ -2101,7 +2095,6 @@ Pour modifier ce paramètre, <ph name="BEGIN_LINK" />supprimez les données Chro
 <translation id="8866771569205959287">Langues préférées, traductions</translation>
 <translation id="886968456388055613">Filtrer par personne ayant navigué</translation>
 <translation id="8872506776304248286">Ouvrir dans l'appli.</translation>
-<translation id="8876112961028111440">Connectez-vous pour accéder à vos favoris, à vos mots de passe, à vos informations de remplissage automatique et plus encore sur tous vos appareils.</translation>
 <translation id="8880275451109933094">Affichage de deux pages</translation>
 <translation id="8890668505403261809">Recherchez dans vos onglets de navigation privée</translation>
 <translation id="8892234476517513962">Vous êtes déjà connecté</translation>

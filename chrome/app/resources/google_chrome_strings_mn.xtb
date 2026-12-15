@@ -865,6 +865,7 @@ Google Chrome таны тохируулгыг дахин сэргээх боло
 <translation id="93760716455950538">ChromeOS Flex-г дахин эхлүүлэх</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Google Хайлттай таб хуваалцахыг болих}other{Google Хайлттай # таб хуваалцахыг болих}}</translation>
 <translation id="945522503751344254">Санал хүсэлт илгээх</translation>
+<translation id="977913350136942227">Google Lens-г хаах</translation>
 <translation id="983803489796659991">Шинэчлэлтийн серверт аппликэйшнд зориулсан ямар нэг хэш өгөгдөл байгаагүй тул суулгалт амжилтгүй болсон.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> Chrome-н профайлууд хооронд сэлгэх боломжтой</translation>
 </translationbundle>

@@ -202,7 +202,6 @@ Só alguém com a sua frase de acesso pode ler os dados encriptados. A Google n�
 <translation id="1779766957982586368">Fechar janela</translation>
 <translation id="1780023393214832643">Palavras-passe guardadas em <ph name="USERNAME" /></translation>
 <translation id="1789543093145556097">Ocultar sempre</translation>
-<translation id="1791662854739702043">Instalado</translation>
 <translation id="1792959175193046959">Altere a localização de transferência predefinida em qualquer altura.</translation>
 <translation id="1796666869097395659">Minimize o separador para regressar mais tarde</translation>
 <translation id="1799920918471566157">Sugestões do Chrome</translation>
@@ -298,6 +297,7 @@ Só alguém com a sua frase de acesso pode ler os dados encriptados. A Google n�
 <translation id="2158475082070321257">Copiar link para realçar</translation>
 <translation id="2163089732491971196">Para usar e guardar dados do Chrome na sua Conta Google, introduza a frase de acesso</translation>
 <translation id="2164015935042801524">Clique com o botão direito do rato aqui para mostrar os separadores na vertical</translation>
+<translation id="216428714472334158">Faça qualquer pergunta ao Gemini, agora a partir da barra de ferramentas</translation>
 <translation id="2166228530126694506">Versão <ph name="VERSION_NUMBER" /></translation>
 <translation id="2172688499998841696">As descrições das imagens estão desativadas.</translation>
 <translation id="2172905120685242547">Quer fechar a janela?</translation>
@@ -902,7 +902,6 @@ Só alguém com a sua frase de acesso pode ler os dados encriptados. A Google n�
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 marcador}other{# marcadores}}</translation>
 <translation id="4464892890754749268">Elimine o histórico de navegação com um toque</translation>
 <translation id="4478161224666880173">Pode usar a sua conta <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> neste site. Para continuar, inicie sessão na conta <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
-<translation id="4479972344484327217">A instalar o módulo <ph name="MODULE" /> para o Chrome…</translation>
 <translation id="4487967297491345095">Todos os dados de apps do Chrome são eliminados permanentemente, incluindo todos os ficheiros, definições, contas, bases de dados, etc.</translation>
 <translation id="4494806687727322324">O seu administrador ativou a gravação de palavras-passe</translation>
 <translation id="4508528996305412043">O menu do cartão do feed está aberto.</translation>
@@ -1006,7 +1005,6 @@ A sua Conta Google pode ter outras formas do histórico de navegação, como pes
 <translation id="4850886885716139402">Ver</translation>
 <translation id="4860895144060829044">Telefonar</translation>
 <translation id="4864369630010738180">A iniciar sessão...</translation>
-<translation id="4866368707455379617">Não é possível instalar o módulo <ph name="MODULE" /> para o Chrome.</translation>
 <translation id="4875775213178255010">Sugestões de conteúdo</translation>
 <translation id="4876880121961092787">Ocultar barra de marcadores</translation>
 <translation id="4877678010818027629">Entre no Modo de navegação anónima</translation>
@@ -1261,7 +1259,6 @@ A sua Conta Google pode ter outras formas do histórico de navegação, como pes
 <translation id="5865733239029070421">Envia automaticamente estatísticas de utilização e relatórios de falhas para a Google.</translation>
 <translation id="5869522115854928033">Palavras-passe guardadas</translation>
 <translation id="5870416898561279542">Os separadores e os grupos duplicados ou que não são usados há <ph name="DAYS_INACTIVE" /> dias são movidos para aqui<ph name="AUTODELETE_SECTION" />. Pode alterar esta definição em qualquer altura nas <ph name="DECLUTTER_SETTINGS_TITLE" />.</translation>
-<translation id="5882488054564514114">Inicie sessão para obter os seus dados nos seus dispositivos e personalizar a sua experiência.</translation>
 <translation id="5885378508678660271">Notificações <ph name="SEPARATOR" /> O Chrome removeu estas autorizações porque este site é perigoso</translation>
 <translation id="5895138241574237353">Reiniciar</translation>
 <translation id="5896944002928653773">A secção inferior da exclusão de responsabilidade dos sinais empresariais está fechada</translation>
@@ -1291,7 +1288,6 @@ A sua Conta Google pode ter outras formas do histórico de navegação, como pes
 <translation id="6022659036123304283">Personalize o Google Chrome</translation>
 <translation id="6023820583797130428">Abra o menu para voltar</translation>
 <translation id="6026538407078977628">Expandir para ecrã inteiro</translation>
-<translation id="6027619584715411062">Inicie sessão para obter marcadores, palavras-passe e muito mais em todos os seus dispositivos.</translation>
 <translation id="6039379616847168523">Ir para o próximo separador</translation>
 <translation id="6040143037577758943">Fechar</translation>
 <translation id="604124094241169006">Automático</translation>
@@ -2025,7 +2021,6 @@ Para alterar esta definição, <ph name="BEGIN_LINK" />elimine os dados do Chrom
 <translation id="8570677896027847510">Não é possível transferir o ficheiro em segurança</translation>
 <translation id="8571213806525832805">Últimas 4 semanas</translation>
 <translation id="8580435650274205305">Data de validade, obrigatória</translation>
-<translation id="8584698523080138290">Leve o Chrome consigo</translation>
 <translation id="8585103689515290060">Serviços de preenchimento automático</translation>
 <translation id="8586116786993312006">Toque para eliminar os dados de navegação no Chrome</translation>
 <translation id="859046281437143747">Monitorize o preço a partir do botão Mais opções</translation>
@@ -2101,7 +2096,6 @@ Para alterar esta definição, <ph name="BEGIN_LINK" />elimine os dados do Chrom
 <translation id="8866771569205959287">Idiomas preferidos, traduções</translation>
 <translation id="886968456388055613">Filtrar por quem navegou</translation>
 <translation id="8872506776304248286">Abrir na app</translation>
-<translation id="8876112961028111440">Inicie sessão para ter acesso aos seus marcadores, palavras-passe, informações de preenchimento automático e muito mais em todos os seus dispositivos.</translation>
 <translation id="8880275451109933094">Vista de duas páginas</translation>
 <translation id="8890668505403261809">Pesquise nos seus separadores de navegação anónima</translation>
 <translation id="8892234476517513962">Já tem sessão iniciada</translation>

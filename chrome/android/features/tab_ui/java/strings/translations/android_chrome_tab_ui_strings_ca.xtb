@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Ignora la targeta.</translation>
 <translation id="4861953997778766866">Tothom pot fer canvis als teus grups de pestanyes compartits</translation>
 <translation id="4871719318659334896">Tanca el grup</translation>
+<translation id="4873349390401707819">Afegeix pestanyes a la cerca</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Restaura i obre el grup de pestanyes <ph name="TITLE_OF_GROUP" /> amb <ph name="TABS_COUNT_ONE" /> pestanya de color <ph name="COLOR_NAME" />.}other{Restaura i obre el grup de pestanyes <ph name="TITLE_OF_GROUP" /> amb <ph name="TABS_COUNT_MANY" /> pestanyes de color <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Obre</translation>
 <translation id="4894777338623123366">S'està compartint la pantalla de la pestanya</translation>

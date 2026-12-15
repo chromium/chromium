@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="ko">
+<translation id="1074351264807130949">Chrome의 Gemini는 자동 탐색을 사용하여 탭에서 작동하며 약속 예약, 장바구니 만들기 등 다양한 작업의 처리를 지원합니다. 작업 단계가 표시되며 민감한 작업은 수행하기 전에 확인을 시도합니다. 사용자가 언제든지 중지하거나 직접 작업을 수행할 수 있습니다.</translation>
 <translation id="1076643793026027628">Chrome에서 시크릿 모드로 YouTube 시크릿 모드 링크를 자동으로 엽니다</translation>
 <translation id="1081114897601629648">다음 비밀번호는 요건을 충족하지 않아 Google 비밀번호 관리자로 가져오지 않았습니다.</translation>
 <translation id="1086486568852410168">Google 렌즈로 검색</translation>
@@ -245,6 +246,7 @@
 <translation id="6373751563207403289">안전 확인은 정보 유출, 안전하지 않은 웹사이트 등으로부터 사용자를 보호합니다. Chrome에서 감지한 개인 정보 보호 또는 보안 문제에 대한 알림을 받습니다.</translation>
 <translation id="6389317667633680932">Chrome을 최대한 활용하는 데 도움이 되는 새로운 기능을 살펴보세요</translation>
 <translation id="6427126399757991875">조직에서 Chrome을 설정하는 중...</translation>
+<translation id="6453685805545451386">Chrome 자동 탐색으로 작업을 처리하세요</translation>
 <translation id="6481963882741794338">맞춤설정 등의 목적으로 Chrome과 다른 Google 서비스를 연결합니다</translation>
 <translation id="6484712497741564393"><ph name="EMAIL" /> 계정으로 로그인되었습니다.
 

@@ -202,7 +202,6 @@ Sadece parolanıza sahip olan kişiler şifrelenmiş verilerinizi okuyabilir. Pa
 <translation id="1779766957982586368">Pencereyi kapat</translation>
 <translation id="1780023393214832643"><ph name="USERNAME" /> hesabına kaydedilen şifreler</translation>
 <translation id="1789543093145556097">Her zaman gizle</translation>
-<translation id="1791662854739702043">Yüklendi</translation>
 <translation id="1792959175193046959">Dosyaların indirileceği varsayılan konumu istediğiniz zaman değiştirebilirsiniz</translation>
 <translation id="1796666869097395659">Daha sonra geri dönmek için sekmeyi küçültün</translation>
 <translation id="1799920918471566157">Chrome ipuçları</translation>
@@ -902,7 +901,6 @@ Sadece parolanıza sahip olan kişiler şifrelenmiş verilerinizi okuyabilir. Pa
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 yer işareti}other{# yer işareti}}</translation>
 <translation id="4464892890754749268">Tek dokunuşla tarama geçmişinizi silin</translation>
 <translation id="4478161224666880173">Bu sitede <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> hesabınızı kullanabilirsiniz. Devam etmek için <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> hesabında oturum açın.</translation>
-<translation id="4479972344484327217">Chrome için <ph name="MODULE" /> yükleniyor…</translation>
 <translation id="4487967297491345095">Chrome'un tüm uygulama verileri kalıcı olarak silinecek. Buna tüm dosyalar, ayarlar, hesaplar, veritabanları vb. dahildir.</translation>
 <translation id="4494806687727322324">Şifre kaydetme özelliği yöneticiniz tarafından etkinleştirildi</translation>
 <translation id="4508528996305412043">Akış kartı menüsü açık</translation>
@@ -1006,7 +1004,6 @@ Diğer Google hizmetlerinden yapılan aramalar ve etkinlikler gibi Google hesab�
 <translation id="4850886885716139402">Görüntüle</translation>
 <translation id="4860895144060829044">Telefon et</translation>
 <translation id="4864369630010738180">Oturum açılıyor...</translation>
-<translation id="4866368707455379617">Chrome için <ph name="MODULE" /> yüklenemiyor</translation>
 <translation id="4875775213178255010">İçerik Önerileri</translation>
 <translation id="4876880121961092787">Yer işareti çubuğunu gizle</translation>
 <translation id="4877678010818027629">Gizli moda geç</translation>
@@ -1261,7 +1258,6 @@ Diğer Google hizmetlerinden yapılan aramalar ve etkinlikler gibi Google hesab�
 <translation id="5865733239029070421">Kullanım istatistiklerini ve kilitlenme raporlarını Google'a otomatik olarak gönderir</translation>
 <translation id="5869522115854928033">Kayıtlı şifreler</translation>
 <translation id="5870416898561279542">Kopya veya <ph name="DAYS_INACTIVE" /> gündür kullanılmayan sekmeler ve gruplar buraya taşınır<ph name="AUTODELETE_SECTION" />. Bunu istediğiniz zaman <ph name="DECLUTTER_SETTINGS_TITLE" /> bölümünde değiştirebilirsiniz.</translation>
-<translation id="5882488054564514114">Verilerinize tüm cihazlarınızdan erişmek ve deneyiminizi kişiselleştirmek için oturum açın.</translation>
 <translation id="5885378508678660271">Bildirimler <ph name="SEPARATOR" /> Bu site tehlikeli olduğu için Chrome bu izinleri kaldırdı</translation>
 <translation id="5895138241574237353">Yeniden başlat</translation>
 <translation id="5896944002928653773">Kurumsal sinyaller sorumluluk reddi beyanı alt sayfası kapatıldı</translation>
@@ -1291,7 +1287,6 @@ Diğer Google hizmetlerinden yapılan aramalar ve etkinlikler gibi Google hesab�
 <translation id="6022659036123304283">Chrome'u kendinize uyarlayın</translation>
 <translation id="6023820583797130428">Geri dönmek için menüyü açın</translation>
 <translation id="6026538407078977628">Tam ekrana genişlet</translation>
-<translation id="6027619584715411062">Yer işaretlerinize, şifrelerinize ve daha fazlasına tüm cihazlarınızdan ulaşmak için oturum açın.</translation>
 <translation id="6039379616847168523">Sonraki sekmeye gider</translation>
 <translation id="6040143037577758943">Kapat</translation>
 <translation id="604124094241169006">Otomatik</translation>
@@ -2025,7 +2020,6 @@ Bu ayarı değiştirmek için <ph name="BEGIN_LINK" />hesabınızdaki Chrome ver
 <translation id="8570677896027847510">Dosya güvenli bir şekilde indirilemiyor</translation>
 <translation id="8571213806525832805">Son 4 hafta</translation>
 <translation id="8580435650274205305">Son kullanma tarihi, gerekli</translation>
-<translation id="8584698523080138290">Chrome'u yanınızda taşıyın</translation>
 <translation id="8585103689515290060">Otomatik doldurma hizmetleri</translation>
 <translation id="8586116786993312006">Chrome'daki tarama verilerini silmek için dokunun</translation>
 <translation id="859046281437143747">Daha fazla seçenek düğmesinden fiyatı takip edin</translation>
@@ -2101,7 +2095,6 @@ Bu ayarı değiştirmek için <ph name="BEGIN_LINK" />hesabınızdaki Chrome ver
 <translation id="8866771569205959287">Tercih edilen diller, çeviriler</translation>
 <translation id="886968456388055613">Göz atanlara göre filtreleyin</translation>
 <translation id="8872506776304248286">Uygulamada aç</translation>
-<translation id="8876112961028111440">Yer işaretlerinize, şifrelerinize, otomatik doldurma bilgilerinize ve daha fazlasına tüm cihazlarınızdan erişmek için oturum açın.</translation>
 <translation id="8880275451109933094">İki sayfalı görünüm</translation>
 <translation id="8890668505403261809">Gizli sekmelerinizde arayın</translation>
 <translation id="8892234476517513962">Oturumunuz zaten açık</translation>

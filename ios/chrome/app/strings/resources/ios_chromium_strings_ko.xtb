@@ -93,6 +93,7 @@
 <translation id="2640367368802736659">Chromium 도움말: Google 렌즈로 눈앞의 사물을 검색하세요</translation>
 <translation id="2650312721222849884">Chromium을 사용하는 어느 곳에서나 탭을 확인하려면 동기화를 사용 설정하세요.</translation>
 <translation id="2684230048001240293">Chromium을 모든 기기에서 탭, 비밀번호, 결제 정보를 동기화할 기본값으로 설정합니다.</translation>
+<translation id="2718579559592158649">Chromium 자동 탐색으로 작업을 처리하세요</translation>
 <translation id="2730884209570016437">다른 애플리케이션에서 카메라를 사용하고 있으므로 Chromium에서 카메라를 사용할 수 없습니다.</translation>
 <translation id="2798503587425057129">Chromium 읽기 목록을 엽니다.</translation>
 <translation id="28276745681323897">Google 계정에 <ph name="BEGIN_LINK" />저장되는 Chromium 데이터를 관리<ph name="END_LINK" />할 수 있습니다.
@@ -365,6 +366,7 @@ Chromium 환경을 개선하는 데 데이터를 사용하는 설정을 더 보�
 <translation id="8663480472502753423">Chromium을 최신 상태로 유지합니다.</translation>
 <translation id="8671588626059602995">모든 링크가 항상 Chromium에서 열리는지 확인합니다.</translation>
 <translation id="8685813584220679697">이 사이트 및 Chromium에 로그인하세요.</translation>
+<translation id="86879825373524322">Chromium의 Gemini는 자동 탐색을 사용하여 탭에서 작동하며 약속 예약, 장바구니 만들기 등 다양한 작업의 처리를 지원합니다. 작업 단계가 표시되며 민감한 작업은 수행하기 전에 확인을 시도합니다. 사용자가 언제든지 중지하거나 직접 작업을 수행할 수 있습니다.</translation>
 <translation id="8697693743327341604">추천을 선택하거나 무시하면 Chromium에서 향후 더 관련성 높은 추천이 표시되도록 조정합니다.</translation>
 <translation id="869832267508702259">Chromium을 기본 브라우저로 설정하여 어디서나 Gemini 인사이트를 확인하세요</translation>
 <translation id="8698780336333802489">Chromium으로 가져오기</translation>

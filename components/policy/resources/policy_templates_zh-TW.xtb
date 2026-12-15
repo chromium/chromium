@@ -642,6 +642,7 @@ Chrome 政策的優先順序高於這項政策，例如擴充功能是否列在 
 
 請注意，即使在此設定目標日期，其他裝置更新設定 (例如固定版本 (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />)、停用更新 (<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />) 或發布管道設定 (<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />)) 仍可能導致裝置無法接收必要更新，因而無法啟動遷移作業。系統一律會套用這項政策，如果未設定，則會套用 Google 預設值，因為其值可能會影響裝置更新政策的處理方式。</translation>
 <translation id="1447252610864877219">允許 Gemini 應用程式在網頁執行動作。</translation>
+<translation id="1448532609997015362">啟用 WebRTC 的 RTP 標頭加密 (cryptex)</translation>
 <translation id="1449083855104537880">將這項政策設為 True 時，系統匣選單中會顯示無障礙工具選項。如果將這項政策設為 False，選單中不會顯示無障礙工具選項。
 
       如果設定這項政策，使用者將無法變更。如果未設定，選單中不會顯示無障礙工具選項，但使用者可以前往「設定」頁面將其設為顯示。
@@ -1067,6 +1068,13 @@ POST 參數僅支援透過 <ph name="DEFAULT_SEARCH_PROVIDER_IMAGE_URL_POST_PARM
 如果不設定 <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> 政策或設為停用，受管理的裝置就會在瀏覽器層級忽略這些政策。如果在 <ph name="PRODUCT_OS_NAME" /> 以外的平台，只有使用 <ph name="PRODUCT_NAME" /> <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> 註冊的瀏覽器，才能支援這項政策。
 
 對受管理的設定檔來說，如果不設定 <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> 政策或設為停用，系統在設定檔層級會忽略這些政策。</translation>
+<translation id="167696939740943514">這項政策可用於控管 WebRTC 的 RTP 標頭加密，此加密方式是根據 RFC 9335 (「cryptex」) 的定義。如果將這項政策設為啟用，系統會為 WebRTC 協商 RTP 標頭加密，除非網站將 rtpHeaderEncryptionPolicy 設為「disable」。
+
+如果將這項政策設為停用，除非網站將 rtpHeaderEncryptionPolicy 設為「require」，否則系統不會為 WebRTC 提供或接受 RTP 標頭加密。
+
+如果未設定這項政策，該值將由 WebRTC RTP 標頭加密的預設推出程序決定。
+
+這項政策為臨時措施，將在未來的版本中移除。</translation>
 <translation id="1678137412645922426">控管是否可採用 <ph name="AES_KL_NAME" /> 加密使用者儲存空間 (如果支援)</translation>
 <translation id="1682063842123336408">安裝 <ph name="PLUGIN_VM_NAME" /> 所需的可用磁碟空間 (以 GB 為單位)。
 
@@ -3913,6 +3921,7 @@ Microsoft Outlook 資訊卡需要額外的管理員設定。想進一步瞭解�
       如要進一步瞭解有效的網站網址模式，請前往 https://chromeenterprise.google/policies/url-patterns。指定時可使用萬用字元 (<ph name="WILDCARD_VALUE" />)。這項政策只會根據來源進行比對，因此會忽略網址模式中的路徑。
 
       如果未針對某個網站設定這項政策，該網站就會套用 <ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> 政策 (如果已設定)，否則系統會採用瀏覽器的預設值，並讓使用者決定是否要將這項權限授予網站。</translation>
+<translation id="3435774311504119791">使用 WebRTC 的 RTP 標頭加密預設值</translation>
 <translation id="3435796032110614169">允許刪除列印工作的歷史記錄</translation>
 <translation id="3435849940943480491">強制安裝的擴充功能在隔離模式下會一律啟用，且無法停用</translation>
 <translation id="3436217793443508863">使用電池供電時的閒置時間長度 (以毫秒為單位)。如果使用者在這段時間內沒有任何動作，系統就會鎖定螢幕</translation>
@@ -10095,6 +10104,7 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 如果未設定這項政策，所有網域都可使用<ph name="PASSWORD_MANAGER_NAME" />。
 
 如要進一步瞭解有效的<ph name="URL_LABEL" />模式，請參閱 https://support.google.com/chrome/a?p=url_blocklist_filter_format。</translation>
+<translation id="7350486684289471921">啟用 WebRTC 的 RTP 標頭加密</translation>
 <translation id="7357148531287978404">停用音訊輸入</translation>
 <translation id="7358299261566939984">啟用 ServiceWorkerAutoPreload</translation>
 <translation id="7358359585412734876">啟用 <ph name="LACROS_NAME" /></translation>
@@ -10483,6 +10493,7 @@ Gemini 啟動功能僅支援部分國家/地區和語言。設定這項政策無
 <translation id="7635106595080609261">如果將這項政策設為啟用或不設定，Chrome 可以顯示檔案選取對話方塊，使用者也可以開啟檔案選取對話方塊。
 
       如果將這項政策設為停用，只要使用者執行會開啟檔案選取對話方塊的動作 (例如匯入書籤、上傳檔案、儲存連結等)，螢幕上就會改為顯示訊息。系統會視同使用者已按下檔案選取對話方塊上的 [取消]。</translation>
+<translation id="7636125652726482842">停用 WebRTC 的 RTP 標頭加密</translation>
 <translation id="7637522465980672147">啟用人臉操控</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">允許使用系統通知</translation>

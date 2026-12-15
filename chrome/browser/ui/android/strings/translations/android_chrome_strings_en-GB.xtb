@@ -202,7 +202,6 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="1779766957982586368">Close window</translation>
 <translation id="1780023393214832643">Passwords saved to <ph name="USERNAME" /></translation>
 <translation id="1789543093145556097">Always hide</translation>
-<translation id="1791662854739702043">Installed</translation>
 <translation id="1792959175193046959">Change the default download location at any time</translation>
 <translation id="1796666869097395659">Minimise tab to return to it later</translation>
 <translation id="1799920918471566157">Chrome tips</translation>
@@ -902,7 +901,6 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 bookmark}other{# bookmarks}}</translation>
 <translation id="4464892890754749268">Delete your browsing history with one tap</translation>
 <translation id="4478161224666880173">You can use your <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> account on this site. To continue, sign in to <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
-<translation id="4479972344484327217">Installing <ph name="MODULE" /> for Chrome…</translation>
 <translation id="4487967297491345095">All Chrome’s app data will be deleted permanently. This includes all files, settings, accounts, databases, etc.</translation>
 <translation id="4494806687727322324">Password saving has been turned on by your administrator</translation>
 <translation id="4508528996305412043">Feed card menu is opened</translation>
@@ -1006,7 +1004,6 @@ Your Google Account may have other forms of browsing history such as searches an
 <translation id="4850886885716139402">View</translation>
 <translation id="4860895144060829044">Call</translation>
 <translation id="4864369630010738180">Signing in...</translation>
-<translation id="4866368707455379617">Unable to install <ph name="MODULE" /> for Chrome</translation>
 <translation id="4875775213178255010">Content Suggestions</translation>
 <translation id="4876880121961092787">Hide bookmarks bar</translation>
 <translation id="4877678010818027629">Enter Incognito mode</translation>
@@ -1261,7 +1258,6 @@ Your Google Account may have other forms of browsing history such as searches an
 <translation id="5865733239029070421">Automatically sends usage statistics and crash reports to Google</translation>
 <translation id="5869522115854928033">Saved passwords</translation>
 <translation id="5870416898561279542">Duplicate tabs and groups or those unused for <ph name="DAYS_INACTIVE" /> days are moved here<ph name="AUTODELETE_SECTION" />. You can change this at any time in <ph name="DECLUTTER_SETTINGS_TITLE" />.</translation>
-<translation id="5882488054564514114">Sign in to get your data across your devices and personalise your experience.</translation>
 <translation id="5885378508678660271">Notifications <ph name="SEPARATOR" /> Chrome removed these permissions because this site is dangerous</translation>
 <translation id="5895138241574237353">Restart</translation>
 <translation id="5896944002928653773">Enterprise signals disclaimer bottom sheet is closed</translation>
@@ -1291,7 +1287,6 @@ Your Google Account may have other forms of browsing history such as searches an
 <translation id="6022659036123304283">Make Chrome your own</translation>
 <translation id="6023820583797130428">Open the menu to go back</translation>
 <translation id="6026538407078977628">Expand to full screen</translation>
-<translation id="6027619584715411062">Sign in to get your bookmarks, passwords and more on all your devices.</translation>
 <translation id="6039379616847168523">Jump to the next tab</translation>
 <translation id="6040143037577758943">Close</translation>
 <translation id="604124094241169006">Automatic</translation>
@@ -2025,7 +2020,6 @@ To change this setting, <ph name="BEGIN_LINK" />delete the Chrome data in your a
 <translation id="8570677896027847510">File can’t be downloaded securely</translation>
 <translation id="8571213806525832805">Last 4 weeks</translation>
 <translation id="8580435650274205305">Expiry date required</translation>
-<translation id="8584698523080138290">Take Chrome with you</translation>
 <translation id="8585103689515290060">Autofill services</translation>
 <translation id="8586116786993312006">Tap to delete browsing data in Chrome</translation>
 <translation id="859046281437143747">Track price from the 'More options' button</translation>
@@ -2101,7 +2095,6 @@ To change this setting, <ph name="BEGIN_LINK" />delete the Chrome data in your a
 <translation id="8866771569205959287">Preferred languages, translations</translation>
 <translation id="886968456388055613">Filter by who browsed</translation>
 <translation id="8872506776304248286">Open in app</translation>
-<translation id="8876112961028111440">Sign in to get your bookmarks, passwords, Autofill information and more across all your devices.</translation>
 <translation id="8880275451109933094">Two-page view</translation>
 <translation id="8890668505403261809">Search your Incognito tabs</translation>
 <translation id="8892234476517513962">You're already signed in</translation>

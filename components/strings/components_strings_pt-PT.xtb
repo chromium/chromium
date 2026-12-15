@@ -440,7 +440,6 @@ Se não permitir, isto será bloqueado pelas suas definições de privacidade. I
 <translation id="1723636263173393300">Esta política não deve ter mais de <ph name="MAX_ITEMS_LIMIT" /> atalhos.</translation>
 <translation id="1725591448053514783">Envelope You 6</translation>
 <translation id="172754119609519423">Os campos <ph name="FIELD_1" />, <ph name="FIELD_2" /> ou <ph name="FIELD_3" /> são obrigatórios</translation>
-<translation id="1727613060316725209">O certificado é válido</translation>
 <translation id="1728677426644403582">Está a ver a fonte de uma página Web</translation>
 <translation id="173080396488393970">Este tipo de cartão não é suportado</translation>
 <translation id="1731563515262205847">ML-DSA-65</translation>
@@ -3065,6 +3064,7 @@ Para ocultar as opções para pagar depois, aceda às <ph name="BEGIN_LINK" />de
 <translation id="6060009363608157444">Modo DnsOverHttps inválido.</translation>
 <translation id="6062405040252994646">Ferramenta</translation>
 <translation id="6062937464449575061">Desativar acompanhamento de preços</translation>
+<translation id="6067868180164676527"><ph name="DOCUMENT_TITLE" />, <ph name="DOCUMENT_DETAILS" />, <ph name="SHORT_URL" /></translation>
 <translation id="6069343053547121389">Faça perguntas sobre este separador com o Modo IA</translation>
 <translation id="6070432475334343308">Um ou mais ficheiros não foram carregados para <ph name="FOLDER_NAME" /> no <ph name="CLOUD_PROVIDER" /></translation>
 <translation id="6071503852498277813">Serviço do analisador de marcadores de conteúdo</translation>

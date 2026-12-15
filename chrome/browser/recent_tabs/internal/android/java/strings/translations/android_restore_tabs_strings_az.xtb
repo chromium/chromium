@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">Seçilib</translation>
 <translation id="1356944128023012143">Sinxronlaşdırılmış cihazların siyahısı və həmin cihazlardan yeni bərpa prosesində bərpa edilmək üçün seçilmiş tablar bağlanıb.</translation>
 <translation id="1816430105422765050">Bu menyu elementi üzrə digər sinxronlaşdırılmış cihazlara dəyişin.</translation>
+<translation id="2279895109976596821"><ph name="GROUP_TITLE" /> tab qrupunu seçin</translation>
 <translation id="2575169127313449202">Aşağıdakı cihazın tablarını əldə edə bilərsiniz</translation>
 <translation id="3575801299326994724">Seçilən cihazdan bərpa ediləcək seçilmiş tabları nəzərdən keçirin.</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> tab. Yenilənib: <ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> tab. Yenilənib: <ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">Seçilməyib</translation>
 <translation id="8003146088970081079">Tabları əldə ediləcək cihazı seçin</translation>
 <translation id="8019269305087157499">Buradan açın:</translation>
+<translation id="8534376667493353823">Artıq açıqdır</translation>
 </translationbundle>

@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Muatkan halaman kemudian</translation>
 <translation id="1010225406377140704">Hubungi pengirim untuk meminta pautan baharu</translation>
 <translation id="1011206368273183593">Menyediakan fail</translation>
+<translation id="1014131330798096362">Corak ini nampaknya tidak sepadan dengan domain alamat e-mel yang sah. Pengguna mungkin tidak dapat log masuk atau mungkin dilog keluar.</translation>
 <translation id="1014509239502131234">Membuat asal hasil</translation>
 <translation id="1015730422737071372">Berikan butiran tambahan</translation>
 <translation id="1016671033299705843">Tambahkan lesen memandu dengan selamat</translation>
@@ -442,7 +443,6 @@ Jika tidak, ini akan disekat oleh tetapan privasi anda. Kebenaran ini akan membo
 <translation id="1723636263173393300">Dasar ini tidak boleh mengandungi lebih daripada <ph name="MAX_ITEMS_LIMIT" /> pintasan.</translation>
 <translation id="1725591448053514783">Sampul You 6</translation>
 <translation id="172754119609519423"><ph name="FIELD_1" />, <ph name="FIELD_2" /> atau <ph name="FIELD_3" /> diperlukan</translation>
-<translation id="1727613060316725209">Sijil sah</translation>
 <translation id="1728677426644403582">Anda sedang melihat sumber halaman web</translation>
 <translation id="173080396488393970">Jenis kad ini tidak disokong</translation>
 <translation id="1731563515262205847">ML-DSA-65</translation>
@@ -2214,6 +2214,7 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realiti maya</translation>
 <translation id="4671339777629075741">Sampul DL</translation>
+<translation id="4673368870541813206">Data dihantar oleh halaman web</translation>
 <translation id="4675391562155186035">Kunci laluan • Profil Chrome anda</translation>
 <translation id="467662567472608290">Pelayan ini tidak dapat membuktikan bahawa domainnya ialah <ph name="DOMAIN" />; sijil keselamatannya mengandungi ralat. Ini mungkin disebabkan oleh kesilapan konfigurasi atau penyerang yang memintas sambungan anda.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> ingin menjawab acara kebolehaksesan</translation>
@@ -3310,6 +3311,7 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="6446608382365791566">Tambahkan maklumat lanjut</translation>
 <translation id="6447842834002726250">Kuki</translation>
 <translation id="6448371595882710519">Ketahui lebih lanjut tentang Kawalan Data</translation>
+<translation id="6449111415641327648">Kemukakan pertanyaan anda sendiri</translation>
 <translation id="6450077999570164268">Quarto</translation>
 <translation id="6450212216969386944">Sampul Chou 40</translation>
 <translation id="6451458296329894277">Sahkan Penyerahan Semula Borang</translation>
@@ -4480,6 +4482,7 @@ Butiran tambahan:
 <translation id="8406071103346257942">berhenti menggunakan kunci skrin anda untuk mengisikan kata laluan</translation>
 <translation id="8407618705357144341">Sertai Microsoft Entra:</translation>
 <translation id="8409413588194360210">pengendali pembayaran</translation>
+<translation id="8410622133567216434">Kandungan yang dihantar oleh halaman yang anda lawati pada laman web tertentu, seperti permintaan latar, entri borang atau gesaan, dihantar kepada Google Cloud atau pihak ketiga untuk dianalisis. Berdasarkan dasar organisasi anda, data mungkin diimbas untuk mengesan kandungan sensitif atau disimpan untuk semakan oleh pentadbir.</translation>
 <translation id="8410956920192583322">Bulanan atau 4 ansuran</translation>
 <translation id="8412145213513410671">Nahas (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Anda mesti memasukkan frasa laluan yang sama dua kali.</translation>

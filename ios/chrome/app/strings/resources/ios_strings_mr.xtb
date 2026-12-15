@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">टोपणनाव</translation>
 <translation id="169048873465870056">टॅब काढून टाकून गट हटवायचा आहे का?</translation>
 <translation id="1692115862433274081">दुसरे खाते वापरा</translation>
+<translation id="1692775886887472370">ऑटोमॅटिक ब्राउझ प्लॅनचे पुनरावलोकन करा</translation>
 <translation id="1698090540708020240">पासवर्ड इंपोर्ट करा…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> निवडले</translation>
 <translation id="1702583479431863204">साइट अनपिन केली आहे</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">१ महिन्यात हटवा</translation>
 <translation id="2161446265348023004">उघड्या विंडोवर स्विच करा</translation>
 <translation id="2164946989711475905">साइन इन करा…</translation>
+<translation id="2169879829959363619">टास्क पूर्ण करण्यासाठी कोणत्या साइट वापरायच्या हे Gemini निवडते आणि ते तुमची वैयक्तिक माहिती शेअर करू शकते. टास्कदरम्यान Gemini च्या कृतींसाठी तुम्ही जबाबदार आहात.</translation>
 <translation id="2175927920773552910">QR कोड</translation>
 <translation id="2180338296831857171">पत्ते हटवा</translation>
 <translation id="218350106843433823">पासवर्ड आणि पासकी ऑटोफिल करा</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">तुमच्या सर्व डिव्हाइसवर तुम्ही शेवटचा उघडलेला टॅब</translation>
 <translation id="325717987950204592">"गोपनीयता आणि सुरक्षा" वर टॅप करा</translation>
 <translation id="3259451381796379533">हे खाते Gemini सह काम करणार नाही. वेगळे Google खाते वापरून साइन इन करा.</translation>
+<translation id="3265340268770723962">प्लॅनला मंजुरी द्या</translation>
 <translation id="3265736395246760288">तुमच्या सिंक केलेल्या कोणत्याही डिव्हाइसवरून अधिक जलद साइन इन करा.</translation>
 <translation id="3268166994745151153">याचा अर्थ असा, की तुम्ही तुमची सद्य प्रगती गमवाल</translation>
 <translation id="3272527697863656322">रद्द करा</translation>
@@ -1496,6 +1499,7 @@
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">कनेक्ट केलेली अ‍ॅप्स व्यवस्थापित करा</translation>
 <translation id="567881659373499783">आवृत्ती <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Gemini काळजीपूर्वक आणि <ph name="BEGIN_LINK" />सुरक्षितपणे<ph name="END_LINK" /> वापरा. टास्कदरम्यान Gemini ने केलेल्या कृतींसाठी तुम्ही जबाबदार आहात, ज्यामध्ये चुका आणि खरेदीसारखे <ph name="BEGIN_LINK" />अनपेक्षित परिणाम<ph name="END_LINK" /> यांचा समावेश आहे.</translation>
 <translation id="5683499062697987550">तुमच्या Google खाते मध्ये पासवर्ड वापरण्यासाठी आणि ते सेव्ह करण्यासाठी, हे तुम्हीच असल्याची पडताळणी करा.</translation>
 <translation id="5684761169742812828">हा पासवर्ड इंटरनेटवरील डेटा भंगामध्ये उघड झाला होता. तुम्‍हाला आता ते बदलण्‍यासाठी वेळ नसल्यास, नंतर आठवण करून देण्‍यासाठी Google ही चेतावणी ठेवण्‍याची शिफारस करते.</translation>
 <translation id="5691020463738411542">सर्व डिव्हाइसवर सुरक्षित ब्राउझिंग प्राधान्ये सिंक करा</translation>
@@ -2568,6 +2572,7 @@
 <translation id="8900845556227858314">ब्राउझर अ‍ॅप</translation>
 <translation id="8903042868629070803">तुमचे वय १८ वर्षे किंवा त्याहून अधिक असल्यास, Google तुमचा इतिहास <ph name="BEGIN_LINK" />जनरेटिव्ह AI मॉडेलना प्रशिक्षण देणे<ph name="END_LINK" /> यासाठीदेखील वापरते. तुम्ही भविष्यातील चॅटसाठी हे कधीही <ph name="BEGIN_LINK" />बंद करणे<ph name="END_LINK" /> हे करू शकता.</translation>
 <translation id="890565330728586731">मागे जा</translation>
+<translation id="8907218563710492903">नेहमी</translation>
 <translation id="8907722425137681851">पेजमध्ये शोधा…</translation>
 <translation id="8909135823018751308">शेअर करा...</translation>
 <translation id="8909459547399237818">Password Manager निवडा, त्यानंतर विजेट जोडण्यासाठी टॅप करा</translation>

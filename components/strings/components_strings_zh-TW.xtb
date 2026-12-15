@@ -439,7 +439,6 @@
 <translation id="1723636263173393300">這項政策最多只能有 <ph name="MAX_ITEMS_LIMIT" /> 個捷徑。</translation>
 <translation id="1725591448053514783">Envelope You 6</translation>
 <translation id="172754119609519423">必須提供「<ph name="FIELD_1" />」、「<ph name="FIELD_2" />」或「<ph name="FIELD_3" />」</translation>
-<translation id="1727613060316725209">憑證有效</translation>
 <translation id="1728677426644403582">目前顯示的是網頁原始碼</translation>
 <translation id="173080396488393970">不支援這種信用卡類型</translation>
 <translation id="1731563515262205847">ML-DSA-65</translation>
@@ -2935,7 +2934,7 @@
 <translation id="5860491529813859533">開啟</translation>
 <translation id="5862579898803147654">堆疊出紙器 8</translation>
 <translation id="5863515189965725638">編輯 IBAN</translation>
-<translation id="5863517400058880216">自動填入 Gmail 提供的驗證碼</translation>
+<translation id="5863517400058880216">從 Gmail 自動填入驗證碼</translation>
 <translation id="5863847714970149516">你要瀏覽的網頁可能會向你收取費用</translation>
 <translation id="5866257070973731571">新增電話號碼</translation>
 <translation id="5866327164731551901">來自 <ph name="TYPE_1" /> <ph name="TYPE_2" /></translation>

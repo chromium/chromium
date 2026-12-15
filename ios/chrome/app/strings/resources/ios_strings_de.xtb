@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Alias</translation>
 <translation id="169048873465870056">Tab entfernen und Gruppe löschen?</translation>
 <translation id="1692115862433274081">Anderes Konto verwenden</translation>
+<translation id="1692775886887472370">Plan für automatisches Browsen überprüfen</translation>
 <translation id="1698090540708020240">Passwörter importieren…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> ausgewählt</translation>
 <translation id="1702583479431863204">Website losgelöst</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">In 1 Monat löschen</translation>
 <translation id="2161446265348023004">Zu offenem Fenster wechseln</translation>
 <translation id="2164946989711475905">Anmelden…</translation>
+<translation id="2169879829959363619">Gemini wählt die Websites zum Erledigen der Aufgabe aus und kann deine persönlichen Informationen weitergeben. Du bist für die Aktionen von Gemini während der Ausführung von Aufgaben verantwortlich.</translation>
 <translation id="2175927920773552910">QR-Code</translation>
 <translation id="2180338296831857171">Adressen löschen</translation>
 <translation id="218350106843433823">Passwörter und Passkeys automatisch einfügen</translation>
@@ -734,6 +736,7 @@
 <translation id="3254806613790954367">Der zuletzt geöffnete Tab auf allen deinen Geräten</translation>
 <translation id="325717987950204592">Tippe auf „Datenschutz und Sicherheit“</translation>
 <translation id="3259451381796379533">Dieses Konto funktioniert nicht mit Gemini. Melde dich mit einem anderen Google-Konto an.</translation>
+<translation id="3265340268770723962">Plan genehmigen</translation>
 <translation id="3265736395246760288">Du kannst dich auf allen deinen synchronisierten Geräten schneller anmelden.</translation>
 <translation id="3268166994745151153">Das bedeutet, dass dein aktueller Fortschritt verloren geht</translation>
 <translation id="3272527697863656322">Abbrechen</translation>
@@ -1493,6 +1496,7 @@ Handoff muss auch im Abschnitt „Allgemein“ deiner Einstellungen aktiviert se
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Verbundene Apps verwalten</translation>
 <translation id="567881659373499783">Version <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Verwende Gemini mit Vorsicht und <ph name="BEGIN_LINK" />achte auf Sicherheit<ph name="END_LINK" />. Du bist für alle Aktionen von Gemini im Rahmen einer Aufgabe verantwortlich, einschließlich etwaiger Fehler und <ph name="BEGIN_LINK" />unerwarteter Ergebnisse<ph name="END_LINK" />, wie Käufe.</translation>
 <translation id="5683499062697987550">Bestätige deine Identität, um Passwörter in deinem Google-Konto zu verwenden und zu speichern.</translation>
 <translation id="5684761169742812828">Dieses Passwort wurde aufgrund einer Datenpanne im Internet preisgegeben. Falls du gerade keine Zeit hast, das Passwort zu ändern, empfiehlt Google, diese Warnung offen zu lassen, damit du später daran erinnert wirst.</translation>
 <translation id="5691020463738411542">Safe Browsing-Einstellungen zwischen Geräten synchronisieren</translation>
@@ -2562,6 +2566,7 @@ Du kannst „Level Up“ jederzeit wieder aktivieren.</translation>
 <translation id="8900845556227858314">Browser-App</translation>
 <translation id="8903042868629070803">Wenn du mindestens 18 Jahre alt bist, verwendet Google deinen Verlauf auch, um <ph name="BEGIN_LINK" />generative KI-Modelle zu trainieren<ph name="END_LINK" />. Du kannst dies für zukünftige Chats jederzeit <ph name="BEGIN_LINK" />deaktivieren<ph name="END_LINK" />.</translation>
 <translation id="890565330728586731">Zurück</translation>
+<translation id="8907218563710492903">Immer</translation>
 <translation id="8907722425137681851">Auf Seite suchen…</translation>
 <translation id="8909135823018751308">Teilen...</translation>
 <translation id="8909459547399237818">Wähle „Passwortmanager“ aus und tippe dann auf „Widget hinzufügen“</translation>

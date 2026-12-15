@@ -95,6 +95,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="1086486568852410168">Mit Google Lens suchen</translation>
 <translation id="1090126737595388931">Es werden keine Apps im Hintergrund ausgeführt.</translation>
 <translation id="109038914521989341">Gib einen Grund für das Kopieren dieser Daten an:</translation>
+<translation id="1092336815781089546">Deaktivieren, um die Seite in den Fokusmodus zu versetzen</translation>
 <translation id="1094158807129647987">Nach Informationen zu „<ph name="SELECTION" />“ fragen</translation>
 <translation id="1095879482467973146">Google Passwortmanager im Web</translation>
 <translation id="1097016918605049747">Diese Seite konnte nicht übersetzt werden</translation>
@@ -1911,6 +1912,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="3088052000289932193">Die Website verwendet ein MIDI-Gerät</translation>
 <translation id="3088325635286126843">&amp;Umbenennen...</translation>
 <translation id="3089137131053189723">Suche gelöscht</translation>
+<translation id="3089311951553368322">Angebot abgelehnt</translation>
 <translation id="3093714882666365141">Websites dürfen keine Zahlungs-Handler installieren</translation>
 <translation id="3094521107841754472">Der Preis hat sich von <ph name="PREVIOUS_PRICE" /> zu <ph name="CURRENT_PRICE" /> geändert.</translation>
 <translation id="3099754485438181407">Du kannst den neuen Stil in den Einstellungen aktivieren. Du kannst jederzeit wieder zum klassischen Design zurückwechseln.</translation>
@@ -2920,6 +2922,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4135370802895537423">Link in Ansicht rechts öffnen</translation>
 <translation id="4137923333452716643">Markiere den Text, der im Lesemodus aufgerufen werden soll</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID-Gerät verbunden</translation>
+<translation id="4142827529465076053">„<ph name="PRESET_NAME" />“ beibehalten</translation>
 <translation id="4146026355784316281">Immer mit System Viewer öffnen</translation>
 <translation id="4148957013307229264">Installation wird ausgeführt...</translation>
 <translation id="4150201353443180367">Display</translation>
@@ -2941,6 +2944,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4172051516777682613">Immer anzeigen</translation>
 <translation id="4172944993779635350">Dein Passwort für <ph name="URL" /> ist nur auf diesem Gerät gespeichert. Wenn du es auf deinen anderen Geräten verwenden möchtest, speichere es in deinem Konto.</translation>
 <translation id="4173129130568053653">Gemini kann dir helfen, Termine zu buchen, Warenkörbe zusammenzustellen oder andere Aufgaben zu erledigen.</translation>
+<translation id="4174920474171386888">Möchtest du Gemini in Chrome wieder verwenden? Der Gemini-Button oben im Fenster ist immer nur einen Klick entfernt.</translation>
 <translation id="4175137578744761569">Hellviolett und Weiß</translation>
 <translation id="4176463684765177261">Deaktiviert</translation>
 <translation id="4176864026061939326">Dieses Gerät wird verwaltet. Dein Geräteadministrator hat festgelegt, dass für das Konto <ph name="USER_EMAIL_ADDRESS" /> ein neues Profil erforderlich ist</translation>
@@ -3916,6 +3920,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5235050375939235066">App deinstallieren?</translation>
 <translation id="5235750401727657667">Seite ändern, die beim Öffnen eines neuen Tabs angezeigt wird</translation>
 <translation id="5235961530490811036">Schlägt während der Eingabe Korrekturen für Rechtschreibung, Grammatik und Zeichensetzung vor</translation>
+<translation id="5237529163603674330">Wenn du das nächste Mal Fragen zu einer Seite stellen möchtest, klicke hier</translation>
 <translation id="5238301240406177137">Im Konto speichern</translation>
 <translation id="523862956770478816">Websiteberechtigungen</translation>
 <translation id="5240247138804326767">Geteilte Ansicht anordnen</translation>
@@ -3941,6 +3946,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="526622169288322445">Weitere Aktionen für <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Wenn du Skills verwenden möchtest, melde dich mit einem Google-Konto in Chrome an, für das Gemini in Chrome aktiviert ist</translation>
 <translation id="5267572070504076962">Du kannst Safe Browsing aktivieren, um den Schutz vor gefährlichen Websites zu verbessern</translation>
+<translation id="5269594127152097328">In letzter Zeit wurde nichts geschlossen</translation>
 <translation id="5269659747698455324">Passkeys entsperren</translation>
 <translation id="5269977353971873915">Fehler beim Drucken</translation>
 <translation id="5271124474068841290">Der aktuelle Tab wird mit Gemini geteilt, auch wenn du zwischen Tabs wechselst. Deine Daten werden nicht zur Verbesserung generativer KI‑Modelle verwendet.</translation>
@@ -4325,6 +4331,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="5723508132121499792">Es werden keine Apps im Hintergrund ausgeführt.</translation>
 <translation id="5724723163580775373">Großer Fokus</translation>
 <translation id="5725112283692663422">Feedback zu „Design mit KI erstellen“ senden</translation>
+<translation id="5726517098373055214">Wenn du das nächste Mal Fragen zu einer Seite hast, klicke hier oder drücke <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Erweiterungen, Apps und Designs können deinen Computer beschädigen. Möchtest du den Vorgang wirklich fortsetzen?</translation>
 <translation id="5728072125198221967">Verknüpfte Google-Dienste</translation>
 <translation id="5729712731028706266">&amp;Ansicht</translation>
@@ -4484,6 +4491,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
   Öffentlicher Exponent (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> Bits):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Speichern von Daten genehmigen</translation>
+<translation id="5915683862610989323">Für später planen</translation>
 <translation id="5916664084637901428">An</translation>
 <translation id="59174027418879706">Aktiviert</translation>
 <translation id="5922493635960054020">Blockiert den Zugriff auf den JavaScript-Optimierer auf Websites, die du zum ersten Mal aufrufst. Erfordert Safe Browsing.</translation>
@@ -4813,6 +4821,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="6273677812470008672">Qualität</translation>
 <translation id="6276246115230302286">Wenn du auf allen deinen Geräten schnell über Lesezeichen auf deine gespeicherten Websites zugreifen möchtest, melde dich mit <ph name="EMAIL" /> an</translation>
 <translation id="6277105963844135994">Zeitüberschreitung im Netzwerk</translation>
+<translation id="6278129681073705328">Wenn du das nächste Mal etwas zu einer Seite fragen möchtest, klicke oben im Fenster auf den Gemini-Button</translation>
 <translation id="6278428485366576908">Design</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">&amp;Google-Konto verwalten</translation>
@@ -5620,6 +5629,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7137771508221868414">Dadurch werden <ph name="TOTAL_USAGE" /> an von Websites oder installierten Apps gespeicherten Daten gelöscht</translation>
 <translation id="7138678301420049075">Sonstiges</translation>
 <translation id="7141844554192012199">Passwortcheck</translation>
+<translation id="7142647359534494366">Möchtest du Gemini in Chrome wieder verwenden? Gemini ist immer nur einen Klick entfernt.</translation>
 <translation id="714301620504747562">Surfen und Suchen ist schneller als beim standardmäßigen Vorabladen</translation>
 <translation id="7144856456372460176"><ph name="APP" /> &amp;installieren…</translation>
 <translation id="7144878232160441200">Wiederholen</translation>
@@ -5986,6 +5996,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7517292544534877198">Standardverschlüsselung von Google für die Passwörter in meinem Google-Konto verwenden</translation>
 <translation id="7517959947270534934">Dein Familienmitglied kann derzeit keine Passwörter erhalten. Bitte es, Chrome zu aktualisieren und seine Passwörter zu synchronisieren.</translation>
 <translation id="7518079994230200553">Diese Option ist momentan nicht verfügbar.</translation>
+<translation id="7518369641379048523">Zu vertikalen Tabs gewechselt</translation>
 <translation id="752021853309481824">Wenn du auf allen deinen Geräten auf deine gespeicherten Informationen und andere Daten zugreifen möchtest, melde dich als <ph name="EMAIL" /> an</translation>
 <translation id="752098910262610337">Verknüpfungen anzeigen</translation>
 <translation id="7521805955117875767">Die Lesezeichenleiste wurde ausgeblendet, weil du sie in letzter Zeit nicht verwendet hast</translation>
@@ -6434,10 +6445,12 @@ Speichere deine Schlüsseldatei an einem sicheren Ort. Du benötigst die Datei, 
 <translation id="803639495237134713">Tastenkombination anpassen</translation>
 <translation id="8036504271468642248">Vorheriger Satz</translation>
 <translation id="8037117027592400564">Alle mit künstlicher Sprachausgabe gesprochenen Texte lesen</translation>
+<translation id="8037262207035689217">Zu „<ph name="PRESET_NAME" />“ gewechselt</translation>
 <translation id="8037357227543935929">Nachfragen (Standard)</translation>
 <translation id="803771048473350947">Datei</translation>
 <translation id="8037801708772278989">Zuletzt geprüft: gerade eben</translation>
 <translation id="8038111231936746805">(Standard)</translation>
+<translation id="8040059848165158050">Tabs und Fenster, die du schließt, werden hier eine Stunde lang angezeigt.</translation>
 <translation id="804060420274176929">Auf iOS-Geräten erinnern</translation>
 <translation id="8041089156583427627">Feedback geben</translation>
 <translation id="8041093619605951337">Glücklich</translation>
@@ -7365,6 +7378,7 @@ Dazu gehören beispielsweise installierte Software, Dateien, dein Browser, das B
 <translation id="9042893549633094279">Datenschutz und Sicherheit</translation>
 <translation id="9043264199499366189">ChromeOS Flex-Systemereignisse abonnieren</translation>
 <translation id="9046240419485318563">In gemerkten Informationen suchen</translation>
+<translation id="9047064072195978514">Wenn du das nächste Mal Fragen zu einer Seite hast, klicke oben im Fenster auf den Gemini-Button oder drücke <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Passphrase</translation>
 <translation id="905137631551495997">Erweiterung(en)</translation>
 <translation id="905145695813415387">„<ph name="LOCAL_FOLDER" />“ ist nur auf diesem Gerät gespeichert. Wenn du diesen Ordner in den Ordner „<ph name="LOCAL_FOLDER" />“ verschiebst, ist er auf deinen anderen Geräten nicht mehr verfügbar.</translation>

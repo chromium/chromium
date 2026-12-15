@@ -202,7 +202,6 @@
 <translation id="1779766957982586368">Затваряне на прозореца</translation>
 <translation id="1780023393214832643">Пароли, запазени в профила <ph name="USERNAME" /></translation>
 <translation id="1789543093145556097">Винаги скрито</translation>
-<translation id="1791662854739702043">Инсталиран</translation>
 <translation id="1792959175193046959">Променете стандартното местоположение за изтегляне по всяко време</translation>
 <translation id="1796666869097395659">Намалете раздела, за да се върнете към него по-късно</translation>
 <translation id="1799920918471566157">Съвети за Chrome</translation>
@@ -903,7 +902,6 @@
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 отметка}other{# отметки}}</translation>
 <translation id="4464892890754749268">Изтрийте историята си на сърфиране с едно докосване</translation>
 <translation id="4478161224666880173">Можете да използвате профила си в(ъв) <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> на този сайт. За да продължите, влезте в(ъв) <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" />.</translation>
-<translation id="4479972344484327217">Модулът „<ph name="MODULE" />“ за Chrome се инсталира…</translation>
 <translation id="4487967297491345095">Всички данни на приложението Chrome ще се изтрият за постоянно. Това включва всички файлове, настройки, профили, бази от данни и др.</translation>
 <translation id="4494806687727322324">Запазването на паролите е включено от администратора ви</translation>
 <translation id="4508528996305412043">Менюто на картата за емисията е отворено</translation>
@@ -1007,7 +1005,6 @@
 <translation id="4850886885716139402">Изглед</translation>
 <translation id="4860895144060829044">Обаждане</translation>
 <translation id="4864369630010738180">Извършва се влизане...</translation>
-<translation id="4866368707455379617">Модулът „<ph name="MODULE" />“ за Chrome не може да се инсталира</translation>
 <translation id="4875775213178255010">Предложения за съдържание</translation>
 <translation id="4876880121961092787">Скриване на лентата на отметките</translation>
 <translation id="4877678010818027629">Влизане в режим „инкогнито“</translation>
@@ -1262,7 +1259,6 @@
 <translation id="5865733239029070421">Автоматично изпраща до Google статистически данни за използването на Chrome и сигнали за сривове</translation>
 <translation id="5869522115854928033">Запазени пароли</translation>
 <translation id="5870416898561279542">Дублираните раздели и групи или тези, които не са използвани от <ph name="DAYS_INACTIVE" /> дни, се преместват тук<ph name="AUTODELETE_SECTION" />. Можете да промените това по всяко време от „<ph name="DECLUTTER_SETTINGS_TITLE" />“.</translation>
-<translation id="5882488054564514114">Влезте в профила си, за да получите достъп до данните си на всичките си устройства и да персонализирате практическата си работа.</translation>
 <translation id="5885378508678660271">Известия <ph name="SEPARATOR" /> Chrome премахна тези разрешения, защото сайтът е опасен</translation>
 <translation id="5895138241574237353">Рестартиране</translation>
 <translation id="5896944002928653773">Долният лист с отказ от отговорност за корпоративните сигнали е затворен</translation>
@@ -1292,7 +1288,6 @@
 <translation id="6022659036123304283">Персонализирайте Chrome според вкуса си</translation>
 <translation id="6023820583797130428">Отворете менюто, за да се върнете назад</translation>
 <translation id="6026538407078977628">Разгъване на цял екран</translation>
-<translation id="6027619584715411062">Влезте в профила си, за да имате достъп до своите отметки, пароли и др. на всичките си устройства.</translation>
 <translation id="6039379616847168523">Преминаване към следващия раздел</translation>
 <translation id="6040143037577758943">Затваряне</translation>
 <translation id="604124094241169006">Автоматично</translation>
@@ -2026,7 +2021,6 @@
 <translation id="8570677896027847510">Файлът не може да бъде изтеглен по сигурен начин</translation>
 <translation id="8571213806525832805">Последните 4 седмици</translation>
 <translation id="8580435650274205305">Дата на валидност, задължителна</translation>
-<translation id="8584698523080138290">Вземете Chrome със себе си</translation>
 <translation id="8585103689515290060">Услуги за автоматично попълване</translation>
 <translation id="8586116786993312006">Докоснете, за да изтриете данните за сърфирането в Chrome</translation>
 <translation id="859046281437143747">Проследявайте цени от бутона „Още опции“</translation>
@@ -2102,7 +2096,6 @@
 <translation id="8866771569205959287">Предпочитани езици, преводи</translation>
 <translation id="886968456388055613">Филтриране по потребител, който е сърфирал</translation>
 <translation id="8872506776304248286">Отваряне в прилож.</translation>
-<translation id="8876112961028111440">Влезте в профила си, за да получите достъп до отметките, паролите, информацията си за автоматично попълване и др. на всичките си устройства.</translation>
 <translation id="8880275451109933094">Изглед на две страници</translation>
 <translation id="8890668505403261809">Търсете в разделите си в режим „инкогнито“</translation>
 <translation id="8892234476517513962">Вече сте влезли в профила си</translation>

@@ -1398,6 +1398,7 @@
 <translation id="5355191726083956201">Enhanced protection is on</translation>
 <translation id="5359436665022446585">Better link opening</translation>
 <translation id="536067926684072644">Show bookmarks</translation>
+<translation id="5363863932842622610">Includes a site that may have sensitive info</translation>
 <translation id="5364647308446127983">{count,plural, =1{Couldn't import {count} passkey}other{Couldn't import {count} passkeys}}</translation>
 <translation id="5371112366564891538">Increase text size</translation>
 <translation id="5376135254804080693">Deselect all</translation>
@@ -1877,6 +1878,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6815692190508268848">Applied your appearance preferences</translation>
 <translation id="681631578600400068">Save driving licence</translation>
 <translation id="6825078212112407882">{count,plural, =1{Bookmark saved in your Google Account, {email}}other{{count} bookmarks saved in your Google Account, {email}}}</translation>
+<translation id="6825385364789506352">Gemini can't complete your task at the moment. Please try again later.</translation>
 <translation id="6830728435402077660">Not secure</translation>
 <translation id="6831043979455480757">Translate</translation>
 <translation id="6842136130964845393">To make sure that you can always access your saved passwords, verify that it's you</translation>

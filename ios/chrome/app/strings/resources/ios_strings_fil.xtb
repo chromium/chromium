@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Nickname</translation>
 <translation id="169048873465870056">Alisin ang tab at i-delete ang grupo?</translation>
 <translation id="1692115862433274081">Gumamit ng ibang account</translation>
+<translation id="1692775886887472370">Suriin ang plano sa awtomatikong pag-browse</translation>
 <translation id="1698090540708020240">Mag-import ng mga password…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> ang napili</translation>
 <translation id="1702583479431863204">Na-unpin ang site</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">I-delete sa loob ng 1 Buwan</translation>
 <translation id="2161446265348023004">Lumipat sa nakabukas na window</translation>
 <translation id="2164946989711475905">Mag-sign in…</translation>
+<translation id="2169879829959363619">Pipiliin ng Gemini kung aling mga site ang gagamitin para kumpletuhin ang gawain, at posibleng i-share nito ang iyong personal na impormasyon. Ikaw ang responsable sa mga aksyon ng Gemini habang ginagawa ang mga gawain.</translation>
 <translation id="2175927920773552910">QR Code</translation>
 <translation id="2180338296831857171">I-delete ang mga address</translation>
 <translation id="218350106843433823">I-autofill ang mga password at passkey</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Ang iyong huling nakabukas na tab sa lahat ng device mo</translation>
 <translation id="325717987950204592">I-tap ang "Privacy at Seguridad"</translation>
 <translation id="3259451381796379533">Hindi gagana ang account na ito sa Gemini. Mag-sign in gamit ang ibang Google Account.</translation>
+<translation id="3265340268770723962">Aprubahan ang plano</translation>
 <translation id="3265736395246760288">Mas mabilis na mag-sign in mula sa alinman sa iyong mga naka-sync na device.</translation>
 <translation id="3268166994745151153">Ibig sabihin, mawawala ang kasalukuyan mong progress</translation>
 <translation id="3272527697863656322">Kanselahin</translation>
@@ -1496,6 +1499,7 @@ Dapat ding naka-enable ang handoff sa Pangkalahatang seksyon ng Mga Setting, at 
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Pamahalaan ang Nakakonektang Apps</translation>
 <translation id="567881659373499783">Bersyon <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Gamitin ang Gemini nang maingat at <ph name="BEGIN_LINK" />ligtas<ph name="END_LINK" />. Ikaw ang responsable sa mga aksyon ng Gemini sa isang gawain, kabilang ang mga pagkakamali at <ph name="BEGIN_LINK" />hindi inaasahang resulta<ph name="END_LINK" /> tulad ng mga pagbili.</translation>
 <translation id="5683499062697987550">Para magamit at ma-save ang mga password sa iyong Google Account, i-verify na ikaw ito.</translation>
 <translation id="5684761169742812828">Na-expose angpassword na ito sa isang paglabag sa data sa internet. Kung wala kang oras na palitan ito ngayon, inirerekomenda ng Google na panatilihin ang babalang ito para mapaalalahanan ang sarili mo sa ibang pagkakataon.</translation>
 <translation id="5691020463738411542">I-sync ang mga preference sa ligtas na pag-browse sa lahat ng device</translation>
@@ -2568,6 +2572,7 @@ Puwede kang mag-restart anumang oras.</translation>
 <translation id="8900845556227858314">Browser App</translation>
 <translation id="8903042868629070803">Kung 18 taong gulang pataas ka, ginagamit din ng Google ang iyong history para <ph name="BEGIN_LINK" />magsanay ng mga generative AI model<ph name="END_LINK" />. Puwede mo itong <ph name="BEGIN_LINK" />i-off<ph name="END_LINK" /> para sa mga chat sa hinaharap anumang oras.</translation>
 <translation id="890565330728586731">Bumalik</translation>
+<translation id="8907218563710492903">Palagi</translation>
 <translation id="8907722425137681851">Hanapin sa page…</translation>
 <translation id="8909135823018751308">Ibahagi…</translation>
 <translation id="8909459547399237818">Piliin ang Password Manager, pagkatapos ay i-tap ang Magdagdag ng Widget</translation>

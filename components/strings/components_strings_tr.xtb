@@ -415,6 +415,7 @@ Aksi halde bu işlem gizlilik ayarlarınız tarafından engellenecek. Buna izin 
 <translation id="1683083957814090281">Aracı güvenli bir şekilde güncelleyin</translation>
 <translation id="168693727862418163">Bu politika değeri, şemasına göre doğrulanamadı, yok sayılacak.</translation>
 <translation id="168841957122794586">Sunucu sertifikasında zayıf bir şifreleme anahtarı var.</translation>
+<translation id="1688473540025662423"><ph name="ATTACHMENT_TITLE" /> öğesini kaldır</translation>
 <translation id="1688718429648938412">Bağlılık kartını Cüzdan'a kaydedin</translation>
 <translation id="1689333818294560261">Takma ad</translation>
 <translation id="1699651774646344471">Artık Google Hesabınızdaki adresleri kullanabilirsiniz</translation>
@@ -439,7 +440,6 @@ Aksi halde bu işlem gizlilik ayarlarınız tarafından engellenecek. Buna izin 
 <translation id="1723636263173393300">Bu politikada en çok <ph name="MAX_ITEMS_LIMIT" /> giriş olabilir.</translation>
 <translation id="1725591448053514783">Zarf You 6</translation>
 <translation id="172754119609519423"><ph name="FIELD_1" />, <ph name="FIELD_2" /> veya <ph name="FIELD_3" /> zorunludur</translation>
-<translation id="1727613060316725209">Sertifika geçerli</translation>
 <translation id="1728677426644403582">Bir web sayfasının kaynak kodunu görüntülüyorsunuz</translation>
 <translation id="173080396488393970">Bu kart türü desteklenmiyor</translation>
 <translation id="1731563515262205847">ML-DSA-65</translation>
@@ -906,6 +906,7 @@ Aksi halde bu işlem gizlilik ayarlarınız tarafından engellenecek. Buna izin 
 <translation id="2482878487686419369">Bildirimler</translation>
 <translation id="248348093745724435">Makine politikaları</translation>
 <translation id="248395913932153421">Gün</translation>
+<translation id="2484466472376869486">Geçmişiniz burada gösterilir</translation>
 <translation id="2491120439723279231">Sunucu sertifikası hatalar içeriyor.</translation>
 <translation id="2491414235131909199">Bu sayfa bir uzantı tarafından engellendi</translation>
 <translation id="2493122313108999546">Yeniden boyutlandırıldı</translation>

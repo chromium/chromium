@@ -202,7 +202,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="1779766957982586368">ウィンドウを閉じる</translation>
 <translation id="1780023393214832643">パスワードを <ph name="USERNAME" /> に保存しました</translation>
 <translation id="1789543093145556097">常に非表示</translation>
-<translation id="1791662854739702043">インストール先</translation>
 <translation id="1792959175193046959">デフォルトのダウンロード保存先はいつでも変更できます</translation>
 <translation id="1796666869097395659">後で戻るにはタブを最小化します</translation>
 <translation id="1799920918471566157">Chrome のおすすめの使い方</translation>
@@ -298,6 +297,7 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="2158475082070321257">選択箇所へのリンクをコピー</translation>
 <translation id="2163089732491971196">Google アカウントで Chrome のデータを使用、保存するには、パスフレーズを入力してください</translation>
 <translation id="2164015935042801524">ここを右クリックするとタブを縦方向に表示できます</translation>
+<translation id="216428714472334158">ツールバーから Gemini に何でも相談できます</translation>
 <translation id="2166228530126694506">バージョン <ph name="VERSION_NUMBER" /></translation>
 <translation id="2172688499998841696">画像の説明をオフにしました</translation>
 <translation id="2172905120685242547">ウィンドウを閉じますか？</translation>
@@ -902,7 +902,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="4460861538906892109">{ITEMS_COUNT,plural, =1{1 件のブックマーク}other{# 件のブックマーク}}</translation>
 <translation id="4464892890754749268">ワンタップで閲覧履歴を削除できます</translation>
 <translation id="4478161224666880173">このサイトでは <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> アカウントを使用できます。続行するには、<ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> にログインしてください。</translation>
-<translation id="4479972344484327217">Chrome 用の <ph name="MODULE" /> をインストールしています…</translation>
 <translation id="4487967297491345095">Chrome のすべてのアプリデータを完全に削除します。削除されるデータには、すべてのファイル、設定、アカウント、データベースなどが含まれます。</translation>
 <translation id="4494806687727322324">パスワードの保存は管理者によって有効にされています</translation>
 <translation id="4508528996305412043">フィードカード メニューが開いています</translation>
@@ -1006,7 +1005,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="4850886885716139402">表示</translation>
 <translation id="4860895144060829044">通話</translation>
 <translation id="4864369630010738180">ログインしています...</translation>
-<translation id="4866368707455379617">Chrome 用の <ph name="MODULE" /> をインストールできません</translation>
 <translation id="4875775213178255010">おすすめのコンテンツ</translation>
 <translation id="4876880121961092787">ブックマーク バーを非表示</translation>
 <translation id="4877678010818027629">シークレット モードを開始</translation>
@@ -1261,7 +1259,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="5865733239029070421">使用統計情報や障害レポートを Google に自動送信します</translation>
 <translation id="5869522115854928033">保存したパスワード</translation>
 <translation id="5870416898561279542">重複しているタブとグループや <ph name="DAYS_INACTIVE" /> 日間使用していないタブとグループはここに移動され、<ph name="AUTODELETE_SECTION" />。これは [<ph name="DECLUTTER_SETTINGS_TITLE" />] でいつでも変更できます。</translation>
-<translation id="5882488054564514114">ログインすると、デバイス間でデータを共有したり、エクスペリエンスをカスタマイズしたりできます。</translation>
 <translation id="5885378508678660271">通知 <ph name="SEPARATOR" /> このサイトは危険なため、権限を削除しました</translation>
 <translation id="5895138241574237353">再起動</translation>
 <translation id="5896944002928653773">Enterprise シグナルに関する免責事項のボトムシートは閉じています</translation>
@@ -1291,7 +1288,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="6022659036123304283">Chrome を自分用にカスタマイズ</translation>
 <translation id="6023820583797130428">戻るにはメニューを開きます</translation>
 <translation id="6026538407078977628">フルスクリーンで拡大表示</translation>
-<translation id="6027619584715411062">ログインすると、すべてのデバイスで同じブックマーク、パスワード、その他の設定を使用できます。</translation>
 <translation id="6039379616847168523">次のタブに移動する</translation>
 <translation id="6040143037577758943">閉じる</translation>
 <translation id="604124094241169006">自動設定</translation>
@@ -2025,7 +2021,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="8570677896027847510">ファイルを安全にダウンロードできません</translation>
 <translation id="8571213806525832805">過去 4 週間</translation>
 <translation id="8580435650274205305">有効期限、必須です</translation>
-<translation id="8584698523080138290">どこでも Chrome と一緒に</translation>
 <translation id="8585103689515290060">自動入力サービス</translation>
 <translation id="8586116786993312006">タップすると、Chrome の閲覧データを削除できます</translation>
 <translation id="859046281437143747">[その他のオプション] から価格をトラッキングできます</translation>
@@ -2101,7 +2096,6 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="8866771569205959287">優先言語、翻訳</translation>
 <translation id="886968456388055613">閲覧したユーザーでフィルタ</translation>
 <translation id="8872506776304248286">アプリで開く</translation>
-<translation id="8876112961028111440">ログインすると、すべてのデバイスで同じブックマーク、パスワード、自動入力情報などを使用できます。</translation>
 <translation id="8880275451109933094">2 ページ表示</translation>
 <translation id="8890668505403261809">シークレット タブを検索</translation>
 <translation id="8892234476517513962">すでにログインしています</translation>

@@ -93,6 +93,7 @@ Hindi mase-save ang mga bagong bookmark sa iyong account hangga't hindi ka nagde
 <translation id="2640367368802736659">Tip sa Chromium: Hanapin ang nakikita mo gamit ang Google Lens</translation>
 <translation id="2650312721222849884">Para makita ang iyong mga tab sa kahit saan ka man gumagamit ng Chromium, i-on ang pag-sync</translation>
 <translation id="2684230048001240293">Itakda ang Chromium bilang default para ma-sync ang iyong mga tab, password, at impormasyon sa pagbabayad sa lahat ng device mo</translation>
+<translation id="2718579559592158649">Tapusin ang mga gawain gamit ang awtomatikong pag-browse ng Chromium</translation>
 <translation id="2730884209570016437">Hindi magamit ng Chromium ang iyong camera ngayon dahil ginagamit ito sa isa pang application</translation>
 <translation id="2798503587425057129">Mabubuksan ang Listahan ng Babasahin sa Chromium.</translation>
 <translation id="28276745681323897">Puwede mong <ph name="BEGIN_LINK" />pamahalaan kung anong data ng Chromium ang nase-save<ph name="END_LINK" /> sa iyong Google Account.
@@ -121,6 +122,7 @@ Para sa higit pang setting na gumagamit ng data para pahusayin ang iyong experie
 Subukang maghintay nang ilang minuto bago lumipat ng account. Kung lilipat ka ng account ngayon, made-delete ang data na ito.</translation>
 <translation id="3440830787838130530">Madali at secure na makapag-share ng kopya ng password sa iyong grupo ng pamilya sa Google Password Manager</translation>
 <translation id="3445351634096573377">Direktang magbukas ng mga link mula sa mga mensahe at dokumento sa Chromium.</translation>
+<translation id="3452692166512968448">Gumagamit ang Gemini sa Chromium ng awtomatikong pag-browse para gumawa sa iyong mga tab at kumumpleto ng mga gawaing ibibigay mo rito. <ph name="BEGIN_LINK" />Matuto pa<ph name="END_LINK" /></translation>
 <translation id="3472200483164753384">Hindi sinusuportahan sa Chromium Canary</translation>
 <translation id="347967311580159871">Para sa higit pang setting na gumagamit ng data para pahusayin ang iyong experience sa Chromium, pumunta sa <ph name="BEGIN_LINK" />Mga Serbisyo ng Google<ph name="END_LINK" />.</translation>
 <translation id="3512168799938877162">Hindi na-share ang password mo. Suriin ang iyong koneksyon sa internet at tiyaking naka-sign in ka sa Chromium. Pagkatapos ay subukan ulit.</translation>
@@ -365,6 +367,7 @@ Ang taong may passphrase mo lang ang makakapagbasa ng iyong naka-encrypt na data
 <translation id="8663480472502753423">Panatilihing up to date ang Chromium</translation>
 <translation id="8671588626059602995">Tiyaking palaging magbubukas sa Chromium ang lahat ng link.</translation>
 <translation id="8685813584220679697">Mag-sign in sa site na ito at sa Chromium.</translation>
+<translation id="86879825373524322">Gumagamit ang Gemini sa Chromium ng awtomatikong pag-browse para gumana sa iyong mga tab at tulungan kang tapusin ang mga gawain, tulad ng pag-book ng mga appointment, paggawa ng mga shopping cart, at higit pa. Ipinapakita nito ang mga hakbang na ginagawa nito at sinisikap nitong magkumpirma muna bago gumawa ng mga sensitibong hakbang. Puwede mo itong ihinto o kontrolin anumang oras.</translation>
 <translation id="8697693743327341604">Kung pipiliin o babalewalain mo ang isang suhestyon, aangkop ang Chromium para makatulong na magpakita sa iyo ng mga mas nauugnay na suhestyon sa hinaharap.</translation>
 <translation id="869832267508702259">Gawing default mo ang Chromium para makakuha ng mga insight ng Gemini saan ka man mag-browse</translation>
 <translation id="8698780336333802489">I-import sa Chromium</translation>

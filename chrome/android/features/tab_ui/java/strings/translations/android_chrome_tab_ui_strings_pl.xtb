@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Zamknij kartę.</translation>
 <translation id="4861953997778766866">Każdy może wprowadzać zmiany w udostępnionych grupach kart</translation>
 <translation id="4871719318659334896">Zamknij grupę</translation>
+<translation id="4873349390401707819">Dodaj karty do wyszukiwania</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Przywróć i otwórz grupę kart <ph name="TITLE_OF_GROUP" /> z <ph name="TABS_COUNT_ONE" /> kartą, kolor <ph name="COLOR_NAME" />.}few{Przywróć i otwórz grupę kart <ph name="TITLE_OF_GROUP" /> z <ph name="TABS_COUNT_MANY" /> kartami, kolor <ph name="COLOR_NAME" />.}many{Przywróć i otwórz grupę kart <ph name="TITLE_OF_GROUP" /> z <ph name="TABS_COUNT_MANY" /> kartami, kolor <ph name="COLOR_NAME" />.}other{Przywróć i otwórz grupę kart <ph name="TITLE_OF_GROUP" /> z <ph name="TABS_COUNT_MANY" /> karty, kolor <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Otwórz</translation>
 <translation id="4894777338623123366">Udostępnia ekran karty</translation>

@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Google लेन्समार्फत खोज्नुहोस्</translation>
 <translation id="1090126737595388931">कुनै पृष्ठभूमिमा चलिरहेका एपहरू छैनन्</translation>
 <translation id="109038914521989341">यो डेटा कपी गर्नुको कारण बताउनुहोस्:</translation>
+<translation id="1092336815781089546">आफ्नो पेज बदलेर फोकस मोडमा लैजान अफ गर्नुहोस्</translation>
 <translation id="1094158807129647987">“<ph name="SELECTION" />” का बारेमा सोध्नुहोस्</translation>
 <translation id="1095879482467973146">वेबमा भएको Google पासवर्ड म्यानेजर</translation>
 <translation id="1097016918605049747">यो पेज अनुवाद गर्न सकिँदैन</translation>
@@ -1914,6 +1915,7 @@
 <translation id="3088052000289932193">साइटले MIDI प्रयोग गर्दै छ</translation>
 <translation id="3088325635286126843">&amp;पुन: नामाकरण गर्नुहोस्...</translation>
 <translation id="3089137131053189723">खोज खाली गरियो</translation>
+<translation id="3089311951553368322">प्रोमो बन्द गरिएको छ</translation>
 <translation id="3093714882666365141">साइटहरूलाई भुक्तानी ह्यान्ड्लर इन्स्टल गर्ने अनुमति नदिनुहोस्</translation>
 <translation id="3094521107841754472">मूल्य <ph name="PREVIOUS_PRICE" /> बाट परिवर्तन भई <ph name="CURRENT_PRICE" /> भएको छ।</translation>
 <translation id="3099754485438181407">सेटिङमा गई नयाँ शैली प्रयोग गरी हेर्नुहोस्। तपाईं जुनसुकै बेला क्लासिक लुकमा फेरि प्रयोग गर्न सक्नुहुन्छ।</translation>
@@ -2925,6 +2927,7 @@
 <translation id="4135370802895537423">यो लिंक दायाँ भ्यूमा खोल्नुहोस्</translation>
 <translation id="4137923333452716643">आफूले रिडिङ मोडमा खोल्न चाहेको टेक्स्ट हाइलाइट गर्नुहोस्</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - HID यन्त्र जोडियो</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> राखिएको छ</translation>
 <translation id="4146026355784316281">प्रणाली दर्शकमार्फत सधैं खोल्नुहोस्</translation>
 <translation id="4148957013307229264">स्थापना गर्दै...</translation>
 <translation id="4150201353443180367">प्रदर्शन</translation>
@@ -4496,6 +4499,7 @@
 सार्वजनिक प्रकाशक ( <ph name="PUBLIC_EXPONENT_NUM_BITS" /> बिट): 
 <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">डेटा सेभ गर्ने अनुमति दिनुहोस्</translation>
+<translation id="5915683862610989323">अर्डरको समय पछि सार्नुहोस्</translation>
 <translation id="5916664084637901428">अन</translation>
 <translation id="59174027418879706">सक्षम गरिएको</translation>
 <translation id="5922493635960054020">भर्खरै हेरिएका साइटहरूमा JavaScript अप्टिमाइजरको एक्सेस ब्लक गर्नुहोस्। सुरक्षित ब्राउजिङ अन गर्नु पर्ने हुन्छ</translation>
@@ -6003,6 +6007,7 @@
 <translation id="7517292544534877198">आफ्नो Google खातामा सेभ गरिएका पासवर्डहरू सुरक्षित राख्न Google को डिफल्ट इन्क्रिप्सन प्रयोग गर्नुहोस्</translation>
 <translation id="7517959947270534934">तपाईंको परिवारको सदस्य अहिले नै पासवर्डहरू प्राप्त गर्न सक्नुहुन्न। उहाँलाई Chrome अपडेट गर्न र आफ्ना पासवर्डहरू सिंक गर्न लगाउनुहोस्।</translation>
 <translation id="7518079994230200553">यो विकल्प अहिले उपलब्ध छैन।</translation>
+<translation id="7518369641379048523">ठाडा ट्याबहरू प्रयोग गरिएका छन्</translation>
 <translation id="752021853309481824">आफ्ना सबै डिभाइसमा आफूले सेभ गरेको जानकारी र अन्य कुरा प्राप्त गर्न <ph name="EMAIL" /> मार्फत साइन इन गर्नुहोस्</translation>
 <translation id="752098910262610337">सर्टकटहरू देखाउनुहोस्</translation>
 <translation id="7521805955117875767">तपाईंले हालसालै बुकमार्क बार प्रयोग नगरेकाले यसलाई लुकाइएको छ</translation>
@@ -6451,6 +6456,7 @@
 <translation id="803639495237134713">किबोर्ड सर्टकट कस्टमाइज गर्नुहोस्</translation>
 <translation id="8036504271468642248">अघिल्लो वाक्य</translation>
 <translation id="8037117027592400564">बोलिएका सबै पाठहरूलाई संश्लेषण गरिएको बोली प्रयोग गरेर पढ्नुहोस्</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" /> प्रयोग गरिएको छ</translation>
 <translation id="8037357227543935929">सोध्नुहोस् (डिफल्ट मान)</translation>
 <translation id="803771048473350947">फाइल</translation>
 <translation id="8037801708772278989">भर्खरै जाँच गरिएको</translation>

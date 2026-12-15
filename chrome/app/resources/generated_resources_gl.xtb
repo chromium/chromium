@@ -879,6 +879,7 @@ Comproba os teus contrasinais cando queiras no <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1947136734041527201">Permíteche iniciar sesión en sitios web coa conta que teñas cun servizo de identidade</translation>
 <translation id="1949054568937504107">Populares na túa rexión</translation>
 <translation id="1949332606889020901">Identificador de fallo</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> en directo)</translation>
 <translation id="1949980990364952348">Nome da aplicación</translation>
 <translation id="1951823516285577843">Buscar alternativa</translation>
 <translation id="1953626242273481999">Queres permitir a depuración remota?</translation>
@@ -2097,6 +2098,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="3275464924531706548">Contraer <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Abrir como ventá</translation>
 <translation id="3277325180914877290">Aumentar o tamaño do texto</translation>
+<translation id="3278775704893809168">Mantén visibles os títulos das páxinas e xestiona facilmente os grupos de pestanas cambiando ás pestanas verticais</translation>
 <translation id="3280237271814976245">Gard&amp;ar como...</translation>
 <translation id="3280243678470289153">Permanecer en Chrome</translation>
 <translation id="3282210178675490297">Compartindo unha pestana coa aplicación <ph name="APP_NAME" /></translation>
@@ -2840,6 +2842,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4029556917477724407">Ir atrás desde a páxina <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Permítese o micrófono</translation>
 <translation id="4031527940632463547">Sensores bloqueados</translation>
+<translation id="4032175885665689035">Tes moitas pestanas abertas?</translation>
 <translation id="4033471457476425443">Engadir un cartafol novo</translation>
 <translation id="4033963223187371752">Os sitios seguros poden ter inserido contido non seguro (por exemplo, imaxes ou marcos web)</translation>
 <translation id="4034824040120875894">Impresora</translation>
@@ -2946,6 +2949,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4172051516777682613">Mostrar sempre</translation>
 <translation id="4172944993779635350">O teu contrasinal de <ph name="URL" /> está gardado só neste dispositivo. Para usalo noutros aparellos, gárdao na túa conta.</translation>
 <translation id="4173129130568053653">Gemini pode axudarche a reservar citas, crear carros da compra ou realizar outras tarefas que lle encomendes.</translation>
+<translation id="4174920474171386888">Queres usar Gemini en Chrome de novo? O botón de Gemini da parte superior da ventá está sempre a un só clic.</translation>
 <translation id="4175137578744761569">Púrpura claro e branco</translation>
 <translation id="4176463684765177261">Desactivado</translation>
 <translation id="4176864026061939326">Este é un dispositivo xestionado. O administrador do dispositivo require a creación dun perfil novo para a conta <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3922,6 +3926,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="5235050375939235066">Queres desinstalar a aplicación?</translation>
 <translation id="5235750401727657667">Substituír a páxina que ves ao abrir unha nova pestana</translation>
 <translation id="5235961530490811036">Suxire correccións ortográficas, gramaticais e de puntuación mentres escribes</translation>
+<translation id="5237529163603674330">A próxima vez que queiras facer unha pregunta sobre unha páxina, fai clic aquí</translation>
 <translation id="5238301240406177137">Gardar na conta</translation>
 <translation id="523862956770478816">Permisos de sitios</translation>
 <translation id="5240247138804326767">Organizar vista dividida</translation>
@@ -3947,6 +3952,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="526622169288322445">Máis accións para <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Para usar Skills, inicia sesión en Chrome cunha conta de Google na que se activase Gemini en Chrome</translation>
 <translation id="5267572070504076962">Activa Navegación segura para obter protección contra os sitios perigosos</translation>
+<translation id="5269594127152097328">Non se pechou nada recentemente</translation>
 <translation id="5269659747698455324">Desbloquear as túas claves de acceso</translation>
 <translation id="5269977353971873915">Non se puido efectuar a impresión</translation>
 <translation id="5271124474068841290">Compártese a pestana actual con Gemini, mesmo cando cambias de pestana. Os teus datos non se usarán para mellorar os modelos de IA xenerativa.</translation>
@@ -4333,6 +4339,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="5723508132121499792">Non hai ningunha aplicación executándose en segundo plano</translation>
 <translation id="5724723163580775373">Enfoque grande</translation>
 <translation id="5725112283692663422">Envía comentarios sobre Crear un tema con IA</translation>
+<translation id="5726517098373055214">A próxima vez que queiras facer unha pregunta sobre unha páxina, fai clic aquí ou preme <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">As extensións, aplicacións e temas poden danar o teu ordenador. Seguro que queres continuar?</translation>
 <translation id="5728072125198221967">Servizos de Google vinculados</translation>
 <translation id="5729712731028706266">&amp;Ver</translation>
@@ -4821,6 +4828,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="6273677812470008672">Calidade</translation>
 <translation id="6276246115230302286">Se queres acceder rapidamente aos teus sitios favoritos usando marcadores de todos os teus dispositivos, inicia sesión como <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">Tempo de espera da rede</translation>
+<translation id="6278129681073705328">A próxima vez que queiras facer unha pregunta sobre unha páxina, selecciona o botón de Gemini na parte superior da ventá</translation>
 <translation id="6278428485366576908">Tema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Xestionar a túa &amp;Conta de Google</translation>
@@ -5629,6 +5637,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7137771508221868414">Está acción eliminará <ph name="TOTAL_USAGE" /> de datos almacenados por sitios e aplicacións instaladas</translation>
 <translation id="7138678301420049075">Outros</translation>
 <translation id="7141844554192012199">Revisión</translation>
+<translation id="7142647359534494366">Queres usar Gemini en Chrome de novo? Está sempre a un só clic.</translation>
 <translation id="714301620504747562">A navegación e a busca son máis rápidas que coa precarga estándar</translation>
 <translation id="7144856456372460176">&amp;Instalar <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Volver tentar</translation>
@@ -6423,6 +6432,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8018298733481692628">Queres eliminar este perfil?</translation>
 <translation id="8018313076035239964">Controla a información que poden usar os sitios web e o contido que poden mostrarche</translation>
 <translation id="801927266093816478">Xestiona como usan os sitios as cookies e os teus datos</translation>
+<translation id="8019287756929464919">Algunhas destas funcións envían datos a Google. Revisa as opcións de configuración relevantes para obter máis detalles</translation>
 <translation id="802154636333426148">Produciuse un erro na descarga</translation>
 <translation id="8023133589013344428">Xestionar idiomas na configuración de Chrome OS Flex</translation>
 <translation id="8023801379949507775">Actualizar extensións agora</translation>
@@ -6447,6 +6457,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="803771048473350947">Ficheiro</translation>
 <translation id="8037801708772278989">A comprobación realizouse agora mesmo</translation>
 <translation id="8038111231936746805">(predeterminado)</translation>
+<translation id="8040059848165158050">As pestanas e ventás que peches móstranse aquí durante unha hora.</translation>
 <translation id="804060420274176929">Lembrarme en iOS</translation>
 <translation id="8041089156583427627">Enviar comentarios</translation>
 <translation id="8041093619605951337">Feliz</translation>
@@ -6562,6 +6573,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8163152278172770963">Os sitios non poden acceder ao modo de pantalla superposta automaticamente</translation>
 <translation id="8163708146810922598">maior antigüidade</translation>
 <translation id="8164842729077473463">Continuar impedindo que este sitio use identificadores para reproducir contido protexido</translation>
+<translation id="8165789580595874008">Probar agora</translation>
 <translation id="8168423969194642240">Agora podes navegar con Gemini, que está deseñado para o traballo. Pode atopar información ou ofrecer respostas baseadas nos ficheiros e nos servizos da túa organización.</translation>
 <translation id="8168435359814927499">Contido</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Engadir pestana á lista de lectura}other{Engadir pestanas á lista de lectura}}</translation>
@@ -6653,6 +6665,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8260177673299865994">Mellora a protección durante as descargas</translation>
 <translation id="8261378640211443080">Esta extensión non figura en <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> e é posible que se engadise sen o teu coñecemento.</translation>
 <translation id="8261506727792406068">Eliminar</translation>
+<translation id="8262511836401011407">Ver máis títulos das páxinas</translation>
 <translation id="8263149565724023141">Aplicacións relacionadas</translation>
 <translation id="8263228331881858381">Gardouse a clave de acceso</translation>
 <translation id="8264024885325823677">O teu administrador xestiona esta opción de configuración.</translation>
@@ -6775,6 +6788,7 @@ Mantén o ficheiro de clave nun lugar seguro, xa que o precisarás para crear no
 <translation id="8398877366907290961">Continuar igualmente</translation>
 <translation id="8399282673057829204">Ver contrasinal</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Marcadores}=1{{SELECTED_ITEMS} marcador}other{{SELECTED_ITEMS} marcadores}}</translation>
+<translation id="8401381774125364040">Proba a mover as pestanas ao lateral</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> poderá comprobar os teus contrasinais cando os gardes</translation>
 <translation id="8405118833120731611">{0,plural, =1{Pechar este perfil}other{Pechar este perfil (# ventás)}}</translation>
 <translation id="8407199357649073301">Nivel de rexistro:</translation>
@@ -7372,6 +7386,7 @@ Pode tratarse de información sobre o software instalado, os ficheiros, o navega
 <translation id="9042893549633094279">Privacidade e seguranza</translation>
 <translation id="9043264199499366189">Subscribirse aos eventos do sistema ChromeOS Flex</translation>
 <translation id="9046240419485318563">Explorar datos memorizados</translation>
+<translation id="9047064072195978514">A próxima vez que queiras facer unha pregunta sobre unha páxina, selecciona o botón de Gemini na parte superior da ventá ou preme <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Frase de acceso</translation>
 <translation id="905137631551495997">Extensións</translation>
 <translation id="905145695813415387">"<ph name="LOCAL_FOLDER" />" está gardado só neste dispositivo. Se o moves a "<ph name="LOCAL_FOLDER" />", xa non poderás acceder a el desde outros dispositivos que teñas.</translation>

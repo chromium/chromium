@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Jina la kuwakilisha</translation>
 <translation id="169048873465870056">Ungependa kuondoa kichupo na ufute kikundi?</translation>
 <translation id="1692115862433274081">Tumia akaunti nyingine</translation>
+<translation id="1692775886887472370">Kagua mpango wa kuvinjari kiotomatiki</translation>
 <translation id="1698090540708020240">Pakia manenosiri…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> vimechaguliwa</translation>
 <translation id="1702583479431863204">Umebandua tovuti</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Futa baada ya Mwezi 1</translation>
 <translation id="2161446265348023004">Badilisha utumie dirisha lililofunguliwa</translation>
 <translation id="2164946989711475905">Ingia katika akaunti…</translation>
+<translation id="2169879829959363619">Gemini huchagua tovuti za kutumia kukamilisha jukumu na inaweza kuruhusu taarifa zako binafsi zifikiwe. Unawajibikia vitendo vya Gemini wakati inatekeleza majukumu.</translation>
 <translation id="2175927920773552910">Msimbo wa QR</translation>
 <translation id="2180338296831857171">Futa anwani</translation>
 <translation id="218350106843433823">Jaza kiotomatiki funguo za siri na manenosiri</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Kichupo ulichofungua mwisho kwenye vifaa vyako vyote</translation>
 <translation id="325717987950204592">Gusa "Usalama na Faragha"</translation>
 <translation id="3259451381796379533">Akaunti hii haitatumika kwenye Gemini. Ingia katika akaunti ukitumia Akaunti tofauti ya Google.</translation>
+<translation id="3265340268770723962">Idhinisha mpango</translation>
 <translation id="3265736395246760288">Ingia katika akaunti haraka kwenye kifaa chochote ulichosawazisha.</translation>
 <translation id="3268166994745151153">Hii inamaanisha kuwa utapoteza hatua ulizopiga sasa</translation>
 <translation id="3272527697863656322">Ghairi</translation>
@@ -1496,6 +1499,7 @@ Lazima Handoff iwashwe pia katika sehemu ya Jumla ya Mipangilio, na lazima vifaa
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Dhibiti Programu Ulizounganisha</translation>
 <translation id="567881659373499783">Toleo <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Tumia Gemini kwa makini na <ph name="BEGIN_LINK" />kwa njia salama<ph name="END_LINK" />. Unawajibikia vitendo vya Gemini wakati inatekeleza jukumu, ikiwa ni pamoja na makosa na <ph name="BEGIN_LINK" />matokeo ambayo hukutarajia<ph name="END_LINK" /> kama vile ununuzi.</translation>
 <translation id="5683499062697987550">Ili utumie na uhifadhi manenosiri katika Akaunti yako ya Google, thibitisha kuwa ni wewe.</translation>
 <translation id="5684761169742812828">Nenosiri hili limefichuliwa katika ufichuzi haramu wa data kwenye intaneti. Ikiwa huna muda wa kulibadilisha sasa hivi, Google inapendekeza utunze onyo hili ili ujikumbushe baadaye.</translation>
 <translation id="5691020463738411542">Sawazisha mapendeleo ya kuvinjari salama kwenye vifaa mbalimbali</translation>
@@ -2567,6 +2571,7 @@ Unaweza kuanzisha upya wakati wowote.</translation>
 <translation id="8900845556227858314">Programu ya Kivinjari</translation>
 <translation id="8903042868629070803">Ikiwa una umri wa miaka 18 au zaidi, Google pia hutumia historia yako <ph name="BEGIN_LINK" />kufunza mifumo ya AI zalishi<ph name="END_LINK" />. Unaweza <ph name="BEGIN_LINK" />kuzima mipangilio hii<ph name="END_LINK" /> katika magumzo ya siku zijazo wakati wowote.</translation>
 <translation id="890565330728586731">Nyuma</translation>
+<translation id="8907218563710492903">Kila wakati</translation>
 <translation id="8907722425137681851">Tafuta katika ukurasa…</translation>
 <translation id="8909135823018751308">Shiriki...</translation>
 <translation id="8909459547399237818">Chagua Kidhibiti cha Manenosiri, kisha gusa Weka Wijeti</translation>

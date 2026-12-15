@@ -644,6 +644,7 @@
 <translation id="2965594942405840553">Bạn không thể huỷ thao tác này</translation>
 <translation id="2969979262385602596">Không đăng nhập được. Vui lòng thử lại sau.</translation>
 <translation id="2975761176769946178">Cần nhập URL</translation>
+<translation id="2976021065742004496">Mua sắm, lập kế hoạch và hỏi về nội dung bất kỳ trên trang</translation>
 <translation id="297667759942911166">Cộng tác trong nhóm thẻ</translation>
 <translation id="2986080119218811913">Quay lại <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Để sử dụng Gemini trong Chrome, hãy đăng nhập vào Chrome bằng Tài khoản Google của bạn</translation>
@@ -1021,6 +1022,7 @@
 <translation id="422477017457571619">Biện pháp bảo vệ dựa trên AI theo thời gian thực trước các trang web, tệp đã tải xuống và tiện ích nguy hiểm, dựa trên dữ liệu duyệt web được gửi tới Google</translation>
 <translation id="4231395118547300571">Đã bật thông báo của tính năng Kiểm tra an toàn</translation>
 <translation id="4232817129213135694">Thiết lập khoá truy cập cho thiết bị này</translation>
+<translation id="4235373062340853035">Hỏi về nội dung bất kỳ trên trang</translation>
 <translation id="4237377247299956313">Nhấn vào <ph name="BEGIN_BOLD" />Ứng dụng trình duyệt mặc định<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Lưu mã số Known Traveler Number</translation>
 <translation id="4241893428331130998">Chưa lưu mật khẩu hoặc khoá truy cập nào</translation>
@@ -1468,6 +1470,7 @@
 <translation id="5613297089029360427">Sắp xếp theo mới nhất</translation>
 <translation id="561349411957324076">Hoàn tất</translation>
 <translation id="5614553682702429503">Lưu mật khẩu?</translation>
+<translation id="5614666236296939157">Tự động tìm kiếm</translation>
 <translation id="5617769621178348890">Mở trong ứng dụng Files</translation>
 <translation id="5619871095170816857">Thẻ này hiển thị thẻ đang mở mà bạn sử dụng gần đây nhất trong vòng 24 giờ qua trên tất cả thiết bị đã đồng bộ hoá.</translation>
 <translation id="5624120631404540903">Quản lý mật khẩu</translation>
@@ -1979,6 +1982,7 @@
 <translation id="7154417656353909837">Xoá địa chỉ</translation>
 <translation id="715826717368497238">Hiệu quả hơn cùng nhau</translation>
 <translation id="7161230316646448869">Đồng bộ hoá dấu trang, nhật ký hoạt động và nhiều nội dung khác của bạn trên mọi thiết bị</translation>
+<translation id="7164359352230417740">So sánh và tóm tắt nội dung trên nhiều thẻ</translation>
 <translation id="7165323152084385463">Mã nhận dạng xe (VIN)</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> được phép sử dụng camera bất cứ khi nào bạn truy cập vào trang web này</translation>
 <translation id="7173114856073700355">Mở phần Cài đặt</translation>
@@ -2335,6 +2339,7 @@ Bạn có thể bắt đầu lại bất cứ lúc nào.</translation>
 <translation id="8233237502828137700">Đóng biểu ngữ gợi ý mẹo</translation>
 <translation id="823339794112333264">Bật micrô</translation>
 <translation id="8244387390464017490">Tuỳ chỉnh trang thẻ mới</translation>
+<translation id="824542549449245880">Đóng Gemini</translation>
 <translation id="8250920743982581267">Tài liệu</translation>
 <translation id="8258734532103758067">Tôi đã xuất dữ liệu của mình</translation>
 <translation id="8258999165172757081">Đã thêm</translation>

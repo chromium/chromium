@@ -95,6 +95,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1086486568852410168">Telusuri dengan Google Lens</translation>
 <translation id="1090126737595388931">Tidak Ada Apl Latar Belakang yang Sedang Berjalan</translation>
 <translation id="109038914521989341">Masukkan alasan untuk menyalin data ini:</translation>
+<translation id="1092336815781089546">Nonaktifkan untuk mengalihkan halaman ke Fokus</translation>
 <translation id="1094158807129647987">Tanyakan Tentang “<ph name="SELECTION" />”</translation>
 <translation id="1095879482467973146">Pengelola Sandi Google di web</translation>
 <translation id="1097016918605049747">Halaman ini tidak dapat diterjemahkan</translation>
@@ -1926,6 +1927,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="3088052000289932193">Situs menggunakan MIDI</translation>
 <translation id="3088325635286126843">&amp;Ubah nama...</translation>
 <translation id="3089137131053189723">Penelusuran dihapus</translation>
+<translation id="3089311951553368322">Promo ditutup</translation>
 <translation id="3093714882666365141">Jangan izinkan situs menginstal pengendali pembayaran</translation>
 <translation id="3094521107841754472">Harga telah berubah dari <ph name="PREVIOUS_PRICE" /> menjadi <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Coba gaya baru di setelan. Anda dapat beralih kembali ke tampilan klasik kapan saja.</translation>
@@ -2940,6 +2942,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="4135370802895537423">Buka link di tampilan kanan</translation>
 <translation id="4137923333452716643">Tandai teks yang ingin Anda buka dalam mode baca</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - perangkat HID terhubung</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> disimpan</translation>
 <translation id="4146026355784316281">Selalu Buka Dengan Penampil Sistem</translation>
 <translation id="4148957013307229264">Memasang...</translation>
 <translation id="4150201353443180367">Tampilan</translation>
@@ -4513,6 +4516,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
   Eksponen Publik (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Izinkan penyimpanan data</translation>
+<translation id="5915683862610989323">Jadwalkan untuk nanti</translation>
 <translation id="5916664084637901428">Aktif</translation>
 <translation id="59174027418879706">Diaktifkan</translation>
 <translation id="5922493635960054020">Blokir akses ke pengoptimal JavaScript di situs yang baru dikunjungi. Memerlukan Safe Browsing</translation>
@@ -6021,6 +6025,7 @@ Anda memiliki # sandi lainnya yang telah dibobol. Pengelola Sandi Google merekom
 <translation id="7517292544534877198">Gunakan enkripsi default Google untuk sandi di Akun Google Anda</translation>
 <translation id="7517959947270534934">Anggota keluarga Anda saat ini tidak dapat menerima sandi. Minta anggota keluarga untuk mengupdate Chrome dan menyinkronkan sandi.</translation>
 <translation id="7518079994230200553">Opsi ini tidak tersedia untuk saat ini.</translation>
+<translation id="7518369641379048523">Beralih ke tab vertikal</translation>
 <translation id="752021853309481824">Untuk mendapatkan info tersimpan dan data lainnya di semua perangkat Anda, login sebagai <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Tampilkan pintasan</translation>
 <translation id="7521805955117875767">Kolom bookmark Anda disembunyikan karena Anda tidak menggunakannya baru-baru ini</translation>
@@ -6469,6 +6474,7 @@ Simpan file kunci Anda di tempat yang aman. Anda akan membutuhkannya untuk membu
 <translation id="803639495237134713">Sesuaikan Pintasan Keyboard</translation>
 <translation id="8036504271468642248">Kalimat sebelumnya</translation>
 <translation id="8037117027592400564">Membaca semua teks yang diucapkan menggunakan ucapan yang disintesis</translation>
+<translation id="8037262207035689217">Beralih ke <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Tanyakan (default)</translation>
 <translation id="803771048473350947">File</translation>
 <translation id="8037801708772278989">Baru saja diperiksa</translation>

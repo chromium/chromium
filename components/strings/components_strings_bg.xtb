@@ -440,7 +440,6 @@
 <translation id="1723636263173393300">Това правило не трябва да съдържа повече от <ph name="MAX_ITEMS_LIMIT" /> преки пътя.</translation>
 <translation id="1725591448053514783">Плик You 6</translation>
 <translation id="172754119609519423">Изисква се „<ph name="FIELD_1" />“, „<ph name="FIELD_2" />“ или „<ph name="FIELD_3" />“</translation>
-<translation id="1727613060316725209">Сертификатът е валиден</translation>
 <translation id="1728677426644403582">Преглеждате изходния код на уеб страница</translation>
 <translation id="173080396488393970">Този тип карта не се поддържа</translation>
 <translation id="1731563515262205847">ML-DSA-65</translation>
@@ -3303,6 +3302,7 @@
 <translation id="6446608382365791566">Добавяне на още информация</translation>
 <translation id="6447842834002726250">„Бисквитки“</translation>
 <translation id="6448371595882710519">Научете повече за контролите за данни</translation>
+<translation id="6449111415641327648">Задайте свой собствен въпрос</translation>
 <translation id="6450077999570164268">Quarto</translation>
 <translation id="6450212216969386944">Плик Chou 40</translation>
 <translation id="6451458296329894277">Потвърдете повторното изпращане на формуляра</translation>
