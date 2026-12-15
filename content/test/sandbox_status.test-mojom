@@ -14,4 +14,8 @@ interface SandboxStatusService {
   // Returns whether PreloadLibraryCdms() ran in this process, or in the zygote
   // it was forked from.
   AreLibraryCdmsPreloaded() => (bool preloaded);
+
+  // Returns the value of environment variable `name` in this process, or null
+  // if unset.
+  GetEnvironmentVar(string name) => (string? value);
 };

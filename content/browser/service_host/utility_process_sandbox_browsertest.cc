@@ -2,14 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/environment.h"
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "content/browser/service_host/utility_process_host.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -183,6 +186,34 @@ class UtilityProcessSandboxBrowserTest
     DCHECK_CURRENTLY_ON(BrowserThread::UI);
     EXPECT_EQ(preloaded, expected_preloaded);
 
+    service_->GetEnvironmentVar(
+        "MESA_SHADER_CACHE_DISABLE",
+        base::BindOnce(&UtilityProcessSandboxBrowserTest::OnGotMesaShaderCache,
+                       base::Unretained(this)));
+  }
+
+  void OnGotMesaShaderCache(const std::optional<std::string>& value) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    const std::optional<std::string> expected =
+        GetParam() == Sandbox::kOnDeviceModelExecution
+            ? std::optional<std::string>("true")
+            : base::Environment::Create()->GetVar("MESA_SHADER_CACHE_DISABLE");
+    EXPECT_EQ(expected, value);
+
+    service_->GetEnvironmentVar(
+        "MESA_GLSL_CACHE_DISABLE",
+        base::BindOnce(&UtilityProcessSandboxBrowserTest::OnGotMesaGlslCache,
+                       base::Unretained(this)));
+  }
+
+  void OnGotMesaGlslCache(const std::optional<std::string>& value) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    const std::optional<std::string> expected =
+        GetParam() == Sandbox::kOnDeviceModelExecution
+            ? std::optional<std::string>("true")
+            : base::Environment::Create()->GetVar("MESA_GLSL_CACHE_DISABLE");
+    EXPECT_EQ(expected, value);
+
     service_.reset();
     GetUIThreadTaskRunner({})->PostTask(FROM_HERE, std::move(done_closure_));
   }
@@ -235,5 +266,57 @@ INSTANTIATE_TEST_SUITE_P(
 // empty list. Suppress runtime warnings about unparameterized tests. See
 // https://crbug.com/1192206
 GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(UtilityProcessSandboxBrowserTest);
+
+using UtilityProcessSandboxMesaCacheBrowserTest = ContentBrowserTest;
+
+// Verifies kOnDeviceModelExecution disables Mesa's shader cache even when
+// PreSandboxInit() is skipped, without leaking env vars into the unsandboxed
+// zygote or sibling utility processes.
+IN_PROC_BROWSER_TEST_F(UtilityProcessSandboxMesaCacheBrowserTest,
+                       DisablesMesaShaderCacheWithoutLeakingToZygote) {
+  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
+          sandbox::policy::switches::kNoSandbox)) {
+    GTEST_SKIP();
+  }
+
+  auto start_service = [](Sandbox sandbox_type,
+                          const std::string& metrics_name) {
+    mojo::Remote<mojom::SandboxStatusService> service;
+    EXPECT_TRUE(UtilityProcessHost::Start(
+        UtilityProcessHost::Options()
+            .WithSandboxType(sandbox_type)
+            .WithName(u"SandboxTestProcess")
+            .WithMetricsName(metrics_name)
+            .WithBoundReceiverOnChildProcessForTesting(
+                service.BindNewPipeAndPassReceiver())
+            .Pass()));
+    return service;
+  };
+  auto get_env = [](mojo::Remote<mojom::SandboxStatusService>& service,
+                    const std::string& var_name) {
+    base::test::TestFuture<const std::optional<std::string>&> future;
+    service->GetEnvironmentVar(var_name, future.GetCallback());
+    return future.Get();
+  };
+
+  // Non-OnDeviceModelService subtypes run PreSandboxHook() with
+  // `run_pre_sandbox_init = false`, and must still disable Mesa's shader cache.
+  auto on_device_service =
+      start_service(Sandbox::kOnDeviceModelExecution, kTestProcessName);
+  EXPECT_EQ(std::optional<std::string>("true"),
+            get_env(on_device_service, "MESA_SHADER_CACHE_DISABLE"));
+  EXPECT_EQ(std::optional<std::string>("true"),
+            get_env(on_device_service, "MESA_GLSL_CACHE_DISABLE"));
+  on_device_service.reset();
+
+  // A sibling process forked from the same unsandboxed zygote must not inherit
+  // the Mesa shader cache overrides set in kOnDeviceModelExecution.
+  base::Environment browser_env;
+  auto audio_service = start_service(Sandbox::kAudio, kTestProcessName);
+  EXPECT_EQ(browser_env.GetVar("MESA_SHADER_CACHE_DISABLE"),
+            get_env(audio_service, "MESA_SHADER_CACHE_DISABLE"));
+  EXPECT_EQ(browser_env.GetVar("MESA_GLSL_CACHE_DISABLE"),
+            get_env(audio_service, "MESA_GLSL_CACHE_DISABLE"));
+}
 
 }  // namespace content

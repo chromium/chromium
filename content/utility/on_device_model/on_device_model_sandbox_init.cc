@@ -24,6 +24,7 @@
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
 
+#include "base/environment.h"
 #include "base/files/file_enumerator.h"
 #include "base/strings/stringprintf.h"
 #include "content/common/gpu_pre_sandbox_hook_linux.h"
@@ -254,6 +255,13 @@ bool PreSandboxHook(bool run_pre_sandbox_init,
   command_set.set(sandbox::syscall_broker::COMMAND_READLINK);
   sandbox::policy::SandboxLinux::GetInstance()->StartBrokerProcess(
       command_set, file_permissions, options);
+
+  // Disable Mesa's on-disk shader cache before driver init: the sandbox blocks
+  // flock() and ~/.cache access. Setting MESA_SHADER_CACHE_DISABLE (Mesa >=
+  // 22.1) suppresses the deprecation warning for MESA_GLSL_CACHE_DISABLE.
+  base::Environment env;
+  env.SetVar("MESA_SHADER_CACHE_DISABLE", "true");
+  env.SetVar("MESA_GLSL_CACHE_DISABLE", "true");
 
   if (run_pre_sandbox_init) {
     // Now that the broker process has been forked from a single-threaded
