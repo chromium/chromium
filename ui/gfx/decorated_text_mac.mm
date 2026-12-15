@@ -21,7 +21,7 @@ NSAttributedString* GetAttributedStringFromDecoratedText(
   [str beginEditing];
 
   NSValue* const line_style =
-      @(NSUnderlineStyleSingle | NSUnderlinePatternSolid);
+      @(NSUnderlineStyleSingle | NSUnderlineStylePatternSolid);
 
   for (const auto& attribute : decorated_text.attributes) {
     DCHECK(!attribute.range.is_reversed());
