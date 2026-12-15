@@ -67,10 +67,6 @@ void TestPasswordStore::NotifyAboutError() {
 
 TestPasswordStore::~TestPasswordStore() = default;
 
-bool TestPasswordStore::ShouldRetainAfterContextDestroyed() const {
-  return false;
-}
-
 FakePasswordStoreBackend* TestPasswordStore::fake_backend() {
   return static_cast<FakePasswordStoreBackend*>(GetBackendForTesting());
 }

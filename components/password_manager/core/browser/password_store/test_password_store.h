@@ -92,7 +92,6 @@ class TestPasswordStore : public PasswordStore {
 
  protected:
   ~TestPasswordStore() override;
-  bool ShouldRetainAfterContextDestroyed() const override;
 
  private:
   FakePasswordStoreBackend* fake_backend();

@@ -71,10 +71,9 @@ BASE_DECLARE_FEATURE(kClearUndecryptablePasswordsOnSync);
 BASE_DECLARE_FEATURE(kCredentialManagementUnifiedUi);
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
-// When enabled, a PasswordStore binds its internal callbacks weakly and is
-// destroyed together with its profile instead of being retained after context
-// destruction. Disabled by default while components that outlive the store are
-// fixed.
+// When enabled, a PasswordStore no longer keeps itself alive until its backend
+// finished shutting down, so it can be destroyed together with its profile.
+// Disabled by default while components that outlive the store are fixed.
 // TODO(crbug.com/595110688): Enable by default, then remove.
 BASE_DECLARE_FEATURE(kDestroyPasswordStoreOnProfileShutdown);
 

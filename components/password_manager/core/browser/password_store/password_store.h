@@ -114,12 +114,6 @@ class PasswordStore : public PasswordStoreInterface {
 
   ~PasswordStore() override;
 
-  // Whether `OnContextDestroyed()` should retain this store when
-  // `kDestroyPasswordStoreOnProfileShutdown` is disabled. Overridden by
-  // `TestPasswordStore` so test doubles are destroyed at the end of each test.
-  // TODO(crbug.com/595110688): Remove once PasswordStore is a KeyedService.
-  virtual bool ShouldRetainAfterContextDestroyed() const;
-
  private:
   // Represents different triggers that may require requesting all logins from
   // the password store. Entries should not be renumbered and numeric values
