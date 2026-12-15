@@ -7,9 +7,12 @@ package org.chromium.chrome.browser.compositor.overlays.strip;
 import static org.chromium.build.NullUtil.assertNonNull;
 
 import android.app.Activity;
+import android.content.Context;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewStructure;
+import android.view.accessibility.AccessibilityNodeProvider;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -57,6 +60,33 @@ public class NtbWebUiCoordinator
     public interface NativeTabStripNtbWebUiHost extends JniTypeToken {}
 
     private static final UnownedUserDataKey<NtbWebUiCoordinator> KEY = new UnownedUserDataKey<>();
+
+    // ContentView that suppresses accessibility and virtual structure hooks. Accessibility for the
+    // new tab button is provided by the native strip for now (see `updateInputViewVisibility()`),
+    // and this view never hosts autofill forms. Allowing framework scans (e.g. Autofill or Assist)
+    // to query `getAccessibilityNodeProvider()` or virtual structures would lazily initialize
+    // `WebContentsAccessibilityImpl` without `AccessibilityTabHelper` (leaving auto-disable off)
+    // and enable `ui::kAXModeBasic` on the NTB `WebContents` for the lifetime of the activity.
+    // TODO(crbug.com/565326385): Remove once the WebUI exposes its own accessibility tree.
+    private static class NtbInputContentView extends ContentView {
+        NtbInputContentView(Context context, WebContents webContents) {
+            super(context, webContents);
+            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        }
+
+        @Override
+        @SuppressWarnings("NullAway")
+        public @Nullable AccessibilityNodeProvider getAccessibilityNodeProvider() {
+            return null;
+        }
+
+        @Override
+        public void onProvideVirtualStructure(ViewStructure structure) {}
+
+        @Override
+        public void onProvideAutofillVirtualStructure(ViewStructure structure, int flags) {}
+    }
 
     private final WindowAndroid mWindowAndroid;
     private final Profile mProfile;
@@ -164,7 +194,7 @@ public class NtbWebUiCoordinator
                 return;
             }
             WebContents webContents = NtbWebUiCoordinatorJni.get().getWebContents(mNativePtr);
-            mInputView = ContentView.createContentView(activity, webContents);
+            mInputView = new NtbInputContentView(activity, webContents);
             webContents.setDelegates(
                     VersionInfo.getProductVersion(),
                     ViewAndroidDelegate.createBasicDelegate(mInputView),
@@ -175,9 +205,6 @@ public class NtbWebUiCoordinator
 
             // The view is only used for input; the content is drawn by the tab strip scene layer.
             mInputView.setAlpha(0f);
-            // Accessibility is provided by the native strip for now. See
-            // updateInputViewVisibility().
-            mInputView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             mInputView.setFocusable(false);
             mInputView.setVisibility(View.GONE);
             AccessibilityState.addListener(this);

@@ -23,6 +23,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import static org.chromium.chrome.browser.multiwindow.MultiWindowTestUtils.enableMultiInstance;
@@ -33,6 +34,7 @@ import android.graphics.RectF;
 import android.os.Build.VERSION_CODES;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewStructure;
 import android.view.ViewStub;
 
 import androidx.annotation.ColorInt;
@@ -1819,6 +1821,21 @@ public class StripLayoutHelperManagerTest {
         assertEquals(mNtbWebUiNativePtr, mStripLayoutHelperManager.getNtbWebUiNativePtr());
         assertEquals(1, mControlContainer.getChildCount());
         assertTrue(AccessibilityState.getListeners().contains(coordinator));
+
+        // The input view suppresses accessibility and autofill virtual structures so framework
+        // scans do not touch `WebContents` or initialize `WebContentsAccessibilityImpl`.
+        clearInvocations(mWebContents);
+        View inputView = mControlContainer.getChildAt(0);
+        assertEquals(
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+                inputView.getImportantForAccessibility());
+        assertEquals(
+                View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS,
+                inputView.getImportantForAutofill());
+        assertNull(inputView.getAccessibilityNodeProvider());
+        inputView.onProvideVirtualStructure(mock(ViewStructure.class));
+        inputView.onProvideAutofillVirtualStructure(mock(ViewStructure.class), 0);
+        verifyNoInteractions(mWebContents);
 
         mStripLayoutHelperManager.destroy();
         assertNull(mStripLayoutHelperManager.getNtbWebUiNativePtr());
