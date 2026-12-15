@@ -18,12 +18,12 @@
 #include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/location.h"
-#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "net/base/url_util.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -103,10 +103,11 @@ void ExpectValidCrashpadUploadRequest(
     std::optional<std::string_view> expected_platform,
     bool expect_crashpad_user_agent_prefix) {
   EXPECT_EQ(request.method, net::test_server::METHOD_POST);
-  EXPECT_NE(
-      request.relative_url.find(base::StrCat({"product=", expected_product})),
-      std::string::npos)
+  std::string actual_product;
+  EXPECT_TRUE(
+      net::GetValueForKeyInQuery(request.GetURL(), "product", &actual_product))
       << request.relative_url;
+  EXPECT_EQ(actual_product, expected_product) << request.relative_url;
 
   auto ua_it = request.headers.find("User-Agent");
   ASSERT_NE(ua_it, request.headers.end());

@@ -301,10 +301,11 @@ bool CrashpadWin::Initialize() {
   base::FilePath metrics_path;
 
   std::map<std::string, std::string> annotations;
-  // "Chromoting_Win" is the product name registered on the crash server for
-  // Windows Chrome Remote Desktop hosts; keep this exact value so reports are
-  // routed to the registered product configuration.
-  annotations["prod"] = "Chromoting_Win";
+  // "Chromoting" is the product name registered on the crash server for
+  // Windows Chrome Remote Desktop hosts (unlike Linux/Mac, Windows uses no
+  // platform suffix, matching the former Breakpad uploader). Keep this exact
+  // value so reports are routed to the registered product configuration.
+  annotations["prod"] = "Chromoting";
   annotations["ver"] = REMOTING_VERSION_STRING;
 #if defined(ARCH_CPU_X86)
   annotations["plat"] = "Win32";

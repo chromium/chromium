@@ -705,7 +705,7 @@ TEST(CrashpadWinTest, EndToEndClientCrashAndUploadViaRegistryOverride) {
       get_early_supervisor_exit_reason, 2 * TestTimeouts::action_timeout()));
 
   ASSERT_NO_FATAL_FAILURE(ExpectValidCrashpadUploadRequest(
-      upload_server.GetCapturedRequest(), "Chromoting_Win"));
+      upload_server.GetCapturedRequest(), "Chromoting"));
 
   // Compute the expected Crashpad database path inside temp_local_app_data and
   // wait briefly for remoting_crashpad_handler.exe to finish recording the
