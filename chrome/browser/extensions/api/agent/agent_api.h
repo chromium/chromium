@@ -128,9 +128,11 @@ class AgentStartTaskFunction : public ExtensionFunction {
   ~AgentStartTaskFunction() override;
   ResponseAction Run() override;
   bool ShouldKeepWorkerAliveIndefinitely() override;
-  void OnPermissionDecision(std::string conversation_id,
-                            agents::Agent::Conversation::Task task,
-                            agents::AgentTaskPermissionResult result);
+  void OnPermissionDecision(
+      std::string conversation_id,
+      agents::Agent::Conversation::Task task,
+      agents::Agent::Conversation::Permissions implicit_permissions,
+      agents::AgentTaskPermissionResult result);
 };
 
 // Implements `chrome.agent.setTaskPermissions()`.
@@ -151,6 +153,7 @@ class AgentSetTaskPermissionsFunction : public ExtensionFunction {
   void OnPermissionDecision(
       std::string conversation_id,
       agents::Agent::Conversation::Permissions permissions,
+      agents::Agent::Conversation::Permissions implicit_permissions,
       agents::AgentTaskPermissionResult result);
 };
 

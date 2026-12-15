@@ -26,6 +26,8 @@ source_set("agent") {
     "//chrome/browser/devtools",
     "//chrome/browser/extensions",
     "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/side_panel",
+    "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/common/extensions/api",
     "//components/tabs:public",
     "//content/public/browser",
