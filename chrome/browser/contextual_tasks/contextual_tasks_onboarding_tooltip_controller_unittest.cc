@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -38,10 +39,10 @@
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "ui/base/interaction/element_events.h"
 #include "ui/base/interaction/element_identifier.h"
-#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/base/interaction/element_test_util.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/styled_label.h"
@@ -51,6 +52,26 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "url/gurl.h"
+
+#if defined(USE_AURA)
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "ui/aura/client/visibility_client.h"
+#include "ui/aura/env.h"
+#include "ui/aura/test/test_window_delegate.h"
+#include "ui/aura/test/window_destroyed_waiter.h"
+#include "ui/aura/window.h"
+#include "ui/aura/window_occlusion_tracker.h"
+#include "ui/compositor/layer.h"
+#include "ui/compositor/layer_animation_element.h"
+#include "ui/compositor/layer_animator.h"
+#include "ui/compositor/layer_type.h"
+#include "ui/compositor/test/layer_animator_test_controller.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/wm/core/visibility_controller.h"
+#endif
 
 namespace contextual_tasks {
 
@@ -757,5 +778,119 @@ TEST_F(ContextualTasksOnboardingTooltipControllerTest,
   EXPECT_FALSE(controller()->IsBubbleShowing());
   EXPECT_FALSE(controller()->active_variant_for_testing().has_value());
 }
+
+#if defined(USE_AURA)
+namespace {
+
+class OcclusionCallbackWindowDelegate : public aura::test::TestWindowDelegate {
+ public:
+  explicit OcclusionCallbackWindowDelegate(base::RepeatingClosure on_occluded)
+      : on_occluded_(std::move(on_occluded)) {}
+  OcclusionCallbackWindowDelegate(const OcclusionCallbackWindowDelegate&) =
+      delete;
+  OcclusionCallbackWindowDelegate& operator=(
+      const OcclusionCallbackWindowDelegate&) = delete;
+  ~OcclusionCallbackWindowDelegate() override = default;
+
+  void OnWindowOcclusionChanged(
+      aura::Window::OcclusionState old_occlusion_state,
+      aura::Window::OcclusionState new_occlusion_state) override {
+    if (new_occlusion_state == aura::Window::OcclusionState::OCCLUDED) {
+      on_occluded_.Run();
+    }
+  }
+
+ private:
+  base::RepeatingClosure on_occluded_;
+};
+
+}  // namespace
+
+TEST_F(ContextualTasksOnboardingTooltipControllerTest,
+       ElementHiddenDuringOpacityAnimationEndDoesNotCrash) {
+  aura::Window* anchor_window = anchor_widget_->GetNativeWindow();
+  aura::Window* root_window = anchor_window->GetRootWindow();
+  ASSERT_NE(root_window, nullptr);
+  anchor_widget_->SetBounds(gfx::Rect(0, 0, 800, 600));
+  constexpr gfx::Rect kOverlapBounds(100, 100, 200, 150);
+
+  // Track a child window inside the anchor widget (mirroring the side panel's
+  // `WebContentsViewAura` inside `BrowserWidget`).
+  bool occlusion_triggered = false;
+  OcclusionCallbackWindowDelegate tracked_delegate(base::BindRepeating(
+      [](ContextualTasksOnboardingTooltipControllerTest* test,
+         bool* triggered) {
+        *triggered = true;
+        test->HideFaviconsElement();
+      },
+      base::Unretained(this), base::Unretained(&occlusion_triggered)));
+  auto tracked_window = std::make_unique<aura::Window>(&tracked_delegate);
+  tracked_window->Init(ui::LAYER_TEXTURED);
+  tracked_window->SetBounds(kOverlapBounds);
+  anchor_window->AddChild(tracked_window.get());
+  tracked_window->Show();
+
+  auto* occlusion_tracker =
+      aura::Env::GetInstance()->GetWindowOcclusionTracker();
+  occlusion_tracker->Track(tracked_window.get());
+  base::ScopedClosureRunner untrack_window(
+      base::BindOnce(&aura::WindowOcclusionTracker::Untrack,
+                     base::Unretained(occlusion_tracker),
+                     base::Unretained(tracked_window.get())));
+  ASSERT_EQ(tracked_window->GetOcclusionState(),
+            aura::Window::OcclusionState::VISIBLE);
+
+  // Install visibility animations on the root container matching ChromeOS Ash,
+  // where showing a bubble runs a threaded opacity animation.
+  wm::VisibilityController visibility_controller;
+  aura::client::VisibilityClient* previous_visibility_client =
+      aura::client::GetVisibilityClient(root_window);
+  aura::client::SetVisibilityClient(root_window, &visibility_controller);
+  base::ScopedClosureRunner restore_visibility_client(base::BindOnce(
+      &aura::client::SetVisibilityClient, base::Unretained(root_window),
+      base::Unretained(previous_visibility_client)));
+  wm::SetChildWindowVisibilityChangesAnimated(root_window);
+
+  auto rich_animation_mode = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  gfx::ScopedAnimationDurationScaleMode duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  controller()->SetEntryPoint(
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_TOOLBAR_BUTTON);
+  CreateAndShowFaviconsElement();
+  ASSERT_TRUE(controller()->IsBubbleShowing());
+
+  aura::Window* bubble_window =
+      controller()->bubble_widget_for_testing()->GetNativeWindow();
+  ASSERT_NE(bubble_window, nullptr);
+  aura::test::WindowDestroyedWaiter bubble_destroyed_waiter(bubble_window);
+  ASSERT_TRUE(bubble_window->layer()->GetAnimator()->IsAnimatingProperty(
+      ui::LayerAnimationElement::OPACITY));
+  ASSERT_EQ(bubble_window->layer()->opacity(), 0.0f);
+  bubble_window->SetBounds(kOverlapBounds);
+  // Mark the bubble opaque while its animated opacity is still 0 so the tracked
+  // window remains visible until the opacity animation reaches 1.0.
+  bubble_window->SetTransparent(false);
+  ASSERT_FALSE(occlusion_triggered);
+  ASSERT_EQ(tracked_window->GetOcclusionState(),
+            aura::Window::OcclusionState::VISIBLE);
+
+  ui::LayerAnimatorTestController animator_controller(
+      bubble_window->layer()->GetAnimator());
+  animator_controller.StartThreadedAnimationsIfNeeded();
+  animator_controller.Step(base::Seconds(1));
+
+  EXPECT_TRUE(occlusion_triggered);
+  EXPECT_FALSE(controller()->IsBubbleShowing());
+  EXPECT_FALSE(controller()->active_variant_for_testing().has_value());
+
+  // Wait for the deferred native window close task to destroy the window, then
+  // finish the detached hiding animation so its observer and layer tree are
+  // freed before teardown.
+  bubble_destroyed_waiter.Wait();
+  animator_controller.animator()->StopAnimating();
+}
+#endif  // defined(USE_AURA)
 
 }  // namespace contextual_tasks

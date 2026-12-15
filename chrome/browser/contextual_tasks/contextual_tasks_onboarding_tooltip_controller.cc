@@ -291,10 +291,11 @@ void ContextualTasksOnboardingTooltipController::CloseBubbleWidget() {
 
   if (bubble_widget_) {
     bubble_widget_observation_.Reset();
+    // Reset via a local so re-entrant callbacks observe a null `bubble_widget_`
+    // while `~Widget()` closes the `CLIENT_OWNS_WIDGET` native window
+    // asynchronously.
     std::unique_ptr<views::Widget> widget = std::move(bubble_widget_);
-    if (!widget->IsClosed()) {
-      widget->CloseNow();
-    }
+    widget.reset();
   }
 }
 
