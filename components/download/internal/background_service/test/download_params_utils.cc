@@ -14,6 +14,7 @@ DownloadParams BuildBasicDownloadParams() {
   DownloadParams params;
   params.client = DownloadClient::TEST;
   params.guid = base::Uuid::GenerateRandomV4().AsLowercaseString();
+  params.request_params.url = GURL("https://example.com/download");
   params.traffic_annotation =
       net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS);
   return params;

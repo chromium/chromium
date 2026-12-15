@@ -38,6 +38,7 @@
 #include "services/network/public/cpp/resource_request_body.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
+#include "url/gurl.h"
 
 namespace download {
 namespace {
@@ -93,6 +94,13 @@ bool CanActivateMoreDownloads(Configuration* config,
     return false;
   }
   return true;
+}
+
+// The Download Service only supports HTTP(S) downloads. This is checked both
+// for new requests and for entries loaded from the database, since the
+// database lives on disk and its contents must not be trusted.
+bool IsSupportedUrl(const GURL& url) {
+  return url.is_valid() && url.SchemeIsHTTPOrHTTPS();
 }
 
 Model::EntryList GetRunnableEntries(const Model::EntryList& list) {
@@ -195,7 +203,8 @@ void ControllerImpl::StartDownload(DownloadParams params) {
 
   // TODO(dtrainor): Validate all input parameters.
   DCHECK_LE(base::Time::Now(), params.scheduling_params.cancel_time);
-  if (!ValidateRequestHeaders(params.request_params.request_headers)) {
+  if (!IsSupportedUrl(params.request_params.url) ||
+      !ValidateRequestHeaders(params.request_params.request_headers)) {
     HandleStartDownloadResponse(params.client, params.guid,
                                 DownloadParams::StartResult::INTERNAL_ERROR,
                                 std::move(params.callback));
@@ -797,6 +806,11 @@ void ControllerImpl::CancelOrphanedRequests() {
     if (!clients_->GetClient(entry->client)) {
       guids_to_remove.push_back(entry->guid);
       files_to_remove.insert(entry->target_file_path);
+    } else if (!IsSupportedUrl(entry->request_params.url)) {
+      // Drop entries restored from the database with an unsupported URL. Their
+      // target path comes from the same untrusted database, so leave the file
+      // alone.
+      guids_to_remove.push_back(entry->guid);
     }
   }
 
