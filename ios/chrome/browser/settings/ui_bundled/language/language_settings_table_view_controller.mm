@@ -53,6 +53,17 @@ typedef NS_ENUM(NSInteger, ItemType) {
   ItemTypeTranslateManaged,
 };
 
+// Returns the number of `ItemTypeLanguage` items in `items`.
+NSUInteger LanguageItemCount(NSArray<TableViewItem*>* items) {
+  NSUInteger count = 0;
+  for (TableViewItem* item in items) {
+    if (item.type == ItemTypeLanguage) {
+      count++;
+    }
+  }
+  return count;
+}
+
 }  // namespace
 
 @interface LanguageSettingsTableViewController () <
@@ -126,11 +137,13 @@ typedef NS_ENUM(NSInteger, ItemType) {
   [super loadModel];
 
   TableViewModel* model = self.tableViewModel;
+  id<LanguageSettingsDataSource> dataSource = self.dataSource;
   [model addSectionWithIdentifier:SectionIdentifierLanguages];
-  [self populateLanguagesSection];
+  [self populateLanguagesSectionWithLanguageItems:[dataSource
+                                                      acceptLanguagesItems]];
 
   [model addSectionWithIdentifier:SectionIdentifierTranslate];
-  if (self.dataSource.translateManaged) {
+  if (dataSource.translateManaged) {
     // Translate managed item.
     TableViewInfoButtonItem* translateManagedItem =
         [[TableViewInfoButtonItem alloc] initWithType:ItemTypeTranslateManaged];
@@ -142,7 +155,7 @@ typedef NS_ENUM(NSInteger, ItemType) {
     translateManagedItem.detailText = l10n_util::GetNSString(
         IDS_IOS_LANGUAGE_SETTINGS_TRANSLATE_SWITCH_SUBTITLE);
     translateManagedItem.statusText =
-        [self.dataSource translateEnabled]
+        [dataSource translateEnabled]
             ? l10n_util::GetNSString(IDS_IOS_SETTING_ON)
             : l10n_util::GetNSString(IDS_IOS_SETTING_OFF);
     translateManagedItem.accessibilityHint = l10n_util::GetNSString(
@@ -163,7 +176,7 @@ typedef NS_ENUM(NSInteger, ItemType) {
         IDS_IOS_LANGUAGE_SETTINGS_TRANSLATE_SWITCH_TITLE);
     translateSwitchItem.detailText = l10n_util::GetNSString(
         IDS_IOS_LANGUAGE_SETTINGS_TRANSLATE_SWITCH_SUBTITLE);
-    translateSwitchItem.on = [self.dataSource translateEnabled];
+    translateSwitchItem.on = [dataSource translateEnabled];
     translateSwitchItem.target = self;
     translateSwitchItem.selector = @selector(translateSwitchChanged:);
     [model addItem:translateSwitchItem
@@ -435,7 +448,8 @@ typedef NS_ENUM(NSInteger, ItemType) {
 
 #pragma mark - Helper methods
 
-- (void)populateLanguagesSection {
+- (void)populateLanguagesSectionWithLanguageItems:
+    (NSArray<LanguageItem*>*)languageItems {
   TableViewModel* model = self.tableViewModel;
 
   // Header item.
@@ -446,12 +460,10 @@ typedef NS_ENUM(NSInteger, ItemType) {
       forSectionWithIdentifier:SectionIdentifierLanguages];
 
   // Languages items.
-  [[self.dataSource acceptLanguagesItems]
-      enumerateObjectsUsingBlock:^(LanguageItem* item, NSUInteger index,
-                                   BOOL* stop) {
-        item.type = ItemTypeLanguage;
-        [model addItem:item toSectionWithIdentifier:SectionIdentifierLanguages];
-      }];
+  for (LanguageItem* item in languageItems) {
+    item.type = ItemTypeLanguage;
+    [model addItem:item toSectionWithIdentifier:SectionIdentifierLanguages];
+  }
 
   // Add language item.
   TableViewTextItem* addLanguageItem =
@@ -462,21 +474,44 @@ typedef NS_ENUM(NSInteger, ItemType) {
   addLanguageItem.textColor = [UIColor colorNamed:kBlueColor];
   addLanguageItem.accessibilityTraits |= UIAccessibilityTraitButton;
   addLanguageItem.accessibilityIdentifier = kSettingsAddLanguageCellId;
-  [self.tableViewModel addItem:addLanguageItem
-       toSectionWithIdentifier:SectionIdentifierLanguages];
+  [model addItem:addLanguageItem
+      toSectionWithIdentifier:SectionIdentifierLanguages];
 }
 
 - (void)updateLanguagesSection {
-  // Update the model.
-  [self.tableViewModel
-      deleteAllItemsFromSectionWithIdentifier:SectionIdentifierLanguages];
-  [self populateLanguagesSection];
+  TableViewModel* model = self.tableViewModel;
+  NSArray<LanguageItem*>* languageItems =
+      [self.dataSource acceptLanguagesItems];
+  NSUInteger existingLanguageCount = LanguageItemCount(
+      [model itemsInSectionWithIdentifier:SectionIdentifierLanguages]);
 
-  // Update the table view.
-  NSUInteger index = [self.tableViewModel
-      sectionForSectionIdentifier:SectionIdentifierLanguages];
+  if (languageItems.count == existingLanguageCount) {
+    // Replace only the language items and fade-reload those rows so the section
+    // header and "Add language..." row stay untouched and slide smoothly when
+    // language row heights change.
+    for (NSUInteger i = 0; i < existingLanguageCount; ++i) {
+      [model removeItemWithType:ItemTypeLanguage
+          fromSectionWithIdentifier:SectionIdentifierLanguages];
+    }
+    [languageItems enumerateObjectsUsingBlock:^(LanguageItem* item,
+                                                NSUInteger index, BOOL* stop) {
+      item.type = ItemTypeLanguage;
+      [model insertItem:item
+          inSectionWithIdentifier:SectionIdentifierLanguages
+                          atIndex:index];
+    }];
+    [self reloadCellsForItems:languageItems
+             withRowAnimation:UITableViewRowAnimationFade];
+    return;
+  }
+
+  // Rebuild the section when the number of language rows changed.
+  [model deleteAllItemsFromSectionWithIdentifier:SectionIdentifierLanguages];
+  [self populateLanguagesSectionWithLanguageItems:languageItems];
+  NSUInteger index =
+      [model sectionForSectionIdentifier:SectionIdentifierLanguages];
   [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:index]
-                withRowAnimation:UITableViewRowAnimationNone];
+                withRowAnimation:UITableViewRowAnimationFade];
 }
 
 - (void)setAddLanguageItemEnabled:(BOOL)enabled {
@@ -499,11 +534,16 @@ typedef NS_ENUM(NSInteger, ItemType) {
 }
 
 - (void)setTranslateSwitchItemOn:(BOOL)on {
+  TableViewSwitchItem* translateSwitchItem = self.translateSwitchItem;
+  if (!translateSwitchItem || translateSwitchItem.on == on) {
+    return;
+  }
+
   // Update the model.
-  self.translateSwitchItem.on = on;
+  translateSwitchItem.on = on;
 
   // Update the table view.
-  [self reconfigureCellsForItems:@[ self.translateSwitchItem ]];
+  [self reconfigureCellsForItems:@[ translateSwitchItem ]];
 }
 
 // Returns whether Translate can be offered for the language (it can be
@@ -545,11 +585,15 @@ typedef NS_ENUM(NSInteger, ItemType) {
 #pragma mark - Actions
 
 - (void)translateSwitchChanged:(UISwitch*)switchView {
-  // Inform the command handler.
-  [self.commandHandler setTranslateEnabled:switchView.isOn];
+  BOOL isOn = switchView.on;
+  // Sync `translateSwitchItem` before notifying `commandHandler` so the
+  // resulting `-translateEnabled:` callback does not reconfigure the switch
+  // cell while it is animating.
+  self.translateSwitchItem.on = isOn;
 
-  // Update the model and the table view.
-  [self translateEnabled:switchView.isOn];
+  // Inform the command handler. The mediator observes the preference change and
+  // notifies this consumer via `-translateEnabled:`.
+  [self.commandHandler setTranslateEnabled:isOn];
 }
 
 // Called when the user clicks on the information button of the managed
