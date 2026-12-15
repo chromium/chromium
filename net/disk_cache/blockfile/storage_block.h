@@ -70,6 +70,8 @@ class StorageBlock : public FileBlock {
   // Forgets that the data was modified, so it's not lazily saved.
   void clear_modified();
 
+  bool modified() const { return modified_; }
+
   // Gets a pointer to the internal storage (allocates storage if needed).
   T* Data();
 

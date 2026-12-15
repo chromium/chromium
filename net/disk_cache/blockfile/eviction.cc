@@ -122,23 +122,24 @@ void Eviction::TrimCache(bool empty) {
 
   trimming_ = true;
   TimeTicks start = TimeTicks::Now();
-  Rankings::ScopedRankingsBlock node(rankings_);
-  Rankings::ScopedRankingsBlock next(
-      rankings_, rankings_->GetPrev(node.get(), Rankings::NO_USE));
+  RankingsBlockHandle next =
+      rankings_->GetPrev(RankingsBlockHandle::PastLast(), Rankings::NO_USE);
   int deleted_entries = 0;
   int target_size = empty ? 0 : max_size_;
   while ((header_->num_bytes > target_size || test_mode_) && next.get()) {
     // The iterator could be invalidated within EvictEntry().
-    if (!next->HasData())
+    if (!next.get()->HasData()) {
       break;
-    node.reset(next.release());
-    next.reset(rankings_->GetPrev(node.get(), Rankings::NO_USE));
-    if (node->Data()->dirty != backend_->GetCurrentEntryId() || empty) {
+    }
+    RankingsBlockHandle node = std::move(next);
+    next = rankings_->GetPrev(node, Rankings::NO_USE);
+    if (node.get()->Data()->dirty != backend_->GetCurrentEntryId() || empty) {
       // This entry is not being used by anybody.
       // Do NOT use node as an iterator after this point.
-      rankings_->TrackRankingsBlock(node.get(), false);
-      if (EvictEntry(node.get(), empty, Rankings::NO_USE) && !test_mode_)
+      auto node_data = node.ExtractBlock();
+      if (EvictEntry(node_data.get(), empty, Rankings::NO_USE) && !test_mode_) {
         deleted_entries++;
+      }
 
       if (!empty && test_mode_)
         break;
@@ -301,19 +302,16 @@ void Eviction::TrimCacheV2(bool empty) {
   trimming_ = true;
   TimeTicks start = TimeTicks::Now();
 
-  std::array<Rankings::ScopedRankingsBlock, kListsToSearch> next;
+  std::array<RankingsBlockHandle, kListsToSearch> next;
   int list = Rankings::LAST_ELEMENT;
 
   // Get a node from each list.
-  bool done = false;
   for (int i = 0; i < kListsToSearch; i++) {
-    next[i].set_rankings(rankings_);
-    if (done)
-      continue;
-    next[i].reset(rankings_->GetPrev(nullptr, static_cast<Rankings::List>(i)));
+    next[i] = rankings_->GetPrev(RankingsBlockHandle::PastLast(),
+                                 static_cast<Rankings::List>(i));
     if (!empty && NodeIsOldEnough(next[i].get(), i)) {
       list = static_cast<Rankings::List>(i);
-      done = true;
+      break;
     }
   }
 
@@ -324,7 +322,6 @@ void Eviction::TrimCacheV2(bool empty) {
   if (empty)
     list = 0;
 
-  Rankings::ScopedRankingsBlock node(rankings_);
   int deleted_entries = 0;
   int target_size = empty ? 0 : max_size_;
 
@@ -332,15 +329,15 @@ void Eviction::TrimCacheV2(bool empty) {
     while ((header_->num_bytes > target_size || test_mode_) &&
            next[list].get()) {
       // The iterator could be invalidated within EvictEntry().
-      if (!next[list]->HasData())
+      if (!next[list].get()->HasData()) {
         break;
-      node.reset(next[list].release());
-      next[list].reset(rankings_->GetPrev(node.get(),
-                                          static_cast<Rankings::List>(list)));
-      if (node->Data()->dirty != backend_->GetCurrentEntryId() || empty) {
+      }
+      RankingsBlockHandle node = std::move(next[list]);
+      next[list] = rankings_->GetPrev(node, static_cast<Rankings::List>(list));
+      if (node.get()->Data()->dirty != backend_->GetCurrentEntryId() || empty) {
         // This entry is not being used by anybody.
         // Do NOT use node as an iterator after this point.
-        rankings_->TrackRankingsBlock(node.get(), false);
+        auto node_data = node.ExtractBlock();
         if (!empty) {
           // Eviction algorithm V2 is only used for the HTTP disk cache. These
           // histograms are logged for every stored request, so they use the
@@ -351,7 +348,7 @@ void Eviction::TrimCacheV2(bool empty) {
                                      kListsToSearch);
 
           const Time used_time =
-              Time::FromInternalValue(node->Data()->last_used);
+              Time::FromInternalValue(node_data.get()->Data()->last_used);
           const base::TimeDelta age = Time::Now() - used_time;
           // For the purposes of this investigation we don't care about old
           // entries getting evicted, so just ignore them so that they don't
@@ -362,8 +359,10 @@ void Eviction::TrimCacheV2(bool empty) {
                                        50);
           }
         }
-        if (EvictEntry(node.get(), empty, static_cast<Rankings::List>(list)))
+        if (EvictEntry(node_data.get(), empty,
+                       static_cast<Rankings::List>(list))) {
           deleted_entries++;
+        }
 
         if (!empty && test_mode_)
           break;
@@ -494,17 +493,18 @@ void Eviction::TrimDeleted(bool empty) {
 
   static constexpr int kMaxDeletedPerCall = 20;
   TimeTicks start = TimeTicks::Now();
-  Rankings::ScopedRankingsBlock node(rankings_);
-  Rankings::ScopedRankingsBlock next(
-    rankings_, rankings_->GetPrev(node.get(), Rankings::DELETED));
+  RankingsBlockHandle next =
+      rankings_->GetPrev(RankingsBlockHandle::PastLast(), Rankings::DELETED);
   int deleted_entries = 0;
   while (next.get() &&
          (empty || (deleted_entries < kMaxDeletedPerCall &&
                     (TimeTicks::Now() - start).InMilliseconds() < 20))) {
-    node.reset(next.release());
-    next.reset(rankings_->GetPrev(node.get(), Rankings::DELETED));
-    if (RemoveDeletedNode(node.get()))
+    RankingsBlockHandle node = std::move(next);
+    next = rankings_->GetPrev(node, Rankings::DELETED);
+    auto node_data = node.ExtractBlock();
+    if (RemoveDeletedNode(node_data.get())) {
       deleted_entries++;
+    }
     if (test_mode_)
       break;
   }
@@ -550,7 +550,7 @@ bool Eviction::NodeIsOldEnough(CacheRankingsBlock* node, int list) {
 }
 
 int Eviction::SelectListByLength(
-    std::array<Rankings::ScopedRankingsBlock, kListsToSearch>& next) {
+    std::array<RankingsBlockHandle, kListsToSearch>& next) {
   int data_entries = header_->num_entries -
                      header_->lru.sizes[Rankings::DELETED];
   // Start by having each list to be roughly the same size.
