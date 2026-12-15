@@ -739,6 +739,119 @@ TEST_F(SpeechRecognitionRecognizerImplTest, EmptyHypothesisDoesNotCrash) {
 }
 
 TEST_F(SpeechRecognitionRecognizerImplTest,
+       ForwardsHypothesisPartsFromSodaResponse) {
+  CreateRecognizer(CreateOptions(), kPrimaryLanguageName);
+
+  SerializedSodaConfig saved_config;
+  EXPECT_CALL(*soda_client_, Reset(_, _, _))
+      .WillOnce(testing::SaveArg<0>(&saved_config));
+  recognizer_->OnLanguagePackInstalled(config_paths());
+
+  soda::chrome::SodaResponse response;
+  response.set_soda_type(soda::chrome::SodaResponse::RECOGNITION);
+  auto* result = response.mutable_recognition_result();
+  result->set_result_type(soda::chrome::SodaRecognitionResult::FINAL);
+  result->add_hypothesis("Click this button");
+  auto* timing = result->mutable_timing_metrics();
+  timing->set_audio_start_time_usec(base::Seconds(1).InMicroseconds());
+  timing->set_event_end_time_usec(base::Milliseconds(2500).InMicroseconds());
+
+  auto* part0 = result->add_hypothesis_part();
+  part0->add_text("Click");
+  part0->set_alignment_ms(100);
+  auto* part1 = result->add_hypothesis_part();
+  part1->add_text("this");
+  part1->set_alignment_ms(450);
+  auto* part2 = result->add_hypothesis_part();
+  part2->add_text("button");
+  part2->set_alignment_ms(800);
+
+  std::string serialized;
+  response.SerializeToString(&serialized);
+  saved_config.callback(serialized.c_str(), serialized.size(),
+                        saved_config.callback_handle);
+  WaitForRecognitionEvent();
+
+  ASSERT_TRUE(last_received_result_.timing_information.has_value());
+  EXPECT_EQ(last_received_result_.timing_information->audio_start_time,
+            base::Seconds(1));
+  EXPECT_EQ(last_received_result_.timing_information->audio_end_time,
+            base::Milliseconds(2500));
+  ASSERT_TRUE(
+      last_received_result_.timing_information->hypothesis_parts.has_value());
+  const auto& parts =
+      *last_received_result_.timing_information->hypothesis_parts;
+  ASSERT_EQ(parts.size(), 3u);
+  EXPECT_EQ(parts[0].text, std::vector<std::string>({"Click"}));
+  EXPECT_EQ(parts[0].hypothesis_part_offset, base::Milliseconds(100));
+  EXPECT_EQ(parts[1].text, std::vector<std::string>({"this"}));
+  EXPECT_EQ(parts[1].hypothesis_part_offset, base::Milliseconds(450));
+  EXPECT_EQ(parts[2].text, std::vector<std::string>({"button"}));
+  EXPECT_EQ(parts[2].hypothesis_part_offset, base::Milliseconds(800));
+}
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
+       ClampsAndFiltersHypothesisPartsFromSodaResponse) {
+  CreateRecognizer(CreateOptions(), kPrimaryLanguageName);
+
+  SerializedSodaConfig saved_config;
+  EXPECT_CALL(*soda_client_, Reset(_, _, _))
+      .WillOnce(testing::SaveArg<0>(&saved_config));
+  recognizer_->OnLanguagePackInstalled(config_paths());
+
+  soda::chrome::SodaResponse response;
+  response.set_soda_type(soda::chrome::SodaResponse::RECOGNITION);
+  auto* result = response.mutable_recognition_result();
+  result->set_result_type(soda::chrome::SodaRecognitionResult::FINAL);
+  result->add_hypothesis("a b c");
+  auto* timing = result->mutable_timing_metrics();
+  timing->set_audio_start_time_usec(base::Seconds(1).InMicroseconds());
+  timing->set_event_end_time_usec(base::Milliseconds(2500).InMicroseconds());
+
+  // Empty text part is skipped; negative, backward, and past-end alignments are
+  // clamped so Mojo TimingInformation validation succeeds.
+  auto* empty_part = result->add_hypothesis_part();
+  empty_part->set_alignment_ms(50);
+
+  auto* neg_part = result->add_hypothesis_part();
+  neg_part->add_text("a");
+  neg_part->set_alignment_ms(-200);
+
+  auto* forward_part = result->add_hypothesis_part();
+  forward_part->add_text("b");
+  forward_part->set_alignment_ms(900);
+
+  auto* backward_part = result->add_hypothesis_part();
+  backward_part->add_text("c");
+  backward_part->set_alignment_ms(700);
+
+  auto* late_part = result->add_hypothesis_part();
+  late_part->add_text("d");
+  late_part->set_alignment_ms(5000);
+
+  std::string serialized;
+  response.SerializeToString(&serialized);
+  saved_config.callback(serialized.c_str(), serialized.size(),
+                        saved_config.callback_handle);
+  WaitForRecognitionEvent();
+
+  ASSERT_TRUE(last_received_result_.timing_information.has_value());
+  ASSERT_TRUE(
+      last_received_result_.timing_information->hypothesis_parts.has_value());
+  const auto& parts =
+      *last_received_result_.timing_information->hypothesis_parts;
+  ASSERT_EQ(parts.size(), 4u);
+  EXPECT_EQ(parts[0].text, std::vector<std::string>({"a"}));
+  EXPECT_EQ(parts[0].hypothesis_part_offset, base::Milliseconds(0));
+  EXPECT_EQ(parts[1].text, std::vector<std::string>({"b"}));
+  EXPECT_EQ(parts[1].hypothesis_part_offset, base::Milliseconds(900));
+  EXPECT_EQ(parts[2].text, std::vector<std::string>({"c"}));
+  EXPECT_EQ(parts[2].hypothesis_part_offset, base::Milliseconds(900));
+  EXPECT_EQ(parts[3].text, std::vector<std::string>({"d"}));
+  EXPECT_EQ(parts[3].hypothesis_part_offset, base::Milliseconds(1500));
+}
+
+TEST_F(SpeechRecognitionRecognizerImplTest,
        RecordsNotDelegatedWhenNotRequested) {
   base::HistogramTester histogram_tester;
   SendTfLiteDelegateInfo(/*delegate_requested=*/false,

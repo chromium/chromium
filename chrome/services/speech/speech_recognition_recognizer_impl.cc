@@ -199,6 +199,23 @@ void OnSodaResponse(const char* serialized_proto,
       speech_recognition_result.timing_information->audio_end_time = std::max(
           base::Microseconds(result.timing_metrics().event_end_time_usec()),
           speech_recognition_result.timing_information->audio_start_time);
+      if (result.hypothesis_part_size() > 0) {
+        std::vector<media::HypothesisParts> parts;
+        parts.reserve(result.hypothesis_part_size());
+        for (const auto& part : result.hypothesis_part()) {
+          if (part.text().empty()) {
+            continue;
+          }
+          std::vector<std::string> text(part.text().begin(), part.text().end());
+          parts.emplace_back(std::move(text),
+                             std::max(base::Milliseconds(part.alignment_ms()),
+                                      base::TimeDelta()));
+        }
+        if (!parts.empty()) {
+          speech_recognition_result.timing_information->hypothesis_parts =
+              std::move(parts);
+        }
+      }
     }
 
     callbacks.recognition.Run(std::move(speech_recognition_result));
