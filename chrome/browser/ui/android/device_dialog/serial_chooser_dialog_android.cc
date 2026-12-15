@@ -14,6 +14,8 @@
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/functional/bind.h"
+#include "base/functional/function_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
@@ -244,8 +246,13 @@ void SerialChooserDialogAndroid::OnItemSelected(JNIEnv* env,
                                                 const std::string& item_id) {
   auto it = std::ranges::find(item_id_map_, item_id);
   CHECK(it != item_id_map_.end());
+  base::WeakPtr<SerialChooserDialogAndroid> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   controller_->Select(
       {static_cast<size_t>(std::distance(item_id_map_.begin(), it))});
+  if (!weak_this) {
+    return;
+  }
   std::move(on_close_).Run();
 }
 
@@ -254,17 +261,27 @@ void SerialChooserDialogAndroid::OnDialogCancelled(JNIEnv* env) {
 }
 
 void SerialChooserDialogAndroid::OpenSerialHelpPage(JNIEnv* env) {
-  controller_->OpenHelpCenterUrl();
-  Cancel();
+  OpenHelpPage([this]() { controller_->OpenHelpCenterUrl(); });
 }
 
 void SerialChooserDialogAndroid::OpenAdapterOffHelpPage(JNIEnv* env) {
-  controller_->OpenAdapterOffHelpUrl();
-  Cancel();
+  OpenHelpPage([this]() { controller_->OpenAdapterOffHelpUrl(); });
 }
 
 void SerialChooserDialogAndroid::OpenBluetoothPermissionHelpPage(JNIEnv* env) {
-  controller_->OpenBluetoothPermissionHelpUrl();
+  OpenHelpPage([this]() { controller_->OpenBluetoothPermissionHelpUrl(); });
+}
+
+void SerialChooserDialogAndroid::OpenHelpPage(
+    base::FunctionRef<void()> open_url) {
+  base::WeakPtr<SerialChooserDialogAndroid> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  open_url();
+  // Opening the help page may synchronously navigate or close the WebContents,
+  // destroying `this`.
+  if (!weak_this) {
+    return;
+  }
   Cancel();
 }
 

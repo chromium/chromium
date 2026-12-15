@@ -4,7 +4,9 @@
 
 #include "chrome/browser/ui/android/device_dialog/serial_chooser_dialog_android.h"
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 #include "base/android/jni_android.h"
 #include "base/test/bind.h"
@@ -61,10 +63,10 @@ class SerialChooserDialogAndroidTest : public ChromeRenderViewHostTestHarness {
 
   base::MockCallback<SerialChooserDialogAndroid::CreateJavaDialogCallback>
       mock_callback_;
-  raw_ptr<testing::NiceMock<MockSerialChooserController>> mock_controller_;
-  raw_ptr<MockJavaDialog> mock_java_dialog_;
 
   std::unique_ptr<SerialChooserDialogAndroid> dialog_;
+  raw_ptr<testing::NiceMock<MockSerialChooserController>> mock_controller_;
+  raw_ptr<MockJavaDialog> mock_java_dialog_;
 };
 
 SerialChooserDialogAndroidTest::SerialChooserDialogAndroidTest() = default;
@@ -108,9 +110,9 @@ void SerialChooserDialogAndroidTest::CreateDialog() {
 }
 
 void SerialChooserDialogAndroidTest::OnDialogClosed() {
-  dialog_.reset();
   mock_controller_ = nullptr;
   mock_java_dialog_ = nullptr;
+  dialog_.reset();
 }
 
 TEST_F(SerialChooserDialogAndroidTest, FrameTree) {
@@ -259,6 +261,70 @@ TEST_F(SerialChooserDialogAndroidTest, OpenSerialHelpPage) {
   EXPECT_CALL(*mock_controller_, Cancel());
 
   dialog_->OpenSerialHelpPage(base::android::AttachCurrentThread());
+
+  EXPECT_FALSE(dialog_);
+  EXPECT_FALSE(mock_controller_);
+  EXPECT_FALSE(mock_java_dialog_);
+}
+
+TEST_F(SerialChooserDialogAndroidTest,
+       OpenSerialHelpPageDestroyedDuringOpenUrl) {
+  CreateDialog();
+
+  EXPECT_CALL(*mock_controller_, Cancel()).Times(0);
+  EXPECT_CALL(*mock_controller_, OpenHelpCenterUrl()).WillOnce([this]() {
+    OnDialogClosed();
+  });
+
+  dialog_->OpenSerialHelpPage(base::android::AttachCurrentThread());
+
+  EXPECT_FALSE(dialog_);
+  EXPECT_FALSE(mock_controller_);
+  EXPECT_FALSE(mock_java_dialog_);
+}
+
+TEST_F(SerialChooserDialogAndroidTest,
+       OpenAdapterOffHelpPageDestroyedDuringOpenUrl) {
+  CreateDialog();
+
+  EXPECT_CALL(*mock_controller_, Cancel()).Times(0);
+  EXPECT_CALL(*mock_controller_, OpenAdapterOffHelpUrl()).WillOnce([this]() {
+    OnDialogClosed();
+  });
+
+  dialog_->OpenAdapterOffHelpPage(base::android::AttachCurrentThread());
+
+  EXPECT_FALSE(dialog_);
+  EXPECT_FALSE(mock_controller_);
+  EXPECT_FALSE(mock_java_dialog_);
+}
+
+TEST_F(SerialChooserDialogAndroidTest,
+       OpenBluetoothPermissionHelpPageDestroyedDuringOpenUrl) {
+  CreateDialog();
+
+  EXPECT_CALL(*mock_controller_, Cancel()).Times(0);
+  EXPECT_CALL(*mock_controller_, OpenBluetoothPermissionHelpUrl())
+      .WillOnce([this]() { OnDialogClosed(); });
+
+  dialog_->OpenBluetoothPermissionHelpPage(
+      base::android::AttachCurrentThread());
+
+  EXPECT_FALSE(dialog_);
+  EXPECT_FALSE(mock_controller_);
+  EXPECT_FALSE(mock_java_dialog_);
+}
+
+TEST_F(SerialChooserDialogAndroidTest, OnItemSelectedDestroyedDuringSelect) {
+  CreateDialog();
+  dialog_->OnOptionsInitialized();
+
+  std::vector<size_t> selected_items = {1u};
+  EXPECT_CALL(*mock_controller_, Select(selected_items)).WillOnce([this]() {
+    OnDialogClosed();
+  });
+
+  dialog_->OnItemSelected(base::android::AttachCurrentThread(), "1");
 
   EXPECT_FALSE(dialog_);
   EXPECT_FALSE(mock_controller_);

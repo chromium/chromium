@@ -12,6 +12,7 @@
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/functional/bind.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile.h"
@@ -168,8 +169,13 @@ void UsbChooserDialogAndroid::OnItemSelected(JNIEnv* env,
                                              const std::string& item_id) {
   auto it = std::ranges::find(item_id_map_, item_id);
   CHECK(it != item_id_map_.end());
+  base::WeakPtr<UsbChooserDialogAndroid> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   controller_->Select(
       {static_cast<size_t>(std::distance(item_id_map_.begin(), it))});
+  if (!weak_this) {
+    return;
+  }
   std::move(on_close_).Run();
 }
 
@@ -178,7 +184,14 @@ void UsbChooserDialogAndroid::OnDialogCancelled(JNIEnv* env) {
 }
 
 void UsbChooserDialogAndroid::LoadUsbHelpPage(JNIEnv* env) {
+  base::WeakPtr<UsbChooserDialogAndroid> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   controller_->OpenHelpCenterUrl();
+  // `OpenHelpCenterUrl()` may synchronously navigate or close the WebContents,
+  // destroying `this`.
+  if (!weak_this) {
+    return;
+  }
   Cancel();
 }
 

@@ -13,6 +13,7 @@
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/android/chrome_jni_headers/UsbChooserDialog_shared_jni.h"
 #include "components/permissions/chooser_controller.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -23,7 +24,8 @@ class RenderFrameHost;
 
 // Represents a way to ask the user to select a USB device from a list of
 // options.
-class UsbChooserDialogAndroid : public permissions::ChooserController::View {
+class UsbChooserDialogAndroid final
+    : public permissions::ChooserController::View {
  public:
   // The callback type for creating the java dialog object.
   using CreateJavaDialogCallback =
@@ -92,6 +94,8 @@ class UsbChooserDialogAndroid : public permissions::ChooserController::View {
   std::vector<std::string> item_id_map_;
 
   base::android::ScopedJavaGlobalRef<jobject> java_dialog_;
+
+  base::WeakPtrFactory<UsbChooserDialogAndroid> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_ANDROID_DEVICE_DIALOG_USB_CHOOSER_DIALOG_ANDROID_H_
