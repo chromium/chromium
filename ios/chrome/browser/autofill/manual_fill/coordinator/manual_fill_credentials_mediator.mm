@@ -703,7 +703,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
            passwordField:NO
            requiresHTTPS:NO
          jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll];
+              actionType:autofill::mojom::FieldActionType::kReplaceAll
+       requiresSameFrame:YES];
 }
 
 - (void)didTapPasswordChipForCredential:(ManualFillCredential*)credential {
@@ -722,7 +723,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
            passwordField:YES
            requiresHTTPS:YES
          jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll];
+              actionType:autofill::mojom::FieldActionType::kReplaceAll
+       requiresSameFrame:YES];
 }
 
 - (void)didTapAutofillFormButtonForCredential:(ManualFillCredential*)credential

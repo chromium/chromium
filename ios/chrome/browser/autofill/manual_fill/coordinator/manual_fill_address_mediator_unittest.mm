@@ -91,7 +91,8 @@ class ManualFillAddressMediatorTest : public PlatformTest {
              passwordField:NO
              requiresHTTPS:NO
            jumpToNextField:YES
-                actionType:autofill::mojom::FieldActionType::kReplaceAll]);
+                actionType:autofill::mojom::FieldActionType::kReplaceAll
+         requiresSameFrame:YES]);
 
     [mediator() didTapChipForAddress:address fieldType:field_type];
 

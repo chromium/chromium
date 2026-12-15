@@ -198,7 +198,8 @@ class ManualFillCredentialsMediatorTest : public PlatformTest {
              passwordField:YES
              requiresHTTPS:YES
            jumpToNextField:YES
-                actionType:autofill::mojom::FieldActionType::kReplaceAll]);
+                actionType:autofill::mojom::FieldActionType::kReplaceAll
+         requiresSameFrame:YES]);
 
     [mediator() didTapPasswordChipForCredential:credential];
 
@@ -335,7 +336,8 @@ TEST_F(ManualFillCredentialsMediatorTest, DidTapUsernameChipInjectsUsername) {
            passwordField:NO
            requiresHTTPS:NO
          jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll]);
+              actionType:autofill::mojom::FieldActionType::kReplaceAll
+       requiresSameFrame:YES]);
 
   [mediator() didTapUsernameChipForCredential:credential];
 

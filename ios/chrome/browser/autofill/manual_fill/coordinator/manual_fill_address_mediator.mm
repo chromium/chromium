@@ -204,7 +204,8 @@ base::UserMetricsAction ActionForFieldType(
            passwordField:NO
            requiresHTTPS:NO
          jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll];
+              actionType:autofill::mojom::FieldActionType::kReplaceAll
+       requiresSameFrame:YES];
 }
 
 - (void)didTapAutofillFormButtonForAddress:(ManualFillAddress*)address

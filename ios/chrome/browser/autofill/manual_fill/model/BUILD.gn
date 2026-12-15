@@ -65,17 +65,23 @@ source_set("unit_tests") {
     "manual_fill_credential_unittest.mm",
     "manual_fill_credit_card+CreditCard_unittest.mm",
     "manual_fill_credit_card_unittest.mm",
+    "manual_fill_injection_handler_unittest.mm",
   ]
   deps = [
     ":model",
+    "//base",
+    "//components/autofill/ios/browser",
     "//components/autofill/ios/form_util",
     "//components/autofill/ios/form_util:test_support",
     "//components/password_manager/core/browser:test_support",
     "//components/test/ios",
+    "//ios/chrome/browser/autofill/model:model_shared",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/web/public/test/fakes",
+    "//testing/gtest",
     "//third_party/ocmock",
+    "//url",
   ]
 }

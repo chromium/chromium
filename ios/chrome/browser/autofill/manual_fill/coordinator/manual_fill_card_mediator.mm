@@ -266,7 +266,8 @@ std::vector<CreditCard> FetchCards(
            passwordField:NO
            requiresHTTPS:requiresHTTPS
          jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll];
+              actionType:autofill::mojom::FieldActionType::kReplaceAll
+       requiresSameFrame:YES];
 }
 
 - (void)didTapAutofillFormButtonForCard:(ManualFillCreditCard*)card
@@ -534,7 +535,8 @@ std::vector<CreditCard> FetchCards(
            passwordField:NO
            requiresHTTPS:YES
          jumpToNextField:YES
-              actionType:autofill::mojom::FieldActionType::kReplaceAll];
+              actionType:autofill::mojom::FieldActionType::kReplaceAll
+       requiresSameFrame:YES];
 }
 
 @end

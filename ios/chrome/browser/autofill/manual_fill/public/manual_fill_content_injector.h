@@ -41,11 +41,14 @@
 // kReplaceSelectionForAtMemory replaces the current selection, or inserts at
 // the cursor if selection is collapsed. This is currently specific to AtMemory
 // to allow future behavioral divergence.
+// @param requiresSameFrame YES to skip the fill if focus moved to another
+// frame since manual fill opened.
 - (void)userDidPickContent:(NSString*)content
              passwordField:(BOOL)passwordField
              requiresHTTPS:(BOOL)requiresHTTPS
            jumpToNextField:(BOOL)jumpToNextField
-                actionType:(autofill::mojom::FieldActionType)actionType;
+                actionType:(autofill::mojom::FieldActionType)actionType
+         requiresSameFrame:(BOOL)requiresSameFrame;
 
 // Called when the user wants to entirely fill the current password form with a
 // credential. No-op if the current form is not a password form.

@@ -134,6 +134,9 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
 
   // The WebStateList with the relevant active web state for the injection.
   base::WeakPtr<WebStateList> _webStateList;
+
+  // The frame that was focused when the user opened manual fill.
+  std::string _recordedFrameID;
 }
 
 - (instancetype)
@@ -154,6 +157,15 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
     _autofillProviderGetter = autofillProviderGetter;
   }
   return self;
+}
+
+- (void)recordFocusedFrame {
+  _recordedFrameID = self.lastFocusedElementFrameIdentifier;
+}
+
+- (BOOL)isFocusInRecordedFrame {
+  return !_recordedFrameID.empty() &&
+         _recordedFrameID == self.lastFocusedElementFrameIdentifier;
 }
 
 #pragma mark - ManualFillContentInjector
@@ -179,7 +191,11 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
              passwordField:(BOOL)passwordField
              requiresHTTPS:(BOOL)requiresHTTPS
            jumpToNextField:(BOOL)jumpToNextField
-                actionType:(autofill::mojom::FieldActionType)actionType {
+                actionType:(autofill::mojom::FieldActionType)actionType
+         requiresSameFrame:(BOOL)requiresSameFrame {
+  if (requiresSameFrame && ![self isFocusInRecordedFrame]) {
+    return;
+  }
   if (passwordField) {
     UmaHistogramEnumeration("IOS.Reauth.Password.ManualFallback",
                             ReauthenticationEvent::kAttempt);
@@ -235,7 +251,8 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
 
 - (void)autofillFormWithCredential:(ManualFillCredential*)credential
                       shouldReauth:(BOOL)shouldReauth {
-  if (![self canUserInjectInPasswordField:NO requiresHTTPS:YES]) {
+  if (![self isFocusInRecordedFrame] ||
+      ![self canUserInjectInPasswordField:NO requiresHTTPS:YES]) {
     return;
   }
 
@@ -279,6 +296,9 @@ void RecordPasswordAutofilledStat(web::WebState* webState) {
   // It is really odd to not have params here as getting a suggestion for the
   // manual fallback should correlate with a form activity.
   CHECK(_lastFocusedElementParams);
+  if (![self isFocusInRecordedFrame]) {
+    return;
+  }
 
   // Do not pass the params yet as the client will wrap its own params around
   // the suggestion. This is to keep the status quo of how params are handled
