@@ -127,6 +127,9 @@ int GetWidth(const base::Value& value) {
 }
 
 // Helper function to return the HTML string for the fixed bottom element test.
+// Uses a viewport-relative height (`500vh`) so scrolling into fullscreen on any
+// viewport size does not hit the bottom of the document and scroll into
+// `adjustedContentInset.bottom` on iOS 18.5 (`WebViewResizingType::kFrame`).
 std::string GetFixedBottomHtml() {
   return "<!DOCTYPE html>\n"
          "<html>\n"
@@ -134,7 +137,7 @@ std::string GetFixedBottomHtml() {
          "  <meta name='viewport' content='width=device-width, "
          "initial-scale=1.0'>\n"
          "  <style>\n"
-         "    body { margin: 0; height: 2000px; }\n"
+         "    body { margin: 0; height: 500vh; }\n"
          "    #fixed { \n"
          "      position: fixed; \n"
          "      bottom: 0; \n"
@@ -1133,19 +1136,55 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGrey loadURL:URL];
   [ChromeEarlGrey waitForWebStateContainingText:"Fixed"];
 
-  int elementBottom = GetWidth([ChromeEarlGrey
-      evaluateJavaScript:
-          @"document.getElementById('fixed').getBoundingClientRect().bottom"]);
-  int screenHeight =
+  [self verifyFixedElementBottomAlignment:@"initially"];
+}
+
+// Waits for `#fixed` element's screen bottom to align with the bottom toolbar
+// or safe area, allowing 1pt for `@3x` subpixel rounding.
+- (void)verifyFixedElementBottomAlignment:(NSString*)failureContext {
+  CGFloat screenHeight =
       [ChromeEarlGrey screenPositionOfScreenWithNumber:0].size.height;
-  UIEdgeInsets insets = [FullscreenAppInterface currentViewportInsets];
 
-  int screenBottom = insets.top + elementBottom;
-  int expectedScreenBottom = screenHeight - insets.bottom;
+  __block CGFloat lastScreenBottom = 0.0;
+  __block CGFloat lastExpectedScreenBottom = 0.0;
+  ConditionBlock aligned = ^{
+    std::optional<double> elementBottom =
+        [ChromeEarlGrey
+            evaluateJavaScript:
+                @"document.getElementById('fixed').getBoundingClientRect()."
+                @"bottom"]
+            .GetIfDouble();
+    if (!elementBottom.has_value()) {
+      return NO;
+    }
+    UIEdgeInsets insets = [FullscreenAppInterface currentViewportInsets];
 
-  GREYAssertEqual(screenBottom, expectedScreenBottom,
-                  @"Fixed element bottom should be on top of the bottom "
-                  @"toolbar or safe area.");
+    lastScreenBottom = insets.top + *elementBottom;
+    lastExpectedScreenBottom = screenHeight - insets.bottom;
+    return std::abs(lastScreenBottom - lastExpectedScreenBottom) <= 1.0;
+  };
+  GREYAssert(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, aligned),
+             @"Fixed element bottom (%.1f) should align with expected "
+             @"position (%.1f) %@.",
+             lastScreenBottom, lastExpectedScreenBottom, failureContext);
+}
+
+// Tests that a bottom-fixed element stays aligned with the bottom toolbar
+// or safe area before and after scrolling into fullscreen.
+- (void)testFixedElementBottomAfterScroll {
+  _responses["/fixed-bottom"] = GetFixedBottomHtml();
+
+  GURL URL = self.testServer->GetURL("/fixed-bottom");
+  [ChromeEarlGrey loadURL:URL];
+  [ChromeEarlGrey waitForWebStateContainingText:"Fixed"];
+
+  [self verifyFixedElementBottomAlignment:@"initially"];
+
+  // Hide the toolbar by scrolling.
+  HideToolbarUsingUI();
+  [ChromeEarlGreyUI waitForToolbarVisible:NO];
+
+  [self verifyFixedElementBottomAlignment:@"after scroll"];
 }
 
 // Tests that focusing an input does not cause a fixed bottom bar to obscure the
