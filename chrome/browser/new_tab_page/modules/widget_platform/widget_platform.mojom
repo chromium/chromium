@@ -44,7 +44,8 @@ struct WidgetPlatformState {
   // Ordered layout for the active preset; empty if `active_preset_id` is null.
   array<WidgetLayoutItem> layout;
   // Whether the active preset is an onboarding preview the user has not kept.
-  // Layout edits are ignored while true.
+  // `PageHandler.SetWidgetSize()` and `PageHandler.SetWidgetPosition()` are
+  // ignored while true.
   bool previewing;
   // Whether the user has dismissed the browse widgets discovery card.
   bool browse_widgets_dismissed;
@@ -90,6 +91,11 @@ interface PageHandler {
 
   // Persists whether the browse widgets discovery card has been dismissed.
   SetBrowseWidgetsDismissed(bool dismissed);
+
+  // Resets the given built-in preset's layout to its built-in default without
+  // re-seeding legacy NTP modules. Unknown preset IDs are ignored. Preserves
+  // other presets, `active_preset_id`, and `previewing`.
+  ResetWidgetPreset(string preset_id);
 };
 
 // WebUI-side interface pushed from the browser.

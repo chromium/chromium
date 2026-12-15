@@ -540,6 +540,18 @@ void WidgetPlatformPageHandler::SetBrowseWidgetsDismissed(bool dismissed) {
                             dismissed);
 }
 
+void WidgetPlatformPageHandler::ResetWidgetPreset(
+    const std::string& preset_id) {
+  if (!std::ranges::contains(kBuiltInPresets, preset_id, &BuiltInPreset::id)) {
+    return;
+  }
+
+  base::DictValue defaults_root;
+  PopulateMissingBuiltInPresets(defaults_root, pref_service_, {});
+  SavePresetLayout(pref_service_, preset_id,
+                   ReadPresetLayout(defaults_root, preset_id));
+}
+
 void WidgetPlatformPageHandler::OnWidgetPlatformPresetsPrefChanged() {
   PushWidgetPlatformState();
   if (!last_pushed_preset_details_.has_value()) {
