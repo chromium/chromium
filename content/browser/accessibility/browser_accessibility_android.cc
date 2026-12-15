@@ -28,7 +28,6 @@
 #include "content/public/common/content_features.h"
 #include "skia/ext/skia_utils_base.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/android/accessibility_state.h"
