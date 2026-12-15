@@ -59,7 +59,7 @@ void LayoutQuote::WillBeDestroyed(const ComputedStyle* style) {
     GetDocument()
         .GetStyleEngine()
         .EnsureStyleContainmentScopeTree()
-        .UpdateOutermostDirtyScope(scope_);
+        .UpdateOutermostDirtyScope(scope_, GetDocument());
     scope_->DetachItem(*this);
   }
   LayoutInline::WillBeDestroyed(style);
@@ -72,7 +72,7 @@ void LayoutQuote::WillBeRemovedFromTree() {
     GetDocument()
         .GetStyleEngine()
         .EnsureStyleContainmentScopeTree()
-        .UpdateOutermostDirtyScope(scope_);
+        .UpdateOutermostDirtyScope(scope_, GetDocument());
     scope_->DetachItem(*this);
   }
 }

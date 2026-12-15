@@ -1171,6 +1171,7 @@ void StyleEngine::DidDetach() {
   }
   environment_variables_ = nullptr;
   style_containment_scope_tree_ = nullptr;
+  scroll_target_group_scope_tree_ = nullptr;
   inspector_style_sheet_list_.clear();
 }
 
@@ -4527,6 +4528,12 @@ void StyleEngine::UpdateStyleAndLayoutTree() {
     UpdateCounters();
   } else {
     style_recalc_root_.Clear();
+    if (StyleContainmentScopeTree* tree = GetStyleContainmentScopeTree()) {
+      tree->ClearDirtyScope();
+    }
+    if (ScrollTargetGroupScopeTree* tree = GetScrollTargetGroupScopeTree()) {
+      tree->ClearDirtyScope();
+    }
   }
   UpdateColorSchemeBackground();
   GetStyleResolver().PropagateStyleToViewport();
@@ -5082,7 +5089,11 @@ void StyleEngine::UpdateViewportStyle() {
 
 bool StyleEngine::NeedsFullStyleUpdate() const {
   return NeedsActiveStyleUpdate() || IsViewportStyleDirty() ||
-         viewport_unit_dirty_flags_ || is_env_dirty_;
+         viewport_unit_dirty_flags_ || is_env_dirty_ ||
+         (style_containment_scope_tree_ &&
+          style_containment_scope_tree_->NeedsUpdate()) ||
+         (scroll_target_group_scope_tree_ &&
+          scroll_target_group_scope_tree_->NeedsUpdate());
 }
 
 void StyleEngine::PropagateWritingModeAndDirectionToHTMLRoot() {

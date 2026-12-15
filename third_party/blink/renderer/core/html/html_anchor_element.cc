@@ -723,7 +723,7 @@ void HTMLAnchorElement::UpdateScrollTargetGroupMembership() {
   }
 
   scope->AttachItem(*this);
-  tree->UpdateOutermostDirtyScope(scope);
+  tree->UpdateOutermostDirtyScope(scope, GetDocument());
 }
 
 void HTMLAnchorElement::ClearScrollTargetGroupMembership() {
