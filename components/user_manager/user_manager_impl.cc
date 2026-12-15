@@ -289,7 +289,11 @@ void UserManagerImpl::UserLoggedIn(const AccountId& account_id,
     OnPrimaryUserLoggedIn(*user);
     OnActiveUserSwitched(*user);
 
-    local_state_->CommitPendingWrite();
+    // Defer flushing Local State here so OnSessionCreated observers (such as
+    // SessionStartTimeTracker) share a single write. The prefs updated above
+    // (kRegularUsersPref order, kLastLoggedInGaiaUser, kLastActiveUser) are
+    // non-critical before session start, already persisted on crash recovery,
+    // and flushed in OnSessionCreated (normal login) and OnSessionStarted().
     NotifyOnLogin();
   }
 }
@@ -418,6 +422,8 @@ void UserManagerImpl::SwitchActiveUser(const AccountId& account_id) {
 
   DCHECK(active_user_);
   OnActiveUserSwitched(*user);
+  // Flush kLastActiveUser so crash recovery restores the newly active user.
+  local_state_->CommitPendingWrite();
 
   NotifyActiveUserChanged(active_user_);
   NotifyLoginStateUpdated();
@@ -1772,9 +1778,10 @@ void UserManagerImpl::OnActiveUserSwitched(User& new_active_user) {
   active_user_ = &new_active_user;
   active_user_->set_is_active(true);
 
+  // Callers decide whether to flush Local State (SwitchActiveUser flushes
+  // immediately; UserLoggedIn defers it).
   local_state_->SetString(prefs::kLastActiveUser,
                           active_user_->GetAccountId().GetUserEmail());
-  local_state_->CommitPendingWrite();
 
   // Move the user to the front of the list.
   UserList::iterator it = std::ranges::find(lru_logged_in_users_, active_user_);

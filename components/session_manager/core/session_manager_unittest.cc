@@ -64,6 +64,8 @@ class SessionManagerTest : public testing::Test {
   void TearDown() override { user_session_test_environment_.reset(); }
 
  protected:
+  TestingPrefServiceSimple& local_state() { return local_state_; }
+
   ash::test::UserSessionTestEnvironment& user_session_test_environment() {
     return *user_session_test_environment_;
   }
@@ -120,6 +122,33 @@ TEST_F(SessionManagerTest, OnActiveSessionSwitched) {
   // Release the PrefService instances from the users before destroying them.
   user_manager->OnUserProfileWillBeDestroyed(kAccountId2);
   user_manager->OnUserProfileWillBeDestroyed(kAccountId1);
+}
+
+// Verifies that creating the primary session defers the Local State commit
+// until SessionStarted() (so OnSessionCreated observers share one flush),
+// while switching active sessions still commits immediately.
+TEST_F(SessionManagerTest, LocalStateCommitTiming) {
+  ASSERT_TRUE(user_session_test_environment().AddRegularUser(kAccountId1));
+  ASSERT_TRUE(user_session_test_environment().AddRegularUser(kAccountId2));
+  local_state().CommitPendingWrite();
+  ASSERT_TRUE(local_state().user_prefs_store()->committed());
+
+  // Creating the primary session dirties Local State without flushing yet so
+  // OnSessionCreated observers (e.g. SessionStartTimeTracker) share one write.
+  auto* session_manager = SessionManager::Get();
+  session_manager->CreateSession(
+      kAccountId1, user_manager::TestHelper::GetFakeUsernameHash(kAccountId1),
+      /*new_user=*/false, /*has_active_session=*/false);
+  EXPECT_FALSE(local_state().user_prefs_store()->committed());
+
+  // SessionStarted() flushes pending Local State writes.
+  session_manager->SessionStarted();
+  EXPECT_TRUE(local_state().user_prefs_store()->committed());
+
+  // Explicit active-session switching flushes kLastActiveUser immediately.
+  user_session_test_environment().LogIn(kAccountId2);
+  session_manager->SwitchActiveSession(kAccountId2);
+  EXPECT_TRUE(local_state().user_prefs_store()->committed());
 }
 
 }  // namespace
