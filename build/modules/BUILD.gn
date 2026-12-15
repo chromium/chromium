@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/config/c++/c++.gni")
 import("//build/config/clang/clang.gni")
 import("//build/config/sysroot.gni")
 import("//buildtools/third_party/libc++/libcxx_headers.gni")
@@ -179,6 +180,12 @@ action("system_modulemap") {
     "--append-module=std.new:export std_core.cstddef.max_align_t\nexport std_core.cstddef.size_t",
     "--append-module=std.memory.allocator:export std_core.cstddef.max_align_t",
   ]
+  if (is_win && !use_cxx23) {
+    # Pre-C++23, libc++'s <stdatomic.h> falls through via #include_next into
+    # MSVC's STL <stdatomic.h>, breaking Windows builds
+    # (crbug.com/597027850#comment3).
+    args += [ "--exclude-module=std_stdatomic_h" ]
+  }
   if (root_include_dir != "") {
     args += [
       "--root_include_dir",

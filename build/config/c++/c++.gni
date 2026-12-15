@@ -93,9 +93,6 @@ declare_args() {
       !(current_os == "ios" && host_os != "mac") &&
       # icecc doesn't handle headers in modulemap config.
       !is_cronet_for_aosp_build && cc_wrapper != "icecc" &&
-      # Due to libc++ headers having different dependencies in different
-      # language modes, see crbug.com/507307601
-      use_cxx23 &&
       # TODO: crbug.com/440481921 - Fix conflicting function types when enabling
       # fuzzer & coverage with modules.
       !(use_clang_coverage && use_libfuzzer) &&
