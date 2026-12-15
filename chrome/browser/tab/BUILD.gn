@@ -242,6 +242,7 @@ source_set("tab") {
     "payload.h",
     "payload_util.h",
     "restore_entity_tracker.h",
+    "split_view_position.h",
     "storage_collection_synchronizer.h",
     "storage_database_connection.h",
     "storage_id.h",
@@ -347,6 +348,7 @@ source_set("unit_tests") {
 java_cpp_enum("enums_java") {
   sources = [
     "media_state.h",
+    "split_view_position.h",
     "tab_destroy_status.h",
     "tab_storage_type.h",
   ]

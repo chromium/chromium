@@ -131,6 +131,7 @@ import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridge;
 import org.chromium.chrome.browser.share.send_tab_to_self.SendTabToSelfAndroidBridgeJni;
 import org.chromium.chrome.browser.tab.MockTab;
+import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -8818,8 +8819,8 @@ public class StripLayoutHelperTest {
         StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
         assertEquals(splitId, stripTabs[1].getSplitTabId());
         assertEquals(splitId, stripTabs[2].getSplitTabId());
-        assertEquals(StripLayoutTab.SplitViewPosition.START, stripTabs[1].getSplitViewPosition());
-        assertEquals(StripLayoutTab.SplitViewPosition.END, stripTabs[2].getSplitViewPosition());
+        assertEquals(SplitViewPosition.START, stripTabs[1].getSplitViewPosition());
+        assertEquals(SplitViewPosition.END, stripTabs[2].getSplitViewPosition());
         assertFalse(
                 "Inner start divider between Split View panes must be hidden.",
                 stripTabs[2].isStartDividerVisible());
@@ -8854,8 +8855,8 @@ public class StripLayoutHelperTest {
         stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
         assertNull(stripTabs[1].getSplitTabId());
         assertNull(stripTabs[2].getSplitTabId());
-        assertEquals(StripLayoutTab.SplitViewPosition.NONE, stripTabs[1].getSplitViewPosition());
-        assertEquals(StripLayoutTab.SplitViewPosition.NONE, stripTabs[2].getSplitViewPosition());
+        assertEquals(SplitViewPosition.NONE, stripTabs[1].getSplitViewPosition());
+        assertEquals(SplitViewPosition.NONE, stripTabs[2].getSplitViewPosition());
         assertTrue(
                 "Start divider should be restored after unsplit.",
                 stripTabs[2].isStartDividerVisible());

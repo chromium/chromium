@@ -97,6 +97,7 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.ShareDelegate;
 import org.chromium.chrome.browser.tab.MediaState;
+import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -2056,12 +2057,12 @@ public class StripLayoutHelper
         SplitTabId splitId = tab.getSplitTabId();
         stripTab.setSplitTabId(splitId);
         if (splitId != null) {
-            @StripLayoutTab.SplitViewPosition
+            @SplitViewPosition
             int splitViewPosition =
                     switch (StripLayoutUtils.getIndexOfTabInSplit(assumeNonNull(mModel), tab)) {
-                        case 0 -> StripLayoutTab.SplitViewPosition.START;
-                        case 1 -> StripLayoutTab.SplitViewPosition.END;
-                        default -> StripLayoutTab.SplitViewPosition.NONE;
+                        case 0 -> SplitViewPosition.START;
+                        case 1 -> SplitViewPosition.END;
+                        default -> SplitViewPosition.NONE;
                     };
             stripTab.setSplitViewPosition(splitViewPosition);
         }

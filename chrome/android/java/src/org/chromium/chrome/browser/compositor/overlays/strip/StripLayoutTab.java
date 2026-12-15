@@ -19,7 +19,6 @@ import android.util.Size;
 import androidx.annotation.ColorInt;
 import androidx.annotation.ColorRes;
 import androidx.annotation.DrawableRes;
-import androidx.annotation.IntDef;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 
@@ -36,6 +35,7 @@ import org.chromium.chrome.browser.compositor.overlays.strip.StripLayoutTabDeleg
 import org.chromium.chrome.browser.compositor.overlays.strip.TabLoadTracker.TabLoadTrackerCallback;
 import org.chromium.chrome.browser.layouts.animation.CompositorAnimator;
 import org.chromium.chrome.browser.layouts.components.VirtualView;
+import org.chromium.chrome.browser.tab.SplitViewPosition;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
@@ -47,8 +47,6 @@ import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.util.MotionEventUtils;
 import org.chromium.ui.util.StyleUtils;
 
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
 import java.util.List;
 
 /**
@@ -144,15 +142,6 @@ public class StripLayoutTab extends StripLayoutView {
     private static final int ANIM_UNDERLINE_RAMP_UP_MS = 500;
     private static final int ANIM_UNDERLINE_RAMP_DOWN_MS = 200;
     private static final int ANIM_UNDERLINE_SHIMMER_CYCLE_MS = 3000;
-
-    /** Position of this tab within a Split View on the horizontal tab strip. */
-    @IntDef({SplitViewPosition.NONE, SplitViewPosition.START, SplitViewPosition.END})
-    @Retention(RetentionPolicy.SOURCE)
-    public @interface SplitViewPosition {
-        int NONE = 0;
-        int START = 1;
-        int END = 2;
-    }
 
     // Close Button Constants
     // Close button padding value comes from the built-in padding in the source png.
