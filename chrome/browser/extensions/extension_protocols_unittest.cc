@@ -550,6 +550,7 @@ TEST_F(ExtensionProtocolsTest, ComponentDynamicResourceRequest) {
   EXPECT_EQ("text/javascript; charset=utf-8",
             get_result.GetResponseHeaderByName(
                 net::HttpRequestHeaders::kContentType));
+  EXPECT_EQ("no-cache", get_result.GetResponseHeaderByName("Cache-Control"));
 
   base::DictValue expected_dict;
   expected_dict.Set("dynamicTestKey", "dynamicTestValue");

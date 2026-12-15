@@ -977,6 +977,10 @@ class ExtensionURLLoader : public network::mojom::URLLoader {
         head->charset = "utf-8";
         head->headers->SetHeader("Content-Type",
                                  "text/javascript; charset=utf-8");
+        // Dynamic resources reflect live BrowserContext state, so prevent
+        // Blink's MemoryCache from reusing stale loadTimeData across documents
+        // in the extension renderer process.
+        head->headers->SetHeader("Cache-Control", "no-cache");
         WriteData(std::move(head), base::as_byte_span(contents));
       }
       return;
