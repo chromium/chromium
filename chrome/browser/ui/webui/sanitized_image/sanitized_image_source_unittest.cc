@@ -24,6 +24,7 @@
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -206,6 +207,25 @@ TEST_F(SanitizedImageSourceTest, WrongUrl) {
   task_environment_.RunUntilIdle();
 
   EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+}
+
+// Verifies that Google Drive URLs do not receive credentials or auth headers.
+TEST_F(SanitizedImageSourceTest, DriveUrlOmitsCredentials) {
+  constexpr char kDriveThumbnailUrl[] =
+      "https://drive.google.com/thumbnail?sz=w320&id=123";
+  base::MockCallback<content::URLDataSource::GotDataCallback> callback;
+
+  sanitized_image_source_->StartDataRequest(
+      GURL(base::StrCat({chrome::kChromeUIImageURL, "?", kDriveThumbnailUrl})),
+      content::WebContents::Getter(), callback.Get());
+
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  const auto& request = test_url_loader_factory_.GetPendingRequest(0)->request;
+  EXPECT_EQ(GURL(kDriveThumbnailUrl), request.url);
+  EXPECT_EQ(network::mojom::CredentialsMode::kOmit, request.credentials_mode);
+  EXPECT_TRUE(request.site_for_cookies.IsNull());
+  EXPECT_FALSE(
+      request.headers.HasHeader(net::HttpRequestHeaders::kAuthorization));
 }
 
 // Verifies that in TopChromeWebUIProfile, which is shared by the windows of all

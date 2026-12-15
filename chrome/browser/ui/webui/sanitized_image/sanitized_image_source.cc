@@ -249,46 +249,16 @@ void SanitizedImageSource::StartImageDownload(
     content::URLDataSource::GotDataCallback callback) {
   auto request = std::make_unique<network::ResourceRequest>();
   request->url = request_attributes.image_url;
-  if (request_attributes.image_url.host() == "drive.google.com") {
-    request->credentials_mode = network::mojom::CredentialsMode::kInclude;
-  } else {
-    request->credentials_mode = network::mojom::CredentialsMode::kOmit;
-  }
+  request->credentials_mode = network::mojom::CredentialsMode::kOmit;
   if (request_attributes.access_token_info) {
     request->headers.SetHeader(
         net::HttpRequestHeaders::kAuthorization,
         base::StrCat({"Bearer ", request_attributes.access_token_info->token}));
   }
 
-  std::unique_ptr<network::SimpleURLLoader> loader;
-  if (request_attributes.image_url.host() == "drive.google.com") {
-    loader = network::SimpleURLLoader::Create(
-        std::move(request),
-        net::DefineNetworkTrafficAnnotation("drive_thumbnail_source", R"(
-        semantics {
-          sender: "Drive Thumbnail Source"
-          description:
-            "This request fetches a Google Drive thumbnail image to be "
-            "displayed in a Chrome internal page or dialog."
-          trigger:
-            "When the user opens the Drive File Picker and uploads image/video "
-            "files."
-          data: "Cookies are sent to authenticate the user to Google Drive."
-          destination: WEBSITE
-        }
-        policy {
-          cookies_allowed: YES
-          cookies_store: "user"
-          setting: "This feature cannot be disabled by settings."
-          policy_exception_justification:
-            "This is a helper request that can be indirectly disabled by "
-            "controlling the calling feature (e.g., by disabling Drive File "
-            "Picker)."
-        })"));
-  } else {
-    loader = network::SimpleURLLoader::Create(
-        std::move(request),
-        net::DefineNetworkTrafficAnnotation("sanitized_image_source", R"(
+  auto loader = network::SimpleURLLoader::Create(
+      std::move(request),
+      net::DefineNetworkTrafficAnnotation("sanitized_image_source", R"(
         semantics {
           sender: "WebUI Sanitized Image Source"
           description:
@@ -309,7 +279,6 @@ void SanitizedImageSource::StartImageDownload(
             "controlling the calling feature (e.g., by disabling New Tab Page "
             "customization via policy)."
         })"));
-  }
   auto* loader_ptr = loader.get();
   // Take the factory before `request_attributes` is moved into the callback.
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory =
