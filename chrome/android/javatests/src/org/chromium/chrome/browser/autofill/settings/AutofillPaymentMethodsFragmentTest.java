@@ -1747,7 +1747,7 @@ public class AutofillPaymentMethodsFragmentTest {
         List<SettingsIndexData.Entry> breadcrumb =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
-                            Profile profile = ProfileManager.getLastUsedRegularProfile();
+                            Profile profile = mSettingsTestRule.getFragment().getProfile();
                             SettingsIndexDataHolder.resetForProfile(profile);
                             return SettingsSearchCoordinator.ensureIndexBuilt(
                                             ContextUtils.getApplicationContext(), profile)

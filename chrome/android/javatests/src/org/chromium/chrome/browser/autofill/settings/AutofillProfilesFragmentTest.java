@@ -98,7 +98,7 @@ import org.chromium.chrome.browser.feedback.HelpAndFeedbackLauncherFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -211,6 +211,7 @@ public class AutofillProfilesFragmentTest {
     @Mock private SyncService mSyncService;
 
     private AutofillTestHelper mHelper;
+    private Profile mProfile;
     private UserActionTester mUserActionTester;
 
     @Before
@@ -220,6 +221,9 @@ public class AutofillProfilesFragmentTest {
                 () -> SyncServiceFactory.setInstanceForTesting(mSyncService));
         when(mSyncService.getSelectedTypes()).thenReturn(Collections.emptySet());
         mSettingsTestRule.startSettingsActivity();
+        mProfile =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mSettingsTestRule.getFragment().getProfile());
         mHelper = new AutofillTestHelper();
         mHelper.setProfile(sLocalOrSyncProfile);
         mHelper.setProfile(
@@ -276,13 +280,9 @@ public class AutofillProfilesFragmentTest {
     public void tearDown() throws TimeoutException {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    // Use ProfileManager instead of mSettingsTestRule.getFragment().getProfile()
-                    // because tests might have navigated to another fragment (e.g.
-                    // AutofillOptionsFragment), causing mSettingsTestRule.getFragment() to throw a
-                    // ClassCastException.
-                    assertTrue(ProfileManager.isInitialized());
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
-                            .clearPref(Pref.AUTOFILL_EMAIL_VERIFICATION_ENABLED);
+                    if (mProfile != null) {
+                        UserPrefs.get(mProfile).clearPref(Pref.AUTOFILL_EMAIL_VERIFICATION_ENABLED);
+                    }
                 });
         mUserActionTester.tearDown();
         Intents.release();

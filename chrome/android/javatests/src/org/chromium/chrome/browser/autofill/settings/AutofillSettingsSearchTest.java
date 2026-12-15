@@ -59,7 +59,6 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.settings.SettingsActivityTestRule;
 import org.chromium.chrome.browser.signin.services.SigninPreferencesManager;
@@ -196,7 +195,12 @@ public class AutofillSettingsSearchTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(
+                                    mSettingsActivityTestRule
+                                            .getActivity()
+                                            .getMultiColumnSettings()
+                                            .getMainSettings()
+                                            .getProfile())
                             .setBoolean(Pref.AUTOFILL_HAS_SEEN_BNPL, true);
                 });
 
@@ -216,7 +220,12 @@ public class AutofillSettingsSearchTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(
+                                    mSettingsActivityTestRule
+                                            .getActivity()
+                                            .getMultiColumnSettings()
+                                            .getMainSettings()
+                                            .getProfile())
                             .setBoolean(Pref.AUTOFILL_HAS_SEEN_BNPL, true);
                 });
 
