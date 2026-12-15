@@ -735,12 +735,13 @@ LayoutUnit GridLayoutAlgorithm::ContributionSizeForGridItem(
 
   LayoutUnit subgrid_extra_margin;
   bool is_auto_placed_in_parent = false;
-  if (opt_virtual_item_contributions) {
+  if (const auto* parent_grid_lanes =
+          opt_virtual_item_contributions
+              ? DynamicTo<LayoutGridLanes>(node.GetLayoutBox()->Parent())
+              : nullptr) {
     // Sizing placeholders and inherited auto-placement flags do not identify
     // the child's own placement within its immediate parent.
-    const auto& parent_placement =
-        To<LayoutGridLanes>(node.GetLayoutBox()->Parent())
-            ->CachedPlacementData();
+    const auto& parent_placement = parent_grid_lanes->CachedPlacementData();
     is_auto_placed_in_parent = parent_placement.line_resolver
                                    .ResolveGridPositionsFromStyle(
                                        item_style, track_collection.Direction())

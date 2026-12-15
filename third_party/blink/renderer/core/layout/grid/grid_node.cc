@@ -158,9 +158,9 @@ void GridNode::AdjustSubgriddedItemSpan(const GridItemData& subgrid_item,
                                        GridTrackSizingDirection direction) {
     if (subgrid_item.MustConsiderGridItemsForSizing(direction)) {
       if (subgrid_item.node.IsGridLanes() && span.IsIndefinite()) {
-        // TODO(yanlingwang): Support nested subgrids with unresolved placement
-        // inside grid-lanes subgrids before translating their descendants'
-        // spans.
+        // Auto-placed items in a grid-lanes subgrid have no lines yet.
+        // `CollectAndPrepareGridLanesSubgridItems` assigns them a temporary
+        // position and their candidate bounds.
         return;
       }
       // If a subgrid is in an opposite writing direction to the root

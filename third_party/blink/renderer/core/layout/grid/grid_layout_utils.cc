@@ -836,6 +836,9 @@ LayoutUnit ContributionSizeForVirtualItem(
 
 namespace {
 
+using SubgridCandidateBoundsMap =
+    HeapHashMap<Member<const GridItemData>, GridArea>;
+
 GridArea SubgriddedAreaInParent(const SubgriddedItemData& opt_subgrid_data) {
   if (!opt_subgrid_data.IsSubgrid()) {
     return GridArea();
@@ -861,36 +864,88 @@ void CollectAndPrepareGridLanesSubgridItems(
     const GridLineResolver& parent_line_resolver,
     const GridItemData& parent_subgrid_item,
     GridItems* subgridded_items,
+    SubgridCandidateBoundsMap& candidate_bounds,
     GridLanesSubgriddedItemGroupMap& column_group_map,
     GridLanesSubgriddedItemGroupMap& row_group_map) {
   CHECK(subgridded_items);
+  const bool is_grid_lanes_parent = parent_subgrid_item.node.IsGridLanes();
+  GridArea parent_bounds;
+  if (const auto it = candidate_bounds.find(&parent_subgrid_item);
+      it != candidate_bounds.end()) {
+    // Copy before inserting descendants, which may invalidate the map iterator.
+    parent_bounds = it->value;
+  } else if (!is_grid_lanes_parent) {
+    return;
+  }
+
   for (const auto direction : {kForColumns, kForRows}) {
-    const auto& bounds = parent_subgrid_item.Span(direction);
+    const auto& parent_span = parent_subgrid_item.Span(direction);
+    // Skip this axis when:
+    // - the root grid doesn't size its own tracks in this axis,
+    // - the subgrid doesn't inherit this axis, so its items don't contribute
+    //   to the root's tracks, or
+    // - the subgrid's span isn't resolved to lines in the root's tracks
+    //   (e.g. it is auto-placed in a parent subgrid that skipped this axis).
     if (!parent_line_resolver.HasStandaloneAxis(direction) ||
         !parent_subgrid_item.MustConsiderGridItemsForSizing(direction) ||
-        !bounds.IsTranslatedDefinite()) {
+        !parent_span.IsTranslatedDefinite()) {
       continue;
     }
+
+    const auto& inherited_bounds = parent_bounds.Span(direction);
+    if (!is_grid_lanes_parent && !inherited_bounds.IsTranslatedDefinite()) {
+      // Nested regular grid subgrid with no candidate range in this axis: its
+      // items already have their final positions and are sized normally.
+      continue;
+    }
+
+    const auto& bounds = inherited_bounds.IsTranslatedDefinite()
+                             ? inherited_bounds
+                             : parent_span;
+    // Candidate bounds start at the parent's first candidate placement.
+    CHECK_EQ(bounds.StartLine(), parent_span.StartLine());
+    CHECK_GE(bounds.SpanSize(), parent_span.SpanSize());
+    const auto placement_range = bounds.SpanSize() - parent_span.SpanSize();
 
     auto& group_map =
         direction == kForColumns ? column_group_map : row_group_map;
     for (auto& subgridded_item : *subgridded_items) {
       auto item_span = subgridded_item.Span(direction);
+      auto item_bounds = bounds;
       if (item_span.IsIndefinite()) {
-        // Indefinite span lengths are clamped to the parent span size,
-        // preserving auto-placement for grouping.
         const auto span_size =
-            std::min(item_span.IndefiniteSpanSize(), bounds.SpanSize());
+            std::min(item_span.IndefiniteSpanSize(), parent_span.SpanSize());
         CHECK_GT(span_size, 0u);
         item_span = GridSpan::IndefiniteGridSpan(span_size);
+        // Set `resolved_position` to the first candidate placement so it stays
+        // definite and nested subgrids can translate their children's spans.
+        subgridded_item.resolved_position.SetSpan(
+            GridSpan::TranslatedDefiniteGridSpan(
+                bounds.StartLine(), bounds.StartLine() + span_size),
+            direction);
       } else {
-        // Definite spans were already translated into the parent grid's tracks.
+        // Translation used the parent's first candidate. If the parent is an
+        // auto-placed nested subgrid that can occupy other candidates, the
+        // child can too: widen its bounds to cover all of them and treat it as
+        // auto-placed.
         CHECK(item_span.IsTranslatedDefinite());
+        item_bounds = GridSpan::TranslatedDefiniteGridSpan(
+            item_span.StartLine(), item_span.EndLine() + placement_range);
+        if (placement_range) {
+          item_span = GridSpan::IndefiniteGridSpan(item_span.SpanSize());
+        }
+      }
+      // Record `candidate_bounds` for nested subgrids that can occupy multiple
+      // positions so their descendants contribute across all candidate tracks.
+      if (subgridded_item.MustConsiderGridItemsForSizing(direction) &&
+          item_bounds.SpanSize() > item_span.SpanSize()) {
+        candidate_bounds.insert(&subgridded_item, GridArea())
+            .stored_value->value.SetSpan(item_bounds, direction);
       }
 
       if (subgridded_item.IsConsideredForSizing(direction)) {
         const GridLanesSubgriddedItemGroupProperties properties(
-            item_span, bounds, direction, subgridded_item);
+            item_span, item_bounds, direction, subgridded_item);
         auto result =
             group_map.insert(properties, GridItems::GridItemDataVector());
         result.stored_value->value.push_back(&subgridded_item);
@@ -901,18 +956,6 @@ void CollectAndPrepareGridLanesSubgridItems(
         } else {
           subgridded_item.is_considered_for_row_sizing = false;
         }
-      }
-
-      // TODO(yanlingwang): Preserve and compose candidate ranges through nested
-      // auto-placed subgrids instead of propagating temporary positions.
-      // Items excluded from grouping still need a definite span to size nested
-      // subgrids. Use the start of the parent bounds as a temporary position;
-      // final placement is resolved later.
-      if (item_span.IsIndefinite()) {
-        subgridded_item.resolved_position.SetSpan(
-            GridSpan::TranslatedDefiniteGridSpan(
-                bounds.StartLine(), bounds.StartLine() + item_span.SpanSize()),
-            direction);
       }
     }
   }
@@ -1123,18 +1166,20 @@ void BuildGridSizingSubtree(const LayoutAlgorithmType& algorithm,
   if (node.IsGrid()) {
     GridLanesSubgriddedItemGroupMap column_group_map;
     GridLanesSubgriddedItemGroupMap row_group_map;
+    SubgridCandidateBoundsMap candidate_bounds;
     // Process children of grid-lanes subgrids while their parent's resolved
     // placement is available.
     AppendSubgriddedItems(node, grid_items,
                           [&](const GridItemData& parent_subgrid_item,
                               GridItems* subgridded_items) {
-                            if (!parent_subgrid_item.node.IsGridLanes()) {
+                            if (!parent_subgrid_item.node.IsGridLanes() &&
+                                candidate_bounds.empty()) {
                               return;
                             }
                             CollectAndPrepareGridLanesSubgridItems(
                                 line_resolver, parent_subgrid_item,
-                                subgridded_items, column_group_map,
-                                row_group_map);
+                                subgridded_items, candidate_bounds,
+                                column_group_map, row_group_map);
                           });
     virtual_items = BuildGridLanesSubgridVirtualItems(
         std::move(column_group_map), std::move(row_group_map));

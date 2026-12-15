@@ -4050,12 +4050,13 @@ void GridLanesLayoutAlgorithm::InitializeTrackSizes(
       sizing_subtree.SetSubgridHasIndefiniteAxis();
     }
   }
-  // Only initialize track sizes when this is the grid axis.
+  // Grid-lanes has no tracks in its stacking axis, but descendant grid subgrids
+  // may still have standalone tracks to initialize in this direction.
   if (opt_track_direction && *opt_track_direction != grid_axis_direction) {
+    InitializeTrackSizesForEachSubgrid(sizing_subtree, *this,
+                                       opt_track_direction);
     return;
   }
-
-  // TODO(yanlingwang): Handle nested subgrids in stacking-axis sizing passes.
 
   auto& layout_data = sizing_subtree.LayoutData();
 
