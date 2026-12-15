@@ -258,8 +258,7 @@ class NtpPromoUiTest
   void OnTestPromoClicked(
       const user_education::UserEducationContextPtr& context) {
     auto* browser_context = context->AsA<BrowserUserEducationContext>();
-    BrowserWindowInterface* window =
-        browser_context->GetBrowserView().browser();
+    BrowserWindowInterface* window = browser_context->GetBrowser();
     EXPECT_EQ(browser(), window);
     BrowserElements::From(window)->NotifyEvent(kBrowserViewElementId,
                                                kTestPromoClickedEvent);

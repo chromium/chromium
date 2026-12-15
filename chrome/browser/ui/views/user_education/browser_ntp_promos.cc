@@ -22,7 +22,6 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service_factory.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_user_education_context.h"
 #include "chrome/browser/user_education/ntp_promo_identifiers.h"
 #include "chrome/grit/branded_strings.h"
@@ -48,8 +47,8 @@ using ContextPtr = const user_education::UserEducationContextPtr&;
 
 Profile* GetProfile(ContextPtr context) {
   return context->AsA<BrowserUserEducationContext>()
-      ->GetBrowserView()
-      .GetProfile();
+      ->GetBrowser()
+      ->GetProfile();
 }
 
 NtpPromoSpecification::Eligibility CheckExtensionsPromoEligibility(
@@ -65,11 +64,9 @@ void InvokeExtensionsPromo(ContextPtr context) {
       extension_urls::AppendUtmSource(extension_urls::GetWebstoreLaunchURL(),
                                       extension_urls::kNtpPromo1pUtmSource);
 
-  // TODO(crbug.com/443062679): Use the BrowserWindowInterface version when
-  // it becomes available.
   NavigateParams params(
-      context->AsA<BrowserUserEducationContext>()->GetBrowserView().browser(),
-      url_with_utm, ui::PAGE_TRANSITION_LINK);
+      context->AsA<BrowserUserEducationContext>()->GetBrowser(), url_with_utm,
+      ui::PAGE_TRANSITION_LINK);
   params.disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
   Navigate(&params);
 }

@@ -14,7 +14,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/user_education/browser_user_education_service.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_feature_promo_controller.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_user_education_context.h"
@@ -37,19 +37,23 @@ void PostShowPromoFailure(user_education::FeaturePromoParams params,
 
 BrowserUserEducationInterfaceImpl::BrowserUserEducationInterfaceImpl(
     BrowserWindowInterface* browser)
-    : BrowserUserEducationInterface(browser), profile_(browser->GetProfile()) {}
+    : BrowserUserEducationInterface(browser),
+      browser_(browser),
+      profile_(browser->GetProfile()) {}
 BrowserUserEducationInterfaceImpl::~BrowserUserEducationInterfaceImpl() {
   ClearQueuedPromos();
 }
 
-void BrowserUserEducationInterfaceImpl::Init(BrowserView* browser_view) {
+void BrowserUserEducationInterfaceImpl::Init(views::Widget* widget) {
   CHECK_EQ(State::kUninitialized, state_);
+  CHECK(browser_);
+  CHECK(widget);
   state_ = State::kInitializationPending;
 
   // Create the context.
   if (auto* const interface = GetUserEducationService()) {
     user_education_context_ = base::MakeRefCounted<BrowserUserEducationContext>(
-        *browser_view, interface->user_education_storage_service());
+        *browser_, *widget, interface->user_education_storage_service());
   }
 
   // Need to wait for all of browser setup to complete before attempting to
@@ -87,6 +91,7 @@ void BrowserUserEducationInterfaceImpl::TearDown() {
         ->Invalidate(base::PassKey<BrowserUserEducationInterfaceImpl>());
   }
   state_ = State::kTornDown;
+  browser_ = nullptr;
   profile_ = nullptr;
   ClearQueuedPromos();
 }

@@ -446,16 +446,11 @@ ui::TrackedElement* FindSendTabToSelfPromoTab(
 
 using ContextPtr = const user_education::UserEducationContextPtr&;
 
-// Convenience method to get the browser view from the context.
-BrowserView& GetBrowserView(ContextPtr context) {
-  auto* const browser_context = context->AsA<BrowserUserEducationContext>();
-  CHECK(browser_context);
-  return browser_context->GetBrowserView();
-}
-
 // Convenience method to get the browser from the context.
 BrowserWindowInterface* GetBrowser(ContextPtr context) {
-  return GetBrowserView(context).browser();
+  auto* const browser_context = context->AsA<BrowserUserEducationContext>();
+  CHECK(browser_context);
+  return browser_context->GetBrowser();
 }
 
 // Returns a `CustomActionCallback` that navigates to `target` in a new tab.

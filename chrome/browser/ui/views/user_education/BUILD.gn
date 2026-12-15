@@ -53,12 +53,9 @@ source_set("user_education") {
 }
 
 # custom_webui_help_bubble.h lives here, not in :user_education: its
-# CreateForController<T>() template calls GetBrowserView().GetProfile(),
-# which needs BrowserView's complete type wherever it's instantiated.
-# frame/browser_view.h is still monolithic in ui:ui (crbug.com/353332589),
-# so this stays confined to the target ui:ui already grants circular
-# access to, rather than forcing it onto the public :user_education
-# target.
+# CreateForController<T>() template depends on WebUIBubbleDialogView and
+# Profile/WebUIContentsWrapperT details that belong in :impl rather than
+# the public :user_education target.
 source_set("impl") {
   sources = [
     "autofill_help_bubble_factory.cc",

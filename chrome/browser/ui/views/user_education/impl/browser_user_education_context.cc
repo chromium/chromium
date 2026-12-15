@@ -9,6 +9,9 @@
 #include "base/callback_list.h"
 #include "base/check.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window.h"
+#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_feature_promo_preconditions.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_user_profile.h"
@@ -46,9 +49,10 @@ class BrowserUserEducationContext::ForwardingPrecondition
 DEFINE_SAFE_CAST_TARGET(BrowserUserEducationContext)
 
 BrowserUserEducationContext::BrowserUserEducationContext(
-    BrowserView& browser_view,
+    BrowserWindowInterface& browser,
+    views::Widget& widget,
     const user_education::UserEducationTimeProvider& time_provider)
-    : browser_view_(&browser_view) {
+    : browser_(&browser), widget_(&widget) {
   CreateSharedPreconditions(time_provider);
 }
 
@@ -57,18 +61,26 @@ BrowserUserEducationContext::~BrowserUserEducationContext() {
 }
 
 bool BrowserUserEducationContext::IsValid() const {
-  return browser_view_.get();
+  return browser_ && widget_;
 }
 
 ui::ElementContext BrowserUserEducationContext::GetElementContext() const {
   CHECK(IsValid());
-  return browser_view_->GetElementContext();
+  if (auto* const elements = BrowserElements::From(browser_)) {
+    if (const ui::ElementContext context = elements->GetContext()) {
+      return context;
+    }
+  }
+  return views::ElementTrackerViews::GetContextForWidget(widget_);
 }
 
 const ui::AcceleratorProvider*
 BrowserUserEducationContext::GetAcceleratorProvider() const {
   CHECK(IsValid());
-  return browser_view_.get();
+  if (BrowserWindow* const window = BrowserWindow::FromBrowser(browser_)) {
+    return window->GetAcceleratorProvider();
+  }
+  return nullptr;
 }
 
 user_education::AnchorElementFilter
@@ -76,7 +88,7 @@ BrowserUserEducationContext::GetDefaultElementFilter() const {
   CHECK(IsValid());
   return base::BindRepeating(&BrowserUserEducationContext::Filter,
                              GetElementContext(),
-                             browser_view_->GetProfile()->GetWeakPtr());
+                             browser_->GetProfile()->GetWeakPtr());
 }
 
 BrowserUserEducationContext::PreconditionPtr
@@ -90,17 +102,13 @@ void BrowserUserEducationContext::Invalidate(
     base::PassKey<BrowserUserEducationInterfaceImpl>) {
   invalidate_callbacks_.Notify();
   shared_preconditions_.clear();
-  browser_view_ = nullptr;
+  browser_ = nullptr;
+  widget_ = nullptr;
 }
 
 BrowserWindowInterface* BrowserUserEducationContext::GetBrowser() const {
   CHECK(IsValid());
-  return browser_view_->browser();
-}
-
-BrowserView& BrowserUserEducationContext::GetBrowserView() const {
-  CHECK(IsValid());
-  return *browser_view_;
+  return browser_.get();
 }
 
 void BrowserUserEducationContext::CreateSharedPreconditions(
@@ -108,39 +116,33 @@ void BrowserUserEducationContext::CreateSharedPreconditions(
   CHECK(shared_preconditions_.empty());
 
   // Hold off showing most promos while the omnibox is open.
-  PreconditionPtr ptr =
-      std::make_unique<OmniboxNotOpenPrecondition>(*browser_view_->browser());
+  PreconditionPtr ptr = std::make_unique<OmniboxNotOpenPrecondition>(*browser_);
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
   // Hold off most promos when the content is in fullscreen.
-  ptr = std::make_unique<ContentNotFullscreenPrecondition>(
-      *browser_view_->browser());
+  ptr = std::make_unique<ContentNotFullscreenPrecondition>(*browser_);
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
   // Hold off most promos when the toolbar is collapsed.
-  ptr = std::make_unique<ToolbarNotCollapsedPrecondition>(
-      *browser_view_->browser());
+  ptr = std::make_unique<ToolbarNotCollapsedPrecondition>(*browser_);
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
   // Do not show promos when the browser is closing.
-  ptr = std::make_unique<BrowserNotClosingPrecondition>(
-      *browser_view_->browser(), *browser_view_->GetWidget());
+  ptr = std::make_unique<BrowserNotClosingPrecondition>(*browser_, *widget_);
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
   // Do not show promos when a critical notice is showing.
-  ptr = std::make_unique<NoCriticalNoticeShowingPrecondition>(
-      *browser_view_->browser());
+  ptr = std::make_unique<NoCriticalNoticeShowingPrecondition>(*browser_);
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
   // Ensure that this uses the same time source as the rest of the User
   // Education system, so tests are consistent.
-  ptr = std::make_unique<UserNotActivePrecondition>(*browser_view_->GetWidget(),
-                                                    time_provider);
+  ptr = std::make_unique<UserNotActivePrecondition>(*widget_, time_provider);
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 
@@ -150,8 +152,7 @@ void BrowserUserEducationContext::CreateSharedPreconditions(
             .second);
 
   // Do not show certain promos while the actor is actuating the active tab.
-  ptr = std::make_unique<ActorNotActuatingActiveTabPrecondition>(
-      *browser_view_->browser());
+  ptr = std::make_unique<ActorNotActuatingActiveTabPrecondition>(*browser_);
   CHECK(shared_preconditions_.emplace(ptr->GetIdentifier(), std::move(ptr))
             .second);
 }
@@ -211,10 +212,17 @@ ui::TrackedElement* BrowserUserEducationContext::Filter(
 
       // Rule out browsers not in this profile. [Reluctantly] accept elements in
       // Widgets not in any profile.
+      const Profile* window_profile = nullptr;
       if (const auto* const browser_view =
               BrowserView::GetBrowserViewForNativeWindow(
-                  primary->GetNativeWindow());
-          browser_view && browser_view->GetProfile() != profile.get()) {
+                  primary->GetNativeWindow())) {
+        window_profile = browser_view->GetProfile();
+      } else if (const auto* const window_browser =
+                     GlobalBrowserCollection::GetInstance()
+                         ->FindBrowserWithWindow(primary->GetNativeWindow())) {
+        window_profile = window_browser->GetProfile();
+      }
+      if (window_profile && window_profile != profile.get()) {
         continue;
       }
 

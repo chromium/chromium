@@ -23,8 +23,11 @@ namespace content {
 class BrowserContext;
 }
 
+namespace views {
+class Widget;
+}
+
 class BrowserUserEducationInterfaceImpl;
-class BrowserView;
 
 // Specialization for UserEducationContext that is tied to a Browser window.
 class BrowserUserEducationContext
@@ -33,7 +36,8 @@ class BrowserUserEducationContext
   DECLARE_SAFE_CAST_TARGET()
 
   BrowserUserEducationContext(
-      BrowserView& browser_view,
+      BrowserWindowInterface& browser,
+      views::Widget& widget,
       const user_education::UserEducationTimeProvider& time_provider);
 
   // Called to invalidate when the user education interface is tearing down.
@@ -47,9 +51,6 @@ class BrowserUserEducationContext
 
   // Retrieves the browser window interface. Requires that `IsValid()` is true.
   BrowserWindowInterface* GetBrowser() const;
-
-  // Retrieves the browser view. Requires that `IsValid()` is true.
-  BrowserView& GetBrowserView() const;
 
   using PreconditionPtr =
       std::unique_ptr<user_education::FeaturePromoPrecondition>;
@@ -80,7 +81,8 @@ class BrowserUserEducationContext
       base::WeakPtr<content::BrowserContext> profile,
       const ui::ElementTracker::ElementList& candidates);
 
-  raw_ptr<BrowserView> browser_view_ = nullptr;
+  raw_ptr<BrowserWindowInterface> browser_ = nullptr;
+  raw_ptr<views::Widget> widget_ = nullptr;
 
   // Preconditions that are shared between all or a specific subset of promos
   // for this context. See `GetSharedPrecondition()`.

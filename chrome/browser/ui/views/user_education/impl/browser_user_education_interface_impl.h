@@ -5,12 +5,12 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_USER_EDUCATION_IMPL_BROWSER_USER_EDUCATION_INTERFACE_IMPL_H_
 #define CHROME_BROWSER_UI_VIEWS_USER_EDUCATION_IMPL_BROWSER_USER_EDUCATION_INTERFACE_IMPL_H_
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "components/user_education/common/feature_promo/feature_promo_result.h"
 #include "components/user_education/common/user_education_context.h"
 
-class BrowserView;
 class BrowserWindowInterface;
 class Profile;
 class UserEducationService;
@@ -19,13 +19,17 @@ namespace user_education {
 class FeaturePromoController;
 }
 
+namespace views {
+class Widget;
+}
+
 // Implementation of user education browser feature.
 class BrowserUserEducationInterfaceImpl : public BrowserUserEducationInterface {
  public:
   explicit BrowserUserEducationInterfaceImpl(BrowserWindowInterface* browser);
   ~BrowserUserEducationInterfaceImpl() override;
 
-  void Init(BrowserView* browser_view) override;
+  void Init(views::Widget* widget) override;
   void TearDown() override;
 
   // BrowserUserEducationInterface:
@@ -88,6 +92,7 @@ class BrowserUserEducationInterfaceImpl : public BrowserUserEducationInterface {
   };
 
   State state_ = State::kUninitialized;
+  raw_ptr<BrowserWindowInterface> browser_ = nullptr;
   raw_ptr<Profile> profile_ = nullptr;
   std::vector<user_education::FeaturePromoParams> queued_params_;
   user_education::UserEducationContextPtr user_education_context_;

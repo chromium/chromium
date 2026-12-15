@@ -982,7 +982,7 @@ void BrowserWindowFeatures::InitPostWindowConstruction(
       std::make_unique<UpgradeNotificationController>(browser);
 
   if (browser_view) {
-    user_education_->Init(browser_view);
+    user_education_->Init(browser_view->GetWidget());
   }
 
 #if BUILDFLAG(IS_MAC)

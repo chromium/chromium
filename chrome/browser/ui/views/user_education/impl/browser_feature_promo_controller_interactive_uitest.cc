@@ -813,9 +813,9 @@ class BrowserUserEducationInterfaceWithStartupPromo
         startup_promo_params_(std::move(startup_promo_params)) {}
   ~BrowserUserEducationInterfaceWithStartupPromo() override = default;
 
-  void Init(BrowserView* browser_view) override {
-    CHECK(browser_view->GetWidget());
-    BrowserUserEducationInterfaceImpl::Init(browser_view);
+  void Init(views::Widget* widget) override {
+    CHECK(widget);
+    BrowserUserEducationInterfaceImpl::Init(widget);
     // This is about the same point where startup promos are queued; when the
     // BrowserView is added to the widget, but after browser window features are
     // initialized.

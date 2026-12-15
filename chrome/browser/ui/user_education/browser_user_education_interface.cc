@@ -18,7 +18,7 @@ BrowserUserEducationInterface::BrowserUserEducationInterface(
     : scoped_unowned_user_data_(browser->GetUnownedUserDataHost(), *this) {}
 BrowserUserEducationInterface::~BrowserUserEducationInterface() = default;
 
-void BrowserUserEducationInterface::Init(BrowserView*) {}
+void BrowserUserEducationInterface::Init(views::Widget*) {}
 void BrowserUserEducationInterface::TearDown() {}
 
 // static

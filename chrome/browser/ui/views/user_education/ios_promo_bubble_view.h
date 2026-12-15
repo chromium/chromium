@@ -16,7 +16,7 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/layout/layout_provider.h"
 
-class BrowserView;
+class BrowserWindowInterface;
 class Profile;
 
 namespace syncer {
@@ -39,7 +39,7 @@ class IOSPromoBubbleView : public views::BubbleDialogDelegateView,
       const scoped_refptr<user_education::UserEducationContext>& context,
       user_education::FeaturePromoSpecification::BuildHelpBubbleParams params);
 
-  IOSPromoBubbleView(BrowserView* browser_view,
+  IOSPromoBubbleView(BrowserWindowInterface* browser,
                      Profile* profile,
                      desktop_to_mobile_promos::PromoType promo_type,
                      desktop_to_mobile_promos::BubbleType promo_bubble_type,
@@ -80,7 +80,7 @@ class IOSPromoBubbleView : public views::BubbleDialogDelegateView,
   // shown.
   bool ShouldHighlightAnchorButton() const;
 
-  const raw_ptr<BrowserView> browser_view_;
+  const raw_ptr<BrowserWindowInterface> browser_;
   const raw_ptr<Profile> profile_;
   const desktop_to_mobile_promos::PromoType promo_type_;
   raw_ptr<const syncer::DeviceInfo> ios_device_info_;

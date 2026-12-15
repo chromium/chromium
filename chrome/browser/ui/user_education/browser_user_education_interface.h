@@ -19,7 +19,6 @@
 
 class BookmarkBubbleViewPromoHelper;
 class BrowserFeaturePromoController;
-class BrowserView;
 class BrowserWindowInterface;
 class NewTabPageUI;
 class NtpPromoHandler;
@@ -27,6 +26,10 @@ class SidePanelHeaderController;
 
 namespace content {
 class WebContents;
+}
+
+namespace views {
+class Widget;
 }
 
 // Describes what to do when the feature associated with an IPH is used.
@@ -51,7 +54,7 @@ class BrowserUserEducationInterface {
   void operator=(const BrowserUserEducationInterface&) = delete;
   virtual ~BrowserUserEducationInterface();
 
-  virtual void Init(BrowserView*);
+  virtual void Init(views::Widget*);
   virtual void TearDown();
 
   // Only a limited number of non-test classes are allowed direct access to the
