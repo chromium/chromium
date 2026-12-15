@@ -76,14 +76,16 @@ void GetInitiatorIds(content::NavigationHandle* navigation_handle,
   }
 }
 
-// Returns true if `navigation_handle` is a session history navigation whose
-// initiator has an enforced or report-only Connection-Allowlist. The URL of a
-// history navigation comes from the session history entry rather than from the
-// initiator, so speculative requests made on its behalf must not be checked
-// against (and reported to) the initiator's Connection-Allowlist, as that would
-// disclose the history entry's URL and its predicted subresources to the
-// initiator's reporting endpoint.
-bool IsHistoryNavigationFromConnectionAllowlistInitiator(
+// The URL of a session history navigation comes from the history entry, not
+// from the initiator. Checking speculative requests against an initiator's
+// Connection-Allowlist would disclose the history entry's URL and predicted
+// subresources to the initiator's reporting endpoint.
+//
+// Returns true if `navigation_handle` is a history navigation whose initiator
+// frame has a committed Connection-Allowlist, has a pending cross-document
+// commit, or is still on the initial empty document whose RenderFrameHost can
+// be reused by a later commit.
+bool HistoryNavigationInitiatorMayHaveConnectionAllowlist(
     content::NavigationHandle* navigation_handle) {
   if (!base::FeatureList::IsEnabled(network::features::kConnectionAllowlists) ||
       !navigation_handle->IsHistory() ||
@@ -95,7 +97,18 @@ bool IsHistoryNavigationFromConnectionAllowlistInitiator(
           content::GlobalRenderFrameHostToken(
               navigation_handle->GetInitiatorProcessId(),
               *navigation_handle->GetInitiatorFrameToken()));
-  if (!initiator_rfh || !initiator_rfh->HasPolicyContainerHost()) {
+  if (!initiator_rfh) {
+    return false;
+  }
+  // Under RenderDocument, a RenderFrameHost is reused for an in-place commit
+  // while it is still on the initial empty document. Also check for any pending
+  // cross-document commit in `initiator_rfh`, which
+  // `GetNetworkRestrictionsID()` prefers over the committed document.
+  if (initiator_rfh->GetNavigationId() == 0 ||
+      !initiator_rfh->GetPendingCommitCrossDocumentNavigations().empty()) {
+    return true;
+  }
+  if (!initiator_rfh->HasPolicyContainerHost()) {
     return false;
   }
   const network::ConnectionAllowlists& allowlists =
@@ -419,10 +432,11 @@ void LoadingPredictorTabHelper::DidStartNavigation(
     return;
   }
 
-  // Likewise skip history navigations initiated by a document with a
-  // Connection-Allowlist, so that the speculative requests made for them don't
-  // queue reports to the initiator that reveal the session history entry.
-  if (IsHistoryNavigationFromConnectionAllowlistInitiator(navigation_handle)) {
+  // Speculative requests for a history navigation can trigger
+  // Connection-Allowlist reports on the initiator frame. Those reports would
+  // reveal the session history entry. Skip the prediction if the initiator
+  // frame has, or could still acquire, a Connection-Allowlist.
+  if (HistoryNavigationInitiatorMayHaveConnectionAllowlist(navigation_handle)) {
     return;
   }
 
@@ -518,6 +532,10 @@ void LoadingPredictorTabHelper::DidRedirectNavigation(
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
   if (!predictor_)
     return;
+
+  if (HistoryNavigationInitiatorMayHaveConnectionAllowlist(navigation_handle)) {
+    return;
+  }
 
   MaybeSetLCPPNavigationHint(*navigation_handle, *predictor_);
 
