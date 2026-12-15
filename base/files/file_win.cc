@@ -504,8 +504,8 @@ bool File::Flush() {
   DCHECK(IsValid());
   SCOPED_FILE_TRACE("Flush");
 
-  // On Windows 8 and above, FlushFileBuffers is guaranteed to flush the storage
-  // device's internal buffers (if they exist) before returning.
+  // FlushFileBuffers is guaranteed to flush the storage device's internal
+  // buffers (if they exist) before returning.
   // https://blogs.msdn.microsoft.com/oldnewthing/20170510-00/?p=95505
   return ::FlushFileBuffers(file_.get()) != FALSE;
 }

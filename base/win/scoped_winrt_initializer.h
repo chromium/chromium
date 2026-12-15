@@ -19,8 +19,8 @@ namespace win {
 // as an MTA in the constructor and correspondingly uninitialized in the
 // destructor.
 //
-// Generally, you should only use this on Windows 8 or above. It is redundant
-// to use ScopedComInitializer in conjunction with ScopedWinrtInitializer.
+// It is redundant to use ScopedComInitializer in conjunction with
+// ScopedWinrtInitializer.
 //
 // WARNING: This should only be used once per thread, ideally scoped to a
 // similar lifetime as the thread itself. You should not be using this in random
