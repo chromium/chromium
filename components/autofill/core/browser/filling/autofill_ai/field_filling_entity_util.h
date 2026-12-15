@@ -32,13 +32,15 @@ class FormStructure;
 class Section;
 
 // Returns the entities from EntityDataManager::GetEntityInstances() for which
-// filling is enabled.
+// filling is enabled in the current context. Returns empty if the context is
+// not secure.
 std::vector<const EntityInstance*> GetFillableEntityInstances(
     const AutofillClient& client);
 
 // Returns all fields in a `FormStructure` that are fillable by Autofill AI,
-// taking into account whether AutofillAI filling is enabled as well as the
-// field type predictions and the available entities in `EntityDataManager`.
+// taking into account whether the context is secure, whether AutofillAI
+// filling is enabled, as well as the field type predictions and the available
+// entities in `EntityDataManager`.
 base::flat_set<FieldGlobalId> GetFieldsFillableByAutofillAi(
     const FormStructure& form,
     const AutofillClient& client);

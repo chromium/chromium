@@ -1370,7 +1370,8 @@ void AutofillAiSuggestionGenerator::GenerateSuggestions(
     AutofillClient& client,
     base::FunctionRef<void(ReturnedSuggestions)> callback) {
   const EntityDataManager* entity_manager = client.GetEntityDataManager();
-  if (!entity_manager || !form_structure || !trigger_autofill_field) {
+  if (!entity_manager || !form_structure || !trigger_autofill_field ||
+      !client.IsContextSecure()) {
     callback({SuggestionDataSource::kAutofillAi, {}});
     return;
   }

@@ -198,7 +198,7 @@ std::optional<SelectOption> GetOptionForSelect(
 std::vector<const EntityInstance*> GetFillableEntityInstances(
     const AutofillClient& client) {
   const EntityDataManager* const edm = client.GetEntityDataManager();
-  if (!edm) {
+  if (!edm || !client.IsContextSecure()) {
     return {};
   }
 
@@ -228,6 +228,9 @@ base::flat_set<FieldGlobalId> GetFieldsFillableByAutofillAi(
     const AutofillClient& client) {
   std::vector<const EntityInstance*> entities =
       GetFillableEntityInstances(client);
+  if (entities.empty()) {
+    return {};
+  }
 
   base::flat_map<
       Section,

@@ -3108,6 +3108,22 @@ TEST_F(
                   SuggestionType::kAutofillAiPrivateInferenceNotice))));
 }
 
+// Tests that no Autofill AI suggestions (including the private inference
+// notice) are generated on an insecure context.
+TEST_F(AutofillAiPrivateInferenceNoticeSuggestionGeneratorTest,
+       NoSuggestionsOnInsecureContext) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      features::kAutofillAiUsePrivateAi);
+  SetEntities({GetPassportEntityInstanceWithRandomGuid()});
+  SetForm({PASSPORT_NUMBER});
+  ASSERT_THAT(CreateAutofillAiFillingSuggestions(field(0)),
+              Contains(EqualsSuggestion(kAutofillAiPrivateInferenceNotice)));
+
+  SetMainFrameUrl(GURL("http://insecure.test"));
+  ASSERT_FALSE(client().IsContextSecure());
+  EXPECT_THAT(CreateAutofillAiFillingSuggestions(field(0)), IsEmpty());
+}
+
 TEST_F(
     AutofillAiSuggestionGeneratorTest,
     PersonalContextSpiiEntities_AttachSpiiDisclaimerIphMetadataWhenFeatureEnabled) {

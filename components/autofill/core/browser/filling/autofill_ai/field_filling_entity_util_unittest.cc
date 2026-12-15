@@ -43,6 +43,7 @@
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/source.h"
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/storage.h"
 #include "third_party/libaddressinput/src/cpp/test/testdata_source.h"
+#include "url/gurl.h"
 
 namespace autofill {
 namespace {
@@ -274,6 +275,22 @@ TEST_F(FieldFillingEntityUtilTest, FillingUnavailable) {
   AddOrUpdateEntityInstance(test::GetPassportEntityInstance());
   test_api(form()).SetFieldTypes({CREDIT_CARD_NAME_FULL, NAME_FULL},
                                  {CREDIT_CARD_NAME_FULL, NO_SERVER_DATA});
+  EXPECT_THAT(GetFieldsFillableByAutofillAi(form(), client()), IsEmpty());
+}
+
+// Tests that no entities or fields are fillable by Autofill AI on an insecure
+// context.
+TEST_F(FieldFillingEntityUtilTest, InsecureContext) {
+  AddOrUpdateEntityInstance(test::GetPassportEntityInstance());
+  test_api(form()).SetFieldTypes({NO_SERVER_DATA, NAME_FULL},
+                                 {PASSPORT_EXPIRATION_DATE, NO_SERVER_DATA});
+  ASSERT_FALSE(GetFillableEntityInstances(client()).empty());
+  ASSERT_FALSE(GetFieldsFillableByAutofillAi(form(), client()).empty());
+
+  client().set_last_committed_primary_main_frame_url(
+      GURL("http://insecure.test"));
+  ASSERT_FALSE(client().IsContextSecure());
+  EXPECT_THAT(GetFillableEntityInstances(client()), IsEmpty());
   EXPECT_THAT(GetFieldsFillableByAutofillAi(form(), client()), IsEmpty());
 }
 

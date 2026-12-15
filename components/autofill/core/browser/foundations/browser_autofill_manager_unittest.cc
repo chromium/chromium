@@ -6539,6 +6539,32 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
               Contains(EqualsSuggestion(SuggestionType::kAddressEntry)));
 }
 
+// Tests that on an insecure context, Autofill AI suggestions are suppressed
+// while shared fields still fall back to regular Address suggestions.
+TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
+       NoAutofillAiSuggestionsOnInsecureContext_FallsBackToAddress) {
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("http://insecure.test"));
+  ASSERT_FALSE(autofill_client().IsContextSecure());
+  SeeForm(/*may_run_model=*/false);
+
+  // Autofill AI-only field produces no suggestions.
+  OnAskForValuesToFill(
+      passport_form(), passport_form().fields()[2],
+      AutofillSuggestionTriggerSource::kFormControlElementClicked);
+  external_delegate()->CheckNoSuggestions(
+      passport_form().fields()[2].global_id());
+
+  // Shared name field falls back to Address Autofill.
+  OnAskForValuesToFill(
+      passport_form(), passport_form().fields()[0],
+      AutofillSuggestionTriggerSource::kFormControlElementClicked);
+  EXPECT_THAT(
+      external_delegate()->suggestions(),
+      AllOf(Contains(EqualsSuggestion(SuggestionType::kAddressEntry)),
+            Not(Contains(EqualsSuggestion(SuggestionType::kFillAutofillAi)))));
+}
+
 class BrowserAutofillManagerTest_MockAutofillAi_ImportPriority
     : public BrowserAutofillManagerTest_MockAutofillAi,
       public testing::WithParamInterface<bool> {
