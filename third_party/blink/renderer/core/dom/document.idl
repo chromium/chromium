@@ -94,7 +94,7 @@ typedef (HTMLScriptElement or SVGScriptElement) HTMLOrSVGScriptElement;
     [PutForwards=href, LegacyUnforgeable] readonly attribute Location? location;
     [RaisesException=Setter] attribute USVString domain;
     readonly attribute USVString referrer;
-    [LogActivity=GetterOnly, RaisesException, RuntimeCallStatsCounter=DocumentCookie] attribute DOMString cookie;
+    [CallWith=ScriptState, LogActivity=GetterOnly, RaisesException, RuntimeCallStatsCounter=DocumentCookie] attribute DOMString cookie;
     readonly attribute DOMString lastModified;
     readonly attribute DocumentReadyState readyState;
 

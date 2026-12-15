@@ -45,6 +45,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/permissions_policy/document_policy_features.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
+#include "third_party/blink/public/platform/web_isolated_world_info.h"
 #include "third_party/blink/public/web/web_print_page_description.h"
 #include "third_party/blink/renderer/bindings/core/v8/isolated_world_csp.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_evaluation_result.h"
@@ -109,6 +110,7 @@
 #include "third_party/blink/renderer/core/testing/scoped_mock_overlay_scrollbars.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -703,6 +705,52 @@ TEST_F(DocumentTest, CanExecuteScriptsWithSandboxAndIsolatedWorld) {
     ScriptState::Scope scope(isolated_world_with_csp_script_state);
     EXPECT_TRUE(frame->DomWindow()->CanExecuteScripts(kAboutToExecuteScript));
   }
+}
+
+TEST_F(DocumentTest, CookieAccessInIsolatedWorlds) {
+  NavigateTo(KURL("https://www.example.com/"));
+
+  LocalFrame* frame = GetDocument().GetFrame();
+  frame->GetSettings()->SetScriptEnabled(true);
+  ScriptState* main_world_script_state = ToScriptStateForMainWorld(frame);
+  v8::Isolate* isolate = main_world_script_state->GetIsolate();
+
+  constexpr int kUnrestrictedWorldId = 11;
+  ScriptState* unrestricted_world_script_state = ToScriptState(
+      frame,
+      *DOMWrapperWorld::EnsureIsolatedWorld(isolate, kUnrestrictedWorldId));
+
+  constexpr int kRestrictedWorldId = 12;
+  WebIsolatedWorldInfo info;
+  info.is_restricted = true;
+  SetIsolatedWorldInfo(kRestrictedWorldId, info);
+  ScriptState* restricted_world_script_state = ToScriptState(
+      frame,
+      *DOMWrapperWorld::EnsureIsolatedWorld(isolate, kRestrictedWorldId));
+
+  for (ScriptState* script_state :
+       {main_world_script_state, unrestricted_world_script_state}) {
+    ScriptState::Scope scope(script_state);
+    DummyExceptionStateForTesting exception_state;
+    GetDocument().cookie(script_state, exception_state);
+    EXPECT_FALSE(exception_state.HadException());
+  }
+  {
+    ScriptState::Scope scope(restricted_world_script_state);
+    DummyExceptionStateForTesting get_exception_state;
+    GetDocument().cookie(restricted_world_script_state, get_exception_state);
+    EXPECT_EQ(get_exception_state.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+
+    DummyExceptionStateForTesting set_exception_state;
+    GetDocument().setCookie(restricted_world_script_state, "name=value",
+                            set_exception_state);
+    EXPECT_EQ(set_exception_state.CodeAs<DOMExceptionCode>(),
+              DOMExceptionCode::kSecurityError);
+  }
+
+  // The setting is global, so restore the default for other tests.
+  DOMWrapperWorld::ClearIsolatedWorldRestrictionForTesting(kRestrictedWorldId);
 }
 
 TEST_F(DocumentTest, ElementFromPointOnScrollbar) {
