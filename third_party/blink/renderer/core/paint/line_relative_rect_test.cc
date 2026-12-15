@@ -202,8 +202,8 @@ TEST(LineRelativeRectTest, EnclosingLineRelativeRect) {
   test::TaskEnvironment task_environment;
 
   // Nothing should change
-  const LineRelativeRect rect_1 = {{LayoutUnit(10), LayoutUnit(0)},
-                                   {LayoutUnit(20), LayoutUnit(30)}};
+  LineRelativeRect rect_1 = {{LayoutUnit(10), LayoutUnit(0)},
+                             {LayoutUnit(20), LayoutUnit(30)}};
   LineRelativeRect snapped_1 = rect_1.EnclosingLineRelativeRect();
   EXPECT_EQ(snapped_1.offset.line_left, 10);
   EXPECT_EQ(snapped_1.offset.line_over, 0);
@@ -211,8 +211,8 @@ TEST(LineRelativeRectTest, EnclosingLineRelativeRect) {
   EXPECT_EQ(snapped_1.size.block_size, 30);
 
   // Size needs to increase size by 1 pixel, version a.
-  const LineRelativeRect rect_2 = {{LayoutUnit(10.25), LayoutUnit(0.25)},
-                                   {LayoutUnit(20.5), LayoutUnit(30.5)}};
+  LineRelativeRect rect_2 = {{LayoutUnit(10.25), LayoutUnit(0.25)},
+                             {LayoutUnit(20.5), LayoutUnit(30.5)}};
   LineRelativeRect snapped_2 = rect_2.EnclosingLineRelativeRect();
   EXPECT_EQ(snapped_2.offset.line_left, 10);
   EXPECT_EQ(snapped_2.offset.line_over, 0);
@@ -220,8 +220,8 @@ TEST(LineRelativeRectTest, EnclosingLineRelativeRect) {
   EXPECT_EQ(snapped_2.size.block_size, 31);
 
   // Size needs to increase size by 1 pixel, version b.
-  const LineRelativeRect rect_3 = {{LayoutUnit(10.75), LayoutUnit(0.75)},
-                                   {LayoutUnit(20.25), LayoutUnit(30.25)}};
+  LineRelativeRect rect_3 = {{LayoutUnit(10.75), LayoutUnit(0.75)},
+                             {LayoutUnit(20.25), LayoutUnit(30.25)}};
   LineRelativeRect snapped_3 = rect_3.EnclosingLineRelativeRect();
   EXPECT_EQ(snapped_3.offset.line_left, 10);
   EXPECT_EQ(snapped_3.offset.line_over, 0);
@@ -229,8 +229,8 @@ TEST(LineRelativeRectTest, EnclosingLineRelativeRect) {
   EXPECT_EQ(snapped_3.size.block_size, 31);
 
   // Size needs to increase size by more than 1 pixel.
-  const LineRelativeRect rect_4 = {{LayoutUnit(10.75), LayoutUnit(0.75)},
-                                   {LayoutUnit(20.5), LayoutUnit(30.5)}};
+  LineRelativeRect rect_4 = {{LayoutUnit(10.75), LayoutUnit(0.75)},
+                             {LayoutUnit(20.5), LayoutUnit(30.5)}};
   LineRelativeRect snapped_4 = rect_4.EnclosingLineRelativeRect();
   EXPECT_EQ(snapped_4.offset.line_left, 10);
   EXPECT_EQ(snapped_4.offset.line_over, 0);

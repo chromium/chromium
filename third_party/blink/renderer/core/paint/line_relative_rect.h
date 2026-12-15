@@ -165,7 +165,7 @@ struct CORE_EXPORT LineRelativeRect {
   AffineTransform ComputeRelativeToPhysicalTransform(
       WritingMode writing_mode) const;
 
-  LineRelativeRect EnclosingLineRelativeRect() const;
+  LineRelativeRect EnclosingLineRelativeRect();
 
   // Shift up the inline-start edge and the block-start by `d`, and shift down
   // the inline-end edge and the block-end edge by `d`.

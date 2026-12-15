@@ -826,7 +826,7 @@ void HighlightPainter::PaintOneSpellingGrammarDecoration(
                                            style, rect, decoration_override);
 
   GraphicsContextStateSaver saver{paint_info_.context};
-  ClipToPartRect(rect.EnclosingLineRelativeRect());
+  ClipToPartRect(rect);
 
   decoration_painter_.PaintExceptLineThrough(
       *decoration_info, text_style,
@@ -1162,38 +1162,11 @@ void HighlightPainter::PaintDecorationsExceptLineThrough(
       TextDecorationLine::kSpellingError | TextDecorationLine::kGrammarError);
 }
 
-namespace {
-
-LineRelativeRect DecorationClipRect(
-    const HighlightOverlay::HighlightPart& part,
-    const HighlightOverlay::HighlightDecoration& decoration,
-    const LineRelativeRect& part_rect,
-    const LineRelativeRect& decoration_rect) {
-  if (part.range == decoration.range) {
-    return decoration_rect.EnclosingLineRelativeRect();
-  }
-  // Keep shared interior part boundaries exact so adjacent parts do not
-  // overlap by 1px, while enclosing outer decoration edges in whole pixels
-  // to preserve antialiased edge pixels.
-  LayoutUnit left = part_rect.LineLeft();
-  LayoutUnit right = left + part_rect.InlineSize();
-  if (left <= decoration_rect.LineLeft()) {
-    left = LayoutUnit(FloorToInt(left));
-  }
-  if (right >= decoration_rect.LineLeft() + decoration_rect.InlineSize()) {
-    right = LayoutUnit(right.Ceil());
-  }
-  int top = FloorToInt(part_rect.LineOver());
-  int bottom = (part_rect.LineOver() + part_rect.BlockSize()).Ceil();
-  return {{left, LayoutUnit(top)}, {right - left, LayoutUnit(bottom - top)}};
-}
-
-}  // namespace
-
 void HighlightPainter::PaintDecorationsExceptLineThrough(
     const HighlightPart& part,
     const LineRelativeRect& part_rect,
     TextDecorationLine lines_to_paint) {
+  GraphicsContextStateSaver state_saver(paint_info_.context, false);
   for (const HighlightDecoration& decoration : part.decorations) {
     HighlightLayer& decoration_layer = layers_[decoration.layer_index];
 
@@ -1234,9 +1207,12 @@ void HighlightPainter::PaintDecorationsExceptLineThrough(
       }
     }
 
-    GraphicsContextStateSaver state_saver(paint_info_.context);
-    ClipToPartRect(
-        DecorationClipRect(part, decoration, part_rect, decoration_rect));
+    if (!state_saver.Saved()) {
+      state_saver.Save();
+      const LineRelativeRect clip_rect =
+          part.range != decoration.range ? part_rect : decoration_rect;
+      ClipToPartRect(clip_rect);
+    }
 
     decoration_painter_.PaintExceptLineThrough(
         *decoration_info, decoration_layer.text_style.style,
@@ -1248,6 +1224,7 @@ void HighlightPainter::PaintDecorationsExceptLineThrough(
 void HighlightPainter::PaintDecorationsOnlyLineThrough(
     const HighlightPart& part,
     const LineRelativeRect& part_rect) {
+  GraphicsContextStateSaver state_saver(paint_info_.context, false);
   for (const HighlightDecoration& decoration : part.decorations) {
     HighlightLayer& decoration_layer = layers_[decoration.layer_index];
 
@@ -1289,9 +1266,12 @@ void HighlightPainter::PaintDecorationsOnlyLineThrough(
       }
     }
 
-    GraphicsContextStateSaver state_saver(paint_info_.context);
-    ClipToPartRect(
-        DecorationClipRect(part, decoration, part_rect, decoration_rect));
+    if (!state_saver.Saved()) {
+      state_saver.Save();
+      const LineRelativeRect clip_rect =
+          part.range != decoration.range ? part_rect : decoration_rect;
+      ClipToPartRect(clip_rect);
+    }
 
     decoration_painter_.PaintOnlyLineThrough(*decoration_info,
                                              decoration_layer.text_style.style);
