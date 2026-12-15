@@ -7,6 +7,7 @@
 #include <limits>
 #include <utility>
 
+#include "base/command_line.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
@@ -22,6 +23,9 @@
 
 namespace device::enclave {
 namespace {
+
+// Send cookies on WebSocket connections to the enclave.
+constexpr char kEnclaveSendCookiesSwitch[] = "enclave-send-cookies";
 
 // WebSockets can negotiate an application-level protocol. In the case of
 // enclave communication, that must be this value:
@@ -138,8 +142,11 @@ void EnclaveWebSocketClient::Connect() {
         "Reauthentication", *reauthentication_token_));
   }
 
-  const uint32_t options = network::mojom::kWebSocketOptionBlockAllCookies |
-                           network::mojom::kWebSocketOptionMaximumPriority;
+  uint32_t options = network::mojom::kWebSocketOptionMaximumPriority;
+  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
+          kEnclaveSendCookiesSwitch)) {
+    options |= network::mojom::kWebSocketOptionBlockAllCookies;
+  }
 
   network_context_factory_.Run()->CreateWebSocket(
       service_url_, {kEnclaveWebSocketProtocol},
