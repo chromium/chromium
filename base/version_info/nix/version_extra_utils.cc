@@ -93,13 +93,7 @@ std::string GetSessionNamePrefix(base::Environment& env) {
 
 std::string GetDesktopName(base::Environment& env) {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  // Google Chrome packaged as a snap is a special case: the application name
-  // is always "google-chrome", regardless of the channel (channels are built
-  // in to snapd, switching between them or doing parallel installs does not
-  // require distinct application names).
-  if (env.GetVar("SNAP_NAME") == "google-chrome") {
-    return "google-chrome.desktop";
-  }
+  // LINT.IfChange(DesktopName)
   switch (GetChannel(env)) {
     case version_info::Channel::CANARY:
       return "google-chrome-canary.desktop";
@@ -112,6 +106,7 @@ std::string GetDesktopName(base::Environment& env) {
       // Extended stable is not differentiated from regular stable.
       return "google-chrome.desktop";
   }
+  // LINT.ThenChange(//chrome/installer/linux/snap/build.py:SnapName)
   NOTREACHED();
 #else  // BUILDFLAG(CHROMIUM_BRANDING)
   // Allow $CHROME_DESKTOP to override the built-in value, so that development

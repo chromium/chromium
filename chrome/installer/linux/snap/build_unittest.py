@@ -60,24 +60,26 @@ def make_config(
     branding: str = "chromium",
     channel: str = "stable",
     arch: str = "amd64",
+    official: bool = False,
 ) -> installer.InstallerConfig:
     parser = installer.parse_common_args()
-    args = parser.parse_args(
-        [
-            "-a",
-            arch,
-            "-b",
-            "1700000000",
-            "-c",
-            channel,
-            "-d",
-            branding,
-            "-o",
-            str(output_dir),
-            "-t",
-            "linux",
-        ]
-    )
+    argv = [
+        "-a",
+        arch,
+        "-b",
+        "1700000000",
+        "-c",
+        channel,
+        "-d",
+        branding,
+        "-o",
+        str(output_dir),
+        "-t",
+        "linux",
+    ]
+    if official:
+        argv.append("-f")
+    args = parser.parse_args(argv)
     config = installer.InstallerConfig.from_args(
         args, output_dir, package_format=installer.PackageFormat.SNAP
     )
@@ -178,6 +180,9 @@ class SnapBuildTest(unittest.TestCase):
                 )
             )
             self.assertIn("name: chromium\n", snap_yaml)
+            self.assertIn("title: Chromium Web Browser\n", snap_yaml)
+            self.assertIn("  chromium:\n", snap_yaml)
+            self.assertIn("CHROME_DESKTOP: chromium.desktop\n", snap_yaml)
             self.assertIn("chromium-config:", snap_yaml)
             self.assertIn("- $HOME/.config/chromium\n", snap_yaml)
             self.assertIn("dot-local-share-applications:", snap_yaml)
@@ -231,7 +236,98 @@ class SnapBuildTest(unittest.TestCase):
             ):
                 self.assertTrue((staging_dir / mount_dir).is_dir(), mount_dir)
 
-    def test_stage_google_chrome_beta(self):
+    def test_stage_google_chrome_channels(self):
+        cases = [
+            (
+                "stable",
+                "google-chrome",
+                "Google Chrome",
+                "/opt/google/chrome/product_logo_256.png",
+            ),
+            (
+                "beta",
+                "google-chrome-beta",
+                "Google Chrome (beta)",
+                "/opt/google/chrome-beta/product_logo_256_beta.png",
+            ),
+            (
+                "unstable",
+                "google-chrome-unstable",
+                "Google Chrome (unstable)",
+                "/opt/google/chrome-unstable/product_logo_256_dev.png",
+            ),
+            (
+                "canary",
+                "google-chrome-canary",
+                "Google Chrome (canary)",
+                "/opt/google/chrome-canary/product_logo_256_canary.png",
+            ),
+        ]
+        for channel, expected_snap, expected_title, expected_icon in cases:
+            with (
+                self.subTest(channel=channel),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                root = pathlib.Path(tmp)
+                out_dir = root / "out"
+                staging_dir = root / "staging"
+                runtime_dir = root / "runtime"
+                (runtime_dir / "prime").mkdir(parents=True)
+                (runtime_dir / "copyright").mkdir()
+                setup_fake_output_dir(out_dir, branding="google_chrome")
+
+                config = make_config(
+                    out_dir,
+                    staging_dir,
+                    branding="google_chrome",
+                    channel=channel,
+                )
+                (
+                    staging_dir / config.info_vars["INSTALLDIR"].lstrip("/")
+                ).mkdir(parents=True)
+                snap_build.stage_snap_files(
+                    config, SCRIPT_DIR, out_dir, staging_dir, runtime_dir
+                )
+
+                snap_yaml = (staging_dir / "meta/snap.yaml").read_text(
+                    encoding="utf-8"
+                )
+                self.assertIn(f"name: {expected_snap}\n", snap_yaml)
+                self.assertIn(f"title: {expected_title}\n", snap_yaml)
+                self.assertIn(f"  {expected_snap}:\n", snap_yaml)
+                self.assertIn(
+                    f"CHROME_DESKTOP: {expected_snap}.desktop\n", snap_yaml
+                )
+                self.assertIn("chrome-config:", snap_yaml)
+                self.assertIn(f"- $HOME/.config/{expected_snap}\n", snap_yaml)
+
+                desktop_path = staging_dir / f"meta/gui/{expected_snap}.desktop"
+                desktop = desktop_path.read_text(encoding="utf-8")
+                self.assertTrue(
+                    (staging_dir / f"bin/{expected_snap}.desktop").is_file()
+                )
+                self.assertIn(f"Name={expected_title}\n", desktop)
+                self.assertIn(f"Exec={expected_snap} %U\n", desktop)
+                self.assertIn(f"StartupWMClass={expected_snap}\n", desktop)
+                self.assertIn(f"Icon=${{SNAP}}{expected_icon}\n", desktop)
+
+                self.assertEqual(
+                    snap_build.get_package_filename(config),
+                    f"google-chrome-{channel}_amd64.snap",
+                )
+                official_config = make_config(
+                    out_dir,
+                    staging_dir,
+                    branding="google_chrome",
+                    channel=channel,
+                    official=True,
+                )
+                self.assertEqual(
+                    snap_build.get_package_filename(official_config),
+                    f"google-chrome-{channel}_158.0.8127.0_amd64.snap",
+                )
+
+    def test_stage_chromium_unstable(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             out_dir = root / "out"
@@ -239,10 +335,10 @@ class SnapBuildTest(unittest.TestCase):
             runtime_dir = root / "runtime"
             (runtime_dir / "prime").mkdir(parents=True)
             (runtime_dir / "copyright").mkdir()
-            setup_fake_output_dir(out_dir, branding="google_chrome")
+            setup_fake_output_dir(out_dir, branding="chromium")
 
             config = make_config(
-                out_dir, staging_dir, branding="google_chrome", channel="beta"
+                out_dir, staging_dir, branding="chromium", channel="unstable"
             )
             (staging_dir / config.info_vars["INSTALLDIR"].lstrip("/")).mkdir(
                 parents=True
@@ -254,17 +350,23 @@ class SnapBuildTest(unittest.TestCase):
             snap_yaml = (staging_dir / "meta/snap.yaml").read_text(
                 encoding="utf-8"
             )
-            self.assertIn("name: google-chrome\n", snap_yaml)
-            self.assertIn("chrome-config:", snap_yaml)
-            self.assertIn("- $HOME/.config/google-chrome-beta\n", snap_yaml)
+            self.assertIn("name: chromium-unstable\n", snap_yaml)
+            self.assertIn("title: Chromium Web Browser (unstable)\n", snap_yaml)
+            self.assertIn("  chromium-unstable:\n", snap_yaml)
+            self.assertIn(
+                "CHROME_DESKTOP: chromium-unstable.desktop\n", snap_yaml
+            )
+            self.assertIn("chromium-config:", snap_yaml)
+            self.assertIn("- $HOME/.config/chromium\n", snap_yaml)
 
             desktop = (
-                staging_dir / "meta/gui/google-chrome.desktop"
+                staging_dir / "meta/gui/chromium-unstable.desktop"
             ).read_text(encoding="utf-8")
-            self.assertIn(
-                "Icon=${SNAP}/opt/google/chrome-beta/"
-                "product_logo_256_beta.png\n",
-                desktop,
+            self.assertIn("Exec=chromium-unstable %U\n", desktop)
+            self.assertIn("StartupWMClass=chromium-unstable\n", desktop)
+            self.assertEqual(
+                snap_build.get_package_filename(config),
+                "chromium-unstable_amd64.snap",
             )
 
     @unittest.skipUnless(shutil.which("mksquashfs"), "mksquashfs not installed")

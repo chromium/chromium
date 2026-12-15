@@ -8,7 +8,8 @@
 # Template for meta/snap.yaml, with the plugs, environment, hooks, layout and
 # command-chain entries from snapcraft's gnome extension expanded in place.
 
-name: @@SNAPNAME
+name: @@snap_name
+title: @@MENUNAME
 version: '@@version'
 summary: @@SHORTDESC
 description: |
@@ -32,7 +33,7 @@ environment:
   SNAP_DESKTOP_RUNTIME: $SNAP/gnome-platform
 
 apps:
-  @@SNAPNAME:
+  @@snap_name:
     command: bin/chrome.launcher
     command-chain:
       - snap/command-chain/gpu-2604-wrapper
@@ -40,7 +41,7 @@ apps:
     environment:
       ALSA_CONFIG_PATH: $SNAP/gnome-platform/usr/share/alsa/alsa.conf
       CHROME_CONFIG_HOME: $SNAP_USER_COMMON
-      CHROME_DESKTOP: @@SNAPNAME.desktop
+      CHROME_DESKTOP: @@snap_name.desktop
       QT_PLUGIN_PATH: $SNAP/usr/lib/@@deb_arch_triplet/qt6/plugins
     plugs:
       - audio-playback

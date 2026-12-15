@@ -167,8 +167,6 @@ TEST(VersionExtraUtilsTest, GetSessionNamePrefix) {
 TEST(VersionExtraUtilsTest, GetDesktopName) {
   MockEnvironment env;
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_CALL(env, GetVar(StrEq("SNAP_NAME")))
-      .WillRepeatedly(Return(std::nullopt));
   EXPECT_CALL(env, GetVar(StrEq(kChromeVersionExtra)))
       .WillOnce(Return("stable"));
   EXPECT_EQ("google-chrome.desktop", GetDesktopName(env));
@@ -183,10 +181,6 @@ TEST(VersionExtraUtilsTest, GetDesktopName) {
   EXPECT_CALL(env, GetVar(StrEq(kChromeVersionExtra)))
       .WillOnce(Return("canary"));
   EXPECT_EQ("google-chrome-canary.desktop", GetDesktopName(env));
-
-  EXPECT_CALL(env, GetVar(StrEq("SNAP_NAME")))
-      .WillOnce(Return("google-chrome"));
-  EXPECT_EQ("google-chrome.desktop", GetDesktopName(env));
 #else
   EXPECT_CALL(env, GetVar(StrEq("CHROME_DESKTOP")))
       .WillOnce(Return(std::nullopt));

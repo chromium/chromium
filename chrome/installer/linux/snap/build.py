@@ -61,6 +61,30 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def get_snap_name(config: installer.InstallerConfig) -> str:
+    # Each channel ships as its own snap (e.g. google-chrome,
+    # google-chrome-beta, google-chrome-unstable, google-chrome-canary) so
+    # channels install and run side-by-side.
+    # LINT.IfChange(SnapName)
+    base_name = config.info_vars["SNAPNAME"]
+    if config.channel == "stable":
+        return base_name
+    return f"{base_name}-{config.channel}"
+    # LINT.ThenChange(//base/version_info/nix/version_extra_utils.cc:DesktopName)
+
+
+def get_package_filename(config: installer.InstallerConfig) -> str:
+    # Preserve the base-name + channel archive filename expected by official
+    # release and TBI archive configs (e.g.
+    # google-chrome-stable_<version>_<arch>.snap).
+    base_name = config.info_vars["SNAPNAME"]
+    if config.is_official_build:
+        return (
+            f"{base_name}-{config.channel}_{config.version}_{config.arch}.snap"
+        )
+    return f"{base_name}-{config.channel}_{config.arch}.snap"
+
+
 def get_icon_suffix(config: installer.InstallerConfig) -> str:
     if config.branding == "google_chrome":
         if config.channel == "beta":
@@ -251,7 +275,7 @@ def stage_snap_files(
     staging_dir: pathlib.Path,
     runtime_dir: pathlib.Path,
 ) -> None:
-    snap_name = config.info_vars["SNAPNAME"]
+    snap_name = get_snap_name(config)
     install_dir_rel = config.info_vars["INSTALLDIR"].lstrip("/")
     install_dir = staging_dir / install_dir_rel
     triplet = DEB_ARCH_TRIPLETS[config.arch]
@@ -298,6 +322,7 @@ def stage_snap_files(
             "deb_arch_triplet": triplet,
             "snap_config_dir": get_config_dir_name(config),
             "snap_config_plug": get_config_plug_name(config),
+            "snap_name": snap_name,
         }
     )
 
@@ -455,12 +480,7 @@ def main() -> None:
             config, script_dir, output_dir, staging_dir, runtime_dir
         )
 
-        snap_name = config.info_vars["SNAPNAME"]
-        package_file = (
-            f"{snap_name}-{channel}_{config.version}_{args.arch}.snap"
-            if args.official
-            else f"{snap_name}-{channel}_{args.arch}.snap"
-        )
+        package_file = get_package_filename(config)
         pack_snap(staging_dir, output_dir / package_file, int(args.build_time))
 
 
