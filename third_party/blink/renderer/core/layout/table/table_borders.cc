@@ -9,7 +9,9 @@
 #include "third_party/blink/renderer/core/layout/block_node.h"
 #include "third_party/blink/renderer/core/layout/constraint_space.h"
 #include "third_party/blink/renderer/core/layout/constraint_space_builder.h"
+#include "third_party/blink/renderer/core/layout/geometry/writing_mode_converter.h"
 #include "third_party/blink/renderer/core/layout/length_utils.h"
+#include "third_party/blink/renderer/core/layout/physical_box_fragment.h"
 #include "third_party/blink/renderer/core/layout/table/layout_table.h"
 #include "third_party/blink/renderer/core/layout/table/layout_table_column_visitor.h"
 #include "third_party/blink/renderer/core/layout/table/table_layout_algorithm_types.h"
@@ -326,6 +328,7 @@ bool TableBorders::operator==(const TableBorders& other) const {
   return sections_ == other.sections_ &&
          edges_per_row_ == other.edges_per_row_ &&
          table_border_ == other.table_border_ &&
+         max_border_width_ == other.max_border_width_ &&
          last_column_index_ == other.last_column_index_ &&
          is_collapsed_ == other.is_collapsed_;
 }
@@ -395,6 +398,98 @@ void TableBorders::UpdateTableBorder(wtf_size_t table_row_count,
   }
   DCHECK_GE((table_column_count + 1) * 2, edges_per_row_);
   table_border_ = GetCellBorders(0, 0, table_row_count, table_column_count);
+}
+
+PhysicalRect TableBorders::ComputeInkOverflow(
+    const PhysicalBoxFragment& table) const {
+  DCHECK_GT(edges_per_row_, 0u);
+  PhysicalRect ink_overflow = table.LocalRect();
+  const Vector<LayoutUnit>& column_offsets =
+      table.TableCollapsedBordersGeometry()->columns;
+  const LayoutUnit columns_inline_sum =
+      column_offsets.back() - column_offsets.front();
+  const wtf_size_t row_count = edges_.size() / edges_per_row_;
+  const LayoutUnit max_inline_half = max_border_width_.inline_size / 2;
+  const LayoutUnit max_block_half = max_border_width_.block_size / 2;
+
+  for (const PhysicalFragmentLink& child : table.PostLayoutChildren()) {
+    if (!child->IsTableSection()) {
+      continue;
+    }
+    const auto& section = To<PhysicalBoxFragment>(*child);
+    const std::optional<wtf_size_t> start_row =
+        section.TableSectionStartRowIndex();
+    if (!start_row || *start_row >= row_count) {
+      continue;
+    }
+    const Vector<LayoutUnit>& row_offsets = *section.TableSectionRowOffsets();
+    const LayoutUnit rows_block_sum = row_offsets.back() - row_offsets.front();
+    WritingModeConverter converter(table.Style().GetWritingDirection(),
+                                   section.Size());
+
+    const LogicalRect section_max_logical_rect(
+        column_offsets.front() - max_inline_half,
+        row_offsets.front() - max_block_half,
+        columns_inline_sum + max_border_width_.inline_size,
+        rows_block_sum + max_border_width_.block_size);
+    PhysicalRect section_max_rect =
+        converter.ToPhysical(section_max_logical_rect);
+    section_max_rect.offset += child.offset;
+    if (table.LocalRect().Contains(section_max_rect)) {
+      // Skip scanning edges when even the widest collapsed borders fit inside
+      // the table border box.
+      continue;
+    }
+
+    LayoutUnit min_inline = column_offsets.front();
+    LayoutUnit max_inline = column_offsets.back();
+    LayoutUnit min_block = row_offsets.front();
+    LayoutUnit max_block = row_offsets.back();
+    bool has_border = false;
+    const wtf_size_t section_row_count =
+        std::min(row_offsets.size(), row_count - *start_row);
+    for (wtf_size_t fragment_row = 0; fragment_row < section_row_count;
+         ++fragment_row) {
+      const wtf_size_t row_edge_offset =
+          (*start_row + fragment_row) * edges_per_row_;
+      for (wtf_size_t i = 0; i < edges_per_row_; ++i) {
+        const wtf_size_t edge_index = row_edge_offset + i;
+        if (!CanPaint(edge_index)) {
+          continue;
+        }
+        const LayoutUnit width = BorderWidth(edge_index);
+        const LayoutUnit half = width / 2;
+
+        // See TableBorders documentation for how edges are stored. There's
+        // similar logic in paint code, inside the class TableCollapsedEdge. See
+        // TableColumn() and TableRow() functions.
+        //
+        // TODO(layout-dev): Add common logic for this, hopefully something more
+        // high-level.
+        if (i % 2) {
+          min_block = std::min(min_block, row_offsets[fragment_row] - half);
+          max_block =
+              std::max(max_block, row_offsets[fragment_row] + (width - half));
+          has_border = true;
+        } else if (fragment_row + 1 < row_offsets.size()) {
+          const LayoutUnit col = column_offsets[i / 2];
+          min_inline = std::min(min_inline, col - half);
+          max_inline = std::max(max_inline, col + (width - half));
+          has_border = true;
+        }
+      }
+    }
+    if (!has_border) {
+      continue;
+    }
+    PhysicalRect rect = converter.ToPhysical(LogicalRect(
+        min_inline, min_block, max_inline - min_inline, max_block - min_block));
+    if (!rect.IsEmpty()) {
+      rect.offset += child.offset;
+      ink_overflow.UniteEvenIfEmpty(rect);
+    }
+  }
+  return ink_overflow;
 }
 
 BoxStrut TableBorders::CellBorder(
@@ -514,6 +609,7 @@ void TableBorders::MergeRowAxisBorder(wtf_size_t start_row,
   LayoutUnit source_border_width = BorderWidth(&source_style, physical_side);
   wtf_size_t start_edge = edges_per_row_ * start_row + start_column * 2 + 1;
   wtf_size_t end_edge = start_edge + colspan * 2;
+  bool updated = false;
   for (wtf_size_t current_edge = start_edge; current_edge < end_edge;
        current_edge += 2) {
     // https://www.w3.org/TR/css-tables-3/#border-specificity
@@ -522,7 +618,12 @@ void TableBorders::MergeRowAxisBorder(wtf_size_t start_row,
       edges_[current_edge].style = &source_style;
       edges_[current_edge].edge_side = physical_side;
       edges_[current_edge].box_order = box_order;
+      updated = true;
     }
+  }
+  if (updated && source_border_style != EBorderStyle::kHidden) {
+    max_border_width_.block_size =
+        std::max(max_border_width_.block_size, source_border_width);
   }
 }
 
@@ -538,6 +639,7 @@ void TableBorders::MergeColumnAxisBorder(wtf_size_t start_row,
   LayoutUnit source_border_width = BorderWidth(&source_style, physical_side);
   wtf_size_t start_edge = edges_per_row_ * start_row + start_column * 2;
   wtf_size_t end_edge = start_edge + (rowspan * edges_per_row_);
+  bool updated = false;
   for (wtf_size_t current_edge = start_edge; current_edge < end_edge;
        current_edge += edges_per_row_) {
     // https://www.w3.org/TR/css-tables-3/#border-specificity
@@ -546,7 +648,12 @@ void TableBorders::MergeColumnAxisBorder(wtf_size_t start_row,
       edges_[current_edge].style = &source_style;
       edges_[current_edge].edge_side = physical_side;
       edges_[current_edge].box_order = box_order;
+      updated = true;
     }
+  }
+  if (updated && source_border_style != EBorderStyle::kHidden) {
+    max_border_width_.inline_size =
+        std::max(max_border_width_.inline_size, source_border_width);
   }
 }
 

@@ -10,6 +10,7 @@
 #include "base/check_op.h"
 #include "base/dcheck_is_on.h"
 #include "base/notreached.h"
+#include "third_party/blink/renderer/core/layout/geometry/logical_size.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/platform/geometry/layout_unit.h"
@@ -21,7 +22,9 @@ namespace blink {
 
 class BlockNode;
 class ComputedStyle;
+class PhysicalBoxFragment;
 struct BoxStrut;
+struct PhysicalRect;
 
 // When table has collapsed borders, computing borders for table parts is
 // complex, and costly.
@@ -182,6 +185,10 @@ class TableBorders : public GarbageCollected<TableBorders> {
 
   const BoxStrut& TableBorder() const { return table_border_; }
 
+  // Return the bounding box of a table encompassing ink overflow caused by its
+  // collapsed borders.
+  PhysicalRect ComputeInkOverflow(const PhysicalBoxFragment& table) const;
+
   BoxStrut CellBorder(const BlockNode& cell,
                       wtf_size_t row,
                       wtf_size_t column,
@@ -300,6 +307,7 @@ class TableBorders : public GarbageCollected<TableBorders> {
   Vector<Section> sections_;
   wtf_size_t edges_per_row_ = 0;
   BoxStrut table_border_;
+  LogicalSize max_border_width_;
   // Cells cannot extrude beyond table grid size.
   // Rowspan and colspan sizes must be clamped to enforce this.
   wtf_size_t last_column_index_ = UINT_MAX;

@@ -34,6 +34,7 @@
 #include "third_party/blink/renderer/core/layout/pagination_utils.h"
 #include "third_party/blink/renderer/core/layout/relative_utils.h"
 #include "third_party/blink/renderer/core/layout/table/layout_table_cell.h"
+#include "third_party/blink/renderer/core/layout/table/table_borders.h"
 #include "third_party/blink/renderer/core/paint/border_shape_painter.h"
 #include "third_party/blink/renderer/core/paint/border_shape_utils.h"
 #include "third_party/blink/renderer/core/paint/box_fragment_painter.h"
@@ -1096,10 +1097,16 @@ PhysicalRect PhysicalBoxFragment::ComputeSelfInkOverflow() const {
     }
   }
 
-  if (!style.HasVisualOverflowingEffect())
+  const bool has_visual_overflowing_effect = style.HasVisualOverflowingEffect();
+  if (has_visual_overflowing_effect) {
+    ink_overflow.Expand(style.BoxDecorationOutsets());
+  }
+  if (const TableBorders* collapsed_borders = TableCollapsedBorders()) {
+    ink_overflow.UniteEvenIfEmpty(collapsed_borders->ComputeInkOverflow(*this));
+  }
+  if (!has_visual_overflowing_effect) {
     return ink_overflow;
-
-  ink_overflow.Expand(style.BoxDecorationOutsets());
+  }
 
   if (style.HasBorderShape()) {
     PhysicalRect rect{LocalRect()};

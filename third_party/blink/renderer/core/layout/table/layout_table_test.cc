@@ -85,6 +85,91 @@ TEST_F(LayoutTableTest, OverflowWithCollapsedBorders) {
   EXPECT_EQ(expected_visual_overflow, table->VisualOverflowRect());
 }
 
+TEST_F(LayoutTableTest, OverflowWithWideCollapsedBorders) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="table" style="display:table; table-layout:fixed; width:10px;
+                           border-collapse:collapse;">
+      <div id="wide" style="display:table-cell; border-right:200px solid green;">
+        <div style="height:100px;"></div>
+      </div>
+      <div style="display:table-cell;"></div>
+    </div>
+    <div id="outer" style="display:table; table-layout:fixed; width:10px;
+                           border-collapse:collapse;">
+      <div style="display:table-cell; border-right:200px solid green;">
+        <div style="height:100px;"></div>
+      </div>
+    </div>
+    <table id="collapsed_row" style="border-collapse:collapse;">
+      <tr style="visibility:collapse;">
+        <td style="padding:0; width:50px; border-top:200px solid green;"></td>
+      </tr>
+    </table>
+    <div id="rtl" style="display:table; table-layout:fixed; width:10px;
+                         direction:rtl; border-collapse:collapse;">
+      <div style="display:table-cell; border-right:200px solid green;">
+        <div style="height:100px;"></div>
+      </div>
+      <div style="display:table-cell;"></div>
+    </div>
+    <div id="vrl" style="display:table; table-layout:fixed; height:10px;
+                         writing-mode:vertical-rl; border-collapse:collapse;">
+      <div style="display:table-cell; border-bottom:200px solid green;">
+        <div style="width:100px;"></div>
+      </div>
+      <div style="display:table-cell;"></div>
+    </div>
+    <div id="shadow" style="display:table; table-layout:fixed; width:10px;
+                            border-collapse:collapse;
+                            box-shadow:0 0 0 10px blue;">
+      <div style="display:table-cell; border-right:200px solid green;">
+        <div style="height:100px;"></div>
+      </div>
+      <div style="display:table-cell;"></div>
+    </div>
+  )HTML");
+
+  auto* table = GetTableByElementId("table");
+  EXPECT_EQ(PhysicalRect(0, 0, 10, 100), table->PhysicalBorderBoxRect());
+  EXPECT_EQ(PhysicalRect(-95, 0, 200, 100), table->SelfVisualOverflowRect());
+  EXPECT_EQ(PhysicalRect(-95, 0, 200, 100), table->VisualOverflowRect());
+  EXPECT_EQ(PhysicalRect(0, 0, 105, 100), table->ScrollableOverflowRect());
+
+  auto* wide = GetElementById("wide");
+  wide->SetInlineStyleProperty(CSSPropertyID::kBorderRightWidth, "0px");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(PhysicalRect(0, 0, 10, 100), table->SelfVisualOverflowRect());
+
+  wide->SetInlineStyleProperty(CSSPropertyID::kBorderRightWidth, "200px");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(PhysicalRect(-95, 0, 200, 100), table->SelfVisualOverflowRect());
+
+  // Outer right border wider than the fixed table overflows past the left edge.
+  auto* outer = GetTableByElementId("outer");
+  EXPECT_EQ(PhysicalRect(0, 0, 110, 100), outer->PhysicalBorderBoxRect());
+  EXPECT_EQ(PhysicalRect(-90, 0, 200, 100), outer->SelfVisualOverflowRect());
+
+  // Top border in a collapsed row overflows past the bottom edge.
+  auto* collapsed_row = GetTableByElementId("collapsed_row");
+  EXPECT_EQ(PhysicalRect(0, 0, 50, 100),
+            collapsed_row->PhysicalBorderBoxRect());
+  EXPECT_EQ(PhysicalRect(0, 0, 50, 200),
+            collapsed_row->SelfVisualOverflowRect());
+
+  auto* rtl = GetTableByElementId("rtl");
+  EXPECT_EQ(PhysicalRect(0, 0, 110, 100), rtl->PhysicalBorderBoxRect());
+  EXPECT_EQ(PhysicalRect(-90, 0, 200, 100), rtl->SelfVisualOverflowRect());
+
+  auto* vrl = GetTableByElementId("vrl");
+  EXPECT_EQ(PhysicalRect(0, 0, 100, 10), vrl->PhysicalBorderBoxRect());
+  EXPECT_EQ(PhysicalRect(0, -95, 100, 200), vrl->SelfVisualOverflowRect());
+
+  // Box-shadow outsets apply to the table border box, not the overflowing
+  // collapsed border rect.
+  auto* shadow = GetTableByElementId("shadow");
+  EXPECT_EQ(PhysicalRect(-95, -10, 200, 120), shadow->SelfVisualOverflowRect());
+}
+
 TEST_F(LayoutTableTest, CollapsedBorders) {
   SetBodyInnerHTML(
       "<style>table { border-collapse: collapse }</style>"
