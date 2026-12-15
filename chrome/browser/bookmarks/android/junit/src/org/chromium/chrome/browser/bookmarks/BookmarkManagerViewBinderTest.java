@@ -47,18 +47,6 @@ public class BookmarkManagerViewBinderTest {
     }
 
     @Test
-    public void testConstructor() {
-        new BookmarkManagerViewBinder();
-    }
-
-    @Test
-    public void testBindLegacyPromoView() {
-        mModel.set(BookmarkManagerProperties.BOOKMARK_ID, null);
-        PropertyModelChangeProcessor.create(
-                mModel, mView, BookmarkManagerViewBinder::bindLegacyPromoView);
-    }
-
-    @Test
     public void testBindSectionHeaderView() {
         BookmarkListEntry bookmarkListEntry =
                 BookmarkListEntry.createSectionHeader(
@@ -79,12 +67,5 @@ public class BookmarkManagerViewBinderTest {
                                 .getDimension(
                                         R.dimen.bookmark_reading_list_section_header_padding_top);
         assertEquals(expectedTopPadding, mTextView.getPaddingTop());
-    }
-
-    @Test
-    public void testBindDividerView() {
-        mModel.set(BookmarkManagerProperties.BOOKMARK_ID, null);
-        PropertyModelChangeProcessor.create(
-                mModel, mView, BookmarkManagerViewBinder::bindDividerView);
     }
 }

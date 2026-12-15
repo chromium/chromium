@@ -33,7 +33,6 @@ import static org.chromium.ui.test.util.MockitoHelper.doRunnable;
 
 import android.app.Activity;
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.util.Pair;
@@ -65,7 +64,6 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
-import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -100,8 +98,6 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
-import org.chromium.chrome.browser.profiles.ProfileResolver;
-import org.chromium.chrome.browser.profiles.ProfileResolverJni;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
@@ -238,7 +234,6 @@ public class BookmarkManagerMediatorTest {
     @Mock private BookmarkUiObserver mBookmarkUiObserver;
     @Mock private Profile mProfile;
     @Mock private Profile mOriginalProfile;
-    @Mock private ProfileResolver.Natives mProfileResolverNatives;
     @Mock private SyncService mSyncService;
     @Mock private IdentityServicesProvider mIdentityServicesProvider;
     @Mock private SigninManager mSigninManager;
@@ -306,7 +301,6 @@ public class BookmarkManagerMediatorTest {
     private BookmarkItem mPartnerBookmarkFolderItem;
 
     private final ModelList mModelList = new ModelList();
-    private Bitmap mBitmap;
 
     private BookmarkUiPrefs mBookmarkUiPrefs;
     private Activity mActivity;
@@ -334,7 +328,6 @@ public class BookmarkManagerMediatorTest {
                 UrlFormatter.formatUrlForSecurityDisplay(
                         mExampleUrl, SchemeDisplay.OMIT_HTTP_AND_HTTPS);
 
-        mBitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
         PrefService prefService = PrefService.createForTesting();
         prefService.setInteger(Pref.BOOKMARKS_ROW_DISPLAY, BookmarkRowDisplayPref.VISUAL);
         prefService.setInteger(Pref.BOOKMARKS_ROW_SORT_ORDER, BookmarkRowSortOrder.MANUAL);
@@ -500,7 +493,6 @@ public class BookmarkManagerMediatorTest {
 
         // Setup Profile
         doReturn(mOriginalProfile).when(mProfile).getOriginalProfile();
-        ProfileResolverJni.setInstanceForTesting(mProfileResolverNatives);
 
         // Setup ShoppingServiceFactory
         doReturn(mShoppingService).when(mShoppingServiceFactoryJniMock).getForProfile(any());
@@ -543,7 +535,6 @@ public class BookmarkManagerMediatorTest {
         doReturn(Arrays.asList(mReadingListId))
                 .when(mBookmarkModel)
                 .getChildIds(mReadingListFolderId);
-        doReturn(mReadingListFolderItem).when(mBookmarkModel).getBookmarkById(mReadingListFolderId);
         doReturn(mReadingListItem).when(mBookmarkModel).getBookmarkById(mReadingListId);
         doReturn(true).when(mBookmarkModel).isFolderVisible(any());
         doReturn(
@@ -642,7 +633,6 @@ public class BookmarkManagerMediatorTest {
         doReturn(shoppingMetaTracked)
                 .when(mBookmarkModel)
                 .getPowerBookmarkMeta(mPriceTrackedBookmarkId);
-        doReturn(true).when(mCommerceFeatureUtilsJniMock).isShoppingListEligible(anyLong());
 
         ReauthenticatorBridge.setInstanceForTesting(mReauthenticatorMock);
         DeviceAuthAvailabilityCheckerBridge.setBiometricAvailabilityStatusForTesting(
@@ -762,6 +752,68 @@ public class BookmarkManagerMediatorTest {
                 .get(BookmarkSearchBoxRowProperties.SHOPPING_CHIP_TOGGLE_CALLBACK)
                 .onResult(/* result= */ true);
         assertTrue(getSearchBoxModel().get(BookmarkSearchBoxRowProperties.SHOPPING_CHIP_SELECTED));
+    }
+
+    private BookmarkId openRootFolderWithAccountFoldersAndLocalData(int dataTypeWithLocalData) {
+        doReturn(true).when(mBookmarkModel).areAccountBookmarkFoldersActive();
+        BookmarkId accountReadingListId = new BookmarkId(mId++, BookmarkType.READING_LIST);
+        BookmarkItem accountReadingListItem =
+                new BookmarkItem(
+                        accountReadingListId,
+                        "Reading list",
+                        null,
+                        /* isFolder= */ true,
+                        mRootFolderId,
+                        /* isEditable= */ false,
+                        /* isManaged= */ false,
+                        /* dateAdded= */ 0,
+                        /* read= */ false,
+                        /* dateLastOpened= */ 0,
+                        /* isAccountBookmark= */ true);
+        doReturn(accountReadingListItem).when(mBookmarkModel).getBookmarkById(accountReadingListId);
+        doReturn(
+                        Arrays.asList(
+                                accountReadingListId,
+                                mDesktopFolderId,
+                                mMobileFolderId,
+                                mOtherFolderId,
+                                mReadingListFolderId))
+                .when(mBookmarkModel)
+                .getTopLevelFolderIds();
+
+        doAnswer(
+                        args -> {
+                            HashMap<Integer, LocalDataDescription> localDataDescription =
+                                    new HashMap<>();
+                            for (int dataType :
+                                    new int[] {
+                                        DataType.PASSWORDS,
+                                        DataType.BOOKMARKS,
+                                        DataType.READING_LIST
+                                    }) {
+                                localDataDescription.put(
+                                        dataType,
+                                        dataType == dataTypeWithLocalData
+                                                ? new LocalDataDescription(
+                                                        1, new String[] {"example.com"}, 1)
+                                                : new LocalDataDescription(0, new String[] {}, 0));
+                            }
+                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                                    args.getArgument(1);
+                            callback.onResult(localDataDescription);
+                            return null;
+                        })
+                .when(mSyncService)
+                .getLocalDataDescriptions(
+                        eq(Set.of(DataType.BOOKMARKS, DataType.PASSWORDS, DataType.READING_LIST)),
+                        MockitoHelper.anyCallback());
+        mMediator
+                .getBatchUploadCardCoordinatorForTesting()
+                .immediatelyHideBatchUploadCardAndUpdateItsVisibility();
+        mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.ALPHABETICAL);
+        finishLoading();
+        mMediator.openFolder(mRootFolderId);
+        return accountReadingListId;
     }
 
     @Test
@@ -1731,7 +1783,6 @@ public class BookmarkManagerMediatorTest {
         mMediator.openFolder(mFolderId2);
 
         doReturn(true).when(mShoppingService).isSubscribedFromCache(any());
-        doReturn(false).when(mCommerceFeatureUtilsJniMock).isShoppingListEligible(anyLong());
         PowerBookmarkMeta meta =
                 PowerBookmarkMeta.newBuilder()
                         .setShoppingSpecifics(
@@ -2088,7 +2139,6 @@ public class BookmarkManagerMediatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
     public void testSetSearchBoxInline() {
-        DeviceInfo.setIsDesktopForTesting(true);
         finishLoading();
         mMediator.openFolder(mFolderId1);
         // By default on desktop, search box is NOT inline.
@@ -2113,7 +2163,6 @@ public class BookmarkManagerMediatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
     public void testSetSearchBoxInline_emptyFolder() {
-        DeviceInfo.setIsDesktopForTesting(true);
         finishLoading();
         mMediator.openFolder(mFolderId3);
         // By default on desktop, search box is NOT inline.
@@ -2148,7 +2197,6 @@ public class BookmarkManagerMediatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
     public void testSetSearchBoxInline_scrolledDownDoesNotScrollToTop() {
-        DeviceInfo.setIsDesktopForTesting(true);
         finishLoading();
         mMediator.openFolder(mFolderId1);
         verify(mLayoutManager, times(1)).scrollToPosition(0);
@@ -2174,7 +2222,6 @@ public class BookmarkManagerMediatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
     public void testIsSearchBoxInline() {
-        DeviceInfo.setIsDesktopForTesting(true);
         finishLoading();
 
         mMediator.setSearchBoxInline(false);
@@ -2411,62 +2458,8 @@ public class BookmarkManagerMediatorTest {
 
     @Test
     public void testRootLevelFolders_batchUploadCardPresentWhenLocalBookmarksExist() {
-        doReturn(true).when(mBookmarkModel).areAccountBookmarkFoldersActive();
-        BookmarkId accountReadingListId = new BookmarkId(mId++, BookmarkType.READING_LIST);
-        BookmarkItem accountReadingListItem =
-                new BookmarkItem(
-                        accountReadingListId,
-                        "Reading list",
-                        null,
-                        /* isFolder= */ true,
-                        mRootFolderId,
-                        /* isEditable= */ false,
-                        /* isManaged= */ false,
-                        /* dateAdded= */ 0,
-                        /* read= */ false,
-                        /* dateLastOpened= */ 0,
-                        /* isAccountBookmark= */ true);
-        doReturn(accountReadingListItem).when(mBookmarkModel).getBookmarkById(accountReadingListId);
-        doReturn(
-                        Arrays.asList(
-                                accountReadingListId,
-                                mDesktopFolderId,
-                                mMobileFolderId,
-                                mOtherFolderId,
-                                mReadingListFolderId))
-                .when(mBookmarkModel)
-                .getTopLevelFolderIds();
-
-        doAnswer(
-                        args -> {
-                            HashMap<Integer, LocalDataDescription> localDataDescription =
-                                    new HashMap<>();
-                            localDataDescription.put(
-                                    DataType.PASSWORDS,
-                                    new LocalDataDescription(0, new String[] {}, 0));
-                            localDataDescription.put(
-                                    DataType.BOOKMARKS,
-                                    new LocalDataDescription(1, new String[] {"example.com"}, 1));
-                            localDataDescription.put(
-                                    DataType.READING_LIST,
-                                    new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
-                                    args.getArgument(1);
-                            callback.onResult(localDataDescription);
-                            return null;
-                        })
-                .when(mSyncService)
-                .getLocalDataDescriptions(
-                        eq(Set.of(DataType.BOOKMARKS, DataType.PASSWORDS, DataType.READING_LIST)),
-                        MockitoHelper.anyCallback());
-        mMediator
-                .getBatchUploadCardCoordinatorForTesting()
-                .immediatelyHideBatchUploadCardAndUpdateItsVisibility();
-
-        mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.ALPHABETICAL);
-        finishLoading();
-
-        mMediator.openFolder(mRootFolderId);
+        BookmarkId accountReadingListId =
+                openRootFolderWithAccountFoldersAndLocalData(DataType.BOOKMARKS);
 
         assertEquals(9, mModelList.size());
         verifyCurrentBookmarkIds(
@@ -2485,62 +2478,8 @@ public class BookmarkManagerMediatorTest {
 
     @Test
     public void testRootLevelFolders_batchUploadCardPresentWhenLocalReadingListItemsExist() {
-        doReturn(true).when(mBookmarkModel).areAccountBookmarkFoldersActive();
-        BookmarkId accountReadingListId = new BookmarkId(mId++, BookmarkType.READING_LIST);
-        BookmarkItem accountReadingListItem =
-                new BookmarkItem(
-                        accountReadingListId,
-                        "Reading list",
-                        null,
-                        /* isFolder= */ true,
-                        mRootFolderId,
-                        /* isEditable= */ false,
-                        /* isManaged= */ false,
-                        /* dateAdded= */ 0,
-                        /* read= */ false,
-                        /* dateLastOpened= */ 0,
-                        /* isAccountBookmark= */ true);
-        doReturn(accountReadingListItem).when(mBookmarkModel).getBookmarkById(accountReadingListId);
-        doReturn(
-                        Arrays.asList(
-                                accountReadingListId,
-                                mDesktopFolderId,
-                                mMobileFolderId,
-                                mOtherFolderId,
-                                mReadingListFolderId))
-                .when(mBookmarkModel)
-                .getTopLevelFolderIds();
-
-        doAnswer(
-                        args -> {
-                            HashMap<Integer, LocalDataDescription> localDataDescription =
-                                    new HashMap<>();
-                            localDataDescription.put(
-                                    DataType.PASSWORDS,
-                                    new LocalDataDescription(0, new String[] {}, 0));
-                            localDataDescription.put(
-                                    DataType.BOOKMARKS,
-                                    new LocalDataDescription(0, new String[] {}, 0));
-                            localDataDescription.put(
-                                    DataType.READING_LIST,
-                                    new LocalDataDescription(1, new String[] {"example.com"}, 1));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
-                                    args.getArgument(1);
-                            callback.onResult(localDataDescription);
-                            return null;
-                        })
-                .when(mSyncService)
-                .getLocalDataDescriptions(
-                        eq(Set.of(DataType.BOOKMARKS, DataType.PASSWORDS, DataType.READING_LIST)),
-                        MockitoHelper.anyCallback());
-        mMediator
-                .getBatchUploadCardCoordinatorForTesting()
-                .immediatelyHideBatchUploadCardAndUpdateItsVisibility();
-
-        mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.ALPHABETICAL);
-        finishLoading();
-
-        mMediator.openFolder(mRootFolderId);
+        BookmarkId accountReadingListId =
+                openRootFolderWithAccountFoldersAndLocalData(DataType.READING_LIST);
 
         assertEquals(9, mModelList.size());
         verifyCurrentBookmarkIds(
@@ -2559,64 +2498,10 @@ public class BookmarkManagerMediatorTest {
 
     @Test
     public void testRootLevelFolders_batchUploadCardDoesNotPresentWhenOnlyLocalPasswordsExist() {
-        doReturn(true).when(mBookmarkModel).areAccountBookmarkFoldersActive();
-        BookmarkId accountReadingListId = new BookmarkId(mId++, BookmarkType.READING_LIST);
-        BookmarkItem accountReadingListItem =
-                new BookmarkItem(
-                        accountReadingListId,
-                        "Reading list",
-                        null,
-                        /* isFolder= */ true,
-                        mRootFolderId,
-                        /* isEditable= */ false,
-                        /* isManaged= */ false,
-                        /* dateAdded= */ 0,
-                        /* read= */ false,
-                        /* dateLastOpened= */ 0,
-                        /* isAccountBookmark= */ true);
-        doReturn(accountReadingListItem).when(mBookmarkModel).getBookmarkById(accountReadingListId);
-        doReturn(
-                        Arrays.asList(
-                                accountReadingListId,
-                                mDesktopFolderId,
-                                mMobileFolderId,
-                                mOtherFolderId,
-                                mReadingListFolderId))
-                .when(mBookmarkModel)
-                .getTopLevelFolderIds();
-
         when(mReauthenticatorMock.getBiometricAvailabilityStatus())
                 .thenReturn(BiometricStatus.BIOMETRICS_AVAILABLE);
-        doAnswer(
-                        args -> {
-                            HashMap<Integer, LocalDataDescription> localDataDescription =
-                                    new HashMap<>();
-                            localDataDescription.put(
-                                    DataType.PASSWORDS,
-                                    new LocalDataDescription(1, new String[] {"example.com"}, 1));
-                            localDataDescription.put(
-                                    DataType.BOOKMARKS,
-                                    new LocalDataDescription(0, new String[] {}, 0));
-                            localDataDescription.put(
-                                    DataType.READING_LIST,
-                                    new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
-                                    args.getArgument(1);
-                            callback.onResult(localDataDescription);
-                            return null;
-                        })
-                .when(mSyncService)
-                .getLocalDataDescriptions(
-                        eq(Set.of(DataType.BOOKMARKS, DataType.PASSWORDS, DataType.READING_LIST)),
-                        MockitoHelper.anyCallback());
-        mMediator
-                .getBatchUploadCardCoordinatorForTesting()
-                .immediatelyHideBatchUploadCardAndUpdateItsVisibility();
-
-        mBookmarkUiPrefs.setBookmarkRowSortOrder(BookmarkRowSortOrder.ALPHABETICAL);
-        finishLoading();
-
-        mMediator.openFolder(mRootFolderId);
+        BookmarkId accountReadingListId =
+                openRootFolderWithAccountFoldersAndLocalData(DataType.PASSWORDS);
 
         assertEquals(8, mModelList.size());
         // Make sure that batch upload card does not present.
