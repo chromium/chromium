@@ -166,8 +166,7 @@ void SetBlockedMainFrameErrorInfo(web::WebState* web_state, const GURL& url) {
   SupervisedUserErrorContainer::FromWebState(web_state)
       ->SetSupervisedUserErrorInfo(
           std::make_unique<
-              SupervisedUserErrorContainer::SupervisedUserErrorInfo>(
-              result, /*is_main_frame=*/true));
+              SupervisedUserErrorContainer::SupervisedUserErrorInfo>(result));
 }
 
 // Calls `ChromeWebClient::PrepareErrorPage()` on `web_state` for a supervised

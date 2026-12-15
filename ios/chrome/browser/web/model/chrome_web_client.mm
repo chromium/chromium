@@ -292,7 +292,8 @@ NSString* GetSupervisedUserErrorPageHTML(web::WebState* web_state,
           {.reason = error_info->filtering_result().reason,
            .already_sent_remote_request =
                container->IsRemoteApprovalPendingForUrl(url),
-           .is_main_frame = error_info->is_main_frame(),
+           // Supervised user interstitials on iOS are main-frame only.
+           .is_main_frame = true,
            .is_local_web_approvals_supported = is_local_web_approvals_supported,
            .ios_font_size_multiplier =
                ui_util::SystemSuggestedFontSizeMultiplier()});

@@ -20,8 +20,7 @@ class WebState;
 class IOSWebContentHandlerImpl : public supervised_user::WebContentHandler {
  public:
   IOSWebContentHandlerImpl(web::WebState* web_state,
-                           id<ParentAccessCommands> commands_handler,
-                           bool is_main_frame);
+                           id<ParentAccessCommands> commands_handler);
 
   IOSWebContentHandlerImpl(const IOSWebContentHandlerImpl&) = delete;
   IOSWebContentHandlerImpl& operator=(const IOSWebContentHandlerImpl&) = delete;
@@ -52,7 +51,6 @@ class IOSWebContentHandlerImpl : public supervised_user::WebContentHandler {
   // Closes the tab linked to the web_state_.
   void Close();
 
-  const bool is_main_frame_;
   bool is_bottomsheet_shown_ = false;
   raw_ptr<web::WebState> web_state_;
   __weak id<ParentAccessCommands> commands_handler_;

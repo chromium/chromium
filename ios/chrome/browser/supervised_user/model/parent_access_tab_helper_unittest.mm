@@ -76,8 +76,7 @@ class ParentAccessTabHelperTest : public PlatformTest {
     mock_parent_access_commands_handler_ =
         OCMStrictProtocolMock(@protocol(ParentAccessCommands));
     web_content_handler_ = std::make_unique<IOSWebContentHandlerImpl>(
-        web_state_.get(), mock_parent_access_commands_handler_,
-        /*is_main_frame=*/true);
+        web_state_.get(), mock_parent_access_commands_handler_);
     web_content_handler_->is_bottomsheet_shown_ = true;
 
     // URL is ignored in this test; using an empty GURL.

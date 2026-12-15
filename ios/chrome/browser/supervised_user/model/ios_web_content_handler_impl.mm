@@ -21,11 +21,8 @@
 
 IOSWebContentHandlerImpl::IOSWebContentHandlerImpl(
     web::WebState* web_state,
-    id<ParentAccessCommands> commands_handler,
-    bool is_main_frame)
-    : is_main_frame_(is_main_frame),
-      web_state_(web_state),
-      commands_handler_(commands_handler) {}
+    id<ParentAccessCommands> commands_handler)
+    : web_state_(web_state), commands_handler_(commands_handler) {}
 
 IOSWebContentHandlerImpl::~IOSWebContentHandlerImpl() = default;
 
@@ -70,7 +67,9 @@ void IOSWebContentHandlerImpl::RequestLocalApproval(
 }
 
 bool IOSWebContentHandlerImpl::IsMainFrame() const {
-  return is_main_frame_;
+  // Supervised user interstitials are only displayed for main-frame
+  // navigations on iOS.
+  return true;
 }
 
 void IOSWebContentHandlerImpl::CleanUpInfoBarOnMainFrame() {
@@ -85,8 +84,6 @@ int64_t IOSWebContentHandlerImpl::GetInterstitialNavigationId() const {
 }
 
 void IOSWebContentHandlerImpl::GoBack() {
-  // GoBack only for main frame.
-  CHECK(IsMainFrame());
   web::NavigationManager* navigation_manager =
       web_state_->GetNavigationManager();
   if (navigation_manager->CanGoBack()) {

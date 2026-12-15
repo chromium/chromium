@@ -302,7 +302,6 @@ TEST_F(SupervisedUserURLFilterTabHelperTest,
   const SupervisedUserErrorContainer::SupervisedUserErrorInfo* pending_info =
       container->supervised_user_error_info();
   ASSERT_TRUE(pending_info);
-  EXPECT_TRUE(pending_info->is_main_frame());
   EXPECT_EQ(pending_info->filtering_result().url,
             GURL(base::SysNSStringToUTF8(kBlockedMainFrameURL)));
 }

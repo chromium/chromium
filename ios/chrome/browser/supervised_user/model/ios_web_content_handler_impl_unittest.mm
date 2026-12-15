@@ -39,8 +39,7 @@ class IOSWebContentHandlerImplTest : public PlatformTest {
     mock_parent_access_commands_handler_ =
         OCMStrictProtocolMock(@protocol(ParentAccessCommands));
     web_content_handler_ = std::make_unique<IOSWebContentHandlerImpl>(
-        &web_state_, mock_parent_access_commands_handler_,
-        /*is_main_frame=*/true);
+        &web_state_, mock_parent_access_commands_handler_);
   }
 
   void TearDown() override { supervised_user_test_environment_.Shutdown(); }
@@ -105,8 +104,8 @@ TEST_F(IOSWebContentHandlerImplTest, HideParentAccessBottomsheet) {
 }
 
 TEST_F(IOSWebContentHandlerImplTest, NilCommandsHandlerDoesNotCrash) {
-  auto handler_with_nil_commands = std::make_unique<IOSWebContentHandlerImpl>(
-      &web_state_, nil, /*is_main_frame=*/true);
+  auto handler_with_nil_commands =
+      std::make_unique<IOSWebContentHandlerImpl>(&web_state_, nil);
 
   supervised_user::WebFilteringResult result;
   result.url = GURL("https://www.example.com");
@@ -132,7 +131,7 @@ TEST_F(IOSWebContentHandlerImplTest,
     id transient_commands_handler =
         OCMStrictProtocolMock(@protocol(ParentAccessCommands));
     handler = std::make_unique<IOSWebContentHandlerImpl>(
-        &web_state_, transient_commands_handler, /*is_main_frame=*/true);
+        &web_state_, transient_commands_handler);
   }
 
   supervised_user::WebFilteringResult result;

@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/supervised_user/model/supervised_user_url_filter_tab_helper.h"
 
+#import <utility>
+
 #import "base/functional/callback.h"
 #import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
@@ -55,7 +57,7 @@ void OnURLFilteringDone(
       container->SetSupervisedUserErrorInfo(
           std::make_unique<
               SupervisedUserErrorContainer::SupervisedUserErrorInfo>(
-              result, /*is_main_frame=*/true));
+              std::move(result)));
       decision = CreateSupervisedUserInterstitialErrorDecision();
     } else {
       // Supervised user interstitials are only displayed for main-frame

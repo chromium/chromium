@@ -172,7 +172,7 @@ class SupervisedUserErrorContainerRemoteApprovalTest : public PlatformTest {
         .reason = supervised_user::FilteringBehaviorReason::DEFAULT,
     };
     SupervisedUserErrorContainer::SupervisedUserErrorInfo error_info(
-        filtering_result, /*is_main_frame=*/true);
+        filtering_result);
     interstitial_ =
         error_container()->CreateSupervisedUserInterstitial(error_info);
   }

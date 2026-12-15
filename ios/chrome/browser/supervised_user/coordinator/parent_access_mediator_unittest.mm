@@ -158,8 +158,7 @@ class ParentAccessMediatorTest : public PlatformTest {
     mock_parent_access_commands_handler_ =
         OCMStrictProtocolMock(@protocol(ParentAccessCommands));
     auto web_content_handler = std::make_unique<IOSWebContentHandlerImpl>(
-        web_state_ptr, mock_parent_access_commands_handler_,
-        /*is_main_frame=*/true);
+        web_state_ptr, mock_parent_access_commands_handler_);
     web_content_handler->is_bottomsheet_shown_ = true;
 
     ParentAccessApprovalResultCallback completion_callback = base::BindOnce(

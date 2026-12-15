@@ -50,9 +50,8 @@ class SupervisedUserErrorContainer
   // error page UI.
   class SupervisedUserErrorInfo {
    public:
-    SupervisedUserErrorInfo(
-        supervised_user::WebFilteringResult filtering_result,
-        bool is_main_frame);
+    explicit SupervisedUserErrorInfo(
+        supervised_user::WebFilteringResult filtering_result);
     SupervisedUserErrorInfo() = delete;
     SupervisedUserErrorInfo(const SupervisedUserErrorInfo& other) = delete;
     SupervisedUserErrorInfo& operator=(const SupervisedUserErrorInfo& other) =
@@ -61,11 +60,9 @@ class SupervisedUserErrorContainer
     supervised_user::WebFilteringResult filtering_result() const {
       return filtering_result_;
     }
-    bool is_main_frame() const { return is_main_frame_; }
 
    private:
     supervised_user::WebFilteringResult filtering_result_;
-    bool is_main_frame_;
   };
 
   // Stores info associated with a supervised user interstitial error page.

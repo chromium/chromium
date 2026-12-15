@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/supervised_user/model/supervised_user_error_container.h"
 
 #import <string>
+#import <utility>
 
 #import "base/feature_list.h"
 #import "base/functional/callback_helpers.h"
@@ -40,17 +41,16 @@ const char* BoolToString(bool value) {
 // TODO(crbug.com/523246602): Remove once
 // `kSupervisedUserInterstitialFrameBoundStatusUpdate` is fully launched.
 void OnRequestUrlAccess(base::WeakPtr<web::WebState> weak_web_state,
-                        bool is_main_frame,
                         bool is_request_successful) {
   web::WebState* web_state = weak_web_state.get();
   if (!web_state) {
     return;
   }
+  // Supervised user interstitials on iOS are main-frame only.
   NSString* js_to_execute =
-      [NSString stringWithFormat:@"setRequestStatus(%s, %s)",
-                                 BoolToString(is_request_successful),
-                                 BoolToString(is_main_frame)];
-  // Trigger Intersitial JS method.
+      [NSString stringWithFormat:@"setRequestStatus(%s, true)",
+                                 BoolToString(is_request_successful)];
+  // Trigger Interstitial JS method.
   web_state->ExecuteUserJavaScript(js_to_execute);
 }
 
@@ -59,15 +59,14 @@ void OnRequestUrlAccess(base::WeakPtr<web::WebState> weak_web_state,
 // e.g. because the tab navigated away while the request was pending. The
 // script is executed without registering a user interaction.
 void OnRequestUrlAccessForFrame(base::WeakPtr<web::WebFrame> weak_web_frame,
-                                bool is_main_frame,
                                 bool is_request_successful) {
   web::WebFrame* web_frame = weak_web_frame.get();
   if (!web_frame) {
     return;
   }
-  web_frame->ExecuteJavaScript(base::ASCIIToUTF16(
-      base::StrCat({"setRequestStatus(", BoolToString(is_request_successful),
-                    ", ", BoolToString(is_main_frame), ")"})));
+  // Supervised user interstitials on iOS are main-frame only.
+  web_frame->ExecuteJavaScript(base::ASCIIToUTF16(base::StrCat(
+      {"setRequestStatus(", BoolToString(is_request_successful), ", true)"})));
 }
 
 }  // namespace
@@ -93,9 +92,8 @@ SupervisedUserErrorContainer::SupervisedUserErrorContainer(
 SupervisedUserErrorContainer::~SupervisedUserErrorContainer() = default;
 
 SupervisedUserErrorContainer::SupervisedUserErrorInfo::SupervisedUserErrorInfo(
-    supervised_user::WebFilteringResult filtering_result,
-    bool is_main_frame)
-    : filtering_result_(filtering_result), is_main_frame_(is_main_frame) {}
+    supervised_user::WebFilteringResult filtering_result)
+    : filtering_result_(std::move(filtering_result)) {}
 
 void SupervisedUserErrorContainer::SetSupervisedUserErrorInfo(
     std::unique_ptr<SupervisedUserErrorInfo> error_info) {
@@ -105,9 +103,8 @@ void SupervisedUserErrorContainer::SetSupervisedUserErrorInfo(
 std::unique_ptr<supervised_user::SupervisedUserInterstitial>
 SupervisedUserErrorContainer::CreateSupervisedUserInterstitial(
     const SupervisedUserErrorInfo& error_info) {
-  std::unique_ptr<IOSWebContentHandlerImpl> web_content_handler =
-      std::make_unique<IOSWebContentHandlerImpl>(web_state_, commands_handler_,
-                                                 error_info.is_main_frame());
+  auto web_content_handler =
+      std::make_unique<IOSWebContentHandlerImpl>(web_state_, commands_handler_);
 
   std::unique_ptr<supervised_user::SupervisedUserInterstitial> interstitial =
       supervised_user::SupervisedUserInterstitial::Create(
@@ -124,8 +121,6 @@ void SupervisedUserErrorContainer::HandleCommand(
     security_interstitials::SecurityInterstitialCommand command) {
   if (command == security_interstitials::SecurityInterstitialCommand::
                      CMD_REQUEST_SITE_ACCESS_PERMISSION) {
-    const bool is_main_frame =
-        interstitial.web_content_handler()->IsMainFrame();
     RequestUrlAccessRemoteCallback callback;
     if (base::FeatureList::IsEnabled(
             supervised_user::
@@ -135,13 +130,11 @@ void SupervisedUserErrorContainer::HandleCommand(
       // while the request is pending.
       web::WebFrame* main_frame =
           web_state_->GetPageWorldWebFramesManager()->GetMainWebFrame();
-      callback = base::BindOnce(
-          &OnRequestUrlAccessForFrame,
-          main_frame ? main_frame->AsWeakPtr() : base::WeakPtr<web::WebFrame>(),
-          is_main_frame);
+      callback = base::BindOnce(&OnRequestUrlAccessForFrame,
+                                main_frame ? main_frame->AsWeakPtr()
+                                           : base::WeakPtr<web::WebFrame>());
     } else {
-      callback = base::BindOnce(&OnRequestUrlAccess, web_state_->GetWeakPtr(),
-                                is_main_frame);
+      callback = base::BindOnce(&OnRequestUrlAccess, web_state_->GetWeakPtr());
     }
     interstitial.RequestUrlAccessRemote(
         base::BindOnce(&SupervisedUserErrorContainer::OnRequestCreated,
@@ -185,7 +178,6 @@ void SupervisedUserErrorContainer::URLFilterCheckCallback(
   }
 
   bool is_showing_supervised_user_interstitial_for_url = false;
-  bool is_main_frame = true;
 
   if (blocking_page) {
     // If a blocking_page exists here, then it has the right type.
@@ -194,21 +186,15 @@ void SupervisedUserErrorContainer::URLFilterCheckCallback(
     is_showing_supervised_user_interstitial_for_url =
         supervised_user_blocking_page->interstitial().filtering_result().url ==
         result.url;
-    is_main_frame = supervised_user_blocking_page->interstitial()
-                        .web_content_handler()
-                        ->IsMainFrame();
   }
 
   bool should_show_interstitial = result.IsBlocked();
 
   if (is_showing_supervised_user_interstitial_for_url !=
-      should_show_interstitial) {
-    // The present interstitial framework on iOS supports main frames only.
-    // It it is not possible to obtain or refresh a subframe interstitial.
-    if (is_main_frame && web_state_->IsRealized()) {
-      web_state_->GetNavigationManager()->Reload(web::ReloadType::NORMAL,
-                                                 /*check_for_repost=*/true);
-    }
+          should_show_interstitial &&
+      web_state_->IsRealized()) {
+    web_state_->GetNavigationManager()->Reload(web::ReloadType::NORMAL,
+                                               /*check_for_repost=*/true);
   }
 }
 
