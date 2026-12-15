@@ -1550,6 +1550,111 @@ IN_PROC_BROWSER_TEST_F(UkmBrowserTest, DebugUiRenders) {
   EXPECT_TRUE(ui_test_utils::NavigateToURL(browser, debug_url));
   waiter.WaitForNavigationFinished();
 }
+
+IN_PROC_BROWSER_TEST_F(UkmBrowserTest, DebugUiClearsCachedSourcesOnPurge) {
+  test::MetricsConsentOverride metrics_consent(true);
+
+  Profile* profile = ProfileManager::GetLastUsedProfileIfLoaded();
+  std::unique_ptr<SyncServiceImplHarness> harness =
+      EnableSyncForProfile(profile);
+  PlatformBrowser browser = CreatePlatformBrowser(profile);
+
+  ukm::UkmService* ukm_service = GetUkmService();
+  ukm::UkmTestHelper ukm_test_helper(ukm_service);
+  ASSERT_TRUE(ukm_test_helper.IsRecordingEnabled());
+
+  const ukm::SourceId source_id_1 =
+      ukm::ConvertToSourceId(1, ukm::SourceIdType::NAVIGATION_ID);
+  ukm_test_helper.RecordSourceForTesting(source_id_1);
+  ASSERT_TRUE(ukm_test_helper.HasSource(source_id_1));
+
+  g_browser_process->local_state()->SetBoolean(
+      chrome_urls::kInternalOnlyUisEnabled, true);
+  const GURL debug_url(content::GetWebUIURLString(content::kChromeUIUkmHost) +
+                       "?hide_no_events=0");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser, debug_url));
+
+  content::WebContents* web_contents =
+      browser->GetTabStripModel()->GetActiveWebContents();
+
+  auto wait_for_example_url = [&](bool expected_present) {
+    ASSERT_TRUE(content::EvalJs(web_contents, content::JsReplace(
+                                                  R"(new Promise(resolve => {
+                             const check = () => {
+                               const table = document.getElementById('sources');
+                               const hasUrl = !!table &&
+                                   table.textContent.includes('http://example.com/');
+                               if (hasUrl === $1) {
+                                 resolve(true);
+                                 return true;
+                               }
+                               return false;
+                             };
+                             if (check()) return;
+                             const observer = new MutationObserver(() => {
+                               if (check()) observer.disconnect();
+                             });
+                             observer.observe(
+                                 document.getElementById('sources'),
+                                 {childList: true, subtree: true});
+                           }))",
+                                                  expected_present))
+                    .ExtractBool());
+  };
+
+  auto click_refresh_and_check_example_url = [&]() {
+    return content::EvalJs(web_contents,
+                           R"(new Promise(resolve => {
+                    const table = document.getElementById('sources');
+                    const observer = new MutationObserver(() => {
+                      observer.disconnect();
+                      resolve(
+                          table.textContent.includes('http://example.com/'));
+                    });
+                    observer.observe(table, {childList: true});
+                    document.getElementById('refresh').click();
+                  }))")
+        .ExtractBool();
+  };
+
+  // Initial load displays the recorded source and caches it in cachedSources.
+  wait_for_example_url(/*expected_present=*/true);
+
+  // Cutting a log removes the obsolete source from UkmService in-memory
+  // recordings, but chrome://ukm keeps it via cachedSources across refreshes.
+  ukm_service->MarkSourceForDeletion(source_id_1);
+  ukm_test_helper.BuildAndStoreLog();
+  ASSERT_FALSE(ukm_test_helper.HasSource(source_id_1));
+  ASSERT_TRUE(click_refresh_and_check_example_url());
+
+  // Full purge immediately clears cachedSources and the displayed table
+  // without needing a manual refresh.
+  ukm_service->Purge();
+  wait_for_example_url(/*expected_present=*/false);
+
+  // Manual refresh with #include_cache still checked does not restore it.
+  EXPECT_EQ(true, content::EvalJs(
+                      web_contents,
+                      "document.getElementById('include_cache').checked;"));
+  ASSERT_FALSE(click_refresh_and_check_example_url());
+
+  // Partial purge (PurgeMsbbData) also clears cachedSources across log cuts.
+  const ukm::SourceId source_id_2 =
+      ukm::ConvertToSourceId(2, ukm::SourceIdType::NAVIGATION_ID);
+  ukm_test_helper.RecordSourceForTesting(source_id_2);
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              "document.getElementById('refresh').click();"));
+  wait_for_example_url(/*expected_present=*/true);
+
+  ukm_service->MarkSourceForDeletion(source_id_2);
+  ukm_test_helper.BuildAndStoreLog();
+  ASSERT_FALSE(ukm_test_helper.HasSource(source_id_2));
+
+  ukm_service->PurgeMsbbData();
+  wait_for_example_url(/*expected_present=*/false);
+
+  ClosePlatformBrowser(browser);
+}
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(UkmBrowserTest, AllowedStateChanged) {

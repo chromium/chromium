@@ -13,6 +13,7 @@
 
 #include "base/format_macros.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
 #include "build/blink_buildflags.h"
@@ -105,6 +106,7 @@ base::Value UkmDebugDataExtractor::GetStructuredData(
   ukm_data.Set("client_id",
                base::StringPrintf("%016" PRIx64, ukm_service->client_id_));
   ukm_data.Set("session_id", static_cast<int>(ukm_service->session_id_));
+  ukm_data.Set("purge_count", base::NumberToString(ukm_service->purge_count_));
 
   ukm_data.Set("is_sampling_enabled",
                static_cast<bool>(ukm_service->IsSamplingConfigured()));

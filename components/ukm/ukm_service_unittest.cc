@@ -39,6 +39,7 @@
 #include "components/metrics/ukm_demographic_metrics_provider.h"
 #include "components/metrics/unsent_log_store.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/ukm/debug/ukm_debug_data_extractor.h"
 #include "components/ukm/observers/ukm_consent_state_observer.h"
 #include "components/ukm/ukm_pref_names.h"
 #include "components/ukm/ukm_recorder_impl.h"
@@ -470,6 +471,43 @@ TEST_F(UkmServiceTest, Purge) {
   service.Purge();
   service.Flush(metrics::MetricsLogsEventManager::CreateReason::kUnknown);
   EXPECT_EQ(0, GetPersistedLogCount());
+}
+
+TEST_F(UkmServiceTest, PurgeIncrementsDebugPurgeCount) {
+  auto get_purge_count = [](const UkmService& service) {
+    base::Value data =
+        debug::UkmDebugDataExtractor::GetStructuredData(&service);
+    const std::string* purge_count = data.GetDict().FindString("purge_count");
+    EXPECT_NE(purge_count, nullptr);
+    return purge_count ? *purge_count : std::string();
+  };
+
+  int callback_count = 0;
+  base::CallbackListSubscription subscription;
+  base::WeakPtr<UkmService> weak_service;
+  {
+    UkmService service(&prefs_, &client_,
+                       std::make_unique<MockDemographicMetricsProvider>());
+    weak_service = service.GetWeakPtr();
+    subscription = service.RegisterLogsClearedCallback(base::BindRepeating(
+        [](int* count) { ++(*count); }, base::Unretained(&callback_count)));
+    EXPECT_EQ(get_purge_count(service), "0");
+
+    service.Purge();
+    EXPECT_EQ(get_purge_count(service), "1");
+    service.PurgeInMemoryRecordings();
+    EXPECT_EQ(get_purge_count(service), "2");
+    service.PurgeExtensionsData();
+    EXPECT_EQ(get_purge_count(service), "3");
+    service.PurgeAppsData();
+    EXPECT_EQ(get_purge_count(service), "4");
+    service.PurgeMsbbData();
+    EXPECT_EQ(get_purge_count(service), "5");
+    EXPECT_EQ(callback_count, 5);
+  }
+  // Destroying UkmService before the subscription invalidates weak pointers and
+  // allows the subscription to be destroyed safely afterwards.
+  EXPECT_FALSE(weak_service);
 }
 
 TEST_F(UkmServiceTest, PurgeExtensionDataFromUnsentLogStore) {
@@ -2076,6 +2114,10 @@ TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
   EXPECT_TRUE(test_log_store->has_staged_log());
   EXPECT_TRUE(test_log_store->has_unsent_logs());
   EXPECT_EQ(logs_observer.logs_for_testing()->size(), 2U);
+  EXPECT_EQ(*debug::UkmDebugDataExtractor::GetStructuredData(&service)
+                 .GetDict()
+                 .FindString("purge_count"),
+            "0");
 
   // Save a machine id that will cause a clone to be detected.
   prefs_.SetInteger(metrics::prefs::kMetricsMachineId, kTestHashedId + 1);
@@ -2084,6 +2126,10 @@ TEST_F(UkmServiceTest, PurgeLogsOnClonedInstallDetected) {
   EXPECT_FALSE(test_log_store->has_staged_log());
   EXPECT_FALSE(test_log_store->has_unsent_logs());
   EXPECT_TRUE(logs_observer.logs_for_testing()->empty());
+  EXPECT_EQ(*debug::UkmDebugDataExtractor::GetStructuredData(&service)
+                 .GetDict()
+                 .FindString("purge_count"),
+            "1");
 
   service.RemoveLogsObserver(&logs_observer);
 }

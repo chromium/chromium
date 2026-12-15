@@ -4,9 +4,12 @@
 
 #import "ios/chrome/browser/webui/ui_bundled/ukm_internals_ui.h"
 
+#import <utility>
+
+#import "base/callback_list.h"
 #import "base/functional/bind.h"
-#import "base/memory/raw_ptr.h"
 #import "base/memory/ref_counted_memory.h"
+#import "base/memory/weak_ptr.h"
 #import "components/grit/ukm_resources.h"
 #import "components/grit/ukm_resources_map.h"
 #import "components/metrics_services_manager/metrics_services_manager.h"
@@ -34,26 +37,26 @@ web::WebUIIOSDataSource* CreateUkmInternalsUIHTMLSource() {
 // The handler for Javascript messages for the chrome://ukm/ page.
 class UkmMessageHandler : public web::WebUIIOSMessageHandler {
  public:
-  explicit UkmMessageHandler(const ukm::UkmService* ukm_service);
+  explicit UkmMessageHandler(base::WeakPtr<ukm::UkmService> ukm_service);
 
   UkmMessageHandler(const UkmMessageHandler&) = delete;
   UkmMessageHandler& operator=(const UkmMessageHandler&) = delete;
 
-  ~UkmMessageHandler() override;
+  ~UkmMessageHandler() override = default;
 
   // web::WebUIIOSMessageHandler implementation.
   void RegisterMessages() override;
 
  private:
+  void OnLogsCleared();
   void HandleRequestUkmData(const base::ListValue& args);
 
-  raw_ptr<const ukm::UkmService> ukm_service_;
+  base::WeakPtr<ukm::UkmService> ukm_service_;
+  base::CallbackListSubscription logs_cleared_subscription_;
 };
 
-UkmMessageHandler::UkmMessageHandler(const ukm::UkmService* ukm_service)
-    : ukm_service_(ukm_service) {}
-
-UkmMessageHandler::~UkmMessageHandler() {}
+UkmMessageHandler::UkmMessageHandler(base::WeakPtr<ukm::UkmService> ukm_service)
+    : ukm_service_(std::move(ukm_service)) {}
 
 void UkmMessageHandler::RegisterMessages() {
   web_ui()->RegisterMessageCallback(
@@ -62,9 +65,18 @@ void UkmMessageHandler::RegisterMessages() {
                           base::Unretained(this)));
 }
 
+void UkmMessageHandler::OnLogsCleared() {
+  web_ui()->FireWebUIListener("ukm-logs-cleared");
+}
+
 void UkmMessageHandler::HandleRequestUkmData(const base::ListValue& args) {
+  if (ukm_service_ && !logs_cleared_subscription_) {
+    logs_cleared_subscription_ =
+        ukm_service_->RegisterLogsClearedCallback(base::BindRepeating(
+            &UkmMessageHandler::OnLogsCleared, base::Unretained(this)));
+  }
   base::Value ukm_debug_data =
-      ukm::debug::UkmDebugDataExtractor::GetStructuredData(ukm_service_);
+      ukm::debug::UkmDebugDataExtractor::GetStructuredData(ukm_service_.get());
 
   std::string callback_id;
   if (!args.empty() && args[0].is_string()) {
@@ -83,7 +95,8 @@ UkmInternalsUI::UkmInternalsUI(web::WebUIIOS* web_ui, const std::string& host)
     : web::WebUIIOSController(web_ui, host) {
   ukm::UkmService* ukm_service =
       GetApplicationContext()->GetMetricsServicesManager()->GetUkmService();
-  web_ui->AddMessageHandler(std::make_unique<UkmMessageHandler>(ukm_service));
+  web_ui->AddMessageHandler(std::make_unique<UkmMessageHandler>(
+      ukm_service ? ukm_service->GetWeakPtr() : nullptr));
 
   // Set up the chrome://ukm/ source.
   web::WebUIIOSDataSource::Add(ProfileIOS::FromWebUIIOS(web_ui),

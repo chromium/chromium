@@ -161,6 +161,7 @@ source_set("unit_tests") {
     "//components/signin/public/identity_manager",
     "//components/sync:test_support",
     "//components/sync_preferences:test_support",
+    "//components/ukm/debug:util",
     "//components/variations",
     "//net:test_support",
     "//services/metrics/public/cpp:test_support",

@@ -8,7 +8,7 @@ import 'chrome://resources/js/ios/web_ui.js';
 // </if>
 
 import {assert} from 'chrome://resources/js/assert.js';
-import {sendWithPromise} from 'chrome://resources/js/cr.js';
+import {addWebUiListener, sendWithPromise} from 'chrome://resources/js/cr.js';
 import {getRequiredElement} from 'chrome://resources/js/util.js';
 
 interface Metric {
@@ -40,6 +40,7 @@ interface UkmSession {
   app_state: boolean;
   client_id: number[];
   session_id: string;
+  purge_count: string;
   sources: UkmSource[];
   is_sampling_enabled: boolean;
 }
@@ -58,6 +59,29 @@ const clearedSources: Map<string, number> = new Map();
  * Stored data is sourceid -> UkmSource with array of distinct entries.
  */
 const cachedSources: Map<string, UkmSource> = new Map();
+
+/**
+ * Last observed purge count from UkmService, used to invalidate cachedSources
+ * if a purge occurs while a push notification is missed.
+ */
+let lastPurgeCount: string|null = null;
+
+/**
+ * Monotonic generation incremented on each browser-pushed purge notification
+ * so in-flight requestUkmData responses from before the purge are ignored.
+ */
+let clearGeneration: number = 0;
+
+function clearCachedSources() {
+  cachedSources.clear();
+  clearedSources.clear();
+}
+
+function onLogsCleared() {
+  clearGeneration++;
+  clearCachedSources();
+  updateUkmData();
+}
 
 /**
  * Text for empty URL.
@@ -374,10 +398,11 @@ function addClearButton() {
   const clearButton = getRequiredElement('clear');
   clearButton.addEventListener('click', () => {
     // Note it won't be able to clear if UKM logs got cut during this call.
+    const generation = clearGeneration;
     sendWithPromise<UkmSession|null>('requestUkmData').then(data => {
       // |data| can be null if UkmService is null (e.g., in
       // content_browsertests or when the UKM feature is disabled).
-      if (!data) {
+      if (!data || generation !== clearGeneration) {
         return;
       }
       updateUkmCache(data);
@@ -439,6 +464,10 @@ function normalizeToString(event: UkmEvent): string {
  * @param data New UKM data to add to cache.
  */
 function updateUkmCache(data: UkmSession) {
+  if (lastPurgeCount !== null && data.purge_count !== lastPurgeCount) {
+    clearCachedSources();
+  }
+  lastPurgeCount = data.purge_count;
   for (const source of data.sources) {
     const key = as64Bit(source.id);
     if (!cachedSources.has(key)) {
@@ -543,10 +572,11 @@ function restoreFilterOptionsFromUrlParams() {
  */
 function updateUkmData() {
   updateUrlParamsFromFilterOptions();
+  const generation = clearGeneration;
   sendWithPromise<UkmSession|null>('requestUkmData').then(data => {
     // |data| can be null if UkmService is null (e.g., in content_browsertests
     // or when the UKM feature is disabled).
-    if (!data) {
+    if (!data || generation !== clearGeneration) {
       return;
     }
     updateUkmCache(data);
@@ -699,6 +729,7 @@ function onLoad() {
   addExpandAllToggleButton();
   addClearButton();
   restoreFilterOptionsFromUrlParams();
+  addWebUiListener('ukm-logs-cleared', onLogsCleared);
   updateUkmData();
   getRequiredElement('refresh').addEventListener('click', updateUkmData);
   getRequiredElement('hide_no_events').addEventListener('click', updateUkmData);

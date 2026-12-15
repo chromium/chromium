@@ -10,8 +10,9 @@
 #include <string>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/functional/bind.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "components/grit/ukm_resources.h"
 #include "components/grit/ukm_resources_map.h"
 #include "components/ukm/debug/ukm_debug_data_extractor.h"
@@ -41,26 +42,46 @@ void CreateAndAddUkmHTMLSource(BrowserContext* browser_context) {
 // this class's methods are expected to run on the UI thread.
 class UkmMessageHandler : public WebUIMessageHandler {
  public:
-  explicit UkmMessageHandler(const ukm::UkmService* ukm_service);
+  explicit UkmMessageHandler(base::WeakPtr<ukm::UkmService> ukm_service);
 
   UkmMessageHandler(const UkmMessageHandler&) = delete;
   UkmMessageHandler& operator=(const UkmMessageHandler&) = delete;
 
-  ~UkmMessageHandler() override;
+  ~UkmMessageHandler() override = default;
 
   // WebUIMessageHandler:
   void RegisterMessages() override;
+  void OnJavascriptAllowed() override;
+  void OnJavascriptDisallowed() override;
 
  private:
+  void OnLogsCleared();
   void HandleRequestUkmData(const base::ListValue& args);
 
-  raw_ptr<const ukm::UkmService> ukm_service_;
+  base::WeakPtr<ukm::UkmService> ukm_service_;
+  base::CallbackListSubscription logs_cleared_subscription_;
 };
 
-UkmMessageHandler::UkmMessageHandler(const ukm::UkmService* ukm_service)
-    : ukm_service_(ukm_service) {}
+UkmMessageHandler::UkmMessageHandler(base::WeakPtr<ukm::UkmService> ukm_service)
+    : ukm_service_(std::move(ukm_service)) {}
 
-UkmMessageHandler::~UkmMessageHandler() {}
+void UkmMessageHandler::OnJavascriptAllowed() {
+  if (ukm_service_ && !logs_cleared_subscription_) {
+    logs_cleared_subscription_ =
+        ukm_service_->RegisterLogsClearedCallback(base::BindRepeating(
+            &UkmMessageHandler::OnLogsCleared, base::Unretained(this)));
+  }
+}
+
+void UkmMessageHandler::OnJavascriptDisallowed() {
+  logs_cleared_subscription_ = {};
+}
+
+void UkmMessageHandler::OnLogsCleared() {
+  if (IsJavascriptAllowed()) {
+    FireWebUIListener("ukm-logs-cleared");
+  }
+}
 
 void UkmMessageHandler::HandleRequestUkmData(const base::ListValue& args_list) {
   AllowJavascript();
@@ -71,7 +92,7 @@ void UkmMessageHandler::HandleRequestUkmData(const base::ListValue& args_list) {
     callback_id = args_list[0].GetString();
 
   base::Value ukm_debug_data =
-      ukm::debug::UkmDebugDataExtractor::GetStructuredData(ukm_service_);
+      ukm::debug::UkmDebugDataExtractor::GetStructuredData(ukm_service_.get());
 
   ResolveJavascriptCallback(base::Value(callback_id),
                             std::move(ukm_debug_data));
@@ -94,7 +115,8 @@ void UkmMessageHandler::RegisterMessages() {
 // ios/chrome/browser/webui/ui_bundled/ukm_internals_ui.mm
 UkmInternalsUI::UkmInternalsUI(WebUI* web_ui) : WebUIController(web_ui) {
   ukm::UkmService* ukm_service = GetContentClient()->browser()->GetUkmService();
-  web_ui->AddMessageHandler(std::make_unique<UkmMessageHandler>(ukm_service));
+  web_ui->AddMessageHandler(std::make_unique<UkmMessageHandler>(
+      ukm_service ? ukm_service->GetWeakPtr() : nullptr));
 
   // Set up the chrome://ukm/ source.
   CreateAndAddUkmHTMLSource(web_ui->GetWebContents()->GetBrowserContext());
