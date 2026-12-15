@@ -1,0 +1,15 @@
+upstream {
+  commit: "ff8d12a129eedc58f9602c9fa9d1c01a2a270d62"
+  artifacts {
+    git {
+      repository: "https://github.com/grpc/grpc"
+      commit: "ff8d12a129eedc58f9602c9fa9d1c01a2a270d62"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}

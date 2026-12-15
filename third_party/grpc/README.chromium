@@ -15,9 +15,14 @@ Before integrating with this library, consult with the security team.
 See go/chrome-grpc-advice for more details.
 
 Steps to upgrade to a new version of GRPC, all relative to //third_party/grpc:
-1. Update revision, version and CPEPrefix in this file. The version can be
-   found in the root BUILD file in gRPC repo.
-2. Run third_party/grpc/update.sh.
+1. Update the commit hashes in crowbar.txtpb, and revision, version and
+   CPEPrefix in this file. The version can be found in the root BUILD file in
+   gRPC repo.
+2. Run `crowbar build --no-dry-run ./`. It imports the files selected in
+   copy.bara.sky and applies only the patches listed there. A new patch
+   under patches/ must use `a/src/` and `b/src/` path prefixes and be added
+   to that list; otherwise the next import silently drops it and reverts
+   its changes in src/.
 3. Update the BUILD.gn file. ./generate_gn.sh is a script that tries to
    do it but it's half-broken (it gets third_party targets wrong). It
    might still be useful as a baseline. To run it, make sure the

@@ -2,10 +2,10 @@ Backport of upb C23 fixes from upstream grpc 5a18d66e23bf
 ("[Deps] Updated Protobuf to v30"). Drop this patch on the next roll
 that includes that commit.
 
-diff --git a/third_party/grpc/src/third_party/upb/upb/message/copy.c b/third_party/grpc/src/third_party/upb/upb/message/copy.c
+diff --git a/src/third_party/upb/upb/message/copy.c b/src/third_party/upb/upb/message/copy.c
 index 67e1b5b5030d0..94f41056355e5 100644
---- a/third_party/grpc/src/third_party/upb/upb/message/copy.c
-+++ b/third_party/grpc/src/third_party/upb/upb/message/copy.c
+--- a/src/third_party/upb/upb/message/copy.c
++++ b/src/third_party/upb/upb/message/copy.c
 @@ -150,7 +150,7 @@ upb_Array* upb_Array_DeepClone(const upb_Array* array, upb_CType value_type,
    for (size_t i = 0; i < size; ++i) {
      upb_MessageValue val = upb_Array_Get(array, i);
@@ -15,10 +15,10 @@ index 67e1b5b5030d0..94f41056355e5 100644
      }
      upb_Array_Set(cloned_array, i, val);
    }
-diff --git a/third_party/grpc/src/third_party/upb/upb/message/internal/message.c b/third_party/grpc/src/third_party/upb/upb/message/internal/message.c
+diff --git a/src/third_party/upb/upb/message/internal/message.c b/src/third_party/upb/upb/message/internal/message.c
 index 5f321c7bb220f..45b1067db1c95 100644
---- a/third_party/grpc/src/third_party/upb/upb/message/internal/message.c
-+++ b/third_party/grpc/src/third_party/upb/upb/message/internal/message.c
+--- a/src/third_party/upb/upb/message/internal/message.c
++++ b/src/third_party/upb/upb/message/internal/message.c
 @@ -17,9 +17,35 @@
  // Must be last.
  #include "upb/port/def.inc"
@@ -58,10 +58,10 @@ index 5f321c7bb220f..45b1067db1c95 100644
  
  bool UPB_PRIVATE(_upb_Message_Realloc)(struct upb_Message* msg, size_t need,
                                         upb_Arena* a) {
-diff --git a/third_party/grpc/src/third_party/upb/upb/text/internal/encode.c b/third_party/grpc/src/third_party/upb/upb/text/internal/encode.c
+diff --git a/src/third_party/upb/upb/text/internal/encode.c b/src/third_party/upb/upb/text/internal/encode.c
 index fc9cc6fd27373..c58c2dea47824 100644
---- a/third_party/grpc/src/third_party/upb/upb/text/internal/encode.c
-+++ b/third_party/grpc/src/third_party/upb/upb/text/internal/encode.c
+--- a/src/third_party/upb/upb/text/internal/encode.c
++++ b/src/third_party/upb/upb/text/internal/encode.c
 @@ -25,7 +25,7 @@
  #define CHK(x)      \
    do {              \

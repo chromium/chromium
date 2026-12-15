@@ -1,0 +1,34 @@
+load("//crowbar", "crowbar_workflow")
+
+crowbar_workflow(
+    origin_files = glob([
+        # Keep the top-level LICENSE because it's used by README.chromium.
+        "LICENSE",
+        "include/**.c",
+        "include/**.cc",
+        "include/**.h",
+        "include/**.hpp",
+        "include/**.inc",
+        "src/**.c",
+        "src/**.cc",
+        "src/**.h",
+        "src/**.hpp",
+        "src/**.inc",
+        "third_party/**.c",
+        "third_party/**.cc",
+        "third_party/**.h",
+        "third_party/**.hpp",
+        "third_party/**.inc",
+    ]),
+    transformations = [
+        patch.apply(
+            patches = [
+                "patches/0001-Remove-absl-Flag.patch",
+                "patches/0002-Replace-LOG-CHECK.patch",
+                "patches/0003-fuchsia-Drop-CreateDirectoryReloaderCrlProvider.patch",
+                "patches/0004-memory_allocator_iwyu.patch",
+                "patches/0005-upb-c23-fixes.patch",
+            ],
+        ),
+    ],
+)
