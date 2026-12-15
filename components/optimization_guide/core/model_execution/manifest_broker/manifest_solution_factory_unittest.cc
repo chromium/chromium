@@ -674,6 +674,7 @@ TEST_F(ManifestSolutionFactoryTest, CreateDecisionSession) {
   base::WeakPtr<ModelClient> client = client_future.Take();
   ASSERT_TRUE(client);
   EXPECT_EQ(client->base_model(), OnDeviceBaseModel::kLayaEnWint8);
+  EXPECT_TRUE(client->supports_decision_sessions());
 
   auto query = on_device_model::mojom::DecisionQuery::New();
   auto question = on_device_model::mojom::DecisionQuestion::New();
@@ -754,6 +755,7 @@ TEST_F(ManifestSolutionFactoryTest,
       client_future.GetCallback());
   base::WeakPtr<ModelClient> client = client_future.Take();
   ASSERT_TRUE(client);
+  EXPECT_FALSE(client->supports_decision_sessions());
 
   mojo::test::BadMessageObserver bad_message_observer;
   mojo::Remote<on_device_model::mojom::DecisionSession> decision_session;
@@ -782,6 +784,7 @@ TEST_F(ManifestSolutionFactoryTest,
       client_future.GetCallback());
   base::WeakPtr<ModelClient> client = client_future.Take();
   ASSERT_TRUE(client);
+  EXPECT_FALSE(client->supports_decision_sessions());
 
   mojo::test::BadMessageObserver bad_message_observer;
   mojo::Remote<on_device_model::mojom::DecisionSession> decision_session;

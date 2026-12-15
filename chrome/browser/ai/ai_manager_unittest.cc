@@ -971,6 +971,17 @@ TEST_F(AIManagerTest, CanCreateDecisionModelWithLayaBackend) {
              blink::mojom::ModelAvailabilityCheckResult::kAvailable;
     }));
     EXPECT_TRUE(fake_broker_->component_state().IsRegistered(component_key));
+
+    // A fresh AIManager without an active subscription also reports available.
+    ai_manager_.reset();
+    ai_manager_ = std::make_unique<AIManager>(main_rfh()->GetBrowserContext(),
+                                              main_rfh());
+    base::test::TestFuture<blink::mojom::ModelAvailabilityCheckResult>
+        fresh_future;
+    ai_manager_->CanCreateDecisionModel(MakeBooleanDecisionModelOptions(),
+                                        fresh_future.GetCallback());
+    EXPECT_EQ(fresh_future.Get(),
+              blink::mojom::ModelAvailabilityCheckResult::kAvailable);
   }
 }
 
@@ -1061,6 +1072,58 @@ TEST_F(AIManagerTest, LayaBackendRejectsMoreThanMaxOptions) {
     EXPECT_EQ(client.quota_error_info()->requested, 17u);
     EXPECT_EQ(client.quota_error_info()->quota, 16u);
   }
+}
+
+// Serves a Laya model recipe that lacks `MODEL_INTERFACE_DECISION`.
+class AIManagerLayaWithoutDecisionInterfaceTest : public AIManagerTest {
+ protected:
+  bool RequiresOnDeviceExecution() const override { return true; }
+
+  void SetupBroker() override {
+    fake_broker_ = std::make_unique<optimization_guide::FakeManifestBroker>();
+    optimization_guide::ScenarioBuilder(fake_broker_->component_state())
+        .AddBaseModel("laya_en_wint8")
+        .AddUnsafeSolution("laya_en_wint8", "laya_en_wint8")
+        .Finish();
+    fake_broker_->settings().performance_class =
+        on_device_model::mojom::PerformanceClass::kHigh;
+    fake_broker_->Startup();
+  }
+};
+
+TEST_F(AIManagerLayaWithoutDecisionInterfaceTest,
+       CreateFailsAndReportsUnavailable) {
+  base::test::ScopedFeatureList feature_list;
+  EnableDecisionModel(feature_list,
+                      AIManager::DecisionModelBackend::kLayaEnWint8);
+
+  TestCreateDecisionModelClient client;
+  GetAIManagerRemote()->CreateDecisionModel(client.BindNewPipeAndPassRemote(),
+                                            MakeBooleanDecisionModelOptions(),
+                                            /*monitor=*/mojo::NullRemote());
+  auto created = client.result().Take();
+  ASSERT_FALSE(created.has_value());
+  EXPECT_EQ(created.error(),
+            blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
+  EXPECT_EQ(GetAIManagerContextBoundObjectSetSize(), 0u);
+
+  // The downloaded model is reported as unavailable, not as available.
+  base::test::TestFuture<blink::mojom::ModelAvailabilityCheckResult> future;
+  ai_manager_->CanCreateDecisionModel(MakeBooleanDecisionModelOptions(),
+                                      future.GetCallback());
+  EXPECT_EQ(future.Get(),
+            blink::mojom::ModelAvailabilityCheckResult::kUnavailableUnknown);
+
+  // A fresh AIManager without an active subscription also reports unavailable.
+  ai_manager_.reset();
+  ai_manager_ =
+      std::make_unique<AIManager>(main_rfh()->GetBrowserContext(), main_rfh());
+  base::test::TestFuture<blink::mojom::ModelAvailabilityCheckResult>
+      fresh_future;
+  ai_manager_->CanCreateDecisionModel(MakeBooleanDecisionModelOptions(),
+                                      fresh_future.GetCallback());
+  EXPECT_EQ(fresh_future.Get(),
+            blink::mojom::ModelAvailabilityCheckResult::kUnavailableUnknown);
 }
 
 TEST_F(AIManagerTest, CanCreateDecisionModelWithLanguageModelBackend) {
