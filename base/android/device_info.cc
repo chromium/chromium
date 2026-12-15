@@ -11,6 +11,7 @@
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
@@ -108,6 +109,11 @@ static void JNI_DeviceInfo_SetGmsVersionCode(
   IDeviceInfo& info = get_device_info();
   base::AutoLock lock(get_device_info_lock());
   info.gmsVersionCode = gms_version_code;
+}
+
+static bool JNI_DeviceInfo_IsFoldable() {
+  CHECK(get_holder().has_value());
+  return is_foldable();
 }
 
 void set_gms_version_code_for_test(const std::string& gms_version_code) {

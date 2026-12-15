@@ -633,20 +633,28 @@ public final class DeviceInfo {
                                 || CommandLine.getInstance()
                                         .hasSwitch(BaseSwitches.FORCE_DESKTOP_ANDROID);
 
-        // Detect whether device is foldable. The system feature alone is not sufficient: emulator
-        // system images declare FEATURE_SENSOR_HINGE_ANGLE in
-        // /vendor/etc/permissions/handheld_core_hardware.xml even for AVDs configured without a
-        // hinge (hw.sensor.hinge = no), so phone-sized emulators look like foldables. Devices with
-        // a real hinge must also expose a TYPE_HINGE_ANGLE sensor (CDD 7.3.12), so require the
-        // sensor itself. The sensor lookup is short-circuited by the feature check, so it is only
-        // performed on the few devices that declare the feature. See crbug.com/555859584.
-        mIDeviceInfo.isFoldable =
-                !mIDeviceInfo.isDesktop
-                        && Build.VERSION.SDK_INT >= VERSION_CODES.R
-                        && (systemFeatures != null
-                                ? systemFeatures.mHasHingeAngle
-                                : pm.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE))
-                        && hasHingeAngleSensor(appContext);
+        if (Process.isIsolated()) {
+            // TODO(crbug.com/583357788): All java DeviceInfo in child process should be populated
+            // from browser-provided DeviceInfo bundle.
+            mIDeviceInfo.isFoldable = DeviceInfoJni.get().isFoldable();
+        } else {
+            // Detect whether device is foldable. The system feature alone is not sufficient:
+            // emulator system images declare FEATURE_SENSOR_HINGE_ANGLE in
+            // /vendor/etc/permissions/handheld_core_hardware.xml even for AVDs configured without a
+            // hinge (hw.sensor.hinge = no), so phone-sized emulators look like foldables. Devices
+            // with a real hinge must also expose a TYPE_HINGE_ANGLE sensor (CDD 7.3.12), so require
+            // the sensor itself. The sensor lookup is short-circuited by the feature check, so it
+            // is only performed on the few devices that declare the feature. See
+            // crbug.com/555859584.
+            mIDeviceInfo.isFoldable =
+                    !mIDeviceInfo.isDesktop
+                            && Build.VERSION.SDK_INT >= VERSION_CODES.R
+                            && (systemFeatures != null
+                                    ? systemFeatures.mHasHingeAngle
+                                    : pm.hasSystemFeature(
+                                            PackageManager.FEATURE_SENSOR_HINGE_ANGLE))
+                            && hasHingeAngleSensor(appContext);
+        }
         if (sIsFoldableForTesting != null) {
             mIDeviceInfo.isFoldable = sIsFoldableForTesting;
         }
@@ -713,5 +721,7 @@ public final class DeviceInfo {
                 boolean wasLaunchedOnLargeDisplay);
 
         void setGmsVersionCode(@JniType("std::string") String gmsVersionCode);
+
+        boolean isFoldable();
     }
 }
