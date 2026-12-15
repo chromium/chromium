@@ -601,3 +601,91 @@ TEST_F(ActorFeaturesTest, SustainedPageModeIgnoresProviderSpecificFlags) {
       {kPageActionMenu, kGeminiActor, kEnableBackgroundContinuedProcessing});
   EXPECT_TRUE(IsActorSustainedPageModeEnabled());
 }
+
+// Tests that `GetIOSGeminiBottomSheetInitialInputPlateFocus()` returns
+// `kNever` when `kIOSGeminiBottomSheetMigration` is disabled even when
+// `kAssistantContainer` is enabled.
+TEST_F(ActorFeaturesTest,
+       GetIOSGeminiBottomSheetInitialInputPlateFocus_FeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kAssistantContainer},
+                                       {kIOSGeminiBottomSheetMigration});
+  EXPECT_EQ(GeminiBottomSheetInitialInputPlateFocus::kNever,
+            GetIOSGeminiBottomSheetInitialInputPlateFocus());
+}
+
+// Tests that `GetIOSGeminiBottomSheetInitialInputPlateFocus()` returns
+// `kNever` when explicitly configured with the `never` param.
+TEST_F(ActorFeaturesTest, GetIOSGeminiBottomSheetInitialInputPlateFocus_Never) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kAssistantContainer, {}},
+       {kIOSGeminiBottomSheetMigration,
+        {{kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam,
+          kIOSGeminiBottomSheetMigrationInitialInputPlateFocusNever}}}},
+      {});
+  EXPECT_EQ(GeminiBottomSheetInitialInputPlateFocus::kNever,
+            GetIOSGeminiBottomSheetInitialInputPlateFocus());
+}
+
+// Tests that `GetIOSGeminiBottomSheetInitialInputPlateFocus()` returns
+// `kAlways` when configured with the `always` param.
+TEST_F(ActorFeaturesTest,
+       GetIOSGeminiBottomSheetInitialInputPlateFocus_Always) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kAssistantContainer, {}},
+       {kIOSGeminiBottomSheetMigration,
+        {{kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam,
+          kIOSGeminiBottomSheetMigrationInitialInputPlateFocusAlways}}}},
+      {});
+  EXPECT_EQ(GeminiBottomSheetInitialInputPlateFocus::kAlways,
+            GetIOSGeminiBottomSheetInitialInputPlateFocus());
+}
+
+// Tests that `GetIOSGeminiBottomSheetInitialInputPlateFocus()` returns
+// `kWithConversation` when configured with the `with_conversation` param.
+TEST_F(ActorFeaturesTest,
+       GetIOSGeminiBottomSheetInitialInputPlateFocus_WithConversation) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  const char* const mode =
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusWithConversation;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kAssistantContainer, {}},
+       {kIOSGeminiBottomSheetMigration,
+        {{kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam, mode}}}},
+      {});
+  EXPECT_EQ(GeminiBottomSheetInitialInputPlateFocus::kWithConversation,
+            GetIOSGeminiBottomSheetInitialInputPlateFocus());
+}
+
+// Tests that `GetIOSGeminiBottomSheetInitialInputPlateFocus()` returns
+// `kZeroStateOnly` when configured with the `zero_state_only` param.
+TEST_F(ActorFeaturesTest,
+       GetIOSGeminiBottomSheetInitialInputPlateFocus_ZeroStateOnly) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  const char* const mode =
+      kIOSGeminiBottomSheetMigrationInitialInputPlateFocusZeroStateOnly;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kAssistantContainer, {}},
+       {kIOSGeminiBottomSheetMigration,
+        {{kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam, mode}}}},
+      {});
+  EXPECT_EQ(GeminiBottomSheetInitialInputPlateFocus::kZeroStateOnly,
+            GetIOSGeminiBottomSheetInitialInputPlateFocus());
+}
+
+// Tests that `GetIOSGeminiBottomSheetInitialInputPlateFocus()` falls back to
+// `kNever` for an unrecognized param value.
+TEST_F(ActorFeaturesTest,
+       GetIOSGeminiBottomSheetInitialInputPlateFocus_InvalidParamFallback) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeaturesAndParameters(
+      {{kAssistantContainer, {}},
+       {kIOSGeminiBottomSheetMigration,
+        {{kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam,
+          "unrecognized_mode"}}}},
+      {});
+  EXPECT_EQ(GeminiBottomSheetInitialInputPlateFocus::kNever,
+            GetIOSGeminiBottomSheetInitialInputPlateFocus());
+}

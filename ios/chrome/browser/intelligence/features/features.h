@@ -497,8 +497,51 @@ bool IsActorServiceLoggingEnabled();
 // Feature flag to enable the iOS bottom sheet migration.
 BASE_DECLARE_FEATURE(kIOSGeminiBottomSheetMigration);
 
+// Controls when `kIOSGeminiBottomSheetMigration` focuses the input plate on
+// initial container invocation.
+enum class GeminiBottomSheetInitialInputPlateFocus {
+  // Never focuses the input plate on initial invocation (default).
+  kNever,
+  // Focuses the input plate on initial invocation whenever the container starts
+  // expanded with a visible input plate (not minimized, e.g. auto-submit, or
+  // hidden, e.g. actuation).
+  kAlways,
+  // Focuses the input plate on initial invocation only when starting with an
+  // existing conversation ID and a visible input plate in an expanded
+  // container.
+  kWithConversation,
+  // Focuses the input plate on initial invocation only when starting in zero
+  // state (without an existing conversation ID) and a visible input plate in an
+  // expanded container.
+  kZeroStateOnly,
+};
+
+// Parameter name and values for `kIOSGeminiBottomSheetMigration` controlling
+// initial input plate focus behavior.
+inline constexpr char
+    kIOSGeminiBottomSheetMigrationInitialInputPlateFocusParam[] =
+        "initial_input_plate_focus";
+inline constexpr char
+    kIOSGeminiBottomSheetMigrationInitialInputPlateFocusNever[] = "never";
+inline constexpr char
+    kIOSGeminiBottomSheetMigrationInitialInputPlateFocusAlways[] = "always";
+inline constexpr char
+    kIOSGeminiBottomSheetMigrationInitialInputPlateFocusWithConversation[] =
+        "with_conversation";
+inline constexpr char
+    kIOSGeminiBottomSheetMigrationInitialInputPlateFocusZeroStateOnly[] =
+        "zero_state_only";
+
 // Helper function to check if `kIOSGeminiBottomSheetMigration` is enabled.
 bool IsIOSGeminiBottomSheetMigrationEnabled();
+
+// Returns the initial input plate focus mode configured for
+// `kIOSGeminiBottomSheetMigration`. Returns `kNever` when
+// `IsIOSGeminiBottomSheetMigrationEnabled()` is false (including when
+// `kAssistantContainer` is disabled) or when the parameter is unset or
+// unrecognized.
+GeminiBottomSheetInitialInputPlateFocus
+GetIOSGeminiBottomSheetInitialInputPlateFocus();
 
 // Enables the GeminiQuizzes feature.
 BASE_DECLARE_FEATURE(kGeminiQuizzes);
