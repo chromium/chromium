@@ -151,7 +151,9 @@ class WebStateDelegate {
   // parameters to reject the protection space, which lets iOS handle the
   // challenge, e.g. by prompting for credentials. An `NSURLErrorCancelled`
   // error only cancels the challenge, without being used as the navigation
-  // error. By default, forwards the challenge to `OnAuthRequired` to maintain
+  // error. Credentials given to `callback` aren't persisted, so this is called
+  // for every proxy challenge, typically once per new proxy connection. By
+  // default, forwards the challenge to `OnAuthRequired` to maintain
   // backwards compatibility for embedders that rely on `OnAuthRequired` for
   // handling proxy auth challenges. Available in iOS 18.1 and later.
   using ProxyAuthCallback = base::OnceCallback<

@@ -2036,9 +2036,11 @@ NSError* SanitizeNavigationError(
   self.webStateImpl->OnAuthRequired(
       space, challenge.proposedCredential,
       base::BindRepeating(^(NSString* user, NSString* password) {
-        [CRWWKNavigationHandler processHTTPAuthForUser:user
-                                              password:password
-                                     completionHandler:completionHandler];
+        [CRWWKNavigationHandler
+            processHTTPAuthForUser:user
+                          password:password
+                       persistence:NSURLCredentialPersistenceForSession
+                 completionHandler:completionHandler];
       }));
 }
 
@@ -2065,15 +2067,22 @@ NSError* SanitizeNavigationError(
                       nil);
     return;
   }
+
+  // Not persisted so that WebKit asks the delegate on every proxy challenge,
+  // instead of answering later ones itself with credentials cached for the
+  // data store, which the embedder may have rotated or revoked since.
   [CRWWKNavigationHandler processHTTPAuthForUser:user
                                         password:password
+                                     persistence:NSURLCredentialPersistenceNone
                                completionHandler:completionHandler];
 }
 
-// Used in webView:didReceiveAuthenticationChallenge:completionHandler: to reply
-// with NSURLSessionAuthChallengeDisposition and credentials.
+// Used in `webView:didReceiveAuthenticationChallenge:completionHandler:` to
+// reply with `NSURLSessionAuthChallengeDisposition` and credentials persisted
+// per `persistence`.
 + (void)processHTTPAuthForUser:(NSString*)user
                       password:(NSString*)password
+                   persistence:(NSURLCredentialPersistence)persistence
              completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition,
                                          NSURLCredential*))completionHandler {
   DCHECK_EQ(user == nil, password == nil);
@@ -2082,12 +2091,10 @@ NSError* SanitizeNavigationError(
     completionHandler(NSURLSessionAuthChallengeRejectProtectionSpace, nil);
     return;
   }
-  completionHandler(
-      NSURLSessionAuthChallengeUseCredential,
-      [NSURLCredential
-          credentialWithUser:user
-                    password:password
-                 persistence:NSURLCredentialPersistenceForSession]);
+  completionHandler(NSURLSessionAuthChallengeUseCredential,
+                    [NSURLCredential credentialWithUser:user
+                                               password:password
+                                            persistence:persistence]);
 }
 
 // Used in webView:didReceiveAuthenticationChallenge:completionHandler: to reply

@@ -71,7 +71,17 @@ class TestNavigationObserver : public WebStateObserver {
 class FallbackAuthWebStateDelegate : public WebStateDelegate {
  public:
   FallbackAuthWebStateDelegate() = default;
-  ~FallbackAuthWebStateDelegate() override = default;
+  ~FallbackAuthWebStateDelegate() override {
+    // WebKit raises an exception if a challenge's completion handler is
+    // released without being called, and a test can end with a challenge
+    // pending, e.g. for a new connection after the authenticated one, as proxy
+    // credentials aren't persisted.
+    if (last_authentication_request_ &&
+        last_authentication_request_->http_auth_callback) {
+      std::move(last_authentication_request_->http_auth_callback)
+          .Run(/*username=*/nil, /*password=*/nil);
+    }
+  }
 
   void OnAuthRequired(WebState* source,
                       NSURLProtectionSpace* protection_space,
@@ -91,6 +101,29 @@ class FallbackAuthWebStateDelegate : public WebStateDelegate {
 
  private:
   std::unique_ptr<FakeAuthenticationRequest> last_authentication_request_;
+};
+
+// `WebStateDelegate` implementation that answers every proxy authentication
+// challenge with the test credentials, and counts the challenges.
+class CountingProxyAuthWebStateDelegate : public WebStateDelegate {
+ public:
+  CountingProxyAuthWebStateDelegate() = default;
+  ~CountingProxyAuthWebStateDelegate() override = default;
+
+  void OnProxyAuthChallenge(WebState* source,
+                            NSURLProtectionSpace* protection_space,
+                            NSURLCredential* proposed_credential,
+                            NSURLResponse* failure_response,
+                            ProxyAuthCallback callback) override
+      API_AVAILABLE(ios(18.1)) {
+    ++proxy_auth_challenge_count_;
+    std::move(callback).Run(kTestUser, kTestPassword, /*error=*/nil);
+  }
+
+  int proxy_auth_challenge_count() const { return proxy_auth_challenge_count_; }
+
+ private:
+  int proxy_auth_challenge_count_ = 0;
 };
 
 }  // namespace
@@ -159,6 +192,17 @@ class HttpProxyAuthTest : public WebTestWithWebState {
       }
 
       web_state()->SetDelegate(nullptr);
+    }
+    // Answers a challenge left pending, as in
+    // `~FallbackAuthWebStateDelegate()`.
+    FakeProxyAuthenticationRequest* pending_request =
+        delegate_ ? delegate_->last_proxy_authentication_request() : nullptr;
+    if (pending_request && pending_request->proxy_auth_callback) {
+      std::move(pending_request->proxy_auth_callback)
+          .Run(/*username=*/nil, /*password=*/nil,
+               [NSError errorWithDomain:NSURLErrorDomain
+                                   code:NSURLErrorCancelled
+                               userInfo:nil]);
     }
     delegate_.reset();
     WebTestWithWebState::TearDown();
@@ -234,6 +278,39 @@ TEST_F(HttpProxyAuthTest, SuccessfulProxyAuth) {
   EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, ^{
     return proxy_auth_received_.load();
   }));
+}
+
+// Tests that the delegate is asked for proxy credentials again on a new
+// connection, rather than WebKit answering with persisted credentials that the
+// embedder may have rotated or revoked since.
+TEST_F(HttpProxyAuthTest, ProxyAuthChallengeDelegatedForEachConnection) {
+  CountingProxyAuthWebStateDelegate counting_delegate;
+  web_state()->SetDelegate(&counting_delegate);
+  GURL url(kProxyTestUrl);
+
+  {
+    TestNavigationObserver observer(web_state());
+    test::LoadUrl(web_state(), url);
+    ASSERT_TRUE(observer.Wait());
+  }
+  ASSERT_TRUE(proxy_auth_received_.load());
+  const int first_load_challenge_count =
+      counting_delegate.proxy_auth_challenge_count();
+  ASSERT_GT(first_load_challenge_count, 0);
+
+  // The proxy closes each connection after responding, so this load needs a
+  // new CONNECT, which the proxy challenges again.
+  proxy_auth_received_ = false;
+  {
+    TestNavigationObserver observer(web_state());
+    test::LoadUrl(web_state(), url);
+    ASSERT_TRUE(observer.Wait());
+  }
+  EXPECT_TRUE(proxy_auth_received_.load());
+  EXPECT_GT(counting_delegate.proxy_auth_challenge_count(),
+            first_load_challenge_count);
+
+  web_state()->SetDelegate(nullptr);
 }
 
 // Tests cancelling proxy authentication without an explicit error.

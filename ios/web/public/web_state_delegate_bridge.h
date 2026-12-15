@@ -117,7 +117,9 @@
 // challenge and fail the navigation with `error`, or with nil parameters to
 // reject the protection space, which lets iOS handle the challenge, e.g. by
 // prompting for credentials. An `NSURLErrorCancelled` error only cancels the
-// challenge, without being used as the navigation error.
+// challenge, without being used as the navigation error. Credentials passed to
+// `handler` aren't persisted, so this is called for every proxy challenge,
+// typically once per new proxy connection.
 // If not implemented, forwards the challenge to
 // `webState:didRequestHTTPAuthForProtectionSpace...`
 // to maintain backwards compatibility for embedders that rely on that method
