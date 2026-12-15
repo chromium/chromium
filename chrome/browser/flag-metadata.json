@@ -7833,7 +7833,7 @@
       "agale@google.com",
       "top-chrome-desktop-ui@google.com"
     ],
-    "expiry_milestone": 162
+    "expiry_milestone": 165
   },
   {
     "name": "organizer-panel-foreign-tabs",
@@ -7841,7 +7841,7 @@
       "agale@google.com",
       "top-chrome-desktop-ui@google.com"
     ],
-    "expiry_milestone": 162
+    "expiry_milestone": 165
   },
   {
     "name": "origin-agent-cluster-default",
