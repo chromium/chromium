@@ -641,15 +641,32 @@ TEST_F(OmniboxContextMenuControllerTest, ExecuteCommand_ToolModes) {
                                               web_contents_.get());
   controller()->SetContextualSearchboxHandler(&fake_handler);
 
-  controller()->ExecuteCommand(IDC_OMNIBOX_CONTEXT_CREATE_IMAGES, 0);
+  omnibox::InputState state;
+  state.allowed_tools = {omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
+                         omnibox::ToolMode::TOOL_MODE_CANVAS};
+  controller()->OnInputStateChanged(state);
+
+  auto find_tool_command_id = [&](omnibox::ToolKey tool) {
+    for (const auto& [command_id, mapped_tool] :
+         controller()->tool_for_command_id_) {
+      if (mapped_tool == tool) {
+        return command_id;
+      }
+    }
+    return -1;
+  };
+
+  const int image_gen_id =
+      find_tool_command_id(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  ASSERT_NE(image_gen_id, -1);
+  controller()->ExecuteCommand(image_gen_id, 0);
   EXPECT_EQ(fake_handler.active_tool_mode(),
             omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
 
-  controller()->ExecuteCommand(IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH, 0);
-  EXPECT_EQ(fake_handler.active_tool_mode(),
-            omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
-
-  controller()->ExecuteCommand(IDC_OMNIBOX_CONTEXT_CANVAS, 0);
+  const int canvas_id =
+      find_tool_command_id(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  ASSERT_NE(canvas_id, -1);
+  controller()->ExecuteCommand(canvas_id, 0);
   EXPECT_EQ(fake_handler.active_tool_mode(),
             omnibox::ToolMode::TOOL_MODE_CANVAS);
 }
