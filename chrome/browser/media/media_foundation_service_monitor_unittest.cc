@@ -316,3 +316,37 @@ TEST_F(MediaFoundationServiceMonitorTest, CrashedSiteAffectAllSameOrigins) {
   // Site with different origin should be allowed.
   EXPECT_TRUE(IsAllowedForSite(ok_info.site().value()));
 }
+
+TEST_F(MediaFoundationServiceMonitorTest, IgnoresNonDictOriginDataEntries) {
+  auto* user_prefs =
+      profile_manager_->profile_manager()->GetLastUsedProfile()->GetPrefs();
+  {
+    ScopedDictPrefUpdate update(user_prefs, prefs::kMediaCdmOriginData);
+    update->Set(url::Origin::Create(GURL(kSite1)).Serialize(), "invalid");
+  }
+
+  // With only a non-dict entry for the site, fall back to global disabled
+  // times rather than crashing or ignoring a global disable.
+  EXPECT_TRUE(IsAllowedForSite(GURL(kSite1)));
+  {
+    ScopedListPrefUpdate update(
+        TestingBrowserProcess::GetGlobal()->local_state(),
+        prefs::kGlobalHardwareSecureDecryptionDisabledTimes);
+    update->Append(base::TimeToValue(base::Time::Now()));
+  }
+  EXPECT_FALSE(IsAllowedForSite(GURL(kSite1)));
+
+  // With a valid sibling origin for the same site, per-site checks and updates
+  // ignore the non-dict entry.
+  ClearLocalState();
+  InitProfileForSite(GURL(kSite3));
+  EXPECT_TRUE(IsAllowedForSite(GURL(kSite1)));
+  content::ServiceProcessInfo crashed_info(
+      kMediaFoundationServiceProcessName, GURL(kSite3),
+      content::ServiceProcessId(), base::Process::Current());
+  monitor_->OnServiceProcessCrashed(crashed_info);
+  monitor_->OnServiceProcessCrashed(crashed_info);
+  ClearLocalState();
+  EXPECT_FALSE(IsAllowedForSite(GURL(kSite1)));
+  EXPECT_FALSE(IsAllowedForSite(GURL(kSite3)));
+}

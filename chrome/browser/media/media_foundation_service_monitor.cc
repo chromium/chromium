@@ -93,11 +93,15 @@ std::string GetDictKeyFromSite(const GURL& site) {
                 EXCLUDE_PRIVATE_REGISTRIES);
 }
 
-// Returns all origins that map to a site from a dictionary.
+// Returns all origins that map to a site from a dictionary, skipping non-dict
+// entries.
 std::vector<std::string> GetOriginsForSite(const base::DictValue& origin_dict,
                                            const GURL& site) {
   std::vector<std::string> result;
   for (auto [origin_str, value] : origin_dict) {
+    if (!value.is_dict()) {
+      continue;
+    }
     auto origin_url = GURL(origin_str);
     if (GetDictKeyFromSite(origin_url) == GetDictKeyFromSite(site)) {
       result.push_back(origin_str);
