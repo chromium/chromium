@@ -1418,7 +1418,64 @@ VideoCodecProfile ProfileIDToVideoCodecProfile(int profile) {
       return VIDEO_CODEC_PROFILE_UNKNOWN;
   }
 }
-#endif
+
+TEST_P(H264VideoEncoderTest, EntropyCodingMode) {
+  VideoEncoder::Options options = CreateDefaultOptions();
+  options.frame_size = gfx::Size(320, 200);
+  options.avc.produce_annexb = true;
+
+  const bool expected_cabac =
+      (profile_ == H264PROFILE_MAIN || profile_ == H264PROFILE_HIGH);
+  int pps_count = 0;
+
+  VideoEncoder::OutputCB output_cb = base::BindLambdaForTesting(
+      [&](VideoEncoderOutput output,
+          std::optional<VideoEncoder::CodecDescription> desc) {
+        H264Parser parser;
+        parser.SetStream(output.data);
+        H264NALU nalu;
+        while (parser.AdvanceToNextNALU(&nalu) == H264Parser::kOk) {
+          if (nalu.nal_unit_type == H264NALU::kSPS) {
+            int sps_id = 0;
+            ASSERT_EQ(parser.ParseSPS(&sps_id), H264Parser::kOk);
+          } else if (nalu.nal_unit_type == H264NALU::kPPS) {
+            int pps_id = 0;
+            ASSERT_EQ(parser.ParsePPS(&pps_id), H264Parser::kOk);
+            const H264PPS* pps = parser.GetPPS(pps_id);
+            ASSERT_NE(pps, nullptr);
+            EXPECT_EQ(pps->entropy_coding_mode_flag, expected_cabac);
+            pps_count++;
+          }
+        }
+      });
+
+  encoder_->Initialize(profile_, options, /*info_cb=*/base::DoNothing(),
+                       std::move(output_cb), ValidateStatusThenQuitCB());
+  RunUntilQuit();
+
+  auto frame1 =
+      CreateFrame(options.frame_size, pixel_format_, base::Seconds(0));
+  encoder_->Encode(std::move(frame1), VideoEncoder::EncodeOptions(true),
+                   ValidateStatusThenQuitCB());
+  RunUntilQuit();
+
+  // Verify entropy coding mode is preserved after ChangeOptions().
+  options.frame_size = gfx::Size(400, 240);
+  encoder_->ChangeOptions(options, VideoEncoder::OutputCB(),
+                          ValidateStatusThenQuitCB());
+  RunUntilQuit();
+
+  auto frame2 =
+      CreateFrame(options.frame_size, pixel_format_, base::Seconds(1));
+  encoder_->Encode(std::move(frame2), VideoEncoder::EncodeOptions(true),
+                   ValidateStatusThenQuitCB());
+  RunUntilQuit();
+
+  encoder_->Flush(ValidateStatusThenQuitCB());
+  RunUntilQuit();
+  EXPECT_GE(pps_count, 2);
+}
+#endif  // BUILDFLAG(USE_PROPRIETARY_CODECS)
 
 TEST_P(H264VideoEncoderTest, AvcExtraData) {
   int outputs_count = 0;
