@@ -43,7 +43,8 @@ class CrossDeviceTabsService : public KeyedService {
     kSignInPending,
     // Signed in, but local tab sync is off (not opted in).
     kLocalTabSyncOff,
-    // No active remote devices exist (or session sync is not yet ready).
+    // No remote devices active within 28 days (or device info sync is not yet
+    // ready).
     kNoOtherDevices,
     // All active remote devices are hidden locally.
     kAllDevicesHidden,
@@ -106,6 +107,7 @@ class CrossDeviceTabsService : public KeyedService {
     // such as full name or avatar may still be loading); `std::nullopt`
     // otherwise.
     std::optional<AccountInfo> promo_account;
+    // Recency-ordered active remote devices for `kAvailable`.
     std::vector<RemoteDeviceTabsEntry> visible_devices;
   };
 

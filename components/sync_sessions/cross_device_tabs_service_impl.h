@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_SYNC_SESSIONS_CROSS_DEVICE_TABS_SERVICE_IMPL_H_
 #define COMPONENTS_SYNC_SESSIONS_CROSS_DEVICE_TABS_SERVICE_IMPL_H_
 
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -20,6 +21,7 @@ class IdentityManager;
 }  // namespace signin
 
 namespace syncer {
+class DeviceInfoTracker;
 class SyncService;
 }  // namespace syncer
 
@@ -38,7 +40,8 @@ class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
       PrefService* local_state,
       syncer::SyncService* sync_service,
       signin::IdentityManager* identity_manager,
-      signin::AccountPreviewDataService* account_preview_data_service);
+      signin::AccountPreviewDataService* account_preview_data_service,
+      syncer::DeviceInfoTracker* device_info_tracker);
 
   CrossDeviceTabsServiceImpl(const CrossDeviceTabsServiceImpl&) = delete;
   CrossDeviceTabsServiceImpl& operator=(const CrossDeviceTabsServiceImpl&) =
@@ -63,9 +66,13 @@ class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
   bool is_shutdown_ = false;
   raw_ptr<PrefService> profile_prefs_;
   raw_ptr<PrefService> local_state_;
+  // Populated until `Shutdown()`, when it is reset before `profile_prefs_` is
+  // cleared.
+  std::optional<SessionSyncPrefs> session_sync_prefs_;
   raw_ptr<syncer::SyncService> sync_service_;
   raw_ptr<signin::IdentityManager> identity_manager_;
   raw_ptr<signin::AccountPreviewDataService> account_preview_data_service_;
+  raw_ptr<syncer::DeviceInfoTracker> device_info_tracker_;
 };
 
 }  // namespace sync_sessions

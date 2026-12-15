@@ -7,7 +7,9 @@
 #include <memory>
 #include <string>
 
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -18,12 +20,20 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/sync/base/data_type.h"
+#include "components/sync/base/features.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/test/test_sync_service.h"
+#include "components/sync_device_info/device_info.h"
+#include "components/sync_device_info/fake_device_info_tracker.h"
+#include "components/sync_device_info/remote_device_info.h"
+#include "components/sync_device_info/test_device_info_builder.h"
 #include "components/sync_sessions/cross_device_tabs_service.h"
+#include "components/sync_sessions/session_sync_prefs.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -31,7 +41,6 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/test/scoped_feature_list.h"
 #include "components/signin/public/base/signin_switches.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -42,31 +51,74 @@ using ::signin::AccountPreviewDataService;
 using ::signin::ConsentLevel;
 using ::signin::IdentityTestEnvironment;
 using ::signin::TestAccountPreviewDataService;
+using ::syncer::FakeDeviceInfoTracker;
+using ::syncer::TestDeviceInfoBuilder;
 using ::syncer::TestSyncService;
 using ::syncer::UserSelectableType;
+using ::testing::AllOf;
+using ::testing::ElementsAre;
+using ::testing::ExplainMatchResult;
+using ::testing::Field;
+using ::testing::IsEmpty;
 using ::testing::Test;
 
-constexpr char kPrimaryEmail[] = "primary@example.com";
+constexpr base::TimeDelta kStaleSessionThreshold = base::Days(28);
+using OsType = ::syncer::DeviceInfo::OsType;
 
+constexpr char kPrimaryEmail[] = "primary@example.com";
+constexpr char kLocalGuid[] = "local_guid";
+constexpr char kPhoneGuid[] = "phone_guid";
+constexpr char kPhoneName[] = "Pixel 9";
+constexpr char kTabletGuid[] = "tablet_guid";
+constexpr char kMacGuid[] = "mac_guid";
+constexpr char kMacCanaryGuid[] = "mac_canary_guid";
+
+MATCHER_P3(IsDeviceEntry, cache_guid, tab_sync_state, open_tabs_matcher, "") {
+  return ExplainMatchResult(
+      AllOf(
+          Field(&CrossDeviceTabsService::RemoteDeviceTabsEntry::device,
+                Field(&syncer::RemoteDeviceInfo::cache_guid, cache_guid)),
+          Field(&CrossDeviceTabsService::RemoteDeviceTabsEntry::tab_sync_state,
+                tab_sync_state),
+          Field(&CrossDeviceTabsService::RemoteDeviceTabsEntry::open_tabs,
+                open_tabs_matcher)),
+      arg, result_listener);
+}
+
+struct TestFeatureOptions {
+  bool enable_device_tab_visibility = true;
 #if BUILDFLAG(IS_ANDROID)
-base::test::ScopedFeatureList CreateRestrictSigninFeatureList(bool enabled) {
+  bool enable_restrict_signin_to_pattern = true;
+#endif  // BUILDFLAG(IS_ANDROID)
+};
+
+base::test::ScopedFeatureList CreateTestFeatureList(
+    [[maybe_unused]] const TestFeatureOptions& options) {
   base::test::ScopedFeatureList feature_list;
+#if BUILDFLAG(IS_ANDROID)
   feature_list.InitWithFeatureState(
-      switches::kSupportRestrictSigninToPatternPolicy, enabled);
+      switches::kSupportRestrictSigninToPatternPolicy,
+      options.enable_restrict_signin_to_pattern);
+#elif !BUILDFLAG(IS_IOS)
+  feature_list.InitWithFeatureState(syncer::kDeviceTabVisibilitySettings,
+                                    options.enable_device_tab_visibility);
+#endif
   return feature_list;
 }
-#endif  // BUILDFLAG(IS_ANDROID)
 
 class CrossDeviceTabsServiceImplTest : public Test {
  public:
-#if BUILDFLAG(IS_ANDROID)
-  explicit CrossDeviceTabsServiceImplTest(
-      bool enable_restrict_signin_to_pattern = true)
-      : scoped_feature_list_(CreateRestrictSigninFeatureList(
-            enable_restrict_signin_to_pattern)) {}
-#endif  // BUILDFLAG(IS_ANDROID)
+  CrossDeviceTabsServiceImplTest()
+      : CrossDeviceTabsServiceImplTest(TestFeatureOptions{}) {}
+  explicit CrossDeviceTabsServiceImplTest(TestFeatureOptions options)
+      : scoped_feature_list_(CreateTestFeatureList(options)) {}
 
   void SetUp() override {
+    // Advance mock time past `UnixEpoch` so multi-week lookbacks remain
+    // positive timestamps.
+    task_environment_.FastForwardBy(base::Days(60));
+
+    SessionSyncPrefs::RegisterProfilePrefs(profile_prefs_.registry());
     profile_prefs_.registry()->RegisterBooleanPref(
         prefs::kSavingBrowserHistoryDisabled, /*default_value=*/false);
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -79,7 +131,8 @@ class CrossDeviceTabsServiceImplTest : public Test {
 
     service_ = std::make_unique<CrossDeviceTabsServiceImpl>(
         &profile_prefs_, &local_state_, &sync_service_,
-        identity_test_env_.identity_manager(), &account_preview_data_service_);
+        identity_test_env_.identity_manager(), &account_preview_data_service_,
+        &device_info_tracker_);
   }
 
   void TearDown() override {
@@ -103,18 +156,25 @@ class CrossDeviceTabsServiceImplTest : public Test {
     return service_->GetSnapshot();
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, the username pattern is applied only when this flag is enabled.
   base::test::ScopedFeatureList scoped_feature_list_;
-#endif  // BUILDFLAG(IS_ANDROID)
-  base::test::TaskEnvironment task_environment_;
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   network::TestURLLoaderFactory test_url_loader_factory_;
   TestingPrefServiceSimple profile_prefs_;
   TestingPrefServiceSimple local_state_;
   TestSyncService sync_service_;
   IdentityTestEnvironment identity_test_env_{&test_url_loader_factory_};
   TestAccountPreviewDataService account_preview_data_service_;
+  FakeDeviceInfoTracker device_info_tracker_;
   std::unique_ptr<CrossDeviceTabsServiceImpl> service_;
+};
+
+class CrossDeviceTabsServiceImplVisibilityDisabledTest
+    : public CrossDeviceTabsServiceImplTest {
+ public:
+  CrossDeviceTabsServiceImplVisibilityDisabledTest()
+      : CrossDeviceTabsServiceImplTest(
+            {.enable_device_tab_visibility = false}) {}
 };
 
 // Verifies that `GetSnapshot()` reports `kUnavailable` when browser history
@@ -274,7 +334,8 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   CrossDeviceTabsServiceImpl null_optional_deps_service(
       &profile_prefs_, /*local_state=*/nullptr, &sync_service_,
       identity_test_env_.identity_manager(),
-      /*account_preview_data_service=*/nullptr);
+      /*account_preview_data_service=*/nullptr,
+      /*device_info_tracker=*/nullptr);
   CrossDeviceTabsService::Snapshot snapshot =
       null_optional_deps_service.GetSnapshot();
   EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kSignedOut);
@@ -306,7 +367,7 @@ class CrossDeviceTabsServiceImplRestrictSigninToPatternDisabledTest
  public:
   CrossDeviceTabsServiceImplRestrictSigninToPatternDisabledTest()
       : CrossDeviceTabsServiceImplTest(
-            /*enable_restrict_signin_to_pattern=*/false) {}
+            {.enable_restrict_signin_to_pattern = false}) {}
 };
 
 // Verifies that `prefs::kGoogleServicesUsernamePattern` doesn't suppress
@@ -414,6 +475,7 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   // Destroying upstream services after `Shutdown()` and before
   // `~CrossDeviceTabsServiceImpl()` leaves no dangling `raw_ptr`.
   auto owned_profile_prefs = std::make_unique<TestingPrefServiceSimple>();
+  SessionSyncPrefs::RegisterProfilePrefs(owned_profile_prefs->registry());
   owned_profile_prefs->registry()->RegisterBooleanPref(
       prefs::kSavingBrowserHistoryDisabled, /*default_value=*/false);
 #if !BUILDFLAG(IS_CHROMEOS)
@@ -422,16 +484,317 @@ TEST_F(CrossDeviceTabsServiceImplTest,
 #endif
   auto owned_sync = std::make_unique<TestSyncService>();
   auto owned_identity = std::make_unique<IdentityTestEnvironment>();
+  auto owned_tracker = std::make_unique<FakeDeviceInfoTracker>();
 
   CrossDeviceTabsServiceImpl scoped_service(
       owned_profile_prefs.get(), &local_state_, owned_sync.get(),
-      owned_identity->identity_manager(), &account_preview_data_service_);
+      owned_identity->identity_manager(), &account_preview_data_service_,
+      owned_tracker.get());
   scoped_service.Shutdown();
+  owned_tracker.reset();
   owned_identity.reset();
   owned_sync.reset();
   owned_profile_prefs.reset();
   EXPECT_EQ(scoped_service.GetSnapshot().status,
             CrossDeviceTabsService::Status::kUnavailable);
+}
+
+// Verifies that local devices, non-Chrome devices, and stale (`> 28 days`)
+// devices are excluded from `GetSnapshot()`, and that a null or non-syncing
+// `DeviceInfoTracker` returns `kNoOtherDevices`.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotExcludesLocalNonChromeStaleAndUnsyncedTracker) {
+  SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kLinux)
+                               .WithGuid(kLocalGuid)
+                               .WithClientName("Local Linux")
+                               .WithLastUpdatedTimestamp(now)
+                               .Build());
+  device_info_tracker_.SetLocalCacheGuid(kLocalGuid);
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid("non_chrome_guid")
+                               .WithClientName("Play Services")
+                               .WithChromeVersion("")
+                               .WithLastUpdatedTimestamp(now)
+                               .Build());
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kWindows)
+          .WithGuid("stale_guid")
+          .WithClientName("Stale PC")
+          .WithLastUpdatedTimestamp(now - kStaleSessionThreshold -
+                                    base::Microseconds(1))
+          .Build());
+
+  CrossDeviceTabsService::Snapshot empty = GetSnapshot();
+  EXPECT_EQ(empty.status, CrossDeviceTabsService::Status::kNoOtherDevices);
+  EXPECT_THAT(empty.visible_devices, IsEmpty());
+
+  // Adding an active remote device reports `kAvailable`, unless the tracker is
+  // not syncing or null.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .WithLastUpdatedTimestamp(now - base::Minutes(5))
+                               .Build());
+  ASSERT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kAvailable);
+
+  device_info_tracker_.SetIsSyncingOverride(false);
+  EXPECT_EQ(GetSnapshot().status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+
+  CrossDeviceTabsServiceImpl null_tracker_service(
+      &profile_prefs_, &local_state_, &sync_service_,
+      identity_test_env_.identity_manager(), &account_preview_data_service_,
+      /*device_info_tracker=*/nullptr);
+  EXPECT_EQ(null_tracker_service.GetSnapshot().status,
+            CrossDeviceTabsService::Status::kNoOtherDevices);
+  null_tracker_service.Shutdown();
+}
+
+// Verifies recency ordering, remote `kEnabled` vs `kDisabled` tab-sync state
+// (treating empty `interested_data_types()` as `kEnabled`), and hidden-device
+// visibility filtering (`kAvailable` -> `kAllDevicesHidden`).
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotResolvesRemoteTabSyncStateAndHiddenTransitions) {
+  SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kAndroid)
+          .WithGuid(kPhoneGuid)
+          .WithClientName(kPhoneName)
+          .WithInterestedDataTypes({syncer::SESSIONS, syncer::BOOKMARKS})
+          .WithLastUpdatedTimestamp(now - base::Minutes(1))
+          .Build());
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kIOS)
+                               .WithGuid(kTabletGuid)
+                               .WithClientName("iPad")
+                               .WithInterestedDataTypes({syncer::BOOKMARKS})
+                               .WithLastUpdatedTimestamp(now - base::Minutes(2))
+                               .Build());
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kMac)
+                               .WithGuid(kMacGuid)
+                               .WithClientName("MacBook")
+                               .WithInterestedDataTypes({})
+                               .WithLastUpdatedTimestamp(now - base::Minutes(3))
+                               .Build());
+
+  CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(
+      snapshot.visible_devices,
+      ElementsAre(
+          IsDeviceEntry(
+              kPhoneGuid,
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              kTabletGuid,
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              kMacGuid,
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+              IsEmpty())));
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  SessionSyncPrefs prefs(&profile_prefs_);
+  prefs.SetSessionVisibility(kPhoneGuid, SessionVisibility::kHidden);
+  EXPECT_THAT(
+      GetSnapshot().visible_devices,
+      ElementsAre(
+          IsDeviceEntry(
+              kTabletGuid,
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              kMacGuid,
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+              IsEmpty())));
+
+  prefs.SetSessionVisibility(kTabletGuid, SessionVisibility::kHidden);
+  prefs.SetSessionVisibility(kMacGuid, SessionVisibility::kHidden);
+  CrossDeviceTabsService::Snapshot all_hidden = GetSnapshot();
+  EXPECT_EQ(all_hidden.status,
+            CrossDeviceTabsService::Status::kAllDevicesHidden);
+  EXPECT_THAT(all_hidden.visible_devices, IsEmpty());
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+}
+
+// Verifies that Apple `DeviceInfo` entries with empty `model_name` fall back to
+// `client_name()`, and duplicate remote device names are disambiguated.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotHandlesEmptyAppleModelNamesAndDisambiguatesDuplicates) {
+  base::test::ScopedFeatureList disambiguate_feature(
+      syncer::kSyncDisambiguateDeviceNamesWithChannel);
+  SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kIOS)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName("iPhone")
+                               .WithModelName("")
+                               .WithLastUpdatedTimestamp(now - base::Minutes(1))
+                               .Build());
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kMac)
+          .WithGuid(kMacGuid)
+          .WithClientName("MacBook Pro")
+          .WithSyncUserAgent("Chrome MAC 120.0.0.0 (abc) channel(stable)")
+          .WithLastUpdatedTimestamp(now - base::Minutes(3))
+          .Build());
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kMac)
+          .WithGuid(kMacCanaryGuid)
+          .WithClientName("MacBook Pro")
+          .WithSyncUserAgent("Chrome MAC 120.0.0.0 (abc) channel(canary)")
+          .WithLastUpdatedTimestamp(now - base::Minutes(4))
+          .Build());
+
+  CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
+  ASSERT_EQ(snapshot.visible_devices.size(), 3u);
+  EXPECT_EQ(snapshot.visible_devices[0].device.cache_guid, kPhoneGuid);
+  EXPECT_EQ(snapshot.visible_devices[0].device.device_name, "iPhone");
+  EXPECT_EQ(snapshot.visible_devices[1].device.cache_guid, kMacGuid);
+  EXPECT_EQ(snapshot.visible_devices[2].device.cache_guid, kMacCanaryGuid);
+  EXPECT_NE(snapshot.visible_devices[1].device.device_name,
+            snapshot.visible_devices[2].device.device_name);
+}
+
+// Verifies that Android clients predating M156 or reporting an unparsable
+// `chrome_version()` are treated as `kEnabled` even when `SESSIONS` is omitted
+// from `interested_data_types()`, while M156+ Android (including suffixed
+// non-Stable/developer builds) and older non-Android clients report
+// `kDisabled`.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       GetSnapshotTreatsLegacyAndroidWithoutSessionsAsEnabled) {
+  SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid("android_m155")
+                               .WithClientName("Old Pixel")
+                               .WithChromeVersion("155.0.8049.0")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Minutes(1))
+                               .Build());
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid("android_m155_canary")
+                               .WithClientName("Old Canary Pixel")
+                               .WithChromeVersion("155.0.8049.0 canary")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Minutes(2))
+                               .Build());
+  // Default `TestDeviceInfoBuilder` uses `"chrome_version"`, exercising the
+  // unparsable version fail-open path.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid("android_unparsable_version")
+                               .WithClientName("Unknown Version Pixel")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Minutes(3))
+                               .Build());
+  // Leading-space modifier with no numeric prefix also fails open.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid("android_leading_space_version")
+                               .WithClientName("Leading Space Pixel")
+                               .WithChromeVersion(" canary")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Minutes(4))
+                               .Build());
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid("android_m156_stable")
+                               .WithClientName("New Stable Pixel")
+                               .WithChromeVersion("156.0.0.0")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Minutes(5))
+                               .Build());
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid("android_m156_canary")
+                               .WithClientName("New Canary Pixel")
+                               .WithChromeVersion("156.0.8100.0 canary")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Minutes(6))
+                               .Build());
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kAndroid)
+          .WithGuid("android_m156_dev_build")
+          .WithClientName("New Dev Build Pixel")
+          .WithChromeVersion("156.0.8100.0 (Developer Build)")
+          .WithInterestedDataTypes({syncer::DEVICE_INFO})
+          .WithLastUpdatedTimestamp(now - base::Minutes(7))
+          .Build());
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kIOS)
+                               .WithGuid("ios_m150")
+                               .WithClientName("Old iPhone")
+                               .WithChromeVersion("150.0.0.0")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Minutes(8))
+                               .Build());
+
+  CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(
+      snapshot.visible_devices,
+      ElementsAre(
+          IsDeviceEntry(
+              "android_m155",
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              "android_m155_canary",
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              "android_unparsable_version",
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              "android_leading_space_version",
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              "android_m156_stable",
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              "android_m156_canary",
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              "android_m156_dev_build",
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
+              IsEmpty()),
+          IsDeviceEntry(
+              "ios_m150",
+              CrossDeviceTabsService::RemoteDeviceTabSyncState::kDisabled,
+              IsEmpty())));
+}
+
+// Verifies that when `kDeviceTabVisibilitySettings` is disabled, persisted
+// hidden preferences are ignored when resolving remote devices.
+TEST_F(CrossDeviceTabsServiceImplVisibilityDisabledTest,
+       IgnoresPersistedHiddenPrefsWhenFeatureDisabled) {
+  SignInPrimaryAccount();
+  SessionSyncPrefs(&profile_prefs_)
+      .SetSessionVisibility(kPhoneGuid, SessionVisibility::kHidden);
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kAndroid)
+          .WithGuid(kPhoneGuid)
+          .WithClientName(kPhoneName)
+          .WithLastUpdatedTimestamp(base::Time::Now() - base::Minutes(1))
+          .Build());
+
+  CrossDeviceTabsService::Snapshot snapshot = GetSnapshot();
+  EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kAvailable);
+  EXPECT_THAT(snapshot.visible_devices,
+              ElementsAre(IsDeviceEntry(
+                  kPhoneGuid,
+                  CrossDeviceTabsService::RemoteDeviceTabSyncState::kEnabled,
+                  IsEmpty())));
 }
 
 }  // namespace
