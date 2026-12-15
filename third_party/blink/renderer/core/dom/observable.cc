@@ -17,6 +17,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_observer_complete_callback.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_predicate.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_reducer.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_script_runner.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_subscribe_callback.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_subscribe_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_observableinspector_observercallback.h"
@@ -2115,18 +2116,54 @@ class OperatorFromIterableSubscribeDelegate final
           !incumbent_script_state_->ContextIsValid()) {
         return;
       }
+      v8::Isolate* isolate = script_state_->GetIsolate();
       ScriptState::Scope scope(script_state_);
-      // Establish the subscription-time incumbent realm before invoking
-      // `CloseSync()`, which synchronously accesses and calls the iterator's
-      // `return` method (potentially a bound built-in with no JS frame) during
-      // abort steps that may have been triggered from another realm.
-      v8::Context::BackupIncumbentScope backup_incumbent_scope(
-          incumbent_script_state_->GetContext());
-      // Don't ApplyContextToException(), because CloseSync() might return
-      // a user-defined exception, which we shouldn't modify.
-      iterator_.CloseSync(script_state_,
-                          signal_->reason(script_state_).V8Value(),
-                          PassThroughException(script_state_->GetIsolate()));
+
+      // `AbortSignal::Algorithm::Run()` has no way to propagate exceptions, and
+      // abort steps can run synchronously while an unrelated caller is on the
+      // stack: another realm's script (e.g., a cross-origin frame whose
+      // `focus()` fires an event that completes `takeUntil()`, or whose
+      // detachment aborts a `NavigateEvent`'s signal). An exception left
+      // pending on the isolate here would therefore surface in *that* caller's
+      // realm, so we must catch anything `CloseSync()` throws and "report the
+      // exception" to the subscriber's own global instead. See
+      // https://crbug.com/589323183.
+      v8::Local<v8::Value> exception;
+      v8::Local<v8::Message> message;
+      {
+        // Establish the subscription-time incumbent realm before invoking
+        // `CloseSync()`, which synchronously accesses and calls the iterator's
+        // `return` method (potentially a bound built-in with no JS frame)
+        // during abort steps that may have been triggered from another realm.
+        v8::Context::BackupIncumbentScope backup_incumbent_scope(
+            incumbent_script_state_->GetContext());
+        v8::TryCatch try_catch(isolate);
+        // Don't ApplyContextToException(), because CloseSync() might return
+        // a user-defined exception, which we shouldn't modify.
+        iterator_.CloseSync(script_state_,
+                            signal_->reason(script_state_).V8Value(),
+                            PassThroughException(isolate));
+        // Termination (e.g., worker shutdown) is not a script error; don't
+        // report it.
+        if (!try_catch.HasCaught() || try_catch.HasTerminated()) {
+          return;
+        }
+        // Capture the message now, while the throw site is still known. For
+        // non-`Error` values, a message recomputed after unwinding would take
+        // its location from whatever JS stack remains (possibly the unrelated
+        // caller's), which affects attribution and error sanitization.
+        exception = try_catch.Exception();
+        message = try_catch.Message();
+      }
+
+      // Reporting the exception fires an `error` event, which is a separate
+      // script entry with its own incumbent, so do it outside the scopes above.
+      // `CloseSync()` ran script, which may have detached the context before
+      // throwing; reporting requires a valid context.
+      if (!script_state_->ContextIsValid()) {
+        return;
+      }
+      V8ScriptRunner::ReportException(isolate, exception, message);
     }
 
    private:

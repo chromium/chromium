@@ -1064,8 +1064,23 @@ void V8ScriptRunner::ReportException(v8::Isolate* isolate,
   CHECK(!exception.IsEmpty());
 
   // https://html.spec.whatwg.org/C/#report-the-error
-  v8::Local<v8::Message> message =
-      v8::Exception::CreateMessage(isolate, exception);
+  ReportException(isolate, exception,
+                  v8::Exception::CreateMessage(isolate, exception));
+}
+
+void V8ScriptRunner::ReportException(v8::Isolate* isolate,
+                                     v8::Local<v8::Value> exception,
+                                     v8::Local<v8::Message> message) {
+  CHECK(!exception.IsEmpty());
+
+  // https://html.spec.whatwg.org/C/#report-the-error
+  //
+  // `v8::TryCatch::Message()` can be empty, e.g. if message capture was
+  // disabled on an inner `TryCatch` that rethrew. Fall back to computing one
+  // here rather than reporting nothing.
+  if (message.IsEmpty()) {
+    message = v8::Exception::CreateMessage(isolate, exception);
+  }
   if (IsMainThread())
     V8Initializer::MessageHandlerInMainThread(message, exception);
   else
