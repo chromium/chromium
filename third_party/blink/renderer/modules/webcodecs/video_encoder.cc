@@ -602,13 +602,6 @@ VideoEncoderConfig* CopyConfig(
 
 bool CanUseGpuMemoryBufferReadback(media::VideoPixelFormat format,
                                    bool force_opaque) {
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/597004404): Enable accelerated YUV readback on Android once
-  // color-space and rate-control regressions on some Android encoder paths are
-  // resolved. Disabled blanket here (regardless of source format) to keep
-  // WebCodecs on BackgroundReadback.
-  return false;
-#else
   // Accelerated YUV readback cannot preserve alpha.
   return (format == media::PIXEL_FORMAT_XBGR ||
           format == media::PIXEL_FORMAT_XRGB ||
@@ -619,7 +612,6 @@ bool CanUseGpuMemoryBufferReadback(media::VideoPixelFormat format,
                             format == media::PIXEL_FORMAT_RGBAF16))) &&
          WebGraphicsContext3DVideoFramePool::
              IsGpuMemoryBufferReadbackFromTextureEnabled();
-#endif
 }
 
 bool IsAcceleratedReadbackFormat(media::VideoPixelFormat format) {
