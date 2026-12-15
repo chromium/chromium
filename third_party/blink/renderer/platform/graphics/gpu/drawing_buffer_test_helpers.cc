@@ -40,6 +40,16 @@ void GLES2InterfaceForTests::GenFramebuffers(GLsizei n, GLuint* framebuffers) {
   });
 }
 
+void GLES2InterfaceForTests::DeleteFramebuffers(GLsizei n,
+                                                const GLuint* framebuffers) {
+  deleted_framebuffers_count_ += n;
+}
+
+void GLES2InterfaceForTests::DeleteRenderbuffers(GLsizei n,
+                                                 const GLuint* renderbuffers) {
+  deleted_renderbuffers_count_ += n;
+}
+
 // ImplementationBase implementation
 void GLES2InterfaceForTests::GenSyncTokenCHROMIUM(GLbyte* sync_token) {
   static gpu::CommandBufferId::Generator command_buffer_id_generator;

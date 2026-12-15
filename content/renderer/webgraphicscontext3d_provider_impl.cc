@@ -5,14 +5,18 @@
 #include "content/renderer/webgraphicscontext3d_provider_impl.h"
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
 #include "cc/paint/paint_image.h"
 #include "cc/tiles/gpu_image_decode_cache.h"
 #include "content/public/common/content_switches.h"
+#include "content/public/renderer/render_thread.h"
 #include "gpu/command_buffer/client/context_support.h"
 #include "gpu/config/gpu_driver_bug_workaround_type.h"
 #include "gpu/config/gpu_feature_info.h"
+#include "gpu/config/gpu_finch_features.h"
+#include "services/viz/public/cpp/gpu/command_buffer_metrics.h"
 #include "services/viz/public/cpp/gpu/context_provider_command_buffer.h"
 
 namespace content {
@@ -25,6 +29,16 @@ WebGraphicsContext3DProviderImpl::WebGraphicsContext3DProviderImpl(
 
 WebGraphicsContext3DProviderImpl::~WebGraphicsContext3DProviderImpl() {
   provider_->RemoveObserver(this);
+  // Restrict async teardown to WebGL contexts on the renderer main thread
+  // (skipping worker/OffscreenCanvas threads and tests without a
+  // RenderThread).
+  if (provider_->context_type() ==
+          viz::command_buffer_metrics::ContextType::WEBGL &&
+      RenderThread::Get() && provider_->HasOneRef() &&
+      base::FeatureList::IsEnabled(
+          features::kAsyncWebGLCommandBufferTeardown)) {
+    provider_->BeginAsyncDestruction();
+  }
 }
 
 bool WebGraphicsContext3DProviderImpl::BindToCurrentSequence() {

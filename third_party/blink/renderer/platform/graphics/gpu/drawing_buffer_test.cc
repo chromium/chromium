@@ -1532,4 +1532,31 @@ TEST_F(DrawingBufferTest, ExportCanvasResourceForceExport) {
   drawing_buffer_->BeginDestruction();
 }
 
+class DrawingBufferAsyncTeardownTest
+    : public DrawingBufferTestMultisample,
+      public testing::WithParamInterface<bool> {};
+
+TEST_P(DrawingBufferAsyncTeardownTest, BeginDestructionGLDeletes) {
+  const bool is_async_teardown_enabled = GetParam();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatureState(
+      ::features::kAsyncWebGLCommandBufferTeardown, is_async_teardown_enabled);
+
+  GLES2InterfaceForTests* gl_ = drawing_buffer_->ContextGLForTests();
+  gl_->ResetDeleteCounts();
+  drawing_buffer_->BeginDestruction();
+
+  if (is_async_teardown_enabled) {
+    // FBO and renderbuffer deletes in BeginDestruction() are skipped; any
+    // DeleteTextures call comes from ColorBuffer's SharedImageTexture teardown.
+    EXPECT_EQ(0, gl_->DeletedFramebuffersCount());
+    EXPECT_EQ(0, gl_->DeletedRenderbuffersCount());
+  } else {
+    EXPECT_GT(gl_->DeletedFramebuffersCount(), 0);
+    EXPECT_GT(gl_->DeletedRenderbuffersCount(), 0);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All, DrawingBufferAsyncTeardownTest, testing::Bool());
+
 }  // namespace blink

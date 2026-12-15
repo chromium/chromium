@@ -4,6 +4,7 @@
 
 #include "gpu/ipc/client/command_buffer_proxy_impl.h"
 
+#include <limits>
 #include <memory>
 #include <optional>
 
@@ -405,6 +406,7 @@ void CommandBufferProxyImpl::OrderingBarrierHelper(int32_t put_offset) {
   last_flush_id_ = channel_->OrderingBarrier(
       route_id_, put_offset, std::move(pending_sync_token_fences_),
       last_fence_sync_release_);
+  last_flushed_fence_sync_release_ = last_fence_sync_release_;
 }
 
 gpu::CommandBuffer::State CommandBufferProxyImpl::WaitForTokenInRange(
@@ -601,7 +603,7 @@ gpu::CommandBufferId CommandBufferProxyImpl::GetCommandBufferID() const {
 void CommandBufferProxyImpl::FlushPendingWork() {
   // Don't send messages once disconnected.
   if (!disconnected_)
-    channel_->EnsureFlush(UINT32_MAX);
+    channel_->EnsureFlush(std::numeric_limits<uint32_t>::max());
 }
 
 uint64_t CommandBufferProxyImpl::GenerateFenceSyncRelease() {
@@ -864,7 +866,7 @@ void CommandBufferProxyImpl::DisconnectChannel() {
   // Flush any pending deferred requests on the channel before sending
   // DestroyCommandBuffer (which is synchronous unless the channel is shutting
   // down).
-  channel_->EnsureFlush(UINT32_MAX);
+  channel_->EnsureFlush(std::numeric_limits<uint32_t>::max());
 
   if (is_channel_shutting_down_.load(std::memory_order_relaxed)) {
     channel_->GetGpuChannel().DestroyCommandBuffer(route_id_,
@@ -879,6 +881,52 @@ void CommandBufferProxyImpl::DisconnectChannel() {
   if (gpu_control_client_) {
     gpu_control_client_->OnGpuControlLostContext();
   }
+}
+
+void CommandBufferProxyImpl::DisconnectChannelAsync(
+    base::OnceClosure on_destroyed) {
+  CheckLock();
+  if (!channel_ || disconnected_) {
+    return;
+  }
+  disconnected_ = true;
+  uint64_t pending_release = 0;
+  {
+    base::AutoLock lock(shared_state_lock_);
+    TryUpdateStateDontReportError();
+    if (last_state_.error == gpu::error::kNoError) {
+      if (last_flushed_fence_sync_release_ > last_state_.release_count) {
+        pending_release = last_flushed_fence_sync_release_;
+      }
+      last_state_.error = gpu::error::kLostContext;
+      last_state_.context_lost_reason = error::kUnknown;
+    }
+  }
+  // Drain already-flushed GPU work before DestroyCommandBuffer bypasses the
+  // scheduler and releases sync tokens early.
+  if (pending_release != 0 &&
+      !is_channel_shutting_down_.load(std::memory_order_relaxed)) {
+    SyncToken pending_token(CommandBufferNamespace::GPU_IO, command_buffer_id_,
+                            pending_release);
+    // Safe to mark verified: `command_buffer_id_` belongs to `channel_`, and
+    // `channel_->SignalSyncToken()` atomically flushes deferred requests under
+    // `deferred_message_lock_` before sending SignalSyncToken on the same pipe
+    // (matching SharedImageInterfaceProxy::GenerateDependenciesFromSyncTokens).
+    pending_token.SetVerifyFlush();
+    channel_->SignalSyncToken(
+        {pending_token},
+        base::BindOnce(
+            [](scoped_refptr<GpuChannelHost> channel, int32_t route_id,
+               base::OnceClosure on_destroyed) {
+              channel->GetGpuChannel().DestroyCommandBuffer(
+                  route_id, std::move(on_destroyed));
+            },
+            channel_, route_id_, std::move(on_destroyed)));
+    return;
+  }
+  channel_->EnsureFlush(std::numeric_limits<uint32_t>::max());
+  channel_->GetGpuChannel().DestroyCommandBuffer(route_id_,
+                                                 std::move(on_destroyed));
 }
 
 }  // namespace gpu

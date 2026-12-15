@@ -13,10 +13,12 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/observer_list.h"
 #include "base/strings/stringprintf.h"
@@ -189,7 +191,8 @@ ContextProviderCommandBuffer::CreateForRaster(
 ContextProviderCommandBuffer::~ContextProviderCommandBuffer() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(context_sequence_checker_);
 
-  if (bind_tried_ && bind_result_ == gpu::ContextResult::kSuccess) {
+  if (!async_destroy_started_ && bind_tried_ &&
+      bind_result_ == gpu::ContextResult::kSuccess) {
     // Stop the IO thread from calling back into us.
     command_buffer_->ShutdownClientMessageFilter();
 
@@ -202,6 +205,28 @@ ContextProviderCommandBuffer::~ContextProviderCommandBuffer() {
     base::trace_event::MemoryDumpManager::GetInstance()->UnregisterDumpProvider(
         this);
   }
+}
+
+void ContextProviderCommandBuffer::BeginAsyncDestruction() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(context_sequence_checker_);
+  CHECK_EQ(context_type_, command_buffer_metrics::ContextType::WEBGL);
+  if (async_destroy_started_ || !bind_tried_ ||
+      bind_result_ != gpu::ContextResult::kSuccess || !gles2_impl_) {
+    return;
+  }
+  async_destroy_started_ = true;
+  cache_controller_.reset();
+  // Push any buffered GL commands and EndAccess() sync tokens into
+  // CommandBufferProxyImpl before DisconnectChannelAsync() snapshots the last
+  // flushed fence sync.
+  gles2_impl_->ShallowFlushCHROMIUM();
+  command_buffer_->ShutdownClientMessageFilter();
+  command_buffer_->SetLock(nullptr);
+  impl_->SetLostContextCallback(base::OnceClosure());
+  base::trace_event::MemoryDumpManager::GetInstance()->UnregisterDumpProvider(
+      this);
+  command_buffer_->DisconnectChannelAsync(
+      base::DoNothingWithBoundArgs(base::WrapRefCounted(this)));
 }
 
 gpu::CommandBufferProxyImpl*

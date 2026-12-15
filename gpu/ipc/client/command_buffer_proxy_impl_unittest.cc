@@ -9,6 +9,8 @@
 #include <vector>
 
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
@@ -16,7 +18,9 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "gpu/command_buffer/client/gpu_control_client.h"
+#include "gpu/command_buffer/common/constants.h"
 #include "gpu/command_buffer/common/context_creation_attribs.h"
+#include "gpu/command_buffer/common/sync_token.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/ipc/client/gpu_channel_host.h"
 #include "gpu/ipc/common/gpu_channel.mojom.h"
@@ -385,6 +389,118 @@ TEST_P(CommandBufferProxyImplTest,
   EXPECT_CALL(mock_gpu_channel_, DestroyCommandBuffer(_)).Times(0);
   EXPECT_CALL(mock_gpu_channel_, DestroyCommandBuffer(_, _)).Times(1);
 
+  proxy.reset();
+}
+
+TEST_P(CommandBufferProxyImplTest,
+       DisconnectChannelAsyncSkipsSyncDestroyAndMarksLost) {
+  auto proxy = CreateAndInitializeProxy();
+  bool destroyed = false;
+  mojom::GpuChannel::DestroyCommandBufferCallback saved_callback;
+
+  EXPECT_CALL(mock_gpu_channel_, DestroyCommandBuffer(_)).Times(0);
+  EXPECT_CALL(mock_gpu_channel_, Flush()).Times(0);
+  EXPECT_CALL(mock_gpu_channel_, DestroyCommandBuffer(proxy->route_id(), _))
+      .Times(1)
+      .WillOnce([&](int32_t,
+                    mojom::GpuChannel::DestroyCommandBufferCallback callback) {
+        saved_callback = std::move(callback);
+      });
+
+  proxy->DisconnectChannelAsync(
+      base::BindOnce([](bool* flag) { *flag = true; }, &destroyed));
+  EXPECT_EQ(proxy->GetLastState().error, gpu::error::kLostContext);
+
+  // Subsequent client calls must short-circuit with no additional IPCs.
+  proxy->Flush(1);
+  proxy->WaitForGetOffsetInRange(0, 0, 1);
+  proxy->DestroyTransferBuffer(1);
+
+  EXPECT_FALSE(destroyed);
+  ASSERT_TRUE(saved_callback);
+  std::move(saved_callback).Run();
+  EXPECT_TRUE(destroyed);
+
+  // Destructor must not send a second DestroyCommandBuffer IPC.
+  proxy.reset();
+}
+
+TEST_P(CommandBufferProxyImplTest,
+       DisconnectChannelAsyncWaitsForPendingSyncTokenBeforeDestroy) {
+  auto proxy = CreateAndInitializeProxy();
+  int32_t buffer_id = -1;
+  ASSERT_NE(proxy->CreateTransferBuffer(16, &buffer_id), nullptr);
+  proxy->SetGetBuffer(buffer_id);
+
+  const uint64_t release = proxy->GenerateFenceSyncRelease();
+  proxy->OrderingBarrier(1);
+
+  bool destroyed = false;
+  mojom::GpuChannel::SignalSyncTokenCallback saved_signal_callback;
+  SyncToken expected_token(CommandBufferNamespace::GPU_IO,
+                           proxy->GetCommandBufferID(), release);
+  expected_token.SetVerifyFlush();
+
+  std::vector<SyncToken> signaled_tokens;
+  EXPECT_CALL(mock_gpu_channel_, DestroyCommandBuffer(_)).Times(0);
+  EXPECT_CALL(mock_gpu_channel_,
+              SignalSyncToken(testing::ElementsAre(expected_token), _))
+      .Times(1)
+      .WillOnce([&](const std::vector<SyncToken>& tokens,
+                    mojom::GpuChannel::SignalSyncTokenCallback callback) {
+        signaled_tokens = tokens;
+        saved_signal_callback = std::move(callback);
+      });
+  EXPECT_CALL(mock_gpu_channel_, DestroyCommandBuffer(proxy->route_id(), _))
+      .Times(0);
+
+  proxy->DisconnectChannelAsync(
+      base::BindOnce([](bool* flag) { *flag = true; }, &destroyed));
+  EXPECT_EQ(proxy->GetLastState().error, gpu::error::kLostContext);
+  EXPECT_FALSE(destroyed);
+  ASSERT_EQ(signaled_tokens.size(), 1u);
+  EXPECT_TRUE(signaled_tokens[0].verified_flush());
+  ASSERT_TRUE(saved_signal_callback);
+
+  testing::Mock::VerifyAndClearExpectations(&mock_gpu_channel_);
+  mojom::GpuChannel::DestroyCommandBufferCallback saved_destroy_callback;
+  EXPECT_CALL(mock_gpu_channel_, DestroyCommandBuffer(_)).Times(0);
+  EXPECT_CALL(mock_gpu_channel_, DestroyCommandBuffer(proxy->route_id(), _))
+      .Times(1)
+      .WillOnce([&](int32_t,
+                    mojom::GpuChannel::DestroyCommandBufferCallback callback) {
+        saved_destroy_callback = std::move(callback);
+      });
+
+  std::move(saved_signal_callback).Run();
+  EXPECT_FALSE(destroyed);
+  ASSERT_TRUE(saved_destroy_callback);
+  std::move(saved_destroy_callback).Run();
+  EXPECT_TRUE(destroyed);
+
+  proxy.reset();
+}
+
+TEST_P(CommandBufferProxyImplTest,
+       DisconnectChannelAsyncDropsCallbackWhenAlreadyDisconnected) {
+  auto proxy = CreateAndInitializeProxy();
+  mojom::GpuChannel::DestroyCommandBufferCallback saved_callback;
+  EXPECT_CALL(mock_gpu_channel_, DestroyCommandBuffer(proxy->route_id(), _))
+      .Times(1)
+      .WillOnce([&](int32_t,
+                    mojom::GpuChannel::DestroyCommandBufferCallback callback) {
+        saved_callback = std::move(callback);
+      });
+  proxy->DisconnectChannelAsync(base::DoNothing());
+
+  bool second_called = false;
+  proxy->DisconnectChannelAsync(
+      base::BindOnce([](bool* flag) { *flag = true; }, &second_called));
+  EXPECT_FALSE(second_called);
+
+  ASSERT_TRUE(saved_callback);
+  std::move(saved_callback).Run();
+  EXPECT_FALSE(second_called);
   proxy.reset();
 }
 

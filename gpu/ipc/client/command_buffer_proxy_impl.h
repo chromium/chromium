@@ -100,6 +100,15 @@ class GPU_IPC_CLIENT_EXPORT CommandBufferProxyImpl
 
   void ShutdownClientMessageFilter();
 
+  // Marks the command buffer lost, flushes pending deferred requests, and sends
+  // DestroyCommandBuffer asynchronously (waiting asynchronously on
+  // GpuChannel::SignalSyncToken first when a flushed fence sync has not yet
+  // been released on the GPU). `on_destroyed` runs after the GPU process
+  // completes destruction, or is dropped without running if the channel is
+  // null, already disconnected, or torn down before the reply arrives.
+  void DisconnectChannelAsync(base::OnceClosure on_destroyed)
+      LOCKS_EXCLUDED(shared_state_lock_);
+
   // Skips waiting for the synchronous DestroyCommandBuffer reply when the
   // browser is shutting down and about to close the GPU channel.
   void SetChannelShuttingDown() {
@@ -327,6 +336,8 @@ class GPU_IPC_CLIENT_EXPORT CommandBufferProxyImpl
 
   // Last generated fence sync.
   uint64_t last_fence_sync_release_ = 0;
+  // Highest fence sync release passed to OrderingBarrier().
+  uint64_t last_flushed_fence_sync_release_ = 0;
 
   // Sync token waits that haven't been flushed yet.
   std::vector<SyncToken> pending_sync_token_fences_;

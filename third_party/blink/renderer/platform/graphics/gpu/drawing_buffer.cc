@@ -1435,23 +1435,32 @@ void DrawingBuffer::BeginDestruction() {
   }
 
   // If the drawing buffer is being destroyed due to a real context loss these
-  // calls will be ineffective, but won't be harmful.
-  if (multisample_fbo_)
-    gl_->DeleteFramebuffers(1, &multisample_fbo_);
+  // calls will be ineffective, but won't be harmful. When async WebGL teardown
+  // is enabled, the GPU process releases these objects when the command buffer
+  // is destroyed.
+  if (!base::FeatureList::IsEnabled(
+          ::features::kAsyncWebGLCommandBufferTeardown)) {
+    if (multisample_fbo_) {
+      gl_->DeleteFramebuffers(1, &multisample_fbo_);
+    }
 
-  if (fbo_)
-    gl_->DeleteFramebuffers(1, &fbo_);
+    if (fbo_) {
+      gl_->DeleteFramebuffers(1, &fbo_);
+    }
 
-  if (multisample_renderbuffer_)
-    gl_->DeleteRenderbuffers(1, &multisample_renderbuffer_);
+    if (multisample_renderbuffer_) {
+      gl_->DeleteRenderbuffers(1, &multisample_renderbuffer_);
+    }
 
-  if (depth_stencil_buffer_)
-    gl_->DeleteRenderbuffers(1, &depth_stencil_buffer_);
+    if (depth_stencil_buffer_) {
+      gl_->DeleteRenderbuffers(1, &depth_stencil_buffer_);
+    }
 
-  if (staging_texture_) {
-    gl_->DeleteTextures(1, &staging_texture_);
-    staging_texture_ = 0;
+    if (staging_texture_) {
+      gl_->DeleteTextures(1, &staging_texture_);
+    }
   }
+  staging_texture_ = 0;
 
   size_ = gfx::Size();
 

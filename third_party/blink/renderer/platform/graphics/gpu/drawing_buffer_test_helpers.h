@@ -314,6 +314,8 @@ class GLES2InterfaceForTests : public gpu::gles2::GLES2InterfaceStub,
   void GenTextures(GLsizei n, GLuint* textures) override;
   void GenRenderbuffers(GLsizei n, GLuint* renderbuffers) override;
   void GenFramebuffers(GLsizei n, GLuint* framebuffers) override;
+  void DeleteFramebuffers(GLsizei n, const GLuint* framebuffers) override;
+  void DeleteRenderbuffers(GLsizei n, const GLuint* renderbuffers) override;
 
   // ImplementationBase implementation
   void GenSyncTokenCHROMIUM(GLbyte* sync_token) override;
@@ -474,7 +476,16 @@ class GLES2InterfaceForTests : public gpu::gles2::GLES2InterfaceStub,
     return color_clear_draw_buffers_;
   }
 
+  void ResetDeleteCounts() {
+    deleted_framebuffers_count_ = 0;
+    deleted_renderbuffers_count_ = 0;
+  }
+  int DeletedFramebuffersCount() const { return deleted_framebuffers_count_; }
+  int DeletedRenderbuffersCount() const { return deleted_renderbuffers_count_; }
+
  private:
+  int deleted_framebuffers_count_ = 0;
+  int deleted_renderbuffers_count_ = 0;
   // The target to use when binding a texture to a Chromium image.
 #if BUILDFLAG(IS_MAC)
   static constexpr GLuint kImageCHROMIUMTarget = GC3D_TEXTURE_RECTANGLE_ARB;
