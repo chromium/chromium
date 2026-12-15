@@ -788,6 +788,7 @@ viz_source_set("unit_tests") {
       "frame_sinks/external_begin_frame_source_android_unittest.cc",
       "frame_sinks/fling_scheduler_android_unittest.cc",
       "input/android_state_transfer_handler_unittest.cc",
+      "input/input_manager_unittest.cc",
       "input/viz_touch_state_handler_unittest.cc",
       "performance_hint/boost_manager_unittest.cc",
     ]

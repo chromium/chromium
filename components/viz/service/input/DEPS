@@ -12,6 +12,10 @@ specific_include_rules = {
     "+gpu/ipc/common/gpu_surface_lookup.h",
     "+ui/gl/android/scoped_a_native_window.h",
   ],
+  "input_manager_unittest.cc": [
+    "+mojo/public/cpp/bindings",
+    "+third_party/blink/public",
+  ],
   "render_input_router_delegate_impl.h": [
      "+third_party/blink/public/common/input/web_coalesced_input_event.h"
   ],

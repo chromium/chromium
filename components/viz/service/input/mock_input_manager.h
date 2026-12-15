@@ -33,6 +33,18 @@ class MockInputManager : public InputManager {
   input::RenderInputRouter* GetRenderInputRouterForId(const FrameSinkId& id);
 
   int GetInputEventRouterMapSize() { return rwhier_map_.size(); }
+
+  input::RenderWidgetHostInputEventRouter* GetInputEventRouter(
+      const base::UnguessableToken& grouping_id) {
+    auto it = rwhier_map_.find(grouping_id);
+    return it == rwhier_map_.end() ? nullptr : it->second.get();
+  }
+
+#if BUILDFLAG(IS_ANDROID)
+  AndroidStateTransferHandler& GetAndroidStateTransferHandler() {
+    return android_state_transfer_handler_;
+  }
+#endif
 };
 
 }  // namespace viz

@@ -448,6 +448,7 @@ class COMPONENT_EXPORT(INPUT) RenderWidgetHostInputEventRouter final
   FrameSinkIdOwnerMap owner_map_;
   TargetMap touchscreen_gesture_target_map_;
   raw_ptr<RenderWidgetHostViewInput> touch_target_ = nullptr;
+  raw_ptr<RenderWidgetHostViewInput> touch_target_root_view_ = nullptr;
   base::WeakPtr<RenderWidgetHostViewInput> touchscreen_gesture_target_;
   bool touchscreen_gesture_target_moved_recently_ = false;
   bool touchscreen_gesture_target_moved_recently_for_iov2_ = false;

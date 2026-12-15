@@ -88,7 +88,10 @@ class VIZ_SERVICE_EXPORT InputManager
   void OnRegisteredFrameSinkHierarchy(
       const FrameSinkId& parent_frame_sink_id,
       const FrameSinkId& child_frame_sink_id) override;
-  void OnUnregisteredFrameSinkHierarchy(
+  void OnPreUnregisterFrameSinkHierarchy(
+      const FrameSinkId& parent_frame_sink_id,
+      const FrameSinkId& child_frame_sink_id) override;
+  void OnPostUnregisterFrameSinkHierarchy(
       const FrameSinkId& parent_frame_sink_id,
       const FrameSinkId& child_frame_sink_id) override;
   void OnFrameSinkDeviceScaleFactorChanged(const FrameSinkId& frame_sink_id,
@@ -173,6 +176,9 @@ class VIZ_SERVICE_EXPORT InputManager
 
   void RecreateRenderInputRouterSupport(const FrameSinkId& child_frame_sink_id,
                                         FrameSinkMetadata& frame_sink_metadata);
+
+  void ResetRenderInputRouterSupport(const FrameSinkId& frame_sink_id,
+                                     FrameSinkMetadata& frame_sink_metadata);
 
   std::unique_ptr<RenderInputRouterSupportBase> MakeRenderInputRouterSupport(
       input::RenderInputRouter* rir,

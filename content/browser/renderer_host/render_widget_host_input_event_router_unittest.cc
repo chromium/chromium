@@ -406,14 +406,29 @@ class MockChildRenderWidgetHostView
     }
   }
 
+  void ProcessTouchEvent(const blink::WebTouchEvent& event,
+                         const ui::LatencyInfo& latency) override {
+    TestRenderWidgetHostViewChildFrame::ProcessTouchEvent(event, latency);
+    if (on_process_touch_event_callback_) {
+      on_process_touch_event_callback_.Run(event);
+    }
+  }
+
   void set_on_process_mouse_event_callback(
       base::RepeatingCallback<void(const blink::WebMouseEvent&)> callback) {
     on_process_mouse_event_callback_ = std::move(callback);
   }
 
+  void set_on_process_touch_event_callback(
+      base::RepeatingCallback<void(const blink::WebTouchEvent&)> callback) {
+    on_process_touch_event_callback_ = std::move(callback);
+  }
+
  private:
   base::RepeatingCallback<void(const blink::WebMouseEvent&)>
       on_process_mouse_event_callback_;
+  base::RepeatingCallback<void(const blink::WebTouchEvent&)>
+      on_process_touch_event_callback_;
 };
 
 }  // namespace
@@ -6375,5 +6390,83 @@ TEST_F(RenderWidgetHostInputEventRouterTest,
 }
 
 #endif  // defined(USE_AURA)
+
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       TouchTargetClearedWhenRootViewDestroyed) {
+  ChildViewState child = MakeChildView(view_root_.get());
+  int child_touch_count = 0;
+  child.view->set_on_process_touch_event_callback(base::BindLambdaForTesting(
+      [&](const blink::WebTouchEvent&) { ++child_touch_count; }));
+
+  view_root_->SetHittestResult(child.view.get(), /*query_renderer=*/false);
+
+  blink::WebTouchEvent touch_start(
+      blink::WebInputEvent::Type::kTouchStart,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  touch_start.touches_length = 1;
+  touch_start.touches[0].state = blink::WebTouchPoint::State::kStatePressed;
+  touch_start.touches[0].SetPositionInWidget(10, 10);
+  touch_start.unique_touch_event_id = 1;
+  rwhier()->RouteTouchEvent(view_root_.get(), &touch_start, ui::LatencyInfo());
+  ASSERT_EQ(touch_target(), child.view.get());
+  ASSERT_EQ(child_touch_count, 1);
+
+  child.frame_connector.reset();
+  ASSERT_EQ(child.view->GetParentViewInput(), nullptr);
+  ASSERT_EQ(child.view->GetRootView(), nullptr);
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(view_root_.get());
+  EXPECT_EQ(touch_target(), nullptr);
+
+  // A subsequent non-sequence-start touch event routed through a replacement
+  // root view must not reach the stale child target.
+  RootViewState replacement_root = MakeRootView();
+  blink::WebTouchEvent touch_move = touch_start;
+  touch_move.SetType(blink::WebInputEvent::Type::kTouchMove);
+  touch_move.touches[0].state = blink::WebTouchPoint::State::kStateMoved;
+  touch_move.unique_touch_event_id = 2;
+  rwhier()->RouteTouchEvent(replacement_root.view.get(), &touch_move,
+                            ui::LatencyInfo());
+  EXPECT_EQ(child_touch_count, 1);
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(child.view.get());
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(replacement_root.view.get());
+}
+
+TEST_F(RenderWidgetHostInputEventRouterTest,
+       TouchTargetClearedWhenIntermediateAncestorDestroyed) {
+  ChildViewState outer = MakeChildView(view_root_.get());
+  ChildViewState inner = MakeChildView(outer.view.get());
+  int inner_touch_count = 0;
+  inner.view->set_on_process_touch_event_callback(base::BindLambdaForTesting(
+      [&](const blink::WebTouchEvent&) { ++inner_touch_count; }));
+
+  view_root_->SetHittestResult(inner.view.get(), /*query_renderer=*/false);
+
+  blink::WebTouchEvent touch_start(
+      blink::WebInputEvent::Type::kTouchStart,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  touch_start.touches_length = 1;
+  touch_start.touches[0].state = blink::WebTouchPoint::State::kStatePressed;
+  touch_start.touches[0].SetPositionInWidget(10, 10);
+  touch_start.unique_touch_event_id = 1;
+  rwhier()->RouteTouchEvent(view_root_.get(), &touch_start, ui::LatencyInfo());
+  ASSERT_EQ(touch_target(), inner.view.get());
+  ASSERT_EQ(inner_touch_count, 1);
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(outer.view.get());
+  EXPECT_EQ(touch_target(), nullptr);
+
+  blink::WebTouchEvent touch_move = touch_start;
+  touch_move.SetType(blink::WebInputEvent::Type::kTouchMove);
+  touch_move.touches[0].state = blink::WebTouchPoint::State::kStateMoved;
+  touch_move.unique_touch_event_id = 2;
+  rwhier()->RouteTouchEvent(view_root_.get(), &touch_move, ui::LatencyInfo());
+  EXPECT_EQ(inner_touch_count, 1);
+
+  rwhier()->OnRenderWidgetHostViewInputDestroyed(inner.view.get());
+}
 
 }  // namespace content

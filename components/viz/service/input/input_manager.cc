@@ -300,7 +300,8 @@ void InputManager::OnDestroyedCompositorFrameSink(
   // RenderInputRouterSupportBase must be destroyed first since it holds a
   // reference to RenderInputRouter, otherwise, it could lead to dangling
   // references.
-  frame_sink_metadata_map_iter->second.rir_support.reset();
+  ResetRenderInputRouterSupport(frame_sink_id,
+                                frame_sink_metadata_map_iter->second);
 
   auto rir_iter = rir_map_.find(frame_sink_id);
   CHECK(rir_iter != rir_map_.end());
@@ -350,7 +351,16 @@ void InputManager::OnRegisteredFrameSinkHierarchy(
                                    /* frame_sink_metadata= */ it->second);
 }
 
-void InputManager::OnUnregisteredFrameSinkHierarchy(
+void InputManager::OnPreUnregisterFrameSinkHierarchy(
+    const FrameSinkId& parent_frame_sink_id,
+    const FrameSinkId& child_frame_sink_id) {
+  // Reset gesture detection before `frame_sink_source_map_` is mutated so
+  // coordinate transforms to embedded OOPIFs still resolve against the
+  // outgoing root.
+  ResetGestureDetection(child_frame_sink_id);
+}
+
+void InputManager::OnPostUnregisterFrameSinkHierarchy(
     const FrameSinkId& parent_frame_sink_id,
     const FrameSinkId& child_frame_sink_id) {
   auto it = frame_sink_metadata_map_.find(child_frame_sink_id);
@@ -358,7 +368,9 @@ void InputManager::OnUnregisteredFrameSinkHierarchy(
     return;
   }
 
-  if (frame_sink_manager_->GetNumParents(child_frame_sink_id) != 1) {
+  const int num_parents =
+      frame_sink_manager_->GetNumParents(child_frame_sink_id);
+  if (num_parents != 1) {
     return;
   }
 
@@ -729,7 +741,7 @@ void InputManager::MaybeRecreateRootRenderInputRouterSupports(
     if (iter != frame_sink_metadata_map_.end() &&
         iter->second.rir_support->IsRenderInputRouterSupportChildFrame()) {
       FrameSinkMetadata& metadata = iter->second;
-      metadata.rir_support.reset();
+      ResetRenderInputRouterSupport(frame_sink_id, metadata);
       auto* rir = rir_map_.find(frame_sink_id)->second.get();
       metadata.rir_support = MakeRenderInputRouterSupport(rir, frame_sink_id);
       metadata.rir_support->NotifySiteIsMobileOptimized(
@@ -745,11 +757,24 @@ void InputManager::RecreateRenderInputRouterSupport(
   CHECK(rir_map_it != rir_map_.end());
   input::RenderInputRouter* rir = rir_map_it->second.get();
 
-  frame_sink_metadata.rir_support.reset();
+  ResetRenderInputRouterSupport(child_frame_sink_id, frame_sink_metadata);
   frame_sink_metadata.rir_support =
       MakeRenderInputRouterSupport(rir, child_frame_sink_id);
   frame_sink_metadata.rir_support->NotifySiteIsMobileOptimized(
       frame_sink_metadata.is_mobile_optimized);
+}
+
+void InputManager::ResetRenderInputRouterSupport(
+    const FrameSinkId& frame_sink_id,
+    FrameSinkMetadata& frame_sink_metadata) {
+  ResetGestureDetection(frame_sink_id);
+  // Unregister from the router before resetting `rir_support` so the outgoing
+  // support stays visible in `frame_sink_metadata_map_` while ancestor checks
+  // clear `touch_target_` and drop the router from `observers_` before
+  // destruction.
+  frame_sink_metadata.rir_delegate->GetInputEventRouter()
+      ->RemoveFrameSinkIdOwner(frame_sink_id);
+  frame_sink_metadata.rir_support.reset();
 }
 
 std::unique_ptr<RenderInputRouterSupportBase>

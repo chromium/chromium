@@ -27,9 +27,15 @@ class FrameSinkObserver : public base::CheckedObserver {
       const FrameSinkId& parent_frame_sink_id,
       const FrameSinkId& child_frame_sink_id) {}
 
-  // Called when |parent_frame_sink_id| stops being a parent of
-  // |child_frame_sink_id|
-  virtual void OnUnregisteredFrameSinkHierarchy(
+  // Called just before |parent_frame_sink_id| stops being a parent of
+  // |child_frame_sink_id|.
+  virtual void OnPreUnregisterFrameSinkHierarchy(
+      const FrameSinkId& parent_frame_sink_id,
+      const FrameSinkId& child_frame_sink_id) {}
+
+  // Called after |parent_frame_sink_id| stops being a parent of
+  // |child_frame_sink_id|.
+  virtual void OnPostUnregisterFrameSinkHierarchy(
       const FrameSinkId& parent_frame_sink_id,
       const FrameSinkId& child_frame_sink_id) {}
 

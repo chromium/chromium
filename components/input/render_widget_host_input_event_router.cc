@@ -428,8 +428,11 @@ void RenderWidgetHostInputEventRouter::OnRenderWidgetHostViewInputDestroyed(
     touchpad_gesture_target_ = nullptr;
   }
 
-  if (view == touch_target_) {
+  if (view == touch_target_ || view == touch_target_root_view_ ||
+      (touch_target_ && RenderWidgetHostViewInput::IsAncestorView(
+                            touch_target_, view, touch_target_root_view_))) {
     touch_target_ = nullptr;
+    touch_target_root_view_ = nullptr;
   }
 
   // If the target that's being destroyed is in the gesture target map, we
@@ -1009,6 +1012,7 @@ void RenderWidgetHostInputEventRouter::DispatchTouchEvent(
   bool is_sequence_start = target && touch_event.IsTouchSequenceStart();
   if (is_sequence_start) {
     touch_target_ = target;
+    touch_target_root_view_ = root_view;
     DCHECK(touchscreen_gesture_target_map_.find(
                touch_event.unique_touch_event_id) ==
            touchscreen_gesture_target_map_.end());
@@ -1075,6 +1079,7 @@ void RenderWidgetHostInputEventRouter::DispatchTouchEvent(
 
   if (touch_event.IsTouchSequenceEnd()) {
     touch_target_ = nullptr;
+    touch_target_root_view_ = nullptr;
   }
 }
 

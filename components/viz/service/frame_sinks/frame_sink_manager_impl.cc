@@ -546,6 +546,21 @@ void FrameSinkManagerImpl::UnregisterFrameSinkHierarchy(
 
   auto iter_child = frame_sink_source_map_.find(child_frame_sink_id);
   CHECK(iter_child != frame_sink_source_map_.end());
+  CHECK(std::ranges::contains(iter_child->second.parent, parent_frame_sink_id));
+
+  auto iter_parent = frame_sink_source_map_.find(parent_frame_sink_id);
+  CHECK(iter_parent != frame_sink_source_map_.end());
+  CHECK(iter_parent->second.children.contains(child_frame_sink_id));
+
+  for (auto& observer : observer_list_) {
+    observer.OnPreUnregisterFrameSinkHierarchy(parent_frame_sink_id,
+                                               child_frame_sink_id);
+  }
+
+  // Re-lookup iterators after notifying observers in case an observer mutated
+  // `frame_sink_source_map_`.
+  iter_child = frame_sink_source_map_.find(child_frame_sink_id);
+  CHECK(iter_child != frame_sink_source_map_.end());
 
   auto& child_mapping = iter_child->second;
   CHECK(std::ranges::contains(child_mapping.parent, parent_frame_sink_id));
@@ -563,7 +578,7 @@ void FrameSinkManagerImpl::UnregisterFrameSinkHierarchy(
     frame_sink_source_map_.erase(iter_child);
   }
 
-  auto iter_parent = frame_sink_source_map_.find(parent_frame_sink_id);
+  iter_parent = frame_sink_source_map_.find(parent_frame_sink_id);
   CHECK(iter_parent != frame_sink_source_map_.end());
 
   // Remove |child_frame_sink_id| from parents list of children.
@@ -572,8 +587,8 @@ void FrameSinkManagerImpl::UnregisterFrameSinkHierarchy(
   mapping.children.erase(child_frame_sink_id);
 
   for (auto& observer : observer_list_) {
-    observer.OnUnregisteredFrameSinkHierarchy(parent_frame_sink_id,
-                                              child_frame_sink_id);
+    observer.OnPostUnregisterFrameSinkHierarchy(parent_frame_sink_id,
+                                                child_frame_sink_id);
   }
 
   // Now the hierarchy has been updated, update throttling if any
