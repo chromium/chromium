@@ -190,6 +190,11 @@ if (!is_android) {
       ]
     }
 
+    if (is_mac) {
+      # infobars_browsertest.cc includes keystone_infobar_delegate.h.
+      deps += [ "//chrome/browser/ui/cocoa" ]
+    }
+
     if (toolkit_views) {
       deps += [
         "//chrome/browser/ui/views/frame:contents_web_view",
