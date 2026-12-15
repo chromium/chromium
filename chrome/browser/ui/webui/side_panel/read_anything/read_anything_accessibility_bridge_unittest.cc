@@ -12,9 +12,13 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/webui/side_panel/read_anything/mock_read_anything_untrusted_page.h"
@@ -32,14 +36,21 @@
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/scoped_interface_endpoint_handle.h"
+#include "mojo/public/cpp/system/message_pipe.h"
 #include "net/base/net_errors.h"
 #include "pdf/buildflags.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
+#include "third_party/blink/public/mojom/image_downloader/image_downloader.mojom.h"
 #include "third_party/blink/public/mojom/render_accessibility.mojom.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_action_handler_registry.h"
 #include "ui/accessibility/ax_common.h"
@@ -52,17 +63,26 @@
 #include "ui/accessibility/ax_tree_update.h"
 #include "ui/accessibility/ax_updates_and_events.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_PDF)
+#include <optional>
+
 #include "base/check_op.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
+#include "base/test/scoped_feature_list.h"
+#include "components/pdf/browser/pdf_document_helper.h"
+#include "components/pdf/browser/pdf_document_helper_client.h"
+#include "components/pdf/common/pdf_accessibility.mojom.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "extensions/common/constants.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "ui/accessibility/accessibility_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -72,6 +92,7 @@
 namespace {
 
 using ::testing::_;
+using ::testing::ElementsAre;
 using ::testing::IsEmpty;
 using ::testing::SizeIs;
 
@@ -83,6 +104,8 @@ constexpr char kPdfUrl[] = "https://example.test/doc.pdf";
 constexpr char kPdfContentUrl[] = "https://pdf-content.test/doc.pdf";
 constexpr std::string_view kLinkClickHistogram =
     "Accessibility.ReadAnything.RendererRequestForLinkClick.Result";
+constexpr std::string_view kImageRequestHistogram =
+    "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result";
 constexpr std::string_view kSelectionHistogram =
     "Accessibility.ReadAnything.RendererRequestForSelection.Result";
 constexpr std::string_view kCopyHistogram =
@@ -144,7 +167,145 @@ class FakeRenderAccessibility : public blink::mojom::RenderAccessibility,
   base::WeakPtrFactory<FakeRenderAccessibility> weak_factory_{this};
 };
 
+SkBitmap MakeValidBitmap() {
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(10, 10);
+  bitmap.eraseColor(SK_ColorBLUE);
+  return bitmap;
+}
+
+class FakeImageDownloader : public blink::mojom::ImageDownloader {
+ public:
+  FakeImageDownloader() = default;
+  ~FakeImageDownloader() override = default;
+
+  void OverrideOnFrame(content::RenderFrameHost* rfh) {
+    service_manager::InterfaceProvider::TestApi test_api(
+        rfh->GetRemoteInterfaces());
+    test_api.SetBinderForName(blink::mojom::ImageDownloader::Name_,
+                              base::BindRepeating(&FakeImageDownloader::Bind,
+                                                  weak_factory_.GetWeakPtr()));
+  }
+
+  void DownloadImage(const GURL& url,
+                     bool is_favicon,
+                     const gfx::Size& preferred_size,
+                     uint32_t max_bitmap_size,
+                     bool bypass_cache,
+                     DownloadImageCallback callback) override {}
+
+  void DownloadImageFromAxNode(
+      int32_t ax_node_id,
+      const gfx::Size& preferred_size,
+      uint32_t max_bitmap_size,
+      bool bypass_cache,
+      DownloadImageFromAxNodeCallback callback) override {
+    requested_node_ids_.push_back(ax_node_id);
+    pending_callback_ = std::move(callback);
+    if (quit_closure_) {
+      std::move(quit_closure_).Run();
+    }
+  }
+
+  void WaitForRequest() {
+    if (pending_callback_) {
+      return;
+    }
+    base::RunLoop run_loop;
+    quit_closure_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+  void Reply(int32_t http_status_code,
+             std::vector<SkBitmap> images,
+             std::vector<gfx::Size> sizes) {
+    ASSERT_TRUE(pending_callback_);
+    std::move(pending_callback_)
+        .Run(http_status_code, std::move(images), std::move(sizes));
+  }
+
+  const std::vector<int32_t>& requested_node_ids() const {
+    return requested_node_ids_;
+  }
+
+ private:
+  void Bind(mojo::ScopedMessagePipeHandle handle) {
+    receiver_.reset();
+    receiver_.Bind(mojo::PendingReceiver<blink::mojom::ImageDownloader>(
+        std::move(handle)));
+  }
+
+  std::vector<int32_t> requested_node_ids_;
+  DownloadImageFromAxNodeCallback pending_callback_;
+  base::OnceClosure quit_closure_;
+  mojo::Receiver<blink::mojom::ImageDownloader> receiver_{this};
+  base::WeakPtrFactory<FakeImageDownloader> weak_factory_{this};
+};
+
 #if BUILDFLAG(ENABLE_PDF)
+class FakePdfAccessibility : public pdf::mojom::PdfAccessibility {
+ public:
+  FakePdfAccessibility() = default;
+  ~FakePdfAccessibility() override = default;
+
+  void AttachToFrame(content::RenderFrameHost* rfh) {
+    rfh->GetRemoteAssociatedInterfaces()->OverrideBinderForTesting(
+        pdf::mojom::PdfAccessibility::Name_,
+        base::BindRepeating(&FakePdfAccessibility::BindReceiver,
+                            weak_factory_.GetWeakPtr()));
+    pdf::PDFDocumentHelper::CreateForCurrentDocument(
+        rfh, std::make_unique<pdf::PDFDocumentHelperClient>());
+    pdf::PDFDocumentHelper::GetForCurrentDocument(rfh)
+        ->OnDocumentLoadComplete();
+  }
+
+  void GetImageForNode(int32_t ax_node_id,
+                       GetImageForNodeCallback callback) override {
+    last_ax_node_id_ = ax_node_id;
+    pending_callback_ = std::move(callback);
+    if (quit_closure_) {
+      std::move(quit_closure_).Run();
+    }
+  }
+
+  void SetBlockHighlight(int32_t anchor_node_id,
+                         uint32_t anchor_offset,
+                         int32_t focus_node_id,
+                         uint32_t focus_offset) override {}
+
+  void ClearBlockHighlight() override {}
+
+  void WaitForRequest() {
+    if (pending_callback_) {
+      return;
+    }
+    base::RunLoop run_loop;
+    quit_closure_ = run_loop.QuitClosure();
+    run_loop.Run();
+  }
+
+  void Reply(const SkBitmap& bitmap) {
+    ASSERT_TRUE(pending_callback_);
+    std::move(pending_callback_).Run(bitmap);
+  }
+
+  std::optional<int32_t> last_ax_node_id() const { return last_ax_node_id_; }
+
+ private:
+  void BindReceiver(mojo::ScopedInterfaceEndpointHandle handle) {
+    receiver_.reset();
+    receiver_.Bind(
+        mojo::PendingAssociatedReceiver<pdf::mojom::PdfAccessibility>(
+            std::move(handle)));
+  }
+
+  std::optional<int32_t> last_ax_node_id_;
+  GetImageForNodeCallback pending_callback_;
+  base::OnceClosure quit_closure_;
+  mojo::AssociatedReceiver<pdf::mojom::PdfAccessibility> receiver_{this};
+  base::WeakPtrFactory<FakePdfAccessibility> weak_factory_{this};
+};
+
 // Matches the bridge's delay before re-checking whether a loaded page is a PDF.
 constexpr base::TimeDelta kPdfLoadDelay = base::Seconds(1);
 
@@ -299,6 +460,36 @@ class ReadAnythingAccessibilityBridgeTest
     // `page_` is a StrictMock, so any unexpected forward fails the test.
     bridge_->AccessibilityEventReceived(MakeUpdatesAndEvents(tree_id));
   }
+
+  // Sends a follow-up request on the same ImageDownloader pipe and waits for
+  // its reply so all earlier replies on `tree_id` are guaranteed to have been
+  // processed.
+  void FlushImageDownloaderReplies(const ui::AXTreeID& tree_id,
+                                   FakeImageDownloader& downloader) {
+    base::test::TestFuture<int, int, const GURL&, const std::vector<SkBitmap>&,
+                           const std::vector<gfx::Size>&>
+        fence;
+    web_contents()->DownloadImageFromAxNode(
+        tree_id, /*node_id=*/999, gfx::Size(), /*max_bitmap_size=*/0,
+        /*bypass_cache=*/false, fence.GetCallback());
+    downloader.WaitForRequest();
+    downloader.Reply(/*http_status_code=*/200, {}, {});
+    ASSERT_TRUE(fence.Wait());
+  }
+
+#if BUILDFLAG(ENABLE_PDF)
+  // Sends a follow-up request on the same PdfAccessibility pipe and waits for
+  // its reply so earlier replies have been processed.
+  void FlushPdfAccessibilityReplies(content::RenderFrameHost* rfh,
+                                    FakePdfAccessibility& pdf_accessibility) {
+    base::test::TestFuture<const SkBitmap&> fence;
+    pdf::PDFDocumentHelper::GetForCurrentDocument(rfh)->GetImageForNode(
+        /*ax_node_id=*/999, fence.GetCallback());
+    pdf_accessibility.WaitForRequest();
+    pdf_accessibility.Reply(SkBitmap());
+    ASSERT_TRUE(fence.Wait());
+  }
+#endif  // BUILDFLAG(ENABLE_PDF)
 
   void SimulateDidStopLoading(content::WebContents* contents) {
     // Starting and aborting a navigation transitions the loading state through
@@ -1210,5 +1401,181 @@ TEST_F(ReadAnythingAccessibilityBridgeTest,
   ExpectCollapseSelectionResult(
       ReadAnythingRendererRequestResult::kDisallowedActionOnPageType);
 }
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       OnImageDataRequested_RejectedOrInvalidNodeId) {
+  FakeImageDownloader downloader;
+  downloader.OverrideOnFrame(main_rfh());
+
+  {
+    base::HistogramTester histogram_tester;
+    bridge_->OnImageDataRequested(main_rfh()->GetAXTreeID(),
+                                  /*target_node_id=*/1);
+    histogram_tester.ExpectUniqueSample(
+        kImageRequestHistogram,
+        ReadAnythingRendererRequestResult::kNotObservedTree, 1);
+  }
+
+  bridge_->ObserveWebContents(web_contents());
+  bridge_->OnImageDataRequested(main_rfh()->GetAXTreeID(),
+                                ui::kFirstGeneratedBrowserNodeID);
+  bridge_->OnImageDataRequested(main_rfh()->GetAXTreeID(),
+                                ui::kInitialEmptyDocumentRootNodeID);
+  // A valid request on the same Mojo pipe confirms neither invalid ID was sent.
+  bridge_->OnImageDataRequested(main_rfh()->GetAXTreeID(),
+                                /*target_node_id=*/7);
+  downloader.WaitForRequest();
+  EXPECT_THAT(downloader.requested_node_ids(), ElementsAre(7));
+  downloader.Reply(/*http_status_code=*/200, {}, {});
+
+  NavigateAndCommit(GURL("data:text/html,hello"));
+  {
+    base::HistogramTester histogram_tester;
+    bridge_->OnImageDataRequested(main_rfh()->GetAXTreeID(),
+                                  /*target_node_id=*/1);
+    histogram_tester.ExpectUniqueSample(
+        kImageRequestHistogram,
+        ReadAnythingRendererRequestResult::kDisallowedActionOnPageType, 1);
+  }
+}
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       OnImageDataRequested_DownloadSuccessAndFailures) {
+  FakeImageDownloader downloader;
+  downloader.OverrideOnFrame(main_rfh());
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
+
+  // HTTP 200 with a valid bitmap forwards to `page_`.
+  {
+    base::HistogramTester histogram_tester;
+    bridge_->OnImageDataRequested(tree_id, /*target_node_id=*/7);
+    histogram_tester.ExpectUniqueSample(
+        kImageRequestHistogram, ReadAnythingRendererRequestResult::kAllowed, 1);
+    downloader.WaitForRequest();
+    EXPECT_THAT(downloader.requested_node_ids(), ElementsAre(7));
+
+    base::RunLoop run_loop;
+    EXPECT_CALL(page_, OnImageDataDownloaded(tree_id, 7, _))
+        .WillOnce(base::test::RunClosure(run_loop.QuitClosure()));
+    downloader.Reply(/*http_status_code=*/200, {MakeValidBitmap()},
+                     {gfx::Size(10, 10)});
+    run_loop.Run();
+    testing::Mock::VerifyAndClearExpectations(&page_);
+  }
+
+  // Status 0 (data URL) with a valid bitmap also forwards.
+  {
+    bridge_->OnImageDataRequested(tree_id, /*target_node_id=*/8);
+    downloader.WaitForRequest();
+    base::RunLoop run_loop;
+    EXPECT_CALL(page_, OnImageDataDownloaded(tree_id, 8, _))
+        .WillOnce(base::test::RunClosure(run_loop.QuitClosure()));
+    downloader.Reply(/*http_status_code=*/0, {MakeValidBitmap()},
+                     {gfx::Size(10, 10)});
+    run_loop.Run();
+    testing::Mock::VerifyAndClearExpectations(&page_);
+  }
+
+  // Failed HTTP status and empty bitmaps are not forwarded.
+  bridge_->OnImageDataRequested(tree_id, /*target_node_id=*/9);
+  downloader.WaitForRequest();
+  downloader.Reply(/*http_status_code=*/404, {MakeValidBitmap()},
+                   {gfx::Size(10, 10)});
+
+  bridge_->OnImageDataRequested(tree_id, /*target_node_id=*/10);
+  downloader.WaitForRequest();
+  downloader.Reply(/*http_status_code=*/200, {}, {});
+  FlushImageDownloaderReplies(tree_id, downloader);
+}
+
+TEST_F(
+    ReadAnythingAccessibilityBridgeTest,
+    OnImageDataRequested_StoppedObservingBeforeDownloadCompletes_DoesNotForward) {
+  content::RenderFrameHost* same_origin =
+      AddSubframe(main_rfh(), "same_origin", GURL(kSubframeUrl));
+  FakeImageDownloader downloader;
+  downloader.OverrideOnFrame(same_origin);
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID subframe_tree_id = same_origin->GetAXTreeID();
+
+  bridge_->OnImageDataRequested(subframe_tree_id, /*target_node_id=*/1);
+  downloader.WaitForRequest();
+
+  bridge_->ObserveWebContents(nullptr);
+
+  // Completing the download after observation stops must not forward.
+  downloader.Reply(/*http_status_code=*/200, {MakeValidBitmap()},
+                   {gfx::Size(10, 10)});
+  FlushImageDownloaderReplies(subframe_tree_id, downloader);
+}
+
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       OnImageDataRequested_BridgeDestroyedBeforeDownloadCompletes_NoCrash) {
+  FakeImageDownloader downloader;
+  downloader.OverrideOnFrame(main_rfh());
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID tree_id = main_rfh()->GetAXTreeID();
+
+  bridge_->OnImageDataRequested(tree_id, /*target_node_id=*/1);
+  downloader.WaitForRequest();
+
+  bridge_.reset();
+  downloader.Reply(/*http_status_code=*/200, {MakeValidBitmap()},
+                   {gfx::Size(10, 10)});
+  FlushImageDownloaderReplies(tree_id, downloader);
+}
+
+#if BUILDFLAG(ENABLE_PDF)
+TEST_F(ReadAnythingAccessibilityBridgeTest,
+       OnImageDataRequested_PdfDocument_ForwardsValidBitmapAndSkipsEmpty) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPdfAccessibilityHeuristicEnhancements);
+  PdfFrames pdf = SetUpFullPagePdf();
+  FakePdfAccessibility pdf_accessibility;
+  pdf_accessibility.AttachToFrame(pdf.content_frame);
+  bridge_->ObserveWebContents(web_contents());
+  const ui::AXTreeID pdf_tree_id = pdf.content_frame->GetAXTreeID();
+
+  bridge_->OnImageDataRequested(pdf_tree_id, /*target_node_id=*/42);
+  pdf_accessibility.WaitForRequest();
+  EXPECT_EQ(pdf_accessibility.last_ax_node_id(), 42);
+  {
+    base::RunLoop run_loop;
+    EXPECT_CALL(page_, OnImageDataDownloaded(pdf_tree_id, 42, _))
+        .WillOnce(base::test::RunClosure(run_loop.QuitClosure()));
+    pdf_accessibility.Reply(MakeValidBitmap());
+    run_loop.Run();
+    testing::Mock::VerifyAndClearExpectations(&page_);
+  }
+
+  // An empty bitmap must not be forwarded to `page_`.
+  bridge_->OnImageDataRequested(pdf_tree_id, /*target_node_id=*/43);
+  pdf_accessibility.WaitForRequest();
+  pdf_accessibility.Reply(SkBitmap());
+  FlushPdfAccessibilityReplies(pdf.content_frame, pdf_accessibility);
+}
+
+TEST_F(
+    ReadAnythingAccessibilityBridgeTest,
+    OnImageDataRequested_PdfDocument_StoppedObservingBeforeCallback_DoesNotForward) {
+  base::test::ScopedFeatureList feature_list(
+      features::kPdfAccessibilityHeuristicEnhancements);
+  PdfFrames pdf = SetUpFullPagePdf();
+  FakePdfAccessibility pdf_accessibility;
+  pdf_accessibility.AttachToFrame(pdf.content_frame);
+  bridge_->ObserveWebContents(web_contents());
+
+  bridge_->OnImageDataRequested(pdf.content_frame->GetAXTreeID(),
+                                /*target_node_id=*/1);
+  pdf_accessibility.WaitForRequest();
+
+  bridge_->ObserveWebContents(nullptr);
+
+  // Completing the fetch after observation stops must not forward.
+  pdf_accessibility.Reply(MakeValidBitmap());
+  FlushPdfAccessibilityReplies(pdf.content_frame, pdf_accessibility);
+}
+#endif  // BUILDFLAG(ENABLE_PDF)
 
 }  // namespace

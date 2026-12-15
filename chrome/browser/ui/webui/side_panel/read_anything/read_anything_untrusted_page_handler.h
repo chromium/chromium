@@ -8,7 +8,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "base/callback_list.h"
 #include "base/functional/callback_helpers.h"
@@ -32,12 +31,9 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "pdf/buildflags.h"
-#include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_update_forward.h"
-#include "ui/gfx/geometry/size.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include <deque>
@@ -267,20 +263,6 @@ class ReadAnythingUntrustedPageHandler :
 #endif
 
   void RecordListenToThisPagePlaybackMetricForTesting(bool successful_playback);
-
- protected:
-  void OnImageDataDownloaded(const ui::AXTreeID& target_tree_id,
-                             ui::AXNodeID,
-                             int id,
-                             int http_status_code,
-                             const GURL& image_url,
-                             const std::vector<SkBitmap>& bitmaps,
-                             const std::vector<gfx::Size>& sizes);
-#if BUILDFLAG(ENABLE_PDF)
-  void OnPdfImageDataReceived(const ui::AXTreeID& target_tree_id,
-                              ui::AXNodeID node_id,
-                              const SkBitmap& bitmap);
-#endif  // BUILDFLAG(ENABLE_PDF)
 
  private:
   // Observes `web_contents` and enables kReadAnythingAXMode on it. Passing

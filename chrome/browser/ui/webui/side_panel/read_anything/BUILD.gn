@@ -147,6 +147,8 @@ source_set("unit_tests") {
     "//net",
     "//pdf:buildflags",
     "//services/metrics/public/cpp:metrics_cpp",
+    "//services/service_manager/public/cpp",
+    "//skia",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/blink/public/common",
@@ -155,6 +157,13 @@ source_set("unit_tests") {
     "//ui/gfx/geometry",
     "//url",
   ]
+
+  if (enable_pdf) {
+    deps += [
+      "//components/pdf/browser",
+      "//components/pdf/common:mojom",
+    ]
+  }
 }
 
 source_set("browser_tests") {

@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "base/check.h"
 #include "base/containers/map_util.h"
@@ -25,6 +26,8 @@
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "pdf/buildflags.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "services/network/public/cpp/header_util.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_action_handler_base.h"
 #include "ui/accessibility/ax_action_handler_registry.h"
@@ -36,12 +39,15 @@
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_update.h"
 #include "ui/accessibility/ax_updates_and_events.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_PDF)
+#include "components/pdf/browser/pdf_document_helper.h"
 #include "components/pdf/browser/pdf_frame_util.h"
+#include "ui/accessibility/accessibility_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -69,6 +75,8 @@ constexpr base::TimeDelta kPdfLoadDelay = base::Seconds(1);
 
 constexpr std::string_view kRendererLinkRequestHistogram =
     "Accessibility.ReadAnything.RendererRequestForLinkClick.Result";
+constexpr std::string_view kRendererImageRequestHistogram =
+    "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result";
 constexpr std::string_view kRendererSelectionRequestHistogram =
     "Accessibility.ReadAnything.RendererRequestForSelection.Result";
 constexpr std::string_view kRendererCopyRequestHistogram =
@@ -330,6 +338,45 @@ void ReadAnythingAccessibilityBridge::OnLinkClicked(
   PerformActionInTargetTree(action_data);
 }
 
+void ReadAnythingAccessibilityBridge::OnImageDataRequested(
+    const ui::AXTreeID& target_tree_id,
+    ui::AXNodeID target_node_id) {
+  if (!CheckAndRecordRendererRequestAllowed(
+          target_tree_id, kRendererImageRequestHistogram, "image data")) {
+    return;
+  }
+
+  if (!ui::IsValidAXNodeIDFromRenderer(target_node_id)) {
+    VLOG(1) << "Received image data request with invalid target_node_id "
+            << target_node_id;
+    return;
+  }
+
+#if BUILDFLAG(ENABLE_PDF)
+  if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled()) {
+    if (auto* rfh = content::RenderFrameHost::FromAXTreeID(target_tree_id)) {
+      if (auto* pdf_helper =
+              pdf::PDFDocumentHelper::GetForCurrentDocument(rfh)) {
+        pdf_helper->GetImageForNode(
+            target_node_id,
+            base::BindOnce(
+                &ReadAnythingAccessibilityBridge::OnPdfImageDataReceived,
+                weak_factory_.GetWeakPtr(), target_tree_id, target_node_id));
+        return;
+      }
+    }
+  }
+#endif  // BUILDFLAG(ENABLE_PDF)
+
+  web_contents()->DownloadImageFromAxNode(
+      target_tree_id, target_node_id,
+      /*preferred_size=*/gfx::Size(),
+      /*max_bitmap_size=*/0, /*bypass_cache=*/false,
+      base::BindOnce(&ReadAnythingAccessibilityBridge::OnImageDataDownloaded,
+                     weak_factory_.GetWeakPtr(), target_tree_id,
+                     target_node_id));
+}
+
 bool ReadAnythingAccessibilityBridge::OnSelectionChange(
     const ui::AXTreeID& target_tree_id,
     ui::AXNodeID anchor_node_id,
@@ -374,6 +421,41 @@ bool ReadAnythingAccessibilityBridge::OnCollapseSelection() {
   return true;
 }
 
+void ReadAnythingAccessibilityBridge::OnImageDataDownloaded(
+    const ui::AXTreeID& target_tree_id,
+    ui::AXNodeID node_id,
+    int id,
+    int http_status_code,
+    const GURL& image_url,
+    const std::vector<SkBitmap>& bitmaps,
+    const std::vector<gfx::Size>& sizes) {
+  // The target frame may have been removed or navigated while the image was
+  // downloading.
+  if (!IsObservingTree(target_tree_id)) {
+    return;
+  }
+  if (!ui::IsValidAXNodeIDFromRenderer(node_id)) {
+    VLOG(1) << "Received image data download notification with invalid node_id "
+            << node_id;
+    return;
+  }
+
+  bool download_was_successful =
+      network::IsSuccessfulStatus(http_status_code) || http_status_code == 0;
+
+  if (!download_was_successful || bitmaps.empty()) {
+    // If there was a failure, leave the canvas empty.
+    return;
+  }
+  // There should be at least one image.
+  const auto& bitmap = bitmaps[0];
+  if (bitmap.isNull()) {
+    // If there was a failure, leave the canvas empty.
+    return;
+  }
+  page_->OnImageDataDownloaded(target_tree_id, node_id, bitmap);
+}
+
 bool ReadAnythingAccessibilityBridge::PerformActionInTargetTree(
     const ui::AXActionData& data) {
   CHECK(IsObservingTree(data.target_tree_id));
@@ -386,6 +468,22 @@ bool ReadAnythingAccessibilityBridge::PerformActionInTargetTree(
   handler->PerformAction(data);
   return true;
 }
+
+#if BUILDFLAG(ENABLE_PDF)
+void ReadAnythingAccessibilityBridge::OnPdfImageDataReceived(
+    const ui::AXTreeID& target_tree_id,
+    ui::AXNodeID node_id,
+    const SkBitmap& bitmap) {
+  CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
+  // The target frame may have been removed or navigated while the image was
+  // being fetched.
+  if (!IsObservingTree(target_tree_id) ||
+      !ui::IsValidAXNodeIDFromRenderer(node_id) || bitmap.drawsNothing()) {
+    return;
+  }
+  page_->OnImageDataDownloaded(target_tree_id, node_id, bitmap);
+}
+#endif  // BUILDFLAG(ENABLE_PDF)
 
 bool ReadAnythingAccessibilityBridge::IsPdf() const {
   // Embedded PDFs also attach a `MimeHandlerStreamManager`, so also check that

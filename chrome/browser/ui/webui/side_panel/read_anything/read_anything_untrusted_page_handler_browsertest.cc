@@ -195,10 +195,6 @@ class TestReadAnythingUntrustedPageHandler
                                          test_web_ui,
                                          /*use_screen_ai_service=*/false) {}
 #endif
-  using ReadAnythingUntrustedPageHandler::OnImageDataDownloaded;
-#if BUILDFLAG(ENABLE_PDF)
-  using ReadAnythingUntrustedPageHandler::OnPdfImageDataReceived;
-#endif  // BUILDFLAG(ENABLE_PDF)
 };
 
 class FakeTtsEngineDelegate : public content::TtsEngineDelegate {
@@ -574,26 +570,7 @@ class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
         .ExtractBool();
   }
 
-  void OnImageDataDownloaded(const ui::AXTreeID& target_tree_id,
-                             ui::AXNodeID node_id,
-                             int id,
-                             int http_status_code,
-                             const GURL& image_url,
-                             const std::vector<SkBitmap>& bitmaps,
-                             const std::vector<gfx::Size>& sizes) {
-    static_cast<TestReadAnythingUntrustedPageHandler*>(handler_.get())
-        ->OnImageDataDownloaded(target_tree_id, node_id, id, http_status_code,
-                                image_url, bitmaps, sizes);
-  }
-
 #if BUILDFLAG(ENABLE_PDF)
-  void OnPdfImageDataReceived(const ui::AXTreeID& target_tree_id,
-                              ui::AXNodeID node_id,
-                              const SkBitmap& bitmap) {
-    static_cast<TestReadAnythingUntrustedPageHandler*>(handler_.get())
-        ->OnPdfImageDataReceived(target_tree_id, node_id, bitmap);
-  }
-
   // Sets up the handler and waits for the first node with `role` in
   // `pdf_tree_id` to be received via AccessibilityEventReceived().
   ui::AXNodeID SetUpHandlerAndFindPdfNodeWithRole(
@@ -1473,46 +1450,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
       ReadAnythingRendererRequestResult::kNotObservedTree,
       /*expected_bucket_count=*/1);
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       OnImageDataDownloaded_FrameGone_NoCrash) {
-  base::FilePath test_data_dir;
-  ASSERT_TRUE(
-      base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &test_data_dir));
-  embedded_test_server()->ServeFilesFromDirectory(
-      test_data_dir.AppendASCII("content/test/data/"));
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  GURL url = embedded_test_server()->GetURL(
-      "a.com", "/cross_site_iframe_factory.html?a(a)");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  SetUpHandler();
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
-  content::RenderFrameHost* child_frame = content::ChildFrameAt(main_frame, 0);
-  ASSERT_TRUE(child_frame);
-
-  const ui::AXTreeID child_tree_id = child_frame->GetAXTreeID();
-
-  // Remove the iframe so the frame is no longer part of the page.
-  ASSERT_TRUE(content::ExecJs(web_contents,
-                              "document.querySelector('iframe').remove();"));
-
-  // Completing the download after the frame is gone should safely return
-  // without crashing or forwarding to page_.
-  SkBitmap bitmap;
-  bitmap.allocN32Pixels(10, 10);
-  std::vector<SkBitmap> bitmaps = {bitmap};
-  std::vector<gfx::Size> sizes = {gfx::Size(10, 10)};
-
-  EXPECT_CALL(page_, OnImageDataDownloaded(_, _, _)).Times(0);
-  OnImageDataDownloaded(child_tree_id, /*node_id=*/1, /*id=*/0,
-                        /*http_status_code=*/200, GURL(), bitmaps, sizes);
-  page_.receiver_.FlushForTesting();
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -5212,48 +5149,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       ReadAnythingRendererRequestResult::kAllowed,
       /*expected_bucket_count=*/1);
 }
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       OnPdfImageDataReceived_EmptyBitmap_DoesNotForward) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  content::RenderFrameHost* pdf_content_rfh = LoadPdfAndGetContentFrame(
-      embedded_test_server()->GetURL("/pdf/test.pdf"));
-  ASSERT_TRUE(pdf_content_rfh);
-  const ui::AXTreeID pdf_tree_id = pdf_content_rfh->GetAXTreeID();
-  SetUpHandler();
-
-  SkBitmap valid_bitmap;
-  valid_bitmap.allocN32Pixels(10, 10);
-  base::test::TestFuture<ui::AXTreeID, int, SkBitmap> bitmap_future;
-  EXPECT_CALL(page_, OnImageDataDownloaded(pdf_tree_id, /*node_id=*/1, _))
-      .WillOnce(base::test::InvokeFuture(bitmap_future));
-  OnPdfImageDataReceived(pdf_tree_id, /*node_id=*/1, valid_bitmap);
-  EXPECT_FALSE(bitmap_future.Get<2>().drawsNothing());
-
-  EXPECT_CALL(page_, OnImageDataDownloaded(_, _, _)).Times(0);
-  OnPdfImageDataReceived(pdf_tree_id, /*node_id=*/1, SkBitmap());
-  page_.receiver_.FlushForTesting();
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       OnPdfImageDataReceived_FrameGone_NoCrash) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  content::RenderFrameHost* pdf_content_rfh = LoadPdfAndGetContentFrame(
-      embedded_test_server()->GetURL("/pdf/test.pdf"));
-  ASSERT_TRUE(pdf_content_rfh);
-  const ui::AXTreeID pdf_tree_id = pdf_content_rfh->GetAXTreeID();
-  SetUpHandler();
-
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
-
-  SkBitmap bitmap;
-  bitmap.allocN32Pixels(10, 10);
-
-  EXPECT_CALL(page_, OnImageDataDownloaded(_, _, _)).Times(0);
-  OnPdfImageDataReceived(pdf_tree_id, /*node_id=*/1, bitmap);
-  page_.receiver_.FlushForTesting();
-}
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 class ReadAnythingUntrustedPageHandlerUserEducationTest
@@ -5459,9 +5354,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
   testing::Mock::VerifyAndClearExpectations(service);
 }
 
-IN_PROC_BROWSER_TEST_F(
-    ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
-    OnAiPlaybackFeedback_ReportsBadMessageWhenNoReasons) {
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
+                       OnAiPlaybackFeedback_ReportsBadMessageWhenNoReasons) {
   ExpectNegativeFeedbackBadMessage(
       read_anything::mojom::AiPlaybackNegativeFeedbackReasons::New(),
       "AI Playback feedback has no reasons");

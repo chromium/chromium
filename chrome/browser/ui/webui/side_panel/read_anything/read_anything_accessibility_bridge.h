@@ -8,25 +8,35 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/timer/timer.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
 #include "content/public/browser/scoped_accessibility_mode.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "pdf/buildflags.h"
 #include "ui/accessibility/ax_action_handler_registry.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_tree.h"
 #include "ui/accessibility/ax_tree_id.h"
+
+class GURL;
+class SkBitmap;
 
 namespace content {
 class NavigationHandle;
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
+
+namespace gfx {
+class Size;
+}  // namespace gfx
 
 namespace ui {
 struct AXActionData;
@@ -46,8 +56,8 @@ enum class ReadAnythingRendererRequestResult {
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingRendererRequestResult)
 
 // Observes a tab's WebContents to enable accessibility, forward updates and
-// tree removals for allowed frames to the Reading Mode page, and validate and
-// perform renderer actions against the observed trees.
+// tree removals for allowed frames to the Reading Mode page, and perform
+// validated renderer actions and image fetches against the observed trees.
 class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
                                         public content::WebContentsObserver {
  public:
@@ -96,6 +106,11 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
   void OnLinkClicked(const ui::AXTreeID& target_tree_id,
                      ui::AXNodeID target_node_id);
 
+  // Fetches image data for `target_node_id` in `target_tree_id` and forwards it
+  // to `page_` if the tree is still observed when the fetch completes.
+  void OnImageDataRequested(const ui::AXTreeID& target_tree_id,
+                            ui::AXNodeID target_node_id);
+
   // Sets the selection in `target_tree_id` if actions are allowed in it.
   // Returns whether the action was dispatched. Callers must verify transient
   // user activation on the Reading Mode WebUI frame first.
@@ -110,6 +125,7 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
   // transient user activation on the Reading Mode WebUI frame first.
   bool OnCollapseSelection();
 
+ private:
   // Returns whether `tree_id` belongs to a frame whose accessibility data may
   // be sent to, and whose nodes may be acted on by, the Reading Mode page.
   // Allowed frames are:
@@ -131,7 +147,6 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
       std::string_view request_name,
       std::optional<ui::AXNodeID> link_node_id = std::nullopt) const;
 
- private:
   // Returns false if the target tree has no action handler.
   bool PerformActionInTargetTree(const ui::AXActionData& data);
 
@@ -146,6 +161,20 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
 
   bool IsAllowedLinkNode(const ui::AXTreeID& tree_id,
                          ui::AXNodeID node_id) const;
+
+  void OnImageDataDownloaded(const ui::AXTreeID& target_tree_id,
+                             ui::AXNodeID node_id,
+                             int id,
+                             int http_status_code,
+                             const GURL& image_url,
+                             const std::vector<SkBitmap>& bitmaps,
+                             const std::vector<gfx::Size>& sizes);
+
+#if BUILDFLAG(ENABLE_PDF)
+  void OnPdfImageDataReceived(const ui::AXTreeID& target_tree_id,
+                              ui::AXNodeID node_id,
+                              const SkBitmap& bitmap);
+#endif  // BUILDFLAG(ENABLE_PDF)
 
   // Sends the PDF content frame's tree if it now exists. Returns whether the
   // frame has been found.
@@ -184,6 +213,8 @@ class ReadAnythingAccessibilityBridge : public ui::AXActionHandlerObserver,
   // Otherwise, it may incorrectly return that the page is not a pdf if
   // reading mode checks if a page is a pdf immediately after loading.
   base::OneShotTimer timer_;
+
+  base::WeakPtrFactory<ReadAnythingAccessibilityBridge> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_SIDE_PANEL_READ_ANYTHING_READ_ANYTHING_ACCESSIBILITY_BRIDGE_H_
