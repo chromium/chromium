@@ -5,10 +5,13 @@
 #ifndef CONTENT_PUBLIC_COMMON_MEMORY_COORDINATOR_MEMORY_COORDINATOR_POLICY_H_
 #define CONTENT_PUBLIC_COMMON_MEMORY_COORDINATOR_MEMORY_COORDINATOR_POLICY_H_
 
+#include <optional>
 #include <string_view>
 #include <type_traits>
 
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory_coordinator/memory_limit.h"
 #include "base/memory_coordinator/traits.h"
 #include "content/common/content_export.h"
 #include "content/public/common/child_process_id.h"
@@ -42,10 +45,34 @@ class CONTENT_EXPORT MemoryCoordinatorPolicy {
                                       ChildProcessId child_process_id) = 0;
 
  protected:
+  using ConsumerFilterRef =
+      base::FunctionRef<bool(uint32_t consumer_id,
+                             std::string_view consumer_name,
+                             base::MemoryConsumerTraits traits,
+                             ProcessType process_type,
+                             ChildProcessId child_process_id)>;
+
   explicit MemoryCoordinatorPolicy(MemoryCoordinatorPolicyManager& manager);
 
-  // TODO(pmonette): Move the UpdateConsumers API here and make it private in
-  // MemoryCoordinatorPolicyManager.
+  // Returns true if the process with `child_process_id` is currently registered
+  // with the manager. A null `child_process_id` designates the current process.
+  bool HasProcess(ChildProcessId child_process_id) const;
+
+  // Requests memory limit and/or release actions on all consumer groups
+  // matching `filter`.
+  void UpdateConsumers(ConsumerFilterRef filter,
+                       std::optional<base::MemoryLimit> memory_limit,
+                       bool release_memory);
+
+  // Requests reclamation of `memory_type` in `child_process_id` (a null
+  // `child_process_id` designates the current process). The process must be
+  // registered with the manager (see HasProcess()).
+  void ReclaimMemory(ChildProcessId child_process_id,
+                     base::MemoryConsumerTraits::MemoryType memory_type,
+                     base::MemoryLimit memory_limit);
+
+  // TODO(pmonette): Move the remaining UpdateConsumers APIs here and make them
+  // private in MemoryCoordinatorPolicyManager.
   MemoryCoordinatorPolicyManager& manager() { return manager_.get(); }
 
  private:
