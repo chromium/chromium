@@ -9,25 +9,27 @@
 
 #import "base/check.h"
 #import "base/memory/scoped_refptr.h"
+#import "components/device_reauth/device_authenticator_common.h"
 #import "components/password_manager/core/browser/password_store/password_store_interface.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #import "components/prefs/pref_service.h"
+#import "ios/chrome/browser/device_reauth/model/ios_device_authenticator_factory.h"
+#import "ios/chrome/browser/device_reauth/model/reauthentication_service.h"
+#import "ios/chrome/browser/device_reauth/model/reauthentication_service_factory.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
 #import "ios/chrome/browser/passwords/bottom_sheet/coordinator/remote_actor_credential_bottom_sheet_mediator.h"
 #import "ios/chrome/browser/passwords/bottom_sheet/ui/remote_actor_credential_bottom_sheet_view_controller.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_account_password_store_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
-#import "ios/chrome/browser/passwords/model/password_tab_helper.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/ios_chrome_remote_actor_credential_sharing_service_factory.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
-#import "ios/web/public/web_state.h"
+#import "ios/chrome/common/ui/reauthentication/reauthentication_protocol.h"
 
 @interface RemoteActorCredentialBottomSheetCoordinator () <
     RemoteActorCredentialBottomSheetMediatorDelegate>
@@ -71,15 +73,6 @@
   ProfileIOS* profile = self.profile;
   CHECK(profile);
 
-  web::WebState* activeWebState =
-      self.browser->GetWebStateList()->GetActiveWebState();
-  PasswordTabHelper* passwordTabHelper =
-      activeWebState ? PasswordTabHelper::FromWebState(activeWebState)
-                     : nullptr;
-  password_manager::PasswordManagerClient* passwordManagerClient =
-      passwordTabHelper ? passwordTabHelper->GetPasswordManagerClient()
-                        : nullptr;
-
   FaviconLoader* faviconLoader =
       IOSChromeFaviconLoaderFactory::GetForProfile(profile);
   CHECK(faviconLoader);
@@ -96,18 +89,23 @@
   password_manager::RemoteActorCredentialSharingService* sharingService =
       IOSChromeRemoteActorCredentialSharingServiceFactory::GetForProfile(
           profile);
+  id<ReauthenticationProtocol> reauthModule =
+      ReauthenticationServiceFactory::GetForProfile(profile)->GetReauthModule();
+  DeviceAuthenticatorProxy* deviceAuthenticatorProxy =
+      DeviceAuthenticatorProxyFactory::GetForProfile(profile);
 
   const bool hasProvidedCredential = _request->has_new_credential_options();
   _mediator = [[RemoteActorCredentialBottomSheetMediator alloc]
-      initWithIdentityManager:identityManager
-                  syncService:syncService
-         profilePasswordStore:profilePasswordStore.get()
-         accountPasswordStore:accountPasswordStore.get()
-               sharingService:sharingService
-        passwordManagerClient:passwordManagerClient
-                  prefService:profile->GetPrefs()
-                faviconLoader:faviconLoader
-                      request:std::move(*_request)];
+       initWithIdentityManager:identityManager
+                   syncService:syncService
+          profilePasswordStore:profilePasswordStore.get()
+          accountPasswordStore:accountPasswordStore.get()
+                sharingService:sharingService
+                  reauthModule:reauthModule
+      deviceAuthenticatorProxy:deviceAuthenticatorProxy
+                   prefService:profile->GetPrefs()
+                 faviconLoader:faviconLoader
+                       request:std::move(*_request)];
   _request.reset();
   _mediator.delegate = self;
   [_mediator start];

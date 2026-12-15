@@ -57,6 +57,8 @@ source_set("model") {
     "password_counter_delegate_bridge.mm",
     "password_manager_log_router_factory.cc",
     "password_manager_log_router_factory.h",
+    "password_manager_reauth_util.h",
+    "password_manager_reauth_util.mm",
     "password_manager_util_ios.cc",
     "password_manager_util_ios.h",
     "password_store_observer_bridge.h",

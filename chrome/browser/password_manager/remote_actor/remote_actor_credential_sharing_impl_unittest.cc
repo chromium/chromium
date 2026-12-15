@@ -22,6 +22,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/test/with_feature_override.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
@@ -35,12 +36,18 @@
 #include "chrome/browser/ui/passwords/remote_actor_selection_dialog_controller.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/device_reauth/device_auth_availability_checker.h"
+#include "components/device_reauth/device_authenticator.h"
+#include "components/device_reauth/mock_device_auth_availability_checker.h"
+#include "components/device_reauth/mock_device_authenticator.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
+#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
 #include "components/password_manager/core/browser/password_string.h"
+#include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_service.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
@@ -49,6 +56,7 @@
 #include "components/sync/test/mock_sync_service.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/render_frame_host_test_support.h"
 #include "content/public/test/test_renderer_host.h"
@@ -66,6 +74,7 @@ namespace password_manager {
 namespace {
 
 using testing::_;
+using testing::ByMove;
 using testing::Return;
 
 constexpr int kAIModeAllowed = 0;
@@ -120,6 +129,38 @@ class MockRemoteActorCredentialSharingService
       (const RemoteActorCredentialSharingService::ShareParameters& params,
        RemoteActorCredentialSharingService::SharePasswordCallback callback),
       (override));
+};
+
+class MockPasswordManagerClient : public ChromePasswordManagerClient {
+ public:
+  static MockPasswordManagerClient* Create(content::WebContents* contents) {
+    auto client =
+        std::make_unique<testing::NiceMock<MockPasswordManagerClient>>(
+            contents);
+    MockPasswordManagerClient* raw = client.get();
+    contents->SetUserData(UserDataKey(), std::move(client));
+    return raw;
+  }
+
+  explicit MockPasswordManagerClient(content::WebContents* web_contents)
+      : ChromePasswordManagerClient(web_contents) {}
+
+  MOCK_METHOD(std::unique_ptr<device_reauth::DeviceAuthenticator>,
+              GetDeviceAuthenticator,
+              (),
+              (override));
+  MOCK_METHOD(std::unique_ptr<device_reauth::DeviceAuthAvailabilityChecker>,
+              GetDeviceAuthAvailabilityChecker,
+              (),
+              (override));
+  MOCK_METHOD(bool,
+              IsReauthBeforeFillingRequired,
+              (device_reauth::DeviceAuthAvailabilityChecker*),
+              (override));
+  MOCK_METHOD(bool,
+              IsReauthBeforeFillingRequiredLegacy,
+              (device_reauth::DeviceAuthenticator*),
+              (override));
 };
 
 std::unique_ptr<KeyedService> CreateMockRemoteActorCredentialSharingService(
@@ -178,6 +219,10 @@ class RemoteActorCredentialSharingImplTest
     // Default sync config: active.
     SetSyncActive(true);
     autofill::ChromeAutofillClient::CreateForWebContents(web_contents());
+    CreatePasswordManagerClient();
+  }
+
+  virtual void CreatePasswordManagerClient() {
     ChromePasswordManagerClient::CreateForWebContents(web_contents());
   }
 
@@ -296,6 +341,28 @@ class RemoteActorCredentialSharingImplTest
     content::RenderFrameHostTester::For(main_rfh())
         ->InitializeRenderFrameIfNeeded();
     return BindForFrame(main_rfh());
+  }
+
+  std::pair<std::unique_ptr<content::WebContents>,
+            mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>>
+  CreateBoundGeminiContents(TestingProfile* target_profile,
+                            bool attach_password_manager_client) {
+    std::unique_ptr<content::WebContents> contents =
+        content::WebContentsTester::CreateTestWebContents(target_profile,
+                                                          nullptr);
+    if (attach_password_manager_client) {
+      autofill::ChromeAutofillClient::CreateForWebContents(contents.get());
+      ChromePasswordManagerClient::CreateForWebContents(contents.get());
+    }
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        contents.get(), GURL(kGeminiOrigin));
+    content::RenderFrameHost* rfh = contents->GetPrimaryMainFrame();
+    rfh->GetProcess()->Init();
+    content::RenderFrameHostTester::For(rfh)->InitializeRenderFrameIfNeeded();
+    mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+        BindForFrame(rfh);
+    content::RenderFrameHostTester::For(rfh)->SimulateUserActivation();
+    return {std::move(contents), std::move(remote)};
   }
 
   mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing>
@@ -780,19 +847,8 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   SignIn("user@gmail.com");
   TestingProfile* otr_profile =
       TestingProfile::Builder().BuildIncognito(profile());
-  std::unique_ptr<content::WebContents> otr_contents =
-      content::WebContentsTester::CreateTestWebContents(otr_profile, nullptr);
-  autofill::ChromeAutofillClient::CreateForWebContents(otr_contents.get());
-  ChromePasswordManagerClient::CreateForWebContents(otr_contents.get());
-  content::NavigationSimulator::NavigateAndCommitFromBrowser(
-      otr_contents.get(), GURL(kGeminiOrigin));
-  content::RenderFrameHost* otr_rfh = otr_contents->GetPrimaryMainFrame();
-  otr_rfh->GetProcess()->Init();
-  content::RenderFrameHostTester::For(otr_rfh)->InitializeRenderFrameIfNeeded();
-
-  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
-      BindForFrame(otr_rfh);
-  content::RenderFrameHostTester::For(otr_rfh)->SimulateUserActivation();
+  auto [otr_contents, remote] = CreateBoundGeminiContents(
+      otr_profile, /*attach_password_manager_client=*/true);
 
   base::test::TestFuture<bool> result;
   remote->RequestAgentAuthentication(
@@ -806,6 +862,27 @@ TEST_F(RemoteActorCredentialSharingImplTest,
   histograms.ExpectUniqueSample(
       kGeminiResultHistogram,
       RemoteActorCredentialSharingResult::kUserIdentityOrSyncStateInvalid, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingImplTest,
+       MissingPasswordManagerClient_RequestRejected) {
+  base::HistogramTester histograms;
+  SignIn("user@gmail.com");
+  auto [contents, remote] = CreateBoundGeminiContents(
+      profile(), /*attach_password_manager_client=*/false);
+  ASSERT_FALSE(ChromePasswordManagerClient::FromWebContents(contents.get()));
+
+  base::test::TestFuture<bool> result;
+  remote->RequestAgentAuthentication(
+      account_info_.GetGaiaId().ToString(), "example.com", "actor_id",
+      chrome::mojom::RequestAgentAuthenticationOptions::New(),
+      result.GetCallback());
+  EXPECT_FALSE(result.Get());
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kOtherError, 1);
+  histograms.ExpectUniqueSample(kGeminiResultHistogram,
+                                RemoteActorCredentialSharingResult::kOtherError,
+                                1);
 }
 
 TEST_F(RemoteActorCredentialSharingImplTest,
@@ -2297,6 +2374,186 @@ TEST_F(
   EXPECT_EQ(result.Get(),
             chrome::mojom::RequestAgentManualAuthenticationResult::kFailed);
 }
+
+class RemoteActorCredentialSharingImplReauthTest
+    : public base::test::WithFeatureOverride,
+      public RemoteActorCredentialSharingImplTest {
+ public:
+  RemoteActorCredentialSharingImplReauthTest()
+      : base::test::WithFeatureOverride(features::kDeviceReauthRefactor) {}
+
+ protected:
+  void CreatePasswordManagerClient() override {
+    mock_client_ = MockPasswordManagerClient::Create(web_contents());
+  }
+
+  void TearDown() override {
+    mock_client_ = nullptr;
+    RemoteActorCredentialSharingImplTest::TearDown();
+  }
+
+  // Configures `mock_client_` to require device reauthentication and captures
+  // the authentication callback into `auth_callback`.
+  void ExpectReauthPrompt(
+      device_reauth::DeviceAuthenticator::AuthenticateCallback& auth_callback) {
+    auto authenticator =
+        std::make_unique<device_reauth::MockDeviceAuthenticator>();
+    EXPECT_CALL(*authenticator, AuthenticateWithMessage(_, _))
+        .WillOnce([&auth_callback](
+                      const std::u16string&,
+                      device_reauth::DeviceAuthenticator::AuthenticateCallback
+                          callback) { auth_callback = std::move(callback); });
+    if (IsParamFeatureEnabled()) {
+      auto checker = std::make_unique<testing::NiceMock<
+          device_reauth::MockDeviceAuthAvailabilityChecker>>();
+      device_reauth::DeviceAuthAvailabilityChecker* checker_ptr = checker.get();
+      EXPECT_CALL(*mock_client_, GetDeviceAuthAvailabilityChecker)
+          .WillOnce(Return(ByMove(std::move(checker))));
+      EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequired(checker_ptr))
+          .WillOnce(Return(true));
+      EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequiredLegacy).Times(0);
+      EXPECT_CALL(*mock_client_, GetDeviceAuthenticator)
+          .WillOnce(Return(ByMove(std::move(authenticator))));
+    } else {
+      auto availability_authenticator = std::make_unique<
+          testing::NiceMock<device_reauth::MockDeviceAuthenticator>>();
+      device_reauth::DeviceAuthenticator* availability_authenticator_ptr =
+          availability_authenticator.get();
+      EXPECT_CALL(*mock_client_, GetDeviceAuthAvailabilityChecker).Times(0);
+      EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequired).Times(0);
+      EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequiredLegacy(
+                                     availability_authenticator_ptr))
+          .WillOnce(Return(true));
+      EXPECT_CALL(*mock_client_, GetDeviceAuthenticator)
+          .WillOnce(Return(ByMove(std::move(availability_authenticator))))
+          .WillOnce(Return(ByMove(std::move(authenticator))));
+    }
+  }
+
+  raw_ptr<MockPasswordManagerClient> mock_client_ = nullptr;
+};
+
+TEST_P(RemoteActorCredentialSharingImplReauthTest,
+       ReauthSucceeds_SharesCredential) {
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+
+  base::test::TestFuture<bool> result = StartAuthAndWaitForDialog(remote);
+  ASSERT_EQ(last_dialog_credentials_.size(), 1u);
+
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  ExpectReauthPrompt(auth_callback);
+  EXPECT_CALL(*mock_sharing_service_, SharePassword).Times(0);
+
+  SimulateDialogSelection(*last_dialog_credentials_[0]);
+  ASSERT_TRUE(auth_callback);
+  EXPECT_FALSE(result.IsReady());
+  testing::Mock::VerifyAndClearExpectations(mock_sharing_service_);
+
+  EXPECT_CALL(*mock_sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  std::move(auth_callback).Run(true);
+  EXPECT_TRUE(result.Get());
+}
+
+TEST_P(RemoteActorCredentialSharingImplReauthTest,
+       ReauthFails_DoesNotShareCredential) {
+  base::HistogramTester histograms;
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+
+  base::test::TestFuture<bool> result = StartAuthAndWaitForDialog(remote);
+  ASSERT_EQ(last_dialog_credentials_.size(), 1u);
+
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  ExpectReauthPrompt(auth_callback);
+  EXPECT_CALL(*mock_sharing_service_, SharePassword).Times(0);
+
+  SimulateDialogSelection(*last_dialog_credentials_[0]);
+  ASSERT_TRUE(auth_callback);
+  std::move(auth_callback).Run(false);
+
+  EXPECT_FALSE(result.Get());
+  histograms.ExpectUniqueSample(
+      kResultHistogram,
+      RemoteActorCredentialSharingResult::kAuthenticatorFailed, 1);
+  histograms.ExpectUniqueSample(
+      kGeminiResultHistogram,
+      RemoteActorCredentialSharingResult::kAuthenticatorFailed, 1);
+}
+
+TEST_P(RemoteActorCredentialSharingImplReauthTest,
+       ReauthNotRequired_SharesWithoutPrompt) {
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+
+  base::test::TestFuture<bool> result = StartAuthAndWaitForDialog(remote);
+  ASSERT_EQ(last_dialog_credentials_.size(), 1u);
+
+  if (IsParamFeatureEnabled()) {
+    auto checker = std::make_unique<
+        testing::NiceMock<device_reauth::MockDeviceAuthAvailabilityChecker>>();
+    device_reauth::DeviceAuthAvailabilityChecker* checker_ptr = checker.get();
+    EXPECT_CALL(*mock_client_, GetDeviceAuthAvailabilityChecker)
+        .WillOnce(Return(ByMove(std::move(checker))));
+    EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequired(checker_ptr))
+        .WillOnce(Return(false));
+    EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequiredLegacy).Times(0);
+    EXPECT_CALL(*mock_client_, GetDeviceAuthenticator).Times(0);
+  } else {
+    auto availability_authenticator = std::make_unique<
+        testing::NiceMock<device_reauth::MockDeviceAuthenticator>>();
+    device_reauth::DeviceAuthenticator* availability_authenticator_ptr =
+        availability_authenticator.get();
+    EXPECT_CALL(*availability_authenticator, AuthenticateWithMessage).Times(0);
+    EXPECT_CALL(*mock_client_, GetDeviceAuthAvailabilityChecker).Times(0);
+    EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequired).Times(0);
+    EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequiredLegacy(
+                                   availability_authenticator_ptr))
+        .WillOnce(Return(false));
+    EXPECT_CALL(*mock_client_, GetDeviceAuthenticator)
+        .WillOnce(Return(ByMove(std::move(availability_authenticator))));
+  }
+  EXPECT_CALL(*mock_sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+
+  SimulateDialogSelection(*last_dialog_credentials_[0]);
+  EXPECT_TRUE(result.Get());
+}
+
+TEST_P(RemoteActorCredentialSharingImplReauthTest,
+       NullAvailabilityProvider_SharesWithoutPrompt) {
+  mojo::AssociatedRemote<chrome::mojom::RemoteActorCredentialSharing> remote =
+      SetUpAndBindFlow();
+  AddProfileLogin();
+
+  base::test::TestFuture<bool> result = StartAuthAndWaitForDialog(remote);
+  ASSERT_EQ(last_dialog_credentials_.size(), 1u);
+
+  if (IsParamFeatureEnabled()) {
+    EXPECT_CALL(*mock_client_, GetDeviceAuthAvailabilityChecker)
+        .WillOnce(Return(ByMove(nullptr)));
+    EXPECT_CALL(*mock_client_, GetDeviceAuthenticator).Times(0);
+  } else {
+    EXPECT_CALL(*mock_client_, GetDeviceAuthAvailabilityChecker).Times(0);
+    EXPECT_CALL(*mock_client_, GetDeviceAuthenticator)
+        .WillOnce(Return(ByMove(nullptr)));
+  }
+  EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequired).Times(0);
+  EXPECT_CALL(*mock_client_, IsReauthBeforeFillingRequiredLegacy).Times(0);
+  EXPECT_CALL(*mock_sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+
+  SimulateDialogSelection(*last_dialog_credentials_[0]);
+  EXPECT_TRUE(result.Get());
+}
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
+    RemoteActorCredentialSharingImplReauthTest);
+
 }  // namespace
 
 }  // namespace password_manager

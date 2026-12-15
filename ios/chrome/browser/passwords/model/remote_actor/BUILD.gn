@@ -30,6 +30,7 @@ source_set("remote_actor") {
     "//ios/chrome/browser/shared/model/profile:profile_keyed_service_factory",
   ]
   deps = [
+    "//components/device_reauth",
     "//components/keyed_service/core",
     "//components/password_manager/core/browser:password_form",
     "//components/password_manager/core/common/remote_actor",
@@ -110,6 +111,8 @@ source_set("unit_tests") {
     ":request_handler",
     "//base",
     "//base/test:test_support",
+    "//components/device_reauth",
+    "//components/device_reauth:test_support",
     "//components/metrics",
     "//components/metrics:test_support",
     "//components/password_manager/core/browser:password_form",
@@ -155,6 +158,7 @@ source_set("unit_tests") {
     "//ios/chrome/common/app_group",
     "//ios/chrome/test:test_support",
     "//ios/web/public/test",
+    "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
     "//url",

@@ -22,6 +22,7 @@
 #import "components/autofill/core/browser/suggestions/suggestion.h"
 #import "components/autofill/core/browser/suggestions/suggestion_type.h"
 #import "components/autofill/ios/browser/form_suggestion.h"
+#import "components/device_reauth/device_authenticator.h"
 #import "components/password_manager/core/browser/password_form.h"
 #import "components/password_manager/core/browser/password_string.h"
 #import "components/password_manager/core/browser/password_ui_utils.h"
@@ -37,11 +38,13 @@
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/favicon/model/favicon_loader.h"
 #import "ios/chrome/browser/passwords/bottom_sheet/ui/remote_actor_credential_bottom_sheet_consumer.h"
+#import "ios/chrome/browser/passwords/model/password_manager_reauth_util.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/remote_actor_credential_sharing_delegate_bridge.h"
 #import "ios/chrome/browser/passwords/password_suggestion/ui/password_suggestion_utils.h"
 #import "ios/chrome/browser/shared/ui/util/accessibility_util.h"
 #import "ios/chrome/common/ui/favicon/favicon_constants.h"
+#import "ios/chrome/common/ui/reauthentication/reauthentication_protocol.h"
 #import "url/gurl.h"
 #import "url/origin.h"
 
@@ -97,8 +100,9 @@ RemoteActorCredentialSharingResult ToSharingResult(
   raw_ptr<password_manager::RemoteActorCredentialSharingService>
       _sharingService;
 
-  // Client used by the sharing controller for device reauthentication.
-  raw_ptr<password_manager::PasswordManagerClient> _passwordManagerClient;
+  // Module and proxy used for device reauthentication.
+  id<ReauthenticationProtocol> _reauthModule;
+  raw_ptr<DeviceAuthenticatorProxy> _deviceAuthenticatorProxy;
 
   // Pref service used by the saving controller for enterprise policy checks.
   raw_ptr<const PrefService> _prefService;
@@ -153,22 +157,24 @@ RemoteActorCredentialSharingResult ToSharingResult(
 }
 
 - (instancetype)
-    initWithIdentityManager:(signin::IdentityManager*)identityManager
-                syncService:(syncer::SyncService*)syncService
-       profilePasswordStore:
-           (password_manager::PasswordStoreInterface*)profilePasswordStore
-       accountPasswordStore:
-           (password_manager::PasswordStoreInterface*)accountPasswordStore
-             sharingService:
-                 (password_manager::RemoteActorCredentialSharingService*)
-                     sharingService
-      passwordManagerClient:
-          (password_manager::PasswordManagerClient*)passwordManagerClient
-                prefService:(PrefService*)prefService
-              faviconLoader:(FaviconLoader*)faviconLoader
-                    request:
-                        (remote_actor::proto::RemoteActorPasswordUploadRequest)
-                            request {
+     initWithIdentityManager:(signin::IdentityManager*)identityManager
+                 syncService:(syncer::SyncService*)syncService
+        profilePasswordStore:
+            (password_manager::PasswordStoreInterface*)profilePasswordStore
+        accountPasswordStore:
+            (password_manager::PasswordStoreInterface*)accountPasswordStore
+              sharingService:
+                  (password_manager::RemoteActorCredentialSharingService*)
+                      sharingService
+                reauthModule:(id<ReauthenticationProtocol>)reauthModule
+    deviceAuthenticatorProxy:(DeviceAuthenticatorProxy*)deviceAuthenticatorProxy
+                 prefService:(PrefService*)prefService
+               faviconLoader:(FaviconLoader*)faviconLoader
+                     request:
+                         (remote_actor::proto::RemoteActorPasswordUploadRequest)
+                             request {
+  CHECK(reauthModule);
+  CHECK(deviceAuthenticatorProxy);
   self = [super init];
   if (self) {
     _identityManager = identityManager;
@@ -176,7 +182,8 @@ RemoteActorCredentialSharingResult ToSharingResult(
     _profilePasswordStore = profilePasswordStore;
     _accountPasswordStore = accountPasswordStore;
     _sharingService = sharingService;
-    _passwordManagerClient = passwordManagerClient;
+    _reauthModule = reauthModule;
+    _deviceAuthenticatorProxy = deviceAuthenticatorProxy;
     _prefService = prefService;
     _faviconLoader = faviconLoader;
     _request = std::move(request);
@@ -233,8 +240,7 @@ RemoteActorCredentialSharingResult ToSharingResult(
   _controller = std::make_unique<
       password_manager::RemoteActorCredentialSharingController>(
       _identityManager, _syncService, _profilePasswordStore,
-      _accountPasswordStore, _sharingService, _passwordManagerClient,
-      _delegateBridge.get());
+      _accountPasswordStore, _sharingService, _delegateBridge.get());
   _controller->SetActorParameters(actorConfig.actor_type,
                                   actorConfig.oauth_client_id,
                                   actorConfig.task_namespace_id);
@@ -276,7 +282,8 @@ RemoteActorCredentialSharingResult ToSharingResult(
   _profilePasswordStore = nullptr;
   _accountPasswordStore = nullptr;
   _sharingService = nullptr;
-  _passwordManagerClient = nullptr;
+  _reauthModule = nil;
+  _deviceAuthenticatorProxy = nullptr;
   _prefService = nullptr;
   _consumer = nil;
   _delegate = nil;
@@ -327,6 +334,17 @@ RemoteActorCredentialSharingResult ToSharingResult(
   _isLoading = YES;
   _isAutoSharing = YES;
   [self pushStateToConsumer];
+}
+
+- (void)checkIfReauthBeforeFillingRequiredWithCallback:
+    (RemoteActorReauthRequiredCallback)callback {
+  CheckIfPasswordManagerReauthBeforeFillingRequired(
+      _reauthModule, _deviceAuthenticatorProxy, std::move(callback));
+}
+
+- (std::unique_ptr<device_reauth::DeviceAuthenticator>)deviceAuthenticator {
+  return CreatePasswordManagerDeviceAuthenticator(_reauthModule,
+                                                  _deviceAuthenticatorProxy);
 }
 
 #pragma mark - RemoteActorCredentialBottomSheetMutator

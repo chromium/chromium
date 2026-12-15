@@ -39,7 +39,6 @@ class SyncService;
 
 namespace password_manager {
 
-class PasswordManagerClient;
 class PasswordStoreInterface;
 class RemoteActorCredentialSharingService;
 
@@ -75,18 +74,31 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
     // `AuthenticateIfNeeded()` is still executed.
     virtual void OnAutoSharingCredential(const PasswordForm& credential,
                                          const url::Origin& origin);
+
+    // Checks whether device re-authentication is required before sharing a
+    // credential and invokes `callback` with the result, either synchronously
+    // or asynchronously on the calling sequence. `callback` must be run
+    // exactly once, otherwise the sharing request remains active until
+    // cancelled or destroyed.
+    virtual void CheckIfReauthBeforeFillingRequired(
+        base::OnceCallback<void(bool)> callback) = 0;
+
+    // Creates a device authenticator for re-authenticating the user before
+    // sharing a credential, or returns null if device authentication isn't
+    // supported on this platform (e.g. Linux).
+    virtual std::unique_ptr<device_reauth::DeviceAuthenticator>
+    GetDeviceAuthenticator() = 0;
   };
 
-  // `identity_manager`, `sync_service`, `profile_store`, `account_store`,
-  // `sharing_service` and `client` may be null when unavailable. `delegate`
-  // must be non-null. All must outlive this controller.
+  // `identity_manager`, `sync_service`, `profile_store`, `account_store`, and
+  // `sharing_service` may be null when unavailable. `delegate` must be
+  // non-null. All must outlive this controller.
   RemoteActorCredentialSharingController(
       signin::IdentityManager* identity_manager,
       syncer::SyncService* sync_service,
       PasswordStoreInterface* profile_store,
       PasswordStoreInterface* account_store,
       RemoteActorCredentialSharingService* sharing_service,
-      PasswordManagerClient* client,
       Delegate* delegate);
   RemoteActorCredentialSharingController(
       const RemoteActorCredentialSharingController&) = delete;
@@ -153,6 +165,10 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
   // `selected_form`.
   void AuthenticateIfNeeded(PasswordForm selected_form);
 
+  // Callback triggered when `CheckIfReauthBeforeFillingRequired()` completes.
+  void OnReauthRequiredChecked(PasswordForm selected_form,
+                               bool reauth_required);
+
   // Callback triggered when device re-authentication completes.
   void OnAuthenticationResult(PasswordForm selected_form, bool success);
 
@@ -177,7 +193,6 @@ class RemoteActorCredentialSharingController : public PasswordStoreConsumer {
   const raw_ptr<PasswordStoreInterface> profile_store_;
   const raw_ptr<PasswordStoreInterface> account_store_;
   const raw_ptr<RemoteActorCredentialSharingService> sharing_service_;
-  const raw_ptr<PasswordManagerClient> client_;
   const raw_ref<Delegate> delegate_;
 
   // The GAIA ID of the user requesting authentication.

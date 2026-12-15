@@ -10,6 +10,8 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_deref.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
@@ -26,8 +28,11 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/passwords/remote_actor_selection_dialog_controller.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
+#include "components/device_reauth/device_auth_availability_checker.h"
+#include "components/device_reauth/device_authenticator.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
+#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_config.h"
@@ -287,13 +292,14 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
     return;
   }
 
-  actor_config_ = GetRemoteActorConfig(*actor_type);
+  if (!GetPasswordManagerClient()) {
+    LogRemoteActorCredentialSharingResult(
+        RemoteActorCredentialSharingResult::kOtherError, *actor_type);
+    RespondWithError(std::move(callback));
+    return;
+  }
 
-  content::WebContents* web_contents =
-      content::WebContents::FromRenderFrameHost(&render_frame_host());
-  ChromePasswordManagerClient* client =
-      web_contents ? ChromePasswordManagerClient::FromWebContents(web_contents)
-                   : nullptr;
+  actor_config_ = GetRemoteActorConfig(*actor_type);
 
   dialog_controller_.reset();
   controller_ = std::make_unique<RemoteActorCredentialSharingController>(
@@ -305,8 +311,7 @@ void RemoteActorCredentialSharingImpl::RequestAgentAuthentication(
       AccountPasswordStoreFactory::GetForProfile(
           profile, ServiceAccessType::EXPLICIT_ACCESS)
           .get(),
-      RemoteActorCredentialSharingServiceFactory::GetForProfile(profile),
-      client, this);
+      RemoteActorCredentialSharingServiceFactory::GetForProfile(profile), this);
   controller_->SetActorParameters(actor_config_->actor_type,
                                   actor_config_->oauth_client_id,
                                   actor_config_->task_namespace_id);
@@ -419,6 +424,14 @@ void RemoteActorCredentialSharingImpl::RequestAgentManualAuthentication(
           chrome::mojom::RequestAgentManualAuthenticationResult::kFailed));
 }
 
+ChromePasswordManagerClient*
+RemoteActorCredentialSharingImpl::GetPasswordManagerClient() {
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&render_frame_host());
+  return web_contents
+             ? ChromePasswordManagerClient::FromWebContents(web_contents)
+             : nullptr;
+}
 void RemoteActorCredentialSharingImpl::ShowCredentialSelection(
     std::vector<std::unique_ptr<PasswordForm>> credentials,
     const url::Origin& origin,
@@ -442,6 +455,33 @@ void RemoteActorCredentialSharingImpl::ShowCredentialSelection(
     dialog_controller_->SetActorIconUrl(actor_config_->icon_url);
   }
   dialog_controller_->Show();
+}
+
+// `RequestAgentAuthentication()` rejects requests upfront when no
+// `ChromePasswordManagerClient` is attached to the `WebContents`, and as
+// `WebContentsUserData` the client outlives this document-scoped object.
+void RemoteActorCredentialSharingImpl::CheckIfReauthBeforeFillingRequired(
+    base::OnceCallback<void(bool)> callback) {
+  ChromePasswordManagerClient& client = CHECK_DEREF(GetPasswordManagerClient());
+  bool reauth_required = false;
+  if (!base::FeatureList::IsEnabled(features::kDeviceReauthRefactor)) {
+    std::unique_ptr<device_reauth::DeviceAuthenticator> authenticator =
+        client.GetDeviceAuthenticator();
+    reauth_required =
+        authenticator &&
+        client.IsReauthBeforeFillingRequiredLegacy(authenticator.get());
+  } else {
+    std::unique_ptr<device_reauth::DeviceAuthAvailabilityChecker> checker =
+        client.GetDeviceAuthAvailabilityChecker();
+    reauth_required =
+        checker && client.IsReauthBeforeFillingRequired(checker.get());
+  }
+  std::move(callback).Run(reauth_required);
+}
+
+std::unique_ptr<device_reauth::DeviceAuthenticator>
+RemoteActorCredentialSharingImpl::GetDeviceAuthenticator() {
+  return CHECK_DEREF(GetPasswordManagerClient()).GetDeviceAuthenticator();
 }
 
 bool RemoteActorCredentialSharingImpl::ValidateRequestPreconditions(

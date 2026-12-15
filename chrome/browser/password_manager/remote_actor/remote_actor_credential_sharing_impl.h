@@ -23,10 +23,16 @@
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 
+class ChromePasswordManagerClient;
+
 namespace content {
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
+
+namespace device_reauth {
+class DeviceAuthenticator;
+}  // namespace device_reauth
 
 namespace url {
 class Origin;
@@ -124,11 +130,19 @@ class RemoteActorCredentialSharingImpl
   // gesture.
   bool ConsumePopupUserActivation();
 
+  // Returns the `ChromePasswordManagerClient` for the current `WebContents`,
+  // or null if unavailable.
+  ChromePasswordManagerClient* GetPasswordManagerClient();
+
   // RemoteActorCredentialSharingController::Delegate:
   void ShowCredentialSelection(
       std::vector<std::unique_ptr<PasswordForm>> credentials,
       const url::Origin& origin,
       base::OnceCallback<void(CredentialOrError)> callback) override;
+  void CheckIfReauthBeforeFillingRequired(
+      base::OnceCallback<void(bool)> callback) override;
+  std::unique_ptr<device_reauth::DeviceAuthenticator> GetDeviceAuthenticator()
+      override;
 
   // Callback triggered when the user selects a credential or cancels the
   // dialog.

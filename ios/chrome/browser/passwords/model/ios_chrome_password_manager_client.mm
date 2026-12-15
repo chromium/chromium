@@ -23,6 +23,7 @@
 #import "components/autofill/ios/browser/autofill_client_ios.h"
 #import "components/device_reauth/device_auth_availability_checker.h"
 #import "components/device_reauth/device_authenticator.h"
+#import "components/device_reauth/device_authenticator_common.h"
 #import "components/enterprise/connectors/core/features.h"
 #import "components/enterprise/connectors/core/reporting_event_router.h"
 #import "components/keyed_service/core/service_access_type.h"
@@ -45,7 +46,6 @@
 #import "components/webauthn/ios/ios_webauthn_credentials_delegate_factory.h"
 #import "components/webauthn/ios/passkey_tab_helper.h"
 #import "ios/chrome/browser/device_reauth/model/ios_device_auth_availability_checker.h"
-#import "ios/chrome/browser/device_reauth/model/ios_device_authenticator.h"
 #import "ios/chrome/browser/device_reauth/model/ios_device_authenticator_factory.h"
 #import "ios/chrome/browser/device_reauth/model/reauthentication_service.h"
 #import "ios/chrome/browser/device_reauth/model/reauthentication_service_factory.h"
@@ -59,6 +59,7 @@
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_password_requirements_service_factory.h"
 #import "ios/chrome/browser/passwords/model/password_manager_log_router_factory.h"
+#import "ios/chrome/browser/passwords/model/password_manager_reauth_util.h"
 #import "ios/chrome/browser/safe_browsing/model/chrome_password_protection_service.h"
 #import "ios/chrome/browser/safe_browsing/model/chrome_password_protection_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -134,6 +135,11 @@ bool IOSChromePasswordManagerClient::PromptUserToChooseCredentials(
   return false;
 }
 
+// Keep `IsReauthBeforeFillingRequired()` and
+// `IsReauthBeforeFillingRequiredLegacy()` in sync with
+// `CheckIfPasswordManagerReauthBeforeFillingRequired()` in
+// `password_manager_reauth_util.mm`, which implements the same policy
+// asynchronously.
 bool IOSChromePasswordManagerClient::IsReauthBeforeFillingRequired(
     device_reauth::DeviceAuthAvailabilityChecker* checker) {
   CHECK(checker);
@@ -159,11 +165,11 @@ std::unique_ptr<device_reauth::DeviceAuthenticator>
 IOSChromePasswordManagerClient::GetDeviceAuthenticator() {
   ProfileIOS* profile = bridge_.profile;
   CHECK(profile);
-  device_reauth::DeviceAuthParams params(
-      base::Seconds(60), device_reauth::DeviceAuthSource::kPasswordManager);
   id<ReauthenticationProtocol> reauthModule =
       ReauthenticationServiceFactory::GetForProfile(profile)->GetReauthModule();
-  return CreateIOSDeviceAuthenticator(reauthModule, profile, params);
+  DeviceAuthenticatorProxy* proxy =
+      DeviceAuthenticatorProxyFactory::GetForProfile(profile);
+  return CreatePasswordManagerDeviceAuthenticator(reauthModule, proxy);
 }
 
 bool IOSChromePasswordManagerClient::PromptUserToSaveOrUpdatePassword(

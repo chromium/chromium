@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
@@ -20,14 +21,12 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
-#include "base/test/with_feature_override.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
 #include "components/affiliations/core/browser/fake_affiliation_service.h"
-#include "components/device_reauth/mock_device_auth_availability_checker.h"
+#include "components/device_reauth/device_authenticator.h"
 #include "components/device_reauth/mock_device_authenticator.h"
 #include "components/password_manager/core/browser/affiliation/mock_affiliated_match_helper.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
@@ -37,7 +36,6 @@
 #include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_result.h"
 #include "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_service.h"
-#include "components/password_manager/core/browser/stub_password_manager_client.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_credential_sharing_policy.h"
 #include "components/password_manager/core/common/remote_actor/remote_actor_features.h"
 #include "components/signin/public/base/consent_level.h"
@@ -94,29 +92,6 @@ std::u16string ExpectedReauthMessage(std::u16string_view domain) {
 #endif
 }
 
-class MockPasswordManagerClient : public StubPasswordManagerClient {
- public:
-  MockPasswordManagerClient() = default;
-  ~MockPasswordManagerClient() override = default;
-
-  MOCK_METHOD(std::unique_ptr<device_reauth::DeviceAuthenticator>,
-              GetDeviceAuthenticator,
-              (),
-              (override));
-  MOCK_METHOD(std::unique_ptr<device_reauth::DeviceAuthAvailabilityChecker>,
-              GetDeviceAuthAvailabilityChecker,
-              (),
-              (override));
-  MOCK_METHOD(bool,
-              IsReauthBeforeFillingRequired,
-              (device_reauth::DeviceAuthAvailabilityChecker*),
-              (override));
-  MOCK_METHOD(bool,
-              IsReauthBeforeFillingRequiredLegacy,
-              (device_reauth::DeviceAuthenticator*),
-              (override));
-};
-
 class MockRemoteActorCredentialSharingService
     : public RemoteActorCredentialSharingService {
  public:
@@ -151,6 +126,15 @@ class FakeDelegate : public RemoteActorCredentialSharingController::Delegate {
       std::move(on_auto_sharing_callback_).Run();
     }
   }
+
+  MOCK_METHOD(void,
+              CheckIfReauthBeforeFillingRequired,
+              (base::OnceCallback<void(bool)>),
+              (override));
+  MOCK_METHOD(std::unique_ptr<device_reauth::DeviceAuthenticator>,
+              GetDeviceAuthenticator,
+              (),
+              (override));
 
   std::vector<std::unique_ptr<PasswordForm>> TakeShownCredentials() {
     return shown_credentials_.Take();
@@ -199,14 +183,8 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
     account_info_ = identity_test_env_.MakePrimaryAccountAvailable(
         "user@gmail.com", signin::ConsentLevel::kSignin);
 
-    ON_CALL(mock_client_, GetDeviceAuthAvailabilityChecker).WillByDefault([]() {
-      return std::make_unique<testing::NiceMock<
-          device_reauth::MockDeviceAuthAvailabilityChecker>>();
-    });
-    ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-        .WillByDefault(Return(false));
-    ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-        .WillByDefault(Return(false));
+    ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+        .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(false));
   }
 
   void TearDown() override {
@@ -236,7 +214,6 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
   }
 
   std::unique_ptr<RemoteActorCredentialSharingController> CreateController(
-      PasswordManagerClient* client,
       RemoteActorCredentialSharingService* sharing_service,
       PasswordStoreInterface* profile_store = nullptr,
       PasswordStoreInterface* account_store = nullptr,
@@ -245,11 +222,11 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
         identity_test_env_.identity_manager(), &sync_service_,
         use_default_stores ? profile_store_.get() : profile_store,
         use_default_stores ? account_store_.get() : account_store,
-        sharing_service, client, &delegate_);
+        sharing_service, &delegate_);
   }
 
   std::unique_ptr<RemoteActorCredentialSharingController> CreateController() {
-    return CreateController(&mock_client_, &sharing_service_);
+    return CreateController(&sharing_service_);
   }
 
   std::unique_ptr<RemoteActorCredentialSharingController> StartController(
@@ -275,6 +252,38 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
     return result.Get();
   }
 
+  // Starts a sharing flow, selects the single saved credential, and captures
+  // the pending `CheckIfReauthBeforeFillingRequired()` callback while verifying
+  // that authentication and sharing have not started yet.
+  void StartAndCaptureReauthCheck(
+      std::unique_ptr<RemoteActorCredentialSharingController>& controller,
+      base::OnceCallback<void(bool)>& reauth_check_callback,
+      RemoteActorCredentialSharingController::ResultCallback result_callback =
+          base::DoNothing(),
+      std::optional<RemoteActorType> actor_type = std::nullopt) {
+    AddAccountLogin();
+
+    EXPECT_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+        .WillOnce([&reauth_check_callback](base::OnceCallback<void(bool)> cb) {
+          reauth_check_callback = std::move(cb);
+        });
+    EXPECT_CALL(delegate_, GetDeviceAuthenticator).Times(0);
+    EXPECT_CALL(sharing_service_, SharePassword).Times(0);
+
+    controller = CreateController();
+    if (actor_type) {
+      controller->SetActorParameters(*actor_type, "", std::nullopt);
+    }
+    controller->Start(gaia_id(), "example.com", kTaskId,
+                      std::move(result_callback));
+
+    std::vector<std::unique_ptr<PasswordForm>> credentials =
+        delegate_.TakeShownCredentials();
+    ASSERT_EQ(credentials.size(), 1u);
+    delegate_.SelectCredential(*credentials[0]);
+    ASSERT_TRUE(reauth_check_callback);
+  }
+
   base::test::TaskEnvironment task_environment_;
   signin::IdentityTestEnvironment identity_test_env_;
   syncer::TestSyncService sync_service_;
@@ -286,8 +295,7 @@ class RemoteActorCredentialSharingControllerTest : public testing::Test {
   testing::NiceMock<MockAffiliatedMatchHelper> mock_match_helper_{
       &fake_affiliation_service_};
   testing::NiceMock<MockRemoteActorCredentialSharingService> sharing_service_;
-  testing::NiceMock<MockPasswordManagerClient> mock_client_;
-  FakeDelegate delegate_;
+  testing::NiceMock<FakeDelegate> delegate_;
   AccountInfo account_info_;
 };
 
@@ -596,41 +604,17 @@ TEST_F(RemoteActorCredentialSharingControllerTest, SuccessFlow_CancelDialog) {
       RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
 }
 
-class RemoteActorCredentialSharingControllerReauthTest
-    : public base::test::WithFeatureOverride,
-      public RemoteActorCredentialSharingControllerTest {
- public:
-  RemoteActorCredentialSharingControllerReauthTest()
-      : base::test::WithFeatureOverride(features::kDeviceReauthRefactor) {}
-
- protected:
-  void ExpectReauthCheck(bool reauth_required) {
-    ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-        .WillByDefault(Return(reauth_required));
-    ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-        .WillByDefault(Return(reauth_required));
-    EXPECT_CALL(mock_client_, IsReauthBeforeFillingRequired)
-        .Times(IsParamFeatureEnabled() ? 1 : 0);
-    EXPECT_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-        .Times(IsParamFeatureEnabled() ? 0 : 1);
-  }
-
-  void ExpectReauthPromptResult(bool auth_succeeds) {
-    ExpectReauthCheck(/*reauth_required=*/true);
-    auto authenticator =
-        std::make_unique<device_reauth::MockDeviceAuthenticator>();
-    EXPECT_CALL(*authenticator, AuthenticateWithMessage(
-                                    ExpectedReauthMessage(u"example.com"), _))
-        .WillOnce(base::test::RunOnceCallback<1>(auth_succeeds));
-    EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
-        .WillOnce(Return(ByMove(std::move(authenticator))));
-  }
-};
-
-TEST_P(RemoteActorCredentialSharingControllerReauthTest,
-       ReauthEnabled_Success) {
+TEST_F(RemoteActorCredentialSharingControllerTest, ReauthEnabled_Success) {
   base::HistogramTester histograms;
-  ExpectReauthPromptResult(/*auth_succeeds=*/true);
+  EXPECT_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillOnce(base::test::RunOnceCallback<0>(true));
+  auto authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  EXPECT_CALL(*authenticator,
+              AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
+      .WillOnce(Return(ByMove(std::move(authenticator))));
   EXPECT_CALL(sharing_service_, SharePassword)
       .WillOnce(base::test::RunOnceCallback<1>(true));
 
@@ -640,10 +624,17 @@ TEST_P(RemoteActorCredentialSharingControllerReauthTest,
       kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
 }
 
-TEST_P(RemoteActorCredentialSharingControllerReauthTest,
-       ReauthEnabled_Failure) {
+TEST_F(RemoteActorCredentialSharingControllerTest, ReauthEnabled_Failure) {
   base::HistogramTester histograms;
-  ExpectReauthPromptResult(/*auth_succeeds=*/false);
+  EXPECT_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillOnce(base::test::RunOnceCallback<0>(true));
+  auto authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  EXPECT_CALL(*authenticator,
+              AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
+      .WillOnce(base::test::RunOnceCallback<1>(false));
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
+      .WillOnce(Return(ByMove(std::move(authenticator))));
   EXPECT_CALL(sharing_service_, SharePassword).Times(0);
 
   EXPECT_EQ(RunSharingFlowAndSelect(),
@@ -653,18 +644,10 @@ TEST_P(RemoteActorCredentialSharingControllerReauthTest,
       RemoteActorCredentialSharingResult::kAuthenticatorFailed, 1);
 }
 
-TEST_P(RemoteActorCredentialSharingControllerReauthTest,
-       ReauthDisabled_NoPrompt) {
-  ExpectReauthCheck(/*reauth_required=*/false);
-  if (IsParamFeatureEnabled()) {
-    EXPECT_CALL(mock_client_, GetDeviceAuthenticator).Times(0);
-  } else {
-    auto authenticator =
-        std::make_unique<device_reauth::MockDeviceAuthenticator>();
-    EXPECT_CALL(*authenticator, AuthenticateWithMessage).Times(0);
-    EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
-        .WillOnce(Return(ByMove(std::move(authenticator))));
-  }
+TEST_F(RemoteActorCredentialSharingControllerTest, ReauthDisabled_NoPrompt) {
+  EXPECT_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillOnce(base::test::RunOnceCallback<0>(false));
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator).Times(0);
   EXPECT_CALL(sharing_service_, SharePassword)
       .WillOnce(base::test::RunOnceCallback<1>(true));
 
@@ -672,17 +655,102 @@ TEST_P(RemoteActorCredentialSharingControllerReauthTest,
             RemoteActorCredentialSharingResult::kSuccess);
 }
 
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
-    RemoteActorCredentialSharingControllerReauthTest);
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       AsyncReauthCheck_Required_AuthenticatesAndShares) {
+  base::HistogramTester histograms;
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  base::OnceCallback<void(bool)> reauth_check_callback;
+  std::unique_ptr<RemoteActorCredentialSharingController> controller;
+  ASSERT_NO_FATAL_FAILURE(StartAndCaptureReauthCheck(
+      controller, reauth_check_callback, result.GetCallback()));
+
+  EXPECT_TRUE(controller->IsActive());
+  EXPECT_FALSE(result.IsReady());
+  testing::Mock::VerifyAndClearExpectations(&delegate_);
+  testing::Mock::VerifyAndClearExpectations(&sharing_service_);
+
+  auto authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  EXPECT_CALL(*authenticator,
+              AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
+      .WillOnce(Return(ByMove(std::move(authenticator))));
+  EXPECT_CALL(sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+
+  std::move(reauth_check_callback).Run(true);
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kSuccess);
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       AsyncReauthCheck_NotRequired_SharesWithoutAuthenticator) {
+  base::HistogramTester histograms;
+  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
+  base::OnceCallback<void(bool)> reauth_check_callback;
+  std::unique_ptr<RemoteActorCredentialSharingController> controller;
+  ASSERT_NO_FATAL_FAILURE(StartAndCaptureReauthCheck(
+      controller, reauth_check_callback, result.GetCallback()));
+
+  EXPECT_FALSE(result.IsReady());
+  testing::Mock::VerifyAndClearExpectations(&sharing_service_);
+
+  EXPECT_CALL(sharing_service_, SharePassword)
+      .WillOnce(base::test::RunOnceCallback<1>(true));
+
+  std::move(reauth_check_callback).Run(false);
+  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kSuccess);
+  histograms.ExpectUniqueSample(
+      kResultHistogram, RemoteActorCredentialSharingResult::kSuccess, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       CancelDuringReauthCheck_LogsCancelledAndDropsLateResult) {
+  base::HistogramTester histograms;
+  base::OnceCallback<void(bool)> reauth_check_callback;
+  std::unique_ptr<RemoteActorCredentialSharingController> controller;
+  ASSERT_NO_FATAL_FAILURE(StartAndCaptureReauthCheck(
+      controller, reauth_check_callback,
+      base::BindOnce([](RemoteActorCredentialSharingResult) { FAIL(); }),
+      RemoteActorType::kGemini));
+
+  controller->Cancel();
+  EXPECT_FALSE(controller->IsActive());
+  EXPECT_TRUE(reauth_check_callback.IsCancelled());
+
+  std::move(reauth_check_callback).Run(true);
+  task_environment_.RunUntilIdle();
+
+  histograms.ExpectUniqueSample(
+      kResultHistogram,
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
+  histograms.ExpectUniqueSample(
+      "PasswordManager.RemoteActorCredentialSharing.Gemini.Result",
+      RemoteActorCredentialSharingResult::kUserCancelledDialog, 1);
+}
+
+TEST_F(RemoteActorCredentialSharingControllerTest,
+       DestructorDuringReauthCheck_DropsLateResult) {
+  base::OnceCallback<void(bool)> reauth_check_callback;
+  std::unique_ptr<RemoteActorCredentialSharingController> controller;
+  ASSERT_NO_FATAL_FAILURE(
+      StartAndCaptureReauthCheck(controller, reauth_check_callback));
+
+  controller.reset();
+  EXPECT_TRUE(reauth_check_callback.IsCancelled());
+  std::move(reauth_check_callback).Run(true);
+  task_environment_.RunUntilIdle();
+}
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
        ReauthRequired_NullAuthenticatorFailsClosed) {
-  base::test::ScopedFeatureList feature_list(features::kDeviceReauthRefactor);
   base::HistogramTester histograms;
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillOnce(base::test::RunOnceCallback<0>(true));
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(nullptr)));
   EXPECT_CALL(sharing_service_, SharePassword).Times(0);
 
@@ -699,13 +767,11 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   EXPECT_CALL(*authenticator, AuthenticateWithMessage);
   EXPECT_CALL(*authenticator, Cancel);
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
 
   auto controller = StartController("example.com");
@@ -731,25 +797,12 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 }
 
 TEST_F(RemoteActorCredentialSharingControllerTest,
-       FailureFlow_ClientUnavailable) {
-  base::HistogramTester histograms;
-  base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-  auto controller = CreateController(/*client=*/nullptr, &sharing_service_);
-  controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
-
-  EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kOtherError);
-  histograms.ExpectUniqueSample(
-      kResultHistogram, RemoteActorCredentialSharingResult::kOtherError, 1);
-}
-
-TEST_F(RemoteActorCredentialSharingControllerTest,
        FailureFlow_SharingServiceUnavailable) {
   base::HistogramTester histograms;
   AddAccountLogin();
 
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-  auto controller =
-      CreateController(&mock_client_, /*sharing_service=*/nullptr);
+  auto controller = CreateController(/*sharing_service=*/nullptr);
   controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
 
   std::vector<std::unique_ptr<PasswordForm>> credentials =
@@ -784,13 +837,11 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   EXPECT_CALL(*authenticator, AuthenticateWithMessage);
   EXPECT_CALL(*authenticator, Cancel);
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
 
   auto controller = CreateController();
@@ -857,10 +908,10 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 TEST_F(RemoteActorCredentialSharingControllerTest,
        CancelAfterPostedError_DoesNotOverwriteLoggedResult) {
   base::HistogramTester histograms;
-  auto controller = CreateController(/*client=*/nullptr, &sharing_service_);
+  auto controller = CreateController();
   controller->SetActorParameters(RemoteActorType::kGemini, "", std::nullopt);
   controller->Start(
-      gaia_id(), "example.com", kTaskId,
+      gaia_id(), "example.com", /*task_id=*/"",
       base::BindOnce([](RemoteActorCredentialSharingResult) { FAIL(); }));
 
   EXPECT_TRUE(controller->IsActive());
@@ -911,9 +962,9 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
 TEST_F(RemoteActorCredentialSharingControllerTest,
        NullSyncedStoreReturnsOtherError) {
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-  auto controller = CreateController(
-      &mock_client_, &sharing_service_, /*profile_store=*/nullptr,
-      /*account_store=*/nullptr, /*use_default_stores=*/false);
+  auto controller =
+      CreateController(&sharing_service_, /*profile_store=*/nullptr,
+                       /*account_store=*/nullptr, /*use_default_stores=*/false);
   controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
   EXPECT_EQ(result.Get(), RemoteActorCredentialSharingResult::kOtherError);
 }
@@ -954,11 +1005,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   base::HistogramTester histograms;
   AddAccountLogin("https://example.com", u"user", u"pass");
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator).Times(0);
+  EXPECT_CALL(delegate_, CheckIfReauthBeforeFillingRequired).Times(0);
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator).Times(0);
 
   EXPECT_CALL(
       sharing_service_,
@@ -996,16 +1044,14 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   base::HistogramTester histograms;
   AddAccountLogin("https://example.com", u"user", u"pass");
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
   EXPECT_CALL(*authenticator,
               AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
       .WillOnce(base::test::RunOnceCallback<1>(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
 
   EXPECT_CALL(
@@ -1043,16 +1089,14 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   base::HistogramTester histograms;
   AddAccountLogin("https://example.com", u"user", u"pass");
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
   EXPECT_CALL(*authenticator,
               AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
       .WillOnce(base::test::RunOnceCallback<1>(false));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
   EXPECT_CALL(sharing_service_, SharePassword).Times(0);
 
@@ -1081,11 +1125,8 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   base::HistogramTester histograms;
   AddAccountLogin("https://example.com", u"user", u"pass");
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator).Times(0);
+  EXPECT_CALL(delegate_, CheckIfReauthBeforeFillingRequired).Times(0);
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator).Times(0);
 
   EXPECT_CALL(
       sharing_service_,
@@ -1127,16 +1168,14 @@ TEST_F(
   AddAccountLogin("https://example.com", u"user1", u"pass1");
   AddAccountLogin("https://example.com", u"user2", u"pass2");
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
   EXPECT_CALL(*authenticator,
               AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
       .WillOnce(base::test::RunOnceCallback<1>(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
   EXPECT_CALL(sharing_service_, SharePassword)
       .WillOnce(base::test::RunOnceCallback<1>(true));
@@ -1172,17 +1211,15 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
                          GURL("https://blog.example.com/")),
       /*affiliated_realms=*/{}, /*grouped_realms=*/{});
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
   EXPECT_CALL(
       *authenticator,
       AuthenticateWithMessage(ExpectedReauthMessage(u"blog.example.com"), _))
       .WillOnce(base::test::RunOnceCallback<1>(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
   EXPECT_CALL(sharing_service_, SharePassword)
       .WillOnce(base::test::RunOnceCallback<1>(true));
@@ -1215,16 +1252,14 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   base::HistogramTester histograms;
   AddAccountLogin("https://example.com", u"user", u"pass");
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
   EXPECT_CALL(*authenticator,
               AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
       .WillOnce(base::test::RunOnceCallback<1>(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
   EXPECT_CALL(sharing_service_, SharePassword)
       .WillOnce(base::test::RunOnceCallback<1>(true));
@@ -1277,8 +1312,7 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   AddAccountLogin();
 
   base::test::TestFuture<RemoteActorCredentialSharingResult> result;
-  auto controller =
-      CreateController(&mock_client_, /*sharing_service=*/nullptr);
+  auto controller = CreateController(/*sharing_service=*/nullptr);
   controller->SetUserHasAlreadyConsented(true);
   controller->Start(gaia_id(), "example.com", kTaskId, result.GetCallback());
 
@@ -1327,16 +1361,14 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
   AddAccountLogin("https://example.com", u"user1", u"pass1");
   AddAccountLogin("https://example.com", u"user2", u"pass2");
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
   EXPECT_CALL(*authenticator,
               AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
       .WillOnce(base::test::RunOnceCallback<1>(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
   EXPECT_CALL(sharing_service_, SharePassword)
       .WillOnce(base::test::RunOnceCallback<1>(true));
@@ -1386,16 +1418,14 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
       features::kRemoteActorCredentialSharingAlreadyConsented);
   AddAccountLogin("https://example.com", u"user", u"pass");
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
   EXPECT_CALL(*authenticator,
               AuthenticateWithMessage(ExpectedReauthMessage(u"example.com"), _))
       .WillOnce(base::test::RunOnceCallback<1>(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
   EXPECT_CALL(sharing_service_, SharePassword).Times(0);
 
@@ -1432,17 +1462,15 @@ TEST_F(RemoteActorCredentialSharingControllerTest,
                          GURL("https://blog.example.com/")),
       /*affiliated_realms=*/{}, /*grouped_realms=*/{});
 
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequired)
-      .WillByDefault(Return(true));
-  ON_CALL(mock_client_, IsReauthBeforeFillingRequiredLegacy)
-      .WillByDefault(Return(true));
+  ON_CALL(delegate_, CheckIfReauthBeforeFillingRequired)
+      .WillByDefault(base::test::RunOnceCallbackRepeatedly<0>(true));
   auto authenticator =
       std::make_unique<device_reauth::MockDeviceAuthenticator>();
   EXPECT_CALL(
       *authenticator,
       AuthenticateWithMessage(ExpectedReauthMessage(u"blog.example.com"), _))
       .WillOnce(base::test::RunOnceCallback<1>(true));
-  EXPECT_CALL(mock_client_, GetDeviceAuthenticator)
+  EXPECT_CALL(delegate_, GetDeviceAuthenticator)
       .WillOnce(Return(ByMove(std::move(authenticator))));
   EXPECT_CALL(sharing_service_, SharePassword).Times(0);
 

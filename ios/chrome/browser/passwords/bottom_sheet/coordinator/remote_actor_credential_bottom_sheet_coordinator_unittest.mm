@@ -41,7 +41,6 @@
 #import "ios/chrome/browser/passwords/bottom_sheet/ui/remote_actor_credential_bottom_sheet_view_controller.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_account_password_store_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
-#import "ios/chrome/browser/passwords/model/password_tab_helper.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/ios_chrome_remote_actor_credential_sharing_service_factory.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/proto/remote_actor_password_upload_request.pb.h"
 #import "ios/chrome/browser/passwords/model/remote_actor/test/fake_remote_actor_credential_sharing_service.h"
@@ -59,6 +58,7 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/common/string_util.h"
+#import "ios/chrome/common/ui/confirmation_alert/confirmation_alert_action_handler.h"
 #import "ios/chrome/common/ui/confirmation_alert/constants.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
@@ -67,7 +67,6 @@
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/scoped_testing_web_client.h"
 #import "ios/web/public/test/web_task_environment.h"
-#import "ios/web/public/web_state.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -157,13 +156,6 @@ class RemoteActorCredentialBottomSheetCoordinatorTest : public PlatformTest {
     [browser_->GetCommandDispatcher()
         startDispatchingToTarget:mock_scene_handler_
                      forProtocol:@protocol(SceneCommands)];
-
-    web::WebState::CreateParams params(profile_.get());
-    std::unique_ptr<web::WebState> web_state = web::WebState::Create(params);
-    PasswordTabHelper::CreateForWebState(web_state.get());
-    browser_->GetWebStateList()->InsertWebState(
-        std::move(web_state),
-        WebStateList::InsertionParams::AtIndex(0).Activate());
 
     base_view_controller_ = scoped_key_window_.Get().rootViewController;
   }
@@ -468,4 +460,42 @@ TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
   EXPECT_EQ(base::UTF16ToUTF8(forms[0].username_value), kProvidedUsername);
   EXPECT_EQ(base::UTF16ToUTF8(forms[0].password_value.value()),
             kProvidedPassword);
+}
+
+// Tests that starting the coordinator presents the credential selection bottom
+// sheet and completes sharing the selected credential even when there is no
+// active `WebState` in the browser.
+TEST_F(RemoteActorCredentialBottomSheetCoordinatorTest,
+       PresentsBottomSheetAndSharesWithoutActiveWebState) {
+  ASSERT_EQ(browser_->GetWebStateList()->GetActiveWebState(), nullptr);
+
+  AddAccountCredential(u"saved_user@example.com", u"saved_secret");
+
+  StartCoordinator(MakeRequest());
+  WaitForPresentationTransition();
+  ASSERT_TRUE([base_view_controller_.presentedViewController
+      isKindOfClass:[RemoteActorCredentialBottomSheetViewController class]]);
+  RemoteActorCredentialBottomSheetViewController* bottom_sheet =
+      base::apple::ObjCCastStrict<
+          RemoteActorCredentialBottomSheetViewController>(
+          base_view_controller_.presentedViewController);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return bottom_sheet.primaryActionButton.enabled || result_future_.IsReady();
+  }));
+
+  EXPECT_FALSE(result_future_.IsReady());
+  EXPECT_TRUE(bottom_sheet.primaryActionButton.enabled);
+
+  [bottom_sheet.actionHandler confirmationAlertPrimaryAction];
+  ASSERT_TRUE(fake_sharing_service_->WaitForSharePassword());
+  ASSERT_TRUE(fake_sharing_service_->last_params().has_value());
+  EXPECT_EQ(
+      fake_sharing_service_->last_params()->password_data.username_value(),
+      "saved_user@example.com");
+
+  fake_sharing_service_->CompleteShare(/*success=*/true);
+  [coordinator_ stop];
+  coordinator_ = nil;
+  ASSERT_TRUE(result_future_.Wait());
+  EXPECT_EQ(result_future_.Get(), RemoteActorCredentialSharingResult::kSuccess);
 }

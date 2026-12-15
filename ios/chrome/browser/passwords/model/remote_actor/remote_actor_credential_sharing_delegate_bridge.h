@@ -13,6 +13,10 @@
 #import "base/functional/callback_forward.h"
 #import "components/password_manager/core/browser/remote_actor/remote_actor_credential_sharing_controller.h"
 
+namespace device_reauth {
+class DeviceAuthenticator;
+}  // namespace device_reauth
+
 namespace password_manager {
 struct PasswordForm;
 }  // namespace password_manager
@@ -25,6 +29,10 @@ class Origin;
 using RemoteActorCredentialSelectionCallback = base::OnceCallback<void(
     password_manager::RemoteActorCredentialSharingController::Delegate::
         CredentialOrError)>;
+
+// Callback run with whether device re-authentication is required before sharing
+// a credential.
+using RemoteActorReauthRequiredCallback = base::OnceCallback<void(bool)>;
 
 // Objective-C protocol mirroring
 // `password_manager::RemoteActorCredentialSharingController::Delegate`.
@@ -47,6 +55,17 @@ using RemoteActorCredentialSelectionCallback = base::OnceCallback<void(
 - (void)didStartAutoSharingCredential:
             (const password_manager::PasswordForm&)credential
                                origin:(const url::Origin&)origin;
+
+// Checks whether device re-authentication is required before sharing a
+// credential and invokes `callback` with the result on the calling sequence.
+// `callback` must be run exactly once, otherwise the sharing request remains
+// active until cancelled or destroyed.
+- (void)checkIfReauthBeforeFillingRequiredWithCallback:
+    (RemoteActorReauthRequiredCallback)callback;
+
+// Creates a device authenticator for re-authenticating the user before sharing
+// a credential. Must not return null.
+- (std::unique_ptr<device_reauth::DeviceAuthenticator>)deviceAuthenticator;
 
 @end
 
@@ -71,6 +90,10 @@ class RemoteActorCredentialSharingDelegateBridge final
       base::OnceCallback<void(CredentialOrError)> callback) override;
   void OnAutoSharingCredential(const password_manager::PasswordForm& credential,
                                const url::Origin& origin) override;
+  void CheckIfReauthBeforeFillingRequired(
+      base::OnceCallback<void(bool)> callback) override;
+  std::unique_ptr<device_reauth::DeviceAuthenticator> GetDeviceAuthenticator()
+      override;
 
  private:
   __weak id<RemoteActorCredentialSharingDelegate> delegate_ = nil;

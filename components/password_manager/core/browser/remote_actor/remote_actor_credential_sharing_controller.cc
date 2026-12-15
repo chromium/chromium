@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
@@ -23,11 +22,8 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
-#include "components/device_reauth/device_auth_availability_checker.h"
 #include "components/device_reauth/device_authenticator.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
-#include "components/password_manager/core/browser/password_manager_client.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
@@ -56,14 +52,12 @@ RemoteActorCredentialSharingController::RemoteActorCredentialSharingController(
     PasswordStoreInterface* profile_store,
     PasswordStoreInterface* account_store,
     RemoteActorCredentialSharingService* sharing_service,
-    PasswordManagerClient* client,
     Delegate* delegate)
     : identity_manager_(identity_manager),
       sync_service_(sync_service),
       profile_store_(profile_store),
       account_store_(account_store),
       sharing_service_(sharing_service),
-      client_(client),
       delegate_(raw_ref<Delegate>::from_ptr(delegate)) {}
 
 RemoteActorCredentialSharingController::
@@ -87,7 +81,7 @@ void RemoteActorCredentialSharingController::Start(
 
   std::optional<url::Origin> origin =
       GetOriginFromDomainOrOrigin(domain_or_origin);
-  if (!client_ || !origin || task_id.empty()) {
+  if (!origin || task_id.empty()) {
     LogResult(RemoteActorCredentialSharingResult::kOtherError);
     RespondWithError(RemoteActorCredentialSharingResult::kOtherError);
     return;
@@ -290,48 +284,44 @@ void RemoteActorCredentialSharingController::OnCredentialSelected(
 
 void RemoteActorCredentialSharingController::AuthenticateIfNeeded(
     PasswordForm selected_form) {
-  std::unique_ptr<device_reauth::DeviceAuthenticator> authenticator;
-  bool reauth_required = false;
-  if (!base::FeatureList::IsEnabled(features::kDeviceReauthRefactor)) {
-    authenticator = client_->GetDeviceAuthenticator();
-    reauth_required =
-        authenticator &&
-        client_->IsReauthBeforeFillingRequiredLegacy(authenticator.get());
-  } else {
-    std::unique_ptr<device_reauth::DeviceAuthAvailabilityChecker> checker =
-        client_->GetDeviceAuthAvailabilityChecker();
-    if (checker && client_->IsReauthBeforeFillingRequired(checker.get())) {
-      authenticator = client_->GetDeviceAuthenticator();
-      reauth_required = true;
-    }
-  }
+  delegate_->CheckIfReauthBeforeFillingRequired(base::BindOnce(
+      &RemoteActorCredentialSharingController::OnReauthRequiredChecked,
+      weak_ptr_factory_.GetWeakPtr(), std::move(selected_form)));
+}
 
-  if (reauth_required) {
-    if (!authenticator) {
-      LogResult(
-          RemoteActorCredentialSharingResult::kAuthenticatorFailed);
-      RespondWithError(
-          RemoteActorCredentialSharingResult::kAuthenticatorFailed);
-      return;
-    }
-    device_authenticator_ = std::move(authenticator);
-    std::u16string message;
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_IOS)
-    const std::u16string origin_str =
-        base::UTF8ToUTF16(GetShownOrigin(origin_));
-    message = l10n_util::GetStringFUTF16(IDS_PASSWORD_MANAGER_FILLING_REAUTH,
-                                         origin_str);
-#endif
-    device_authenticator_->AuthenticateWithMessage(
-        message,
-        base::BindOnce(
-            &RemoteActorCredentialSharingController::OnAuthenticationResult,
-            weak_ptr_factory_.GetWeakPtr(), std::move(selected_form)));
+void RemoteActorCredentialSharingController::OnReauthRequiredChecked(
+    PasswordForm selected_form,
+    bool reauth_required) {
+  if (!IsActive()) {
     return;
   }
 
-  ProceedWithCredential(std::move(selected_form));
+  if (!reauth_required) {
+    ProceedWithCredential(std::move(selected_form));
+    return;
+  }
+
+  std::unique_ptr<device_reauth::DeviceAuthenticator> authenticator =
+      delegate_->GetDeviceAuthenticator();
+  if (!authenticator) {
+    LogResult(RemoteActorCredentialSharingResult::kAuthenticatorFailed);
+    RespondWithError(RemoteActorCredentialSharingResult::kAuthenticatorFailed);
+    return;
+  }
+
+  device_authenticator_ = std::move(authenticator);
+  std::u16string message;
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || \
+    BUILDFLAG(IS_IOS)
+  const std::u16string origin_str = base::UTF8ToUTF16(GetShownOrigin(origin_));
+  message = l10n_util::GetStringFUTF16(IDS_PASSWORD_MANAGER_FILLING_REAUTH,
+                                       origin_str);
+#endif
+  device_authenticator_->AuthenticateWithMessage(
+      message,
+      base::BindOnce(
+          &RemoteActorCredentialSharingController::OnAuthenticationResult,
+          weak_ptr_factory_.GetWeakPtr(), std::move(selected_form)));
 }
 
 void RemoteActorCredentialSharingController::OnAuthenticationResult(
