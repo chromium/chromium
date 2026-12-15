@@ -16,6 +16,7 @@
 #include "media/base/video_codecs.h"
 #include "media/base/win/mf_helpers.h"
 #include "media/gpu/windows/av1_guids.h"
+#include "media/gpu/windows/d3d12_helpers.h"
 #include "media/gpu/windows/d3d_status.h"
 #include "media/gpu/windows/supported_profile_helpers.h"
 #include "media/media_buildflags.h"
@@ -107,6 +108,10 @@ DXGI_FORMAT GetDecoderOutputFormat(const VideoDecoderConfig& config,
     return DXGI_FORMAT_UNKNOWN;
   }
 
+  // Note that D3D12_VIDEO_DECODE_PROFILE_HEVC_MAIN12 and
+  // D3D12_VIDEO_DECODE_PROFILE_AV1_PROFILE1 have the same GUID values as
+  // DXVA_ModeHEVC_VLD_Main12 and DXVA_ModeAV1_VLD_Profile1 respectively, so
+  // the following assignments work for D3D11 and D3D12.
 #if BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER)
   if (decoder_guid == DXVA_ModeHEVC_VLD_Main12) {
     constexpr UINT kNVIDIADeviceId = 0x10DE;
@@ -147,6 +152,13 @@ D3DDecoderConfigurator::D3DDecoderConfigurator(
   SetUpD3D11TextureDescriptor();
 }
 
+D3DDecoderConfigurator::D3DDecoderConfigurator(
+    DXGI_FORMAT decoder_output_dxgifmt,
+    GUID decoder_guid)
+    : dxgi_format_(decoder_output_dxgifmt),
+      decoder_guid_(decoder_guid),
+      supports_swap_chain_(false) {}
+
 // static
 std::unique_ptr<D3DDecoderConfigurator> D3DDecoderConfigurator::CreateForD3D11(
     const VideoDecoderConfig& config,
@@ -186,6 +198,32 @@ std::unique_ptr<D3DDecoderConfigurator> D3DDecoderConfigurator::CreateForD3D11(
   return std::make_unique<D3DDecoderConfigurator>(
       decoder_dxgi_format, decoder_guid, config.coded_size(),
       supports_nv12_decode_swap_chain);
+}
+
+// static
+std::unique_ptr<D3DDecoderConfigurator> D3DDecoderConfigurator::CreateForD3D12(
+    const VideoDecoderConfig& config,
+    uint8_t bit_depth,
+    VideoChromaSampling chroma_sampling,
+    MediaLog* media_log,
+    ComD3D12Device device) {
+  DXGI_FORMAT decoder_dxgi_format =
+      GetDefaultOutputFormat(bit_depth, chroma_sampling, media_log);
+  if (decoder_dxgi_format == DXGI_FORMAT_UNKNOWN) {
+    return nullptr;
+  }
+
+  const GUID decoder_guid =
+      GetD3D12VideoDecodeGUID(config.profile(), bit_depth, chroma_sampling);
+  decoder_dxgi_format = GetDecoderOutputFormat(
+      config, bit_depth, chroma_sampling, decoder_dxgi_format, decoder_guid,
+      [&device]() { return GetGPUVendorID(device); }, media_log);
+  if (decoder_dxgi_format == DXGI_FORMAT_UNKNOWN) {
+    return nullptr;
+  }
+
+  return std::make_unique<D3DDecoderConfigurator>(decoder_dxgi_format,
+                                                  decoder_guid);
 }
 
 bool D3DDecoderConfigurator::SupportsD3D11Device(

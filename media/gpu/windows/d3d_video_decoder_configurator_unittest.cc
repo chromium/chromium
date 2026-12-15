@@ -6,6 +6,7 @@
 
 #include "media/base/media_util.h"
 #include "media/base/win/d3d11_mocks.h"
+#include "media/base/win/d3d12_mocks.h"
 #include "media/gpu/windows/av1_guids.h"
 #include "media/gpu/windows/d3d_decoder_configurator.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -124,6 +125,32 @@ TEST_F(D3DDecoderConfiguratorUnittest, SupportsD3D11DeviceCorrectProfile) {
                       Return(S_OK)));
 
   EXPECT_TRUE(configurator->SupportsD3D11Device(vd_mock));
+}
+
+// Test that CreateForD3D12 returns the correct decoder GUID and texture format
+// for supported profiles, and returns false for unsupported profiles.
+TEST_F(D3DDecoderConfiguratorUnittest, CreateForD3D12RightFormats) {
+  NullMediaLog media_log;
+  auto device = MakeComPtr<D3D12DeviceMock>();
+  EXPECT_CALL(*device.Get(), GetAdapterLuid()).Times(0);
+  auto configurator = D3DDecoderConfigurator::CreateForD3D12(
+      CreateDecoderConfig(VP9PROFILE_PROFILE0, {1280, 720}), /*bit_depth=*/8,
+      VideoChromaSampling::k420, &media_log, device);
+  ASSERT_TRUE(configurator);
+  EXPECT_EQ(configurator->DecoderGuid(), D3D12_VIDEO_DECODE_PROFILE_VP9);
+  EXPECT_EQ(configurator->TextureFormat(), DXGI_FORMAT_NV12);
+
+  configurator = D3DDecoderConfigurator::CreateForD3D12(
+      CreateDecoderConfig(AV1PROFILE_PROFILE_HIGH, {1280, 720}),
+      /*bit_depth=*/10, VideoChromaSampling::k444, &media_log, device);
+  ASSERT_TRUE(configurator);
+  EXPECT_EQ(configurator->DecoderGuid(),
+            D3D12_VIDEO_DECODE_PROFILE_AV1_PROFILE1);
+  EXPECT_EQ(configurator->TextureFormat(), DXGI_FORMAT_Y410);
+
+  EXPECT_FALSE(D3DDecoderConfigurator::CreateForD3D12(
+      CreateDecoderConfig(THEORAPROFILE_ANY, {1280, 720}), /*bit_depth=*/8,
+      VideoChromaSampling::k420, &media_log, device));
 }
 
 }  // namespace media

@@ -13,6 +13,7 @@
 
 #include "media/gpu/media_gpu_export.h"
 #include "media/gpu/windows/d3d11_video_processor_proxy.h"
+#include "media/gpu/windows/d3d_com_defs.h"
 #include "media/gpu/windows/d3d_picture_buffer.h"
 #include "media/gpu/windows/d3d_status.h"
 #include "ui/gfx/geometry/size.h"
@@ -30,6 +31,7 @@ class MEDIA_GPU_EXPORT D3DDecoderConfigurator {
                          GUID decoder_guid,
                          gfx::Size coded_size,
                          bool supports_swap_chain);
+  D3DDecoderConfigurator(DXGI_FORMAT decoder_output_dxgifmt, GUID decoder_guid);
 
   static std::unique_ptr<D3DDecoderConfigurator> CreateForD3D11(
       const VideoDecoderConfig& config,
@@ -37,6 +39,13 @@ class MEDIA_GPU_EXPORT D3DDecoderConfigurator {
       VideoChromaSampling chroma_sampling,
       MediaLog* media_log,
       ComD3D11Device device);
+
+  static std::unique_ptr<D3DDecoderConfigurator> CreateForD3D12(
+      const VideoDecoderConfig& config,
+      uint8_t bit_depth,
+      VideoChromaSampling chroma_sampling,
+      MediaLog* media_log,
+      ComD3D12Device device);
 
   bool SupportsD3D11Device(ComD3D11VideoDevice1 video_device);
 
@@ -58,8 +67,8 @@ class MEDIA_GPU_EXPORT D3DDecoderConfigurator {
   void SetUpD3D11DecoderDescriptor(const gfx::Size& coded_size);
   void SetUpD3D11TextureDescriptor();
 
-  D3D11_TEXTURE2D_DESC output_texture_desc_;
-  D3D11_VIDEO_DECODER_DESC decoder_desc_;
+  D3D11_TEXTURE2D_DESC output_texture_desc_ = {};
+  D3D11_VIDEO_DECODER_DESC decoder_desc_ = {};
 
   const DXGI_FORMAT dxgi_format_;
   const GUID decoder_guid_;
