@@ -6,26 +6,16 @@ load("@chromium-luci//builder_config.star", "builder_config")
 load("@chromium-luci//builders.star", "builder", "cpu", "defaults", "os")
 load("@chromium-luci//gn_args.star", "gn_args")
 load("@chromium-luci//targets.star", "targets")
+load("//lib/ci_constants.star", "ci_constants")
 load("//lib/siso.star", "siso")
 load("//lib/xcode.star", "xcode")
 
 luci.bucket(
     name = "webrtc.fyi",
-    constraints = luci.bucket_constraints(
-        pools = ["luci.chromium.webrtc.fyi"],
-        service_accounts = [
-            "chromium-ci-builder@chops-service-accounts.iam.gserviceaccount.com",
-            "webrtc-ci-builder@chops-service-accounts.iam.gserviceaccount.com",
-        ],
-    ),
     bindings = [
         luci.binding(
             roles = "role/buildbucket.reader",
             groups = "all",
-        ),
-        luci.binding(
-            roles = "role/buildbucket.creator",
-            groups = "project-webrtc-led-users",
         ),
         luci.binding(
             roles = "role/buildbucket.triggerer",
@@ -42,35 +32,42 @@ luci.bucket(
             roles = "role/scheduler.owner",
             groups = "project-webrtc-admins",
         ),
-        luci.binding(
-            roles = "role/swarming.poolUser",
-            groups = "project-webrtc-admins",
-        ),
-        luci.binding(
-            roles = "role/swarming.taskTriggerer",
-            groups = "project-webrtc-admins",
-        ),
     ],
 )
 
-# Define the shadow bucket of `webrtc.fyi`.
+# Shadow bucket of `webrtc.fyi`, for led builds.
 luci.bucket(
     name = "webrtc.fyi.shadow",
     shadows = "webrtc.fyi",
-    # Only the builds with allowed pool and service account can be created
-    # in this bucket.
-    constraints = luci.bucket_constraints(
-        pools = ["luci.chromium.webrtc.fyi"],
-        service_accounts = [
-            "chromium-ci-builder@chops-service-accounts.iam.gserviceaccount.com",
-            "webrtc-ci-builder@chops-service-accounts.iam.gserviceaccount.com",
-        ],
-    ),
     bindings = [
-        # for led permissions.
         luci.binding(
             roles = "role/buildbucket.creator",
-            groups = "project-webrtc-led-users",
+            groups = [
+                "project-webrtc-admins",
+                "project-webrtc-led-users",
+            ],
+            users = [
+                ci_constants.DEFAULT_SHADOW_SERVICE_ACCOUNT,
+            ],
+        ),
+        luci.binding(
+            roles = "role/buildbucket.triggerer",
+            users = [
+                ci_constants.DEFAULT_SHADOW_SERVICE_ACCOUNT,
+            ],
+        ),
+        luci.binding(
+            roles = "role/buildbucket.reader",
+            groups = [
+                "all",
+            ],
+        ),
+        # Allow shadow builds to create ResultDB invocations.
+        luci.binding(
+            roles = "role/resultdb.invocationCreator",
+            users = [
+                ci_constants.DEFAULT_SHADOW_SERVICE_ACCOUNT,
+            ],
         ),
     ],
     dynamic = True,
@@ -98,7 +95,11 @@ defaults.set(
     experiments = {
         "chromium_tests.resultdb_module": 100,
     },
-    service_account = "chromium-ci-builder@chops-service-accounts.iam.gserviceaccount.com",
+    service_account = ci_constants.DEFAULT_SERVICE_ACCOUNT,
+    shadow_builderless = True,
+    shadow_pool = ci_constants.DEFAULT_SHADOW_POOL,
+    shadow_service_account = ci_constants.DEFAULT_SHADOW_SERVICE_ACCOUNT,
+    shadow_siso_project = siso.project.DEFAULT_UNTRUSTED,
     siso_project = siso.project.DEFAULT_TRUSTED,
     siso_remote_jobs = siso.remote_jobs.DEFAULT,
 )
