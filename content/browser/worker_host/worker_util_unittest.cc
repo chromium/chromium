@@ -4,37 +4,48 @@
 
 #include "content/browser/worker_host/worker_util.h"
 
+#include <utility>
+#include <vector>
+
 #include "base/command_line.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/unguessable_token.h"
+#include "build/build_config.h"
+#include "content/browser/agent_cluster_key.h"
 #include "content/browser/embedder_isolation_info.h"
 #include "content/browser/process_lock.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
+#include "content/browser/site_info.h"
 #include "content/browser/site_instance_impl.h"
 #include "content/browser/url_info.h"
 #include "content/common/features.h"
 #include "content/public/browser/cors_origin_pattern_setter.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/site_isolation_policy.h"
-#include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
+#include "content/public/common/url_constants.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_content_browser_client.h"
+#include "content/public/test/test_utils.h"
 #include "net/base/schemeful_site.h"
 #include "services/network/public/mojom/cors_origin_pattern.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
+#include "third_party/blink/public/mojom/frame/agent_cluster_key.mojom.h"
 #include "third_party/blink/public/mojom/storage_key/ancestor_chain_bit.mojom.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 #include "url/scheme_host_port.h"
+#include "url/url_constants.h"
 
 namespace content {
 
@@ -417,6 +428,9 @@ TEST(WorkerUtilTest, CanWorkerProcessHostOrigin) {
   MockRenderProcessHostFactory mock_rph_factory;
   RenderProcessHostImpl::set_render_process_host_factory_for_testing(
       &mock_rph_factory);
+  base::ScopedClosureRunner reset_rph_factory(base::BindOnce([]() {
+    RenderProcessHostImpl::set_render_process_host_factory_for_testing(nullptr);
+  }));
   const GURL kTargetUrl("https://target.example.com/");
   const url::Origin kTargetOrigin = url::Origin::Create(kTargetUrl);
   const url::Origin kOtherOrigin =
@@ -469,19 +483,130 @@ TEST(WorkerUtilTest, CanWorkerProcessHostOrigin) {
   EXPECT_FALSE(CanWorkerProcessHostOrigin(pdf_rph, kTargetOrigin));
   EXPECT_TRUE(CanWorkerProcessHostOrigin(pdf_rph, url::Origin()));
 
-  // 4. An unused allows-any-site process (under partial Site Isolation) must
-  // not be treated as eligible to host a creator origin.
+  // 4. Processes locked to data:, blob:null/, error-page, or opaque
+  // Document-Isolation-Policy contexts cannot host non-opaque origins or
+  // opaque origins carrying a non-data precursor, while non-opaque DIP locks
+  // continue to host their own origin.
+  {
+    base::test::ScopedCommandLine strict_cmd;
+    strict_cmd.GetProcessCommandLine()->RemoveSwitch(
+        switches::kDisableSiteIsolation);
+#if BUILDFLAG(IS_ANDROID)
+    strict_cmd.GetProcessCommandLine()->RemoveSwitch(
+        switches::kDisableSiteIsolationForPolicy);
+#endif
+    strict_cmd.GetProcessCommandLine()->AppendSwitch(switches::kSitePerProcess);
+    SiteIsolationPolicy::DisableFlagCachingForTesting();
+
+    auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+    std::vector<scoped_refptr<SiteInstanceImpl>> site_instances;
+    auto create_process = [&](const UrlInfo& url_info) -> RenderProcessHost* {
+      scoped_refptr<SiteInstanceImpl> si = SiteInstanceImpl::CreateForUrlInfo(
+          &browser_context, url_info, /*is_guest=*/false, /*is_fenced=*/false,
+          /*is_fixed_storage_partition=*/false);
+      RenderProcessHost* rph = si->GetOrCreateProcessForTesting();
+      EXPECT_TRUE(rph->Init());
+      site_instances.push_back(std::move(si));
+      return rph;
+    };
+
+    const url::Origin kOpaqueWithTargetPrecursor =
+        kTargetOrigin.DeriveNewOpaqueOrigin();
+    RenderProcessHost* data_rph =
+        create_process(UrlInfo(UrlInfoInit(GURL("data:text/html,"))
+                                   .WithOrigin(kOpaqueWithTargetPrecursor)));
+    ASSERT_TRUE(data_rph->GetProcessLock().MatchesScheme(url::kDataScheme));
+    EXPECT_FALSE(CanWorkerProcessHostOrigin(data_rph, kTargetOrigin));
+    EXPECT_FALSE(
+        CanWorkerProcessHostOrigin(data_rph, kOpaqueWithTargetPrecursor));
+    EXPECT_TRUE(CanWorkerProcessHostOrigin(data_rph, url::Origin()));
+
+    RenderProcessHost* blob_null_rph = create_process(UrlInfo(
+        UrlInfoInit(GURL("blob:null/12345678-1234-1234-1234-123456789abc"))
+            .WithOrigin(kOpaqueWithTargetPrecursor)));
+    ASSERT_TRUE(
+        blob_null_rph->GetProcessLock().GetProcessLockURL().SchemeIsBlob());
+    EXPECT_FALSE(CanWorkerProcessHostOrigin(blob_null_rph, kTargetOrigin));
+    EXPECT_FALSE(
+        CanWorkerProcessHostOrigin(blob_null_rph, kOpaqueWithTargetPrecursor));
+    EXPECT_TRUE(CanWorkerProcessHostOrigin(blob_null_rph, url::Origin()));
+
+    RenderProcessHost* dip_opaque_data_rph = create_process(
+        UrlInfo(UrlInfoInit(GURL("data:text/html,"))
+                    .WithOrigin(kOpaqueWithTargetPrecursor)
+                    .WithCrossOriginIsolationKey(
+                        AgentClusterKey::CrossOriginIsolationKey(
+                            kOpaqueWithTargetPrecursor,
+                            blink::mojom::CrossOriginIsolationMode::kConcrete,
+                            /*cross_origin_isolated_through_dip=*/true))));
+    const AgentClusterKey dip_opaque_ack =
+        dip_opaque_data_rph->GetProcessLock().agent_cluster_key();
+    ASSERT_TRUE(dip_opaque_ack.GetCrossOriginIsolationKey().has_value());
+    ASSERT_TRUE(dip_opaque_ack.GetCrossOriginIsolationKey()
+                    ->cross_origin_isolated_through_dip);
+    ASSERT_TRUE(dip_opaque_ack.GetCrossOriginIsolationKey()
+                    ->common_coi_origin.opaque());
+    ASSERT_TRUE(policy->CanCommitNewOrigin(dip_opaque_data_rph->GetID(),
+                                           kTargetOrigin));
+    EXPECT_FALSE(
+        CanWorkerProcessHostOrigin(dip_opaque_data_rph, kTargetOrigin));
+    EXPECT_FALSE(CanWorkerProcessHostOrigin(dip_opaque_data_rph,
+                                            kOpaqueWithTargetPrecursor));
+    EXPECT_TRUE(CanWorkerProcessHostOrigin(dip_opaque_data_rph, url::Origin()));
+
+    // Positive control: a non-opaque Document-Isolation-Policy process can
+    // host its own origin (and its opaque precursor) but not `kOtherOrigin`.
+    RenderProcessHost* dip_non_opaque_rph = create_process(
+        UrlInfo(UrlInfoInit(kTargetUrl)
+                    .WithCrossOriginIsolationKey(
+                        AgentClusterKey::CrossOriginIsolationKey(
+                            kTargetOrigin,
+                            blink::mojom::CrossOriginIsolationMode::kConcrete,
+                            /*cross_origin_isolated_through_dip=*/true))));
+    const AgentClusterKey dip_non_opaque_ack =
+        dip_non_opaque_rph->GetProcessLock().agent_cluster_key();
+    ASSERT_TRUE(dip_non_opaque_ack.GetCrossOriginIsolationKey().has_value());
+    ASSERT_FALSE(dip_non_opaque_ack.GetCrossOriginIsolationKey()
+                     ->common_coi_origin.opaque());
+    EXPECT_TRUE(CanWorkerProcessHostOrigin(dip_non_opaque_rph, kTargetOrigin));
+    EXPECT_TRUE(CanWorkerProcessHostOrigin(dip_non_opaque_rph,
+                                           kOpaqueWithTargetPrecursor));
+    EXPECT_FALSE(CanWorkerProcessHostOrigin(dip_non_opaque_rph, kOtherOrigin));
+
+    RenderProcessHost* error_rph =
+        create_process(UrlInfo(UrlInfoInit(GURL(kUnreachableWebDataURL))));
+    ASSERT_TRUE(error_rph->GetProcessLock().is_error_page());
+    EXPECT_FALSE(CanWorkerProcessHostOrigin(error_rph, kTargetOrigin));
+    EXPECT_TRUE(CanWorkerProcessHostOrigin(error_rph, url::Origin()));
+
+    MockRenderProcessHost invalid_lock_rph(&browser_context);
+    ASSERT_TRUE(invalid_lock_rph.GetProcessLock().is_invalid());
+    EXPECT_FALSE(CanWorkerProcessHostOrigin(&invalid_lock_rph, kTargetOrigin));
+    EXPECT_FALSE(CanWorkerProcessHostOrigin(&invalid_lock_rph, url::Origin()));
+  }
+
+  // 5. Under partial Site Isolation, an unused allows-any-site process must
+  // not be treated as eligible to host a creator origin, whereas a used
+  // allows-any-site process can host an unisolated origin.
   base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
+      switches::kDisableSiteIsolation);
+#if BUILDFLAG(IS_ANDROID)
+  scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
+      switches::kDisableSiteIsolationForPolicy);
+#endif
   scoped_command_line.GetProcessCommandLine()->RemoveSwitch(
       switches::kSitePerProcess);
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kDefaultSiteInstanceGroups);
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kDefaultSiteInstanceGroups},
+      /*disabled_features=*/{features::kStrictOriginIsolation,
+                             features::kOriginKeyedProcessesByDefault});
   class NoStrictSiteIsolationClient : public TestContentBrowserClient {
    public:
     bool ShouldEnableStrictSiteIsolation() override { return false; }
   } no_strict_client;
-  ContentBrowserClient* prev_client =
-      SetBrowserClientForTesting(&no_strict_client);
+  ScopedContentBrowserClientSetting scoped_client(&no_strict_client);
   SiteIsolationPolicy::DisableFlagCachingForTesting();
 
   scoped_refptr<SiteInstanceImpl> unused_si =
@@ -492,8 +617,238 @@ TEST(WorkerUtilTest, CanWorkerProcessHostOrigin) {
   EXPECT_TRUE(unused_rph->GetProcessLock().is_unused());
   EXPECT_FALSE(CanWorkerProcessHostOrigin(unused_rph, kTargetOrigin));
 
-  SetBrowserClientForTesting(prev_client);
-  RenderProcessHostImpl::set_render_process_host_factory_for_testing(nullptr);
+  scoped_refptr<SiteInstanceImpl> used_si = SiteInstanceImpl::CreateForUrlInfo(
+      &browser_context, UrlInfo::CreateForTesting(kTargetUrl),
+      /*is_guest=*/false, /*is_fenced=*/false,
+      /*is_fixed_storage_partition=*/false);
+  RenderProcessHost* used_rph = used_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(used_rph->Init());
+  ASSERT_TRUE(used_rph->GetProcessLock().AllowsAnySite());
+  ASSERT_FALSE(used_rph->GetProcessLock().is_unused());
+  EXPECT_TRUE(CanWorkerProcessHostOrigin(used_rph, kTargetOrigin));
+}
+
+TEST(WorkerUtilTest, CanCreatorProcessCreateSharedWorker) {
+  BrowserTaskEnvironment task_environment;
+  TestBrowserContext browser_context;
+  MockRenderProcessHostFactory mock_rph_factory;
+  RenderProcessHostImpl::set_render_process_host_factory_for_testing(
+      &mock_rph_factory);
+  base::ScopedClosureRunner reset_rph_factory(base::BindOnce([]() {
+    RenderProcessHostImpl::set_render_process_host_factory_for_testing(nullptr);
+  }));
+
+  base::test::ScopedCommandLine strict_cmd;
+  strict_cmd.GetProcessCommandLine()->RemoveSwitch(
+      switches::kDisableSiteIsolation);
+#if BUILDFLAG(IS_ANDROID)
+  strict_cmd.GetProcessCommandLine()->RemoveSwitch(
+      switches::kDisableSiteIsolationForPolicy);
+#endif
+  strict_cmd.GetProcessCommandLine()->AppendSwitch(switches::kSitePerProcess);
+  SiteIsolationPolicy::DisableFlagCachingForTesting();
+
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const GURL kTargetUrl("https://target.example.com/");
+  const url::Origin kTargetOrigin = url::Origin::Create(kTargetUrl);
+  const url::Origin kOtherOrigin =
+      url::Origin::Create(GURL("https://other.example.org/"));
+  const url::Origin kOpaqueWithTargetPrecursor =
+      kTargetOrigin.DeriveNewOpaqueOrigin();
+  const url::Origin kPrecursorlessOpaque;
+
+  std::vector<scoped_refptr<SiteInstanceImpl>> site_instances;
+  auto create_site_instance = [&](const UrlInfo& url_info)
+      -> std::pair<SiteInstanceImpl*, RenderProcessHost*> {
+    scoped_refptr<SiteInstanceImpl> si = SiteInstanceImpl::CreateForUrlInfo(
+        &browser_context, url_info, /*is_guest=*/false, /*is_fenced=*/false,
+        /*is_fixed_storage_partition=*/false);
+    RenderProcessHost* rph = si->GetOrCreateProcessForTesting();
+    EXPECT_TRUE(rph->Init());
+    SiteInstanceImpl* raw_si = si.get();
+    site_instances.push_back(std::move(si));
+    return {raw_si, rph};
+  };
+
+  // 1. Normal locked process allows its non-opaque origin and an opaque origin
+  // whose non-opaque precursor was committed, while rejecting precursorless
+  // opaque origins, uncommitted opaque precursors, and cross-site origins.
+  auto [target_si, target_rph] =
+      create_site_instance(UrlInfo::CreateForTesting(kTargetUrl));
+  ASSERT_TRUE(policy->CanCommitNewOrigin(target_rph->GetID(), kTargetOrigin));
+  ASSERT_FALSE(policy->CanAccessDataForOrigin(target_rph->GetID().value(),
+                                              kTargetOrigin));
+  EXPECT_TRUE(CanCreatorProcessCreateSharedWorker(
+      target_rph, target_si->GetSiteInfo(), kTargetOrigin));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      target_rph, target_si->GetSiteInfo(), kPrecursorlessOpaque));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      target_rph, target_si->GetSiteInfo(), kOtherOrigin));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      target_rph, target_si->GetSiteInfo(),
+      kOtherOrigin.DeriveNewOpaqueOrigin()));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      target_rph, target_si->GetSiteInfo(), kOpaqueWithTargetPrecursor));
+  policy->AddCommittedOrigin(target_rph->GetID().value(), kTargetOrigin);
+  EXPECT_TRUE(CanCreatorProcessCreateSharedWorker(
+      target_rph, target_si->GetSiteInfo(), kOpaqueWithTargetPrecursor));
+
+  // 2. Real invalid-lock process is rejected for all origins.
+  MockRenderProcessHost invalid_lock_rph(&browser_context);
+  ASSERT_TRUE(invalid_lock_rph.GetProcessLock().is_invalid());
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      &invalid_lock_rph, target_si->GetSiteInfo(), kPrecursorlessOpaque));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      &invalid_lock_rph, target_si->GetSiteInfo(), kTargetOrigin));
+
+  // 3. Opaque-locked (`data:` / `blob:null/`) and opaque-DIP processes reject
+  // all origins, while a non-opaque DIP process allows its own origin (and a
+  // committed opaque precursor).
+  auto [data_si, data_rph] = create_site_instance(
+      UrlInfo(UrlInfoInit(GURL("data:text/html,"))
+                  .WithOrigin(kOpaqueWithTargetPrecursor)));
+  ASSERT_TRUE(data_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_TRUE(data_rph->GetProcessLock().HasOpaqueOrigin());
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      data_rph, data_si->GetSiteInfo(), kPrecursorlessOpaque));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      data_rph, data_si->GetSiteInfo(), kTargetOrigin));
+
+  auto [blob_si, blob_rph] = create_site_instance(UrlInfo(
+      UrlInfoInit(GURL("blob:null/12345678-1234-1234-1234-123456789abc"))
+          .WithOrigin(kOpaqueWithTargetPrecursor)));
+  ASSERT_TRUE(blob_rph->GetProcessLock().IsLockedToSite());
+  ASSERT_TRUE(blob_rph->GetProcessLock().HasOpaqueOrigin());
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      blob_rph, blob_si->GetSiteInfo(), kPrecursorlessOpaque));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      blob_rph, blob_si->GetSiteInfo(), kTargetOrigin));
+
+  auto [dip_opaque_si, dip_opaque_rph] = create_site_instance(UrlInfo(
+      UrlInfoInit(GURL("data:text/html,"))
+          .WithOrigin(kOpaqueWithTargetPrecursor)
+          .WithCrossOriginIsolationKey(AgentClusterKey::CrossOriginIsolationKey(
+              kOpaqueWithTargetPrecursor,
+              blink::mojom::CrossOriginIsolationMode::kConcrete,
+              /*cross_origin_isolated_through_dip=*/true))));
+  const AgentClusterKey dip_opaque_ack =
+      dip_opaque_rph->GetProcessLock().agent_cluster_key();
+  ASSERT_TRUE(dip_opaque_ack.GetCrossOriginIsolationKey().has_value());
+  ASSERT_TRUE(
+      dip_opaque_ack.GetCrossOriginIsolationKey()->common_coi_origin.opaque());
+  ASSERT_FALSE(dip_opaque_rph->GetProcessLock().HasOpaqueOrigin());
+  ASSERT_TRUE(
+      policy->CanCommitNewOrigin(dip_opaque_rph->GetID(), kTargetOrigin));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      dip_opaque_rph, dip_opaque_si->GetSiteInfo(), kPrecursorlessOpaque));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      dip_opaque_rph, dip_opaque_si->GetSiteInfo(), kTargetOrigin));
+
+  auto [dip_non_opaque_si, dip_non_opaque_rph] = create_site_instance(UrlInfo(
+      UrlInfoInit(kTargetUrl)
+          .WithCrossOriginIsolationKey(AgentClusterKey::CrossOriginIsolationKey(
+              kTargetOrigin, blink::mojom::CrossOriginIsolationMode::kConcrete,
+              /*cross_origin_isolated_through_dip=*/true))));
+  const AgentClusterKey dip_non_opaque_ack =
+      dip_non_opaque_rph->GetProcessLock().agent_cluster_key();
+  ASSERT_TRUE(dip_non_opaque_ack.GetCrossOriginIsolationKey().has_value());
+  ASSERT_FALSE(dip_non_opaque_ack.GetCrossOriginIsolationKey()
+                   ->common_coi_origin.opaque());
+  EXPECT_TRUE(CanCreatorProcessCreateSharedWorker(
+      dip_non_opaque_rph, dip_non_opaque_si->GetSiteInfo(), kTargetOrigin));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      dip_non_opaque_rph, dip_non_opaque_si->GetSiteInfo(),
+      kPrecursorlessOpaque));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      dip_non_opaque_rph, dip_non_opaque_si->GetSiteInfo(), kOtherOrigin));
+  policy->AddCommittedOrigin(dip_non_opaque_rph->GetID().value(),
+                             kTargetOrigin);
+  EXPECT_TRUE(CanCreatorProcessCreateSharedWorker(
+      dip_non_opaque_rph, dip_non_opaque_si->GetSiteInfo(),
+      kOpaqueWithTargetPrecursor));
+
+  // 4. Restricted ProcessLocks (paired with a normal SiteInfo) and restricted
+  // SiteInfos (paired with a normal ProcessLock, as in `--single-process`) are
+  // each independently rejected.
+  auto [sandboxed_si, sandboxed_rph] =
+      create_site_instance(UrlInfo(UrlInfoInit(kTargetUrl).WithSandbox(true)));
+  ASSERT_TRUE(sandboxed_si->GetSiteInfo().IsSandboxed());
+  ASSERT_TRUE(sandboxed_rph->GetProcessLock().is_sandboxed());
+  auto [pdf_si, pdf_rph] = create_site_instance(UrlInfo(
+      UrlInfoInit(kTargetUrl)
+          .WithEmbedderIsolationInfo(EmbedderIsolationInfo::CreateForPdf())));
+  ASSERT_TRUE(pdf_si->GetSiteInfo().is_pdf());
+  ASSERT_TRUE(pdf_rph->GetProcessLock().is_pdf());
+  auto [error_si, error_rph] =
+      create_site_instance(UrlInfo(UrlInfoInit(GURL(kUnreachableWebDataURL))));
+  ASSERT_TRUE(error_si->GetSiteInfo().IsErrorPage());
+  ASSERT_TRUE(error_rph->GetProcessLock().is_error_page());
+
+  // ProcessLock-only discrimination (normal `target_si->GetSiteInfo()`).
+  for (RenderProcessHost* restricted_rph :
+       {sandboxed_rph, pdf_rph, error_rph, dip_opaque_rph}) {
+    SCOPED_TRACE(restricted_rph->GetProcessLock().ToString());
+    EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+        restricted_rph, target_si->GetSiteInfo(), kTargetOrigin));
+    EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+        restricted_rph, target_si->GetSiteInfo(), kPrecursorlessOpaque));
+  }
+
+  // SiteInfo-only discrimination (normal `target_rph`).
+  for (SiteInstanceImpl* restricted_si :
+       {sandboxed_si, pdf_si, error_si, dip_opaque_si}) {
+    SCOPED_TRACE(restricted_si->GetSiteInfo().GetDebugString());
+    EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+        target_rph, restricted_si->GetSiteInfo(), kTargetOrigin));
+    EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+        target_rph, restricted_si->GetSiteInfo(), kPrecursorlessOpaque));
+  }
+
+  // 5. Under partial Site Isolation, an unused allows-any-site process is
+  // rejected, and a used allows-any-site process allows unisolated non-opaque
+  // origins while rejecting precursorless opaque origins.
+  base::test::ScopedCommandLine partial_cmd;
+  partial_cmd.GetProcessCommandLine()->RemoveSwitch(switches::kSitePerProcess);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{features::kDefaultSiteInstanceGroups},
+      /*disabled_features=*/{features::kStrictOriginIsolation,
+                             features::kOriginKeyedProcessesByDefault});
+  class NoStrictSiteIsolationClient : public TestContentBrowserClient {
+   public:
+    bool ShouldEnableStrictSiteIsolation() override { return false; }
+  } no_strict_client;
+  ScopedContentBrowserClientSetting scoped_client(&no_strict_client);
+  SiteIsolationPolicy::DisableFlagCachingForTesting();
+
+  scoped_refptr<SiteInstanceImpl> unused_si =
+      SiteInstanceImpl::Create(&browser_context);
+  RenderProcessHost* unused_rph = unused_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(unused_rph->Init());
+  ASSERT_TRUE(unused_rph->GetProcessLock().AllowsAnySite());
+  ASSERT_TRUE(unused_rph->GetProcessLock().is_unused());
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      unused_rph, unused_si->GetSiteInfo(), kTargetOrigin));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      unused_rph, unused_si->GetSiteInfo(), kPrecursorlessOpaque));
+
+  scoped_refptr<SiteInstanceImpl> used_si = SiteInstanceImpl::CreateForUrlInfo(
+      &browser_context, UrlInfo::CreateForTesting(kTargetUrl),
+      /*is_guest=*/false, /*is_fenced=*/false,
+      /*is_fixed_storage_partition=*/false);
+  RenderProcessHost* used_rph = used_si->GetOrCreateProcessForTesting();
+  ASSERT_TRUE(used_rph->Init());
+  ASSERT_TRUE(used_rph->GetProcessLock().AllowsAnySite());
+  ASSERT_FALSE(used_rph->GetProcessLock().is_unused());
+  EXPECT_TRUE(CanCreatorProcessCreateSharedWorker(
+      used_rph, used_si->GetSiteInfo(), kTargetOrigin));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      used_rph, used_si->GetSiteInfo(), kPrecursorlessOpaque));
+  EXPECT_FALSE(CanCreatorProcessCreateSharedWorker(
+      used_rph, used_si->GetSiteInfo(), kOpaqueWithTargetPrecursor));
+  policy->AddCommittedOrigin(used_rph->GetID().value(), kTargetOrigin);
+  EXPECT_TRUE(CanCreatorProcessCreateSharedWorker(
+      used_rph, used_si->GetSiteInfo(), kOpaqueWithTargetPrecursor));
 }
 
 }  // namespace content

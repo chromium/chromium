@@ -460,6 +460,21 @@ void SharedWorkerServiceImpl::ConnectToWorker(
     creation_context_type = browser_derived_context_type;
   }
 
+  auto* site_instance = render_frame_host->GetSiteInstance();
+  if (!site_instance) {
+    ScriptLoadFailed(std::move(client), /*error_message=*/"");
+    return;
+  }
+
+  if (base::FeatureList::IsEnabled(
+          kSharedWorkerSiteInstanceFromCreatorOrigin) &&
+      !CanCreatorProcessCreateSharedWorker(render_frame_host->GetProcess(),
+                                           site_instance->GetSiteInfo(),
+                                           storage_key.origin())) {
+    ScriptLoadFailed(std::move(client), /*error_message=*/"");
+    return;
+  }
+
   SharedWorkerHost* host = FindMatchingSharedWorkerHost(
       info->url, info->options->name, storage_key, info->same_site_cookies);
   if (host) {
@@ -514,11 +529,6 @@ void SharedWorkerServiceImpl::ConnectToWorker(
   // Could not find an existing SharedWorkerHost to reuse. Create a new one.
 
   // Get a storage domain.
-  auto* site_instance = render_frame_host->GetSiteInstance();
-  if (!site_instance) {
-    ScriptLoadFailed(std::move(client), /*error_message=*/"");
-    return;
-  }
   auto partition_domain = site_instance->GetPartitionDomain(storage_partition_);
   bool is_opaque_origin_enabled =
       GetContentClient()->browser()->IsDataUrlInWebWorkerOpaqueOriginEnabled(
@@ -656,6 +666,19 @@ SharedWorkerHost* SharedWorkerServiceImpl::CreateWorker(
   const url::Origin script_origin = url::Origin::Create(instance.url());
   const bool preserve_creator_isolation =
       base::FeatureList::IsEnabled(kSharedWorkerSiteInstanceFromCreatorOrigin);
+  // Verify that the creator's process is eligible before using
+  // `effective_creator_origin` to allocate a non-isolated SiteInstance (or
+  // hosting the worker in the creator's process). Processes locked to e.g.
+  // sandboxed, PDF, error-page, data:, blob:null/, or opaque COI contexts—as
+  // well as precursorless opaque creators or unlocked processes that have not
+  // committed the non-opaque precursor origin—must not allocate a worker
+  // SiteInstance for that precursor or leave their restricted process boundary.
+  if (preserve_creator_isolation &&
+      !CanCreatorProcessCreateSharedWorker(
+          creator.GetProcess(), site_instance->GetSiteInfo(),
+          instance.creator_storage_key().origin())) {
+    return nullptr;
+  }
   if (site_instance->IsCrossOriginIsolated()) {
     const SiteInfo& creator_site_info = site_instance->GetSiteInfo();
     const IsolationContext& creator_isolation_context =

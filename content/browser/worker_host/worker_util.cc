@@ -10,14 +10,17 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/function_ref.h"
+#include "content/browser/agent_cluster_key.h"
 #include "content/browser/process_lock.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
+#include "content/browser/site_info.h"
 #include "content/common/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/shared_cors_origin_access_list.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -113,6 +116,21 @@ bool IsCrossOriginBlobWorkerAllowed(const url::Origin& worker_origin,
           std::ranges::contains(url::GetLocalSchemes(),
                                 worker_origin.scheme()) ||
           renderer_origin_is_opaque);
+}
+
+bool HasOpaqueCrossOriginIsolationKey(
+    const AgentClusterKey& agent_cluster_key) {
+  const std::optional<AgentClusterKey::CrossOriginIsolationKey>& coi_key =
+      agent_cluster_key.GetCrossOriginIsolationKey();
+  return coi_key.has_value() && coi_key->common_coi_origin.opaque();
+}
+
+bool IsRestrictedWorkerProcessLock(const ProcessLock& process_lock) {
+  return process_lock.is_invalid() || process_lock.is_sandboxed() ||
+         process_lock.is_pdf() || process_lock.is_error_page() ||
+         (process_lock.AllowsAnySite() && process_lock.is_unused()) ||
+         (process_lock.IsLockedToSite() && process_lock.HasOpaqueOrigin()) ||
+         HasOpaqueCrossOriginIsolationKey(process_lock.agent_cluster_key());
 }
 
 }  // namespace
@@ -313,11 +331,39 @@ bool CanWorkerProcessHostOrigin(RenderProcessHost* process_host,
   if (!non_opaque_origin.has_value()) {
     return true;
   }
-  if (process_lock.is_sandboxed() || process_lock.is_pdf() ||
-      (process_lock.AllowsAnySite() && process_lock.is_unused())) {
+  if (IsRestrictedWorkerProcessLock(process_lock)) {
     return false;
   }
   return policy->CanCommitNewOrigin(process_id, *non_opaque_origin);
+}
+
+bool CanCreatorProcessCreateSharedWorker(RenderProcessHost* creator_process,
+                                         const SiteInfo& creator_site_info,
+                                         const url::Origin& creator_origin) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK(creator_process);
+  if (creator_site_info.IsSandboxed() || creator_site_info.is_pdf() ||
+      creator_site_info.IsErrorPage() ||
+      HasOpaqueCrossOriginIsolationKey(creator_site_info.agent_cluster_key())) {
+    return false;
+  }
+  const std::optional<url::Origin> effective_creator_origin =
+      GetNonOpaqueOrPrecursorOrigin(creator_origin);
+  if (!effective_creator_origin.has_value()) {
+    return false;
+  }
+  auto* policy = ChildProcessSecurityPolicyImpl::GetInstance();
+  const ChildProcessId process_id = creator_process->GetID();
+  const ProcessLock creator_process_lock = policy->GetProcessLock(process_id);
+  if (IsRestrictedWorkerProcessLock(creator_process_lock)) {
+    return false;
+  }
+  if (creator_origin.opaque() &&
+      !policy->CanAccessDataForOrigin(process_id.value(),
+                                      *effective_creator_origin)) {
+    return false;
+  }
+  return policy->CanCommitNewOrigin(process_id, *effective_creator_origin);
 }
 
 }  // namespace content
