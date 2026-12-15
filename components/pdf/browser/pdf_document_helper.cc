@@ -22,7 +22,6 @@
 #include "content/public/common/referrer_type_converters.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "pdf/mojom/pdf.mojom.h"
-#include "pdf/pdf_features.h"
 #include "services/network/public/mojom/referrer_policy.mojom-shared.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -100,10 +99,9 @@ PDFDocumentHelper* PDFDocumentHelper::MaybeGetForWebContents(
     content::WebContents& contents) {
   PDFDocumentHelper* pdf_helper = nullptr;
 
-  // Iterate through each of the render frame hosts, because the frame
-  // associated to a PDFDocumentHelper is not guaranteed to be a specific frame.
-  // For example, if kPdfOopif feature is enabled, the frame is the top frame.
-  // If kPdfOopif is disabled, it is a child frame.
+  // Iterate through each of the render frame hosts, because the PDF content
+  // frame associated with a PDFDocumentHelper can be at any depth > 1 in the
+  // frame tree (under the embedder frame and the PDF extension frame).
   contents.ForEachRenderFrameHostWithAction(
       [&pdf_helper](content::RenderFrameHost* rfh) {
         auto* possible_pdf_helper =
@@ -136,10 +134,6 @@ PDFDocumentHelper::PDFDocumentHelper(
       client_(std::move(client)) {}
 
 PDFDocumentHelper::~PDFDocumentHelper() {
-  if (pdf_rwh_) {
-    pdf_rwh_->RemoveObserver(this);
-  }
-
   if (!touch_selection_controller_client_manager_) {
     return;
   }
@@ -156,33 +150,11 @@ void PDFDocumentHelper::SetListener(
     mojo::PendingRemote<mojom::PdfListener> listener) {
   remote_pdf_client_.reset();
   remote_pdf_client_.Bind(std::move(listener));
-
-  if (pdf_rwh_) {
-    pdf_rwh_->RemoveObserver(this);
-  }
-
-  content::RenderFrameHost* pdf_host;
-  if (chrome_pdf::features::IsOopifPdfEnabled()) {
-    pdf_host = &render_frame_host();
-  } else {
-    content::RenderFrameHost* main_frame =
-        GetWebContents().GetPrimaryMainFrame();
-    content::RenderFrameHost* pdf_frame =
-        pdf_frame_util::FindPdfChildFrame(main_frame);
-    pdf_host = pdf_frame ? pdf_frame : main_frame;
-  }
-
-  pdf_rwh_ = pdf_host->GetRenderWidgetHost();
-  pdf_rwh_->AddObserver(this);
 }
 
 gfx::PointF PDFDocumentHelper::ConvertHelper(const gfx::PointF& point,
                                              float scale) {
-  if (!pdf_rwh_) {
-    return point;
-  }
-
-  content::RenderWidgetHostView* view = pdf_rwh_->GetView();
+  content::RenderWidgetHostView* view = render_frame_host().GetView();
   if (!view) {
     return point;
   }
@@ -267,7 +239,7 @@ bool PDFDocumentHelper::IsFocused() const {
     focused_frame = web_contents->GetPrimaryMainFrame();
   }
   content::RenderWidgetHost* expected_rwh =
-      pdf_rwh_ ? pdf_rwh_.get() : render_frame_host().GetRenderWidgetHost();
+      render_frame_host().GetRenderWidgetHost();
   return focused_frame && expected_rwh &&
          focused_frame->GetRenderWidgetHost() == expected_rwh;
 }
@@ -313,13 +285,6 @@ void PDFDocumentHelper::DidScroll() {
   touch_selection_controller_client_manager_->UpdateClientSelectionBounds(
       start, end, this, this);
   client_->OnDidScroll(start, end);
-}
-
-void PDFDocumentHelper::RenderWidgetHostDestroyed(
-    content::RenderWidgetHost* widget_host) {
-  if (pdf_rwh_ == widget_host) {
-    pdf_rwh_ = nullptr;
-  }
 }
 
 bool PDFDocumentHelper::SupportsAnimation() const {
@@ -542,17 +507,7 @@ void PDFDocumentHelper::RunContextMenu() {
   if (!IsClientFocused()) {
     return;
   }
-  content::RenderFrameHost* focused_frame;
-  if (chrome_pdf::features::IsOopifPdfEnabled()) {
-    focused_frame = &render_frame_host();
-  } else {
-    focused_frame = GetWebContents().GetFocusedFrame();
-    if (!focused_frame) {
-      return;
-    }
-  }
-
-  content::RenderWidgetHost* widget = focused_frame->GetRenderWidgetHost();
+  content::RenderWidgetHost* widget = render_frame_host().GetRenderWidgetHost();
   if (!widget || !widget->GetView()) {
     return;
   }
@@ -637,12 +592,7 @@ void PDFDocumentHelper::OnPdfFirstContentPainted(base::TimeTicks paint_time) {
   }
   did_report_first_content_paint_ = true;
 
-  // `GetWebContents()` is the contents the PDF frame lives in, which under the
-  // MimeHandlerView guest architecture is the guest rather than the tab. The
-  // responsible contents is the tab in both architectures, and is what a
-  // subscriber can recognize.
-  NotifyPdfFirstContentPainted(GetWebContents().GetResponsibleWebContents(),
-                               paint_time);
+  NotifyPdfFirstContentPainted(&GetWebContents(), paint_time);
 }
 
 void PDFDocumentHelper::SavePdf() {
@@ -650,9 +600,7 @@ void PDFDocumentHelper::SavePdf() {
 
   // Save using the PDF embedder host.
   content::RenderFrameHost* rfh =
-      chrome_pdf::features::IsOopifPdfEnabled()
-          ? pdf_frame_util::GetEmbedderHost(&render_frame_host())
-          : GetWebContents().GetOuterWebContentsFrame();
+      pdf_frame_util::GetEmbedderHost(&render_frame_host());
   if (!rfh) {
     return;
   }

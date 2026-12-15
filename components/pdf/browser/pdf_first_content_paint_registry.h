@@ -24,10 +24,7 @@ namespace pdf {
 // subscriber that had to wait for the helper to exist would have to poll for
 // it; subscribing here cannot race because the list outlives every helper.
 //
-// `embedder` is the WebContents responsible for displaying the PDF - the tab -
-// under both the MimeHandlerView guest architecture and OOPIF, so a subscriber
-// can match it against a tab it cares about without knowing which architecture
-// is in use.
+// `embedder` is the WebContents displaying the PDF (the tab).
 using PdfFirstContentPaintCallbackList =
     base::RepeatingCallbackList<void(content::WebContents* embedder,
                                      base::TimeTicks paint_time)>;
