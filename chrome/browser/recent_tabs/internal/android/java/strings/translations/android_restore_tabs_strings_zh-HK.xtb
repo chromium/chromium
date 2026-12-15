@@ -5,6 +5,7 @@
 <translation id="1275718070701477396">已選取</translation>
 <translation id="1356944128023012143">閂咗顯示已同步裝置同要喺全新還原工作流程入面還原嘅所揀分頁清單。</translation>
 <translation id="1816430105422765050">改變呢個選單項目之下嘅其他已同步裝置。</translation>
+<translation id="2279895109976596821">揀「<ph name="GROUP_TITLE" />」分頁群組</translation>
 <translation id="2575169127313449202">您可從下列清單中的裝置取得分頁</translation>
 <translation id="3575801299326994724">睇下喺目前所揀嘅裝置度要還原嘅分頁。</translation>
 <translation id="3665329097964129553">{TABS_COUNT,plural, =1{<ph name="TABS_COUNT_ONE" /> 個分頁，上次更新時間：<ph name="TIME_SINCE_MODIFIED" />}other{<ph name="TABS_COUNT_MANY" /> 個分頁，上次更新時間：<ph name="TIME_SINCE_MODIFIED" />}}</translation>
@@ -21,4 +22,5 @@
 <translation id="7927711904086083099">未選取</translation>
 <translation id="8003146088970081079">選擇要取得分頁的裝置</translation>
 <translation id="8019269305087157499">選擇裝置</translation>
+<translation id="8534376667493353823">已開啟</translation>
 </translationbundle>

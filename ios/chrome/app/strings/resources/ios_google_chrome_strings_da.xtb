@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="da">
+<translation id="1074351264807130949">Gemini i Chrome bruger automatisk browsing til at arbejde på dine faner og hjælpe dig med at få mere fra hånden, f.eks. booke aftaler, oprette kurve og meget mere. Den viser sin fremgangsmåde og forsøger at få din bekræftelse, inden den foretager følsomme handlinger. Du kan til enhver tid stoppe den eller overtage opgaven.</translation>
 <translation id="1076643793026027628">Chrome åbner automatisk YouTube-inkognitolinks i inkognitotilstand.</translation>
 <translation id="1081114897601629648">Følgende adgangskoder blev ikke importeret til Google Adgangskodeadministrator, fordi de ikke opfylder kravene.</translation>
 <translation id="1086486568852410168">Søg med Google Lens</translation>
@@ -246,6 +247,7 @@ Prøv at vente et par minutter, før du skifter konto. Hvis du skifter konto nu,
 <translation id="6373751563207403289">Sikkerhedstjek beskytter dig mod brud på datasikkerheden, usikre websites og meget mere. Modtag underretninger om eventuelle privatlivsrelaterede eller sikkerhedsmæssige problemer, som Chrome registrerer for dig.</translation>
 <translation id="6389317667633680932">Se nye funktioner, der hjælper dig med at få mest muligt ud af Chrome.</translation>
 <translation id="6427126399757991875">Din organisation konfigurerer Chrome...</translation>
+<translation id="6453685805545451386">Få mere fra hånden med automatisk browsing i Chrome</translation>
 <translation id="6481963882741794338">Tilknyt Chrome og andre Google-tjenester med henblik på personlig tilpasning og andre formål</translation>
 <translation id="6484712497741564393">Logget ind som <ph name="EMAIL" />.
 

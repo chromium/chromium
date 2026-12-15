@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Diystyru'r cerdyn.</translation>
 <translation id="4861953997778766866">Gall pawb wneud newidiadau i'ch grwpiau tabiau a rennir</translation>
 <translation id="4871719318659334896">Cau'r grŵp</translation>
+<translation id="4873349390401707819">Ychwanegu tabiau at eich chwiliad</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{Adfer ac agor grŵp tabiau <ph name="TITLE_OF_GROUP" /> gydag <ph name="TABS_COUNT_ONE" /> tab, lliw <ph name="COLOR_NAME" />.}zero{Adfer ac agor grŵp tabiau <ph name="TITLE_OF_GROUP" /> gyda <ph name="TABS_COUNT_MANY" /> tabiau, lliw <ph name="COLOR_NAME" />.}two{Adfer ac agor grŵp tabiau <ph name="TITLE_OF_GROUP" /> gyda <ph name="TABS_COUNT_MANY" /> dab, lliw <ph name="COLOR_NAME" />.}few{Adfer ac agor grŵp tabiau <ph name="TITLE_OF_GROUP" /> gyda <ph name="TABS_COUNT_MANY" /> thab, lliw <ph name="COLOR_NAME" />.}many{Adfer ac agor grŵp tabiau <ph name="TITLE_OF_GROUP" /> gyda <ph name="TABS_COUNT_MANY" /> thab, lliw <ph name="COLOR_NAME" />.}other{Adfer ac agor grŵp tabiau <ph name="TITLE_OF_GROUP" /> gyda <ph name="TABS_COUNT_MANY" /> tab, lliw <ph name="COLOR_NAME" />.}}</translation>
 <translation id="4881695831933465202">Agor</translation>
 <translation id="4894777338623123366">Rhannu sgrîn tab</translation>

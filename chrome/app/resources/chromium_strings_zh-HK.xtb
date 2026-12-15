@@ -370,6 +370,7 @@
 <translation id="5088350632679445418">使用「搜尋」開始新對話串</translation>
 <translation id="5123973130450702873">Chromium 需要相關權限才能追蹤手勢</translation>
 <translation id="5141988424377517949">由於最近沒有瀏覽記錄，Chromium 已移除<ph name="PERMISSION_1" />、<ph name="PERMISSION_2" />和<ph name="PERMISSION_3" />權限。</translation>
+<translation id="5168954962162525521">提出關於此頁的問題</translation>
 <translation id="5171868502429358653">登入 Chromium</translation>
 <translation id="5174969993834422967">系統已按照你的使用習慣封鎖通知。如要允許此網站傳送通知，請按一下網址列右上角的通知圖示。</translation>
 <translation id="5174983315706567306">磁碟空間不足。</translation>
@@ -704,6 +705,7 @@ Chromium 無法復原您的設定。</translation>
 <translation id="81770708095080097">此檔案不安全，因此 Chromium 已封鎖此檔案。</translation>
 <translation id="8177354974561647890">如要配合此設定檔「使用 Chromium 搜尋」，請開啟 Chromium 並登入</translation>
 <translation id="8177472873527554730">在頁面上找不到內容</translation>
+<translation id="8177569936387833594">閂埋圖片搜尋</translation>
 <translation id="8200109504272824693">輸入用於在帳戶 <ph name="USER_EMAIL" /> 中使用及儲存 Chromium 資料的密碼短語</translation>
 <translation id="820759916613250543">使用「圖片搜尋」搜尋此圖片</translation>
 <translation id="8221491193165283816">您通常會封鎖通知。如要允許此網站向您傳送通知，請按這裡。</translation>

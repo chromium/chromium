@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Pseudonim</translation>
 <translation id="169048873465870056">Elimini fila și ștergi grupul?</translation>
 <translation id="1692115862433274081">Folosește alt cont</translation>
+<translation id="1692775886887472370">Examinează planul de navigare automată</translation>
 <translation id="1698090540708020240">Importă parole…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> selectate</translation>
 <translation id="1702583479431863204">Fixarea site-ului a fost anulată.</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Șterge după o lună</translation>
 <translation id="2161446265348023004">Comută la fereastra deschisă</translation>
 <translation id="2164946989711475905">Conectează-te…</translation>
+<translation id="2169879829959363619">Gemini alege site-urile pe care le va folosi pentru a finaliza activitatea și îți poate distribui informațiile cu caracter personal. Ești responsabil pentru acțiunile realizate de Gemini în timpul activităților.</translation>
 <translation id="2175927920773552910">Cod QR</translation>
 <translation id="2180338296831857171">Șterge adrese</translation>
 <translation id="218350106843433823">Completează automat parolele și cheile de acces</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Ultima filă deschisă pe toate dispozitivele</translation>
 <translation id="325717987950204592">Atinge Confidențialitate și securitate</translation>
 <translation id="3259451381796379533">Acest cont nu va funcționa cu Gemini. Conectează-te cu alt Cont Google.</translation>
+<translation id="3265340268770723962">Aprobă planul</translation>
 <translation id="3265736395246760288">Conectează-te mai rapid de pe oricare dintre dispozitivele tale sincronizate.</translation>
 <translation id="3268166994745151153">Astfel, vei pierde progresul actual</translation>
 <translation id="3272527697863656322">Anulează</translation>
@@ -1496,6 +1499,7 @@ Trebuie să activezi Handoff în secțiunea General din Setări, iar dispozitive
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Gestionează aplicațiile conectate</translation>
 <translation id="567881659373499783">Versiunea <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Folosește Gemini cu atenție și <ph name="BEGIN_LINK" />în siguranță<ph name="END_LINK" />. Îți asumi responsabilitatea pentru acțiunile serviciului Gemini în timpul unei activități, inclusiv pentru greșeli și <ph name="BEGIN_LINK" />rezultate neașteptate<ph name="END_LINK" />, cum ar fi achizițiile.</translation>
 <translation id="5683499062697987550">Confirmă-ți identitatea pentru a folosi și salva parole în Contul Google.</translation>
 <translation id="5684761169742812828">Parola a fost expusă în urma încălcării securității datelor pe internet. Dacă nu ai timp să o modifici acum, Google recomandă să păstrezi acest avertisment pentru a-ți aminti mai târziu.</translation>
 <translation id="5691020463738411542">Sincronizează pe toate dispozitivele preferințele pentru Navigarea sigură</translation>
@@ -2567,6 +2571,7 @@ Poți reporni oricând.</translation>
 <translation id="8900845556227858314">Aplicația browser</translation>
 <translation id="8903042868629070803">Dacă ai peste 18 ani, Google îți folosește istoricul și pentru a <ph name="BEGIN_LINK" />instrui modelele AI generative<ph name="END_LINK" />. Poți <ph name="BEGIN_LINK" />dezactiva oricând această setare<ph name="END_LINK" /> pentru chaturile viitoare.</translation>
 <translation id="890565330728586731">Înapoi</translation>
+<translation id="8907218563710492903">Întotdeauna</translation>
 <translation id="8907722425137681851">Găsește în pagină…</translation>
 <translation id="8909135823018751308">Trimite…</translation>
 <translation id="8909459547399237818">Selectează Managerul de parole, apoi atinge Adaugă un widget</translation>

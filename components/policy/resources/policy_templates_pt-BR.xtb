@@ -684,6 +684,7 @@ Se o valor estiver entre 0 e 2147483647, o dispositivo será marcado como dispon
 
 Outras configurações de atualização do dispositivo, como fixação de versão (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />), desativação de atualizações (<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />) ou configurações de canal de lançamento (<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />), podem impedir que o aparelho receba as atualizações necessárias para iniciar a migração, mesmo que uma data seja definida aqui. A política precisa ser sempre aplicada. Caso ela não seja definida, o comportamento segue o padrão do Google, porque o valor definido interfere no processamento das políticas de atualização de dispositivos.</translation>
 <translation id="1447252610864877219">Permitir que o app do Gemini realize ações nas páginas da Web.</translation>
+<translation id="1448532609997015362">Ativar a criptografia de cabeçalho RTP (cryptex) para WebRTC</translation>
 <translation id="1449083855104537880">Se esta política for definida como verdadeira, as opções de acessibilidade serão exibidas no menu da bandeja do sistema. Se você definir a política como falsa, as opções não serão exibidas no menu.
 
       Se você definir a política, os usuários não poderão mudá-la. Se a política não for definida, as opções de acessibilidade não serão exibidas no menu, mas os usuários podem fazê-las aparecer por meio da página Configurações.
@@ -1119,6 +1120,20 @@ No <ph name="MAC_OS_NAME" />, essa política só está disponível em instância
 Para dispositivos gerenciados, quando <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> é deixada sem definição ou desativada, essas políticas são ignoradas no nível do navegador. Em plataformas diferentes do <ph name="PRODUCT_OS_NAME" />, essa política só é compatível com navegadores registrados no <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> para <ph name="PRODUCT_NAME" />.
 
 Para perfis gerenciados, quando a política <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> não for definida ou for desativada, essas políticas serão ignoradas no nível do perfil.</translation>
+<translation id="167696939740943514">Esta política controla a criptografia de cabeçalho RTP, conforme definido na RFC 9335 ("cryptex")
+para WebRTC.
+
+Se esta política for definida como ativada, a criptografia de cabeçalho RTP será negociada para
+WebRTC, a menos que o site defina rtpHeaderEncryptionPolicy como "disable".
+
+Se esta política for definida como desativada, a criptografia de cabeçalho RTP não será oferecida
+nem aceita para WebRTC, a menos que o site defina rtpHeaderEncryptionPolicy como
+"require".
+
+Se a política não for definida, o valor será definido pelo processo de lançamento padrão
+para a criptografia de cabeçalho RTP para WebRTC.
+
+Esta política é uma medida temporária e será removida após alguns marcos.</translation>
 <translation id="1678137412645922426">Controla o uso de <ph name="AES_KL_NAME" /> na criptografia de armazenamento do usuário, se compatível</translation>
 <translation id="1682063842123336408">É necessário ter espaço livre em disco (em GB) para instalar o <ph name="PLUGIN_VM_NAME" />.
 
@@ -4174,6 +4189,7 @@ Ele foi removido no Chrome 145, e é recomendável usar o método requestStorage
       Para informações mais detalhadas sobre padrões de URL válidos, consulte https://chromeenterprise.google/policies/url-patterns. Caracteres curinga (<ph name="WILDCARD_VALUE" />) são permitidos. A política só faz a correspondência de origens, então os caminhos no padrão do URL serão ignorados.
 
       Se esta política não for definida para um site, a política de <ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> será aplicada, quando configurada. Caso contrário, a permissão vai seguir os padrões do navegador e autorizar a escolha dos usuários para cada site.</translation>
+<translation id="3435774311504119791">Usar o valor padrão para a criptografia de cabeçalho RTP para WebRTC</translation>
 <translation id="3435796032110614169">Permite a exclusão do histórico de trabalhos de impressão</translation>
 <translation id="3435849940943480491">As extensões de instalação forçada ficam sempre ativadas no Modo Isolado e não podem ser desativadas</translation>
 <translation id="3436217793443508863">O tempo, em milissegundos, sem entrada do usuário até que a tela seja bloqueada quando o dispositivo estiver funcionando com energia da bateria.</translation>
@@ -10790,6 +10806,7 @@ Se um domínio não estiver na lista, o <ph name="PASSWORD_MANAGER_NAME" /> vai 
 Se a política for deixada sem definição, o <ph name="PASSWORD_MANAGER_NAME" /> vai ficar disponível para todos os domínios.
 
 Para informações detalhadas sobre padrões de <ph name="URL_LABEL" /> válidos, consulte https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
+<translation id="7350486684289471921">Ativar a criptografia de cabeçalho RTP para WebRTC</translation>
 <translation id="7357148531287978404">Desativar a entrada de áudio</translation>
 <translation id="7358299261566939984">Ativar ServiceWorkerAutoPreload</translation>
 <translation id="7358359585412734876">Ativar o <ph name="LACROS_NAME" /></translation>
@@ -11194,6 +11211,7 @@ Para saber mais sobre padrões de URL válidos, consulte https://chromeenterpris
 <translation id="7635106595080609261">Se a política for definida como "Ativada" ou não for definida, o Chrome poderá exibir caixas de diálogo para seleção de arquivos e os usuários poderão abri-las.
 
       Se a política for definida como "Desativada", sempre que alguma ação do usuário gerar uma caixa de diálogo para seleção de arquivos, como a importação de favoritos, o upload de arquivos ou o salvamento de links, uma mensagem aparecerá no lugar da caixa de diálogo. O navegador responde como se o usuário tivesse clicado em "Cancelar" na caixa de diálogo de seleção de arquivos.</translation>
+<translation id="7636125652726482842">Desativar a criptografia de cabeçalho RTP para WebRTC</translation>
 <translation id="7637522465980672147">Ativar o controle facial</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">Permitir o uso de notificações do sistema</translation>

@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Google Lens ମାଧ୍ୟମରେ ସର୍ଚ୍ଚ କରନ୍ତୁ</translation>
 <translation id="1090126737595388931">କୌଣସି ଆପ୍ସ ପୃଷ୍ଠପଟରେ ଚାଲୁନାହିଁ</translation>
 <translation id="109038914521989341">ଦୟାକରି ଏହି ଡାଟାକୁ ପ୍ରିଣ୍ଟ କରିବାର ଏକ କାରଣ ଲେଖନ୍ତୁ:</translation>
+<translation id="1092336815781089546">ଆପଣଙ୍କ ପୃଷ୍ଠାକୁ ଫୋକସକୁ ସ୍ୱିଚ କରିବା ପାଇଁ ବନ୍ଦ କରନ୍ତୁ</translation>
 <translation id="1094158807129647987">“<ph name="SELECTION" />” ବିଷୟରେ ପଚାରନ୍ତୁ</translation>
 <translation id="1095879482467973146">ୱେବରେ Google Password Manager</translation>
 <translation id="1097016918605049747">ଏହି ପୃଷ୍ଠାଟିକୁ ଅନୁବାଦ କରାଯାଇପାରିଲା ନାହିଁ</translation>
@@ -1917,6 +1918,7 @@
 <translation id="3088052000289932193">ସାଇଟ୍ MIDI ବ୍ୟବହାର କରୁଛି</translation>
 <translation id="3088325635286126843">&amp;ରିନେମ୍‌ କରନ୍ତୁ...</translation>
 <translation id="3089137131053189723">ସର୍ଚ୍ଚ ଖାଲି କରାଯାଇଛି</translation>
+<translation id="3089311951553368322">ପ୍ରୋମୋକୁ ଖାରଜ କରାଯାଇଛି</translation>
 <translation id="3093714882666365141">ପେମେଣ୍ଟ ହ୍ୟାଣ୍ଡଲର୍ ଇନଷ୍ଟଲ୍ କରିବାକୁ ସାଇଟଗୁଡ଼ିକୁ ଅନୁମତି ଦିଅନ୍ତୁ ନାହିଁ</translation>
 <translation id="3094521107841754472">ମୂଲ୍ୟ <ph name="PREVIOUS_PRICE" />ରୁ <ph name="CURRENT_PRICE" />କୁ ପରିବର୍ତ୍ତନ ହୋଇଛି।</translation>
 <translation id="3099754485438181407">ସେଟିଂସରେ ନୂଆ ଷ୍ଟାଇଲକୁ ବ୍ୟବହାର କରି ଦେଖନ୍ତୁ। ଆପଣ ସର୍ବଦା କ୍ଲାସିକ ଲୁକକୁ ପୁଣି ସ୍ୱିଚ କରିପାରିବେ।</translation>
@@ -2930,6 +2932,7 @@
 <translation id="4135370802895537423">ଡାହାଣପଟ ଭ୍ୟୁରେ ଲିଙ୍କ ଖୋଲନ୍ତୁ</translation>
 <translation id="4137923333452716643">ଆପଣ ରିଡିଂ ମୋଡରେ ଖୋଲିବାକୁ ଚାହୁଁଥିବା ଟେକ୍ସଟକୁ ହାଇଲାଇଟ କରନ୍ତୁ</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> - HID ଡିଭାଇସ୍ ସଂଯୋଗ ହୋଇଛି</translation>
+<translation id="4142827529465076053"><ph name="PRESET_NAME" /> ରଖାଯାଇଛି</translation>
 <translation id="4146026355784316281">ସର୍ବଦା ସିଷ୍ଟମ୍ ଭ୍ୟୁଅର୍ ସାହାଯ୍ୟରେ ଖୋଲନ୍ତୁ</translation>
 <translation id="4148957013307229264">ଇନଷ୍ଟଲ ହେଉଛି...</translation>
 <translation id="4150201353443180367">ଡିସ୍‌ପ୍ଲେ</translation>
@@ -4501,6 +4504,7 @@
  ସାର୍ବଜନିକ ଏକ୍ସପୋନେଣ୍ଟ (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> ବିଟସ୍‍):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">ଡାଟା ସେଭ କରିବା ପାଇଁ ଅନୁମତି ଦିଅନ୍ତୁ</translation>
+<translation id="5915683862610989323">ପରବର୍ତ୍ତୀ ସମୟ ପାଇଁ ସିଡୁଲ କରନ୍ତୁ</translation>
 <translation id="5916664084637901428">ଚାଲୁ</translation>
 <translation id="59174027418879706">ସାମର୍ଥ୍ୟ ହୋଇଛି</translation>
 <translation id="5922493635960054020">ଭିଜିଟ କରାଯାଇଥିବା ନୂଆ ସାଇଟଗୁଡ଼ିକରେ JavaScript ଅପ୍ଟିମାଇଜରକୁ ଆକ୍ସେସ ବ୍ଲକ କରନ୍ତୁ। ସୁରକ୍ଷିତ ବ୍ରାଉଜିଂ ଆବଶ୍ୟକ କରେ</translation>
@@ -6007,6 +6011,7 @@
 <translation id="7517292544534877198">ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟରେ ଥିବା ପାସୱାର୍ଡଗୁଡ଼ିକ ପାଇଁ Googleର ଡିଫଲ୍ଟ ଏନକ୍ରିପ୍ସନକୁ ବ୍ୟବହାର କରନ୍ତୁ</translation>
 <translation id="7517959947270534934">ଆପଣଙ୍କ ପରିବାରର ସଦସ୍ୟ ଏବେ ପାସୱାର୍ଡଗୁଡ଼ିକ ପାଇପାରିବେ ନାହିଁ। Chrome ଅପଡେଟ କରି ତାଙ୍କ ପାସୱାର୍ଡଗୁଡ଼ିକୁ ସିଙ୍କ କରିବାକୁ ତାଙ୍କୁ କୁହନ୍ତୁ।</translation>
 <translation id="7518079994230200553">ବର୍ତ୍ତମାନ ଏହି ବିକଳ୍ପ ଉପଲବ୍ଧ ନାହିଁ।</translation>
+<translation id="7518369641379048523">ଭର୍ଟିକାଲ ଟାବକୁ ସ୍ୱିଚ କରାଯାଇଛି</translation>
 <translation id="752021853309481824">ଆପଣଙ୍କର ସମସ୍ତ ଡିଭାଇସରେ ଆପଣଙ୍କର ସେଭ କରାଯାଇଥିବା ସୂଚନା ଏବଂ ଆହୁରି ଅନେକ କିଛି ପାଇବାକୁ <ph name="EMAIL" /> ଭାବେ ସାଇନ ଇନ କରନ୍ତୁ</translation>
 <translation id="752098910262610337">ସର୍ଟକଟଗୁଡ଼ିକ ଦେଖାନ୍ତୁ</translation>
 <translation id="7521805955117875767">ଆପଣ ବର୍ତ୍ତମାନ ଆପଣଙ୍କ ବୁକମାର୍କ ବାରକୁ ବ୍ୟବହାର କରିନଥିବା ଯୋଗୁଁ ଏହା ଲୁକ୍କାୟିତ ଅଛି</translation>
@@ -6454,6 +6459,7 @@
 <translation id="803639495237134713">କୀବୋର୍ଡ ସର୍ଟକଟକୁ କଷ୍ଟମାଇଜ କରନ୍ତୁ</translation>
 <translation id="8036504271468642248">ପୂର୍ବବର୍ତ୍ତୀ ବାକ୍ୟ</translation>
 <translation id="8037117027592400564">ସ୍ପୀଚ୍‍ର ସମ୍ମିଶ୍ରଣ ବ୍ୟବହାର କରି ସମସ୍ତ କୁହାଯାଇଥିବା ଟେକ୍ସଟ୍‍ ପଢ଼ନ୍ତୁ</translation>
+<translation id="8037262207035689217"><ph name="PRESET_NAME" />କୁ ସ୍ୱିଚ କରାଯାଇଛି</translation>
 <translation id="8037357227543935929">ପଚାରନ୍ତୁ (ଡିଫଲ୍ଟ)</translation>
 <translation id="803771048473350947">ଫାଇଲ୍</translation>
 <translation id="8037801708772278989">ଏବେ ଯାଞ୍ଚ କରାଯାଇଛି</translation>

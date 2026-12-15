@@ -292,6 +292,7 @@
 <translation id="1285484354230578868">Съхраняване на данните в профила ви в Google Диск</translation>
 <translation id="1286901453440314450">Ненадеждни сертификати</translation>
 <translation id="1288235441231062220">Максималният брой от <ph name="MAX_CHARS" /> знака е достигнат</translation>
+<translation id="1291216973208695748">Предоставяне на допълнителни отзиви</translation>
 <translation id="1293556467332435079">Файлове</translation>
 <translation id="12951065153783848">Вашата организация управлява профила ви</translation>
 <translation id="129553762522093515">Наскоро затворени</translation>
@@ -6067,6 +6068,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="7568014768212280234">Групата ви раздели е пълна. Новите членове не могат да се присъединят чрез връзката</translation>
 <translation id="756876171895853918">Персонализиране на аватара</translation>
 <translation id="7568790562536448087">Актуализира се</translation>
+<translation id="7569074589409043705">Писане на отзиви</translation>
 <translation id="7569983096843329377">Черно</translation>
 <translation id="7573594921350120855">Сайтовете обикновено използват видеокамерата ви, за да осигуряват функции за комуникация, като например видеочат</translation>
 <translation id="7576690715254076113">Комплектуване</translation>
@@ -6214,6 +6216,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="7744047395460924128">Преглеждане на историята ви на отпечатване</translation>
 <translation id="7744192722284567281">Разкрита при нарушение на сигурността на данните</translation>
 <translation id="7745554356330788383">Презаредете страницата, за да приложите актуализираните настройки за <ph name="EXTENSION_NAME" /> за този сайт</translation>
+<translation id="7746547737780904959">Предварително зададени</translation>
 <translation id="7750228210027921155">Картина в картината</translation>
 <translation id="7751260505918304024">Показване на всички</translation>
 <translation id="7752832973194460442">Информация за приложенията за Android</translation>

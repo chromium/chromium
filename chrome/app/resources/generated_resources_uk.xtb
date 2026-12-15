@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">Шукати через Об’єктив</translation>
 <translation id="1090126737595388931">Не запущено жодну фонову програму</translation>
 <translation id="109038914521989341">Укажіть, чому вам потрібно скопіювати ці дані:</translation>
+<translation id="1092336815781089546">Вимкніть, щоб перейти в режим зосередження</translation>
 <translation id="1094158807129647987">Запитати про: "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Google Менеджер паролів (веб-версія)</translation>
 <translation id="1097016918605049747">Не вдалося перекласти сторінку</translation>
@@ -1928,6 +1929,7 @@
 <translation id="3088052000289932193">Сайт використовує MIDI</translation>
 <translation id="3088325635286126843">&amp;Перейменувати...</translation>
 <translation id="3089137131053189723">Пошук очищено</translation>
+<translation id="3089311951553368322">Пропозицію відхилено</translation>
 <translation id="3093714882666365141">Заборонити сайтам встановлювати обробники платежів</translation>
 <translation id="3094521107841754472">Ціна змінилася з <ph name="PREVIOUS_PRICE" /> на <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Перейдіть у налаштування, щоб спробувати нове оформлення. Ви завжди можете повернутися до класичного вигляду.</translation>
@@ -2942,6 +2944,7 @@
 <translation id="4135370802895537423">Відкрити посилання на правому екрані</translation>
 <translation id="4137923333452716643">Виділіть текст, який хочете відкрити в режимі читання</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" />: підключено пристрій HID</translation>
+<translation id="4142827529465076053">Збережено: <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Завжди відкривати за допомогою системного переглядача</translation>
 <translation id="4148957013307229264">Встановлення...</translation>
 <translation id="4150201353443180367">Екран</translation>
@@ -4512,6 +4515,7 @@
   Відкритий порядок (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> біт.):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Дозволити зберігати дані</translation>
+<translation id="5915683862610989323">Запланувати на потім</translation>
 <translation id="5916664084637901428">Увімкнено</translation>
 <translation id="59174027418879706">Увімкнено</translation>
 <translation id="5922493635960054020">Блокувати доступ до оптимізатора JavaScript на нових сайтах. Потрібно ввімкнути Безпечний перегляд.</translation>
@@ -6025,6 +6029,7 @@
 <translation id="7517292544534877198">Використовувати стандартне шифрування Google для паролів в обліковому записі Google</translation>
 <translation id="7517959947270534934">Зараз учасник вашої сімейної групи не може отримувати паролі. Попросіть його оновити Chrome і синхронізувати паролі.</translation>
 <translation id="7518079994230200553">Ця опція зараз не доступна.</translation>
+<translation id="7518369641379048523">Увімкнено вертикальні вкладки</translation>
 <translation id="752021853309481824">Щоб отримати доступ до збереженої інформації і інших даних на всіх своїх пристроях, увійдіть в обліковий запис <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Показувати ярлики</translation>
 <translation id="7521805955117875767">Панель закладок приховано, оскільки ви давно нею не користувалися</translation>
@@ -6473,6 +6478,7 @@
 <translation id="803639495237134713">Налаштувати комбінацію клавіш</translation>
 <translation id="8036504271468642248">Попереднє речення</translation>
 <translation id="8037117027592400564">Читати весь текст, відтворений за допомогою синтезованого мовлення</translation>
+<translation id="8037262207035689217">Ви перейшли в такий режим: <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Запитувати (за умовчанням)</translation>
 <translation id="803771048473350947">Файл</translation>
 <translation id="8037801708772278989">Щойно перевірено</translation>

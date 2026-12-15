@@ -2621,6 +2621,7 @@
 <translation id="3786224729726357296">מחיקת הנתונים מהאתר <ph name="SITE" /> וההרשאות שלו</translation>
 <translation id="3786890785076278600">קו סטטי</translation>
 <translation id="3787434344076711519">בהמתנה לתרגום</translation>
+<translation id="378881628763859478">הפגישה הבאה שלך תתקיים מחר בשעה <ph name="START_TIME" /></translation>
 <translation id="3789432704615470433">‏קבצים ב-SharePoint וב-OneDrive</translation>
 <translation id="3789493399245366422">‏מסך מלא, מסך-מלא, להגדיל, הגדלה, כל המסך, הסתרת סרגל כלים, מצגת, F11</translation>
 <translation id="3789841737615482174">התקנה</translation>
@@ -2902,6 +2903,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">ההגדרות נשמרו והסנכרון החל.</translation>
+<translation id="4090539374356483788">אין פגישות היום</translation>
 <translation id="4091346685368677743">שיתוף עם אודיו מהמערכת. המכשיר הזה יושתק כדי למנוע משוב אקוסטי.</translation>
 <translation id="4092709865241032354">‏כדי לעזור למנהל הסיסמאות של Google לשמור את פרטי הכניסה, עליך להוסיף את שם המשתמש שלך באתר הזה</translation>
 <translation id="4093955363990068916">קובץ מקומי:</translation>
@@ -4037,6 +4039,7 @@
 <translation id="5357010010552553606">אין הרשאה לעבור למסך מלא באופן אוטומטי</translation>
 <translation id="5359910752122114278">תוצאה אחת</translation>
 <translation id="5359944933953785675">כרטיסייה אחת (<ph name="NUM" />)</translation>
+<translation id="5361178654165527562">כאן יופיעו הפגישות שנקבעו ל-7 הימים הבאים</translation>
 <translation id="5362741141255528695">יש לבחור קובץ מפתח פרטי.</translation>
 <translation id="536278396489099088">‏המצב ודוחות של מערכת ChromeOS</translation>
 <translation id="5362916924854054326">‏לא להציג קבצים מ-SharePoint ו-OneDrive</translation>
@@ -5645,6 +5648,7 @@
 <translation id="71200494435060621">הצטרפות בתור <ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">מקפים חכמים</translation>
 <translation id="7123030151043029868">מורשים להוריד מספר קבצים באופן אוטומטי</translation>
+<translation id="7123552243137865079">הפגישות של היום ומחר יופיעו כאן</translation>
 <translation id="7124712201233930202">ההורדה לא עומדת בדרישות המדיניות של הארגון שלך</translation>
 <translation id="7125576351373654452">כדי לקבל את התוספים ופריטים נוספים בכל המכשירים, צריך להיכנס לחשבון</translation>
 <translation id="7127980134843952133">היסטוריית הורדות</translation>
@@ -6592,6 +6596,7 @@
 <translation id="8160775796528709999">הפעלת כתוביות מיידיות בהגדרות תאפשר הצגת כתוביות לאודיו ולווידאו</translation>
 <translation id="816095449251911490"><ph name="SPEED" /> - <ph name="RECEIVED_AMOUNT" />, <ph name="TIME_REMAINING" /></translation>
 <translation id="8161095570253161196">המשך הגלישה</translation>
+<translation id="8162119658466024976">הפגישה הבאה שלך תתקיים ביום <ph name="DAY" /> בשעה <ph name="START_TIME" /></translation>
 <translation id="8162984717805647492">{NUM_TABS,plural, =1{העברת כרטיסייה לחלון חדש}one{העברת כרטיסיות לחלון חדש}two{העברת כרטיסיות לחלון חדש}other{העברת כרטיסיות לחלון חדש}}</translation>
 <translation id="8163152278172770963">אתרים לא יכולים להפעיל 'תמונה בתוך תמונה' אוטומטית</translation>
 <translation id="8163708146810922598">הישנה ביותר</translation>

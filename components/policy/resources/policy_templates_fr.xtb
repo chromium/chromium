@@ -657,6 +657,7 @@ Si cette règle est définie sur une valeur supérieure à 0 et inférieure à�
 
 Sachez que d'autres paramètres de mise à jour de l'appareil, tels que l'épinglage de la version (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />), la désactivation des mises à jour (<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />) ou les paramètres du canal de publication (<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />), peuvent empêcher l'appareil de recevoir les mises à jour nécessaires pour lancer la migration, même si une date cible est définie ici. Cette règle est destinée à toujours être appliquée ("Non définie" correspond à la valeur par défaut de Google), car sa valeur peut influencer le traitement des règles de mise à jour de l'appareil.</translation>
 <translation id="1447252610864877219">Autoriser l'appli Gemini à effectuer des actions sur les pages Web.</translation>
+<translation id="1448532609997015362">Activer le chiffrement d'en-tête RTP (cryptex) pour WebRTC</translation>
 <translation id="1449083855104537880">Définissez cette règle sur "True" pour afficher les options d'accessibilité dans le menu de la barre d'état système. Si vous définissez cette règle sur "False", ces options ne s'affichent pas dans le menu.
 
       Si vous définissez cette règle, les utilisateurs ne peuvent pas modifier la configuration. Si elle n'est pas définie, les options d'accessibilité ne s'affichent pas dans le menu, mais les utilisateurs peuvent activer l'affichage via la page "Paramètres".
@@ -1083,6 +1084,15 @@ Sous <ph name="MAC_OS_NAME" />, cette règle n'est disponible que sur les instan
 Pour les appareils gérés, si la règle <ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" /> est désactivée ou n'est pas configurée, ces règles sont ignorées au niveau du navigateur. Sur les plates-formes autres que <ph name="PRODUCT_OS_NAME" />, cette règle n'est compatible qu'avec les navigateurs enregistrés avec <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> pour <ph name="PRODUCT_NAME" />.
 
 Pour les profils gérés, si la règle <ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" /> est désactivée ou n'est pas configurée, ces règles sont ignorées au niveau du profil.</translation>
+<translation id="167696939740943514">Cette règle contrôle le chiffrement d'en-tête RTP tel que défini dans la RFC 9335 ("cryptex") pour WebRTC.
+
+Si cette règle est activée, le chiffrement d'en-tête RTP est négocié pour WebRTC, sauf si le site définit rtpHeaderEncryptionPolicy sur "disable".
+
+Si cette règle est désactivée, le chiffrement d'en-tête RTP n'est ni proposé, ni accepté pour WebRTC, sauf si le site définit rtpHeaderEncryptionPolicy sur "require".
+
+Si cette règle n'est pas configurée, la valeur est définie par le processus de déploiement par défaut pour le chiffrement d'en-tête RTP pour WebRTC.
+
+Cette règle est une mesure temporaire qui sera supprimée dans une version future.</translation>
 <translation id="1678137412645922426">Contrôle l'utilisation de <ph name="AES_KL_NAME" /> pour le chiffrement du stockage de l'utilisateur si celui-ci est compatible</translation>
 <translation id="1682063842123336408">Permet de spécifier l'espace disque libre requis (en Go) pour installer <ph name="PLUGIN_VM_NAME" />.
 
@@ -1105,6 +1115,11 @@ Si la règle est définie sur 1 (Ne pas autoriser), la fonctionnalité n'est pas
 
 Si cette règle est définie sur "False" ou qu'elle n'est pas configurée, aucun événement n'est enregistré.</translation>
 <translation id="1692990221685273468">Détermine si l'outil de vérification des certificats intégré applique des contraintes encodées dans les ancres de confiance chargées depuis le magasin de confiance de la plate-forme.</translation>
+<translation id="1693129170415062132">Si cette règle est définie sur <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_ENABLED" /> (valeur 1), <ph name="PRODUCT_NAME" /> demandera un certificat client au serveur de gestion des appareils pour une session de navigateur gérée. Ce certificat sera disponible, par exemple, pour les connexions mTLS.
+
+Si cette règle est définie sur <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_DISABLED" /> (valeur 0) ou qu'elle n'est pas configurée, <ph name="PRODUCT_NAME" /> ne pourra pas demander de certificat client. Si le certificat client géré d'un navigateur a déjà été provisionné en raison de l'activation de cette règle, il ne sera pas supprimé. Toutefois, il ne sera pas disponible pour les connexions mTLS ni renouvelé lorsqu'il arrivera à expiration.
+
+À partir de <ph name="PRODUCT_NAME" /> 161, le certificat client géré du navigateur n'est pas disponible en mode navigation privée ni en mode Invité.</translation>
 <translation id="169467210981344373">Désactiver le cache d'authentification HTTP à portée globale</translation>
 <translation id="1696501581280568361">Suggère la séparation des profils</translation>
 <translation id="1698810555265314018">Contrôle la résolution des images imprimées lorsque <ph name="PRODUCT_NAME" /> imprime les PDF après rastérisation.
@@ -4003,6 +4018,7 @@ Cette règle a été supprimée dans Chrome 145. Nous vous recommandons d'utili
       Pour en savoir plus sur les formats d'URL de site valides, veuillez consulter https://chromeenterprise.google/policies/url-patterns. Les caractères génériques (<ph name="WILDCARD_VALUE" />) sont autorisés. Cette règle ne tient compte que de l'origine. Ainsi, tout chemin d'accès dans le format d'URL est ignoré.
 
       Si cette règle n'est pas définie pour un site, alors la règle <ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> s'applique au site (si elle est définie). Sinon, les paramètres par défaut du navigateur s'appliquent, et les utilisateurs peuvent définir l'autorisation pour chaque site.</translation>
+<translation id="3435774311504119791">Utiliser la valeur par défaut pour le chiffrement d'en-tête RTP pour WebRTC</translation>
 <translation id="3435796032110614169">Autoriser la suppression de l'historique des tâches d'impression</translation>
 <translation id="3435849940943480491">Les extensions installées d'office sont toujours activées en mode isolé et ne peuvent pas être désactivées</translation>
 <translation id="3436217793443508863">Délai d'inactivité de l'utilisateur, en millisecondes, au terme duquel l'écran est verrouillé (lorsque l'appareil fonctionne sur batterie).</translation>
@@ -10345,6 +10361,7 @@ Si un domaine n'est pas présent dans la liste, le <ph name="PASSWORD_MANAGER_NA
 Si cette règle n'est pas configurée, le <ph name="PASSWORD_MANAGER_NAME" /> sera disponible pour tous les domaines.
 
 Pour en savoir plus sur les formats d‘<ph name="URL_LABEL" /> valides, veuillez consulter https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
+<translation id="7350486684289471921">Activer le chiffrement d'en-tête RTP pour WebRTC</translation>
 <translation id="7357148531287978404">Désactiver l'entrée audio</translation>
 <translation id="7358299261566939984">Activer ServiceWorkerAutoPreload</translation>
 <translation id="7358359585412734876">Activer <ph name="LACROS_NAME" /></translation>
@@ -10742,6 +10759,7 @@ On attend de cette règle qu'elle soit utilisée dans le cadre de la modificatio
 <translation id="7635106595080609261">Si cette règle est activée ou qu'elle n'est pas configurée, Chrome est autorisé à afficher des boîtes de dialogue de sélection de fichiers, et l'utilisateur peut ouvrir ces boîtes de dialogue normalement.
 
       Si cette règle est désactivée, chaque fois que l'utilisateur effectue une action qui devrait entraîner l'ouverture d'une boîte de dialogue de sélection de fichiers (par exemple, pour enregistrer des liens, ou importer des favoris ou des fichiers), un message s'affiche à la place. L'utilisateur est supposé avoir cliqué sur "Annuler" dans la boîte de dialogue de sélection de fichiers.</translation>
+<translation id="7636125652726482842">Désactiver le chiffrement d'en-tête RTP pour WebRTC</translation>
 <translation id="7637522465980672147">Activer la commande par le visage</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">Autoriser l'utilisation des notifications système</translation>
@@ -12807,6 +12825,15 @@ Si cette règle n'est pas configurée, aucune navigation dans le navigateur n'es
 <translation id="8974588819713914715">Cette règle est obsolète et non compatible (veuillez utiliser la règle <ph name="URL_ALLOWLIST_POLICY_NAME" /> à la place).</translation>
 <translation id="8976248126101463034">Autoriser l'authentification gnubby pour les hôtes d'accès à distance</translation>
 <translation id="8976531594979650914">Utiliser l'imprimante système par défaut</translation>
+<translation id="8976645462271683473">Cette règle contrôle la connexion au navigateur. Elle vous permet de spécifier si l'utilisateur peut se connecter à <ph name="PRODUCT_NAME" /> avec son compte et utiliser les services associés, tels que la synchronisation <ph name="PRODUCT_NAME" />.
+
+      Si la règle est définie sur "Désactiver la connexion au navigateur", l'utilisateur ne peut pas se connecter au navigateur ni utiliser les services associés au compte. Dans ce cas, les fonctionnalités du navigateur, comme la synchronisation <ph name="PRODUCT_NAME" />, ne pourront pas être utilisées et seront indisponibles. Sur <ph name="IOS_NAME" /> et <ph name="ANDROID_NAME" />, si l'utilisateur est connecté au moment où la règle est désactivée, il sera déconnecté immédiatement. Sur d'autres plates-formes, il sera déconnecté la prochaine fois qu'il lancera <ph name="PRODUCT_NAME" />. En revanche, quelle que soit la plate-forme, ses données de profil locales (favoris, mots de passe, etc.) seront conservées et resteront utilisables. Il pourra toujours se connecter aux services Web Google, comme Gmail, et s'en servir.
+
+      Si la règle est définie sur "Activer la connexion au navigateur", l'utilisateur peut se connecter au navigateur. Sur toutes les plates-formes, sauf <ph name="IOS_NAME" />, la connexion se fait automatiquement lorsque l'utilisateur est connecté à des services Web Google, comme Gmail. Lorsque l'utilisateur est connecté au navigateur, ses informations de compte sont conservées par le navigateur. Cependant, cela ne signifie pas que la synchronisation <ph name="PRODUCT_NAME" /> est activée par défaut : l'utilisateur doit explicitement accepter d'utiliser cette fonctionnalité. En activant cette règle, vous empêchez l'utilisateur de désactiver le paramètre qui autorise la connexion au navigateur. Pour contrôler la disponibilité de la synchronisation <ph name="PRODUCT_NAME" />, utilisez la règle <ph name="SYNC_POLICY_NAME" />.
+
+      Si la règle est définie sur "Obliger la connexion au navigateur", une boîte de dialogue s'affiche pour demander à l'utilisateur de choisir un compte auquel se connecter pour utiliser le navigateur. Cela permet de s'assurer que dans le cas de comptes gérés, les règles qui les régissent sont bien appliquées. Sur <ph name="MS_WIN_NAME" />, <ph name="MAC_OS_NAME" /> et <ph name="LINUX_OS_NAME" />, la règle <ph name="GUEST_MODE_POLICY_NAME" /> est désactivée par défaut. Une fois qu'elle est activée, les profils existants non connectés sont verrouillés et inaccessibles. Pour en savoir plus, consultez cet article du centre d'aide : https://support.google.com/chrome/?p=force_browser_signin. Sur <ph name="ANDROID_NAME" />, cette option est prise en charge à partir de la version 153. Sur les versions antérieures, l'option "Activer la connexion au navigateur" est utilisée à la place.
+
+      Si la règle n'est pas définie, l'utilisateur peut décider d'activer ou non la connexion au navigateur dans les paramètres de <ph name="PRODUCT_NAME" />, et l'utiliser à sa convenance.</translation>
 <translation id="8977192934280677167">Autoriser l'accès par défaut au menu contextuel du moteur de recherche</translation>
 <translation id="8979452496746546475">Empêcher les enseignants d'envoyer une transcription aux élèves.</translation>
 <translation id="8983537551095611459">Configurez la liste des identifiants d'extension exclus de la procédure de nettoyage des sessions Invité gérées restreintes</translation>

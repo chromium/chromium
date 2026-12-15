@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Nom de la carte</translation>
 <translation id="169048873465870056">Supprimer l'onglet et le groupe ?</translation>
 <translation id="1692115862433274081">Utiliser un autre compte</translation>
+<translation id="1692775886887472370">Examiner le plan de navigation automatique</translation>
 <translation id="1698090540708020240">Importer des mots de passe</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> favoris sélectionnés.</translation>
 <translation id="1702583479431863204">Site retiré</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Supprimer dans un mois</translation>
 <translation id="2161446265348023004">Passer à une autre fenêtre ouverte</translation>
 <translation id="2164946989711475905">Connexion…</translation>
+<translation id="2169879829959363619">Gemini choisit les sites à utiliser pour effectuer la tâche et peut partager vos informations personnelles. Vous êtes responsable des actions effectuées par Gemini pendant les tâches.</translation>
 <translation id="2175927920773552910">QR code</translation>
 <translation id="2180338296831857171">Supprimer les adresses</translation>
 <translation id="218350106843433823">Saisir automatiquement les mots de passe et les clés d'accès</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Le dernier onglet ouvert sur tous vos appareils</translation>
 <translation id="325717987950204592">Appuyez sur "Confidentialité et sécurité"</translation>
 <translation id="3259451381796379533">Ce compte ne fonctionnera pas avec Gemini. Connectez-vous avec un autre compte Google.</translation>
+<translation id="3265340268770723962">Approuver le plan</translation>
 <translation id="3265736395246760288">Connectez-vous plus rapidement depuis n'importe lequel de vos appareils synchronisés.</translation>
 <translation id="3268166994745151153">Vous perdrez votre progression actuelle</translation>
 <translation id="3272527697863656322">Annuler</translation>
@@ -1398,6 +1401,7 @@
 <translation id="5355191726083956201">La protection renforcée est activée</translation>
 <translation id="5359436665022446585">Ouverture des liens améliorée</translation>
 <translation id="536067926684072644">Afficher les favoris</translation>
+<translation id="5363863932842622610">Inclut un site susceptible de contenir des informations sensibles</translation>
 <translation id="5364647308446127983">{count,plural, =1{Impossible d'importer {count} clé d'accès}one{Impossible d'importer {count} clé d'accès}other{Impossible d'importer {count} clés d'accès}}</translation>
 <translation id="5371112366564891538">Augmenter la taille du texte</translation>
 <translation id="5376135254804080693">Tout désélectionner</translation>
@@ -1495,6 +1499,7 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Gérer les applications connectées</translation>
 <translation id="567881659373499783">Version <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Utilisez Gemini avec précaution et <ph name="BEGIN_LINK" />de façon sécurisée<ph name="END_LINK" />. Vous êtes responsable des actions effectuées par Gemini pendant une tâche, y compris des erreurs et des <ph name="BEGIN_LINK" />résultats inattendus<ph name="END_LINK" />, tels que des achats.</translation>
 <translation id="5683499062697987550">Pour utiliser et enregistrer les mots de passe dans votre compte Google, confirmez votre identité.</translation>
 <translation id="5684761169742812828">Ce mot de passe a été compromis lors d'une violation des données sur Internet. Si vous n'avez pas le temps de le modifier maintenant, Google vous recommande de conserver cet avertissement pour vous en souvenir plus tard.</translation>
 <translation id="5691020463738411542">Synchronisez vos préférences de navigation sécurisée sur tous vos appareils</translation>
@@ -1877,6 +1882,7 @@ Handoff doit également être activé dans la section "Général" des paramètre
 <translation id="6815692190508268848">Vos préférences d'apparence ont été appliquées</translation>
 <translation id="681631578600400068">Enregistrer le permis de conduire</translation>
 <translation id="6825078212112407882">{count,plural, =1{Favori enregistré dans votre compte Google {email}}one{{count} favori enregistré dans votre compte Google {email}}other{{count} favoris enregistrés dans votre compte Google {email}}}</translation>
+<translation id="6825385364789506352">Gemini ne peut pas effectuer votre tâche pour le moment. Réessayez plus tard.</translation>
 <translation id="6830728435402077660">Non sécurisé</translation>
 <translation id="6831043979455480757">Traduire</translation>
 <translation id="6842136130964845393">Pour toujours avoir accès à vos mots de passe enregistrés, confirmez votre identité</translation>
@@ -2565,6 +2571,7 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="8900845556227858314">App du navigateur</translation>
 <translation id="8903042868629070803">Si vous avez 18 ans ou plus, Google utilise également votre historique pour <ph name="BEGIN_LINK" />entraîner des modèles d'IA générative<ph name="END_LINK" />. Vous pouvez <ph name="BEGIN_LINK" />désactiver cette option<ph name="END_LINK" /> pour les futures discussions à tout moment.</translation>
 <translation id="890565330728586731">Précédent</translation>
+<translation id="8907218563710492903">Toujours</translation>
 <translation id="8907722425137681851">Trouver sur la page…</translation>
 <translation id="8909135823018751308">Partager…</translation>
 <translation id="8909459547399237818">Sélectionnez "Gestionnaire de mots de passe", puis appuyez sur "Ajouter le widget"</translation>

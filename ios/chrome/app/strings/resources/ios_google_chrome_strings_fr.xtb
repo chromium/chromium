@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="fr">
+<translation id="1074351264807130949">Gemini dans Chrome utilise la navigation automatique pour agir dans vos onglets et vous aider à accomplir des tâches, comme prendre des rendez-vous, remplir des paniers et plus encore. Il affiche les étapes réalisées et tente d'obtenir une confirmation avant d'effectuer des actions sensibles. Vous pouvez l'arrêter ou reprendre le contrôle à tout moment.</translation>
 <translation id="1076643793026027628">Chrome ouvre automatiquement les liens YouTube en navigation privée en mode navigation privée.</translation>
 <translation id="1081114897601629648">Les mots de passe suivants n'ont pas été importés dans le Gestionnaire de mots de passe de Google, car ils ne répondent pas aux exigences.</translation>
 <translation id="1086486568852410168">Rechercher avec Google Lens</translation>
@@ -245,6 +246,7 @@ Patientez quelques minutes avant de changer de compte. Si vous changez de compte
 <translation id="6373751563207403289">Le contrôle de sécurité vous protège contre les violations de données, les sites Web dangereux et plus encore. Recevez des alertes concernant les problèmes de confidentialité ou de sécurité que Chrome détecte pour vous.</translation>
 <translation id="6389317667633680932">Découvrez les nouvelles fonctionnalités qui vous aideront à exploiter tout le potentiel de Chrome.</translation>
 <translation id="6427126399757991875">Votre organisation configure Chrome…</translation>
+<translation id="6453685805545451386">Gagnez en efficacité avec la navigation automatique Chrome</translation>
 <translation id="6481963882741794338">Associez Chrome et d'autres services Google à des fins de personnalisation et autres</translation>
 <translation id="6484712497741564393">Connecté en tant que <ph name="EMAIL" />.
 

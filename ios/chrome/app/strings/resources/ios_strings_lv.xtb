@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Apzīmējums</translation>
 <translation id="169048873465870056">Vai noņemt cilni un dzēst grupu?</translation>
 <translation id="1692115862433274081">Izmantot citu kontu</translation>
+<translation id="1692775886887472370">Pārskatiet automātiskās pārlūkošanas plānu</translation>
 <translation id="1698090540708020240">Importēt paroles…</translation>
 <translation id="1700629756560807968">Atlasītas: <ph name="NUMBER_OF_SELECTED_BOOKMARKS" /></translation>
 <translation id="1702583479431863204">Vietne ir atsprausta.</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Dzēst pēc viena mēneša</translation>
 <translation id="2161446265348023004">Pārslēgties uz atvērto logu</translation>
 <translation id="2164946989711475905">Pierakstīties…</translation>
+<translation id="2169879829959363619">Gemini izvēlas, kuras vietnes izmantot uzdevuma izpildei, un var kopīgot jūsu personas informāciju. Par Gemini darbībām uzdevumu laikā atbildat jūs.</translation>
 <translation id="2175927920773552910">kvadrātkods</translation>
 <translation id="2180338296831857171">Dzēst adreses</translation>
 <translation id="218350106843433823">Paroļu un piekļuves atslēgu automātiskā aizpilde</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Pēdējā atvērtā cilne visās jūsu ierīcēs</translation>
 <translation id="325717987950204592">Pieskarieties vienumam “Konfidencialitāte un drošība”.</translation>
 <translation id="3259451381796379533">Šis konts nedarbosies ar Gemini. Pierakstieties ar citu Google kontu.</translation>
+<translation id="3265340268770723962">Apstiprināt plānu</translation>
 <translation id="3265736395246760288">Ātrāk pierakstieties no jebkuras sinhronizētās ierīces.</translation>
 <translation id="3268166994745151153">Tas nozīmē, ka zaudēsiet pašreizējo progresu.</translation>
 <translation id="3272527697863656322">Atcelt</translation>
@@ -1496,6 +1499,7 @@ Funkcija Handoff ir jāiespējo arī iestatījumu sadaļā General (Vispārīgi)
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Pārvaldīt piesaistītās lietotnes</translation>
 <translation id="567881659373499783">Versija <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Izmantojiet Gemini piesardzīgi un <ph name="BEGIN_LINK" />drošā veidā<ph name="END_LINK" />. Jūs atbildat par Gemini darbībām uzdevuma veikšanas laikā, tostarp par kļūdām un <ph name="BEGIN_LINK" />neparedzētiem rezultātiem<ph name="END_LINK" />, piemēram, pirkumiem.</translation>
 <translation id="5683499062697987550">Lai Google kontā varētu izmantot un saglabāt paroles, apstipriniet savu identitāti.</translation>
 <translation id="5684761169742812828">Šī parole tika atklāta datu aizsardzības pārkāpumā internetā. Ja jums šobrīd nav laika nomainīt paroli, Google iesaka saglabāt šo brīdinājumu kā atgādinājumu sev, lai to izdarītu vēlāk.</translation>
 <translation id="5691020463738411542">Sinhronizējiet drošas pārlūkošanas preferences dažādās ierīcēs</translation>
@@ -2567,6 +2571,7 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="8900845556227858314">Pārlūka lietotne</translation>
 <translation id="8903042868629070803">Ja esat sasniedzis 18 gadu vecumu, Google izmanto jūsu vēsturi arī tam, lai <ph name="BEGIN_LINK" />apmācītu ģeneratīvā MI modeļus<ph name="END_LINK" />. Jebkurā laikā varat <ph name="BEGIN_LINK" />izslēgt šo funkciju<ph name="END_LINK" /> turpmākajām tērzēšanas sarunām.</translation>
 <translation id="890565330728586731">Atpakaļ</translation>
+<translation id="8907218563710492903">Vienmēr</translation>
 <translation id="8907722425137681851">Atrast lapā…</translation>
 <translation id="8909135823018751308">Kopīgot...</translation>
 <translation id="8909459547399237818">Atlasiet Paroļu pārvaldnieku un pēc tam pieskarieties pogai Pievienot logrīku.</translation>

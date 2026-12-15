@@ -416,6 +416,7 @@
 <translation id="5152381187352661267">Chrome 中的「技能」</translation>
 <translation id="5163087008893166964">歡迎使用 Chrome；開咗新瀏覽器視窗</translation>
 <translation id="5166439563123238795">Chrome 需要相關權限才能追蹤手勢</translation>
+<translation id="5168954962162525521">提出關於此頁的問題</translation>
 <translation id="5169778651486082413">透過手機的 Chrome 使用密碼</translation>
 <translation id="5170938038195470297">由於您的設定檔是來自較新版本的 Google Chrome，所以系統無法使用該檔案。
 
@@ -866,6 +867,7 @@ Google Chrome 無法復原您的設定。</translation>
 <translation id="93760716455950538">重新啟動 ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{取消與「Google 搜尋」分享分頁}other{取消與「Google 搜尋」分享 # 個分頁}}</translation>
 <translation id="945522503751344254">提供意見反映</translation>
+<translation id="977913350136942227">閂埋「Google 智能鏡頭」</translation>
 <translation id="983803489796659991">由於更新伺服器沒有應用程式的任何雜湊資料，因此無法安裝。</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> 可以轉換唔同嘅 Chrome 設定檔</translation>
 </translationbundle>

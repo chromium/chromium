@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">閂資訊卡。</translation>
 <translation id="4861953997778766866">所有人都可以修改你的共用分頁群組</translation>
 <translation id="4871719318659334896">關閉群組</translation>
+<translation id="4873349390401707819">將分頁加入搜尋</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{還原並打開有 <ph name="TABS_COUNT_ONE" /> 個分頁嘅「<ph name="TITLE_OF_GROUP" />」分頁群組，顏色係<ph name="COLOR_NAME" />。}other{還原並打開有 <ph name="TABS_COUNT_MANY" /> 個分頁嘅「<ph name="TITLE_OF_GROUP" />」分頁群組，顏色係<ph name="COLOR_NAME" />。}}</translation>
 <translation id="4881695831933465202">開啟</translation>
 <translation id="4894777338623123366">分享緊分頁畫面</translation>
