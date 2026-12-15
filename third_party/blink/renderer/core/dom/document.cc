@@ -7130,6 +7130,24 @@ String Document::domain() const {
              : String();
 }
 
+namespace {
+struct FrameOriginState {
+  DISALLOW_NEW();
+
+  void Trace(Visitor* visitor) const { visitor->Trace(frame); }
+
+  Member<LocalFrame> frame;
+  bool was_cross_origin_to_main;
+  bool was_cross_origin_to_parent;
+};
+}  // namespace
+
+}  // namespace blink
+
+WTF_ALLOW_CLEAR_UNUSED_SLOTS_WITH_MEM_FUNCTIONS(blink::FrameOriginState)
+
+namespace blink {
+
 void Document::setDomain(const String& raw_domain,
                          ExceptionState& exception_state) {
   UseCounter::Count(*this, WebFeature::kDocumentSetDomain);
@@ -7222,59 +7240,91 @@ void Document::setDomain(const String& raw_domain,
                       dom_window_->GetSecurityOrigin()->Port() == 0
                           ? WebFeature::kDocumentDomainSetWithDefaultPort
                           : WebFeature::kDocumentDomainSetWithNonDefaultPort);
-    bool was_cross_origin_to_nearest_main_frame =
-        GetFrame()->IsCrossOriginToNearestMainFrame();
-    bool was_cross_origin_to_parent_frame =
-        GetFrame()->IsCrossOriginToParentOrOuterDocument();
     SecurityOrigin* security_origin = dom_window_->GetMutableSecurityOrigin();
+
+    // Changing document.domain mutates a SecurityOrigin that may be shared with
+    // other frames (e.g., about:blank or document.open-aliased documents)
+    // within the current page or related pages. Snapshot pre-mutation
+    // cross-origin status for frames whose own, parent's, or nearest main
+    // frame's SecurityOrigin matches `security_origin`, so only frames whose
+    // status changed are invalidated.
+    auto get_security_origin = [](const Frame* frame) -> const SecurityOrigin* {
+      const SecurityContext* security_context =
+          frame ? frame->GetSecurityContext() : nullptr;
+      return security_context ? security_context->GetSecurityOrigin() : nullptr;
+    };
+    HeapVector<FrameOriginState, 16> frames;
+    auto collect_page_frames = [&](Page* page) {
+      if (!page) {
+        return;
+      }
+      const SecurityOrigin* main_origin =
+          get_security_origin(page->MainFrame());
+      if (!main_origin) {
+        return;
+      }
+      for (Frame* frame = page->MainFrame(); frame;
+           frame = frame->Tree().TraverseNext()) {
+        auto* local_frame = DynamicTo<LocalFrame>(frame);
+        if (!local_frame || !local_frame->DomWindow()) {
+          continue;
+        }
+        const SecurityOrigin* own_origin = get_security_origin(local_frame);
+        const Frame* parent = local_frame->Tree().Parent();
+        const SecurityOrigin* parent_origin = get_security_origin(parent);
+        if (!own_origin || (parent && !parent_origin)) {
+          continue;
+        }
+        if (own_origin != security_origin && main_origin != security_origin &&
+            parent_origin != security_origin) {
+          continue;
+        }
+        frames.push_back(FrameOriginState{
+            local_frame,
+            local_frame->IsCrossOriginToNearestMainFrame(),
+            local_frame->IsCrossOriginToParentOrOuterDocument(),
+        });
+      }
+    };
+    if (Page* current_page = GetFrame()->GetPage()) {
+      collect_page_frames(current_page);
+      for (Page* related_page : current_page->RelatedPages()) {
+        collect_page_frames(related_page);
+      }
+    }
+
     security_origin->SetDomainFromDOM(new_domain);
     if (security_origin->aliased_by_document_open()) {
       UseCounter::Count(*this,
                         WebFeature::kDocumentOpenAliasedOriginDocumentDomain);
     }
 
-    bool is_cross_origin_to_nearest_main_frame =
-        GetFrame()->IsCrossOriginToNearestMainFrame();
-    if (FrameScheduler* frame_scheduler = GetFrame()->GetFrameScheduler()) {
-      frame_scheduler->SetCrossOriginToNearestMainFrame(
-          is_cross_origin_to_nearest_main_frame);
-    }
-    if (View() && (was_cross_origin_to_nearest_main_frame !=
-                   is_cross_origin_to_nearest_main_frame)) {
-      View()->CrossOriginToNearestMainFrameChanged();
-    }
-    if (GetFrame()->IsMainFrame()) {
-      // Notify descendants if their cross-origin-to-main-frame status changed.
-      // TODO(pdr): This will notify even if
-      // |Frame::IsCrossOriginToNearestMainFrame| is the same. Track whether
-      // each child was cross-origin to main before and after changing the
-      // domain, and only notify the changed ones.
-      for (Frame* child = GetFrame()->Tree().FirstChild(); child;
-           child = child->Tree().TraverseNext(GetFrame())) {
-        auto* child_local_frame = DynamicTo<LocalFrame>(child);
-        if (child_local_frame && child_local_frame->View())
-          child_local_frame->View()->CrossOriginToNearestMainFrameChanged();
+    // None of the notifications or security origin updates below can run script
+    // or detach frames, and `Member<LocalFrame>` keeps the snapshotted frames
+    // alive across the loop.
+    for (const auto& [frame, was_cross_origin_to_main,
+                      was_cross_origin_to_parent] : frames) {
+      bool is_cross_origin_to_main = frame->IsCrossOriginToNearestMainFrame();
+      if (was_cross_origin_to_main != is_cross_origin_to_main) {
+        if (FrameScheduler* frame_scheduler = frame->GetFrameScheduler()) {
+          frame_scheduler->SetCrossOriginToNearestMainFrame(
+              is_cross_origin_to_main);
+        }
+        if (LocalFrameView* view = frame->View()) {
+          view->CrossOriginToNearestMainFrameChanged();
+        }
+      }
+      if (LocalFrameView* view = frame->View();
+          view && was_cross_origin_to_parent !=
+                      frame->IsCrossOriginToParentOrOuterDocument()) {
+        view->CrossOriginToParentFrameChanged();
+      }
+      if (frame->DomWindow() &&
+          frame->DomWindow()->GetSecurityOrigin() == security_origin) {
+        frame->DomWindow()->GetScriptController().UpdateSecurityOrigin(
+            security_origin);
       }
     }
-
-    if (View() && was_cross_origin_to_parent_frame !=
-                      GetFrame()->IsCrossOriginToParentOrOuterDocument()) {
-      View()->CrossOriginToParentFrameChanged();
-    }
-    // Notify all child frames if their cross-origin-to-parent status changed.
-    // TODO(pdr): This will notify even if
-    // |Frame::IsCrossOriginToParentOrOuterDocument| is the same. Track whether
-    // each child was cross-origin-to-parent before and after changing the
-    // domain, and only notify the changed ones.
-    for (Frame* child = GetFrame()->Tree().FirstChild(); child;
-         child = child->Tree().NextSibling()) {
-      auto* child_local_frame = DynamicTo<LocalFrame>(child);
-      if (child_local_frame && child_local_frame->View())
-        child_local_frame->View()->CrossOriginToParentFrameChanged();
-    }
-
-    dom_window_->GetScriptController().UpdateSecurityOrigin(
-        dom_window_->GetSecurityOrigin());
   }
 }
 

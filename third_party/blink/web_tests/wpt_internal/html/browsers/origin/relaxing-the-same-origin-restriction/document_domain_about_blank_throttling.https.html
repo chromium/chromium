@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+<title>Throttling consistency when about:blank child mutates document.domain</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/document_domain_about_blank_helpers.js"></script>
+</head>
+<body>
+<iframe id="p" src="support/document_domain_about_blank_parent.html"
+        style="position: absolute; top: 10000px;"></iframe>
+<script>
+promise_test(async () => {
+  if (document.readyState !== 'complete') {
+    await new Promise((resolve) =>
+        window.addEventListener('load', resolve, { once: true }));
+  }
+  const p = document.getElementById('p');
+  await sendMessage(p.contentWindow, 'waitReady');
+  await sendMessage(p.contentWindow, 'setDomainInC1');
+  await sendMessage(p.contentWindow, 'startRaf');
+  for (let i = 0; i < 15; i++) {
+    await nextRaf();
+  }
+  const { pRafCount, c2RafCount } = await sendMessage(p.contentWindow, 'getRafCounts');
+  assert_less_than_equal(
+      c2RafCount, pRafCount + 1,
+      'Child frame C2 should not run unthrottled relative to throttled parent frame P');
+}, 'Off-screen parent P and child C2 remain consistently throttled after about:blank child C1 sets document.domain');
+</script>
+</body>
+</html>

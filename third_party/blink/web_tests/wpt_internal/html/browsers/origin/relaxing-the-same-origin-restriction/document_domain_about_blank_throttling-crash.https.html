@@ -1,0 +1,32 @@
+<!doctype html>
+<html class="test-wait">
+<head>
+<title>No crash when about:blank child mutates document.domain in off-screen iframe</title>
+<script src="support/document_domain_about_blank_helpers.js"></script>
+</head>
+<body>
+<iframe id="p" src="support/document_domain_about_blank_parent.html"
+        style="position: absolute; top: 10000px;"></iframe>
+<script>
+// Regression test for crbug.com/591378389:
+// If P is off-screen and throttled, mutating document.domain in its about:blank
+// child C1 must also update throttling on P (and thus C2). Previously, P stayed
+// throttled while C2 became unthrottled, allowing C2's lifecycle update to run
+// IntersectionObserverController::ComputeIntersections while slot reassignment
+// in P detached anchor-positioned elements and mutated the observer table
+// during iteration, causing a crash / use-after-free.
+window.addEventListener('load', async () => {
+  const p = document.getElementById('p');
+  await sendMessage(p.contentWindow, 'waitReady');
+  await sendMessage(p.contentWindow, 'setupCrashScenario');
+  await sendMessage(p.contentWindow, 'setDomainInC1');
+  await sendMessage(p.contentWindow, 'removeC2Target');
+  await sendMessage(p.contentWindow, 'mutateSlot');
+  for (let i = 0; i < 5; i++) {
+    await nextRaf();
+  }
+  document.documentElement.className = '';
+});
+</script>
+</body>
+</html>
