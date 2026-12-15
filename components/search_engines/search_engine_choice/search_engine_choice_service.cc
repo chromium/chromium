@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
-#include <vector>
 
 #include "base/callback_list.h"
 #include "base/check_deref.h"
@@ -944,7 +943,7 @@ void SearchEngineChoiceService::MaybeRecordChoiceScreenDisplayState(
 
 std::optional<SearchEngineChoiceWipeReason>
 SearchEngineChoiceService::CheckPrefsForWipeReason() {
-  ChoiceCompletionMetadataListOrError all_completions =
+  ChoiceCompletionMetadataSetOrError all_completions =
       completion_metadata_store_.GetAllMetadata();
   if (!all_completions.has_value()) {
     switch (all_completions.error()) {
@@ -1099,7 +1098,7 @@ SearchEngineChoiceService::EvaluateSearchProviderChoice(
     // No completion exists for the active program. Collect renewal reasons from
     // any other programs' stored completions so restore detection (`kOutdated`)
     // and the cross-program exclusion metric below still apply.
-    if (ChoiceCompletionMetadataListOrError all_completions =
+    if (ChoiceCompletionMetadataSetOrError all_completions =
             completion_metadata_store_.GetAllMetadata();
         all_completions.has_value()) {
       for (const ChoiceCompletionMetadata& metadata : *all_completions) {

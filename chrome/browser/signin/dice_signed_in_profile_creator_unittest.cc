@@ -571,14 +571,14 @@ TEST_F(DiceSignedInProfileCreatorTest, CreatePropagatesSearchEngineChoiceData) {
 
   search_engines::MarkSearchEngineChoiceCompletedForTesting(
       *profile()->GetPrefs());
-  const search_engines::ChoiceCompletionMetadataListOrError
-      original_metadata_list =
+  const search_engines::ChoiceCompletionMetadataSetOrError
+      original_metadata_set =
           search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
               .GetAllMetadata();
-  ASSERT_TRUE(original_metadata_list.has_value());
-  ASSERT_EQ(original_metadata_list->size(), 1u);
+  ASSERT_TRUE(original_metadata_set.has_value());
+  ASSERT_EQ(original_metadata_set->size(), 1u);
   const search_engines::ChoiceCompletionMetadata& original_metadata =
-      original_metadata_list->at(0);
+      *original_metadata_set->begin();
 
   TemplateURLService* source_template_url_service =
       TemplateURLServiceFactory::GetForProfile(profile());
@@ -601,14 +601,14 @@ TEST_F(DiceSignedInProfileCreatorTest, CreatePropagatesSearchEngineChoiceData) {
   loop.Run();
 
   ASSERT_TRUE(signed_in_profile());
-  const search_engines::ChoiceCompletionMetadataListOrError new_metadata_list =
+  const search_engines::ChoiceCompletionMetadataSetOrError new_metadata_set =
       search_engines::ChoiceCompletionMetadataStore(
           *signed_in_profile()->GetPrefs())
           .GetAllMetadata();
-  ASSERT_TRUE(new_metadata_list.has_value());
-  ASSERT_EQ(new_metadata_list->size(), 1u);
+  ASSERT_TRUE(new_metadata_set.has_value());
+  ASSERT_EQ(new_metadata_set->size(), 1u);
   const search_engines::ChoiceCompletionMetadata& new_metadata =
-      new_metadata_list->at(0);
+      *new_metadata_set->begin();
   EXPECT_EQ(new_metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
             original_metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
   EXPECT_EQ(new_metadata.version, original_metadata.version);
@@ -659,7 +659,7 @@ TEST_F(DiceSignedInProfileCreatorTest,
   loop.Run();
 
   ASSERT_TRUE(signed_in_profile());
-  const search_engines::ChoiceCompletionMetadataListOrError existing_metadata =
+  const search_engines::ChoiceCompletionMetadataSetOrError existing_metadata =
       search_engines::ChoiceCompletionMetadataStore(
           *signed_in_profile()->GetPrefs())
           .GetAllMetadata();

@@ -3802,14 +3802,14 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest, InterceptionTest) {
 
   search_engines::MarkSearchEngineChoiceCompletedForTesting(
       *browser()->GetProfile()->GetPrefs());
-  search_engines::ChoiceCompletionMetadataListOrError original_metadata_list =
+  search_engines::ChoiceCompletionMetadataSetOrError original_metadata_set =
       search_engines::ChoiceCompletionMetadataStore(
           *browser()->GetProfile()->GetPrefs())
           .GetAllMetadata();
-  ASSERT_TRUE(original_metadata_list.has_value());
-  ASSERT_EQ(original_metadata_list->size(), 1u);
+  ASSERT_TRUE(original_metadata_set.has_value());
+  ASSERT_EQ(original_metadata_set->size(), 1u);
   const search_engines::ChoiceCompletionMetadata& original_metadata =
-      original_metadata_list->at(0);
+      *original_metadata_set->begin();
 
   TemplateURLService* template_url_service =
       TemplateURLServiceFactory::GetForProfile(browser()->GetProfile());
@@ -3849,13 +3849,13 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest, InterceptionTest) {
                   .has_value());
 
   PrefService* new_pref_service = new_profile->GetPrefs();
-  search_engines::ChoiceCompletionMetadataListOrError new_metadata_list =
+  search_engines::ChoiceCompletionMetadataSetOrError new_metadata_set =
       search_engines::ChoiceCompletionMetadataStore(*new_pref_service)
           .GetAllMetadata();
-  ASSERT_TRUE(new_metadata_list.has_value());
-  ASSERT_EQ(new_metadata_list->size(), 1u);
+  ASSERT_TRUE(new_metadata_set.has_value());
+  ASSERT_EQ(new_metadata_set->size(), 1u);
   const search_engines::ChoiceCompletionMetadata& new_metadata =
-      new_metadata_list->at(0);
+      *new_metadata_set->begin();
   EXPECT_EQ(new_metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
             original_metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
   EXPECT_EQ(new_metadata.version, original_metadata.version);

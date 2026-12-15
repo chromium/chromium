@@ -10,10 +10,8 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "base/check_deref.h"
-#include "base/containers/span.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/version.h"
@@ -153,14 +151,16 @@ void ChoiceCompletionMetadataStore::RegisterProfilePrefs(
 ChoiceCompletionMetadataOrError
 ChoiceCompletionMetadataStore::GetMetadataForProgram(
     int serialized_program) const {
-  ChoiceCompletionMetadataOrError legacy = GetLegacyMetadataFromPrefs(*prefs_);
-  if (!legacy.has_value()) {
-    return base::unexpected(legacy.error());
+  ChoiceCompletionMetadataSetOrError all_metadata = GetAllMetadata();
+  if (!all_metadata.has_value()) {
+    return base::unexpected(all_metadata.error());
   }
-  if (legacy->serialized_program == serialized_program) {
-    return *std::move(legacy);
+  ChoiceCompletionMetadataSet::iterator it =
+      all_metadata->find(serialized_program);
+  if (it == all_metadata->end()) {
+    return base::unexpected(ChoiceCompletionMetadata::ParseError::kAbsent);
   }
-  return base::unexpected(ChoiceCompletionMetadata::ParseError::kAbsent);
+  return std::move(*it);
 }
 
 ChoiceCompletionMetadataOrError
@@ -171,18 +171,20 @@ ChoiceCompletionMetadataStore::GetMetadataForActiveProgram(
       regional_capabilities_service.GetSerializedActiveProgram());
 }
 
-ChoiceCompletionMetadataListOrError
+ChoiceCompletionMetadataSetOrError
 ChoiceCompletionMetadataStore::GetAllMetadata() const {
   ChoiceCompletionMetadataOrError legacy = GetLegacyMetadataFromPrefs(*prefs_);
   if (!legacy.has_value()) {
     return base::unexpected(legacy.error());
   }
-  return std::vector<ChoiceCompletionMetadata>{*std::move(legacy)};
+  ChoiceCompletionMetadataSet records;
+  records.insert(*std::move(legacy));
+  return records;
 }
 
 ChoiceCompletionMetadataOrError
 ChoiceCompletionMetadataStore::GetLatestMetadata() const {
-  ChoiceCompletionMetadataListOrError all_metadata = GetAllMetadata();
+  ChoiceCompletionMetadataSetOrError all_metadata = GetAllMetadata();
   if (!all_metadata.has_value()) {
     return base::unexpected(all_metadata.error());
   }
@@ -201,7 +203,7 @@ void ChoiceCompletionMetadataStore::SetMetadata(
 }
 
 void ChoiceCompletionMetadataStore::SetAllMetadata(
-    base::span<const ChoiceCompletionMetadata> metadata_records) {
+    const ChoiceCompletionMetadataSet& metadata_records) {
   if (metadata_records.empty()) {
     ClearAllMetadata();
     return;

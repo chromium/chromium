@@ -6,9 +6,8 @@
 #define COMPONENTS_SEARCH_ENGINES_SEARCH_ENGINE_CHOICE_CHOICE_COMPLETION_METADATA_STORE_H_
 
 #include <optional>
-#include <vector>
 
-#include "base/containers/span.h"
+#include "base/containers/flat_set.h"
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -33,16 +32,42 @@ struct ChoiceCompletionMetadata {
     kInvalidProgram,
   };
 
+  struct CompareByProgram;
+
   base::Time timestamp;
   base::Version version;
   int serialized_program;
 };
 
+// Orders `ChoiceCompletionMetadata` by `serialized_program` numeric value (for
+// set uniqueness and lookup rather than a semantic order), also accepting a
+// bare `serialized_program` for transparent lookup.
+struct ChoiceCompletionMetadata::CompareByProgram {
+  using is_transparent = void;
+
+  bool operator()(const ChoiceCompletionMetadata& lhs,
+                  const ChoiceCompletionMetadata& rhs) const {
+    return lhs.serialized_program < rhs.serialized_program;
+  }
+  bool operator()(const ChoiceCompletionMetadata& lhs, int rhs_program) const {
+    return lhs.serialized_program < rhs_program;
+  }
+  bool operator()(int lhs_program, const ChoiceCompletionMetadata& rhs) const {
+    return lhs_program < rhs.serialized_program;
+  }
+};
+
+// Completion records ordered by `serialized_program`, with at most one record
+// per program (`insert()` and construction keep the existing/first record when
+// programs match). Supports transparent lookup by `serialized_program`.
+using ChoiceCompletionMetadataSet =
+    base::flat_set<ChoiceCompletionMetadata,
+                   ChoiceCompletionMetadata::CompareByProgram>;
 using ChoiceCompletionMetadataOrError =
     base::expected<ChoiceCompletionMetadata,
                    ChoiceCompletionMetadata::ParseError>;
-using ChoiceCompletionMetadataListOrError =
-    base::expected<std::vector<ChoiceCompletionMetadata>,
+using ChoiceCompletionMetadataSetOrError =
+    base::expected<ChoiceCompletionMetadataSet,
                    ChoiceCompletionMetadata::ParseError>;
 
 // Creates a `ChoiceCompletionMetadata` with the specified program and current
@@ -81,9 +106,9 @@ class ChoiceCompletionMetadataStore {
   // Registers the profile preferences managed by this store.
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
 
-  // Returns the `ChoiceCompletionMetadata` persisted for `serialized_program`,
+  // Looks up `serialized_program` in `GetAllMetadata()`, returning
   // `ParseError::kAbsent` if no record exists for `serialized_program`, or
-  // another `ParseError` if persisted choice metadata is malformed.
+  // `GetAllMetadata()`'s `ParseError` if any persisted record is malformed.
   ChoiceCompletionMetadataOrError GetMetadataForProgram(
       int serialized_program) const;
 
@@ -98,7 +123,7 @@ class ChoiceCompletionMetadataStore {
   // Returns all valid persisted completion records (guaranteed non-empty),
   // `ParseError::kAbsent` if none exist, or the first `ParseError` if any
   // record is malformed.
-  ChoiceCompletionMetadataListOrError GetAllMetadata() const;
+  ChoiceCompletionMetadataSetOrError GetAllMetadata() const;
 
   // Returns the valid persisted completion record with the latest `timestamp`,
   // `ParseError::kAbsent` if none exist, or the first `ParseError` if any
@@ -111,8 +136,7 @@ class ChoiceCompletionMetadataStore {
   // Replaces all persisted completion records with `metadata_records`, or
   // clears them if `metadata_records` is empty. Only the record with the latest
   // `timestamp` is kept for now.
-  void SetAllMetadata(
-      base::span<const ChoiceCompletionMetadata> metadata_records);
+  void SetAllMetadata(const ChoiceCompletionMetadataSet& metadata_records);
 
   // Clears all persisted completion records.
   void ClearAllMetadata();

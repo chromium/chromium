@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -1063,14 +1064,15 @@ class SearchEngineChoiceEligibilityOnRestoreTest
         latest_restore_time_ = base::Time::Now() - base::Minutes(1);
         search_engines::ChoiceCompletionMetadataStore metadata_store(
             pref_service_);
-        if (search_engines::ChoiceCompletionMetadataListOrError all_metadata =
+        if (search_engines::ChoiceCompletionMetadataSetOrError all_metadata =
                 metadata_store.GetAllMetadata();
             all_metadata.has_value()) {
-          for (search_engines::ChoiceCompletionMetadata& entry :
-               *all_metadata) {
+          search_engines::ChoiceCompletionMetadataSet updated_metadata;
+          for (search_engines::ChoiceCompletionMetadata entry : *all_metadata) {
             entry.timestamp = latest_restore_time_.value() - base::Minutes(1);
+            updated_metadata.insert(std::move(entry));
           }
-          metadata_store.SetAllMetadata(*all_metadata);
+          metadata_store.SetAllMetadata(updated_metadata);
         }
       }
 

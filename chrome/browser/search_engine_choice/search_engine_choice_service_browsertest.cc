@@ -4,8 +4,6 @@
 
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
 
-#include <vector>
-
 #include "base/check_deref.h"
 #include "base/run_loop.h"
 #include "base/test/run_until.h"
@@ -36,7 +34,7 @@ namespace {
 
 using ::regional_capabilities::SearchEngineChoiceScreenConditions;
 using ::search_engines::ChoiceCompletionMetadata;
-using ::search_engines::ChoiceCompletionMetadataListOrError;
+using ::search_engines::ChoiceCompletionMetadataSetOrError;
 using ::search_engines::ChoiceCompletionMetadataStore;
 using ::search_engines::SearchEngineChoiceService;
 using ::search_engines::SearchEngineChoiceServiceFactory;
@@ -233,16 +231,17 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
       TemplateURLServiceFactory::GetForProfile(profile));
 
   ChoiceCompletionMetadataStore metadata_store(*profile->GetPrefs());
-  ChoiceCompletionMetadataListOrError metadata_list =
+  ChoiceCompletionMetadataSetOrError metadata_set =
       metadata_store.GetAllMetadata();
-  ASSERT_TRUE(metadata_list.has_value());
-  ASSERT_EQ(metadata_list->size(), 1u);
+  ASSERT_TRUE(metadata_set.has_value());
+  ASSERT_EQ(metadata_set->size(), 1u);
   ASSERT_TRUE(HasChoiceTimestamp(profile));
 
   // To prevent flakiness since the `DoesChoicePredateDeviceRestore()` function
   // only has per-second granularity, adjust the timestamp back by a second.
-  metadata_list->at(0).timestamp -= base::Seconds(1);
-  metadata_store.SetMetadata(metadata_list->at(0));
+  ChoiceCompletionMetadata metadata = *metadata_set->begin();
+  metadata.timestamp -= base::Seconds(1);
+  metadata_store.SetMetadata(metadata);
 
   ASSERT_EQ(GetStaticConditions(profile),
             GetRunExpectations().expected_delayed_static_conditions);
@@ -269,7 +268,7 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
       SearchEngineChoiceServiceFactory::GetForProfile(profile);
   ASSERT_TRUE(search_engine_choice_service->GetClientForTesting()
                   .IsDeviceRestoreDetectedInCurrentSession());
-  ChoiceCompletionMetadataListOrError choice_completion_metadata =
+  ChoiceCompletionMetadataSetOrError choice_completion_metadata =
       ChoiceCompletionMetadataStore(*profile->GetPrefs()).GetAllMetadata();
 
   EXPECT_EQ(GetRunExpectations().has_dialog_service,
@@ -315,7 +314,7 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
   ASSERT_FALSE(search_engine_choice_service->GetClientForTesting()
                    .IsDeviceRestoreDetectedInCurrentSession());
 
-  ChoiceCompletionMetadataListOrError choice_completion_metadata =
+  ChoiceCompletionMetadataSetOrError choice_completion_metadata =
       ChoiceCompletionMetadataStore(*profile->GetPrefs()).GetAllMetadata();
 
   EXPECT_EQ(GetRunExpectations().has_dialog_service,
@@ -323,9 +322,9 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
   EXPECT_TRUE(HasChoiceTimestamp(profile));
   ASSERT_TRUE(choice_completion_metadata.has_value());
   ASSERT_EQ(choice_completion_metadata->size(), 1u);
-  EXPECT_FALSE(
-      search_engine_choice_service->GetClientForTesting()
-          .DoesChoicePredateDeviceRestore(choice_completion_metadata->at(0)));
+  EXPECT_FALSE(search_engine_choice_service->GetClientForTesting()
+                   .DoesChoicePredateDeviceRestore(
+                       *choice_completion_metadata->begin()));
 
   EXPECT_EQ(GetStaticConditions(profile),
             GetRunExpectations().expected_delayed_static_conditions);

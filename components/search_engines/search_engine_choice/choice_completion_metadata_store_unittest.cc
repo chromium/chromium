@@ -5,7 +5,6 @@
 #include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 
 #include <optional>
-#include <vector>
 
 #include "base/time/time.h"
 #include "base/types/expected.h"
@@ -68,6 +67,15 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetMetadataForProgram_Success) {
           regional_capabilities::Program::kWaffle));
   ASSERT_FALSE(other_program_metadata.has_value());
   EXPECT_EQ(other_program_metadata.error(),
+            ChoiceCompletionMetadata::ParseError::kAbsent);
+
+  // Also query a program that sorts before `kTaiyaki` so the lookup exercises
+  // the comparator when `lower_bound()` does not reach `end()`.
+  ChoiceCompletionMetadataOrError smaller_program_metadata =
+      store().GetMetadataForProgram(regional_capabilities::SerializeProgram(
+          regional_capabilities::Program::kDefault));
+  ASSERT_FALSE(smaller_program_metadata.has_value());
+  EXPECT_EQ(smaller_program_metadata.error(),
             ChoiceCompletionMetadata::ParseError::kAbsent);
 }
 
@@ -185,8 +193,7 @@ TEST_F(ChoiceCompletionMetadataStoreTest,
 }
 
 TEST_F(ChoiceCompletionMetadataStoreTest, GetAllMetadata) {
-  ChoiceCompletionMetadataListOrError absent_metadata =
-      store().GetAllMetadata();
+  ChoiceCompletionMetadataSetOrError absent_metadata = store().GetAllMetadata();
   ASSERT_FALSE(absent_metadata.has_value());
   EXPECT_EQ(absent_metadata.error(),
             ChoiceCompletionMetadata::ParseError::kAbsent);
@@ -205,18 +212,18 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetAllMetadata) {
       prefs::kDefaultSearchProviderChoiceScreenCompletionProgram,
       taiyaki_program);
 
-  ChoiceCompletionMetadataListOrError valid_metadata = store().GetAllMetadata();
+  ChoiceCompletionMetadataSetOrError valid_metadata = store().GetAllMetadata();
   ASSERT_TRUE(valid_metadata.has_value());
   ASSERT_EQ(valid_metadata->size(), 1u);
-  EXPECT_EQ(
-      valid_metadata->at(0).timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
-      now.ToDeltaSinceWindowsEpoch().InSeconds());
-  EXPECT_EQ(valid_metadata->at(0).version, version);
-  EXPECT_EQ(valid_metadata->at(0).serialized_program, taiyaki_program);
+  const ChoiceCompletionMetadata& persisted_entry = *valid_metadata->begin();
+  EXPECT_EQ(persisted_entry.timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
+            now.ToDeltaSinceWindowsEpoch().InSeconds());
+  EXPECT_EQ(persisted_entry.version, version);
+  EXPECT_EQ(persisted_entry.serialized_program, taiyaki_program);
 
   pref_service()->SetInteger(
       prefs::kDefaultSearchProviderChoiceScreenCompletionProgram, -1);
-  ChoiceCompletionMetadataListOrError invalid_metadata =
+  ChoiceCompletionMetadataSetOrError invalid_metadata =
       store().GetAllMetadata();
   ASSERT_FALSE(invalid_metadata.has_value());
   EXPECT_EQ(invalid_metadata.error(),
@@ -224,43 +231,49 @@ TEST_F(ChoiceCompletionMetadataStoreTest, GetAllMetadata) {
 }
 
 TEST_F(ChoiceCompletionMetadataStoreTest, SetAllMetadata) {
+  // Assign the newest timestamp to the middle program in set order
+  // (`kDefault` < `kTaiyaki` < `kWaffle`) so neither first-wins nor last-wins
+  // selection passes.
   const ChoiceCompletionMetadata older_metadata{
       .timestamp = base::Time::Now() - base::Days(3),
       .version = base::Version("1.0.0.0"),
       .serialized_program = regional_capabilities::SerializeProgram(
-          regional_capabilities::Program::kTaiyaki),
+          regional_capabilities::Program::kDefault),
   };
   const ChoiceCompletionMetadata newer_metadata{
       .timestamp = base::Time::Now() - base::Hours(1),
       .version = version_info::GetVersion(),
       .serialized_program = regional_capabilities::SerializeProgram(
-          regional_capabilities::Program::kWaffle),
+          regional_capabilities::Program::kTaiyaki),
   };
   const ChoiceCompletionMetadata middle_metadata{
       .timestamp = base::Time::Now() - base::Days(1),
       .version = base::Version("2.0.0.0"),
       .serialized_program = regional_capabilities::SerializeProgram(
-          regional_capabilities::Program::kDefault),
+          regional_capabilities::Program::kWaffle),
   };
 
-  // Put the newest record in the middle so neither first-wins nor last-wins
-  // selection passes.
-  const std::vector<ChoiceCompletionMetadata> records = {
-      older_metadata, newer_metadata, middle_metadata};
+  ASSERT_LT(older_metadata.serialized_program,
+            newer_metadata.serialized_program);
+  ASSERT_LT(newer_metadata.serialized_program,
+            middle_metadata.serialized_program);
+  const ChoiceCompletionMetadataSet records = {older_metadata, newer_metadata,
+                                               middle_metadata};
   store().SetAllMetadata(records);
 
-  ChoiceCompletionMetadataListOrError persisted = store().GetAllMetadata();
+  ChoiceCompletionMetadataSetOrError persisted = store().GetAllMetadata();
   ASSERT_TRUE(persisted.has_value());
   ASSERT_EQ(persisted->size(), 1u);
-  EXPECT_EQ(persisted->at(0).timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
+  const ChoiceCompletionMetadata& persisted_entry = *persisted->begin();
+  EXPECT_EQ(persisted_entry.timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
             newer_metadata.timestamp.ToDeltaSinceWindowsEpoch().InSeconds());
-  EXPECT_EQ(persisted->at(0).version, newer_metadata.version);
-  EXPECT_EQ(persisted->at(0).serialized_program,
+  EXPECT_EQ(persisted_entry.version, newer_metadata.version);
+  EXPECT_EQ(persisted_entry.serialized_program,
             newer_metadata.serialized_program);
 
-  // Passing an empty span clears all completion metadata prefs.
+  // Passing an empty set clears all completion metadata prefs.
   store().SetAllMetadata({});
-  ChoiceCompletionMetadataListOrError cleared = store().GetAllMetadata();
+  ChoiceCompletionMetadataSetOrError cleared = store().GetAllMetadata();
   ASSERT_FALSE(cleared.has_value());
   EXPECT_EQ(cleared.error(), ChoiceCompletionMetadata::ParseError::kAbsent);
   EXPECT_FALSE(pref_service()->HasPrefPath(

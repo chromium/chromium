@@ -7,7 +7,6 @@
 
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/functional/callback_forward.h"
@@ -39,7 +38,7 @@ class ChoiceScreenData;
 // (timestamp, Chrome version, and regional program) for completed choice
 // screens. `default_search_engine` is the profile's default search engine.
 struct ChoiceData {
-  std::vector<ChoiceCompletionMetadata> completion_records;
+  ChoiceCompletionMetadataSet completion_records;
   TemplateURLData default_search_engine;
 };
 

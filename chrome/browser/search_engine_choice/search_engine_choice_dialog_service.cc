@@ -5,7 +5,6 @@
 #include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service.h"
 
 #include <algorithm>
-#include <vector>
 
 #include "base/check_deref.h"
 #include "base/check_is_test.h"
@@ -335,8 +334,7 @@ SearchEngineChoiceDialogService::GetChoiceDataFromProfile(Profile& profile) {
       .completion_records =
           search_engines::ChoiceCompletionMetadataStore(*pref_service)
               .GetAllMetadata()
-              .value_or(
-                  std::vector<search_engines::ChoiceCompletionMetadata>{}),
+              .value_or(search_engines::ChoiceCompletionMetadataSet{}),
       .default_search_engine = default_search_engine};
 }
 
