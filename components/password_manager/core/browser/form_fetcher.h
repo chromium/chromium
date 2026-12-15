@@ -10,11 +10,15 @@
 #include <vector>
 
 #include "base/containers/span.h"
-#include "base/memory/weak_ptr.h"
+#include "base/functional/callback_forward.h"
 #include "base/observer_list_types.h"
 #include "components/password_manager/core/browser/password_form_metrics_recorder.h"
 #include "components/password_manager/core/browser/password_store/password_store_util.h"
 #include "components/signin/public/base/gaia_id_hash.h"
+
+namespace base {
+class CallbackListSubscription;
+}  // namespace base
 
 namespace password_manager {
 
@@ -123,8 +127,12 @@ class FormFetcher {
   virtual std::optional<PasswordStoreBackendError> GetAccountStoreBackendError()
       const = 0;
 
-  // Returns a weak pointer for consumers that do not own this fetcher.
-  virtual base::WeakPtr<FormFetcher> AsWeakPtr() = 0;
+  // Registers `callback`, which must not be null, to run synchronously during
+  // this fetcher's destruction unless the returned subscription is destroyed
+  // first. Callers must not invoke methods on the dying fetcher from
+  // `callback`.
+  virtual base::CallbackListSubscription RegisterDestructionCallback(
+      base::OnceClosure callback) = 0;
 };
 
 }  // namespace password_manager

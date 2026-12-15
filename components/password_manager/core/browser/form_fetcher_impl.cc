@@ -10,10 +10,12 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -70,7 +72,16 @@ FormFetcherImpl::FormFetcherImpl(PasswordFormDigest form_digest,
                                      form_digest_.scheme ==
                                          PasswordForm::Scheme::kHtml) {}
 
-FormFetcherImpl::~FormFetcherImpl() = default;
+FormFetcherImpl::~FormFetcherImpl() {
+  // Clear queued notifications, cancel in-flight HTTP migrations, and doom weak
+  // pointers before running destruction callbacks so callbacks cannot leave
+  // dangling `raw_ptr` entries when deleting a consumer or re-enter this dying
+  // fetcher via synchronous callbacks or a nested run loop.
+  pending_consumers_to_notify_.clear();
+  http_migrators_.clear();
+  weak_ptr_factory_.InvalidateWeakPtrsAndDoom();
+  destruction_callbacks_.Notify();
+}
 
 void FormFetcherImpl::AddConsumer(FormFetcher::Consumer* consumer) {
   DCHECK(consumer);
@@ -307,8 +318,9 @@ FormFetcherImpl::GetAccountStoreBackendError() const {
   return account_store_backend_error_;
 }
 
-base::WeakPtr<FormFetcher> FormFetcherImpl::AsWeakPtr() {
-  return weak_ptr_factory_.GetWeakPtr();
+base::CallbackListSubscription FormFetcherImpl::RegisterDestructionCallback(
+    base::OnceClosure callback) {
+  return destruction_callbacks_.Add(std::move(callback));
 }
 
 void FormFetcherImpl::NotifyNextPendingConsumer() {

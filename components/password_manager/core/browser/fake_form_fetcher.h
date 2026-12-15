@@ -8,7 +8,8 @@
 #include <memory>
 #include <vector>
 
-#include "base/memory/weak_ptr.h"
+#include "base/callback_list.h"
+#include "base/functional/callback_forward.h"
 #include "base/observer_list.h"
 #include "components/password_manager/core/browser/form_fetcher.h"
 #include "components/password_manager/core/browser/password_form.h"
@@ -63,7 +64,8 @@ class FakeFormFetcher : public FormFetcher {
       const override;
   std::optional<PasswordStoreBackendError> GetAccountStoreBackendError()
       const override;
-  base::WeakPtr<FormFetcher> AsWeakPtr() override;
+  base::CallbackListSubscription RegisterDestructionCallback(
+      base::OnceClosure callback) override;
 
   void set_stats(const std::vector<InteractionsStats>& stats) {
     state_ = State::NOT_WAITING;
@@ -127,7 +129,7 @@ class FakeFormFetcher : public FormFetcher {
   std::optional<PasswordFormMetricsRecorder::MatchedFormType>
       preferred_or_potential_matched_form_type_;
 
-  base::WeakPtrFactory<FakeFormFetcher> weak_ptr_factory_{this};
+  base::OnceClosureList destruction_callbacks_;
 };
 
 }  // namespace password_manager

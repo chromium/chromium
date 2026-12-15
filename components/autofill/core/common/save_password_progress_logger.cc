@@ -728,6 +728,10 @@ std::string_view SavePasswordProgressLogger::GetStringFromID(
         STRING_ACTOR_LOGIN_GET_CREDENTIALS_SIGNIN_FORM_EXISTS:
       return "Actor login: get credentials signin form exists";
     case SavePasswordProgressLogger::
+        STRING_ACTOR_LOGIN_GET_CREDENTIALS_FORM_FETCHER_DESTROYED:
+      return "Actor login: get credentials form fetcher destroyed, falling "
+             "back to owned fetcher";
+    case SavePasswordProgressLogger::
         STRING_ACTOR_LOGIN_GET_CREDENTIALS_NUM_CREDENTIALS:
       return "Actor login: get credentials number of credentials";
     case SavePasswordProgressLogger::

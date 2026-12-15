@@ -9,7 +9,9 @@
 #include <set>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/containers/circular_deque.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/memory/weak_ptr.h"
@@ -69,7 +71,8 @@ class FormFetcherImpl : public FormFetcher,
       const override;
   std::optional<PasswordStoreBackendError> GetAccountStoreBackendError()
       const override;
-  base::WeakPtr<FormFetcher> AsWeakPtr() override;
+  base::CallbackListSubscription RegisterDestructionCallback(
+      base::OnceClosure callback) override;
 
   inline void set_filter_grouped_credentials(bool filter_grouped_credentials) {
     filter_grouped_credentials_ = filter_grouped_credentials;
@@ -185,6 +188,10 @@ class FormFetcherImpl : public FormFetcher,
   // be store any data.
   std::optional<PasswordFormMetricsRecorder::MatchedFormType>
       grouped_credentials_form_type_;
+
+  // Callbacks invoked synchronously when this fetcher is destroyed. Tied to
+  // this instance and intentionally not copied by `Clone()`.
+  base::OnceClosureList destruction_callbacks_;
 
   base::WeakPtrFactory<FormFetcherImpl> weak_ptr_factory_{this};
 };

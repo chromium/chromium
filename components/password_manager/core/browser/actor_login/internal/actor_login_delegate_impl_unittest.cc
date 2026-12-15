@@ -4,6 +4,12 @@
 
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_delegate_impl.h"
 
+#include <memory>
+#include <utility>
+
+#include "base/callback_list.h"
+#include "base/containers/span.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -11,6 +17,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
@@ -27,10 +34,12 @@
 #include "components/password_manager/core/browser/actor_login/test/mock_actor_login_quality_logger.h"
 #include "components/password_manager/core/browser/fake_form_fetcher.h"
 #include "components/password_manager/core/browser/features/password_features.h"
+#include "components/password_manager/core/browser/form_fetcher.h"
 #include "components/password_manager/core/browser/mock_password_form_cache.h"
 #include "components/password_manager/core/browser/mock_password_manager.h"
 #include "components/password_manager/core/browser/password_form_manager.h"
 #include "components/password_manager/core/browser/password_save_manager_impl.h"
+#include "components/password_manager/core/browser/password_store/password_form_converters.h"
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
 #include "components/password_manager/core/browser/stub_password_manager_client.h"
 #include "components/password_manager/core/browser/stub_password_manager_driver.h"
@@ -257,13 +266,22 @@ class ActorLoginDelegateImplTest : public testing::Test {
       const url::Origin& origin,
       const autofill::FormData& form_data,
       MockPasswordManagerDriver& mock_driver) {
+    return CreateFormManagerWithParsedForm(origin, form_data, mock_driver,
+                                           form_fetcher_);
+  }
+
+  std::unique_ptr<PasswordFormManager> CreateFormManagerWithParsedForm(
+      const url::Origin& origin,
+      const autofill::FormData& form_data,
+      MockPasswordManagerDriver& mock_driver,
+      FakeFormFetcher& form_fetcher) {
     auto form_manager = std::make_unique<PasswordFormManager>(
-        &client_, mock_driver.AsWeakPtr(), form_data, &form_fetcher_,
+        &client_, mock_driver.AsWeakPtr(), form_data, &form_fetcher,
         std::make_unique<PasswordSaveManagerImpl>(&client_),
         /*metrics_recorder=*/nullptr);
     // Force form parsing, otherwise there will be no parsed observed form.
     form_manager->DisableFillingServerPredictionsForTesting();
-    form_fetcher_.NotifyFetchCompleted();
+    form_fetcher.NotifyFetchCompleted();
     return form_manager;
   }
 
@@ -1553,6 +1571,82 @@ TEST_F(ActorLoginDelegateImplTest,
   ASSERT_TRUE(future.Get().has_value());
   EXPECT_EQ(future.Get().value(),
             LoginStatusResult::kErrorPageChangedDuringFilling);
+}
+
+TEST_F(ActorLoginDelegateImplTest,
+       GetCredentialsRecoversWhenNonOwnedFormFetcherDestroyedMidFetch) {
+  base::test::ScopedFeatureList feature_list(
+      password_manager::features::kActorLogin);
+  const GURL url(kTestUrl);
+
+  client_.profile_store()->AddLogin(password_manager::FromPasswordForm(
+      CreateSavedPasswordForm(url, kTestUsername)));
+
+  ON_CALL(mock_driver_, IsInPrimaryMainFrame).WillByDefault(Return(true));
+  ON_CALL(mock_driver_, IsNestedWithinFencedFrame).WillByDefault(Return(false));
+  ON_CALL(mock_driver_, CheckViewAreaVisible)
+      .WillByDefault(WithArg<1>(&PostResponse<true>));
+  SetUpGetCredentialsDeps();
+  ON_CALL(mock_form_cache_, GetFormManagers())
+      .WillByDefault(
+          [this]() -> base::span<const std::unique_ptr<PasswordFormManager>> {
+            return form_managers_;
+          });
+
+  class TrackingFakeFormFetcher : public FakeFormFetcher {
+   public:
+    // FormFetcher:
+    base::CallbackListSubscription RegisterDestructionCallback(
+        base::OnceClosure callback) override {
+      destruction_callback_registered_ = true;
+      return FakeFormFetcher::RegisterDestructionCallback(std::move(callback));
+    }
+
+    bool destruction_callback_registered() const {
+      return destruction_callback_registered_;
+    }
+
+   private:
+    bool destruction_callback_registered_ = false;
+  };
+
+  auto local_form_fetcher = std::make_unique<TrackingFakeFormFetcher>();
+  base::ScopedClosureRunner clear_form_managers(
+      base::BindLambdaForTesting([&] { form_managers_.clear(); }));
+  form_managers_.push_back(
+      CreateFormManagerWithParsedForm(test_origin_, CreateSigninFormData(url),
+                                      mock_driver_, *local_form_fetcher));
+
+  local_form_fetcher->Fetch();
+  ASSERT_EQ(local_form_fetcher->GetState(),
+            password_manager::FormFetcher::State::WAITING);
+
+  base::test::TestFuture<CredentialsOrError> first_future;
+  delegate_->GetCredentials(/*has_sign_in_with_google_button=*/false,
+                            mqls_logger(), first_future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return local_form_fetcher->destruction_callback_registered(); }));
+
+  // Destroy the `PasswordFormManager` and its `FormFetcher` while the tab stays
+  // open.
+  clear_form_managers.RunAndReset();
+  ASSERT_TRUE(local_form_fetcher->HasConsumers());
+  local_form_fetcher.reset();
+
+  ASSERT_TRUE(first_future.Wait());
+  ASSERT_TRUE(first_future.Get().has_value());
+  ASSERT_EQ(first_future.Get().value().size(), 1u);
+  EXPECT_EQ(first_future.Get().value()[0].username, kTestUsername);
+  EXPECT_FALSE(first_future.Get().value()[0].immediatelyAvailableToLogin);
+
+  // Subsequent requests must succeed instead of getting stuck in
+  // `kServiceBusy`.
+  base::test::TestFuture<CredentialsOrError> second_future;
+  delegate_->GetCredentials(/*has_sign_in_with_google_button=*/false,
+                            mqls_logger(), second_future.GetCallback());
+  ASSERT_TRUE(second_future.Wait());
+  EXPECT_TRUE(second_future.Get().has_value());
 }
 
 }  // namespace actor_login

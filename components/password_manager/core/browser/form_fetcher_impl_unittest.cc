@@ -11,8 +11,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/gmock_callback_support.h"
@@ -1336,6 +1338,28 @@ TEST_P(FormFetcherImplTest, DestroyFetcherFromConsumer) {
   }
 }
 
+TEST_P(FormFetcherImplTest, DestroyFetcherWhileWaitingRunsDestructionCallback) {
+  Fetch();
+  ASSERT_EQ(FormFetcher::State::WAITING, form_fetcher_->GetState());
+
+  base::MockOnceClosure destruction_callback;
+  EXPECT_CALL(destruction_callback, Run);
+  base::CallbackListSubscription subscription =
+      form_fetcher_->RegisterDestructionCallback(destruction_callback.Get());
+
+  form_fetcher_.reset();
+}
+
+TEST_P(FormFetcherImplTest, ResetDestructionSubscriptionSkipsCallback) {
+  base::MockOnceClosure destruction_callback;
+  EXPECT_CALL(destruction_callback, Run).Times(0);
+  base::CallbackListSubscription subscription =
+      form_fetcher_->RegisterDestructionCallback(destruction_callback.Get());
+
+  subscription = {};
+  form_fetcher_.reset();
+}
+
 INSTANTIATE_TEST_SUITE_P(,
                          FormFetcherImplTest,
                          testing::Values(false, true),
@@ -1713,6 +1737,26 @@ TEST_F(NoStoreFormFetcherTest,
 
   form_fetcher_->AddConsumer(&consumer_a);
   form_fetcher_->AddConsumer(&consumer_b);
+  task_environment_.RunUntilIdle();
+}
+
+// Deleting the queued consumer inside the destruction callback verifies that
+// `pending_consumers_to_notify_` does not retain a dangling `raw_ptr` (caught
+// in builds with dangling-`raw_ptr` checks enabled).
+TEST_F(NoStoreFormFetcherTest, DestructionCallbackCanDeleteQueuedConsumer) {
+  ASSERT_EQ(FormFetcher::State::NOT_WAITING, form_fetcher_->GetState());
+  auto consumer = std::make_unique<MockConsumer>();
+  EXPECT_CALL(*consumer, OnFetchCompleted).Times(0);
+
+  base::MockOnceClosure destruction_callback;
+  EXPECT_CALL(destruction_callback, Run).WillOnce([&] { consumer.reset(); });
+  base::CallbackListSubscription subscription =
+      form_fetcher_->RegisterDestructionCallback(destruction_callback.Get());
+
+  form_fetcher_->AddConsumer(consumer.get());
+  form_fetcher_.reset();
+  EXPECT_FALSE(consumer);
+
   task_environment_.RunUntilIdle();
 }
 

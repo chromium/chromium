@@ -8,6 +8,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -57,6 +58,18 @@ class ActorLoginPasswordCredentialsFetcher
   // password_manager::FormFetcher::Consumer:
   void OnFetchCompleted() override;
 
+  // Runs synchronously during a non-owned `FormFetcher`'s destruction while
+  // still observed; clears `form_fetcher_` directly without calling
+  // `RemoveConsumer()` on the dying fetcher.
+  void OnFormFetcherDestroyed();
+
+  // Starts an asynchronous fetch using a newly created `owned_form_fetcher_`
+  // and clears `immediately_available_to_login_`.
+  void StartOwnedFormFetch();
+
+  // Stops observing `form_fetcher_` and clears `form_fetcher_`.
+  void ResetFormFetcherObservation();
+
   // Populates data into `get_credentials_logs_` at the end of credential
   // fetching.
   void BuildGetCredentialsOutcome(const std::vector<Credential>& result);
@@ -86,12 +99,16 @@ class ActorLoginPasswordCredentialsFetcher
   std::unique_ptr<ActorLoginFormFinder> login_form_finder_;
 
   std::unique_ptr<password_manager::FormFetcher> owned_form_fetcher_;
-  // The form fetcher from which credentials will be retrieved. If a
-  // `PasswordFormManager` for a sign-in form already exists, this points to
-  // its `FormFetcher`. Otherwise, it points to `owned_form_fetcher_`.
-  // Held as a weak pointer because a non-owned `FormFetcher` may outlive or be
-  // destroyed before this fetcher.
-  base::WeakPtr<password_manager::FormFetcher> form_fetcher_;
+  // The form fetcher from which credentials will be retrieved. Points to an
+  // existing sign-in `PasswordFormManager`'s `FormFetcher` when present, or to
+  // `owned_form_fetcher_` when no sign-in form manager exists or as a fallback
+  // if the non-owned fetcher is destroyed before delivering results. Cleared
+  // synchronously on destruction via `form_fetcher_destruction_subscription_`.
+  raw_ptr<password_manager::FormFetcher> form_fetcher_ = nullptr;
+  // Active only while observing a non-owned `FormFetcher`, triggering a
+  // fallback to an owned fetch if that fetcher is destroyed before delivering
+  // results.
+  base::CallbackListSubscription form_fetcher_destruction_subscription_;
 
   bool immediately_available_to_login_ = false;
 

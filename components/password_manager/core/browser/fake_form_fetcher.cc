@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
+#include "base/callback_list.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
-#include "base/memory/weak_ptr.h"
+#include "base/functional/callback.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "components/password_manager/core/browser/password_manager_util.h"
 #include "components/password_manager/core/browser/password_store/password_form_converters.h"
@@ -18,7 +20,9 @@ namespace password_manager {
 
 FakeFormFetcher::FakeFormFetcher() = default;
 
-FakeFormFetcher::~FakeFormFetcher() = default;
+FakeFormFetcher::~FakeFormFetcher() {
+  destruction_callbacks_.Notify();
+}
 
 void FakeFormFetcher::AddConsumer(Consumer* consumer) {
   consumers_.AddObserver(consumer);
@@ -178,8 +182,9 @@ FakeFormFetcher::GetAccountStoreBackendError() const {
   return account_store_backend_error_;
 }
 
-base::WeakPtr<FormFetcher> FakeFormFetcher::AsWeakPtr() {
-  return weak_ptr_factory_.GetWeakPtr();
+base::CallbackListSubscription FakeFormFetcher::RegisterDestructionCallback(
+    base::OnceClosure callback) {
+  return destruction_callbacks_.Add(std::move(callback));
 }
 
 void FakeFormFetcher::SetProfileStoreBackendError(
