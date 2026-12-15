@@ -50,6 +50,15 @@ chromium-metrics-reviews@google.com.
   <variant name=".Modal" summary="modal mediation requests"/>
 </variants>
 
+<variants name="WebAuthenticationAuthenticator">
+  <variant name="" summary="all authenticators"/>
+  <variant name=".GPM" summary="Google Password Manager"/>
+  <variant name=".ICloudKeychain" summary="iCloud Keychain"/>
+  <variant name=".Phone" summary="hybrid phone authenticators"/>
+  <variant name=".SecurityKey" summary="security keys"/>
+  <variant name=".WindowsHello" summary="Windows Hello"/>
+</variants>
+
 <histogram name="WebAuthentication.Ambient.BubbleCredentialCount"
     units="credentials" expires_after="2027-05-01">
   <owner>kenrb@chromium.org</owner>
@@ -1202,6 +1211,19 @@ chromium-metrics-reviews@google.com.
     Records the transport used when an authenticator responds with success to a
     WebAuthentication MakeCredential request.
   </summary>
+</histogram>
+
+<histogram
+    name="WebAuthentication.MakeCredential{Authenticator}.CredentialAlgorithm"
+    enum="WebAuthenticationCoseAlgorithm" expires_after="2027-12-08">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records the COSE algorithm identifier of a newly created WebAuthn credential
+    for {Authenticator}. Recorded upon a successful make credential response.
+    Excludes virtual authenticators.
+  </summary>
+  <token key="Authenticator" variants="WebAuthenticationAuthenticator"/>
 </histogram>
 
 <histogram name="WebAuthentication.MechanismSorter.DeduplicationHappened"

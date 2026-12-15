@@ -56,6 +56,7 @@
 #include "components/cbor/values.h"
 #include "components/webauthn/core/browser/webauthn_request_outcome_enums.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webauth/authenticator_common_impl.h"
 #include "content/browser/webauth/authenticator_environment.h"
 #include "content/browser/webauth/authenticator_impl_unittest_test_base.h"
@@ -4285,6 +4286,81 @@ TEST_F(AuthenticatorImplTest, ExcludeListBatching) {
               authenticator_has_excluded_credential
                   ? AuthenticatorStatus::CREDENTIAL_EXCLUDED
                   : AuthenticatorStatus::SUCCESS);
+  }
+}
+
+TEST_F(AuthenticatorImplTest, MakeCredentialAlgorithmMetric) {
+  NavigateAndCommit(GURL(kTestOrigin1));
+
+  static constexpr struct {
+    device::FidoTransportProtocol transport;
+    device::CoseAlgorithmIdentifier algo;
+    const char* expected_per_authenticator_histogram;
+  } kCases[] = {
+      {
+          device::FidoTransportProtocol::kUsbHumanInterfaceDevice,
+          device::CoseAlgorithmIdentifier::kEs256,
+          "WebAuthentication.MakeCredential.SecurityKey.CredentialAlgorithm",
+      },
+      {
+          device::FidoTransportProtocol::kUsbHumanInterfaceDevice,
+          device::CoseAlgorithmIdentifier::kMlDsa44,
+          "WebAuthentication.MakeCredential.SecurityKey.CredentialAlgorithm",
+      },
+      {
+          device::FidoTransportProtocol::kHybrid,
+          device::CoseAlgorithmIdentifier::kEs256,
+          "WebAuthentication.MakeCredential.Phone.CredentialAlgorithm",
+      },
+  };
+
+  device::VirtualCtap2Device::Config config;
+  config.advertised_algorithms = {device::CoseAlgorithmIdentifier::kEs256,
+                                  device::CoseAlgorithmIdentifier::kMlDsa44};
+  virtual_device_factory_->SetCtap2Config(config);
+
+  for (const auto& test_case : kCases) {
+    base::HistogramTester histogram_tester;
+    virtual_device_factory_->SetTransport(test_case.transport);
+
+    const int32_t algo = static_cast<int32_t>(test_case.algo);
+    PublicKeyCredentialCreationOptionsPtr options =
+        GetTestPublicKeyCredentialCreationOptions();
+    options->public_key_parameters = GetTestPublicKeyCredentialParameters(algo);
+
+    MakeCredentialResult result =
+        AuthenticatorMakeCredential(std::move(options));
+    ASSERT_EQ(result.status, AuthenticatorStatus::SUCCESS);
+
+    histogram_tester.ExpectUniqueSample(
+        "WebAuthentication.MakeCredential.CredentialAlgorithm", algo, 1);
+    histogram_tester.ExpectUniqueSample(
+        test_case.expected_per_authenticator_histogram, algo, 1);
+  }
+
+  // Virtual authenticators (DevTools / WebDriver) are excluded.
+  {
+    base::HistogramTester histogram_tester;
+    auto* frame_tree_node =
+        static_cast<RenderFrameHostImpl*>(main_rfh())->frame_tree_node();
+    AuthenticatorEnvironment::GetInstance()->EnableVirtualAuthenticatorFor(
+        frame_tree_node, /*enable_ui=*/false);
+    VirtualAuthenticator::Options virt_auth_options;
+    virt_auth_options.protocol = device::ProtocolVersion::kCtap2;
+    virt_auth_options.transport =
+        device::FidoTransportProtocol::kUsbHumanInterfaceDevice;
+    AuthenticatorEnvironment::GetInstance()
+        ->MaybeGetVirtualAuthenticatorManager(frame_tree_node)
+        ->AddAuthenticatorAndReturnNonOwningPointer(virt_auth_options);
+
+    MakeCredentialResult result = AuthenticatorMakeCredential(
+        GetTestPublicKeyCredentialCreationOptions());
+    ASSERT_EQ(result.status, AuthenticatorStatus::SUCCESS);
+
+    histogram_tester.ExpectTotalCount(
+        "WebAuthentication.MakeCredential.CredentialAlgorithm", 0);
+    histogram_tester.ExpectTotalCount(
+        "WebAuthentication.MakeCredential.SecurityKey.CredentialAlgorithm", 0);
   }
 }
 

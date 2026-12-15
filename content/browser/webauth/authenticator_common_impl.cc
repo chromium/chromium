@@ -38,6 +38,7 @@
 #include "base/metrics/user_metrics_action.h"
 #include "base/notimplemented.h"
 #include "base/notreached.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -621,6 +622,56 @@ webauthn::CredentialRequestResult CredentialRequestResultFromCode(
     case device::AuthenticatorType::kWinNative:
       return success ? webauthn::CredentialRequestResult::kWinNativeSuccess
                      : webauthn::CredentialRequestResult::kWinNativeError;
+  }
+}
+
+std::optional<std::string_view> AuthenticatorNameForAlgorithmMetric(
+    device::AuthenticatorType type,
+    std::optional<device::FidoTransportProtocol> transport_used) {
+  switch (type) {
+    case device::AuthenticatorType::kOther:
+      return "SecurityKey";
+    case device::AuthenticatorType::kICloudKeychain:
+      return "ICloudKeychain";
+    case device::AuthenticatorType::kEnclave:
+      return "GPM";
+    case device::AuthenticatorType::kPhone:
+      return "Phone";
+    case device::AuthenticatorType::kWinNative:
+      if (!transport_used) {
+        return std::nullopt;
+      }
+      switch (*transport_used) {
+        case device::FidoTransportProtocol::kInternal:
+          return "WindowsHello";
+        case device::FidoTransportProtocol::kUsbHumanInterfaceDevice:
+        case device::FidoTransportProtocol::kNearFieldCommunication:
+        case device::FidoTransportProtocol::kBluetoothLowEnergy:
+        case device::FidoTransportProtocol::kSmartCard:
+          return "SecurityKey";
+        case device::FidoTransportProtocol::kHybrid:
+          return "Phone";
+        case device::FidoTransportProtocol::kDeprecatedAoa:
+          return std::nullopt;
+      }
+    case device::AuthenticatorType::kChromeOS:
+    case device::AuthenticatorType::kTouchID:
+      return std::nullopt;
+  }
+}
+
+void RecordMakeCredentialAlgorithm(
+    device::AuthenticatorType type,
+    std::optional<device::FidoTransportProtocol> transport_used,
+    int32_t public_key_algo) {
+  base::UmaHistogramSparse(
+      "WebAuthentication.MakeCredential.CredentialAlgorithm", public_key_algo);
+  if (std::optional<std::string_view> authenticator =
+          AuthenticatorNameForAlgorithmMetric(type, transport_used)) {
+    base::UmaHistogramSparse(
+        base::StrCat({"WebAuthentication.MakeCredential.", *authenticator,
+                      ".CredentialAlgorithm"}),
+        public_key_algo);
   }
 }
 
@@ -2903,11 +2954,20 @@ void AuthenticatorCommonImpl::OnRegisterResponse(
     attestation_erasure = AttestationErasureOption::kIncludeAttestation;
   }
 
-  CompleteMakeCredentialRequest(
-      blink::mojom::AuthenticatorStatus::SUCCESS,
+  const std::optional<device::FidoTransportProtocol> transport_used =
+      response_data->transport_used;
+  blink::mojom::MakeCredentialAuthenticatorResponsePtr response =
       CreateMakeCredentialResponse(std::move(*response_data),
-                                   *attestation_erasure),
-      nullptr, Focus::kDoCheck);
+                                   *attestation_erasure);
+  if (!AuthenticatorEnvironment::GetInstance()
+           ->MaybeGetVirtualAuthenticatorManager(
+               static_cast<RenderFrameHostImpl*>(GetRenderFrameHost())
+                   ->frame_tree_node())) {
+    RecordMakeCredentialAlgorithm(authenticator->GetType(), transport_used,
+                                  response->public_key_algo);
+  }
+  CompleteMakeCredentialRequest(blink::mojom::AuthenticatorStatus::SUCCESS,
+                                std::move(response), nullptr, Focus::kDoCheck);
 }
 
 void AuthenticatorCommonImpl::OnSignResponse(
