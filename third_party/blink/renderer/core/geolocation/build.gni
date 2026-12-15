@@ -20,3 +20,5 @@ blink_core_sources_geolocation = [
   "geoposition.cc",
   "geoposition.h",
 ]
+
+blink_core_tests_geolocation = [ "geolocation_test.cc" ]

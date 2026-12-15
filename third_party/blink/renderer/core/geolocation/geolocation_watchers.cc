@@ -72,9 +72,4 @@ void GeolocationWatchers::Swap(GeolocationWatchers& other) {
   swap(notifier_to_id_map_, other.notifier_to_id_map_);
 }
 
-void GeolocationWatchers::CopyNotifiersToVector(
-    HeapVector<Member<GeoNotifier>>& vector) const {
-  vector.assign(id_to_notifier_map_.Values());
-}
-
 }  // namespace blink

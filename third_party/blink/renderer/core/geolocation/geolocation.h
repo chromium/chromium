@@ -45,6 +45,7 @@
 #include "third_party/blink/renderer/core/geolocation/geoposition.h"
 #include "third_party/blink/renderer/core/page/page_visibility_observer.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_counted_set.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_receiver.h"
@@ -182,7 +183,21 @@ class CORE_EXPORT Geolocation final : public ScriptWrappable,
     auto InsertWithoutTimerCheck(GeoNotifier* value) {
       return set_.insert(value);
     }
-    void ClearWithoutTimerCheck() { set_.clear(); }
+
+    HeapHashSet<Member<GeoNotifier>> Take() {
+#if DCHECK_IS_ON()
+      for (const auto& notifier : set_) {
+        DCHECK(!notifier->IsTimerActive());
+      }
+#endif
+      return TakeWithoutTimerCheck();
+    }
+
+    HeapHashSet<Member<GeoNotifier>> TakeWithoutTimerCheck() {
+      HeapHashSet<Member<GeoNotifier>> result;
+      set_.swap(result);
+      return result;
+    }
 
    private:
     HeapHashSet<Member<GeoNotifier>> set_;
@@ -201,6 +216,8 @@ class CORE_EXPORT Geolocation final : public ScriptWrappable,
 
   // and also  clears the watchers if the error is fatal.
   void HandleError(GeolocationPositionError*);
+
+  class ScopedNotifierInvocation;
 
   // mojom::blink::PermissionObserver:
   void OnPermissionStatusChange(
@@ -262,19 +279,10 @@ class CORE_EXPORT Geolocation final : public ScriptWrappable,
 
   Member<GeoNotifierSet> one_shots_;
   Member<GeolocationWatchers> watchers_;
-  // GeoNotifiers that are in the middle of invocation.
-  //
-  // |HandleError(error)| and |MakeSuccessCallbacks| need to clear |one_shots_|
-  // (and optionally |watchers_|) before invoking the callbacks, in order to
-  // avoid clearing notifiers added by calls to Geolocation methods
-  // from the callbacks. Thus, something else needs to make the notifiers being
-  // invoked alive with wrapper-tracing because V8 GC may run during the
-  // callbacks. |one_shots_being_invoked_| and |watchers_being_invoked_| perform
-  // wrapper-tracing.
-  // TODO(https://crbug.com/796145): Remove this hack once on-stack objects
-  // get supported by either of wrapper-tracing or unified GC.
-  Member<GeoNotifierSet> one_shots_being_invoked_;
-  HeapVector<Member<GeoNotifier>> watchers_being_invoked_;
+  // Tracks notifiers currently being invoked (across possibly nested callback
+  // dispatches) so DoesOwnNotifier() and HasPendingActivity() stay accurate
+  // while HandleError() / MakeSuccessCallbacks() iterate stack-local copies.
+  HeapHashCountedSet<Member<GeoNotifier>> notifiers_being_invoked_;
   Member<Geoposition> last_position_;
   bool last_position_is_precise_ = true;
 

@@ -7,7 +7,6 @@
 
 #include "third_party/blink/renderer/platform/bindings/name_client.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
-#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 
 namespace blink {
@@ -34,8 +33,6 @@ class GeolocationWatchers final : public GarbageCollected<GeolocationWatchers>,
   void Swap(GeolocationWatchers& other);
 
   auto& Notifiers() { return id_to_notifier_map_.Values(); }
-
-  void CopyNotifiersToVector(HeapVector<Member<GeoNotifier>>&) const;
 
  private:
   typedef HeapHashMap<int, Member<GeoNotifier>> IdToNotifierMap;

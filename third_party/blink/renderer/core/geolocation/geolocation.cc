@@ -51,7 +51,9 @@
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/timing/epoch_time_stamp.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 
 namespace blink {
 namespace {
@@ -165,7 +167,6 @@ Geolocation::Geolocation(Navigator& navigator)
       PageVisibilityObserver(navigator.DomWindow()->GetFrame()->GetPage()),
       one_shots_(MakeGarbageCollected<GeoNotifierSet>()),
       watchers_(MakeGarbageCollected<GeolocationWatchers>()),
-      one_shots_being_invoked_(MakeGarbageCollected<GeoNotifierSet>()),
       geolocation_(navigator.DomWindow()),
       geolocation_service_(navigator.DomWindow()),
       permission_service_(navigator.DomWindow()),
@@ -176,8 +177,7 @@ Geolocation::~Geolocation() = default;
 void Geolocation::Trace(Visitor* visitor) const {
   visitor->Trace(one_shots_);
   visitor->Trace(watchers_);
-  visitor->Trace(one_shots_being_invoked_);
-  visitor->Trace(watchers_being_invoked_);
+  visitor->Trace(notifiers_being_invoked_);
   visitor->Trace(last_position_);
   visitor->Trace(geolocation_);
   visitor->Trace(geolocation_service_);
@@ -421,10 +421,8 @@ void Geolocation::RequestTimedOut(GeoNotifier* notifier) {
 }
 
 bool Geolocation::DoesOwnNotifier(GeoNotifier* notifier) const {
-  return one_shots_->Contains(notifier) ||
-         one_shots_being_invoked_->Contains(notifier) ||
-         watchers_->Contains(notifier) ||
-         watchers_being_invoked_.Contains(notifier);
+  return one_shots_->Contains(notifier) || watchers_->Contains(notifier) ||
+         notifiers_being_invoked_.Contains(notifier);
 }
 
 bool Geolocation::HaveSuitableCachedPosition(const PositionOptions* options) {
@@ -510,25 +508,77 @@ void Geolocation::StartTimers() {
   }
 }
 
+// Moves `one_shots_` and snapshots `watchers_` into stack-local containers,
+// adding them to `notifiers_being_invoked_` for the lifetime of this scope so
+// nested dispatches cannot mutate iterated storage and early returns cannot
+// leave stale pending activity.
+class Geolocation::ScopedNotifierInvocation final {
+  STACK_ALLOCATED();
+
+ public:
+  enum class TimerState {
+    kStopped,
+    kMayBeActive,
+  };
+
+  // When `timer_state` is `TimerState::kStopped`, taking `one_shots_` DCHECKs
+  // that the caller has already stopped all one-shot timers.
+  ScopedNotifierInvocation(Geolocation& geolocation, TimerState timer_state)
+      : geolocation_(geolocation) {
+    switch (timer_state) {
+      case TimerState::kStopped:
+        one_shots_ = geolocation_.one_shots_->Take();
+        break;
+      case TimerState::kMayBeActive:
+        one_shots_ = geolocation_.one_shots_->TakeWithoutTimerCheck();
+        break;
+    }
+    for (const auto& notifier : one_shots_) {
+      geolocation_.notifiers_being_invoked_.insert(notifier);
+    }
+
+    watchers_.assign(geolocation_.watchers_->Notifiers());
+    for (const auto& notifier : watchers_) {
+      geolocation_.notifiers_being_invoked_.insert(notifier);
+    }
+  }
+
+  ~ScopedNotifierInvocation() {
+    for (const auto& notifier : one_shots_) {
+      geolocation_.notifiers_being_invoked_.erase(notifier);
+    }
+    for (const auto& notifier : watchers_) {
+      geolocation_.notifiers_being_invoked_.erase(notifier);
+    }
+  }
+
+  ScopedNotifierInvocation(const ScopedNotifierInvocation&) = delete;
+  ScopedNotifierInvocation& operator=(const ScopedNotifierInvocation&) = delete;
+
+  const HeapHashSet<Member<GeoNotifier>>& OneShots() const {
+    return one_shots_;
+  }
+  const HeapVector<Member<GeoNotifier>>& Watchers() const { return watchers_; }
+
+ private:
+  Geolocation& geolocation_;
+  HeapHashSet<Member<GeoNotifier>> one_shots_;
+  HeapVector<Member<GeoNotifier>> watchers_;
+};
+
 void Geolocation::HandleError(GeolocationPositionError* error) {
   DCHECK(error);
 
-  DCHECK(one_shots_being_invoked_->IsEmpty());
-  DCHECK(watchers_being_invoked_.empty());
-
   if (error->IsFatal()) {
-    // Stop the timers of |one_shots_| and |watchers_| before swapping/copying
+    // Stop the timers of |one_shots_| and |watchers_| before snapshotting
     // them.
     StopTimers();
   }
 
-  // Set |one_shots_being_invoked_| and |watchers_being_invoked_| to the
-  // callbacks to be invoked, which must not change during invocation of
-  // the callbacks. Note that |one_shots_| and |watchers_| might be changed
-  // by a callback through getCurrentPosition, watchPosition, and/or
-  // clearWatch.
-  swap(one_shots_, one_shots_being_invoked_);
-  watchers_->CopyNotifiersToVector(watchers_being_invoked_);
+  ScopedNotifierInvocation invocation(
+      *this, error->IsFatal()
+                 ? ScopedNotifierInvocation::TimerState::kStopped
+                 : ScopedNotifierInvocation::TimerState::kMayBeActive);
 
   if (error->IsFatal()) {
     // Clear the watchers before invoking the callbacks.
@@ -544,11 +594,11 @@ void Geolocation::HandleError(GeolocationPositionError* error) {
   // But the current implementation doesn't support such case.
   // TODO(mattreynolds): Support watcher cancellation inside notifier
   // callbacks.
-  for (auto& notifier : *one_shots_being_invoked_) {
+  for (const auto& notifier : invocation.OneShots()) {
     if (error->IsFatal() || !notifier->UseCachedPosition())
       notifier->RunErrorCallback(error);
   }
-  for (auto& notifier : watchers_being_invoked_) {
+  for (const auto& notifier : invocation.Watchers()) {
     if (error->IsFatal() || !notifier->UseCachedPosition())
       notifier->RunErrorCallback(error);
   }
@@ -561,32 +611,23 @@ void Geolocation::HandleError(GeolocationPositionError* error) {
 
   if (!error->IsFatal()) {
     // Keep the notifiers that are okay with a cached position in |one_shots_|.
-    for (const auto& notifier : *one_shots_being_invoked_) {
+    // StopTimer() must run while `invocation` is still in scope so
+    // DoesOwnNotifier() remains true.
+    for (const auto& notifier : invocation.OneShots()) {
       if (notifier->UseCachedPosition())
         one_shots_->InsertWithoutTimerCheck(notifier.Get());
       else
         notifier->StopTimer();
     }
-    one_shots_being_invoked_->ClearWithoutTimerCheck();
   }
-
-  one_shots_being_invoked_->clear();
-  watchers_being_invoked_.clear();
 }
 
 void Geolocation::MakeSuccessCallbacks() {
   DCHECK(last_position_);
 
-  DCHECK(one_shots_being_invoked_->IsEmpty());
-  DCHECK(watchers_being_invoked_.empty());
-
-  // Set |one_shots_being_invoked_| and |watchers_being_invoked_| to the
-  // callbacks to be invoked, which must not change during invocation of
-  // the callbacks. Note that |one_shots_| and |watchers_| might be changed
-  // by a callback through getCurrentPosition, watchPosition, and/or
-  // clearWatch.
-  swap(one_shots_, one_shots_being_invoked_);
-  watchers_->CopyNotifiersToVector(watchers_being_invoked_);
+  ScopedNotifierInvocation invocation(
+      *this, ScopedNotifierInvocation::TimerState::kStopped);
+  Geoposition* position = last_position_;
 
   // Invoke the callbacks.
   //
@@ -595,15 +636,12 @@ void Geolocation::MakeSuccessCallbacks() {
   // But the current implementation doesn't support such case.
   // TODO(mattreynolds): Support watcher cancellation inside notifier
   // callbacks.
-  for (auto& notifier : *one_shots_being_invoked_) {
-    notifier->RunSuccessCallback(last_position_);
+  for (const auto& notifier : invocation.OneShots()) {
+    notifier->RunSuccessCallback(position);
   }
-  for (auto& notifier : watchers_being_invoked_) {
-    notifier->RunSuccessCallback(last_position_);
+  for (const auto& notifier : invocation.Watchers()) {
+    notifier->RunSuccessCallback(position);
   }
-
-  one_shots_being_invoked_->clear();
-  watchers_being_invoked_.clear();
 }
 
 void Geolocation::PositionChanged() {
@@ -790,8 +828,8 @@ void Geolocation::PageVisibilityChanged() {
 }
 
 bool Geolocation::HasPendingActivity() const {
-  return !one_shots_->IsEmpty() || !one_shots_being_invoked_->IsEmpty() ||
-         !watchers_->IsEmpty() || !watchers_being_invoked_.empty();
+  return !one_shots_->IsEmpty() || !watchers_->IsEmpty() ||
+         !notifiers_being_invoked_.empty();
 }
 
 void Geolocation::OnGeolocationConnectionError() {
