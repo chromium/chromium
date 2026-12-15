@@ -4,14 +4,28 @@
 
 package org.chromium.components.background_task_scheduler.internal;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
 import android.app.job.JobInfo;
+import android.app.job.JobScheduler;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.os.Build;
 import android.os.PersistableBundle;
 
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnit;
+import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -33,6 +47,9 @@ public class BackgroundTaskSchedulerJobServiceTest {
             TIME_200_MIN_TO_MS + BackgroundTaskSchedulerJobService.DEADLINE_DELTA_MS;
 
     private final BackgroundTaskSchedulerJobService.Clock mClock = () -> CLOCK_TIME_MS;
+
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+    @Mock private JobScheduler mJobScheduler;
 
     @Before
     public void setUp() {
@@ -234,5 +251,74 @@ public class BackgroundTaskSchedulerJobServiceTest {
                         RuntimeEnvironment.getApplication(),
                         taskBuilder.setRequiresCharging(true).build());
         Assert.assertTrue(jobInfo.isRequireCharging());
+    }
+
+    private Context createContextWithMockJobScheduler() {
+        return new ContextWrapper(RuntimeEnvironment.getApplication()) {
+            @Override
+            public Object getSystemService(String name) {
+                if (Context.JOB_SCHEDULER_SERVICE.equals(name)) {
+                    return mJobScheduler;
+                }
+                return super.getSystemService(name);
+            }
+        };
+    }
+
+    @Test
+    public void testScheduleSkipsWhenPendingJobExistsAndUpdateCurrentFalse() {
+        TaskInfo.TimingInfo timingInfo =
+                TaskInfo.OneOffInfo.create().setWindowEndTimeMs(TIME_200_MIN_TO_MS).build();
+        TaskInfo taskInfo =
+                TaskInfo.createTask(TaskIds.TEST, timingInfo).setUpdateCurrent(false).build();
+        Context context = createContextWithMockJobScheduler();
+        JobInfo existingJob =
+                BackgroundTaskSchedulerJobService.createJobInfoFromTaskInfo(context, taskInfo);
+        doReturn(existingJob).when(mJobScheduler).getPendingJob(TaskIds.TEST);
+        BackgroundTaskSchedulerJobService scheduler = new BackgroundTaskSchedulerJobService();
+
+        boolean scheduled = scheduler.schedule(context, taskInfo);
+
+        Assert.assertTrue(scheduled);
+        verify(mJobScheduler).getPendingJob(TaskIds.TEST);
+        verify(mJobScheduler, never()).getAllPendingJobs();
+        verify(mJobScheduler, never()).schedule(any());
+    }
+
+    @Test
+    public void testScheduleCallsJobSchedulerWhenNoPendingJobExists() {
+        TaskInfo.TimingInfo timingInfo =
+                TaskInfo.OneOffInfo.create().setWindowEndTimeMs(TIME_200_MIN_TO_MS).build();
+        TaskInfo taskInfo =
+                TaskInfo.createTask(TaskIds.TEST, timingInfo).setUpdateCurrent(false).build();
+        Context context = createContextWithMockJobScheduler();
+        doReturn(null).when(mJobScheduler).getPendingJob(TaskIds.TEST);
+        doReturn(JobScheduler.RESULT_SUCCESS).when(mJobScheduler).schedule(any());
+        BackgroundTaskSchedulerJobService scheduler = new BackgroundTaskSchedulerJobService();
+
+        boolean scheduled = scheduler.schedule(context, taskInfo);
+
+        Assert.assertTrue(scheduled);
+        verify(mJobScheduler).getPendingJob(TaskIds.TEST);
+        verify(mJobScheduler, never()).getAllPendingJobs();
+        verify(mJobScheduler).schedule(any());
+    }
+
+    @Test
+    public void testScheduleSkipsPendingLookupWhenUpdateCurrentTrue() {
+        TaskInfo.TimingInfo timingInfo =
+                TaskInfo.OneOffInfo.create().setWindowEndTimeMs(TIME_200_MIN_TO_MS).build();
+        TaskInfo taskInfo =
+                TaskInfo.createTask(TaskIds.TEST, timingInfo).setUpdateCurrent(true).build();
+        Context context = createContextWithMockJobScheduler();
+        doReturn(JobScheduler.RESULT_SUCCESS).when(mJobScheduler).schedule(any());
+        BackgroundTaskSchedulerJobService scheduler = new BackgroundTaskSchedulerJobService();
+
+        boolean scheduled = scheduler.schedule(context, taskInfo);
+
+        Assert.assertTrue(scheduled);
+        verify(mJobScheduler, never()).getPendingJob(anyInt());
+        verify(mJobScheduler, never()).getAllPendingJobs();
+        verify(mJobScheduler).schedule(any());
     }
 }

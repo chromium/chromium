@@ -21,11 +21,9 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.background_task_scheduler.TaskInfo;
 import org.chromium.components.background_task_scheduler.TaskParameters;
 
-import java.util.List;
-
 /**
- * An implementation of {@link BackgroundTaskSchedulerDelegate} that uses the system
- * {@link JobScheduler} to schedule jobs.
+ * An implementation of {@link BackgroundTaskSchedulerDelegate} that uses the system {@link
+ * JobScheduler} to schedule jobs.
  */
 @NullMarked
 class BackgroundTaskSchedulerJobService implements BackgroundTaskSchedulerDelegate {
@@ -249,11 +247,6 @@ class BackgroundTaskSchedulerJobService implements BackgroundTaskSchedulerDelega
     }
 
     private boolean hasPendingJob(JobScheduler jobScheduler, int jobId) {
-        List<JobInfo> pendingJobs = jobScheduler.getAllPendingJobs();
-        for (JobInfo pendingJob : pendingJobs) {
-            if (pendingJob.getId() == jobId) return true;
-        }
-
-        return false;
+        return jobScheduler.getPendingJob(jobId) != null;
     }
 }
