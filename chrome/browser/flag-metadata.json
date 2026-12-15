@@ -3991,8 +3991,8 @@
   },
   {
     "name": "enable-dynamic-route-fetching",
-    "owners": [ "xzonghan@google.com" ],
-    "expiry_milestone": 162
+    "owners": [ "xzonghan@google.com", "chrome-enterprise-networking-core@google.com" ],
+    "expiry_milestone": 170
   },
   {
     "name": "enable-enterprise-watermarking-ios",
@@ -4929,7 +4929,7 @@
   {
     "name": "enterprise-proxy-error-handling",
     "owners": [ "xzonghan@google.com", "chrome-enterprise-networking-core@google.com" ],
-    "expiry_milestone": 162
+    "expiry_milestone": 170
   },
   {
     "name": "enterprise-published-skills-policy-enabled",
