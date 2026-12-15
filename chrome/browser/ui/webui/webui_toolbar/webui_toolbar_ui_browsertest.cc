@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/run_loop.h"
 #include "base/values.h"
@@ -16,6 +17,7 @@
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/theme_colors_source_manager.h"
 #include "chrome/browser/ui/webui/theme_colors_source_manager_factory.h"
@@ -28,6 +30,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/browser_apis/browser_controls/browser_controls_api.mojom.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -35,6 +38,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/loader/local_resource_loader_config.mojom.h"
@@ -532,6 +536,30 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarUIBrowserTest, CreateToolbarUIService) {
   ToolbarUIServiceConnectionManager connection(ui());
 
   EXPECT_TRUE(connection.is_connected());
+}
+
+// Tests that a `SplitActiveTab()` request that arrives when the active tab is
+// already split is rejected without splitting again. This happens on a fast
+// double-click on the split tabs button, when the second click arrives before
+// the renderer receives the updated split state. It used to crash in
+// `TabStripModel`.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarUIBrowserTest,
+                       SplitActiveTab_AlreadySplit_DoesNotSplitAgain) {
+  TabStripModel* const tab_strip_model =
+      webui::GetBrowserWindowInterface(web_ui()->GetWebContents())
+          ->GetTabStripModel();
+  ASSERT_EQ(1, tab_strip_model->count());
+
+  mojo::Remote<browser_controls_api::mojom::BrowserControlsService>
+      service_remote;
+  ui()->BindInterface(service_remote.BindNewPipeAndPassReceiver());
+
+  service_remote->SplitActiveTab(base::DoNothing());
+  service_remote->SplitActiveTab(base::DoNothing());
+  service_remote.FlushForTesting();
+
+  EXPECT_EQ(2, tab_strip_model->count());
+  EXPECT_TRUE(tab_strip_model->GetActiveTab()->IsSplit());
 }
 
 // Tests that out of order Init,Bind will not cause issues. This can happen

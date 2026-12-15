@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/webui_toolbar/browser_controls_service.h"
 
 #include <memory>
+#include <tuple>
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
@@ -24,6 +25,7 @@
 #include "components/browser_apis/browser_controls/browser_controls_api.mojom.h"
 #include "content/public/test/web_contents_tester.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/mojom/base/error.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -430,6 +432,35 @@ TEST_F(BrowserControlsServiceTest, BackButtonHovered) {
   EXPECT_FALSE(toy_browser().is_back_button_hovered());
   std::ignore = service().BackButtonHovered();
   EXPECT_TRUE(toy_browser().is_back_button_hovered());
+}
+
+// Tests that calling `SplitActiveTab()` on a tab that isn't split creates a
+// split.
+TEST_F(BrowserControlsServiceTest, SplitActiveTab_NotSplit_CreatesSplit) {
+  EXPECT_FALSE(toy_browser().is_split_tab());
+
+  BrowserControlsService::SplitActiveTabResult result =
+      service().SplitActiveTab();
+
+  EXPECT_TRUE(result.has_value());
+  EXPECT_TRUE(toy_browser().is_split_tab());
+  EXPECT_EQ(1, toy_browser().create_new_split_tab_count());
+}
+
+// Tests that calling `SplitActiveTab()` when the active tab is already split
+// doesn't try to split it again and returns `kFailedPrecondition`. This can
+// happen when the renderer sends a second request before it has received the
+// updated split state, e.g. on a fast double-click.
+TEST_F(BrowserControlsServiceTest, SplitActiveTab_AlreadySplit_DoesNotSplit) {
+  std::ignore = service().SplitActiveTab();
+  ASSERT_TRUE(toy_browser().is_split_tab());
+
+  BrowserControlsService::SplitActiveTabResult result =
+      service().SplitActiveTab();
+
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(mojo_base::mojom::Code::kFailedPrecondition, result.error()->code);
+  EXPECT_EQ(1, toy_browser().create_new_split_tab_count());
 }
 
 // Tests that calling NavigateHome() by default executes the IDC_HOME

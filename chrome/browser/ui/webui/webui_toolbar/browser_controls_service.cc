@@ -163,7 +163,16 @@ BrowserControlsService::BackButtonHovered() {
 
 BrowserControlsService::SplitActiveTabResult
 BrowserControlsService::SplitActiveTab() {
-  // TODO: need to check IsActiveTabInSplit() first.
+  // The renderer decides whether to split based on its cached state, which
+  // can be stale (e.g. a fast double-click that arrives before the updated
+  // split state reaches the renderer). Splitting a tab that is already split
+  // isn't allowed, so check the current state here.
+  if (browser_adapter_->ComputeSplitTabStatus().is_split) {
+    return base::unexpected(
+        Error::New(Code::kFailedPrecondition,
+                   "the active tab is already split; the renderer's split "
+                   "state may be stale"));
+  }
   browser_adapter_->CreateNewSplitTab();
   return std::monostate();
 }

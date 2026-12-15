@@ -215,10 +215,12 @@ source_set("browser_tests") {
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/location_bar",
+    "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/webui:theme_colors_source_manager",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_test_utils",
+    "//components/tabs:public",
     "//testing/gtest",
     "//url",
   ]
