@@ -19,7 +19,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kAccessibilityClearCacheOnCrossDocumentNav,
     &features::kAccessibilityDeprecateEditorialAnnotationsRoleDescriptions,
     &features::kAccessibilityHandleOccludingViews,
-    &features::kAccessibilityMapToNewClassNames,
     &features::kAccessibilityMapToNewEditorialAnnotationsClassNames,
     &features::kAccessibilitySelectionOffsetTypes,
     &features::kAccessibilityTextFormatting,

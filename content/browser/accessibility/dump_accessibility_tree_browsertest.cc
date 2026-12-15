@@ -160,7 +160,6 @@ void DumpAccessibilityTreeTest::ChooseFeatures(
   // This test suite runs with new className mappings disabled.
   // NewClassNamesDumpAccessibilityTreeTest runs with the new className
   // mappings enabled.
-  disabled_features->emplace_back(features::kAccessibilityMapToNewClassNames);
   disabled_features->emplace_back(
       features::kAccessibilityMapToNewDocumentStructureClassNames);
   disabled_features->emplace_back(
@@ -282,11 +281,6 @@ class NewClassNamesDumpAccessibilityTreeTest
       std::vector<base::test::FeatureRef>* disabled_features) override {
     DumpAccessibilityTreeTest::ChooseFeatures(enabled_features,
                                               disabled_features);
-    std::erase(
-        *disabled_features,
-        base::test::FeatureRef(features::kAccessibilityMapToNewClassNames));
-    enabled_features->emplace_back(features::kAccessibilityMapToNewClassNames);
-
     FeatureEnabler feature_enabler(enabled_features, disabled_features);
     feature_enabler.Enable(
         features::kAccessibilityMapToNewDocumentStructureClassNames);

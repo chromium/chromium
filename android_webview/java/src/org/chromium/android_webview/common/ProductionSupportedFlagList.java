@@ -201,9 +201,6 @@ public final class ProductionSupportedFlagList {
                 ContentFeatures.ACCESSIBILITY_MANAGE_BROADCAST_RECEIVER_ON_BACKGROUND,
                 "Register, un-register Accessibility broadcast receiver on a background thread."),
         Flag.baseFeature(
-                AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES,
-                "When enabled, maps Android a11y controls to their new className strings."),
-        Flag.baseFeature(
                 AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES,
                 "When enabled, maps Android a11y document structure roles to their new className"
                         + " strings."),

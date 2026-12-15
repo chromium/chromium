@@ -68,13 +68,6 @@ bool IsAccessibilityLabeledByEnabled() {
   return base::FeatureList::IsEnabled(::features::kAccessibilityLabeledBy);
 }
 
-BASE_FEATURE(kAccessibilityMapToNewClassNames,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-bool IsAccessibilityMapToNewClassNamesEnabled() {
-  return base::FeatureList::IsEnabled(
-      ::features::kAccessibilityMapToNewClassNames);
-}
-
 BASE_FEATURE(kAccessibilityMapToNewEditorialAnnotationsClassNames,
              base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled() {

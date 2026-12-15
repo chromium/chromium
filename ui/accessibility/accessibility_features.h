@@ -69,10 +69,6 @@ AX_BASE_EXPORT bool IsAccessibilityHandleOccludingViewsEnabled();
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityLabeledBy);
 AX_BASE_EXPORT bool IsAccessibilityLabeledByEnabled();
 
-// When enabled, uses new Android API className mappings for roles.
-AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityMapToNewClassNames);
-AX_BASE_EXPORT bool IsAccessibilityMapToNewClassNamesEnabled();
-
 // When enabled, uses new Android API className mappings for editorial
 // annotation roles.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(

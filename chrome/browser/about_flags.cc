@@ -6306,10 +6306,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kAccessibilityHandleOccludingViewsDescription,
      kOsAndroid,
      FEATURE_VALUE_TYPE(features::kAccessibilityHandleOccludingViews)},
-    {"enable-accessibility-map-to-new-class-names",
-     flag_descriptions::kAccessibilityMapToNewClassNamesName,
-     flag_descriptions::kAccessibilityMapToNewClassNamesDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(features::kAccessibilityMapToNewClassNames)},
     {"enable-accessibility-map-to-new-editorial-annotations-class-names",
      flag_descriptions::
          kAccessibilityMapToNewEditorialAnnotationsClassNamesName,
