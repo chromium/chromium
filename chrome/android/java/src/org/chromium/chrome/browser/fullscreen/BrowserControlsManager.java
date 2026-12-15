@@ -533,7 +533,7 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
             runBrowserDrivenHideAnimation(fullDurationMs);
             if (mControlsAnimator != null) mDidHideThisScroll = true;
         } else {
-            runBrowserDrivenShowAnimation(fullDurationMs);
+            runBrowserDrivenShowAnimation(fullDurationMs, /* scaleDuration= */ true);
         }
     }
 
@@ -1078,7 +1078,12 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
                 mRendererAnimationSentDuringUpdate = false;
                 if (shouldAnimateBrowserControlsHeightChanges()) {
                     mRendererBottomControlOffset = newBottomControlsHeight - oldBottomVisibleHeight;
-                    runBrowserDrivenShowAnimation();
+                    // Animate for the full duration in both directions. Scaling by how hidden the
+                    // controls are, as for snaps, would depend on the heights of the other
+                    // controls, e.g. a bottom controls offset well above the height of the bottom
+                    // chin.
+                    runBrowserDrivenShowAnimation(
+                            CONTROLS_ANIMATION_DURATION_MS, /* scaleDuration= */ false);
                 }
                 // Only now that the animation, if any, is running: the height change animations
                 // start with it, and end with it, see onControlsAnimatorEnded(). The new offsets
@@ -1629,14 +1634,15 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
     }
 
     private void runBrowserDrivenShowAnimation() {
-        runBrowserDrivenShowAnimation(CONTROLS_ANIMATION_DURATION_MS);
+        runBrowserDrivenShowAnimation(CONTROLS_ANIMATION_DURATION_MS, /* scaleDuration= */ true);
     }
 
     /**
-     * @param fullDurationMs Duration of the animation when the controls start fully hidden. The
-     *     actual duration is scaled by how much of the controls is hidden.
+     * @param durationMs Duration of the animation, or when {@code scaleDuration}, of the animation
+     *     when the controls start fully hidden.
+     * @param scaleDuration Whether to scale the duration by how much of the controls is hidden.
      */
-    private void runBrowserDrivenShowAnimation(long fullDurationMs) {
+    private void runBrowserDrivenShowAnimation(long durationMs, boolean scaleDuration) {
         if (mControlsAnimator != null) {
             if (mIsAnimatingToShow) return;
             mControlsAnimator.removeAllListeners();
@@ -1661,7 +1667,8 @@ public class BrowserControlsManager implements ActivityStateListener, BrowserCon
                         startBottomOffset != 0 ? getBottomControlHiddenRatio() : 0.f);
 
         mControlsAnimator = ValueAnimator.ofFloat(1.f, 0.f);
-        mControlsAnimator.setDuration((long) Math.abs(hiddenRatio * fullDurationMs));
+        mControlsAnimator.setDuration(
+                scaleDuration ? (long) Math.abs(hiddenRatio * durationMs) : durationMs);
         mControlsAnimator.addListener(
                 new AnimatorListenerAdapter() {
                     @Override

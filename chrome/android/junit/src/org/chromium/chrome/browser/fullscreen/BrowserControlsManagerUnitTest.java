@@ -102,6 +102,9 @@ public class BrowserControlsManagerUnitTest {
     private static final int TOOLBAR_HEIGHT = 56;
     private static final int EXTRA_TOP_CONTROL_HEIGHT = 20;
     private static final int TOOLBAR_HAIRLINE_HEIGHT = 5;
+    // Shorter than the toolbar, so that moving the toolbar to the top hides the bottom controls by
+    // more than their height.
+    private static final int BOTTOM_CHIN_HEIGHT = 20;
 
     @Mock private ControlContainer mControlContainer;
     @Mock private TabModelSelector mTabModelSelector;
@@ -2823,6 +2826,71 @@ public class BrowserControlsManagerUnitTest {
                         eq(/* targetTopControlsVisibleHeight= */ 0.f),
                         eq((float) TOOLBAR_HEIGHT),
                         eq(/* durationMs= */ 0L),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_positionChangeToBottomWithChinAnimatesForFullDuration() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setTopControlsHeight(TOOLBAR_HEIGHT, 0);
+        mBrowserControlsManager.setBottomControlsHeight(BOTTOM_CHIN_HEIGHT, 0);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        clearInvocations(mConstraintsHelperJni);
+
+        // The bottom controls start at the height of the chin that stays at the bottom, so only
+        // part of them is hidden. The animation still takes the full duration.
+        mBrowserControlsManager.setControlsPosition(
+                ControlsPosition.BOTTOM, 0, 0, 0, BOTTOM_CHIN_HEIGHT + TOOLBAR_HEIGHT, 0, 0);
+
+        ValueAnimator animator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(animator);
+        assertEquals(TOOLBAR_HEIGHT, mBrowserControlsManager.getBottomControlOffset());
+        assertTrue(mBrowserControlsManager.getBottomControlHiddenRatio() < 1.f);
+        long durationMs = mBrowserControlsManager.getControlsAnimationDurationMsForTesting();
+        assertEquals(durationMs, animator.getDuration());
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq(/* targetTopControlsVisibleHeight= */ 0.f),
+                        eq((float) (BOTTOM_CHIN_HEIGHT + TOOLBAR_HEIGHT)),
+                        eq(durationMs),
+                        eq(/* curveX1= */ 0.f),
+                        eq(/* curveY1= */ 0.f),
+                        eq(/* curveX2= */ 1.f),
+                        eq(/* curveY2= */ 1.f));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testControlsInBrowser_positionChangeToTopWithChinAnimatesForFullDuration() {
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        mBrowserControlsManager.setControlsPosition(
+                ControlsPosition.BOTTOM, 0, 0, 0, BOTTOM_CHIN_HEIGHT + TOOLBAR_HEIGHT, 0, 0);
+        mBrowserControlsManager.setAnimateBrowserControlsHeightChanges(true);
+        clearInvocations(mConstraintsHelperJni);
+
+        // The bottom controls start at their old visible height, which is more than the height of
+        // the chin that stays at the bottom, so they are hidden by more than their height. The
+        // animation still takes the full duration.
+        mBrowserControlsManager.setControlsPosition(
+                ControlsPosition.TOP, TOOLBAR_HEIGHT, 0, 0, BOTTOM_CHIN_HEIGHT, 0, 0);
+
+        ValueAnimator animator = mBrowserControlsManager.getControlsAnimatorForTesting();
+        assertNotNull(animator);
+        assertEquals(-TOOLBAR_HEIGHT, mBrowserControlsManager.getBottomControlOffset());
+        assertTrue(mBrowserControlsManager.getBottomControlHiddenRatio() > 1.f);
+        long durationMs = mBrowserControlsManager.getControlsAnimationDurationMsForTesting();
+        assertEquals(durationMs, animator.getDuration());
+        verify(mConstraintsHelperJni)
+                .startBrowserControlsAnimation(
+                        eq(mWebContents),
+                        eq((float) TOOLBAR_HEIGHT),
+                        eq((float) BOTTOM_CHIN_HEIGHT),
+                        eq(durationMs),
                         eq(/* curveX1= */ 0.f),
                         eq(/* curveY1= */ 0.f),
                         eq(/* curveX2= */ 1.f),
