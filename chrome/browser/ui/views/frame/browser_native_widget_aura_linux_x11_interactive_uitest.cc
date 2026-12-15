@@ -27,6 +27,7 @@
 #include "ui/gfx/x/connection.h"
 #include "ui/gfx/x/xproto.h"
 #include "ui/ozone/public/ozone_platform.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -170,10 +171,13 @@ IN_PROC_BROWSER_TEST_F(BrowserNativeWidgetAuraLinuxColdWmTest,
       xwindow, wm_conn_->GetAtom("_GTK_HIDE_TITLEBAR_WHEN_MAXIMIZED"),
       &hide_titlebar));
   EXPECT_EQ(1u, hide_titlebar);
-  std::vector<uint32_t> frame_extents;
-  ASSERT_TRUE(wm_conn_->GetArrayProperty(
-      xwindow, wm_conn_->GetAtom("_GTK_FRAME_EXTENTS"), &frame_extents));
-  EXPECT_EQ(4u, frame_extents.size());
+  // Without compositing there are no shadow frame extents.
+  if (views::Widget::IsWindowCompositingSupported()) {
+    std::vector<uint32_t> frame_extents;
+    ASSERT_TRUE(wm_conn_->GetArrayProperty(
+        xwindow, wm_conn_->GetAtom("_GTK_FRAME_EXTENTS"), &frame_extents));
+    EXPECT_EQ(4u, frame_extents.size());
+  }
 
   // An explicit user preference overrides the platform default across WM
   // restarts.
