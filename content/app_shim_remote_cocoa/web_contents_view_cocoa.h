@@ -5,6 +5,7 @@
 #ifndef CONTENT_APP_SHIM_REMOTE_COCOA_WEB_CONTENTS_VIEW_COCOA_H_
 #define CONTENT_APP_SHIM_REMOTE_COCOA_WEB_CONTENTS_VIEW_COCOA_H_
 
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "content/common/content_export.h"
 #include "content/common/web_contents_ns_view_bridge.mojom.h"
@@ -51,7 +52,8 @@ CONTENT_EXPORT
             dragOperationMask:(NSDragOperation)operationMask
                         image:(NSImage*)image
                        offset:(NSPoint)offset
-                 isPrivileged:(BOOL)isPrivileged;
+                 isPrivileged:(BOOL)isPrivileged
+                     callback:(base::OnceCallback<void(bool)>)callback;
 - (void)clearViewsHostableView;
 - (void)viewDidBecomeFirstResponder:(NSNotification*)notification;
 

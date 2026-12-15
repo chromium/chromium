@@ -65,7 +65,8 @@ class CONTENT_EXPORT WebContentsNSViewBridge : public mojom::WebContentsNSView {
                  uint32_t operation_mask,
                  const gfx::ImageSkia& image,
                  const gfx::Vector2d& image_offset,
-                 bool is_privileged) override;
+                 bool is_privileged,
+                 StartDragCallback callback) override;
   void CancelDrag() override;
   void Destroy() override;
 
