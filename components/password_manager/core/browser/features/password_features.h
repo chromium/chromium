@@ -242,6 +242,13 @@ BASE_DECLARE_FEATURE(kPreventPasswordManagerOnFederatedLogin);
 // vault passphrase type.
 BASE_DECLARE_FEATURE(kRecordPasswordReadiness);
 
+#if !BUILDFLAG(IS_IOS)
+// Kill switch for requiring browser-side generation acceptance before presaving
+// a generated password.
+// TODO(crbug.com/580226414): Remove once stable.
+BASE_DECLARE_FEATURE(kRequireAcceptedGenerationForPresave);
+#endif  // !BUILDFLAG(IS_IOS)
+
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // Enables "Needs access to keychain, restart chrome" bubble and banner.
 BASE_DECLARE_FEATURE(kRestartToGainAccessToKeychain);

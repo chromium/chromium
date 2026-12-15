@@ -109,6 +109,7 @@ class PasswordSaveManagerImpl : public PasswordSaveManager {
   bool IsPasswordUpdate() const override;
   bool IsEqualToSavedMatch() const override;
   bool HasGeneratedPassword() const override;
+  bool IsGenerationAccepted() const override;
 
   void UsernameUpdatedInBubble() override;
 

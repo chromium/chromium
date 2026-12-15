@@ -140,7 +140,9 @@ TEST_F(BadMessageTest, CheckGeneratedPassword_ValidPassword) {
   base::HistogramTester histogram_tester;
   std::u16string valid_password = u"test_password123";
 
-  bool result = CheckGeneratedPassword(GetMainFrame(), valid_password);
+  bool result = CheckGeneratedPassword(
+      GetMainFrame(), valid_password,
+      BadMessageReason::CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_EDIT);
 
   EXPECT_TRUE(result);
   ExpectNoHistogramEntries(histogram_tester);
@@ -152,12 +154,14 @@ TEST_F(BadMessageTest, CheckGeneratedPassword_EmptyPassword) {
   base::HistogramTester histogram_tester;
   std::u16string empty_password;
 
-  bool result = CheckGeneratedPassword(GetMainFrame(), empty_password);
+  bool result = CheckGeneratedPassword(
+      GetMainFrame(), empty_password,
+      BadMessageReason::CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_PRESAVE);
 
   EXPECT_FALSE(result);
   ExpectHistogramEntry(
       histogram_tester,
-      BadMessageReason::CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_EDIT);
+      BadMessageReason::CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_PRESAVE);
 }
 
 // Tests that CheckGeneratedPassword() allows whitespace-only passwords.
@@ -165,7 +169,9 @@ TEST_F(BadMessageTest, CheckGeneratedPassword_WhitespaceOnlyPassword) {
   base::HistogramTester histogram_tester;
   std::u16string whitespace_password = u"   ";
 
-  bool result = CheckGeneratedPassword(GetMainFrame(), whitespace_password);
+  bool result = CheckGeneratedPassword(
+      GetMainFrame(), whitespace_password,
+      BadMessageReason::CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_EDIT);
 
   EXPECT_TRUE(result);
   ExpectNoHistogramEntries(histogram_tester);

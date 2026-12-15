@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
@@ -21,6 +22,7 @@
 #include "components/autofill/core/common/credit_card_number_validation.h"
 #include "components/autofill/core/common/signatures.h"
 #include "components/password_manager/core/browser/browser_save_password_progress_logger.h"
+#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/form_fetcher.h"
 #include "components/password_manager/core/browser/form_saver.h"
 #include "components/password_manager/core/browser/form_saver_impl.h"
@@ -483,8 +485,19 @@ void PasswordSaveManagerImpl::Unblocklist(
 
 void PasswordSaveManagerImpl::PresaveGeneratedPassword(
     PasswordForm parsed_form) {
-  if (!HasGeneratedPassword()) {
+#if !BUILDFLAG(IS_IOS)
+  // On iOS, SharedPasswordController calls PresaveGeneratedPassword directly
+  // after browser-side acceptance without calling GeneratedPasswordAccepted().
+  if (base::FeatureList::IsEnabled(
+          features::kRequireAcceptedGenerationForPresave) &&
+      !IsGenerationAccepted()) {
+    return;
+  }
+#endif
+  if (!generation_manager_) {
     generation_manager_ = std::make_unique<PasswordGenerationManager>(client_);
+  }
+  if (!HasGeneratedPassword()) {
     if (votes_uploader_) {
       votes_uploader_->set_generated_password_changed(false);
     }
@@ -546,7 +559,11 @@ void PasswordSaveManagerImpl::GeneratedPasswordAccepted(
 }
 
 void PasswordSaveManagerImpl::PasswordNoLongerGenerated() {
-  DCHECK(generation_manager_);
+  CHECK(HasGeneratedPassword() || IsGenerationAccepted());
+  if (!HasGeneratedPassword()) {
+    generation_manager_.reset();
+    return;
+  }
   generation_manager_->PasswordNoLongerGenerated(GetFormSaverForGeneration());
   generation_manager_.reset();
 
@@ -664,6 +681,10 @@ bool PasswordSaveManagerImpl::IsEqualToSavedMatch() const {
 
 bool PasswordSaveManagerImpl::HasGeneratedPassword() const {
   return generation_manager_ && generation_manager_->HasGeneratedPassword();
+}
+
+bool PasswordSaveManagerImpl::IsGenerationAccepted() const {
+  return generation_manager_ && generation_manager_->IsGenerationAccepted();
 }
 
 std::unique_ptr<PasswordSaveManager> PasswordSaveManagerImpl::Clone() {

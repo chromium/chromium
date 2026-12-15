@@ -227,6 +227,11 @@ BASE_FEATURE(kPreventPasswordManagerOnFederatedLogin,
 // Remove in or after M155.
 BASE_FEATURE(kRecordPasswordReadiness, base::FEATURE_ENABLED_BY_DEFAULT);
 
+#if !BUILDFLAG(IS_IOS)
+BASE_FEATURE(kRequireAcceptedGenerationForPresave,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif  // !BUILDFLAG(IS_IOS)
+
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 BASE_FEATURE(kRestartToGainAccessToKeychain,
 #if BUILDFLAG(IS_MAC)

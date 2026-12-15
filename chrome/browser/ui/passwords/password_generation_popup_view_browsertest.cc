@@ -254,6 +254,36 @@ IN_PROC_BROWSER_TEST_F(PasswordGenerationPopupViewTest,
 }
 
 IN_PROC_BROWSER_TEST_F(PasswordGenerationPopupViewTest,
+                       PresaveGeneratedPasswordDoesNotOverwriteOfferPopup) {
+  views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
+                                       "PasswordGenerationPopupViewViews");
+  ASSERT_TRUE(content::ExecJs(
+      WebContents(), "document.getElementById('password_field').focus()"));
+  auto* client = ChromePasswordManagerClient::FromWebContents(WebContents());
+  client->GeneratePassword(
+      autofill::password_generation::PasswordGenerationType::kManual);
+  waiter.WaitIfNeededAndGet();
+
+  base::WeakPtr<PasswordGenerationPopupController> controller =
+      client->generation_popup_controller();
+  ASSERT_TRUE(controller);
+  ASSERT_EQ(controller->state(),
+            PasswordGenerationPopupController::kOfferGeneration);
+  const password_manager::PasswordString original_password =
+      controller->password();
+  ASSERT_FALSE(original_password.empty());
+
+  FormData form;
+  form.set_url(WebContents()->GetLastCommittedURL());
+  client->SetCurrentTargetFrameForTesting(WebContents()->GetPrimaryMainFrame());
+  client->PresaveGeneratedPassword(form, u"AttackerPassword!123");
+  client->SetCurrentTargetFrameForTesting(nullptr);
+
+  ASSERT_TRUE(controller);
+  EXPECT_EQ(controller->password(), original_password);
+}
+
+IN_PROC_BROWSER_TEST_F(PasswordGenerationPopupViewTest,
                        HeaderAccessibilityProperties) {
   auto* client = ChromePasswordManagerClient::FromWebContents(WebContents());
   client->SetCurrentTargetFrameForTesting(WebContents()->GetPrimaryMainFrame());

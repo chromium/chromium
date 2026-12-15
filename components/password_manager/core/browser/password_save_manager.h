@@ -109,6 +109,7 @@ class PasswordSaveManager {
   virtual bool IsPasswordUpdate() const = 0;
   virtual bool IsEqualToSavedMatch() const = 0;
   virtual bool HasGeneratedPassword() const = 0;
+  virtual bool IsGenerationAccepted() const = 0;
 
   // Signals that the user updated the username value in the bubble prompt.
   virtual void UsernameUpdatedInBubble() = 0;

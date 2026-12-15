@@ -83,11 +83,10 @@ bool CheckFrameNotPrerendering(content::RenderFrameHost* frame) {
 }
 
 bool CheckGeneratedPassword(content::RenderFrameHost* frame,
-                            const std::u16string& generated_password) {
+                            const std::u16string& generated_password,
+                            BadMessageReason reason) {
   if (generated_password.empty()) {
-    ReceivedBadMessage(
-        frame->GetProcess(),
-        BadMessageReason::CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_EDIT);
+    ReceivedBadMessage(frame->GetProcess(), reason);
     return false;
   }
   return true;

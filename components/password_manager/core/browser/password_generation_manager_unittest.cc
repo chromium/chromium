@@ -204,10 +204,12 @@ TEST_F(PasswordGenerationManagerTest, GeneratedPasswordAccepted_EmptyStore) {
   MockPasswordManagerDriver driver;
   FakeFormFetcher fetcher;
 
+  EXPECT_FALSE(manager().IsGenerationAccepted());
   EXPECT_CALL(driver, GeneratedPasswordAccepted(generated.password_value));
   manager().GeneratedPasswordAccepted(std::move(generated), {}, {},
                                       PasswordForm::Store::kAccountStore,
                                       driver.AsWeakPtr());
+  EXPECT_TRUE(manager().IsGenerationAccepted());
   EXPECT_FALSE(manager().HasGeneratedPassword());
 }
 
@@ -227,6 +229,7 @@ TEST_F(PasswordGenerationManagerTest, GeneratedPasswordAccepted_Conflict) {
   manager().GeneratedPasswordAccepted(std::move(generated), {&saved}, {},
                                       PasswordForm::Store::kAccountStore,
                                       driver.AsWeakPtr());
+  EXPECT_TRUE(manager().IsGenerationAccepted());
   EXPECT_FALSE(manager().HasGeneratedPassword());
 }
 
@@ -236,6 +239,7 @@ TEST_F(PasswordGenerationManagerTest, GeneratedPasswordAccepted_UpdateUI) {
   std::unique_ptr<PasswordFormManagerForUI> ui_form =
       SetUpOverwritingUI(driver.AsWeakPtr());
   ASSERT_TRUE(ui_form);
+  EXPECT_FALSE(manager().IsGenerationAccepted());
   EXPECT_EQ(GURL(kURL), ui_form->GetURL());
   EXPECT_THAT(ui_form->GetBestMatches(),
               ElementsAre(Field(&StoredCredential::username_value, u"")));
@@ -256,6 +260,7 @@ TEST_F(PasswordGenerationManagerTest,
       SetUpOverwritingUI(driver.AsWeakPtr());
   ASSERT_TRUE(ui_form);
   ui_form->OnNoInteraction(true);
+  EXPECT_FALSE(manager().IsGenerationAccepted());
 }
 
 TEST_F(PasswordGenerationManagerTest, GeneratedPasswordAccepted_UpdateUINope) {
@@ -266,6 +271,7 @@ TEST_F(PasswordGenerationManagerTest, GeneratedPasswordAccepted_UpdateUINope) {
   ASSERT_TRUE(ui_form);
   EXPECT_CALL(driver, ClearPreviewedForm);
   ui_form->OnNopeUpdateClicked();
+  EXPECT_FALSE(manager().IsGenerationAccepted());
 }
 
 TEST_F(PasswordGenerationManagerTest, GeneratedPasswordAccepted_UpdateUINever) {
@@ -275,6 +281,7 @@ TEST_F(PasswordGenerationManagerTest, GeneratedPasswordAccepted_UpdateUINever) {
       SetUpOverwritingUI(driver.AsWeakPtr());
   ASSERT_TRUE(ui_form);
   ui_form->OnNeverClicked();
+  EXPECT_FALSE(manager().IsGenerationAccepted());
 }
 
 TEST_F(PasswordGenerationManagerTest, GeneratedPasswordAccepted_UpdateUISave) {
@@ -282,12 +289,14 @@ TEST_F(PasswordGenerationManagerTest, GeneratedPasswordAccepted_UpdateUISave) {
   std::unique_ptr<PasswordFormManagerForUI> ui_form =
       SetUpOverwritingUI(driver.AsWeakPtr());
   ASSERT_TRUE(ui_form);
+  EXPECT_FALSE(manager().IsGenerationAccepted());
   EXPECT_EQ(
       PasswordForm::Store::kAccountStore,
       ui_form->GetPasswordStoreForSaving(ui_form->GetPendingCredentials()));
   EXPECT_CALL(driver,
               GeneratedPasswordAccepted(CreateGenerated().password_value));
   ui_form->Save();
+  EXPECT_TRUE(manager().IsGenerationAccepted());
 }
 
 // Check that presaving a password for the first time results in adding it.
@@ -512,6 +521,12 @@ TEST_F(PasswordGenerationManagerTest, PresaveGeneratedPassword_ThenUpdate) {
 // Check that removing a presaved password removes the presaved password.
 TEST_F(PasswordGenerationManagerTest, PasswordNoLongerGenerated) {
   const PasswordForm generated = CreateGenerated();
+  MockPasswordManagerDriver driver;
+  EXPECT_CALL(driver, GeneratedPasswordAccepted(generated.password_value));
+  manager().GeneratedPasswordAccepted(generated, {}, {},
+                                      PasswordForm::Store::kAccountStore,
+                                      driver.AsWeakPtr());
+  ASSERT_TRUE(manager().IsGenerationAccepted());
 
   EXPECT_CALL(store(), AddLogin);
   manager().PresaveGeneratedPassword(generated, {}, &form_saver());
@@ -519,6 +534,7 @@ TEST_F(PasswordGenerationManagerTest, PasswordNoLongerGenerated) {
   EXPECT_CALL(store(), RemoveLogin(_, FormHasUniqueKey(generated)));
   manager().PasswordNoLongerGenerated(&form_saver());
   EXPECT_FALSE(manager().HasGeneratedPassword());
+  EXPECT_FALSE(manager().IsGenerationAccepted());
 }
 
 // Check that removing the presaved password and then presaving again results in
@@ -555,12 +571,19 @@ TEST_F(PasswordGenerationManagerTest, PresaveGeneratedPassword_CloneUpdates) {
   generated_with_date.date_created = base::Time::Now();
   generated_with_date.date_password_modified = base::Time::Now();
 
+  MockPasswordManagerDriver driver;
+  EXPECT_CALL(driver, GeneratedPasswordAccepted(generated.password_value));
+  manager().GeneratedPasswordAccepted(generated, {}, {},
+                                      PasswordForm::Store::kAccountStore,
+                                      driver.AsWeakPtr());
+
   EXPECT_CALL(store(), AddLogin(EqStoredCredential(generated_with_date), _));
   manager().PresaveGeneratedPassword(generated, {}, &form_saver());
 
   std::unique_ptr<PasswordGenerationManager> cloned_state = manager().Clone();
   ForwardByMinute();
 
+  EXPECT_TRUE(cloned_state->IsGenerationAccepted());
   EXPECT_TRUE(cloned_state->HasGeneratedPassword());
   PasswordForm generated_updated = generated;
   generated_updated.username_value = u"newname";

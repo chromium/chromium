@@ -703,12 +703,27 @@ FormFetcher* PasswordFormManager::GetFormFetcher() {
 void PasswordFormManager::PresaveGeneratedPassword(
     const FormData& form_data,
     const PasswordString& generated_password) {
+#if !BUILDFLAG(IS_IOS)
+  // On iOS, generation acceptance is handled directly in browser code
+  // (SharedPasswordController) without calling OnGeneratedPasswordAccepted().
+  if (base::FeatureList::IsEnabled(
+          features::kRequireAcceptedGenerationForPresave) &&
+      !password_save_manager_->IsGenerationAccepted()) {
+    if (password_manager_util::IsLoggingActive(client_)) {
+      BrowserSavePasswordProgressLogger logger(client_->GetCurrentLogManager());
+      logger.LogMessage(
+          Logger::STRING_GENERATION_PRESAVE_IGNORED_WITHOUT_ACCEPTANCE);
+    }
+    return;
+  }
+#endif
   *mutable_observed_form() = form_data;
   PresaveGeneratedPasswordInternal(form_data, generated_password);
 }
 
 void PasswordFormManager::PasswordNoLongerGenerated() {
-  if (!HasGeneratedPassword()) {
+  if (!HasGeneratedPassword() &&
+      !password_save_manager_->IsGenerationAccepted()) {
     return;
   }
 

@@ -6,6 +6,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "build/build_config.h"
@@ -19,10 +20,12 @@
 #include "components/password_manager/core/browser/fake_form_fetcher.h"
 #include "components/password_manager/core/browser/form_parsing/form_data_parser.h"
 #include "components/password_manager/core/browser/password_form.h"
+#include "components/password_manager/core/browser/password_form_manager_for_ui.h"
 #include "components/password_manager/core/browser/password_form_metrics_recorder.h"
 #include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/stub_form_saver.h"
 #include "components/password_manager/core/browser/stub_password_manager_client.h"
+#include "components/password_manager/core/browser/stub_password_manager_driver.h"
 #include "components/password_manager/core/browser/vote_uploads_test_matchers.h"
 #include "components/password_manager/core/browser/votes_uploader.h"
 #include "components/ukm/test_ukm_recorder.h"
@@ -203,6 +206,10 @@ class MockPasswordManagerClient : public StubPasswordManagerClient {
               (const PasswordForm&, const PasswordFormManagerForUI*),
               (override));
   MOCK_METHOD(bool, IsCommittedMainFrameSecure, (), (const, override));
+  MOCK_METHOD(bool,
+              PromptUserToSaveOrUpdatePassword,
+              (std::unique_ptr<PasswordFormManagerForUI>, bool),
+              (override));
 };
 
 }  // namespace
@@ -344,6 +351,11 @@ class PasswordSaveManagerImplTestBase : public testing::Test {
     return password_save_manager_impl_.get();
   }
 
+  void AcceptGeneratedPassword(const PasswordForm& form) {
+    password_save_manager_impl_->GeneratedPasswordAccepted(form,
+                                                           driver_.AsWeakPtr());
+  }
+
   MockFormSaver* mock_account_form_saver() { return mock_account_form_saver_; }
   MockFormSaver* mock_profile_form_saver() { return mock_profile_form_saver_; }
 
@@ -408,6 +420,7 @@ class PasswordSaveManagerImplTestBase : public testing::Test {
 
  private:
   NiceMock<MockPasswordManagerClient> client_;
+  StubPasswordManagerDriver driver_;
   VotesUploader votes_uploader_;
   scoped_refptr<PasswordFormMetricsRecorder> metrics_recorder_;
   scoped_refptr<TestMockTimeTaskRunner> task_runner_;
@@ -1222,6 +1235,7 @@ TEST_P(PasswordSaveManagerImplTest, PresaveGeneratedPasswordEmptyStore) {
 
   PasswordForm form_with_generated_password = parsed_submitted_form_;
 
+  AcceptGeneratedPassword(form_with_generated_password);
   password_save_manager_impl()->PresaveGeneratedPassword(
       form_with_generated_password);
 
@@ -1264,6 +1278,7 @@ TEST_P(PasswordSaveManagerImplTest,
 
   // 1. Presave the generated password.
   EXPECT_CALL(*mock_profile_form_saver(), Save);
+  AcceptGeneratedPassword(form_with_generated_password);
   password_save_manager_impl()->PresaveGeneratedPassword(
       form_with_generated_password);
   EXPECT_TRUE(password_save_manager_impl()->HasGeneratedPassword());
@@ -1300,6 +1315,7 @@ TEST_P(PasswordSaveManagerImplTest, PresaveGenerated_ModifiedUsername) {
       .WillOnce(SaveArg<0>(&saved_form));
   PasswordForm form_with_generated_password = parsed_submitted_form_;
 
+  AcceptGeneratedPassword(form_with_generated_password);
   password_save_manager_impl()->PresaveGeneratedPassword(
       form_with_generated_password);
 
@@ -1338,6 +1354,7 @@ TEST_P(PasswordSaveManagerImplTest,
   // there is already a saved credential with the same username.
   form_with_generated_password.username_value = saved_match_.username_value;
 
+  AcceptGeneratedPassword(form_with_generated_password);
   password_save_manager_impl()->PresaveGeneratedPassword(
       form_with_generated_password);
 
@@ -1352,6 +1369,7 @@ TEST_P(PasswordSaveManagerImplTest, PasswordNoLongerGenerated) {
   EXPECT_CALL(*mock_profile_form_saver(), Save);
   PasswordForm submitted_form(parsed_observed_form_);
   submitted_form.password_value = PasswordString(u"password");
+  AcceptGeneratedPassword(submitted_form);
   password_save_manager_impl()->PresaveGeneratedPassword(submitted_form);
   EXPECT_CALL(*mock_profile_form_saver(), Remove);
   password_save_manager_impl()->PasswordNoLongerGenerated();
@@ -1363,6 +1381,7 @@ TEST_P(PasswordSaveManagerImplTest, UserEventsForGeneration_Accept) {
 
   base::HistogramTester histogram_tester;
 
+  AcceptGeneratedPassword(parsed_observed_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(parsed_observed_form_);
 
   DestroySaveManagerAndMetricsRecorder();
@@ -1379,6 +1398,7 @@ TEST_P(PasswordSaveManagerImplTest, UserEventsForGeneration_Edit) {
 
   base::HistogramTester histogram_tester;
 
+  AcceptGeneratedPassword(submitted_form);
   password_save_manager_impl()->PresaveGeneratedPassword(submitted_form);
 
   submitted_form.password_value =
@@ -1400,6 +1420,7 @@ TEST_P(PasswordSaveManagerImplTest, UserEventsForGeneration_Clear) {
 
   base::HistogramTester histogram_tester;
 
+  AcceptGeneratedPassword(submitted_form);
   password_save_manager_impl()->PresaveGeneratedPassword(submitted_form);
 
   submitted_form.password_value =
@@ -1414,6 +1435,81 @@ TEST_P(PasswordSaveManagerImplTest, UserEventsForGeneration_Clear) {
                                       GeneratedPasswordStatus::kPasswordDeleted,
                                       1);
 }
+
+#if !BUILDFLAG(IS_IOS)
+TEST_P(PasswordSaveManagerImplTest,
+       PresaveGeneratedPasswordIgnoredWithoutAcceptance) {
+  fetcher()->NotifyFetchCompleted();
+  base::HistogramTester histogram_tester;
+
+  EXPECT_CALL(*mock_profile_form_saver(), Save).Times(0);
+  password_save_manager_impl()->PresaveGeneratedPassword(
+      parsed_submitted_form_);
+  EXPECT_FALSE(password_save_manager_impl()->HasGeneratedPassword());
+
+  DestroySaveManagerAndMetricsRecorder();
+  histogram_tester.ExpectTotalCount("PasswordGeneration.UserDecision", 0);
+}
+
+TEST_P(PasswordSaveManagerImplTest,
+       PresaveGeneratedPasswordBlockedUntilConflictPromptAccepted) {
+  saved_match_.username_value.clear();
+  SetNonFederatedAndNotifyFetchCompleted({saved_match_});
+  PasswordForm form = parsed_submitted_form_;
+  form.username_value.clear();
+
+  std::unique_ptr<PasswordFormManagerForUI> conflict_prompt;
+  EXPECT_CALL(*client(), PromptUserToSaveOrUpdatePassword(_, true))
+      .Times(2)
+      .WillRepeatedly(MoveArgAndReturn<0>(&conflict_prompt, true));
+
+  // Presaving is ignored while the overwrite prompt is open or after decline.
+  AcceptGeneratedPassword(form);
+  ASSERT_TRUE(conflict_prompt);
+  EXPECT_FALSE(password_save_manager_impl()->IsGenerationAccepted());
+
+  EXPECT_CALL(*mock_profile_form_saver(), Save).Times(0);
+  password_save_manager_impl()->PresaveGeneratedPassword(form);
+  EXPECT_FALSE(password_save_manager_impl()->HasGeneratedPassword());
+
+  conflict_prompt->OnNopeUpdateClicked();
+  password_save_manager_impl()->PresaveGeneratedPassword(form);
+  EXPECT_FALSE(password_save_manager_impl()->HasGeneratedPassword());
+  testing::Mock::VerifyAndClearExpectations(mock_profile_form_saver());
+  conflict_prompt.reset();
+
+  // Accepting the conflict prompt authorizes presaving.
+  AcceptGeneratedPassword(form);
+  ASSERT_TRUE(conflict_prompt);
+  conflict_prompt->Save();
+  EXPECT_TRUE(password_save_manager_impl()->IsGenerationAccepted());
+
+  EXPECT_CALL(*mock_profile_form_saver(), Save);
+  password_save_manager_impl()->PresaveGeneratedPassword(form);
+  EXPECT_TRUE(password_save_manager_impl()->HasGeneratedPassword());
+}
+
+TEST_P(PasswordSaveManagerImplTest,
+       PasswordNoLongerGeneratedBeforePresaveRevokesAcceptance) {
+  fetcher()->NotifyFetchCompleted();
+  base::HistogramTester histogram_tester;
+
+  AcceptGeneratedPassword(parsed_submitted_form_);
+  EXPECT_TRUE(password_save_manager_impl()->IsGenerationAccepted());
+
+  EXPECT_CALL(*mock_profile_form_saver(), Remove).Times(0);
+  password_save_manager_impl()->PasswordNoLongerGenerated();
+  EXPECT_FALSE(password_save_manager_impl()->IsGenerationAccepted());
+
+  EXPECT_CALL(*mock_profile_form_saver(), Save).Times(0);
+  password_save_manager_impl()->PresaveGeneratedPassword(
+      parsed_submitted_form_);
+  EXPECT_FALSE(password_save_manager_impl()->HasGeneratedPassword());
+
+  DestroySaveManagerAndMetricsRecorder();
+  histogram_tester.ExpectTotalCount("PasswordGeneration.UserDecision", 0);
+}
+#endif  // !BUILDFLAG(IS_IOS)
 
 TEST_P(PasswordSaveManagerImplTest, Update) {
   base::HistogramTester histogram_tester;
@@ -1624,6 +1720,7 @@ TEST_P(PasswordSaveManagerImplTest,
   PasswordForm form_with_generated_password = parsed_submitted_form_;
   form_with_generated_password.username_value = u"";
 
+  AcceptGeneratedPassword(form_with_generated_password);
   password_save_manager_impl()->PresaveGeneratedPassword(
       form_with_generated_password);
   password_save_manager_impl()->CreatePendingCredentials(
@@ -1817,6 +1914,7 @@ TEST_F(MultiStorePasswordSaveManagerTest,
   SetNonFederatedAndNotifyFetchCompleted(
       {saved_match_in_profile_store, saved_match_in_account_store});
 
+  AcceptGeneratedPassword(parsed_submitted_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(
       parsed_submitted_form_);
   password_save_manager_impl()->CreatePendingCredentials(
@@ -1850,6 +1948,7 @@ TEST_F(MultiStorePasswordSaveManagerTest,
 
   SetNonFederatedAndNotifyFetchCompleted({saved_match_in_profile_store});
 
+  AcceptGeneratedPassword(parsed_submitted_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(
       parsed_submitted_form_);
   password_save_manager_impl()->CreatePendingCredentials(
@@ -1947,6 +2046,7 @@ TEST_F(MultiStorePasswordSaveManagerTest,
   EXPECT_CALL(*mock_profile_form_saver(), Save);
   EXPECT_CALL(*mock_account_form_saver(), Save).Times(0);
 
+  AcceptGeneratedPassword(parsed_submitted_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(
       parsed_submitted_form_);
 }
@@ -2369,6 +2469,7 @@ TEST_F(MultiStorePasswordSaveManagerTest,
   EXPECT_CALL(*mock_profile_form_saver(), Save).Times(0);
   EXPECT_CALL(*mock_account_form_saver(), Save);
 
+  AcceptGeneratedPassword(parsed_submitted_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(
       parsed_submitted_form_);
 }
@@ -2384,6 +2485,7 @@ TEST_F(MultiStorePasswordSaveManagerTest,
   EXPECT_CALL(*mock_profile_form_saver(), Save);
   EXPECT_CALL(*mock_account_form_saver(), Save).Times(0);
 
+  AcceptGeneratedPassword(parsed_submitted_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(
       parsed_submitted_form_);
 }
@@ -2448,6 +2550,7 @@ TEST_F(
   form_with_generated_password.password_value =
       PasswordString(u"new_generated_password");
 
+  AcceptGeneratedPassword(form_with_generated_password);
   password_save_manager_impl()->PresaveGeneratedPassword(
       form_with_generated_password);
   EXPECT_EQ(
@@ -2460,6 +2563,7 @@ TEST_F(MultiStorePasswordSaveManagerTest,
        GetPasswordStoreForSavingReturnsProfileWhenAccountDisabled) {
   SetAccountStoreEnabled(/*is_enabled=*/false);
 
+  AcceptGeneratedPassword(parsed_observed_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(parsed_observed_form_);
   PasswordForm::Store store_to_save =
       password_save_manager_impl()->GetPasswordStoreForSaving(
@@ -2529,6 +2633,7 @@ TEST_P(MultiStorePasswordSaveManagerGenerationConflictTest,
                        parsed_submitted_form_.password_value.value()),
                    _, _));
 
+  AcceptGeneratedPassword(parsed_submitted_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(
       parsed_submitted_form_);
 }
@@ -2552,6 +2657,7 @@ TEST_P(MultiStorePasswordSaveManagerGenerationConflictTest,
                        u"", parsed_submitted_form_.password_value.value()),
                    _, _));
 
+  AcceptGeneratedPassword(parsed_submitted_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(
       parsed_submitted_form_);
 }
@@ -2575,6 +2681,7 @@ TEST_P(MultiStorePasswordSaveManagerGenerationConflictTest,
                        parsed_submitted_form_.password_value.value()),
                    _, _));
 
+  AcceptGeneratedPassword(parsed_submitted_form_);
   password_save_manager_impl()->PresaveGeneratedPassword(
       parsed_submitted_form_);
 }

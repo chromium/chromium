@@ -748,6 +748,10 @@ std::string_view SavePasswordProgressLogger::GetStringFromID(
       return "Password Generation: User cancelled generation or cleared the "
              "field, removing draft from password store";
     case SavePasswordProgressLogger::
+        STRING_GENERATION_PRESAVE_IGNORED_WITHOUT_ACCEPTANCE:
+      return "Password Generation: Ignored pre-save without accepted "
+             "generation";
+    case SavePasswordProgressLogger::
         STRING_NUMBER_OF_UNIQUE_MATCHED_CREDENTIALS:
       return "Number of unique matched credentials";
     case SavePasswordProgressLogger::STRING_INVALID:

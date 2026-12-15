@@ -48,6 +48,9 @@ class PasswordGenerationManager {
   // Returns true iff the generated password was presaved.
   bool HasGeneratedPassword() const { return presaved_.has_value(); }
 
+  // Returns true iff password generation was accepted and sent to the renderer.
+  bool IsGenerationAccepted() const { return generation_accepted_; }
+
   const PasswordString& generated_password() const {
     return presaved_->password_value;
   }
@@ -100,6 +103,8 @@ class PasswordGenerationManager {
   std::optional<PasswordForm> presaved_;
   // Stores the initially generated password, i.e. before any user edits.
   PasswordString initial_generated_password_;
+  // True once generation acceptance (including any conflict prompt) completed.
+  bool generation_accepted_ = false;
   // Used to produce callbacks.
   base::WeakPtrFactory<PasswordGenerationManager> weak_factory_{this};
 };

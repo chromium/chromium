@@ -352,6 +352,7 @@ std::unique_ptr<PasswordGenerationManager> PasswordGenerationManager::Clone()
     const {
   auto clone = std::make_unique<PasswordGenerationManager>(client_);
   clone->presaved_ = presaved_;
+  clone->generation_accepted_ = generation_accepted_;
   return clone;
 }
 
@@ -378,6 +379,7 @@ void PasswordGenerationManager::GeneratedPasswordAccepted(
       return;
     }
   }
+  generation_accepted_ = true;
   driver->GeneratedPasswordAccepted(generated.password_value);
 }
 
@@ -426,6 +428,7 @@ void PasswordGenerationManager::PasswordNoLongerGenerated(
   form_saver->Remove(*presaved_);
   presaved_.reset();
   initial_generated_password_.clear();
+  generation_accepted_ = false;
 }
 
 void PasswordGenerationManager::CommitGeneratedPassword(
@@ -483,6 +486,7 @@ void PasswordGenerationManager::OnPresaveBubbleResult(
   }
 
   if (accepted) {
+    generation_accepted_ = true;
     driver->GeneratedPasswordAccepted(pending.password_value);
   } else {
     driver->ClearPreviewedForm();

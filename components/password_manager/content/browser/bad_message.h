@@ -38,6 +38,7 @@ enum class BadMessageReason {
   // Deprecated: CPMD_BAD_ORIGIN_GENERATION_AVAILABLE_FOR_FORM = 13,
   CPMD_BAD_ORIGIN_PRERENDERING = 14,
   CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_EDIT = 15,
+  CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_PRESAVE = 16,
 
   // Please add new elements here. The naming convention is abbreviated class
   // name (e.g. ContentPasswordManagerDriver becomes CPMD) plus a unique
@@ -82,10 +83,11 @@ bool CheckChildProcessSecurityPolicyForURL(content::RenderFrameHost* frame,
 // are disallowed). Kills the renderer if we are prerendering.
 bool CheckFrameNotPrerendering(content::RenderFrameHost* frame);
 
-// Returns true if the generated_password isn't empty. Otherwise, kills the
-// renderer.
+// Returns true if `generated_password` isn't empty. Otherwise, kills the
+// renderer with `reason`.
 bool CheckGeneratedPassword(content::RenderFrameHost* frame,
-                            const std::u16string& generated_password);
+                            const std::u16string& generated_password,
+                            BadMessageReason reason);
 
 }  // namespace bad_message
 }  // namespace password_manager

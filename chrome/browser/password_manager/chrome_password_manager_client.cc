@@ -1800,13 +1800,24 @@ void ChromePasswordManagerClient::PresaveGeneratedPassword(
   if (!CheckFrameActiveAndNotPrerendering(&rfh)) {
     return;
   }
+  if (!password_manager::bad_message::CheckGeneratedPassword(
+          &rfh, password_value,
+          BadMessageReason::CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_PRESAVE)) {
+    return;
+  }
 
   PasswordManagerDriver* driver =
       password_manager::ContentPasswordManagerDriver::GetForRenderFrameHost(
           &rfh);
+  // This method is called over Mojo via a RenderFrameHostReceiverSet; the
+  // current target frame must be live.
+  CHECK(driver);
 
 #if !BUILDFLAG(IS_ANDROID)
-  if (popup_controller_ && popup_controller_->driver().get() == driver) {
+  if (PasswordGenerationPopupController* controller = popup_controller_.get();
+      controller && popup_controller_->driver().get() == driver &&
+      controller->state() ==
+          PasswordGenerationPopupController::kEditGeneratedPassword) {
     // Mojo boundary: `password_value` arrived as plaintext from the renderer.
     // Protect the popup's copy before retaining it.
     popup_controller_->UpdateGeneratedPassword(
@@ -1814,10 +1825,6 @@ void ChromePasswordManagerClient::PresaveGeneratedPassword(
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  // This method is called over Mojo via a RenderFrameHostReceiverSet; the
-  // current target frame must be live and have a driver (verified in
-  // `BindPasswordGenerationDriver()`).
-  CHECK(driver);
   password_manager_.OnPresaveGeneratedPassword(
       driver,
       password_manager::GetFormWithFrameAndFormMetaData(&rfh, form_data),
@@ -1868,8 +1875,9 @@ void ChromePasswordManagerClient::ShowPasswordEditingPopup(
   if (!CheckFrameActiveAndNotPrerendering(&rfh)) {
     return;
   }
-  if (!password_manager::bad_message::CheckGeneratedPassword(&rfh,
-                                                             password_value)) {
+  if (!password_manager::bad_message::CheckGeneratedPassword(
+          &rfh, password_value,
+          BadMessageReason::CPMD_BAD_ORIGIN_NO_GENERATED_PASSWORD_TO_EDIT)) {
     return;
   }
   if (web_contents()->GetFocusedFrame() != &rfh) {

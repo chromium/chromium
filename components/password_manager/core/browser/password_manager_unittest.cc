@@ -872,6 +872,14 @@ class PasswordManagerTestBase : public testing::Test {
     manager()->OnPasswordFormSubmitted(&driver_, form_data);
   }
 
+  void AcceptGeneratedPassword(const FormData& form_data,
+                               std::u16string password) {
+    PasswordString generated(std::move(password));
+    EXPECT_CALL(driver_, GeneratedPasswordAccepted(generated));
+    manager()->OnGeneratedPasswordAccepted(
+        &driver_, form_data, form_data.fields()[1].renderer_id(), generated);
+  }
+
   void SetDriverOrigin(const url::Origin& origin) { driver_origin_ = origin; }
 
   void SetAffiliatedAndGroupedRealms(
@@ -986,6 +994,7 @@ TEST_P(PasswordManagerTest, GeneratedPasswordFormSubmitEmptyStore) {
 
   // Simulate the user generating the password and submitting the form.
   const std::u16string generated_password = u"GeNeRaTeDRaNdOmPa$$";
+  AcceptGeneratedPassword(form_data, generated_password);
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
                                         generated_password);
   task_environment_.RunUntilIdle();
@@ -1018,7 +1027,9 @@ TEST_P(PasswordManagerTest, GeneratedPasswordFormSubmitEmptyStore) {
 }
 
 TEST_P(PasswordManagerTest, GeneratedPasswordFormSubmit_SavingDisabled) {
-  EXPECT_CALL(client_, IsSavingAndFillingEnabled).WillRepeatedly(Return(false));
+  bool saving_enabled = true;
+  EXPECT_CALL(client_, IsSavingAndFillingEnabled)
+      .WillRepeatedly(testing::ReturnPointee(&saving_enabled));
 
   std::vector<FormData> observed;
   FormData form_data(MakeSignUpFormData());
@@ -1026,8 +1037,11 @@ TEST_P(PasswordManagerTest, GeneratedPasswordFormSubmit_SavingDisabled) {
   manager()->OnPasswordFormsParsed(&driver_, observed);
   manager()->OnPasswordFormsRendered(&driver_, observed);
 
-  // Simulate the user generating the password.
+  // Accept generation while saving is enabled, then disable saving before
+  // presaving so this directly exercises the saving-disabled check.
   const std::u16string generated_password = u"GeNeRaTeDRaNdOmPa$$";
+  AcceptGeneratedPassword(form_data, generated_password);
+  saving_enabled = false;
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
                                         generated_password);
   task_environment_.RunUntilIdle();
@@ -3634,6 +3648,7 @@ TEST_P(PasswordManagerTest, PasswordGeneration_FailedSubmission) {
                            url::Origin::Create(form_data.url()),
                            base::optional_ref<const GURL>(form_data.url())))
       .WillRepeatedly(Return(true));
+  AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
                                         form_data.fields()[1].value());
   task_environment_.RunUntilIdle();
@@ -3670,6 +3685,7 @@ TEST_P(PasswordManagerTest, PasswordGenerationPasswordEdited_FailedSubmission) {
                            url::Origin::Create(form_data.url()),
                            base::optional_ref<const GURL>(form_data.url())))
       .WillRepeatedly(Return(true));
+  AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
                                         form_data.fields()[1].value());
   task_environment_.RunUntilIdle();
@@ -3713,6 +3729,7 @@ TEST_P(PasswordManagerTest,
                            url::Origin::Create(form_data.url()),
                            base::optional_ref<const GURL>(form_data.url())))
       .WillRepeatedly(Return(true));
+  AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
                                         form_data.fields()[1].value());
   task_environment_.RunUntilIdle();
@@ -3752,6 +3769,7 @@ TEST_P(PasswordManagerTest,
                            url::Origin::Create(form_data.url()),
                            base::optional_ref<const GURL>(form_data.url())))
       .WillRepeatedly(Return(true));
+  AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
                                         form_data.fields()[1].value());
   task_environment_.RunUntilIdle();
@@ -3790,6 +3808,7 @@ TEST_P(PasswordManagerTest, PasswordGenerationUsernameChanged) {
                            url::Origin::Create(form_data.url()),
                            base::optional_ref<const GURL>(form_data.url())))
       .WillRepeatedly(Return(true));
+  AcceptGeneratedPassword(form_data, form_data.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form_data,
                                         form_data.fields()[1].value());
 
@@ -3831,6 +3850,7 @@ TEST_P(PasswordManagerTest, PasswordGenerationPresavePassword) {
 
   // The user accepts a generated password.
   form.password_value = PasswordString(u"password");
+  AcceptGeneratedPassword(form.form_data, form.password_value.value());
   manager()->OnPresaveGeneratedPassword(&driver_, form.form_data,
                                         form.password_value.value());
   task_environment_.RunUntilIdle();
@@ -3908,6 +3928,7 @@ TEST_P(PasswordManagerTest, PasswordGenerationPresavePasswordAndLogin) {
     if (found_matched_logins_in_store) {
       presaved_form.username_value.clear();
     }
+    AcceptGeneratedPassword(form.form_data, form.password_value.value());
     manager()->OnPresaveGeneratedPassword(&driver_, form.form_data,
                                           form.password_value.value());
     task_environment_.RunUntilIdle();
@@ -3957,6 +3978,7 @@ TEST_P(PasswordManagerTest, SetGenerationElementAndTypeForForm) {
       &driver_, form.form_data.renderer_id(),
       form.form_data.fields()[1].renderer_id(),
       autofill::password_generation::PasswordGenerationType::kAutomatic);
+  AcceptGeneratedPassword(form.form_data, form.password_value.value());
   manager()->OnPresaveGeneratedPassword(&driver_, form.form_data,
                                         form.password_value.value());
 
@@ -3996,6 +4018,7 @@ TEST_P(PasswordManagerTest, GenerationIgnoredWhenSavingDisabledMidPage) {
   bool saving_enabled = true;
   ON_CALL(client_, IsSavingAndFillingEnabled)
       .WillByDefault(testing::ReturnPointee(&saving_enabled));
+  AcceptGeneratedPassword(form, form.fields()[1].value());
   manager()->OnPresaveGeneratedPassword(&driver_, form,
                                         form.fields()[1].value());
   ASSERT_FALSE(GetAllLoginsSync(store_.get()).empty());
@@ -4409,6 +4432,7 @@ TEST_P(PasswordManagerTest, ManualFallbackForSaving_GeneratedPassword) {
   std::unique_ptr<PasswordFormManagerForUI> form_manager_to_save;
   EXPECT_CALL(client_, ShowManualFallbackForSaving(_, true, false))
       .WillOnce(MoveArg<0>(&form_manager_to_save));
+  AcceptGeneratedPassword(form.form_data, form.password_value.value());
   manager()->OnPresaveGeneratedPassword(&driver_, form.form_data,
                                         form.password_value.value());
   manager()->OnInformAboutUserInput(&driver_, form.form_data);
