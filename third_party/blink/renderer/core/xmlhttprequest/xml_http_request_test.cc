@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/xmlhttprequest/xml_http_request.h"
 
+#include <array>
+
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
@@ -20,6 +22,7 @@
 #include "third_party/blink/renderer/platform/network/http_names.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 
 namespace blink {
 
@@ -193,6 +196,61 @@ TEST_F(XMLHttpRequestSimTest, OpenAndSendDuringEmptyBodyFinishLoading) {
 
   EXPECT_EQ(XMLHttpRequest::kDone, xhr->readyState());
   EXPECT_EQ("second_response", xhr->responseText(ASSERT_NO_EXCEPTION));
+}
+
+TEST_F(XMLHttpRequestSimTest, ForbiddenResponseHeaders) {
+  SimRequest main_resource("https://example.com/index.html", "text/html");
+  LoadURL("https://example.com/index.html");
+  main_resource.Complete("<!DOCTYPE html>");
+
+  // SimSubresourceRequest injects headers directly into WebURLResponse,
+  // bypassing network-service cookie stripping so Blink's renderer-side
+  // forbidden response-header guards are exercised.
+  SimRequestBase::Params params;
+  params.response_http_headers.insert("Set-Cookie", "a=1");
+  params.response_http_headers.insert("Set-Cookie2", "b=2");
+  params.response_http_headers.insert("X-Custom-Header", "allowed");
+  SimSubresourceRequest request("https://example.com/headers.txt", "text/plain",
+                                params);
+
+  auto* xhr = XMLHttpRequest::Create(
+      ToScriptStateForMainWorld(GetDocument().GetFrame()));
+  xhr->open(http_names::kGET, "https://example.com/headers.txt",
+            ASSERT_NO_EXCEPTION);
+  xhr->send(static_cast<V8UnionDocumentOrXMLHttpRequestBodyInit*>(nullptr),
+            ASSERT_NO_EXCEPTION);
+  test::RunPendingTasks();
+  request.Complete("ok");
+  test::RunPendingTasks();
+
+  ASSERT_EQ(XMLHttpRequest::kDone, xhr->readyState());
+  EXPECT_TRUE(ConsoleMessages().empty());
+
+  // Non-forbidden headers remain accessible without logging a console error.
+  EXPECT_EQ("allowed", xhr->getResponseHeader(AtomicString("X-Custom-Header")));
+  EXPECT_TRUE(ConsoleMessages().empty());
+
+  // Forbidden response headers must return null across ASCII casings and log
+  // a console error with the requested header name.
+  constexpr std::array<const char*, 8> kForbiddenHeaders = {
+      "set-cookie",  "Set-Cookie",  "SET-COOKIE",  "sEt-CoOkIe",
+      "set-cookie2", "Set-Cookie2", "SET-COOKIE2", "sEt-CoOkIe2",
+  };
+  for (const char* header : kForbiddenHeaders) {
+    ConsoleMessages().clear();
+    EXPECT_TRUE(xhr->getResponseHeader(AtomicString(header)).IsNull())
+        << "Expected null for header: " << header;
+    ASSERT_EQ(ConsoleMessages().size(), 1u)
+        << "Expected console error for header: " << header;
+    EXPECT_EQ(ConsoleMessages().front(),
+              StrCat({"Refused to get unsafe header \"", header, "\""}));
+  }
+
+  // getAllResponseHeaders() omits forbidden response headers without logging.
+  ConsoleMessages().clear();
+  EXPECT_EQ("content-type: text/plain\r\nx-custom-header: allowed\r\n",
+            xhr->getAllResponseHeaders());
+  EXPECT_TRUE(ConsoleMessages().empty());
 }
 
 }  // namespace blink
