@@ -49,7 +49,10 @@ PrefetchRendererInitiatorInfo::PrefetchRendererInitiatorInfo(
       prefetch_document_manager_(std::move(prefetch_document_manager)),
       devtools_navigation_token_(
           render_frame_host.GetDevToolsNavigationToken()),
-      ukm_source_id_(GetUkmSourceId(render_frame_host)) {}
+      ukm_source_id_(GetUkmSourceId(render_frame_host)),
+      client_security_state_(
+          render_frame_host
+              .BuildClientSecurityStateForNavigationalPreloading()) {}
 
 PrefetchRendererInitiatorInfo::PrefetchRendererInitiatorInfo(
     PrefetchRendererInitiatorInfo&&) = default;

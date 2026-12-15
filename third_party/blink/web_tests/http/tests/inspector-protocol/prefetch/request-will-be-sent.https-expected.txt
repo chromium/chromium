@@ -199,6 +199,11 @@ Network.onRequestWillBeSent {
 Network.onRequestWillBeSentExtraInfo {
     associatedCookies : [
     ]
+    clientSecurityState : {
+        initiatorIPAddressSpace : Loopback
+        initiatorIsSecureContext : true
+        localNetworkAccessRequestPolicy : BlockFromInsecureToMorePrivate
+    }
     connectTiming : {
         requestTime : <number>
     }

@@ -850,6 +850,16 @@ MakeInitialResourceRequestWithoutHeadersForPrefetch(
   }
   resource_request->trusted_params->include_request_cookies_with_response =
       true;
+  // Embedder-initiated prefetches carry no `ClientSecurityState`, so Local
+  // Network Access checks do not apply to them.
+  // TODO(crbug.com/596987720): Attach one when an embedder passes a referring
+  // origin, e.g. Custom Tabs.
+  if (auto* renderer_initiator_info =
+          prefetch_request.GetRendererInitiatorInfo()) {
+    CHECK(renderer_initiator_info->GetClientSecurityState());
+    resource_request->trusted_params->client_security_state =
+        renderer_initiator_info->GetClientSecurityState().Clone();
+  }
 
   return resource_request;
 }

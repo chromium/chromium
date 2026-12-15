@@ -2156,6 +2156,32 @@ TEST_P(PrefetchContainerTest, RedirectUpdatesNavigationRedirectChain) {
                                GURL("https://other.com/redirect")}));
 }
 
+TEST_P(PrefetchContainerTest, SpeculationRulesPrefetchSetsClientSecurityState) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://test.com/referrer"));
+  auto request = MakeInitialResourceRequestForPrefetch(
+      *CreateSpeculationRulesPrefetchRequest(GURL("https://test.com"), {}),
+      /*is_decoy=*/false);
+  ASSERT_TRUE(request->trusted_params);
+  ASSERT_TRUE(request->trusted_params->client_security_state);
+  EXPECT_EQ(request->trusted_params->client_security_state,
+            static_cast<RenderFrameHostImpl*>(main_rfh())
+                ->BuildClientSecurityStateForNavigationalPreloading());
+}
+
+TEST_P(PrefetchContainerTest, EmbedderPrefetchDoesNotSetClientSecurityState) {
+  auto request = MakeInitialResourceRequestForPrefetch(
+      *CreateBrowserContextPrefetchRequest(
+          GURL("https://test.com"),
+          /*additional_headers=*/{},
+          /*should_append_variations_header=*/true,
+          /*referring_origin=*/
+          url::Origin::Create(GURL("https://embedder.com"))),
+      /*is_decoy=*/false);
+  ASSERT_TRUE(request->trusted_params);
+  EXPECT_FALSE(request->trusted_params->client_security_state);
+}
+
 class TestPrefetchContainerObserver final : public PrefetchContainerObserver {
  public:
   explicit TestPrefetchContainerObserver(base::OnceClosure callback)

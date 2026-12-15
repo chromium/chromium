@@ -24,6 +24,7 @@
 #include "net/http/http_no_vary_search_data.h"
 #include "net/http/http_request_headers.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "services/network/public/mojom/client_security_state.mojom.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
 #include "url/origin.h"
 
@@ -72,6 +73,9 @@ class CONTENT_EXPORT PrefetchRendererInitiatorInfo final {
     return devtools_navigation_token_;
   }
   ukm::SourceId ukm_source_id() const { return ukm_source_id_; }
+  const network::mojom::ClientSecurityStatePtr& GetClientSecurityState() const {
+    return client_security_state_;
+  }
 
  private:
   // The RenderFrameHostId/PrefetchDocumentManager of the Document that
@@ -84,6 +88,7 @@ class CONTENT_EXPORT PrefetchRendererInitiatorInfo final {
   base::UnguessableToken devtools_navigation_token_;
 
   ukm::SourceId ukm_source_id_;
+  network::mojom::ClientSecurityStatePtr client_security_state_;
 };
 
 // For browser-initiated prefetches.

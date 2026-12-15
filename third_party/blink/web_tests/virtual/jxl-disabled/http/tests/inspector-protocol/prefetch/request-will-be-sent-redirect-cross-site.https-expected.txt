@@ -157,6 +157,11 @@ Network.requestWillBeSent {
 Network.requestWillBeSentExtraInfo {
     associatedCookies : [
     ]
+    clientSecurityState : {
+        initiatorIPAddressSpace : Loopback
+        initiatorIsSecureContext : true
+        localNetworkAccessRequestPolicy : BlockFromInsecureToMorePrivate
+    }
     connectTiming : <object>
     headers : {
         Accept : text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8
@@ -268,6 +273,11 @@ Network.responseReceivedExtraInfo {
 Network.requestWillBeSentExtraInfo {
     associatedCookies : [
     ]
+    clientSecurityState : {
+        initiatorIPAddressSpace : Loopback
+        initiatorIsSecureContext : true
+        localNetworkAccessRequestPolicy : BlockFromInsecureToMorePrivate
+    }
     connectTiming : <object>
     headers : {
         Accept : text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8
