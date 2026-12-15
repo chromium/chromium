@@ -27,6 +27,12 @@ public class MimeTypeUtils {
     /** The MIME type for a tab group object dragged from Chrome. */
     public static final String CHROME_MIMETYPE_TAB_GROUP = "chrome/tab-group";
 
+    /** The MIME type for a bookmark (non-folder) dragged from Chrome. */
+    public static final String CHROME_MIMETYPE_BOOKMARK_ITEM = "chrome/bookmark-item";
+
+    /** The MIME type for a bookmark folder dragged from Chrome. */
+    public static final String CHROME_MIMETYPE_BOOKMARK_FOLDER = "chrome/bookmark-folder";
+
     /** The MIME type for any image. */
     public static final String IMAGE_ANY_MIME_TYPE = "image/*";
 
@@ -120,5 +126,26 @@ public class MimeTypeUtils {
         return clipDescription.hasMimeType(CHROME_MIMETYPE_TAB)
                 || clipDescription.hasMimeType(CHROME_MIMETYPE_TAB_GROUP)
                 || clipDescription.hasMimeType(CHROME_MIMETYPE_MULTI_TAB);
+    }
+
+    /** Returns whether the drag declares a bookmark item (non-folder). */
+    public static boolean clipDescriptionHasBookmarkItem(
+            @Nullable ClipDescription clipDescription) {
+        return clipDescription != null
+                && clipDescription.hasMimeType(CHROME_MIMETYPE_BOOKMARK_ITEM);
+    }
+
+    /** Returns whether the drag declares a bookmark folder. */
+    public static boolean clipDescriptionHasBookmarkFolder(
+            @Nullable ClipDescription clipDescription) {
+        return clipDescription != null
+                && clipDescription.hasMimeType(CHROME_MIMETYPE_BOOKMARK_FOLDER);
+    }
+
+    /** Returns whether the drag declares a bookmark item or folder. */
+    public static boolean clipDescriptionHasBookmarkContent(
+            @Nullable ClipDescription clipDescription) {
+        return clipDescriptionHasBookmarkItem(clipDescription)
+                || clipDescriptionHasBookmarkFolder(clipDescription);
     }
 }

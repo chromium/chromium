@@ -5,7 +5,11 @@
 package org.chromium.ui.base;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doReturn;
+
+import android.content.ClipDescription;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -83,6 +87,60 @@ public class MimeTypeUtilsTest {
                 "Expecting unknown mime type for file with no extension",
                 MimeTypeUtils.Type.UNKNOWN,
                 MimeTypeUtils.getMimeTypeForUrl(mMockedUrl));
+    }
+
+    @Test
+    public void testClipDescriptionHasBookmarkContent() {
+        assertTrue(
+                MimeTypeUtils.clipDescriptionHasBookmarkContent(
+                        createDescription(
+                                MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM,
+                                ClipDescription.MIMETYPE_TEXT_INTENT,
+                                ClipDescription.MIMETYPE_TEXT_PLAIN)));
+        assertTrue(
+                MimeTypeUtils.clipDescriptionHasBookmarkContent(
+                        createDescription(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER)));
+        assertFalse(
+                MimeTypeUtils.clipDescriptionHasBookmarkContent(
+                        createDescription(ClipDescription.MIMETYPE_TEXT_PLAIN)));
+        assertFalse(
+                MimeTypeUtils.clipDescriptionHasBookmarkContent(
+                        createDescription(MimeTypeUtils.CHROME_MIMETYPE_TAB)));
+        assertFalse(MimeTypeUtils.clipDescriptionHasBookmarkContent(null));
+    }
+
+    @Test
+    public void testClipDescriptionHasBookmarkItem() {
+        assertTrue(
+                MimeTypeUtils.clipDescriptionHasBookmarkItem(
+                        createDescription(
+                                MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM,
+                                ClipDescription.MIMETYPE_TEXT_PLAIN)));
+        assertFalse(
+                MimeTypeUtils.clipDescriptionHasBookmarkItem(
+                        createDescription(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER)));
+        assertFalse(
+                MimeTypeUtils.clipDescriptionHasBookmarkItem(
+                        createDescription(ClipDescription.MIMETYPE_TEXT_PLAIN)));
+        assertFalse(MimeTypeUtils.clipDescriptionHasBookmarkItem(null));
+    }
+
+    @Test
+    public void testClipDescriptionHasBookmarkFolder() {
+        assertTrue(
+                MimeTypeUtils.clipDescriptionHasBookmarkFolder(
+                        createDescription(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_FOLDER)));
+        assertFalse(
+                MimeTypeUtils.clipDescriptionHasBookmarkFolder(
+                        createDescription(MimeTypeUtils.CHROME_MIMETYPE_BOOKMARK_ITEM)));
+        assertFalse(
+                MimeTypeUtils.clipDescriptionHasBookmarkFolder(
+                        createDescription(ClipDescription.MIMETYPE_TEXT_PLAIN)));
+        assertFalse(MimeTypeUtils.clipDescriptionHasBookmarkFolder(null));
+    }
+
+    private static ClipDescription createDescription(String... mimeTypes) {
+        return new ClipDescription(/* label= */ null, mimeTypes);
     }
 
     private void updateMockGurlSpec(String spec) {
