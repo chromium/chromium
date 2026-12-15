@@ -653,15 +653,28 @@ void ChromePasswordProtectionService::OnModalWarningShownForEnterprisePassword(
 }
 
 void ChromePasswordProtectionService::ShowInterstitial(
-    content::WebContents* web_contents,
+    content::WebContents* raw_web_contents,
     ReusedPasswordAccountType password_type) {
   CHECK(password_type.account_type() ==
                 ReusedPasswordAccountType::NON_GAIA_ENTERPRISE ||
             password_type.account_type() == ReusedPasswordAccountType::GSUITE,
         base::NotFatalUntil::M162);
-  // Exit fullscreen if this |web_contents| is showing in fullscreen mode.
-  if (web_contents->IsFullscreen())
+  if (!raw_web_contents || raw_web_contents->IsBeingDestroyed()) {
+    return;
+  }
+  base::WeakPtr<ChromePasswordProtectionService> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<content::WebContents> web_contents =
+      raw_web_contents->GetWeakPtr();
+  // Exit fullscreen if this `web_contents` is showing in fullscreen mode.
+  // Exiting fullscreen may synchronously destroy `web_contents` (and `this`
+  // in an off-the-record profile).
+  if (web_contents->IsFullscreen()) {
     web_contents->ExitFullscreen(/*will_cause_resize=*/true);
+  }
+  if (!weak_this || !web_contents || web_contents->IsBeingDestroyed()) {
+    return;
+  }
 
   content::OpenURLParams params =
       content::OpenURLParams::CreateBrowserInitiated(

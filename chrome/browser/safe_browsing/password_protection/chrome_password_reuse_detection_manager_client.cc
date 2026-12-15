@@ -271,6 +271,9 @@ void ChromePasswordReuseDetectionManagerClient::CheckProtectedPasswordEntry(
     bool password_field_exists,
     uint64_t reused_password_hash,
     const std::string& domain) {
+  if (!web_contents() || web_contents()->IsBeingDestroyed()) {
+    return;
+  }
   safe_browsing::PasswordProtectionService* pps =
       GetPasswordProtectionService();
   if (!pps) {

@@ -20,6 +20,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/password_manager/factories/password_reuse_manager_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/safe_browsing/password_protection/chrome_password_reuse_detection_manager_client.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/ssl/chrome_security_state_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -1389,6 +1390,45 @@ IN_PROC_BROWSER_TEST_F(
                                 RequestOutcome::SUCCEEDED, 1);
 }
 
+// Tests that synchronous tab destruction during ShowInterstitial()'s
+// ExitFullscreen() returns early without dereferencing the destroyed
+// WebContents.
+IN_PROC_BROWSER_TEST_F(ChromePasswordProtectionServiceBrowserTest,
+                       ShowInterstitialFullscreenExitClosesTab) {
+  ConfigureEnterprisePasswordProtection(
+      /*is_gsuite=*/false, PasswordProtectionTrigger::PASSWORD_REUSE);
+  ChromePasswordProtectionService* service = GetService(/*is_incognito=*/false);
+  BrowserWindowInterface* secondary_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      secondary_browser, embedded_test_server()->GetURL(kLoginPageUrl)));
+  content::WebContents* target_web_contents =
+      secondary_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(target_web_contents);
+
+  ReusedPasswordAccountType account_type;
+  account_type.set_account_type(ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
+  service->set_reused_password_account_type_for_last_shown_warning(
+      account_type);
+
+  base::WeakPtr<content::WebContents> weak_web_contents =
+      target_web_contents->GetWeakPtr();
+  TabStripModel* secondary_tab_strip = secondary_browser->GetTabStripModel();
+  FullscreenTestWebContentsDelegate fullscreen_delegate(
+      target_web_contents, base::BindLambdaForTesting([secondary_tab_strip]() {
+        secondary_tab_strip->CloseAllTabs();
+      }));
+
+  base::HistogramTester histograms;
+  service->ShowInterstitial(target_web_contents, account_type);
+
+  EXPECT_FALSE(fullscreen_delegate.is_fullscreen());
+  EXPECT_FALSE(weak_web_contents);
+  histograms.ExpectTotalCount(
+      "PasswordProtection.InterstitialAction.NonGaiaEnterprisePasswordEntry",
+      0);
+}
+
 // Tests the normal fullscreen-exit modal warning path and verifies that closing
 // the tab while the modal warning is active removes the request from
 // `warning_requests_`.
@@ -1495,6 +1535,46 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(navigation.WaitForNavigationFinished());
   EXPECT_TRUE(navigation.was_successful());
   EXPECT_TRUE(service->get_warning_requests_for_testing().empty());
+}
+
+// Tests that
+// ChromePasswordReuseDetectionManagerClient::CheckProtectedPasswordEntry
+// returns safely without accessing freed `this` when ShowInterstitial()'s
+// ExitFullscreen() synchronously destroys the WebContents on an extension URL.
+IN_PROC_BROWSER_TEST_F(
+    ChromePasswordProtectionServiceBrowserTest,
+    CheckProtectedPasswordEntryOnExtensionPageFullscreenExitClosesTab) {
+  ConfigureEnterprisePasswordProtection(
+      /*is_gsuite=*/false, PasswordProtectionTrigger::PASSWORD_REUSE);
+  BrowserWindowInterface* secondary_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      secondary_browser, embedded_test_server()->GetURL(kLoginPageUrl)));
+  content::WebContents* target_web_contents =
+      secondary_browser->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(target_web_contents);
+
+  auto* reuse_client =
+      ChromePasswordReuseDetectionManagerClient::FromWebContents(
+          target_web_contents);
+  ASSERT_TRUE(reuse_client);
+
+  base::WeakPtr<content::WebContents> weak_web_contents =
+      target_web_contents->GetWeakPtr();
+  TabStripModel* secondary_tab_strip = secondary_browser->GetTabStripModel();
+  FullscreenTestWebContentsDelegate fullscreen_delegate(
+      target_web_contents, base::BindLambdaForTesting([secondary_tab_strip]() {
+        secondary_tab_strip->CloseAllTabs();
+      }));
+
+  reuse_client->CheckProtectedPasswordEntry(
+      PasswordType::ENTERPRISE_PASSWORD, "username@example.com",
+      /*matching_reused_credentials=*/{}, /*password_field_exists=*/true,
+      /*reused_password_hash=*/12345u,
+      "chrome-extension://abcdefghijklmnopabcdefghijklmnop/page.html");
+
+  EXPECT_FALSE(fullscreen_delegate.is_fullscreen());
+  EXPECT_FALSE(weak_web_contents);
 }
 
 // Tests that closing the sole Incognito browser window synchronously during

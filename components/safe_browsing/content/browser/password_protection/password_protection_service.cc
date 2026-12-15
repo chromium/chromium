@@ -10,6 +10,7 @@
 #include <string>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/rand_util.h"
 #include "base/strings/escape.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
@@ -106,6 +107,11 @@ void PasswordProtectionService::MaybeStartProtectedPasswordEntryRequest(
       GetPasswordProtectionReusedPasswordAccountType(password_type, username);
   bool can_show_interstitial =
       CanShowInterstitial(reused_password_account_type, main_frame_url);
+  base::WeakPtr<PasswordProtectionService> weak_this =
+      can_show_interstitial ? weak_ptr_factory_.GetWeakPtr() : nullptr;
+  base::WeakPtr<WebContents> weak_web_contents =
+      (can_show_interstitial && web_contents) ? web_contents->GetWeakPtr()
+                                              : nullptr;
   if (IsSupportedPasswordTypeForPinging(password_type)) {
     if (CanSendPing(LoginReputationClientRequest::PASSWORD_REUSE_EVENT,
                     main_frame_url, reused_password_account_type)) {
@@ -134,13 +140,16 @@ void PasswordProtectionService::MaybeStartProtectedPasswordEntryRequest(
     }
   }
 
-  if (can_show_interstitial) {
+  // StartRequest() may synchronously finish from cache and destroy
+  // `web_contents` (and `this` in an off-the-record profile) while exiting
+  // fullscreen.
+  if (can_show_interstitial && weak_this && weak_web_contents) {
     LogPasswordAlertModeOutcome(RequestOutcome::SUCCEEDED,
                                 reused_password_account_type);
     username_for_last_shown_warning_ = username;
     reused_password_account_type_for_last_shown_warning_ =
         reused_password_account_type;
-    ShowInterstitial(web_contents, reused_password_account_type);
+    ShowInterstitial(weak_web_contents.get(), reused_password_account_type);
   }
 }
 
