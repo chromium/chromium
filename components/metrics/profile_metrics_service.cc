@@ -93,6 +93,16 @@ void ProfileMetricsService::UmaHistogramSparse(std::string_view name,
   }
 }
 
+void ProfileMetricsService::UmaHistogramExactLinear(std::string_view name,
+                                                    int sample,
+                                                    int exclusive_max) const {
+  base::UmaHistogramExactLinear(name, sample, exclusive_max);
+  if (!histogram_suffix_.empty()) {
+    base::UmaHistogramExactLinear(base::StrCat({name, histogram_suffix_}),
+                                  sample, exclusive_max);
+  }
+}
+
 void ProfileMetricsService::UmaHistogramCustomTimes(std::string_view name,
                                                     base::TimeDelta sample,
                                                     base::TimeDelta min,

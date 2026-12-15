@@ -70,6 +70,10 @@ class ProfileMetricsService : public KeyedService {
 
   void UmaHistogramSparse(std::string_view name, int sample) const;
 
+  void UmaHistogramExactLinear(std::string_view name,
+                               int sample,
+                               int exclusive_max) const;
+
   void UmaHistogramCustomTimes(std::string_view name,
                                base::TimeDelta sample,
                                base::TimeDelta min,
