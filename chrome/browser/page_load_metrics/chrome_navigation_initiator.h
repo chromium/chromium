@@ -78,6 +78,15 @@ enum class Id : int {
   // `OpenUrl()`).
   kNewTabPageRealbox = 200,
 
+  // Navigation triggered from the omnibox in AI Mode (or non-conventional
+  // tool modes routed through AI Mode URL adjustment or the AI Mode chip).
+  //
+  // - Android: Omnibox AI Mode text queries, attachment-only queries, and
+  //   AI Mode activation-chip direct loads.
+  // - Desktop: Omnibox AI Mode Popup and Omnibox Everywhere AI Mode
+  //   navigations.
+  kOmniboxAiMode = 204,
+
   // Navigation triggered from an AI Mode entry point on the New Tab Page (NTP).
   //
   // - Android: NTP Composeplate AI Mode button (direct SRP load) and Desktop
@@ -102,6 +111,8 @@ inline constexpr page_load_metrics::NavigationInitiator kContextMenuOpenLink{
     static_cast<int>(Id::kContextMenuOpenLink), "ContextMenuOpenLink"};
 inline constexpr page_load_metrics::NavigationInitiator kNewTabPageRealbox{
     static_cast<int>(Id::kNewTabPageRealbox), "NewTabPageRealbox"};
+inline constexpr page_load_metrics::NavigationInitiator kOmniboxAiMode{
+    static_cast<int>(Id::kOmniboxAiMode), "OmniboxAiMode"};
 inline constexpr page_load_metrics::NavigationInitiator kNewTabPageAiMode{
     static_cast<int>(Id::kNewTabPageAiMode), "NewTabPageAiMode"};
 // LINT.ThenChange(
@@ -129,6 +140,8 @@ inline constexpr std::optional<page_load_metrics::NavigationInitiator> FromId(
       return kContextMenuOpenLink;
     case Id::kNewTabPageRealbox:
       return kNewTabPageRealbox;
+    case Id::kOmniboxAiMode:
+      return kOmniboxAiMode;
     case Id::kNewTabPageAiMode:
       return kNewTabPageAiMode;
   }

@@ -70,6 +70,7 @@ chromium-metrics-reviews@google.com.
   <variant name="NewTabPageAiMode"
       summary="Initiated from New Tab Page AI Mode"/>
   <variant name="NewTabPageRealbox" summary="Initiated from NewTabPageRealbox"/>
+  <variant name="OmniboxAiMode" summary="Initiated from Omnibox AI Mode"/>
   <variant name="OmniboxDefaultSearchEngine"
       summary="Initiated from OmniboxDefaultSearchEngine"/>
   <variant name="OmniboxDirectUrlInput"
