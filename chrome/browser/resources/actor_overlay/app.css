@@ -99,7 +99,7 @@
   transition: opacity 200ms ease;
 }
 
-:host(.is-resizing) #cursorImage {
+#magicCursor.clipped #cursorImage {
   opacity: 0;
 }
 
@@ -154,7 +154,7 @@
   right: 32px;
 }
 
-:host(.is-resizing) #cursorChip,
+#magicCursor.clipped #cursorChip,
 #magicCursor.entering #cursorChip {
   visibility: hidden;
 }

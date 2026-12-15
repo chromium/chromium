@@ -15,6 +15,8 @@ import {browserProxyFactory} from './actor_overlay.mojom-webui.js';
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
 
+// Matches the 3px #border-stroke inset (calc(100% - 6px) in app.css).
+const BORDER_STROKE_WIDTH_PX = 3;
 const CURSOR_CHIP_EDGE_MARGIN_PX = 6;
 
 export interface ActorOverlayAppElement {
@@ -53,8 +55,6 @@ export class ActorOverlayAppElement extends CrLitElement {
   // Timer to start the loading state animation after cursor clicks and
   // movements.
   private loadingTimerId_: number|null = null;
-  // Timer for window resize events.
-  private resizeTimerId_: number|null = null;
   // AbortController for cleaning up an in-progress click animation listener.
   private clickAnimationAbortController_: AbortController|null = null;
   // AbortController for cleaning up an in-progress move transition listener.
@@ -91,8 +91,7 @@ export class ActorOverlayAppElement extends CrLitElement {
       proxy.handler.onHoverStatusChanged(false);
     });
     this.addEventListener('wheel', this.onWheelEvent_);
-    this.eventTracker_.add(
-        window, 'resize', this.handleWindowResize_.bind(this));
+    this.eventTracker_.add(window, 'resize', this.onWindowResize_.bind(this));
     this.listenerIds_ = [
       // Background scrim
       proxy.callbackRouter.setScrimBackground.addListener(
@@ -126,10 +125,6 @@ export class ActorOverlayAppElement extends CrLitElement {
       clearTimeout(this.loadingTimerId_);
       this.loadingTimerId_ = null;
     }
-    if (this.resizeTimerId_) {
-      clearTimeout(this.resizeTimerId_);
-      this.resizeTimerId_ = null;
-    }
     this.cancelMoveAnimation_();
     this.cancelClickAnimation_();
   }
@@ -141,19 +136,26 @@ export class ActorOverlayAppElement extends CrLitElement {
     e.stopPropagation();
   }
 
-  private handleWindowResize_() {
+  private isBoxTouchingBorder_(
+      left: number, top: number, width: number, height: number): boolean {
+    return left < BORDER_STROKE_WIDTH_PX || top < BORDER_STROKE_WIDTH_PX ||
+        left + width > window.innerWidth - BORDER_STROKE_WIDTH_PX ||
+        top + height > window.innerHeight - BORDER_STROKE_WIDTH_PX;
+  }
+
+  private onWindowResize_() {
     if (!this.isCursorInitialized_) {
       return;
     }
-    this.classList.add('is-resizing');
-    if (this.resizeTimerId_) {
-      clearTimeout(this.resizeTimerId_);
-    }
-    this.resizeTimerId_ = setTimeout(() => {
-      this.classList.remove('is-resizing');
-      this.resizeTimerId_ = null;
+    // currentX_/currentY_ hold the glide target, so a mid-glide resize checks
+    // where the cursor will land.
+    const isClipped = this.isBoxTouchingBorder_(
+        Math.round(this.currentX_), Math.round(this.currentY_),
+        this.$.cursorImage.offsetWidth, this.$.cursorImage.offsetHeight);
+    this.$.magicCursor.classList.toggle('clipped', isClipped);
+    if (!isClipped) {
       this.updateCursorChipPosition_(this.currentX_, this.currentY_);
-    }, 250);
+    }
   }
 
   private onSetScrimBackground_(isVisible: boolean) {
@@ -364,6 +366,11 @@ export class ActorOverlayAppElement extends CrLitElement {
       }
       return Promise.resolve();
     }
+
+    // Clear resize clipping only when the cursor moves to a new position, so
+    // ActorUiTabController::OnViewBoundsChanged() re-sending the same point
+    // does not unhide a clipped cursor.
+    this.$.magicCursor.classList.remove('clipped');
 
     this.cancelMoveAnimation_();
     this.cancelClickAnimation_();

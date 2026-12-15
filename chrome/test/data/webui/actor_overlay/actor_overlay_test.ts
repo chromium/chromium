@@ -306,6 +306,23 @@ suite('MagicCursor', function() {
     return cursorChip;
   }
 
+  function getCursorImageOpacity(): number {
+    page.$.cursorImage.getAnimations()
+        .filter(
+            (a): a is CSSTransition => a instanceof CSSTransition &&
+                a.transitionProperty === 'opacity')
+        .forEach(a => a.finish());
+    return (page.$.cursorImage.computedStyleMap().get('opacity') as
+            CSSUnitValue)
+        .value;
+  }
+
+  function getCursorChipVisibility(): string {
+    return (getCursorChip().computedStyleMap().get('visibility') as
+            CSSKeywordValue)
+        .value;
+  }
+
   // #cursorChip is a child of #magicCursor, so a running cursor glide moves
   // them together and keeps their relative position. The 24px #magicCursor box
   // is used because the click animation scales #cursorImage. The chip keeps an
@@ -884,16 +901,12 @@ suite('MagicCursor', function() {
     assertCursorChipSide('right');
     assertCursorChipCentered();
 
-    // Opening the side panel narrows the overlay. The chip updates when the
-    // 250ms resize timer ends.
-    const mockTimer = new MockTimer();
-    mockTimer.install();
+    // Opening the side panel narrows the overlay while keeping the cursor
+    // clear of the border, so the chip repositions immediately on resize.
     setInnerWidth(800);
     window.dispatchEvent(new Event('resize'));
-    mockTimer.tick(250);
-    mockTimer.uninstall();
-    await microtasksFinished();
     assertCursorChipBelow(700, 594, 794);
+    assertEquals('visible', getCursorChipVisibility());
   });
 
   test('CursorChipMovesLeftOfCursorNearBottomRightCorner', async function() {
@@ -1035,17 +1048,13 @@ suite('MagicCursor', function() {
     await microtasksFinished();
     assertCursorChipCentered();
 
-    // A shorter overlay clamps the chip 6px above the bottom edge when the
-    // 250ms resize timer ends.
-    const mockTimer = new MockTimer();
-    mockTimer.install();
-    setInnerHeight(520);
+    // Shrink height while keeping the 24px cursor clear of the 3px bottom
+    // border; the chip clamps 6px above the bottom edge on resize.
+    setInnerHeight(530);
     window.dispatchEvent(new Event('resize'));
-    mockTimer.tick(250);
-    mockTimer.uninstall();
-    await microtasksFinished();
     assertCursorChipSide('right');
-    assertCursorChipBottom(500, 514);
+    assertCursorChipBottom(500, 524);
+    assertEquals('visible', getCursorChipVisibility());
   });
 
   test('CursorChipMovesLeftAndClampsNearBottomRightCorner', async function() {
@@ -1083,23 +1092,30 @@ suite('MagicCursor', function() {
     assertCursorChipCentered();
   });
 
-  test('ResizeHidesCursorChip', async function() {
+  test('ResizeHidesCursorChipOnlyWhenCursorTouchesBorder', async function() {
+    setInnerWidth(1000);
+    setInnerHeight(600);
     await moveCursorAndWait(100, 100);
     testRemote.setCursorChip('Searching');
     await microtasksFinished();
-    const cursorChip =
-        page.shadowRoot.querySelector<HTMLElement>('#cursorChip');
-    assertTrue(!!cursorChip);
-    assertEquals(
-        'visible',
-        (cursorChip.computedStyleMap().get('visibility') as CSSKeywordValue)
-            .value);
+    assertEquals('visible', getCursorChipVisibility());
 
+    // Resizing while the cursor stays clear of the border keeps the chip
+    // visible.
+    setInnerWidth(800);
     window.dispatchEvent(new Event('resize'));
-    assertEquals(
-        'hidden',
-        (cursorChip.computedStyleMap().get('visibility') as CSSKeywordValue)
-            .value);
+    assertEquals('visible', getCursorChipVisibility());
+
+    // Shrinking below 127px (100 + 24px cursor + 3px border) hides both the
+    // cursor and chip.
+    setInnerWidth(126);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals('hidden', getCursorChipVisibility());
+
+    // Growing back so the cursor clears the 3px border restores the chip.
+    setInnerWidth(127);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals('visible', getCursorChipVisibility());
   });
 
   test('DockedChipShowsTextBeforeFirstMove', async function() {
@@ -1736,60 +1752,159 @@ suite('MagicCursor', function() {
     mockTimer.uninstall();
   });
 
-  test('ResizeIgnoredWhenCursorUninitialized', async function() {
-    assertFalse(page.classList.contains('is-resizing'));
+  test('ResizeIgnoredWhenCursorUninitialized', function() {
+    setInnerWidth(10);
+    setInnerHeight(10);
     window.dispatchEvent(new Event('resize'));
-    await microtasksFinished();
-    assertFalse(page.classList.contains('is-resizing'));
+    assertEquals(1, getCursorImageOpacity());
   });
 
-  test('ResizeHidesCursorAndRestoresAfterDelay', async function() {
-    const mockTimer = new MockTimer();
-    mockTimer.install();
-    // Initialize the cursor
+  test('ResizeKeepsCursorVisibleWhenClearOfBorder', async function() {
+    setInnerWidth(1000);
+    setInnerHeight(600);
     await moveCursorAndWait(100, 100);
-    assertFalse(page.classList.contains('is-resizing'));
+    assertEquals(1, getCursorImageOpacity());
 
+    setInnerWidth(800);
+    setInnerHeight(500);
     window.dispatchEvent(new Event('resize'));
-    await page.updateComplete;
-
-    assertTrue(page.classList.contains('is-resizing'));
-    mockTimer.tick(100);
-    await page.updateComplete;
-    assertTrue(page.classList.contains('is-resizing'));
-    // Wait another 160ms (100 + 160 > 250ms)
-    mockTimer.tick(160);
-    await page.updateComplete;
-
-    assertFalse(page.classList.contains('is-resizing'));
-    mockTimer.uninstall();
+    assertEquals(1, getCursorImageOpacity());
   });
 
-  test('ContinuousResizeKeepsCursorHidden', async function() {
+  test('ResizeHidesCursorAtBorderAndRestoresOnGrow', async function() {
+    setInnerWidth(1000);
+    setInnerHeight(600);
+
+    // Right edge: 24px cursor at x=773 ends at 797, clear of the 3px border in
+    // an 800px overlay, and touches it at 799px.
+    await moveCursorAndWait(773, 100);
+    setInnerWidth(800);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(1, getCursorImageOpacity());
+
     const mockTimer = new MockTimer();
     mockTimer.install();
-    // Initialize the cursor
+    try {
+      setInnerWidth(799);
+      window.dispatchEvent(new Event('resize'));
+      assertEquals(0, getCursorImageOpacity());
+      // Stays hidden after resize stops rather than reappearing clipped.
+      mockTimer.tick(500);
+      assertEquals(0, getCursorImageOpacity());
+    } finally {
+      mockTimer.uninstall();
+    }
+
+    setInnerWidth(800);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(1, getCursorImageOpacity());
+
+    // Bottom edge: 24px cursor at y=573 ends at 597, clear of the 3px border
+    // in a 600px overlay, and touches it at 599px.
+    await moveCursorAndWait(100, 573);
+    setInnerHeight(600);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(1, getCursorImageOpacity());
+
+    setInnerHeight(599);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(0, getCursorImageOpacity());
+
+    setInnerHeight(600);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(1, getCursorImageOpacity());
+
+    // Left and top edges: x=3, y=3 clears the 3px border; x=2 or y=2 touches
+    // it.
+    await moveCursorAndWait(3, 3);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(1, getCursorImageOpacity());
+
+    await moveCursorAndWait(2, 100);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(0, getCursorImageOpacity());
+
+    await moveCursorAndWait(100, 2);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(0, getCursorImageOpacity());
+  });
+
+  test('ResizeHidesCursorUsingRoundedDprCoordinates', async function() {
+    Object.defineProperty(window, 'devicePixelRatio', {
+      writable: true,
+      configurable: true,
+      value: 3,
+    });
+    setInnerWidth(800);
+    setInnerHeight(600);
+
+    // At 3x DPR, 773 + 1/3px rounds down to 773 (ends at 797, clear of the 3px
+    // right border); 773 + 2/3px rounds up to 774 (ends at 798, touching the
+    // border).
+    await moveCursorAndWait(3 * 773 + 1, 300);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(1, getCursorImageOpacity());
+
+    await moveCursorAndWait(3 * 773 + 2, 300);
+    window.dispatchEvent(new Event('resize'));
+    assertEquals(0, getCursorImageOpacity());
+  });
+
+  test(
+      'ResizeClippedCursorRestoresOnNewMoveButNotDuplicateMove',
+      async function() {
+        setInnerWidth(1000);
+        setInnerHeight(600);
+        await moveCursorAndWait(790, 100);
+        testRemote.setCursorChip('Searching');
+        await microtasksFinished();
+
+        setInnerWidth(800);
+        window.dispatchEvent(new Event('resize'));
+        assertEquals(0, getCursorImageOpacity());
+        assertEquals('hidden', getCursorChipVisibility());
+
+        // ActorUiTabController::OnViewBoundsChanged() re-sends the current
+        // mouse_target on resize; a duplicate move must not unhide the clipped
+        // cursor.
+        await testRemote.moveCursorTo({x: 790, y: 100});
+        await microtasksFinished();
+        assertEquals(0, getCursorImageOpacity());
+        assertEquals('hidden', getCursorChipVisibility());
+
+        // Moving to a new position restores both the cursor and chip.
+        await moveCursorAndWait(200, 100);
+        assertEquals(1, getCursorImageOpacity());
+        assertEquals('visible', getCursorChipVisibility());
+
+        // Reduced-motion moves to a new position also restore a clipped cursor.
+        setInnerWidth(220);
+        window.dispatchEvent(new Event('resize'));
+        assertEquals(0, getCursorImageOpacity());
+        assertEquals('hidden', getCursorChipVisibility());
+
+        setReducedMotion(true);
+        await testRemote.moveCursorTo({x: 50, y: 100});
+        await microtasksFinished();
+        assertEquals(1, getCursorImageOpacity());
+        assertEquals('visible', getCursorChipVisibility());
+      });
+
+  test('ResizeDuringGlideChecksDestinationBorder', async function() {
+    setInnerWidth(1000);
+    setInnerHeight(600);
     await moveCursorAndWait(100, 100);
-    assertFalse(page.classList.contains('is-resizing'));
 
+    // currentX_/currentY_ update to the glide target when the glide starts,
+    // so shrinking to clip the destination hides the cursor mid-glide.
+    const movePromise = testRemote.moveCursorTo({x: 790, y: 100});
+    await flushTasks();
+    setInnerWidth(800);
     window.dispatchEvent(new Event('resize'));
-    await page.updateComplete;
-    assertTrue(page.classList.contains('is-resizing'));
+    assertEquals(0, getCursorImageOpacity());
 
-    mockTimer.tick(150);
-    await page.updateComplete;
-    window.dispatchEvent(new Event('resize'));
-    await page.updateComplete;
-    assertTrue(page.classList.contains('is-resizing'));
-
-    mockTimer.tick(150);
-    await page.updateComplete;
-    assertTrue(page.classList.contains('is-resizing'));
-
-    // Wait past the final 250ms timer (150ms + 110ms = 260ms)
-    mockTimer.tick(110);
-    await page.updateComplete;
-    assertFalse(page.classList.contains('is-resizing'));
-    mockTimer.uninstall();
+    page.$.magicCursor.dispatchEvent(new Event('transitionend'));
+    await movePromise;
+    assertEquals(0, getCursorImageOpacity());
   });
 });
