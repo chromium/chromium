@@ -1430,7 +1430,8 @@ public class ToolbarManager
             mToolbarLayout.setBrowserControlsVisibilityDelegate(mControlsVisibilityDelegate);
             mToolbarLayout.setBrowserControlsStateProvider(mBrowserControlsSizer);
             mLocationBar = locationBarCoordinator;
-            mAppInstalledDelegate = new WebappRegistryAppInstalledDelegate();
+            mAppInstalledDelegate =
+                    new WebappRegistryAppInstalledDelegate(mActivityLifecycleDispatcher);
             mLocationBarModel.setAppInstalledDelegate(mAppInstalledDelegate);
             locationBarCoordinator.setOnStatusViewHiddenForPageInfoRemoval(
                     () -> {

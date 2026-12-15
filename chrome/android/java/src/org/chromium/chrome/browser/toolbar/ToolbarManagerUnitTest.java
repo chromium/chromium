@@ -193,6 +193,7 @@ import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.ui.system.StatusBarColorController;
+import org.chromium.chrome.browser.webapps.WebappRegistryAppInstalledDelegate;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
 import org.chromium.components.browser_ui.accessibility.PageZoomManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
@@ -2155,5 +2156,15 @@ public class ToolbarManagerUnitTest {
 
         verify(mOpenGridTabSwitcherHandler).onResult(HubShowReason.TOOLBAR_BUTTON);
         assertEquals(1, mUserActionTester.getActionCount("Android.BottomBar.TabSwitcher"));
+    }
+
+    @Test
+    public void testAppInstalledDelegateObservesTopResumedActivity() {
+        // ToolbarManager gives the delegate its dispatcher, and destroys the delegate.
+        ArgumentCaptor<WebappRegistryAppInstalledDelegate> delegateCaptor =
+                ArgumentCaptor.forClass(WebappRegistryAppInstalledDelegate.class);
+        verify(mActivityLifecycleDispatcher).register(delegateCaptor.capture());
+        mToolbarManager.destroy();
+        verify(mActivityLifecycleDispatcher).unregister(delegateCaptor.getValue());
     }
 }

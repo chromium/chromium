@@ -26,6 +26,7 @@ import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.browserservices.TwaValidator;
+import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider.AppInstallState;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.url.GURL;
@@ -43,6 +44,7 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
     @Mock private WebappRegistry mWebappRegistry;
     @Mock private Tab mTab;
     @Mock private Runnable mObserver;
+    @Mock private ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
 
     /** Callbacks of the install-state queries sent to mWebappRegistry, in order. */
     private final List<Callback<Boolean>> mInstallQueries = new ArrayList<>();
@@ -65,7 +67,7 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
                 .when(mWebappRegistry)
                 .queryIsAppInstalledForUrl(any(), any());
         navigateTabTo(JUnitTestGURLs.URL_1);
-        mDelegate = new WebappRegistryAppInstalledDelegate();
+        mDelegate = new WebappRegistryAppInstalledDelegate(mActivityLifecycleDispatcher);
         mDelegate.addObserver(mObserver);
     }
 
@@ -442,9 +444,11 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
     public void testDestroyUnregistersAndIgnoresLateResults() {
         setUpDelegateWithMockRegistry();
         verify(mWebappRegistry).registerObserver(mDelegate);
+        verify(mActivityLifecycleDispatcher).register(mDelegate);
         getInstallState(); // Query 0.
         mDelegate.destroy();
         verify(mWebappRegistry).unregisterObserver(mDelegate);
+        verify(mActivityLifecycleDispatcher).unregister(mDelegate);
         resolveInstallQuery(0, true); // Late result: ignored.
         verify(mObserver, never()).run();
         assertEquals(AppInstallState.UNKNOWN, getInstallState()); // The state did not change.
@@ -577,6 +581,79 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
     }
 
     @Test
+    public void testTopResumedQueriesAgainWithoutBlink() {
+        setUpDelegateWithMockRegistry();
+        getInstallState();
+        resolveInstallQuery(0, false); // URL_1: NOT_INSTALLED, the button shows. Notify 1.
+
+        // The user installs the TWA from Play, then returns to Chrome.
+        mDelegate.onTopResumedActivityChangedWithNative(false);
+        mDelegate.onTopResumedActivityChangedWithNative(true); // Notify 2.
+        verify(mObserver, times(2)).run();
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState()); // Kept. Query 1.
+        assertEquals(2, mInstallQueries.size());
+
+        resolveInstallQuery(1, true); // Notify 3.
+        verify(mObserver, times(3)).run();
+        assertEquals(AppInstallState.INSTALLED, getInstallState());
+    }
+
+    @Test
+    public void testTopResumedSeesUninstallOfUnverifiedTwa() {
+        setUpDelegateWithMockRegistry();
+        getInstallState();
+        resolveInstallQuery(0, true); // URL_1: INSTALLED, the button hides.
+
+        // The user uninstalls a TWA that Chrome never verified. No broadcast reaches Chrome.
+        mDelegate.onTopResumedActivityChangedWithNative(true);
+        assertEquals(AppInstallState.INSTALLED, getInstallState()); // Kept. Query 1.
+        resolveInstallQuery(1, false);
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
+    }
+
+    @Test
+    public void testTopResumedDropsEarlierResult() {
+        setUpDelegateWithMockRegistry();
+        getInstallState(); // Query 0 starts before the user leaves Chrome.
+        mDelegate.onTopResumedActivityChangedWithNative(true); // Notify 1.
+
+        resolveInstallQuery(0, true); // Dropped: it can be from before the change.
+        verify(mObserver).run();
+        assertEquals(AppInstallState.UNKNOWN, getInstallState()); // Query 1.
+        resolveInstallQuery(1, false);
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
+        assertEquals(2, mInstallQueries.size());
+    }
+
+    @Test
+    public void testTopResumedLossDoesNothing() {
+        setUpDelegateWithMockRegistry();
+        getInstallState();
+        resolveInstallQuery(0, false); // Notify 1.
+
+        mDelegate.onTopResumedActivityChangedWithNative(false);
+        verify(mObserver).run();
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState());
+        assertEquals(1, mInstallQueries.size());
+    }
+
+    @Test
+    public void testTopResumedDoesNothingUntilQueried() {
+        setUpDelegateWithMockRegistry();
+        // E.g. on phones, or at the first top-resumed change after startup.
+        mDelegate.onTopResumedActivityChangedWithNative(true);
+        getInstallState();
+        resolveInstallQuery(0, false); // Notify 1.
+
+        mDelegate.onTopResumedActivityChangedWithNative(true); // Notify 2.
+        // No read in between, e.g. on pages that cannot show the install button.
+        mDelegate.onTopResumedActivityChangedWithNative(true);
+        verify(mObserver, times(2)).run();
+        assertEquals(AppInstallState.NOT_INSTALLED, getInstallState()); // Kept. Query 1.
+        assertEquals(2, mInstallQueries.size());
+    }
+
+    @Test
     public void testRealWebappRegistry() {
         // A fresh real registry with no WebAPKs. The TWA override returns before any
         // PackageManager call on the worker.
@@ -584,7 +661,8 @@ public class WebappRegistryAppInstalledDelegateUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
         TwaValidator.setTwaInstalledOverrideForTesting(true);
         navigateTabTo(JUnitTestGURLs.EXAMPLE_URL);
-        WebappRegistryAppInstalledDelegate delegate = new WebappRegistryAppInstalledDelegate();
+        WebappRegistryAppInstalledDelegate delegate =
+                new WebappRegistryAppInstalledDelegate(mActivityLifecycleDispatcher);
         delegate.addObserver(mObserver);
 
         assertEquals(AppInstallState.UNKNOWN, delegate.getAppInstallState(mTab));

@@ -7,6 +7,8 @@ package org.chromium.chrome.browser.webapps;
 import org.chromium.base.ObserverList;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
+import org.chromium.chrome.browser.lifecycle.TopResumedActivityChangedWithNativeObserver;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider;
 import org.chromium.chrome.browser.omnibox.LocationBarDataProvider.AppInstallState;
 import org.chromium.chrome.browser.tab.Tab;
@@ -20,8 +22,9 @@ import org.chromium.url.GURL;
  * the last two keys it was asked about (see {@link WebappRegistry#getAppInstallStateKeyForUrl}).
  * Until a key's result is known it returns {@link AppInstallState#UNKNOWN}, which hides the install
  * button, and starts {@link WebappRegistry#queryIsAppInstalledForUrl}. Observers are notified when
- * a result changes the cached state of the current key, and whenever installed or pending apps
- * change, even if the returned value stays the same (e.g. PENDING_INSTALL while a WebAPK install is
+ * a result changes the cached state of the current key, whenever installed or pending apps change,
+ * and when Chrome becomes the top-resumed activity while a cached entry has a query or a result,
+ * even if the returned value stays the same (e.g. PENDING_INSTALL while a WebAPK install is
  * pending).
  *
  * <p>URLs with equal keys share one entry, but their answers can differ, e.g. for a TWA whose
@@ -30,14 +33,19 @@ import org.chromium.url.GURL;
  * URL that the tab no longer shows is dropped, and the shown URL is queried. The install button can
  * then be wrong for one round-trip on each new URL, but it doesn't blink.
  *
- * <p>Limitation: a cached result is refreshed only when the URL or the key changes, the entry is
- * evicted, or the registry notifies its observers. Changes that only PackageManager knows about are
- * not seen until then, e.g. a TWA installed from Play and verified only through Android domain
- * verification, or the uninstall of a TWA that Chrome never verified.
+ * <p>Apps can be installed or removed while Chrome is not the top-resumed activity, e.g. a TWA
+ * installed from Play and verified only through Android domain verification, or the uninstall of a
+ * TWA that Chrome never verified. Neither changes the key nor makes the registry notify its
+ * observers. So when Chrome becomes the top-resumed activity again, the entries are queried again,
+ * and their states are kept until the results arrive. Limitation: such changes while Chrome stays
+ * on top, e.g. a Play install that ends after the user returned, are not seen until Chrome becomes
+ * the top-resumed activity again, or until the URL or the key changes.
  */
 @NullMarked
 public final class WebappRegistryAppInstalledDelegate
-        implements LocationBarDataProvider.AppInstalledDelegate, WebappRegistry.Observer {
+        implements LocationBarDataProvider.AppInstalledDelegate,
+                WebappRegistry.Observer,
+                TopResumedActivityChangedWithNativeObserver {
     /** The install state of one key. Replaced, never reset, when apps or the URL change. */
     private static final class Entry {
         final String mKey;
@@ -71,6 +79,7 @@ public final class WebappRegistryAppInstalledDelegate
     }
 
     private final ObserverList<Runnable> mObservers = new ObserverList<>();
+    private final ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
 
     /** The entry for the key last read by getAppInstallState(), and the one read before it. */
     private @Nullable Entry mCurrent;
@@ -78,8 +87,17 @@ public final class WebappRegistryAppInstalledDelegate
     private @Nullable Entry mPrevious;
     private boolean mIsDestroyed;
 
-    public WebappRegistryAppInstalledDelegate() {
+    /**
+     * Registers with {@link WebappRegistry} and with {@code activityLifecycleDispatcher}, until
+     * {@link #destroy()}.
+     *
+     * @param activityLifecycleDispatcher The dispatcher of the activity that shows the omnibox.
+     */
+    public WebappRegistryAppInstalledDelegate(
+            ActivityLifecycleDispatcher activityLifecycleDispatcher) {
+        mActivityLifecycleDispatcher = activityLifecycleDispatcher;
         WebappRegistry.getInstance().registerObserver(this);
+        mActivityLifecycleDispatcher.register(this);
     }
 
     @Override
@@ -124,7 +142,18 @@ public final class WebappRegistryAppInstalledDelegate
         // and InstalledWebappPermissionStore). However, external TWA installs (and uninstalls
         // of TWAs not yet verified in Chrome) are not received via broadcast events; their
         // state is re-evaluated when a key is next queried: on a cache miss, on a read of a new
-        // URL, or on the first read after any notification.
+        // URL, on the first read after any notification, or after Chrome becomes the top-resumed
+        // activity again.
+        invalidate();
+    }
+
+    @Override
+    public void onTopResumedActivityChangedWithNative(boolean isTopResumedActivity) {
+        // Apps can change in PackageManager while Chrome is not on top, e.g. a Play install.
+        if (!isTopResumedActivity || mIsDestroyed) return;
+        // Nothing to refresh if no entry was queried since the last refresh, e.g. on phones, or
+        // after pages that cannot show the install button. The next read queries anyway.
+        if (!hasStartedQuery(mCurrent) && !hasStartedQuery(mPrevious)) return;
         invalidate();
     }
 
@@ -144,11 +173,15 @@ public final class WebappRegistryAppInstalledDelegate
         }
     }
 
-    /** Unregisters from {@link WebappRegistry} and stops querying and notifying. */
+    /**
+     * Unregisters from {@link WebappRegistry} and the activity lifecycle dispatcher, and stops
+     * querying and notifying.
+     */
     public void destroy() {
         mIsDestroyed = true;
         mObservers.clear();
         WebappRegistry.getInstance().unregisterObserver(this);
+        mActivityLifecycleDispatcher.unregister(this);
     }
 
     /** Makes the entry for {@code key} current, keeping the previously current entry. */
@@ -237,7 +270,8 @@ public final class WebappRegistryAppInstalledDelegate
      * read. The exception is the end of a WebAPK install for the entry's own manifest, which need
      * not change the key (e.g. a re-install after a missed uninstall broadcast). So NOT_INSTALLED
      * is forgotten while that install is pending, and when it ends (see {@link
-     * #updatedForPendingInstalls}).
+     * #updatedForPendingInstalls}). Also called when Chrome becomes the top-resumed activity again,
+     * because apps can change while Chrome is not on top.
      */
     private void invalidate() {
         mCurrent = invalidated(mCurrent);
@@ -267,5 +301,10 @@ public final class WebappRegistryAppInstalledDelegate
                 new Entry(entry.mKey, mayBeInstalledNow ? AppInstallState.UNKNOWN : entry.mState);
         copy.mManifestId = entry.mManifestId;
         return copy;
+    }
+
+    /** Whether {@code entry} has a query in progress or a result. Else its next read queries. */
+    private static boolean hasStartedQuery(@Nullable Entry entry) {
+        return entry != null && entry.mIsQueryStarted;
     }
 }
