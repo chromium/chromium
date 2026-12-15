@@ -35,8 +35,7 @@ NewTabFooterController* NewTabFooterController::From(
 
 NewTabFooterController::NewTabFooterController(
     Profile* profile,
-    const std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>&
-        contents_container_views,
+    const std::vector<raw_ptr<ContentsContainerView>>& contents_container_views,
     ui::UnownedUserDataHost& host)
     : scoped_unowned_user_data_(host, *this), profile_(profile) {
   for (ContentsContainerView* contents_container_view :

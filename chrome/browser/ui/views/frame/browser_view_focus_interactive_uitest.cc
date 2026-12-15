@@ -73,10 +73,9 @@ class BrowserViewFocusTest : public InProcessBrowserTest {
     views::Widget* widget = views::Widget::GetWidgetForNativeWindow(window);
     views::FocusManager* focus_manager = widget->GetFocusManager();
 
-    std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>
-        contents_container_views =
-            BrowserView::GetBrowserViewForBrowser(browser())
-                ->GetContentsContainerViews();
+    std::vector<raw_ptr<ContentsContainerView>> contents_container_views =
+        BrowserView::GetBrowserViewForBrowser(browser())
+            ->GetContentsContainerViews();
     ASSERT_EQ(2u, contents_container_views.size());
 
     // Start from the view prior to the left contents web view in the focus

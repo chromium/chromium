@@ -285,11 +285,10 @@ IN_PROC_BROWSER_TEST_F(DeviceChooserBubbleTest,
       {1}, split_tabs::SplitTabVisualData(),
       split_tabs::SplitTabCreatedSource::kToolbarButton);
 
-  std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>
-      contents_container_views =
-          BrowserView::GetBrowserViewForBrowser(browser())
-              ->multi_contents_view()
-              ->contents_container_views();
+  std::vector<raw_ptr<ContentsContainerView>> contents_container_views =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->multi_contents_view()
+          ->contents_container_views();
   ASSERT_EQ(contents_container_views.size(), 2U);
   EXPECT_FALSE(
       contents_container_views[0]->contents_outline_view()->is_highlighted());

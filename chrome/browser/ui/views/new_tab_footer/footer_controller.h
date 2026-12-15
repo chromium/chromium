@@ -39,11 +39,10 @@ class NewTabFooterController {
  public:
   DECLARE_USER_DATA(NewTabFooterController);
 
-  NewTabFooterController(
-      Profile* profile,
-      const std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>&
-          contents_container_views,
-      ui::UnownedUserDataHost& host);
+  NewTabFooterController(Profile* profile,
+                         const std::vector<raw_ptr<ContentsContainerView>>&
+                             contents_container_views,
+                         ui::UnownedUserDataHost& host);
 
   // Returns the controller for `browser`, or null if it does not have one
   // (e.g. the NTP footer feature is disabled, or no BrowserView).

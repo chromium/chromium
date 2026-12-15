@@ -28,10 +28,9 @@ class DevtoolsUIController {
  public:
   DECLARE_USER_DATA(DevtoolsUIController);
 
-  DevtoolsUIController(
-      BrowserWindowInterface* browser,
-      const std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>&
-          contents_container_views);
+  DevtoolsUIController(BrowserWindowInterface* browser,
+                       const std::vector<raw_ptr<ContentsContainerView>>&
+                           contents_container_views);
   ~DevtoolsUIController();
 
   DevtoolsUIController(const DevtoolsUIController&) = delete;

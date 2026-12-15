@@ -219,8 +219,7 @@ class BrowserView : public BrowserWindow,
   SidePanelAnimationContentView* GetSidePanelAnimationContent();
 
   // Returns all the ContentsContainerViews that belong to this browser.
-  std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>
-  GetContentsContainerViews();
+  std::vector<raw_ptr<ContentsContainerView>> GetContentsContainerViews();
 
   // Returns the ContentsContainerView for the active tab.
   ContentsContainerView* GetActiveContentsContainerView();

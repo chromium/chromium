@@ -843,8 +843,7 @@ class BrowserViewTabbedLayoutImplContentLayoutUiTest
   }
 
  private:
-  const std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>&
-  GetContentsContainers() {
+  const std::vector<raw_ptr<ContentsContainerView>>& GetContentsContainers() {
     return BrowserView::GetBrowserViewForBrowser(browser())
         ->multi_contents_view()
         ->contents_container_views();

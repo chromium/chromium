@@ -1099,7 +1099,7 @@ ContentsContainerView* BrowserView::GetContentsContainerViewFor(
   return multi_contents_view_->GetContentsContainerViewFor(web_contents);
 }
 
-std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>
+std::vector<raw_ptr<ContentsContainerView>>
 BrowserView::GetContentsContainerViews() {
   return multi_contents_view_->contents_container_views();
 }

@@ -252,10 +252,9 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessRestorePermissionBubbleViewTest,
       {1}, split_tabs::SplitTabVisualData(),
       split_tabs::SplitTabCreatedSource::kToolbarButton);
 
-  std::vector<raw_ptr<ContentsContainerView, DanglingUntriaged>>
-      contents_container_views =
-          BrowserView::GetBrowserViewForBrowser(browser())
-              ->GetContentsContainerViews();
+  std::vector<raw_ptr<ContentsContainerView>> contents_container_views =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->GetContentsContainerViews();
   ASSERT_EQ(contents_container_views.size(), 2U);
   EXPECT_FALSE(
       contents_container_views[0]->contents_outline_view()->is_highlighted());
