@@ -196,6 +196,22 @@ _PRODUCT_CHANNELS: dict[str, str] = {
 }
 
 
+def get_chrome_bundle_path(
+    denial_or_cmd: Union[SandboxDenial, Optional[str]],
+) -> Optional[str]:
+    """Returns the root `.app` bundle path from a command line, or None."""
+    command_line = (
+        denial_or_cmd.command_line
+        if isinstance(denial_or_cmd, SandboxDenial)
+        else denial_or_cmd
+    )
+    if not command_line:
+        return None
+    executable_part = command_line.split(" --", 1)[0]
+    app_match = _APP_BUNDLE_PATTERN.search(executable_part)
+    return app_match.group("bundle") if app_match else None
+
+
 def get_chrome_version(
     denial_or_cmd: Union[SandboxDenial, Optional[str]],
 ) -> str:

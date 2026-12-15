@@ -279,7 +279,7 @@ class FilteringTest(WatcherTestCase):
         with self.assertLogs("sandbox_denial_watcher", level="INFO") as cm:
             self.watcher._report_denial(denial)
             self.watcher._flush_batch(
-                (denial.process_name, denial.action, "unknown")
+                (denial.process_name, denial.action, "unknown", "")
             )
         self.assertEqual(
             cm.output,
@@ -307,7 +307,9 @@ class FilteringTest(WatcherTestCase):
         with self.assertLogs("sandbox_denial_watcher", level="INFO") as cm:
             self.watcher._report_denial(d1)
             self.watcher._report_denial(d2)
-            self.watcher._flush_batch((d1.process_name, d1.action, "unknown"))
+            self.watcher._flush_batch(
+                (d1.process_name, d1.action, "unknown", "/path/to")
+            )
         self.assertEqual(
             cm.output,
             [
@@ -329,7 +331,7 @@ class FilteringTest(WatcherTestCase):
         self.watcher._report_denial(denial1)
         self.watcher._report_denial(denial2)
         self.watcher._flush_batch(
-            (denial1.process_name, denial1.action, "unknown")
+            (denial1.process_name, denial1.action, "unknown", "/path/to")
         )
 
         self.mock_get_cmdline.assert_called_once_with(42)
@@ -373,6 +375,55 @@ class FilteringTest(WatcherTestCase):
         self.assertEqual(len(self.watcher._active_batches), 2)
         self.watcher._flush_all_batches()
         self.assertEqual(mock_prompt.call_count, 2)
+
+    @patch("sandbox_denial_watcher.prompt_to_file_bug")
+    def test_report_denial_separates_file_batches_across_unrelated_paths(
+        self, mock_prompt
+    ):
+        metal_dir = (
+            "/private/var/folders/3g/rt9grbd11b31t1p1qk7n8rxh00cjdl/C/"
+            "com.google.Chrome.helper/com.apple.metal"
+        )
+        d_prefs = _denial(
+            "file-read-data /Library/Preferences/unexpected.plist"
+        )
+        d_vol = _denial("file-read-data /Volumes/OtherVolume")
+        d_metal1 = _denial(
+            f"file-read-data {metal_dir}/16777235/functions.list"
+        )
+        d_metal2 = _denial(f"file-read-data {metal_dir}/32024/libraries.list")
+
+        for denial in (d_prefs, d_vol, d_metal1, d_metal2):
+            self.watcher._report_denial(denial)
+
+        # Metal cache files share one batch, while Preferences and Volumes are
+        # kept separate.
+        self.assertEqual(len(self.watcher._active_batches), 3)
+        self.watcher._flush_all_batches()
+        self.assertEqual(mock_prompt.call_count, 3)
+        batches = [call.args[0] for call in mock_prompt.call_args_list]
+        self.assertIn([d_prefs], batches)
+        self.assertIn([d_vol], batches)
+        self.assertIn([d_metal1, d_metal2], batches)
+
+    @patch("sandbox_denial_watcher.prompt_to_file_bug")
+    def test_report_denial_batches_nested_files_in_same_area(self, mock_prompt):
+        unpack_dir = (
+            "/private/var/folders/lf/6xnpwtqx06xg8dcxbrdlpwqw005_lc/T/some_dir"
+        )
+        d1 = _denial(f"file-read-data {unpack_dir}/manifest.json")
+        d2 = _denial(f"file-read-data {unpack_dir}/img/icon.png")
+        d_users = _denial("file-read-data /Users")
+        d_home = _denial("file-read-data /Users/testuser")
+
+        for denial in (d1, d2, d_users, d_home):
+            self.watcher._report_denial(denial)
+
+        self.assertEqual(len(self.watcher._active_batches), 2)
+        self.watcher._flush_all_batches()
+        batches = [call.args[0] for call in mock_prompt.call_args_list]
+        self.assertIn([d1, d2], batches)
+        self.assertIn([d_users, d_home], batches)
 
 
 class ProcessCommandLineTest(unittest.TestCase):
@@ -608,24 +659,133 @@ class DenialFilterTest(WatcherTestCase):
 
     def test_chrome_bundle_subpath_matching_across_flavors(self):
         for app_name in _CHROME_APP_NAMES:
-            bundle = f"/Applications/{app_name}"
-            with self.subTest(app_name=app_name):
+            for bundle in (
+                f"/Applications/{app_name}",
+                f"{_HOME_DIR}/Applications/{app_name}",
+                f"/Volumes/Google Chrome Canary 1/{app_name}",
+            ):
+                with self.subTest(bundle=bundle):
+                    self.assertTrue(
+                        self.denial_filter.should_ignore(
+                            _denial(
+                                f"file-issue-extension target:{bundle}/"
+                                "Contents/Resources extension-class:"
+                                "com.apple.app-sandbox.read"
+                            )
+                        )
+                    )
+                    self.assertFalse(
+                        self.denial_filter.should_ignore(
+                            _denial(
+                                f"file-issue-extension target:{bundle}.bak/"
+                                "Contents/Resources"
+                            )
+                        )
+                    )
+        # Nested app bundles under arbitrary directories on /Volumes are not
+        # normalized unless they match the running process's command line.
+        self.assertFalse(
+            self.denial_filter.should_ignore(
+                _denial(
+                    "file-issue-extension target:/Volumes/ExternalDrive/nested/"
+                    "Google Chrome.app/Contents/Resources"
+                )
+            )
+        )
+
+    def test_chrome_bundle_matches_running_process_command_line(self):
+        local_bundle = "/Users/dev/chrome/src/out/Default/Chromium.app"
+        local_cmd = (
+            f"{local_bundle}/Contents/Frameworks/Chromium Framework.framework/"
+            "Versions/159.0.8148.0/Helpers/Chromium Helper.app/Contents/MacOS/"
+            "Chromium Helper --type=utility"
+        )
+        denial_target = (
+            f"file-issue-extension target:{local_bundle}/Contents/Resources "
+            "extension-class:com.apple.app-sandbox.read"
+        )
+        self.assertTrue(
+            self.denial_filter.should_ignore(
+                _denial(denial_target, command_line=local_cmd)
+            )
+        )
+        self.assertFalse(
+            self.denial_filter.should_ignore(_denial(denial_target))
+        )
+
+    def test_mach_lookup_strips_xpc_suffix_for_matching_and_suppression(self):
+        gpu_cmd = "Google Chrome Helper --type=gpu-process"
+        renderer_cmd = "Google Chrome Helper --type=renderer"
+        for service in (
+            "com.apple.audio.SandboxHelper",
+            "com.apple.PerfPowerTelemetryClientRegistrationService",
+            "com.apple.filesystems.netfs.PlugInLibraryService",
+        ):
+            with self.subTest(service=service):
                 self.assertTrue(
                     self.denial_filter.should_ignore(
                         _denial(
-                            f"file-issue-extension target:{bundle}/Contents/"
-                            "Resources"
+                            f"mach-lookup {service} (xpc)",
+                            command_line=gpu_cmd,
                         )
                     )
                 )
                 self.assertFalse(
                     self.denial_filter.should_ignore(
                         _denial(
-                            f"file-issue-extension target:{bundle}.bak/"
-                            "Contents/Resources"
+                            f"mach-lookup {service} (xpc)",
+                            command_line=renderer_cmd,
                         )
                     )
                 )
+
+        # Suppressing an XPC lookup also suppresses the bare service name.
+        xpc_denial = _denial("mach-lookup com.apple.unknown.service (xpc)")
+        bare_denial = _denial("mach-lookup com.apple.unknown.service")
+        self.denial_filter.suppress(xpc_denial, 100)
+        self.assertTrue(self.denial_filter.should_ignore(bare_denial))
+
+        # Non-mach-lookup targets ending in ` (xpc)` are not stripped.
+        file_denial = _denial("file-read-data /tmp/weird (xpc)")
+        self.denial_filter.suppress(file_denial, 100)
+        self.assertFalse(
+            self.denial_filter.should_ignore(
+                _denial("file-read-data /tmp/weird")
+            )
+        )
+
+    def test_mtl_compiler_service_syscall_denials_are_ignored(self):
+        gpu_cmd = "Google Chrome Helper --type=gpu-process"
+        for action in (
+            "syscall-unix 345",
+            "syscall-mig 341",
+            "syscall-mach 10",
+        ):
+            with self.subTest(action=action):
+                self.assertTrue(
+                    self.denial_filter.should_ignore(
+                        _denial(action, process="MTLCompilerService")
+                    )
+                )
+                # Real Chrome GPU processes still report syscall denials.
+                self.assertFalse(
+                    self.denial_filter.should_ignore(
+                        _denial(
+                            action,
+                            process="Google Chrome Helper (GPU)",
+                            command_line=gpu_cmd,
+                        )
+                    )
+                )
+        # Non-syscall denials from MTLCompilerService are still reported.
+        self.assertFalse(
+            self.denial_filter.should_ignore(
+                _denial(
+                    "file-read-data /unexpected/path",
+                    process="MTLCompilerService",
+                )
+            )
+        )
 
     def test_suppression_applies_across_chrome_flavors(self):
         canary_denial = _denial(

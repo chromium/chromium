@@ -41,6 +41,7 @@ import webbrowser
 
 from bug_tracker import (
     get_bug_url,
+    get_chrome_bundle_path,
     get_chrome_version,
     get_denial_summary,
     get_seatbelt_profile,
@@ -106,20 +107,43 @@ _CHROME_APP_SUPPORT_PREFIXES = tuple(
 )
 
 # Placeholder representing any Chrome/Chromium flavor's app bundle directory
-# under /Applications after target normalization.
+# after target normalization.
 _CHROME_BUNDLE_DIR = "<CHROME_BUNDLE_DIR>"
 
-_CHROME_APP_NAMES = (
-    "Chromium.app",
-    "Google Chrome.app",
-    "Google Chrome Beta.app",
-    "Google Chrome Canary.app",
-    "Google Chrome Dev.app",
-    "Google Chrome for Testing.app",
+_CHROME_APP_NAMES = frozenset(
+    (
+        "Chromium.app",
+        "Google Chrome.app",
+        "Google Chrome Beta.app",
+        "Google Chrome Canary.app",
+        "Google Chrome Dev.app",
+        "Google Chrome for Testing.app",
+    )
 )
 
+# Standard install locations for Chrome/Chromium app bundles
+# (`/Applications/<app>` and `~/Applications/<app>`). Mounted DMG volumes
+# (`/Volumes/<volume>/<app>`) and custom bundle paths (e.g., local builds) are
+# handled in `_replace_chrome_bundle_prefix()`.
 _CHROME_BUNDLE_PREFIXES = tuple(
-    f"/Applications/{app_name}" for app_name in _CHROME_APP_NAMES
+    f"{parent}/{app_name}"
+    for parent in ("/Applications", f"{_HOME_DIR}/Applications")
+    for app_name in _CHROME_APP_NAMES
+)
+
+# Seatbelt appends ` (xpc)` to `mach-lookup` denial targets for XPC services.
+_XPC_SUFFIX = " (xpc)"
+
+# Chrome's Seatbelt profiles do not enable syscall filtering (`syscall-unix`,
+# `syscall-mig`, `syscall-mach`), so any syscall denials emitted by
+# MTLCompilerService originate from Apple's own service sandbox or another
+# app's MTLCompilerService instance rather than Chrome's `gpu.sb`.
+_MTL_IGNORED_ACTIONS = frozenset(
+    (
+        "syscall-mach",
+        "syscall-mig",
+        "syscall-unix",
+    )
 )
 
 # Placeholder representing the parent directory of a user's Darwin directories
@@ -227,16 +251,6 @@ _KNOWN_TARGET_DENIALS: dict[str, frozenset[RuleType]] = {
             "com.apple.trustd.agent",
         )
     ),
-    "syscall-mig": frozenset(
-        (
-            ("341", "gpu.sb"),  # mach_voucher_debug_info, used by MTLCompiler
-        )
-    ),
-    "syscall-unix": frozenset(
-        (
-            ("345", "gpu.sb"),  # statfs64, used by MTLCompiler
-        )
-    ),
     "system-fsctl": frozenset(
         (
             # dyld shared-cache verification
@@ -302,8 +316,43 @@ def _replace_prefix(
     return path
 
 
-def _normalize_target(target: str) -> str:
-    """Normalizes a denial target path for matching and suppression."""
+def _replace_chrome_bundle_prefix(
+    path: str,
+    bundle_path: Optional[str] = None,
+) -> str:
+    """Replaces a Chrome/Chromium app bundle prefix with `<CHROME_BUNDLE_DIR>`.
+
+    Matches the running process's own `bundle_path` (if provided), standard
+    `/Applications` and `~/Applications` installs, and mounted DMG volumes
+    (`/Volumes/<volume>/<app>`).
+    """
+    normalized_bundle = bundle_path.rstrip("/") if bundle_path else ""
+    prefixes = (
+        (normalized_bundle, *_CHROME_BUNDLE_PREFIXES)
+        if normalized_bundle.startswith("/")
+        else _CHROME_BUNDLE_PREFIXES
+    )
+    replaced = _replace_prefix(path, prefixes, _CHROME_BUNDLE_DIR)
+    if replaced != path:
+        return replaced
+
+    if path.startswith("/Volumes/"):
+        volume, _, rest = path.removeprefix("/Volumes/").partition("/")
+        app_name, sep, remainder = rest.partition("/")
+        if volume and app_name in _CHROME_APP_NAMES:
+            return f"{_CHROME_BUNDLE_DIR}{sep}{remainder}"
+
+    return path
+
+
+def _normalize_target(
+    target: str,
+    action: str = "",
+    bundle_path: Optional[str] = None,
+) -> str:
+    """Normalizes a denial target for matching and suppression."""
+    if action == "mach-lookup" and target.endswith(_XPC_SUFFIX):
+        return target[: -len(_XPC_SUFFIX)]
     normalized = target.rstrip("/") if target != "/" else "/"
     prefix = ""
     if normalized.startswith("target:"):
@@ -312,11 +361,54 @@ def _normalize_target(target: str) -> str:
     normalized = _replace_prefix(
         normalized, _CHROME_APP_SUPPORT_PREFIXES, _CHROME_APP_SUPPORT_DIR
     )
-    normalized = _replace_prefix(
-        normalized, _CHROME_BUNDLE_PREFIXES, _CHROME_BUNDLE_DIR
-    )
+    normalized = _replace_chrome_bundle_prefix(normalized, bundle_path)
     normalized = _DARWIN_USER_DIR_PATTERN.sub(_DARWIN_USER_DIR, normalized)
     return f"{prefix}{normalized}"
+
+
+def _normalize_denial_target(denial: SandboxDenial) -> str:
+    """Normalizes `denial.target` using its action and process bundle path."""
+    return _normalize_target(
+        denial.target,
+        action=denial.action,
+        bundle_path=get_chrome_bundle_path(denial),
+    )
+
+
+def _get_batch_scope(action: str, normalized_target: str) -> str:
+    """Returns a coarse path scope for batching `file-*` denials.
+
+    Keeps denials under the same directory tree (such as unpacker staging
+    subdirectories or Metal shader cache files) in one batch while preventing
+    unrelated paths (e.g., `/Library/Preferences/...` and
+    `<DARWIN_USER_DIR>/C/...`) from being merged into a single bug report.
+    """
+    if not action.startswith("file-") or not normalized_target:
+        return ""
+
+    path = normalized_target
+    if path.startswith("target:"):
+        path = path[len("target:") :]
+        path = path.split(" extension-class:", 1)[0]
+
+    if path.startswith(f"{_DARWIN_USER_DIR}/"):
+        parts = path.split("/", 2)
+        return "/".join(parts[:2])
+    if path == _CHROME_APP_SUPPORT_DIR or path.startswith(
+        f"{_CHROME_APP_SUPPORT_DIR}/"
+    ):
+        return _CHROME_APP_SUPPORT_DIR
+    if path == _CHROME_BUNDLE_DIR or path.startswith(f"{_CHROME_BUNDLE_DIR}/"):
+        return _CHROME_BUNDLE_DIR
+    if path == "/":
+        return "/"
+    if path.startswith("/"):
+        parts = [p for p in path.split("/") if p]
+        if len(parts) <= 1:
+            return f"/{parts[0]}" if parts else "/"
+        parent_parts = parts[:-1]
+        return "/" + "/".join(parent_parts[:2])
+    return ""
 
 
 @functools.lru_cache(maxsize=None)
@@ -392,7 +484,18 @@ class DenialFilter:
     def should_ignore(self, denial_event: SandboxDenial) -> bool:
         """Returns True if the denial is expected or currently suppressed."""
         action = denial_event.action
-        target = _normalize_target(denial_event.target)
+        if (
+            denial_event.process_name == "MTLCompilerService"
+            and action in _MTL_IGNORED_ACTIONS
+        ):
+            self._logger.debug(
+                "Filtered MTLCompilerService syscall denial '%s': %s",
+                action,
+                denial_event.event_message,
+            )
+            return True
+
+        target = _normalize_denial_target(denial_event)
         seatbelt_profile = get_seatbelt_profile(denial_event)
 
         for rules_by_action, matches_rule in (
@@ -460,7 +563,7 @@ class DenialFilter:
             else self._clock() + duration_seconds
         )
         for denial in normalize_denials(denial_event):
-            key = (denial.action, _normalize_target(denial.target))
+            key = (denial.action, _normalize_denial_target(denial))
             if self._suppressed.get(key, -math.inf) < expires_at:
                 self._suppressed[key] = expires_at
 
@@ -580,7 +683,7 @@ class SandboxDenialWatcher:
         self._cooldown_seconds = cooldown_seconds
         self._batch_lock = threading.Lock()
         self._active_batches: dict[
-            tuple[str, str, str], list[SandboxDenial]
+            tuple[str, str, str, str], list[SandboxDenial]
         ] = {}
         self._prompted_denials: set[tuple[str, str]] = set()
         # Caches process command lines per PID with a bounded LRU cache so
@@ -589,7 +692,7 @@ class SandboxDenialWatcher:
             _get_process_command_line
         )
 
-    def _flush_batch(self, batch_key: tuple[str, str, str]) -> None:
+    def _flush_batch(self, batch_key: tuple[str, str, str, str]) -> None:
         """Flushes a pending batch of denials and prompts the user."""
         with self._batch_lock:
             denials = self._active_batches.pop(batch_key, None)
@@ -597,7 +700,7 @@ class SandboxDenialWatcher:
                 return
             for denial in denials:
                 self._prompted_denials.add(
-                    (denial.action, _normalize_target(denial.target))
+                    (denial.action, _normalize_denial_target(denial))
                 )
 
         url = get_bug_url(denials)
@@ -609,7 +712,7 @@ class SandboxDenialWatcher:
         with self._batch_lock:
             for denial in denials:
                 self._prompted_denials.discard(
-                    (denial.action, _normalize_target(denial.target))
+                    (denial.action, _normalize_denial_target(denial))
                 )
 
     def _flush_all_batches(self) -> None:
@@ -630,14 +733,17 @@ class SandboxDenialWatcher:
                 denial_event = replace(denial_event, command_line=command_line)
 
         chrome_version = get_chrome_version(denial_event)
+        normalized_target = _normalize_denial_target(denial_event)
+        batch_scope = _get_batch_scope(denial_event.action, normalized_target)
         batch_key = (
             denial_event.process_name,
             denial_event.action,
             chrome_version,
+            batch_scope,
         )
 
         with self._batch_lock:
-            key = (denial_event.action, _normalize_target(denial_event.target))
+            key = (denial_event.action, normalized_target)
             if key in self._prompted_denials:
                 denial_str = (
                     f"{denial_event.action} {key[1]}"

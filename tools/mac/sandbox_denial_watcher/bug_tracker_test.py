@@ -24,6 +24,7 @@ from bug_tracker import (
     _get_process_and_profile,
     _redact_home_dir,
     get_bug_url,
+    get_chrome_bundle_path,
     get_chrome_version,
     get_seatbelt_profile,
 )
@@ -502,6 +503,58 @@ class GetChromeVersionTest(unittest.TestCase):
             "MTLCompilerService.xpc/Contents/MacOS/MTLCompilerService"
         )
         self.assertEqual(get_chrome_version(mtl), "unknown")
+
+
+class GetChromeBundlePathTest(unittest.TestCase):
+    """Verifies root `.app` bundle extraction from process command lines."""
+
+    def test_extracts_applications_bundle(self):
+        cmd = (
+            "/Applications/Google Chrome Canary.app/Contents/Frameworks/"
+            "Google Chrome Framework.framework/Versions/159.0.8146.0/Helpers/"
+            "Google Chrome Helper (Renderer).app/Contents/MacOS/"
+            "Google Chrome Helper (Renderer) --type=renderer"
+        )
+        self.assertEqual(
+            get_chrome_bundle_path(cmd),
+            "/Applications/Google Chrome Canary.app",
+        )
+
+    def test_extracts_mounted_dmg_and_local_build_bundles(self):
+        dmg_cmd = (
+            "/Volumes/Google Chrome Canary 1/Google Chrome Canary.app/"
+            "Contents/Frameworks/Google Chrome Framework.framework/Versions/"
+            "159.0.8128.2/Helpers/Google Chrome Helper.app/Contents/MacOS/"
+            "Google Chrome Helper --type=utility"
+        )
+        self.assertEqual(
+            get_chrome_bundle_path(dmg_cmd),
+            "/Volumes/Google Chrome Canary 1/Google Chrome Canary.app",
+        )
+        local_cmd = (
+            "/Users/dev/chrome/src/out/Default/Chromium.app/Contents/"
+            "Frameworks/Chromium Framework.framework/Versions/159.0.8148.0/"
+            "Helpers/Chromium Helper.app/Contents/MacOS/Chromium Helper"
+        )
+        self.assertEqual(
+            get_chrome_bundle_path(local_cmd),
+            "/Users/dev/chrome/src/out/Default/Chromium.app",
+        )
+
+    def test_ignores_bundle_paths_inside_command_line_flags(self):
+        cmd = (
+            "Chrome --type=renderer "
+            "--user-data-dir=/tmp/Evil.app/Contents/MacOS/data"
+        )
+        self.assertIsNone(get_chrome_bundle_path(cmd))
+
+    def test_returns_none_for_none_or_xpc_service(self):
+        self.assertIsNone(get_chrome_bundle_path(None))
+        mtl = (
+            "/System/Library/Frameworks/Metal.framework/Versions/A/XPCServices/"
+            "MTLCompilerService.xpc/Contents/MacOS/MTLCompilerService"
+        )
+        self.assertIsNone(get_chrome_bundle_path(mtl))
 
 
 if __name__ == "__main__":

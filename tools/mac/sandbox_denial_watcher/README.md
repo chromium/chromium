@@ -50,7 +50,8 @@ When unexpected denials occur:
 
 - The terminal displays each full `[DENIAL]` log message in real time.
 - Related denials occurring within a short time window are batched together by
-  process, operation type, and Chrome version.
+  process, operation type, path area (for `file-*` operations), and Chrome
+  version.
 - A single `[REPORT]` URL is emitted for the batch, and a macOS dialog appears
   with **Dismiss** and **File bug** buttons:
   - Clicking **File bug** opens your browser to a pre-filled issue on the
