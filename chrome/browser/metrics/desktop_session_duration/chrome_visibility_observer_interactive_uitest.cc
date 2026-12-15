@@ -4,8 +4,10 @@
 
 #include "chrome/browser/metrics/desktop_session_duration/chrome_visibility_observer.h"
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/run_loop.h"
-#include "base/task/sequenced_task_runner.h"
+#include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/chrome_browser_main.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
@@ -36,14 +38,22 @@ class ChromeVisibilityObserverInteractiveTestImpl
 
   bool is_active() const { return is_active_; }
 
+  void SetOnVisibilityChangeCallback(base::RepeatingClosure callback) {
+    on_visibility_change_ = std::move(callback);
+  }
+
  private:
   // ChromeVisibilityObserver:
   void SendVisibilityChangeEvent(bool active,
                                  base::TimeDelta time_ago) override {
     is_active_ = active;
+    if (on_visibility_change_) {
+      on_visibility_change_.Run();
+    }
   }
 
   bool is_active_ = false;
+  base::RepeatingClosure on_visibility_change_;
 };
 
 // Lifetime manager for ChromeVisibilityObserverInteractiveTestImpl. Ensures
@@ -109,19 +119,26 @@ class ChromeVisibilityObserverInteractiveTest : public InProcessBrowserTest {
 
   bool is_active() const { return impl_->is_active(); }
 
-  // Waits for |is_active_| to be equal to |active| by processing tasks in 1
-  // second intervals, up to 3 seconds. This is to account for scenarios when
-  // two tasks are sent out very quickly, but the test only had time to process
-  // the first one. For example, when switching between two windows, two tasks
-  // are sent out very quickly: one that sets |is_active_| to false, and then
-  // one that sets it back to true. In production, this is accounted for with
-  // ChromeVisibilityObserver::visibility_gap_timeout_.
+  // Waits for |is_active_| to be equal to |active|, up to 3 seconds. Uses an
+  // event callback rather than a 1-second polling sleep so transitions finish
+  // immediately while still allowing transient deactivation/activation task
+  // pairs to settle when switching windows.
   void WaitForActive(bool active) {
-    for (size_t i = 0; is_active() != active && i < 3; ++i) {
+    if (is_active() != active) {
       base::RunLoop run_loop;
-      base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-          FROM_HERE, run_loop.QuitClosure(), base::Seconds(1));
+      base::OneShotTimer timeout;
+      timeout.Start(FROM_HERE, base::Seconds(3), run_loop.QuitClosure());
+      impl_->SetOnVisibilityChangeCallback(base::BindRepeating(
+          [](base::RunLoop* run_loop,
+             ChromeVisibilityObserverInteractiveTestImpl* impl,
+             bool expected_active) {
+            if (impl->is_active() == expected_active) {
+              run_loop->Quit();
+            }
+          },
+          &run_loop, impl_.get(), active));
       run_loop.Run();
+      impl_->SetOnVisibilityChangeCallback(base::RepeatingClosure());
     }
     EXPECT_EQ(is_active(), active);
   }
