@@ -5,13 +5,18 @@
 #include "chrome/browser/web_applications/web_app_pref_guardrails.h"
 
 #include <memory>
+#include <optional>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/json/values_util.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/rand_util.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "base/time/time.h"
-#include "chrome/browser/web_applications/test/web_app_test.h"
+#include "build/build_config.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
@@ -21,10 +26,6 @@
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_MAC)
-#include "base/mac/mac_util.h"
-#endif
-
 namespace web_app {
 
 namespace {
@@ -33,13 +34,20 @@ const webapps::AppId app_id = "app_id";
 
 class WebAppGuardrailsTest : public testing::Test {
  public:
-  WebAppGuardrailsTest() {
+  explicit WebAppGuardrailsTest(
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::DEFAULT)
+      : task_environment_(time_source) {
     WebAppPrefGuardrails::RegisterProfilePrefs(prefs_.registry());
   }
 
   sync_preferences::TestingPrefServiceSyncable* prefs() { return &prefs_; }
 
  protected:
+  content::BrowserTaskEnvironment& task_environment() {
+    return task_environment_;
+  }
+
   std::optional<int> GetIntWebAppPref(const webapps::AppId& app,
                                       std::string_view path) {
     return ::web_app::GetIntWebAppPref(prefs(), app, path);
@@ -420,21 +428,17 @@ TEST_F(WebAppGuardrailsMLTest, MLGuardrailConsecutiveAppAgnosticDismissDays) {
   }
 }
 
-// TODO(b/308774918): Consider using ScopedTimeClockOverrides instead of
-// moving time forward.
-class WebAppPrefsMLGuardrailsMaxStorageTest : public WebAppTest {
+class WebAppPrefsMLGuardrailsMaxStorageTest : public WebAppGuardrailsTest {
  public:
   WebAppPrefsMLGuardrailsMaxStorageTest()
-      : WebAppTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
-    WebAppPrefGuardrails::RegisterProfilePrefs(prefs_.registry());
+      : WebAppGuardrailsTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
     base::FieldTrialParams params;
     params["max_days_to_store_guardrails"] = "2";
     feature_list_.InitAndEnableFeatureWithParameters(
         webapps::features::kWebAppsEnableMLModelForPromotion,
         std::move(params));
   }
-
-  void SetUp() override { WebAppTest::SetUp(); }
 
   bool IsMLPromoBlockedTimeSet() {
     const auto& dict = prefs()->GetDict(prefs::kWebAppsAppAgnosticMlState);
@@ -449,8 +453,8 @@ class WebAppPrefsMLGuardrailsMaxStorageTest : public WebAppTest {
     return base::ValueToTime(value);
   }
 
-  void FastForwardTimeForMaxDaysToStoreGuardrails() {
-    task_environment()->FastForwardBy(base::Days(
+  void AdvanceClockForMaxDaysToStoreGuardrails() {
+    task_environment().AdvanceClock(base::Days(
         webapps::features::kMaxDaysForMLPromotionGuardrailStorage.Get()));
   }
 
@@ -466,28 +470,26 @@ class WebAppPrefsMLGuardrailsMaxStorageTest : public WebAppTest {
     const webapps::AppId& app_id4 = "app4";
     const webapps::AppId& app_id5 = "app5";
     guardrails().RecordIgnore(app_id1, base::Time::Now());
-    task_environment()->FastForwardBy(base::Milliseconds(1));
+    task_environment().AdvanceClock(base::Milliseconds(1));
     guardrails().RecordDismiss(app_id2, base::Time::Now());
-    task_environment()->FastForwardBy(base::Milliseconds(1));
+    task_environment().AdvanceClock(base::Milliseconds(1));
     guardrails().RecordIgnore(app_id3, base::Time::Now());
-    task_environment()->FastForwardBy(base::Milliseconds(1));
+    task_environment().AdvanceClock(base::Milliseconds(1));
     guardrails().RecordDismiss(app_id4, base::Time::Now());
-    task_environment()->FastForwardBy(base::Milliseconds(1));
+    task_environment().AdvanceClock(base::Milliseconds(1));
     guardrails().RecordIgnore(app_id5, base::Time::Now());
-    task_environment()->FastForwardBy(base::Milliseconds(1));
+    task_environment().AdvanceClock(base::Milliseconds(1));
     EXPECT_TRUE(IsMLBlockedByGuardrails("app_id"));
-    task_environment()->FastForwardBy(base::Milliseconds(1));
+    task_environment().AdvanceClock(base::Milliseconds(1));
   }
 
  protected:
   WebAppPrefGuardrails guardrails() {
     return WebAppPrefGuardrails::GetForMlInstallPrompt(prefs());
   }
-  sync_preferences::TestingPrefServiceSyncable* prefs() { return &prefs_; }
 
  private:
   base::test::ScopedFeatureList feature_list_;
-  sync_preferences::TestingPrefServiceSyncable prefs_;
 };
 
 TEST_F(WebAppPrefsMLGuardrailsMaxStorageTest,
@@ -527,22 +529,15 @@ TEST_F(WebAppPrefsMLGuardrailsMaxStorageTest,
 }
 
 TEST_F(WebAppPrefsMLGuardrailsMaxStorageTest, ClearAndResetGuardrails) {
-#if BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/434660312): Re-enable on macOS 26 once issues with
-  // unexpected test timeout failures are resolved.
-  if (base::mac::MacOSMajorVersion() == 26) {
-    GTEST_SKIP() << "Disabled on macOS Tahoe.";
-  }
-#endif
   ForceMLPromoAgnosticGuardrailsBlocked();
   // This is important so that the global guardrail dismisses are not hit, and
   // tests can verify a clean guardrail reset, i.e. once reset, an app is
   // fully unblocked.
-  task_environment()->FastForwardBy(
+  task_environment().AdvanceClock(
       base::Days(*kMlPromoGuardrails.global_mute_after_dismiss_days));
   EXPECT_TRUE(IsMLPromoBlockedTimeSet());
 
-  FastForwardTimeForMaxDaysToStoreGuardrails();
+  AdvanceClockForMaxDaysToStoreGuardrails();
 
   EXPECT_FALSE(IsMLBlockedByGuardrails("app"));
   EXPECT_FALSE(IsMLPromoBlockedTimeSet());
@@ -556,14 +551,11 @@ TEST_F(WebAppPrefsMLGuardrailsMaxStorageTest, ClearAndResetGuardrails) {
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)
-class WebAppPrefsLinkCapturingIPHGuardrailsTest : public WebAppTest {
+class WebAppPrefsLinkCapturingIPHGuardrailsTest : public WebAppGuardrailsTest {
  public:
   WebAppPrefsLinkCapturingIPHGuardrailsTest()
-      : WebAppTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {
-    WebAppPrefGuardrails::RegisterProfilePrefs(prefs_.registry());
-  }
-
-  void SetUp() override { WebAppTest::SetUp(); }
+      : WebAppGuardrailsTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
 
   bool IsDesktopIphBlockedTimeSet() {
     const auto& dict =
@@ -581,8 +573,8 @@ class WebAppPrefsLinkCapturingIPHGuardrailsTest : public WebAppTest {
     return base::ValueToTime(value);
   }
 
-  void FastForwardTimeForMaxDaysToStoreGuardrails() {
-    task_environment()->FastForwardBy(
+  void AdvanceClockForMaxDaysToStoreGuardrails() {
+    task_environment().AdvanceClock(
         base::Days(kNavigationCapturingIphGuardrailStorageDurationDays));
   }
 
@@ -595,20 +587,16 @@ class WebAppPrefsLinkCapturingIPHGuardrailsTest : public WebAppTest {
                                            "app4", "app5", "app6"};
     for (const webapps::AppId& app : apps) {
       guardrails().RecordDismiss(app, base::Time::Now());
-      task_environment()->FastForwardBy(base::Milliseconds(1));
+      task_environment().AdvanceClock(base::Milliseconds(1));
     }
     EXPECT_TRUE(IsDesktopLinkCapturingIphBlocked("app_id"));
-    task_environment()->FastForwardBy(base::Milliseconds(1));
+    task_environment().AdvanceClock(base::Milliseconds(1));
   }
 
  protected:
   WebAppPrefGuardrails guardrails() {
     return WebAppPrefGuardrails::GetForNavigationCapturingIph(prefs());
   }
-  sync_preferences::TestingPrefServiceSyncable* prefs() { return &prefs_; }
-
- private:
-  sync_preferences::TestingPrefServiceSyncable prefs_;
 };
 
 TEST_F(WebAppPrefsLinkCapturingIPHGuardrailsTest, Dismiss) {
@@ -658,17 +646,10 @@ TEST_F(WebAppPrefsLinkCapturingIPHGuardrailsTest,
 }
 
 TEST_F(WebAppPrefsLinkCapturingIPHGuardrailsTest, ClearAndResetGuardrails) {
-#if BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/434660312): Re-enable on macOS 26 once issues with
-  // unexpected test timeout failures are resolved.
-  if (base::mac::MacOSMajorVersion() == 26) {
-    GTEST_SKIP() << "Disabled on macOS Tahoe.";
-  }
-#endif
   ForceUserBlockedOnIphGuardrails();
   EXPECT_TRUE(IsDesktopIphBlockedTimeSet());
 
-  FastForwardTimeForMaxDaysToStoreGuardrails();
+  AdvanceClockForMaxDaysToStoreGuardrails();
 
   EXPECT_FALSE(IsDesktopLinkCapturingIphBlocked("app"));
   EXPECT_FALSE(IsDesktopIphBlockedTimeSet());
