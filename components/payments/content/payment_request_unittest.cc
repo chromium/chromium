@@ -487,6 +487,10 @@ class MockPaymentRequestClient
               OnCanMakePayment,
               (mojom::CanMakePaymentQueryResult result),
               (override));
+  MOCK_METHOD(void,
+              OnHasEnrolledInstrument,
+              (mojom::HasEnrolledInstrumentQueryResult result),
+              (override));
 };
 
 // Tests that OnPaymentResponseAvailable handles synchronous teardown of the
@@ -1081,7 +1085,7 @@ class PaymentRequestFlowRulesTest : public PaymentRequestTestBase {
   // first, so that the SPC app factory is the only factory. The mock delegate
   // has no authenticator, so that factory finishes synchronously without
   // creating an app, and the list of payment apps is final, and empty, once
-  // Init() is done. Returns the delegate.
+  // Init() is done. Stores the request in `request_` and returns the delegate.
   MockContentPaymentRequestDelegate& InitWithPrefDisabled(
       std::vector<mojom::PaymentMethodDataPtr> method_data) {
     app_factory_features_.InitAndDisableFeature(
@@ -1090,7 +1094,7 @@ class PaymentRequestFlowRulesTest : public PaymentRequestTestBase {
     std::unique_ptr<MockContentPaymentRequestDelegate> delegate =
         CreateMockDelegate();
     MockContentPaymentRequestDelegate& delegate_ref = *delegate;
-    CreateRequest(std::move(delegate));
+    request_ = CreateRequest(std::move(delegate));
     Init(std::move(method_data));
     payment_request_.FlushForTesting();
     return delegate_ref;
@@ -1105,8 +1109,18 @@ class PaymentRequestFlowRulesTest : public PaymentRequestTestBase {
     return future.Take();
   }
 
+  // Calls hasEnrolledInstrument() and returns the answer.
+  mojom::HasEnrolledInstrumentQueryResult HasEnrolledInstrument() {
+    base::test::TestFuture<mojom::HasEnrolledInstrumentQueryResult> future;
+    ON_CALL(client_, OnHasEnrolledInstrument)
+        .WillByDefault(base::test::InvokeFuture(future));
+    payment_request_->HasEnrolledInstrument();
+    return future.Take();
+  }
+
   base::test::ScopedFeatureList scoped_features_;
   base::test::ScopedFeatureList app_factory_features_;
+  base::WeakPtr<PaymentRequest> request_;
   mojo::Remote<mojom::PaymentRequest> payment_request_;
   testing::NiceMock<MockPaymentRequestClient> client_;
   mojo::Receiver<mojom::PaymentRequestClient> client_receiver_{&client_};
@@ -1175,6 +1189,43 @@ TEST_F(PaymentRequestFlowRulesTest,
             CanMakePayment());
   histogram_tester.ExpectTotalCount(
       "PaymentRequest.CanMakePayment.CallAllowedByPref", 0);
+}
+
+// With the kCanMakePaymentEnabled pref off, PR doesn't check its payment apps
+// and hasEnrolledInstrument() always answers false. It records that the pref
+// blocked the call.
+TEST_F(PaymentRequestFlowRulesTest,
+       PaymentRequestHasEnrolledInstrumentIsFalseWithPrefDisabled) {
+  base::HistogramTester histogram_tester;
+  InitWithPrefDisabled(PaymentRequestMethodData());
+  // Make the state answer "true" even though there are no apps, so that the
+  // "false" answer can only come from the pref.
+  ASSERT_TRUE(request_);
+  request_->state()->SetCanMakePaymentEvenWithoutApps();
+
+  EXPECT_EQ(mojom::HasEnrolledInstrumentQueryResult::HAS_NO_ENROLLED_INSTRUMENT,
+            HasEnrolledInstrument());
+  histogram_tester.ExpectUniqueSample(
+      "PaymentRequest.HasEnrolledInstrument.CallAllowedByPref", false, 1);
+}
+
+// SPC's hasEnrolledInstrument() is only feature detection and doesn't talk to
+// payment apps, so it ignores the kCanMakePaymentEnabled pref.
+TEST_F(PaymentRequestFlowRulesTest,
+       SecurePaymentConfirmationHasEnrolledInstrumentIgnoresPref) {
+  base::HistogramTester histogram_tester;
+  MockContentPaymentRequestDelegate& delegate =
+      InitWithPrefDisabled(SecurePaymentConfirmationMethodData());
+  EXPECT_CALL(delegate, GetPrefService()).Times(0);
+  // Make the state answer "true" even though there are no apps. With the pref
+  // applied, the answer would have been "false".
+  ASSERT_TRUE(request_);
+  request_->state()->SetCanMakePaymentEvenWithoutApps();
+
+  EXPECT_EQ(mojom::HasEnrolledInstrumentQueryResult::HAS_ENROLLED_INSTRUMENT,
+            HasEnrolledInstrument());
+  histogram_tester.ExpectTotalCount(
+      "PaymentRequest.HasEnrolledInstrument.CallAllowedByPref", 0);
 }
 
 class PaymentRequestDiscardTest : public PaymentRequestTestBase {
