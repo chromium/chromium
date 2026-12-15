@@ -54,8 +54,37 @@ these are advisory and not policy.
 
 #### Expectations for all authors
 
-*   If a reviewer does not respond within 2 works days, add another
-    reviewer onto the CL. Do not remove the initial reviewer.
+*   If a reviewer does not respond within 2 work days, add another reviewer onto
+    the CL. Do not remove the initial reviewer.
+
+#### Joining or leaving a review
+
+Chromium development is open: OWNERS of the affected code, or other committers
+with relevant expertise, may proactively CC themselves or join a CL as a
+reviewer when they have constructive feedback. If you join a review unrequested,
+do so because of the code being changed, not the person changing it. State
+whether your feedback is blocking, pre-mark FYI comments as resolved, and
+consider staying on `CC` unless you are leaving blocking comments or voting on
+the CL.
+
+As an author, do not remove a reviewer (or move them to `CC`) unless they were
+added by mistake and have not engaged yet, they agree to be removed, or
+community managers advise it. Removing a reviewer or moving them to `CC` clears
+their votes; never do this to clear a `Code-Review -1` or bypass unresolved
+feedback.
+
+If you reach a technical impasse, or a reviewer with blocking concerns does not
+respond within 2 work days, ask an OWNER of the affected code to decide on the
+CL, keeping the other reviewer involved. Escalate unresolved technical disputes
+to parent directory OWNERS, and to [ATL_OWNERS](../ATL_OWNERS) only as a last
+resort.
+
+If you believe a reviewer is behaving disrespectfully, acting in bad faith, or
+targeting you, report it confidentially to community@chromium.org per the
+[Code of Conduct](../CODE_OF_CONDUCT.md#speak-up-if-you-see-or-hear-something),
+including links to the relevant CLs. Community managers may advise removing that
+reviewer; an OWNER of the affected code must still resolve any open technical
+concerns.
 
 ## OWNERS files
 

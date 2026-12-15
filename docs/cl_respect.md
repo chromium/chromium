@@ -108,7 +108,9 @@ Code reviews should not make you feel bad. If you find yourself in that
 situation, or you feel the review's at an impasse, don't attempt to work around
 a reviewer but take a step back. A face to face meeting or a VC can sometimes
 help unblock a review. If this doesn't sound like an option, or simply if you
-feel you need to talk about it, reach out to someone you trust.
+feel you need to talk about it, reach out to someone you trust. For
+disrespectful or harassing behavior, you can also report it confidentially to
+community@chromium.org per the [Code of Conduct](../CODE_OF_CONDUCT.md).
 
 ## After the review
 
