@@ -210,6 +210,7 @@ android_resources("devui_resources") {
     "java/res_devui/layout/activity_main.xml",
     "java/res_devui/layout/crashes_list_item_body.xml",
     "java/res_devui/layout/crashes_list_item_header.xml",
+    "java/res_devui/layout/flag_param_item.xml",
     "java/res_devui/layout/flag_states.xml",
     "java/res_devui/layout/flag_ui_warning.xml",
     "java/res_devui/layout/fragment_crashes_list.xml",

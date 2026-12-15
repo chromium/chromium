@@ -34,12 +34,12 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Filter;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.annotation.IntDef;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.chromium.android_webview.common.DeveloperModeUtils;
@@ -55,7 +55,6 @@ import org.chromium.base.metrics.RecordHistogram;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -81,6 +80,7 @@ public class FlagsFragment extends DevUiBaseFragment {
     private boolean mShouldReset;
 
     private Map<String, Boolean> mOverriddenFlags = new HashMap<>();
+    private Map<String, String> mOverriddenParams = new HashMap<>();
     private FlagsListAdapter mListAdapter;
 
     private Context mContext;
@@ -89,7 +89,7 @@ public class FlagsFragment extends DevUiBaseFragment {
     private static volatile @Nullable Runnable sFilterListener;
 
     // Must only be accessed on UI thread.
-    private static @NonNull Flag[] sFlagList = ProductionSupportedFlagList.sFlagList;
+    private static Flag[] sFlagList = ProductionSupportedFlagList.sFlagList;
 
     public FlagsFragment(boolean enabled, boolean shouldReset) {
         mEnabled = enabled;
@@ -124,6 +124,7 @@ public class FlagsFragment extends DevUiBaseFragment {
         // is enabled.
         if (DeveloperModeUtils.isDeveloperModeEnabled(mContext.getPackageName())) {
             mOverriddenFlags = DeveloperModeUtils.getFlagOverrides(mContext.getPackageName());
+            mOverriddenParams = DeveloperModeUtils.getFlagParamOverrides(mContext.getPackageName());
         }
 
         Flag[] sortedFlags = sortFlagList(sFlagList);
@@ -196,6 +197,30 @@ public class FlagsFragment extends DevUiBaseFragment {
         registerBackPressToNavBarCallback(navBarButton);
     }
 
+    @Override
+    protected void registerDownPressToFocusOnFirstItem(View view, ListView flagsListView) {
+        // When the user presses the down key, force the focus to the first item in the list.
+        View.OnKeyListener forceFocusToTopListener =
+                (v, keyCode, event) -> {
+                    if (event.getAction() == MotionEvent.ACTION_DOWN
+                            && keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                        if (mListAdapter.getCount() > 0) {
+                            flagsListView.setSelection(0);
+                            flagsListView.post(
+                                    () -> {
+                                        View firstChild = flagsListView.getChildAt(0);
+                                        if (firstChild != null) {
+                                            firstChild.requestFocus();
+                                        }
+                                    });
+                            return true;
+                        }
+                    }
+                    return false;
+                };
+        view.setOnKeyListener(forceFocusToTopListener);
+    }
+
     private static void hideKeyboard(Context context, View view) {
         InputMethodManager inputMethodManager =
                 (InputMethodManager) context.getSystemService(Activity.INPUT_METHOD_SERVICE);
@@ -249,7 +274,7 @@ public class FlagsFragment extends DevUiBaseFragment {
         ResettersForTesting.register(() -> sFilterListener = null);
     }
 
-    public static void setFlagListForTesting(@NonNull Flag[] flagList) {
+    public static void setFlagListForTesting(Flag[] flagList) {
         ThreadUtils.assertOnUiThread();
         var oldValue = sFlagList;
         sFlagList = flagList;
@@ -299,9 +324,14 @@ public class FlagsFragment extends DevUiBaseFragment {
 
     private class FlagStateSpinnerSelectedListener implements AdapterView.OnItemSelectedListener {
         private final Flag mFlag;
+        private final @Nullable LinearLayout mParamsContainer;
+        private final boolean mHasParams;
 
-        FlagStateSpinnerSelectedListener(Flag flag) {
+        FlagStateSpinnerSelectedListener(
+                Flag flag, @Nullable LinearLayout paramsContainer, boolean hasParams) {
             mFlag = flag;
+            mParamsContainer = paramsContainer;
+            mHasParams = hasParams;
         }
 
         @Override
@@ -327,6 +357,12 @@ public class FlagsFragment extends DevUiBaseFragment {
                     case STATE_DISABLED:
                         mOverriddenFlags.put(flagName, false);
                         break;
+                }
+                if (mHasParams && mParamsContainer != null) {
+                    mParamsContainer.setVisibility(
+                            sBaseFeatureStates[newState].equals(STATE_ENABLED)
+                                    ? View.VISIBLE
+                                    : View.GONE);
                 }
             } else {
                 switch (sCommandLineStates[newState]) {
@@ -473,7 +509,7 @@ public class FlagsFragment extends DevUiBaseFragment {
                     };
         }
 
-        private View getToggleableFlag(@NonNull Flag flag, View view, int position) {
+        private View getToggleableFlag(Flag flag, View view, int position) {
             // If the the old view is already created then reuse it, else create a new one by layout
             // inflation.
             if (view == null) {
@@ -500,6 +536,63 @@ public class FlagsFragment extends DevUiBaseFragment {
                 setupTvFocusForToggleableFlag(view, flagToggle, position);
             }
 
+            LinearLayout paramsContainer = view.findViewById(R.id.params_container);
+            paramsContainer.removeAllViews();
+
+            boolean hasParams =
+                    flag.isBaseFeature()
+                            && flag.getParameters() != null
+                            && !flag.getParameters().isEmpty();
+
+            if (hasParams) {
+                for (Flag.Param param : flag.getParameters()) {
+                    View paramView =
+                            getLayoutInflater()
+                                    .inflate(R.layout.flag_param_item, paramsContainer, false);
+                    TextView paramNameText = paramView.findViewById(R.id.param_name);
+                    Spinner paramSpinner = paramView.findViewById(R.id.param_spinner);
+
+                    paramNameText.setText(param.name);
+
+                    ArrayAdapter<String> paramAdapter =
+                            new ArrayAdapter<>(mContext, R.layout.flag_states, param.options);
+                    paramAdapter.setDropDownViewResource(
+                            android.R.layout.select_dialog_singlechoice);
+                    paramSpinner.setAdapter(paramAdapter);
+
+                    String paramKey = flag.getName() + ":" + param.name;
+                    String savedValue =
+                            mOverriddenParams.containsKey(paramKey)
+                                    ? mOverriddenParams.get(paramKey)
+                                    : param.options[0];
+
+                    int selectedIndex = 0;
+                    for (int i = 0; i < param.options.length; i++) {
+                        if (param.options[i].equals(savedValue)) {
+                            selectedIndex = i;
+                            break;
+                        }
+                    }
+                    paramSpinner.setSelection(selectedIndex, false);
+
+                    paramSpinner.setOnItemSelectedListener(
+                            new AdapterView.OnItemSelectedListener() {
+                                @Override
+                                public void onItemSelected(
+                                        AdapterView<?> parentView, View v, int pos, long id) {
+                                    String selectedOption = param.options[pos];
+                                    mOverriddenParams.put(paramKey, selectedOption);
+                                    sendFlagsToService();
+                                }
+
+                                @Override
+                                public void onNothingSelected(AdapterView<?> parentView) {}
+                            });
+
+                    paramsContainer.addView(paramView);
+                }
+            }
+
             ArrayAdapter<String> adapter;
             if (flag.isBaseFeature()) {
                 adapter = new ArrayAdapter<>(mContext, R.layout.flag_states, sBaseFeatureStates);
@@ -518,8 +611,13 @@ public class FlagsFragment extends DevUiBaseFragment {
             }
 
             flagToggle.setSelection(state);
-            flagToggle.setOnItemSelectedListener(new FlagStateSpinnerSelectedListener(flag));
+            flagToggle.setOnItemSelectedListener(
+                    new FlagStateSpinnerSelectedListener(flag, paramsContainer, hasParams));
             formatListEntry(view, state);
+
+            boolean isInitiallyEnabled = Boolean.TRUE.equals(mOverriddenFlags.get(flag.getName()));
+            paramsContainer.setVisibility(
+                    (hasParams && isInitiallyEnabled) ? View.VISIBLE : View.GONE);
 
             return view;
         }
@@ -635,7 +733,7 @@ public class FlagsFragment extends DevUiBaseFragment {
                 // TODO(crbug.com/567902624): Pass actual overridden parameters from UI instead of
                 // an empty map.
                 IDeveloperUiService.Stub.asInterface(service)
-                        .setFlagOverrides(mOverriddenFlags, Collections.emptyMap());
+                        .setFlagOverrides(mOverriddenFlags, mOverriddenParams);
             } catch (RemoteException e) {
                 Log.e(TAG, "Failed to send flag overrides to service", e);
             } finally {
@@ -657,6 +755,7 @@ public class FlagsFragment extends DevUiBaseFragment {
     private void resetAllFlags() {
         // Clear the map, then update the Spinners from the map value.
         mOverriddenFlags.clear();
+        mOverriddenParams.clear();
         mListAdapter.notifyDataSetChanged();
         sendFlagsToService();
     }

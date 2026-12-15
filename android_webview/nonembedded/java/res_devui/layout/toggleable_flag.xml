@@ -41,4 +41,13 @@
         android:layout_width="fill_parent"
         android:layout_height="wrap_content" />
 
+    <LinearLayout
+    android:id="@+id/params_container"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:layout_marginTop="8dp"
+    android:layout_marginStart="16dp"
+    android:visibility="gone" />
+
 </LinearLayout>
