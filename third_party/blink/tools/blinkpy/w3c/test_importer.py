@@ -363,6 +363,10 @@ class TestImporter:
             return False
 
         # `--send-mail` is required to take the CL out of WIP mode.
+        #
+        # `--bypass-hooks` prevents presubmit scripts, which may come from
+        # upstream WPT and have not been reviewed yet, from running here with
+        # the importer's credentials. The CQ has already run presubmit.
         if self._need_sheriff_attention():
             _log.info(
                 'CQ appears to have passed; sending to the sheriff for '
@@ -371,6 +375,7 @@ class TestImporter:
             self.git_cl.run(
                 [
                     'upload',
+                    '--bypass-hooks',
                     '-f',
                     '--send-mail',
                     '--enable-auto-submit',
@@ -394,6 +399,7 @@ class TestImporter:
             self.git_cl.run(
                 [
                     'upload',
+                    '--bypass-hooks',
                     '-f',
                     '--send-mail',
                     '--enable-auto-submit',

@@ -123,7 +123,13 @@ class CommonTest(unittest.TestCase):
         self.assertTrue(is_basename_skipped('OWNERS'))
         self.assertTrue(is_basename_skipped('reftest.list'))
         self.assertTrue(is_basename_skipped('.gitignore'))
+        self.assertTrue(is_basename_skipped('PRESUBMIT.py'))
+        self.assertTrue(is_basename_skipped('PRESUBMIT_extra.py'))
+        self.assertTrue(is_basename_skipped('PRESUBMITx.py'))
+        self.assertTrue(is_basename_skipped('PRESUBMIT_test.py'))
         self.assertFalse(is_basename_skipped('something.json'))
+        self.assertFalse(is_basename_skipped('PRESUBMIT_notes.txt'))
+        self.assertFalse(is_basename_skipped('presubmit.py'))
 
     def test_is_basename_skipped_asserts_basename(self):
         with self.assertRaises(AssertionError):

@@ -122,13 +122,23 @@ def is_basename_skipped(basename):
         'OWNERS',  # https://crbug.com/584660 https://crbug.com/702283
         'reftest.list',  # https://crbug.com/582838
         'DIR_METADATA',  # https://crbug.com/1103374
-        'PRESUBMIT.py',
     ]
     return (
         basename in skipped_basenames
+        or is_presubmit_script(basename)
         or is_testharness_baseline(basename)
         or basename.startswith('.')
     )
+
+
+def is_presubmit_script(basename):
+    """Checks whether `depot_tools` may treat a file as a presubmit script.
+
+    `depot_tools` executes every `PRESUBMIT*.py` file (other than
+    `PRESUBMIT_test*`) in and above changed directories. Never sync any of
+    them so that upstream WPT can't add code that runs as a presubmit check.
+    """
+    return basename.startswith('PRESUBMIT') and basename.endswith('.py')
 
 
 def is_file_exportable(path, project_config):
