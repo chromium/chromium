@@ -140,6 +140,10 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItemImpl
     // one-shot full bodies), so resumption forces a restart and re-dispatches
     // the fetch event from offset 0.
     bool fetched_via_service_worker = false;
+
+    // True if the original HTTP request used a non-GET method (e.g., POST).
+    // Such downloads must not be resumed because resumption issues a GET.
+    bool is_non_get_method = false;
   };
 
   // Information about the current state of the download destination.
