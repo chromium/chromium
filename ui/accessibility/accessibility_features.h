@@ -105,6 +105,24 @@ AX_BASE_EXPORT BASE_DECLARE_FEATURE(
     kAccessibilityDeprecateLandmarkRoleDescriptions);
 AX_BASE_EXPORT bool ShouldDeprecateLandmarkRoleDescriptions();
 
+// When enabled, uses new Android API className mappings for document structure
+// roles (note, term, article, feed, figure, definition, separator, etc.) while
+// continuing to populate the role string in roleDescription until deprecated.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(
+    kAccessibilityMapToNewDocumentStructureClassNames);
+AX_BASE_EXPORT bool IsAccessibilityMapToNewDocumentStructureClassNamesEnabled();
+
+// When enabled alongside kAccessibilityMapToNewDocumentStructureClassNames,
+// stops populating the role string in roleDescription for document structure
+// roles that use the new Android className mappings (author-specified
+// aria-roledescription is preserved). Use
+// ShouldDeprecateDocumentStructureRoleDescriptions() to check whether
+// deprecation is active, as it also requires
+// kAccessibilityMapToNewDocumentStructureClassNames to be enabled.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(
+    kAccessibilityDeprecateDocumentStructureRoleDescriptions);
+AX_BASE_EXPORT bool ShouldDeprecateDocumentStructureRoleDescriptions();
+
 // Expose the accessibility tree for views via an AXTree of AXNodes.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityTreeForViews);
 AX_BASE_EXPORT bool IsAccessibilityTreeForViewsEnabled();

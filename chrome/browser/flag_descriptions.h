@@ -5325,6 +5325,24 @@ inline constexpr char
         "classNames, stops populating the role string in roleDescription for "
         "landmark roles (aria-roledescription is preserved).";
 
+inline constexpr char kAccessibilityMapToNewDocumentStructureClassNamesName[] =
+    "Accessibility Map To New Android Document Structure classNames";
+inline constexpr char
+    kAccessibilityMapToNewDocumentStructureClassNamesDescription[] =
+        "When enabled, document structure roles will be mapped to their new "
+        "Android className strings while keeping the role string in "
+        "roleDescription populated.";
+
+inline constexpr char
+    kAccessibilityDeprecateDocumentStructureRoleDescriptionsName[] =
+        "Accessibility Deprecate Android Document Structure roleDescriptions";
+inline constexpr char
+    kAccessibilityDeprecateDocumentStructureRoleDescriptionsDescription[] =
+        "When enabled alongside Accessibility Map To New Android Document "
+        "Structure classNames, stops populating the role string in "
+        "roleDescription for document structure roles (aria-roledescription "
+        "is preserved).";
+
 inline constexpr char kAccessibilityPopulateSupplementalDescriptionApiName[] =
     "Accessibility populate supplemental description";
 inline constexpr char

@@ -175,6 +175,11 @@ public final class ProductionSupportedFlagList {
                 AccessibilityFeatures.ACCESSIBILITY_CLEAR_CACHE_ON_CROSS_DOCUMENT_NAV,
                 "Clear AccessibilityNodeInfo cache on cross-document navigation"),
         Flag.baseFeature(
+                AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS,
+                "When enabled alongside AccessibilityMapToNewDocumentStructureClassNames, stops"
+                        + " populating the role string in roleDescription for document structure"
+                        + " roles (aria-roledescription is preserved)."),
+        Flag.baseFeature(
                 AccessibilityFeatures
                         .ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS,
                 "When enabled alongside AccessibilityMapToNewEditorialAnnotationsClassNames,"
@@ -198,6 +203,10 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES,
                 "When enabled, maps Android a11y controls to their new className strings."),
+        Flag.baseFeature(
+                AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES,
+                "When enabled, maps Android a11y document structure roles to their new className"
+                        + " strings."),
         Flag.baseFeature(
                 AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
                 "When enabled, maps Android a11y editorial annotation roles to their new"

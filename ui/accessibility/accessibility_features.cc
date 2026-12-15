@@ -109,6 +109,25 @@ bool ShouldDeprecateLandmarkRoleDescriptions() {
              ::features::kAccessibilityDeprecateLandmarkRoleDescriptions);
 }
 
+BASE_FEATURE(kAccessibilityMapToNewDocumentStructureClassNames,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsAccessibilityMapToNewDocumentStructureClassNamesEnabled() {
+  return base::FeatureList::IsEnabled(
+      ::features::kAccessibilityMapToNewDocumentStructureClassNames);
+}
+
+BASE_FEATURE(kAccessibilityDeprecateDocumentStructureRoleDescriptions,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool ShouldDeprecateDocumentStructureRoleDescriptions() {
+  // Only deprecate roleDescription when the new document structure classNames
+  // are enabled. Check the deprecation feature last so clients without the
+  // mapping flag do not activate a field trial for it.
+  return IsAccessibilityMapToNewDocumentStructureClassNamesEnabled() &&
+         base::FeatureList::IsEnabled(
+             ::features::
+                 kAccessibilityDeprecateDocumentStructureRoleDescriptions);
+}
+
 BASE_FEATURE(kAccessibilityTreeForViews, base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsAccessibilityTreeForViewsEnabled() {
   return base::FeatureList::IsEnabled(::features::kAccessibilityTreeForViews);

@@ -162,6 +162,10 @@ void DumpAccessibilityTreeTest::ChooseFeatures(
   // mappings enabled.
   disabled_features->emplace_back(features::kAccessibilityMapToNewClassNames);
   disabled_features->emplace_back(
+      features::kAccessibilityMapToNewDocumentStructureClassNames);
+  disabled_features->emplace_back(
+      features::kAccessibilityDeprecateDocumentStructureRoleDescriptions);
+  disabled_features->emplace_back(
       features::kAccessibilityMapToNewLandmarkClassNames);
   disabled_features->emplace_back(
       features::kAccessibilityDeprecateLandmarkRoleDescriptions);
@@ -284,6 +288,8 @@ class NewClassNamesDumpAccessibilityTreeTest
     enabled_features->emplace_back(features::kAccessibilityMapToNewClassNames);
 
     FeatureEnabler feature_enabler(enabled_features, disabled_features);
+    feature_enabler.Enable(
+        features::kAccessibilityMapToNewDocumentStructureClassNames);
     feature_enabler.Enable(features::kAccessibilityMapToNewLandmarkClassNames);
     feature_enabler.Enable(
         features::kAccessibilityMapToNewEditorialAnnotationsClassNames);
