@@ -46,7 +46,7 @@ class TabModelObserverJniBridge {
 
   // The following functions are called by JNI.
 
-  void DidSelectTab(TabAndroid* tab);
+  void DidSelectTab(TabAndroid* tab, int type);
 
   void WillCloseTabs(const std::vector<TabAndroid*>& tabs,
                      bool is_all_tabs,

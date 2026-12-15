@@ -53,7 +53,7 @@ class AutoPictureInPictureTabModelObserverHelper final
   void OnProfileWillBeDestroyed(Profile* profile) override;
 
   // TabModelObserver:
-  void DidSelectTab(TabAndroid* tab) override;
+  void DidSelectTab(TabAndroid* tab, TabModel::TabSelectionType type) override;
   void TabRemoved(TabAndroid* tab) override;
   void WillCloseTabs(const std::vector<TabAndroid*>& tabs,
                      bool is_all_tabs,

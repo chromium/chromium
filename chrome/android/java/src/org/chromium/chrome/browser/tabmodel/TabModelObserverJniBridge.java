@@ -64,7 +64,8 @@ class TabModelObserverJniBridge implements TabModelObserver, TabGroupObserver {
     public final void didSelectTab(Tab tab, @TabSelectionType int type, int lastId) {
         assert mNativeTabModelObserverJniBridge != null;
         assert tab.isInitialized();
-        TabModelObserverJniBridgeJni.get().didSelectTab(mNativeTabModelObserverJniBridge, tab);
+        TabModelObserverJniBridgeJni.get()
+                .didSelectTab(mNativeTabModelObserverJniBridge, tab, type);
     }
 
     @Override
@@ -316,7 +317,9 @@ class TabModelObserverJniBridge implements TabModelObserver, TabGroupObserver {
     @NativeMethods
     interface Natives {
         void didSelectTab(
-                JniPtr<NativeTabModelObserverJniBridge> self, @JniType("TabAndroid*") Tab tab);
+                JniPtr<NativeTabModelObserverJniBridge> self,
+                @JniType("TabAndroid*") Tab tab,
+                @TabSelectionType int type);
 
         void willCloseTabs(
                 JniPtr<NativeTabModelObserverJniBridge> self,

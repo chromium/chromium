@@ -898,7 +898,8 @@ void OwningTestTabModel::SelectTab(TabAndroid* tab) {
     active_tab_->web_contents()->UpdateWebContentsVisibility(
         content::Visibility::VISIBLE);
   }
-  observer_list_.Notify(&TabModelObserver::DidSelectTab, active_tab_.get());
+  observer_list_.Notify(&TabModelObserver::DidSelectTab, active_tab_.get(),
+                        TabModel::TabSelectionType::FROM_USER);
 }
 
 TabAndroidLoadedWaiter::TabAndroidLoadedWaiter(TabAndroid* tab) {

@@ -156,7 +156,8 @@ class FakeTabModel : public OwningTestTabModel {
   }
 
   void NotifyDidSelectTab(TabAndroid* tab) {
-    observers_.Notify(&TabModelObserver::DidSelectTab, tab);
+    observers_.Notify(&TabModelObserver::DidSelectTab, tab,
+                      TabModel::TabSelectionType::FROM_USER);
   }
 
   // Simulates an undoable closure of all tabs in the model on Clank
@@ -191,7 +192,8 @@ class FakeTabModel : public OwningTestTabModel {
     deferred_web_contents_.reset();
     deferred_tab_ = TabAndroid::CreateForTesting(profile, /*tab_id=*/999,
                                                  /*web_contents=*/nullptr);
-    observers_.Notify(&TabModelObserver::DidSelectTab, deferred_tab_.get());
+    observers_.Notify(&TabModelObserver::DidSelectTab, deferred_tab_.get(),
+                      TabModel::TabSelectionType::FROM_USER);
     return deferred_tab_.get();
   }
 

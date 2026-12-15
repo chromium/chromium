@@ -28,8 +28,8 @@ class TabModelObserver {
 
   virtual ~TabModelObserver();
 
-  // Called when a |tab| is selected.
-  virtual void DidSelectTab(TabAndroid* tab);
+  // Called when a |tab| is selected with the given |type|.
+  virtual void DidSelectTab(TabAndroid* tab, TabModel::TabSelectionType type);
 
   // Called before tabs are removed from the TabModel for closure.
   virtual void WillCloseTabs(const std::vector<TabAndroid*>& tabs,
@@ -49,7 +49,8 @@ class TabModelObserver {
       const std::vector<TabAndroid*>& tabs,
       bool canRestore);
 
-  // Called right before tabs closure is committed permanently and cannot be undone.
+  // Called right before tabs closure is committed permanently and cannot be
+  // undone.
   virtual void OnTabCloseCommitted(const std::vector<TabAndroid*>& tabs,
                                    bool is_all_tabs,
                                    bool can_restore,

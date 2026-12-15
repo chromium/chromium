@@ -94,7 +94,8 @@ void BackgroundOptInNotifier::OnTabModelRemoved(TabModel* tab_model) {
   }
 }
 
-void BackgroundOptInNotifier::DidSelectTab(TabAndroid* tab) {
+void BackgroundOptInNotifier::DidSelectTab(TabAndroid* tab,
+                                           TabModel::TabSelectionType type) {
   ScheduleForegroundNotification();
 }
 

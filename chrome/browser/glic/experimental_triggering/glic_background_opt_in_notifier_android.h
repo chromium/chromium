@@ -76,7 +76,7 @@ class BackgroundOptInNotifier : public BrowserCollectionObserver,
   // TabModelObserver:
   // Covers session restore or launch-intent tab creation setting the active
   // tab or activating the regular `TabModel` after window creation.
-  void DidSelectTab(TabAndroid* tab) override;
+  void DidSelectTab(TabAndroid* tab, TabModel::TabSelectionType type) override;
   void DidAddTab(TabAndroid* tab, TabModel::TabLaunchType type) override;
   void OnDidActiveStateChange(TabModel& tab_model, bool active) override;
   void OnTabModelDestroyed(TabModel& tab_model) override;

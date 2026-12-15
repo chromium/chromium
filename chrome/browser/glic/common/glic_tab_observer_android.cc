@@ -194,7 +194,8 @@ void GlicTabObserverAndroid::DidAddTab(TabAndroid* tab,
       TabCreationEvent{tab, old_tab, opener, ToTypeCreationType(type)});
 }
 
-void GlicTabObserverAndroid::DidSelectTab(TabAndroid* tab) {
+void GlicTabObserverAndroid::DidSelectTab(TabAndroid* tab,
+                                          TabModel::TabSelectionType type) {
   if (!tab) {
     return;
   }
@@ -259,10 +260,9 @@ void GlicTabObserverAndroid::OnTabCloseUndone(
   }
 }
 
-void GlicTabObserverAndroid::WillCloseTabs(
-    const std::vector<TabAndroid*>& tabs,
-    bool is_all_tabs,
-    bool allow_undo) {
+void GlicTabObserverAndroid::WillCloseTabs(const std::vector<TabAndroid*>& tabs,
+                                           bool is_all_tabs,
+                                           bool allow_undo) {
   if (tabs.empty()) {
     return;
   }

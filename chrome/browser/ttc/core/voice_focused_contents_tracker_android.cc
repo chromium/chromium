@@ -84,7 +84,9 @@ void VoiceFocusedContentsTrackerAndroid::OnTabModelRemoved(
   RemoveTabModel(tab_model);
 }
 
-void VoiceFocusedContentsTrackerAndroid::DidSelectTab(TabAndroid* tab) {
+void VoiceFocusedContentsTrackerAndroid::DidSelectTab(
+    TabAndroid* tab,
+    TabModel::TabSelectionType type) {
   // TabModelSelectorBase.initialize() activates the first TabModel without
   // firing OnDidActiveStateChange, so it may first become bindable here.
   UpdateBoundTabModel();

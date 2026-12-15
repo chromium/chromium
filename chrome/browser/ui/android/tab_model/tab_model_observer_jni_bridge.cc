@@ -43,10 +43,11 @@ TabModelObserverJniBridge::~TabModelObserverJniBridge() {
   Java_TabModelObserverJniBridge_detachFromTabModel(env, java_object_);
 }
 
-void TabModelObserverJniBridge::DidSelectTab(TabAndroid* tab) {
+void TabModelObserverJniBridge::DidSelectTab(TabAndroid* tab, int type) {
   CHECK(tab);
+  auto selection_type = static_cast<TabModel::TabSelectionType>(type);
   for (auto& observer : model_observers_) {
-    observer.DidSelectTab(tab);
+    observer.DidSelectTab(tab, selection_type);
   }
   for (auto& observer : interface_observers_) {
     observer.OnActiveTabChanged(*tab_model_, tab);

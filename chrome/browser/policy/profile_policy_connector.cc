@@ -125,10 +125,12 @@ class ProxiedPoliciesPropagatedWatcher : PolicyService::ProviderUpdateObserver {
   // PolicyService::Observer:
   void OnProviderUpdatePropagated(
       ConfigurationPolicyProvider* provider) override {
-    if (!proxied_policies_propagated_callback_)
+    if (!proxied_policies_propagated_callback_) {
       return;
-    if (provider != proxy_policy_provider_)
+    }
+    if (provider != proxy_policy_provider_) {
       return;
+    }
 
     if (!source_policy_provider_->IsInitializationComplete(
             POLICY_DOMAIN_CHROME)) {
@@ -139,8 +141,9 @@ class ProxiedPoliciesPropagatedWatcher : PolicyService::ProviderUpdateObserver {
   }
 
   void OnProviderUpdatePropagationTimedOut() {
-    if (!proxied_policies_propagated_callback_)
+    if (!proxied_policies_propagated_callback_) {
       return;
+    }
     LOG(WARNING) << "Waiting for proxied policies to propagate timed out.";
     std::move(proxied_policies_propagated_callback_).Run();
   }
@@ -189,7 +192,7 @@ class LocalTestInfoBarVisibilityManager :
   }
 
   // TabModelObserver
-  void DidSelectTab(TabAndroid* tab) override {
+  void DidSelectTab(TabAndroid* tab, TabModel::TabSelectionType type) override {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
     if (tab && tab->web_contents()) {
       EnsureInfobarForActiveLocalTestPolicies(tab->web_contents());
@@ -268,9 +271,9 @@ class LocalTestInfoBarVisibilityManager :
     auto* infobar_manager =
         infobars::ContentInfoBarManager::FromWebContents(web_contents);
     if (std::ranges::contains(
-        infobar_manager->infobars(),
-        infobars::InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR,
-        &infobars::InfoBar::GetIdentifier)) {
+            infobar_manager->infobars(),
+            infobars::InfoBarDelegate::LOCAL_TEST_POLICIES_APPLIED_INFOBAR,
+            &infobars::InfoBar::GetIdentifier)) {
       return;
     }
     CreateSimpleAlertInfoBar(
@@ -537,7 +540,7 @@ void ProfilePolicyConnector::Init(
   }
 #endif
 
-    local_test_policy_provider_ = connector->local_test_policy_provider();
+  local_test_policy_provider_ = connector->local_test_policy_provider();
 
   if (configuration_policy_provider) {
     policy_providers_.push_back(configuration_policy_provider);
@@ -651,16 +654,19 @@ void ProfilePolicyConnector::SetPolicyStoreForTesting(
 
 void ProfilePolicyConnector::Shutdown() {
 #if BUILDFLAG(IS_CHROMEOS)
-  if (is_primary_user_)
+  if (is_primary_user_) {
     GetProxyPolicyProvider()->SetUnownedDelegate(nullptr);
+  }
 
-  if (special_user_policy_provider_)
+  if (special_user_policy_provider_) {
     special_user_policy_provider_->Shutdown();
+  }
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
-  if (restricted_mgs_policy_provider)
+  if (restricted_mgs_policy_provider) {
     restricted_mgs_policy_provider->Shutdown();
+  }
 #endif
 
   for (auto& wrapped_policy_provider : wrapped_policy_providers_) {
@@ -673,15 +679,17 @@ bool ProfilePolicyConnector::IsManaged(
     base::Location caller_location
 #endif  // BUILDFLAG(IS_CHROMEOS)
 ) const {
-  if (is_managed_override_)
+  if (is_managed_override_) {
     return *is_managed_override_;
+  }
   const CloudPolicyStore* actual_policy_store = GetActualPolicyStore();
 #if BUILDFLAG(IS_CHROMEOS)
   RecordIsManagedCallerForChromeOS(user_.get(), actual_policy_store,
                                    caller_location);
 #endif  // BUILDFLAG(IS_CHROMEOS)
-  if (actual_policy_store)
+  if (actual_policy_store) {
     return actual_policy_store->is_managed();
+  }
   return false;
 }
 
@@ -704,8 +712,9 @@ base::flat_set<std::string> ProfilePolicyConnector::user_affiliation_ids()
     return user_affiliation_ids_for_testing_;
   }
   auto* store = GetActualPolicyStore();
-  if (!store || !store->has_policy())
+  if (!store || !store->has_policy()) {
     return {};
+  }
   const auto& ids = store->policy()->user_affiliation_ids();
   return {ids.begin(), ids.end()};
 }
@@ -726,8 +735,9 @@ void ProfilePolicyConnector::DoPostInit() {
 }
 
 const CloudPolicyStore* ProfilePolicyConnector::GetActualPolicyStore() const {
-  if (policy_store_)
+  if (policy_store_) {
     return policy_store_;
+  }
 #if BUILDFLAG(IS_CHROMEOS)
   if (special_user_policy_provider_) {
     // |special_user_policy_provider_| is non-null for device-local accounts,
@@ -737,8 +747,9 @@ const CloudPolicyStore* ProfilePolicyConnector::GetActualPolicyStore() const {
             ->browser_policy_connector_ash()
             ->GetDeviceCloudPolicyManager();
     // The device_cloud_policy_manager can be a nullptr in unit tests.
-    if (device_cloud_policy_manager)
+    if (device_cloud_policy_manager) {
       return device_cloud_policy_manager->core()->store();
+    }
   }
 #endif
   return nullptr;
@@ -749,8 +760,9 @@ ProfilePolicyConnector::DeterminePolicyProviderForPolicy(
     const char* policy_key) const {
   const PolicyNamespace chrome_ns(POLICY_DOMAIN_CHROME, "");
   for (const ConfigurationPolicyProvider* provider : policy_providers_) {
-    if (provider->policies().Get(chrome_ns).Get(policy_key))
+    if (provider->policies().Get(chrome_ns).Get(policy_key)) {
       return provider;
+    }
   }
   return nullptr;
 }

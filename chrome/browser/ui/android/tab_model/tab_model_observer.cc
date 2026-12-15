@@ -12,7 +12,8 @@ TabModelObserver::TabModelObserver() = default;
 
 TabModelObserver::~TabModelObserver() = default;
 
-void TabModelObserver::DidSelectTab(TabAndroid* tab) {}
+void TabModelObserver::DidSelectTab(TabAndroid* tab,
+                                    TabModel::TabSelectionType type) {}
 
 void TabModelObserver::WillCloseTabs(const std::vector<TabAndroid*>& tabs,
                                      bool is_all_tabs,
@@ -28,11 +29,10 @@ void TabModelObserver::OnFinishingMultipleTabClosure(
     const std::vector<TabAndroid*>& tabs,
     bool canRestore) {}
 
-void TabModelObserver::OnTabCloseCommitted(
-    const std::vector<TabAndroid*>& tabs,
-    bool is_all_tabs,
-    bool can_restore,
-    TabModel::TabClosingSource source) {}
+void TabModelObserver::OnTabCloseCommitted(const std::vector<TabAndroid*>& tabs,
+                                           bool is_all_tabs,
+                                           bool can_restore,
+                                           TabModel::TabClosingSource source) {}
 
 void TabModelObserver::DidAddTab(TabAndroid* tab,
                                  TabModel::TabLaunchType type) {}

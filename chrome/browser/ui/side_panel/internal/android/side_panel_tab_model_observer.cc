@@ -27,7 +27,8 @@ SidePanelTabModelObserver::~SidePanelTabModelObserver() {
   }
 }
 
-void SidePanelTabModelObserver::DidSelectTab(TabAndroid* tab) {
+void SidePanelTabModelObserver::DidSelectTab(TabAndroid* tab,
+                                             TabModel::TabSelectionType type) {
   CHECK(tab) << "New active tab should never be null.";
 
   // For some reason DidSelectTab() is triggered _twice_ when we call

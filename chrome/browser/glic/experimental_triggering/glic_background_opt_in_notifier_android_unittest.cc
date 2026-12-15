@@ -110,7 +110,8 @@ TEST_F(GlicBackgroundOptInNotifierAndroidTest,
   BackgroundOptInNotifier::Get().ScheduleForegroundNotification();
   BackgroundOptInNotifier::Get().OnBrowserCreated(/*browser=*/nullptr);
   BackgroundOptInNotifier::Get().OnBrowserActivated(/*browser=*/nullptr);
-  BackgroundOptInNotifier::Get().DidSelectTab(/*tab=*/nullptr);
+  BackgroundOptInNotifier::Get().DidSelectTab(
+      /*tab=*/nullptr, TabModel::TabSelectionType::FROM_USER);
   EXPECT_EQ(foreground_count, 0);
 
   ASSERT_TRUE(foreground_future.Wait());

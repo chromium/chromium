@@ -54,7 +54,7 @@ class VoiceFocusedContentsTrackerAndroid : public VoiceFocusedContentsTracker,
   void OnTabModelRemoved(TabModel* tab_model) override;
 
   // TabModelObserver:
-  void DidSelectTab(TabAndroid* tab) override;
+  void DidSelectTab(TabAndroid* tab, TabModel::TabSelectionType type) override;
   void OnTabClosePending(const std::vector<TabAndroid*>& tabs) override;
   void TabClosureUndone(TabAndroid* tab) override;
   void OnTabCloseUndone(const std::vector<TabAndroid*>& tabs) override;
