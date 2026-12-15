@@ -160,6 +160,9 @@ TEST(ModelBrokerClientTest,
 }
 
 TEST(ModelBrokerClientTest, DisconnectedClientCheckAvailability) {
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   OptimizationGuideLogger logger;
 
@@ -178,6 +181,9 @@ TEST(ModelBrokerClientTest, DisconnectedClientCheckAvailability) {
 }
 
 TEST(ModelBrokerClientTest, CheckAvailabilityAfterDisconnect) {
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   OptimizationGuideLogger logger;
 
@@ -205,6 +211,9 @@ TEST(ModelBrokerClientTest, CheckAvailabilityAfterDisconnect) {
 }
 
 TEST(ModelBrokerClientTest, ClientDestructionDropsPendingCheckAvailability) {
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   OptimizationGuideLogger logger;
 
@@ -229,6 +238,9 @@ TEST(ModelBrokerClientTest, ClientDestructionDropsPendingCheckAvailability) {
 
 TEST(ModelBrokerClientTest,
      ReentrantDestructionInCheckAvailabilityOnDisconnect) {
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   OptimizationGuideLogger logger;
 
@@ -259,6 +271,9 @@ TEST(ModelBrokerClientTest,
 
 TEST(ModelBrokerClientTest, ReentrantDestructionInCheckAvailabilityCallback) {
   ScopedModelBrokerFeatureList scoped_feature_list;
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   FakeManifestBroker broker;
   ScenarioBuilder::MinimalTestScenario(broker.component_state());
@@ -282,6 +297,9 @@ TEST(ModelBrokerClientTest, ReentrantDestructionInCheckAvailabilityCallback) {
 
 TEST(ModelBrokerClientTest, CheckAvailabilityDoesNotCreateSubscriber) {
   ScopedModelBrokerFeatureList scoped_feature_list;
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   FakeManifestBroker broker;
   ScenarioBuilder::MinimalTestScenario(broker.component_state());
@@ -301,6 +319,9 @@ TEST(ModelBrokerClientTest, CheckAvailabilityDoesNotCreateSubscriber) {
 
 TEST(ModelBrokerClientTest, CheckAvailabilityRejectsUnknownUseCase) {
   ScopedModelBrokerFeatureList scoped_feature_list;
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   FakeManifestBroker broker;
   ScenarioBuilder::MinimalTestScenario(broker.component_state());
@@ -337,6 +358,9 @@ TEST(ModelBrokerClientTest, CheckAvailabilityDisabledFeature) {
 TEST(ModelBrokerClientTest,
      CheckAvailabilityReportsTransientErrorDetailedReason) {
   ScopedModelBrokerFeatureList scoped_feature_list;
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   FakeManifestBroker broker;
@@ -381,6 +405,9 @@ TEST(ModelBrokerClientTest,
 
 TEST(ModelBrokerClientTest, CheckAvailabilityToolUseMatchesModelClient) {
   ScopedModelBrokerFeatureList scoped_feature_list;
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   FakeManifestBroker broker;
   ScenarioBuilder::MinimalTestScenario(broker.component_state());
@@ -401,6 +428,9 @@ TEST(ModelBrokerClientTest, CheckAvailabilityToolUseMatchesModelClient) {
 
 TEST(ModelBrokerClientTest, BrokerDestructionWithQueuedCheckAvailability) {
   ScopedModelBrokerFeatureList scoped_feature_list;
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::TaskEnvironment task_environment_;
   auto broker = std::make_unique<FakeManifestBroker>();
   ScenarioBuilder::MinimalTestScenario(broker->component_state());
