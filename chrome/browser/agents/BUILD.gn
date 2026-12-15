@@ -73,7 +73,10 @@ source_set("impl") {
   ]
 
   if (!is_android) {
-    deps += [ ":tab_group_coordinator" ]
+    deps += [
+      ":pane_manager",
+      ":tab_group_coordinator",
+    ]
   }
 }
 
@@ -92,6 +95,28 @@ source_set("tab_controller") {
 }
 
 if (!is_android) {
+  source_set("pane_manager") {
+    sources = [
+      "agent_pane_manager.cc",
+      "agent_pane_manager.h",
+    ]
+
+    public_deps = [
+      ":agents",
+      "//base",
+      "//chrome/browser/profiles:profile",
+      "//extensions/common",
+      "//url",
+    ]
+
+    deps = [
+      "//content/public/browser",
+      "//extensions/browser",
+      "//extensions/common:mojom",
+      "//ui/base",
+    ]
+  }
+
   source_set("tab_group_coordinator") {
     sources = [
       "agent_tab_group_coordinator.cc",
@@ -169,10 +194,12 @@ source_set("unit_tests") {
 
   if (!is_android) {
     sources += [
+      "agent_pane_manager_unittest.cc",
       "agent_tab_group_coordinator_unittest.cc",
       "agent_window_controller_unittest.cc",
     ]
     deps += [
+      ":pane_manager",
       ":tab_group_coordinator",
       ":window_controller",
       "//chrome/browser/ui:ui_features",
@@ -183,6 +210,7 @@ source_set("unit_tests") {
       "//components/split_tabs",
       "//components/tab_groups",
       "//content/public/browser",
+      "//extensions/common:mojom",
       "//ui/base",
       "//ui/base/mojom",
     ]

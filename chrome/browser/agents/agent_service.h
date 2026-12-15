@@ -52,6 +52,7 @@ namespace agents {
 
 class AgentPermissionsManager;
 #if !BUILDFLAG(IS_ANDROID)
+class AgentPaneManager;
 class AgentTabGroupCoordinator;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -133,6 +134,13 @@ class AgentService : public KeyedService,
   // agent is removed or on `Shutdown()`.
   AgentPermissionsManager* GetPermissionsManager(
       const extensions::ExtensionId& extension_id);
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Returns the profile-scoped manager for agent-owned `WebContents` panes, or
+  // nullptr after `Shutdown()`.
+  AgentPaneManager* GetPaneManager();
+  const AgentPaneManager* GetPaneManager() const;
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Replaces the conversations for the agent backed by `extension_id`, and
   // notifies observers if they changed. For each incoming conversation,
@@ -358,6 +366,8 @@ class AgentService : public KeyedService,
   // Coordinates default tab grouping for newly actuated tabs across windows
   // using `tabs::TabCollectionHandle`.
   std::unique_ptr<AgentTabGroupCoordinator> tab_group_coordinator_;
+  // Manages agent-owned `WebContents` panes across side panels and tab strips.
+  std::unique_ptr<AgentPaneManager> pane_manager_;
 #endif  // !BUILDFLAG(IS_ANDROID)
   base::ObserverList<Observer> observers_;
   base::ScopedObservation<extensions::ExtensionRegistry,

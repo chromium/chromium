@@ -60,6 +60,7 @@
 #include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
@@ -2241,6 +2242,30 @@ TEST_F(AgentServiceTest, StartUpdateAndStopTaskCoordinateDefaultTabGroup) {
                                  ->title());
 
   tab_strip.CloseAllTabs();
+}
+
+TEST_F(AgentServiceTest, PaneManagerCleansUpOnExtensionUnload) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  AgentPaneManager* pane_manager = service->GetPaneManager();
+  ASSERT_NE(nullptr, pane_manager);
+
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Pane Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(extension);
+
+  CreatePaneOptions options;
+  options.url = GURL("chrome-extension://" + extension->id() + "/panel.html");
+  options.mode = AgentPaneMode::kHidden;
+  auto pane = pane_manager->CreatePane(extension->id(), std::move(options));
+  ASSERT_TRUE(pane.has_value()) << pane.error();
+  EXPECT_EQ(1u, pane_manager->GetPanes(PaneFilter()).size());
+
+  UnloadExtension(extension);
+  EXPECT_TRUE(pane_manager->GetPanes(PaneFilter()).empty());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

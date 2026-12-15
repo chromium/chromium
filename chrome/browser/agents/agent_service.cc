@@ -55,6 +55,7 @@
 #include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/agents/agent_pane_manager.h"
 #include "chrome/browser/agents/agent_tab_group_coordinator.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
@@ -166,8 +167,11 @@ AgentService::AgentService(content::BrowserContext* context)
   extensions::ExtensionRegistry* registry =
       extensions::ExtensionRegistry::Get(context_);
 #if !BUILDFLAG(IS_ANDROID)
-  tab_group_coordinator_ = std::make_unique<AgentTabGroupCoordinator>(
-      Profile::FromBrowserContext(context_));
+  Profile* profile = Profile::FromBrowserContext(context_);
+  tab_group_coordinator_ = std::make_unique<AgentTabGroupCoordinator>(profile);
+  pane_manager_ = std::make_unique<AgentPaneManager>(
+      profile,
+      base::BindRepeating(&AgentService::GetAgent, base::Unretained(this)));
 #endif  // !BUILDFLAG(IS_ANDROID)
   registry_observation_.Observe(registry);
   for (const scoped_refptr<const extensions::Extension>& extension :
@@ -238,6 +242,16 @@ AgentPermissionsManager* AgentService::GetPermissionsManager(
     const extensions::ExtensionId& extension_id) {
   return base::FindPtrOrNull(permissions_managers_, extension_id);
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+AgentPaneManager* AgentService::GetPaneManager() {
+  return pane_manager_.get();
+}
+
+const AgentPaneManager* AgentService::GetPaneManager() const {
+  return pane_manager_.get();
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool AgentService::SetConversations(
     const extensions::ExtensionId& extension_id,
@@ -660,6 +674,17 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   }
   PrunePausedActuationTabs();
 #if !BUILDFLAG(IS_ANDROID)
+  if (pane_manager_) {
+    base::flat_set<extensions::ExtensionId> stale_agent_ids;
+    for (const AgentPaneInfo& pane : pane_manager_->GetPanes(PaneFilter())) {
+      if (!GetAgent(pane.agent_id)) {
+        stale_agent_ids.insert(pane.agent_id);
+      }
+    }
+    for (const extensions::ExtensionId& stale_id : stale_agent_ids) {
+      pane_manager_->RemovePanesForAgent(stale_id);
+    }
+  }
   if (tab_group_coordinator_) {
     tab_group_coordinator_->ClearAllState();
   }
@@ -854,6 +879,10 @@ void AgentService::Shutdown() {
   weak_ptr_factory_.InvalidateWeakPtrs();
   origin_gating_registration_.reset();
 #if !BUILDFLAG(IS_ANDROID)
+  if (pane_manager_) {
+    pane_manager_->Shutdown();
+    pane_manager_.reset();
+  }
   tab_group_coordinator_.reset();
 #endif  // !BUILDFLAG(IS_ANDROID)
   // Destroying the managers drops their pending `RequestAccess()` replies. The
@@ -888,6 +917,9 @@ void AgentService::OnExtensionUnloaded(
     permissions_managers_.erase(extension->id());
     PrunePausedActuationTabs();
 #if !BUILDFLAG(IS_ANDROID)
+    if (pane_manager_) {
+      pane_manager_->RemovePanesForAgent(extension->id());
+    }
     if (tab_group_coordinator_) {
       tab_group_coordinator_->ClearAgentState(extension->id());
     }
