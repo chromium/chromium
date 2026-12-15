@@ -4,12 +4,20 @@
 
 #include "chrome/browser/actor/actor_keyed_service_factory.h"
 
+#include <algorithm>
+#include <vector>
+
+#include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/task_ui/buildflags.h"
+#include "chrome/browser/browser_actuator/browser_actuator_log_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/dependency_graph.h"
+#include "components/keyed_service/core/dependency_node.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -42,6 +50,22 @@ TEST_F(ActorKeyedServiceFactoryTest, NoSwitchInstallsDefaultTaskUiModel) {
   ASSERT_NE(service, nullptr);
   ASSERT_NE(service->GetActorTaskUiModel(), nullptr);
   EXPECT_TRUE(service->GetActorTaskUiModel()->GetTasks().empty());
+}
+
+TEST_F(ActorKeyedServiceFactoryTest, ShutsDownBeforeBrowserActuatorLogService) {
+  auto* actor_factory = ActorKeyedServiceFactory::GetInstance();
+  auto* log_factory =
+      browser_actuator::BrowserActuatorLogServiceFactory::GetInstance();
+
+  DependencyGraph& graph = BrowserContextDependencyManager::GetInstance()
+                               ->GetDependencyGraphForTesting();
+  std::vector<raw_ptr<DependencyNode, DanglingUntriaged>> destruction_order;
+  ASSERT_TRUE(graph.GetDestructionOrder(&destruction_order));
+  auto actor_it = std::ranges::find(destruction_order, actor_factory);
+  auto log_it = std::ranges::find(destruction_order, log_factory);
+  ASSERT_NE(actor_it, destruction_order.end());
+  ASSERT_NE(log_it, destruction_order.end());
+  EXPECT_LT(actor_it, log_it);
 }
 
 #if BUILDFLAG(ENABLE_ACTOR_TASK_UI_FAKE_SCENARIO)

@@ -52,6 +52,7 @@
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/breadcrumbs/breadcrumb_manager_keyed_service_factory.h"
 #include "chrome/browser/browser_actuator/agent_browser_service_factory.h"
+#include "chrome/browser/browser_actuator/browser_actuator_log_service_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browsing_data/browsing_data_history_observer_service.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager_factory.h"
@@ -869,6 +870,7 @@ void ChromeBrowserMainExtraPartsProfiles::
 #endif
 #endif
   browser_actuator::AgentBrowserServiceFactory::GetInstance();
+  browser_actuator::BrowserActuatorLogServiceFactory::GetInstance();
 #if BUILDFLAG(IS_MAC)
   browser_actuator::ColocationProofServiceFactory::GetInstance();
   browser_actuator::ProfileRegistryServiceFactory::GetInstance();

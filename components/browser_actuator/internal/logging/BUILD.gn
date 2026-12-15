@@ -5,7 +5,7 @@
 source_set("logging") {
   visibility = [
     ":*",
-    "//chrome/browser/browser_actuator:factory",
+    "//chrome/browser/browser_actuator:log_service_factory",
   ]
 
   sources = [
