@@ -605,8 +605,8 @@ TEST_F(OnDeviceTranslationServiceControllerTest,
   // lowered.
   fake_installer_->RegisterLanguagePack(LanguagePackKey::kEn_Ja);
   ASSERT_EQ(fake_installer_->RegisteredLanguagePacks().size(), 3u);
-  ASSERT_FALSE(fake_installer_->InstalledLanguagePacks().contains(
-      LanguagePackKey::kEn_Ja));
+  ASSERT_FALSE(
+      fake_installer_->InstalledLanguagePacks().Has(LanguagePackKey::kEn_Ja));
 
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
@@ -1082,8 +1082,8 @@ TEST_F(OnDeviceTranslationServiceControllerLifetimeTest,
   service_controller_->Translate("en", "ja", "hi", missing.GetCallback());
   EXPECT_EQ(missing.Get(), base::unexpected(TranslateError::kFailed));
   EXPECT_EQ(launch_count_, 0);
-  EXPECT_FALSE(fake_installer_->RegisteredLanguagePacks().contains(
-      LanguagePackKey::kEn_Ja));
+  EXPECT_FALSE(
+      fake_installer_->RegisteredLanguagePacks().Has(LanguagePackKey::kEn_Ja));
 
   base::test::TestFuture<base::expected<std::string, TranslateError>> same;
   service_controller_->Translate("en", "en", "hi", same.GetCallback());

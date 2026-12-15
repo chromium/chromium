@@ -6,7 +6,6 @@
 #define COMPONENTS_ON_DEVICE_TRANSLATION_INSTALLER_H_
 
 #include <optional>
-#include <set>
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_forward.h"
@@ -86,9 +85,9 @@ class OnDeviceTranslationInstaller {
   // library state. Some platforms find this out asynchronously the first time.
   virtual void LoadLibraryState(base::OnceClosure callback);
   // Returns the set of registered language packs.
-  virtual std::set<LanguagePackKey> RegisteredLanguagePacks() const = 0;
+  virtual LanguagePackKeySet RegisteredLanguagePacks() const = 0;
   // Returns the set of installed language packs.
-  virtual std::set<LanguagePackKey> InstalledLanguagePacks() const = 0;
+  virtual LanguagePackKeySet InstalledLanguagePacks() const = 0;
 
   // Returns the library installation path.
   virtual base::FilePath GetLibraryPath() const = 0;

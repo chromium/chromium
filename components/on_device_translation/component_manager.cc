@@ -110,17 +110,16 @@ bool ComponentManager::RegisterTranslateKitComponent() {
 }
 
 // static
-std::set<LanguagePackKey> ComponentManager::GetRegisteredLanguagePacks() {
+LanguagePackKeySet ComponentManager::GetRegisteredLanguagePacks() {
   auto* installer = OnDeviceTranslationInstaller::GetInstance();
   return installer ? installer->RegisteredLanguagePacks()
-                   : std::set<LanguagePackKey>();
+                   : LanguagePackKeySet();
 }
 
 // static
-std::set<LanguagePackKey> ComponentManager::GetInstalledLanguagePacks() {
+LanguagePackKeySet ComponentManager::GetInstalledLanguagePacks() {
   auto* installer = OnDeviceTranslationInstaller::GetInstance();
-  return installer ? installer->InstalledLanguagePacks()
-                   : std::set<LanguagePackKey>();
+  return installer ? installer->InstalledLanguagePacks() : LanguagePackKeySet();
 }
 
 // static

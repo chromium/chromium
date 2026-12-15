@@ -9,7 +9,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <vector>
 
 #include "base/byte_size.h"
@@ -46,8 +45,8 @@ class OnDeviceTranslationInstallerImpl
   bool IsSupported() const override;
   bool IsInit() const override;
   void LoadLibraryState(base::OnceClosure callback) override;
-  std::set<LanguagePackKey> InstalledLanguagePacks() const override;
-  std::set<LanguagePackKey> RegisteredLanguagePacks() const override;
+  LanguagePackKeySet InstalledLanguagePacks() const override;
+  LanguagePackKeySet RegisteredLanguagePacks() const override;
   base::FilePath GetLibraryPath() const override;
   base::FilePath GetLanguagePackPath(
       LanguagePackKey language_pack) const override;
@@ -96,7 +95,7 @@ class OnDeviceTranslationInstallerImpl
   void OnLanguagePackUpdateFinished(LanguagePackKey language_pack,
                                     update_client::Error error);
 
-  std::set<LanguagePackKey> GetLanguagePackKeysFromCommandLine() const;
+  LanguagePackKeySet GetLanguagePackKeysFromCommandLine() const;
 
   const std::unique_ptr<TranslateKitLibrarySource> library_source_;
   const raw_ptr<component_updater::ComponentUpdateService> component_updater_ =
@@ -112,10 +111,10 @@ class OnDeviceTranslationInstallerImpl
   // Whether a library connectivity check started by `Init()` is in flight.
   bool library_check_in_progress_ = false;
   // Language packs that are being registered or updated on demand.
-  std::set<LanguagePackKey> language_pack_updates_in_progress_;
+  LanguagePackKeySet language_pack_updates_in_progress_;
 
   // Language packs that wait for the checks before the download.
-  std::set<LanguagePackKey> language_pack_checks_in_progress_;
+  LanguagePackKeySet language_pack_checks_in_progress_;
   // We hide away the logic to notify observers.
   class Notifier;
   std::unique_ptr<Notifier> notifier_;

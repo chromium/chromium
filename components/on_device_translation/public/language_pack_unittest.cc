@@ -576,35 +576,32 @@ TEST(LanguagePackUtilTest, GetRegisteredFlagPrefName) {
 TEST(LanguagePackUtilTest, CalculateRequiredLanguagePacks) {
   // Check that invalid language codes are not supported.
   EXPECT_THAT(CalculateRequiredLanguagePacks("en", "invalid"),
-              std::set<LanguagePackKey>());
+              LanguagePackKeySet());
   EXPECT_THAT(CalculateRequiredLanguagePacks("invalid", "en"),
-              std::set<LanguagePackKey>());
+              LanguagePackKeySet());
 
   // Check that the same language is not supported.
-  EXPECT_THAT(CalculateRequiredLanguagePacks("en", "en"),
-              std::set<LanguagePackKey>());
-  EXPECT_THAT(CalculateRequiredLanguagePacks("es", "es"),
-              std::set<LanguagePackKey>());
-  EXPECT_THAT(CalculateRequiredLanguagePacks("ja", "ja"),
-              std::set<LanguagePackKey>());
+  EXPECT_THAT(CalculateRequiredLanguagePacks("en", "en"), LanguagePackKeySet());
+  EXPECT_THAT(CalculateRequiredLanguagePacks("es", "es"), LanguagePackKeySet());
+  EXPECT_THAT(CalculateRequiredLanguagePacks("ja", "ja"), LanguagePackKeySet());
 
   // One of the languages is English.
   EXPECT_THAT(CalculateRequiredLanguagePacks("en", "es"),
-              std::set<LanguagePackKey>({LanguagePackKey::kEn_Es}));
+              LanguagePackKeySet({LanguagePackKey::kEn_Es}));
   EXPECT_THAT(CalculateRequiredLanguagePacks("es", "en"),
-              std::set<LanguagePackKey>({LanguagePackKey::kEn_Es}));
+              LanguagePackKeySet({LanguagePackKey::kEn_Es}));
   EXPECT_THAT(CalculateRequiredLanguagePacks("en", "ja"),
-              std::set<LanguagePackKey>({LanguagePackKey::kEn_Ja}));
+              LanguagePackKeySet({LanguagePackKey::kEn_Ja}));
   EXPECT_THAT(CalculateRequiredLanguagePacks("ja", "en"),
-              std::set<LanguagePackKey>({LanguagePackKey::kEn_Ja}));
+              LanguagePackKeySet({LanguagePackKey::kEn_Ja}));
 
   // Both languages are non-English.
-  EXPECT_THAT(CalculateRequiredLanguagePacks("es", "ja"),
-              std::set<LanguagePackKey>(
-                  {LanguagePackKey::kEn_Es, LanguagePackKey::kEn_Ja}));
-  EXPECT_THAT(CalculateRequiredLanguagePacks("ja", "es"),
-              std::set<LanguagePackKey>(
-                  {LanguagePackKey::kEn_Es, LanguagePackKey::kEn_Ja}));
+  EXPECT_THAT(
+      CalculateRequiredLanguagePacks("es", "ja"),
+      LanguagePackKeySet({LanguagePackKey::kEn_Es, LanguagePackKey::kEn_Ja}));
+  EXPECT_THAT(
+      CalculateRequiredLanguagePacks("ja", "es"),
+      LanguagePackKeySet({LanguagePackKey::kEn_Es, LanguagePackKey::kEn_Ja}));
 }
 
 TEST(LanguagePackUtilTest, GetPackageInstallDirName) {

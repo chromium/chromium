@@ -29,13 +29,13 @@ bool FakeOnDeviceTranslationInstaller::IsInit() const {
   return is_init_;
 }
 
-std::set<LanguagePackKey>
-FakeOnDeviceTranslationInstaller::RegisteredLanguagePacks() const {
+LanguagePackKeySet FakeOnDeviceTranslationInstaller::RegisteredLanguagePacks()
+    const {
   return registered_lang_packs_;
 }
 
-std::set<LanguagePackKey>
-FakeOnDeviceTranslationInstaller::InstalledLanguagePacks() const {
+LanguagePackKeySet FakeOnDeviceTranslationInstaller::InstalledLanguagePacks()
+    const {
   return installed_lang_packs_;
 }
 
@@ -101,7 +101,7 @@ void FakeOnDeviceTranslationInstaller::InitNow(
 
 void FakeOnDeviceTranslationInstaller::InstallLanguagePack(
     LanguagePackKey language_pack) {
-  registered_lang_packs_.insert(language_pack);
+  registered_lang_packs_.Put(language_pack);
   if (!install_language_packs_automatically_) {
     return;
   }
@@ -113,8 +113,8 @@ void FakeOnDeviceTranslationInstaller::InstallLanguagePack(
 
 void FakeOnDeviceTranslationInstaller::InstallLanguagePackNow(
     LanguagePackKey language_pack) {
-  registered_lang_packs_.insert(language_pack);
-  installed_lang_packs_.insert(language_pack);
+  registered_lang_packs_.Put(language_pack);
+  installed_lang_packs_.Put(language_pack);
   for (Observer& observer : observers_) {
     observer.OnLanguagePackInstallationChanged(language_pack);
     observer.OnLanguagePackInstalled(language_pack);
@@ -123,7 +123,7 @@ void FakeOnDeviceTranslationInstaller::InstallLanguagePackNow(
 
 void FakeOnDeviceTranslationInstaller::RegisterLanguagePack(
     LanguagePackKey language_pack) {
-  registered_lang_packs_.insert(language_pack);
+  registered_lang_packs_.Put(language_pack);
 }
 
 void FakeOnDeviceTranslationInstaller::FailLibraryInstallNow(
@@ -141,8 +141,8 @@ void FakeOnDeviceTranslationInstaller::FailLanguagePackInstallNow(
     InstallError error) {
   // Cancel the `InstallLanguagePackNow()` tasks that are pending.
   weak_ptr_factory_.InvalidateWeakPtrs();
-  if (!installed_lang_packs_.contains(language_pack)) {
-    registered_lang_packs_.erase(language_pack);
+  if (!installed_lang_packs_.Has(language_pack)) {
+    registered_lang_packs_.Remove(language_pack);
   }
   for (Observer& observer : observers_) {
     observer.OnLanguagePackInstallFailed(language_pack, error);
@@ -151,8 +151,8 @@ void FakeOnDeviceTranslationInstaller::FailLanguagePackInstallNow(
 
 void FakeOnDeviceTranslationInstaller::UnInstallLanguagePack(
     LanguagePackKey language_pack) {
-  registered_lang_packs_.erase(language_pack);
-  installed_lang_packs_.erase(language_pack);
+  registered_lang_packs_.Remove(language_pack);
+  installed_lang_packs_.Remove(language_pack);
   for (Observer& observer : observers_) {
     observer.OnLanguagePackInstallationChanged(language_pack);
   }

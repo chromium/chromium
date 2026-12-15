@@ -6,16 +6,14 @@
 #define COMPONENTS_ON_DEVICE_TRANSLATION_COMPONENT_MANAGER_H_
 
 #include <optional>
-#include <set>
 #include <vector>
 
 #include "base/auto_reset.h"
 #include "base/files/file_path.h"
+#include "components/on_device_translation/public/language_pack.h"
 #include "components/on_device_translation/public/mojom/on_device_translation_service.mojom-forward.h"
 
 namespace on_device_translation {
-
-enum class LanguagePackKey;
 
 // This class handles the TranslateKit component and the language pack
 // components.
@@ -33,9 +31,9 @@ class ComponentManager {
   static bool HasTranslateKitLibraryPathFromCommandLine();
 
   // Returns the language packs that were registered.
-  static std::set<LanguagePackKey> GetRegisteredLanguagePacks();
+  static LanguagePackKeySet GetRegisteredLanguagePacks();
   // Returns the language packs that were installed and ready to use.
-  static std::set<LanguagePackKey> GetInstalledLanguagePacks();
+  static LanguagePackKeySet GetInstalledLanguagePacks();
 
   ComponentManager();
   virtual ~ComponentManager();

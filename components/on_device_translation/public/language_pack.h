@@ -8,13 +8,12 @@
 #include <stdint.h>
 
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "base/containers/enum_set.h"
 #include "base/containers/fixed_flat_map.h"
-#include "base/containers/fixed_flat_set.h"
 #include "components/on_device_translation/public/supported_languages.h"
 
 namespace on_device_translation {
@@ -22,6 +21,7 @@ namespace on_device_translation {
 // The key for language pack components.
 enum class LanguagePackKey {
   kEn_Es = 0,
+  kMinValue = kEn_Es,
   kEn_Ja = 1,
   kAr_En = 2,
   kBn_En = 3,
@@ -62,6 +62,8 @@ enum class LanguagePackKey {
   kMaxValue = kEn_Mr,
 };
 
+using LanguagePackKeySet = base::EnumSet<LanguagePackKey>;
+
 // The config for a language pack component.
 struct LanguagePackComponentConfig {
   const SupportedLanguage language1;
@@ -71,16 +73,9 @@ struct LanguagePackComponentConfig {
 
 // The return type for `GetLanguagePackRequirements`.
 struct LanguagePackRequirements {
-  LanguagePackRequirements();
-  ~LanguagePackRequirements();
-  LanguagePackRequirements(const LanguagePackRequirements&) = delete;
-  LanguagePackRequirements& operator=(const LanguagePackRequirements&) = delete;
-  LanguagePackRequirements(LanguagePackRequirements&&) noexcept;
-  LanguagePackRequirements& operator=(LanguagePackRequirements&&) noexcept;
-
-  std::set<LanguagePackKey> required_packs;
-  std::vector<LanguagePackKey> required_not_installed_packs;
-  std::vector<LanguagePackKey> to_be_registered_packs;
+  LanguagePackKeySet required_packs;
+  LanguagePackKeySet required_not_installed_packs;
+  LanguagePackKeySet to_be_registered_packs;
 };
 
 // The config for the TranslateKit en-es language pack.
@@ -484,9 +479,8 @@ const LanguagePackComponentConfig& GetLanguagePackComponentConfig(
 // non-English languages is done by first translating to English. This logic
 // needs to be updated when direct translation between non-English languages is
 // supported by the library.
-std::set<LanguagePackKey> CalculateRequiredLanguagePacks(
-    std::string_view source_lang,
-    std::string_view target_lang);
+LanguagePackKeySet CalculateRequiredLanguagePacks(std::string_view source_lang,
+                                                  std::string_view target_lang);
 
 // Returns the name for the install directory of a language pack.
 // eg: "en_es".

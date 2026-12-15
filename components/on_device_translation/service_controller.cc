@@ -6,13 +6,13 @@
 
 #include <algorithm>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/containers/enum_set.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -134,10 +134,10 @@ OnDeviceTranslationController::CreateTranslatorError ToCreateTranslatorError(
 }  // namespace
 
 OnDeviceTranslationServiceController::PendingTask::PendingTask(
-    std::set<LanguagePackKey> required_packs,
+    LanguagePackKeySet required_packs,
     base::OnceClosure once_closure,
     base::OnceCallback<void(CreateTranslatorError)> on_failure)
-    : required_packs(std::move(required_packs)),
+    : required_packs(required_packs),
       once_closure(std::move(once_closure)),
       on_failure(std::move(on_failure)) {}
 
@@ -188,13 +188,13 @@ OnDeviceTranslationServiceController::ResolveInstalledLanguagePair(
       !best_fit_target_language.has_value()) {
     return std::nullopt;
   }
-  const auto required_packs = CalculateRequiredLanguagePacks(
+  const LanguagePackKeySet required_packs = CalculateRequiredLanguagePacks(
       *best_fit_source_language, *best_fit_target_language);
   if (required_packs.empty()) {
     return std::nullopt;
   }
-  const auto installed_packs = installer.InstalledLanguagePacks();
-  if (!std::ranges::includes(installed_packs, required_packs)) {
+  const LanguagePackKeySet installed_packs = installer.InstalledLanguagePacks();
+  if (!installed_packs.HasAll(required_packs)) {
     return std::nullopt;
   }
   return std::make_pair(std::move(*best_fit_source_language),
@@ -309,9 +309,9 @@ void OnDeviceTranslationServiceController::
   if (!language_pack_requirements.to_be_registered_packs.empty()) {
     const int max_packs = GetTranslationAPIMaxInstalledLanguagePacks();
     if (max_packs > 0) {
-      std::set<LanguagePackKey> existing_packs =
-          installer_->InstalledLanguagePacks();
-      existing_packs.merge(installer_->RegisteredLanguagePacks());
+      const LanguagePackKeySet existing_packs =
+          base::Union(installer_->InstalledLanguagePacks(),
+                      installer_->RegisteredLanguagePacks());
       if (existing_packs.size() +
               language_pack_requirements.to_be_registered_packs.size() >
           static_cast<size_t>(max_packs)) {
@@ -354,7 +354,7 @@ void OnDeviceTranslationServiceController::
     // registered before, so that a download that failed earlier is retried and
     // reports its outcome to this request. A synchronous failure may reject
     // pending tasks and allow the owner to destroy `this`.
-    for (const auto& language_pack :
+    for (LanguagePackKey language_pack :
          language_pack_requirements.required_not_installed_packs) {
       installer_->InstallLanguagePack(language_pack);
       if (!weak_this) {
@@ -613,12 +613,12 @@ void OnDeviceTranslationServiceController::OnLibraryInstallFailed(
 void OnDeviceTranslationServiceController::OnLanguagePackInstallFailed(
     LanguagePackKey language_pack,
     InstallError error) {
-  if (installer_->InstalledLanguagePacks().contains(language_pack)) {
+  if (installer_->InstalledLanguagePacks().Has(language_pack)) {
     return;
   }
   RejectPendingTasks(
       [language_pack](const PendingTask& task) {
-        return task.required_packs.contains(language_pack);
+        return task.required_packs.Has(language_pack);
       },
       ToCreateTranslatorError(
           error, CreateTranslatorError::kLanguagePackDownloadFailed));
@@ -647,8 +647,7 @@ void OnDeviceTranslationServiceController::UpdateRunningServiceLanguagePack(
   if (!service_remote_) {
     return;
   }
-  const bool installed =
-      installer_->InstalledLanguagePacks().contains(lang_pack);
+  const bool installed = installer_->InstalledLanguagePacks().Has(lang_pack);
   const bool service_has_pack = std::ranges::contains(
       service_language_packs_, lang_pack, &LanguagePackPath::first);
   if (installed && !service_has_pack) {
@@ -689,14 +688,11 @@ void OnDeviceTranslationServiceController::MaybeRunPendingTasks() {
   if (!installer_->IsInit()) {
     return;
   }
-  const auto installed_packs = installer_->InstalledLanguagePacks();
+  const LanguagePackKeySet installed_packs =
+      installer_->InstalledLanguagePacks();
   std::vector<PendingTask> pending_tasks = std::exchange(pending_tasks_, {});
   for (auto& task : pending_tasks) {
-    if (std::ranges::all_of(task.required_packs.begin(),
-                            task.required_packs.end(),
-                            [&](const LanguagePackKey& key) {
-                              return installed_packs.contains(key);
-                            })) {
+    if (installed_packs.HasAll(task.required_packs)) {
       std::move(task.once_closure).Run();
     } else {
       pending_tasks_.push_back(std::move(task));

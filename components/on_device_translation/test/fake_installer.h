@@ -7,7 +7,6 @@
 
 #include <map>
 #include <optional>
-#include <set>
 #include <vector>
 
 #include "base/files/file_path.h"
@@ -28,8 +27,8 @@ class FakeOnDeviceTranslationInstaller : public OnDeviceTranslationInstaller {
   bool IsSupported() const override;
   bool IsInit() const override;
   void LoadLibraryState(base::OnceClosure callback) override;
-  std::set<LanguagePackKey> RegisteredLanguagePacks() const override;
-  std::set<LanguagePackKey> InstalledLanguagePacks() const override;
+  LanguagePackKeySet RegisteredLanguagePacks() const override;
+  LanguagePackKeySet InstalledLanguagePacks() const override;
   base::FilePath GetLibraryPath() const override;
   base::FilePath GetLanguagePackPath(
       LanguagePackKey language_pack) const override;
@@ -86,8 +85,8 @@ class FakeOnDeviceTranslationInstaller : public OnDeviceTranslationInstaller {
   bool is_init_ = false;
   bool install_language_packs_automatically_ = true;
   std::optional<InstallError> download_eligibility_error_;
-  std::set<LanguagePackKey> installed_lang_packs_;
-  std::set<LanguagePackKey> registered_lang_packs_;
+  LanguagePackKeySet installed_lang_packs_;
+  LanguagePackKeySet registered_lang_packs_;
   std::map<LanguagePackKey, base::FilePath> language_pack_paths_;
   bool defer_load_library_state_ = false;
   std::vector<base::OnceClosure> load_library_state_callbacks_;

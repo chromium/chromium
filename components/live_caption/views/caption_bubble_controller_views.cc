@@ -5,7 +5,6 @@
 #include "components/live_caption/views/caption_bubble_controller_views.h"
 
 #include <memory>
-#include <set>
 #include <string>
 #include <unordered_map>
 
@@ -339,8 +338,8 @@ void CaptionBubbleControllerViews::OnLanguagePackInstallationChanged(
     const on_device_translation::LanguagePackKey lang_pack) {
   auto* installer =
       on_device_translation::OnDeviceTranslationInstaller::GetInstance();
-  if (installer && !installer->RegisteredLanguagePacks().contains(lang_pack) &&
-      !installer->InstalledLanguagePacks().contains(lang_pack)) {
+  if (installer && !installer->RegisteredLanguagePacks().Has(lang_pack) &&
+      !installer->InstalledLanguagePacks().Has(lang_pack)) {
     translation_progress_.erase(lang_pack);
     UpdateCombinedProgressText();
   }

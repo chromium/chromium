@@ -115,8 +115,8 @@ class TestInstallerAdapter : public OnDeviceTranslationInstaller {
 
   bool IsSupported() const override;
   bool IsInit() const override;
-  std::set<LanguagePackKey> RegisteredLanguagePacks() const override;
-  std::set<LanguagePackKey> InstalledLanguagePacks() const override;
+  LanguagePackKeySet RegisteredLanguagePacks() const override;
+  LanguagePackKeySet InstalledLanguagePacks() const override;
   base::FilePath GetLibraryPath() const override;
   base::FilePath GetLanguagePackPath(
       LanguagePackKey language_pack) const override;

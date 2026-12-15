@@ -16,6 +16,7 @@ using on_device_translation_internals::mojom::LanguagePackStatus;
 using on_device_translation::ComponentManager;
 using on_device_translation::kLanguagePackComponentConfigMap;
 using on_device_translation::LanguagePackKey;
+using on_device_translation::LanguagePackKeySet;
 using on_device_translation::ToLanguageCode;
 
 OnDeviceTranslationInternalsPageHandlerImpl::
@@ -66,17 +67,19 @@ void OnDeviceTranslationInternalsPageHandlerImpl::UninstallLanguagePackage(
 
 void OnDeviceTranslationInternalsPageHandlerImpl::SendLanguagePackInfo() {
   std::vector<LanguagePackInfoPtr> info_list;
-  const auto registered_packs = ComponentManager::GetRegisteredLanguagePacks();
-  const auto installed_packs = ComponentManager::GetInstalledLanguagePacks();
+  const LanguagePackKeySet registered_packs =
+      ComponentManager::GetRegisteredLanguagePacks();
+  const LanguagePackKeySet installed_packs =
+      ComponentManager::GetInstalledLanguagePacks();
 
   for (const auto& it : kLanguagePackComponentConfigMap) {
     auto key = it.first;
     info_list.push_back(LanguagePackInfo::New(
         base::StrCat({ToLanguageCode(it.second->language1), " - ",
                       ToLanguageCode(it.second->language2)}),
-        registered_packs.contains(key)
-            ? (installed_packs.contains(key) ? LanguagePackStatus::kInstalled
-                                             : LanguagePackStatus::kInstalling)
+        registered_packs.Has(key)
+            ? (installed_packs.Has(key) ? LanguagePackStatus::kInstalled
+                                        : LanguagePackStatus::kInstalling)
             : LanguagePackStatus::kNotInstalled));
   }
   page_->OnLanguagePackStatus(std::move(info_list));

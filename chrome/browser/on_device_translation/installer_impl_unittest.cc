@@ -565,8 +565,8 @@ TEST_F(OnDeviceTranslationInstallerTest,
       .WillOnce([&](const std::string&,
                     component_updater::OnDemandUpdater::Priority,
                     component_updater::Callback callback) {
-        ASSERT_TRUE(installer->InstalledLanguagePacks().contains(
-            LanguagePackKey::kEn_Ja));
+        ASSERT_TRUE(
+            installer->InstalledLanguagePacks().Has(LanguagePackKey::kEn_Ja));
         std::move(callback).Run(update_client::Error::UPDATE_DISABLED);
         run_loop.Quit();
       });
@@ -616,9 +616,9 @@ TEST_F(OnDeviceTranslationInstallerTest,
       GetLanguagePackComponentConfig(LanguagePackKey::kEn_Ja);
   local_state_->SetFilePath(GetComponentPathPrefName(config),
                             install_dir_.GetPath().AppendASCII("en_ja"));
-  ASSERT_TRUE(OnDeviceTranslationInstaller::GetInstance()
-                  ->InstalledLanguagePacks()
-                  .contains(LanguagePackKey::kEn_Ja));
+  ASSERT_TRUE(
+      OnDeviceTranslationInstaller::GetInstance()->InstalledLanguagePacks().Has(
+          LanguagePackKey::kEn_Ja));
 
   // The install gets as far as the check for a registered component.
   EXPECT_CALL(*mock_cus_, GetComponentIDs())

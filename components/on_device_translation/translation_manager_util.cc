@@ -5,9 +5,9 @@
 #include "components/on_device_translation/translation_manager_util.h"
 
 #include <algorithm>
-#include <iterator>
 #include <utility>
 
+#include "base/containers/enum_set.h"
 #include "base/functional/bind.h"
 #include "base/i18n/chinese_helpers.h"
 #include "base/i18n/language_tag.h"
@@ -191,17 +191,14 @@ LanguagePackRequirements GetLanguagePackRequirements(
       CalculateRequiredLanguagePacks(source_lang, target_lang);
 
   // Calculate required, not installed language packs.
-  const auto installed_packs = installer.InstalledLanguagePacks();
-  std::ranges::set_difference(
-      language_pack_requirements.required_packs, installed_packs,
-      std::back_inserter(
-          language_pack_requirements.required_not_installed_packs));
+  language_pack_requirements.required_not_installed_packs =
+      base::Difference(language_pack_requirements.required_packs,
+                       installer.InstalledLanguagePacks());
 
   // Calculate to be registered language packs.
-  const auto registered_packs = installer.RegisteredLanguagePacks();
-  std::ranges::set_difference(
-      language_pack_requirements.required_not_installed_packs, registered_packs,
-      std::back_inserter(language_pack_requirements.to_be_registered_packs));
+  language_pack_requirements.to_be_registered_packs =
+      base::Difference(language_pack_requirements.required_not_installed_packs,
+                       installer.RegisteredLanguagePacks());
 
   return language_pack_requirements;
 }

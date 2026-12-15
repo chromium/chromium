@@ -38,12 +38,11 @@ bool TestInstallerAdapter::IsInit() const {
   return OnDeviceTranslationInstaller::GetInstance()->IsInit();
 }
 
-std::set<LanguagePackKey> TestInstallerAdapter::RegisteredLanguagePacks()
-    const {
+LanguagePackKeySet TestInstallerAdapter::RegisteredLanguagePacks() const {
   return OnDeviceTranslationInstaller::GetInstance()->RegisteredLanguagePacks();
 }
 
-std::set<LanguagePackKey> TestInstallerAdapter::InstalledLanguagePacks() const {
+LanguagePackKeySet TestInstallerAdapter::InstalledLanguagePacks() const {
   return OnDeviceTranslationInstaller::GetInstance()->InstalledLanguagePacks();
 }
 

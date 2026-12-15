@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -24,6 +23,7 @@
 #include "base/timer/timer.h"
 #include "base/types/expected.h"
 #include "components/on_device_translation/installer.h"
+#include "components/on_device_translation/public/language_pack.h"
 #include "components/on_device_translation/public/mojom/on_device_translation_service.mojom.h"
 #include "components/on_device_translation/public/mojom/translator.mojom.h"
 #include "components/on_device_translation/service/service_launcher.h"
@@ -31,8 +31,6 @@
 #include "mojo/public/cpp/bindings/remote.h"
 
 namespace on_device_translation {
-
-enum class LanguagePackKey;
 
 class OnDeviceTranslationController {
  public:
@@ -193,7 +191,7 @@ class OnDeviceTranslationServiceController
   // waiting for the language packs to be installed.
   class PendingTask {
    public:
-    PendingTask(std::set<LanguagePackKey> required_packs,
+    PendingTask(LanguagePackKeySet required_packs,
                 base::OnceClosure once_closure,
                 base::OnceCallback<void(CreateTranslatorError)> on_failure);
     ~PendingTask();
@@ -203,7 +201,7 @@ class OnDeviceTranslationServiceController
     PendingTask(PendingTask&&);
     PendingTask& operator=(PendingTask&&);
 
-    std::set<LanguagePackKey> required_packs;
+    LanguagePackKeySet required_packs;
     base::OnceClosure once_closure;
     // Rejects the task with an error when it can't complete.
     base::OnceCallback<void(CreateTranslatorError)> on_failure;

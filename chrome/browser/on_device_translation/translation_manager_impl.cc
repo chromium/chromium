@@ -4,7 +4,6 @@
 
 #include "chrome/browser/on_device_translation/translation_manager_impl.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -552,15 +551,12 @@ void TranslationManagerImpl::CreateTranslator(
   // `FreeDiskSpaceAtInstall`) in `InstallLanguagePack()`.
   if (auto* installer = OnDeviceTranslationInstaller::GetInstance();
       installer && ShouldMaskReadilyResult(source_language, target_language)) {
-    const std::set<LanguagePackKey> required_packs =
+    const LanguagePackKeySet required_packs =
         CalculateRequiredLanguagePacks(source_language, target_language);
     if (!required_packs.empty()) {
-      const std::set<LanguagePackKey> installed_packs =
+      const LanguagePackKeySet installed_packs =
           installer->InstalledLanguagePacks();
-      if (std::ranges::all_of(required_packs,
-                              [&installed_packs](LanguagePackKey pack) {
-                                return installed_packs.contains(pack);
-                              })) {
+      if (installed_packs.HasAll(required_packs)) {
         installer->CheckDownloadEligibility(
             /*needs_library=*/false, /*needs_language_packs=*/true,
             base::BindOnce(&TranslationManagerImpl::
@@ -627,10 +623,10 @@ void TranslationManagerImpl::StartCreateTranslator(
     component_ids.insert(crx_file::id_util::GenerateIdFromHash(
         component_updater::kTranslateKitPublicKeySHA256));
 #endif  // !BUILDFLAG(IS_ANDROID)
-    std::set<LanguagePackKey> language_pack_keys =
+    const LanguagePackKeySet language_pack_keys =
         CalculateRequiredLanguagePacks(source_language, target_language);
 
-    for (const LanguagePackKey& language_pack_key : language_pack_keys) {
+    for (LanguagePackKey language_pack_key : language_pack_keys) {
       const LanguagePackComponentConfig& config =
           GetLanguagePackComponentConfig(language_pack_key);
       component_ids.insert(

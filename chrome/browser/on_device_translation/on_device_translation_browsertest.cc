@@ -4,6 +4,7 @@
 
 #include <iterator>
 #include <memory>
+#include <set>
 #include <string>
 
 #include "base/command_line.h"
@@ -1050,7 +1051,7 @@ class OnDeviceTranslationProgressMonitorBrowserTest
 
   void TranslateAndMonitorProgress(std::string& source_language,
                                    std::string& target_language) {
-    std::set<LanguagePackKey> language_pack_keys =
+    LanguagePackKeySet language_pack_keys =
         CalculateRequiredLanguagePacks(source_language, target_language);
 
     base::RunLoop run_loop_translate_kit;
@@ -1061,7 +1062,8 @@ class OnDeviceTranslationProgressMonitorBrowserTest
     EXPECT_CALL(component_manager_,
                 RegisterTranslateKitLanguagePackComponent(_))
         .WillRepeatedly([&](LanguagePackKey key) {
-          EXPECT_EQ(language_pack_keys.erase(key), 1u);
+          EXPECT_TRUE(language_pack_keys.Has(key));
+          language_pack_keys.Remove(key);
           if (language_pack_keys.empty()) {
             run_loop_language_pack.Quit();
           }
@@ -1123,7 +1125,7 @@ class OnDeviceTranslationProgressMonitorBrowserTest
                         std::string& target_language) {
     component_manager_.InstallMockTranslateKitComponentLater();
 
-    std::set<LanguagePackKey> language_pack_keys =
+    const LanguagePackKeySet language_pack_keys =
         CalculateRequiredLanguagePacks(source_language, target_language);
     for (LanguagePackKey language_pack_key : language_pack_keys) {
       component_manager_.InstallMockLanguagePackLater(language_pack_key);
@@ -1993,7 +1995,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrossOriginBrowserTest,
     )",
                               content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return fake_installer_.RegisteredLanguagePacks().contains(
+    return fake_installer_.RegisteredLanguagePacks().Has(
         LanguagePackKey::kEn_Ja);
   }));
 
@@ -2007,7 +2009,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrossOriginBrowserTest,
     )",
                               content::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return fake_installer_.RegisteredLanguagePacks().contains(
+    return fake_installer_.RegisteredLanguagePacks().Has(
         LanguagePackKey::kEn_Es);
   }));
 

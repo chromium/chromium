@@ -7,10 +7,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <map>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -395,47 +393,45 @@ base::FilePath OnDeviceTranslationInstallerImpl::GetLanguagePackPath(
       on_device_translation::GetComponentPathPrefName(*config));
 }
 
-std::set<LanguagePackKey>
+LanguagePackKeySet
 OnDeviceTranslationInstallerImpl::GetLanguagePackKeysFromCommandLine() const {
-  std::set<LanguagePackKey> keys;
-  std::transform(language_packs_from_command_line_->begin(),
-                 language_packs_from_command_line_->end(),
-                 std::inserter(keys, keys.begin()),
-                 [](const auto& pair) { return pair.first; });
+  LanguagePackKeySet keys;
+  for (const auto& pair : *language_packs_from_command_line_) {
+    keys.Put(pair.first);
+  }
   return keys;
 }
 
-std::set<LanguagePackKey>
-OnDeviceTranslationInstallerImpl::InstalledLanguagePacks() const {
+LanguagePackKeySet OnDeviceTranslationInstallerImpl::InstalledLanguagePacks()
+    const {
   if (language_packs_from_command_line_.has_value()) {
     return GetLanguagePackKeysFromCommandLine();
   }
 
-  std::set<LanguagePackKey> installed_pack_keys;
+  LanguagePackKeySet installed_pack_keys;
   for (const auto& it : kLanguagePackComponentConfigMap) {
     if (!GetFilePathFromGlobalPrefs(g_browser_process->local_state(),
                                     GetComponentPathPrefName(*it.second))
              .empty()) {
-      installed_pack_keys.insert(it.first);
+      installed_pack_keys.Put(it.first);
     }
   }
   return installed_pack_keys;
 }
 
-std::set<LanguagePackKey>
-OnDeviceTranslationInstallerImpl::RegisteredLanguagePacks() const {
+LanguagePackKeySet OnDeviceTranslationInstallerImpl::RegisteredLanguagePacks()
+    const {
   if (language_packs_from_command_line_.has_value()) {
     return GetLanguagePackKeysFromCommandLine();
   }
 
   // Language packs that wait for the checks before the download count as
   // registered.
-  std::set<LanguagePackKey> registered_pack_keys =
-      language_pack_checks_in_progress_;
+  LanguagePackKeySet registered_pack_keys = language_pack_checks_in_progress_;
   for (const auto& it : kLanguagePackComponentConfigMap) {
     if (g_browser_process->local_state()->GetBoolean(
             GetRegisteredFlagPrefName(*it.second))) {
-      registered_pack_keys.insert(it.first);
+      registered_pack_keys.Put(it.first);
     }
   }
   return registered_pack_keys;
@@ -557,15 +553,16 @@ void OnDeviceTranslationInstallerImpl::InstallLanguagePack(
     return;
   }
 
-  if (language_pack_updates_in_progress_.contains(language_pack)) {
+  if (language_pack_updates_in_progress_.Has(language_pack)) {
     // A download of the pack runs. Don't check the connection again: a short
     // offline moment, for example a network handover, must not fail a download
     // that continues.
     return;
   }
-  if (!language_pack_checks_in_progress_.insert(language_pack).second) {
+  if (language_pack_checks_in_progress_.Has(language_pack)) {
     return;
   }
+  language_pack_checks_in_progress_.Put(language_pack);
   CheckOnline(base::BindOnce(
       &OnDeviceTranslationInstallerImpl::OnLanguagePackOnlineChecked,
       weak_ptr_factory_.GetWeakPtr(), language_pack));
@@ -578,14 +575,14 @@ void OnDeviceTranslationInstallerImpl::OnLanguagePackOnlineChecked(
       online ? CheckSyncLanguagePackDownloadBlockers()
              : std::optional(InstallError::kOffline);
   if (error) {
-    language_pack_checks_in_progress_.erase(language_pack);
-    if (!InstalledLanguagePacks().contains(language_pack)) {
+    language_pack_checks_in_progress_.Remove(language_pack);
+    if (!InstalledLanguagePacks().Has(language_pack)) {
       notifier_->NotifyLanguagePackInstallFailed(language_pack, *error);
     }
     return;
   }
-  if (InstalledLanguagePacks().contains(language_pack)) {
-    language_pack_checks_in_progress_.erase(language_pack);
+  if (InstalledLanguagePacks().Has(language_pack)) {
+    language_pack_checks_in_progress_.Remove(language_pack);
     DownloadLanguagePack(language_pack);
     return;
   }
@@ -594,7 +591,7 @@ void OnDeviceTranslationInstallerImpl::OnLanguagePackOnlineChecked(
   if (min_free_disk_space_mb == 0) {
     // Keep 0 as a true kill switch off the download critical path while still
     // recording `FreeDiskSpaceAtInstall` asynchronously for threshold tuning.
-    language_pack_checks_in_progress_.erase(language_pack);
+    language_pack_checks_in_progress_.Remove(language_pack);
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE,
         {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
@@ -619,8 +616,8 @@ void OnDeviceTranslationInstallerImpl::OnLanguagePackDiskSpaceChecked(
     LanguagePackKey language_pack,
     size_t min_free_disk_space_mb,
     std::optional<base::ByteSize> available) {
-  language_pack_checks_in_progress_.erase(language_pack);
-  if (InstalledLanguagePacks().contains(language_pack)) {
+  language_pack_checks_in_progress_.Remove(language_pack);
+  if (InstalledLanguagePacks().Has(language_pack)) {
     DownloadLanguagePack(language_pack);
     return;
   }
@@ -645,14 +642,14 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
     // isn't installed, ask for it now instead of waiting for the next periodic
     // update check. If it is installed, nothing would stop the progress
     // tracking, so don't start it.
-    if (!InstalledLanguagePacks().contains(language_pack)) {
+    if (!InstalledLanguagePacks().Has(language_pack)) {
       notifier_->StartProgressTracking(cus, language_pack, {component_id});
       UpdateLanguagePackOnDemand(language_pack);
     }
     return;
   }
 
-  if (language_pack_updates_in_progress_.contains(language_pack)) {
+  if (language_pack_updates_in_progress_.Has(language_pack)) {
     return;
   }
 
@@ -661,14 +658,14 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
                         GetSourceLanguageCode(language_pack),
                         GetTargetLanguageCode(language_pack));
   notifier_->StartProgressTracking(cus, language_pack, {component_id});
-  language_pack_updates_in_progress_.insert(language_pack);
+  language_pack_updates_in_progress_.Put(language_pack);
   component_updater::RegisterTranslateKitLanguagePackComponent(
       cus, g_browser_process->local_state(), language_pack,
       base::BindOnce(
           [](base::WeakPtr<OnDeviceTranslationInstallerImpl> installer,
              LanguagePackKey language_pack) {
             if (installer) {
-              installer->language_pack_updates_in_progress_.erase(
+              installer->language_pack_updates_in_progress_.Remove(
                   language_pack);
               installer->UpdateLanguagePackOnDemand(language_pack);
             }
@@ -681,9 +678,10 @@ void OnDeviceTranslationInstallerImpl::DownloadLanguagePack(
 
 void OnDeviceTranslationInstallerImpl::UpdateLanguagePackOnDemand(
     LanguagePackKey language_pack) {
-  if (!language_pack_updates_in_progress_.insert(language_pack).second) {
+  if (language_pack_updates_in_progress_.Has(language_pack)) {
     return;
   }
+  language_pack_updates_in_progress_.Put(language_pack);
   component_updater::TranslateKitLanguagePackComponentInstallerPolicy::
       UpdateComponentOnDemand(
           GetComponentUpdater(), language_pack,
@@ -695,8 +693,8 @@ void OnDeviceTranslationInstallerImpl::UpdateLanguagePackOnDemand(
 void OnDeviceTranslationInstallerImpl::OnLanguagePackUpdateFinished(
     LanguagePackKey language_pack,
     update_client::Error error) {
-  language_pack_updates_in_progress_.erase(language_pack);
-  const bool is_installed = InstalledLanguagePacks().contains(language_pack);
+  language_pack_updates_in_progress_.Remove(language_pack);
+  const bool is_installed = InstalledLanguagePacks().Has(language_pack);
   std::optional<InstallError> install_error = GetOnDemandUpdateError(
       GetComponentUpdater(), GetLanguagePackComponentId(language_pack), error,
       is_installed);
