@@ -1,44 +1,46 @@
 /// Every ObjectGroup registered by this profile. Also used by `isTargetObject`
 /// to decide which variables the Mojo generators operate on.
 private let mojoObjectGroups: [ObjectGroup] = [
-{%- for remote in js_called_interfaces %}
+{%- for use in js_called_interfaces_uses %}
+{%- set remote = use.interface %}
     .{{remote|format_unique_name|to_camel(True)}}Remote,
     .{{remote|format_unique_name|to_camel(True)}}RemoteWrapper,
 {#- Avoid duplicate definitions #}
-{%- if remote not in js_implemented_interfaces %}
-    {%- if remote in interface_pending_receivers %}
+{%- if not use.js_implements %}
+    {%- if use.has_pending_receiver %}
     .{{remote|format_unique_name|to_camel(True)}}PendingReceiver,
     {%- endif %}
-    {%- if remote in interface_associated_pending_receivers %}
+    {%- if use.has_pending_associated_receiver %}
     .{{remote|format_unique_name|to_camel(True)}}PendingAssociatedReceiver,
     {%- endif %}
 {%- endif %}
 {%- endfor %}
-{%- for receiver in js_implemented_interfaces %}
+{%- for use in js_implemented_interfaces_uses %}
+{%- set receiver = use.interface %}
     .{{receiver|format_unique_name|to_camel(True)}}CallbackRouter,
     .{{receiver|format_unique_name|to_camel(True)}}CallbackRouterReceiverHelper,
-{%- if receiver in interface_pending_receivers or
-       receiver in interface_associated_pending_receivers %}
+{%- if use.has_pending_receiver or
+       use.has_pending_associated_receiver %}
     .{{receiver|format_unique_name|to_camel(True)}}ReceiverEndpoint,
 {%- endif %}
-{%- if receiver in interface_pending_receivers or
-       receiver in interface_pending_remotes %}
+{%- if use.has_pending_receiver or
+       use.js_passes_pending_remote %}
     .{{receiver|format_unique_name|to_camel(True)}}PendingReceiver,
 {%- endif %}
-{%- if receiver in interface_pending_remotes %}
+{%- if use.js_passes_pending_remote %}
     .{{receiver|format_unique_name|to_camel(True)}}PendingRemote,
 {%- endif %}
-{%- if receiver in interface_associated_pending_receivers or
-       receiver in interface_associated_pending_remotes %}
+{%- if use.has_pending_associated_receiver or
+       use.js_passes_pending_associated_remote %}
     .{{receiver|format_unique_name|to_camel(True)}}PendingAssociatedReceiver,
 {%- endif %}
-{%- if receiver in interface_associated_pending_remotes %}
+{%- if use.js_passes_pending_associated_remote %}
     .{{receiver|format_unique_name|to_camel(True)}}PendingAssociatedRemote,
 {%- endif %}
 {#- Avoid duplicate definitions #}
-{%- if receiver not in js_called_interfaces %}
-    {%- if receiver in interface_pending_remotes or
-           receiver in interface_associated_pending_remotes %}
+{%- if not use.js_calls %}
+    {%- if use.js_passes_pending_remote or
+           use.js_passes_pending_associated_remote %}
     .{{receiver|format_unique_name|to_camel(True)}}RemoteWrapper,
     {%- endif %}
 {%- endif %}
@@ -64,17 +66,19 @@ private let mojoBuiltins: [String: ILType] = [
     /// of every async function it emits, and `codeSuffix` awaits them all. Typed
     /// as an opaque object Fuzzilli does not use it as a general-purpose array.
     "mojoAsyncFunctionPromises": .object(withMethods: ["push"]),
-{%- for remote in js_called_interfaces %}
+{%- for use in js_called_interfaces_uses %}
+{%- set remote = use.interface %}
     {#- TODO(crbug.com/522372048): Primary interfaces can also be used as non-primary
         interfaces. Add support for this use case. #}
     {%- if remote != primary and
-        (remote in interface_pending_receivers or
-         remote in interface_associated_pending_receivers) %}
+        (use.has_pending_receiver or
+         use.has_pending_associated_receiver) %}
     "{{remote|fully_qualified_name}}Remote":
        .constructor([] => .{{remote|format_il_type}}),
     {%- endif %}
 {%- endfor %}
-{%- for receiver in js_implemented_interfaces %}
+{%- for use in js_implemented_interfaces_uses %}
+{%- set receiver = use.interface %}
     "{{receiver|fully_qualified_name}}CallbackRouter":
        .constructor([] => .js{{receiver|format_unique_name}}CallbackRouter),
 {%- endfor %}
@@ -178,8 +182,8 @@ let mojo{{primary.name}}Profile = Profile(
         (MojoPropertyRetrievalGenerator, 10000),
 {#- The router listener generators share one weight, so profiles with many
     JS-implemented interfaces do not spend most of the generation on listeners. #}
-{%- for receiver in js_implemented_interfaces if receiver.methods %}
-        (Mojo{{receiver|format_unique_name}}RouterListenerGenerator, {{5000 // loop.length}}),
+{%- for use in js_implemented_interfaces_uses if use.interface.methods %}
+        (Mojo{{use.interface|format_unique_name}}RouterListenerGenerator, {{5000 // loop.length}}),
 {%- endfor %}
 {%- for array in js_arrays %}
         (Mojo{{array|format_unique_name}}Generator, 1),

@@ -210,27 +210,17 @@ class Generator(generator.Generator):
     self.module.Stylize(JavaScriptStylizer())
 
     self._CollectInterfaceAndTypes(self.primary_interface, is_in_js=True)
-    uses = list(self.interfaces_uses.values())
 
     return {
       "module": self.module,
       "mojo_scripts_page_path": self._GetMojoScriptsPagePath(),
       "primary": self.primary_interface,
-      "js_called_interfaces": [u.interface for u in uses if u.js_calls],
-      "js_implemented_interfaces": [
-        u.interface for u in uses if u.js_implements
+      # `InterfaceUse`s of the interfaces that JS calls / implements.
+      "js_called_interfaces_uses": [
+        use for use in self.interfaces_uses.values() if use.js_calls
       ],
-      "interface_pending_remotes": [
-        u.interface for u in uses if u.js_passes_pending_remote
-      ],
-      "interface_associated_pending_remotes": [
-        u.interface for u in uses if u.js_passes_pending_associated_remote
-      ],
-      "interface_pending_receivers": [
-        u.interface for u in uses if u.has_pending_receiver
-      ],
-      "interface_associated_pending_receivers": [
-        u.interface for u in uses if u.has_pending_associated_receiver
+      "js_implemented_interfaces_uses": [
+        use for use in self.interfaces_uses.values() if use.js_implements
       ],
       "js_arrays": list(self.js_arrays.values()),
       # Union of `js_arrays` and `browser_arrays`
