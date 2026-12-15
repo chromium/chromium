@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import {assertNotReached} from '//resources/js/assert.js';
+import {isRTL} from '//resources/js/util.js';
 import type {CrLitElement, PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {HelpBubbleRegistrationTracker} from '/shared/help_bubble_registration_tracker.js';
 import type {HelpBubbleAnchor} from '/shared/toolbar_button.js';
@@ -227,7 +228,11 @@ export const ToolbarActionMixin =
             return;
           }
 
-          const delta = e.key === 'ArrowLeft' ? -1 : 1;
+          // Move the item visually in the direction of the arrow. In RTL the
+          // container lays out items right to left, so ArrowLeft moves the
+          // item toward the end of the model, matching the Views toolbar.
+          const towardEnd = e.key === (isRTL() ? 'ArrowLeft' : 'ArrowRight');
+          const delta = towardEnd ? 1 : -1;
 
           // Notify the parent container that a keyboard reorder is occurring.
           // The container will use this to lock and restore focus to this
