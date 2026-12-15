@@ -632,7 +632,9 @@ content::WebContents* AXMediaAppUntrustedService::GetMediaAppWebContents()
   }
   content::WebContents* web_contents =
       browser->GetTabStripModel()->GetActiveWebContents();
-  CHECK(web_contents, base::NotFatalUntil::M161);
+  // TODO(crbug.com/591635037): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(web_contents);
   return web_contents;
 }
 
