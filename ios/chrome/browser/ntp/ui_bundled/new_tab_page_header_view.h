@@ -22,7 +22,6 @@
 @protocol NewTabPageMutator;
 @protocol HelpCommands;
 @protocol FakeboxFocuser;
-@class OmniboxContainerView;
 enum class SearchEngineLogoState;
 @class TabGroupIndicatorView;
 

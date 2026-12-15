@@ -12,7 +12,6 @@
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/feature_list.h"
-#import "components/omnibox/common/omnibox_features.h"
 #import "components/prefs/pref_service.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/bubble/public/in_product_help_type.h"
@@ -36,11 +35,6 @@
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_utils.h"
 #import "ios/chrome/browser/ntp/ui_bundled/ntp_identity_disc_button.h"
 #import "ios/chrome/browser/ntp/ui_bundled/ntp_tools_menu_button.h"
-#import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
-#import "ios/chrome/browser/omnibox/public/omnibox_presentation_context.h"
-#import "ios/chrome/browser/omnibox/public/omnibox_ui_features.h"
-#import "ios/chrome/browser/omnibox/ui/omnibox_container_view.h"
-#import "ios/chrome/browser/omnibox/ui/omnibox_text_field_ios.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/extended_touch_target_button.h"
@@ -51,8 +45,6 @@
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_features.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/legacy_toolbar_button_factory.h"
-#import "ios/chrome/browser/toolbar/legacy/ui_bundled/buttons/toolbar_configuration.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/fakebox_focuser.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_constants.h"
 #import "ios/chrome/browser/toolbar/legacy/ui_bundled/public/toolbar_utils.h"
@@ -242,8 +234,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
 // Private properties moved from header.
 @property(nonatomic, strong) NTPToolsMenuButton* toolsMenuButton;
-@property(nonatomic, strong) UIView* cancelButton;
-@property(nonatomic, strong) OmniboxContainerView* omnibox;
 @property(nonatomic, strong) UIView* fakeOmniboxContainer;
 @property(nonatomic, strong) UIButton* fakeTapButton;
 @property(nonatomic, strong)
@@ -432,7 +422,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
   if ([self.searchHintLabel.text isEqualToString:placeholderText]) {
     return;
   }
-  [self.omnibox.textInput setDefaultPlaceholderText:placeholderText];
   self.searchHintLabel.text = placeholderText;
   self.fakeLocationBar.accessibilityLabel = placeholderText;
 }
@@ -593,40 +582,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
   // Fake location bar.
   [self.fakeToolbar addSubview:self.fakeLocationBar];
-
-  if (!IsComposeboxIOSEnabled()) {
-    // Omnibox, used for animations.
-    // TODO(crbug.com/40615993): See if it is possible to share some
-    // initialization code with the real Omnibox.
-    UIColor* color = [UIColor colorNamed:kTextfieldPlaceholderColor];
-    OmniboxContainerView* omnibox = [[OmniboxContainerView alloc]
-              initWithFrame:CGRectZero
-                  textColor:color
-              textInputTint:color
-                   iconTint:color
-        presentationContext:OmniboxPresentationContext::kNTPHeader];
-    [omnibox.textInput setDefaultPlaceholderText:self.placeholderText];
-    [omnibox.textInput setText:@""];
-    omnibox.translatesAutoresizingMaskIntoConstraints = NO;
-    [searchField addSubview:omnibox];
-    AddSameConstraints(omnibox, self.fakeLocationBar);
-    omnibox.textInput.view.userInteractionEnabled = NO;
-    omnibox.hidden = YES;
-    self.omnibox = omnibox;
-
-    // Cancel button, used in animation.
-    LegacyToolbarButtonFactory* factory = [[LegacyToolbarButtonFactory alloc]
-        initWithStyle:ToolbarStyle::kNormal];
-    self.cancelButton = [factory cancelButton];
-    [searchField addSubview:self.cancelButton];
-    self.cancelButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [NSLayoutConstraint activateConstraints:@[
-      [self.cancelButton.centerYAnchor
-          constraintEqualToAnchor:self.fakeLocationBar.centerYAnchor],
-      [self.cancelButton.leadingAnchor
-          constraintEqualToAnchor:self.fakeLocationBar.trailingAnchor],
-    ]];
-  }
 
   // Hint label.
   self.searchHintLabel = [[UILabel alloc] init];
@@ -2195,26 +2150,9 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 
   self.fakeOmniboxWidthConstraint.constant = self.bounds.size.width;
   [self layoutIfNeeded];
-
-  if (!IsComposeboxIOSEnabled()) {
-    UIView* topOmnibox =
-        [self.layoutGuideCenter referencedViewUnderName:kTopOmniboxGuide];
-    CGRect omniboxFrameInFakebox =
-        [topOmnibox convertRect:topOmnibox.bounds
-                         toView:self.fakeOmniboxContainer];
-    self.fakeLocationBarLeadingConstraint.constant =
-        omniboxFrameInFakebox.origin.x;
-    self.fakeLocationBarTrailingConstraint.constant =
-        -(self.fakeOmniboxContainer.bounds.size.width -
-          (omniboxFrameInFakebox.origin.x + omniboxFrameInFakebox.size.width));
-    [self updateFakeboxElementsForExpansion:YES];
-  }
 }
 
 - (void)revertHeaderExpansionOnUnfocus {
-  if (!IsComposeboxIOSEnabled()) {
-    [self updateFakeboxElementsForExpansion:NO];
-  }
 }
 
 - (void)updateFakeOmniboxForOffset:(CGFloat)offset
@@ -2273,21 +2211,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 }
 
 #pragma mark - Private (Fakebox & Logo Layout Helpers)
-
-// Updates the elements inside the fakebox based on whether it is part of an
-// expansion.
-- (void)updateFakeboxElementsForExpansion:(BOOL)expansion {
-  if (expansion) {
-    self.voiceSearchButton.alpha = 0;
-    self.cancelButton.alpha = 0.7;
-    self.omnibox.alpha = 1;
-    self.searchHintLabel.alpha = 0;
-  } else {
-    self.voiceSearchButton.alpha = 1;
-    self.cancelButton.alpha = 1;
-    self.searchHintLabel.alpha = 1;
-  }
-}
 
 - (void)updateFakeboxDisplay {
   self.doodleTopMarginConstraint.constant = content_suggestions::LogoTopPadding(
@@ -2417,7 +2340,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
 }
 
 - (void)omniboxDidEndEditing {
-  [self.omnibox.textInput setText:@""];
   [self updateFakeboxDisplay];
 }
 
