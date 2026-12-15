@@ -74,6 +74,10 @@ IN_PROC_BROWSER_TEST_F(CrElementsTest, CrUrlListItem) {
   RunTest("cr_elements/cr_url_list_item_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(CrElementsTest, I18nHtml) {
+  RunTest("cr_elements/i18n_html_test.js", "mocha.run()");
+}
+
 #if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
 IN_PROC_BROWSER_TEST_F(CrElementsTest, AsyncMapDirective) {
   RunTest("cr_elements/async_map_directive_test.js", "mocha.run()");

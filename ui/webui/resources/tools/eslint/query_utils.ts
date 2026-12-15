@@ -14,12 +14,11 @@ import path from 'node:path';
 // https://eslint.org/docs/latest/extend/selectors#known-issues
 // where forward slashes are not properly escaped in regular expressions
 // appearing in AST selectors.
-export const LIT_IMPORT_REGEX = [
-  '(?:resources|third_party)',
-  'lit',
-  'v3_0',
-  'lit.rollup.js$',
-].join('\\u002F');
+export const LIT_IMPORT_REGEX = '(' +
+    ['(?:resources|third_party)', 'lit', 'v3_0', 'lit.rollup.js$'].join(
+        '\\u002F') +
+    '|' + ['resources', 'cr_elements', 'i18n_html.js$'].join('\\u002F') +
+    '|^(?:\\.\\.?\\u002F)+i18n_html\\.js$)';
 
 export const POLYMER_ELEMENT_EXTENDS_MIXIN_SELECTOR =
     'CallExpression[callee.name=/Mixin(Polymer)?$/][arguments.0.name="PolymerElement"]';

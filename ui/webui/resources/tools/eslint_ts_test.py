@@ -68,6 +68,9 @@ class EslintTsTest(unittest.TestCase):
               "//resources/lit/v3_0/lit.rollup.js": [
                 rel_lit_path + "/lit.d.ts"
               ],
+              "//resources/cr_elements/i18n_html.js": [
+                rel_lit_path + "/lit.d.ts"
+              ],
               "third_party/lit/v3_0/lit.rollup.js": [
                 rel_lit_path + "/lit.d.ts"
               ],
@@ -2259,6 +2262,71 @@ class EslintTsTest(unittest.TestCase):
       self.assertFalse(
         e in str(context.exception), f'Found unexpected error: {e}'
       )
+
+  def testWebUiEslintPlugin_I18nHtmlImport(self):
+    # Verify lit-element-structure catches `import {html}` from i18n_html.js
+    # (both //resources/cr_elements/ and relative paths) in a .ts element file.
+    for test_file in [
+      "with_webui_plugin_i18n_html_import_ts_violations.ts",
+      "with_webui_plugin_i18n_html_import_relative_ts_violations.ts",
+    ]:
+      with self.assertRaises(RuntimeError) as context:
+        self._run_test([test_file])
+
+      output = str(context.exception)
+      self.assertTrue("@webui-eslint/lit-element-structure" in output)
+      self.assertTrue(
+        "Found import of html in file containing a CrLitElement subclass "
+        "definition. Templates for CrLitElement subclasses belong in the "
+        ".html.ts template file, not the class definition file" in output,
+        f"Didn't find expected htmlImportInTsFile error in:\n{output}",
+      )
+
+    # Verify template rules (lit-element-template-structure,
+    # lit-reactive-properties, lit-element-expressions, no-unsafe-i18n-html)
+    # all activate when a .html.ts file imports `html` from
+    # //resources/cr_elements/i18n_html.js.
+    with self.assertRaises(RuntimeError) as context:
+      self._run_test(
+        [
+          "with_webui_plugin_i18n_html_import_template_violations.ts",
+          "with_webui_plugin_i18n_html_import_template_violations.html.ts",
+        ]
+      )
+
+    output = str(context.exception)
+    expected_errors = [
+      "@webui-eslint/lit-element-template-structure",
+      (
+        "If statement found in getHtml() method. Use ternary statements for "
+        "conditional rendering, and delegate more complex logic to the class "
+        "definition file"
+      ),
+      "@webui-eslint/lit-reactive-properties",
+      (
+        "Missing Lit reactive property declaration for property "
+        "'nonReactiveProp_' in class 'I18nHtmlTemplateViolationsElement'"
+      ),
+      "@webui-eslint/lit-element-expressions",
+      (
+        "Incorrect assignment to property 'reactiveStr_' using boolean "
+        "attribute expression '?hidden='. Boolean attribute expressions "
+        "should only be assigned to boolean properties. To bind to the "
+        "truthiness of 'reactiveStr_', convert it to a boolean using '!!'"
+      ),
+      "@webui-eslint/no-unsafe-i18n-html",
+      (
+        "Unquoted i18n placeholder '$i18n{unquotedAttr}' inside <div> tag."
+        ' Wrap attribute values in double quotes (e.g.'
+        ' attr="$i18n{unquotedAttr}")'
+      ),
+      (
+        "Unsafe i18n placeholder '$i18n{styleAttr}' in attribute 'style' on"
+        " <div>. Use a Lit binding or static markup instead"
+      ),
+    ]
+    for e in expected_errors:
+      self.assertTrue(e in output, f"Didn't find expected error: {e}\n{output}")
 
 
 if __name__ == "__main__":

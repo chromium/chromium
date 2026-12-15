@@ -33,6 +33,7 @@ build_webui("build") {
     "cr_tabs/cr_tabs.html.ts",
     "cr_tabs/cr_tabs.ts",
     "cr_tree/cr_tree_base.ts",
+    "i18n_html.ts",
     "icons.html.ts",
     "cr_action_menu/cr_action_menu.html.ts",
     "cr_action_menu/cr_action_menu.ts",
