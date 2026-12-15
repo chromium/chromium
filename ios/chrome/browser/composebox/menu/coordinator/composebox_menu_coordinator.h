@@ -105,6 +105,9 @@ class UnguessableToken;
 // Records the menu open with visible buttons.
 - (void)recordAttachmentsMenuOpen;
 
+// Records the attachment menu usage.
+- (void)recordAttachmentsMenuUsage;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_COMPOSEBOX_MENU_COORDINATOR_COMPOSEBOX_MENU_COORDINATOR_H_

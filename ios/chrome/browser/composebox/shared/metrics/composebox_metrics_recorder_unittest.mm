@@ -230,8 +230,10 @@ TEST_F(ComposeboxMetricsRecorderTest, AttachmentsMenuOpenedWithVisibleButtons) {
       FuseboxAttachmentButtonType::kFiles};
   [recorder_ recordAttachmentsMenuOpenedWithVisibleButtons:visibleButtons];
 
-  histogram_tester_.ExpectBucketCount(
-      "Omnibox.MobileFusebox.AttachmentsPopupToggled", true, 1);
+  histogram_tester_.ExpectTotalCount(
+      "Omnibox.MobileFusebox.AttachmentsPopupToggled", 0);
+  histogram_tester_.ExpectTotalCount(
+      "ContextualSearch.AttachmentsMenuToggled.Unknown", 0);
   histogram_tester_.ExpectBucketCount(
       "Omnibox.MobileFusebox.AttachmentButtonShown",
       static_cast<int>(FuseboxAttachmentButtonType::kCamera), 1);

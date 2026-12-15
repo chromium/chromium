@@ -370,7 +370,6 @@ std::string GetStringForPickerAttachmentType(
 
 - (void)recordAttachmentsMenuOpenedWithVisibleButtons:
     (std::vector<FuseboxAttachmentButtonType>)visibleButtons {
-  [self recordAttachmentsMenuShown:YES];
   for (FuseboxAttachmentButtonType buttonType : visibleButtons) {
     [self recordAttachmentButtonShown:buttonType];
   }

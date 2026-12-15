@@ -2821,6 +2821,9 @@
   RecordHomeAction(IOSHomeActionType::kPlusButton, [self isStartSurface]);
   [self.NTPMetricsRecorder recordPlusButtonTapped];
   [_composeboxMenuCoordinator recordAttachmentsMenuOpen];
+  // TODO(crbug.com/596882716): Fix attachment menu usage recording for
+  // contextual menu.
+  [_composeboxMenuCoordinator recordAttachmentsMenuUsage];
 }
 
 #pragma mark - TabGridStateObserving

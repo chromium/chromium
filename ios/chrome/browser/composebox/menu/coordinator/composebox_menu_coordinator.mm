@@ -93,6 +93,8 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
   ComposeboxMetricsRecorder* _metricsRecorder;
   // Tracks if the user performed a successful action in the menu.
   BOOL _successfulActionPerformed;
+  // Tracks the recording of the menu usage.
+  BOOL _menuUsageRecorded;
 
   // Context menu builder.
   ComposeboxMenuContextMenuBuilder* _menuBuilder;
@@ -197,6 +199,9 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
 - (void)presentBottomSheetMenu {
   CHECK(_entrypoint == ComposeboxEntrypoint::kCobrowse ||
         IsComposeboxPlusButtonBottomSheet());
+
+  _successfulActionPerformed = NO;
+  _menuUsageRecorded = NO;
   [self setUpBottomSheetMenuViewController];
   [self createPickerPresenter];
   [self recordAttachmentsMenuOpen];
@@ -214,17 +219,14 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
 }
 
 - (void)stop {
-  if (!_successfulActionPerformed) {
-    [_metricsRecorder recordAttachmentsMenuShown:NO];
+  if (!_viewController.isBeingDismissed) {
+    [self dismissUIWithCompletion:nil];
   }
   if (_isStandaloneMenu) {
     // Disconnect the metrics recorder when its constructed by the menu.
     _metricsRecorder.contextualSearchMetricsRecorder = nullptr;
   }
   _metricsRecorder = nil;
-  if (!_viewController.isBeingDismissed) {
-    [self dismissUIWithCompletion:nil];
-  }
   _viewController = nil;
   [_mediator disconnect];
   _mediator = nil;
@@ -238,6 +240,7 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
 
 - (void)presentationControllerDidDismiss:
     (UIPresentationController*)presentationController {
+  [self recordAttachmentsMenuUsage];
   [self requestMenuDismissal];
 }
 
@@ -556,6 +559,17 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
       recordAttachmentsMenuOpenedWithVisibleButtons:visibleButtons];
 }
 
+// Records true when the attachments menu is opened, and false when the menu
+// is closed without user action.
+- (void)recordAttachmentsMenuUsage {
+  if (_menuUsageRecorded) {
+    return;
+  }
+  [_metricsRecorder recordAttachmentsMenuShown:_successfulActionPerformed];
+  _successfulActionPerformed = NO;
+  _menuUsageRecorded = YES;
+}
+
 - (void)showComposeboxWithParams:(ComposeboxFocusParams*)params {
   id<BrowserCoordinatorCommands> commands = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), BrowserCoordinatorCommands);
@@ -639,6 +653,7 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
 // well as the presented pickers.
 - (void)dismissUIWithCompletion:(ProceduralBlock)completion {
   if (_viewController.presentingViewController) {
+    [self recordAttachmentsMenuUsage];
     [_viewController.presentingViewController
         dismissViewControllerAnimated:YES
                            completion:completion];

@@ -1166,15 +1166,17 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
                 visibleInternalButtons
                                           uiInputState:
                                               (ComposeboxUIInputState*)state {
-  [self.metricsRecorder
+  ComposeboxMetricsRecorder* metricsRecorder = self.metricsRecorder;
+  [metricsRecorder recordAttachmentsMenuShown:YES];
+  [metricsRecorder
       recordAttachmentsMenuOpenedWithVisibleButtons:visibleInternalButtons];
 
   for (const auto& tool : state.allowedTools) {
-    [self.metricsRecorder recordToolModeShown:tool];
+    [metricsRecorder recordToolModeShown:tool];
   }
 
   for (ComposeboxModelItem* modelItem in state.modelItems) {
-    [self.metricsRecorder recordModelModeShown:modelItem.modelMode];
+    [metricsRecorder recordModelModeShown:modelItem.modelMode];
   }
 }
 

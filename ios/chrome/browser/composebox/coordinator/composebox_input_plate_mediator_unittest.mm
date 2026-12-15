@@ -5344,4 +5344,21 @@ TEST_F(ComposeboxInputPlateMediatorTest,
       isAttachmentHidden:ComposeboxAttachmentOption::kCurrentTab]);
 }
 
+// Tests that `recordPlusMenuOpenedWithVisibleInternalButtons:uiInputState:`
+// records that the attachments menu was shown.
+TEST_F(ComposeboxInputPlateMediatorTest,
+       RecordPlusMenuOpenedRecordsAttachmentsMenuShown) {
+  mediator_.metricsRecorder = [[ComposeboxMetricsRecorder alloc]
+      initWithEntrypoint:ComposeboxEntrypoint::kOther];
+  ComposeboxUIInputState* input_state = [[ComposeboxUIInputState alloc] init];
+  base::HistogramTester histogram_tester;
+
+  [mediator_ recordPlusMenuOpenedWithVisibleInternalButtons:
+                 {FuseboxAttachmentButtonType::kCamera}
+                                               uiInputState:input_state];
+
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.MobileFusebox.AttachmentsPopupToggled", true, 1);
+}
+
 }  // namespace

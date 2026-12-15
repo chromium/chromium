@@ -620,6 +620,9 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
     [_composeboxMenuCoordinator presentBottomSheetMenu];
   } else if (IsPlusButtonMenuInFakeboxEnabled()) {
     [_composeboxMenuCoordinator recordAttachmentsMenuOpen];
+    // TODO(crbug.com/596882716): Fix attachment menu usage recording for
+    // contextual menu.
+    [_composeboxMenuCoordinator recordAttachmentsMenuUsage];
   } else {
     id<BrowserCoordinatorCommands> browserCoordinatorHandler =
         HandlerForProtocol(self.browser->GetCommandDispatcher(),
