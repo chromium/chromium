@@ -47,13 +47,7 @@ class PLATFORM_EXPORT V8ObjectConstructor {
     kDoNotInstallConditionalFeatures,
   };
 
-  static v8::MaybeLocal<v8::Object> NewInstance(
-      v8::Isolate*,
-      v8::Local<v8::Function>,
-      int argc = 0,
-      v8::Local<v8::Value> argv[] = nullptr);
-
-  static void IsValidConstructorMode(
+  static void ThrowOnIllegalConstructor(
       const v8::FunctionCallbackInfo<v8::Value>&);
 
   // Returns the interface object of the wrapper type in the context. If you

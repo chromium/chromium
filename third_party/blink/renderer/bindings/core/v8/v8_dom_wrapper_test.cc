@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/platform/bindings/v8_dom_wrapper.h"
 
+#include <string>
 #include <tuple>
 
 #include "build/build_config.h"
@@ -20,11 +21,13 @@
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "v8/include/v8-context.h"
+#include "v8/include/v8-exception.h"
 #include "v8/include/v8-function-callback.h"
 #include "v8/include/v8-function.h"
 #include "v8/include/v8-isolate.h"
 #include "v8/include/v8-local-handle.h"
 #include "v8/include/v8-object.h"
+#include "v8/include/v8-primitive.h"
 #include "v8/include/v8-script.h"
 #include "v8/include/v8-template.h"
 #include "v8/include/v8-value.h"
@@ -58,6 +61,27 @@ void NoOpInstallInterfaceTemplate(v8::Isolate* isolate,
                                   const DOMWrapperWorld& world,
                                   v8::Local<v8::Template> interface_template) {}
 
+bool g_did_call_constructor_callback = false;
+
+void RecordingConstructorCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  g_did_call_constructor_callback = true;
+}
+
+void InstallRecordingConstructor(v8::Isolate* isolate,
+                                 const DOMWrapperWorld& world,
+                                 v8::Local<v8::Template> interface_template) {
+  interface_template.As<v8::FunctionTemplate>()->SetCallHandler(
+      RecordingConstructorCallback);
+}
+
+void InstallIllegalConstructor(v8::Isolate* isolate,
+                               const DOMWrapperWorld& world,
+                               v8::Local<v8::Template> interface_template) {
+  interface_template.As<v8::FunctionTemplate>()->SetCallHandler(
+      V8ObjectConstructor::ThrowOnIllegalConstructor);
+}
+
 class V8DOMWrapperTest : public testing::Test {
  protected:
   test::TaskEnvironment task_environment_;
@@ -78,6 +102,58 @@ TEST_F(V8DOMWrapperTest, CreateWrapperSucceedsWithoutScript) {
   EXPECT_FALSE(first.IsEmpty());
   EXPECT_FALSE(second.IsEmpty());
   EXPECT_NE(first, second);
+}
+
+TEST_F(V8DOMWrapperTest, CreateWrapperDoesNotInvokeConstructorCallback) {
+  static constexpr WrapperTypeInfo kWrapperTypeInfo = MakeWrapperTypeInfo(
+      "TestRecordingConstructorWrapper", InstallRecordingConstructor);
+
+  g_did_call_constructor_callback = false;
+  V8TestingScope scope;
+
+  // Neither CreateWrapperFromCacheSlowCase nor the Clone fast path may invoke
+  // the interface constructor callback.
+  v8::Local<v8::Object> first =
+      V8DOMWrapper::CreateWrapper(scope.GetScriptState(), &kWrapperTypeInfo);
+  v8::Local<v8::Object> second =
+      V8DOMWrapper::CreateWrapper(scope.GetScriptState(), &kWrapperTypeInfo);
+  EXPECT_FALSE(first.IsEmpty());
+  EXPECT_FALSE(second.IsEmpty());
+  EXPECT_NE(first, second);
+  EXPECT_FALSE(g_did_call_constructor_callback);
+}
+
+TEST_F(V8DOMWrapperTest, IllegalConstructorThrowsTypeError) {
+  static constexpr WrapperTypeInfo kWrapperTypeInfo =
+      MakeWrapperTypeInfo("TestIllegalConstructor", InstallIllegalConstructor);
+
+  V8TestingScope scope;
+
+  // Internal wrapper allocation still succeeds even when JS `new` always
+  // throws.
+  v8::Local<v8::Object> wrapper =
+      V8DOMWrapper::CreateWrapper(scope.GetScriptState(), &kWrapperTypeInfo);
+  EXPECT_FALSE(wrapper.IsEmpty());
+
+  v8::Isolate* isolate = scope.GetIsolate();
+  v8::Local<v8::Context> context = scope.GetContext();
+  v8::Local<v8::Function> ctor =
+      scope.GetScriptState()->PerContextData()->ConstructorForType(
+          &kWrapperTypeInfo);
+  ASSERT_FALSE(ctor.IsEmpty());
+  context->Global()
+      ->Set(context, V8String(isolate, "TestIllegalConstructor"), ctor)
+      .Check();
+
+  v8::TryCatch try_catch(isolate);
+  v8::Local<v8::Script> script =
+      v8::Script::Compile(context,
+                          V8String(isolate, "new TestIllegalConstructor()"))
+          .ToLocalChecked();
+  EXPECT_TRUE(script->Run(context).IsEmpty());
+  ASSERT_TRUE(try_catch.HasCaught());
+  v8::String::Utf8Value utf8(isolate, try_catch.Exception());
+  EXPECT_EQ(std::string(*utf8), "TypeError: Illegal constructor");
 }
 
 // Regression tests for crbug.com/594274469 and crbug.com/594074947.
@@ -112,18 +188,6 @@ void InstallRemovePrototypeTemplate(
     const DOMWrapperWorld& world,
     v8::Local<v8::Template> interface_template) {
   interface_template.As<v8::FunctionTemplate>()->RemovePrototype();
-}
-
-void ReentrantConstructorCallback(
-    const v8::FunctionCallbackInfo<v8::Value>& info) {
-  RunScript(info.GetIsolate());
-}
-
-void InstallReentrantConstructor(v8::Isolate* isolate,
-                                 const DOMWrapperWorld& world,
-                                 v8::Local<v8::Template> interface_template) {
-  interface_template.As<v8::FunctionTemplate>()->SetCallHandler(
-      ReentrantConstructorCallback);
 }
 
 void InstallReentrantContextDependentProps(
@@ -169,7 +233,8 @@ TEST_F(V8DOMWrapperDeathTest,
 TEST_F(V8DOMWrapperDeathTest,
        DisallowJavascriptExecutionInCreateWrapperSlowCase) {
   static constexpr WrapperTypeInfo kWrapperTypeInfo = MakeWrapperTypeInfo(
-      "TestReentrantCreateWrapper", InstallReentrantConstructor);
+      "TestReentrantCreateWrapper", NoOpInstallInterfaceTemplate,
+      InstallReentrantContextDependentProps);
 
   V8TestingScope scope;
 

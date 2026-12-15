@@ -252,18 +252,6 @@ class PLATFORM_EXPORT V8PerIsolateData final {
     return omit_exception_context_information_;
   }
 
-  void EnterWrapperConstructor() {
-    DCHECK(!is_in_wrapper_constructor_);
-    is_in_wrapper_constructor_ = true;
-  }
-
-  void LeaveWrapperConstructor() {
-    DCHECK(is_in_wrapper_constructor_);
-    is_in_wrapper_constructor_ = false;
-  }
-
-  bool InWrapperConstructor() const { return is_in_wrapper_constructor_; }
-
   // Details of the last exception that was thrown, for crash keys.
   struct LastExceptionInfo {
     v8::ExceptionContext context_type = v8::ExceptionContext::kUnknown;
@@ -346,8 +334,6 @@ class PLATFORM_EXPORT V8PerIsolateData final {
   std::unique_ptr<StringCache> string_cache_;
   std::unique_ptr<V8PrivateProperty> private_property_;
   ScopedPersistent<v8::Context> script_regexp_context_;
-
-  bool is_in_wrapper_constructor_ = false;
 
   bool use_counter_disabled_ = false;
   friend class UseCounterDisabledScope;

@@ -1153,26 +1153,6 @@ def make_check_constructor_call(cg_context):
             ),
         ]
     )
-    if not cg_context.is_legacy_factory_function:
-        node.append(
-            CxxLikelyIfNode(
-                cond=(
-                    "V8PerIsolateData::From(${isolate})->InWrapperConstructor()"
-                ),
-                attribute=None,
-                body=T(
-                    "bindings::V8SetReturnValue(${info}, ${v8_receiver});\n"
-                    "return;"
-                ),
-            )
-        )
-    node.accumulate(
-        CodeGenAccumulator.require_include_headers(
-            [
-                "third_party/blink/renderer/platform/bindings/v8_object_constructor.h"
-            ]
-        )
-    )
     return node
 
 

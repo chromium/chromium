@@ -28,7 +28,7 @@ v8::Local<v8::Template> WrapperTypeInfo::GetV8ClassTemplate(
   switch (idl_definition_kind) {
     case kIdlInterface:
       v8_template = v8::FunctionTemplate::New(
-          isolate, V8ObjectConstructor::IsValidConstructorMode);
+          isolate, V8ObjectConstructor::ThrowOnIllegalConstructor);
       break;
     case kIdlNamespace:
       v8_template = v8::ObjectTemplate::New(isolate);

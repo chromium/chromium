@@ -184,10 +184,13 @@ v8::Local<v8::Object> CreatePlatformObject(
     v8::Local<v8::Context> context,
     const DOMWrapperWorld& world,
     const WrapperTypeInfo* wrapper_type_info) {
-  v8::Local<v8::Function> interface_object =
+  std::ignore =
       CreateInterfaceObject(isolate, context, world, wrapper_type_info);
   v8::Context::Scope context_scope(context);
-  return V8ObjectConstructor::NewInstance(isolate, interface_object)
+  return wrapper_type_info->GetV8ClassTemplate(isolate, world)
+      .As<v8::FunctionTemplate>()
+      ->InstanceTemplate()
+      ->NewInstance(context)
       .ToLocalChecked();
 }
 
@@ -463,7 +466,8 @@ const intptr_t* V8ContextSnapshotImpl::GetReferenceTable() {
   }
 
   intptr_t last_table[] = {
-      reinterpret_cast<intptr_t>(V8ObjectConstructor::IsValidConstructorMode),
+      reinterpret_cast<intptr_t>(
+          V8ObjectConstructor::ThrowOnIllegalConstructor),
       0,  // nullptr termination
   };
   base::span<const intptr_t> tables[] = {

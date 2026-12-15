@@ -96,7 +96,8 @@ v8::Local<v8::Object> V8PerContextData::CreateWrapperFromCacheSlowCase(
   DCHECK(!wrapper_boilerplates_.Contains(type));
   v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
       isolate, v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
-  v8::Context::Scope scope(GetContext());
+  v8::Local<v8::Context> context = GetContext();
+  v8::Context::Scope scope(context);
   v8::Local<v8::Function> interface_object = ConstructorForType(type);
   if (interface_object.IsEmpty()) [[unlikely]] {
     // For investigation of crbug.com/1199223
@@ -106,7 +107,11 @@ v8::Local<v8::Object> V8PerContextData::CreateWrapperFromCacheSlowCase(
     CHECK(!interface_object.IsEmpty());
   }
   v8::Local<v8::Object> instance_template =
-      V8ObjectConstructor::NewInstance(isolate_, interface_object)
+      type->GetV8ClassTemplate(isolate_,
+                               DOMWrapperWorld::World(isolate_, context))
+          .As<v8::FunctionTemplate>()
+          ->InstanceTemplate()
+          ->NewInstance(context)
           .ToLocalChecked();
 
   wrapper_boilerplates_.insert(
