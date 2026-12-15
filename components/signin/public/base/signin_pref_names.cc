@@ -148,6 +148,16 @@ const char kGoogleServicesSyncingUserMigrationType[] =
 const char kGoogleServicesUsernamePattern[] =
     "google.services.username_pattern";
 
+// Integer pref storing a 28-bit rolling active-day bitmask for unparameterized
+// non-Search Google domain URLs (used to measure signal coverage).
+const char kGoogleWebUnparameterizedActiveDaysBitmask[] =
+    "signin.google_web_account_alignment.unparameterized_active_days_bitmask";
+
+// Time pref storing the UTC midnight of the most recent active day for
+// unparameterized non-Search Google domain URLs.
+const char kGoogleWebUnparameterizedLastActiveDay[] =
+    "signin.google_web_account_alignment.unparameterized_last_active_day";
+
 // Boolean indicating if this profile was signed in with information from a
 // credential provider.
 const char kSignedInWithCredentialProvider[] =

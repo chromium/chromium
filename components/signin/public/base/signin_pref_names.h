@@ -68,6 +68,10 @@ extern const char kGoogleServicesSyncingUserMigrationType[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kGoogleServicesUsernamePattern[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
+extern const char kGoogleWebUnparameterizedActiveDaysBitmask[];
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+extern const char kGoogleWebUnparameterizedLastActiveDay[];
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kHistorySyncLastDeclinedTimestamp[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kHistorySyncSuccessiveDeclineCount[];

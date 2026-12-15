@@ -535,6 +535,27 @@ void SigninPrefs::ClearAllAccountSwitchingTags() {
       signin::internal::kAccountSwitchingSourceAccountHash);
 }
 
+int SigninPrefs::GetGoogleWebActiveDaysBitmask(const GaiaId& gaia_id) const {
+  return accessor_.GetIntPref(gaia_id,
+                              signin::internal::kGoogleWebActiveDaysBitmask);
+}
+
+std::optional<base::Time> SigninPrefs::GetGoogleWebLastActiveDay(
+    const GaiaId& gaia_id) const {
+  return accessor_.GetTimePref(gaia_id,
+                               signin::internal::kGoogleWebLastActiveDay);
+}
+
+void SigninPrefs::SetGoogleWebActiveDays(const GaiaId& gaia_id,
+                                         int active_days_bitmask,
+                                         base::Time last_active_day) {
+  CHECK(!last_active_day.is_null());
+  accessor_.SetIntPref(gaia_id, signin::internal::kGoogleWebActiveDaysBitmask,
+                       active_days_bitmask);
+  accessor_.SetTimePref(gaia_id, signin::internal::kGoogleWebLastActiveDay,
+                        last_active_day);
+}
+
 void SigninPrefs::IncrementAvatarButtonHistorySyncPromoShownCount(
     const GaiaId& gaia_id) {
   accessor_.IncrementIntPref(

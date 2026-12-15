@@ -79,6 +79,8 @@ static_library("browser") {
     "active_primary_accounts_metrics_recorder.h",
     "dice_account_reconcilor_delegate.cc",
     "dice_account_reconcilor_delegate.h",
+    "google_web_account_alignment_recorder.cc",
+    "google_web_account_alignment_recorder.h",
     "mirror_account_reconcilor_delegate.cc",
     "mirror_account_reconcilor_delegate.h",
     "signin_error_controller.cc",
@@ -107,6 +109,7 @@ static_library("browser") {
   ]
   deps = [
     "//base:i18n",
+    "//components/google/core/common",
     "//components/metrics",
     "//components/signin/internal/identity_manager:capabilities",
     "//components/signin/public/identity_manager",
@@ -126,6 +129,8 @@ static_library("browser") {
     sources -= [
       "dice_account_reconcilor_delegate.cc",
       "dice_account_reconcilor_delegate.h",
+      "google_web_account_alignment_recorder.cc",
+      "google_web_account_alignment_recorder.h",
     ]
   }
 }
@@ -190,6 +195,7 @@ source_set("unit_tests") {
       "dice_account_reconcilor_delegate_unittest.cc",
       "dice_header_helper_unittest.cc",
       "dice_response_params_unittest.cc",
+      "google_web_account_alignment_recorder_unittest.cc",
     ]
   }
 

@@ -339,6 +339,15 @@ class SigninPrefs {
   // hashes of all accounts. No-op (no pref write) if none is set.
   void ClearAllAccountSwitchingTags();
 
+  // Rolling 28-day UTC active-day bitmask and last active UTC day for
+  // measuring Google web account alignment. `last_active_day` must not be null.
+  int GetGoogleWebActiveDaysBitmask(const GaiaId& gaia_id) const;
+  std::optional<base::Time> GetGoogleWebLastActiveDay(
+      const GaiaId& gaia_id) const;
+  void SetGoogleWebActiveDays(const GaiaId& gaia_id,
+                              int active_days_bitmask,
+                              base::Time last_active_day);
+
   // Multi-account Smart Account Switching promo state (stored in the
   // `signin.multiple_accounts_metadata_list` pref). State is keyed
   // bi-directionally by the unordered pair `{gaia_id_1, gaia_id_2}` (so

@@ -185,6 +185,14 @@ inline constexpr std::string_view kAccountSwitchingTime =
 inline constexpr std::string_view kAccountSwitchingSourceAccountHash =
     "AccountSwitchingSourceAccountHash";
 
+// Rolling 28-day UTC active-day bitmask and last active UTC day for measuring
+// Google web account alignment (automatically pruned by
+// `SigninPrefs::RemoveAllAccountPrefsExcept()` on sign-out/cookie clear).
+inline constexpr std::string_view kGoogleWebActiveDaysBitmask =
+    "GoogleWebActiveDaysBitmask";
+inline constexpr std::string_view kGoogleWebLastActiveDay =
+    "GoogleWebLastActiveDay";
+
 // Pref sub-dictionary key inside the main account metadata dictionary
 // to store cross-device signin promo details.
 inline constexpr std::string_view kCrossDevicePromoPrefs =

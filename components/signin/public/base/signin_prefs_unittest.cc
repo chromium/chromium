@@ -490,6 +490,47 @@ TEST_F(SigninPrefsTest, RemoveAllAccountPrefsPrunesAccountSwitchingSourceHash) {
   EXPECT_EQ(signin_prefs().FindAccountSwitchedFrom(source_hash), std::nullopt);
 }
 
+TEST_F(SigninPrefsTest, GoogleWebActiveDaysPrefs) {
+  const GaiaId gaia_id_1("gaia_id_1");
+  const GaiaId gaia_id_2("gaia_id_2");
+  const base::Time day_1 = base::Time::FromSecondsSinceUnixEpoch(1700000000);
+  const base::Time day_2 = day_1 + base::Days(3);
+
+  // Defaults to 0 / std::nullopt without creating account dicts.
+  EXPECT_EQ(signin_prefs().GetGoogleWebActiveDaysBitmask(gaia_id_1), 0);
+  EXPECT_EQ(signin_prefs().GetGoogleWebLastActiveDay(gaia_id_1), std::nullopt);
+  EXPECT_FALSE(HasAccountPrefs(gaia_id_1));
+
+  // Round-trip persistence isolated per GaiaId.
+  signin_prefs().SetGoogleWebActiveDays(gaia_id_1, 0b1011, day_1);
+  EXPECT_TRUE(HasAccountPrefs(gaia_id_1));
+  EXPECT_EQ(signin_prefs().GetGoogleWebActiveDaysBitmask(gaia_id_1), 0b1011);
+  EXPECT_EQ(signin_prefs().GetGoogleWebLastActiveDay(gaia_id_1), day_1);
+  EXPECT_EQ(signin_prefs().GetGoogleWebActiveDaysBitmask(gaia_id_2), 0);
+  EXPECT_EQ(signin_prefs().GetGoogleWebLastActiveDay(gaia_id_2), std::nullopt);
+
+  signin_prefs().SetGoogleWebActiveDays(gaia_id_2, 0b11001, day_2);
+  EXPECT_EQ(signin_prefs().GetGoogleWebActiveDaysBitmask(gaia_id_1), 0b1011);
+  EXPECT_EQ(signin_prefs().GetGoogleWebLastActiveDay(gaia_id_1), day_1);
+  EXPECT_EQ(signin_prefs().GetGoogleWebActiveDaysBitmask(gaia_id_2), 0b11001);
+  EXPECT_EQ(signin_prefs().GetGoogleWebLastActiveDay(gaia_id_2), day_2);
+
+  // Overwriting existing values persists the updated state.
+  signin_prefs().SetGoogleWebActiveDays(gaia_id_1, 0b101101, day_2);
+  EXPECT_EQ(signin_prefs().GetGoogleWebActiveDaysBitmask(gaia_id_1), 0b101101);
+  EXPECT_EQ(signin_prefs().GetGoogleWebLastActiveDay(gaia_id_1), day_2);
+
+  // Removing an account via `RemoveAllAccountPrefsExcept` prunes its Google
+  // web active-day prefs while preserving kept accounts.
+  EXPECT_EQ(signin_prefs().RemoveAllAccountPrefsExcept({gaia_id_2}), 1u);
+  EXPECT_FALSE(HasAccountPrefs(gaia_id_1));
+  EXPECT_EQ(signin_prefs().GetGoogleWebActiveDaysBitmask(gaia_id_1), 0);
+  EXPECT_EQ(signin_prefs().GetGoogleWebLastActiveDay(gaia_id_1), std::nullopt);
+  EXPECT_TRUE(HasAccountPrefs(gaia_id_2));
+  EXPECT_EQ(signin_prefs().GetGoogleWebActiveDaysBitmask(gaia_id_2), 0b11001);
+  EXPECT_EQ(signin_prefs().GetGoogleWebLastActiveDay(gaia_id_2), day_2);
+}
+
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(SigninPrefsTest, DeviceSignalsPermanentConsentReceived) {
   const GaiaId gaia_id_1("gaia_id_1");
@@ -1486,6 +1527,7 @@ TEST_F(SigninPrefsTest, AllWrittenPrefsAreRegisteredWithMatchingType) {
   const signin::GaiaIdHash source_hash =
       signin::GaiaIdHash::FromGaiaId(GaiaId("source_gaia_id"));
   signin_prefs().SetAccountSwitchingSourceAccountHash(gaia_id, source_hash);
+  signin_prefs().SetGoogleWebActiveDays(gaia_id, 0b101, now);
 
   // AvatarButtonPromoCountDictionary prefs via typed SigninPrefs accessors.
   signin_prefs().IncrementAvatarButtonHistorySyncPromoShownCount(gaia_id);
@@ -1593,6 +1635,8 @@ TEST_F(SigninPrefsTest, AllWrittenPrefsAreRegisteredWithMatchingType) {
             SigninPrefs::AccountSwitchingTag::kSwitchedBack);
   EXPECT_EQ(signin_prefs().GetAccountSwitchingTime(gaia_id), now);
   EXPECT_EQ(signin_prefs().FindAccountSwitchedFrom(source_hash), gaia_id);
+  EXPECT_EQ(signin_prefs().GetGoogleWebActiveDaysBitmask(gaia_id), 0b101);
+  EXPECT_EQ(signin_prefs().GetGoogleWebLastActiveDay(gaia_id), now);
 
   EXPECT_EQ(signin_prefs().GetAvatarButtonHistorySyncPromoShownCount(gaia_id),
             1);
