@@ -579,18 +579,6 @@ OperationID FileSystemOperationRunner::MoveFileLocal(
   return id;
 }
 
-base::File::Error FileSystemOperationRunner::SyncGetPlatformPath(
-    const FileSystemURL& url,
-    base::FilePath* platform_path) {
-  base::File::Error error = base::File::FILE_OK;
-  std::unique_ptr<FileSystemOperation> operation(
-      file_system_context_->CreateFileSystemOperation(
-          OperationType::kGetLocalPath, url, &error));
-  if (!operation.get())
-    return error;
-  return operation->SyncGetPlatformPath(url, platform_path);
-}
-
 FileSystemOperationRunner::FileSystemOperationRunner(
     FileSystemContext* file_system_context)
     : file_system_context_(file_system_context) {
