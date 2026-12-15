@@ -239,6 +239,11 @@ class TabSlotController {
   virtual SkColor GetPaintedGroupColor(
       const tab_groups::TabGroupColorId& color_id) const = 0;
 
+  // Returns the painted color for a specific `group`, allowing group-specific
+  // overrides (such as agent tab groups).
+  virtual SkColor GetPaintedGroupColorForGroup(
+      const tab_groups::TabGroupId& group) const = 0;
+
   // Attempts to move the specified group to the left.
   virtual void ShiftGroupLeft(const tab_groups::TabGroupId& group) = 0;
 

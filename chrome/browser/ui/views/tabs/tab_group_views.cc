@@ -134,8 +134,7 @@ gfx::Rect TabGroupViews::GetBounds() const {
 }
 
 SkColor TabGroupViews::GetGroupColor() const {
-  return tab_slot_controller_->GetPaintedGroupColor(
-      tab_slot_controller_->GetGroupColorId(group_));
+  return tab_slot_controller_->GetPaintedGroupColorForGroup(group_);
 }
 
 std::tuple<const views::View*, const views::View*>

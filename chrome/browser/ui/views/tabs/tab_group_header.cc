@@ -590,8 +590,13 @@ void TabGroupHeader::VisualsChanged() {
     }
   } else {
     group_title_ = tab_slot_controller_->GetGroupTitle(tab_group_id);
-    color_ = tab_slot_controller_->GetPaintedGroupColor(
-        tab_slot_controller_->GetGroupColorId(tab_group_id));
+    if (HasAgentIcon() && GetColorProvider()) {
+      color_ = GetColorProvider()->GetColor(
+          kColorTabGroupAgentHeaderBackgroundGradientStart);
+    } else {
+      color_ = tab_slot_controller_->GetPaintedGroupColor(
+          tab_slot_controller_->GetGroupColorId(tab_group_id));
+    }
   }
   should_show_header_icon_ = ShouldShowHeaderIcon();
 
@@ -604,7 +609,7 @@ void TabGroupHeader::VisualsChanged() {
     unfocus_chip_->SetVisible(is_focused);
     unfocus_chip_->SetGroupColorData(
         tab_slot_controller_->GetGroupColorId(tab_group_id), is_ephemeral_,
-        /*is_agent=*/false);
+        HasAgentIcon());
     unfocus_chip_->UpdateAccessibleName();
     if (is_focused) {
       const gfx::Point origin = TabGroupStyle::GetHeaderOffset(std::nullopt);
@@ -785,19 +790,39 @@ void TabGroupHeader::SetCollapsedState() {
   }
 }
 
+SkColor TabGroupHeader::GetForegroundColor() const {
+  if (is_ephemeral_ && GetColorProvider()) {
+    const bool frame_active = GetWidget() && GetWidget()->ShouldPaintAsActive();
+    return GetColorProvider()->GetColor(
+        frame_active ? kColorTabGroupEphemeralHeaderForegroundFrameActive
+                     : kColorTabGroupEphemeralHeaderForegroundFrameInactive);
+  }
+  if (HasAgentIcon() && GetColorProvider()) {
+    return GetColorProvider()->GetColor(kColorTabGroupAgentHeaderForeground);
+  }
+  return color_utils::GetColorWithMaxContrast(color_);
+}
+
+std::unique_ptr<views::Background> TabGroupHeader::CreateHeaderChipBackground(
+    bool is_titled,
+    bool is_focused,
+    const gfx::RoundedCornersF& radii) const {
+  if (HasAgentIcon()) {
+    return TabGroupStyle::CreateAgentHeaderBackground(
+        kColorTabGroupAgentHeaderBackgroundGradientStart,
+        kColorTabGroupAgentHeaderBackgroundGradientEnd, radii);
+  }
+  if (!is_titled && !is_focused) {
+    return group_style_->GetEmptyTitleChipBackground(color_);
+  }
+  return views::CreateRoundedRectBackground(color_, radii);
+}
+
 void TabGroupHeader::UpdateTitleView() {
   title_->SetText(group_title_);
 
   if (!group_title_.empty()) {
-    if (is_ephemeral_ && GetColorProvider()) {
-      const bool frame_active =
-          GetWidget() && GetWidget()->ShouldPaintAsActive();
-      title_->SetEnabledColor(GetColorProvider()->GetColor(
-          frame_active ? kColorTabGroupEphemeralHeaderForegroundFrameActive
-                       : kColorTabGroupEphemeralHeaderForegroundFrameInactive));
-    } else {
-      title_->SetEnabledColor(color_utils::GetColorWithMaxContrast(color_));
-    }
+    title_->SetEnabledColor(GetForegroundColor());
   }
 }
 
@@ -808,10 +833,10 @@ void TabGroupHeader::UpdateSyncIconView() {
   }
   const int icon_size = base::ClampRound(group_style_->GetSyncIconWidth());
   sync_icon_->SetImageSize(gfx::Size(icon_size, icon_size));
+  const SkColor fg_color = GetForegroundColor();
   if (HasAgentIcon()) {
     sync_icon_->SetImage(TabGroupStyle::ResolveAgentHeaderIcon(
-        agent_icon_, color_utils::GetColorWithMaxContrast(color_), icon_size,
-        GetColorProvider()));
+        agent_icon_, fg_color, icon_size, GetColorProvider()));
     return;
   }
   bool use_share_icon = SupportsDataSharing();
@@ -820,7 +845,7 @@ void TabGroupHeader::UpdateSyncIconView() {
                                                          : kPeopleGroupOldIcon
       : features::IsRoundedIconsEnabled() ? vector_icons::kSyncIcon
                                           : kTabGroupsSyncOldIcon,
-      color_utils::GetColorWithMaxContrast(color_), icon_size));
+      fg_color, icon_size));
 }
 
 void TabGroupHeader::UpdateAttentionIndicatorView() {
@@ -834,8 +859,7 @@ void TabGroupHeader::UpdateAttentionIndicatorView() {
   attention_indicator_->SetVisible(should_show_attention_indicator);
   if (should_show_attention_indicator) {
     attention_indicator_->SetImage(ui::ImageModel::FromVectorIcon(
-        kDefaultTouchFaviconMaskCustomIcon,
-        color_utils::GetColorWithMaxContrast(color_),
+        kDefaultTouchFaviconMaskCustomIcon, GetForegroundColor(),
         group_style_->GetAttentionIndicatorWidth()));
   }
 }
@@ -860,14 +884,12 @@ void TabGroupHeader::CreateHeaderWithoutTitle() {
       is_ephemeral_ ||
       tab_slot_controller_->GetFocusedGroup() == group().value();
 
+  const gfx::RoundedCornersF radii = TabGroupStyle::GetHeaderCornerRadii(
+      TabStripOrientation::kHorizontal, is_focused ? 1.0f : 0.0f);
   title_chip_->SetBounds(empty_origin.x() + GetUnfocusChipWidthWithGap(),
                          chip_y, empty_width, chip_height);
   title_chip_->SetBackground(
-      is_focused ? views::CreateRoundedRectBackground(
-                       color_, TabGroupStyle::GetHeaderCornerRadii(
-                                   TabStripOrientation::kHorizontal,
-                                   /*focus_progress=*/1.0f))
-                 : group_style_->GetEmptyTitleChipBackground(color_));
+      CreateHeaderChipBackground(/*is_titled=*/false, is_focused, radii));
 
   const int sync_icon_width = group_style_->GetSyncIconWidth();
 
@@ -960,7 +982,8 @@ void TabGroupHeader::CreateHeaderWithTitle() {
       TabStripOrientation::kHorizontal, is_focused ? 1.0f : 0.0f);
   title_chip_->SetBounds(named_origin.x() + GetUnfocusChipWidthWithGap(),
                          chip_y, title_chip_width, chip_height);
-  title_chip_->SetBackground(views::CreateRoundedRectBackground(color_, radii));
+  title_chip_->SetBackground(
+      CreateHeaderChipBackground(/*is_titled=*/true, is_focused, radii));
 
   // Set the bounds of the sync icon first, followed by the title.
   const int start_of_sync_icon = title_chip_insets.left();
@@ -1025,10 +1048,11 @@ void TabGroupHeader::ApplyTabGroupData(
     return;
   }
   if (agent_icon_ != tab_group_data.agent_icon) {
+    const bool had_agent_icon = HasAgentIcon();
     const int old_width = GetDesiredWidth();
     agent_icon_ = tab_group_data.agent_icon;
     VisualsChanged();
-    if (GetDesiredWidth() != old_width) {
+    if (had_agent_icon != HasAgentIcon() || GetDesiredWidth() != old_width) {
       tab_slot_controller_->OnGroupContentsChanged(group().value());
     }
     return;

@@ -151,6 +151,11 @@ SkColor FakeTabSlotController::GetPaintedGroupColor(
   return SkColor();
 }
 
+SkColor FakeTabSlotController::GetPaintedGroupColorForGroup(
+    const tab_groups::TabGroupId& group) const {
+  return GetPaintedGroupColor(GetGroupColorId(group));
+}
+
 BrowserWindowInterface* FakeTabSlotController::GetBrowserWindowInterface() {
   return nullptr;
 }

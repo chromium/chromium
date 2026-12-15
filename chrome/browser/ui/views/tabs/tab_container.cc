@@ -390,11 +390,27 @@ void TabContainer::OnGroupMoved(const tab_groups::TabGroupId& group) {
 void TabContainer::OnGroupContentsChanged(const tab_groups::TabGroupId& group) {
   // If a tab was removed, the underline bounds might be stale.
   group_views_[group]->UpdateBounds();
+  // Group underline and active tab stroke colors can also change without
+  // bounds changing (e.g. when agent group state changes).
+  group_views_[group]->underline()->SchedulePaint();
+  group_views_[group]->drag_underline()->SchedulePaint();
   group_views_[group]->header()->OnGroupContentsChanged();
   // The group header may be in the wrong place if the tab didn't actually
   // move in terms of model indices.
   OnGroupMoved(group);
   AnimateToIdealBounds();
+
+  const std::optional<int> active_index = controller_->GetActiveIndex();
+  if (active_index.has_value() && *active_index >= 0 &&
+      *active_index < GetTabCount()) {
+    Tab* const active_tab = GetTabAtModelIndex(*active_index);
+    if (active_tab->group() == group) {
+      active_tab->SchedulePaint();
+      for (Tab* split_tab : tab_slot_controller_->GetTabsInSplit(active_tab)) {
+        split_tab->SchedulePaint();
+      }
+    }
+  }
 }
 
 void TabContainer::OnGroupVisualsChanged(

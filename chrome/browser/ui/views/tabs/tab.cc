@@ -1047,8 +1047,7 @@ std::optional<SkColor> Tab::GetGroupColor() const {
     return std::nullopt;
   }
 
-  return controller_->GetPaintedGroupColor(
-      controller_->GetGroupColorId(group().value()));
+  return controller_->GetPaintedGroupColorForGroup(group().value());
 }
 
 bool Tab::NeedsToShowThumbnail() const {

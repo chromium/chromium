@@ -12,6 +12,7 @@
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "build/build_config.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/tabs/tab_group_data.h"
 #include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_unfocus_button.h"
@@ -33,6 +34,7 @@
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/background.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/focus/focus_search.h"
@@ -773,4 +775,77 @@ TEST_F(TabGroupViewsTest, AgentIconShownInTitledAndUntitledHeader) {
   header->ApplyTabGroupDataForTesting(data);
   EXPECT_FALSE(icon->GetVisible());
   EXPECT_EQ(width_without_icon, title_chip()->width());
+}
+
+TEST_F(TabGroupViewsTest, AgentGroupUsesBlueGradientBackground) {
+  TabGroupHeader* header = group_views_->header();
+  SetGroupTitle(u"Q4 Launch");
+
+  SkBitmap icon_bitmap;
+  icon_bitmap.allocN32Pixels(16, 16);
+  icon_bitmap.eraseColor(SK_ColorBLACK);
+  tabs::TabGroupData data;
+  data.agent_icon = ui::ImageModel::FromImageSkia(
+      gfx::ImageSkia::CreateFrom1xBitmap(icon_bitmap));
+  header->ApplyTabGroupDataForTesting(data);
+
+  ASSERT_NE(nullptr, title_chip()->background());
+  const ui::ColorProvider* cp = header->GetColorProvider();
+  ASSERT_NE(nullptr, cp);
+  const SkColor start_color =
+      cp->GetColor(kColorTabGroupAgentHeaderBackgroundGradientStart);
+  const SkColor end_color =
+      cp->GetColor(kColorTabGroupAgentHeaderBackgroundGradientEnd);
+  auto* label = views::AsViewClass<views::Label>(title_label());
+  ASSERT_NE(nullptr, label);
+  EXPECT_EQ(cp->GetColor(kColorTabGroupAgentHeaderForeground),
+            label->GetEnabledColor());
+
+  {
+    gfx::Canvas canvas(title_chip()->size(), 1.0f, /*is_opaque=*/false);
+    title_chip()->background()->Paint(&canvas, title_chip());
+    const SkBitmap bitmap = canvas.GetBitmap();
+    EXPECT_EQ(start_color, bitmap.getColor(8, 3));
+    EXPECT_EQ(end_color, bitmap.getColor(title_chip()->width() - 8,
+                                         title_chip()->height() - 3));
+  }
+
+  // Untitled agent group chips also render with the blue gradient.
+  SetGroupTitle(u"");
+  ASSERT_NE(nullptr, title_chip()->background());
+  {
+    gfx::Canvas canvas(title_chip()->size(), 1.0f, /*is_opaque=*/false);
+    title_chip()->background()->Paint(&canvas, title_chip());
+    const SkBitmap bitmap = canvas.GetBitmap();
+    EXPECT_EQ(start_color, bitmap.getColor(4, 1));
+    EXPECT_EQ(end_color, bitmap.getColor(title_chip()->width() - 5,
+                                         title_chip()->height() - 2));
+  }
+
+  // Focus mode unfocus chip matches the agent group's blue palette.
+  SetGroupTitle(u"Q4 Launch");
+  tab_strip_controller_->EnterFocusMode(id_);
+  group_views_->OnGroupVisualsChanged();
+  TabGroupUnfocusButton* unfocus_button = header->unfocus_chip_for_testing();
+  ASSERT_NE(nullptr, unfocus_button);
+  ASSERT_TRUE(unfocus_button->GetVisible());
+  ASSERT_NE(nullptr, unfocus_button->background());
+  EXPECT_EQ(start_color,
+            unfocus_button->background()->color().ResolveToSkColor(cp));
+
+  // Clearing the agent icon restores solid backgrounds on both the title chip
+  // and the unfocus chip.
+  data.agent_icon = ui::ImageModel();
+  header->ApplyTabGroupDataForTesting(data);
+  {
+    gfx::Canvas canvas(title_chip()->size(), 1.0f, /*is_opaque=*/false);
+    title_chip()->background()->Paint(&canvas, title_chip());
+    const SkBitmap bitmap = canvas.GetBitmap();
+    EXPECT_EQ(
+        bitmap.getColor(8, 3),
+        bitmap.getColor(title_chip()->width() - 8, title_chip()->height() - 3));
+    EXPECT_NE(start_color, bitmap.getColor(8, 3));
+  }
+  EXPECT_NE(start_color,
+            unfocus_button->background()->color().ResolveToSkColor(cp));
 }

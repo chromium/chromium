@@ -2289,6 +2289,16 @@ SkColor TabStrip::GetPaintedGroupColor(
       GetTabGroupTabStripColorId(color_id, GetWidget()->ShouldPaintAsActive()));
 }
 
+SkColor TabStrip::GetPaintedGroupColorForGroup(
+    const tab_groups::TabGroupId& group) const {
+  if (const TabGroupHeader* header = group_header(group);
+      header && header->HasAgentIcon() && GetColorProvider()) {
+    return GetColorProvider()->GetColor(
+        kColorTabGroupAgentHeaderBackgroundGradientStart);
+  }
+  return GetPaintedGroupColor(GetGroupColorId(group));
+}
+
 void TabStrip::ShiftGroupLeft(const tab_groups::TabGroupId& group) {
   ShiftGroupRelative(group, -1);
 }

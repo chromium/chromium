@@ -98,6 +98,8 @@ class FakeTabSlotController : public TabSlotController {
   void ExitFocusMode(std::optional<TabGroupFocusExitReason> reason) override;
   SkColor GetPaintedGroupColor(
       const tab_groups::TabGroupColorId& color_id) const override;
+  SkColor GetPaintedGroupColorForGroup(
+      const tab_groups::TabGroupId& group) const override;
   void ShiftGroupLeft(const tab_groups::TabGroupId& group) override {}
   void ShiftGroupRight(const tab_groups::TabGroupId& group) override {}
   BrowserWindowInterface* GetBrowserWindowInterface() override;

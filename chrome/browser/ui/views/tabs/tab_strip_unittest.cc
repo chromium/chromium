@@ -11,10 +11,12 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_data.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_group_data.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/tabs/fake_base_tab_strip_controller.h"
@@ -36,12 +38,15 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/platform/assistive_tech.h"
 #include "ui/accessibility/platform/ax_platform.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/pointer/touch_ui_controller.h"
+#include "ui/color/color_provider.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/skia_conversions.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/test/ax_event_counter.h"
@@ -847,6 +852,46 @@ TEST_P(TabStripTest, TabIconActiveState) {
   controller_->SelectTab(0, dummy_event_);
   ASSERT_EQ(2, tab_strip_->GetTabCount());
   EXPECT_TRUE(tab0->GetTabIconForTesting()->GetActiveStateForTesting());
+}
+
+TEST_P(TabStripTest, AgentGroupUsesAgentColorAcrossTabStrip) {
+  controller_->AddTab(0, TabActive::kActive);
+  const tab_groups::TabGroupId group = tab_groups::TabGroupId::GenerateNew();
+  controller_->MoveTabIntoGroup(0, group);
+  CompleteAnimationAndLayout();
+
+  Tab* const tab = tab_strip_->tab_at(0);
+  TabGroupHeader* const header = tab_strip_->group_header(group);
+  TabGroupViews* const group_views =
+      tab_strip_->tab_container_for_testing()->GetGroupViews(group);
+  ASSERT_TRUE(header);
+  ASSERT_TRUE(group_views);
+
+  const ui::ColorProvider* cp = tab_strip_->GetColorProvider();
+  ASSERT_TRUE(cp);
+  const SkColor agent_color =
+      cp->GetColor(kColorTabGroupAgentHeaderBackgroundGradientStart);
+  const SkColor default_color = tab_strip_->GetPaintedGroupColorForGroup(group);
+  ASSERT_NE(agent_color, default_color);
+
+  // Apply an agent icon on an untitled group (where header width may not grow
+  // if the chip already fits, or grows from the untitled dot).
+  tabs::TabGroupData agent_data;
+  agent_data.agent_icon =
+      ui::ImageModel::FromImage(gfx::test::CreateImage(16, 16));
+  header->ApplyTabGroupDataForTesting(agent_data);
+
+  EXPECT_EQ(agent_color, tab_strip_->GetPaintedGroupColorForGroup(group));
+  EXPECT_EQ(agent_color, tab->GetGroupColor());
+  EXPECT_EQ(agent_color, group_views->GetGroupColor());
+
+  // Clearing the agent icon restores the group's regular painted color.
+  agent_data.agent_icon = ui::ImageModel();
+  header->ApplyTabGroupDataForTesting(agent_data);
+
+  EXPECT_EQ(default_color, tab_strip_->GetPaintedGroupColorForGroup(group));
+  EXPECT_EQ(default_color, tab->GetGroupColor());
+  EXPECT_EQ(default_color, group_views->GetGroupColor());
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

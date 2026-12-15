@@ -39,7 +39,12 @@ struct TabGroupData;
 class TabGroupDataObserver;
 }  // namespace tabs
 
+namespace gfx {
+class RoundedCornersF;
+}  // namespace gfx
+
 namespace views {
+class Background;
 class ImageView;
 class Label;
 class View;
@@ -156,6 +161,12 @@ class TabGroupHeader : public TabSlotView,
 
   // Updates the local is_collapsed_ state.
   void SetCollapsedState();
+
+  SkColor GetForegroundColor() const;
+  std::unique_ptr<views::Background> CreateHeaderChipBackground(
+      bool is_titled,
+      bool is_focused,
+      const gfx::RoundedCornersF& radii) const;
 
   void UpdateTitleView();
   void UpdateSyncIconView();
