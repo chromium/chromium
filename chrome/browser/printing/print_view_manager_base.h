@@ -152,6 +152,7 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
   bool IsCrashed();
 
   void SetPrintingRFH(content::RenderFrameHost* rfh);
+  void ClearPrintingRFH() { printing_rfh_ = nullptr; }
   bool IsCurrentTargetFramePrintingRFH() {
     return &CurrentTargetFrame() == printing_rfh_;
   }

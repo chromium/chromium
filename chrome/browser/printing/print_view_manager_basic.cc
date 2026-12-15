@@ -54,30 +54,7 @@ namespace printing {
 
 PrintViewManagerBasic::PrintViewManagerBasic(content::WebContents* web_contents)
     : PrintViewManagerBase(web_contents),
-      content::WebContentsUserData<PrintViewManagerBasic>(*web_contents) {
-#if BUILDFLAG(IS_ANDROID)
-  // When printing completes, it ultimately triggers this callback.
-  // The print dialog is modal, so user cannot move the tab to another window,
-  // hence it is safe to assume the window is the same one as when printing
-  // started.
-  set_pdf_writing_done_callback(base::BindRepeating(
-      [](PrintViewManagerBasic* manager, int page_count) {
-        if (manager->web_contents()) {
-          if (auto* window =
-                  manager->web_contents()->GetTopLevelNativeWindow()) {
-            PrintingContextAndroid::PdfWritingDone(page_count, window);
-            return;
-          }
-        }
-        LOG(ERROR)
-            << "Could not notify PdfWritingDone: Native window not found";
-      },
-      // Safe to skip memory management because `this` (via
-      // PrintViewManagerBase) owns the callback, guaranteeing it won't be
-      // executed after this object is destroyed.
-      base::Unretained(this)));
-#endif
-}
+      content::WebContentsUserData<PrintViewManagerBasic>(*web_contents) {}
 
 PrintViewManagerBasic::~PrintViewManagerBasic() {
 #if BUILDFLAG(IS_ANDROID)
@@ -139,11 +116,7 @@ void PrintViewManagerBasic::FinishPrint(content::RenderFrameHost* rfh) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   settings_.reset();
   fd_.reset();
-  auto weak_this = weak_ptr_factory_.GetWeakPtr();
-  DisconnectFromCurrentPrintJob();
-  if (!weak_this) {
-    return;
-  }
+  ClearPrintingRFH();
   // FinishPrint is a teardown operation. It must be delivered as long as the
   // frame is live, even if inactive (e.g. backgrounded or in BackForwardCache),
   // so the renderer does not permanently retain `print_in_progress_ = true`.
@@ -251,7 +224,15 @@ void PrintViewManagerBasic::SetupScriptedPrintAndroid(
 void PrintViewManagerBasic::PdfWritingDone(int page_count) {
   settings_.reset();
   fd_.reset();
-  pdf_writing_done_callback().Run(page_count);
+  // The print dialog is modal, so the tab stays in the window where printing
+  // started.
+  if (web_contents()) {
+    if (auto* window = web_contents()->GetTopLevelNativeWindow()) {
+      PrintingContextAndroid::PdfWritingDone(page_count, window);
+      return;
+    }
+  }
+  LOG(ERROR) << "Could not notify PdfWritingDone: Native window not found";
 }
 
 void PrintViewManagerBasic::PrintingFailed(int32_t cookie,
