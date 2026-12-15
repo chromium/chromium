@@ -147,6 +147,14 @@ class MimeHandlerStreamManager
       const content::RenderFrameHost* embedder_host,
       content::FrameTreeNodeId frame_tree_node_id) const;
 
+  // Returns true if `frame_tree_node_id` is the extension frame under
+  // `embedder_host` (see `IsExtensionFrameTreeNodeId()`) whose registered
+  // handler extension owns `url`.
+  bool IsExtensionFrameTreeNodeIdForUrl(
+      const content::RenderFrameHost* embedder_host,
+      content::FrameTreeNodeId frame_tree_node_id,
+      const GURL& url) const;
+
   // Returns true if `embedder_host` has an extension frame and it has already
   // finished its navigation, false otherwise.
   bool DidExtensionFrameFinishNavigation(

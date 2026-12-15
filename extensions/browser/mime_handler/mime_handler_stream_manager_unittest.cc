@@ -256,6 +256,39 @@ TEST_F(MimeHandlerStreamManagerTest, IsExtensionHost) {
   EXPECT_FALSE(manager->IsExtensionHost(other_host));
 }
 
+TEST_F(MimeHandlerStreamManagerTest, IsExtensionFrameTreeNodeIdForUrl) {
+  auto* embedder_host = CreateChildRenderFrameHost(main_rfh(), "embedder host");
+  embedder_host = NavigateAndCommit(embedder_host, GURL(kOriginalUrl1));
+  auto* extension_host =
+      CreateChildRenderFrameHost(embedder_host, "extension host");
+
+  MimeHandlerStreamManager* manager = mime_handler_stream_manager();
+  manager->AddStreamContainer(
+      embedder_host->GetFrameTreeNodeId(), "internal_id",
+      extensions::mime_handler::GenerateSampleStreamContainer(1),
+      std::make_unique<NiceMock<MockMimeHandlerStreamDelegate>>());
+  manager->ClaimStreamInfoForTesting(embedder_host);
+  manager->SetExtensionFrameTreeNodeIdForTesting(
+      embedder_host, extension_host->GetFrameTreeNodeId());
+
+  base::WeakPtr<StreamContainer> stream =
+      manager->GetStreamContainer(embedder_host);
+  ASSERT_TRUE(stream);
+  const ExtensionId& handler_id = stream->extension_id();
+
+  EXPECT_TRUE(manager->IsExtensionFrameTreeNodeIdForUrl(
+      embedder_host, extension_host->GetFrameTreeNodeId(),
+      GURL("chrome-extension://" + handler_id + "/viewer.html")));
+  EXPECT_FALSE(manager->IsExtensionFrameTreeNodeIdForUrl(
+      embedder_host, extension_host->GetFrameTreeNodeId(),
+      GURL("chrome-extension://" + handler_id + "other/viewer.html")));
+  EXPECT_FALSE(manager->IsExtensionFrameTreeNodeIdForUrl(
+      embedder_host, extension_host->GetFrameTreeNodeId(),
+      GURL("https://example.test/index.html")));
+  EXPECT_FALSE(manager->IsExtensionFrameTreeNodeIdForUrl(
+      embedder_host, extension_host->GetFrameTreeNodeId(),
+      GURL("https://" + handler_id + "/index.html")));
+}
 // `MimeHandlerStreamManager::IsContentHost()` should correctly identify the
 // content hosts.
 TEST_F(MimeHandlerStreamManagerTest, IsContentHost) {

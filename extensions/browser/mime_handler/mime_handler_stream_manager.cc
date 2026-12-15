@@ -273,6 +273,19 @@ bool MimeHandlerStreamManager::IsExtensionFrameTreeNodeId(
              stream_info->stream()->original_url());
 }
 
+bool MimeHandlerStreamManager::IsExtensionFrameTreeNodeIdForUrl(
+    const content::RenderFrameHost* embedder_host,
+    content::FrameTreeNodeId frame_tree_node_id,
+    const GURL& url) const {
+  if (!url.SchemeIs(kExtensionScheme) ||
+      !IsExtensionFrameTreeNodeId(embedder_host, frame_tree_node_id)) {
+    return false;
+  }
+  const extensions::StreamInfo* stream_info =
+      GetClaimedStreamInfo(embedder_host);
+  CHECK(stream_info);
+  return url.host() == stream_info->stream()->extension_id();
+}
 bool MimeHandlerStreamManager::DidExtensionFrameFinishNavigation(
     const content::RenderFrameHost* embedder_host) const {
   const auto* stream_info = GetClaimedStreamInfo(embedder_host);

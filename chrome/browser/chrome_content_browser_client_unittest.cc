@@ -89,6 +89,7 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_web_ui.h"
@@ -111,6 +112,7 @@
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.h"
@@ -179,6 +181,9 @@
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/mime_handler_test_helpers.h"
 #include "extensions/browser/mime_handler/stream_container.h"
+#include "extensions/browser/mime_handler/stream_info.h"
+#include "extensions/common/extension.h"
+#include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "third_party/blink/public/common/features.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
@@ -193,7 +198,6 @@
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_PDF)
-#include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/test_renderer_host.h"
 #include "pdf/pdf_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
@@ -2410,6 +2414,73 @@ TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
       extension_host,
       url::Origin::Create(GURL(
           "chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/viewer.html"))));
+}
+
+class ChromeContentBrowserClientMimeHandlerContainerPolicyTest
+    : public ChromeContentBrowserClientMimeHandlerFilePickerTest {
+ protected:
+  static std::optional<network::ParsedPermissionsPolicy>
+  GetContainerPolicyOverride(ChromeContentBrowserClient& client,
+                             content::RenderFrameHost* rfh,
+                             const GURL& url,
+                             const url::Origin& origin) {
+    ::testing::NiceMock<content::MockNavigationHandle> handle(url, rfh);
+    ON_CALL(handle, GetOriginToCommit())
+        .WillByDefault(::testing::Return(origin));
+    return client.GetContainerPolicyOverrideForCommit(handle);
+  }
+};
+
+TEST_F(ChromeContentBrowserClientMimeHandlerContainerPolicyTest,
+       RequiresRegisteredExtensionOrigin) {
+  NavigateAndCommit(GURL(kOriginalUrl));
+  const GURL handler_url =
+      extensions::Extension::GetBaseURLFromExtensionId("extension_id1")
+          .Resolve("viewer.html");
+  const url::Origin handler_origin = url::Origin::Create(handler_url);
+  content::RenderFrameHost* extension_host =
+      CreateMimeHandlerExtensionHost(main_rfh(), handler_url);
+
+  ChromeContentBrowserClient client;
+
+  // Cross-origin `about:blank`, handler-origin `about:blank`, mismatched
+  // non-opaque origins, and opaque origins do not receive the override.
+  const url::Origin other_origin =
+      url::Origin::Create(GURL("https://other.test/"));
+  EXPECT_EQ(std::nullopt, GetContainerPolicyOverride(client, extension_host,
+                                                     GURL(url::kAboutBlankURL),
+                                                     other_origin));
+  EXPECT_EQ(std::nullopt, GetContainerPolicyOverride(client, extension_host,
+                                                     GURL(url::kAboutBlankURL),
+                                                     handler_origin));
+  EXPECT_EQ(std::nullopt,
+            GetContainerPolicyOverride(client, extension_host, handler_url,
+                                       other_origin));
+  EXPECT_EQ(std::nullopt,
+            GetContainerPolicyOverride(client, extension_host, handler_url,
+                                       handler_origin.DeriveNewOpaqueOrigin()));
+
+  // The registered handler origin receives a self-scoped override rather than a
+  // wildcard policy.
+  std::optional<network::ParsedPermissionsPolicy> policy =
+      GetContainerPolicyOverride(client, extension_host, handler_url,
+                                 handler_origin);
+  ASSERT_TRUE(policy.has_value());
+  EXPECT_FALSE(policy->empty());
+  for (const network::ParsedPermissionsPolicyDeclaration& decl : *policy) {
+    ASSERT_FALSE(decl.matches_all_origins);
+    ASSERT_EQ(handler_origin, decl.self_if_matches);
+  }
+
+  // Subsequent commits after the extension frame finishes navigating do not
+  // receive the override.
+  extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
+      web_contents())
+      ->GetClaimedStreamInfoForTesting(main_rfh())
+      ->SetDidExtensionFinishNavigation();
+  EXPECT_EQ(std::nullopt,
+            GetContainerPolicyOverride(client, extension_host, handler_url,
+                                       handler_origin));
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
 
