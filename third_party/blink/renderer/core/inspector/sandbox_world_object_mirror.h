@@ -22,12 +22,19 @@ namespace blink {
 class SandboxWorldContext;
 
 // Single centralized C++ sink that mediates cross-world reads between a
-// sandbox world and the main world.
+// sandbox world and the main world. Unresolved global lookups (`foo`,
+// `window.foo`, `globalThis.foo`) and nested object/array property reads flow
+// through this class.
 //
 // Invariants enforced at the sink:
 // - Never executes main-world JavaScript, JS getters (AccessorPair), native
 //   C++ callbacks (AccessorInfo), Proxy traps, or lookup interceptors.
 // - Never exposes callable main-world functions or non-Node Blink wrappers.
+// - Filters out Blink WebIDL globals (fetch, XMLHttpRequest, Node, CSS,
+//   WebAssembly, etc.) while keeping `window === self === globalThis`.
+// - Uses sandbox-local shadow-on-write on `globalThis` (so sloppy-mode writes
+//   and top-level `var` create local sandbox properties without modifying the
+//   main world), while nested mirrored objects reject all writes.
 // - Uses phantom weak references so unreferenced proxies and stale main-world
 //   graphs can be garbage-collected, while preserving identity for live graphs
 //   and clearing all target references when the owning world is destroyed.
@@ -35,6 +42,40 @@ class CORE_EXPORT SandboxWorldObjectMirror final
     : public GarbageCollected<SandboxWorldObjectMirror> {
  public:
   explicit SandboxWorldObjectMirror(SandboxWorldContext* context);
+
+  // Builds the global ObjectTemplate with a kNonMasking named property
+  // interceptor backed by this sink (shadow-on-write on sandbox globalThis).
+  static v8::Local<v8::ObjectTemplate> CreateGlobalTemplate(
+      v8::Isolate* isolate);
+
+  // Global-level sink operations backing the kNonMasking global interceptor.
+  //
+  // Returns true if the main-world global has an allowed own data property for
+  // `key`. Populates `out_attrs` (if non-null) only when returning true,
+  // defaulting to `v8::None` if attribute lookup fails. Sets
+  // `*out_had_exception` to true (if non-null) when a fatal or stack-overflow
+  // exception is rethrown into `isolate`.
+  bool HasGlobalProperty(v8::Isolate* isolate,
+                         v8::Local<v8::String> key,
+                         v8::PropertyAttribute* out_attrs = nullptr,
+                         bool* out_had_exception = nullptr) const;
+
+  // Returns the mirrored value of an allowed own data property on the
+  // main-world global, or an empty MaybeLocal if the main-world context is
+  // uninitialized, the property is absent/filtered, or reading/mirroring
+  // throws. Sets `*out_had_exception` to true (if non-null) when an exception
+  // is pending in `isolate`.
+  v8::MaybeLocal<v8::Value> GetGlobalProperty(
+      v8::Isolate* isolate,
+      v8::Local<v8::String> key,
+      bool* out_had_exception = nullptr);
+
+  // Appends the names of allowed own data properties on the main-world global
+  // to `out_names` without clearing it. Returns true on completion (including
+  // when the main-world context is uninitialized), and returns false only if a
+  // fatal or stack-overflow exception is rethrown into `isolate`.
+  bool EnumerateGlobalPropertyNames(v8::Isolate* isolate,
+                                    Vector<String>& out_names) const;
 
   // Mirrors any raw main-world v8::Value into the sandbox world.
   v8::MaybeLocal<v8::Value> MirrorValue(v8::Local<v8::Context> main_context,
@@ -73,6 +114,18 @@ class CORE_EXPORT SandboxWorldObjectMirror final
 
   struct ObjectBucket;
 
+  // Reads an allowed own data property from the main-world global `global`.
+  // Returns true and writes the raw main-world value to `out_value` when
+  // `key` is an allowed own data property; returns false (leaving `out_value`
+  // unmodified) when `key` is absent, filtered, or failed. Sets
+  // `*out_had_exception` to true (if non-null) when a fatal or stack-overflow
+  // exception is rethrown into `isolate`.
+  bool TryReadGlobalDataProperty(v8::Isolate* isolate,
+                                 v8::Local<v8::Context> main_context,
+                                 v8::Local<v8::Object> global,
+                                 v8::Local<v8::String> key,
+                                 v8::Local<v8::Value>& out_value,
+                                 bool* out_had_exception = nullptr) const;
   void SweepDeadEntries();
   v8::Local<v8::ObjectTemplate> GetOrCreateCellTemplate(v8::Isolate* isolate);
   v8::Local<v8::Private> GetOrCreateCellPrivateKey(v8::Isolate* isolate);

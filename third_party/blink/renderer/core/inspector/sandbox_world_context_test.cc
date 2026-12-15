@@ -35,6 +35,7 @@ class SandboxWorldContextTest : public PageTestBase {
   // "exception: <message>" if the script throws.
   String Run(v8::Local<v8::Context> context, const char* source) {
     v8::Isolate* isolate = v8::Isolate::GetCurrent();
+    v8::HandleScope handle_scope(isolate);
     v8::Context::Scope context_scope(context);
     v8::MicrotasksScope microtasks_scope(
         context, v8::MicrotasksScope::kDoNotRunMicrotasks);
@@ -128,8 +129,12 @@ TEST_F(SandboxWorldContextTest, MembersWorkWhileWorldIsAlive) {
                 "const node = document.querySelector('#target');"
                 "node.nodeName + ':' + node.getAttribute('data-x') + ':' +"
                 "    node.textContent"));
-  EXPECT_EQ("undefined:undefined",
-            Run(context, "typeof window + ':' + typeof WebAssembly"));
+  EXPECT_EQ("true:true:undefined:undefined:undefined:undefined",
+            Run(context,
+                "(window === globalThis) + ':' + (self === globalThis) + ':' +"
+                "    typeof WebAssembly + ':' +"
+                "    typeof fetch + ':' + typeof XMLHttpRequest + ':' +"
+                "    typeof Node"));
 }
 
 TEST_F(SandboxWorldContextTest, MembersThrowAfterWorldIsDestroyed) {
@@ -169,8 +174,16 @@ TEST_F(SandboxWorldContextTest, MembersThrowAfterWorldIsDestroyed) {
   EXPECT_EQ(StrCat({member_count, ":"}), Run(context, kCallEachMember));
   EXPECT_EQ("TypeError: The sandbox world is destroyed.",
             Run(context, "try { document; 'no error' } catch (e) { e }"));
-  // The world still has no access to the new window.
-  EXPECT_EQ("undefined", Run(context, "typeof window"));
+  // After destruction, accessing window, self, or unresolved globals also
+  // throws the destroyed-world error.
+  EXPECT_EQ("TypeError: The sandbox world is destroyed.",
+            Run(context, "try { window; 'no error' } catch (e) { e }"));
+  EXPECT_EQ("TypeError: The sandbox world is destroyed.",
+            Run(context, "try { self; 'no error' } catch (e) { e }"));
+  EXPECT_EQ(
+      "TypeError: Failed to read a named property 'unresolvedGlobal' from "
+      "'Object': The sandbox world is destroyed.",
+      Run(context, "try { unresolvedGlobal; 'no error' } catch (e) { e }"));
 }
 
 // The global object of a sandbox world has the properties of a plain V8
@@ -193,6 +206,8 @@ TEST_F(SandboxWorldContextTest, GlobalsMatchPlainV8Context) {
   expected.erase(web_assembly);
   ASSERT_EQ(expected.end(), std::ranges::find(expected, "document"));
   expected.push_back("document");
+  expected.push_back("self");
+  expected.push_back("window");
   std::sort(expected.begin(), expected.end());
 
   EXPECT_EQ(expected, GlobalPropertyNames(

@@ -293,7 +293,7 @@
   await logMainWorldState();
 
   testRunner.log(
-      '\nMain world expandos and prototype changes are not visible:');
+      '\nMain world prototype changes are not visible; plain data globals are mirrored:');
   await log(`document.querySelector('body').mainExpando`);
   await log(`({}).mainWorldPollution`);
   await log(`typeof traps`);
@@ -457,6 +457,54 @@
   });
   testRunner.log(`New world after the navigation: ${
       JSON.stringify(afterReload.result.result.value)}`);
+
+  testRunner.log(
+      '\nLazy-global sweep: instantiating all main-world Blink globals leaks none into the sandbox world:');
+  const baselineGlobals =
+      (await dp.Runtime.evaluate({
+        expression: `Object.getOwnPropertyNames(globalThis)`,
+        contextId: newContextId,
+        returnByValue: true,
+      })).result.result.value;
+  const mainOnlyAfterSweep = await session.evaluate(baseline => {
+    const names = new Set(Object.getOwnPropertyNames(window));
+    for (const name of [...names]) {
+      try {
+        void window[name];
+      } catch (e) {
+      }
+    }
+    for (const name of Object.getOwnPropertyNames(window)) {
+      names.add(name);
+    }
+    const baseSet = new Set(baseline);
+    return [...names].filter(name => !baseSet.has(name)).sort();
+  }, baselineGlobals);
+  const sweepCheck = (await dp.Runtime.evaluate({
+                       expression: `(function(baseline, mainOnly) {
+      const baseSet = new Set(baseline);
+      const leakedEnumerated = Object.getOwnPropertyNames(globalThis)
+          .filter(name => !baseSet.has(name))
+          .sort();
+      const leakedDirect = mainOnly.filter(name => {
+        try {
+          return (name in globalThis) || globalThis[name] !== undefined;
+        } catch (e) {
+          return true;
+        }
+      });
+      return {leakedEnumerated, leakedDirect};
+    })(${JSON.stringify(baselineGlobals)}, ${
+                           JSON.stringify(mainOnlyAfterSweep)})`,
+                       contextId: newContextId,
+                       returnByValue: true,
+                     })).result.result.value;
+  testRunner.log(`Main world lazy globals swept (> 500): ${
+      mainOnlyAfterSweep.length > 500}`);
+  testRunner.log(`Leaked Blink globals (enumerated): ${
+      JSON.stringify(sweepCheck.leakedEnumerated)}`);
+  testRunner.log(`Leaked Blink globals (direct lookup): ${
+      JSON.stringify(sweepCheck.leakedDirect)}`);
 
   testRunner.completeTest();
 })

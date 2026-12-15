@@ -448,8 +448,9 @@ async def test_acl_script_sandbox_world_read_only(websocket, context_id, method)
     }
 
     # With `goog:useSandboxWorld: True`, read access is enough and runs in a
-    # Blink SandboxWorld (no `window`, read-only `document`).
-    expr = "[typeof window, typeof document.querySelector]"
+    # Blink SandboxWorld (no Blink WebIDL globals like `fetch`, read-only
+    # `document`).
+    expr = "[typeof fetch, typeof document.querySelector]"
     command = (
         {
             "method": "script.callFunction",
@@ -493,7 +494,7 @@ async def test_unrestricted_session_ignores_use_sandbox_world(websocket, context
         {
             "method": "script.evaluate",
             "params": {
-                "expression": "typeof window",
+                "expression": "typeof fetch",
                 "target": {"context": context_id, "sandbox": "agent"},
                 "awaitPromise": False,
                 "goog:useSandboxWorld": True,
@@ -503,7 +504,7 @@ async def test_unrestricted_session_ignores_use_sandbox_world(websocket, context
     assert result == AnyExtending(
         {
             "type": "success",
-            "result": {"type": "string", "value": "object"},
+            "result": {"type": "string", "value": "function"},
         }
     )
 

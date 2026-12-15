@@ -24,6 +24,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "v8/include/v8-context.h"
 #include "v8/include/v8-function.h"
+#include "v8/include/v8-microtask-queue.h"
 #include "v8/include/v8-object.h"
 
 namespace blink {
@@ -98,6 +99,19 @@ void DocumentGetterCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
       ToV8Traits<SandboxWorldNode>::ToV8(script_state, document));
 }
 
+// The getter of the `window` and `self` aliases on the global object.
+void WindowAliasGetterCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* script_state = ScriptState::ForCurrentRealm(info);
+  auto* context = SandboxWorldContext::From(script_state);
+  if (!context || !context->IsAlive()) {
+    V8ThrowException::ThrowTypeError(
+        info.GetIsolate(), SandboxWorldContext::kDestroyedWorldMessage);
+    return;
+  }
+  info.GetReturnValue().Set(script_state->GetContext()->Global());
+}
+
 }  // namespace
 
 const char SandboxWorldContext::kDestroyedWorldMessage[] =
@@ -128,12 +142,15 @@ SandboxWorldContext* SandboxWorldContext::Create(LocalFrame& frame,
       SandboxWorldNode::GetStaticWrapperTypeInfo());
 
   v8::HandleScope handle_scope(isolate);
-  // Do not use the Window template. The global object is a plain object, and
-  // the context has only the ECMAScript built-ins.
+  // Do not use the Window template. Instead, use a plain global object with a
+  // kNonMasking named property interceptor so sandbox built-ins and own
+  // bindings resolve first while unresolved globals fall through to
+  // SandboxWorldObjectMirror, keeping `window === self === globalThis`.
+  v8::Local<v8::ObjectTemplate> global_template =
+      SandboxWorldObjectMirror::CreateGlobalTemplate(isolate);
   v8::Local<v8::Context> context = v8::Context::New(
-      isolate, nullptr, v8::MaybeLocal<v8::ObjectTemplate>(),
-      v8::MaybeLocal<v8::Value>(), v8::DeserializeInternalFieldsCallback(),
-      window->GetMicrotaskQueue());
+      isolate, nullptr, global_template, v8::MaybeLocal<v8::Value>(),
+      v8::DeserializeInternalFieldsCallback(), window->GetMicrotaskQueue());
   CHECK(!context.IsEmpty());
   // The default security token is the global object. No other context can
   // pass the V8 fast-path security check for this context.
@@ -147,23 +164,36 @@ SandboxWorldContext* SandboxWorldContext::Create(LocalFrame& frame,
 
   {
     ScriptState::Scope scope(script_state);
+    v8::MicrotasksScope microtasks_scope(
+        context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+    v8::Local<v8::Object> global = context->Global();
     // V8 installs WebAssembly in each context. WebAssembly is not an
     // ECMAScript built-in, and Blink connects it to the CSP and to the
     // network stack of the window. Remove it. As a second barrier,
     // V8Initializer::WasmCodeGenerationCheckCallback() denies compilation in
     // this world.
-    CHECK(context->Global()
-              ->Delete(context, V8AtomicString(isolate, "WebAssembly"))
+    CHECK(global->Delete(context, V8AtomicString(isolate, "WebAssembly"))
               .FromMaybe(false));
-    v8::Local<v8::Function> getter =
+    v8::Local<v8::Function> document_getter =
         v8::Function::New(context, DocumentGetterCallback,
                           v8::Local<v8::Value>(), 0,
                           v8::ConstructorBehavior::kThrow,
                           v8::SideEffectType::kHasNoSideEffect)
             .ToLocalChecked();
-    context->Global()->SetAccessorProperty(V8AtomicString(isolate, "document"),
-                                           getter, v8::Local<v8::Function>(),
-                                           v8::DontDelete);
+    global->SetAccessorProperty(V8AtomicString(isolate, "document"),
+                                document_getter, v8::Local<v8::Function>(),
+                                v8::DontDelete);
+    v8::Local<v8::Function> window_getter =
+        v8::Function::New(context, WindowAliasGetterCallback,
+                          v8::Local<v8::Value>(), 0,
+                          v8::ConstructorBehavior::kThrow,
+                          v8::SideEffectType::kHasNoSideEffect)
+            .ToLocalChecked();
+    global->SetAccessorProperty(V8AtomicString(isolate, "window"),
+                                window_getter, v8::Local<v8::Function>(),
+                                v8::DontDelete);
+    global->SetAccessorProperty(V8AtomicString(isolate, "self"), window_getter,
+                                v8::Local<v8::Function>(), v8::DontDelete);
   }
 
   MainThreadDebugger::Instance(isolate)->ContextCreated(

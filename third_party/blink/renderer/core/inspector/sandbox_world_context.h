@@ -46,15 +46,19 @@ class ScriptState;
 //   the same CHECK, which fails earlier on the common path.
 // - WindowProxyManager never creates a WindowProxy for this world.
 //
-// The v8::Context of the world has a plain global object. The global object
-// has the ECMAScript built-ins and one more property, `document`. `document`
-// is a SandboxWorldNode, which is a read-only view of the Document of the
-// window. The context has no Window, Node, or other Blink interface.
+// The v8::Context of the world has a plain global object with a kNonMasking
+// named property interceptor backed by SandboxWorldObjectMirror. The global
+// object exposes the ECMAScript built-ins, `document` (a read-only
+// SandboxWorldNode view of the window's Document), `window` and `self` aliases
+// (`window === self === globalThis`), and read-only mirrored main-world own
+// data globals (with sandbox-local shadow-on-write). Blink WebIDL interfaces
+// (such as Window, Node, fetch, and XMLHttpRequest) remain absent.
 //
 // A WindowProxy does not own the context. This object owns the context and
 // disposes of the context when the window is destroyed. Script of a destroyed
 // world can still run, for example in a promise reaction. After destruction,
-// `document` and each SandboxWorldNode member throw a TypeError.
+// `document`, `window`, `self`, unresolved globals, and each SandboxWorldNode
+// member throw a TypeError.
 class CORE_EXPORT SandboxWorldContext final
     : public GarbageCollected<SandboxWorldContext>,
       public ExecutionContextLifecycleObserver {

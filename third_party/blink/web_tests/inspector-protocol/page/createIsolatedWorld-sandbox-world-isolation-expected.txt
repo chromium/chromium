@@ -10,8 +10,8 @@ Object.getPrototypeOf(globalThis).constructor.constructor('return this')() === g
 console.log.constructor('return this')() === globalThis => true
 (function() { return this; })() === globalThis => true
 (0, eval)('this') === globalThis => true
-'window' in (0, eval)('this') => false
-(async () => typeof window + ',' + typeof Node)() => "undefined,undefined"
+'window' in (0, eval)('this') => true
+(async () => typeof window + ',' + typeof Node)() => "object,undefined"
 typeof ShadowRealm => "undefined"
 
 Each binding error is an error of the sandbox world:
@@ -121,10 +121,10 @@ Main world state: {
     objectPrototypeIsPolluted : false
 }
 
-Main world expandos and prototype changes are not visible:
+Main world prototype changes are not visible; plain data globals are mirrored:
 document.querySelector('body').mainExpando => undefined
 ({}).mainWorldPollution => undefined
-typeof traps => "undefined"
+typeof traps => "object"
 
 An unhandled rejection does not reach the main world:
 Promise.reject(new Error('sandbox rejection')); Promise.resolve().then(() => { throw new Error('sandbox microtask'); }); 'done' => "done"
@@ -189,4 +189,9 @@ saved === saved.firstChild.parentNode => true
 A navigation destroys the sandbox world:
 typeof document => protocol error: Cannot find context with specified id
 New world after the navigation: ["undefined","undefined","undefined",null]
+
+Lazy-global sweep: instantiating all main-world Blink globals leaks none into the sandbox world:
+Main world lazy globals swept (> 500): true
+Leaked Blink globals (enumerated): []
+Leaked Blink globals (direct lookup): []
 

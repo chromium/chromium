@@ -12,7 +12,7 @@ Parameters that a sandbox world does not support:
 {"grantUniveralAccess":false}: created
 
 Real bindings are absent:
-["window","self","top","parent","frames","location","navigator","Window","Node","Element","Document","HTMLElement","EventTarget","Event","DOMException","MutationObserver","XMLHttpRequest","fetch","setTimeout","queueMicrotask","postMessage","localStorage","URL","SandboxWorldNode","WebAssembly"].filter(name => name in globalThis) => []
+["window","self","top","parent","frames","location","navigator","Window","Node","Element","Document","HTMLElement","EventTarget","Event","DOMException","MutationObserver","XMLHttpRequest","fetch","setTimeout","queueMicrotask","postMessage","localStorage","URL","SandboxWorldNode","WebAssembly"].filter(name => name in globalThis) => ["window","self"]
 Object.getPrototypeOf(Object.getPrototypeOf(globalThis)) === Object.prototype => true
 Object.getOwnPropertyNames(Object.getPrototypeOf(globalThis)) => ["constructor"]
 Object.getPrototypeOf(Object.getPrototypeOf(document)) === Object.prototype => true

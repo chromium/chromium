@@ -1,0 +1,176 @@
+(async function(/** @type {import('test_runner').TestRunner} */ testRunner) {
+  const {session, dp} = await testRunner.startBlank(
+      'Tests SandboxWorldObjectMirror (window === self === globalThis with ' +
+      'sandbox-local shadow-on-write, DOM/layout primitives, and ' +
+      'non-executing main-world object mirroring) in a sandbox world.');
+
+  await dp.Runtime.enable();
+  await dp.Page.enable();
+
+  await session.evaluate(() => {
+    document.body.innerHTML =
+        `<style>#root { width: 100px; height: 25px; }</style>` +
+        `<section id="wrap" class="outer"><div id="root" class="app main">app</div></section>` +
+        `<div id="host"></div>` +
+        `<input id="name" value="initial">` +
+        `<input id="pw" type="password" value="s3cr3t">` +
+        `<input id="cb" type="checkbox" checked>`;
+
+    document.getElementById('name').value = 'Ada Lovelace';
+    const host = document.getElementById('host');
+    host.attachShadow({mode: 'closed'}).innerHTML =
+        `<span id="plan">Pro Plan</span>`;
+
+    window.traps = [];
+    Object.prototype.inheritedProp = 'from-proto';
+    Object.defineProperty(Array.prototype, '1', {
+      get() {
+        window.traps.push('array-proto-get');
+        return 'trapped';
+      },
+      configurable: true,
+    });
+
+    window.foo = 42;
+    window.result = 'HOSTILE';
+    window.i = 0;
+    window.__NEXT_DATA__ = {page: '/checkout', props: {total: '$49.00'}};
+    Object.defineProperty(window, 'trapGlobal', {
+      get() {
+        window.traps.push('global-getter');
+        return 'trapped';
+      },
+      enumerable: true,
+      configurable: true,
+    });
+    void window.CSS;
+
+    function CheckoutApp() {}
+    CheckoutApp.displayName = 'CheckoutApp';
+
+    const items = ['Widget', , 'Secret'];
+    Object.defineProperty(items, 2, {
+      get() {
+        window.traps.push('array-own-getter');
+        return 'trapped';
+      },
+      enumerable: true,
+      configurable: true,
+    });
+
+    const root = document.getElementById('root');
+    const childState = {
+      memoizedProps: {
+        total: '$49.00',
+        items,
+        win: window,
+      },
+    };
+    const appState = {
+      type: CheckoutApp,
+      stateNode: root,
+      child: childState,
+    };
+    childState.return = appState;
+    Object.defineProperty(appState, 'sideEffectGetter', {
+      get() {
+        window.traps.push('state-getter');
+        return 'trapped';
+      },
+      enumerable: true,
+      configurable: true,
+    });
+    window.appState = appState;
+  });
+
+  const frameId = (await dp.Page.getResourceTree()).result.frameTree.frame.id;
+  const contextId =
+      (await dp.Page.createIsolatedWorld(
+           {frameId, worldName: 'Sandbox world', sandboxWorld: true}))
+          .result.executionContextId;
+
+  async function evaluate(expression) {
+    const result =
+        await dp.Runtime.evaluate({expression, contextId, returnByValue: true});
+    if (result.error) {
+      return `protocol error: ${result.error.message}`;
+    }
+    if (result.result.exceptionDetails) {
+      return `exception: ${
+          result.result.exceptionDetails.exception.description.split('\n')[0]}`;
+    }
+    return JSON.stringify(result.result.result.value);
+  }
+
+  async function log(expression) {
+    testRunner.log(`${expression} => ${await evaluate(expression)}`);
+  }
+
+  testRunner.log(
+      '\nNormal global semantics (window === self === globalThis), shadow-on-write, and WebIDL filtering:');
+  await log(
+      `[window === globalThis, self === globalThis, window.document === document, foo, window.foo, globalThis.foo, __NEXT_DATA__.props.total, window.__NEXT_DATA__.props.total, globalThis.__NEXT_DATA__.props.total]`);
+  await log(
+      `(function() { result = 'sandbox-own'; let sum = 0; for (i = 0; i < 3; i++) { sum++; } return [result, sum, i]; })()`);
+  await log(
+      `[typeof fetch, typeof window.fetch, typeof XMLHttpRequest, typeof WebSocket, typeof Node, typeof localStorage, typeof CSS, typeof WebAssembly, typeof trapGlobal, typeof document.cookie]`);
+
+  testRunner.log(
+      '\nExpanded SandboxWorldNode reads (DOM, layout, shadow DOM, and form state):');
+  await log(
+      `({id: document.querySelector('#root').id, className: document.querySelector('#root').className, tagName: document.querySelector('#root').tagName, children: document.querySelector('#wrap').children.length, closest: document.querySelector('#root').closest('.outer').id, matches: document.querySelector('#root').matches('div.app'), rectW: document.querySelector('#root').getBoundingClientRect().width, rectH: document.querySelector('#root').getBoundingClientRect().height, shadow: document.querySelector('#host').shadowRoot.textContent, name: document.querySelector('#name').value, pw: document.querySelector('#pw').value, checked: document.querySelector('#cb').checked})`);
+
+  testRunner.log(
+      '\nTransparent global object mirroring (read-only proxies, cycles, arrays, non-callable functions):');
+  await log(`(function() {
+    const root = document.querySelector('#root');
+    const state = window.appState;
+    const props = state.child.memoizedProps;
+    return {
+      stateKeys: Object.keys(state).sort(),
+      stateNodeMatchesRoot: state.stateNode === root,
+      cyclePreserved: state.child.return === state,
+      fnType: typeof state.type,
+      fnName: state.type.name,
+      fnDisplayName: state.type.displayName,
+      total: props.total,
+      isArray: Array.isArray(props.items),
+      itemsJson: JSON.stringify(props.items),
+      mapped0: props.items.map(x => x)[0],
+      winKeys: Object.keys(props.win),
+      winDoc: String(props.win.document),
+      getterVal: String(state.sideEffectGetter),
+      protoVal: String(state.inheritedProp),
+    };
+  })()`);
+
+  testRunner.log(
+      '\nTop-level writes shadow locally; nested writes, deletes, and calls throw in strict mode:');
+  await log(`(function() {
+    'use strict';
+    const tryWrite = fn => { try { fn(); return 'ok'; } catch (e) { return e.name; } };
+    const localBinding = 123;
+    globalThis.localScratch = 456;
+    window.foo = 99;
+    return {
+      shadowedFoo: [window.foo, globalThis.foo, foo],
+      deleteMirrored: tryWrite(() => { delete window.__NEXT_DATA__; }),
+      writeProxy: tryWrite(() => { window.appState.hacked = 1; }),
+      writeArray: tryWrite(() => { window.appState.child.memoizedProps.items.push('x'); }),
+      callFn: tryWrite(() => { window.appState.type(); }),
+      localBinding,
+      localScratch,
+    };
+  })()`);
+
+  const traps = await session.evaluate(() => ({
+                                         traps: window.traps,
+                                         foo: window.foo,
+                                         result: window.result,
+                                         i: window.i,
+                                         hasScratch: 'localScratch' in window,
+                                       }));
+  testRunner.log(`Main world state: ${JSON.stringify(traps)}`);
+
+  testRunner.completeTest();
+})

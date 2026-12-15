@@ -8,6 +8,7 @@
 #include <limits>
 
 #include "base/check.h"
+#include "base/functional/function_ref.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -19,12 +20,15 @@
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/bindings/v8_dom_wrapper.h"
+#include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "v8/include/v8-exception.h"
 #include "v8/include/v8-function.h"
+#include "v8/include/v8-message.h"
+#include "v8/include/v8-microtask-queue.h"
 #include "v8/include/v8-object.h"
 #include "v8/include/v8-primitive.h"
 #include "v8/include/v8-proxy.h"
@@ -136,6 +140,117 @@ bool ResolveTrapContext(const v8::FunctionCallbackInfo<v8::Value>& info,
   }
   out.main_context = out.mirror->Context()->GetMainWorldContextIfInitialized();
   return !out.main_context.IsEmpty();
+}
+
+// Returns true and throws the destroyed-world TypeError when the sandbox world
+// or its mirror is gone. Returns false and populates `out_state` and
+// `out_mirror` when the world is alive.
+template <typename T>
+bool IsDestroyedOrMissingMirrorProp(const v8::PropertyCallbackInfo<T>& info,
+                                    ScriptState*& out_state,
+                                    SandboxWorldObjectMirror*& out_mirror) {
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> holder_context;
+  if (!info.Holder()->GetCreationContext(isolate).ToLocal(&holder_context)) {
+    V8ThrowException::ThrowTypeError(
+        isolate, SandboxWorldContext::kDestroyedWorldMessage);
+    return true;
+  }
+  out_state = ScriptState::From(isolate, holder_context);
+  SandboxWorldContext* context =
+      out_state ? SandboxWorldContext::From(out_state) : nullptr;
+  SandboxWorldObjectMirror* mirror =
+      context ? context->ObjectMirror() : nullptr;
+  if (!context || !context->IsAlive() || !mirror) {
+    V8ThrowException::ThrowTypeError(
+        isolate, SandboxWorldContext::kDestroyedWorldMessage);
+    return true;
+  }
+  out_mirror = mirror;
+  return false;
+}
+
+// Filters out Blink WebIDL globals (constructors, methods, namespaces, and
+// non-Node wrappers) when exposing own data properties on `window`. Returns
+// true if `value` may be exposed; returns false when `value` is filtered out or
+// when a fatal/stack-overflow exception is rethrown into `isolate` (in which
+// case `*out_had_exception` is set to true when non-null; it is otherwise left
+// unchanged).
+bool IsAllowedMainWorldGlobalValue(v8::Isolate* isolate,
+                                   v8::Local<v8::Context> main_context,
+                                   v8::Local<v8::Value> value,
+                                   LocalDOMWindow* owning_window,
+                                   bool* out_had_exception = nullptr) {
+  if (value.IsEmpty() || value->IsPrimitive()) {
+    return true;
+  }
+  if (!value->IsObject()) {
+    return false;
+  }
+  auto obj = value.As<v8::Object>();
+  if (obj->IsProxy()) {
+    // Proxies surface as opaque empty proxies.
+    //
+    // TODO(crbug.com/597227343): Support non-executing proxy unwrapping.
+    return true;
+  }
+  if (obj->IsFunction()) {
+    v8::Local<v8::Context> creation_context;
+    if (!obj->GetCreationContext(isolate).ToLocal(&creation_context) ||
+        creation_context != main_context) {
+      return false;
+    }
+    // Reject native C++ FunctionTemplate callbacks (fetch, XMLHttpRequest,
+    // Node, setTimeout, postMessage, URL constructor, etc.), which have no JS
+    // script ID.
+    return obj.As<v8::Function>()->ScriptId() != v8::Message::kNoScriptIdInfo;
+  }
+  if (Node* node = V8Node::ToWrappable(isolate, obj)) {
+    return owning_window && node->GetDocument().domWindow() == owning_window;
+  }
+  // Reject Blink ScriptWrappable, gin::Wrappable (CppHeap), module namespace
+  // objects, and any other V8 API wrapper objects.
+  if (V8DOMWrapper::IsWrapper(isolate, obj) || obj->IsApiWrapper() ||
+      obj->InternalFieldCount() > 0 || obj->IsModuleNamespaceObject()) {
+    return false;
+  }
+  v8::Local<v8::Context> creation_context;
+  if (!obj->GetCreationContext(isolate).ToLocal(&creation_context) ||
+      creation_context != main_context) {
+    return false;
+  }
+  // Reject WebIDL namespace objects (such as CSS, WebAssembly, GPU* constants),
+  // which define a ReadOnly own Symbol.toStringTag property. Note: this
+  // fail-closed heuristic also hides frozen plain objects that define an own
+  // Symbol.toStringTag property, because Blink does not tag WebIDL namespace
+  // objects with an embedder internal field.
+  v8::TryCatch try_catch(isolate);
+  v8::MicrotasksScope microtasks_scope(
+      main_context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+  v8::Local<v8::Symbol> tag_sym = v8::Symbol::GetToStringTag(isolate);
+  bool has_tag = false;
+  if (!obj->HasRealNamedProperty(main_context, tag_sym).To(&has_tag)) {
+    if (RethrowIfFatalOrStackOverflow(isolate, try_catch) &&
+        out_had_exception) {
+      *out_had_exception = true;
+    }
+    return false;
+  }
+  if (has_tag) {
+    v8::PropertyAttribute attrs = v8::None;
+    if (!obj->GetRealNamedPropertyAttributes(main_context, tag_sym)
+             .To(&attrs)) {
+      if (RethrowIfFatalOrStackOverflow(isolate, try_catch) &&
+          out_had_exception) {
+        *out_had_exception = true;
+      }
+      return false;
+    }
+    if (attrs & v8::ReadOnly) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // --- v8::Proxy trap callbacks backed by SandboxWorldObjectMirror ---
@@ -411,6 +526,150 @@ void ProxyGetPrototypeOfTrap(const v8::FunctionCallbackInfo<v8::Value>& info) {
   info.GetReturnValue().Set(proxy_target->GetPrototype());
 }
 
+// --- Global kNonMasking NamedPropertyHandler callbacks ---
+
+v8::Intercepted GlobalNamedGetterCallback(
+    v8::Local<v8::Name> property,
+    const v8::PropertyCallbackInfo<v8::Value>& info) {
+  if (!property->IsString()) {
+    return v8::Intercepted::kNo;
+  }
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirrorProp(info, state, mirror)) {
+    return v8::Intercepted::kYes;
+  }
+  bool had_exception = false;
+  v8::Local<v8::Value> value;
+  if (!mirror
+           ->GetGlobalProperty(info.GetIsolate(), property.As<v8::String>(),
+                               &had_exception)
+           .ToLocal(&value)) {
+    return had_exception ? v8::Intercepted::kYes : v8::Intercepted::kNo;
+  }
+  info.GetReturnValue().Set(value);
+  return v8::Intercepted::kYes;
+}
+
+v8::Intercepted GlobalNamedQueryCallback(
+    v8::Local<v8::Name> property,
+    const v8::PropertyCallbackInfo<v8::Integer>& info) {
+  if (!property->IsString()) {
+    return v8::Intercepted::kNo;
+  }
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirrorProp(info, state, mirror)) {
+    return v8::Intercepted::kYes;
+  }
+  bool had_exception = false;
+  v8::PropertyAttribute attrs = v8::None;
+  if (!mirror->HasGlobalProperty(info.GetIsolate(), property.As<v8::String>(),
+                                 &attrs, &had_exception)) {
+    return had_exception ? v8::Intercepted::kYes : v8::Intercepted::kNo;
+  }
+  // Report writable/configurable attributes (preserving DontEnum) so top-level
+  // writes (including sloppy-mode assignments and top-level `var`) create
+  // sandbox-local own properties that shadow the main-world mirror without
+  // mutating main world, while Object.keys(globalThis) and for..in omit
+  // non-enumerable main-world globals.
+  v8::PropertyAttribute reported =
+      (attrs & v8::DontEnum) ? v8::DontEnum : v8::None;
+  info.GetReturnValue().Set(static_cast<int32_t>(reported));
+  return v8::Intercepted::kYes;
+}
+
+v8::Intercepted GlobalNamedDeleterCallback(
+    v8::Local<v8::Name> property,
+    const v8::PropertyCallbackInfo<v8::Boolean>& info) {
+  if (!property->IsString()) {
+    return v8::Intercepted::kNo;
+  }
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirrorProp(info, state, mirror)) {
+    return v8::Intercepted::kYes;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  bool had_exception = false;
+  if (!mirror->HasGlobalProperty(isolate, property.As<v8::String>(),
+                                 /*out_attrs=*/nullptr, &had_exception)) {
+    return had_exception ? v8::Intercepted::kYes : v8::Intercepted::kNo;
+  }
+  info.GetReturnValue().Set(false);
+  if (info.ShouldThrowOnError()) {
+    V8ThrowException::ThrowTypeError(
+        isolate, "Cannot delete read-only mirrored global property.");
+  }
+  return v8::Intercepted::kYes;
+}
+
+void GlobalNamedEnumeratorCallback(
+    const v8::PropertyCallbackInfo<v8::Array>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirrorProp(info, state, mirror)) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  Vector<String> names;
+  if (!mirror->EnumerateGlobalPropertyNames(isolate, names)) {
+    return;
+  }
+  auto result = v8::Array::New(isolate, names.size());
+  for (uint32_t i = 0; i < names.size(); ++i) {
+    if (!result->CreateDataProperty(ctx, i, V8String(isolate, names[i]))
+             .FromMaybe(false)) {
+      return;
+    }
+  }
+  info.GetReturnValue().Set(result);
+}
+
+bool EnumerateFilteredOwnPropertyNames(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> main_context,
+    v8::Local<v8::Object> target,
+    base::FunctionRef<bool(v8::Local<v8::String>, bool*)> filter,
+    Vector<String>& out_names) {
+  v8::Local<v8::Array> names;
+  {
+    v8::TryCatch try_catch(isolate);
+    if (!target
+             ->GetOwnPropertyNames(main_context,
+                                   v8::PropertyFilter::SKIP_SYMBOLS,
+                                   v8::KeyConversionMode::kConvertToString)
+             .ToLocal(&names)) {
+      return !RethrowIfFatalOrStackOverflow(isolate, try_catch);
+    }
+  }
+  uint32_t length = names->Length();
+  for (uint32_t i = 0; i < length; ++i) {
+    v8::Local<v8::Value> key_val;
+    {
+      v8::TryCatch try_catch(isolate);
+      if (!names->Get(main_context, i).ToLocal(&key_val)) {
+        if (RethrowIfFatalOrStackOverflow(isolate, try_catch)) {
+          return false;
+        }
+        continue;
+      }
+    }
+    if (!key_val->IsString()) {
+      continue;
+    }
+    auto key_str = key_val.As<v8::String>();
+    bool had_exception = false;
+    if (filter(key_str, &had_exception)) {
+      out_names.push_back(ToCoreString(isolate, key_str));
+    } else if (had_exception) {
+      return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 struct SandboxWorldObjectMirror::ObjectBucket final
@@ -419,6 +678,27 @@ struct SandboxWorldObjectMirror::ObjectBucket final
 
   void Trace(Visitor* visitor) const { visitor->Trace(entries); }
 };
+
+// static
+v8::Local<v8::ObjectTemplate> SandboxWorldObjectMirror::CreateGlobalTemplate(
+    v8::Isolate* isolate) {
+  auto global_template = v8::ObjectTemplate::New(isolate);
+  // kNonMasking guarantees sandbox built-ins (Object, Array, JSON, console,
+  // document, window, self) and sandbox-local own properties always resolve
+  // first. Leaving setter unset enables sandbox-local shadow-on-write on
+  // globalThis so sloppy-mode assignments (`result = ...`, `for (i = 0; ...)`)
+  // and top-level `var` never get hijacked by main-world globals and never
+  // mutate the main world.
+  global_template->SetHandler(v8::NamedPropertyHandlerConfiguration(
+      GlobalNamedGetterCallback,
+      /*setter=*/nullptr, GlobalNamedQueryCallback, GlobalNamedDeleterCallback,
+      GlobalNamedEnumeratorCallback, v8::Local<v8::Value>(),
+      static_cast<v8::PropertyHandlerFlags>(
+          static_cast<int>(v8::PropertyHandlerFlags::kNonMasking) |
+          static_cast<int>(v8::PropertyHandlerFlags::kOnlyInterceptStrings) |
+          static_cast<int>(v8::PropertyHandlerFlags::kHasNoSideEffect))));
+  return global_template;
+}
 
 SandboxWorldObjectMirror::SandboxWorldObjectMirror(SandboxWorldContext* context)
     : context_(context) {
@@ -566,6 +846,38 @@ bool SandboxWorldObjectMirror::TryReadOwnDataProperty(
   return true;
 }
 
+bool SandboxWorldObjectMirror::TryReadGlobalDataProperty(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> main_context,
+    v8::Local<v8::Object> global,
+    v8::Local<v8::String> key,
+    v8::Local<v8::Value>& out_value,
+    bool* out_had_exception) const {
+  if (out_had_exception) {
+    *out_had_exception = false;
+  }
+  // Exclude "WebAssembly" so the kNonMasking interceptor does not re-expose it
+  // after SandboxWorldContext::Create deletes it from the sandbox global, and
+  // exclude "chrome" because embedder-installed window.chrome is a plain
+  // object not caught by wrapper or Symbol.toStringTag checks.
+  String key_str = ToCoreString(isolate, key);
+  if (key_str == "WebAssembly" || key_str == "chrome") {
+    return false;
+  }
+  v8::Local<v8::Value> value;
+  if (!TryReadOwnDataProperty(isolate, main_context, global, key, value,
+                              out_had_exception)) {
+    return false;
+  }
+  if (!IsAllowedMainWorldGlobalValue(isolate, main_context, value,
+                                     context_->DomWindow(),
+                                     out_had_exception)) {
+    return false;
+  }
+  out_value = value;
+  return true;
+}
+
 // static
 bool SandboxWorldObjectMirror::EnumerateOwnDataPropertyNames(
     v8::Isolate* isolate,
@@ -576,49 +888,104 @@ bool SandboxWorldObjectMirror::EnumerateOwnDataPropertyNames(
       target->IsModuleNamespaceObject()) {
     return true;
   }
-  // Fail closed on objects with lookup interceptors (such as HTMLFormElement or
-  // HTMLDocument) so interceptor enumerators never run.
+  // Fail closed on objects with lookup interceptors (such as HTMLFormElement
+  // or HTMLDocument) so interceptor enumerators never run.
   if (target->HasNamedLookupInterceptor() ||
       target->HasIndexedLookupInterceptor()) {
     return true;
   }
-  v8::Local<v8::Array> names;
-  {
-    v8::TryCatch try_catch(isolate);
-    if (!target
-             ->GetOwnPropertyNames(main_context,
-                                   v8::PropertyFilter::SKIP_SYMBOLS,
-                                   v8::KeyConversionMode::kConvertToString)
-             .ToLocal(&names)) {
-      return !RethrowIfFatalOrStackOverflow(isolate, try_catch);
-    }
+  return EnumerateFilteredOwnPropertyNames(
+      isolate, main_context, target,
+      [&](v8::Local<v8::String> key_str, bool* had_exception) {
+        v8::Local<v8::Value> unused;
+        return TryReadOwnDataProperty(isolate, main_context, target, key_str,
+                                      unused, had_exception);
+      },
+      out_names);
+}
+
+bool SandboxWorldObjectMirror::HasGlobalProperty(
+    v8::Isolate* isolate,
+    v8::Local<v8::String> key,
+    v8::PropertyAttribute* out_attrs,
+    bool* out_had_exception) const {
+  if (out_had_exception) {
+    *out_had_exception = false;
   }
-  uint32_t length = names->Length();
-  for (uint32_t i = 0; i < length; ++i) {
-    v8::Local<v8::Value> key_val;
-    {
-      v8::TryCatch try_catch(isolate);
-      if (!names->Get(main_context, i).ToLocal(&key_val)) {
-        if (RethrowIfFatalOrStackOverflow(isolate, try_catch)) {
-          return false;
-        }
-        continue;
+  v8::Local<v8::Context> main_context =
+      context_->GetMainWorldContextIfInitialized();
+  if (main_context.IsEmpty()) {
+    return false;
+  }
+  v8::Local<v8::Object> global = main_context->Global();
+  v8::Local<v8::Value> unused;
+  if (!TryReadGlobalDataProperty(isolate, main_context, global, key, unused,
+                                 out_had_exception)) {
+    return false;
+  }
+  if (out_attrs) {
+    v8::TryCatch try_catch(isolate);
+    v8::MicrotasksScope microtasks_scope(
+        main_context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+    v8::PropertyAttribute attrs = v8::None;
+    if (global->GetRealNamedPropertyAttributes(main_context, key).To(&attrs)) {
+      *out_attrs = attrs;
+    } else if (RethrowIfFatalOrStackOverflow(isolate, try_catch)) {
+      if (out_had_exception) {
+        *out_had_exception = true;
       }
-    }
-    if (!key_val->IsString()) {
-      continue;
-    }
-    v8::Local<v8::String> key_str = key_val.As<v8::String>();
-    v8::Local<v8::Value> unused;
-    bool had_exception = false;
-    if (TryReadOwnDataProperty(isolate, main_context, target, key_str, unused,
-                               &had_exception)) {
-      out_names.push_back(ToCoreString(isolate, key_str));
-    } else if (had_exception) {
       return false;
+    } else {
+      *out_attrs = v8::None;
     }
   }
   return true;
+}
+
+v8::MaybeLocal<v8::Value> SandboxWorldObjectMirror::GetGlobalProperty(
+    v8::Isolate* isolate,
+    v8::Local<v8::String> key,
+    bool* out_had_exception) {
+  if (out_had_exception) {
+    *out_had_exception = false;
+  }
+  v8::Local<v8::Context> main_context =
+      context_->GetMainWorldContextIfInitialized();
+  if (main_context.IsEmpty()) {
+    return v8::MaybeLocal<v8::Value>();
+  }
+  v8::Local<v8::Value> raw_value;
+  if (!TryReadGlobalDataProperty(isolate, main_context, main_context->Global(),
+                                 key, raw_value, out_had_exception)) {
+    return v8::MaybeLocal<v8::Value>();
+  }
+  v8::Local<v8::Value> mirrored;
+  if (!MirrorValue(main_context, raw_value).ToLocal(&mirrored)) {
+    if (out_had_exception) {
+      *out_had_exception = true;
+    }
+    return v8::MaybeLocal<v8::Value>();
+  }
+  return mirrored;
+}
+
+bool SandboxWorldObjectMirror::EnumerateGlobalPropertyNames(
+    v8::Isolate* isolate,
+    Vector<String>& out_names) const {
+  v8::Local<v8::Context> main_context =
+      context_->GetMainWorldContextIfInitialized();
+  if (main_context.IsEmpty()) {
+    return true;
+  }
+  v8::Local<v8::Object> global = main_context->Global();
+  return EnumerateFilteredOwnPropertyNames(
+      isolate, main_context, global,
+      [&](v8::Local<v8::String> key_str, bool* had_exception) {
+        v8::Local<v8::Value> unused;
+        return TryReadGlobalDataProperty(isolate, main_context, global, key_str,
+                                         unused, had_exception);
+      },
+      out_names);
 }
 
 v8::MaybeLocal<v8::Value> SandboxWorldObjectMirror::MirrorValue(
@@ -740,7 +1107,7 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::WrapObjectAsProxy(
   if (!sandbox_state) {
     return v8::MaybeLocal<v8::Proxy>();
   }
-  if (target.IsEmpty() || target->IsProxy() ||
+  if (target.IsEmpty() || main_context.IsEmpty() || target->IsProxy() ||
       target->IsModuleNamespaceObject()) {
     return CreateOpaqueProxy();
   }

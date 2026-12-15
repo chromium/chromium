@@ -390,4 +390,141 @@ TEST_F(SandboxWorldObjectMirrorTest, ReleasesStaleObjectsOnGC) {
                      "String(window.batchRefs.filter(r => r.deref()).length)"));
 }
 
+TEST_F(SandboxWorldObjectMirrorTest, GlobalShadowOnWriteAndWebIdlFiltering) {
+  SetBodyInnerHTML("<div id='target'>hello</div>");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    window.traps = [];
+    window.foo = 42;
+    window.keepReadOnly = 'main-val';
+    window.result = 'HOSTILE_INJECTION';
+    window.i = 0;
+    window.varShadow = 'MAIN_VAR';
+    window.appState = {user: 'Ada', nested: [1, 2]};
+    window.elRef = document.getElementById('target');
+    function pageFn() { window.traps.push('pageFn'); return 99; }
+    pageFn.tag = 'fn-tag';
+    window.pageFn = pageFn;
+    Object.defineProperty(window, 'nonEnumGlobal', {
+      value: 'non-enum-val',
+      enumerable: false,
+      configurable: true,
+    });
+    Object.defineProperty(window, 'trapGlobal', {
+      get() { window.traps.push('trapGlobal'); return 'bad'; },
+      enumerable: true,
+      configurable: true,
+    });
+    // Force lazy WebIDL namespace installation before testing filtering.
+    void window.CSS;
+    'setup';
+  )JS"));
+
+  SandboxWorldContext* sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  // Standard browser JS semantics: `window === self === globalThis`, and
+  // `foo`, `window.foo`, `self.foo`, and `globalThis.foo` all resolve to the
+  // mirrored main-world value.
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => String(
+      window === globalThis &&
+      self === globalThis &&
+      window.document === document &&
+      foo === 42 &&
+      window.foo === 42 &&
+      globalThis.foo === 42 &&
+      self.foo === 42 &&
+      result === 'HOSTILE_INJECTION' &&
+      appState.user === 'Ada' &&
+      window.appState === appState &&
+      Array.isArray(appState.nested) &&
+      JSON.stringify(appState) === '{"user":"Ada","nested":[1,2]}' &&
+      elRef === document.querySelector('#target') &&
+      typeof pageFn === 'object' &&
+      pageFn.name === 'pageFn' &&
+      pageFn.tag === 'fn-tag' &&
+      nonEnumGlobal === 'non-enum-val' &&
+      !Object.keys(globalThis).includes('nonEnumGlobal')
+    ))();
+  )JS"));
+
+  // Sandbox-local shadow-on-write on globalThis: sloppy-mode assignments
+  // (`result = ...`), loops (`for (i = 0; ...)`), and top-level `var` create
+  // sandbox own properties that shadow main-world globals without mutating the
+  // main world or hanging the loop.
+  EXPECT_EQ("hello:3:3:sandbox-var", Run(context, R"JS(
+    result = document.querySelector('#target').textContent;
+    let sum = 0;
+    for (i = 0; i < 3; i++) {
+      sum++;
+    }
+    var varShadow = 'sandbox-var';
+    result + ':' + sum + ':' + i + ':' + varShadow;
+  )JS"));
+
+  // Calling a mirrored main-world function fails; it is never callable.
+  EXPECT_EQ("TypeError", Run(context, R"JS(
+    (() => {
+      try { pageFn(); return 'called'; } catch (e) { return e.name; }
+    })();
+  )JS"));
+
+  // Blink WebIDL constructors, operations, accessors, and namespaces stay
+  // hidden on globalThis / window.
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => String(
+      typeof fetch === 'undefined' &&
+      typeof window.fetch === 'undefined' &&
+      typeof XMLHttpRequest === 'undefined' &&
+      typeof WebSocket === 'undefined' &&
+      typeof Node === 'undefined' &&
+      typeof localStorage === 'undefined' &&
+      typeof CSS === 'undefined' &&
+      typeof WebAssembly === 'undefined' &&
+      typeof trapGlobal === 'undefined' &&
+      typeof document.cookie === 'undefined'
+    ))();
+  )JS"));
+
+  // Top-level writes shadow locally in the sandbox world (leaving main world
+  // untouched), while deleting an unshadowed mirrored global or mutating any
+  // nested mirrored object throws TypeError in strict mode.
+  EXPECT_EQ("99:99:TypeError:TypeError:7:8", Run(context, R"JS(
+    (() => {
+      'use strict';
+      window.foo = 99;
+      let delErr = 'none';
+      try { delete window.keepReadOnly; } catch (e) { delErr = e.name; }
+      let nestedErr = 'none';
+      try { window.appState.user = 'hacked'; } catch (e) { nestedErr = e.name; }
+      const localX = 7;
+      globalThis.scratch = 8;
+      return [
+        window.foo,
+        foo,
+        delErr,
+        nestedErr,
+        localX,
+        scratch,
+      ].join(':');
+    })();
+  )JS"));
+
+  // Main world stays unmodified and zero traps ran.
+  EXPECT_EQ("42:main-val:HOSTILE_INJECTION:0:MAIN_VAR:Ada:undefined:0",
+            Run(main_context,
+                "window.foo + ':' + window.keepReadOnly + ':' +"
+                "    window.result + ':' + window.i + ':' +"
+                "    window.varShadow + ':' + window.appState.user + ':' +"
+                "    typeof window.scratch + ':' + window.traps.length"));
+}
+
 }  // namespace blink

@@ -12,7 +12,7 @@ document.querySelector('#old') => null
 document.firstChild.nodeName => "HTML"
 oldNode.textContent => "old content"
 oldDocument.querySelector('#old') === oldNode => true
-typeof window => "undefined"
+typeof window => "object"
 
 After a second navigation, which creates a new window:
 Main world kept its global object: false
