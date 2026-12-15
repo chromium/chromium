@@ -1245,9 +1245,6 @@ BASE_FEATURE(kProjectorCustomThumbnail,
              "kProjectorCustomThumbnail",
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Controls whether the transcript muting feature is enabled.
-BASE_FEATURE(kProjectorMuting, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Controls whether higher version transcripts should be redirected to PWA.
 BASE_FEATURE(kProjectorRedirectToPwa, base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -2393,10 +2390,6 @@ bool IsProjectorCustomThumbnailEnabled() {
 bool IsProjectorServerSideRecognitionFallbackImplEnabled() {
   return base::FeatureList::IsEnabled(
       kProjectorServerSideRecognitionFallbackImpl);
-}
-
-bool IsProjectorMutingEnabled() {
-  return base::FeatureList::IsEnabled(kProjectorMuting);
 }
 
 bool IsProjectorRedirectToPwaEnabled() {

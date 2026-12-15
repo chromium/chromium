@@ -37,8 +37,7 @@ void ChromeUntrustedProjectorUIDelegate::PopulateLoadTimeData(
   source->AddBoolean(
       "isLocalPlaybackEnabled",
       base::FeatureList::IsEnabled(blink::features::kFileHandlingAPI));
-  source->AddBoolean("isMutingEnabled",
-                     ash::features::IsProjectorMutingEnabled());
+  source->AddBoolean("isMutingEnabled", false);
   source->AddBoolean("isPwaRedirectEnabled",
                      ash::features::IsProjectorRedirectToPwaEnabled());
   source->AddBoolean("useDvsPlaybackEndpoint",
