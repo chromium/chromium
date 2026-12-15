@@ -139,8 +139,16 @@ class CORE_EXPORT Event : public ScriptWrappable, public DOMOriginUtils {
   const AtomicString& type() const { return type_; }
   void SetType(const AtomicString& type) { type_ = type; }
 
-  // Web exposed target of the event. Can't be a pseudo-element.
+  // Target of the event. Never returns a PseudoElement (maps a connected
+  // PseudoElement to its ultimate originating element, or returns null if
+  // disconnected). While default event handlers run, this is the raw dispatch
+  // node, which internal handlers rely on; script must use targetForBindings().
   EventTarget* target() const;
+
+  // Web-exposed target, for bindings (e.g. `target`, `srcElement`). Same as
+  // target(), except while EventDispatcher::DispatchEventPostProcess() runs;
+  // see the definition.
+  EventTarget* targetForBindings() const;
   void SetTarget(EventTarget*);
 
 
@@ -158,6 +166,11 @@ class CORE_EXPORT Event : public ScriptWrappable, public DOMOriginUtils {
   void SetCurrentTarget(EventTarget* current_target) {
     current_target_ = current_target;
   }
+  bool IsInDispatchPostProcess() const { return is_in_dispatch_post_process_; }
+  void SetIsInDispatchPostProcess(bool value) {
+    is_in_dispatch_post_process_ = value;
+  }
+
   void SetInvocationTargetInShadowTree(bool is_in_shadow_tree) {
     invocation_target_in_shadow_tree_ = is_in_shadow_tree;
   }
@@ -220,7 +233,7 @@ class CORE_EXPORT Event : public ScriptWrappable, public DOMOriginUtils {
 
   // IE Extensions
   EventTarget* srcElement() const {
-    return target();
+    return targetForBindings();
   }  // MSIE extension - "the object that fired the event"
 
   bool legacyReturnValue(ScriptState*) const;
@@ -398,6 +411,11 @@ class CORE_EXPORT Event : public ScriptWrappable, public DOMOriginUtils {
   bool copy_event_path_from_underlying_event_ : 1;
 
   bool invocation_target_in_shadow_tree_ : 1;
+
+  // True while EventDispatcher::DispatchEventPostProcess() runs, during which
+  // default event handlers and activation behavior run with `target_` not yet
+  // retargeted.
+  bool is_in_dispatch_post_process_ : 1;
 
   PassiveMode handling_passive_;
   PhaseType event_phase_;

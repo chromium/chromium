@@ -95,6 +95,7 @@ Event::Event(const AtomicString& event_type,
       fire_only_capture_listeners_at_target_(false),
       fire_only_non_capture_listeners_at_target_(false),
       copy_event_path_from_underlying_event_(false),
+      is_in_dispatch_post_process_(false),
       handling_passive_(PassiveMode::kNotPassiveDefault),
       event_phase_(Event::PhaseType::kNone),
       current_target_(nullptr),
@@ -259,7 +260,9 @@ void Event::preventDefault() {
     prevent_default_called_on_uncancelable_event_ = true;
 }
 
-EventTarget* Event::target() const {
+namespace {
+
+EventTarget* ResolvePseudoElementTarget(EventTarget* target) {
   // Pseudo-elements must never be exposed to script, but `target_` can be one
   // while script can observe this event. For example, while default event
   // handlers run, `target_` is a pseudo-element with activation behavior (see
@@ -268,7 +271,7 @@ EventTarget* Event::target() const {
   // Also, the targets of coalesced and predicted pointer events are set to the
   // raw dispatch node. Expose the originating element instead, or null if the
   // pseudo-element is no longer connected (e.g. it has been disposed).
-  Node* node = target_ ? target_->ToNode() : nullptr;
+  Node* node = target ? target->ToNode() : nullptr;
   if (auto* pseudo_element = DynamicTo<PseudoElement>(node)) {
     if (!pseudo_element->isConnected()) {
       return nullptr;
@@ -279,7 +282,39 @@ EventTarget* Event::target() const {
     return originating_element;
   }
   DCHECK(!node || !node->IsPseudoElement());
-  return target_.Get();
+  return target;
+}
+
+}  // namespace
+
+EventTarget* Event::target() const {
+  return ResolvePseudoElementTarget(target_.Get());
+}
+
+EventTarget* Event::targetForBindings() const {
+  // While default event handlers and activation behavior run, `target_` is the
+  // raw dispatch node so that they can recognize it, and it is only retargeted
+  // at the end of EventDispatcher::DispatchEventPostProcess(). Script can run
+  // in between (e.g. a DOMActivate listener reading the target of a click
+  // event it kept), so expose what that final step will set (the target
+  // retargeted against the top of the event path, or null if that is in a
+  // shadow tree), to never expose nodes in shadow trees, including user-agent
+  // ones. A non-Node target means script dispatched this event to one from
+  // there, and its listeners see it unchanged.
+  if (is_in_dispatch_post_process_ && target_ && target_->ToNode()) {
+    CHECK(RuntimeEnabledFeatures::
+              RetargetEventTargetInDefaultEventHandlersEnabled());
+    CHECK(HasEventPath());
+    // The window event context can be missing only if a nested dispatch of
+    // this event from there returned early before EnsureWindowEventContext()
+    // (e.g. with an empty event path or an empty PointerEvent type).
+    if (!event_path_->HasWindowEventContext()) {
+      return nullptr;
+    }
+    return ResolvePseudoElementTarget(
+        event_path_->GetWindowEventContext().Target());
+  }
+  return target();
 }
 
 void Event::SetTarget(EventTarget* target) {

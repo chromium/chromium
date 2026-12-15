@@ -324,6 +324,7 @@ blink_core_tests_dom = [
   "dom_node_ids_test.cc",
   "element_data_cache_test.cc",
   "element_test.cc",
+  "events/event_dispatcher_test.cc",
   "events/event_path_test.cc",
   "events/event_target_test.cc",
   "events/listener_leak_test.cc",
