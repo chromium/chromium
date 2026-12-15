@@ -718,6 +718,19 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/resources/new_tab_page/metrics_utils.ts:NTPThreadsRailExpandedAction) -->
 
+<!-- LINT.IfChange(NTPThreadsRailLoadError) -->
+
+<enum name="NTPThreadsRailLoadError">
+  <summary>
+    Why the expanded threads rail on the New Tab Page showed its error view
+    instead of the embedded AI Mode history page.
+  </summary>
+  <int value="0" label="Offline"/>
+  <int value="1" label="Timeout"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/resources/new_tab_page/left_hand_side.ts:NTPThreadsRailLoadError) -->
+
 <enum name="NTPTileTitleSource">
   <summary>
     The source where the displayed title of an NTP tile originates from.

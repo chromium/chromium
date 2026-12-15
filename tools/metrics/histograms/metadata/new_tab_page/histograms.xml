@@ -2712,6 +2712,32 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="NewTabPage.ThreadsRail.LoadError"
+    enum="NTPThreadsRailLoadError" expires_after="2027-05-30">
+  <owner>bofengchen@google.com</owner>
+  <owner>chrome-desktop-ntp@google.com</owner>
+  <summary>
+    Logs why the expanded threads rail on the New Tab Page showed its error view
+    instead of the embedded AI Mode history page: the browser was offline when
+    the rail was expanded, or the embedded page did not become ready within the
+    load timeout. Recorded each time the error view is shown. Only logged on the
+    1P NTP. Note that Incognito and Guest mode NTPs are not considered 1P and
+    don't log this histogram.
+  </summary>
+</histogram>
+
+<histogram name="NewTabPage.ThreadsRail.LoadErrorRetried" enum="BooleanClicked"
+    expires_after="2027-05-30">
+  <owner>bofengchen@google.com</owner>
+  <owner>chrome-desktop-ntp@google.com</owner>
+  <summary>
+    Logs true each time the user clicks the Try again button on the expanded
+    threads rail's error view on the New Tab Page. Only logged on the 1P NTP.
+    Note that Incognito and Guest mode NTPs are not considered 1P and don't log
+    this histogram.
+  </summary>
+</histogram>
+
 <histogram name="NewTabPage.ThreadsRail.LongestFocusDurationBeforeExpand"
     units="ms" expires_after="2027-05-30">
   <owner>dhruvkathpalia@google.com</owner>
