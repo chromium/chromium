@@ -57,6 +57,16 @@
       "5107DE9024C329EEA9C9A72D94C16723790C6422"   // Apps Developer Tool Dev.
     ]
   },
+  "agentProvider": {
+    // Not restricted by channel: gated by the default-off `ApiAgentProvider`
+    // feature flag.
+    "channel": "stable",
+    "extension_types": ["extension"],
+    "feature_flag": "ApiAgentProvider",
+    "min_manifest_version": 3,
+    // "desktop_android" is not supported.
+    "platforms": ["chromeos", "linux", "mac", "win"]
+  },
   "autofillPrivate": {
     "channel": "trunk",
     "extension_types": ["extension", "platform_app"],

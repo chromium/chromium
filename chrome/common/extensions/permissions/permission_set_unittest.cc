@@ -860,6 +860,10 @@ TEST(PermissionsTest, PermissionMessages) {
   // enabled by default.
   skip.insert(APIPermissionID::kDriver);
 
+  // The Agent Provider API is gated behind the default-off ApiAgentProvider
+  // feature flag.
+  skip.insert(APIPermissionID::kAgentProvider);
+
   // The Identity API has its own server-driven permission prompts.
   skip.insert(APIPermissionID::kIdentity);
 

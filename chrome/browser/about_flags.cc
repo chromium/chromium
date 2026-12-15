@@ -13798,6 +13798,12 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(autofill::features::kAutofillPdf)},
 #endif  // BUILDFLAG(ENABLE_PDF)
 
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+    {"agent-provider", flag_descriptions::kAgentProviderName,
+     flag_descriptions::kAgentProviderDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(extensions_features::kApiAgentProvider)},
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
+
     {"agents", flag_descriptions::kAgentsName,
      flag_descriptions::kAgentsDescription, kOsDesktop | kOsAndroid,
      ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(switches::kEnableFeatures,

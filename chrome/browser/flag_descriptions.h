@@ -50,6 +50,11 @@ inline constexpr char kActorTaskViewerDebugDescription[] =
     "Enables the chrome://actor-internals/tasks-viewer debug page for "
     "inspecting actor tasks. For developers only.";
 
+inline constexpr char kAgentProviderName[] = "Agent Provider API";
+inline constexpr char kAgentProviderDescription[] =
+    "Enables the experimental chrome.agentProvider extension API for "
+    "browser-to-agent task delegation.";
+
 inline constexpr char kAgentsName[] = "Agents";
 inline constexpr char kAgentsDescription[] = "Enables agents in Chrome.";
 

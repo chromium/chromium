@@ -3022,6 +3022,7 @@ source_set("browser_tests") {
     sources += [
       "ai_language_model_browsertest.cc",
       "api/activity_log_private/activity_log_private_apitest.cc",
+      "api/agent_provider/agent_provider_apitest.cc",
       "api/autofill_private/autofill_private_api_browsertest.cc",
       "api/autofill_private/autofill_private_apitest.cc",
       "api/autofill_private/autofill_util_browsertest.cc",
@@ -3234,6 +3235,7 @@ source_set("browser_tests") {
       "//apps:browser_tests",
       "//chrome/browser:browser_process_platform_part",
       "//chrome/browser/affiliations",
+      "//chrome/browser/agent_provider",
       "//chrome/browser/apps/app_service",
       "//chrome/browser/apps/platform_apps:browser_test_support",
       "//chrome/browser/autofill",

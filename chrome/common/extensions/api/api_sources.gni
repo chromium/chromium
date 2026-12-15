@@ -79,6 +79,7 @@ if (enable_extensions) {
     "proxy_override_rules_private.json",
   ]
   schema_sources_ += [
+    "agent_provider.webidl",
     "autofill_private.idl",
     "bookmark_manager_private.json",
     "braille_display_private.webidl",

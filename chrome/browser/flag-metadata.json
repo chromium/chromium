@@ -160,6 +160,15 @@
     "expiry_milestone": 160
   },
   {
+    "name": "agent-provider",
+    "owners": [
+      "gklassen@chromium.org",
+      "dtapuska@chromium.org",
+      "bokan@chromium.org"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "agents",
     "owners": [
       "erikchen@chromium.org",

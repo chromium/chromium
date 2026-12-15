@@ -37,6 +37,7 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/extensions/api/activity_log_private/activity_log_private_api.h"
+#include "chrome/browser/extensions/api/agent_provider/agent_provider_api.h"
 #include "chrome/browser/extensions/api/autofill_private/autofill_private_event_router_factory.h"
 #include "chrome/browser/extensions/api/bookmark_manager_private/bookmark_manager_private_api.h"
 #include "chrome/browser/extensions/api/braille_display_private/braille_display_private_api.h"
@@ -119,6 +120,7 @@ void EnsureApiBrowserContextKeyedServiceFactoriesBuilt() {
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   extensions::ActivityLogAPI::GetFactoryInstance();
+  extensions::AgentProviderAPIFactory::GetInstance();
   extensions::AutofillPrivateEventRouterFactory::GetInstance();
 #if BUILDFLAG(IS_CHROMEOS)
   extensions::BluetoothLowEnergyAPI::GetFactoryInstance();

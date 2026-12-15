@@ -27,6 +27,7 @@ namespace {
 // generally be removed once the API has been stable for a few releases.
 const base::Feature* kFeatureFlags[] = {
     &extensions_features::kApiAgent,
+    &extensions_features::kApiAgentProvider,
     &extensions_features::kApiContentSettingsClipboard,
     &extensions_features::kApiEnterpriseKioskInput,
     &extensions_features::kApiEnterpriseWebrtc,

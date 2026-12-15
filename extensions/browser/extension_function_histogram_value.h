@@ -2085,6 +2085,7 @@ enum HistogramValue {
   GLICPRIVATE_GETPINCANDIDATES = 2020,
   GLICPRIVATE_PINTABS = 2021,
   AGENT_SETTABSTATES = 2022,
+  AGENTPROVIDER_UPDATETASK = 2023,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

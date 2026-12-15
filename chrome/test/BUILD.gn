@@ -3431,6 +3431,7 @@ test("unit_tests") {
 
     deps += [
       "//apps:unit_tests",
+      "//chrome/browser/agent_provider:unit_tests",
       "//chrome/browser/controlled_frame:unit_tests",
       "//chrome/browser/sync_file_system:unit_tests",
       "//chrome/browser/ui/web_applications:unit_tests",

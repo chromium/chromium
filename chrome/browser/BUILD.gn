@@ -1649,6 +1649,8 @@ source_set("core") {
 
   if (enable_extensions) {
     deps += [
+      "//chrome/browser/agent_provider",
+      "//chrome/browser/agent_provider:impl",
       "//chrome/browser/apps/platform_apps",
       "//chrome/browser/controlled_frame",
       "//chrome/browser/ui/webui/extensions_zero_state_promo",

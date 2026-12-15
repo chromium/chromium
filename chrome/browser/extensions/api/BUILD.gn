@@ -71,6 +71,7 @@ group("api_implementations") {
   if (enable_extensions) {
     # APIs supported on Win/Mac/Linux but NOT desktop Android go here.
     public_deps += [
+      "//chrome/browser/extensions/api/agent_provider",
       "//chrome/browser/extensions/api/autofill_private",
       "//chrome/browser/extensions/api/braille_display_private",
       "//chrome/browser/extensions/api/command_line_private",
