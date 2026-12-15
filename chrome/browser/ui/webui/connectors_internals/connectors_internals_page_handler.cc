@@ -218,7 +218,8 @@ void ConnectorsInternalsPageHandler::GetProvisioningDomainState(
   std::move(callback).Run(
       connectors_internals::mojom::ProvisioningDomainState::New(
           std::vector<
-              connectors_internals::mojom::ProvisioningDomainConfigPtr>()));
+              connectors_internals::mojom::ProvisioningDomainConfigPtr>(),
+          /*affiliation_info=*/nullptr));
 #endif  // BUILDFLAG(ENTERPRISE_PROXY)
 }
 

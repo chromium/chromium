@@ -31,6 +31,19 @@
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
 #include "components/enterprise/net/core/mock_enterprise_proxy_service.h"
+#include "components/policy/core/common/mock_policy_service.h"
+#include "components/policy/core/common/policy_map.h"
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
+    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+#include "base/test/scoped_feature_list.h"
+#include "components/enterprise/net/core/features.h"  // nogncheck
+#include "components/policy/core/common/management/management_service.h"
+#include "components/policy/core/common/management/platform_management_service.h"
+#include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
+#include "components/policy/core/common/policy_types.h"
+#include "components/policy/policy_constants.h"
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
+        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 #endif
 
 namespace enterprise_connectors::utils {
@@ -38,8 +51,10 @@ namespace enterprise_connectors::utils {
 namespace {
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
+using ::testing::_;
 using ::testing::NiceMock;
 using ::testing::Return;
+using ::testing::ReturnRef;
 
 base::DictValue CreatePvdPolicy(const std::string& pvd_id) {
   base::DictValue policy;
@@ -61,6 +76,15 @@ class ConnectorsInternalsUtilsTest : public testing::Test {
 
  protected:
   base::test::TaskEnvironment task_environment_;
+#if BUILDFLAG(ENTERPRISE_PROXY) &&                                    \
+    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
+     BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS))
+  policy::ScopedManagementServiceOverrideForTesting management_override_{
+      policy::PlatformManagementService::GetInstance(),
+      policy::EnterpriseManagementAuthority::NONE};
+#endif  // BUILDFLAG(ENTERPRISE_PROXY) && (BUILDFLAG(IS_LINUX) ||
+        // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID) ||
+        // BUILDFLAG(IS_IOS))
 };
 
 TEST_F(ConnectorsInternalsUtilsTest, GetStringFromTimestamp) {
@@ -204,7 +228,309 @@ TEST_F(ConnectorsInternalsUtilsTest, ProcessReportGenerationResult_EmptyQueue) {
 TEST_F(ConnectorsInternalsUtilsTest, GetProvisioningDomainState_NullService) {
   auto state = GetProvisioningDomainState(nullptr);
   EXPECT_TRUE(state->pvd_configs.empty());
+  EXPECT_FALSE(state->affiliation_info);
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST_F(ConnectorsInternalsUtilsTest,
+       GetProvisioningDomainState_AffiliationInfoNullOnChromeOS) {
+  policy::PolicyMap policy_map;
+  NiceMock<policy::MockPolicyService> policy_service;
+  ON_CALL(policy_service, GetPolicies(_)).WillByDefault(ReturnRef(policy_map));
+
+  auto state = GetProvisioningDomainState(nullptr, &policy_service);
+  EXPECT_TRUE(state->pvd_configs.empty());
+  EXPECT_FALSE(state->affiliation_info);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
+    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+TEST_F(ConnectorsInternalsUtilsTest,
+       GetProvisioningDomainState_AffiliationNotConfigured) {
+  policy::PolicyMap policy_map;
+  NiceMock<policy::MockPolicyService> policy_service;
+  ON_CALL(policy_service, GetPolicies(_)).WillByDefault(ReturnRef(policy_map));
+
+  auto state = GetProvisioningDomainState(nullptr, &policy_service);
+  EXPECT_TRUE(state->pvd_configs.empty());
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_EQ(state->affiliation_info->device_management_type,
+            connectors_internals::mojom::DeviceManagementType::kNone);
+  EXPECT_FALSE(state->affiliation_info->is_user_affiliated);
+  EXPECT_EQ(state->affiliation_info->enable_proxy_override_rules_for_all_users,
+            connectors_internals::mojom::
+                EnableProxyOverrideRulesForAllUsersState::kNotSet);
+  EXPECT_EQ(
+      state->affiliation_info->policy_scope,
+      connectors_internals::mojom::ProvisioningDomainPolicyScope::kNotSet);
+  EXPECT_EQ(state->affiliation_info->effective_status,
+            connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                kNotConfigured);
+}
+
+TEST_F(ConnectorsInternalsUtilsTest,
+       GetProvisioningDomainState_RecommendedPvdPolicyIgnored) {
+  policy::PolicyMap policy_map;
+  policy_map.SetDeviceAffiliationIds({"device_id"});
+  policy_map.SetUserAffiliationIds({"other_user_id"});
+  base::ListValue pvd_list;
+  pvd_list.Append(CreatePvdPolicy("domain1.example.com"));
+  policy_map.Set(policy::key::kProxyProvisioningDomains,
+                 policy::POLICY_LEVEL_RECOMMENDED, policy::POLICY_SCOPE_USER,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(std::move(pvd_list)),
+                 nullptr);
+
+  NiceMock<policy::MockPolicyService> policy_service;
+  ON_CALL(policy_service, GetPolicies(_)).WillByDefault(ReturnRef(policy_map));
+
+  auto state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_EQ(
+      state->affiliation_info->policy_scope,
+      connectors_internals::mojom::ProvisioningDomainPolicyScope::kNotSet);
+  EXPECT_EQ(state->affiliation_info->effective_status,
+            connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                kNotConfigured);
+}
+
+TEST_F(ConnectorsInternalsUtilsTest,
+       GetProvisioningDomainState_CbcmBlockedUnaffiliatedUser) {
+  policy::PolicyMap policy_map;
+  policy_map.SetDeviceAffiliationIds({"device_id"});
+  policy_map.SetUserAffiliationIds({"other_user_id"});
+  base::ListValue pvd_list;
+  pvd_list.Append(CreatePvdPolicy("domain1.example.com"));
+  policy_map.Set(policy::key::kProxyProvisioningDomains,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(std::move(pvd_list)),
+                 nullptr);
+
+  NiceMock<policy::MockPolicyService> policy_service;
+  ON_CALL(policy_service, GetPolicies(_)).WillByDefault(ReturnRef(policy_map));
+
+  auto state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_EQ(state->affiliation_info->device_management_type,
+            connectors_internals::mojom::DeviceManagementType::kCbcm);
+  EXPECT_FALSE(state->affiliation_info->is_user_affiliated);
+  EXPECT_EQ(state->affiliation_info->enable_proxy_override_rules_for_all_users,
+            connectors_internals::mojom::
+                EnableProxyOverrideRulesForAllUsersState::kNotSet);
+  EXPECT_EQ(state->affiliation_info->policy_scope,
+            connectors_internals::mojom::ProvisioningDomainPolicyScope::kUser);
+  EXPECT_EQ(state->affiliation_info->effective_status,
+            connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                kBlockedUnaffiliatedUser);
+}
+
+TEST_F(ConnectorsInternalsUtilsTest,
+       GetProvisioningDomainState_EnableProxyOverrideRulesForAllUsers) {
+  policy::PolicyMap policy_map;
+  policy_map.SetDeviceAffiliationIds({"device_id"});
+  policy_map.SetUserAffiliationIds({"other_user_id"});
+  base::ListValue pvd_list;
+  pvd_list.Append(CreatePvdPolicy("domain1.example.com"));
+  policy_map.Set(policy::key::kProxyProvisioningDomains,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(std::move(pvd_list)),
+                 nullptr);
+
+  NiceMock<policy::MockPolicyService> policy_service;
+  ON_CALL(policy_service, GetPolicies(_)).WillByDefault(ReturnRef(policy_map));
+
+  // Machine-scoped value 1 -> kEnabled, policy allowed.
+  policy_map.Set(policy::key::kEnableProxyOverrideRulesForAllUsers,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(1), nullptr);
+  auto state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_EQ(state->affiliation_info->enable_proxy_override_rules_for_all_users,
+            connectors_internals::mojom::
+                EnableProxyOverrideRulesForAllUsersState::kEnabled);
+  EXPECT_EQ(
+      state->affiliation_info->effective_status,
+      connectors_internals::mojom::ProvisioningDomainPolicyStatus::kAllowed);
+
+  // Machine-scoped value 0 -> kDisabled, policy blocked.
+  policy_map.Set(policy::key::kEnableProxyOverrideRulesForAllUsers,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(0), nullptr);
+  state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_EQ(state->affiliation_info->enable_proxy_override_rules_for_all_users,
+            connectors_internals::mojom::
+                EnableProxyOverrideRulesForAllUsersState::kDisabled);
+  EXPECT_EQ(state->affiliation_info->effective_status,
+            connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                kBlockedUnaffiliatedUser);
+
+  // User-scoped value 1 -> kIgnored, policy blocked.
+  policy_map.Set(policy::key::kEnableProxyOverrideRulesForAllUsers,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(1), nullptr);
+  state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_EQ(state->affiliation_info->enable_proxy_override_rules_for_all_users,
+            connectors_internals::mojom::
+                EnableProxyOverrideRulesForAllUsersState::kIgnored);
+  EXPECT_EQ(state->affiliation_info->effective_status,
+            connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                kBlockedUnaffiliatedUser);
+
+  // Machine-scoped out-of-range value 2 -> kIgnored, policy blocked.
+  policy_map.Set(policy::key::kEnableProxyOverrideRulesForAllUsers,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(2), nullptr);
+  state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_EQ(state->affiliation_info->enable_proxy_override_rules_for_all_users,
+            connectors_internals::mojom::
+                EnableProxyOverrideRulesForAllUsersState::kIgnored);
+  EXPECT_EQ(state->affiliation_info->effective_status,
+            connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                kBlockedUnaffiliatedUser);
+
+  // Machine-scoped recommended level value 1 -> kIgnored, mandatory policy
+  // blocked.
+  policy_map.Set(policy::key::kEnableProxyOverrideRulesForAllUsers,
+                 policy::POLICY_LEVEL_RECOMMENDED, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(1), nullptr);
+  state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_EQ(state->affiliation_info->enable_proxy_override_rules_for_all_users,
+            connectors_internals::mojom::
+                EnableProxyOverrideRulesForAllUsersState::kIgnored);
+  EXPECT_EQ(state->affiliation_info->effective_status,
+            connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                kBlockedUnaffiliatedUser);
+
+  // Machine-scoped non-integer value -> kIgnored, policy blocked.
+  policy_map.Set(policy::key::kEnableProxyOverrideRulesForAllUsers,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value("1"), nullptr);
+  state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_EQ(state->affiliation_info->enable_proxy_override_rules_for_all_users,
+            connectors_internals::mojom::
+                EnableProxyOverrideRulesForAllUsersState::kIgnored);
+  EXPECT_EQ(state->affiliation_info->effective_status,
+            connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                kBlockedUnaffiliatedUser);
+}
+
+TEST_F(ConnectorsInternalsUtilsTest,
+       GetProvisioningDomainState_AffiliatedUserAndMachineScope) {
+  policy::PolicyMap policy_map;
+  policy_map.SetDeviceAffiliationIds({"shared_id"});
+  policy_map.SetUserAffiliationIds({"shared_id"});
+  base::ListValue pvd_list;
+  pvd_list.Append(CreatePvdPolicy("domain1.example.com"));
+  policy_map.Set(policy::key::kProxyProvisioningDomains,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(pvd_list.Clone()),
+                 nullptr);
+
+  NiceMock<policy::MockPolicyService> policy_service;
+  ON_CALL(policy_service, GetPolicies(_)).WillByDefault(ReturnRef(policy_map));
+
+  // Affiliated user at user scope is allowed.
+  auto state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_TRUE(state->affiliation_info->is_user_affiliated);
+  EXPECT_EQ(state->affiliation_info->policy_scope,
+            connectors_internals::mojom::ProvisioningDomainPolicyScope::kUser);
+  EXPECT_EQ(
+      state->affiliation_info->effective_status,
+      connectors_internals::mojom::ProvisioningDomainPolicyStatus::kAllowed);
+
+  // Unaffiliated user with machine-scoped policy is allowed.
+  policy_map.SetUserAffiliationIds({"other_user_id"});
+  policy_map.Set(policy::key::kProxyProvisioningDomains,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(std::move(pvd_list)),
+                 nullptr);
+  state = GetProvisioningDomainState(nullptr, &policy_service);
+  ASSERT_TRUE(state->affiliation_info);
+  EXPECT_FALSE(state->affiliation_info->is_user_affiliated);
+  EXPECT_EQ(
+      state->affiliation_info->policy_scope,
+      connectors_internals::mojom::ProvisioningDomainPolicyScope::kMachine);
+  EXPECT_EQ(
+      state->affiliation_info->effective_status,
+      connectors_internals::mojom::ProvisioningDomainPolicyStatus::kAllowed);
+}
+
+TEST_F(ConnectorsInternalsUtilsTest,
+       GetProvisioningDomainState_PlatformManagement) {
+  policy::ScopedManagementServiceOverrideForTesting management_override(
+      policy::PlatformManagementService::GetInstance(),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  policy::PolicyMap policy_map;
+  policy_map.SetUserAffiliationIds({"user_id"});
+  base::ListValue pvd_list;
+  pvd_list.Append(CreatePvdPolicy("domain1.example.com"));
+  policy_map.Set(policy::key::kProxyProvisioningDomains,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(std::move(pvd_list)),
+                 nullptr);
+
+  NiceMock<policy::MockPolicyService> policy_service;
+  ON_CALL(policy_service, GetPolicies(_)).WillByDefault(ReturnRef(policy_map));
+
+  // Feature enabled: platform management alone enforces affiliation.
+  {
+    base::test::ScopedFeatureList feature_list(
+        enterprise_net::kEnforceProxyAffiliationOnPlatformManagedDevices);
+    auto state = GetProvisioningDomainState(nullptr, &policy_service);
+    ASSERT_TRUE(state->affiliation_info);
+    EXPECT_EQ(state->affiliation_info->device_management_type,
+              connectors_internals::mojom::DeviceManagementType::kPlatform);
+    EXPECT_EQ(state->affiliation_info->effective_status,
+              connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                  kBlockedUnaffiliatedUser);
+
+    // Combined CBCM + Platform/EMM.
+    policy_map.SetDeviceAffiliationIds({"device_id"});
+    state = GetProvisioningDomainState(nullptr, &policy_service);
+    ASSERT_TRUE(state->affiliation_info);
+    EXPECT_EQ(
+        state->affiliation_info->device_management_type,
+        connectors_internals::mojom::DeviceManagementType::kCbcmAndPlatform);
+    EXPECT_EQ(state->affiliation_info->effective_status,
+              connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                  kBlockedUnaffiliatedUser);
+  }
+
+  // Feature disabled: platform management does not enforce affiliation unless
+  // CBCM device affiliation IDs are also present.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        enterprise_net::kEnforceProxyAffiliationOnPlatformManagedDevices);
+
+    policy_map.SetDeviceAffiliationIds({});
+    auto state = GetProvisioningDomainState(nullptr, &policy_service);
+    ASSERT_TRUE(state->affiliation_info);
+    EXPECT_EQ(state->affiliation_info->device_management_type,
+              connectors_internals::mojom::DeviceManagementType::
+                  kPlatformNotEnforced);
+    EXPECT_EQ(
+        state->affiliation_info->effective_status,
+        connectors_internals::mojom::ProvisioningDomainPolicyStatus::kAllowed);
+
+    policy_map.SetDeviceAffiliationIds({"device_id"});
+    state = GetProvisioningDomainState(nullptr, &policy_service);
+    ASSERT_TRUE(state->affiliation_info);
+    EXPECT_EQ(state->affiliation_info->device_management_type,
+              connectors_internals::mojom::DeviceManagementType::kCbcm);
+    EXPECT_EQ(state->affiliation_info->effective_status,
+              connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                  kBlockedUnaffiliatedUser);
+  }
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
+        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
 TEST_F(ConnectorsInternalsUtilsTest, GetProvisioningDomainState_Success) {
   NiceMock<enterprise_net::MockEnterpriseProxyService> mock_service;

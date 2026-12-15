@@ -116,6 +116,7 @@ source_set("core") {
 
   if (enterprise_proxy) {
     public_deps += [ "//components/enterprise/net/core" ]
+    deps += [ "//components/policy:generated" ]
   }
 }
 
@@ -357,6 +358,7 @@ source_set("unit_tests") {
     deps += [
       "//components/enterprise/net/core",
       "//components/enterprise/net/core:test_support",
+      "//components/policy:generated",
       "//testing/gmock",
     ]
   }

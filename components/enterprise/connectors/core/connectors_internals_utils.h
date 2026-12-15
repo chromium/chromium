@@ -25,7 +25,11 @@
 #if BUILDFLAG(ENTERPRISE_PROXY)
 namespace enterprise_net {
 class EnterpriseProxyService;
-}
+}  // namespace enterprise_net
+
+namespace policy {
+class PolicyService;
+}  // namespace policy
 #endif  // BUILDFLAG(ENTERPRISE_PROXY)
 
 class PrefService;
@@ -81,12 +85,16 @@ CreateClientCertificateState(
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
 
-// Converts debug info from `proxy_service` into a Mojo
-// `ProvisioningDomainStatePtr`. Returns an empty state if `proxy_service` is
-// null.
+// Converts debug info from `proxy_service` and affiliation/policy metadata from
+// `policy_service` into a Mojo `ProvisioningDomainStatePtr`. Populates
+// `affiliation_info` on supported platforms even when `proxy_service` is null
+// or `pvd_configs` is empty. `policy_service` may be null, leaving
+// `affiliation_info` null (as on platforms without proxy affiliation support,
+// e.g. ChromeOS).
 connectors_internals::mojom::ProvisioningDomainStatePtr
 GetProvisioningDomainState(
-    enterprise_net::EnterpriseProxyService* proxy_service);
+    enterprise_net::EnterpriseProxyService* proxy_service,
+    const policy::PolicyService* policy_service = nullptr);
 
 #endif  // BUILDFLAG(ENTERPRISE_PROXY)
 

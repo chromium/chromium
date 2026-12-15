@@ -205,6 +205,74 @@ struct SignalsReportingState {
   Signals? signals;
 };
 
+// Represents how the device/browser is managed for enterprise proxy affiliation
+// enforcement.
+enum DeviceManagementType {
+  kNone = 0,
+  kCbcm = 1,
+  kPlatform = 2,
+  kCbcmAndPlatform = 3,
+  // Trusted OS/platform management (e.g. EMM/MDM/AD) is detected, but
+  // `kEnforceProxyAffiliationOnPlatformManagedDevices` is disabled so it does
+  // not enforce affiliation.
+  kPlatformNotEnforced = 4,
+};
+
+// Represents the effective state of the EnableProxyOverrideRulesForAllUsers
+// policy.
+enum EnableProxyOverrideRulesForAllUsersState {
+  kNotSet = 0,
+  kDisabled = 1,
+  kEnabled = 2,
+  // Set at an invalid scope or level (must be machine-scoped and mandatory) or
+  // with a non-integer or out-of-range value outside [0, 1].
+  kIgnored = 3,
+};
+
+// Represents the scope at which ProxyProvisioningDomains is configured.
+enum ProvisioningDomainPolicyScope {
+  kNotSet = 0,
+  kUser = 1,
+  kMachine = 2,
+};
+
+// Represents whether ProxyProvisioningDomains is allowed or blocked by
+// affiliation checks.
+enum ProvisioningDomainPolicyStatus {
+  kNotConfigured = 0,
+  kAllowed = 1,
+  kBlockedUnaffiliatedUser = 2,
+};
+
+// Affiliation and policy enforcement metadata for ProxyProvisioningDomains.
+// Produced by the browser from the profile's PolicyService at request time (so
+// it can lag what the policy handler applied until the next policy refresh);
+// consumed only by chrome://connectors-internals.
+struct ProvisioningDomainAffiliationInfo {
+  // How the device/browser is managed for enterprise proxy affiliation
+  // enforcement.
+  DeviceManagementType device_management_type;
+
+  // Whether the current profile's user is affiliated with the browser/device
+  // (i.e. device and user affiliation IDs overlap).
+  bool is_user_affiliated;
+
+  // Effective state of the EnableProxyOverrideRulesForAllUsers policy.
+  EnableProxyOverrideRulesForAllUsersState
+      enable_proxy_override_rules_for_all_users;
+
+  // Scope at which a mandatory ProxyProvisioningDomains entry is configured;
+  // `kNotSet` otherwise (including when unset or set at recommended level).
+  ProvisioningDomainPolicyScope policy_scope;
+
+  // Whether a mandatory ProxyProvisioningDomains entry passes affiliation
+  // checks; `kNotConfigured` otherwise (including when unset or set at
+  // recommended level). Recomputed at request time from PolicyService, so it
+  // can briefly differ from what the policy handler applied until the next
+  // policy refresh.
+  ProvisioningDomainPolicyStatus effective_status;
+};
+
 struct ProvisioningDomainConfig {
   // Provisioning Domain Identifier (FQDN).
   string pvd_id;
@@ -222,6 +290,11 @@ struct ProvisioningDomainConfig {
 
 struct ProvisioningDomainState {
   array<ProvisioningDomainConfig> pvd_configs;
+
+  // Affiliation and policy enforcement metadata for PvD configurations. Null on
+  // platforms without proxy affiliation support (e.g. ChromeOS) or when no
+  // PolicyService is available.
+  ProvisioningDomainAffiliationInfo? affiliation_info;
 };
 
 // Browser interface for the page. Consists of calls for data and hooks for

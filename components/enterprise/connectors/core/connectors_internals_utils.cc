@@ -36,6 +36,16 @@
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
 #include "components/enterprise/net/core/enterprise_proxy_service.h"
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
+    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+#include "components/enterprise/net/core/proxy_policy_utils.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/core/common/policy_namespace.h"
+#include "components/policy/core/common/policy_service.h"
+#include "components/policy/core/common/policy_types.h"
+#include "components/policy/policy_constants.h"
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
+        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 #endif  // BUILDFLAG(ENTERPRISE_PROXY)
 
 namespace enterprise_connectors::utils {
@@ -358,14 +368,123 @@ ProcessReportGenerationResult(
 
 #if BUILDFLAG(ENTERPRISE_PROXY)
 
+namespace {
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
+    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+connectors_internals::mojom::DeviceManagementType ConvertDeviceManagementType(
+    enterprise_net::DeviceManagementType type) {
+  switch (type) {
+    case enterprise_net::DeviceManagementType::kNone:
+      return connectors_internals::mojom::DeviceManagementType::kNone;
+    case enterprise_net::DeviceManagementType::kCbcm:
+      return connectors_internals::mojom::DeviceManagementType::kCbcm;
+    case enterprise_net::DeviceManagementType::kPlatform:
+      return connectors_internals::mojom::DeviceManagementType::kPlatform;
+    case enterprise_net::DeviceManagementType::kCbcmAndPlatform:
+      return connectors_internals::mojom::DeviceManagementType::
+          kCbcmAndPlatform;
+    case enterprise_net::DeviceManagementType::kPlatformNotEnforced:
+      return connectors_internals::mojom::DeviceManagementType::
+          kPlatformNotEnforced;
+  }
+}
+
+connectors_internals::mojom::EnableProxyOverrideRulesForAllUsersState
+ConvertEnableForAllUsersState(
+    enterprise_net::EnableProxyOverrideRulesForAllUsersState state) {
+  switch (state) {
+    case enterprise_net::EnableProxyOverrideRulesForAllUsersState::kNotSet:
+      return connectors_internals::mojom::
+          EnableProxyOverrideRulesForAllUsersState::kNotSet;
+    case enterprise_net::EnableProxyOverrideRulesForAllUsersState::kDisabled:
+      return connectors_internals::mojom::
+          EnableProxyOverrideRulesForAllUsersState::kDisabled;
+    case enterprise_net::EnableProxyOverrideRulesForAllUsersState::kEnabled:
+      return connectors_internals::mojom::
+          EnableProxyOverrideRulesForAllUsersState::kEnabled;
+    case enterprise_net::EnableProxyOverrideRulesForAllUsersState::kIgnored:
+      return connectors_internals::mojom::
+          EnableProxyOverrideRulesForAllUsersState::kIgnored;
+  }
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
+        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+
+connectors_internals::mojom::ProvisioningDomainAffiliationInfoPtr
+GetProvisioningDomainAffiliationInfo(
+    [[maybe_unused]] const policy::PolicyService* policy_service) {
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
+    BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+  if (!policy_service) {
+    return nullptr;
+  }
+
+  const policy::PolicyMap& policies = policy_service->GetPolicies(
+      policy::PolicyNamespace(policy::POLICY_DOMAIN_CHROME, std::string()));
+
+  connectors_internals::mojom::DeviceManagementType device_management_type =
+      ConvertDeviceManagementType(
+          enterprise_net::GetDeviceManagementType(policies));
+
+  connectors_internals::mojom::EnableProxyOverrideRulesForAllUsersState
+      enable_for_all_users_state = ConvertEnableForAllUsersState(
+          enterprise_net::GetEnableProxyOverrideRulesForAllUsersState(
+              policies));
+
+  connectors_internals::mojom::ProvisioningDomainPolicyScope policy_scope =
+      connectors_internals::mojom::ProvisioningDomainPolicyScope::kNotSet;
+  connectors_internals::mojom::ProvisioningDomainPolicyStatus effective_status =
+      connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+          kNotConfigured;
+  // Mirror `ConfigurationPolicyPrefStore`'s mandatory-level filtering so that
+  // affiliation checks match how `ProxyProvisioningDomainsPolicyHandler`
+  // evaluates mandatory policies.
+  if (const policy::PolicyMap::Entry* pvd_entry =
+          policies.Get(policy::key::kProxyProvisioningDomains);
+      pvd_entry && pvd_entry->level == policy::POLICY_LEVEL_MANDATORY) {
+    switch (pvd_entry->scope) {
+      case policy::POLICY_SCOPE_USER:
+        policy_scope =
+            connectors_internals::mojom::ProvisioningDomainPolicyScope::kUser;
+        break;
+      case policy::POLICY_SCOPE_MACHINE:
+        policy_scope = connectors_internals::mojom::
+            ProvisioningDomainPolicyScope::kMachine;
+        break;
+    }
+    effective_status =
+        enterprise_net::CheckUserAffiliatedProxyPolicy(
+            policies, policy::key::kProxyProvisioningDomains,
+            /*errors=*/nullptr)
+            ? connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                  kAllowed
+            : connectors_internals::mojom::ProvisioningDomainPolicyStatus::
+                  kBlockedUnaffiliatedUser;
+  }
+
+  return connectors_internals::mojom::ProvisioningDomainAffiliationInfo::New(
+      device_management_type, policies.IsUserAffiliated(),
+      enable_for_all_users_state, policy_scope, effective_status);
+#else
+  return nullptr;
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
+        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+}
+
+}  // namespace
+
 connectors_internals::mojom::ProvisioningDomainStatePtr
 GetProvisioningDomainState(
-    enterprise_net::EnterpriseProxyService* proxy_service) {
+    enterprise_net::EnterpriseProxyService* proxy_service,
+    const policy::PolicyService* policy_service) {
   std::vector<connectors_internals::mojom::ProvisioningDomainConfigPtr>
       pvd_configs;
+  connectors_internals::mojom::ProvisioningDomainAffiliationInfoPtr
+      affiliation_info = GetProvisioningDomainAffiliationInfo(policy_service);
   if (!proxy_service) {
     return connectors_internals::mojom::ProvisioningDomainState::New(
-        std::move(pvd_configs));
+        std::move(pvd_configs), std::move(affiliation_info));
   }
 
   base::DictValue debug_info = proxy_service->GetDebugInfo();
@@ -373,7 +492,7 @@ GetProvisioningDomainState(
 
   if (!domains) {
     return connectors_internals::mojom::ProvisioningDomainState::New(
-        std::move(pvd_configs));
+        std::move(pvd_configs), std::move(affiliation_info));
   }
 
   for (const base::Value& domain : *domains) {
@@ -432,7 +551,7 @@ GetProvisioningDomainState(
   }
 
   return connectors_internals::mojom::ProvisioningDomainState::New(
-      std::move(pvd_configs));
+      std::move(pvd_configs), std::move(affiliation_info));
 }
 
 #endif  // BUILDFLAG(ENTERPRISE_PROXY)
