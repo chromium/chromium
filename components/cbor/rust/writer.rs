@@ -11,8 +11,10 @@ use crate::values::{MapKey, Value};
 // CBOR value, and the number of bytes that will need to follow it in order to
 // encode an argument `arg`.
 pub(crate) fn low_bits_and_length(arg: u64) -> (u8, usize) {
-    if arg < ADDL_INFO_1_BYTE as u64 {
-        (arg as u8, 0)
+    if let Ok(low_bits) = u8::try_from(arg)
+        && low_bits < ADDL_INFO_1_BYTE
+    {
+        (low_bits, 0)
     } else if arg < 0x100 {
         (ADDL_INFO_1_BYTE, 1)
     } else if arg < 0x10000 {
