@@ -98,6 +98,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
@@ -907,6 +908,8 @@ const AttributeTriggers* HTMLElement::TriggersForAttributeName(
 
       {html_names::kAutocapitalizeAttr, WebFeature::kAutocapitalizeAttribute,
        kNoEvent, nullptr},
+      {html_names::kAutocorrectAttr, kNoWebFeature, kNoEvent,
+       &HTMLElement::OnAutocorrectAttrChanged},
       {html_names::kWritingsuggestionsAttr,
        WebFeature::kHTMLElementWritingSuggestions, kNoEvent, nullptr},
       {html_names::kRoleAttr, kNoWebFeature, kNoEvent,
@@ -5108,6 +5111,13 @@ AtomicString HTMLElement::writingSuggestions() const {
 
 void HTMLElement::setWritingSuggestions(const AtomicString& value) {
   setAttribute(html_names::kWritingsuggestionsAttr, value);
+}
+
+void HTMLElement::OnAutocorrectAttrChanged(
+    const AttributeModificationParams& params) {
+  if (!IsInUserAgentShadowRoot() && !params.new_value.IsNull()) {
+    UseCounter::CountWebDXFeature(GetDocument(), WebDXFeature::kAutocorrect);
+  }
 }
 
 void HTMLElement::OnRoleAttrChanged(const AttributeModificationParams& params) {
