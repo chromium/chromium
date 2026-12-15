@@ -19,7 +19,6 @@ include_rules = [
   "+chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h",
   "+chrome/browser/web_applications",
   "+chrome/grit",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -28,6 +27,7 @@ specific_include_rules = {
     "+chrome/browser/ui/browser_window.h",
     "+chrome/browser/ui/browser_window/public",
     "+chrome/browser/ui/web_applications",
+    "+chrome/test/base",
   ],
   "app_install_ui\\.cc": [
     "+chrome/browser/ui/webui/theme_source.h",

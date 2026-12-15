@@ -18,7 +18,6 @@ include_rules = [
   # Whenever possible, avoid adding new //chrome dependencies to this list.
   "+chrome/browser/profiles",
   "+chrome/grit",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -30,6 +29,7 @@ specific_include_rules = {
   ],
   "parent_access_ui_handler_impl_unittest\\.cc": [
     "+chrome/browser/global_features.h",
+    "+chrome/test/base",
   ],
   "(parent_access_browsertest_base\\.cc|parent_access_dialog_browsertest\\.cc)": [
     "+chrome/browser/ui/browser_window/public",

@@ -20,10 +20,13 @@ include_rules = [
   "+chrome/browser/ui/views/bubble",
   "+chrome/browser/ui/webui/top_chrome",
   "+chrome/grit",
-  "+chrome/test",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  ".*_unittest\\.cc": [
+    "+chrome/test",
+  ],
   "mako_ui\\.cc": [
     "+ash/lobster/lobster_controller.h",
   ],

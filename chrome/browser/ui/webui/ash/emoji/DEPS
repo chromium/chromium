@@ -18,10 +18,13 @@ include_rules = [
   "+chrome/browser/ui/webui/sanitized_image/sanitized_image_source.h",
   "+chrome/browser/ui/webui/top_chrome",
   "+chrome/grit",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  "emoji_page_handler_unittest\\.cc": [
+    "+chrome/test/base",
+  ],
   "emoji_ui\\.cc": [
     "+chrome/browser/ui/webui/theme_source.h",
   ],

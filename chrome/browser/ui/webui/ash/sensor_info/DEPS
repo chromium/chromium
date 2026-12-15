@@ -18,7 +18,6 @@ include_rules = [
   "+chrome/browser/download",
   "+chrome/browser/profiles/profile.h",
   "+chrome/grit",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
@@ -29,5 +28,6 @@ specific_include_rules = {
   # Only used to install a TestingFactory for the test.
   "sensor_page_handler_unittest\\.cc": [
     "+chrome/browser/search_engines",
+    "+chrome/test/base",
   ],
 }

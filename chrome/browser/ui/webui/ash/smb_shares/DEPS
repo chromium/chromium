@@ -18,5 +18,11 @@ include_rules = [
   "+chrome/browser/profiles/profile.h",
   "+chrome/browser/ui/webui/theme_source.h",
   "+chrome/grit",
-  "+chrome/test/base",
 ]
+
+specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  "smb_credentials_dialog_browsertest\\.cc": [
+    "+chrome/test/base",
+  ],
+}
