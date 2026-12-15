@@ -9,6 +9,8 @@ include_rules = [
   "+ios/chrome/browser/settings/password/reauthentication/coordinator",
   "+ios/chrome/browser/settings/password/reauthentication/public",
   "+ios/chrome/browser/settings/password/reauthentication/ui",
+  "+ios/chrome/browser/settings/password/widget_promo_instructions/coordinator",
+  "+ios/chrome/browser/settings/password/widget_promo_instructions/public",
   # keep-sorted end
 ]
 

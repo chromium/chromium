@@ -1,0 +1,22 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("coordinator") {
+  sources = [
+    "widget_promo_instructions_coordinator.h",
+    "widget_promo_instructions_coordinator.mm",
+  ]
+  public_deps = [
+    "//ios/chrome/browser/settings/password/reauthentication/public:delegate",
+    "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
+  ]
+  deps = [
+    "//base",
+    "//ios/chrome/browser/settings/password/reauthentication/coordinator",
+    "//ios/chrome/browser/settings/password/widget_promo_instructions/ui",
+    "//ios/chrome/browser/settings/ui_bundled:settings_root",
+    "//ios/chrome/common/ui/confirmation_alert",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}

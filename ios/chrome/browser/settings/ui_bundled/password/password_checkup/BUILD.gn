@@ -32,7 +32,6 @@ source_set("password_checkup") {
     "//ios/chrome/browser/settings/password/reauthentication/public:delegate",
     "//ios/chrome/browser/settings/ui_bundled/notifications:utils",
     "//ios/chrome/browser/settings/ui_bundled/password/password_issues",
-    "//ios/chrome/browser/settings/ui_bundled/password/widget_promo_instructions",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/browser",

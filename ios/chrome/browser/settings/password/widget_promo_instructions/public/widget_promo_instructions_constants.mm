@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/settings/ui_bundled/password/widget_promo_instructions/widget_promo_instructions_constants.h"
+#import "ios/chrome/browser/settings/password/widget_promo_instructions/public/widget_promo_instructions_constants.h"
 
 namespace password_manager {
 

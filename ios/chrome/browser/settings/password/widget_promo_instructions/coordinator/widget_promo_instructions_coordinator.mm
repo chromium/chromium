@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/settings/ui_bundled/password/widget_promo_instructions/widget_promo_instructions_coordinator.h"
+#import "ios/chrome/browser/settings/password/widget_promo_instructions/coordinator/widget_promo_instructions_coordinator.h"
 
 #import "base/apple/foundation_util.h"
 #import "base/notreached.h"
 #import "ios/chrome/browser/settings/password/reauthentication/coordinator/local_reauthentication_coordinator.h"
-#import "ios/chrome/browser/settings/ui_bundled/password/widget_promo_instructions/widget_promo_instructions_view_controller.h"
+#import "ios/chrome/browser/settings/password/widget_promo_instructions/ui/widget_promo_instructions_view_controller.h"
 #import "ios/chrome/browser/settings/ui_bundled/settings_navigation_controller.h"
 #import "ios/chrome/common/ui/confirmation_alert/confirmation_alert_action_handler.h"
 
