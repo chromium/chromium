@@ -102,6 +102,20 @@ class TestSearchboxHandler : public ContextualSearchboxHandler {
   ~TestSearchboxHandler() override = default;
 
   void OnThumbnailRemoved() override {}
+
+  void set_tab_sharing_eligible(std::optional<bool> eligible) {
+    tab_sharing_eligible_ = eligible;
+  }
+
+  bool IsContextualSearchTabSharingEligible() const override {
+    if (tab_sharing_eligible_.has_value()) {
+      return *tab_sharing_eligible_;
+    }
+    return ContextualSearchboxHandler::IsContextualSearchTabSharingEligible();
+  }
+
+ private:
+  std::optional<bool> tab_sharing_eligible_;
 };
 
 class ContextualSearchboxHandlerBrowserTest : public InProcessBrowserTest {
@@ -385,6 +399,39 @@ IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,
                                   future.GetCallback());
   ASSERT_TRUE(future.IsReady());
   EXPECT_FALSE(future.Get().has_value());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualSearchboxHandlerBrowserTest,
+    WaitForTabFaviconLoad_DropsFaviconWhenEligibilityRevokedWhileWaiting) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL initial_url = embedded_test_server()->GetURL("/empty.html");
+  const GURL favicon_url =
+      embedded_test_server()->GetURL("/favicon/page_with_favicon.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initial_url));
+
+  tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  const int32_t tab_id = tab->GetHandle().raw_value();
+
+  base::test::TestFuture<const std::optional<GURL>&> revoked_future;
+  handler_->WaitForTabFaviconLoad(tab_id, revoked_future.GetCallback());
+  ASSERT_FALSE(revoked_future.IsReady());
+
+  // Revoking eligibility before the favicon finishes loading must drop the
+  // resolved data URL rather than delivering it asynchronously.
+  handler_->set_tab_sharing_eligible(false);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), favicon_url));
+  EXPECT_FALSE(revoked_future.Get().has_value());
+
+  // Re-enabling eligibility returns the loaded favicon data URL on the same
+  // tab, proving `/favicon/page_with_favicon.html` actually supplied a favicon.
+  handler_->set_tab_sharing_eligible(true);
+  base::test::TestFuture<const std::optional<GURL>&> allowed_future;
+  handler_->WaitForTabFaviconLoad(tab_id, allowed_future.GetCallback());
+  std::optional<GURL> data_url = allowed_future.Get();
+  ASSERT_TRUE(data_url.has_value());
+  EXPECT_TRUE(data_url->spec().starts_with("data:image/png;base64,"));
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualSearchboxHandlerBrowserTest,

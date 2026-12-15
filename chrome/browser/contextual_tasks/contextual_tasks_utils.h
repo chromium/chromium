@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_TASKS_CONTEXTUAL_TASKS_UTILS_H_
 #define CHROME_BROWSER_CONTEXTUAL_TASKS_CONTEXTUAL_TASKS_UTILS_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -124,6 +125,13 @@ bool ShouldUseContextualTasksContextMenuSubmenu(Profile* profile);
 // Returns true if tab sharing is eligible and context sharing is enabled for
 // the given profile.
 bool CanShareTabContext(Profile* profile);
+
+// Resolves `tab_id` via `tabs::TabHandle` and returns the tab only if
+// `expected_profile` is non-null and matches `tab->GetProfile()` exactly (so
+// regular and OTR profiles never match each other). `tabs::TabHandle` values
+// are process-global; use this instead of `Get()` for renderer-supplied IDs.
+tabs::TabInterface* GetTabForProfile(int32_t tab_id,
+                                     const Profile* expected_profile);
 
 // Creates the image encoding options used for uploading images and tab
 // viewports.
