@@ -134,22 +134,31 @@ if (!is_android) {
       ":glic",
       ":impl",
       "//base/test:test_support",
+      "//chrome/browser",
       "//chrome/browser:browser_process",
       "//chrome/browser:global_features",
       "//chrome/browser/glic",
+      "//chrome/browser/glic:impl",
       "//chrome/browser/glic/test_support",
       "//chrome/browser/lifetime",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/profiles:profile_test_util",
       "//chrome/browser/profiles/keep_alive",
+      "//chrome/browser/status_icons",
       "//chrome/test/base:platform_browser_test",
+      "//chrome/test/base:ui_test_utils",
       "//components/keep_alive_registry",
       "//components/prefs",
       "//content/test:test_support",
+      "//testing/gmock",
       "//testing/gtest",
     ]
     if (is_chromeos) {
       deps += [ "//ash" ]
+    }
+
+    if (is_win) {
+      deps += [ "//chrome/browser/startup" ]
     }
   }
 
@@ -161,35 +170,17 @@ if (!is_android) {
       ":glic",
       ":impl",
       "//base/test:test_support",
-      "//chrome/browser",
       "//chrome/browser:browser_process",
       "//chrome/browser:global_features",
-      "//chrome/browser/background",
       "//chrome/browser/glic",
       "//chrome/browser/glic:impl",
       "//chrome/browser/glic/public:provider_features",
       "//chrome/browser/glic/test_support",
-      "//chrome/browser/profiles:profile_test_util",
-      "//chrome/browser/status_icons",
-      "//chrome/browser/ui/views/frame:browser_view_header",
-      "//chrome/browser/ui/views/frame/",
-      "//chrome/browser/ui/views/glic",
-      "//chrome/common:chrome_features",
-      "//chrome/test/base:ui_test_utils",
-      "//components/keep_alive_registry",
       "//components/prefs",
       "//content/test:test_support",
       "//testing/gtest",
       "//ui/base/accelerators/global_accelerator_listener",
     ]
     data_deps = [ "//chrome/test/data/webui/glic:generate_test_files" ]
-
-    if (is_chromeos) {
-      deps += [ "//ash" ]
-    }
-
-    if (is_win) {
-      deps += [ "//chrome/browser/startup" ]
-    }
   }
 }

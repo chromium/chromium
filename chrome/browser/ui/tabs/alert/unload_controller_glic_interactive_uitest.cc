@@ -12,12 +12,11 @@
 #include "chrome/browser/actor/ui/actor_ui_state_manager_interface.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -48,7 +47,7 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kActiveTabId);
 
 // TODO(crbug.com/537847367): Migrate this test suite to GlicBrowserTest.
 class UnloadControllerGlicInteractiveUiTest
-    : public glic::test::InteractiveGlicTest {
+    : public glic::GlicBrowserInteractiveTest {
  public:
   UnloadControllerGlicInteractiveUiTest() {
     scoped_feature_list_.InitWithFeatures(
@@ -60,7 +59,7 @@ class UnloadControllerGlicInteractiveUiTest
  protected:
   void SetGlicAccessing(bool accessing) {
     if (accessing) {
-      if (auto* unload_controller = UnloadController::From(browser())) {
+      if (auto* unload_controller = UnloadController::From(GetBrowser())) {
         if (!unload_controller->HasTabUnloadHandlers()) {
           unload_controller->AddTabUnloadHandler(
               std::make_unique<::actor::ActorTaskUnloadHandler>());
@@ -76,7 +75,7 @@ class UnloadControllerGlicInteractiveUiTest
 };
 
 class UnloadControllerGlicDisabledInteractiveUiTest
-    : public glic::test::InteractiveGlicTest {
+    : public glic::GlicBrowserInteractiveTest {
  public:
   UnloadControllerGlicDisabledInteractiveUiTest() {
     scoped_feature_list_.InitWithFeatures({features::kGlic},
@@ -90,18 +89,17 @@ class UnloadControllerGlicDisabledInteractiveUiTest
 IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
                        DialogAppearsWhenActive) {
   RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      // DeprecatedOpenGlicWindow(glic::test::InteractiveGlicTest::kAttached),
-      SelectTab(kTabStripElementId, 0), Do([&]() { SetGlicAccessing(true); }),
-      Do([&]() {
+      InstrumentTab(kActiveTabId), SelectTab(kTabStripElementId, 0),
+      Do([&]() { SetGlicAccessing(true); }), Do([&]() {
         content::WebContents* web_contents =
-            browser()->tab_strip_model()->GetWebContentsAt(0);
-        BrowserWebContentsDelegate::From(browser())->CloseContents(
-            web_contents);
+            GetTabListInterface()->GetTab(0)->GetContents();
+        BrowserWebContentsDelegate::From(GetBrowser())
+            ->CloseContents(web_contents);
       }),
       InAnyContext(WaitForShow(actor::ActorTaskTabCloseConfirmDialog::kViewId)),
       Check([&]() {
-        auto* dialog = GetActorDialogWidget(UnloadController::From(browser()));
+        auto* dialog =
+            GetActorDialogWidget(UnloadController::From(GetBrowser()));
         if (!dialog) {
           return false;
         }
@@ -115,20 +113,19 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
 
 IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest, EndToEndLogTest) {
   RunTestSequence(
-      InstrumentTab(kActiveTabId),
-      // DeprecatedOpenGlicWindow(glic::test::InteractiveGlicTest::kAttached),
-      SelectTab(kTabStripElementId, 0), Do([&]() {
+      InstrumentTab(kActiveTabId), SelectTab(kTabStripElementId, 0), Do([&]() {
         SetGlicAccessing(true);
 
         // This simulates closing the active tab via CloseContents.
         content::WebContents* web_contents =
-            browser()->tab_strip_model()->GetWebContentsAt(0);
-        BrowserWebContentsDelegate::From(browser())->CloseContents(
-            web_contents);
+            GetTabListInterface()->GetTab(0)->GetContents();
+        BrowserWebContentsDelegate::From(GetBrowser())
+            ->CloseContents(web_contents);
       }),
       InAnyContext(WaitForShow(actor::ActorTaskTabCloseConfirmDialog::kViewId)),
       Check([&]() {
-        auto* dialog = GetActorDialogWidget(UnloadController::From(browser()));
+        auto* dialog =
+            GetActorDialogWidget(UnloadController::From(GetBrowser()));
         if (!dialog) {
           return false;
         }
@@ -148,7 +145,8 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
       }),
       InAnyContext(WaitForShow(actor::ActorTaskTabCloseConfirmDialog::kViewId)),
       Check([&]() {
-        auto* dialog = GetActorDialogWidget(UnloadController::From(browser()));
+        auto* dialog =
+            GetActorDialogWidget(UnloadController::From(GetBrowser()));
         if (!dialog) {
           return false;
         }
@@ -156,19 +154,19 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
                   ui::mojom::ModalType::kChild);
         SetGlicAccessing(false);
         dialog->widget_delegate()->AsDialogDelegate()->CancelDialog();
-        return !UnloadController::From(browser())
+        return !UnloadController::From(GetBrowser())
                     ->is_attempting_to_close_browser();
       }),
       Check([&]() {
         return !browser_shutdown::IsTryingToQuit() &&
-               browser()->tab_strip_model()->count() > 0;
+               GetTabListInterface()->GetTabCount() > 0;
       }),
       Do([&]() { SetGlicAccessing(false); }));
 }
 
 IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
                        WindowCloseConfirmAndDrainTabsWithBrowserCloseManager) {
-  ui_test_utils::BrowserDestroyedObserver observer(browser());
+  ui_test_utils::BrowserDestroyedObserver observer(GetBrowser());
 
   RunTestSequence(
       InstrumentTab(kActiveTabId), SelectTab(kTabStripElementId, 0), Do([&]() {
@@ -177,7 +175,8 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
       }),
       InAnyContext(WaitForShow(actor::ActorTaskTabCloseConfirmDialog::kViewId)),
       Check([&]() {
-        auto* dialog = GetActorDialogWidget(UnloadController::From(browser()));
+        auto* dialog =
+            GetActorDialogWidget(UnloadController::From(GetBrowser()));
         if (!dialog) {
           return false;
         }
@@ -198,62 +197,62 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
       InstrumentTab(kActiveTabId), SelectTab(kTabStripElementId, 0), Do([&]() {
         SetGlicAccessing(true);
         content::WebContents* web_contents =
-            browser()->tab_strip_model()->GetWebContentsAt(0);
-        BrowserWebContentsDelegate::From(browser())->CloseContents(
-            web_contents);
+            GetTabListInterface()->GetTab(0)->GetContents();
+        BrowserWebContentsDelegate::From(GetBrowser())
+            ->CloseContents(web_contents);
       }),
       InAnyContext(WaitForShow(actor::ActorTaskTabCloseConfirmDialog::kViewId)),
       Check([&]() {
         original_dialog =
-            GetActorDialogWidget(UnloadController::From(browser()));
+            GetActorDialogWidget(UnloadController::From(GetBrowser()));
         if (!original_dialog) {
           return false;
         }
         chrome::CloseAllBrowsersAndQuit();
         return browser_shutdown::IsTryingToQuit() &&
-               UnloadController::From(browser())
+               UnloadController::From(GetBrowser())
                    ->is_attempting_to_close_browser() &&
-               GetActorDialogWidget(UnloadController::From(browser())) ==
+               GetActorDialogWidget(UnloadController::From(GetBrowser())) ==
                    original_dialog;
       }),
       Check([&]() {
         SetGlicAccessing(false);
         original_dialog->widget_delegate()->AsDialogDelegate()->CancelDialog();
-        return !UnloadController::From(browser())
+        return !UnloadController::From(GetBrowser())
                     ->is_attempting_to_close_browser();
       }),
       Check([&]() {
         return !browser_shutdown::IsTryingToQuit() &&
-               browser()->tab_strip_model()->count() > 0;
+               GetTabListInterface()->GetTabCount() > 0;
       }),
       Do([&]() { SetGlicAccessing(false); }));
 }
 
 IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
                        SingleTabDialogFollowedByQuitAccept) {
-  ui_test_utils::BrowserDestroyedObserver observer(browser());
+  ui_test_utils::BrowserDestroyedObserver observer(GetBrowser());
   views::Widget* original_dialog = nullptr;
 
   RunTestSequence(
       InstrumentTab(kActiveTabId), SelectTab(kTabStripElementId, 0), Do([&]() {
         SetGlicAccessing(true);
         content::WebContents* web_contents =
-            browser()->tab_strip_model()->GetWebContentsAt(0);
-        BrowserWebContentsDelegate::From(browser())->CloseContents(
-            web_contents);
+            GetTabListInterface()->GetTab(0)->GetContents();
+        BrowserWebContentsDelegate::From(GetBrowser())
+            ->CloseContents(web_contents);
       }),
       InAnyContext(WaitForShow(actor::ActorTaskTabCloseConfirmDialog::kViewId)),
       Check([&]() {
         original_dialog =
-            GetActorDialogWidget(UnloadController::From(browser()));
+            GetActorDialogWidget(UnloadController::From(GetBrowser()));
         if (!original_dialog) {
           return false;
         }
         chrome::CloseAllBrowsersAndQuit();
         return browser_shutdown::IsTryingToQuit() &&
-               UnloadController::From(browser())
+               UnloadController::From(GetBrowser())
                    ->is_attempting_to_close_browser() &&
-               GetActorDialogWidget(UnloadController::From(browser())) ==
+               GetActorDialogWidget(UnloadController::From(GetBrowser())) ==
                    original_dialog;
       }),
       Check([&]() {
@@ -270,22 +269,23 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
 IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
                        InactiveTabActivationOnClose) {
   ASSERT_TRUE(AddTabAtIndex(1, GURL("about:blank"), ui::PAGE_TRANSITION_TYPED));
-  browser()->tab_strip_model()->ActivateTabAt(0);
-  ASSERT_EQ(0, browser()->tab_strip_model()->active_index());
+  GetTabListInterface()->ActivateTab(
+      GetTabListInterface()->GetTab(0)->GetHandle());
+  ASSERT_EQ(0, GetTabListInterface()->GetActiveIndex());
 
   SetGlicAccessing(true);
   base::ScopedClosureRunner cleanup(
       base::BindLambdaForTesting([&]() { SetGlicAccessing(false); }));
 
   content::WebContents* bg_contents =
-      browser()->tab_strip_model()->GetWebContentsAt(1);
-  BrowserWebContentsDelegate::From(browser())->CloseContents(bg_contents);
+      GetTabListInterface()->GetTab(1)->GetContents();
+  BrowserWebContentsDelegate::From(GetBrowser())->CloseContents(bg_contents);
 
   EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return browser()->tab_strip_model()->active_index() == 1; }));
+      [&]() { return GetTabListInterface()->GetActiveIndex() == 1; }));
 
   views::Widget* dialog =
-      GetActorDialogWidget(UnloadController::From(browser()));
+      GetActorDialogWidget(UnloadController::From(GetBrowser()));
   ASSERT_TRUE(dialog);
   dialog->widget_delegate()->AsDialogDelegate()->CancelDialog();
 }
@@ -295,14 +295,14 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
 // reset the close.
 IN_PROC_BROWSER_TEST_F(UnloadControllerGlicInteractiveUiTest,
                        StaleDialogCancelAfterWindowCloseCommitted) {
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
-  UnloadController* controller = UnloadController::From(browser());
+  NavigateTab(*GetTabListInterface()->GetActiveTab(), GURL("about:blank"));
+  UnloadController* controller = UnloadController::From(GetBrowser());
   SetGlicAccessing(true);
   base::ScopedClosureRunner cleanup(
       base::BindLambdaForTesting([&]() { SetGlicAccessing(false); }));
 
-  BrowserWebContentsDelegate::From(browser())->CloseContents(
-      browser()->tab_strip_model()->GetWebContentsAt(0));
+  BrowserWebContentsDelegate::From(GetBrowser())
+      ->CloseContents(GetTabListInterface()->GetTab(0)->GetContents());
   views::Widget* dialog = nullptr;
   ASSERT_TRUE(base::test::RunUntil([&]() {
     dialog = GetActorDialogWidget(controller);
@@ -323,18 +323,16 @@ IN_PROC_BROWSER_TEST_F(UnloadControllerGlicDisabledInteractiveUiTest,
                        NoDialogWhenFlagDisabled) {
   ASSERT_TRUE(AddTabAtIndex(0, GURL("about:blank"), ui::PAGE_TRANSITION_TYPED));
   content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetWebContentsAt(0);
+      GetTabListInterface()->GetTab(0)->GetContents();
 
   glic::GlicKeyedService* service =
-      glic::GlicKeyedServiceFactory::GetGlicKeyedService(
-          browser()->GetProfile());
+      glic::GlicKeyedServiceFactory::GetGlicKeyedService(GetProfile());
   ASSERT_TRUE(service);
   service->SetContextAccessIndicator(true);
 
   // Should be allowed to close immediately without dialog.
-  EXPECT_FALSE(
-      UnloadController::From(browser())->RunUnloadListenerBeforeClosing(
-          web_contents));
+  EXPECT_FALSE(UnloadController::From(GetBrowser())
+                   ->RunUnloadListenerBeforeClosing(web_contents));
 }
 
 }  // namespace

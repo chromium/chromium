@@ -352,7 +352,6 @@ if (!is_android) {
     sources = [
       "context_sharing_border_view_interactive_uitest.cc",
       "glic_iph_controller_interactive_uitest.cc",
-      "glic_nudge_controller_interactive_uitest.cc",
       "glic_tab_indicator_helper_interactive_uitest.cc",
     ]
     deps = [
@@ -408,6 +407,7 @@ if (!is_android) {
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
     sources = [
       "glic_modal_browsertest.cc",
+      "glic_nudge_controller_browsertest.cc",
       "glic_toast_browsertest.cc",
       "tab_underline_view_browsertest.cc",
     ]
@@ -427,10 +427,13 @@ if (!is_android) {
       "//chrome/browser/ui/toasts/api:toasts",
       "//chrome/browser/ui/views/frame",
       "//chrome/browser/ui/views/frame:browser_view_header",
+      "//chrome/browser/ui/views/interaction",
+      "//chrome/browser/ui/views/tabs:tab_strip",
       "//chrome/browser/ui/views/tabs/tab",
       "//chrome/common:chrome_features",
       "//chrome/common:non_code_constants",
       "//chrome/test/base:ui_test_utils",
+      "//components/prefs",
       "//components/tabs:public",
       "//components/zoom",
       "//content/test:test_support",

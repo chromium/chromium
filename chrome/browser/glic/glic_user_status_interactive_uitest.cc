@@ -7,7 +7,7 @@
 #include "chrome/browser/glic/glic_user_status_code.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/chrome_pages.h"
@@ -34,7 +34,7 @@ namespace {
 // settings bubble, ensuring that for signed-in users, a "cr-domain" icon is
 // visible and relevant controls are disabled.
 // TODO(crbug.com/537846755): Migrate this test suite to GlicBrowserTest.
-class GlicUserStatusInteractiveUiTest : public test::InteractiveGlicTest {
+class GlicUserStatusInteractiveUiTest : public GlicBrowserInteractiveTest {
  public:
   GlicUserStatusInteractiveUiTest() {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
@@ -43,8 +43,8 @@ class GlicUserStatusInteractiveUiTest : public test::InteractiveGlicTest {
   }
 
   void SetUpOnMainThread() override {
-    InteractiveGlicTestMixin::SetUpOnMainThread();
-    glic_service()->enabling().SetUserStatusFetchOverrideForTest(
+    GlicBrowserInteractiveTest::SetUpOnMainThread();
+    service()->enabling().SetUserStatusFetchOverrideForTest(
         base::BindRepeating(&GlicUserStatusInteractiveUiTest::UserStatusFetch,
                             base::Unretained(this)));
   }
@@ -148,7 +148,7 @@ void UpdatePrimaryAccountToBeManaged(Profile* profile) {
 
 IN_PROC_BROWSER_TEST_F(GlicUserStatusInteractiveUiTest,
                        GlicButtonVisibilityAndSettingsState) {
-  Profile* profile = browser()->GetProfile();
+  Profile* profile = GetProfile();
   policy::ScopedManagementServiceOverrideForTesting platform_management(
       policy::ManagementServiceFactory::GetForProfile(profile),
       policy::EnterpriseManagementAuthority::CLOUD);
@@ -169,7 +169,7 @@ IN_PROC_BROWSER_TEST_F(GlicUserStatusInteractiveUiTest,
   RunTestSequence(
       // Open the Glic settings page.
       InstrumentTab(kFirstTab), Do([this] {
-        chrome::ShowSettingsSubPage(browser(), chrome::kGlicSettingsSubpage);
+        chrome::ShowSettingsSubPage(GetBrowser(), chrome::kGlicSettingsSubpage);
       }),
       WaitForWebContentsNavigation(
           kFirstTab, chrome::GetSettingsUrl(chrome::kGlicSettingsSubpage)),
@@ -199,7 +199,7 @@ IN_PROC_BROWSER_TEST_F(GlicUserStatusInteractiveUiTest,
       // Learn that Glic is disabled.
       Do([this] {
         user_status_.user_status_code = UserStatusCode::DISABLED_BY_ADMIN;
-        glic_service()->enabling().UpdateUserStatusWithThrottling();
+        service()->enabling().UpdateUserStatusWithThrottling();
       }),
 
       // The Glic related controls should be hidden or disabled.
@@ -221,7 +221,7 @@ IN_PROC_BROWSER_TEST_F(GlicUserStatusInteractiveUiTest,
       // Learn that Glic is enabled.
       Do([this] {
         user_status_.user_status_code = UserStatusCode::ENABLED;
-        glic_service()->enabling().UpdateUserStatusWithThrottling();
+        service()->enabling().UpdateUserStatusWithThrottling();
       }),
 
       // The Glic related controls should be available and enabled.
