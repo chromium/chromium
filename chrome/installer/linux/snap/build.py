@@ -355,15 +355,6 @@ def stage_snap_files(
         f'#!/bin/sh\nexec cat "$SNAP/usr/share/doc/{pkg_name}/help.txt"\n',
     )
 
-    # Symlink xdg-email -> /usr/bin/xdg-open (provided by the core26 base snap)
-    # so mailto: URLs work without bundling xdg-utils.
-    usr_bin_dir = staging_dir / "usr/bin"
-    usr_bin_dir.mkdir(parents=True, exist_ok=True)
-    xdg_email = usr_bin_dir / "xdg-email"
-    if xdg_email.is_symlink() or xdg_email.exists():
-        xdg_email.unlink()
-    xdg_email.symlink_to("/usr/bin/xdg-open")
-
     # Snap metadata, GUI desktop entry, configure hook, and command-chain.
     meta_dir = staging_dir / "meta"
     gui_dir = meta_dir / "gui"

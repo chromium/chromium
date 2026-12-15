@@ -215,10 +215,9 @@ class SnapBuildTest(unittest.TestCase):
                 self.assertTrue(p.is_file(), exe)
                 self.assertEqual(stat.S_IMODE(p.stat().st_mode), 0o755, exe)
 
-            self.assertEqual(
-                os.readlink(staging_dir / "usr/bin/xdg-email"),
-                "/usr/bin/xdg-open",
-            )
+            # core26 already provides /usr/bin/xdg-email -> xdg-open; shipping
+            # an external symlink fails review-tools and a wrapper shadows it.
+            self.assertFalse(os.path.lexists(staging_dir / "usr/bin/xdg-email"))
             help_txt = (
                 staging_dir / "usr/share/doc/chromium-browser/help.txt"
             ).read_text(encoding="utf-8")
