@@ -1063,6 +1063,136 @@ TEST_F(NativeInputMethodEngineTest, DoesNotSendUnhandledNamedKeys) {
   engine.FlushForTesting();
 }
 
+TEST_F(NativeInputMethodEngineTest,
+       DoesNotSendKeyCancellingDeadKeySequenceToIme) {
+  TestingProfile testing_profile;
+  SetEmptyPrefs(testing_profile);
+  SetInputMethodOptions(testing_profile, /*autocorrect_enabled=*/true,
+                        /*predictive_writing_enabled=*/false);
+
+  testing::StrictMock<MockInputMethod> mock_input_method;
+  ScopedInputMethodManagerForTesting<TestInputMethodManager>
+      input_method_manager(&mock_input_method);
+  MockIMEInputContextHandler mock_handler;
+  IMEBridge::Get()->SetInputContextHandler(&mock_handler);
+  NativeInputMethodEngine engine;
+  engine.Initialize(std::make_unique<StubInputMethodEngineObserver>(),
+                    /*extension_id=*/"", &testing_profile);
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(mock_input_method, OnFocus(_, _, _))
+        .WillOnce([](ime::mojom::InputFieldInfoPtr info,
+                     ime::mojom::InputMethodSettingsPtr settings,
+                     OnFocusCallback callback) {
+          std::move(callback).Run(true, EmptyInputMethodMetadata());
+        });
+    EXPECT_CALL(mock_input_method, OnSurroundingTextChanged(_, _, _));
+    EXPECT_CALL(mock_input_method, ProcessKeyEvent(_, _)).Times(0);
+  }
+
+  engine.Enable(kEngineIdUs);
+  engine.FlushForTesting();  // ensure input_method is connected.
+  engine.Focus(TextInputMethod::InputContext(ui::TEXT_INPUT_TYPE_TEXT));
+
+  // Dead key (acute) followed by Backspace, which cannot be composed with the
+  // dead key. The character composer consumes Backspace without producing any
+  // character, so it should not be sent to the IME and should be handled by
+  // the system.
+  engine.ProcessKeyEvent(
+      {ui::EventType::kKeyPressed, ui::VKEY_OEM_7, ui::DomCode::QUOTE,
+       ui::EF_NONE, ui::DomKey::DeadKeyFromCombiningCharacter(u'\u0301'),
+       base::TimeTicks()},
+      base::DoNothing());
+  base::test::TestFuture<ui::ime::KeyEventHandledState> future;
+  engine.ProcessKeyEvent(
+      {ui::EventType::kKeyPressed, ui::VKEY_BACK, ui::DomCode::BACKSPACE,
+       ui::EF_NONE, ui::DomKey::BACKSPACE, base::TimeTicks()},
+      future.GetCallback());
+  EXPECT_EQ(future.Get(), ui::ime::KeyEventHandledState::kNotHandled);
+  engine.FlushForTesting();
+}
+
+TEST_F(NativeInputMethodEngineTest, SendsOnlyComposedCharacterOfHexInputToIme) {
+  TestingProfile testing_profile;
+  SetEmptyPrefs(testing_profile);
+  SetInputMethodOptions(testing_profile, /*autocorrect_enabled=*/true,
+                        /*predictive_writing_enabled=*/false);
+
+  testing::StrictMock<MockInputMethod> mock_input_method;
+  ScopedInputMethodManagerForTesting<TestInputMethodManager>
+      input_method_manager(&mock_input_method);
+  MockIMEInputContextHandler mock_handler;
+  IMEBridge::Get()->SetInputContextHandler(&mock_handler);
+  NativeInputMethodEngine engine;
+  engine.Initialize(std::make_unique<StubInputMethodEngineObserver>(),
+                    /*extension_id=*/"", &testing_profile);
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(mock_input_method, OnFocus(_, _, _))
+        .WillOnce([](ime::mojom::InputFieldInfoPtr info,
+                     ime::mojom::InputMethodSettingsPtr settings,
+                     OnFocusCallback callback) {
+          std::move(callback).Run(true, EmptyInputMethodMetadata());
+        });
+    EXPECT_CALL(mock_input_method, OnSurroundingTextChanged(_, _, _));
+    // Only the key committing the hex input is sent, with the composed
+    // character.
+    EXPECT_CALL(mock_input_method, ProcessKeyEvent(_, _))
+        .WillOnce(
+            [](ime::mojom::PhysicalKeyEventPtr event,
+               ime::mojom::InputMethod::ProcessKeyEventCallback callback) {
+              ASSERT_TRUE(event->key->is_codepoint());
+              EXPECT_EQ(event->key->get_codepoint(), 0xE9u);
+              std::move(callback).Run(
+                  ime::mojom::KeyEventResult::kConsumedByIme);
+            });
+  }
+
+  engine.Enable(kEngineIdUs);
+  engine.FlushForTesting();  // ensure input_method is connected.
+  engine.Focus(TextInputMethod::InputContext(ui::TEXT_INPUT_TYPE_TEXT));
+
+  // Ctrl+Shift+U starts the hex input. It and the following hex digits are
+  // consumed by the character composer without producing any character, so
+  // they should not be sent to the IME and should be handled by the system.
+  {
+    base::test::TestFuture<ui::ime::KeyEventHandledState> future;
+    engine.ProcessKeyEvent(
+        {ui::EventType::kKeyPressed, ui::VKEY_U, ui::DomCode::US_U,
+         ui::EF_CONTROL_DOWN | ui::EF_SHIFT_DOWN,
+         ui::DomKey::FromCharacter('U'), base::TimeTicks()},
+        future.GetCallback());
+    EXPECT_EQ(future.Get(), ui::ime::KeyEventHandledState::kNotHandled);
+  }
+  {
+    base::test::TestFuture<ui::ime::KeyEventHandledState> future;
+    engine.ProcessKeyEvent(
+        {ui::EventType::kKeyPressed, ui::VKEY_E, ui::DomCode::US_E, ui::EF_NONE,
+         ui::DomKey::FromCharacter('e'), base::TimeTicks()},
+        future.GetCallback());
+    EXPECT_EQ(future.Get(), ui::ime::KeyEventHandledState::kNotHandled);
+  }
+  {
+    base::test::TestFuture<ui::ime::KeyEventHandledState> future;
+    engine.ProcessKeyEvent(
+        {ui::EventType::kKeyPressed, ui::VKEY_9, ui::DomCode::DIGIT9,
+         ui::EF_NONE, ui::DomKey::FromCharacter('9'), base::TimeTicks()},
+        future.GetCallback());
+    EXPECT_EQ(future.Get(), ui::ime::KeyEventHandledState::kNotHandled);
+  }
+
+  // Space commits the hex input as U+00E9.
+  base::test::TestFuture<ui::ime::KeyEventHandledState> future;
+  engine.ProcessKeyEvent(
+      {ui::EventType::kKeyPressed, ui::VKEY_SPACE, ui::DomCode::SPACE,
+       ui::EF_NONE, ui::DomKey::FromCharacter(' '), base::TimeTicks()},
+      future.GetCallback());
+  EXPECT_EQ(future.Get(), ui::ime::KeyEventHandledState::kHandledByIME);
+  engine.FlushForTesting();
+}
+
 class MockInputMethodEngineObserver : public StubInputMethodEngineObserver {
  public:
   MOCK_METHOD(void, OnActivate, (const std::string& engine_id), (override));
