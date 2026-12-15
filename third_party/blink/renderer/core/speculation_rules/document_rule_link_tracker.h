@@ -17,19 +17,22 @@ namespace blink {
 
 class AtomicString;
 class Document;
+class Element;
 class HTMLAnchorElementBase;
 class KURL;
 class SpeculationCandidate;
 
-// Tracks connected links in a Document for document-rule speculation matching
-// and caches per-link speculation candidates until invalidated.
+// Tracks connected links in a Document for document-rule speculation matching,
+// caches per-link speculation candidates until invalidated, tracks links whose
+// ComputedStyle is stale under display locks, and evaluates per-link
+// eligibility when collecting candidates.
 class DocumentRuleLinkTracker final
     : public GarbageCollected<DocumentRuleLinkTracker> {
  public:
-  // Invoked for each pending link during `CollectCandidates()`.
+  // Invoked for each eligible pending link during `CollectCandidates()`.
   // Implementations should append any candidates generated for `link` to
-  // `out_candidates` (leaving `out_candidates` empty if `link` is ineligible
-  // or matches no rules) and must not reentrantly mutate the tracker.
+  // `out_candidates` (leaving `out_candidates` empty if `link` matches no
+  // rules) and must not reentrantly mutate the tracker.
   using MatchLinkCallback = base::FunctionRef<void(
       HTMLAnchorElementBase& link,
       const KURL& href_url,
@@ -62,9 +65,21 @@ class DocumentRuleLinkTracker final
   // `CollectCandidates()` call.
   void InvalidateAllLinks();
 
-  // Evaluates all pending links via `match_link` (when `has_rule_sets` is
-  // true), caches the resulting candidates, and appends all matched candidates
-  // to `out_candidates`.
+  // Display-lock tracking hooks (`root` and elements in `roots` must be
+  // non-null). Returns true if speculation candidates should be scheduled for
+  // re-evaluation.
+  [[nodiscard]] bool ChildStyleRecalcBlocked(Element* root);
+  [[nodiscard]] bool DidStyleChildren(Element* root);
+  [[nodiscard]] bool DisplayLockedRootsForceUpdateEnded(
+      const HeapVector<Member<Element>>& roots);
+
+  // Stops tracking a display-locked `root` (`root` must be non-null) when it is
+  // disconnected from the document.
+  void DisplayLockedElementDisconnected(Element* root);
+
+  // Evaluates all eligible pending links via `match_link` (when `has_rule_sets`
+  // is true), caches the resulting candidates, and appends all matched
+  // candidates to `out_candidates`.
   void CollectCandidates(
       bool has_rule_sets,
       MatchLinkCallback match_link,
@@ -73,6 +88,17 @@ class DocumentRuleLinkTracker final
   void Trace(Visitor*) const;
 
  private:
+  // Returns true if `link` (with `href_url`) is eligible to generate document
+  // rule speculation candidates based on URL validity, ComputedStyle, and
+  // display-lock state.
+  bool IsLinkEligibleForSpeculation(const HTMLAnchorElementBase& link,
+                                    const KURL& href_url) const;
+
+  // Updates display-lock staleness for `root`'s descendant links and
+  // invalidates any whose staleness changed. Returns true if any link's
+  // staleness changed.
+  [[nodiscard]] bool SetChildStyleRecalcBlocked(Element* root, bool blocked);
+
   // The following data structures together keep track of all the links in
   // the document. `matched_links_` contains links that match at least one
   // document rule, and also caches a list of speculation candidates created for
@@ -88,6 +114,11 @@ class DocumentRuleLinkTracker final
       matched_links_;
   HeapHashSet<Member<HTMLAnchorElementBase>> unmatched_links_;
   HeapHashSet<Member<HTMLAnchorElementBase>> pending_links_;
+
+  // Links with ComputedStyle that wasn't updated after the most recent style
+  // update (due to having a display-locked ancestor).
+  HeapHashSet<Member<const HTMLAnchorElementBase>> stale_links_;
+  HeapHashSet<Member<Element>> elements_blocking_child_style_recalc_;
 };
 
 }  // namespace blink

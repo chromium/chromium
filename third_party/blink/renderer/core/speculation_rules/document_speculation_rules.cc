@@ -16,8 +16,6 @@
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/css/style_rule.h"
-#include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
-#include "third_party/blink/renderer/core/dom/flat_tree_traversal.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/event_handler_registry.h"
@@ -25,8 +23,6 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/anchor_element_utils.h"
 #include "third_party/blink/renderer/core/html/html_anchor_element.h"
-#include "third_party/blink/renderer/core/html/html_area_element.h"
-#include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/lcp_critical_path_predictor/lcp_critical_path_predictor.h"
 #include "third_party/blink/renderer/core/loader/speculation_rule_loader.h"
@@ -469,7 +465,6 @@ void DocumentSpeculationRules::LinkInserted(HTMLAnchorElementBase* link) {
   }
 
   DCHECK(link->isConnected());
-  DCHECK(!stale_links_.Contains(link));
   link_tracker_->AddLink(link);
   QueueUpdateSpeculationCandidates();
 }
@@ -480,7 +475,6 @@ void DocumentSpeculationRules::LinkRemoved(HTMLAnchorElementBase* link) {
   }
 
   DCHECK(link->IsLink());
-  stale_links_.erase(link);
   link_tracker_->RemoveLink(link);
   QueueUpdateSpeculationCandidates();
 }
@@ -493,11 +487,6 @@ void DocumentSpeculationRules::HrefAttributeChanged(
     return;
   }
 
-  if (old_value.IsNull()) {
-    DCHECK(!stale_links_.Contains(link));
-  } else if (new_value.IsNull()) {
-    stale_links_.erase(link);
-  }
   link_tracker_->HrefAttributeChanged(link, old_value, new_value);
   QueueUpdateSpeculationCandidates();
 }
@@ -572,85 +561,27 @@ void DocumentSpeculationRules::DisplayLockedRootsForceUpdateEnded(
     return;
   }
 
-  // During force update, the links under display-locked roots can by styled
-  // and removed from stale_links_. These links shall be added back to
-  // stale_links_ when the force update ends. To avoid repeatedly traverse
-  // through all the child nodes of these roots, we remove the roots from
-  // elements_blocking_child_style_recalc_ and then add them back.
-  for (Element* root : roots) {
-    elements_blocking_child_style_recalc_.erase(root);
-  }
-  for (Element* root : roots) {
-    if (!root->isConnected()) {
-      continue;
-    }
-
-    ChildStyleRecalcBlocked(root);
+  if (link_tracker_->DisplayLockedRootsForceUpdateEnded(roots)) {
+    QueueUpdateSpeculationCandidates();
   }
 }
 
 void DocumentSpeculationRules::ChildStyleRecalcBlocked(Element* root) {
-  SetChildStyleRecalcBlocked(root, /*blocked=*/true);
+  if (link_tracker_ && link_tracker_->ChildStyleRecalcBlocked(root)) {
+    QueueUpdateSpeculationCandidates();
+  }
 }
 
 void DocumentSpeculationRules::DidStyleChildren(Element* root) {
-  SetChildStyleRecalcBlocked(root, /*blocked=*/false);
-}
-
-void DocumentSpeculationRules::SetChildStyleRecalcBlocked(Element* root,
-                                                          bool blocked) {
-  if (!link_tracker_) {
-    return;
-  }
-
-  CHECK(!GetSupplementable()->IsSlotAssignmentDirty());
-  ScriptForbiddenScope forbid_script;
-
-  const bool root_state_changed =
-      blocked
-          ? elements_blocking_child_style_recalc_.insert(root).is_new_entry
-          : static_cast<bool>(elements_blocking_child_style_recalc_.Take(root));
-  if (!root_state_changed) {
-    return;
-  }
-
-  bool queue_update = false;
-
-  Node* node = FlatTreeTraversal::Next(*root, root);
-  while (node) {
-    if (node->IsLink() && (node->HasTagName(html_names::kATag) ||
-                           node->HasTagName(html_names::kAreaTag))) {
-      HTMLAnchorElementBase* anchor = To<HTMLAnchorElementBase>(node);
-      const bool changed = blocked
-                               ? stale_links_.insert(anchor).is_new_entry
-                               : static_cast<bool>(stale_links_.Take(anchor));
-      if (changed) {
-        link_tracker_->InvalidateLink(anchor);
-        queue_update = true;
-      }
-    }
-
-    // If |node| is an element that is already marked as blocking child style
-    // recalc, we don't need to traverse its subtree (all of its children should
-    // already be accounted for).
-    if (auto* element = DynamicTo<Element>(node);
-        element && elements_blocking_child_style_recalc_.Contains(element)) {
-      node = FlatTreeTraversal::NextSkippingChildren(*node, root);
-      continue;
-    }
-
-    node = FlatTreeTraversal::Next(*node, root);
-  }
-
-  if (queue_update) {
+  if (link_tracker_ && link_tracker_->DidStyleChildren(root)) {
     QueueUpdateSpeculationCandidates();
   }
 }
 
 void DocumentSpeculationRules::DisplayLockedElementDisconnected(Element* root) {
-  elements_blocking_child_style_recalc_.erase(root);
-  // Note: We don't queue an update or invalidate any links here because
-  // |root|'s children will also be disconnected shortly after this.
+  if (link_tracker_) {
+    link_tracker_->DisplayLockedElementDisconnected(root);
+  }
 }
 
 void DocumentSpeculationRules::DocumentRestoredFromBFCache() {
@@ -687,8 +618,6 @@ void DocumentSpeculationRules::Trace(Visitor* visitor) const {
   visitor->Trace(host_);
   visitor->Trace(speculation_rule_loaders_);
   visitor->Trace(link_tracker_);
-  visitor->Trace(stale_links_);
-  visitor->Trace(elements_blocking_child_style_recalc_);
   visitor->Trace(selectors_);
   visitor->Trace(candidate_enactor_);
 }
@@ -869,13 +798,9 @@ void DocumentSpeculationRules::AddLinkBasedSpeculationCandidates(
   }
   CHECK(document.GetExecutionContext());
   link_tracker_->CollectCandidates(
-      /*has_rule_sets=*/
-      !rule_sets_.empty(),
+      /*has_rule_sets=*/!rule_sets_.empty(),
       [this](HTMLAnchorElementBase& link, const KURL& href_url,
              HeapVector<Member<SpeculationCandidate>>& out_candidates) {
-        if (!IsLinkEligibleForSpeculation(link, href_url)) {
-          return;
-        }
         MatchLinkAgainstRuleSets(link, href_url, out_candidates);
       },
       candidates);
@@ -932,48 +857,6 @@ void DocumentSpeculationRules::MatchLinkAgainstRuleSets(
           }
         });
   }
-}
-
-bool DocumentSpeculationRules::IsLinkEligibleForSpeculation(
-    const HTMLAnchorElementBase& link,
-    const KURL& href_url) const {
-  if (!href_url.ProtocolIsInHttpFamily() ||
-      href_url.PotentiallyDanglingMarkup()) {
-    return false;
-  }
-
-  // We exclude links that don't have a ComputedStyle stored (or have
-  // a ComputedStyle only because EnsureComputedStyle was called, and
-  // otherwise wouldn't). This corresponds to links that are not in
-  // the flat tree or links with a "display: none" inclusive-ancestor.
-  if (ComputedStyle::IsNullOrEnsured(link.GetComputedStyle())) {
-    return false;
-  }
-
-  // A default-styled <area> has no box of its own. Judge it by the
-  // <img> that uses its <map> instead.
-  if (const auto* area = DynamicTo<HTMLAreaElement>(link);
-      area && !area->GetLayoutObject()) {
-    const HTMLImageElement* image = area->ImageElement();
-    if (!image || ComputedStyle::IsNullOrEnsured(image->GetComputedStyle())) {
-      return false;
-    }
-  }
-
-  // Links with display locked ancestors can have a stale
-  // ComputedStyle, i.e. a ComputedStyle that wasn't updated during a
-  // style update because the element isn't currently being rendered,
-  // but is not discarded either. We ignore these links as well.
-  // We also check LockedAncestorPreventingStyle here
-  // because stale_links_ may not be populated for newly inserted links
-  // (AddLink doesn't check for locked ancestors to avoid triggering
-  // slot assignment during node insertion).
-  if (stale_links_.Contains(&link) ||
-      DisplayLockUtilities::LockedAncestorPreventingStyle(link)) {
-    return false;
-  }
-
-  return true;
 }
 
 void DocumentSpeculationRules::LinkAttributeChanged(

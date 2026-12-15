@@ -145,22 +145,10 @@ class CORE_EXPORT DocumentSpeculationRules final
       const KURL& href_url,
       HeapVector<Member<SpeculationCandidate>>& out_candidates);
 
-  // Returns true if `link` (with `href_url`) has a valid HTTP-family URL, a
-  // computed style, and is not under a display-locked ancestor.
-  bool IsLinkEligibleForSpeculation(const HTMLAnchorElementBase& link,
-                                    const KURL& href_url) const;
-
   // Helper methods that are used to deal with link/document attribute changes
   // that could invalidate the list of speculation candidates.
   void LinkAttributeChanged(HTMLAnchorElementBase* link);
   void DocumentPropertyChanged();
-
-  // Updates whether display-locked |root| blocks child style recalc in
-  // |elements_blocking_child_style_recalc_| and traverses its flat-tree
-  // descendants (skipping nested elements already blocking child style recalc)
-  // to add or remove descendant links in |stale_links_|, invalidating changed
-  // links.
-  void SetChildStyleRecalcBlocked(Element* root, bool blocked);
 
   // Populates |selectors_| and notifies the StyleEngine.
   void UpdateSelectors();
@@ -199,11 +187,6 @@ class CORE_EXPORT DocumentSpeculationRules final
 
   // Lazily created when the first document rule is added.
   Member<DocumentRuleLinkTracker> link_tracker_;
-
-  // Links with ComputedStyle that wasn't updated after the most recent style
-  // update (due to having a display-locked ancestor).
-  HeapHashSet<Member<const HTMLAnchorElementBase>> stale_links_;
-  HeapHashSet<Member<Element>> elements_blocking_child_style_recalc_;
 
   // Collects every CSS selector from every CSS selector document rule predicate
   // in this document's speculation rules.
