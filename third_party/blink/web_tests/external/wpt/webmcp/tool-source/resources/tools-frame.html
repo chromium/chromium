@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<title>WebMCP ToolSource test frame</title>
+<script>
+// Registers the comma-separated tools in the `tools` query parameter, exposed
+// to the origins in `exposedTo`, and tells the parent (or opener) when they're
+// registered.
+const controllers = new Map();
+
+async function registerTool(name, exposedTo) {
+  const controller = new AbortController();
+  controllers.set(name, controller);
+  await window.toolManager.registerTool({
+    name,
+    execute: () => 'result',
+    naturalLanguageProperties: {
+      description: `The ${name} tool`,
+      inputSchema: {type: 'object'},
+      outputSchema: {type: 'object'},
+    },
+  }, {exposedTo, signal: controller.signal});
+}
+
+const params = new URLSearchParams(location.search);
+const exposedTo = params.getAll('exposedTo');
+Promise.all((params.get('tools') ?? '').split(',').filter(n => n).map(
+    name => registerTool(name, exposedTo))).then(() => {
+  // Tell the parent (or opener) that the tools are registered.
+  (opener ?? parent).postMessage({action: 'toolsFrameReady'}, '*');
+});
+</script>

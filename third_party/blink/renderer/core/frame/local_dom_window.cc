@@ -139,6 +139,7 @@
 #include "third_party/blink/renderer/core/scheduler/scripted_idle_task_controller.h"
 #include "third_party/blink/renderer/core/scheduler/task_attribution_util.h"
 #include "third_party/blink/renderer/core/script/modulator.h"
+#include "third_party/blink/renderer/core/script_tools/tool_source_manager.h"
 #include "third_party/blink/renderer/core/scroll/scroll_promise_resolver.h"
 #include "third_party/blink/renderer/core/scroll/scroll_types.h"
 #include "third_party/blink/renderer/core/scroll/scrollbar_theme.h"
@@ -947,6 +948,12 @@ Document* LocalDOMWindow::InstallNewDocument(const DocumentInit& init) {
       GetFrame()->IsCrossOriginToNearestMainFrame());
 
   GetFrame()->GetPage()->GetChromeClient().InstallSupplements(*GetFrame());
+
+  if (is_dom_window_reused_) {
+    if (auto* tool_source_manager = ToolSourceManager::FromIfExists(*this)) {
+      tool_source_manager->OnDidInstallNewDocument();
+    }
+  }
 
   UpdateEventListenerCountsToDocumentForReuseIfNeeded();
 

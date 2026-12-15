@@ -19,8 +19,15 @@ blink_core_sources_script_tools = [
   "script_tool_types.h",
   "tool.cc",
   "tool.h",
+  "tool_source.cc",
+  "tool_source.h",
+  "tool_source_manager.cc",
+  "tool_source_manager.h",
   "utils.cc",
   "utils.h",
 ]
 
-blink_core_tests_script_tools = [ "model_context_test.cc" ]
+blink_core_tests_script_tools = [
+  "model_context_test.cc",
+  "tool_source_manager_test.cc",
+]

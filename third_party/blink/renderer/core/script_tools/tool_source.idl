@@ -1,0 +1,24 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+// https://github.com/webmachinelearning/webmcp/blob/main/docs/generalized-tool-calling.md
+
+dictionary GetToolsOptions {
+  sequence<USVString> fromOrigins = [];
+  AbortSignal signal;
+};
+
+[
+    Exposed=Window,
+    SecureContext,
+    RuntimeEnabled=WebMCPv2,
+    ActiveScriptWrappable
+] interface ToolSource : EventTarget {
+  [CallWith=ScriptState, RaisesException, MeasureAs=ToolSourceCreated]
+  constructor(Window source, optional GetToolsOptions options = {});
+
+  readonly attribute Window? source;
+  readonly attribute FrozenArray<Tool> tools;
+  attribute EventHandler onchange;
+};

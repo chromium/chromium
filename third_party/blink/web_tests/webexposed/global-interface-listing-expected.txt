@@ -10878,6 +10878,13 @@ interface ToolManager : EventTarget
     method waitForToolsUntil
     setter ontoolactivated
     setter ontoolcancel
+interface ToolSource : EventTarget
+    attribute @@toStringTag
+    getter onchange
+    getter source
+    getter tools
+    method constructor
+    setter onchange
 interface Touch
     attribute @@toStringTag
     getter clientX

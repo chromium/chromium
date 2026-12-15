@@ -103,6 +103,7 @@ class ActiveScriptWrappableCreationKey final {
   friend class SpeechRecognition;
   friend class SVGImageElement;
   friend class TCPSocket;
+  friend class ToolSource;
   friend class UDPSocket;
   friend class WakeLockSentinel;
   friend class WebPrintJob;
