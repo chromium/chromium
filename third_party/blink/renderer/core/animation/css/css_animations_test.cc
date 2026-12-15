@@ -44,6 +44,7 @@
 #include "third_party/blink/renderer/core/page/page_animator.h"
 #include "third_party/blink/renderer/core/style/style_animated_sources.h"
 #include "third_party/blink/renderer/core/style/style_highlight_data.h"
+#include "third_party/blink/renderer/core/style/style_trigger_attachment.h"
 #include "third_party/blink/renderer/core/testing/color_scheme_helper.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/platform/animation/compositor_animation.h"
@@ -2098,6 +2099,65 @@ TEST_P(CSSAnimationsTest, AnimationTriggerNames) {
   EXPECT_EQ(trigger_attachments->at(0)->TriggerName()->GetName(),
             AtomicString("--trigger"));
   EXPECT_EQ(trigger_attachments2, nullptr);
+}
+
+TEST_P(CSSAnimationsTest, TriggerAttachmentsComparedByValue) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes move {
+        from { transform: translateX(0px); }
+        to { transform: translateX(100px); }
+      }
+      #target {
+        width: 100px;
+        height: 100px;
+        animation: move 1s;
+        animation-trigger: --trigger play;
+      }
+    </style>
+    <div id="target"></div>
+  )HTML");
+
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  ElementAnimations* element_animations = target->GetElementAnimations();
+  ASSERT_TRUE(element_animations);
+  ASSERT_FALSE(element_animations->Animations().empty());
+  auto* animation = DynamicTo<CSSAnimation>(
+      element_animations->Animations().begin()->key.Get());
+  ASSERT_TRUE(animation);
+  const StyleTriggerAttachmentVector* initial_attachments =
+      animation->GetTriggerAttachments();
+  ASSERT_TRUE(initial_attachments);
+  ASSERT_EQ(initial_attachments->size(), 1u);
+  ASSERT_EQ(initial_attachments->at(0)->EnterBehavior(),
+            EAnimationTriggerBehavior::kPlay);
+
+  // Applying an unrelated !important override must not spuriously treat
+  // unchanged trigger attachments as modified.
+  target->SetInlineStyleProperty(CSSPropertyID::kTransform, CSSValueID::kNone,
+                                 /*important=*/true);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(animation->GetTriggerAttachments(), initial_attachments);
+
+  // Trigger an animation style change while the !important override disables
+  // base computed style reuse. This must not hit
+  // DCHECK(!is_animation_style_change) or replace trigger attachments.
+  animation->setCurrentTime(MakeGarbageCollected<V8CSSNumberish>(500),
+                            ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(animation->GetTriggerAttachments(), initial_attachments);
+
+  // Changing the trigger behavior must still update trigger attachments.
+  target->SetInlineStyleProperty(CSSPropertyID::kAnimationTrigger,
+                                 "--trigger pause");
+  UpdateAllLifecyclePhasesForTest();
+  const StyleTriggerAttachmentVector* updated_attachments =
+      animation->GetTriggerAttachments();
+  ASSERT_NE(updated_attachments, nullptr);
+  ASSERT_EQ(updated_attachments->size(), 1u);
+  EXPECT_EQ(updated_attachments->at(0)->EnterBehavior(),
+            EAnimationTriggerBehavior::kPause);
 }
 
 void VerifyTriggerRangeBoundary(
