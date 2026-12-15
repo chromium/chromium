@@ -25,6 +25,15 @@ void PendingInvalidations::ScheduleInvalidationSetsForNode(
   DCHECK(!node.GetDocument().InStyleRecalc());
   bool requires_descendant_invalidation = false;
 
+  // Note that this must happen outside of the "< kSubtreeStyleChange" branch
+  // below, because nth-pseudo invalidation affects siblings.
+  for (auto& invalidation_set : invalidation_lists.descendants) {
+    if (invalidation_set->InvalidatesNth()) {
+      PossiblyScheduleNthPseudoInvalidations(node);
+      break;
+    }
+  }
+
   if (node.GetStyleChangeType() < kSubtreeStyleChange) {
     // In addition to scheduling invalidation sets, we may immediately call
     // SetNeedsStyleRecalc(), so make sure we're set up to trace invalidations
@@ -33,10 +42,6 @@ void PendingInvalidations::ScheduleInvalidationSetsForNode(
         node.GetTreeScope(), node.GetDocument().GetStyleEngine());
 
     for (auto& invalidation_set : invalidation_lists.descendants) {
-      if (invalidation_set->InvalidatesNth()) {
-        PossiblyScheduleNthPseudoInvalidations(node);
-      }
-
       if (invalidation_set->WholeSubtreeInvalid()) {
         auto* shadow_root = DynamicTo<ShadowRoot>(node);
         auto* subtree_root = shadow_root ? &shadow_root->host() : &node;
