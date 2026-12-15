@@ -25,6 +25,7 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
 #include "chrome/browser/ui/profiles/profile_picker_flow_delegate.h"
+#include "chrome/browser/ui/profiles/profile_view_utils.h"
 #include "chrome/browser/ui/webui/signin/signin_ui_error.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/profile_waiter.h"
@@ -34,6 +35,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
+#include "components/subscription_eligibility/ai_subscription_tier_names.h"
 #include "components/supervised_user/core/browser/supervised_user_test_environment.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
@@ -62,12 +64,22 @@ void VerifyProfileEntry(const base::DictValue& dict,
   EXPECT_EQ(dict.FindString("avatarBadge")->empty(),
             entry->GetIsManaged() != signin::Tribool::kTrue &&
                 !entry->IsSupervised());
+  std::u16string expected_label = l10n_util::GetStringFUTF16(
+      entry->IsSupervised() ? IDS_PROFILE_PICKER_PROFILE_CARD_LABEL_SUPERVISED
+                            : IDS_PROFILE_PICKER_PROFILE_CARD_LABEL,
+      entry->GetLocalProfileName());
+  // Profiles with an AI subscription tier show a gradient avatar ring, and
+  // their label mentions the membership.
+  const bool expect_ring =
+      GetAvatarAiDecorationForTier(entry->GetAiSubscriptionTier())
+          .show_decoration;
+  EXPECT_EQ(*dict.FindBool("hasAvatarRing"), expect_ring);
+  if (expect_ring) {
+    expected_label = l10n_util::GetStringFUTF16(
+        IDS_PROFILE_AVATAR_NAME_WITH_AI_MEMBERSHIP, expected_label);
+  }
   EXPECT_EQ(*dict.FindString("profileCardButtonLabel"),
-            base::UTF16ToUTF8(l10n_util::GetStringFUTF16(
-                (entry->IsSupervised()
-                     ? IDS_PROFILE_PICKER_PROFILE_CARD_LABEL_SUPERVISED
-                     : IDS_PROFILE_PICKER_PROFILE_CARD_LABEL),
-                entry->GetLocalProfileName())));
+            base::UTF16ToUTF8(expected_label));
 }
 
 }  // namespace

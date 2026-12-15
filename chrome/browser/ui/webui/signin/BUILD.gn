@@ -513,6 +513,7 @@ source_set("unit_tests") {
       "//chrome/browser/sync",
       "//chrome/browser/ui/profiles",
       "//chrome/browser/ui/webui/signin:profile",
+      "//components/subscription_eligibility:tier_names",
       "//components/supervised_user/core/browser:test_support",
       "//components/user_manager",
       "//net",

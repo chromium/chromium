@@ -337,23 +337,6 @@
             ]
         }
     ],
-    "AiSubscriptionAvatarRingDesktop": [
-        {
-            "platforms": [
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "EnableAiSubscriptionAvatarRing"
-                    ]
-                }
-            ]
-        }
-    ],
     "AiSubscriptionAvatarRingFollowupAndroid": [
         {
             "platforms": [
