@@ -22,8 +22,10 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_file_util.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_dispatch_http_request_params.h"
 #include "chrome/browser/devtools/devtools_http_service_handler.h"
@@ -33,6 +35,7 @@
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/download/download_prefs.h"
+#include "chrome/browser/preloading/preloading_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/sync/sync_service_factory.h"
@@ -58,6 +61,7 @@
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "net/base/net_errors.h"
 #include "net/cookies/site_for_cookies.h"
+#include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -107,6 +111,9 @@ class DevToolsUIBindingsLoadNetworkResourceTest : public testing::Test {
   bool HasPendingRemoteSaveDialog() const {
     return bindings_->pending_remote_save_dialog_;
   }
+  bool IsFileSystemAdded(const std::string& file_system_path) const {
+    return bindings_->file_helper_.IsFileSystemAdded(file_system_path);
+  }
   void SetUp() override {
     profile_ = std::make_unique<TestingProfile>();
     web_contents_ = web_contents_factory_.CreateWebContents(profile_.get());
@@ -138,6 +145,13 @@ class DevToolsUIBindingsLoadNetworkResourceTest : public testing::Test {
         method, params));
     run_loop.Run();
     return result;
+  }
+
+  bool DispatchMessageAsync(const std::string& method,
+                            const base::ListValue& params,
+                            DevToolsUIBindings::DispatchCallback callback) {
+    return bindings_->embedder_message_dispatcher_->Dispatch(
+        std::move(callback), method, params);
   }
 
   bool DispatchEmbedderMessage(const std::string& method,
@@ -547,6 +561,337 @@ TEST_F(DevToolsUIBindingsLoadNetworkResourceTest,
   EXPECT_TRUE(captured_request->site_for_cookies.IsEquivalent(
       net::SiteForCookies::FromOrigin(inspected_origin)));
   EXPECT_FALSE(captured_request->site_for_cookies.IsFirstParty(resource_url));
+}
+
+class DevToolsUIBindingsAutomaticFileSystemTest
+    : public DevToolsUIBindingsLoadNetworkResourceTest {
+ public:
+  void SetUp() override {
+    DevToolsUIBindingsLoadNetworkResourceTest::SetUp();
+    // Disable preloading so simulated navigations to localhost do not
+    // preconnect a socket on the UI thread, which crashes on Android where
+    // the in-process network service shares the UI thread.
+    prefetch::SetPreloadPagesState(profile_->GetPrefs(),
+                                   prefetch::PreloadPagesState::kNoPreloading);
+    ASSERT_TRUE(
+        temp_dir_.CreateUniqueTempDirUnderPath(base::GetTempDirForTesting()));
+    path_str_ = temp_dir_.GetPath().AsUTF8Unsafe();
+    uuid_str_ = base::Uuid::GenerateRandomV4().AsLowercaseString();
+    {
+      ScopedDictPrefUpdate update(profile_->GetPrefs(),
+                                  prefs::kDevToolsFileSystemPaths);
+      update->Set(path_str_, uuid_str_);
+    }
+
+    const GURL frontend_url("devtools://devtools/bundled/devtools_app.html");
+    bindings_.reset();
+    content::WebContentsTester::For(web_contents())
+        ->NavigateAndCommit(frontend_url);
+    bindings_ = std::make_unique<DevToolsUIBindings>(web_contents());
+    content::RenderFrameHostTester::For(web_contents()->GetPrimaryMainFrame())
+        ->InitializeRenderFrameIfNeeded();
+    content::MockNavigationHandle frontend_handle(
+        frontend_url, web_contents()->GetPrimaryMainFrame());
+    frontend_handle.set_is_in_primary_main_frame(true);
+    frontend_handle.set_is_renderer_initiated(false);
+    bindings()->ReadyToCommitNavigationForTesting(&frontend_handle);
+    ASSERT_TRUE(bindings()->has_frontend_host_for_testing());
+    // Request file systems so DevToolsFileHelper initializes its watcher.
+    DispatchMessage("requestFileSystems");
+  }
+
+  void TearDown() override {
+    // Destroy bindings before temp_dir_ so DevToolsFileWatcher stops watching
+    // the directory before ScopedTempDir removes it.
+    bindings_.reset();
+    inspected_web_contents_ = nullptr;
+    DevToolsUIBindingsLoadNetworkResourceTest::TearDown();
+  }
+
+ protected:
+  void EnsureInspectedWebContents() {
+    if (!inspected_web_contents_) {
+      inspected_web_contents_ =
+          web_contents_factory_.CreateWebContents(profile_.get());
+      auto delegate = std::make_unique<MockDevToolsUIBindingsDelegate>(
+          inspected_web_contents_);
+      bindings()->SetDelegate(delegate.release());
+    }
+  }
+
+  void NavigateInspectedPage(const GURL& url) {
+    EnsureInspectedWebContents();
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        inspected_web_contents_, url);
+  }
+
+  std::optional<bool> ConnectKnownAutomaticFileSystem() {
+    return DispatchConnectAutomaticFileSystem(uuid_str_,
+                                              /*add_if_missing=*/false);
+  }
+
+  std::optional<bool> ConnectNewAutomaticFileSystem() {
+    const std::string new_uuid =
+        base::Uuid::GenerateRandomV4().AsLowercaseString();
+    return DispatchConnectAutomaticFileSystem(new_uuid,
+                                              /*add_if_missing=*/true);
+  }
+
+  void DisconnectAutomaticFileSystem() {
+    DispatchMessage("disconnectAutomaticFileSystem",
+                    base::ListValue().Append(path_str_));
+  }
+
+  bool StartConnectKnownAutomaticFileSystem(
+      base::OnceCallback<void(std::optional<bool>)> callback) {
+    return StartConnectAutomaticFileSystem(uuid_str_, /*add_if_missing=*/false,
+                                           std::move(callback));
+  }
+
+  base::ScopedTempDir temp_dir_;
+  std::string path_str_;
+  std::string uuid_str_;
+  raw_ptr<content::WebContents> inspected_web_contents_ = nullptr;
+
+ private:
+  bool StartConnectAutomaticFileSystem(
+      const std::string& uuid,
+      bool add_if_missing,
+      base::OnceCallback<void(std::optional<bool>)> callback) {
+    return DispatchMessageAsync(
+        "connectAutomaticFileSystem",
+        base::ListValue().Append(path_str_).Append(uuid).Append(add_if_missing),
+        base::BindOnce(
+            [](base::OnceCallback<void(std::optional<bool>)> callback,
+               const base::Value* value) {
+              std::optional<bool> success;
+              if (value && value->is_dict()) {
+                success = value->GetDict().FindBool("success");
+              }
+              std::move(callback).Run(success);
+            },
+            std::move(callback)));
+  }
+
+  std::optional<bool> DispatchConnectAutomaticFileSystem(
+      const std::string& uuid,
+      bool add_if_missing) {
+    base::test::TestFuture<std::optional<bool>> result;
+    EXPECT_TRUE(StartConnectAutomaticFileSystem(uuid, add_if_missing,
+                                                result.GetCallback()));
+    return result.Get();
+  }
+};
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsWithoutInspectedWebContents) {
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest, RejectsNonLocalhostOrigin) {
+  NavigateInspectedPage(GURL("https://example.com/index.html"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsAddIfMissingForNonLocalhostOrigin) {
+  NavigateInspectedPage(GURL("https://example.com/index.html"));
+
+  EXPECT_EQ(ConnectNewAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsOpaqueOriginOnLocalhost) {
+  EnsureInspectedWebContents();
+  auto simulator = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("http://localhost:8080/index.html"), inspected_web_contents_);
+  auto headers =
+      base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
+  headers->AddHeader("Content-Security-Policy", "sandbox");
+  simulator->SetResponseHeaders(headers);
+  simulator->Commit();
+  ASSERT_TRUE(inspected_web_contents_->GetPrimaryMainFrame()
+                  ->GetLastCommittedOrigin()
+                  .opaque());
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest, RejectsFileUrl) {
+  NavigateInspectedPage(GURL("file://localhost/tmp/index.html"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsBundledDevToolsWithoutDebugFrontendFlag) {
+  NavigateInspectedPage(GURL("devtools://devtools/bundled/devtools_app.html"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsBundledDevToolsWithFalseDebugFrontendFlag) {
+  NavigateInspectedPage(GURL(
+      "devtools://devtools/bundled/devtools_app.html?debugFrontend=false"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsCustomDevToolsEvenWithDebugFrontendFlag) {
+  NavigateInspectedPage(
+      GURL("devtools://devtools/custom/inspector.html?debugFrontend=true"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsBundledPrefixLookalikeDevToolsUrl) {
+  NavigateInspectedPage(
+      GURL("devtools://devtools/bundled_other/devtools_app.html"
+           "?debugFrontend=true"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsRemoteFrontendOnLocalhostOrigin) {
+  NavigateInspectedPage(GURL("http://localhost:8080/index.html"));
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("devtools://devtools-remote/remote/serve_rev/@12345/"
+                           "inspector.html"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsIfInspectedPageNavigatesAwayDuringConnect) {
+  NavigateInspectedPage(GURL("http://localhost:8080/index.html"));
+
+  base::test::TestFuture<std::optional<bool>> result;
+  ASSERT_TRUE(StartConnectKnownAutomaticFileSystem(result.GetCallback()));
+  ASSERT_FALSE(result.IsReady());
+  NavigateInspectedPage(GURL("https://example.com/index.html"));
+
+  EXPECT_EQ(result.Get(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsIfInspectedPageNavigatesToDifferentLocalhostOriginDuringConnect) {
+  NavigateInspectedPage(GURL("http://localhost:8080/index.html"));
+
+  base::test::TestFuture<std::optional<bool>> result;
+  ASSERT_TRUE(StartConnectKnownAutomaticFileSystem(result.GetCallback()));
+  ASSERT_FALSE(result.IsReady());
+  NavigateInspectedPage(GURL("http://localhost:9090/index.html"));
+
+  EXPECT_EQ(result.Get(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       AllowsIfInspectedPageNavigatesSameOriginDuringConnect) {
+  NavigateInspectedPage(GURL("http://localhost:8080/index.html"));
+
+  base::test::TestFuture<std::optional<bool>> result;
+  ASSERT_TRUE(StartConnectKnownAutomaticFileSystem(result.GetCallback()));
+  ASSERT_FALSE(result.IsReady());
+  NavigateInspectedPage(GURL("http://localhost:8080/other.html"));
+
+  EXPECT_EQ(result.Get(), true);
+  EXPECT_TRUE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsIfFrontendBecomesRemoteDuringConnect) {
+  NavigateInspectedPage(GURL("http://localhost:8080/index.html"));
+
+  base::test::TestFuture<std::optional<bool>> result;
+  ASSERT_TRUE(StartConnectKnownAutomaticFileSystem(result.GetCallback()));
+  ASSERT_FALSE(result.IsReady());
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("devtools://devtools-remote/remote/serve_rev/@12345/"
+                           "inspector.html"));
+
+  EXPECT_EQ(result.Get(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       RejectsIfDebugFrontendFlagRemovedDuringConnect) {
+  NavigateInspectedPage(
+      GURL("devtools://devtools/bundled/devtools_app.html?debugFrontend=true"));
+
+  base::test::TestFuture<std::optional<bool>> result;
+  ASSERT_TRUE(StartConnectKnownAutomaticFileSystem(result.GetCallback()));
+  ASSERT_FALSE(result.IsReady());
+  NavigateInspectedPage(GURL("devtools://devtools/bundled/devtools_app.html"));
+
+  EXPECT_EQ(result.Get(), false);
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest, AllowsLocalhostOrigin) {
+  NavigateInspectedPage(GURL("http://localhost:8080/index.html"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), true);
+  EXPECT_TRUE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       AllowsLocalhostSubdomainOrigin) {
+  NavigateInspectedPage(GURL("http://app.localhost:8080/index.html"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), true);
+  EXPECT_TRUE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest, AllowsIpv4LoopbackOrigin) {
+  NavigateInspectedPage(GURL("http://127.0.0.1:8080/index.html"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), true);
+  EXPECT_TRUE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest, AllowsIpv6LoopbackOrigin) {
+  NavigateInspectedPage(GURL("http://[::1]:8080/index.html"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), true);
+  EXPECT_TRUE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       AllowsBundledDevToolsWithDebugFrontendFlag) {
+  NavigateInspectedPage(
+      GURL("devtools://devtools/bundled/devtools_app.html?debugFrontend=true"));
+
+  EXPECT_EQ(ConnectKnownAutomaticFileSystem(), true);
+  EXPECT_TRUE(IsFileSystemAdded(path_str_));
+}
+
+TEST_F(DevToolsUIBindingsAutomaticFileSystemTest,
+       AllowsDisconnectAfterNavigatingAwayFromLocalhost) {
+  NavigateInspectedPage(GURL("http://localhost:8080/index.html"));
+  ASSERT_EQ(ConnectKnownAutomaticFileSystem(), true);
+  ASSERT_TRUE(IsFileSystemAdded(path_str_));
+
+  NavigateInspectedPage(GURL("https://example.com/index.html"));
+  DisconnectAutomaticFileSystem();
+
+  EXPECT_FALSE(IsFileSystemAdded(path_str_));
 }
 
 class DevToolsUIBindingsFileSaveTest

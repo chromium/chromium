@@ -72,6 +72,16 @@ static const char kIllegalType[] = "<illegal type>";
 static const char kPermissionDenied[] = "<permission denied>";
 static const char kSelectionCancelled[] = "<selection cancelled>";
 
+void RejectDisallowedAutomaticFileSystem(
+    const std::string& file_system_path,
+    const base::Uuid& file_system_uuid,
+    DevToolsFileHelper::ConnectCallback connect_callback) {
+  DVLOG(1) << "Rejected automatic file system "
+           << base::GetQuotedJSONString(file_system_path) << " with UUID "
+           << file_system_uuid << " (session is not allowed to connect).";
+  std::move(connect_callback).Run(false);
+}
+
 base::FilePath& GetLastSavePath() {
   static base::NoDestructor<base::FilePath> last_save_path;
   return *last_save_path;
@@ -396,8 +406,15 @@ void DevToolsFileHelper::ConnectAutomaticFileSystem(
     const base::Uuid& file_system_uuid,
     bool add_if_missing,
     const HandlePermissionsCallback& handle_permissions_callback,
+    CanConnectCallback can_connect_callback,
     ConnectCallback connect_callback) {
   CHECK(file_system_uuid.is_valid(), base::NotFatalUntil::M161);
+  CHECK(can_connect_callback);
+  if (!can_connect_callback.Run()) {
+    RejectDisallowedAutomaticFileSystem(file_system_path, file_system_uuid,
+                                        std::move(connect_callback));
+    return;
+  }
 
   // Reject invalid, root, network, relative, or dot-referencing paths
   // synchronously to avoid performing any filesystem existence/presence checks.
@@ -425,7 +442,7 @@ void DevToolsFileHelper::ConnectAutomaticFileSystem(
             &DevToolsFileHelper::CheckBlocklistAndConnectAutomaticFileSystem,
             weak_factory_.GetWeakPtr(), file_system_path, file_system_uuid,
             add_if_missing, handle_permissions_callback,
-            std::move(connect_callback)));
+            std::move(can_connect_callback), std::move(connect_callback)));
     return;
   }
 
@@ -433,7 +450,8 @@ void DevToolsFileHelper::ConnectAutomaticFileSystem(
   // deny access.
   CheckBlocklistAndConnectAutomaticFileSystem(
       file_system_path, file_system_uuid, add_if_missing,
-      handle_permissions_callback, std::move(connect_callback),
+      handle_permissions_callback, std::move(can_connect_callback),
+      std::move(connect_callback),
       content::FileSystemAccessPermissionContext::SensitiveEntryResult::kAbort);
 }
 
@@ -442,8 +460,14 @@ void DevToolsFileHelper::CheckBlocklistAndConnectAutomaticFileSystem(
     const base::Uuid& file_system_uuid,
     bool add_if_missing,
     const HandlePermissionsCallback& handle_permissions_callback,
+    CanConnectCallback can_connect_callback,
     ConnectCallback connect_callback,
     content::FileSystemAccessPermissionContext::SensitiveEntryResult result) {
+  if (!can_connect_callback.Run()) {
+    RejectDisallowedAutomaticFileSystem(file_system_path, file_system_uuid,
+                                        std::move(connect_callback));
+    return;
+  }
   if (result != content::FileSystemAccessPermissionContext::
                     SensitiveEntryResult::kAllowed) {
     LOG(ERROR) << "Rejected automatic file system " << file_system_path
@@ -489,15 +513,21 @@ void DevToolsFileHelper::CheckBlocklistAndConnectAutomaticFileSystem(
                weak_factory_.GetWeakPtr(), std::move(file_system_path),
                std::move(file_system_uuid),
                std::move(handle_permissions_callback),
-               std::move(connect_callback)));
+               std::move(can_connect_callback), std::move(connect_callback)));
 }
 
 void DevToolsFileHelper::ConnectMissingAutomaticFileSystem(
     const std::string& file_system_path,
     const base::Uuid& file_system_uuid,
     const HandlePermissionsCallback& handle_permissions_callback,
+    CanConnectCallback can_connect_callback,
     ConnectCallback connect_callback,
     bool directory_exists) {
+  if (!can_connect_callback.Run()) {
+    RejectDisallowedAutomaticFileSystem(file_system_path, file_system_uuid,
+                                        std::move(connect_callback));
+    return;
+  }
   if (!directory_exists) {
     LOG(ERROR) << "Rejected automatic file system " << file_system_path
                << " with UUID " << file_system_uuid << " because that"
@@ -517,15 +547,21 @@ void DevToolsFileHelper::ConnectMissingAutomaticFileSystem(
   handle_permissions_callback.Run(
       file_system_path, message,
       BindOnce(&DevToolsFileHelper::ConnectUserConfirmedAutomaticFileSystem,
-               weak_factory_.GetWeakPtr(), std::move(connect_callback),
-               file_system_path, file_system_uuid));
+               weak_factory_.GetWeakPtr(), file_system_path, file_system_uuid,
+               std::move(can_connect_callback), std::move(connect_callback)));
 }
 
 void DevToolsFileHelper::ConnectUserConfirmedAutomaticFileSystem(
-    ConnectCallback connect_callback,
     const std::string& file_system_path,
     const base::Uuid& file_system_uuid,
+    CanConnectCallback can_connect_callback,
+    ConnectCallback connect_callback,
     bool allowed) {
+  if (!can_connect_callback.Run()) {
+    RejectDisallowedAutomaticFileSystem(file_system_path, file_system_uuid,
+                                        std::move(connect_callback));
+    return;
+  }
   VLOG(1) << "User " << (allowed ? "allowed" : "denied")
           << " adding automatic file system " << file_system_path
           << " with UUID " << file_system_uuid << ".";
@@ -536,6 +572,11 @@ void DevToolsFileHelper::ConnectUserConfirmedAutomaticFileSystem(
   auto path = base::FilePath::FromUTF8Unsafe(file_system_path);
   auto type = file_system_uuid.AsLowercaseString();
   AddUserConfirmedFileSystem(type, path, allowed);
+  if (allowed && file_watcher_) {
+    // Register synchronously while `can_connect_callback` is still valid,
+    // instead of waiting for the posted pref-change task.
+    UpdateFileSystemPathsOnUI();
+  }
 
   std::move(connect_callback).Run(allowed);
 }

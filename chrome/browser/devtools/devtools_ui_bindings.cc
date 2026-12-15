@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -27,6 +28,7 @@
 #include "base/notimplemented.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/escape.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
@@ -618,6 +620,46 @@ bool IsLocalDevToolsFrontendURL(const GURL& url) {
   return base::StartsWith(path, chrome::kChromeUIDevToolsBundledPath) ||
          base::StartsWith(path, chrome::kChromeUIDevToolsCustomPath) ||
          base::StartsWith(path, chrome::kChromeUIDevToolsBlankPath);
+}
+
+bool IsBundledDevToolsDebuggingFrontendURL(const GURL& url) {
+  if (!url.is_valid() || !url.SchemeIs(content::kChromeDevToolsScheme) ||
+      url.host() != chrome::kChromeUIDevToolsHost) {
+    return false;
+  }
+  const std::string bundled_prefix =
+      base::StrCat({"/", chrome::kChromeUIDevToolsBundledPath, "/"});
+  if (!base::StartsWith(url.path(), bundled_prefix)) {
+    return false;
+  }
+  std::string debug_frontend;
+  return net::GetValueForKeyInQuery(url, "debugFrontend", &debug_frontend) &&
+         debug_frontend == "true";
+}
+
+std::optional<url::Origin> GetAllowedAutomaticFileSystemOrigin(
+    const content::WebContents* inspected_web_contents) {
+  if (!inspected_web_contents) {
+    return std::nullopt;
+  }
+  const content::RenderFrameHost* main_frame =
+      inspected_web_contents->GetPrimaryMainFrame();
+  if (!main_frame) {
+    return std::nullopt;
+  }
+  const url::Origin& inspected_origin = main_frame->GetLastCommittedOrigin();
+  if (inspected_origin.opaque()) {
+    return std::nullopt;
+  }
+  if (IsBundledDevToolsDebuggingFrontendURL(
+          main_frame->GetLastCommittedURL())) {
+    return inspected_origin;
+  }
+  const GURL origin_url = inspected_origin.GetURL();
+  if (origin_url.SchemeIsHTTPOrHTTPS() && net::IsLocalhost(origin_url)) {
+    return inspected_origin;
+  }
+  return std::nullopt;
 }
 
 }  // namespace
@@ -1622,10 +1664,26 @@ void DevToolsUIBindings::ConnectAutomaticFileSystem(
     return;
   }
 
+  // Connecting is asynchronous, so the frontend or inspected page can navigate
+  // mid-flight; a different page must not inherit the connection.
+  auto can_connect_callback = base::BindRepeating(
+      [](base::WeakPtr<DevToolsUIBindings> bindings,
+         const std::optional<url::Origin>& expected_origin) {
+        return bindings && expected_origin &&
+               bindings->IsTrustedLocalFrontend() &&
+               GetAllowedAutomaticFileSystemOrigin(
+                   bindings->delegate_->GetInspectedWebContents()) ==
+                   expected_origin;
+      },
+      weak_factory_.GetWeakPtr(),
+      GetAllowedAutomaticFileSystemOrigin(
+          delegate_->GetInspectedWebContents()));
+
   file_helper_.ConnectAutomaticFileSystem(
       file_system_path, uuid, add_if_missing,
       BindRepeating(&DevToolsUIBindings::HandleDirectoryPermissions,
                     weak_factory_.GetWeakPtr()),
+      std::move(can_connect_callback),
       BindOnce(&DevToolsUIBindings::ConnectAutomaticFileSystemDone,
                weak_factory_.GetWeakPtr(), std::move(callback)));
 }

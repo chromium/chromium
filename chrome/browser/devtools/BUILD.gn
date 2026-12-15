@@ -632,6 +632,7 @@ source_set("unit_tests") {
     ":test_support",
     "//base",
     "//chrome/browser/file_system_access",
+    "//chrome/browser/preloading:prefs",
     "//chrome/browser/sync",
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/test:test_support",
