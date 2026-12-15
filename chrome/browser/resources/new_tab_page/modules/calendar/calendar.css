@@ -177,6 +177,11 @@ a:focus-visible {
   border-bottom-right-radius: 12px;
 }
 
+:host-context([widget-platform-enabled])
+    #eventsList > .row:is([expanded], [double-booked]):last-child {
+  margin-bottom: 0;
+}
+
 :host-context([widget-platform-enabled]) #eventsList + #seeMore.row {
   background-color: transparent;
   border-radius: 0;

@@ -22,14 +22,22 @@
 }
 
 .event-block {
+  --lane-gap: 2px;
+  --track-padding: 4px;
+  --lane-height: calc(
+      (100% - (2 * var(--track-padding)) -
+          ((var(--lane-count, 1) - 1) * var(--lane-gap))) /
+      var(--lane-count, 1));
   background-color: color-mix(
       in srgb, var(--color-new-tab-page-link) 28%, transparent);
   border-radius: 24px;
-  bottom: 4px;
+  height: var(--lane-height);
   inset-inline-start: calc(var(--event-left) + 1.5px);
   max-width: calc(100% - var(--event-left) - 1.5px);
   position: absolute;
-  top: 4px;
+  top: calc(
+      var(--track-padding) +
+      var(--lane-index, 0) * (var(--lane-height) + var(--lane-gap)));
   width: max(8px, calc(var(--event-width) - 3px));
 }
 

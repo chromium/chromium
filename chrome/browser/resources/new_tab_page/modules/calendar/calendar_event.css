@@ -304,12 +304,14 @@
   --cr-button-height: 36px;
   border-radius: 100px;
   flex-shrink: 0;
+  margin-block: 6px;
   margin-inline: 0 14px;
   min-width: 0;
   padding: 0 16px;
 }
 
-:host-context([format='wide']):host([widget-platform-enabled]) #rightMeta {
+:host-context([format='wide']):host([widget-platform-enabled]) #rightMeta,
+:host([widget-platform-enabled]) #rightMeta[overlap-summary] {
   align-items: center;
   color: var(--color-new-tab-page-secondary-foreground);
   column-gap: 4px;
@@ -318,18 +320,21 @@
   font-size: var(--ntp-module-secondary-text-size);
   line-height: var(--ntp-module-line-height);
   margin-inline-start: 8px;
-  max-width: 40%;
+  max-width: 55%;
   min-width: 0;
+  overflow: hidden;
   position: relative;
 }
 
-#locationMeta {
+#locationMeta,
+#overlapCountMeta {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+#alsoAtMeta,
 .meta-separator,
 #conferenceMeta {
   flex-shrink: 0;

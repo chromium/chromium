@@ -51,7 +51,13 @@ export class CalendarEventElement extends CalendarEventElementBase {
 
   static override get properties() {
     return {
-      doubleBooked: {type: Boolean},
+      additionalEventsCount: {type: Number},
+
+      doubleBooked: {
+        type: Boolean,
+        reflect: true,
+      },
+
       event: {type: Object},
 
       expanded: {
@@ -69,6 +75,7 @@ export class CalendarEventElement extends CalendarEventElementBase {
     };
   }
 
+  accessor additionalEventsCount: number = 0;
   accessor doubleBooked: boolean = false;
   accessor event: CalendarEvent = {
     title: '',
@@ -180,7 +187,26 @@ export class CalendarEventElement extends CalendarEventElementBase {
   }
 
   protected showRightMeta_(): boolean {
+    if (!this.expanded &&
+        (this.additionalEventsCount > 0 || this.doubleBooked)) {
+      return true;
+    }
     return !!(this.event.location || this.conferenceLabel_);
+  }
+
+  protected showJoinButton_(): boolean {
+    return this.widgetPlatformEnabled_ &&
+        (this.expanded || this.doubleBooked) && this.showConferenceButton_();
+  }
+
+  protected getAlsoAtText_(): string {
+    return this.i18n('modulesCalendarAlsoAt', this.formattedStartTime_);
+  }
+
+  protected getAdditionalEventsText_(): string {
+    return this.i18n(
+        'modulesCalendarMoreAtTime', this.additionalEventsCount.toString(),
+        this.formattedStartTime_);
   }
 
   protected getEndTimeText_(): string {

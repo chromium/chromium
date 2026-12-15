@@ -280,4 +280,115 @@ suite('NewTabPageModulesCalendarTimelineTest', () => {
       });
     }
   });
+
+  test(
+      'splits overlapping events into lanes while keeping standalone full',
+      async () => {
+        windowProxy.setResultFor(
+            'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
+
+        element = document.createElement('ntp-calendar-timeline');
+        element.events = [
+          // Two overlapping hero meetings at 10:30 -> 2 lanes, both expanded.
+          createEvent(0, {
+            title: 'Hero A',
+            startTime: toTime(new Date('2024-07-01T10:30:00')),
+            endTime: toTime(new Date('2024-07-01T11:00:00')),
+          }),
+          createEvent(1, {
+            title: 'Hero B',
+            startTime: toTime(new Date('2024-07-01T10:30:00')),
+            endTime: toTime(new Date('2024-07-01T11:00:00')),
+          }),
+          // Three mutually overlapping events -> 3 lanes.
+          createEvent(2, {
+            title: 'Mid A',
+            startTime: toTime(new Date('2024-07-01T12:30:00')),
+            endTime: toTime(new Date('2024-07-01T14:00:00')),
+          }),
+          createEvent(3, {
+            title: 'Mid B',
+            startTime: toTime(new Date('2024-07-01T13:00:00')),
+            endTime: toTime(new Date('2024-07-01T13:30:00')),
+          }),
+          createEvent(4, {
+            title: 'Mid C',
+            startTime: toTime(new Date('2024-07-01T13:00:00')),
+            endTime: toTime(new Date('2024-07-01T14:00:00')),
+          }),
+          // Immediately following non-overlapping event -> 1 full-height lane.
+          createEvent(5, {
+            title: 'Solo',
+            startTime: toTime(new Date('2024-07-01T14:00:00')),
+            endTime: toTime(new Date('2024-07-01T14:30:00')),
+          }),
+        ];
+        element.expandedEventIndex = 0;
+        element.doubleBookedIndices = [1];
+        document.body.append(element);
+        await microtasksFinished();
+
+        const blocks = getEventBlocks();
+        assertEquals(6, blocks.length);
+
+        assertTrue(blocks[0]!.hasAttribute('expanded'));
+        assertTrue(blocks[1]!.hasAttribute('expanded'));
+        assertEquals('0', blocks[0]!.style.getPropertyValue('--lane-index'));
+        assertEquals('2', blocks[0]!.style.getPropertyValue('--lane-count'));
+        assertEquals('1', blocks[1]!.style.getPropertyValue('--lane-index'));
+        assertEquals('2', blocks[1]!.style.getPropertyValue('--lane-count'));
+        assertTrue(
+            blocks[0]!.getBoundingClientRect().bottom <=
+            blocks[1]!.getBoundingClientRect().top);
+
+        assertEquals('0', blocks[2]!.style.getPropertyValue('--lane-index'));
+        assertEquals('3', blocks[2]!.style.getPropertyValue('--lane-count'));
+        assertEquals('1', blocks[3]!.style.getPropertyValue('--lane-index'));
+        assertEquals('3', blocks[3]!.style.getPropertyValue('--lane-count'));
+        assertEquals('2', blocks[4]!.style.getPropertyValue('--lane-index'));
+        assertEquals('3', blocks[4]!.style.getPropertyValue('--lane-count'));
+
+        assertEquals('0', blocks[5]!.style.getPropertyValue('--lane-index'));
+        assertEquals('1', blocks[5]!.style.getPropertyValue('--lane-count'));
+        assertTrue(
+            blocks[5]!.getBoundingClientRect().height >
+            blocks[0]!.getBoundingClientRect().height);
+
+        // Reuses freed lane when a third event starts after the first ends.
+        element.events = [
+          createEvent(0, {
+            title: 'First',
+            startTime: toTime(new Date('2024-07-01T13:00:00')),
+            endTime: toTime(new Date('2024-07-01T13:30:00')),
+          }),
+          createEvent(1, {
+            title: 'Long',
+            startTime: toTime(new Date('2024-07-01T13:00:00')),
+            endTime: toTime(new Date('2024-07-01T14:00:00')),
+          }),
+          createEvent(2, {
+            title: 'Second',
+            startTime: toTime(new Date('2024-07-01T13:30:00')),
+            endTime: toTime(new Date('2024-07-01T14:00:00')),
+          }),
+        ];
+        element.expandedEventIndex = -1;
+        element.doubleBookedIndices = [];
+        await microtasksFinished();
+
+        const reusedBlocks = getEventBlocks();
+        assertEquals(3, reusedBlocks.length);
+        assertEquals(
+            '0', reusedBlocks[0]!.style.getPropertyValue('--lane-index'));
+        assertEquals(
+            '2', reusedBlocks[0]!.style.getPropertyValue('--lane-count'));
+        assertEquals(
+            '1', reusedBlocks[1]!.style.getPropertyValue('--lane-index'));
+        assertEquals(
+            '2', reusedBlocks[1]!.style.getPropertyValue('--lane-count'));
+        assertEquals(
+            '0', reusedBlocks[2]!.style.getPropertyValue('--lane-index'));
+        assertEquals(
+            '2', reusedBlocks[2]!.style.getPropertyValue('--lane-count'));
+      });
 });

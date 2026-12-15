@@ -17,29 +17,42 @@
           <span id="endTime">${this.getEndTimeText_()}</span>
         ` : ''}
         ${this.widgetPlatformEnabled_ && this.showRightMeta_() ? html`
-          <span id="${this.expanded ? 'heroMeta' : 'rightMeta'}">
-            ${this.expanded &&
-                (this.timeStatus_ || this.formattedEndTime_) ? html`
-              <span class="meta-separator">·</span>
-            ` : ''}
-            ${this.event.location ? html`
-              <span id="locationMeta" title="${this.event.location}">
-                ${this.event.location}
+          <span id="${this.expanded ? 'heroMeta' : 'rightMeta'}"
+              ?overlap-summary="${!this.expanded &&
+                  this.additionalEventsCount > 0}">
+            ${!this.expanded && this.additionalEventsCount > 0 ? html`
+              <span id="overlapCountMeta">
+                ${this.getAdditionalEventsText_()}
               </span>
-            ` : ''}
-            ${this.event.location && this.conferenceLabel_ ? html`
-              <span class="meta-separator">·</span>
-            ` : ''}
-            ${this.conferenceLabel_ ? html`
-              <span id="conferenceMeta">${this.conferenceLabel_}</span>
-            ` : ''}
+            ` : html`
+              ${this.expanded &&
+                  (this.timeStatus_ || this.formattedEndTime_) ? html`
+                <span class="meta-separator">·</span>
+              ` : ''}
+              ${!this.expanded && this.doubleBooked ? html`
+                <span id="alsoAtMeta">${this.getAlsoAtText_()}</span>
+                ${this.event.location || this.conferenceLabel_ ? html`
+                  <span class="meta-separator">·</span>
+                ` : ''}
+              ` : ''}
+              ${this.event.location ? html`
+                <span id="locationMeta" title="${this.event.location}">
+                  ${this.event.location}
+                </span>
+              ` : ''}
+              ${this.event.location && this.conferenceLabel_ ? html`
+                <span class="meta-separator">·</span>
+              ` : ''}
+              ${this.conferenceLabel_ ? html`
+                <span id="conferenceMeta">${this.conferenceLabel_}</span>
+              ` : ''}
+            `}
           </span>
         ` : ''}
       </div>
     </div>
   </a>
-  ${this.widgetPlatformEnabled_ && this.expanded &&
-      this.showConferenceButton_() ? html`
+  ${this.showJoinButton_() ? html`
     <cr-button id="joinButton" role="link"
         @click="${this.onVideoConferenceClick_}"
         class="action-button"

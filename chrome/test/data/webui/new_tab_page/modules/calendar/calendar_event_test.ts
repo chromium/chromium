@@ -409,7 +409,11 @@ suite('NewTabPageModulesCalendarEventTest', () => {
 
     setup(async () => {
       document.body.innerHTML = window.trustedTypes!.emptyHTML;
-      loadTimeData.overrideValues({widgetPlatformEnabled: true});
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+        modulesCalendarAlsoAt: 'Also at $1',
+        modulesCalendarMoreAtTime: '+$1 more at $2',
+      });
       windowProxy.setResultFor(
           'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
       container = document.createElement('div');
@@ -607,5 +611,68 @@ suite('NewTabPageModulesCalendarEventTest', () => {
       await microtasksFinished();
       assertFalse(isVisible(heroMeta));
     });
+
+    test(
+        'double-booked row shows Also at metadata and Join button',
+        async () => {
+          const normalizedText = (el: Element) =>
+              el.textContent.replace(/\s+/g, ' ').trim();
+          container.style.width = '608px';
+          container.setAttribute('format', 'wide');
+          element.doubleBooked = true;
+          await microtasksFinished();
+
+          const joinButton = $$<HTMLElement>(element, '#joinButton');
+          assertTrue(!!joinButton);
+          assertTrue(isVisible(joinButton));
+
+          const rightMeta = $$(element, '#rightMeta');
+          assertTrue(!!rightMeta);
+          assertTrue(isVisible(rightMeta));
+          assertEquals(
+              'Also at 10:30 · Room 4B · Meet', normalizedText(rightMeta));
+
+          // Without location or conference URL, keeps "Also at" and hides Join.
+          element.event = createEvent(1, {
+            startTime: toTime(new Date('2024-07-01T10:30:00')),
+            endTime: toTime(new Date('2024-07-01T11:00:00')),
+            location: '',
+            conferenceUrl: '',
+          });
+          await microtasksFinished();
+          assertEquals(null, $$(element, '#joinButton'));
+          assertEquals(
+              'Also at 10:30', normalizedText($$(element, '#rightMeta')!));
+        });
+
+    test(
+        'collapsed upcoming group shows +N more summary in narrow and wide',
+        async () => {
+          const normalizedText = (el: Element) =>
+              el.textContent.replace(/\s+/g, ' ').trim();
+          element.event = createEvent(2, {
+            startTime: toTime(new Date('2024-07-01T13:30:00')),
+            endTime: toTime(new Date('2024-07-01T14:00:00')),
+            location: 'Room 4B',
+            conferenceUrl: 'https://meet.google.com/abc-defg-hij',
+          });
+          element.additionalEventsCount = 2;
+          await microtasksFinished();
+
+          assertEquals(null, $$(element, '#joinButton'));
+          assertEquals(null, $$(element, '#locationMeta'));
+          assertEquals(null, $$(element, '#conferenceMeta'));
+
+          const rightMeta = $$(element, '#rightMeta');
+          assertTrue(!!rightMeta);
+          assertTrue(isVisible(rightMeta));
+          assertEquals('+2 more at 1:30', normalizedText(rightMeta));
+
+          container.style.width = '608px';
+          container.setAttribute('format', 'wide');
+          await microtasksFinished();
+          assertTrue(isVisible(rightMeta));
+          assertEquals('+2 more at 1:30', normalizedText(rightMeta));
+        });
   });
 });

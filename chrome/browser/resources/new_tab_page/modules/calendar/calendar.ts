@@ -19,6 +19,12 @@ import {getCss} from './calendar.css.js';
 import {getHtml} from './calendar.html.js';
 import {CalendarAction, recordCalendarAction, toJsTimestamp} from './common.js';
 
+interface VisibleCalendarEvent {
+  event: CalendarEvent;
+  index: number;
+  additionalEventsCount: number;
+}
+
 interface ZeroStateContent {
   title: string;
   description: string;
@@ -74,7 +80,7 @@ export class CalendarElement extends CalendarElementBase {
 
   protected readonly widgetPlatformEnabled_: boolean =
       loadTimeData.getBoolean('widgetPlatformEnabled');
-  private accessor doubleBookedIndices_: number[] = [];
+  protected accessor doubleBookedIndices_: number[] = [];
   protected accessor expandedEventIndex_: number = -1;
   private lastUpdatedMs_: number = 0;
   protected accessor zeroState_: ZeroStateContent|null = null;
@@ -113,7 +119,10 @@ export class CalendarElement extends CalendarElementBase {
     for (let i = this.expandedEventIndex_ + 1; i < this.events.length; i++) {
       if (this.events[i]!.startTime.internalValue ===
           expandedEvent.startTime.internalValue) {
-        results.push(i);
+        if (!this.widgetPlatformEnabled_ ||
+            toJsTimestamp(this.events[i]!.endTime) > this.lastUpdatedMs_) {
+          results.push(i);
+        }
       } else {
         break;
       }
@@ -242,11 +251,38 @@ export class CalendarElement extends CalendarElementBase {
     return index === this.expandedEventIndex_;
   }
 
-  protected getVisibleEvents_(): Array<{event: CalendarEvent, index: number}> {
-    return this.events.map((event, index) => ({event, index}))
-        .filter(
-            item => !this.widgetPlatformEnabled_ ||
-                toJsTimestamp(item.event.endTime) > this.lastUpdatedMs_);
+  protected getVisibleEvents_(): VisibleCalendarEvent[] {
+    if (!this.widgetPlatformEnabled_) {
+      return this.events.map(
+          (event, index) => ({event, index, additionalEventsCount: 0}));
+    }
+
+    const visible: VisibleCalendarEvent[] = [];
+    const upcomingByStartTime = new Map<bigint, VisibleCalendarEvent>();
+    for (let index = 0; index < this.events.length; index++) {
+      const event = this.events[index]!;
+      if (toJsTimestamp(event.endTime) <= this.lastUpdatedMs_) {
+        continue;
+      }
+      if (this.isExpanded_(index) || this.isDoubleBooked_(index)) {
+        visible.push({event, index, additionalEventsCount: 0});
+        continue;
+      }
+      const startKey = event.startTime.internalValue;
+      const existing = upcomingByStartTime.get(startKey);
+      if (existing) {
+        existing.additionalEventsCount++;
+      } else {
+        const entry: VisibleCalendarEvent = {
+          event,
+          index,
+          additionalEventsCount: 0,
+        };
+        upcomingByStartTime.set(startKey, entry);
+        visible.push(entry);
+      }
+    }
+    return visible;
   }
 
   protected onSeeMoreClick_() {
