@@ -42,7 +42,8 @@ class CONTENT_EXPORT GinJavaBoundObject
   static GinJavaBoundObject* CreateTransient(
       const JavaObjectWeakGlobalRef& ref,
       const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      const blink::DocumentToken& holder);
+      const blink::DocumentToken& holder,
+      url::Origin origin);
 
   // The following methods can be called on any thread.
   JavaObjectWeakGlobalRef& GetWeakRef() { return ref_; }
@@ -60,18 +61,23 @@ class CONTENT_EXPORT GinJavaBoundObject
   void AddName(OriginMatcherRef matcher);
   void RemoveName(const OriginMatcherRef& matcher);
   bool HasHolders() const { return !holders_.empty(); }
-  bool HasHolder(const blink::DocumentToken& holder) const {
-    return holders_.contains(holder);
-  }
   void AddHolder(const blink::DocumentToken& holder) {
     holders_.insert(holder);
   }
-  void RemoveHolder(const blink::DocumentToken& holder) {
-    holders_.erase(holder);
-  }
-  // Returns true if `origin` matches any active origin matcher on this object
-  // (or, when `include_removed` is true, any matcher that was previously
-  // removed via RemoveName()).
+  void RemoveHolder(const blink::DocumentToken& holder);
+  // Authorize `origin` to access this object when returned by a Java method
+  // without a registered global name.
+  void AddTransientOrigin(const url::Origin& origin);
+  // Replaces `old_origin` with `new_origin` in the transient origin set if
+  // present. `old_origin` must be a unique opaque origin with no precursor
+  // tuple so replacing it cannot affect any other surviving context. Used for
+  // legacy SDK <= M WebViews (`reuse_global_for_unowned_main_frame`) when an
+  // initial empty main frame's DOMWindow is reused across its first navigation.
+  void ReplaceTransientOrigin(const url::Origin& old_origin,
+                              const url::Origin& new_origin);
+  // Returns true if `origin` matches any active origin matcher on this object,
+  // is an authorized transient origin, or (when `include_removed` is true)
+  // matches any matcher that was previously removed via RemoveName().
   bool IsAllowedForOrigin(const url::Origin& origin,
                           bool include_removed = false) const;
 
@@ -94,7 +100,8 @@ class CONTENT_EXPORT GinJavaBoundObject
   GinJavaBoundObject(
       const JavaObjectWeakGlobalRef& ref,
       const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      const std::set<blink::DocumentToken>& holders);
+      const std::set<blink::DocumentToken>& holders,
+      url::Origin transient_origin);
   ~GinJavaBoundObject();
 
   // The following methods are called on the background thread.
@@ -108,6 +115,7 @@ class CONTENT_EXPORT GinJavaBoundObject
   // One entry per active name under which this Java object is registered (the
   // same Java object may be registered under multiple names).
   std::vector<OriginMatcherRef> named_matchers_;
+  std::set<url::Origin> transient_origins_;
   OriginMatcherSet removed_named_matchers_;
 
   // The following fields are accessed on the background thread.

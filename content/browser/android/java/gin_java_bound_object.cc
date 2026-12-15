@@ -12,6 +12,7 @@
 #include "base/check.h"
 #include "content/browser/android/java/jni_reflect.h"
 #include "third_party/jni_zero/system_jni/Object_jni.h"
+#include "url/origin.h"
 
 using base::android::AttachCurrentThread;
 using base::android::ScopedJavaLocalRef;
@@ -30,10 +31,12 @@ GinJavaBoundObject* GinJavaBoundObject::CreateNamed(
 GinJavaBoundObject* GinJavaBoundObject::CreateTransient(
     const JavaObjectWeakGlobalRef& ref,
     const base::android::JavaRef<jclass>& safe_annotation_clazz,
-    const blink::DocumentToken& holder) {
+    const blink::DocumentToken& holder,
+    url::Origin origin) {
   std::set<blink::DocumentToken> holders;
   holders.insert(holder);
-  return new GinJavaBoundObject(ref, safe_annotation_clazz, holders);
+  return new GinJavaBoundObject(ref, safe_annotation_clazz, holders,
+                                std::move(origin));
 }
 
 GinJavaBoundObject::GinJavaBoundObject(
@@ -50,9 +53,11 @@ GinJavaBoundObject::GinJavaBoundObject(
 GinJavaBoundObject::GinJavaBoundObject(
     const JavaObjectWeakGlobalRef& ref,
     const base::android::JavaRef<jclass>& safe_annotation_clazz,
-    const std::set<blink::DocumentToken>& holders)
+    const std::set<blink::DocumentToken>& holders,
+    url::Origin transient_origin)
     : ref_(ref),
       holders_(holders),
+      transient_origins_{std::move(transient_origin)},
       are_methods_set_up_(false),
       safe_annotation_clazz_(safe_annotation_clazz) {}
 
@@ -73,8 +78,31 @@ void GinJavaBoundObject::RemoveName(const OriginMatcherRef& matcher) {
   removed_named_matchers_.insert(matcher);
 }
 
+void GinJavaBoundObject::RemoveHolder(const blink::DocumentToken& holder) {
+  holders_.erase(holder);
+  if (holders_.empty()) {
+    transient_origins_.clear();
+  }
+}
+
+void GinJavaBoundObject::AddTransientOrigin(const url::Origin& origin) {
+  transient_origins_.insert(origin);
+}
+
+void GinJavaBoundObject::ReplaceTransientOrigin(const url::Origin& old_origin,
+                                                const url::Origin& new_origin) {
+  CHECK(old_origin.opaque() &&
+        !old_origin.GetTupleOrPrecursorTupleIfOpaque().IsValid());
+  if (transient_origins_.erase(old_origin) > 0) {
+    transient_origins_.insert(new_origin);
+  }
+}
+
 bool GinJavaBoundObject::IsAllowedForOrigin(const url::Origin& origin,
                                             bool include_removed) const {
+  if (transient_origins_.contains(origin)) {
+    return true;
+  }
   auto matches_origin = [&origin](const OriginMatcherRef& matcher_ref) {
     return matcher_ref->data.Matches(origin);
   };

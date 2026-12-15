@@ -12,6 +12,7 @@
 
 #include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_delete_on_sequence.h"
 #include "base/memory/weak_ptr.h"
@@ -179,7 +180,10 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
       const blink::DocumentToken& document_token);
   void ClearAllReceivers();
   void ObjectDisconnected();
-  void OnInvokeMethod(const blink::DocumentToken& document_token,
+  // Returns false if an object reference in `arguments` is disallowed for
+  // `document_origin`.
+  bool OnInvokeMethod(const blink::DocumentToken& document_token,
+                      const url::Origin& document_origin,
                       GinJavaBoundObject::ObjectID object_id,
                       const std::string& method_name,
                       const base::ListValue& arguments,
@@ -196,7 +200,8 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
   GinJavaBoundObject::ObjectID FindOrAddTransientObject(
       const base::android::JavaRef<jobject>& object,
       const base::android::JavaRef<jclass>& safe_annotation_clazz,
-      const blink::DocumentToken& holder);
+      const blink::DocumentToken& holder,
+      const url::Origin& origin);
   scoped_refptr<GinJavaBoundObject> FindObject(
       GinJavaBoundObject::ObjectID object_id);
   scoped_refptr<GinJavaBoundObject> FindObjectLocked(
@@ -256,6 +261,8 @@ class CONTENT_EXPORT GinJavaBridgeDispatcherHost
 
   // The following objects are only used on the background thread.
   bool allow_object_contents_inspection_ = true;
+  raw_ptr<const url::Origin> current_invocation_origin_ = nullptr;
+  bool current_invocation_had_unauthorized_arg_ = false;
 
   mojo::ReceiverSet<mojom::GinJavaBridgeHost, HostReceiverContext> receivers_;
   mojo::ReceiverSet<mojom::GinJavaBridgeRemoteObject, ObjectReceiverContext>

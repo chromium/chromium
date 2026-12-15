@@ -12,8 +12,10 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/auto_reset.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "components/origin_matcher/origin_matcher.h"
 #include "content/browser/android/java/gin_java_bound_object_delegate.h"
@@ -33,6 +35,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/jni_zero/jni_zero.h"
+#include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #error "JavaBridge only supports OS_ANDROID"
@@ -292,10 +295,12 @@ void GinJavaBridgeDispatcherHost::UpdateDocumentOriginOnBackgroundThread(
   // (`reuse_global_for_unowned_main_frame`), where Blink reuses an unowned
   // initial empty main frame's DOMWindow (initially a unique opaque origin
   // with no precursor) across its first navigation to `new_origin`.
+  std::optional<url::Origin> previous_origin;
   for (const auto& [receiver_id, context] : receivers_.GetAllContexts()) {
     if (context->document_token == document_token) {
       CHECK(context->origin.opaque() &&
             !context->origin.GetTupleOrPrecursorTupleIfOpaque().IsValid());
+      previous_origin = std::move(context->origin);
       context->origin = new_origin;
     }
   }
@@ -304,7 +309,14 @@ void GinJavaBridgeDispatcherHost::UpdateDocumentOriginOnBackgroundThread(
     if (context->document_token == document_token) {
       CHECK(context->origin.opaque() &&
             !context->origin.GetTupleOrPrecursorTupleIfOpaque().IsValid());
+      previous_origin = std::move(context->origin);
       context->origin = new_origin;
+    }
+  }
+  if (previous_origin) {
+    base::AutoLock locker(objects_lock_);
+    for (const auto& [object_id, object] : objects_) {
+      object->ReplaceTransientOrigin(*previous_origin, new_origin);
     }
   }
 }
@@ -559,18 +571,21 @@ GinJavaBoundObject::ObjectID
 GinJavaBridgeDispatcherHost::FindOrAddTransientObject(
     const base::android::JavaRef<jobject>& object,
     const base::android::JavaRef<jclass>& safe_annotation_clazz,
-    const blink::DocumentToken& holder) {
+    const blink::DocumentToken& holder,
+    const url::Origin& origin) {
   JNIEnv* env = base::android::AttachCurrentThread();
   base::AutoLock locker(objects_lock_);
   auto iter = FindObjectLocked(env, object);
   if (iter != objects_.end()) {
     iter->second->AddHolder(holder);
+    iter->second->AddTransientOrigin(origin);
     return iter->first;
   }
 
   scoped_refptr<GinJavaBoundObject> new_object =
       GinJavaBoundObject::CreateTransient(JavaObjectWeakGlobalRef(env, object),
-                                          safe_annotation_clazz, holder);
+                                          safe_annotation_clazz, holder,
+                                          origin);
   GinJavaBoundObject::ObjectID object_id = next_object_id_++;
   objects_.emplace(object_id, std::move(new_object));
   AddObjectToRetainedSetLocked(env, object);
@@ -592,12 +607,21 @@ GinJavaBridgeDispatcherHost::FindObjectLocked(
 
 JavaObjectWeakGlobalRef GinJavaBridgeDispatcherHost::GetObjectWeakRef(
     GinJavaBoundObject::ObjectID object_id) {
-  scoped_refptr<GinJavaBoundObject> object = FindObject(object_id);
-  if (object.get()) {
-    return object->GetWeakRef();
-  } else {
+  base::AutoLock locker(objects_lock_);
+  scoped_refptr<GinJavaBoundObject> object = FindObjectLocked(object_id);
+  if (!object) {
     return JavaObjectWeakGlobalRef();
   }
+  if (current_invocation_origin_ &&
+      !object->IsAllowedForOrigin(*current_invocation_origin_,
+                                  /*include_removed=*/true)) {
+    // Removed origins are included here to prevent a renderer kill if the
+    // message arrives after a navigation. We only want to mark the message as
+    // bad if the renderer never had access to the object.
+    current_invocation_had_unauthorized_arg_ = true;
+    return JavaObjectWeakGlobalRef();
+  }
+  return object->GetWeakRef();
 }
 
 void GinJavaBridgeDispatcherHost::RemoveFromRetainedObjectSetLocked(
@@ -759,8 +783,9 @@ scoped_refptr<GinJavaBoundObject> GinJavaBridgeDispatcherHost::FindObjectLocked(
   return nullptr;
 }
 
-void GinJavaBridgeDispatcherHost::OnInvokeMethod(
+bool GinJavaBridgeDispatcherHost::OnInvokeMethod(
     const blink::DocumentToken& document_token,
+    const url::Origin& document_origin,
     GinJavaBoundObject::ObjectID object_id,
     const std::string& method_name,
     const base::ListValue& arguments,
@@ -771,13 +796,22 @@ void GinJavaBridgeDispatcherHost::OnInvokeMethod(
   if (!object.get()) {
     wrapped_result->Append(base::Value());
     *error_code = mojom::GinJavaBridgeError::kGinJavaBridgeUnknownObjectId;
-    return;
+    return true;
   }
 
   auto result = base::MakeRefCounted<GinJavaMethodInvocationHelper>(
       std::make_unique<GinJavaBoundObjectDelegate>(object), method_name,
       arguments);
-  result->Init(this);
+  {
+    base::AutoReset<raw_ptr<const url::Origin>> reset_origin(
+        &current_invocation_origin_, &document_origin);
+    base::AutoReset<bool> reset_unauthorized_arg(
+        &current_invocation_had_unauthorized_arg_, false);
+    result->Init(this);
+    if (current_invocation_had_unauthorized_arg_) {
+      return false;
+    }
+  }
   result->Invoke();
   *error_code = result->GetInvocationError();
   if (result->HoldsPrimitiveResult()) {
@@ -785,12 +819,13 @@ void GinJavaBridgeDispatcherHost::OnInvokeMethod(
   } else if (!result->GetObjectResult().is_null()) {
     GinJavaBoundObject::ObjectID returned_object_id = FindOrAddTransientObject(
         result->GetObjectResult(), result->GetSafeAnnotationClass(),
-        document_token);
+        document_token, document_origin);
     wrapped_result->Append(base::Value::FromUniquePtrValue(
         GinJavaBridgeValue::CreateObjectIDValue(returned_object_id)));
   } else {
     wrapped_result->Append(base::Value());
   }
+  return true;
 }
 
 void GinJavaBridgeDispatcherHost::DeleteObjectForDocumentLocked(
@@ -832,10 +867,7 @@ void GinJavaBridgeDispatcherHost::GetObject(
       return;
     }
 
-    const bool is_allowed =
-        object->IsAllowedForOrigin(document_origin) ||
-        (!object->IsNamed() && object->HasHolder(host_context.document_token));
-    if (!is_allowed) {
+    if (!object->IsAllowedForOrigin(document_origin)) {
       // If RemoveNamedObject raced with an in-flight GetObject from a
       // previously allowed origin, drop the receiver without killing the
       // renderer.
@@ -845,12 +877,11 @@ void GinJavaBridgeDispatcherHost::GetObject(
             "GinJavaBridge: origin is not allowed to access object");
       }
       return;
-    } else {
-      // Add a holder reference because the object may become unnamed
-      // yet the renderer can still hold a reference to it. See
-      // crbug.com/333171288.
-      object->AddHolder(host_context.document_token);
     }
+    // Add a holder reference because the object may become unnamed
+    // yet the renderer can still hold a reference to it. See
+    // crbug.com/333171288.
+    object->AddHolder(host_context.document_token);
   }
 
   if (object_receivers_.empty()) {
@@ -904,8 +935,16 @@ void GinJavaBridgeDispatcherHost::InvokeMethod(const std::string& method_name,
 
   base::ListValue wrapped_result;
   content::mojom::GinJavaBridgeError error_code;
-  OnInvokeMethod(context.document_token, context.object_id, method_name,
-                 arguments, &wrapped_result, &error_code);
+  if (!OnInvokeMethod(context.document_token, context.origin, context.object_id,
+                      method_name, arguments, &wrapped_result, &error_code)) {
+    {
+      base::AutoLock locker(objects_lock_);
+      DeleteObjectForDocumentLocked(context.document_token, context.object_id);
+    }
+    object_receivers_.ReportBadMessage(
+        "GinJavaBridge: origin is not allowed to pass object");
+    return;
+  }
   std::move(callback).Run(error_code, std::move(wrapped_result));
 }
 
