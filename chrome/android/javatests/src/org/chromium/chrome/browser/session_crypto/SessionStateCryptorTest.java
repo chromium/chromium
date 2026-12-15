@@ -165,6 +165,49 @@ public class SessionStateCryptorTest {
     @Test
     @SmallTest
     @UiThreadTest
+    public void testClearKeys_rejectsStaleBundleRestore() {
+        mSessionStateCryptor.ensureGcmKey();
+        byte[] oldStorageKey = getRandomBytes(SessionStateCryptor.GCM_KEY_LENGTH);
+        mSessionStateCryptor.setKeyForTabStateStorage(oldStorageKey);
+
+        Bundle staleBundle = new Bundle();
+        mSessionStateCryptor.saveToBundle(staleBundle);
+        PersistableBundle stalePersistableBundle = new PersistableBundle();
+        mSessionStateCryptor.saveToPersistableBundle(stalePersistableBundle);
+
+        mSessionStateCryptor.clearKeys();
+
+        // Stale pre-clear Bundles must not repopulate cleared key slots.
+        assertFalse(mSessionStateCryptor.restoreFromBundle(staleBundle));
+        assertNull(mSessionStateCryptor.getGcmKey(false));
+        assertNull(mSessionStateCryptor.getKeyForTabStateStorage());
+        assertFalse(mSessionStateCryptor.restoreFromPersistableBundle(stalePersistableBundle));
+        assertNull(mSessionStateCryptor.getGcmKey(false));
+
+        // Even after a subsequent session initializes only the GCM key, a stale Bundle must not
+        // repopulate the still-empty tab state storage slot.
+        byte[] newCiphertext = mSessionStateCryptor.encrypt(INPUT_DATA);
+        assertNotNull(newCiphertext);
+        assertFalse(mSessionStateCryptor.restoreFromBundle(staleBundle));
+        assertArrayEquals(INPUT_DATA, mSessionStateCryptor.decrypt(newCiphertext));
+        assertNull(mSessionStateCryptor.getKeyForTabStateStorage());
+
+        // Bundles captured from the active post-clear session still match the live keys.
+        byte[] newStorageKey = getRandomBytes(SessionStateCryptor.GCM_KEY_LENGTH);
+        mSessionStateCryptor.setKeyForTabStateStorage(newStorageKey);
+        Bundle activeBundle = new Bundle();
+        mSessionStateCryptor.saveToBundle(activeBundle);
+        PersistableBundle activePersistableBundle = new PersistableBundle();
+        mSessionStateCryptor.saveToPersistableBundle(activePersistableBundle);
+        assertTrue(mSessionStateCryptor.restoreFromBundle(activeBundle));
+        assertTrue(mSessionStateCryptor.restoreFromPersistableBundle(activePersistableBundle));
+        assertArrayEquals(INPUT_DATA, mSessionStateCryptor.decrypt(newCiphertext));
+        assertArrayEquals(newStorageKey, mSessionStateCryptor.getKeyForTabStateStorage());
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
     public void testEnsureGcmKeyInitializesKeyBeforeEncrypt() {
         assertNull(mSessionStateCryptor.getGcmKey(false));
 
