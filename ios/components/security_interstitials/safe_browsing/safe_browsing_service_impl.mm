@@ -177,9 +177,9 @@ void SafeBrowsingServiceImpl::ShutDown() {
   web::GetIOThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(&IOThreadEnabler::ShutDown, io_thread_enabler_));
-  if (enabled_) {
-    enabled_ = false;
-    safe_browsing_db_manager_->StopOnUIThread(true);
+  enabled_ = false;
+  if (safe_browsing_db_manager_) {
+    safe_browsing_db_manager_->StopOnUIThread(/*shutdown=*/true);
   }
   network_context_client_.reset();
 }

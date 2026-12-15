@@ -182,13 +182,16 @@ class ApplicationContextImpl : public ApplicationContext {
   std::unique_ptr<activity_reporter::ActivityReporter> activity_reporter_;
   std::unique_ptr<component_updater::ComponentUpdateService> component_updater_;
 
+  // Must be destroyed after `profile_manager_` as profile-scoped KeyedServices
+  // (e.g. SafeBrowsingHelper) hold references to SafeBrowsingService and access
+  // it during teardown.
+  scoped_refptr<SafeBrowsingService> safe_browsing_service_;
+
   std::unique_ptr<ProfileManagerIOS> profile_manager_;
   std::string application_country_;
 
   // Sequenced task runner for local state related I/O tasks.
   const scoped_refptr<base::SequencedTaskRunner> local_state_task_runner_;
-
-  scoped_refptr<SafeBrowsingService> safe_browsing_service_;
 
   __strong id<SingleSignOnService> single_sign_on_service_ = nil;
   std::unique_ptr<SystemIdentityManager> system_identity_manager_;

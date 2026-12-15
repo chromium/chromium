@@ -232,6 +232,21 @@ class TestRealtimeUrlLookupService
   bool can_check_hc_allow_list_ = true;
 };
 
+class DummyDatabaseManagerClient
+    : public safe_browsing::SafeBrowsingDatabaseManager::Client {
+ public:
+  DummyDatabaseManagerClient()
+      : safe_browsing::SafeBrowsingDatabaseManager::Client(
+            GetPassKeyForTesting()) {}
+
+  ~DummyDatabaseManagerClient() override = default;
+
+  base::WeakPtr<safe_browsing::V5GetHashProtocolManager>
+  GetV5GetHashProtocolManager() override {
+    return nullptr;
+  }
+};
+
 }  // namespace
 
 class SafeBrowsingServiceTest : public PlatformTest,
@@ -1206,6 +1221,70 @@ TEST_P(SafeBrowsingServiceTest, TestShouldCreateAsyncChecker) {
       &web_state_, safe_browsing_client_.get()));
 
   safe_browsing_service_->ShutDown();
+}
+
+// Verifies that SafeBrowsingService stays enabled while at least one browser
+// state remains, disables the database while keeping its network context and
+// cookie store usable after the last browser state is destroyed, and
+// transitions the database manager into its shutdown state on ShutDown().
+TEST_P(SafeBrowsingServiceTest, OnBrowserStateDestroyedBeforeShutDown) {
+  scoped_refptr<safe_browsing::SafeBrowsingDatabaseManager> db_manager =
+      safe_browsing_service_->GetDatabaseManager();
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return db_manager->IsDatabaseReady(); }));
+
+  auto second_prefs =
+      std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
+  safe_browsing::RegisterProfilePrefs(second_prefs->registry());
+  second_prefs->SetBoolean(prefs::kSafeBrowsingEnabled, true);
+  safe_browsing_service_->OnBrowserStateCreated(second_prefs.get(), nullptr);
+
+  // Destroying one browser state keeps Safe Browsing enabled for the remaining
+  // browser state.
+  safe_browsing_service_->OnBrowserStateDestroyed(second_prefs.get());
+  second_prefs.reset();
+  EXPECT_TRUE(db_manager->IsDatabaseReady());
+
+  // Destroying the last browser state disables the database (and iterates
+  // `pref_change_registrars_`), while keeping the network context and cookie
+  // store usable until ShutDown().
+  safe_browsing_service_->OnBrowserStateDestroyed(&pref_service_);
+  EXPECT_FALSE(db_manager->IsDatabaseReady());
+  EXPECT_TRUE(safe_browsing_service_->GetNetworkContext());
+
+  base::RunLoop clear_cookies_run_loop;
+  safe_browsing_service_->ClearCookies(
+      net::CookieDeletionInfo::TimeRange(base::Time(), base::Time::Max()),
+      clear_cookies_run_loop.QuitClosure());
+  clear_cookies_run_loop.Run();
+
+  safe_browsing_service_->ShutDown();
+  task_environment_.RunUntilIdle();
+
+  // ShutDown() must still mark the database manager as shut down even though
+  // Safe Browsing was already disabled.
+  DummyDatabaseManagerClient dummy_client;
+  db_manager->CancelCheck(&dummy_client);
+}
+
+// Verifies that OnBrowserStateDestroyed() is a safe no-op after ShutDown() and
+// that ShutDown() detaches preference observers.
+TEST_P(SafeBrowsingServiceTest, OnBrowserStateDestroyedAfterShutDown) {
+  scoped_refptr<safe_browsing::SafeBrowsingDatabaseManager> db_manager =
+      safe_browsing_service_->GetDatabaseManager();
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return db_manager->IsDatabaseReady(); }));
+
+  safe_browsing_service_->ShutDown();
+  EXPECT_FALSE(db_manager->IsDatabaseReady());
+
+  // Pref changes and late browser-state teardown after ShutDown() must not
+  // crash or re-enable Safe Browsing.
+  pref_service_.SetBoolean(prefs::kSafeBrowsingEnabled, false);
+  pref_service_.SetBoolean(prefs::kSafeBrowsingEnabled, true);
+  safe_browsing_service_->OnBrowserStateDestroyed(&pref_service_);
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(db_manager->IsDatabaseReady());
 }
 
 INSTANTIATE_TEST_SUITE_P(All, SafeBrowsingServiceTest, ::testing::Bool());

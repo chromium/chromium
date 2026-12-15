@@ -211,10 +211,6 @@ void ApplicationContextImpl::StartTearDown() {
 
   net_export_file_writer_.reset();
 
-  if (safe_browsing_service_) {
-    safe_browsing_service_->ShutDown();
-  }
-
   // Ensure that the profiles have all be unloaded. This is required because
   // the profiles' KeyedService may use the AccountProfileMapper, and thus
   // they have to be destroyed before the ProfileManagerIOS. However since
@@ -226,6 +222,13 @@ void ApplicationContextImpl::StartTearDown() {
   account_profile_mapper_.reset();
   push_notification_service_.reset();
   profile_manager_.reset();
+
+  // SafeBrowsingService must be shut down after all profiles have been
+  // destroyed (as profile-scoped KeyedServices access it during execution and
+  // teardown), and while the IO thread is still alive.
+  if (safe_browsing_service_) {
+    safe_browsing_service_->ShutDown();
+  }
 
   // The policy providers managed by `browser_policy_connector_` need to shut
   // down while the IO threads is still alive. The monitoring framework owned by
