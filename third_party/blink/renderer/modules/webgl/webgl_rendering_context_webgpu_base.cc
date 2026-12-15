@@ -8,10 +8,18 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <type_traits>
 
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/memory/stack_allocated.h"
 #include "base/notimplemented.h"
+#include "base/notreached.h"
+#include "base/numerics/safe_conversions.h"
+#include "base/types/expected.h"
 #include "gpu/command_buffer/client/gles2_interface_stub.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/platform/web_url.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_canvas_tone_mapping.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_element_elementimage.h"
@@ -21,10 +29,16 @@
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
+#include "third_party/blink/renderer/core/html/canvas/image_data.h"
+#include "third_party/blink/renderer/core/html/html_image_element.h"
+#include "third_party/blink/renderer/core/imagebitmap/image_bitmap.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
+#include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
+#include "third_party/blink/renderer/core/svg/graphics/svg_image.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_active_info.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_buffer.h"
@@ -44,12 +58,18 @@
 #include "third_party/blink/renderer/modules/webgl/webgl_transform_feedback.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_uniform_location.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_vertex_array_object.h"
+#include "third_party/blink/renderer/modules/webgpu/external_image_utils.h"
+#include "third_party/blink/renderer/modules/webgpu/external_texture_helper.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/graphics/exported_canvas_resource.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/dawn_control_client_holder.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_callback.h"
+#include "third_party/blink/renderer/platform/graphics/predefined_color_space.h"
 #include "third_party/blink/renderer/platform/graphics/skia/skia_utils.h"
 #include "third_party/blink/renderer/platform/graphics/static_bitmap_image.h"
 #include "third_party/blink/renderer/platform/graphics/web_graphics_context_3d_provider_util.h"
-#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/code_point_iterator.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
@@ -152,6 +172,103 @@ bool IsWebGLCapability(GLenum cap) {
     case GL_CLIP_DISTANCE5_ANGLE:
     case GL_CLIP_DISTANCE6_ANGLE:
     case GL_CLIP_DISTANCE7_ANGLE:
+      return true;
+
+    default:
+      return false;
+  }
+}
+
+// glTex[Sub]Image2DRobustANGLE(nullptr) handles most validation, including
+// WebGL version and extension checks, but accepts formats and types that are
+// not allowed for DOM imports (depth/stencil, snorm, signed/16/32-bit
+// integer). Filter them out here.
+bool IsTexImageSourceInternalFormat(GLint internalformat) {
+  switch (internalformat) {
+    case GL_ALPHA:
+    case GL_LUMINANCE:
+    case GL_LUMINANCE_ALPHA:
+    case GL_RGB:
+    case GL_RGBA:
+    case GL_SRGB_EXT:
+    case GL_SRGB_ALPHA_EXT:
+    case GL_R8:
+    case GL_R16F:
+    case GL_R32F:
+    case GL_R8UI:
+    case GL_RG8:
+    case GL_RG16F:
+    case GL_RG32F:
+    case GL_RG8UI:
+    case GL_RGB8:
+    case GL_SRGB8:
+    case GL_RGB565:
+    case GL_R11F_G11F_B10F:
+    case GL_RGB9_E5:
+    case GL_RGB16F:
+    case GL_RGB32F:
+    case GL_RGB8UI:
+    case GL_RGBA8:
+    case GL_SRGB8_ALPHA8:
+    case GL_RGB5_A1:
+    case GL_RGB10_A2:
+    case GL_RGBA4:
+    case GL_RGBA16F:
+    case GL_RGBA32F:
+    case GL_RGBA8UI:
+      return true;
+
+    default:
+      return false;
+  }
+}
+
+bool IsTexImageSourceFormat(GLenum format) {
+  switch (format) {
+    case GL_ALPHA:
+    case GL_LUMINANCE:
+    case GL_LUMINANCE_ALPHA:
+    case GL_RGB:
+    case GL_RGBA:
+    case GL_SRGB_EXT:
+    case GL_SRGB_ALPHA_EXT:
+    case GL_RED:
+    case GL_RED_INTEGER:
+    case GL_RG:
+    case GL_RG_INTEGER:
+    case GL_RGB_INTEGER:
+    case GL_RGBA_INTEGER:
+      return true;
+
+    default:
+      return false;
+  }
+}
+
+bool IsIntegerFormat(GLenum format) {
+  switch (format) {
+    case GL_RED_INTEGER:
+    case GL_RG_INTEGER:
+    case GL_RGB_INTEGER:
+    case GL_RGBA_INTEGER:
+      return true;
+
+    default:
+      return false;
+  }
+}
+
+bool IsTexImageSourceType(GLenum type) {
+  switch (type) {
+    case GL_UNSIGNED_BYTE:
+    case GL_UNSIGNED_SHORT_5_6_5:
+    case GL_UNSIGNED_SHORT_4_4_4_4:
+    case GL_UNSIGNED_SHORT_5_5_5_1:
+    case GL_FLOAT:
+    case GL_HALF_FLOAT:
+    case GL_HALF_FLOAT_OES:
+    case GL_UNSIGNED_INT_10F_11F_11F_REV:
+    case GL_UNSIGNED_INT_2_10_10_10_REV:
       return true;
 
     default:
@@ -347,6 +464,136 @@ class ScopedBindRenderbuffer {
   raw_ref<const WebGLWebGPUDriver> driver_;
   GLint prev_renderbuffer_ = 0;
 };
+
+class ScopedResetPixelUnpack {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedResetPixelUnpack(const WebGLWebGPUDriver& driver,
+                         GLint row_length,
+                         GLint skip_pixels,
+                         GLint skip_rows)
+      : driver_(driver),
+        row_length_(row_length),
+        skip_pixels_(skip_pixels),
+        skip_rows_(skip_rows) {
+    if (row_length_ != 0) {
+      GLFN(driver_, glPixelStorei)(GL_UNPACK_ROW_LENGTH, 0);
+    }
+    if (skip_pixels_ != 0) {
+      GLFN(driver_, glPixelStorei)(GL_UNPACK_SKIP_PIXELS, 0);
+    }
+    if (skip_rows_ != 0) {
+      GLFN(driver_, glPixelStorei)(GL_UNPACK_SKIP_ROWS, 0);
+    }
+  }
+
+  ~ScopedResetPixelUnpack() {
+    if (row_length_ != 0) {
+      GLFN(driver_, glPixelStorei)(GL_UNPACK_ROW_LENGTH, row_length_);
+    }
+    if (skip_pixels_ != 0) {
+      GLFN(driver_, glPixelStorei)(GL_UNPACK_SKIP_PIXELS, skip_pixels_);
+    }
+    if (skip_rows_ != 0) {
+      GLFN(driver_, glPixelStorei)(GL_UNPACK_SKIP_ROWS, skip_rows_);
+    }
+  }
+
+  ScopedResetPixelUnpack(const ScopedResetPixelUnpack&) = delete;
+  ScopedResetPixelUnpack& operator=(const ScopedResetPixelUnpack&) = delete;
+
+ private:
+  const WebGLWebGPUDriver& driver_;
+  GLint row_length_;
+  GLint skip_pixels_;
+  GLint skip_rows_;
+};
+
+base::expected<ExternalImageSource, ExternalImageError>
+GetExternalImageSourceFromCanvas(CanvasRenderingContextHost* canvas,
+                                 ExternalImageDstInfo dst_info) {
+  if (canvas->IsOffscreenCanvas()) {
+    return GetExternalImageSourceFrom(static_cast<OffscreenCanvas*>(canvas),
+                                      dst_info);
+  }
+  CHECK(canvas->IsCanvasElement());
+  return GetExternalImageSourceFrom(static_cast<HTMLCanvasElement*>(canvas),
+                                    dst_info);
+}
+
+base::expected<ExternalImageSource, ExternalImageError> GetExternalImageSource(
+    CanvasRenderingContextHost* canvas,
+    ExternalImageDstInfo dst_info) {
+  base::expected<ExternalImageSource, ExternalImageError> image =
+      GetExternalImageSourceFromCanvas(canvas, dst_info);
+  if (image) {
+    return image;
+  }
+  if (image.error() != ExternalImageError::kNoRenderingContext &&
+      image.error() != ExternalImageError::kPlaceholderCanvas) {
+    return image;
+  }
+  // WebGPU rejects placeholder and contextless canvases before checking size or
+  // origin tainting, whereas WebGL allows both (with committed OffscreenCanvas
+  // frames or transparent black) and requires checking 0-sized canvases first.
+  //
+  // TODO(crbug.com/413078308): Consider refactoring external_image_utils to
+  // align WebGPU and WebGL canvas error handling and remove these extra checks.
+  if (!canvas->IsPaintable()) {
+    return base::unexpected(ExternalImageError::kUnexpectedError);
+  }
+  if (image.error() == ExternalImageError::kPlaceholderCanvas) {
+    CHECK(canvas->IsCanvasElement());
+    if (canvas->WouldTaintOrigin()) {
+      return base::unexpected(ExternalImageError::kTaintedOrigin);
+    }
+    auto* html_canvas = static_cast<HTMLCanvasElement*>(canvas);
+    if (html_canvas->HasOffscreenCanvasFrame()) {
+      scoped_refptr<StaticBitmapImage> bitmap =
+          html_canvas->OffscreenCanvasFrame()->Bitmap();
+      if (!bitmap) {
+        return base::unexpected(ExternalImageError::kUnexpectedError);
+      }
+      const uint32_t width = static_cast<uint32_t>(bitmap->width());
+      const uint32_t height = static_cast<uint32_t>(bitmap->height());
+      return ExternalImageSource{
+          .image = std::move(bitmap),
+          .width = width,
+          .height = height,
+      };
+    }
+  }
+  // Canvases without a context, including placeholders for an
+  // OffscreenCanvas without a committed frame yet, are transparent black.
+  return ExternalImageSource{
+      .width = static_cast<uint32_t>(canvas->Size().width()),
+      .height = static_cast<uint32_t>(canvas->Size().height()),
+  };
+}
+
+template <typename Source>
+base::expected<ExternalImageSource, ExternalImageError> GetExternalImageSource(
+    Source* source,
+    ExternalImageDstInfo dst_info) {
+  return GetExternalImageSourceFrom(source, dst_info);
+}
+
+// TODO(crbug.com/413078308): Revisit splitting
+// ExternalImageError::kUnexpectedError in external_image_utils when wiring up
+// HTMLVideoElement / VideoFrame.
+bool ShouldReportUnexpectedError(HTMLImageElement*) {
+  return true;
+}
+
+bool ShouldReportUnexpectedError(CanvasRenderingContextHost* canvas) {
+  return !canvas->IsPaintable();
+}
+
+template <typename Source>
+bool ShouldReportUnexpectedError(Source*) {
+  return false;
+}
 
 std::string_view GetErrorString(GLenum error) {
   switch (error) {
@@ -2443,35 +2690,379 @@ void WebGLRenderingContextWebGPUBase::texImage2D(
                                          pixel_data_size, pixel_data);
 }
 
+struct WebGLRenderingContextWebGPUBase::TexImageSourceParams {
+  const char* FunctionName() const {
+    return is_sub_image ? "texSubImage2D" : "texImage2D";
+  }
+
+  GLenum target = 0;
+  GLint level = 0;
+  bool is_sub_image = false;
+
+  // Only used by texImage2D.
+  GLint internalformat = 0;
+  GLint border = 0;
+
+  // Only used by texSubImage2D.
+  GLint xoffset = 0;
+  GLint yoffset = 0;
+
+  GLenum format = 0;
+  GLenum type = 0;
+
+  // Only set by the WebGL2 overloads taking an explicit size.
+  std::optional<GLsizei> width;
+  std::optional<GLsizei> height;
+};
+
+void WebGLRenderingContextWebGPUBase::HandleExternalImageError(
+    const char* function_name,
+    ExternalImageError error,
+    bool report_unexpected_error,
+    ExceptionState& exception_state) {
+  ExternalImageErrorMapping mapping = GetExternalImageErrorMapping(error);
+  if (mapping.dom_exception == DOMExceptionCode::kSecurityError) {
+    exception_state.ThrowSecurityError(mapping.message);
+    return;
+  }
+  if (error == ExternalImageError::kUnexpectedError &&
+      !report_unexpected_error) {
+    return;
+  }
+  CHECK_NE(mapping.gl_error, static_cast<GLenum>(GL_NO_ERROR));
+  InsertGLError(mapping.gl_error, function_name, mapping.message);
+}
+
+template <typename Source>
+void WebGLRenderingContextWebGPUBase::TexImageFromSource(
+    const TexImageSourceParams& params,
+    Source* source,
+    ExceptionState& exception_state) {
+  if (IsLost()) {
+    return;
+  }
+
+  // Checked before source extraction to match WebGL2RenderingContextBase.
+  //
+  // TODO(crbug.com/413078308): Revisit moving this into
+  // ValidateTexImageSourceParams after shipping if spec/CTS allow it.
+  if (pixel_unpack_buffer_binding_) {
+    InsertGLError(GL_INVALID_OPERATION, params.FunctionName(),
+                  "a buffer is bound to PIXEL_UNPACK_BUFFER");
+    return;
+  }
+
+  bool should_flip_y = unpack_flip_y_;
+  ExternalImageDstInfo dst_info = {
+      .premultiplied_alpha = unpack_premultiply_alpha_,
+      .color_space = PredefinedColorSpace::kSRGB,
+      // TODO(crbug.com/413078308): Support unpackColorSpace and
+      // UNPACK_COLORSPACE_CONVERSION_WEBGL == NONE.
+  };
+
+  // Extract and validate the source before GL parameter validation so
+  // SecurityErrors and source errors take precedence per WebGL spec.
+  base::expected<ExternalImageSource, ExternalImageError> image =
+      GetExternalImageSource(source, dst_info);
+  if (!image) {
+    HandleExternalImageError(params.FunctionName(), image.error(),
+                             ShouldReportUnexpectedError(source),
+                             exception_state);
+    return;
+  }
+
+  if constexpr (std::is_same_v<Source, ImageBitmap>) {
+    // ImageBitmaps ignore UNPACK_FLIP_Y_WEBGL, UNPACK_PREMULTIPLY_ALPHA_WEBGL
+    // and UNPACK_COLORSPACE_CONVERSION_WEBGL.
+    should_flip_y = false;
+    dst_info.premultiplied_alpha = source->IsPremultiplied();
+  }
+
+  if (TexImageFromExternalImage(params, *image, should_flip_y,
+                                dst_info.premultiplied_alpha)) {
+    if constexpr (std::is_same_v<Source, HTMLImageElement>) {
+      if (canvas() && source->CachedImage() &&
+          IsA<SVGImage>(source->CachedImage()->GetImage())) {
+        UseCounter::Count(canvas()->GetDocument(), WebFeature::kSVGInWebGL);
+      }
+    }
+  }
+}
+
+WebGLTexture* WebGLRenderingContextWebGPUBase::ValidateTexImageSourceParams(
+    const TexImageSourceParams& params) {
+  // ANGLE has default textures, so check the binding here to not upload to
+  // texture 0.
+  //
+  // TODO(crbug.com/413078308): Reject default texture 0 in ANGLE's WebGL
+  // compatibility mode and remove this check.
+  TextureTarget texture_target;
+  switch (params.target) {
+    case GL_TEXTURE_2D:
+      texture_target = TextureTarget::k2D;
+      break;
+    case GL_TEXTURE_CUBE_MAP_POSITIVE_X:
+    case GL_TEXTURE_CUBE_MAP_NEGATIVE_X:
+    case GL_TEXTURE_CUBE_MAP_POSITIVE_Y:
+    case GL_TEXTURE_CUBE_MAP_NEGATIVE_Y:
+    case GL_TEXTURE_CUBE_MAP_POSITIVE_Z:
+    case GL_TEXTURE_CUBE_MAP_NEGATIVE_Z:
+      texture_target = TextureTarget::kCubeMap;
+      break;
+    default:
+      InsertGLError(GL_INVALID_ENUM, params.FunctionName(),
+                    "invalid texture target");
+      return nullptr;
+  }
+  WebGLTexture* texture = bound_textures_[static_cast<size_t>(texture_target)]
+                                         [active_texture_unit_];
+  if (!texture) {
+    InsertGLError(GL_INVALID_OPERATION, params.FunctionName(),
+                  "no texture bound to target");
+    return nullptr;
+  }
+
+  if (!params.is_sub_image &&
+      !IsTexImageSourceInternalFormat(params.internalformat)) {
+    InsertGLError(GL_INVALID_VALUE, params.FunctionName(),
+                  "invalid internalformat");
+    return nullptr;
+  }
+  if (!IsTexImageSourceFormat(params.format)) {
+    InsertGLError(GL_INVALID_ENUM, params.FunctionName(), "invalid format");
+    return nullptr;
+  }
+  if (!IsTexImageSourceType(params.type)) {
+    InsertGLError(GL_INVALID_ENUM, params.FunctionName(), "invalid type");
+    return nullptr;
+  }
+  // In WebGL 2, integer TexImageSource uploads only accept UNSIGNED_BYTE
+  // (excluding e.g. RGBA_INTEGER + UNSIGNED_INT_2_10_10_10_REV on RGB10_A2UI).
+  if (IsIntegerFormat(params.format) && params.type != GL_UNSIGNED_BYTE) {
+    InsertGLError(GL_INVALID_OPERATION, params.FunctionName(),
+                  "invalid format and type combination");
+    return nullptr;
+  }
+  if (params.width.value_or(0) < 0 || params.height.value_or(0) < 0) {
+    InsertGLError(GL_INVALID_VALUE, params.FunctionName(),
+                  "negative width or height");
+    return nullptr;
+  }
+  return texture;
+}
+
+bool WebGLRenderingContextWebGPUBase::TexImageFromExternalImage(
+    const TexImageSourceParams& params,
+    const ExternalImageSource& source,
+    bool flip_y,
+    bool premultiply_alpha) {
+  WebGLTexture* texture = ValidateTexImageSourceParams(params);
+  if (!texture) {
+    return false;
+  }
+
+  // Validate the source sub-rectangle here; CopyStaticImageBitmapToWGPUTexture
+  // CHECKs bounds.
+  GLint skip_pixels = 0;
+  GLint skip_rows = 0;
+  GLint row_length = 0;
+  if (IsWebGL2()) {
+    GLFN(driver_, glGetIntegerv)(GL_UNPACK_SKIP_PIXELS, &skip_pixels);
+    GLFN(driver_, glGetIntegerv)(GL_UNPACK_SKIP_ROWS, &skip_rows);
+    GLFN(driver_, glGetIntegerv)(GL_UNPACK_ROW_LENGTH, &row_length);
+    CHECK_GE(skip_pixels, 0);
+    CHECK_GE(skip_rows, 0);
+  }
+  const int64_t source_width = source.width;
+  const int64_t source_height = source.height;
+  const GLsizei width =
+      params.width.value_or(base::checked_cast<GLsizei>(source.width));
+  const GLsizei height =
+      params.height.value_or(base::checked_cast<GLsizei>(source.height));
+  if (skip_pixels > source_width || width > source_width - skip_pixels ||
+      skip_rows > source_height || height > source_height - skip_rows) {
+    InsertGLError(GL_INVALID_OPERATION, params.FunctionName(),
+                  "source sub-rectangle specified via pixel unpack parameters "
+                  "is invalid");
+    return false;
+  }
+
+  {
+    // Reset unpack params ignored for TexImageSource or already validated by
+    // Blink.
+    ScopedResetPixelUnpack reset_pixel_unpack(driver_, row_length, skip_pixels,
+                                              skip_rows);
+    if (params.is_sub_image) {
+      // ANGLE rejects null pixels for non-empty texSubImage2D, so validate each
+      // axis with an empty call.
+      RETURN_IF_GL_ERROR(
+          GLFN(driver_, glTexSubImage2DRobustANGLE)(
+              params.target, params.level, params.xoffset, params.yoffset,
+              width, 0, params.format, params.type, 0, nullptr),
+          false);
+      RETURN_IF_GL_ERROR(
+          GLFN(driver_, glTexSubImage2DRobustANGLE)(
+              params.target, params.level, params.xoffset, params.yoffset, 0,
+              height, params.format, params.type, 0, nullptr),
+          false);
+    } else {
+      // Let ANGLE validate remaining args and define the level without data.
+      RETURN_IF_GL_ERROR(
+          GLFN(driver_, glTexImage2DRobustANGLE)(
+              params.target, params.level, params.internalformat, width, height,
+              params.border, params.format, params.type, 0, nullptr),
+          false);
+    }
+  }
+  // Nothing to upload for empty sizes; for texImage2D from a contextless
+  // canvas, glTexImage2DRobustANGLE already defined a zero-initialized level
+  // via EGL_ROBUST_RESOURCE_INITIALIZATION.
+  if (width == 0 || height == 0 || (!params.is_sub_image && !source.image)) {
+    return true;
+  }
+
+  CopyExternalImageToTexture(params, texture, source, skip_pixels, skip_rows,
+                             width, height, flip_y, premultiply_alpha);
+  return true;
+}
+
+void WebGLRenderingContextWebGPUBase::CopyExternalImageToTexture(
+    const TexImageSourceParams& params,
+    WebGLTexture* texture,
+    const ExternalImageSource& source,
+    GLint skip_pixels,
+    GLint skip_rows,
+    GLsizei width,
+    GLsizei height,
+    bool flip_y,
+    bool premultiply_alpha) {
+  // TODO(crbug.com/413078308): Avoid the extra copy when copying the full
+  // image from a SharedImage already opened as a WebGPU texture by importing
+  // it directly in ANGLE.
+  wgpu::TextureDescriptor staging_desc = {
+      .label = "WebGLOnWebGPU TexImageSource staging",
+      .usage = wgpu::TextureUsage::CopyDst | wgpu::TextureUsage::CopySrc |
+               wgpu::TextureUsage::TextureBinding |
+               wgpu::TextureUsage::RenderAttachment,
+      .size = {static_cast<uint32_t>(width), static_cast<uint32_t>(height)},
+      // TODO(crbug.com/413078308): Support high-precision/HDR staging formats.
+      .format = wgpu::TextureFormat::RGBA8Unorm,
+  };
+  wgpu::Texture staging = device_.CreateTexture(&staging_desc);
+  if (!staging) {
+    InsertGLError(GL_OUT_OF_MEMORY, params.FunctionName(),
+                  "failed to create the staging texture");
+    return;
+  }
+  // Without an image, the source is transparent black like the
+  // zero-initialized staging texture.
+  if (source.image) {
+    // With UNPACK_FLIP_Y_WEBGL, the skipped rows are counted from the bottom
+    // of the source.
+    const int64_t source_height = source.height;
+    const wgpu::Origin2D origin = {
+        .x = static_cast<uint32_t>(skip_pixels),
+        .y = static_cast<uint32_t>(flip_y ? source_height - skip_rows - height
+                                          : skip_rows),
+    };
+    if (!CopyStaticImageBitmapToWGPUTexture(
+            dawn_control_client_, device_, source.image.get(), origin,
+            staging_desc.size, {.texture = staging}, premultiply_alpha,
+            PredefinedColorSpace::kSRGB, flip_y)) {
+      InsertGLError(GL_OUT_OF_MEMORY, params.FunctionName(),
+                    "failed to copy the source");
+      return;
+    }
+  }
+
+  // Import the wgpu::Texture as a glTexture to use in CopySubTextureCHROMIUM.
+  constexpr auto kImageAttribs = std::to_array<EGLint>({EGL_NONE});
+  EGLImage staging_image = EGLFN(driver_, eglCreateImageKHR)(
+      driver_.display, EGL_NO_CONTEXT, EGL_WEBGPU_TEXTURE_ANGLE, staging.Get(),
+      kImageAttribs.data());
+  if (staging_image == EGL_NO_IMAGE) {
+    InsertGLError(GL_OUT_OF_MEMORY, params.FunctionName(),
+                  "failed to import the staging texture");
+    return;
+  }
+  absl::Cleanup destroy_image = [&] {
+    EGLFN(driver_, eglDestroyImageKHR)(driver_.display, staging_image);
+  };
+  GLuint staging_texture = 0;
+  GLFN(driver_, glGenTextures)(1, &staging_texture);
+  absl::Cleanup delete_texture = [&] {
+    GLFN(driver_, glDeleteTextures)(1, &staging_texture);
+  };
+  {
+    ScopedBindTexture bind_staging_texture(driver_, GL_TEXTURE_2D,
+                                           staging_texture);
+    RETURN_IF_GL_ERROR(GLFN(driver_, glEGLImageTargetTexture2DOES)(
+        GL_TEXTURE_2D, staging_image));
+  }
+
+  // The conversions are already done, so copy the texels as is. ANGLE keeps
+  // the staging texture alive until the copy executes.
+  GLFN(driver_, glCopySubTextureCHROMIUM)(
+      staging_texture, 0, params.target, texture->Object(), params.level,
+      params.xoffset, params.yoffset, 0, 0, width, height, GL_FALSE, GL_FALSE,
+      GL_FALSE);
+}
+
 void WebGLRenderingContextWebGPUBase::texImage2D(GLenum target,
                                                  GLint level,
                                                  GLint internalformat,
                                                  GLenum format,
                                                  GLenum type,
-                                                 ImageData*) {
-  NOTIMPLEMENTED();
+                                                 ImageData* pixels) {
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .internalformat = internalformat,
+          .format = format,
+          .type = type,
+      },
+      pixels, ASSERT_NO_EXCEPTION);
 }
 
-void WebGLRenderingContextWebGPUBase::texImage2D(ScriptState*,
-                                                 GLenum target,
-                                                 GLint level,
-                                                 GLint internalformat,
-                                                 GLenum format,
-                                                 GLenum type,
-                                                 HTMLImageElement*,
-                                                 ExceptionState&) {
-  NOTIMPLEMENTED();
+void WebGLRenderingContextWebGPUBase::texImage2D(
+    ScriptState*,
+    GLenum target,
+    GLint level,
+    GLint internalformat,
+    GLenum format,
+    GLenum type,
+    HTMLImageElement* image,
+    ExceptionState& exception_state) {
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .internalformat = internalformat,
+          .format = format,
+          .type = type,
+      },
+      image, exception_state);
 }
 
-void WebGLRenderingContextWebGPUBase::texImage2D(ScriptState*,
-                                                 GLenum target,
-                                                 GLint level,
-                                                 GLint internalformat,
-                                                 GLenum format,
-                                                 GLenum type,
-                                                 CanvasRenderingContextHost*,
-                                                 ExceptionState&) {
-  NOTIMPLEMENTED();
+void WebGLRenderingContextWebGPUBase::texImage2D(
+    ScriptState*,
+    GLenum target,
+    GLint level,
+    GLint internalformat,
+    GLenum format,
+    GLenum type,
+    CanvasRenderingContextHost* canvas,
+    ExceptionState& exception_state) {
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .internalformat = internalformat,
+          .format = format,
+          .type = type,
+      },
+      canvas, exception_state);
 }
 
 void WebGLRenderingContextWebGPUBase::texImage2D(ScriptState*,
@@ -2496,14 +3087,23 @@ void WebGLRenderingContextWebGPUBase::texImage2D(ScriptState*,
   NOTIMPLEMENTED();
 }
 
-void WebGLRenderingContextWebGPUBase::texImage2D(GLenum target,
-                                                 GLint level,
-                                                 GLint internalformat,
-                                                 GLenum format,
-                                                 GLenum type,
-                                                 ImageBitmap*,
-                                                 ExceptionState&) {
-  NOTIMPLEMENTED();
+void WebGLRenderingContextWebGPUBase::texImage2D(
+    GLenum target,
+    GLint level,
+    GLint internalformat,
+    GLenum format,
+    GLenum type,
+    ImageBitmap* bitmap,
+    ExceptionState& exception_state) {
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .internalformat = internalformat,
+          .format = format,
+          .type = type,
+      },
+      bitmap, exception_state);
 }
 
 void WebGLRenderingContextWebGPUBase::texSubImage2D(
@@ -2539,32 +3139,64 @@ void WebGLRenderingContextWebGPUBase::texSubImage2D(GLenum target,
                                                     GLint yoffset,
                                                     GLenum format,
                                                     GLenum type,
-                                                    ImageData*) {
-  NOTIMPLEMENTED();
+                                                    ImageData* pixels) {
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .is_sub_image = true,
+          .xoffset = xoffset,
+          .yoffset = yoffset,
+          .format = format,
+          .type = type,
+      },
+      pixels, ASSERT_NO_EXCEPTION);
 }
 
-void WebGLRenderingContextWebGPUBase::texSubImage2D(ScriptState*,
-                                                    GLenum target,
-                                                    GLint level,
-                                                    GLint xoffset,
-                                                    GLint yoffset,
-                                                    GLenum format,
-                                                    GLenum type,
-                                                    HTMLImageElement*,
-                                                    ExceptionState&) {
-  NOTIMPLEMENTED();
+void WebGLRenderingContextWebGPUBase::texSubImage2D(
+    ScriptState*,
+    GLenum target,
+    GLint level,
+    GLint xoffset,
+    GLint yoffset,
+    GLenum format,
+    GLenum type,
+    HTMLImageElement* image,
+    ExceptionState& exception_state) {
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .is_sub_image = true,
+          .xoffset = xoffset,
+          .yoffset = yoffset,
+          .format = format,
+          .type = type,
+      },
+      image, exception_state);
 }
 
-void WebGLRenderingContextWebGPUBase::texSubImage2D(ScriptState*,
-                                                    GLenum target,
-                                                    GLint level,
-                                                    GLint xoffset,
-                                                    GLint yoffset,
-                                                    GLenum format,
-                                                    GLenum type,
-                                                    CanvasRenderingContextHost*,
-                                                    ExceptionState&) {
-  NOTIMPLEMENTED();
+void WebGLRenderingContextWebGPUBase::texSubImage2D(
+    ScriptState*,
+    GLenum target,
+    GLint level,
+    GLint xoffset,
+    GLint yoffset,
+    GLenum format,
+    GLenum type,
+    CanvasRenderingContextHost* canvas,
+    ExceptionState& exception_state) {
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .is_sub_image = true,
+          .xoffset = xoffset,
+          .yoffset = yoffset,
+          .format = format,
+          .type = type,
+      },
+      canvas, exception_state);
 }
 void WebGLRenderingContextWebGPUBase::texSubImage2D(ScriptState*,
                                                     GLenum target,
@@ -2590,15 +3222,26 @@ void WebGLRenderingContextWebGPUBase::texSubImage2D(ScriptState*,
   NOTIMPLEMENTED();
 }
 
-void WebGLRenderingContextWebGPUBase::texSubImage2D(GLenum target,
-                                                    GLint level,
-                                                    GLint xoffset,
-                                                    GLint yoffset,
-                                                    GLenum format,
-                                                    GLenum type,
-                                                    ImageBitmap*,
-                                                    ExceptionState&) {
-  NOTIMPLEMENTED();
+void WebGLRenderingContextWebGPUBase::texSubImage2D(
+    GLenum target,
+    GLint level,
+    GLint xoffset,
+    GLint yoffset,
+    GLenum format,
+    GLenum type,
+    ImageBitmap* bitmap,
+    ExceptionState& exception_state) {
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .is_sub_image = true,
+          .xoffset = xoffset,
+          .yoffset = yoffset,
+          .format = format,
+          .type = type,
+      },
+      bitmap, exception_state);
 }
 
 // TODO(413078308): Add validation that the uniform location still being current
@@ -3082,7 +3725,18 @@ void WebGLRenderingContextWebGPUBase::texImage2D(GLenum target,
                                                  GLenum format,
                                                  GLenum type,
                                                  ImageData* pixels) {
-  NOTIMPLEMENTED();
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .internalformat = internalformat,
+          .border = border,
+          .format = format,
+          .type = type,
+          .width = width,
+          .height = height,
+      },
+      pixels, ASSERT_NO_EXCEPTION);
 }
 
 void WebGLRenderingContextWebGPUBase::texImage2D(
@@ -3097,7 +3751,18 @@ void WebGLRenderingContextWebGPUBase::texImage2D(
     GLenum type,
     HTMLImageElement* image,
     ExceptionState& exception_state) {
-  NOTIMPLEMENTED();
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .internalformat = internalformat,
+          .border = border,
+          .format = format,
+          .type = type,
+          .width = width,
+          .height = height,
+      },
+      image, exception_state);
 }
 
 void WebGLRenderingContextWebGPUBase::texImage2D(
@@ -3112,7 +3777,18 @@ void WebGLRenderingContextWebGPUBase::texImage2D(
     GLenum type,
     CanvasRenderingContextHost* canvas,
     ExceptionState& exception_state) {
-  NOTIMPLEMENTED();
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .internalformat = internalformat,
+          .border = border,
+          .format = format,
+          .type = type,
+          .width = width,
+          .height = height,
+      },
+      canvas, exception_state);
 }
 
 void WebGLRenderingContextWebGPUBase::texImage2D(
@@ -3156,7 +3832,18 @@ void WebGLRenderingContextWebGPUBase::texImage2D(
     GLenum type,
     ImageBitmap* bitmap,
     ExceptionState& exception_state) {
-  NOTIMPLEMENTED();
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .internalformat = internalformat,
+          .border = border,
+          .format = format,
+          .type = type,
+          .width = width,
+          .height = height,
+      },
+      bitmap, exception_state);
 }
 
 void WebGLRenderingContextWebGPUBase::texImage2D(
@@ -3205,7 +3892,19 @@ void WebGLRenderingContextWebGPUBase::texSubImage2D(GLenum target,
                                                     GLenum format,
                                                     GLenum type,
                                                     ImageData* pixels) {
-  NOTIMPLEMENTED();
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .is_sub_image = true,
+          .xoffset = xoffset,
+          .yoffset = yoffset,
+          .format = format,
+          .type = type,
+          .width = width,
+          .height = height,
+      },
+      pixels, ASSERT_NO_EXCEPTION);
 }
 
 void WebGLRenderingContextWebGPUBase::texSubImage2D(
@@ -3220,7 +3919,19 @@ void WebGLRenderingContextWebGPUBase::texSubImage2D(
     GLenum type,
     HTMLImageElement* image,
     ExceptionState& exception_state) {
-  NOTIMPLEMENTED();
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .is_sub_image = true,
+          .xoffset = xoffset,
+          .yoffset = yoffset,
+          .format = format,
+          .type = type,
+          .width = width,
+          .height = height,
+      },
+      image, exception_state);
 }
 
 void WebGLRenderingContextWebGPUBase::texSubImage2D(
@@ -3235,7 +3946,19 @@ void WebGLRenderingContextWebGPUBase::texSubImage2D(
     GLenum type,
     CanvasRenderingContextHost* canvas,
     ExceptionState& exception_state) {
-  NOTIMPLEMENTED();
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .is_sub_image = true,
+          .xoffset = xoffset,
+          .yoffset = yoffset,
+          .format = format,
+          .type = type,
+          .width = width,
+          .height = height,
+      },
+      canvas, exception_state);
 }
 
 void WebGLRenderingContextWebGPUBase::texSubImage2D(
@@ -3279,7 +4002,19 @@ void WebGLRenderingContextWebGPUBase::texSubImage2D(
     GLenum type,
     ImageBitmap* bitmap,
     ExceptionState& exception_state) {
-  NOTIMPLEMENTED();
+  TexImageFromSource(
+      {
+          .target = target,
+          .level = level,
+          .is_sub_image = true,
+          .xoffset = xoffset,
+          .yoffset = yoffset,
+          .format = format,
+          .type = type,
+          .width = width,
+          .height = height,
+      },
+      bitmap, exception_state);
 }
 
 void WebGLRenderingContextWebGPUBase::texSubImage2D(

@@ -12,6 +12,7 @@
 #include "media/base/video_transformation.h"
 #include "media/base/video_util.h"
 #include "media/gfx/paint_canvas_video_renderer.h"
+#include "third_party/angle/include/GLES2/gl2.h"
 #include "third_party/blink/renderer/core/html/media/html_video_element.h"
 #include "third_party/blink/renderer/modules/webcodecs/video_frame.h"
 #include "third_party/blink/renderer/modules/webgpu/dawn_conversions.h"
@@ -61,79 +62,6 @@ bool DstColorSpaceSupportedByZeroCopy(
       break;
   }
   return false;
-}
-
-struct ExternalImageException {
-  DOMExceptionCode code;
-  const char* message;
-};
-
-ExternalImageException GetExternalImageException(ExternalImageError error) {
-  switch (error) {
-    case ExternalImageError::kDetachedImageBitmap:
-      return {
-          DOMExceptionCode::kInvalidStateError,
-          "ImageBitmap has been detached.",
-      };
-
-    case ExternalImageError::kDetachedImageData:
-      return {
-          DOMExceptionCode::kInvalidStateError,
-          "The source data has been detached.",
-      };
-
-    case ExternalImageError::kMissingVideoFrame:
-      return {
-          DOMExceptionCode::kOperationError,
-          "Failed to import texture from video source that doesn't have "
-          "back resource.",
-      };
-
-    case ExternalImageError::kMissingVideoSource:
-      return {
-          DOMExceptionCode::kOperationError,
-          "Missing video source.",
-      };
-
-    case ExternalImageError::kNoRenderingContext:
-      return {
-          DOMExceptionCode::kOperationError,
-          "copyExternalImageToTexture() doesn't support canvas without "
-          "rendering context.",
-      };
-
-    case ExternalImageError::kOutOfMemory:
-    case ExternalImageError::kUnexpectedError:
-      return {
-          DOMExceptionCode::kOperationError,
-          "Could not get the source image.",
-      };
-
-    case ExternalImageError::kPlaceholderCanvas:
-      return {
-          DOMExceptionCode::kInvalidStateError,
-          "Cannot copy from a canvas that has had "
-          "transferControlToOffscreen() called.",
-      };
-
-    case ExternalImageError::kTaintedOrigin:
-      return {
-          DOMExceptionCode::kSecurityError,
-          "The external image is tainted by cross-origin data.",
-      };
-
-    case ExternalImageError::kTransferredOffscreenCanvas:
-      return {
-          DOMExceptionCode::kInvalidStateError,
-          "OffscreenCanvas has been transferred.",
-      };
-
-    case ExternalImageError::kZeroSizedVideoFrame:
-      return {
-          DOMExceptionCode::kOperationError,
-          "Cannot import from zero sized video frame.",
-      };
-  }
 }
 
 }  // namespace
@@ -218,13 +146,98 @@ bool IsSameGamutAndGamma(gfx::ColorSpace src_color_space,
   return false;
 }
 
+ExternalImageErrorMapping GetExternalImageErrorMapping(
+    ExternalImageError error) {
+  switch (error) {
+    case ExternalImageError::kDetachedImageBitmap:
+      return {
+          DOMExceptionCode::kInvalidStateError,
+          GL_INVALID_VALUE,
+          "ImageBitmap has been detached.",
+      };
+
+    case ExternalImageError::kDetachedImageData:
+      return {
+          DOMExceptionCode::kInvalidStateError,
+          GL_INVALID_VALUE,
+          "The source data has been detached.",
+      };
+
+    case ExternalImageError::kMissingVideoFrame:
+      return {
+          DOMExceptionCode::kOperationError,
+          GL_NO_ERROR,
+          "Failed to import texture from video source that doesn't have "
+          "back resource.",
+      };
+
+    case ExternalImageError::kMissingVideoSource:
+      return {
+          DOMExceptionCode::kOperationError,
+          GL_NO_ERROR,
+          "Missing video source.",
+      };
+
+    case ExternalImageError::kNoRenderingContext:
+      return {
+          DOMExceptionCode::kOperationError,
+          GL_NO_ERROR,
+          "copyExternalImageToTexture() doesn't support canvas without "
+          "rendering context.",
+      };
+
+    case ExternalImageError::kOutOfMemory:
+      return {
+          DOMExceptionCode::kOperationError,
+          GL_OUT_OF_MEMORY,
+          "Could not get the source image.",
+      };
+
+    case ExternalImageError::kPlaceholderCanvas:
+      return {
+          DOMExceptionCode::kInvalidStateError,
+          GL_NO_ERROR,
+          "Cannot copy from a canvas that has had "
+          "transferControlToOffscreen() called.",
+      };
+
+    case ExternalImageError::kTaintedOrigin:
+      return {
+          DOMExceptionCode::kSecurityError,
+          GL_NO_ERROR,
+          "The external image is tainted by cross-origin data.",
+      };
+
+    case ExternalImageError::kTransferredOffscreenCanvas:
+      return {
+          DOMExceptionCode::kInvalidStateError,
+          GL_INVALID_VALUE,
+          "OffscreenCanvas has been transferred.",
+      };
+
+    case ExternalImageError::kUnexpectedError:
+      return {
+          DOMExceptionCode::kOperationError,
+          GL_INVALID_VALUE,
+          "Could not get the source image.",
+      };
+
+    case ExternalImageError::kZeroSizedVideoFrame:
+      return {
+          DOMExceptionCode::kOperationError,
+          GL_NO_ERROR,
+          "Cannot import from zero sized video frame.",
+      };
+  }
+}
+
 void ThrowExternalImageError(ExternalImageError error,
                              ExceptionState& exception_state) {
-  ExternalImageException exception = GetExternalImageException(error);
-  if (exception.code == DOMExceptionCode::kSecurityError) {
-    exception_state.ThrowSecurityError(exception.message);
+  ExternalImageErrorMapping mapping = GetExternalImageErrorMapping(error);
+  if (mapping.dom_exception == DOMExceptionCode::kSecurityError) {
+    exception_state.ThrowSecurityError(mapping.message);
   } else {
-    exception_state.ThrowDOMException(exception.code, exception.message);
+    exception_state.ThrowDOMException(mapping.dom_exception, mapping.message);
   }
 }
 

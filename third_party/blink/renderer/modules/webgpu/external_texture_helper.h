@@ -10,7 +10,9 @@
 #include "base/memory/raw_ptr.h"
 #include "base/types/expected.h"
 #include "media/base/video_frame.h"
+#include "third_party/angle/include/GLES2/gl2.h"
 #include "third_party/blink/renderer/modules/webgpu/dawn_object.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/graphics/predefined_color_space.h"
 
 namespace gfx {
@@ -89,6 +91,16 @@ enum class ExternalImageError {
   // The video frame has a zero width or height.
   kZeroSizedVideoFrame,
 };
+
+struct ExternalImageErrorMapping {
+  DOMExceptionCode dom_exception;
+  // GL_NO_ERROR when the error does not map to a GL error.
+  GLenum gl_error;
+  const char* message;
+};
+
+ExternalImageErrorMapping GetExternalImageErrorMapping(
+    ExternalImageError error);
 
 // Throws the WebGPU `DOMException` corresponding to `error`.
 void ThrowExternalImageError(ExternalImageError error,

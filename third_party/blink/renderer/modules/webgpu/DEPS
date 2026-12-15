@@ -20,6 +20,7 @@ include_rules = [
     "+media/base/wait_and_replace_sync_token_client.h",
     "+media/gfx/paint_canvas_video_renderer.h",
     "+services/metrics/public/cpp/ukm_builders.h",
+    "+third_party/angle/include/GLES2/gl2.h",
 ]
 
 specific_include_rules = {
