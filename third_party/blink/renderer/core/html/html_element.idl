@@ -41,6 +41,9 @@
     [RuntimeEnabled=WebAutocorrectByDefault, CEReactions] attribute boolean autocorrect;
     [Measure] attribute DOMString autocapitalize;
 
+    // https://open-ui.org/components/focusgroup-v2.explainer/#manual-row-enrollment
+    [CEReactions, Reflect, RuntimeEnabled=FocusgroupV2] attribute boolean focusGroupRow;
+
     [RaisesException] ElementInternals attachInternals(optional AttachInternalsOptions options);
 
     // EditContext

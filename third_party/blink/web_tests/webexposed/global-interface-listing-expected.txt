@@ -4062,6 +4062,7 @@ interface HTMLElement : Element
     getter editContext
     getter enterKeyHint
     getter focusGroup
+    getter focusGroupRow
     getter focusGroupStart
     getter hidden
     getter inert
@@ -4220,6 +4221,7 @@ interface HTMLElement : Element
     setter editContext
     setter enterKeyHint
     setter focusGroup
+    setter focusGroupRow
     setter focusGroupStart
     setter hidden
     setter inert
