@@ -437,6 +437,10 @@ IDBRequest* IDBObjectStore::DoPut(ScriptState* script_state,
   // side effects (i.e. getters) are not triggered. Construct the
   // clone lazily since the operation may be expensive.
   ScriptValue clone;
+  // Also strictly enforce that scripts can't run, even if the v8 heap is
+  // corrupted.
+  v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+      isolate, v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
 
   const IDBKeyPath& key_path = IdbKeyPath();
   const bool uses_in_line_keys = !key_path.IsNull();
@@ -746,6 +750,9 @@ class IndexPopulator final : public NativeEventListener {
                        ASSERT_NO_EXCEPTION);
 
       const IDBKey* primary_key = cursor->IdbPrimaryKey();
+      v8::Isolate::DisallowJavascriptExecutionScope disallow_js(
+          script_state_->GetIsolate(),
+          v8::Isolate::DisallowJavascriptExecutionScope::CRASH_ON_FAILURE);
       ScriptValue value = cursor->value(script_state_);
 
       transaction_->SetIndexKeys(
