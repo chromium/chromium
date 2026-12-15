@@ -3784,4 +3784,29 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
           assertEquals(4, metrics.count('NewTabPage.Launchpad.UserAction'));
         });
   });
+
+  test('suppresses entry animation when reconnected after loading', async () => {
+    handler.setResultFor('getTasks', Promise.resolve({
+      tasks: [createTask({id: 'task-1', title: 'Task 1'})],
+      metadata: createMetadata(),
+    }));
+    const module = await createLaunchpadWidget();
+    assertFalse(module.hasAttribute('suppress-entry-animation'));
+    assertEquals(
+        'launchpad-card-in',
+        getComputedStyle(module.$.greetingRow).animationName);
+    assertEquals(
+        'launchpad-card-in',
+        getComputedStyle(module.$.taskList).animationName);
+
+    // Moving the widget in the DOM disconnects and reconnects it; entry
+    // animations must be suppressed so the card does not flash.
+    module.remove();
+    document.body.append(module);
+    await microtasksFinished();
+
+    assertTrue(module.hasAttribute('suppress-entry-animation'));
+    assertEquals('none', getComputedStyle(module.$.greetingRow).animationName);
+    assertEquals('none', getComputedStyle(module.$.taskList).animationName);
+  });
 });
