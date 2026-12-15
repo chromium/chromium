@@ -287,6 +287,9 @@ void ReportScheduler::Stop() {
   if (pref_change_registrar_.IsObserved(kCloudReportingUploadFrequency)) {
     pref_change_registrar_.Remove(kCloudReportingUploadFrequency);
   }
+  // Drop the result of the challenge fetch or report generation in progress,
+  // if any, so that it is not taken for the result of the next report.
+  report_generation_weak_ptr_factory_.InvalidateWeakPtrs();
   active_report_generation_config_ =
       ReportGenerationConfig(ReportTrigger::kTriggerNone);
   pending_triggers_ = 0;
@@ -441,6 +444,9 @@ void ReportScheduler::GenerateAndUploadReport(ReportTrigger trigger) {
 
 void ReportScheduler::StartReportGeneration(ReportTrigger trigger,
                                             bool is_retrying) {
+  // Only the challenge fetch and report generation started below may deliver
+  // a result.
+  report_generation_weak_ptr_factory_.InvalidateWeakPtrs();
   report_generation_start_time_ = base::TimeTicks::Now();
 
   ReportType report_type = TriggerToReportType(trigger);
@@ -453,7 +459,8 @@ void ReportScheduler::StartReportGeneration(ReportTrigger trigger,
   if (NeedChallenge(trigger, signals_mode)) {
     cloud_policy_client_->GenerateChromeProfileChallenge(
         base::BindOnce(&ReportScheduler::OnChallengeGenerated,
-                       weak_ptr_factory_.GetWeakPtr(), trigger, signals_mode));
+                       report_generation_weak_ptr_factory_.GetWeakPtr(),
+                       trigger, signals_mode));
   } else {
     ContinueGenerateAndUploadReport(trigger, signals_mode, std::nullopt);
   }
@@ -524,13 +531,13 @@ void ReportScheduler::ContinueGenerateAndUploadReport(
     profile_request_generator_->Generate(
         active_report_generation_config_,
         base::BindOnce(&ReportScheduler::OnReportGenerated,
-                       base::Unretained(this)));
+                       report_generation_weak_ptr_factory_.GetWeakPtr()));
   } else {
     DCHECK(report_generator_);
     report_generator_->Generate(
         active_report_generation_config_.report_type,
         base::BindOnce(&ReportScheduler::OnReportGenerated,
-                       base::Unretained(this)));
+                       report_generation_weak_ptr_factory_.GetWeakPtr()));
   }
 }
 
