@@ -126,6 +126,8 @@ std::optional<std::string> DecodeNonceSwitchValue(
 
 // Saves a DM token to a global location on the machine accessible to all
 // install modes of the browser (i.e., stable and all three side-by-side modes).
+// Returns false if no non-empty cloud management enrollment token is set,
+// unless `token` is `kInvalidDMToken`.
 bool StoreDMToken(const std::string& token);
 
 // Deletes any existing DMToken from the global location on the machine.
