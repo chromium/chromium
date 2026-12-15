@@ -146,6 +146,5 @@ robolectric_library("junit") {
     "//base:base_junit_test_support",
     "//third_party/junit",
     "//ui/android:ui_java",
-    "//ui/base:ui_base_types_java",
   ]
 }

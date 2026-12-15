@@ -536,7 +536,6 @@ if (is_android) {
       "//services/device/vibration/android:vibration_manager_java",
       "//services/device/wake_lock/power_save_blocker:java",
       "//services/service_manager/public/java:service_manager_java",
-      "//services/service_manager/public/mojom:mojom_java",
       "//third_party/jni_zero:jni_zero_java",
     ]
   }

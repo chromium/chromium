@@ -49,7 +49,6 @@ robolectric_library("junit_tests") {
     ":core_java",
     "//base:base_java",
     "//base:base_junit_test_support",
-    "//build/android:build_java",
     "//third_party/junit",
   ]
 }

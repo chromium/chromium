@@ -123,7 +123,6 @@ robolectric_library("junit") {
     "//chrome/browser/ui/browser_window/public/android:browser_window_interface_java",
     "//chrome/browser/ui/browser_window/public/android:java",
     "//chrome/test/android:chrome_java_unit_test_support",
-    "//components/browser_ui/styles/android:java",
     "//components/browser_ui/util/android:test_support_java",
     "//components/browser_ui/widget/android:java",
     "//components/embedder_support/android:context_menu_java",

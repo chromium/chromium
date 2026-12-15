@@ -325,7 +325,6 @@ robolectric_library("junit") {
   deps = [
     "//chrome/android/junit:chrome_junit_tests_helper",
     "//chrome/browser/commerce/price_tracking/android:java",
-    "//chrome/browser/hub:pane_base_java",
     "//chrome/browser/partnerbookmarks:java",
     "//chrome/browser/ui/android/signin:java",
     "//chrome/browser/ui/android/toolbar:optional_button_java",

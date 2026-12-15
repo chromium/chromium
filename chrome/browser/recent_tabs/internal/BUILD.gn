@@ -164,7 +164,6 @@ robolectric_library("junit") {
     "//chrome/browser/flags:java",
     "//chrome/browser/hub:java",
     "//chrome/browser/profiles/android:java",
-    "//chrome/browser/recent_tabs:helper_java",
     "//chrome/browser/recent_tabs:java",
     "//chrome/browser/tab:java",
     "//chrome/browser/tab_group_sync:factory_java",

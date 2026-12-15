@@ -117,7 +117,6 @@ robolectric_library("junit") {
     ":helper_java",
     ":java",
     ":junit_test_utils_java",
-    ":test_support_java",
     ":uma_java",
     "//base:base_java",
     "//base:base_java_test_support",

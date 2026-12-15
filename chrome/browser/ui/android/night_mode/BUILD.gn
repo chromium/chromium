@@ -138,7 +138,6 @@ robolectric_library("junit") {
   deps = [
     ":java",
     ":junit_resources",
-    ":night_mode_java_test_support",
     "//base:base_java",
     "//base:base_java_test_support",
     "//base:base_junit_test_support",

@@ -1384,7 +1384,6 @@ if (is_android) {
       "//base:base_java_test_support",
       "//base:base_junit_test_support",
       "//base:supplier_java",
-      "//chrome/browser/android/lifecycle:java",
       "//chrome/browser/context_sharing/tab_bottom_sheet/public/android:java",
       "//chrome/browser/feedback/android:factory_java",
       "//chrome/browser/feedback/android:java",
@@ -1399,7 +1398,6 @@ if (is_android) {
       "//chrome/browser/ui/browser_window/public/android:browser_window_interface_java",
       "//chrome/browser/ui/browser_window/public/android:java",
       "//chrome/browser/ui/messages/android:java",
-      "//components/browser_ui/styles/android:java",
       "//content/public/android:content_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/jni_zero:jni_zero_java",
@@ -1407,7 +1405,6 @@ if (is_android) {
       "//third_party/mockito:mockito_java",
       "//ui/android:ui_java",
       "//url:gurl_java",
-      "//url:gurl_junit_test_support",
     ]
   }
 }

@@ -97,9 +97,7 @@ robolectric_library("junit") {
     "//chrome/android:chrome_java",
     "//chrome/android:new_tab_page_utils_java",
     "//chrome/browser/android/lifecycle:java",
-    "//chrome/browser/educational_tip:java",
     "//chrome/browser/educational_tip:java_resources",
-    "//chrome/browser/first_run/android:java",
     "//chrome/browser/flags:java",
     "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",
@@ -109,7 +107,6 @@ robolectric_library("junit") {
     "//chrome/browser/tabmodel:java",
     "//chrome/browser/util:java",
     "//chrome/test/android:chrome_java_unit_test_support",
-    "//components/browser_ui/settings/android:java",
     "//components/browser_ui/styles/android:java",
     "//components/browser_ui/theme/android:java_resources",
     "//components/browser_ui/widget/android:java",
@@ -134,6 +131,5 @@ robolectric_library("junit") {
     "//ui/android:ui_no_recycler_view_java",
     "//ui/android:ui_recycler_view_java",
     "//url:gurl_java",
-    "//url:gurl_junit_test_support",
   ]
 }

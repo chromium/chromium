@@ -47,7 +47,6 @@ robolectric_library("junit") {
     "junit/src/org/chromium/components/payments/secure_payment_confirmation/SecurePaymentConfirmationViewBinderTest.java",
   ]
   deps = [
-    ":browser_binding_junit_test",
     ":java",
     "//base:base_java",
     "//base:base_java_test_support",
@@ -66,7 +65,6 @@ robolectric_library("junit") {
     "//components/url_formatter/android:url_formatter_java",
     "//content/public/android:content_java",
     "//content/public/android:content_java_resources",
-    "//mojo/public/java:system_java",
     "//third_party/android_deps:material_design_java",
     "//third_party/androidx:androidx_activity_activity_java",
     "//third_party/androidx:androidx_appcompat_appcompat_java",
