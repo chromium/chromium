@@ -10,7 +10,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "GPU FYI Mac arm64 Builder",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.gpu.fyi",
@@ -35,7 +35,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Mac FYI Retina Release (Apple M2)",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.gpu.fyi",
@@ -56,7 +56,7 @@
               "parent": {
                 "bucket": "ci",
                 "builder": "GPU FYI Mac arm64 Builder",
-                "project": "chromium"
+                "project": "chromium-m161"
               },
               "run_tests_serially": true,
               "use_test_trigger_cas": true
@@ -68,14 +68,14 @@
         {
           "bucket": "ci",
           "builder": "GPU FYI Mac arm64 Builder",
-          "project": "chromium"
+          "project": "chromium-m161"
         }
       ],
       "builder_ids_in_scope_for_testing": [
         {
           "bucket": "ci",
           "builder": "Mac FYI Retina Release (Apple M2)",
-          "project": "chromium"
+          "project": "chromium-m161"
         }
       ],
       "retry_failed_shards": false,

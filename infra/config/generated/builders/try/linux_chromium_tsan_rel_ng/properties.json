@@ -14,7 +14,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux TSan Builder",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.memory",
@@ -38,7 +38,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux TSan Tests",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.memory",
@@ -58,7 +58,7 @@
               "parent": {
                 "bucket": "ci",
                 "builder": "Linux TSan Builder",
-                "project": "chromium"
+                "project": "chromium-m161"
               }
             }
           }
@@ -68,14 +68,14 @@
         {
           "bucket": "ci",
           "builder": "Linux TSan Builder",
-          "project": "chromium"
+          "project": "chromium-m161"
         }
       ],
       "builder_ids_in_scope_for_testing": [
         {
           "bucket": "ci",
           "builder": "Linux TSan Tests",
-          "project": "chromium"
+          "project": "chromium-m161"
         }
       ],
       "targets_spec_directory": "infra/config/generated/builders/try/linux_chromium_tsan_rel_ng/targets"

@@ -10,7 +10,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux Builder (dbg)",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.linux",
@@ -37,7 +37,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux Tests (dbg)(1)",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.linux",
@@ -57,7 +57,7 @@
               "parent": {
                 "bucket": "ci",
                 "builder": "Linux Builder (dbg)",
-                "project": "chromium"
+                "project": "chromium-m161"
               }
             }
           }
@@ -67,14 +67,14 @@
         {
           "bucket": "ci",
           "builder": "Linux Builder (dbg)",
-          "project": "chromium"
+          "project": "chromium-m161"
         }
       ],
       "builder_ids_in_scope_for_testing": [
         {
           "bucket": "ci",
           "builder": "Linux Tests (dbg)(1)",
-          "project": "chromium"
+          "project": "chromium-m161"
         }
       ],
       "is_compile_only": true,

@@ -1,3 +1,0 @@
-ci/rts-model-packager
-try/rts-complement-runner
-try/rts-complement-trigger

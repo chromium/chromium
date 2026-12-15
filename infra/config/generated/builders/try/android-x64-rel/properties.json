@@ -14,7 +14,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "android-12l-x64-rel-cq",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.android",
@@ -45,7 +45,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "android-17-x64-rel",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.android",
@@ -76,7 +76,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "android-webview-13-x64-hostside-rel",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.android",
@@ -109,17 +109,17 @@
         {
           "bucket": "ci",
           "builder": "android-12l-x64-rel-cq",
-          "project": "chromium"
+          "project": "chromium-m161"
         },
         {
           "bucket": "ci",
           "builder": "android-17-x64-rel",
-          "project": "chromium"
+          "project": "chromium-m161"
         },
         {
           "bucket": "ci",
           "builder": "android-webview-13-x64-hostside-rel",
-          "project": "chromium"
+          "project": "chromium-m161"
         }
       ],
       "targets_spec_directory": "infra/config/generated/builders/try/android-x64-rel/targets"

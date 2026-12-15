@@ -10,7 +10,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "GPU FYI Linux Builder",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.gpu.fyi",
@@ -34,7 +34,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux FYI Release (AMD RX 5500 XT)",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.gpu.fyi",
@@ -54,7 +54,7 @@
               "parent": {
                 "bucket": "ci",
                 "builder": "GPU FYI Linux Builder",
-                "project": "chromium"
+                "project": "chromium-m161"
               },
               "run_tests_serially": true,
               "use_test_trigger_cas": true
@@ -64,7 +64,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux FYI Release (Intel UHD 630)",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.gpu.fyi",
@@ -84,7 +84,7 @@
               "parent": {
                 "bucket": "ci",
                 "builder": "GPU FYI Linux Builder",
-                "project": "chromium"
+                "project": "chromium-m161"
               },
               "run_tests_serially": true,
               "use_test_trigger_cas": true
@@ -94,7 +94,7 @@
             "builder_id": {
               "bucket": "ci",
               "builder": "Linux FYI Release (NVIDIA)",
-              "project": "chromium"
+              "project": "chromium-m161"
             },
             "builder_spec": {
               "builder_group": "chromium.gpu.fyi",
@@ -114,7 +114,7 @@
               "parent": {
                 "bucket": "ci",
                 "builder": "GPU FYI Linux Builder",
-                "project": "chromium"
+                "project": "chromium-m161"
               },
               "run_tests_serially": true,
               "use_test_trigger_cas": true
@@ -126,24 +126,24 @@
         {
           "bucket": "ci",
           "builder": "GPU FYI Linux Builder",
-          "project": "chromium"
+          "project": "chromium-m161"
         }
       ],
       "builder_ids_in_scope_for_testing": [
         {
           "bucket": "ci",
           "builder": "Linux FYI Release (AMD RX 5500 XT)",
-          "project": "chromium"
+          "project": "chromium-m161"
         },
         {
           "bucket": "ci",
           "builder": "Linux FYI Release (Intel UHD 630)",
-          "project": "chromium"
+          "project": "chromium-m161"
         },
         {
           "bucket": "ci",
           "builder": "Linux FYI Release (NVIDIA)",
-          "project": "chromium"
+          "project": "chromium-m161"
         }
       ],
       "retry_failed_shards": false,

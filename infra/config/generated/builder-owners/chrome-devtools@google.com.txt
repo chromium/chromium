@@ -1,6 +1,0 @@
-ci/linux-devtools-frontend-rel
-ci/mac-devtools-frontend-rel
-ci/win-devtools-frontend-rel
-try/linux-devtools-frontend-rel
-try/mac-devtools-frontend-rel
-try/win-devtools-frontend-rel
