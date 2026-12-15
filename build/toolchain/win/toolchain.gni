@@ -28,12 +28,24 @@ _clang_bin_path = rebase_path("$clang_base_path/bin", root_build_dir)
 
 # Makes a single MSVC toolchain.
 #
-# Parameters:
-#   environment: File name of environment file.
-#
-# You would also define a toolchain_args variable with at least these set:
-#   current_cpu: current_cpu to pass as a build arg
-#   current_os: current_os to pass as a build arg
+# Variables:
+#   cl: (required) String, C / C++ compiler executable (prefixed with
+#       `cc_wrapper` when Clang is active).
+#   environment: (required) String, file name of environment file.
+#   toolchain_args: (required) Scope of build args for this toolchain
+#       (must set at least `current_cpu` and `current_os`).
+#   sys_include_flags: (required when `toolchain_args.is_clang` is true, or
+#       when unset and global `is_clang` is true; optional otherwise) String,
+#       system include flags passed to the compiler.
+#   sys_lib_flags: (required when `host_os != "win"`, optional when
+#       `host_os == "win" && use_lld`, unused otherwise) String, system library
+#       flags passed to the linker.
+#   link: (optional) String, overrides the linker executable (including Rust
+#       `-Clinker=$link`) without affecting `lib` (`alink`). Defaults to
+#       `lld-link` when `use_lld` is true, or `link.exe` otherwise. Must be a
+#       single executable path without spaces or flags.
+#   extra_cppflags: (optional) String, extra flags appended when compiling
+#       C and C++ files (defaults to `""`).
 template("msvc_toolchain") {
   toolchain(target_name) {
     # When invoking this toolchain not as the default one, these args will be
@@ -109,6 +121,13 @@ template("msvc_toolchain") {
       cc_linkflags = ""
       if (toolchain_has_rust) {
         rust_linkflags = ""
+      }
+    }
+    if (defined(invoker.link)) {
+      link = invoker.link
+      if (host_os == "win") {
+        # Flip the slashes so that copy/paste of the commands works.
+        link = string_replace(link, "/", "\\")
       }
     }
 
@@ -209,6 +228,12 @@ template("msvc_toolchain") {
       show_includes = "/showIncludes"
     }
 
+    if (defined(invoker.extra_cppflags) && invoker.extra_cppflags != "") {
+      extra_cppflags = " ${invoker.extra_cppflags}"
+    } else {
+      extra_cppflags = ""
+    }
+
     # -fmodule-name is not supported by MSVC.
     module_name_flag = ""
     if (toolchain_is_clang) {
@@ -231,7 +256,7 @@ template("msvc_toolchain") {
       # comes immediately after /c.
       # {{output}} may contain additional outputs, so use $output instead of
       # {{output}} in command.
-      command = "$coverage_wrapper$env_wrapper$cl /c {{source}} /nologo $show_includes $sys_include_flags{{defines}} {{include_dirs}} {{cflags}} {{cflags_c}}${module_name_flag} /Fo$output /Fd\"$pdbname\""
+      command = "$coverage_wrapper$env_wrapper$cl /c {{source}} /nologo $show_includes $sys_include_flags{{defines}} {{include_dirs}} {{cflags}} {{cflags_c}}${extra_cppflags}${module_name_flag} /Fo$output /Fd\"$pdbname\""
     }
 
     tool("cxx_module") {
@@ -240,7 +265,7 @@ template("msvc_toolchain") {
       depsformat = "msvc"
       description = "CXX_MODULE {{output}}"
       outputs = [ output ]
-      command = "$env_wrapper$cl /Fo$output /nologo $show_includes $sys_include_flags{{defines}} {{include_dirs}} {{cflags}} {{cflags_cc}} {{module_deps_no_self}} -fmodule-name=\"{{cc_module_name}}\" /Fd\"$pdbname\" /c -x c++ -Xclang -emit-module {{source}}"
+      command = "$env_wrapper$cl /Fo$output /nologo $show_includes $sys_include_flags{{defines}} {{include_dirs}} {{cflags}} {{cflags_cc}}${extra_cppflags} {{module_deps_no_self}} -fmodule-name=\"{{cc_module_name}}\" /Fd\"$pdbname\" /c -x c++ -Xclang -emit-module {{source}}"
     }
 
     tool("cxx") {
@@ -259,7 +284,7 @@ template("msvc_toolchain") {
       # comes immediately after /c.
       # {{output}} may contain additional outputs, so use $output instead of
       # {{output}} in command.
-      command = "$coverage_wrapper$env_wrapper$cl /c {{source}} /Fo$output /nologo $show_includes $sys_include_flags{{defines}} {{include_dirs}} {{cflags}} {{cflags_cc}} /TP {{module_deps}}${module_name_flag} /Fd\"$pdbname\""
+      command = "$coverage_wrapper$env_wrapper$cl /c {{source}} /Fo$output /nologo $show_includes $sys_include_flags{{defines}} {{include_dirs}} {{cflags}} {{cflags_cc}}${extra_cppflags} /TP {{module_deps}}${module_name_flag} /Fd\"$pdbname\""
     }
 
     tool("rc") {

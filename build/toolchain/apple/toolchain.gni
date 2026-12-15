@@ -119,6 +119,31 @@ if (apple_tool_wrapper != "") {
 # because it makes exactly one toolchain. Callers will normally want to
 # invoke instead "apple_toolchain" which makes an additional toolchain for
 # Rust targets that are build-time artificts such as proc macros.
+#
+# Variables:
+#   toolchain_args: (required) Scope of build args for this toolchain (must
+#       set `current_os`, and `current_cpu` when `enable_dsyms` is true).
+#   bin_path: (required when `use_lld` / `toolchain_args.use_lld` is false,
+#       ignored otherwise) String, path to the linker binary directory.
+#   sdk_developer_dir: (required when `toolchain_args.current_os == "ios"`,
+#       unused otherwise) String, `DEVELOPER_DIR` for iOS Swift and xcassets.
+#   target_platform: (required when `toolchain_args.current_os == "ios"`,
+#       unused otherwise) String, Apple target platform for iOS tools.
+#   target_environment: (required when `toolchain_args.current_os == "ios"`,
+#       unused otherwise) String, Apple target environment for iOS tools.
+#   deployment_target: (required when `toolchain_args.current_os == "ios"`,
+#       unused otherwise) String, deployment target version for iOS tools.
+#   cc: (optional) String, overrides the C / Objective-C compiler executable
+#       (defaults to `clang`). Prefixed with `cc_wrapper` when set.
+#   cxx: (optional) String, overrides the C++ / Objective-C++ compiler and
+#       `cxx_module` executable (defaults to `clang++`; Rust `rust_staticlib`,
+#       `rust_rlib`, and `rust_macro` still use `clang++`). Prefixed with
+#       `cc_wrapper` when set.
+#   ld: (optional) String, overrides the linker driver executable passed to
+#       `linker_driver.py` (defaults to `clang++`). Must be a single
+#       executable path without spaces or flags.
+#   asm: (optional) String, overrides the assembler executable without
+#       prepending `cc_wrapper` (defaults to `cc`, including `cc_wrapper`).
 template("single_apple_toolchain") {
   toolchain(target_name) {
     # When invoking this toolchain not as the default one, these args will be
@@ -178,6 +203,10 @@ template("single_apple_toolchain") {
     prefix = rebase_path("$clang_base_path/bin/", root_build_dir)
     _cc = "${prefix}clang"
     _cxx = "${prefix}clang++"
+    not_needed([
+                 "_cc",
+                 "_cxx",
+               ])
 
     swiftmodule_switch = "-Wl,-add_ast_path,"
 
@@ -188,9 +217,26 @@ template("single_apple_toolchain") {
       compiler_prefix = ""
     }
 
-    cc = compiler_prefix + _cc
-    cxx = compiler_prefix + _cxx
-    ld = _cxx
+    if (defined(invoker.cc)) {
+      cc = "${compiler_prefix}${invoker.cc}"
+    } else {
+      cc = "${compiler_prefix}${_cc}"
+    }
+    if (defined(invoker.cxx)) {
+      cxx = "${compiler_prefix}${invoker.cxx}"
+    } else {
+      cxx = "${compiler_prefix}${_cxx}"
+    }
+    if (defined(invoker.ld)) {
+      ld = invoker.ld
+    } else {
+      ld = _cxx
+    }
+    if (defined(invoker.asm)) {
+      asm = invoker.asm
+    } else {
+      asm = cc
+    }
 
     # Set the explicit search path for clang++ so it uses the right linker
     # binary.
@@ -572,7 +618,7 @@ template("single_apple_toolchain") {
     tool("asm") {
       # For GCC we can just use the C compiler to compile assembly.
       depfile = "{{output}}.d"
-      command = "$cc $md -MF $depfile {{defines}} {{include_dirs}} {{asmflags}} -c {{source}} -o {{output}}"
+      command = "$asm $md -MF $depfile {{defines}} {{include_dirs}} {{asmflags}} -c {{source}} -o {{output}}"
       depsformat = "gcc"
       description = "ASM {{output}}"
       outputs = [ "$object_subdir/{{source_name_part}}.o" ]
@@ -1086,7 +1132,8 @@ template("apple_system_allocator_toolchain") {
 
 # Makes an Apple toolchain for the target, and an equivalent toolchain with the
 # prebuilt Rust stdlib for building proc macros (and other for-build-use
-# artifacts).
+# artifacts). Forwards optional `single_apple_toolchain` parameters such as
+# `cc`, `cxx`, `ld`, and `asm`.
 template("apple_toolchain") {
   single_apple_toolchain(target_name) {
     assert(defined(invoker.toolchain_args),
