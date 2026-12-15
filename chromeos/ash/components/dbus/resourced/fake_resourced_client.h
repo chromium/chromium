@@ -27,11 +27,6 @@ class COMPONENT_EXPORT(RESOURCED) FakeResourcedClient : public ResourcedClient {
   };
 
   // ResourcedClient:
-  void SetGameModeWithTimeout(
-      GameMode game_mode,
-      uint32_t refresh_seconds,
-      chromeos::DBusMethodCallback<GameMode> callback) override;
-
   void SetMemoryMargins(MemoryMargins margins) override;
 
   void ReportBrowserProcesses(const std::vector<Process>& processes) override;
@@ -47,19 +42,6 @@ class COMPONENT_EXPORT(RESOURCED) FakeResourcedClient : public ResourcedClient {
   void set_total_system_memory(uint64_t mem_kb) {
     total_system_memory_kb_ = mem_kb;
   }
-
-  void set_set_game_mode_response(std::optional<GameMode> response) {
-    set_game_mode_response_ = response;
-  }
-
-  void set_set_game_mode_with_timeout_response(
-      std::optional<GameMode> response) {
-    previous_game_mode_state_ = response;
-  }
-
-  int get_enter_game_mode_count() const { return enter_game_mode_count_; }
-
-  int get_exit_game_mode_count() const { return exit_game_mode_count_; }
 
   uint32_t get_moderate_margin_bps() const { return moderate_margin_bps_; }
   uint32_t get_critical_margin_bps() const { return critical_margin_bps_; }
@@ -103,12 +85,6 @@ class COMPONENT_EXPORT(RESOURCED) FakeResourcedClient : public ResourcedClient {
   void DelaySetThreadStateResult(base::TimeDelta);
 
  private:
-  std::optional<GameMode> set_game_mode_response_;
-  std::optional<GameMode> previous_game_mode_state_ = GameMode::OFF;
-
-  int enter_game_mode_count_ = 0;
-  int exit_game_mode_count_ = 0;
-
   uint64_t total_system_memory_kb_ = 1000 * 1000; /* 1 gb */
   uint32_t moderate_margin_bps_ = 4000;
   uint32_t critical_margin_bps_ = 520;

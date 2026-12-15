@@ -47,14 +47,6 @@ std::string DisplayPowerStateToString(chromeos::DisplayPowerState state) {
   }
 }
 
-std::string VrrStateToString(const base::flat_set<int64_t>& state) {
-  std::vector<std::string> entries;
-  for (const int64_t id : state) {
-    entries.push_back(base::NumberToString(id));
-  }
-  return "{" + base::JoinString(entries, ", ") + "}";
-}
-
 std::string RefreshRateOverrideToString(
     const std::unordered_map<int64_t, float>& refresh_rate_override) {
   std::vector<std::string> entries;

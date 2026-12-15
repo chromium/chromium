@@ -97,7 +97,6 @@ class TestDisplayLayoutManager : public DisplayLayoutManager {
       const std::vector<raw_ptr<DisplaySnapshot, DanglingUntriaged>>& displays,
       MultipleDisplayState new_display_state,
       chromeos::DisplayPowerState new_power_state,
-      const base::flat_set<int64_t>& new_vrr_state,
       std::vector<DisplayConfigureRequest>* requests) const override {
     gfx::Point origin;
     for (DisplaySnapshot* display : displays) {
@@ -110,10 +109,8 @@ class TestDisplayLayoutManager : public DisplayLayoutManager {
 
       const DisplayMode* request_mode =
           new_power_state == chromeos::DISPLAY_POWER_ALL_ON ? mode : nullptr;
-      bool request_vrr_state = new_vrr_state.contains(display->display_id()) &&
-                               display->IsVrrCapable();
-      requests->push_back(DisplayConfigureRequest(display, request_mode, origin,
-                                                  request_vrr_state));
+      requests->push_back(
+          DisplayConfigureRequest(display, request_mode, origin));
 
       if (new_display_state != MULTIPLE_DISPLAY_STATE_MULTI_MIRROR)
         origin.Offset(0, mode->size().height());
@@ -158,16 +155,14 @@ class UpdateDisplayConfigurationTaskTest : public testing::Test {
   UpdateDisplayConfigurationTaskTest()
       : delegate_(&log_),
         small_mode_({1366, 768}, false, 60.0f),
-        big_mode_({2560, 1600}, false, 60.0f, 40.0f) {
-    displays_[0] =
-        FakeDisplaySnapshot::Builder()
-            .SetId(123)
-            .SetNativeMode(small_mode_.Clone())
-            .SetCurrentMode(small_mode_.Clone())
-            .SetType(DISPLAY_CONNECTION_TYPE_INTERNAL)
-            .SetBaseConnectorId(kEdpConnectorId)
-            .SetVariableRefreshRateState(VariableRefreshRateState::kVrrDisabled)
-            .Build();
+        big_mode_({2560, 1600}, false, 60.0f) {
+    displays_[0] = FakeDisplaySnapshot::Builder()
+                       .SetId(123)
+                       .SetNativeMode(small_mode_.Clone())
+                       .SetCurrentMode(small_mode_.Clone())
+                       .SetType(DISPLAY_CONNECTION_TYPE_INTERNAL)
+                       .SetBaseConnectorId(kEdpConnectorId)
+                       .Build();
 
     displays_[1] = FakeDisplaySnapshot::Builder()
                        .SetId(456)
@@ -176,8 +171,6 @@ class UpdateDisplayConfigurationTaskTest : public testing::Test {
                        .SetType(DISPLAY_CONNECTION_TYPE_DISPLAYPORT)
                        .AddMode(small_mode_.Clone())
                        .SetBaseConnectorId(kSecondConnectorId)
-                       .SetVariableRefreshRateState(
-                           VariableRefreshRateState::kVrrNotCapable)
                        .Build();
   }
 
@@ -241,7 +234,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, HeadlessConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_HEADLESS,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -263,7 +256,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, SingleConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_SINGLE,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -294,7 +287,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, ExtendedConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -334,7 +327,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, MirrorConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_MIRROR,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -372,7 +365,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, FailMirrorConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_MIRROR,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -393,7 +386,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, FailExtendedConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -456,7 +449,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, SingleChangePowerConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_SINGLE,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -484,7 +477,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, SingleChangePowerConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_SINGLE,
         chromeos::DISPLAY_POWER_ALL_OFF,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -517,7 +510,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, NoopSoftwareMirrorConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -531,7 +524,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, NoopSoftwareMirrorConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_MIRROR,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -557,7 +550,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest,
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -571,7 +564,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest,
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_MIRROR,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/true, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -603,66 +596,6 @@ TEST_F(UpdateDisplayConfigurationTaskTest,
       log_.GetActionsAndClear());
 }
 
-TEST_F(UpdateDisplayConfigurationTaskTest, VrrConfiguration) {
-  UpdateDisplays(2);
-
-  // Initial configuration.
-  {
-    UpdateDisplayConfigurationTask task(
-        &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED,
-        chromeos::DISPLAY_POWER_ALL_ON,
-        DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
-        /*force_configure=*/false, kConfigurationTypeFull,
-        base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
-                       base::Unretained(this)));
-    task.Run();
-  }
-
-  configured_ = false;
-  configuration_status_ = false;
-  log_.GetActionsAndClear();
-
-  // VRR configuration.
-  {
-    UpdateDisplayConfigurationTask task(
-        &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED,
-        chromeos::DISPLAY_POWER_ALL_ON,
-        DisplayConfigurator::kSetDisplayPowerOnlyIfSingleInternalDisplay,
-        /*new_vrr_state=*/
-        {displays_[0]->display_id(), displays_[1]->display_id()},
-        /*refresh_rate_overrides=*/{},
-        /*force_configure=*/false, kConfigurationTypeFull,
-        base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
-                       base::Unretained(this)));
-    task.Run();
-  }
-
-  EXPECT_TRUE(configured_);
-  EXPECT_TRUE(configuration_status_);
-  EXPECT_EQ(MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED, display_state_);
-  EXPECT_EQ(chromeos::DISPLAY_POWER_ALL_ON, power_state_);
-  EXPECT_EQ(
-      JoinActions(kTestModesetStr,
-                  GetCrtcAction({displays_[0]->display_id(), gfx::Point(),
-                                 &small_mode_, /*enable_vrr=*/true})
-                      .c_str(),
-                  GetCrtcAction({displays_[1]->display_id(),
-                                 gfx::Point(0, small_mode_.size().height()),
-                                 &big_mode_, /*enable_vrr=*/false})
-                      .c_str(),
-                  kModesetOutcomeSuccess, kCommitModesetStr,
-                  GetCrtcAction({displays_[0]->display_id(), gfx::Point(),
-                                 &small_mode_, /*enable_vrr=*/true})
-                      .c_str(),
-                  GetCrtcAction({displays_[1]->display_id(),
-                                 gfx::Point(0, small_mode_.size().height()),
-                                 &big_mode_, /*enable_vrr=*/false})
-                      .c_str(),
-                  kModesetOutcomeSuccess, nullptr),
-      log_.GetActionsAndClear());
-}
-
 TEST_F(UpdateDisplayConfigurationTaskTest, NoopConfiguration) {
   UpdateDisplays(2);
 
@@ -672,7 +605,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, NoopConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerNoFlags,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));
@@ -689,7 +622,7 @@ TEST_F(UpdateDisplayConfigurationTaskTest, NoopConfiguration) {
         &delegate_, &layout_manager_, MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED,
         chromeos::DISPLAY_POWER_ALL_ON,
         DisplayConfigurator::kSetDisplayPowerOnlyIfSingleInternalDisplay,
-        /*new_vrr_state=*/{}, /*refresh_rate_overrides=*/{},
+        /*refresh_rate_overrides=*/{},
         /*force_configure=*/false, kConfigurationTypeFull,
         base::BindOnce(&UpdateDisplayConfigurationTaskTest::ResponseCallback,
                        base::Unretained(this)));

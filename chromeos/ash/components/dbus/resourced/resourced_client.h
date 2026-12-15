@@ -13,7 +13,6 @@
 #include "base/process/process_handle.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
-#include "chromeos/dbus/common/dbus_callback.h"
 #include "components/memory_pressure/reclaim_target.h"
 #include "dbus/dbus_result.h"
 #include "dbus/object_proxy.h"
@@ -51,16 +50,6 @@ class COMPONENT_EXPORT(RESOURCED) ResourcedClient {
                                   memory_pressure::ReclaimTarget target) = 0;
   };
 
-  // Indicates whether game mode is on, and which kind of game mode if it is on.
-  // Borealis game mode will put more memory pressure on ARCVM processes than
-  // will ARC game mode.
-  // D-Bus serializes this as a u8, hence the uint8_t specifier.
-  enum class GameMode : uint8_t {
-    OFF = 0,
-    BOREALIS = 1,
-    ARC = 2,
-  };
-
   ResourcedClient(const ResourcedClient&) = delete;
   ResourcedClient& operator=(const ResourcedClient&) = delete;
 
@@ -76,14 +65,6 @@ class COMPONENT_EXPORT(RESOURCED) ResourcedClient {
 
   // Returns the global instance which may be null if not initialized.
   static ResourcedClient* Get();
-
-  // Attempts to enter or exit game mode depending on the value of |game_mode|.
-  // Will automatically exit game mode once refresh_seconds is reached.
-  // Callback will be called with whether game mode was on prior to this.
-  virtual void SetGameModeWithTimeout(
-      GameMode game_mode,
-      uint32_t refresh_seconds,
-      chromeos::DBusMethodCallback<GameMode> callback) = 0;
 
   // The bps fields are in basis points which represent one-one hundredth of a
   // percent, e.g., 1354 bps = 13.54%.

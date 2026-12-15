@@ -11,7 +11,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -320,11 +319,6 @@ class DISPLAY_MANAGER_EXPORT DisplayConfigurator
     return requested_power_state_;
   }
 
-  // Requests to enable variable refresh rates on the specified displays and to
-  // disable variable refresh rates on all other displays, and schedules a
-  // seamless configuration change as needed.
-  void SetVrrEnabled(const base::flat_set<int64_t>& display_ids);
-
   // Requests to override the refresh rate of the specified displays and
   // schedule a seamless configuration change if needed. If a display is not in
   // |overrides| then then the display may be configured back to its native
@@ -416,20 +410,6 @@ class DISPLAY_MANAGER_EXPORT DisplayConfigurator
   void SendRelinquishDisplayControl(DisplayControlCallback callback,
                                     bool success);
 
-  // Returns the requested VRR state listing the display ids which should have
-  // VRR enabled, defaulting to the current state as needed.
-  const base::flat_set<int64_t> GetRequestedVrrState() const;
-
-  // Returns whether a configuration should occur on account of a pending VRR
-  // request.
-  bool ShouldConfigureVrr() const;
-
-  // Returns the per-display refresh rate overrides which should be used for
-  // a configuration attempt. If there is a full configuration pending,
-  // there will be no overrides set. If no new overrides have been requested,
-  // this will return the current state.
-  RefreshRateOverrideMap GetRequestedRefreshRateOverrides() const;
-
   // Returns the current state of refresh rate overrides. This is determined
   // by comparing the refresh rates of the currently configured mode and the
   // display's native mode.
@@ -518,11 +498,6 @@ class DISPLAY_MANAGER_EXPORT DisplayConfigurator
   // This can be caused by crtc shortage. When it is true, the corresponding
   // notification will be created to inform user.
   bool has_unassociated_display_;
-
-  // Stores the requested variable refresh rate state as a set of display ids
-  // for which VRR should be enabled. All omitted displays should have VRR
-  // disabled. Absent if there is no pending state.
-  std::optional<base::flat_set<int64_t>> pending_vrr_state_ = std::nullopt;
 
   // This must be the last variable.
   base::WeakPtrFactory<DisplayConfigurator> weak_ptr_factory_{this};

@@ -10,7 +10,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "third_party/cros_system_api/dbus/service_constants.h"
 #include "ui/display/display.h"
@@ -33,9 +32,6 @@ using DisplayInfoList = std::vector<ManagedDisplayInfo>;
 
 // Returns a string describing |state|.
 std::string DisplayPowerStateToString(chromeos::DisplayPowerState state);
-
-// Returns a string describing |state|.
-std::string VrrStateToString(const base::flat_set<int64_t>& state);
 
 std::string RefreshRateOverrideToString(
     const std::unordered_map<int64_t, float>& refresh_rate_override);

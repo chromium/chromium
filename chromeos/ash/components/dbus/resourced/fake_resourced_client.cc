@@ -15,21 +15,6 @@ namespace ash {
 FakeResourcedClient::FakeResourcedClient() = default;
 FakeResourcedClient::~FakeResourcedClient() = default;
 
-void FakeResourcedClient::SetGameModeWithTimeout(
-    GameMode state,
-    uint32_t refresh_seconds,
-    chromeos::DBusMethodCallback<GameMode> callback) {
-  std::optional<GameMode> response = previous_game_mode_state_;
-  if (state == GameMode::OFF) {
-    exit_game_mode_count_++;
-  } else {
-    enter_game_mode_count_++;
-  }
-  previous_game_mode_state_ = state;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(std::move(callback), response));
-}
-
 void FakeResourcedClient::SetMemoryMargins(MemoryMargins margins) {
   moderate_margin_bps_ = margins.moderate_bps;
   critical_margin_bps_ = margins.critical_bps;

@@ -17,6 +17,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/display/display_features.h"
 #include "ui/display/manager/configure_displays_task.h"
 #include "ui/display/manager/display_layout_manager.h"
@@ -2228,8 +2229,7 @@ TEST_F(DisplayConfiguratorTest, RefreshRateThrottle_RaceWithDockMode) {
   std::vector<DisplayConfigureRequest> requests;
   test_api_.GetDisplayLayoutManager()->GetDisplayLayout(
       native_display_delegate_->GetOutputs(), MULTIPLE_DISPLAY_STATE_SINGLE,
-      chromeos::DISPLAY_POWER_INTERNAL_OFF_EXTERNAL_ON,
-      /*new_vrr_enabled_state=*/{}, &requests);
+      chromeos::DISPLAY_POWER_INTERNAL_OFF_EXTERNAL_ON, &requests);
 
   bool has_internal_request = false;
   for (auto& request: requests) {
@@ -2241,11 +2241,11 @@ TEST_F(DisplayConfiguratorTest, RefreshRateThrottle_RaceWithDockMode) {
   EXPECT_TRUE(has_internal_request);
 }
 
-TEST_F(DisplayConfiguratorTest,
-       RefreshRateThrottle_StaysThrottledForSeamlessConfig) {
-  InitWithOutputs(&small_mode_);
-  // Set up display with HRR native mode, eligible throttle candidate mode, and
-  // VRR.
+TEST_F(DisplayConfiguratorTest, VariableRefreshRateAlwaysOn) {
+  base::test::ScopedFeatureList feature_list(
+      ::features::kEnableVariableRefreshRateAlwaysOn);
+
+  // Set up an internal VRR-capable HRR display and an external non-VRR display.
   std::vector<std::unique_ptr<const DisplayMode>> modes;
   modes.push_back(MakeDisplayMode(1366, 768, false, 120.0));
   modes.push_back(MakeDisplayMode(1366, 768, false, 60.0));
@@ -2260,65 +2260,110 @@ TEST_F(DisplayConfiguratorTest,
                    .SetVariableRefreshRateState(
                        VariableRefreshRateState::kVrrDisabled)
                    .Build());
-  state_controller_.set_state(MULTIPLE_DISPLAY_STATE_SINGLE);
-  UpdateOutputs(1, true);
-  EXPECT_EQ(120.0f, GetOutput(0)->current_mode()->refresh_rate());
+  SetOutput(1, FakeDisplaySnapshot::Builder()
+                   .SetId(kDisplayIds[1])
+                   .SetNativeMode(small_mode_.Clone())
+                   .SetCurrentMode(small_mode_.Clone())
+                   .SetType(DISPLAY_CONNECTION_TYPE_HDMI)
+                   .SetBaseConnectorId(kSecondConnectorId)
+                   .SetVariableRefreshRateState(
+                       VariableRefreshRateState::kVrrNotCapable)
+                   .Build());
+  state_controller_.set_state(MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED);
+  UpdateOutputs(2, false);
+  Init(false);
   log_->GetActionsAndClear();
   observer_.Reset();
 
-  // Set throttle state enabled.
-  configurator_.SetRefreshRateOverrides(
-      {std::make_pair(GetOutput(0)->display_id(), 60.f)});
+  const gfx::Point external_origin(
+      0, modes[0]->size().height() + DisplayConfigurator::kVerticalGap);
 
-  EXPECT_EQ(60.0f, GetOutput(0)->current_mode()->refresh_rate());
-  EXPECT_EQ(1, observer_.num_changes());
-  EXPECT_EQ(JoinActions(kTestModesetStr, kSeamlessModesetStr,
+  // Initial configuration should enable VRR only on the VRR-capable display.
+  configurator_.ForceInitialConfigure();
+  EXPECT_TRUE(GetOutput(0)->IsVrrEnabled());
+  EXPECT_FALSE(GetOutput(1)->IsVrrEnabled());
+  EXPECT_EQ(JoinActions(kInit, kTestModesetStr,
                         GetCrtcAction({GetOutput(0)->display_id(),
-                                       gfx::Point(0, 0), modes[1].get()})
+                                       gfx::Point(0, 0), modes[0].get(),
+                                       /*enable_vrr=*/true})
+                            .c_str(),
+                        GetCrtcAction({GetOutput(1)->display_id(),
+                                       external_origin, &small_mode_,
+                                       /*enable_vrr=*/false})
                             .c_str(),
                         kModesetOutcomeSuccess, kCommitModesetStr,
-                        kSeamlessModesetStr,
                         GetCrtcAction({GetOutput(0)->display_id(),
-                                       gfx::Point(0, 0), modes[1].get()})
+                                       gfx::Point(0, 0), modes[0].get(),
+                                       /*enable_vrr=*/true})
+                            .c_str(),
+                        GetCrtcAction({GetOutput(1)->display_id(),
+                                       external_origin, &small_mode_,
+                                       /*enable_vrr=*/false})
                             .c_str(),
                         kModesetOutcomeSuccess, nullptr),
             log_->GetActionsAndClear());
   observer_.Reset();
 
-  // Set VRR enabled. VRR should be enabled, and downclock mode should be used.
-  configurator_.SetVrrEnabled({GetOutput(0)->display_id()});
-  EXPECT_EQ(1, observer_.num_changes());
+  // Seamless refresh rate throttling should keep VRR enabled on the capable
+  // display and disabled on the non-capable display.
+  configurator_.SetRefreshRateOverrides(
+      {std::make_pair(GetOutput(0)->display_id(), 60.f)});
+
+  EXPECT_EQ(60.0f, GetOutput(0)->current_mode()->refresh_rate());
   EXPECT_TRUE(GetOutput(0)->IsVrrEnabled());
-  EXPECT_EQ(JoinActions(
-                kTestModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[1].get(), /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, kCommitModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[1].get(), /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, nullptr),
+  EXPECT_FALSE(GetOutput(1)->IsVrrEnabled());
+  EXPECT_EQ(1, observer_.num_changes());
+  EXPECT_EQ(JoinActions(kTestModesetStr, kSeamlessModesetStr,
+                        GetCrtcAction({GetOutput(0)->display_id(),
+                                       gfx::Point(0, 0), modes[1].get(),
+                                       /*enable_vrr=*/true})
+                            .c_str(),
+                        GetCrtcAction({GetOutput(1)->display_id(),
+                                       external_origin, &small_mode_,
+                                       /*enable_vrr=*/false})
+                            .c_str(),
+                        kModesetOutcomeSuccess, kCommitModesetStr,
+                        kSeamlessModesetStr,
+                        GetCrtcAction({GetOutput(0)->display_id(),
+                                       gfx::Point(0, 0), modes[1].get(),
+                                       /*enable_vrr=*/true})
+                            .c_str(),
+                        GetCrtcAction({GetOutput(1)->display_id(),
+                                       external_origin, &small_mode_,
+                                       /*enable_vrr=*/false})
+                            .c_str(),
+                        kModesetOutcomeSuccess, nullptr),
             log_->GetActionsAndClear());
   observer_.Reset();
 
-  // Set throttle state disabled.
+  // Removing the refresh rate override should also preserve VRR always-on.
   configurator_.SetRefreshRateOverrides({});
 
-  EXPECT_EQ(1, observer_.num_changes());
+  EXPECT_EQ(120.0f, GetOutput(0)->current_mode()->refresh_rate());
   EXPECT_TRUE(GetOutput(0)->IsVrrEnabled());
-  EXPECT_EQ(JoinActions(
-                kTestModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[0].get(), /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, kCommitModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[0].get(), /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, nullptr),
+  EXPECT_FALSE(GetOutput(1)->IsVrrEnabled());
+  EXPECT_EQ(1, observer_.num_changes());
+  EXPECT_EQ(JoinActions(kTestModesetStr, kSeamlessModesetStr,
+                        GetCrtcAction({GetOutput(0)->display_id(),
+                                       gfx::Point(0, 0), modes[0].get(),
+                                       /*enable_vrr=*/true})
+                            .c_str(),
+                        GetCrtcAction({GetOutput(1)->display_id(),
+                                       external_origin, &small_mode_,
+                                       /*enable_vrr=*/false})
+                            .c_str(),
+                        kModesetOutcomeSuccess, kCommitModesetStr,
+                        kSeamlessModesetStr,
+                        GetCrtcAction({GetOutput(0)->display_id(),
+                                       gfx::Point(0, 0), modes[0].get(),
+                                       /*enable_vrr=*/true})
+                            .c_str(),
+                        GetCrtcAction({GetOutput(1)->display_id(),
+                                       external_origin, &small_mode_,
+                                       /*enable_vrr=*/false})
+                            .c_str(),
+                        kModesetOutcomeSuccess, nullptr),
             log_->GetActionsAndClear());
-  observer_.Reset();
 }
 
 TEST_F(DisplayConfiguratorTest,
@@ -2386,268 +2431,6 @@ TEST_F(DisplayConfiguratorTest,
                       .c_str(),
                   kModesetOutcomeSuccess, nullptr),
       log_->GetActionsAndClear());
-}
-
-TEST_F(DisplayConfiguratorTest, SetVrrEnabled) {
-  InitWithOutputs(&small_mode_);
-  UpdateOutputs(2, true);
-  EXPECT_FALSE(GetOutput(0)->IsVrrEnabled());
-  EXPECT_FALSE(GetOutput(1)->IsVrrEnabled());
-  log_->GetActionsAndClear();
-  observer_.Reset();
-
-  // Set VRR noop.
-  configurator_.SetVrrEnabled({});
-  EXPECT_EQ(0, observer_.num_changes());
-  EXPECT_FALSE(GetOutput(0)->IsVrrEnabled());
-  EXPECT_FALSE(GetOutput(1)->IsVrrEnabled());
-  EXPECT_EQ(kNoActions, log_->GetActionsAndClear());
-
-  // Set VRR enabled.
-  configurator_.SetVrrEnabled(
-      {GetOutput(0)->display_id(), GetOutput(1)->display_id()});
-  EXPECT_EQ(1, observer_.num_changes());
-  EXPECT_TRUE(GetOutput(0)->IsVrrEnabled());
-  EXPECT_FALSE(GetOutput(1)->IsVrrEnabled());
-  int vertical_offset = GetOutput(0)->native_mode()->size().height() +
-                        DisplayConfigurator::kVerticalGap;
-  EXPECT_EQ(
-      JoinActions(
-          kTestModesetStr, kSeamlessModesetStr,
-          GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                         GetOutput(0)->native_mode(), /*enable_vrr=*/true})
-              .c_str(),
-          GetCrtcAction({GetOutput(1)->display_id(),
-                         gfx::Point(0, vertical_offset),
-                         GetOutput(1)->native_mode(), /*enable_vrr=*/false})
-              .c_str(),
-          kModesetOutcomeSuccess, kCommitModesetStr, kSeamlessModesetStr,
-          GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                         GetOutput(0)->native_mode(), /*enable_vrr=*/true})
-              .c_str(),
-          GetCrtcAction({GetOutput(1)->display_id(),
-                         gfx::Point(0, vertical_offset),
-                         GetOutput(1)->native_mode(), /*enable_vrr=*/false})
-              .c_str(),
-          kModesetOutcomeSuccess, nullptr),
-      log_->GetActionsAndClear());
-  observer_.Reset();
-
-  // Set VRR disabled.
-  configurator_.SetVrrEnabled({});
-  EXPECT_EQ(1, observer_.num_changes());
-  EXPECT_FALSE(GetOutput(0)->IsVrrEnabled());
-  EXPECT_FALSE(GetOutput(1)->IsVrrEnabled());
-  EXPECT_EQ(
-      JoinActions(
-          kTestModesetStr, kSeamlessModesetStr,
-          GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                         GetOutput(0)->native_mode(), /*enable_vrr=*/false})
-              .c_str(),
-          GetCrtcAction({GetOutput(1)->display_id(),
-                         gfx::Point(0, vertical_offset),
-                         GetOutput(1)->native_mode(), /*enable_vrr=*/false})
-              .c_str(),
-          kModesetOutcomeSuccess, kCommitModesetStr, kSeamlessModesetStr,
-          GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                         GetOutput(0)->native_mode(), /*enable_vrr=*/false})
-              .c_str(),
-          GetCrtcAction({GetOutput(1)->display_id(),
-                         gfx::Point(0, vertical_offset),
-                         GetOutput(1)->native_mode(), /*enable_vrr=*/false})
-              .c_str(),
-          kModesetOutcomeSuccess, nullptr),
-      log_->GetActionsAndClear());
-}
-
-TEST_F(DisplayConfiguratorTest, SetVrrEnabled_NotCapable) {
-  std::unique_ptr<DisplaySnapshot> output = GetOutput(0)->Clone();
-  output->set_variable_refresh_rate_state(
-      VariableRefreshRateState::kVrrNotCapable);
-  SetOutput(0, std::move(output));
-  InitWithOutputs(&small_mode_);
-  UpdateOutputs(2, true);
-  EXPECT_FALSE(GetOutput(0)->IsVrrEnabled());
-  EXPECT_FALSE(GetOutput(1)->IsVrrEnabled());
-  log_->GetActionsAndClear();
-  observer_.Reset();
-
-  configurator_.SetVrrEnabled(
-      {GetOutput(0)->display_id(), GetOutput(1)->display_id()});
-  EXPECT_EQ(0, observer_.num_changes());
-  EXPECT_FALSE(GetOutput(0)->IsVrrEnabled());
-  EXPECT_FALSE(GetOutput(1)->IsVrrEnabled());
-  EXPECT_EQ(kNoActions, log_->GetActionsAndClear());
-}
-
-TEST_F(DisplayConfiguratorTest, RefreshRateThrottle_VrrEnabled) {
-  InitWithOutputs(&small_mode_);
-  // Set up display with HRR native mode and eligible throttle candidate mode.
-  std::vector<std::unique_ptr<const DisplayMode>> modes;
-  modes.push_back(MakeDisplayMode(1366, 768, false, 120.0));
-  modes.push_back(MakeDisplayMode(1366, 768, false, 60.0));
-  SetOutput(0, FakeDisplaySnapshot::Builder()
-                   .SetId(kDisplayIds[0])
-                   .SetNativeMode(modes[0]->Clone())
-                   .SetCurrentMode(modes[0]->Clone())
-                   .AddMode(modes[1]->Clone())
-                   .SetType(DISPLAY_CONNECTION_TYPE_INTERNAL)
-                   .SetBaseConnectorId(kEdpConnectorId)
-                   .SetIsAspectPreservingScaling(true)
-                   .SetVariableRefreshRateState(
-                       VariableRefreshRateState::kVrrDisabled)
-                   .Build());
-  state_controller_.set_state(MULTIPLE_DISPLAY_STATE_SINGLE);
-  UpdateOutputs(1, true);
-  // Enable VRR on internal display.
-  configurator_.SetVrrEnabled({GetOutput(0)->display_id()});
-  EXPECT_EQ(120.0f, GetOutput(0)->current_mode()->refresh_rate());
-  EXPECT_TRUE(GetOutput(0)->IsVrrEnabled());
-  log_->GetActionsAndClear();
-  observer_.Reset();
-
-  // Set throttle state enabled.
-  configurator_.SetRefreshRateOverrides(
-      {std::make_pair(GetOutput(0)->display_id(), 60.f)});
-
-  EXPECT_EQ(60.0f, GetOutput(0)->current_mode()->refresh_rate());
-  EXPECT_EQ(1, observer_.num_changes());
-  // Throttling should be unaffected by the internal display VRR state and still
-  // result in seamless modesets.
-  EXPECT_EQ(JoinActions(
-                kTestModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[1].get(), /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, kCommitModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[1].get(), /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, nullptr),
-            log_->GetActionsAndClear());
-  observer_.Reset();
-
-  // Set throttle state disabled.
-  configurator_.SetRefreshRateOverrides({});
-
-  EXPECT_EQ(120.0f, GetOutput(0)->current_mode()->refresh_rate());
-  EXPECT_EQ(1, observer_.num_changes());
-  // Unthrottling should be unaffected by the internal display VRR state and
-  // still result in seamless modesets.
-  EXPECT_EQ(JoinActions(
-                kTestModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[0].get(), /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, kCommitModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[0].get(), /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, nullptr),
-            log_->GetActionsAndClear());
-}
-
-TEST_F(DisplayConfiguratorTest,
-       RefreshRateThrottle_VrrEnabledOnExternalDisplay) {
-  InitWithOutputs(&small_mode_, &big_mode_);
-  // Set up each display with HRR native mode and eligible throttle candidate
-  // mode.
-  std::vector<std::unique_ptr<const DisplayMode>> modes;
-  modes.push_back(MakeDisplayMode(1366, 768, false, 120.0));
-  modes.push_back(MakeDisplayMode(1366, 768, false, 60.0));
-  SetOutput(0, FakeDisplaySnapshot::Builder()
-                   .SetId(kDisplayIds[0])
-                   .SetNativeMode(modes[0]->Clone())
-                   .SetCurrentMode(modes[0]->Clone())
-                   .AddMode(modes[1]->Clone())
-                   .SetType(DISPLAY_CONNECTION_TYPE_INTERNAL)
-                   .SetBaseConnectorId(kEdpConnectorId)
-                   .SetIsAspectPreservingScaling(true)
-                   .SetVariableRefreshRateState(
-                       VariableRefreshRateState::kVrrNotCapable)
-                   .Build());
-  SetOutput(1, FakeDisplaySnapshot::Builder()
-                   .SetId(kDisplayIds[1])
-                   .SetNativeMode(big_mode_.Clone())
-                   .SetCurrentMode(big_mode_.Clone())
-                   .AddMode(small_mode_.Clone())
-                   .SetType(DISPLAY_CONNECTION_TYPE_HDMI)
-                   .SetBaseConnectorId(kSecondConnectorId)
-                   .SetIsAspectPreservingScaling(true)
-                   .SetVariableRefreshRateState(
-                       VariableRefreshRateState::kVrrDisabled)
-                   .Build());
-  state_controller_.set_state(MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED);
-  UpdateOutputs(2, true);
-  // Enable VRR when only the external display is VRR-capable.
-  configurator_.SetVrrEnabled(
-      {GetOutput(0)->display_id(), GetOutput(1)->display_id()});
-  EXPECT_EQ(120.0f, GetOutput(0)->current_mode()->refresh_rate());
-  EXPECT_EQ(60.0f, GetOutput(1)->current_mode()->refresh_rate());
-  EXPECT_FALSE(GetOutput(0)->IsVrrEnabled());
-  EXPECT_TRUE(GetOutput(1)->IsVrrEnabled());
-  log_->GetActionsAndClear();
-  observer_.Reset();
-
-  // Set throttle state enabled.
-  configurator_.SetRefreshRateOverrides(
-      {std::make_pair(GetOutput(0)->display_id(), 60.f)});
-
-  EXPECT_EQ(60.0f, GetOutput(0)->current_mode()->refresh_rate());
-  EXPECT_EQ(60.0f, GetOutput(1)->current_mode()->refresh_rate());
-  EXPECT_EQ(1, observer_.num_changes());
-  int vertical_offset = GetOutput(0)->native_mode()->size().height() +
-                        DisplayConfigurator::kVerticalGap;
-  // Throttling should be unaffected by the external display VRR state and still
-  // result in seamless modesets.
-  EXPECT_EQ(JoinActions(
-                kTestModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[1].get(), /*enable_vrr=*/false})
-                    .c_str(),
-                GetCrtcAction({GetOutput(1)->display_id(),
-                               gfx::Point(0, vertical_offset), &big_mode_,
-                               /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, kCommitModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[1].get(), /*enable_vrr=*/false})
-                    .c_str(),
-                GetCrtcAction({GetOutput(1)->display_id(),
-                               gfx::Point(0, vertical_offset), &big_mode_,
-                               /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, nullptr),
-            log_->GetActionsAndClear());
-  observer_.Reset();
-
-  // Set throttle state disabled.
-  configurator_.SetRefreshRateOverrides({});
-
-  EXPECT_EQ(120.0f, GetOutput(0)->current_mode()->refresh_rate());
-  EXPECT_EQ(60.0f, GetOutput(1)->current_mode()->refresh_rate());
-  EXPECT_EQ(1, observer_.num_changes());
-  // Unthrottling should be unaffected by the external display VRR state and
-  // still result in seamless modesets.
-  EXPECT_EQ(JoinActions(
-                kTestModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[0].get(), /*enable_vrr=*/false})
-                    .c_str(),
-                GetCrtcAction({GetOutput(1)->display_id(),
-                               gfx::Point(0, vertical_offset), &big_mode_,
-                               /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, kCommitModesetStr, kSeamlessModesetStr,
-                GetCrtcAction({GetOutput(0)->display_id(), gfx::Point(0, 0),
-                               modes[0].get(), /*enable_vrr=*/false})
-                    .c_str(),
-                GetCrtcAction({GetOutput(1)->display_id(),
-                               gfx::Point(0, vertical_offset), &big_mode_,
-                               /*enable_vrr=*/true})
-                    .c_str(),
-                kModesetOutcomeSuccess, nullptr),
-            log_->GetActionsAndClear());
 }
 
 }  // namespace display::test

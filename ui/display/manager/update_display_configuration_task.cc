@@ -5,6 +5,7 @@
 #include "ui/display/manager/update_display_configuration_task.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -72,7 +73,6 @@ UpdateDisplayConfigurationTask::UpdateDisplayConfigurationTask(
     MultipleDisplayState new_display_state,
     chromeos::DisplayPowerState new_power_state,
     int power_flags,
-    const base::flat_set<int64_t>& new_vrr_state,
     const DisplayConfigurator::RefreshRateOverrideMap& refresh_rate_overrides,
     bool force_configure,
     ConfigurationType configuration_type,
@@ -82,7 +82,6 @@ UpdateDisplayConfigurationTask::UpdateDisplayConfigurationTask(
       new_display_state_(new_display_state),
       new_power_state_(new_power_state),
       power_flags_(power_flags),
-      new_vrr_state_(new_vrr_state),
       refresh_rate_overrides_(refresh_rate_overrides),
       force_configure_(force_configure),
       configuration_type_(configuration_type),
@@ -129,7 +128,6 @@ void UpdateDisplayConfigurationTask::OnDisplaysUpdated(
           << MultipleDisplayStateToString(new_display_state_)
           << " new_power_state=" << DisplayPowerStateToString(new_power_state_)
           << " flags=" << power_flags_
-          << " new_vrr_state=" << VrrStateToString(new_vrr_state_)
           << " refresh_rate_overrides="
           << RefreshRateOverrideToString(refresh_rate_overrides_)
           << " force_configure=" << force_configure_
@@ -150,8 +148,7 @@ void UpdateDisplayConfigurationTask::EnterState(
   VLOG(2) << "EnterState";
   std::vector<DisplayConfigureRequest> requests;
   if (!layout_manager_->GetDisplayLayout(cached_displays_, new_display_state_,
-                                         new_power_state_, new_vrr_state_,
-                                         &requests)) {
+                                         new_power_state_, &requests)) {
     std::move(callback).Run(ConfigureDisplaysTask::ERROR);
     return;
   }
@@ -248,10 +245,6 @@ bool UpdateDisplayConfigurationTask::ShouldConfigure() const {
     return true;
   }
 
-  if (ShouldConfigureVrr()) {
-    return true;
-  }
-
   return false;
 }
 
@@ -277,21 +270,6 @@ MultipleDisplayState UpdateDisplayConfigurationTask::ChooseDisplayState()
   if (!state_controller)
     return MULTIPLE_DISPLAY_STATE_MULTI_EXTENDED;
   return state_controller->GetStateForDisplayIds(cached_displays_);
-}
-
-bool UpdateDisplayConfigurationTask::ShouldConfigureVrr() const {
-  for (const DisplaySnapshot* display : cached_displays_) {
-    if (!display->IsVrrCapable()) {
-      continue;
-    }
-
-    if (new_vrr_state_.contains(display->display_id()) !=
-        display->IsVrrEnabled()) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 bool UpdateDisplayConfigurationTask::ShouldConfigureRefreshRate() const {

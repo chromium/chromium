@@ -416,6 +416,7 @@ test("display_unittests") {
 
     deps += [
       ":display_manager_test_api",
+      "//ui/base:features",
       "//ui/base:run_all_unittests",
       "//ui/display/manager",
       "//ui/ozone:ozone_switches",

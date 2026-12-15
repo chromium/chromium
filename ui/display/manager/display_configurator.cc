@@ -116,7 +116,6 @@ class DisplayConfigurator::DisplayLayoutManagerImpl
       const std::vector<raw_ptr<DisplaySnapshot, DanglingUntriaged>>& displays,
       MultipleDisplayState new_display_state,
       chromeos::DisplayPowerState new_power_state,
-      const base::flat_set<int64_t>& new_vrr_enabled_state,
       std::vector<DisplayConfigureRequest>* requests) const override;
   DisplayStateList GetDisplayStates() const override;
   bool IsMirroring() const override;
@@ -206,13 +205,11 @@ bool DisplayConfigurator::DisplayLayoutManagerImpl::GetDisplayLayout(
     const std::vector<raw_ptr<DisplaySnapshot, DanglingUntriaged>>& displays,
     MultipleDisplayState new_display_state,
     chromeos::DisplayPowerState new_power_state,
-    const base::flat_set<int64_t>& new_vrr_enabled_state,
     std::vector<DisplayConfigureRequest>* requests) const {
   std::vector<DisplayState> states = ParseDisplays(displays);
   std::vector<bool> display_power;
   int num_on_displays =
       GetDisplayPower(displays, new_power_state, &display_power);
-  // TODO(aswolfers): Log vrr state.
   VLOG(1) << "EnterState: display="
           << MultipleDisplayStateToString(new_display_state)
           << " power=" << DisplayPowerStateToString(new_power_state);
@@ -222,9 +219,7 @@ bool DisplayConfigurator::DisplayLayoutManagerImpl::GetDisplayLayout(
 
   for (display::DisplaySnapshot* display : displays) {
     const bool enable_vrr =
-        display->IsVrrCapable() &&
-        (::features::IsVariableRefreshRateAlwaysOn() ||
-         new_vrr_enabled_state.contains(display->display_id()));
+        display->IsVrrCapable() && ::features::IsVariableRefreshRateAlwaysOn();
     requests->emplace_back(display, display->current_mode(), gfx::Point(),
                            enable_vrr);
   }
@@ -757,8 +752,7 @@ void DisplayConfigurator::ForceInitialConfigure() {
   configuration_task_ = std::make_unique<UpdateDisplayConfigurationTask>(
       native_display_delegate_.get(), layout_manager_.get(),
       requested_display_state_, GetRequestedPowerState(),
-      kSetDisplayPowerForceProbe, GetRequestedVrrState(),
-      GetRequestedRefreshRateOverrides(),
+      kSetDisplayPowerForceProbe, RefreshRateOverrideMap{},
       /*force_configure=*/true, kConfigurationTypeFull,
       base::BindOnce(&DisplayConfigurator::OnConfigured,
                      weak_ptr_factory_.GetWeakPtr()));
@@ -996,11 +990,14 @@ void DisplayConfigurator::RunPendingConfiguration() {
     configuration_type = kConfigurationTypeSeamless;
   }
 
+  const RefreshRateOverrideMap refresh_rate_overrides =
+      configuration_type == kConfigurationTypeSeamless
+          ? *pending_refresh_rate_overrides_
+          : RefreshRateOverrideMap{};
   configuration_task_ = std::make_unique<UpdateDisplayConfigurationTask>(
       native_display_delegate_.get(), layout_manager_.get(),
       requested_display_state_, pending_power_state_, pending_power_flags_,
-      GetRequestedVrrState(), GetRequestedRefreshRateOverrides(),
-      force_configure_, configuration_type,
+      refresh_rate_overrides, force_configure_, configuration_type,
       base::BindOnce(&DisplayConfigurator::OnConfigured,
                      weak_ptr_factory_.GetWeakPtr()));
 
@@ -1011,7 +1008,6 @@ void DisplayConfigurator::RunPendingConfiguration() {
   has_pending_power_state_ = false;
   requested_display_state_ = MULTIPLE_DISPLAY_STATE_INVALID;
   pending_refresh_rate_overrides_ = std::nullopt;
-  pending_vrr_state_ = std::nullopt;
 
   CHECK(in_progress_configuration_callbacks_.empty(),
         base::NotFatalUntil::M163);
@@ -1097,16 +1093,7 @@ bool DisplayConfigurator::HasPendingFullConfiguration() const {
 }
 
 bool DisplayConfigurator::HasPendingSeamlessConfiguration() const {
-  if (pending_refresh_rate_overrides_) {
-    return true;
-  }
-
-  // Schedule if there is a request to change the VRR enabled state.
-  if (ShouldConfigureVrr()) {
-    return true;
-  }
-
-  return false;
+  return pending_refresh_rate_overrides_.has_value();
 }
 
 void DisplayConfigurator::CallAndClearInProgressCallbacks(bool success) {
@@ -1182,68 +1169,6 @@ void DisplayConfigurator::SetRefreshRateOverrides(
   if (!configure_timer_.IsRunning()) {
     RunPendingConfiguration();
   }
-}
-
-void DisplayConfigurator::SetVrrEnabled(
-    const base::flat_set<int64_t>& display_ids) {
-  // Filter the provided set for VRR-capable displays only, and determine
-  // whether a configuration is required given the current state.
-  base::flat_set<int64_t> filtered_display_ids;
-  bool requires_configuration = false;
-  for (const display::DisplaySnapshot* display : cached_displays_) {
-    if (!display->IsVrrCapable()) {
-      continue;
-    }
-
-    const bool vrr_should_be_enabled =
-        display_ids.contains(display->display_id());
-    if (vrr_should_be_enabled) {
-      filtered_display_ids.emplace(display->display_id());
-    }
-    requires_configuration |= vrr_should_be_enabled != display->IsVrrEnabled();
-  }
-
-  if (requires_configuration) {
-    pending_vrr_state_.emplace(filtered_display_ids);
-
-    if (!configure_timer_.IsRunning()) {
-      RunPendingConfiguration();
-    }
-  }
-}
-
-const base::flat_set<int64_t> DisplayConfigurator::GetRequestedVrrState()
-    const {
-  if (pending_vrr_state_.has_value()) {
-    return pending_vrr_state_.value();
-  }
-
-  base::flat_set<int64_t> requested_vrr_state;
-  for (const display::DisplaySnapshot* display : cached_displays_) {
-    if (display->IsVrrEnabled()) {
-      requested_vrr_state.emplace(display->display_id());
-    }
-  }
-
-  return requested_vrr_state;
-}
-
-bool DisplayConfigurator::ShouldConfigureVrr() const {
-  return pending_vrr_state_.has_value();
-}
-
-RefreshRateOverrideMap DisplayConfigurator::GetRequestedRefreshRateOverrides()
-    const {
-  // Do not request overrides for a full configuration.
-  if (HasPendingFullConfiguration()) {
-    return {};
-  }
-
-  if (pending_refresh_rate_overrides_.has_value()) {
-    return pending_refresh_rate_overrides_.value();
-  }
-
-  return GetCurrentRefreshRateOverrideState();
 }
 
 RefreshRateOverrideMap DisplayConfigurator::GetCurrentRefreshRateOverrideState()

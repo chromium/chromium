@@ -12,7 +12,6 @@ component("resourced") {
   deps = [
     ":resourced_proto",
     "//base",
-    "//chromeos/dbus/common",
     "//components/memory_pressure",
     "//dbus",
   ]

@@ -52,11 +52,6 @@ class ResourcedClientImpl : public ResourcedClient {
   }
 
   // ResourcedClient interface.
-  void SetGameModeWithTimeout(
-      GameMode game_mode,
-      uint32_t refresh_seconds,
-      chromeos::DBusMethodCallback<GameMode> callback) override;
-
   void SetMemoryMargins(MemoryMargins margins) override;
 
   void ReportBrowserProcesses(const std::vector<Process>& processes) override;
@@ -78,11 +73,6 @@ class ResourcedClientImpl : public ResourcedClient {
       dbus::ObjectProxy::WaitForServiceToBeAvailableCallback callback) override;
 
  private:
-  // D-Bus response handlers.
-  void HandleSetGameModeWithTimeoutResponse(
-      chromeos::DBusMethodCallback<GameMode> callback,
-      dbus::Response* response);
-
   // D-Bus signal handlers.
   void MemoryPressureReceived(dbus::Signal* signal);
   void MemoryPressureConnected(const std::string& interface_name,
@@ -210,35 +200,6 @@ void ResourcedClientImpl::MemoryPressureConnected(
     const std::string& signal_name,
     bool success) {
   PLOG_IF(ERROR, !success) << "Failed to connect to signal: " << signal_name;
-}
-
-// Response will be true if game mode was on previously, false otherwise.
-void ResourcedClientImpl::HandleSetGameModeWithTimeoutResponse(
-    chromeos::DBusMethodCallback<GameMode> callback,
-    dbus::Response* response) {
-  dbus::MessageReader reader(response);
-  uint8_t previous;
-  if (!reader.PopByte(&previous)) {
-    std::move(callback).Run(std::nullopt);
-    return;
-  }
-  std::move(callback).Run(static_cast<GameMode>(previous));
-}
-
-void ResourcedClientImpl::SetGameModeWithTimeout(
-    GameMode game_mode,
-    uint32_t refresh_seconds,
-    chromeos::DBusMethodCallback<GameMode> callback) {
-  dbus::MethodCall method_call(resource_manager::kResourceManagerInterface,
-                               resource_manager::kSetGameModeWithTimeoutMethod);
-  dbus::MessageWriter writer(&method_call);
-  writer.AppendByte(static_cast<uint8_t>(game_mode));
-  writer.AppendUint32(refresh_seconds);
-
-  proxy_->CallMethod(
-      &method_call, kResourcedDBusTimeoutMilliseconds,
-      base::BindOnce(&ResourcedClientImpl::HandleSetGameModeWithTimeoutResponse,
-                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void ResourcedClientImpl::SetMemoryMargins(MemoryMargins margins) {

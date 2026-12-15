@@ -8,7 +8,6 @@
 #include <stdint.h>
 
 #include <memory>
-#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -42,7 +41,6 @@ class DISPLAY_MANAGER_EXPORT UpdateDisplayConfigurationTask
       MultipleDisplayState new_display_state,
       chromeos::DisplayPowerState new_power_state,
       int power_flags,
-      const base::flat_set<int64_t>& new_vrr_state,
       const DisplayConfigurator::RefreshRateOverrideMap& refresh_rate_overrides,
       bool force_configure,
       ConfigurationType configuration_type,
@@ -92,10 +90,6 @@ class DISPLAY_MANAGER_EXPORT UpdateDisplayConfigurationTask
   // Returns a display state based on the power state.
   MultipleDisplayState ChooseDisplayState() const;
 
-  // Returns whether a display configuration is required to meet the desired
-  // variable refresh rate setting.
-  bool ShouldConfigureVrr() const;
-
   // Returns whether a display configuration is required to apply or remove
   // the requested refresh rate overrides.
   bool ShouldConfigureRefreshRate() const;
@@ -112,10 +106,6 @@ class DISPLAY_MANAGER_EXPORT UpdateDisplayConfigurationTask
   // Bitwise-or-ed values for the kSetDisplayPower* values defined in
   // DisplayConfigurator.
   int power_flags_;
-
-  // The requested VRR state which lists the set of display ids that should have
-  // VRR enabled, while all omitted displays should have VRR disabled.
-  const base::flat_set<int64_t> new_vrr_state_;
 
   const DisplayConfigurator::RefreshRateOverrideMap refresh_rate_overrides_;
 

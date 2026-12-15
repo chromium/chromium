@@ -13,11 +13,8 @@
 #include "base/command_line.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
-#include "base/task/single_thread_task_runner.h"
 #include "ui/aura/window_tree_host.h"
-#include "ui/base/ui_base_features.h"
 #include "ui/compositor/compositor.h"
-#include "ui/display/display_features.h"
 #include "ui/display/screen.h"
 #include "ui/display/types/display_snapshot.h"
 #include "ui/display/util/display_util.h"
@@ -55,8 +52,6 @@ RefreshRateController::RefreshRateController(
   display_configurator_observer_.Observe(display_configurator);
   current_performance_mode_ =
       display_performance_mode_controller_->AddObserver(this);
-  // Ensure initial states are calculated.
-  UpdateStates();
   OnDisplayConfigurationChanged(display_configurator->cached_displays());
 }
 
@@ -65,41 +60,7 @@ RefreshRateController::~RefreshRateController() {
 }
 
 void RefreshRateController::OnPowerStatusChanged() {
-  UpdateStates();
-}
-
-void RefreshRateController::SetGameMode(aura::Window* window,
-                                        bool game_mode_on) {
-  // Update the |game_window_observer_|.
-  if (game_mode_on) {
-    if (game_window_observer_.GetSource() != window) {
-      game_window_observer_.Reset();
-      // The GameModeController will always turn off game mode before the
-      // observed window is destroyed.
-      game_window_observer_.Observe(window);
-    }
-  } else {
-    if (game_window_observer_.GetSource() == window) {
-      game_window_observer_.Reset();
-    } else {
-      DCHECK(!game_window_observer_.IsObserving());
-      // Game mode is already off. Nothing to do.
-    }
-  }
-
-  UpdateStates();
-}
-
-void RefreshRateController::OnWindowAddedToRootWindow(aura::Window* window) {
-  DCHECK_EQ(window, game_window_observer_.GetSource());
-  // Refresh state in case the window changed displays.
-  UpdateStates();
-}
-
-void RefreshRateController::OnWindowDestroying(aura::Window* window) {
-  DCHECK_EQ(window, game_window_observer_.GetSource());
-  game_window_observer_.Reset();
-  UpdateStates();
+  RefreshOverrideState();
 }
 
 void RefreshRateController::OnDisplayConfigurationChanged(
@@ -166,26 +127,10 @@ void RefreshRateController::OnSeamlessRefreshRatesReceived(
   }
 }
 
-void RefreshRateController::OnDisplayMetricsChanged(
-    const display::Display& display,
-    uint32_t changed_metrics) {
-  if (game_window_observer_.IsObserving() &&
-      (changed_metrics & DISPLAY_METRIC_PRIMARY)) {
-    // Refresh state in case the window is affected by the primary display
-    // change.
-    UpdateStates();
-  }
-}
-
 void RefreshRateController::OnDisplayPerformanceModeChanged(
     ModeState new_state) {
   current_performance_mode_ = new_state;
-  UpdateStates();
-}
-
-void RefreshRateController::UpdateStates() {
   RefreshOverrideState();
-  RefreshVrrState();
 }
 
 void RefreshRateController::RefreshOverrideState() {
@@ -241,28 +186,6 @@ RefreshRateOverrideMap RefreshRateController::GetThrottleOverrides() {
   return refresh_rate_overrides;
 }
 
-void RefreshRateController::RefreshVrrState() {
-  // If VRR is always on, state will not need to be refreshed.
-  if (::features::IsVariableRefreshRateAlwaysOn()) {
-    return;
-  }
-
-  if (!::features::IsVariableRefreshRateEnabled()) {
-    return;
-  }
-
-  // Enable VRR on the borealis-hosting display if battery saver is inactive.
-  if (game_window_observer_.IsObserving() &&
-      current_performance_mode_ != ModeState::kPowerSaver) {
-    display_configurator_->SetVrrEnabled(
-        {display::Screen::Get()
-             ->GetDisplayNearestWindow(game_window_observer_.GetSource())
-             .id()});
-  } else {
-    display_configurator_->SetVrrEnabled({});
-  }
-}
-
 RefreshRateController::ThrottleState
 RefreshRateController::GetDesiredThrottleState() {
   if (force_throttle_) {
@@ -273,27 +196,11 @@ RefreshRateController::GetDesiredThrottleState() {
     case ModeState::kPowerSaver:
       return ThrottleState::kEnabled;
     case ModeState::kIntelligent:
-      return GetDynamicThrottleState();
+      return power_status_->IsMainsChargerConnected() ? ThrottleState::kDisabled
+                                                      : ThrottleState::kEnabled;
     default:
       NOTREACHED();
   }
-}
-
-RefreshRateController::ThrottleState
-RefreshRateController::GetDynamicThrottleState() {
-  // Do not throttle when Borealis is active on the internal display.
-  if (game_window_observer_.IsObserving() &&
-      display::Screen::Get()
-              ->GetDisplayNearestWindow(game_window_observer_.GetSource())
-              .id() == display::Display::InternalDisplayId()) {
-    return ThrottleState::kDisabled;
-  }
-
-  if (power_status_->IsMainsChargerConnected()) {
-    return ThrottleState::kDisabled;
-  }
-
-  return ThrottleState::kEnabled;
 }
 
 void RefreshRateController::OnSetPreferredRefreshRate(
