@@ -1577,22 +1577,22 @@
     {
         "name": "kotlinx-coroutines-android",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.9.0"
+        "version": "1.10.2"
     },
     {
         "name": "kotlinx-coroutines-bom",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.9.0"
+        "version": "1.10.2"
     },
     {
         "name": "kotlinx-coroutines-core",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.9.0"
+        "version": "1.10.2"
     },
     {
         "name": "kotlinx-coroutines-core-jvm",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.9.0"
+        "version": "1.10.2"
     },
     {
         "name": "kotlinx-coroutines-play-services",
@@ -1602,12 +1602,12 @@
     {
         "name": "kotlinx-coroutines-test",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.9.0"
+        "version": "1.10.2"
     },
     {
         "name": "kotlinx-coroutines-test-jvm",
         "group": "org.jetbrains.kotlinx",
-        "version": "1.9.0"
+        "version": "1.10.2"
     },
     {
         "name": "kotlinx-serialization-bom",
