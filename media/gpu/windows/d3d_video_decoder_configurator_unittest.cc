@@ -38,9 +38,9 @@ class D3DDecoderConfiguratorUnittest : public ::testing::Test {
       uint8_t bit_depth = 8) {
     VideoChromaSampling chroma_sampling = VideoChromaSampling::k420;
     auto media_log = std::make_unique<NullMediaLog>();
-    return D3DDecoderConfigurator::Create(config, bit_depth, chroma_sampling,
-                                          media_log.get(),
-                                          MakeComPtr<D3D11DeviceMock>());
+    return D3DDecoderConfigurator::CreateForD3D11(
+        config, bit_depth, chroma_sampling, media_log.get(),
+        MakeComPtr<D3D11DeviceMock>());
   }
 };
 

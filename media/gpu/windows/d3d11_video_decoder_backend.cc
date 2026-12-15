@@ -164,7 +164,7 @@ D3D11VideoDecoderBackend::CreateDecoderConfigurator(
     MediaLog* media_log) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  auto decoder_configurator = D3DDecoderConfigurator::Create(
+  auto decoder_configurator = D3DDecoderConfigurator::CreateForD3D11(
       config, bit_depth, chroma_sampling, media_log, device_);
   if (!decoder_configurator) {
     return base::unexpected(D3DStatus::Codes::kDecoderUnsupportedProfile);

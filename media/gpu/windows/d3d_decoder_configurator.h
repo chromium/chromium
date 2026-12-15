@@ -30,9 +30,8 @@ class MEDIA_GPU_EXPORT D3DDecoderConfigurator {
                          GUID decoder_guid,
                          gfx::Size coded_size,
                          bool supports_swap_chain);
-  virtual ~D3DDecoderConfigurator() = default;
 
-  static std::unique_ptr<D3DDecoderConfigurator> Create(
+  static std::unique_ptr<D3DDecoderConfigurator> CreateForD3D11(
       const VideoDecoderConfig& config,
       uint8_t bit_depth,
       VideoChromaSampling chroma_sampling,
