@@ -4180,6 +4180,87 @@ TEST_F(EventHandlerSimTest,
   EXPECT_EQ(event_result, WebInputEventResult::kHandledSuppressed);
 }
 
+TEST_F(EventHandlerSimTest, DiscardTouchEventsToRecentlyMovedIframe) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  SimRequest frame_resource("https://cross-origin.com/iframe.html",
+                            "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; width: 800px; height: 600px; }</style>
+    <iframe id='iframe' src='https://cross-origin.com/iframe.html'
+            style='position:absolute;top:0;left:0;width:200px;height:200px;border:none'>
+    </iframe>
+    <div id='log'></div>
+    <script>
+      for (const t of ['touchstart', 'touchend', 'touchcancel'])
+        document.addEventListener(t, e =>
+            log.textContent += `${t}:${[...e.changedTouches].map(c => c.identifier)};`);
+    </script>
+  )HTML");
+  frame_resource.Complete(R"HTML(
+    <!DOCTYPE html>
+    <style>body { margin: 0; width: 200px; height: 200px; }</style>
+    <div id='log'></div>
+    <script>
+      new IntersectionObserver(() => {}, {trackVisibility: true, delay: 100})
+          .observe(document.documentElement);
+      for (const t of ['touchstart', 'touchend', 'touchcancel'])
+        document.addEventListener(t, e =>
+            log.textContent += `${t}:${[...e.changedTouches].map(c => c.identifier)};`);
+    </script>
+  )HTML");
+
+  Compositor().BeginFrame();
+  GetDocument().GetFrame()->View()->ScheduleAnimation();
+  Compositor().BeginFrame(0.6);
+
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("iframe"));
+  Element* main_log = GetDocument().getElementById(AtomicString("log"));
+  Element* iframe_log =
+      iframe->contentDocument()->getElementById(AtomicString("log"));
+
+  auto send_touch = [&](WebInputEvent::Type type, int id, gfx::PointF pos,
+                        base::TimeTicks ts) {
+    WebPointerEvent event = CreateMinimalTouchPointerEvent(type, pos);
+    event.id = id;
+    event.SetTimeStamp(ts);
+    auto res = GetDocument().GetFrame()->GetEventHandler().HandlePointerEvent(
+        event, {}, {});
+    GetDocument().GetFrame()->GetEventHandler().DispatchBufferedTouchEvents();
+    return res;
+  };
+
+  // Start a non-zero touch ID on the stable IOv2 cross-origin iframe, then
+  // move the iframe so the next event is discarded and cancelled.
+  base::TimeTicks t0 = Compositor().LastFrameTime();
+  EXPECT_NE(send_touch(WebInputEvent::Type::kPointerDown, 1, {50, 50}, t0),
+            WebInputEventResult::kHandledSuppressed);
+  iframe->SetInlineStyleProperty(CSSPropertyID::kLeft, "200px");
+  Compositor().BeginFrame();
+  base::TimeTicks t1 = Compositor().LastFrameTime() + base::Milliseconds(400);
+  EXPECT_EQ(send_touch(WebInputEvent::Type::kPointerMove, 1, {55, 55}, t1),
+            WebInputEventResult::kHandledSuppressed);
+  EXPECT_EQ("touchstart:1;touchcancel:1;", iframe_log->textContent());
+
+  // Discarding touch 1 on the moved iframe must not cancel touch 0 on the main
+  // frame, and reusing touch ID 1 on the main frame must not route to iframe.
+  EXPECT_NE(send_touch(WebInputEvent::Type::kPointerDown, 0, {500, 500}, t1),
+            WebInputEventResult::kHandledSuppressed);
+  EXPECT_EQ(send_touch(WebInputEvent::Type::kPointerDown, 1, {250, 50}, t1),
+            WebInputEventResult::kHandledSuppressed);
+  EXPECT_NE(send_touch(WebInputEvent::Type::kPointerUp, 0, {500, 500}, t1),
+            WebInputEventResult::kHandledSuppressed);
+  EXPECT_NE(send_touch(WebInputEvent::Type::kPointerDown, 1, {510, 510}, t1),
+            WebInputEventResult::kHandledSuppressed);
+  EXPECT_NE(send_touch(WebInputEvent::Type::kPointerUp, 1, {510, 510}, t1),
+            WebInputEventResult::kHandledSuppressed);
+  EXPECT_EQ("touchstart:0;touchend:0;touchstart:1;touchend:1;",
+            main_log->textContent());
+  EXPECT_EQ("touchstart:1;touchcancel:1;", iframe_log->textContent());
+}
+
 // Tests that click.pointerId is valid for a gesture tap for which no low-level
 // pointer events (pointerdown, pointermove, pointerup etc) are sent from the
 // browser to the renderer because of absence of relevant event listeners.

@@ -1691,6 +1691,13 @@
       base_feature: "none",
     },
     {
+      // Kill switch for https://crbug.com/581308820. Copies the incoming
+      // pointer ID onto synthesized kPointerCancel events when discarding
+      // touches targeting a recently moved cross-origin frame.
+      name: "CopyPointerIdOnDiscardedTouchCancel",
+      status: "stable",
+    },
+    {
       // Corrects the handling of <form> elements nested within <template> tags
       // in HTML parsing. See https://crbug.com/352896478 for details.
       name: "CorrectTemplateFormParsing",

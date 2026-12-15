@@ -888,6 +888,9 @@ WebInputEventResult PointerEventManager::HandlePointerEvent(
     }
 
     WebPointerEvent pointer_cancel_event;
+    if (RuntimeEnabledFeatures::CopyPointerIdOnDiscardedTouchCancelEnabled()) {
+      pointer_cancel_event.id = event.id;
+    }
     pointer_cancel_event.pointer_type = event.pointer_type;
     pointer_cancel_event.SetTimeStamp(event.TimeStamp());
     pointer_cancel_event.SetType(WebInputEvent::Type::kPointerCancel);
