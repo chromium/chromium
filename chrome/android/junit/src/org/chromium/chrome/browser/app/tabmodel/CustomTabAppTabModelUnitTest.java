@@ -23,9 +23,9 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Token;
-import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.browser.tab.WebContentsState;
 import org.chromium.chrome.browser.tab.WebContentsState.WebContentsStateMetadata;
 import org.chromium.chrome.browser.tab.WebContentsStateJni;
+import org.chromium.chrome.browser.tabmodel.EmptyTabModel;
 import org.chromium.chrome.browser.tabmodel.TabClosingSource;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
@@ -54,6 +55,7 @@ import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.tabmodel.TabModelSelectorBase;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tabmodel.TabRemover;
@@ -69,6 +71,7 @@ import org.chromium.components.split_tabs.SplitTabLayout;
 import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
+import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.url.GURL;
 
 import java.io.File;
@@ -83,7 +86,9 @@ import java.util.concurrent.atomic.AtomicReference;
 /** Unit tests for {@link CustomTabAppTabModel}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class CustomTabAppTabModelUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
     @Mock private Profile mRegularProfile;
@@ -98,9 +103,11 @@ public class CustomTabAppTabModelUnitTest {
         mSessionStateCryptor = new SessionStateCryptor();
 
         when(mRegularProfile.isOffTheRecord()).thenReturn(false);
-        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
 
-        setUpFrozenTabMocks();
+        PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(
+                /* isSignedInAndSyncEnabled= */ false);
+        PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(/* enabled= */ false);
+        TabTestUtils.mockTabJni();
     }
 
     static WebContentsState.Natives setUpFrozenTabMocks() {
@@ -135,37 +142,102 @@ public class CustomTabAppTabModelUnitTest {
         return tab;
     }
 
+    private static class FakeTabModel extends EmptyTabModel {
+        private final Profile mProfile;
+        private final boolean mIsOffTheRecord;
+        private final List<Tab> mTabs;
+
+        FakeTabModel(Profile profile, boolean isOffTheRecord, List<Tab> tabs) {
+            mProfile = profile;
+            mIsOffTheRecord = isOffTheRecord;
+            mTabs = tabs;
+        }
+
+        @Override
+        public Profile getProfile() {
+            return mProfile;
+        }
+
+        @Override
+        public boolean isIncognito() {
+            return mIsOffTheRecord;
+        }
+
+        @Override
+        public boolean isOffTheRecord() {
+            return mIsOffTheRecord;
+        }
+
+        @Override
+        public boolean isIncognitoBranded() {
+            return mIsOffTheRecord;
+        }
+
+        @Override
+        public int getCount() {
+            return mTabs.size();
+        }
+
+        @Override
+        public Iterator<Tab> iterator() {
+            return mTabs.iterator();
+        }
+
+        @Override
+        public Tab getTabAt(int index) {
+            return mTabs.get(index);
+        }
+    }
+
+    private static class FakeTabModelSelector extends TabModelSelectorBase {
+        private final Profile mRegularProfile;
+        private final Profile mIncognitoProfile;
+
+        FakeTabModelSelector(
+                Profile regularProfile,
+                Profile incognitoProfile,
+                List<Tab> regularTabs,
+                List<Tab> incognitoTabs) {
+            super(
+                    incognito -> {
+                        throw new UnsupportedOperationException();
+                    },
+                    /* startIncognito= */ false);
+            mRegularProfile = regularProfile;
+            mIncognitoProfile = incognitoProfile;
+            initialize(
+                    new FakeTabModel(regularProfile, /* isOffTheRecord= */ false, regularTabs),
+                    new FakeTabModel(incognitoProfile, /* isOffTheRecord= */ true, incognitoTabs));
+            markTabStateInitialized();
+        }
+
+        @Override
+        public Tab openNewTab(
+                LoadUrlParams loadUrlParams,
+                @TabLaunchType int type,
+                Tab parent,
+                boolean incognito) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void requestToShowTab(Tab tab, int type) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public Profile getProfile(boolean offTheRecord) {
+            return offTheRecord ? mIncognitoProfile : mRegularProfile;
+        }
+    }
+
     static TabModelSelector createMockSelector(
             Profile regularProfile,
             Profile incognitoProfile,
             List<Tab> regularTabs,
             List<Tab> incognitoTabs) {
-        TabModel regularModel = mock(TabModel.class);
-        when(regularModel.getProfile()).thenReturn(regularProfile);
-        when(regularModel.isOffTheRecord()).thenReturn(false);
-        when(regularModel.getCount()).thenReturn(regularTabs.size());
-        when(regularModel.iterator()).thenAnswer(inv -> regularTabs.iterator());
-        for (int i = 0; i < regularTabs.size(); i++) {
-            when(regularModel.getTabAt(i)).thenReturn(regularTabs.get(i));
-        }
-
-        TabModel incognitoModel = mock(TabModel.class);
-        when(incognitoModel.getProfile()).thenReturn(incognitoProfile);
-        when(incognitoModel.isOffTheRecord()).thenReturn(true);
-        when(incognitoModel.getCount()).thenReturn(incognitoTabs.size());
-        when(incognitoModel.iterator()).thenAnswer(inv -> incognitoTabs.iterator());
-        for (int i = 0; i < incognitoTabs.size(); i++) {
-            when(incognitoModel.getTabAt(i)).thenReturn(incognitoTabs.get(i));
-        }
-
-        TabModelSelector selector = mock(TabModelSelector.class);
-        when(selector.isTabStateInitialized()).thenReturn(true);
-        when(selector.getModel(false)).thenReturn(regularModel);
-        when(selector.getModel(true)).thenReturn(incognitoModel);
-        when(selector.getCurrentModel()).thenReturn(regularModel);
-        when(selector.getCurrentTabModelSupplier())
-                .thenReturn(ObservableSuppliers.createMonotonic(regularModel));
-        return selector;
+        return new FakeTabModelSelector(
+                regularProfile, incognitoProfile, regularTabs, incognitoTabs);
     }
 
     static void writeMetadataFile(File file, int[] regularIds, String[] regularUrls) {
@@ -233,6 +305,8 @@ public class CustomTabAppTabModelUnitTest {
 
     @Test
     public void testAggregatesAndSortsLiveAndPersistedTabsAscending() {
+        when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
+        setUpFrozenTabMocks();
         MockTab liveTab1 = createLiveTab(55, mRegularProfile, "https://live1.example.com", 2000L);
         MockTab liveTab2 = createLiveTab(20, mRegularProfile, "https://live2.example.com", 5000L);
         MockTab closingTab =
@@ -397,6 +471,7 @@ public class CustomTabAppTabModelUnitTest {
 
     @Test
     public void testActiveFrozenTabIsClearedBeforeTabCountObserversOnDestroy() {
+        setUpFrozenTabMocks();
         MockTab liveTab = createLiveTab(10, mRegularProfile, "https://live10.example.com/", 1L);
         TabModelSelector selector =
                 createMockSelector(
@@ -449,6 +524,7 @@ public class CustomTabAppTabModelUnitTest {
 
     @Test
     public void testDestroyDestroysOnlyOwnedFrozenTabsAndClearsModel() {
+        setUpFrozenTabMocks();
         MockTab liveTab = createLiveTab(10, mRegularProfile, "https://live.example.com", 2000L);
         TabModelSelector selector =
                 createMockSelector(
@@ -485,6 +561,7 @@ public class CustomTabAppTabModelUnitTest {
 
     @Test
     public void testSkipsPersistedTabOverlappingLiveTabId() {
+        setUpFrozenTabMocks();
         MockTab liveTab = createLiveTab(10, mRegularProfile, "https://live10.example.com/", 2000L);
         TabModelSelector selector =
                 createMockSelector(
