@@ -26,8 +26,7 @@ namespace webauthn {
 
 class WebauthnBrowserBridge {
  public:
-  WebauthnBrowserBridge(JNIEnv* env,
-                        const base::android::JavaRef<jobject>& jbridge);
+  WebauthnBrowserBridge();
 
   WebauthnBrowserBridge(const WebauthnBrowserBridge&) = delete;
   WebauthnBrowserBridge& operator=(const WebauthnBrowserBridge&) = delete;
@@ -58,10 +57,6 @@ class WebauthnBrowserBridge {
   void OnPasswordCredentialReceived(content::RenderFrameHost* render_frame_host,
                                     std::u16string&& username,
                                     std::u16string&& password);
-
- private:
-  // Java object that owns this WebauthnBrowserBridge.
-  base::android::ScopedJavaGlobalRef<jobject> owner_;
 };
 
 }  // namespace webauthn

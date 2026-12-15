@@ -41,13 +41,11 @@ void CardNameFixFlowViewAndroid::Show() {
     return;
   }
 
-  java_object_.Reset(java_object);
-
   JNIEnv* env = base::android::AttachCurrentThread();
   ui::ViewAndroid* view_android = web_contents_->GetNativeView();
 
   Java_AutofillNameFixFlowBridge_show(
-      env, java_object_, view_android->GetWindowAndroid()->GetJavaObject());
+      env, java_object, view_android->GetWindowAndroid()->GetJavaObject());
 }
 
 void CardNameFixFlowViewAndroid::ControllerGone() {

@@ -13,8 +13,7 @@
 // are managed by the associated Java object.
 class NativeContextualSearchContext final : public ContextualSearchContext {
  public:
-  NativeContextualSearchContext(JNIEnv* env,
-                                const base::android::JavaRef<jobject>& obj);
+  NativeContextualSearchContext();
 
   NativeContextualSearchContext(const NativeContextualSearchContext&) = delete;
   NativeContextualSearchContext& operator=(
@@ -57,9 +56,6 @@ class NativeContextualSearchContext final : public ContextualSearchContext {
                                const std::string& fluent_languages);
 
  private:
-  // The linked Java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
-
   base::WeakPtrFactory<NativeContextualSearchContext> weak_ptr_factory_{this};
 };
 

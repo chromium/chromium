@@ -103,13 +103,10 @@ static jni_zero::JniUniquePtr<WebauthnBrowserBridge>
 JNI_WebauthnBrowserBridge_CreateNativeWebauthnBrowserBridge(
     JNIEnv* env,
     const base::android::JavaRef<jobject>& jbridge) {
-  return jni_zero::MakeUnique<WebauthnBrowserBridge>(env, jbridge);
+  return jni_zero::MakeUnique<WebauthnBrowserBridge>();
 }
 
-WebauthnBrowserBridge::WebauthnBrowserBridge(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& jbridge)
-    : owner_(env, jbridge) {}
+WebauthnBrowserBridge::WebauthnBrowserBridge() = default;
 
 WebauthnBrowserBridge::~WebauthnBrowserBridge() = default;
 

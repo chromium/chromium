@@ -7,7 +7,6 @@
 #include <memory>
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "cc/slim/layer.h"
@@ -70,10 +69,8 @@ class ThinWebViewTest : public content::RenderViewHostTestHarness {
 
  protected:
   std::unique_ptr<ThinWebView> CreateThinWebView() {
-    return std::make_unique<ThinWebView>(
-        base::android::AttachCurrentThread(),
-        base::android::ScopedJavaLocalRef<jobject>(), &compositor_view_,
-        thin_webview_window_->get());
+    return std::make_unique<ThinWebView>(&compositor_view_,
+                                         thin_webview_window_->get());
   }
 
   std::unique_ptr<content::WebContents> CreateWebContentsInWindow(

@@ -8,6 +8,7 @@
 #include <variant>
 
 #include "base/android/jni_string.h"
+#include "base/android/scoped_java_ref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "ui/events/android/key_event_android.h"
@@ -18,12 +19,8 @@
 
 namespace extensions {
 
-ExtensionActionsBridge::ExtensionActionsBridge(
-    BrowserWindowInterface* browser,
-    const base::android::JavaRef<jobject>& java_object)
-    : browser_(browser),
-      profile_(browser->GetProfile()),
-      java_object_(java_object) {}
+ExtensionActionsBridge::ExtensionActionsBridge(BrowserWindowInterface* browser)
+    : browser_(browser), profile_(browser->GetProfile()) {}
 
 ExtensionActionsBridge::~ExtensionActionsBridge() = default;
 
@@ -32,7 +29,7 @@ JNI_ExtensionActionsBridge_Init(
     JNIEnv* env,
     const base::android::JavaRef<jobject>& java_object,
     BrowserWindowInterface* browser) {
-  return jni_zero::MakeUnique<ExtensionActionsBridge>(browser, java_object);
+  return jni_zero::MakeUnique<ExtensionActionsBridge>(browser);
 }
 
 }  // namespace extensions

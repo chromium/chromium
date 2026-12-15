@@ -10,7 +10,6 @@
 #include <string>
 #include <vector>
 
-#include "base/android/jni_weak_ref.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/dcheck_is_on.h"
@@ -171,8 +170,6 @@ class AndroidAutofillClient : public autofill::ContentAutofillClient,
   friend class content::WebContentsUserData<AndroidAutofillClient>;
 
   content::WebContents& GetWebContents() const;
-
-  JavaObjectWeakGlobalRef java_ref_;
 
   std::unique_ptr<autofill::AutofillCrowdsourcingManager>
       crowdsourcing_manager_;

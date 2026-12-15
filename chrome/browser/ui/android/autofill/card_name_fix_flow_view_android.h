@@ -47,7 +47,6 @@ class CardNameFixFlowViewAndroid : public CardNameFixFlowView {
   base::android::ScopedJavaGlobalRef<jobject> GetOrCreateJavaObject();
 
   // The corresponding java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_object_;
   base::android::ScopedJavaGlobalRef<jobject> java_object_internal_;
 
   raw_ptr<CardNameFixFlowController> controller_;

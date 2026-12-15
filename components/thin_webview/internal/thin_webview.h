@@ -24,9 +24,7 @@ namespace thin_webview::android {
 // Native counterpart of ThinWebViewImpl.java.
 class ThinWebView : public content::WebContentsObserver {
  public:
-  ThinWebView(JNIEnv* env,
-              const base::android::JavaRef<jobject>& obj,
-              CompositorView* compositor_view,
+  ThinWebView(CompositorView* compositor_view,
               ui::WindowAndroid* window_android);
 
   ThinWebView(const ThinWebView&) = delete;
@@ -63,7 +61,6 @@ class ThinWebView : public content::WebContentsObserver {
   void ResizeWebContents(const gfx::Size& size);
   void ResetColorProviderSourceIfStillHosted();
 
-  base::android::ScopedJavaGlobalRef<jobject> obj_;
   raw_ptr<CompositorView, DanglingUntriaged> compositor_view_;
   raw_ptr<ui::WindowAndroid> window_android_;
   std::unique_ptr<web_contents_delegate_android::WebContentsDelegateAndroid>

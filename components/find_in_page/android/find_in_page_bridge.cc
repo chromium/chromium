@@ -19,10 +19,7 @@ using base::android::ScopedJavaLocalRef;
 
 namespace find_in_page {
 
-FindInPageBridge::FindInPageBridge(JNIEnv* env,
-                                   const JavaRef<jobject>& obj,
-                                   const JavaRef<jobject>& j_web_contents)
-    : weak_java_ref_(env, obj) {
+FindInPageBridge::FindInPageBridge(const JavaRef<jobject>& j_web_contents) {
   web_contents_ = content::WebContents::FromJavaWebContents(j_web_contents);
 }
 
@@ -72,7 +69,7 @@ static jni_zero::JniUniquePtr<FindInPageBridge> JNI_FindInPageBridge_Init(
     JNIEnv* env,
     const JavaRef<jobject>& self,
     const JavaRef<jobject>& j_web_contents) {
-  return jni_zero::MakeUnique<FindInPageBridge>(env, self, j_web_contents);
+  return jni_zero::MakeUnique<FindInPageBridge>(j_web_contents);
 }
 
 }  // namespace find_in_page

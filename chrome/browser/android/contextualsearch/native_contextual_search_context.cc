@@ -16,11 +16,7 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/android/chrome_jni_headers/ContextualSearchContext_jni.h"
 
-NativeContextualSearchContext::NativeContextualSearchContext(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& obj) {
-  java_object_.Reset(env, obj);
-
+NativeContextualSearchContext::NativeContextualSearchContext() {
   bool use_snippet_as_subtitle =
       base::FeatureList::IsEnabled(chrome::android::kTouchToSearchCallout) &&
       chrome::android::kTouchToSearchCalloutSnippetAsSubtitle.Get();
@@ -76,7 +72,7 @@ void NativeContextualSearchContext::SetTranslationLanguages(
 static jni_zero::JniUniquePtr<NativeContextualSearchContext>
 JNI_ContextualSearchContext_Init(JNIEnv* env,
                                  const base::android::JavaRef<jobject>& obj) {
-  return jni_zero::MakeUnique<NativeContextualSearchContext>(env, obj);
+  return jni_zero::MakeUnique<NativeContextualSearchContext>();
 }
 
 DEFINE_JNI(ContextualSearchContext)

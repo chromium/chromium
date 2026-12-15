@@ -30,16 +30,12 @@ static jni_zero::JniUniquePtr<ThinWebView> JNI_ThinWebViewImpl_Init(
       CompositorViewImpl::FromJavaObject(jcompositor_view);
   ui::WindowAndroid* window_android =
       ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android);
-  return jni_zero::MakeUnique<ThinWebView>(env, obj, compositor_view,
-                                           window_android);
+  return jni_zero::MakeUnique<ThinWebView>(compositor_view, window_android);
 }
 
-ThinWebView::ThinWebView(JNIEnv* env,
-                         const base::android::JavaRef<jobject>& obj,
-                         CompositorView* compositor_view,
+ThinWebView::ThinWebView(CompositorView* compositor_view,
                          ui::WindowAndroid* window_android)
-    : obj_(env, obj),
-      compositor_view_(compositor_view),
+    : compositor_view_(compositor_view),
       window_android_(window_android),
       web_contents_(nullptr) {}
 
