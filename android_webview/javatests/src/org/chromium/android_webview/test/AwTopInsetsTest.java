@@ -29,10 +29,12 @@ import org.chromium.android_webview.AwContents;
 import org.chromium.android_webview.test.util.GraphicsTestUtils;
 import org.chromium.android_webview.test.util.JSUtils;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.net.test.util.TestWebServer;
 import org.chromium.ui.accessibility.AccessibilityStateTestHelper;
+import org.chromium.ui.base.DeviceFormFactor;
 
 import java.util.Locale;
 
@@ -274,6 +276,7 @@ public class AwTopInsetsTest extends AwParameterizedTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
+    @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE) // crbug.com/597110044
     public void testPageOpenedAtFragmentLandsBelowShownBar() throws Throwable {
         showBar();
 
