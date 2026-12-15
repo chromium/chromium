@@ -1229,14 +1229,19 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
-    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS
+    })
     public void test_ariaTerm() {
         performAriaTest("aria-term.html");
     }
 
     @Test
     @SmallTest
-    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    @DisableFeatures(
+            AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS)
     public void test_ariaTerm_newClass() {
         performAriaTest("aria-term.html", "aria-term-new-class-feature");
     }
@@ -2427,14 +2432,19 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
-    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS
+    })
     public void test_dd() {
         performHtmlTest("dd.html");
     }
 
     @Test
     @SmallTest
-    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    @DisableFeatures(
+            AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS)
     public void test_dd_newClass() {
         performHtmlTest("dd.html", "dd-new-class-feature");
     }
@@ -2459,28 +2469,38 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
-    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS
+    })
     public void test_dfn() {
         performHtmlTest("dfn.html");
     }
 
     @Test
     @SmallTest
-    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    @DisableFeatures(
+            AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS)
     public void test_dfn_newClass() {
         performHtmlTest("dfn.html", "dfn-new-class-feature");
     }
 
     @Test
     @SmallTest
-    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS
+    })
     public void test_dfnAndAbbr() {
         performHtmlTest("dfn-and-abbr.html");
     }
 
     @Test
     @SmallTest
-    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    @DisableFeatures(
+            AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS)
     public void test_dfnAndAbbr_newClass() {
         performHtmlTest("dfn-and-abbr.html", "dfn-and-abbr-new-class-feature");
     }
@@ -2505,28 +2525,38 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
-    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS
+    })
     public void test_dl() {
         performHtmlTest("dl.html");
     }
 
     @Test
     @SmallTest
-    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    @DisableFeatures(
+            AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS)
     public void test_dl_newClass() {
         performHtmlTest("dl.html", "dl-new-class-feature");
     }
 
     @Test
     @SmallTest
-    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS
+    })
     public void test_dt() {
         performHtmlTest("dt.html");
     }
 
     @Test
     @SmallTest
-    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_DOCUMENT_STRUCTURE_CLASS_NAMES)
+    @DisableFeatures(
+            AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_DOCUMENT_STRUCTURE_ROLE_DESCRIPTIONS)
     public void test_dt_newClass() {
         performHtmlTest("dt.html", "dt-new-class-feature");
     }

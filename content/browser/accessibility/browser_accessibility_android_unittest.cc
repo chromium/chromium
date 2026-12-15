@@ -184,6 +184,8 @@ class MockContentClient : public TestContentClient {
         return u"footer";
       case IDS_AX_ROLE_NOTE:
         return u"note";
+      case IDS_AX_ROLE_DESCRIPTION_TERM:
+        return u"term";
       default:
         return std::u16string();
     }
@@ -5094,6 +5096,15 @@ TEST_F(BrowserAccessibilityAndroidTest,
       features::kAccessibilityMapToNewDocumentStructureClassNames,
       features::kAccessibilityDeprecateDocumentStructureRoleDescriptions,
       ui::kAXNoteClassname, u"note");
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       DocumentStructureTermClassNameAndRoleDescription) {
+  ExpectClassNameAndRoleDescriptionForFeatureMatrix(
+      ax::mojom::Role::kTerm,
+      features::kAccessibilityMapToNewDocumentStructureClassNames,
+      features::kAccessibilityDeprecateDocumentStructureRoleDescriptions,
+      ui::kAXTermClassname, u"term");
 }
 
 }  // namespace content
