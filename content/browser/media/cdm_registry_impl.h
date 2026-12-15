@@ -21,7 +21,6 @@
 #include "content/public/common/cdm_info.h"
 #include "media/base/cdm_capability.h"
 #include "media/base/key_system_capability.h"
-#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace content {
@@ -105,15 +104,14 @@ class CONTENT_EXPORT CdmRegistryImpl : public CdmRegistry,
   // lazily initialized (in which case Status::kUninitialized is returned).
   std::pair<std::optional<media::CdmCapability>, CdmInfo::Status> GetCapability(
       const std::string& key_system,
-      CdmInfo::Robustness robustness);
+      CdmInfo::Robustness robustness) const;
 
   // Returns the capability for `key_system` with robustness `robustness`,
   // `kPending` if lazy initialization is allowed and either has not started yet
-  // or is in progress, or `kUnknown` if no capability is supported. Also
-  // reports UMA once finalized.
+  // or is in progress, or `kUnknown` if no capability is supported.
   media::CdmCapabilityOrStatus GetCapabilityOrStatus(
       const std::string& key_system,
-      CdmInfo::Robustness robustness);
+      CdmInfo::Robustness robustness) const;
 
   // Returns whether capability checks are allowed for `robustness`.
   bool IsCapabilityCheckAllowed(CdmInfo::Robustness robustness) const;
@@ -164,27 +162,14 @@ class CONTENT_EXPORT CdmRegistryImpl : public CdmRegistry,
   absl::flat_hash_set<std::string> GetSupportedKeySystems() const;
 
   // Returns the capabailities for all registered key systems.
-  KeySystemCapabilities GetKeySystemCapabilities();
+  KeySystemCapabilities GetKeySystemCapabilities() const;
 
-  // Reports whether the software secure CDM is available. Only reported once
-  // per browser session per `key_system`, unless the availability changes, e.g.
-  // when the CDM is component updated.
-  // TODO(crbug.com/573454556): Explore simplifying or replacing this UMA.
-  void ReportSoftwareSecureCdmAvailableUMA(const std::string& key_system,
-                                           bool available);
-
-  // Reports the status and capabilities of the hardware secure CDM. Only
-  // reported once per browser session per `key_system`.
-  void ReportHardwareSecureCapabilityStatusUMA(
-      const std::string& key_system,
-      CdmInfo::Status status,
-      const media::CdmCapability* hw_secure_capability);
-
-  // Reports the status of the hardware secure capability query. Only reported
-  // once per browser session per `key_system`.
-  void ReportHardwareSecureCapabilityQueryStatusUMA(
-      const std::string& key_system,
-      media::CdmCapabilityQueryStatus capability_query_status);
+  // Reports the UMA for the `robustness` capability of `key_system` if it is
+  // final. Called when `key_system` is first requested, and when its lazy
+  // initialization finishes, which only starts after that request. Each
+  // happens at most once per key system and robustness.
+  void ReportCapabilityUMA(const std::string& key_system,
+                           CdmInfo::Robustness robustness) const;
 
   // Sets callbacks to query for secure capability for testing.
   using CapabilityCB =
@@ -210,16 +195,6 @@ class CONTENT_EXPORT CdmRegistryImpl : public CdmRegistry,
   // initialization only starts for these. Never cleared: the capabilities are
   // shared by all observers.
   absl::flat_hash_set<std::string> requested_key_systems_;
-
-  // Tracks already-reported UMA state per key system so histograms are not
-  // emitted repeatedly across capability updates.
-  // TODO(crbug.com/573454556): Simplify the UMA reporting and remove these.
-  absl::flat_hash_map<std::string, bool> last_reported_sw_cdm_availability_
-      GUARDED_BY_CONTEXT(sequence_checker_);
-  absl::flat_hash_set<std::string> reported_hw_status_key_systems_
-      GUARDED_BY_CONTEXT(sequence_checker_);
-  absl::flat_hash_set<std::string> reported_hw_query_status_key_systems_
-      GUARDED_BY_CONTEXT(sequence_checker_);
 
   // Callback for testing to avoid device dependency.
   CapabilityCB capability_cb_for_testing_;

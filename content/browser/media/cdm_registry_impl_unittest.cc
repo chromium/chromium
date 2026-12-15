@@ -1825,8 +1825,8 @@ TEST_F(CdmRegistryImplTest, RequestKeySystemCapabilities_HardwareSecureUma) {
 }
 
 // Requesting a lazy hardware secure CDM while hardware secure checks are
-// disallowed must not report kUninitialized to the once-per-session UMA guard,
-// so the real status and capability are recorded once checks become allowed.
+// disallowed reports nothing. The status and capability are reported once
+// checks become allowed and the lazy check finishes.
 TEST_F(CdmRegistryImplTest,
        RequestKeySystemCapabilities_HardwareSecureUmaDeferredUntilAllowed) {
   const std::string uma_prefix =
@@ -1866,6 +1866,75 @@ TEST_F(CdmRegistryImplTest,
   histogram_tester.ExpectUniqueSample(uma_prefix + ".CdmCapabilityQueryStatus",
                                       media::CdmCapabilityQueryStatus::kSuccess,
                                       1);
+}
+
+// The software secure availability UMA is reported once, when the key system is
+// first requested, and not for key systems that are never requested.
+TEST_F(CdmRegistryImplTest, RequestKeySystemCapabilities_SoftwareSecureUma) {
+  const std::string histogram_name =
+      "Media.EME." + media::GetKeySystemNameForUMA(kTestKeySystem) +
+      ".LibraryCdmAvailable";
+  cdm_registry_.RegisterCdm(GetTestCdmInfo());
+
+  base::HistogramTester histogram_tester;
+  auto cb_sub = cdm_registry_.ObserveKeySystemCapabilities(
+      /*allow_hw_secure_capability_check=*/true,
+      base::BindRepeating(&CdmRegistryImplTest::OnKeySystemCapabilitiesUpdated,
+                          base::Unretained(this), kObserver1,
+                          base::DoNothing()));
+  ASSERT_EQ(results_[kObserver1].size(), 1u);
+  histogram_tester.ExpectTotalCount(histogram_name, 0);
+
+  cdm_registry_.RequestKeySystemCapabilities(kTestKeySystem);
+  histogram_tester.ExpectUniqueSample(histogram_name, true, 1);
+
+  cdm_registry_.RegisterCdm(CdmInfo(kOtherKeySystem,
+                                    Robustness::kSoftwareSecure,
+                                    GetOtherCdmCapability(), kTestCdmType));
+  cdm_registry_.RequestKeySystemCapabilities(kTestKeySystem);
+  ASSERT_EQ(results_[kObserver1].size(), 2u);
+  histogram_tester.ExpectUniqueSample(histogram_name, true, 1);
+}
+
+// The hardware secure UMA of a lazily initialized capability is reported once
+// initialization finishes, and not again on later capability updates.
+TEST_F(CdmRegistryImplTest,
+       RequestKeySystemCapabilities_HardwareSecureUmaReportedOnce) {
+  const std::string uma_prefix =
+      "Media.EME." +
+      media::GetKeySystemNameForUMA(kTestKeySystem,
+                                    /*use_hw_secure_codecs=*/true);
+  cdm_registry_.RegisterCdm(CdmInfo(kTestKeySystem, Robustness::kHardwareSecure,
+                                    std::nullopt, kTestCdmType));
+  SelectHardwareSecureDecryption(true);
+
+  base::HistogramTester histogram_tester;
+  cdm_registry_.RequestKeySystemCapabilities(kTestKeySystem);
+  histogram_tester.ExpectTotalCount(uma_prefix + ".CdmInfoStatus", 0);
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(capability_cb_,
+              Run(kTestKeySystem, Robustness::kHardwareSecure, _))
+      .WillOnce(RunOnceCallback<2>(GetTestCdmCapability()));
+  auto cb_sub = cdm_registry_.ObserveKeySystemCapabilities(
+      /*allow_hw_secure_capability_check=*/true,
+      base::BindRepeating(&CdmRegistryImplTest::OnKeySystemCapabilitiesUpdated,
+                          base::Unretained(this), kObserver1,
+                          run_loop.QuitClosure()));
+  run_loop.Run();
+  histogram_tester.ExpectUniqueSample(uma_prefix + ".CdmInfoStatus",
+                                      CdmInfo::Status::kEnabled, 1);
+  histogram_tester.ExpectUniqueSample(uma_prefix + ".Support", true, 1);
+  histogram_tester.ExpectUniqueSample(uma_prefix + ".CdmCapabilityQueryStatus",
+                                      media::CdmCapabilityQueryStatus::kSuccess,
+                                      1);
+
+  cdm_registry_.RegisterCdm(CdmInfo(kOtherKeySystem,
+                                    Robustness::kSoftwareSecure,
+                                    GetOtherCdmCapability(), kTestCdmType));
+  histogram_tester.ExpectUniqueSample(uma_prefix + ".CdmInfoStatus",
+                                      CdmInfo::Status::kEnabled, 1);
+  histogram_tester.ExpectUniqueSample(uma_prefix + ".Support", true, 1);
 }
 
 // Even when `supports_sub_key_systems` is false (e.g. Android Widevine), a

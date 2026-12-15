@@ -27,7 +27,6 @@
 #include "media/base/video_codecs.h"
 #include "media/media_buildflags.h"
 #include "media/mojo/buildflags.h"
-#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -163,6 +162,56 @@ bool IsGpuSoftwareEmulated() {
   return is_gpu_software_emulated;
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+// Reports whether the software secure CDM is available.
+void ReportSoftwareSecureCdmAvailableUMA(const std::string& key_system,
+                                         bool available) {
+  // Use GetKeySystemNameForUMA() without specifying `use_hw_secure_codecs` for
+  // backward compatibility.
+  base::UmaHistogramBoolean("Media.EME." +
+                                media::GetKeySystemNameForUMA(key_system) +
+                                ".LibraryCdmAvailable",
+                            available);
+}
+
+// Reports the status and capabilities of the hardware secure CDM.
+void ReportHardwareSecureCapabilityStatusUMA(
+    const std::string& key_system,
+    CdmInfo::Status status,
+    const media::CdmCapability* hw_secure_capability) {
+  auto uma_prefix =
+      "Media.EME." +
+      media::GetKeySystemNameForUMA(key_system, /*use_hw_secure_codecs=*/true);
+
+  // Report whether hardware secure decryption is disabled and if so why.
+  base::UmaHistogramEnumeration(uma_prefix + ".CdmInfoStatus", status);
+
+  // When hardware secure decryption is enabled, report whether it is supported.
+  if (status == CdmInfo::Status::kEnabled) {
+    base::UmaHistogramBoolean(uma_prefix + ".Support", hw_secure_capability);
+    // When supported, report whether a particular video codec is supported.
+    if (hw_secure_capability) {
+      const auto& video_codecs = hw_secure_capability->video_codecs;
+      for (const auto& video_codec : kVideoCodecsToReportToUma) {
+        bool is_supported = video_codecs.count(video_codec);
+        base::UmaHistogramBoolean(
+            uma_prefix + ".Support." + media::GetCodecNameForUMA(video_codec),
+            is_supported);
+      }
+    }
+  }
+}
+
+// Reports the status of the hardware secure capability query.
+void ReportHardwareSecureCapabilityQueryStatusUMA(
+    const std::string& key_system,
+    media::CdmCapabilityQueryStatus capability_query_status) {
+  auto uma_prefix =
+      "Media.EME." +
+      media::GetKeySystemNameForUMA(key_system, /*use_hw_secure_codecs=*/true);
+  base::UmaHistogramEnumeration(uma_prefix + ".CdmCapabilityQueryStatus",
+                                capability_query_status);
+}
 
 }  // namespace
 
@@ -323,6 +372,15 @@ void CdmRegistryImpl::RequestKeySystemCapabilities(
     return;
   }
 
+  // Report capabilities that are already final. Lazily initialized ones are
+  // reported from OnCapabilityInitialized().
+  for (const auto& requested_key_system : newly_requested) {
+    for (const auto robustness : {CdmInfo::Robustness::kSoftwareSecure,
+                                  CdmInfo::Robustness::kHardwareSecure}) {
+      ReportCapabilityUMA(requested_key_system, robustness);
+    }
+  }
+
   // No observer to notify yet. Like AttemptToFinalizeKeySystemCapabilities(),
   // defer lazy initialization until ObserveKeySystemCapabilities() is called,
   // and clear `key_system_capabilities_` so that call re-evaluates instead of
@@ -339,8 +397,7 @@ void CdmRegistryImpl::RequestKeySystemCapabilities(
     }
   }
 
-  // Re-evaluate capabilities (also recording hardware secure UMA for newly
-  // requested key systems) and notify observers if anything changed
+  // Re-evaluate capabilities and notify observers if anything changed
   // synchronously, e.g. after a GPU change that disabled hardware security
   // without an observer notification.
   UpdateAndNotifyKeySystemCapabilities();
@@ -348,7 +405,7 @@ void CdmRegistryImpl::RequestKeySystemCapabilities(
 
 std::pair<std::optional<media::CdmCapability>, CdmInfo::Status>
 CdmRegistryImpl::GetCapability(const std::string& key_system,
-                               CdmInfo::Robustness robustness) {
+                               CdmInfo::Robustness robustness) const {
   DVLOG(2) << __func__ << ": key_system=" << key_system
            << ", robustness=" << robustness;
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -423,7 +480,7 @@ CdmRegistryImpl::GetCapability(const std::string& key_system,
 
 media::CdmCapabilityOrStatus CdmRegistryImpl::GetCapabilityOrStatus(
     const std::string& key_system,
-    CdmInfo::Robustness robustness) {
+    CdmInfo::Robustness robustness) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   auto [capability, status] = GetCapability(key_system, robustness);
@@ -434,16 +491,6 @@ media::CdmCapabilityOrStatus CdmRegistryImpl::GetCapabilityOrStatus(
     return IsCapabilityCheckAllowed(robustness)
                ? base::unexpected(media::CdmCapabilityQueryStatus::kPending)
                : base::unexpected(media::CdmCapabilityQueryStatus::kUnknown);
-  }
-
-  // `status` is finalized here. Only report hardware secure UMA for requested
-  // key systems, since unrequested ones never run lazy initialization and would
-  // skew the metric toward non-lazy statuses (e.g. disabled).
-  if (robustness == CdmInfo::Robustness::kSoftwareSecure) {
-    ReportSoftwareSecureCdmAvailableUMA(key_system, capability.has_value());
-  } else if (requested_key_systems_.contains(key_system)) {
-    ReportHardwareSecureCapabilityStatusUMA(key_system, status,
-                                            base::OptionalToPtr(capability));
   }
 
   if (capability.has_value()) {
@@ -610,6 +657,7 @@ void CdmRegistryImpl::OnCapabilityInitialized(
   FinalizeCapability(key_system, robustness,
                      std::move(cdm_capability_or_status),
                      CdmInfo::Status::kEnabled);
+  ReportCapabilityUMA(key_system, robustness);
 
   pending_lazy_initializations_.erase({key_system, robustness});
   UpdateAndNotifyKeySystemCapabilities();
@@ -681,7 +729,7 @@ absl::flat_hash_set<std::string> CdmRegistryImpl::GetSupportedKeySystems()
   return supported_key_systems;
 }
 
-KeySystemCapabilities CdmRegistryImpl::GetKeySystemCapabilities() {
+KeySystemCapabilities CdmRegistryImpl::GetKeySystemCapabilities() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   KeySystemCapabilities key_system_capabilities;
@@ -703,75 +751,22 @@ KeySystemCapabilities CdmRegistryImpl::GetKeySystemCapabilities() {
   return key_system_capabilities;
 }
 
-void CdmRegistryImpl::ReportSoftwareSecureCdmAvailableUMA(
+void CdmRegistryImpl::ReportCapabilityUMA(
     const std::string& key_system,
-    bool available) {
+    CdmInfo::Robustness robustness) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  // Track the last reported availability for `key_system` so that the same
-  // value is not reported again on every key system capabilities update.
-  auto [it, inserted] =
-      last_reported_sw_cdm_availability_.try_emplace(key_system, available);
-  if (!inserted && it->second == available) {
-    return;
-  }
-  it->second = available;
-
-  // Use GetKeySystemNameForUMA() without specifying `use_hw_secure_codecs` for
-  // backward compatibility.
-  base::UmaHistogramBoolean("Media.EME." +
-                                media::GetKeySystemNameForUMA(key_system) +
-                                ".LibraryCdmAvailable",
-                            available);
-}
-
-void CdmRegistryImpl::ReportHardwareSecureCapabilityStatusUMA(
-    const std::string& key_system,
-    CdmInfo::Status status,
-    const media::CdmCapability* hw_secure_capability) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-
-  if (!reported_hw_status_key_systems_.insert(key_system).second) {
+  auto [capability, status] = GetCapability(key_system, robustness);
+  if (status == CdmInfo::Status::kUninitialized) {
     return;
   }
 
-  auto uma_prefix =
-      "Media.EME." +
-      media::GetKeySystemNameForUMA(key_system, /*use_hw_secure_codecs=*/true);
-
-  // Report whether hardware secure decryption is disabled and if so why.
-  base::UmaHistogramEnumeration(uma_prefix + ".CdmInfoStatus", status);
-
-  // When hardware secure decryption is enabled, report whether it is supported.
-  if (status == CdmInfo::Status::kEnabled) {
-    base::UmaHistogramBoolean(uma_prefix + ".Support", hw_secure_capability);
-    // When supported, report whether a particular video codec is supported.
-    if (hw_secure_capability) {
-      const auto& video_codecs = hw_secure_capability->video_codecs;
-      for (const auto& video_codec : kVideoCodecsToReportToUma) {
-        bool is_supported = video_codecs.count(video_codec);
-        base::UmaHistogramBoolean(
-            uma_prefix + ".Support." + media::GetCodecNameForUMA(video_codec),
-            is_supported);
-      }
-    }
+  if (robustness == CdmInfo::Robustness::kSoftwareSecure) {
+    ReportSoftwareSecureCdmAvailableUMA(key_system, capability.has_value());
+  } else {
+    ReportHardwareSecureCapabilityStatusUMA(key_system, status,
+                                            base::OptionalToPtr(capability));
   }
-}
-
-void CdmRegistryImpl::ReportHardwareSecureCapabilityQueryStatusUMA(
-    const std::string& key_system,
-    media::CdmCapabilityQueryStatus capability_query_status) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-
-  if (!reported_hw_query_status_key_systems_.insert(key_system).second) {
-    return;
-  }
-
-  auto uma_prefix =
-      "Media.EME." +
-      media::GetKeySystemNameForUMA(key_system, /*use_hw_secure_codecs=*/true);
-  base::UmaHistogramEnumeration(uma_prefix + ".CdmCapabilityQueryStatus",
-                                capability_query_status);
 }
 
 void CdmRegistryImpl::SetCapabilityCBForTesting(CapabilityCB cb) {
