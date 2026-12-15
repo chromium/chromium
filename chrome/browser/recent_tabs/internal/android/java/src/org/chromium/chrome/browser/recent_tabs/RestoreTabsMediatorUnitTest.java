@@ -42,9 +42,12 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
@@ -53,7 +56,11 @@ import org.chromium.chrome.browser.recent_tabs.RestoreTabsMetricsHelper.RestoreT
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DetailItemType;
 import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsDetailScreenCoordinator;
 import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsPromoScreenCoordinator;
+import org.chromium.chrome.browser.recent_tabs.ui.TabGroupItemProperties;
 import org.chromium.chrome.browser.recent_tabs.ui.TabItemProperties;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeatures;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncFeaturesJni;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
@@ -62,6 +69,12 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.sync_device_info.FormFactor;
+import org.chromium.components.tab_group_sync.LocalTabGroupId;
+import org.chromium.components.tab_group_sync.SavedTabGroup;
+import org.chromium.components.tab_group_sync.SavedTabGroupTab;
+import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -83,6 +96,8 @@ public class RestoreTabsMediatorUnitTest {
     @Mock private Profile mProfile;
     @Mock private Tracker mTracker;
     @Mock private BottomSheetContent mBottomSheetContent;
+    @Mock private TabGroupSyncFeatures.Natives mTabGroupSyncFeaturesJni;
+    @Mock private TabGroupSyncService mTabGroupSyncService;
 
     private PropertyModel mModel = RestoreTabsProperties.createDefaultModel();
     private final RestoreTabsMediator mMediator = new RestoreTabsMediator();
@@ -642,5 +657,279 @@ public class RestoreTabsMediatorUnitTest {
         } finally {
             RestoreTabsMetricsHelper.setPromoShownCount(0);
         }
+    }
+
+    private SavedTabGroup createSavedGroup(
+            String syncId,
+            String title,
+            @TabGroupColorId int color,
+            boolean alreadyOpen,
+            String... tabGuids) {
+        SavedTabGroup group = new SavedTabGroup();
+        group.syncId = syncId;
+        group.title = title;
+        group.color = color;
+        if (alreadyOpen) {
+            group.localId = new LocalTabGroupId(TabGroupId.fromRawToken(new Token(1L, 2L)));
+        }
+        for (String guid : tabGuids) {
+            SavedTabGroupTab savedTab = new SavedTabGroupTab();
+            savedTab.syncId = guid;
+            group.savedTabs.add(savedTab);
+        }
+        return group;
+    }
+
+    private ForeignSession setupSessionWithGroups() {
+        TabGroupSyncFeaturesJni.setInstanceForTesting(mTabGroupSyncFeaturesJni);
+        when(mTabGroupSyncFeaturesJni.isTabGroupSyncEnabled(mProfile)).thenReturn(true);
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+
+        SavedTabGroup restorableGroup =
+                createSavedGroup("g1", "Shopping", TabGroupColorId.BLUE, false, "t1", "t2");
+        SavedTabGroup openGroup =
+                createSavedGroup("g2", "Work", TabGroupColorId.RED, true, "t3", "t4");
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"g1", "g2"});
+        when(mTabGroupSyncService.getGroup("g1")).thenReturn(restorableGroup);
+        when(mTabGroupSyncService.getGroup("g2")).thenReturn(openGroup);
+
+        List<ForeignSessionTab> tabs =
+                List.of(
+                        new ForeignSessionTab(JUnitTestGURLs.URL_1, "Loose 1", 1L, 1L, 0),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_2, "Shop 1", 2L, 2L, 1, false, "t1"),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_3, "Shop 2", 3L, 3L, 2, false, "t2"),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_1, "Work 1", 4L, 4L, 3, false, "t3"),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_2, "Work 2", 5L, 5L, 4, false, "t4"),
+                        new ForeignSessionTab(JUnitTestGURLs.URL_3, "Loose 2", 6L, 6L, 5));
+        ForeignSessionWindow window = new ForeignSessionWindow(31L, 1, tabs);
+        ForeignSession session =
+                new ForeignSession("tag", "Pixel", 32L, List.of(window), FormFactor.PHONE);
+        mModel.set(SELECTED_DEVICE, session);
+        mMediator.setTabListItems();
+        return session;
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testSetTabListItems_flagEnabled_matchesInterleavedGroupsAndLooseTabs() {
+        setupSessionWithGroups();
+
+        ModelList items = mModel.get(REVIEW_TABS_MODEL_LIST);
+        Assert.assertEquals(4, items.size());
+        Assert.assertEquals(DetailItemType.TAB, items.get(0).type);
+        Assert.assertEquals(DetailItemType.TAB_GROUP, items.get(1).type);
+        Assert.assertEquals("Shopping", items.get(1).model.get(TabGroupItemProperties.TITLE));
+        Assert.assertTrue(items.get(1).model.get(TabGroupItemProperties.IS_SELECTED));
+        Assert.assertFalse(items.get(1).model.get(TabGroupItemProperties.IS_EXPANDED));
+        Assert.assertEquals(DetailItemType.TAB_GROUP, items.get(2).type);
+        Assert.assertTrue(items.get(2).model.get(TabGroupItemProperties.ALREADY_OPEN));
+        Assert.assertFalse(items.get(2).model.get(TabGroupItemProperties.IS_SELECTED));
+        Assert.assertEquals(DetailItemType.TAB, items.get(3).type);
+        Assert.assertEquals(4, mModel.get(NUM_RESTORABLE_TABS));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testToggleGroupExpanded_insertsAndRemovesChildRowsWithoutChangingCounts() {
+        setupSessionWithGroups();
+        ModelList items = mModel.get(REVIEW_TABS_MODEL_LIST);
+        PropertyModel groupModel = items.get(1).model;
+
+        groupModel.get(TabGroupItemProperties.ON_EXPAND_CLICK_LISTENER).onResult(groupModel);
+        Assert.assertTrue(groupModel.get(TabGroupItemProperties.IS_EXPANDED));
+        Assert.assertEquals(6, items.size());
+        Assert.assertEquals(DetailItemType.TAB_GROUP_CHILD, items.get(2).type);
+        Assert.assertEquals(DetailItemType.TAB_GROUP_CHILD, items.get(3).type);
+        Assert.assertEquals(4, mModel.get(NUM_RESTORABLE_TABS));
+        Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+
+        groupModel.get(TabGroupItemProperties.ON_EXPAND_CLICK_LISTENER).onResult(groupModel);
+        Assert.assertFalse(groupModel.get(TabGroupItemProperties.IS_EXPANDED));
+        Assert.assertEquals(4, items.size());
+        Assert.assertEquals(DetailItemType.TAB_GROUP, items.get(2).type);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testToggleGroupSelectedState_updatesDeselectedCountByGroupTabCount() {
+        setupSessionWithGroups();
+        ModelList items = mModel.get(REVIEW_TABS_MODEL_LIST);
+        PropertyModel restorableGroup = items.get(1).model;
+        PropertyModel alreadyOpenGroup = items.get(2).model;
+
+        restorableGroup
+                .get(TabGroupItemProperties.ON_SELECT_CLICK_LISTENER)
+                .onResult(restorableGroup);
+        Assert.assertFalse(restorableGroup.get(TabGroupItemProperties.IS_SELECTED));
+        Assert.assertEquals(2, mModel.get(NUM_TABS_DESELECTED));
+
+        restorableGroup
+                .get(TabGroupItemProperties.ON_SELECT_CLICK_LISTENER)
+                .onResult(restorableGroup);
+        Assert.assertTrue(restorableGroup.get(TabGroupItemProperties.IS_SELECTED));
+        Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+
+        alreadyOpenGroup
+                .get(TabGroupItemProperties.ON_SELECT_CLICK_LISTENER)
+                .onResult(alreadyOpenGroup);
+        Assert.assertFalse(alreadyOpenGroup.get(TabGroupItemProperties.IS_SELECTED));
+        Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testSelectDeselectAll_withExpandedGroupAndAlreadyOpenGroup() {
+        setupSessionWithGroups();
+        mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
+        ModelList items = mModel.get(REVIEW_TABS_MODEL_LIST);
+        PropertyModel groupModel = items.get(1).model;
+        groupModel.get(TabGroupItemProperties.ON_EXPAND_CLICK_LISTENER).onResult(groupModel);
+
+        RestoreTabsDetailScreenCoordinator.Delegate delegate =
+                mModel.get(REVIEW_TABS_SCREEN_DELEGATE);
+        delegate.onChangeSelectionStateForAllTabs();
+        Assert.assertEquals(4, mModel.get(NUM_TABS_DESELECTED));
+        Assert.assertFalse(items.get(0).model.get(TabItemProperties.IS_SELECTED));
+        Assert.assertFalse(items.get(1).model.get(TabGroupItemProperties.IS_SELECTED));
+        Assert.assertFalse(items.get(4).model.get(TabGroupItemProperties.IS_SELECTED));
+        Assert.assertFalse(items.get(5).model.get(TabItemProperties.IS_SELECTED));
+
+        delegate.onChangeSelectionStateForAllTabs();
+        Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+        Assert.assertTrue(items.get(0).model.get(TabItemProperties.IS_SELECTED));
+        Assert.assertTrue(items.get(1).model.get(TabGroupItemProperties.IS_SELECTED));
+        Assert.assertFalse(items.get(4).model.get(TabGroupItemProperties.IS_SELECTED));
+        Assert.assertTrue(items.get(5).model.get(TabItemProperties.IS_SELECTED));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreChosenTabs_withExpandedGroup_skipsAlreadyOpenAndChildRows() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        ForeignSession session = setupSessionWithGroups();
+        mMediator.showHomeScreen(
+                mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
+        mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
+        ModelList items = mModel.get(REVIEW_TABS_MODEL_LIST);
+        PropertyModel groupModel = items.get(1).model;
+        groupModel.get(TabGroupItemProperties.ON_EXPAND_CLICK_LISTENER).onResult(groupModel);
+
+        mModel.get(REVIEW_TABS_SCREEN_DELEGATE).onSelectedTabsChosen();
+
+        List<ForeignSessionTab> expectedTabs =
+                List.of(
+                        session.windows.get(0).tabs.get(0),
+                        session.windows.get(0).tabs.get(1),
+                        session.windows.get(0).tabs.get(2),
+                        session.windows.get(0).tabs.get(5));
+        verify(mForeignSessionHelper)
+                .openForeignSessionTabsAsBackgroundTabs(expectedTabs, session, mTabCreatorManager);
+        RestoreTabsMetricsHelper.setPromoShownCount(0);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testRestoreChosenTabs_deselectedGroup_skipsGroupTabs() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        ForeignSession session = setupSessionWithGroups();
+        mMediator.showHomeScreen(
+                mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
+        mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
+        ModelList items = mModel.get(REVIEW_TABS_MODEL_LIST);
+        PropertyModel groupModel = items.get(1).model;
+        groupModel.get(TabGroupItemProperties.ON_SELECT_CLICK_LISTENER).onResult(groupModel);
+
+        mModel.get(REVIEW_TABS_SCREEN_DELEGATE).onSelectedTabsChosen();
+
+        List<ForeignSessionTab> expectedTabs =
+                List.of(session.windows.get(0).tabs.get(0), session.windows.get(0).tabs.get(5));
+        verify(mForeignSessionHelper)
+                .openForeignSessionTabsAsBackgroundTabs(expectedTabs, session, mTabCreatorManager);
+        RestoreTabsMetricsHelper.setPromoShownCount(0);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testSetTabListItems_allAlreadyOpenGroups_selectAllIsNoOp() {
+        TabGroupSyncFeaturesJni.setInstanceForTesting(mTabGroupSyncFeaturesJni);
+        when(mTabGroupSyncFeaturesJni.isTabGroupSyncEnabled(mProfile)).thenReturn(true);
+        TabGroupSyncServiceFactory.setForTesting(mTabGroupSyncService);
+        when(mTabGroupSyncService.isInitialized()).thenReturn(true);
+
+        SavedTabGroup openGroup =
+                createSavedGroup("g2", "Work", TabGroupColorId.RED, true, "t3", "t4");
+        when(mTabGroupSyncService.getAllGroupIds()).thenReturn(new String[] {"g2"});
+        when(mTabGroupSyncService.getGroup("g2")).thenReturn(openGroup);
+
+        List<ForeignSessionTab> tabs =
+                List.of(
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_1, "Work 1", 1L, 1L, 0, false, "t3"),
+                        new ForeignSessionTab(
+                                JUnitTestGURLs.URL_2, "Work 2", 2L, 2L, 1, false, "t4"));
+        ForeignSession session =
+                new ForeignSession(
+                        "tag",
+                        "Pixel",
+                        32L,
+                        List.of(new ForeignSessionWindow(31L, 1, tabs)),
+                        FormFactor.PHONE);
+        mModel.set(SELECTED_DEVICE, session);
+        mMediator.setTabListItems();
+        mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
+
+        Assert.assertEquals(0, mModel.get(NUM_RESTORABLE_TABS));
+        mModel.get(REVIEW_TABS_SCREEN_DELEGATE).onChangeSelectionStateForAllTabs();
+        Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+        Assert.assertFalse(
+                mModel.get(REVIEW_TABS_MODEL_LIST)
+                        .get(0)
+                        .model
+                        .get(TabGroupItemProperties.IS_SELECTED));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.RESTORE_TAB_GROUPS_ON_FRE)
+    public void testSwitchDevice_clearsExpandedGroupAndStaleListeners() {
+        setupSessionWithGroups();
+        ModelList items = mModel.get(REVIEW_TABS_MODEL_LIST);
+        PropertyModel staleGroupModel = items.get(1).model;
+        staleGroupModel
+                .get(TabGroupItemProperties.ON_EXPAND_CLICK_LISTENER)
+                .onResult(staleGroupModel);
+        staleGroupModel
+                .get(TabGroupItemProperties.ON_SELECT_CLICK_LISTENER)
+                .onResult(staleGroupModel);
+        Assert.assertEquals(6, items.size());
+        Assert.assertEquals(2, mModel.get(NUM_TABS_DESELECTED));
+
+        ForeignSessionTab otherTab =
+                new ForeignSessionTab(JUnitTestGURLs.URL_1, "Other", 1L, 1L, 9);
+        ForeignSession otherDevice =
+                new ForeignSession(
+                        "other",
+                        "Tablet",
+                        64L,
+                        List.of(new ForeignSessionWindow(31L, 1, List.of(otherTab))),
+                        FormFactor.TABLET);
+        mMediator.setSelectedDeviceItem(otherDevice);
+
+        Assert.assertEquals(1, items.size());
+        Assert.assertEquals(1, mModel.get(NUM_RESTORABLE_TABS));
+        Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+
+        staleGroupModel
+                .get(TabGroupItemProperties.ON_EXPAND_CLICK_LISTENER)
+                .onResult(staleGroupModel);
+        staleGroupModel
+                .get(TabGroupItemProperties.ON_SELECT_CLICK_LISTENER)
+                .onResult(staleGroupModel);
+        Assert.assertEquals(1, items.size());
+        Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
     }
 }
