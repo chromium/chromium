@@ -193,6 +193,7 @@ android_library("javatests") {
   testonly = true
   resources_package = "org.chromium.chrome.browser.context_sharing"
   sources = [
+    "java/src/org/chromium/chrome/browser/tab_bottom_sheet/LegacyResizingPlaceholderRenderTest.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetManagerTest.java",
     "java/src/org/chromium/chrome/browser/tab_bottom_sheet/TabBottomSheetPeekViewRenderTest.java",
   ]
