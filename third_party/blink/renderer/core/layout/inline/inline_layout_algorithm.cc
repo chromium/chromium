@@ -7,6 +7,7 @@
 #include <memory>
 #include <ranges>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/metrics/histogram_macros.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-shared.h"
@@ -1884,6 +1885,8 @@ PositionedFloat InlineLayoutAlgorithm::PositionFloat(
 
   PositionedFloat positioned_float =
       ::blink::PositionFloat(&unpositioned_float, exclusion_space);
+  // Ensure `NeedsCollectInlines` isn't set, or it may cause security risks.
+  CHECK(!Node().GetLayoutBox()->NeedsCollectInlines());
 
   if (positioned_float.minimum_space_shortage) {
     container_builder_.PropagateSpaceShortage(
