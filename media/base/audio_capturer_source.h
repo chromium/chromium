@@ -17,13 +17,15 @@ namespace media {
 class AudioBus;
 class AudioProcessorControls;
 struct AudioGlitchInfo;
+struct AudioProcessingMetadata;
 
 // AudioCapturerSource is an interface representing the source for
 // captured audio. An implementation will periodically call
-// `CaptureCallback::Capture()` to pass the audio samples. All methods must be
-// called on the same thread. The supplied `CaptureCallback` will be called on
-// the same thread, except `Capture()`. Implementations should use a dedicated
-// thread to receive the stream and call `CaptureCallback::Capture()` in order
+// `CaptureCallback::Capture()` or `CaptureCallback::CaptureWithMetadata()` to
+// pass the audio samples. All methods must be called on the same thread. The
+// supplied `CaptureCallback` will be called on the same thread, except
+// `Capture()` and `CaptureWithMetadata()`. Implementations should use a
+// dedicated thread to receive the stream and deliver audio callbacks in order
 // to ensure that the client receives the stream without delays.
 class AudioCapturerSource
     : public base::RefCountedThreadSafe<media::AudioCapturerSource> {
@@ -38,7 +40,7 @@ class AudioCapturerSource
     kDeviceRemoved = 4,
   };
 
-  class CaptureCallback {
+  class MEDIA_EXPORT CaptureCallback {
    public:
     // Signals that audio recording has been started.  Called asynchronously
     // after Start() has completed. If Start() encounters problems before this
@@ -48,12 +50,23 @@ class AudioCapturerSource
     // notification.
     virtual void OnCaptureStarted() {}
 
-    // Callback to deliver the captured data from the stream. Called from a
-    // thread that's different from the thread used for all other methods.
+    // Callback to deliver the captured data from the stream without audio
+    // processing metadata. Called from a thread that's different from the
+    // thread used for all other methods.
     virtual void Capture(const AudioBus* audio_source,
                          base::TimeTicks audio_capture_time,
                          const AudioGlitchInfo& glitch_info,
                          double volume) = 0;
+
+    // Callback to deliver captured data together with per-buffer `metadata`.
+    // Called on the same thread as Capture(), including for streams without
+    // audio processing (with empty `metadata`). The default implementation
+    // discards `metadata` and delegates to Capture().
+    virtual void CaptureWithMetadata(const AudioBus* audio_source,
+                                     base::TimeTicks audio_capture_time,
+                                     const AudioGlitchInfo& glitch_info,
+                                     const AudioProcessingMetadata& metadata,
+                                     double volume);
 
     // Signals an error has occurred.
     virtual void OnCaptureError(ErrorCode code, const std::string& message) = 0;
