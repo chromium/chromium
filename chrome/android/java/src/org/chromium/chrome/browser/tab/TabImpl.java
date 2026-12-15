@@ -31,6 +31,8 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
 
+import com.google.errorprone.annotations.RestrictedApi;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JniType;
@@ -2939,7 +2941,11 @@ class TabImpl implements Tab {
         return mSplitTabId;
     }
 
-    private void setSplitTabId(@Nullable SplitTabId splitTabId) {
+    @VisibleForTesting
+    @RestrictedApi(
+            explanation = "Should only be called by TabImpl or tests.",
+            allowedOnPath = ".*/(TabImpl|.*Test)\\.java$|.*/(javatests|junit)/.*\\.java$")
+    public void setSplitTabId(@Nullable SplitTabId splitTabId) {
         if (Objects.equals(mSplitTabId, splitTabId) || isDestroyed()) return;
 
         // Only update the cached mSplitTabId field here.

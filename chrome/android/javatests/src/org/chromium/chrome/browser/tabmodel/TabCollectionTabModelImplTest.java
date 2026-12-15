@@ -643,6 +643,46 @@ public class TabCollectionTabModelImplTest {
 
     @Test
     @MediumTest
+    public void testCloseTab_CloseActiveTabInSplitView_SelectsPartnerOverAdjacentRight() {
+        // Arrange: (tab0, [tab1 | tab2], tab3); make tab2 the active tab.
+        Tab tab0 = getTabAt(/* index= */ 0);
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        SplitTabId splitTabId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            SplitTabId id =
+                                    mRegularModel.createSplit(List.of(tab1, tab2), visualData);
+                            mRegularModel.setIndex(
+                                    mRegularModel.indexOf(tab2), TabSelectionType.FROM_USER);
+                            return id;
+                        });
+        assertNotNull(splitTabId);
+        assertTabsInOrderAre(List.of(tab0, tab1, tab2, tab3));
+        assertEquals(tab2, getCurrentTab());
+        assertEquals(List.of(tab1, tab2), mRegularModel.getForegroundTabsSupplier().get());
+
+        // Act: close tab2 (the active pane in Split View).
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mRegularModel
+                                .getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(tab2).allowUndo(false).build(),
+                                        /* allowDialog= */ false));
+
+        // Assert: surviving partner tab1 is selected over adjacent right tab3.
+        assertEquals(tab1, getCurrentTab());
+        assertEquals(List.of(tab1), mRegularModel.getForegroundTabsSupplier().get());
+        assertTabsInOrderAre(List.of(tab0, tab1, tab3));
+    }
+
+    @Test
+    @MediumTest
     public void testCloseTabs_Multiple() throws Exception {
         Tab tab0 = getTabAt(0);
         Tab tab1 = createTab();

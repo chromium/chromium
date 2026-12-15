@@ -9,6 +9,8 @@ import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.Before;
@@ -27,6 +29,9 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.NextTabPolicy.NextTabPolicySupplier;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabLayout;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_groups.TabGroupId;
 
 import java.util.Collections;
@@ -102,6 +107,18 @@ public class NextTabSelectionUtilUnitTest {
             ((MockTab) tab).setTabGroupId(tabGroupId);
         }
         lenient().when(model.getTabsInGroup(tabGroupId)).thenReturn(tabsInGroup);
+    }
+
+    private void setUpSplitView(TabModel model, SplitTabId splitTabId, List<Tab> tabsInSplit) {
+        for (Tab tab : tabsInSplit) {
+            ((MockTab) tab).setSplitTabId(splitTabId);
+        }
+        var visualData =
+                new SplitTabVisualData(
+                        SplitTabLayout.SIDE_BY_SIDE, SplitTabVisualData.DEFAULT_SPLIT_RATIO);
+        lenient()
+                .when(model.getSplitTabData(splitTabId))
+                .thenReturn(new SplitTabData(splitTabId, tabsInSplit, visualData));
     }
 
     private void setCurrentTab(Tab tab) {
@@ -327,6 +344,29 @@ public class NextTabSelectionUtilUnitTest {
     }
 
     @Test
+    public void testGetNextTabIfClosed_CloseAll() {
+        // Arrange: ([tab0 | tab1], tab2) with tab0 active.
+        when(mTabModel.isActiveModel()).thenReturn(true);
+
+        SplitTabId splitTabId = SplitTabId.generateNew();
+        Tab tab0 = createTab();
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2));
+        setUpSplitView(mTabModel, splitTabId, List.of(tab0, tab1));
+        setCurrentTab(tab0);
+
+        // Act & Assert: closing all tabs returns null and skips the Split View lookup.
+        assertNull(
+                getNextTabIfClosed(
+                        mTabModel,
+                        List.of(tab0, tab1, tab2),
+                        /* uponExit= */ false,
+                        TabCloseType.ALL));
+        verify(mTabModel, never()).getSplitTabData(any());
+    }
+
+    @Test
     public void testFindNearbyNotClosingTab_PrioritizesExpandedTabs() {
         TabGroupId groupId = TabGroupId.generateNew();
 
@@ -494,5 +534,154 @@ public class NextTabSelectionUtilUnitTest {
 
         setCurrentTab(tab1);
         assertEquals(tab0, getNextTabIfClosed(mTabModel, tab1, false));
+    }
+
+    @Test
+    public void testGetNextTabIfClosed_UponExitWinsOverSplitViewPartner() {
+        // Arrange: (tab0 [ts=200], [tab1 (ts=300) | tab2 (ts=100)]) with tab1 active.
+        when(mTabModel.isActiveModel()).thenReturn(true);
+
+        SplitTabId splitTabId = SplitTabId.generateNew();
+        Tab tab0 = createTab(/* activeTimestampMillis= */ 200);
+        Tab tab1 = createTab(/* activeTimestampMillis= */ 300);
+        Tab tab2 = createTab(/* activeTimestampMillis= */ 100);
+        setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2));
+        setUpSplitView(mTabModel, splitTabId, List.of(tab1, tab2));
+        setCurrentTab(tab1);
+
+        // Act & Assert: closing tab1 upon exit selects most recent tab0 rather than the Split View
+        // partner (tab2).
+        assertEquals(tab0, getNextTabIfClosed(mTabModel, tab1, /* uponExit= */ true));
+    }
+
+    @Test
+    public void testGetNextTabIfClosed_SplitViewPartnerWinsOverHierarchicalNextTab() {
+        // Arrange: (tab0, [tab1 | tab2], tab1Child) with tab1 active and tab1Child as
+        // hierarchical next tab.
+        when(mTabModel.isActiveModel()).thenReturn(true);
+
+        SplitTabId splitTabId = SplitTabId.generateNew();
+        Tab tab0 = createTab();
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab1Child = createTab(/* activeTimestampMillis= */ 0, /* parentId= */ tab1.getId());
+        setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2, tab1Child));
+        setUpSplitView(mTabModel, splitTabId, List.of(tab1, tab2));
+        lenient().when(mTabModel.getHierarchicalNextTab(tab1, List.of(tab1))).thenReturn(tab1Child);
+        setCurrentTab(tab1);
+
+        // Act & Assert: closing tab1 selects its Split View partner (tab2) over its hierarchical
+        // child.
+        assertEquals(tab2, getNextTabIfClosed(mTabModel, tab1, /* uponExit= */ false));
+    }
+
+    @Test
+    public void testGetNextTabIfClosed_SplitViewPartnerWinsOverSameGroup() {
+        // Arrange: (tab0, [tab1 | tab2], tab3) where tab1, tab2, tab3 share a tab group and tab2 is
+        // active.
+        when(mTabModel.isActiveModel()).thenReturn(true);
+
+        SplitTabId splitTabId = SplitTabId.generateNew();
+        TabGroupId groupId = TabGroupId.generateNew();
+        Tab tab0 = createTab();
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2, tab3));
+        setUpTabGroup(mTabModel, groupId, List.of(tab1, tab2, tab3));
+        setUpSplitView(mTabModel, splitTabId, List.of(tab1, tab2));
+        setCurrentTab(tab2);
+
+        // Act & Assert: closing tab2 selects its Split View partner (tab1) over its same-group
+        // right neighbor (tab3).
+        assertEquals(tab1, getNextTabIfClosed(mTabModel, tab2, /* uponExit= */ false));
+    }
+
+    @Test
+    public void testGetNextTabIfClosed_PrefersPartnerInSameSplitView() {
+        // Arrange: (tab0, [tab1 | tab2], tab3) with tab2 active.
+        when(mTabModel.isActiveModel()).thenReturn(true);
+
+        SplitTabId splitTabId = SplitTabId.generateNew();
+        Tab tab0 = createTab();
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2, tab3));
+        setUpSplitView(mTabModel, splitTabId, List.of(tab1, tab2));
+        setCurrentTab(tab2);
+
+        // Act & Assert: closing tab2 selects its Split View partner (tab1) over its adjacent right
+        // tab (tab3).
+        assertEquals(tab1, getNextTabIfClosed(mTabModel, tab2, /* uponExit= */ false));
+    }
+
+    @Test
+    public void testGetNextTabIfClosed_CloseActiveTabInSplitViewAndOtherTab() {
+        // Arrange: (tab0, [tab1 | tab2], tab3) with tab2 active.
+        when(mTabModel.isActiveModel()).thenReturn(true);
+
+        SplitTabId splitTabId = SplitTabId.generateNew();
+        Tab tab0 = createTab();
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2, tab3));
+        setUpSplitView(mTabModel, splitTabId, List.of(tab1, tab2));
+        setCurrentTab(tab2);
+
+        // Act & Assert: closing tab0 and active tab2 together selects tab2's Split View partner
+        // (tab1) over its adjacent right tab (tab3).
+        assertEquals(
+                tab1,
+                getNextTabIfClosed(
+                        mTabModel,
+                        List.of(tab0, tab2),
+                        /* uponExit= */ false,
+                        TabCloseType.MULTIPLE));
+    }
+
+    @Test
+    public void testGetNextTabIfClosed_CloseBothTabsInSplitView() {
+        // Arrange: (tab0, [tab1 | tab2], tab3) with tab1 active.
+        when(mTabModel.isActiveModel()).thenReturn(true);
+
+        SplitTabId splitTabId = SplitTabId.generateNew();
+        Tab tab0 = createTab();
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2, tab3));
+        setUpSplitView(mTabModel, splitTabId, List.of(tab1, tab2));
+        setCurrentTab(tab1);
+
+        // Act & Assert: closing both tabs in Split View selects their adjacent right tab (tab3).
+        assertEquals(
+                tab3,
+                getNextTabIfClosed(
+                        mTabModel,
+                        List.of(tab1, tab2),
+                        /* uponExit= */ false,
+                        TabCloseType.MULTIPLE));
+    }
+
+    @Test
+    public void testGetNextTabIfClosed_SplitViewPartnerAlreadyClosing() {
+        // Arrange: (tab0, [tab1 | tab2], tab3) with tab2 active and tab1 already marked closing.
+        when(mTabModel.isActiveModel()).thenReturn(true);
+
+        SplitTabId splitTabId = SplitTabId.generateNew();
+        Tab tab0 = createTab();
+        Tab tab1 = createTab();
+        Tab tab2 = createTab();
+        Tab tab3 = createTab();
+        ((MockTab) tab1).setClosing(true);
+        setUpTabsInTabModel(mTabModel, List.of(tab0, tab1, tab2, tab3));
+        setUpSplitView(mTabModel, splitTabId, List.of(tab1, tab2));
+        setCurrentTab(tab2);
+
+        // Act & Assert: closing tab2 falls back to its adjacent right tab (tab3), because its Split
+        // View partner (tab1) is already closing.
+        assertEquals(tab3, getNextTabIfClosed(mTabModel, tab2, /* uponExit= */ false));
     }
 }
