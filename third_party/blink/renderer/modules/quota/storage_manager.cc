@@ -21,6 +21,8 @@
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/modules/permissions/permission_utils.h"
 #include "third_party/blink/renderer/modules/quota/quota_utils.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
@@ -40,6 +42,8 @@ const char kUniqueOriginErrorMessage[] =
 const char kGenericErrorMessage[] =
     "Internal error when calculating storage usage.";
 const char kAbortErrorMessage[] = "The operation was aborted due to shutdown.";
+const char kStorageDisabledInWorldMessage[] =
+    "Storage manager access is disabled in this isolated world.";
 
 void QueryStorageUsageAndQuotaCallback(
     ScriptPromiseResolver<StorageEstimate>* resolver,
@@ -95,6 +99,23 @@ void QueryStorageUsageAndQuotaCallback(
   resolver->Resolve(estimate);
 }
 
+// Returns false after throwing if script running in `script_state` may not use
+// the StorageManager API in `execution_context`.
+bool CheckStorageManagerAccess(ScriptState* script_state,
+                               ExecutionContext* execution_context,
+                               ExceptionState& exception_state) {
+  DCHECK(execution_context->IsSecureContext());  // [SecureContext] in IDL
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageDisabledInWorldMessage);
+    return false;
+  }
+  if (execution_context->GetSecurityOrigin()->IsOpaque()) {
+    exception_state.ThrowTypeError(kUniqueOriginErrorMessage);
+    return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 StorageManager::StorageManager(ExecutionContext* execution_context)
@@ -106,9 +127,7 @@ ScriptPromise<IDLBoolean> StorageManager::persist(
     ScriptState* script_state,
     ExceptionState& exception_state) {
   LocalDOMWindow* window = LocalDOMWindow::From(script_state);
-  DCHECK(window->IsSecureContext());  // [SecureContext] in IDL
-  if (window->GetSecurityOrigin()->IsOpaque()) {
-    exception_state.ThrowTypeError(kUniqueOriginErrorMessage);
+  if (!CheckStorageManagerAccess(script_state, window, exception_state)) {
     return EmptyPromise();
   }
 
@@ -128,11 +147,8 @@ ScriptPromise<IDLBoolean> StorageManager::persisted(
     ScriptState* script_state,
     ExceptionState& exception_state) {
   ExecutionContext* execution_context = ExecutionContext::From(script_state);
-  DCHECK(execution_context->IsSecureContext());  // [SecureContext] in IDL
-  const SecurityOrigin* security_origin =
-      execution_context->GetSecurityOrigin();
-  if (security_origin->IsOpaque()) {
-    exception_state.ThrowTypeError(kUniqueOriginErrorMessage);
+  if (!CheckStorageManagerAccess(script_state, execution_context,
+                                 exception_state)) {
     return EmptyPromise();
   }
 
@@ -140,7 +156,7 @@ ScriptPromise<IDLBoolean> StorageManager::persisted(
       script_state, exception_state.GetContext());
   auto promise = resolver->Promise();
 
-  GetPermissionService(ExecutionContext::From(script_state))
+  GetPermissionService(execution_context)
       ->HasPermission(
           CreatePermissionDescriptor(PermissionName::PERSISTENT_STORAGE),
           BindOnce(&StorageManager::PermissionRequestComplete,
@@ -152,16 +168,13 @@ ScriptPromise<StorageEstimate> StorageManager::estimate(
     ScriptState* script_state,
     ExceptionState& exception_state) {
   ExecutionContext* execution_context = ExecutionContext::From(script_state);
-  DCHECK(execution_context->IsSecureContext());  // [SecureContext] in IDL
 
   // The BlinkIDL definition for estimate() already has a [MeasureAs] attribute,
   // so the kQuotaRead use counter must be explicitly updated.
   UseCounter::Count(execution_context, WebFeature::kQuotaRead);
 
-  const SecurityOrigin* security_origin =
-      execution_context->GetSecurityOrigin();
-  if (security_origin->IsOpaque()) {
-    exception_state.ThrowTypeError(kUniqueOriginErrorMessage);
+  if (!CheckStorageManagerAccess(script_state, execution_context,
+                                 exception_state)) {
     return EmptyPromise();
   }
 

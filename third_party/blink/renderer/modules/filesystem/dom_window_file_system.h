@@ -32,6 +32,7 @@
 namespace blink {
 
 class LocalDOMWindow;
+class ScriptState;
 class V8EntryCallback;
 class V8ErrorCallback;
 class V8FileSystemCallback;
@@ -40,12 +41,14 @@ class DOMWindowFileSystem {
   STATIC_ONLY(DOMWindowFileSystem);
 
  public:
-  static void webkitRequestFileSystem(LocalDOMWindow&,
+  static void webkitRequestFileSystem(ScriptState*,
+                                      LocalDOMWindow&,
                                       int type,
                                       int64_t size,
                                       V8FileSystemCallback*,
                                       V8ErrorCallback*);
-  static void webkitResolveLocalFileSystemURL(LocalDOMWindow&,
+  static void webkitResolveLocalFileSystemURL(ScriptState*,
+                                              LocalDOMWindow&,
                                               const String&,
                                               V8EntryCallback*,
                                               V8ErrorCallback*);

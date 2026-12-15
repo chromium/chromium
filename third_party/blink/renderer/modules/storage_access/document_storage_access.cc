@@ -18,6 +18,8 @@
 #include "third_party/blink/renderer/core/loader/cookie_jar.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/modules/storage_access/storage_access_handle.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 
 namespace blink {
 
@@ -160,6 +162,21 @@ ScriptPromise<StorageAccessHandle> DocumentStorageAccess::requestStorageAccess(
                           DOMExceptionCode::kSecurityError,
                           DocumentStorageAccess::kNoAccessRequested));
   }
+  const bool requests_ungated_access =
+      storage_access_types->all() || storage_access_types->cookies() ||
+      storage_access_types->locks() ||
+      storage_access_types->createObjectURL() ||
+      storage_access_types->revokeObjectURL() ||
+      storage_access_types->broadcastChannel() ||
+      storage_access_types->sharedWorker();
+  if (!requests_ungated_access &&
+      script_state->World().IsRestrictedIsolatedWorld()) {
+    return ScriptPromise<StorageAccessHandle>::RejectWithDOMException(
+        script_state,
+        MakeGarbageCollected<DOMException>(
+            DOMExceptionCode::kSecurityError,
+            StorageAccessHandle::kStorageDisabledInIsolatedWorld));
+  }
   return RequestStorageAccessImpl(
       script_state,
       /*request_unpartitioned_cookie_access=*/storage_access_types->all() ||
@@ -174,7 +191,7 @@ ScriptPromise<StorageAccessHandle> DocumentStorageAccess::requestStorageAccess(
             DCHECK(storage_access_types);
             DCHECK(resolver);
             resolver->Resolve(MakeGarbageCollected<StorageAccessHandle>(
-                *window, storage_access_types));
+                *window, storage_access_types, resolver->GetScriptState()));
           },
           WrapWeakPersistent(GetSupplementable()->domWindow()),
           WrapPersistent(storage_access_types)));

@@ -13,6 +13,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_storage_usage_details.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/fetch/global_fetch.h"
 #include "third_party/blink/renderer/core/frame/navigator.h"
 #include "third_party/blink/renderer/modules/cache_storage/cache_storage.h"
@@ -20,6 +21,8 @@
 #include "third_party/blink/renderer/modules/file_system_access/storage_manager_file_system_access.h"
 #include "third_party/blink/renderer/modules/indexeddb/idb_factory.h"
 #include "third_party/blink/renderer/modules/locks/lock_manager.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 
 namespace blink {
@@ -183,14 +186,21 @@ LockManager* StorageBucket::locks() {
 }
 
 CacheStorage* StorageBucket::caches(ExceptionState& exception_state) {
-  if (!caches_ && GlobalCacheStorage::CanCreateCacheStorage(
-                      GetExecutionContext(), exception_state)) {
-    mojo::PendingRemote<mojom::blink::CacheStorage> cache_storage;
-    remote_->GetCaches(cache_storage.InitWithNewPipeAndPassReceiver());
-    caches_ = MakeGarbageCollected<CacheStorage>(
-        GetExecutionContext(),
-        GlobalFetch::ScopedFetcher::From(*GetExecutionContext()),
-        std::move(cache_storage));
+  if (!caches_) {
+    ExecutionContext* context = GetExecutionContext();
+    if (!context) {
+      exception_state.ThrowDOMException(
+          DOMExceptionCode::kInvalidStateError,
+          "The window/worker has been destroyed.");
+      return nullptr;
+    }
+    if (GlobalCacheStorage::CanCreateCacheStorage(context, exception_state)) {
+      mojo::PendingRemote<mojom::blink::CacheStorage> cache_storage;
+      remote_->GetCaches(cache_storage.InitWithNewPipeAndPassReceiver());
+      caches_ = MakeGarbageCollected<CacheStorage>(
+          context, GlobalFetch::ScopedFetcher::From(*context),
+          std::move(cache_storage));
+    }
   }
 
   return caches_.Get();

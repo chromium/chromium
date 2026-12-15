@@ -15,6 +15,7 @@
 #include "third_party/blink/renderer/core/execution_context/navigator_base.h"
 #include "third_party/blink/renderer/modules/file_system_access/file_system_directory_handle.h"
 #include "third_party/blink/renderer/modules/file_system_access/storage_manager_file_system_access.h"
+#include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 
@@ -28,8 +29,8 @@ class ScriptState;
 class StorageEstimate;
 class V8StorageBucketDurability;
 
-class StorageBucket final : public ScriptWrappable,
-                            public ExecutionContextClient {
+class MODULES_EXPORT StorageBucket final : public ScriptWrappable,
+                                           public ExecutionContextClient {
   DEFINE_WRAPPERTYPEINFO();
 
  public:

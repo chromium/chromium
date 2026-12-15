@@ -14,7 +14,9 @@
 #include "third_party/blink/renderer/modules/broadcastchannel/broadcast_channel.h"
 #include "third_party/blink/renderer/modules/file_system_access/storage_manager_file_system_access.h"
 #include "third_party/blink/renderer/modules/storage_access/global_storage_access_handle.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 
 namespace blink {
 
@@ -73,6 +75,10 @@ const char StorageAccessHandle::kSharedWorkerNotRequested[] =
     "Shared Worker was not requested when storage access handle was "
     "initialized.";
 
+// static
+const char StorageAccessHandle::kStorageDisabledInIsolatedWorld[] =
+    "Storage access is disabled in this isolated world.";
+
 namespace {
 
 void EstimateImplAfterRemoteEstimate(
@@ -104,9 +110,16 @@ void EstimateImplAfterRemoteEstimate(
 
 StorageAccessHandle::StorageAccessHandle(
     LocalDOMWindow& window,
-    const StorageAccessTypes* storage_access_types)
+    const StorageAccessTypes* storage_access_types,
+    const ScriptState* script_state)
     : Supplement<LocalDOMWindow>(window),
       storage_access_types_(storage_access_types) {
+  // Skip request-time use counters and preemptive IPCs for storage-gated
+  // capabilities when the requesting world cannot access storage; ungated
+  // capabilities still record request-time counters and preempt IPCs normally.
+  CHECK(script_state);
+  const bool can_access_storage =
+      !script_state->World().IsRestrictedIsolatedWorld();
   window.CountUse(
       WebFeature::kStorageAccessAPI_requestStorageAccess_BeyondCookies);
   if (storage_access_types_->all()) {
@@ -118,17 +131,17 @@ StorageAccessHandle::StorageAccessHandle(
         WebFeature::
             kStorageAccessAPI_requestStorageAccess_BeyondCookies_cookies);
   }
-  if (storage_access_types_->sessionStorage()) {
+  if (can_access_storage && storage_access_types_->sessionStorage()) {
     window.CountUse(
         WebFeature::
             kStorageAccessAPI_requestStorageAccess_BeyondCookies_sessionStorage);
   }
-  if (storage_access_types_->localStorage()) {
+  if (can_access_storage && storage_access_types_->localStorage()) {
     window.CountUse(
         WebFeature::
             kStorageAccessAPI_requestStorageAccess_BeyondCookies_localStorage);
   }
-  if (storage_access_types_->indexedDB()) {
+  if (can_access_storage && storage_access_types_->indexedDB()) {
     window.CountUse(
         WebFeature::
             kStorageAccessAPI_requestStorageAccess_BeyondCookies_indexedDB);
@@ -137,17 +150,17 @@ StorageAccessHandle::StorageAccessHandle(
     window.CountUse(
         WebFeature::kStorageAccessAPI_requestStorageAccess_BeyondCookies_locks);
   }
-  if (storage_access_types_->caches()) {
+  if (can_access_storage && storage_access_types_->caches()) {
     window.CountUse(
         WebFeature::
             kStorageAccessAPI_requestStorageAccess_BeyondCookies_caches);
   }
-  if (storage_access_types_->getDirectory()) {
+  if (can_access_storage && storage_access_types_->getDirectory()) {
     window.CountUse(
         WebFeature::
             kStorageAccessAPI_requestStorageAccess_BeyondCookies_getDirectory);
   }
-  if (storage_access_types_->estimate()) {
+  if (can_access_storage && storage_access_types_->estimate()) {
     window.CountUse(
         WebFeature::
             kStorageAccessAPI_requestStorageAccess_BeyondCookies_estimate);
@@ -176,25 +189,31 @@ StorageAccessHandle::StorageAccessHandle(
   // we should preempt the IPC we know we will need (and let local/session
   // storage have a chance to load from disk if needed) to ensure the latency of
   // synchronous methods stays low.
-  if (storage_access_types_->all() || storage_access_types_->sessionStorage()) {
+  if (can_access_storage && (storage_access_types_->all() ||
+                             storage_access_types_->sessionStorage())) {
     GlobalStorageAccessHandle::From(window).GetSessionStorageArea();
   }
-  if (storage_access_types_->all() || storage_access_types_->localStorage()) {
+  if (can_access_storage &&
+      (storage_access_types_->all() || storage_access_types_->localStorage())) {
     GlobalStorageAccessHandle::From(window).GetLocalStorageArea();
   }
-  if (storage_access_types_->all() || storage_access_types_->indexedDB()) {
+  if (can_access_storage &&
+      (storage_access_types_->all() || storage_access_types_->indexedDB())) {
     GlobalStorageAccessHandle::From(window).GetIDBFactory();
   }
   if (storage_access_types_->all() || storage_access_types_->locks()) {
     GlobalStorageAccessHandle::From(window).GetLockManager();
   }
-  if (storage_access_types_->all() || storage_access_types_->caches()) {
+  if (can_access_storage &&
+      (storage_access_types_->all() || storage_access_types_->caches())) {
     GlobalStorageAccessHandle::From(window).GetCacheStorage();
   }
-  if (storage_access_types_->all() || storage_access_types_->getDirectory()) {
+  if (can_access_storage &&
+      (storage_access_types_->all() || storage_access_types_->getDirectory())) {
     GlobalStorageAccessHandle::From(window).GetRemote();
   }
-  if (storage_access_types_->all() || storage_access_types_->estimate()) {
+  if (can_access_storage &&
+      (storage_access_types_->all() || storage_access_types_->estimate())) {
     GlobalStorageAccessHandle::From(window).GetRemote();
   }
   if (storage_access_types_->all() ||
@@ -219,10 +238,15 @@ void StorageAccessHandle::Trace(Visitor* visitor) const {
 }
 
 StorageArea* StorageAccessHandle::sessionStorage(
+    ScriptState* script_state,
     ExceptionState& exception_state) const {
   if (!storage_access_types_->all() &&
       !storage_access_types_->sessionStorage()) {
     exception_state.ThrowSecurityError(kSessionStorageNotRequested);
+    return nullptr;
+  }
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageDisabledInIsolatedWorld);
     return nullptr;
   }
   LocalDOMWindow* window = GetSupplementable();
@@ -245,9 +269,14 @@ StorageArea* StorageAccessHandle::sessionStorage(
 }
 
 StorageArea* StorageAccessHandle::localStorage(
+    ScriptState* script_state,
     ExceptionState& exception_state) const {
   if (!storage_access_types_->all() && !storage_access_types_->localStorage()) {
     exception_state.ThrowSecurityError(kLocalStorageNotRequested);
+    return nullptr;
+  }
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageDisabledInIsolatedWorld);
     return nullptr;
   }
   LocalDOMWindow* window = GetSupplementable();
@@ -270,9 +299,14 @@ StorageArea* StorageAccessHandle::localStorage(
 }
 
 IDBFactory* StorageAccessHandle::indexedDB(
+    ScriptState* script_state,
     ExceptionState& exception_state) const {
   if (!storage_access_types_->all() && !storage_access_types_->indexedDB()) {
     exception_state.ThrowSecurityError(kIndexedDBNotRequested);
+    return nullptr;
+  }
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageDisabledInIsolatedWorld);
     return nullptr;
   }
   GetSupplementable()->CountUse(
@@ -293,9 +327,14 @@ LockManager* StorageAccessHandle::locks(ExceptionState& exception_state) const {
 }
 
 CacheStorage* StorageAccessHandle::caches(
+    ScriptState* script_state,
     ExceptionState& exception_state) const {
   if (!storage_access_types_->all() && !storage_access_types_->caches()) {
     exception_state.ThrowSecurityError(kCachesNotRequested);
+    return nullptr;
+  }
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageDisabledInIsolatedWorld);
     return nullptr;
   }
   GetSupplementable()->CountUse(
@@ -315,6 +354,19 @@ ScriptPromise<FileSystemDirectoryHandle> StorageAccessHandle::getDirectory(
     auto promise = resolver->Promise();
     resolver->RejectWithSecurityError(kGetDirectoryNotRequested,
                                       kGetDirectoryNotRequested);
+    return promise;
+  }
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    if (!script_state->ContextIsValid()) {
+      exception_state.ThrowSecurityError(kStorageDisabledInIsolatedWorld);
+      return EmptyPromise();
+    }
+    auto* resolver =
+        MakeGarbageCollected<ScriptPromiseResolver<FileSystemDirectoryHandle>>(
+            script_state, exception_state.GetContext());
+    auto promise = resolver->Promise();
+    resolver->RejectWithSecurityError(kStorageDisabledInIsolatedWorld,
+                                      kStorageDisabledInIsolatedWorld);
     return promise;
   }
   GetSupplementable()->CountUse(
@@ -343,14 +395,31 @@ void StorageAccessHandle::GetDirectoryImpl(
 ScriptPromise<StorageEstimate> StorageAccessHandle::estimate(
     ScriptState* script_state,
     ExceptionState& exception_state) const {
-  auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<StorageEstimate>>(
-      script_state, exception_state.GetContext());
-  auto promise = resolver->Promise();
   if (!storage_access_types_->all() && !storage_access_types_->estimate()) {
+    auto* resolver =
+        MakeGarbageCollected<ScriptPromiseResolver<StorageEstimate>>(
+            script_state, exception_state.GetContext());
+    auto promise = resolver->Promise();
     resolver->RejectWithSecurityError(kEstimateNotRequested,
                                       kEstimateNotRequested);
     return promise;
   }
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    if (!script_state->ContextIsValid()) {
+      exception_state.ThrowSecurityError(kStorageDisabledInIsolatedWorld);
+      return EmptyPromise();
+    }
+    auto* resolver =
+        MakeGarbageCollected<ScriptPromiseResolver<StorageEstimate>>(
+            script_state, exception_state.GetContext());
+    auto promise = resolver->Promise();
+    resolver->RejectWithSecurityError(kStorageDisabledInIsolatedWorld,
+                                      kStorageDisabledInIsolatedWorld);
+    return promise;
+  }
+  auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<StorageEstimate>>(
+      script_state, exception_state.GetContext());
+  auto promise = resolver->Promise();
   GetSupplementable()->CountUse(
       WebFeature::
           kStorageAccessAPI_requestStorageAccess_BeyondCookies_estimate_Use);

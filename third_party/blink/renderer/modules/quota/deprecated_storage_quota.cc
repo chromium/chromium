@@ -45,6 +45,7 @@
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/modules/quota/dom_error.h"
 #include "third_party/blink/renderer/modules/quota/quota_utils.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
@@ -133,6 +134,12 @@ void DeprecatedStorageQuota::queryUsageAndQuota(
   // attribute, so the kQuotaRead use counter must be explicitly updated.
   UseCounter::Count(execution_context, WebFeature::kQuotaRead);
 
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    EnqueueStorageErrorCallback(script_state, error_callback,
+                                DOMExceptionCode::kSecurityError);
+    return;
+  }
+
   const SecurityOrigin* security_origin =
       execution_context->GetSecurityOrigin();
   if (security_origin->IsOpaque()) {
@@ -159,6 +166,12 @@ void DeprecatedStorageQuota::requestQuota(
   // The BlinkIDL definition for requestQuota() already has a [Measure]
   // attribute, so the kQuotaRead use counter must be explicitly updated.
   UseCounter::Count(execution_context, WebFeature::kQuotaRead);
+
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    EnqueueStorageErrorCallback(script_state, error_callback,
+                                DOMExceptionCode::kSecurityError);
+    return;
+  }
 
   auto callback =
       BindOnce(&RequestStorageQuotaCallback, WrapPersistent(success_callback),

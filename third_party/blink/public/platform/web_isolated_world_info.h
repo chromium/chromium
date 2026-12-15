@@ -38,10 +38,40 @@ struct WebIsolatedWorldInfo {
   //   since they would run in the main world;
   // - can't access cookies with document.cookie (throws a SecurityError) or
   //   the Cookie Store API (window.cookieStore is null), though requests that
-  //   the script makes still include cookies.
-  // This doesn't depend on |content_security_policy|. Once a world is
-  // restricted, it stays restricted: setting the world's info again with this
-  // false doesn't lift the restriction.
+  //   the script makes still include cookies;
+  // - can't access the following origin-scoped storage entry points (which
+  //   throw/reject with SecurityError):
+  //   - IndexedDB (`open`, `deleteDatabase`, `databases`)
+  //   - Cache Storage (`window.caches`, `CacheStorage` operations)
+  //   - Quota / OPFS (`navigator.storage.{persist,persisted,estimate,
+  //     getDirectory}`, `navigator.{webkitTemporaryStorage,
+  //     webkitPersistentStorage}.{queryUsageAndQuota,requestQuota}`)
+  //   - Storage Access API (`StorageAccessHandle.{localStorage,sessionStorage,
+  //     indexedDB,caches,getDirectory,estimate}`)
+  //   - Storage Buckets (`navigator.storageBuckets.{open,keys,delete}`)
+  //   - Legacy FileSystem API (`webkitRequestFileSystem`,
+  //     `webkitResolveLocalFileSystemURL`)
+  //
+  // Callers must configure `is_restricted` via `SetIsolatedWorldInfo()` before
+  // any script executes in the world. The storage gate applies to the entry
+  // points above, not to objects already obtained through them: a world that
+  // already holds e.g. a `Storage`, `IDBDatabase`, `Cache`,
+  // `FileSystemHandle`, `StorageBucket`, or `DOMFileSystem` keeps access
+  // through that object, because its downstream methods do not re-check the
+  // world (`StorageBucket.getDirectory()` is the exception). This doesn't
+  // depend on |content_security_policy|. Once a world is restricted, it stays
+  // restricted: setting the world's info again with this false doesn't lift the
+  // restriction.
+  //
+  // This is not a security boundary: it removes direct access to these APIs
+  // from the isolated world without affecting the host page's main world or
+  // other isolated worlds, and script may still reach storage via other
+  // main-world DOM routes (e.g. `<script>` injection or `javascript:` URLs). It
+  // also does not yet cover DOM Storage (`window.localStorage` /
+  // `sessionStorage`) or `Worker` / `SharedWorker` creation (follow-up CLs
+  // address these), Web Locks, `BroadcastChannel`, `navigator.serviceWorker`,
+  // or experimental `navigator.crossOriginStorage` (behind
+  // `CrossOriginStorage`).
   bool is_restricted = false;
 
   // Associates an isolated world with human-readable name which is useful for

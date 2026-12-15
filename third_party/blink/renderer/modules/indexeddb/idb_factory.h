@@ -120,6 +120,12 @@ class MODULES_EXPORT IDBFactory final
 
   ExecutionContext* GetValidContext(ScriptState* script_state);
 
+  // Returns the context for an open or delete request made from
+  // `script_state`. Returns nullptr if the context is no longer valid, or
+  // after throwing a SecurityError if `script_state` may not use IndexedDB.
+  ExecutionContext* GetContextForOpenOrDelete(ScriptState* script_state,
+                                              ExceptionState& exception_state);
+
   // Initializes and returns the mojo pipe to the back end.
   HeapMojoRemote<mojom::blink::IDBFactory>& GetRemote();
 

@@ -48,16 +48,22 @@ class MODULES_EXPORT StorageAccessHandle final
   static const char kRevokeObjectURLNotRequested[];
   static const char kBroadcastChannelNotRequested[];
   static const char kSharedWorkerNotRequested[];
+  static const char kStorageDisabledInIsolatedWorld[];
 
   explicit StorageAccessHandle(LocalDOMWindow& window,
-                               const StorageAccessTypes* storage_access_types);
+                               const StorageAccessTypes* storage_access_types,
+                               const ScriptState* script_state);
   void Trace(Visitor* visitor) const override;
 
-  StorageArea* sessionStorage(ExceptionState& exception_state) const;
-  StorageArea* localStorage(ExceptionState& exception_state) const;
-  IDBFactory* indexedDB(ExceptionState& exception_state) const;
+  StorageArea* sessionStorage(ScriptState* script_state,
+                              ExceptionState& exception_state) const;
+  StorageArea* localStorage(ScriptState* script_state,
+                            ExceptionState& exception_state) const;
+  IDBFactory* indexedDB(ScriptState* script_state,
+                        ExceptionState& exception_state) const;
   LockManager* locks(ExceptionState& exception_state) const;
-  CacheStorage* caches(ExceptionState& exception_state) const;
+  CacheStorage* caches(ScriptState* script_state,
+                       ExceptionState& exception_state) const;
   ScriptPromise<FileSystemDirectoryHandle> getDirectory(
       ScriptState* script_state,
       ExceptionState& exception_state) const;
