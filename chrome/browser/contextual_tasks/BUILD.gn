@@ -1258,6 +1258,33 @@ source_set("interactive_ui_tests") {
 }
 
 if (is_android) {
+  source_set("android_browsertests") {
+    testonly = true
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    sources =
+        [ "android/contextual_tasks_panel_host_desktop_android_browsertest.cc" ]
+    deps = [
+      ":contextual_tasks",
+      ":test_support",
+      ":ui",
+      "//base",
+      "//base/test:test_support",
+      "//chrome/browser/flags:flags_android",
+      "//chrome/browser/tab_list",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/side_panel",
+      "//chrome/browser/ui/side_panel/test/android:browser_test_support",
+      "//chrome/common:constants",
+      "//components/contextual_tasks/public:feature_list",
+      "//components/tabs:public",
+      "//content/public/browser",
+      "//content/test:test_support",
+      "//testing/gtest",
+      "//third_party/omnibox_proto",
+      "//url",
+    ]
+  }
+
   android_resources("java_resources") {
     deps = [
       "//components/browser_ui/strings/android:browser_ui_strings_grd",
