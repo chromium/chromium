@@ -71,6 +71,20 @@ static_library("system") {
     "//third_party/icu:icui18n",
     "//third_party/icu:icuuc_public",
     "//ui/ozone",
+
+    # TODO(crbug.com/353408109): Temporarily restored after crrev.com/c/8867871.
+    # Targets in //chrome/browser/ash/login's allow_circular_includes_from
+    # (e.g. //chrome/browser/ash/login/demo_mode) transitively relied on these
+    # generated-header deps via //chrome/browser/ash/system. Remove once each
+    # dependent declares its own deps (see b/597156266, b/597167785).
+    "//chrome/browser/apps/almanac_api_client/proto",
+    "//chrome/browser/ash/login/fjord_oobe/proto",
+    "//chrome/browser/ash/login/oobe_apps_service/proto",
+    "//chrome/browser/ui/webui/ash/login/mojom",
+    "//chromeos/ash/components/drivefs",
+    "//chromeos/ash/services/auth_factor_config/public/mojom",
+    "//components/paint_preview/buildflags",
+    "//ui/webui/resources/cr_components/color_change_listener:mojom",
   ]
 }
 
