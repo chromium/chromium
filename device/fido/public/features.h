@@ -202,6 +202,12 @@ BASE_DECLARE_FEATURE(kWebAuthnGpmPasskeysP384Create);
 // Google Password Manager.
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnGpmPasskeysP384Assert);
+
+// Enables sending the CTAP `cleanUpAllowed` option on
+// `authenticatorGetAssertion` requests with an RP-supplied allow list when
+// supported by the authenticator.
+COMPONENT_EXPORT(FIDO_PUBLIC)
+BASE_DECLARE_FEATURE(kWebAuthnCredentialCleanUpAllowed);
 }  // namespace device
 
 #endif  // DEVICE_FIDO_PUBLIC_FEATURES_H_

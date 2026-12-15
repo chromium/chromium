@@ -376,6 +376,7 @@ COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kEnterpriseAttestationKey[];
 COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kLargeBlobsKey[];
 COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kAlwaysUvKey[];
 COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kMakeCredUvNotRqdKey[];
+COMPONENT_EXPORT(FIDO_PUBLIC) extern const char kCleanUpAllowedMapKey[];
 
 // HID transport specific constants.
 inline constexpr uint32_t kHidBroadcastChannel = 0xffffffff;

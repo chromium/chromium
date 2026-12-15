@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -672,6 +673,10 @@ VirtualCtap2Device::VirtualCtap2Device(scoped_refptr<State> state,
   }
 
   CHECK_GE(config.maximum_credential_count_per_rp_and_user, 1u);
+  if (config.maximum_credential_count_per_rp_and_user > 1) {
+    options.supports_restoring_credentials = true;
+    options_updated = true;
+  }
 
   if (options_updated) {
     device_info_->options = std::move(options);
@@ -1704,6 +1709,41 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
     // Simulate a local account chooser by erasing all but the first result.
     found_credential_ids.erase(found_credential_ids.begin() + 1,
                                found_credential_ids.end());
+  }
+
+  // When an allow list is provided and cleanup is allowed, evict any other
+  // stored resident credentials for the selected credential's (RP ID, user
+  // handle) so only the selected credential remains.
+  CHECK(!request.clean_up_allowed || request.user_presence_required);
+  CHECK(!request.clean_up_allowed ||
+        device_info_->options.supports_restoring_credentials);
+  if (!request.allow_list.empty() && request.clean_up_allowed) {
+    CHECK_EQ(found_credential_ids.size(), 1u);
+    const State::CredentialId& selected_id = found_credential_ids[0];
+    const RegistrationData* selected =
+        mutable_state()->FindRegistration(selected_id);
+    if (selected->is_resident && selected->user.has_value()) {
+      auto it = mutable_state()->resident_registrations.find(
+          {rp_id_hash, selected->user->id});
+      if (it != mutable_state()->resident_registrations.end()) {
+        std::vector<State::CredentialId> evicted_ids;
+        std::optional<State::ResidentCredentialEntry> kept_entry;
+        auto& entries = it->second;
+        for (auto& entry : entries) {
+          if (entry.first == selected_id) {
+            kept_entry = std::move(entry);
+          } else {
+            evicted_ids.push_back(std::move(entry.first));
+          }
+        }
+        CHECK(kept_entry.has_value());
+        entries.clear();
+        entries.push_back(std::move(*kept_entry));
+        for (const auto& cred_id : evicted_ids) {
+          mutable_state()->NotifyCredentialDeleted(cred_id);
+        }
+      }
+    }
   }
 
   // This implementation does not sort credentials by creation time as the spec

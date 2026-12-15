@@ -323,4 +323,28 @@ TEST(CTAPRequestTest, ParseGetAssertionLargeBlobWriteOriginalSize) {
   }
 }
 
+TEST(CTAPRequestTest, ParseGetAssertionCleanUpAllowedRequiresUserPresence) {
+  auto make_request_map = [](bool up, bool clean_up_allowed) {
+    cbor::Value::MapValue map;
+    map.emplace(1, "acme.com");
+    map.emplace(2, base::ToVector(test_data::kClientDataHash));
+    cbor::Value::MapValue options;
+    options.emplace(kUserPresenceMapKey, up);
+    options.emplace(kCleanUpAllowedMapKey, clean_up_allowed);
+    map.emplace(5, std::move(options));
+    return map;
+  };
+
+  EXPECT_FALSE(CtapGetAssertionRequest::Parse(
+                   make_request_map(/*up=*/false, /*clean_up_allowed=*/true))
+                   .has_value());
+
+  const std::optional<CtapGetAssertionRequest> valid =
+      CtapGetAssertionRequest::Parse(
+          make_request_map(/*up=*/true, /*clean_up_allowed=*/true));
+  ASSERT_TRUE(valid.has_value());
+  EXPECT_TRUE(valid->user_presence_required);
+  EXPECT_TRUE(valid->clean_up_allowed);
+}
+
 }  // namespace device

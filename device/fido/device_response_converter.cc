@@ -15,6 +15,7 @@
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/i18n/streaming_utf8_validator.h"
 #include "base/memory/raw_ref.h"
 #include "base/numerics/safe_conversions.h"
@@ -670,6 +671,17 @@ std::optional<AuthenticatorGetInfoResponse> ReadCTAPGetInfoResponse(
         return std::nullopt;
       }
       options.make_cred_uv_not_required = option_map_it->second.GetBool();
+    }
+
+    if (base::FeatureList::IsEnabled(kWebAuthnCredentialCleanUpAllowed)) {
+      option_map_it = option_map.find(CBOR(kCleanUpAllowedMapKey));
+      if (option_map_it != option_map.end()) {
+        if (!option_map_it->second.is_bool()) {
+          return std::nullopt;
+        }
+        options.supports_restoring_credentials =
+            option_map_it->second.GetBool();
+      }
     }
 
     response.options = std::move(options);

@@ -9,6 +9,7 @@
 #include <limits>
 #include <utility>
 
+#include "base/check.h"
 #include "base/containers/to_array.h"
 #include "base/feature_list.h"
 #include "base/numerics/safe_conversions.h"
@@ -23,13 +24,13 @@ namespace device {
 namespace {
 bool IsGetAssertionOptionMapFormatCorrect(
     const cbor::Value::MapValue& option_map) {
-  return std::ranges::all_of(
-      option_map, [](const auto& param) {
-        return param.first.is_string() &&
-               (param.first.GetString() == kUserPresenceMapKey ||
-                param.first.GetString() == kUserVerificationMapKey) &&
-               param.second.is_bool();
-      });
+  return std::ranges::all_of(option_map, [](const auto& param) {
+    return param.first.is_string() &&
+           (param.first.GetString() == kUserPresenceMapKey ||
+            param.first.GetString() == kUserVerificationMapKey ||
+            param.first.GetString() == kCleanUpAllowedMapKey) &&
+           param.second.is_bool();
+  });
 }
 
 bool AreGetAssertionRequestMapKeysCorrect(
@@ -250,6 +251,16 @@ std::optional<CtapGetAssertionRequest> CtapGetAssertionRequest::Parse(
               ? UserVerificationRequirement::kRequired
               : UserVerificationRequirement::kDiscouraged;
     }
+
+    const auto clean_up_allowed_option =
+        option_map.find(cbor::Value(kCleanUpAllowedMapKey));
+    if (clean_up_allowed_option != option_map.end()) {
+      request.clean_up_allowed = clean_up_allowed_option->second.GetBool();
+    }
+
+    if (request.clean_up_allowed && !request.user_presence_required) {
+      return std::nullopt;
+    }
   }
 
   const auto pin_auth_it = request_map.find(cbor::Value(6));
@@ -395,6 +406,11 @@ AsCTAPRequestValuePair(const CtapGetAssertionRequest& request) {
   // User verification is not required by default.
   if (request.user_verification == UserVerificationRequirement::kRequired) {
     option_map.emplace(kUserVerificationMapKey, true);
+  }
+
+  if (request.clean_up_allowed) {
+    CHECK(request.user_presence_required);
+    option_map.emplace(kCleanUpAllowedMapKey, true);
   }
 
   if (!option_map.empty()) {

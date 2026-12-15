@@ -114,6 +114,10 @@ cbor::Value AsCBOR(const AuthenticatorSupportedOptions& options) {
     option_map.emplace(kExtensionMinPINLength, true);
   }
 
+  if (options.supports_restoring_credentials) {
+    option_map.emplace(kCleanUpAllowedMapKey, true);
+  }
+
   return cbor::Value(std::move(option_map));
 }
 

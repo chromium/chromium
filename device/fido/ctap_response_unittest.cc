@@ -15,16 +15,20 @@
 #include "base/containers/extend.h"
 #include "base/containers/to_vector.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "components/cbor/reader.h"
 #include "components/cbor/values.h"
 #include "components/cbor/writer.h"
 #include "crypto/test_support.h"
 #include "device/fido/attestation_statement_formats.h"
 #include "device/fido/authenticator_get_assertion_response.h"
+#include "device/fido/authenticator_get_info_response.h"
 #include "device/fido/authenticator_make_credential_response.h"
+#include "device/fido/authenticator_supported_options.h"
 #include "device/fido/device_response_converter.h"
 #include "device/fido/fido_test_data.h"
 #include "device/fido/opaque_attestation_statement.h"
+#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/fido_types.h"
@@ -1370,6 +1374,66 @@ TEST(CTAPResponseTest, OkpPublicKeyWithUnknownCurve) {
   EXPECT_EQ(pubkey->algorithm, kUnknownCoseAlgorithm);
   EXPECT_EQ(pubkey->cose_key_bytes, *cbor_bytes);
   EXPECT_FALSE(pubkey->der_bytes.has_value());
+}
+
+TEST(CTAPResponseTest, ReadCTAPGetInfoCleanUpAllowed) {
+  AuthenticatorGetInfoResponse info({ProtocolVersion::kCtap2},
+                                    {Ctap2Version::kCtap2_0},
+                                    std::array<uint8_t, kAaguidLength>{});
+  info.options.supports_restoring_credentials = true;
+  std::vector<uint8_t> encoded =
+      AuthenticatorGetInfoResponse::EncodeToCBOR(info);
+  encoded.insert(encoded.begin(), 0x00);
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        kWebAuthnCredentialCleanUpAllowed);
+    const std::optional<AuthenticatorGetInfoResponse> parsed =
+        ReadCTAPGetInfoResponse(encoded);
+    ASSERT_TRUE(parsed.has_value());
+    EXPECT_FALSE(parsed->options.supports_restoring_credentials);
+  }
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list(
+        kWebAuthnCredentialCleanUpAllowed);
+    const std::optional<AuthenticatorGetInfoResponse> parsed =
+        ReadCTAPGetInfoResponse(encoded);
+    ASSERT_TRUE(parsed.has_value());
+    EXPECT_TRUE(parsed->options.supports_restoring_credentials);
+  }
+
+  // Non-boolean `cleanUpAllowed` is ignored when the feature is disabled and
+  // rejected when the feature is enabled.
+  cbor::Value::MapValue map;
+  cbor::Value::ArrayValue versions;
+  versions.emplace_back("FIDO_2_0");
+  map.emplace(1, std::move(versions));
+  map.emplace(3, std::array<uint8_t, kAaguidLength>{});
+  cbor::Value::MapValue options;
+  options.emplace(kCleanUpAllowedMapKey, "always");
+  map.emplace(4, std::move(options));
+  std::optional<std::vector<uint8_t>> non_bool_cbor =
+      cbor::Writer::Write(cbor::Value(std::move(map)));
+  ASSERT_TRUE(non_bool_cbor.has_value());
+  non_bool_cbor->insert(non_bool_cbor->begin(), 0x00);
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        kWebAuthnCredentialCleanUpAllowed);
+    const std::optional<AuthenticatorGetInfoResponse> parsed =
+        ReadCTAPGetInfoResponse(*non_bool_cbor);
+    ASSERT_TRUE(parsed.has_value());
+    EXPECT_FALSE(parsed->options.supports_restoring_credentials);
+  }
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list(
+        kWebAuthnCredentialCleanUpAllowed);
+    EXPECT_FALSE(ReadCTAPGetInfoResponse(*non_bool_cbor).has_value());
+  }
 }
 
 }  // namespace device

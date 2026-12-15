@@ -108,6 +108,10 @@ struct COMPONENT_EXPORT(DEVICE_FIDO) CtapGetAssertionRequest {
   UserVerificationRequirement user_verification =
       UserVerificationRequirement::kDiscouraged;
   bool user_presence_required = true;
+  // Indicates whether `allow_list` reflects the relying party's credential
+  // records and the authenticator may evict other discoverable credentials for
+  // the selected credential's user handle.
+  bool clean_up_allowed = false;
 
   std::vector<PublicKeyCredentialDescriptor> allow_list;
   std::optional<std::vector<uint8_t>> pin_auth;

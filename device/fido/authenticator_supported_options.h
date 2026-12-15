@@ -127,6 +127,10 @@ struct COMPONENT_EXPORT(DEVICE_FIDO) AuthenticatorSupportedOptions {
   bool supports_prf = false;
   // If true, indicates that the authenticator supports the cmtgKeys extension.
   bool supports_cmtg_key = false;
+  // If true, indicates that the authenticator supports backing up and restoring
+  // overridden credentials and accepts the `cleanUpAllowed` option on
+  // `authenticatorGetAssertion`.
+  bool supports_restoring_credentials = false;
   // max_cred_blob_length is the longest credBlob value that this authenticator
   // can store. A value of `nullopt` indicates no support for credBlob.
   std::optional<uint16_t> max_cred_blob_length;
