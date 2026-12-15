@@ -83,8 +83,10 @@ class V5TestingDatabaseManager : public MockSafeBrowsingDatabaseManager {
       v5_manager_from_client_;
 };
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 const int kTestMinSuspiciousCount = 2;
 const double kTestSiteEngagementCutOff = 50.0;
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 const ContentSettingsType notifications_type =
     ContentSettingsType::NOTIFICATIONS;
