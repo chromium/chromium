@@ -22,7 +22,6 @@
 #include "chrome/browser/ui/ash/shelf/chrome_shelf_controller_util.h"
 #include "chrome/browser/ui/ash/shelf/shelf_context_menu.h"
 #include "chrome/browser/ui/ash/shelf/shelf_controller_helper.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -32,6 +31,7 @@
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
 #include "chromeos/ash/components/browser_delegate/browser_type.h"
 #include "components/account_id/account_id.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/app_window/native_app_window.h"
@@ -152,21 +152,22 @@ class AppMatcher {
                                   ash::BrowserDelegate* browser) const {
     CHECK(extension_, base::NotFatalUntil::M162);
     CHECK(!registrar_, base::NotFatalUntil::M162);
-    Profile* profile = browser->GetBrowser().GetProfile();
+    content::BrowserContext* browser_context =
+        web_contents->GetBrowserContext();
 
     // If the browser is an app window, and the app name matches the extension,
     // then the contents match the app.
     if (IsAppBrowser(*browser)) {
       const Extension* browser_extension =
-          ExtensionRegistry::Get(profile)->GetExtensionById(
-              browser->GetAppId().value_or(std::string()),
-              ExtensionRegistry::EVERYTHING);
+          ExtensionRegistry::Get(browser_context)
+              ->GetExtensionById(browser->GetAppId().value_or(std::string()),
+                                 ExtensionRegistry::EVERYTHING);
       return browser_extension == extension_;
     }
 
     // Apps set to launch in app windows should not match contents running in
     // tabs.
-    if (extensions::LaunchesInWindow(profile, extension_)) {
+    if (extensions::LaunchesInWindow(browser_context, extension_)) {
       return false;
     }
 

@@ -8,14 +8,13 @@
 
 #include "ash/public/cpp/shelf_types.h"
 #include "base/memory/raw_ptr.h"
-#include "chrome/browser/ui/ash/multi_user/multi_user_util.h"
 #include "chrome/browser/ui/ash/shelf/app_service/app_service_app_window_shelf_controller.h"
 #include "chrome/browser/ui/ash/shelf/chrome_shelf_controller.h"
 #include "chrome/browser/ui/ash/shelf/chrome_shelf_controller_util.h"
 #include "chrome/browser/ui/ash/shelf/shelf_spinner_controller.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
+#include "components/account_id/account_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
@@ -130,8 +129,7 @@ void BrowserStatusMonitor::ActiveUserChanged(const std::string& user_email) {
   ash::BrowserController::GetInstance()->ForEachBrowser(
       ash::BrowserController::BrowserOrder::kAscendingActivationTime,
       [&](ash::BrowserDelegate& browser) {
-        const bool owned = multi_user_util::IsProfileFromActiveUser(
-            browser.GetBrowser().GetProfile());
+        const bool owned = browser.GetAccountId() == GetActiveAccountId();
 
         const ash::BrowserType browser_type = browser.GetType();
         if (browser_type == ash::BrowserType::kApp ||
@@ -185,8 +183,7 @@ void BrowserStatusMonitor::UpdateAppItemState(content::WebContents* contents,
   // processed.
   ash::BrowserDelegate* browser =
       ash::BrowserController::GetInstance()->GetBrowserForTab(contents);
-  if (remove || (browser && multi_user_util::IsProfileFromActiveUser(
-                                browser->GetBrowser().GetProfile()))) {
+  if (remove || (browser && browser->GetAccountId() == GetActiveAccountId())) {
     shelf_controller_->UpdateAppState(contents, remove);
   }
 }
@@ -199,8 +196,8 @@ void BrowserStatusMonitor::UpdateBrowserItemState() {
 void BrowserStatusMonitor::OnBrowserCreated(ash::BrowserDelegate* browser) {
   CHECK(initialized_, base::NotFatalUntil::M162);
 
-  if (IsAppBrowser(browser) && multi_user_util::IsProfileFromActiveUser(
-                                   browser->GetBrowser().GetProfile())) {
+  if (IsAppBrowser(browser) &&
+      browser->GetAccountId() == GetActiveAccountId()) {
     AddAppBrowserToShelf(browser);
   }
 }
@@ -264,8 +261,8 @@ void BrowserStatusMonitor::OnTabReplaced(ash::BrowserDelegate* browser,
   UpdateAppItemState(new_contents, false /*remove*/);
   UpdateBrowserItemState();
 
-  if (IsAppBrowserInShelf(browser) && multi_user_util::IsProfileFromActiveUser(
-                                          browser->GetBrowser().GetProfile())) {
+  if (IsAppBrowserInShelf(browser) &&
+      browser->GetAccountId() == GetActiveAccountId()) {
     shelf_controller_->SetAppStatus(browser->GetAppId().value_or(std::string()),
                                     ash::STATUS_RUNNING);
   }

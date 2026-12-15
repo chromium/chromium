@@ -68,6 +68,7 @@ static_library("shelf") {
   public_deps = [
     "//chrome/browser/ui/extensions:extension_enable_flow_delegate",
     "//chrome/browser/ui/tabs:tab_strip_model_observer",
+    "//components/account_id",
     "//components/app_icon_loader",
   ]
 
