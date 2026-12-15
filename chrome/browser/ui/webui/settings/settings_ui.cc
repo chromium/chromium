@@ -271,7 +271,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
   AddSettingsPageUIHandler(std::make_unique<BrowserLifetimeHandler>());
   AddSettingsPageUIHandler(
       std::make_unique<ClearBrowsingDataHandler>(web_ui, profile));
-  AddSettingsPageUIHandler(std::make_unique<SafetyHubHandler>(profile));
+  if (!settings_utils::IsGuest(profile)) {
+    AddSettingsPageUIHandler(std::make_unique<SafetyHubHandler>(profile));
+  }
   if (base::FeatureList::IsEnabled(syncer::kDeviceTabVisibilitySettings)) {
     AddSettingsPageUIHandler(
         std::make_unique<DeviceTabVisibilityHandler>(profile));

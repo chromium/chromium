@@ -546,6 +546,10 @@ export class SettingsSiteSettingsPageElement extends
   override connectedCallback() {
     super.connectedCallback();
 
+    if (loadTimeData.getBoolean('isGuest')) {
+      return;
+    }
+
     this.addWebUiListener(
         SafetyHubEvent.UNUSED_PERMISSIONS_MAYBE_CHANGED,
         (sites: UnusedSitePermissions[]) =>
@@ -595,8 +599,7 @@ export class SettingsSiteSettingsPageElement extends
       return;
     }
 
-    this.showUnusedSitePermissions_ =
-        permissions.length > 0 && !loadTimeData.getBoolean('isGuest');
+    this.showUnusedSitePermissions_ = permissions.length > 0;
     this.unusedSitePermissionsHeader_ =
         await PluralStringProxyImpl.getInstance().getPluralString(
             'safetyHubUnusedSitePermissionsPrimaryLabel', permissions.length);
