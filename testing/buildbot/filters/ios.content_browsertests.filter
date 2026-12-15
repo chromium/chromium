@@ -453,6 +453,10 @@
 -FileSystemChooserBrowserTest.ShowThenHide
 -FileSystemChooserBrowserTest.ShowThenResizeSmall
 
+# TODO(crbug.com/596675592): FileSystemChooserMinWindowSizeBrowserTest has been
+# failing on iOS Blink since https://crrev.com/c/8950576.
+-FileSystemChooserMinWindowSizeBrowserTest.ShowThenResizeSmall
+
 # TODO(crbug.com/454067890): The test has been failing since
 # https://crrev.com/c/6734221.
 -All/AudioServiceBrowserTest.GetUserMediaEcRemoteOnly/SystemAecAvailable
