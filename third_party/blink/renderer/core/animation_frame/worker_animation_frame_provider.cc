@@ -119,6 +119,12 @@ void WorkerAnimationFrameProvider::RunBeginFrameCallbacks(
     double time = Performance::ClampTimeResolution(
         relative_time, context->CrossOriginIsolatedCapability());
     callback_collection_.ExecuteFrameCallbacks(time, time);
+    // A re-entrant BeginFrame (from a nested run loop inside a callback) uses
+    // up the pending frame request without running any callbacks, so request
+    // another frame for whatever is still queued.
+    if (callback_collection_.HasFrameCallback()) {
+      begin_frame_provider_->RequestBeginFrame();
+    }
   }
   begin_frame_provider_->FinishBeginFrame(args);
 }
