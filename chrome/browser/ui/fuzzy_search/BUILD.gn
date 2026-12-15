@@ -20,7 +20,10 @@ source_set("fuzzy_search") {
     "//ui/gfx/range",
   ]
 
-  deps = [ "//base:i18n" ]
+  deps = [
+    "//base:i18n",
+    "//third_party/icu:icuuc_public",
+  ]
 }
 
 source_set("unit_tests") {

@@ -76,9 +76,9 @@ class FuzzyFinder {
   FuzzyFinder& operator=(const FuzzyFinder&) = delete;
   ~FuzzyFinder();
 
-  // Returns true if the trimmed_query meets the minimum length threshold
-  // required for a search. trimmed_query must already have leading and trailing
-  // whitespace removed.
+  // Returns true if `trimmed_query` has at least two Unicode code points or
+  // contains a standalone CJK character (Han, Katakana, or composed Hangul).
+  // `trimmed_query` must already have leading and trailing whitespace removed.
   static bool HasMinQueryLength(std::u16string_view trimmed_query);
 
   // Searches searchable_items_ for items matching query via case- and
