@@ -382,10 +382,12 @@ class BottomControlsMediator
 
         // Under the jank improvement Y_OFFSET is excluded from the compositor MCP's frame
         // requests because viz normally moves the bar via its OffsetTag. Without a tag the
-        // browser owns the motion and nothing else is guaranteed to draw it, so request a frame.
+        // browser owns the motion and nothing else is guaranteed to draw it, so request a frame,
+        // unless the composited view isn't drawn, e.g. with Controls-in-Browser.
         if (oldYOffset != yOffset
                 && ChromeFeatureList.sBottomControlsJankImprovement.isEnabled()
-                && mModel.get(BottomControlsProperties.OFFSET_TAG) == null) {
+                && mModel.get(BottomControlsProperties.OFFSET_TAG) == null
+                && isCompositedViewVisible()) {
             mRequestRenderRunnable.run();
         }
 
@@ -411,8 +413,7 @@ class BottomControlsMediator
      * changes.
      */
     private void updateCompositedViewVisibility() {
-        final boolean isCompositedViewVisible = isCompositedViewVisible();
-        mModel.set(BottomControlsProperties.COMPOSITED_VIEW_VISIBLE, isCompositedViewVisible);
+        mModel.set(BottomControlsProperties.COMPOSITED_VIEW_VISIBLE, isCompositedViewVisible());
         mBottomControlsStacker.requestLayerUpdate(false);
         mModel.set(BottomControlsProperties.SHOW_SHADOW, shouldShowShadow());
     }
@@ -421,8 +422,21 @@ class BottomControlsMediator
         return mBottomControlsHeight;
     }
 
-    boolean isCompositedViewVisible() {
+    /**
+     * Returns whether the bottom controls should be shown at all. This drives the layer's
+     * visibility in the {@link BottomControlsStacker} (and thus the bottom controls height), and is
+     * a precondition for both the Android view and the composited view being visible.
+     */
+    boolean isBottomControlsShown() {
         return mIsBottomControlsVisible && !mIsKeyboardVisible && !isInFullscreenMode();
+    }
+
+    /**
+     * Returns whether the composited view should be visible. When the browser positions the
+     * controls (Controls-in-Browser), only the Android view is drawn.
+     */
+    boolean isCompositedViewVisible() {
+        return isBottomControlsShown() && !BrowserControlsUtils.isBrowserPositioningControls();
     }
 
     private boolean computeIsNtpScrollOffEnabled() {
@@ -469,7 +483,7 @@ class BottomControlsMediator
                 browserControls instanceof BrowserControlsVisibilityManager manager
                         && manager.offsetOverridden();
         final boolean visible =
-                isCompositedViewVisible()
+                isBottomControlsShown()
                         && (mOverlayPanelState == PanelState.CLOSED
                                 || mOverlayPanelState == PanelState.PEEKED)
                         && !mIsInSwipeLayout
@@ -501,7 +515,7 @@ class BottomControlsMediator
                         -chinHeight + bottomPadding + getBrowserControls().getBottomControlOffset();
             } else {
                 // When the browser positions the controls, the BottomControlsStacker's Y_OFFSET
-                // already includes the scroll offset, so don't add it again.
+                // already includes the bottom controls offset, so don't add it again.
                 int scrollOffset =
                         BrowserControlsUtils.isBrowserPositioningControls()
                                 ? 0
@@ -577,7 +591,7 @@ class BottomControlsMediator
 
     @Override
     public @LayerVisibility int getLayerVisibility() {
-        return isCompositedViewVisible() ? LayerVisibility.VISIBLE : LayerVisibility.HIDDEN;
+        return isBottomControlsShown() ? LayerVisibility.VISIBLE : LayerVisibility.HIDDEN;
     }
 
     @Override

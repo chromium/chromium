@@ -689,6 +689,56 @@ public class BottomControlsStackerUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void reposition_Mixed_BottomLayerNoScroll_OffsetOverridden_controlsInBrowser() {
+        // With CIB, the offsets are always overridden, and the browser moves the controls by
+        // scrolling them, so the layers should follow the offsets rather than staying at rest.
+        doReturn(true).when(mBrowserControlsSizer).offsetOverridden();
+        TestLayer top =
+                new TestLayer(
+                        TOP_LAYER,
+                        100,
+                        LayerScrollBehavior.DEFAULT_SCROLL_OFF,
+                        LayerVisibility.VISIBLE);
+        TestLayer bottom =
+                new TestLayer(
+                        BOTTOM_LAYER,
+                        10,
+                        LayerScrollBehavior.NEVER_SCROLL_OFF,
+                        LayerVisibility.VISIBLE);
+        mBottomControlsStacker.addLayer(top);
+        mBottomControlsStacker.addLayer(bottom);
+
+        mBottomControlsStacker.requestLayerUpdate(false);
+        verify(mBrowserControlsSizer).setBottomControlsHeight(110, 10);
+
+        // Controls fully visible.
+        onBottomControlsOffsetChanged(0, 10, false);
+        assertLayerYOffset(top, -10);
+        assertLayerYOffset(bottom, 0);
+
+        // Scroll down.
+        onBottomControlsOffsetChanged(50, 10, false);
+        assertLayerYOffset(top, 40);
+        assertLayerYOffset(bottom, 0);
+
+        // Top layer fully scrolled off, the bottom layer stays.
+        onBottomControlsOffsetChanged(100, 10, false);
+        assertLayerYOffset(top, 90);
+        assertLayerYOffset(bottom, 0);
+
+        // Scroll up.
+        onBottomControlsOffsetChanged(5, 10, false);
+        assertLayerYOffset(top, -5);
+        assertLayerYOffset(bottom, 0);
+
+        // Controls fully visible.
+        onBottomControlsOffsetChanged(0, 10, false);
+        assertLayerYOffset(top, -10);
+        assertLayerYOffset(bottom, 0);
+    }
+
+    @Test
     public void reposition_ScrollOff_TwoLayers_AppliedByBrowser() {
         TestLayer top =
                 new TestLayer(

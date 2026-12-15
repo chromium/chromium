@@ -545,9 +545,19 @@ public class BottomControlsStacker implements BrowserControlsStateProvider.Obser
         // is the browser-driven scroll-off offset rather than a height transition, so layers use
         // their resting offsets (consumers such as BottomControlsMediator add the browser offset
         // themselves).
-        boolean isOverriddenAtRest = !isAnimating && mBrowserControlsSizer.offsetOverridden();
+        //
+        // When the browser positions the controls (Controls-in-Browser), the offsets are always
+        // overridden, and the browser moves the controls by scrolling them through `bottomOffset`.
+        // Always apply it to the layers here, so that layers that don't scroll off
+        // (NEVER_SCROLL_OFF) stay in place and each layer only needs to apply its own yOffset.
+        boolean browserPositionsControls = BrowserControlsUtils.isBrowserPositioningControls();
+        boolean isOverriddenAtRest =
+                !browserPositionsControls
+                        && !isAnimating
+                        && mBrowserControlsSizer.offsetOverridden();
         boolean useRestingOffsets =
-                isOverriddenAtRest || (!isAnimating && !offsetsAppliedByBrowser);
+                !browserPositionsControls
+                        && (isOverriddenAtRest || (!isAnimating && !offsetsAppliedByBrowser));
 
         // STEP 1: Calculate the height for each layer. Given we have limited number of layers,
         // looping through layers shouldn't be too costly.

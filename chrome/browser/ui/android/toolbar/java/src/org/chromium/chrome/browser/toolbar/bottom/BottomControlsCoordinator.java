@@ -23,6 +23,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker.LayerType;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
 import org.chromium.chrome.browser.browser_controls.BrowserStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.fullscreen.FullscreenManager;
@@ -136,6 +137,9 @@ public class BottomControlsCoordinator implements BackPressHandler {
                 model, new ViewHolder(root, mSceneLayer), BottomControlsViewBinder::bind);
         Set<PropertyKey> exclusions =
                 ChromeFeatureList.sBottomControlsJankImprovement.isEnabled()
+                                // With Controls-in-Browser the composited view isn't drawn, so
+                                // moving the bottom controls doesn't need compositor frames.
+                                || BrowserControlsUtils.isBrowserPositioningControls()
                         ? Set.of(
                                 BottomControlsProperties.ANDROID_VIEW_VISIBLE,
                                 BottomControlsProperties.Y_OFFSET,
