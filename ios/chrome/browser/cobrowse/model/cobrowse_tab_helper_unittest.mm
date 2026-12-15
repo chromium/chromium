@@ -8,6 +8,7 @@
 #import "base/no_destructor.h"
 #import "base/run_loop.h"
 #import "base/task/sequenced_task_runner.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/values.h"
 #import "components/omnibox/browser/mock_aim_eligibility_service.h"
@@ -618,6 +619,7 @@ TEST_F(CobrowseTabHelperTest,
        NoCloseAssistantOnSameDocumentNavigationWhenEphemeral) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kEphemeralBottomSheet);
+  base::HistogramTester histogram_tester;
 
   web::FakeWebState* web_state =
       CreateAndInsertWebState(GURL("https://www.example.com"));
@@ -645,6 +647,11 @@ TEST_F(CobrowseTabHelperTest,
   EXPECT_TRUE(agent()->IsSessionActive());
 
   [mock_scene_commands_handler() verify];
+  // Both same-document navigations occurred in the same session, so the
+  // preserved event is logged once per session.
+  histogram_tester.ExpectUniqueSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation, 1);
 }
 
 // Tests that a same-document back/forward navigation to an entry whose stored
@@ -655,6 +662,7 @@ TEST_F(CobrowseTabHelperTest,
        NoCloseAssistantOnSameDocumentBackForwardReloadWhenEphemeral) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kEphemeralBottomSheet);
+  base::HistogramTester histogram_tester;
 
   web::FakeWebState* web_state =
       CreateAndInsertWebState(GURL("https://www.example.com#section"));
@@ -675,6 +683,9 @@ TEST_F(CobrowseTabHelperTest,
 
   [mock_scene_commands_handler() verify];
   EXPECT_TRUE(agent()->IsSessionActive());
+  histogram_tester.ExpectUniqueSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation, 1);
 }
 
 // Tests that a cross-document client redirect does not close the assistant when
@@ -682,6 +693,7 @@ TEST_F(CobrowseTabHelperTest,
 TEST_F(CobrowseTabHelperTest, NoCloseAssistantOnClientRedirectWhenEphemeral) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndEnableFeature(kEphemeralBottomSheet);
+  base::HistogramTester histogram_tester;
 
   web::FakeWebState* web_state =
       CreateAndInsertWebState(GURL("https://www.example.com"));
@@ -701,6 +713,9 @@ TEST_F(CobrowseTabHelperTest, NoCloseAssistantOnClientRedirectWhenEphemeral) {
 
   [mock_scene_commands_handler() verify];
   EXPECT_TRUE(agent()->IsSessionActive());
+  histogram_tester.ExpectUniqueSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      AssistantAimEphemeralPreservedEvent::kRedirect, 1);
 }
 
 // Tests that a cross-document navigation does not close the assistant when

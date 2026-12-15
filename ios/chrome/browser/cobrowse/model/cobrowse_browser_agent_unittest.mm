@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
 
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "components/contextual_search/pref_names.h"
@@ -575,12 +576,13 @@ TEST_F(CobrowseBrowserAgentTest,
   [mock_scene_handler verify];
 }
 
-// Tests that backgrounding and foregrounding the app preserves the session when
-// `kEphemeralBottomSheet` is enabled (provided the Start Surface timeout has
-// not elapsed).
+// Tests that backgrounding and foregrounding the app preserves the session and
+// logs `EphemeralPreservedEvent::kAppBackgrounded` when `kEphemeralBottomSheet`
+// is enabled (provided the Start Surface timeout has not elapsed).
 TEST_F(CobrowseBrowserAgentTest,
        PreservesSessionOnAppBackgroundWhenEphemeralEnabled) {
   base::test::ScopedFeatureList feature_list(kEphemeralBottomSheet);
+  base::HistogramTester histogram_tester;
   id mock_scene_handler = RegisterMockSceneHandler();
 
   CobrowseBrowserAgent::CreateForBrowser(browser_.get());
@@ -592,7 +594,99 @@ TEST_F(CobrowseBrowserAgentTest,
       closeAssistantWithReason:AssistantAimDismissalReason::kUnknown];
   scene_state_.activationLevel = SceneActivationLevelBackground;
   scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  // A second background transition in the same session does not log a duplicate
+  // preserved-event sample.
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
 
   EXPECT_TRUE(agent->IsSessionActive());
-  [mock_scene_handler verify];
+  histogram_tester.ExpectUniqueSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      AssistantAimEphemeralPreservedEvent::kAppBackgrounded, 1);
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
+}
+
+// Tests that `RecordEphemeralPreservedEvent()` does not log when no session is
+// active.
+TEST_F(CobrowseBrowserAgentTest, DoesNotLogPreservedEventWhenSessionInactive) {
+  base::test::ScopedFeatureList feature_list(kEphemeralBottomSheet);
+  base::HistogramTester histogram_tester;
+
+  CobrowseBrowserAgent::CreateForBrowser(browser_.get());
+  CobrowseBrowserAgent* agent =
+      CobrowseBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_FALSE(agent->IsSessionActive());
+
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  agent->RecordEphemeralPreservedEvent(
+      AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation);
+
+  histogram_tester.ExpectTotalCount(
+      kAssistantAimEphemeralPreservedEventHistogram, 0);
+}
+
+// Tests that `RecordEphemeralPreservedEvent()` does not log when
+// `kEphemeralBottomSheet` is disabled.
+TEST_F(CobrowseBrowserAgentTest,
+       DoesNotLogPreservedEventWhenEphemeralDisabled) {
+  base::HistogramTester histogram_tester;
+
+  CobrowseBrowserAgent::CreateForBrowser(browser_.get());
+  CobrowseBrowserAgent* agent =
+      CobrowseBrowserAgent::FromBrowser(browser_.get());
+  agent->SetSessionActive(true);
+
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  agent->RecordEphemeralPreservedEvent(
+      AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation);
+
+  histogram_tester.ExpectTotalCount(
+      kAssistantAimEphemeralPreservedEventHistogram, 0);
+}
+
+// Tests that pausing and resuming the same session (as happens on close
+// snackbar Undo) does not reset preserved-event deduplication, whereas
+// terminating the session and starting a new one does.
+TEST_F(CobrowseBrowserAgentTest,
+       PreservedEventDeduplicationSurvivesResumeAndResetsOnTerminate) {
+  base::test::ScopedFeatureList feature_list(kEphemeralBottomSheet);
+  base::HistogramTester histogram_tester;
+  id mock_scene_handler = RegisterMockSceneHandler();
+
+  CobrowseBrowserAgent::CreateForBrowser(browser_.get());
+  CobrowseBrowserAgent* agent =
+      CobrowseBrowserAgent::FromBrowser(browser_.get());
+  agent->SetSessionActive(true);
+
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  histogram_tester.ExpectUniqueSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      AssistantAimEphemeralPreservedEvent::kAppBackgrounded, 1);
+
+  // Close tap calls `SetSessionActive(false)` and snackbar Undo calls
+  // `SetSessionActive(true)` without terminating the session. Backgrounding
+  // again in the same session should not log a second sample.
+  agent->SetSessionActive(false);
+  agent->SetSessionActive(true);
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  histogram_tester.ExpectUniqueSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      AssistantAimEphemeralPreservedEvent::kAppBackgrounded, 1);
+
+  // Terminating the session and starting a new one resets deduplication.
+  OCMExpect(
+      [mock_scene_handler closeAssistantWithReason:AssistantAimDismissalReason::
+                                                       kWebpageNavigation]);
+  agent->TerminateSession(AssistantAimDismissalReason::kWebpageNavigation);
+  agent->SetSessionActive(true);
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+  histogram_tester.ExpectUniqueSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      AssistantAimEphemeralPreservedEvent::kAppBackgrounded, 2);
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler);
 }

@@ -101,8 +101,14 @@ void CobrowseTabHelper::DidStartNavigation(
     // jumps or `pushState`/`replaceState` updates on infinite-scroll pages) and
     // automatic redirects (e.g., a result page that client-redirects right
     // after the session opens) to avoid closing the sheet prematurely.
-    if (navigation_context->IsSameDocument() ||
-        ui::PageTransitionIsRedirect(transition)) {
+    if (navigation_context->IsSameDocument()) {
+      delegate_->RecordEphemeralPreservedEvent(
+          AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation);
+      return;
+    }
+    if (ui::PageTransitionIsRedirect(transition)) {
+      delegate_->RecordEphemeralPreservedEvent(
+          AssistantAimEphemeralPreservedEvent::kRedirect);
       return;
     }
     // Exclude back/forward navigations to a previously reloaded history entry,
