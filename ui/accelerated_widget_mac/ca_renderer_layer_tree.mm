@@ -1455,7 +1455,11 @@ void CARendererLayerTree::ContentLayer::CommitContentsToCA(
           ca_layer_.contentsHeadroom = 16.f;
           ca_layer_.preferredDynamicRange = CADynamicRangeHigh;
         } else {
-          ca_layer_.contentsHeadroom = 0.f;
+          // `contentsHeadroom` 0 leaves the layer's headroom unknown, so
+          // Core Animation passes values > 1.0 through to EDR output when
+          // the window hosts any extended-range layer. 1.0 pins this layer
+          // to SDR white.
+          ca_layer_.contentsHeadroom = 1.f;
           ca_layer_.preferredDynamicRange = CADynamicRangeStandard;
         }
       }

@@ -27,6 +27,11 @@
 @property BOOL wantsExtendedDynamicRangeContent;
 @end
 
+API_AVAILABLE(macos(26.0), ios(26.0))
+@interface CALayer (ContentsHeadroom)
+@property float contentsHeadroom;
+@end
+
 namespace gpu {
 
 namespace {
@@ -1213,6 +1218,50 @@ TEST_F(CALayerTreeTest, HDRTrigger) {
 #pragma clang diagnostic ignored "-Wunguarded-availability-new"
   EXPECT_TRUE([content_layer wantsExtendedDynamicRangeContent]);
 #pragma clang diagnostic pop
+}
+
+// An SDR layer sharing a window with an EDR layer must keep SDR headroom so
+// its rgba16float overshoot does not light up EDR output.
+TEST_F(CALayerTreeTest, SDRLayerPinnedToSDRHeadroom) {
+  if (@available(macOS 26, iOS 26, *)) {
+  } else {
+    GTEST_SKIP() << "contentsHeadroom requires macOS 26 / iOS 26.";
+  }
+
+  std::unique_ptr<ui::CARendererLayerTree> ca_layer_trees[2]{
+      std::make_unique<ui::CARendererLayerTree>(true, true),
+      std::make_unique<ui::CARendererLayerTree>(true, true),
+  };
+  CALayerProperties properties;
+  properties.is_clipped = false;
+  properties.clip_rect = gfx::Rect();
+  properties.rect = gfx::Rect(0, 0, 256, 256);
+
+  auto sdr_image = gfx::CreateIOSurface(gfx::Size(256, 256),
+                                        viz::SinglePlaneFormat::kRGBA_F16);
+  auto hdr_image = gfx::CreateIOSurface(gfx::Size(256, 256),
+                                        viz::SinglePlaneFormat::kRGBA_F16);
+
+  properties.io_surface = sdr_image;
+  properties.color_space = gfx::ColorSpace::CreateSRGB();
+  EXPECT_TRUE(ScheduleCALayer(ca_layer_trees[0].get(), &properties));
+  ca_layer_trees[0]->CommitScheduledCALayers(
+      superlayer_, nullptr, properties.rect.size(), properties.scale_factor);
+  CALayer* sdr_content_layer = GetOnlyContentLayer();
+  if (@available(macOS 26, iOS 26, *)) {
+    EXPECT_EQ(sdr_content_layer.contentsHeadroom, 1.f);
+  }
+
+  properties.io_surface = hdr_image;
+  properties.color_space = gfx::ColorSpace::CreateExtendedSRGB();
+  EXPECT_TRUE(ScheduleCALayer(ca_layer_trees[1].get(), &properties));
+  ca_layer_trees[1]->CommitScheduledCALayers(
+      superlayer_, std::move(ca_layer_trees[0]), properties.rect.size(),
+      properties.scale_factor);
+  CALayer* hdr_content_layer = GetOnlyContentLayer();
+  if (@available(macOS 26, iOS 26, *)) {
+    EXPECT_EQ(hdr_content_layer.contentsHeadroom, 16.f);
+  }
 }
 
 TEST_F(CALayerTreeTest, BackdropFilterBlur) {
