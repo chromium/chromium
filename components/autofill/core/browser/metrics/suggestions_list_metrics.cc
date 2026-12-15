@@ -135,7 +135,6 @@ void LogSuggestionAcceptedIndex(
     case FillingProduct::kDataList:
     case FillingProduct::kOneTimePassword:
     case FillingProduct::kPasskey:
-    case FillingProduct::kAtMemory:
       // It is NOTREACHED because all other types should be handled separately.
       NOTREACHED();
   }

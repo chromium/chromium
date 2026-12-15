@@ -51,8 +51,6 @@ std::string_view FillingProductToString(FillingProduct filling_product) {
       return "DataList";
     case FillingProduct::kOneTimePassword:
       return "OneTimePassword";
-    case FillingProduct::kAtMemory:
-      return "AtMemory";
   }
   NOTREACHED();
 }
@@ -124,6 +122,7 @@ FillingProduct GetFillingProductFromSuggestionType(SuggestionType type) {
     case SuggestionType::kManageAutofillAiIdentityDocs:
     case SuggestionType::kManageAutofillAiShopping:
     case SuggestionType::kManageAutofillAiTravel:
+    case SuggestionType::kManageEnhancedAutofill:
     case SuggestionType::kRemoveAutofillAi:
       return FillingProduct::kAutofillAi;
     case SuggestionType::kAllLoyaltyCardsEntry:
@@ -136,8 +135,6 @@ FillingProduct GetFillingProductFromSuggestionType(SuggestionType type) {
     case SuggestionType::kOneTimePasswordEntry:
     case SuggestionType::kOpenGmailForOtps:
       return FillingProduct::kOneTimePassword;
-    case SuggestionType::kManageEnhancedAutofill:
-      return FillingProduct::kAtMemory;
     case SuggestionType::kWebauthnCredential:
     case SuggestionType::kWebauthnPasskeyQrCode:
     case SuggestionType::kWebauthnSignInWithAnotherDevice:

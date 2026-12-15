@@ -2875,7 +2875,7 @@ Called by update_autofill_enums.py.-->
   <int value="12" label="DataList"/>
   <int value="13" label="OneTimePassword"/>
   <int value="14" label="Passkey"/>
-  <int value="15" label="AtMemory"/>
+  <int value="15" label="(DEPRECATED) AtMemory"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/autofill/core/browser/filling/filling_product.h:FillingProduct) -->

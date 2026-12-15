@@ -154,8 +154,7 @@ SuggestionBarrierCallback::SuggestionBarrierCallback(
     FillingProductSet products,
     CancelCallback cancel_callback,
     DoneCallback done_callback) {
-  CHECK(!products.contains_any(
-      {FillingProduct::kDataList, FillingProduct::kAtMemory}));
+  CHECK(!products.contains(FillingProduct::kDataList));
 
   if (products.empty()) {
     std::move(done_callback).Run({});

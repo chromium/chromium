@@ -704,7 +704,6 @@ bool AutofillPopupControllerImpl::RemoveSuggestion(int list_index) {
     case FillingProduct::kIdentityCredential:
     case FillingProduct::kDataList:
     case FillingProduct::kOneTimePassword:
-    case FillingProduct::kAtMemory:
       break;
   }
 

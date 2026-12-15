@@ -155,7 +155,6 @@ bool IsDeactivatedPasswordOrPasskey(const Suggestion& suggestion) {
     case FillingProduct::kIdentityCredential:
     case FillingProduct::kDataList:
     case FillingProduct::kOneTimePassword:
-    case FillingProduct::kAtMemory:
     case FillingProduct::kNone:
       return false;
   }
@@ -200,7 +199,6 @@ void FormatLabel(views::Label& label,
     case FillingProduct::kAddress:
     case FillingProduct::kAutocomplete:
     case FillingProduct::kAutofillAi:
-    case FillingProduct::kAtMemory:
     case FillingProduct::kLoyaltyCard:
     case FillingProduct::kIdentityCredential:
       label.SetMaximumWidthSingleLine(max_width);

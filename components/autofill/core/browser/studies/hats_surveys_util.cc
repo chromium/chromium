@@ -70,7 +70,6 @@ bool CanTriggerPersonalizationAndTrustSurvey(const FormStructure& form,
       case FillingProduct::kIdentityCredential:
       case FillingProduct::kDataList:
       case FillingProduct::kPasskey:
-      case FillingProduct::kAtMemory:
         NOTIMPLEMENTED();
         break;
     }
@@ -100,7 +99,6 @@ bool CanTriggerPersonalizationAndTrustSurvey(const FormStructure& form,
       case FillingProduct::kIdentityCredential:
       case FillingProduct::kDataList:
       case FillingProduct::kPasskey:
-      case FillingProduct::kAtMemory:
         NOTIMPLEMENTED();
         break;
     }

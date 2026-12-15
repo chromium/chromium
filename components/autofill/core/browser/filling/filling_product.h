@@ -39,8 +39,8 @@ enum class FillingProduct {
   kDataList = 12,
   kOneTimePassword = 13,
   kPasskey = 14,
-  kAtMemory = 15,
-  kMaxValue = kAtMemory
+  // DEPRECATED 15,
+  kMaxValue = kPasskey
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/autofill/enums.xml:AutofillFillingProduct)
 

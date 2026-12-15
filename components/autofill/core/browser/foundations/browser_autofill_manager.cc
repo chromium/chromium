@@ -328,7 +328,6 @@ bool IsSingleFieldFillerFillingProduct(FillingProduct filling_product) {
     case FillingProduct::kIdentityCredential:
     case FillingProduct::kDataList:
     case FillingProduct::kOneTimePassword:
-    case FillingProduct::kAtMemory:
       return false;
   }
 }
@@ -3458,8 +3457,6 @@ std::vector<Suggestion> BrowserAutofillManager::GetAvailableSuggestions(
             BuildOtpSuggestions(GetOtpsToSuggest(one_time_tokens, field));
       }
       break;
-    case FillingProduct::kAtMemory:
-      return {};
     default:
       // Skip other filling products.
       break;

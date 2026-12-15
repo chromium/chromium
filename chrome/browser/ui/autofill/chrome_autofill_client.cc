@@ -1045,7 +1045,6 @@ void ChromeAutofillClient::TriggerPersonalizationAndTrustSurveys(
         return kHatsSurveyTriggerAutofillPersonalizationAndTrustCreditCardFilled;
       case FillingProduct::kOneTimePassword:
         return kHatsSurveyTriggerAutofillPersonalizationAndTrustOneTimePasswordFilled;
-      case FillingProduct::kAtMemory:
       case FillingProduct::kNone:
       case FillingProduct::kMerchantPromoCode:
       case FillingProduct::kPasskey:

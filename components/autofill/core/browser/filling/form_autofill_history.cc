@@ -42,7 +42,6 @@ bool ShouldRecordFillingHistory(FillingProduct filling_product) {
     case FillingProduct::kCompose:
     case FillingProduct::kIdentityCredential:
     case FillingProduct::kDataList:
-    case FillingProduct::kAtMemory:
       return false;
   }
   NOTREACHED();

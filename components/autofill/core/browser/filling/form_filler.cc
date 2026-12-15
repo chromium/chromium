@@ -112,7 +112,6 @@ constexpr bool SupportsRefills(FillingProduct filling_product) {
     case FillingProduct::kMerchantPromoCode:
     case FillingProduct::kIdentityCredential:
     case FillingProduct::kOneTimePassword:
-    case FillingProduct::kAtMemory:
     case FillingProduct::kPasskey:
     case FillingProduct::kPassword:
     case FillingProduct::kDataList:

@@ -351,7 +351,6 @@ class PopupRowContainerBuilder {
       case FillingProduct::kIdentityCredential:
       case FillingProduct::kOneTimePassword:
       case FillingProduct::kPasskey:
-      case FillingProduct::kAtMemory:
         return true;
       case FillingProduct::kAutocomplete:
       case FillingProduct::kDataList:
