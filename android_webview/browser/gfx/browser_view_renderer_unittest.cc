@@ -7,6 +7,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <optional>
 #include <queue>
 #include <utility>
 
@@ -21,6 +22,12 @@
 #include "components/viz/common/quads/compositor_frame.h"
 #include "components/viz/common/surfaces/frame_sink_id.h"
 #include "content/public/test/test_synchronous_compositor_android.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkCanvas.h"
+#include "third_party/skia/include/core/SkMatrix.h"
+#include "third_party/skia/include/core/SkPaint.h"
+#include "third_party/skia/include/core/SkPicture.h"
+#include "third_party/skia/include/core/SkRect.h"
 
 namespace android_webview {
 
@@ -740,5 +747,125 @@ const gfx::Point DidReachMaximalScrollOffsetTest::kExpectedScrollOffset =
     gfx::Point(0, 16097);
 
 RENDERING_TEST_F(DidReachMaximalScrollOffsetTest);
+
+namespace {
+
+// Remembers the matrix and the clip of the canvas that it was last asked to
+// draw into.
+class SoftwareDrawRecorder final : public content::TestSynchronousCompositor {
+ public:
+  using content::TestSynchronousCompositor::TestSynchronousCompositor;
+
+  bool DemandDrawSw(SkCanvas* canvas,
+                    bool software_canvas,
+                    std::optional<int> top_controls_visible_height) override {
+    ++draw_count_;
+    matrix_ = canvas->getTotalMatrix();
+    clip_ = canvas->getDeviceClipBounds();
+    top_controls_visible_height_ = top_controls_visible_height;
+    if (!software_canvas) {
+      canvas->drawRect(SkRect::MakeWH(10, 10), SkPaint());
+    }
+    return true;
+  }
+
+  int draw_count() const { return draw_count_; }
+  const SkMatrix& matrix() const { return matrix_; }
+  const SkIRect& clip() const { return clip_; }
+  std::optional<int> top_controls_visible_height() const {
+    return top_controls_visible_height_;
+  }
+
+ private:
+  int draw_count_ = 0;
+  SkMatrix matrix_;
+  SkIRect clip_;
+  std::optional<int> top_controls_visible_height_;
+};
+
+}  // namespace
+
+// A software draw puts the page below the visible part of the app's top
+// controls.
+class SoftwareDrawTopControlsTest : public RenderingTest {
+ public:
+  void StartTest() override {
+    auto recorder =
+        std::make_unique<SoftwareDrawRecorder>(viz::FrameSinkId(1, 1));
+    recorder->SetClient(browser_view_renderer_.get());
+    browser_view_renderer_->SetActiveFrameSinkId(viz::FrameSinkId(1, 1));
+    ASSERT_EQ(ActiveCompositor(), recorder.get());
+
+    SkBitmap bitmap;
+    bitmap.allocN32Pixels(10, 10);
+    SkCanvas canvas(bitmap);
+    canvas.translate(3, 4);
+    const SkMatrix canvas_matrix = canvas.getTotalMatrix();
+
+    // Without top controls the compositor gets the canvas as it is.
+    EXPECT_TRUE(browser_view_renderer_->OnDrawSoftware(&canvas));
+    EXPECT_EQ(canvas_matrix, recorder->matrix());
+    EXPECT_EQ(0, recorder->top_controls_visible_height());
+
+    browser_view_renderer_->SetTopControlsVisibleHeight(60);
+    EXPECT_TRUE(browser_view_renderer_->OnDrawSoftware(&canvas));
+    EXPECT_EQ(SkMatrix::Translate(3, 64), recorder->matrix());
+    // The height goes to the compositor with the draw.
+    EXPECT_EQ(60, recorder->top_controls_visible_height());
+    // The caller gets its canvas back as it was.
+    EXPECT_EQ(canvas_matrix, canvas.getTotalMatrix());
+
+    // CapturePicture is unsupported while top controls are visible and returns
+    // an empty picture without drawing.
+    const int draws_before_capture = recorder->draw_count();
+    sk_sp<SkPicture> empty_picture =
+        browser_view_renderer_->CapturePicture(10, 10);
+    EXPECT_TRUE(empty_picture->cullRect().isEmpty());
+    EXPECT_EQ(draws_before_capture, recorder->draw_count());
+
+    // A scaled canvas scales the distance with the page.
+    canvas.resetMatrix();
+    canvas.scale(2, 2);
+    EXPECT_TRUE(browser_view_renderer_->OnDrawSoftware(&canvas));
+    SkMatrix scaled = SkMatrix::Scale(2, 2);
+    scaled.preTranslate(0, 60);
+    EXPECT_EQ(scaled, recorder->matrix());
+
+    // The canvas moves no further than the view is high. The compositor still
+    // gets the height as it is, as in a hardware draw.
+    canvas.resetMatrix();
+    browser_view_renderer_->SetTopControlsVisibleHeight(200);
+    EXPECT_TRUE(browser_view_renderer_->OnDrawSoftware(&canvas));
+    EXPECT_EQ(SkMatrix::Translate(0, 100), recorder->matrix());
+    EXPECT_EQ(200, recorder->top_controls_visible_height());
+
+    // A canvas that is larger than the view is clipped to the view while the
+    // page is moved, so that the page ends at the bottom of the view.
+    SkBitmap large_bitmap;
+    large_bitmap.allocN32Pixels(300, 300);
+    SkCanvas large_canvas(large_bitmap);
+    browser_view_renderer_->SetTopControlsVisibleHeight(60);
+    EXPECT_TRUE(browser_view_renderer_->OnDrawSoftware(&large_canvas));
+    EXPECT_EQ(SkIRect::MakeWH(100, 100), recorder->clip());
+    EXPECT_EQ(SkIRect::MakeWH(300, 300), large_canvas.getDeviceClipBounds());
+
+    // Without top controls the canvas keeps its clip, and CapturePicture draws
+    // as usual.
+    browser_view_renderer_->SetTopControlsVisibleHeight(0);
+    EXPECT_TRUE(browser_view_renderer_->OnDrawSoftware(&large_canvas));
+    EXPECT_EQ(SkIRect::MakeWH(300, 300), recorder->clip());
+
+    const int draws_before_zero_capture = recorder->draw_count();
+    sk_sp<SkPicture> picture = browser_view_renderer_->CapturePicture(10, 10);
+    EXPECT_EQ(SkRect::MakeWH(10, 10), picture->cullRect());
+    EXPECT_EQ(draws_before_zero_capture + 1, recorder->draw_count());
+    EXPECT_EQ(0, recorder->top_controls_visible_height());
+
+    compositor_ = std::move(recorder);
+    EndTest();
+  }
+};
+
+RENDERING_TEST_F(SoftwareDrawTopControlsTest);
 
 }  // namespace android_webview

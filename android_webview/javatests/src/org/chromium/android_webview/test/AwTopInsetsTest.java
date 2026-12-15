@@ -7,6 +7,7 @@ package org.chromium.android_webview.test;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Picture;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.MotionEvent;
@@ -38,6 +39,7 @@ import org.chromium.net.test.util.TestWebServer;
 import org.chromium.ui.accessibility.AccessibilityStateTestHelper;
 import org.chromium.ui.base.DeviceFormFactor;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -180,9 +182,12 @@ public class AwTopInsetsTest extends AwParameterizedTest {
     }
 
     private int evaluateInt(String script) throws Exception {
-        return Integer.parseInt(
+        String raw =
                 mActivityTestRule.executeJavaScriptAndWaitForResult(
-                        mAwContents, mContentsClient, script));
+                        mAwContents, mContentsClient, script);
+        double value = Double.parseDouble(raw);
+        Assert.assertTrue("Non-finite JS number: " + raw, Double.isFinite(value));
+        return Math.toIntExact(Math.round(value));
     }
 
     private int elementMetricPx(String selector, String metric) throws Exception {
@@ -220,6 +225,26 @@ public class AwTopInsetsTest extends AwParameterizedTest {
         Assert.assertEquals(cssPixels(height), evaluateInt("window.innerHeight"), 1);
     }
 
+    private void waitForVisibleHeight(int height) {
+        int expected = cssPixels(height);
+        AwActivityTestRule.pollInstrumentationThread(
+                () ->
+                        Math.abs(evaluateInt("Math.round(window.visualViewport.height)") - expected)
+                                <= 1);
+    }
+
+    private Bitmap drawInSoftware() {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Bitmap bitmap = newCanvasBitmap();
+                    Canvas canvas = new Canvas(bitmap);
+                    // A view gets its canvas moved by its scroll offset.
+                    canvas.translate(-mTestView.getScrollX(), -mTestView.getScrollY());
+                    mAwContents.getViewMethods().onDraw(canvas);
+                    return bitmap;
+                });
+    }
+
     private Bitmap newCanvasBitmap() {
         Bitmap bitmap =
                 Bitmap.createBitmap(
@@ -228,9 +253,42 @@ public class AwTopInsetsTest extends AwParameterizedTest {
         return bitmap;
     }
 
+    private static int[] quadrantColors(Bitmap bitmap) {
+        int x = bitmap.getWidth() / 4;
+        int y = bitmap.getHeight() / 4;
+        return new int[] {
+            bitmap.getPixel(x, y),
+            bitmap.getPixel(3 * x, y),
+            bitmap.getPixel(x, 3 * y),
+            bitmap.getPixel(3 * x, 3 * y)
+        };
+    }
+
+    private void pollForQuadrantColorsInSoftware(int[] expected) {
+        AwActivityTestRule.pollInstrumentationThread(
+                () -> Arrays.equals(expected, quadrantColors(drawInSoftware())));
+    }
+
     private void assertDrawn(int topColor, int bottomColor) throws Throwable {
         int[] expected = {topColor, topColor, bottomColor, bottomColor};
         GraphicsTestUtils.pollForQuadrantColors(mTestView, expected);
+        pollForQuadrantColorsInSoftware(expected);
+    }
+
+    private static int firstRowOf(Bitmap bitmap, int color) {
+        int x = bitmap.getWidth() / 2;
+        for (int y = 0; y < bitmap.getHeight(); y++) {
+            if (bitmap.getPixel(x, y) == color) return y;
+        }
+        return -1;
+    }
+
+    private void pollForFirstRowOf(int color, int row) {
+        AwActivityTestRule.pollInstrumentationThread(
+                () -> {
+                    int found = firstRowOf(drawInSoftware(), color);
+                    return found >= 0 && Math.abs(found - row) <= ROW_TOLERANCE;
+                });
     }
 
     private void tapView(float x, float y) {
@@ -257,6 +315,11 @@ public class AwTopInsetsTest extends AwParameterizedTest {
 
         showBar();
         assertDrawn(PAGE_COLOR, BAND_COLOR);
+        Bitmap bitmap = drawInSoftware();
+        int centerX = bitmap.getWidth() / 2;
+        Assert.assertEquals(PAGE_COLOR, bitmap.getPixel(centerX, mMaxInset - 1));
+        Assert.assertEquals(BAND_COLOR, bitmap.getPixel(centerX, mMaxInset));
+        Assert.assertEquals(REST_COLOR, bitmap.getPixel(centerX, mViewHeight - 1));
         Assert.assertEquals(cssPixels(mViewHeight - mMaxInset), cssHeightOf("100svh"), 1);
         Assert.assertEquals(cssPixels(mViewHeight), cssHeightOf("100lvh"), 1);
         Assert.assertEquals(cssPixels(mViewHeight - mMaxInset), cssHeightOf("100dvh"), 1);
@@ -274,6 +337,101 @@ public class AwTopInsetsTest extends AwParameterizedTest {
         Assert.assertEquals(cssPixels(mViewHeight - mMaxInset), cssHeightOf("100svh"), 1);
         Assert.assertEquals(cssPixels(mViewHeight), cssHeightOf("100lvh"), 1);
         Assert.assertEquals(cssPixels(mViewHeight), cssHeightOf("100dvh"), 1);
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testScrolledPageAndFooterStayInPlace() throws Throwable {
+        loadPage(/* withFooter= */ true);
+        showBar();
+        int footerTop = mViewHeight - elementMetricPx(".footer", "height");
+        pollForFirstRowOf(FOOTER_COLOR, footerTop);
+        Assert.assertEquals(
+                cssPixels(mViewHeight - mMaxInset),
+                evaluateInt(
+                        "Math.round(document.querySelector('.footer')"
+                                + ".getBoundingClientRect().bottom)"),
+                1);
+
+        // Leave scroll headroom above zero so counter-scrolling does not clamp at y == 0.
+        int scrollYCss = cssPixels(mBandHeightPx * 2 / 3);
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents, mContentsClient, "window.scrollTo(0, " + scrollYCss + ")");
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+        int restTop = mMaxInset + elementMetricPx(".band", "bottom");
+        pollForFirstRowOf(BAND_COLOR, mMaxInset);
+        pollForFirstRowOf(REST_COLOR, restTop);
+
+        moveBar(mPartWayInset);
+        pollForFirstRowOf(BAND_COLOR, mPartWayInset);
+        pollForFirstRowOf(REST_COLOR, restTop);
+        pollForFirstRowOf(FOOTER_COLOR, footerTop);
+
+        layOutForBar(mPartWayInset);
+        waitForLayoutHeight(mViewHeight - mPartWayInset);
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+        pollForFirstRowOf(BAND_COLOR, mPartWayInset);
+        pollForFirstRowOf(REST_COLOR, restTop);
+        pollForFirstRowOf(FOOTER_COLOR, footerTop);
+        Assert.assertEquals(
+                scrollYCss - cssPixels(mMaxInset - mPartWayInset),
+                evaluateInt("Math.round(window.scrollY)"),
+                2);
+        Assert.assertEquals(
+                cssPixels(mViewHeight - mPartWayInset),
+                evaluateInt(
+                        "Math.round(document.querySelector('.footer')"
+                                + ".getBoundingClientRect().bottom)"),
+                1);
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testPageAtItsBottomStaysThereWhileBarHidesAndShows() throws Throwable {
+        showBar();
+        waitForVisibleHeight(mViewHeight - mMaxInset);
+
+        int tailHeightCss = cssPixels(mFooterHeightPx);
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents,
+                mContentsClient,
+                String.format(
+                        Locale.US,
+                        "(function() {"
+                                + "  var tail = document.createElement('div');"
+                                + "  tail.className = 'tail';"
+                                + "  tail.style.cssText = 'height: %dpx; background: %s';"
+                                + "  document.body.appendChild(tail);"
+                                + "  window.scrollTo(0, document.documentElement.scrollHeight);"
+                                + "})()",
+                        tailHeightCss,
+                        cssRgb(FOOTER_COLOR)));
+        int tailTop = mViewHeight - elementMetricPx(".tail", "height");
+        pollForFirstRowOf(FOOTER_COLOR, tailTop);
+
+        moveBar(0);
+        waitForVisibleHeight(mViewHeight);
+        layOutForBar(0);
+        waitForLayoutHeight(mViewHeight);
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+        pollForFirstRowOf(FOOTER_COLOR, tailTop);
+        Assert.assertEquals(0, distanceFromBottom(), 1);
+
+        moveBar(mMaxInset);
+        waitForVisibleHeight(mViewHeight - mMaxInset);
+        layOutForBar(mMaxInset);
+        waitForLayoutHeight(mViewHeight - mMaxInset);
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+        pollForFirstRowOf(FOOTER_COLOR, tailTop);
+        Assert.assertEquals(0, distanceFromBottom(), 1);
+    }
+
+    private int distanceFromBottom() throws Exception {
+        return evaluateInt(
+                "Math.round(document.documentElement.scrollHeight - window.visualViewport.height"
+                        + " - window.scrollY)");
     }
 
     @Test
@@ -320,9 +478,47 @@ public class AwTopInsetsTest extends AwParameterizedTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
-    public void testCapturedPictureIsNotMoved() throws Throwable {
+    public void testSpaceAboveSeeThroughPageIsLeftEmpty() throws Throwable {
+        ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.setBackgroundColor(Color.TRANSPARENT));
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents, mContentsClient, "document.body.style.background = 'transparent'");
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+        showBar();
+
+        pollForQuadrantColorsInSoftware(
+                new int[] {CANVAS_COLOR, CANVAS_COLOR, BAND_COLOR, BAND_COLOR});
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testCapturePictureReturnsEmptyWhenBarShown() throws Throwable {
         showBar();
         assertDrawn(PAGE_COLOR, BAND_COLOR);
+
+        int scrollYCss = cssPixels(mBandHeightPx * 2 / 3);
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                mAwContents, mContentsClient, "window.scrollTo(0, " + scrollYCss + ")");
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+
+        Picture picture = ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.capturePicture());
+        Assert.assertEquals(0, picture.getWidth());
+        Assert.assertEquals(0, picture.getHeight());
+
+        // The view is drawn again after the capture; the page stays where it was scrolled.
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+        mActivityTestRule.waitForVisualStateCallback(mAwContents);
+        Assert.assertEquals(scrollYCss, evaluateInt("Math.round(window.scrollY)"), 1);
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testCapturePictureCapturesPageWhenBarHidden() throws Throwable {
+        showBar();
+        layOutForBar(0);
+        waitForLayoutHeight(mViewHeight);
+        assertDrawn(BAND_COLOR, REST_COLOR);
 
         int bandBottomPx = elementMetricPx(".band", "bottom");
         Bitmap bitmap =

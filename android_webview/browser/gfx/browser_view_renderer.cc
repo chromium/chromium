@@ -38,6 +38,7 @@
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/core/SkPicture.h"
 #include "third_party/skia/include/core/SkPictureRecorder.h"
+#include "third_party/skia/include/core/SkRect.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/point_f.h"
@@ -419,7 +420,27 @@ void BrowserViewRenderer::ReturnUsedResources(
 
 bool BrowserViewRenderer::OnDrawSoftware(SkCanvas* canvas) {
   did_invalidate_since_last_draw_ = false;
-  return CanOnDraw() && CompositeSW(canvas, /*software_canvas=*/true);
+  if (!CanOnDraw()) {
+    return false;
+  }
+
+  // The canvas moves no further than the view is high. The compositor gets the
+  // height as it is, as in a hardware draw.
+  const int top_offset =
+      std::clamp(top_controls_visible_height_, 0, size_.height());
+  if (top_offset == 0) {
+    return CompositeSW(canvas, /*software_canvas=*/true);
+  }
+
+  // The page goes below the visible part of the app's top controls, as in a
+  // hardware draw. The renderer draws inside this call, for the height that
+  // goes with it, and fills the rows that this uncovers with the page's
+  // background. The clip keeps the moved page inside the view, whatever the
+  // renderer draws.
+  SkAutoCanvasRestore auto_restore(canvas, /*doSave=*/true);
+  canvas->clipRect(SkRect::MakeIWH(size_.width(), size_.height()));
+  canvas->translate(0, top_offset);
+  return CompositeSW(canvas, /*software_canvas=*/true);
 }
 
 float BrowserViewRenderer::GetVelocityInPixelsPerSecond() {
@@ -437,8 +458,9 @@ sk_sp<SkPicture> BrowserViewRenderer::CapturePicture(int width,
                                                      int height) {
   TRACE_EVENT0("android_webview", "BrowserViewRenderer::CapturePicture");
 
-  // Return empty Picture objects for empty SkPictures.
-  if (width <= 0 || height <= 0) {
+  // Return empty Picture objects for empty SkPictures, or while top controls
+  // are visible (CapturePicture is deprecated and unsupported with them).
+  if (width <= 0 || height <= 0 || top_controls_visible_height_ > 0) {
     SkPictureRecorder emptyRecorder;
     emptyRecorder.beginRecording(0, 0);
     return emptyRecorder.finishRecordingAsPicture();
@@ -967,8 +989,8 @@ void BrowserViewRenderer::PostInvalidate(
 
 bool BrowserViewRenderer::CompositeSW(SkCanvas* canvas, bool software_canvas) {
   DCHECK(compositor_);
-  return compositor_->DemandDrawSw(
-      canvas, software_canvas, /*top_controls_visible_height=*/std::nullopt);
+  return compositor_->DemandDrawSw(canvas, software_canvas,
+                                   top_controls_visible_height_);
 }
 
 std::string BrowserViewRenderer::ToString() const {
