@@ -699,18 +699,9 @@
     "channel": "dev",
     "extension_types": ["extension"]
   }, {
-    "channel": "beta",
-    "extension_types": ["extension"],
-    "allowlist": [
-      "7D7A4B147FE39908A5AF13F85E38989C54BBE41C",  // http://crbug.com/40364348
-      "0EEDFC0EED87871237213F34EBC7B4982A195C95"   // http://crbug.com/40364348
-    ]
-  }, {
     "channel": "stable",
     "extension_types": ["extension"],
     "allowlist": [
-      "DF84F03F9B960409CCDE0D895B9650EBE81C0A8E",  // Hangout Services
-      "80B9DC58E5210749F052F5B4DB239C50CF72AEB6",  // Hangouts test extension
       "7D7A4B147FE39908A5AF13F85E38989C54BBE41C",  // http://crbug.com/40364348
       "0EEDFC0EED87871237213F34EBC7B4982A195C95"   // http://crbug.com/40364348
     ]
@@ -918,10 +909,6 @@
     // "desktop_android" is not supported.
     "platforms": ["chromeos", "linux", "mac", "win"],
     "allowlist": [
-      // Hangouts test extension
-      "80B9DC58E5210749F052F5B4DB239C50CF72AEB6",
-      // Hangout Services component extension.
-      "DF84F03F9B960409CCDE0D895B9650EBE81C0A8E",
       // Extension used for API test.
       "ADFA45434ABA2F1A4647E673F53FF37F8F6047A3"
     ]
@@ -930,10 +917,6 @@
     "channel": "stable",
     "extension_types": ["extension", "platform_app"],
     "allowlist": [
-      // Hangouts test extension
-      "80B9DC58E5210749F052F5B4DB239C50CF72AEB6",
-      // Hangout Services component extension.
-      "DF84F03F9B960409CCDE0D895B9650EBE81C0A8E",
       // Extension used for API test.
       "ADFA45434ABA2F1A4647E673F53FF37F8F6047A3",
       "4F25792AF1AA7483936DE29C07806F203C7170A0",  // http://crbug.com/40546373
