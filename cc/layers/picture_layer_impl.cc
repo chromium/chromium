@@ -241,7 +241,7 @@ void PictureLayerImpl::AppendQuadsForResourcelessSoftwareDraw(
   }
 
   DCHECK(raster_source_->HasRecordings());
-  gfx::Rect quad_content_rect = shared_quad_state->visible_quad_layer_rect;
+  gfx::Rect quad_content_rect = geometry_rect;
   gfx::Size texture_size = quad_content_rect.size();
   gfx::RectF texture_rect = gfx::RectF(gfx::SizeF(texture_size));
 

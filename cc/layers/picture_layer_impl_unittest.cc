@@ -21,6 +21,7 @@
 #include "cc/animation/animation_host.h"
 #include "cc/base/features.h"
 #include "cc/base/math_util.h"
+#include "cc/base/simple_enclosed_region.h"
 #include "cc/layers/append_quads_context.h"
 #include "cc/layers/append_quads_data.h"
 #include "cc/layers/picture_layer.h"
@@ -43,7 +44,9 @@
 #include "cc/tiles/tiling_set_raster_queue_all.h"
 #include "cc/tiles/tiling_set_raster_queue_required.h"
 #include "cc/trees/layer_tree_impl.h"
+#include "cc/trees/occlusion.h"
 #include "components/viz/common/quads/draw_quad.h"
+#include "components/viz/common/quads/picture_draw_quad.h"
 #include "components/viz/common/quads/tile_draw_quad.h"
 #include "components/viz/test/begin_frame_args_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1364,13 +1367,68 @@ TEST_F(LegacySWPictureLayerImplTest, ResourcelessPartialRecording) {
   gfx::Rect quad_visible = gfx::IntersectRects(scaled_visible, scaled_recorded);
 
   ASSERT_EQ(1U, render_pass->quad_list.size());
-  EXPECT_EQ(viz::DrawQuad::Material::kPictureContent,
+  ASSERT_EQ(viz::DrawQuad::Material::kPictureContent,
             render_pass->quad_list.front()->material);
-  const viz::DrawQuad* quad = render_pass->quad_list.front();
+  const viz::PictureDrawQuad* quad =
+      viz::PictureDrawQuad::MaterialCast(render_pass->quad_list.front());
   EXPECT_EQ(quad_visible, quad->rect);
   EXPECT_TRUE(quad->shared_quad_state->are_contents_opaque);
   EXPECT_EQ(quad_visible, quad->visible_rect);
+  EXPECT_EQ(quad_visible, quad->content_rect);
+  EXPECT_EQ(gfx::RectF(gfx::SizeF(quad_visible.size())), quad->tex_coord_rect);
   EXPECT_FALSE(quad->needs_blending);
+}
+
+TEST_F(LegacySWPictureLayerImplTest,
+       ResourcelessPartialRecordingSmallerThanVisibleRect) {
+  auto render_pass = viz::CompositorRenderPass::Create();
+
+  constexpr gfx::Size kLayerBounds(700, 650);
+  constexpr float kDeviceScaleFactor = 2.0f;
+  SetInitialDeviceScaleFactor(kDeviceScaleFactor);
+
+  constexpr gfx::Rect kRecordedViewport(20, 30, 40, 50);
+  scoped_refptr<FakeRasterSource> active_raster_source =
+      FakeRasterSource::CreatePartiallyFilled(kLayerBounds, kRecordedViewport);
+
+  SetupPendingTree(active_raster_source);
+  ActivateTree();
+
+  constexpr gfx::Rect kVisibleRect(10, 15, 200, 300);
+  active_layer()->draw_properties().visible_layer_rect = kVisibleRect;
+  // Occlude the left strip up to x=60 (covering the left quarter of
+  // scaled_recorded_bounds (40, 60, 80, 100)) to verify content_rect and
+  // tex_coord_rect match geometry_rect (quad->rect), not
+  // visible_quad_layer_rect or visible_geometry_rect.
+  active_layer()->draw_properties().occlusion_in_content_space = Occlusion(
+      gfx::Transform(), SimpleEnclosedRegion(gfx::Rect(0, 0, 60, 1000)),
+      SimpleEnclosedRegion());
+
+  AppendQuadsData data;
+  active_layer()->WillDraw(DRAW_MODE_RESOURCELESS_SOFTWARE, nullptr);
+  active_layer()->AppendQuads(
+      AppendQuadsContext{DRAW_MODE_RESOURCELESS_SOFTWARE, {}, false},
+      render_pass.get(), &data);
+  active_layer()->DidDraw(nullptr);
+
+  const gfx::Rect scaled_visible =
+      gfx::ScaleToEnclosingRect(kVisibleRect, kDeviceScaleFactor);
+  const gfx::Rect scaled_recorded =
+      gfx::ScaleToEnclosingRect(kRecordedViewport, kDeviceScaleFactor);
+  const gfx::Rect expected_geometry =
+      gfx::IntersectRects(scaled_visible, scaled_recorded);
+  constexpr gfx::Rect kExpectedVisible(60, 60, 60, 100);
+
+  ASSERT_EQ(1u, render_pass->quad_list.size());
+  ASSERT_EQ(viz::DrawQuad::Material::kPictureContent,
+            render_pass->quad_list.front()->material);
+  const viz::PictureDrawQuad* quad =
+      viz::PictureDrawQuad::MaterialCast(render_pass->quad_list.front());
+  EXPECT_EQ(expected_geometry, quad->rect);
+  EXPECT_EQ(kExpectedVisible, quad->visible_rect);
+  EXPECT_EQ(expected_geometry, quad->content_rect);
+  EXPECT_EQ(gfx::RectF(gfx::SizeF(expected_geometry.size())),
+            quad->tex_coord_rect);
 }
 
 TEST_F(LegacySWPictureLayerImplTest, ResourcelessRecordingNotVisible) {
