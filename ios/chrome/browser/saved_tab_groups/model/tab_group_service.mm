@@ -4,26 +4,32 @@
 
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_service.h"
 
+#import <utility>
+
 #import "base/check.h"
-#import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_sync_util.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
-#import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/web_state.h"
+#import "url/gurl.h"
 
 TabGroupService::TabGroupService(
-    ProfileIOS* profile,
-    tab_groups::TabGroupSyncService* tab_group_sync_service)
-    : profile_(profile), tab_group_sync_service_(tab_group_sync_service) {
-  DCHECK(profile_);
-  DCHECK(tab_group_sync_service_);
+    tab_groups::TabGroupSyncService* tab_group_sync_service,
+    WebStateFactory web_state_factory)
+    : tab_group_sync_service_(tab_group_sync_service),
+      web_state_factory_(std::move(web_state_factory)) {
+  CHECK(tab_group_sync_service_);
+  CHECK(!web_state_factory_.is_null());
 }
 
 TabGroupService::~TabGroupService() {}
 
-void TabGroupService::Shutdown() {}
+void TabGroupService::Shutdown() {
+  tab_group_sync_service_ = nullptr;
+  web_state_factory_.Reset();
+  group_to_controller_delegate_.clear();
+}
 
 bool TabGroupService::ShouldDeleteGroup(const TabGroup* group) {
   if (group->range().count() > 1) {
@@ -37,9 +43,8 @@ bool TabGroupService::ShouldDeleteGroup(const TabGroup* group) {
 
 std::unique_ptr<web::WebState> TabGroupService::WebStateToAddToEmptyGroup() {
   // Returns a NTP.
-  web::WebState::CreateParams create_params(profile_.get());
-  std::unique_ptr<web::WebState> web_state =
-      web::WebState::Create(create_params);
+  std::unique_ptr<web::WebState> web_state = web_state_factory_.Run();
+  CHECK(web_state) << "WebStateFactory returned null";
   GURL new_tab_page_url(kChromeUINewTabURL);
   web::NavigationManager::WebLoadParams load_params(new_tab_page_url);
   // Retrieve the view before loading the URL to ensure the tab's content is

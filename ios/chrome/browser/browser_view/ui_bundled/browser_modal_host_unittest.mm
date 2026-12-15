@@ -122,6 +122,7 @@
 #import "ios/chrome/browser/whats_new/coordinator/whats_new_coordinator.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/scoped_key_window.h"
+#import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/thread/web_task_traits.h"
@@ -2142,8 +2143,14 @@ TestProfileIOS::Builder ProfileBuilderWithTabGroupService() {
       TabGroupServiceFactory::GetInstance(),
       base::BindOnce([](ProfileIOS& profile) -> std::unique_ptr<KeyedService> {
         return std::make_unique<TabGroupService>(
-            &profile,
-            tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile));
+            tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile),
+            base::BindRepeating([]() -> std::unique_ptr<web::WebState> {
+              std::unique_ptr<web::FakeWebState> web_state =
+                  std::make_unique<web::FakeWebState>();
+              web_state->SetNavigationManager(
+                  std::make_unique<web::FakeNavigationManager>());
+              return web_state;
+            }));
       }));
   return builder;
 }

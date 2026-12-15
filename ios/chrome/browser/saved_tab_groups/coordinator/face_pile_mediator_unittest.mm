@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/saved_tab_groups/coordinator/face_pile_mediator.h"
 
+#import "base/functional/bind.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/data_sharing/public/group_data.h"
 #import "components/data_sharing/test_support/mock_data_sharing_service.h"
@@ -28,6 +29,7 @@
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/testing_application_context.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -72,8 +74,11 @@ class FacePileMediatorTest : public PlatformTest {
                               base::BindOnce(&CreateTestSyncService));
     profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
     browser_ = std::make_unique<TestBrowser>(profile_);
-    tab_group_service_ =
-        std::make_unique<TabGroupService>(profile_, &tab_group_sync_service_);
+    tab_group_service_ = std::make_unique<TabGroupService>(
+        &tab_group_sync_service_,
+        base::BindRepeating([]() -> std::unique_ptr<web::WebState> {
+          return std::make_unique<web::FakeWebState>();
+        }));
     share_kit_service_ = std::make_unique<TestShareKitService>(
         nullptr, nullptr, nullptr, tab_group_service_.get());
     data_sharing_service_ = std::make_unique<

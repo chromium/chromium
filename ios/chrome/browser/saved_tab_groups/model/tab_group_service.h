@@ -6,14 +6,15 @@
 #define IOS_CHROME_BROWSER_SAVED_TAB_GROUPS_MODEL_TAB_GROUP_SERVICE_H_
 
 #import <map>
+#import <memory>
 
+#import "base/functional/callback.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/saved_tab_groups/public/types.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_groups_delegate.h"
 
-class ProfileIOS;
 class ShareKitService;
 class TabGroup;
 
@@ -32,9 +33,15 @@ class WebState;
 // Service that manages all tab group-related functions.
 class TabGroupService : public KeyedService, public WebStateListGroupsDelegate {
  public:
-  explicit TabGroupService(
-      ProfileIOS* profile,
-      tab_groups::TabGroupSyncService* tab_group_sync_service);
+  // Callback used to create the new WebStates returned by
+  // `WebStateToAddToEmptyGroup()`.
+  using WebStateFactory =
+      base::RepeatingCallback<std::unique_ptr<web::WebState>()>;
+
+  // `tab_group_sync_service` must be non-null and outlive this service (or
+  // until `Shutdown()` is called). `web_state_factory` must be non-null.
+  TabGroupService(tab_groups::TabGroupSyncService* tab_group_sync_service,
+                  WebStateFactory web_state_factory);
   ~TabGroupService() override;
 
   // KeyedService implementation:
@@ -68,11 +75,11 @@ class TabGroupService : public KeyedService, public WebStateListGroupsDelegate {
   bool IsSharedGroup(const TabGroup* group);
 
  private:
-  // Associated profile.
-  raw_ptr<ProfileIOS> profile_;
-
   // The service to handle tab group sync.
-  raw_ptr<tab_groups::TabGroupSyncService> tab_group_sync_service_;
+  raw_ptr<tab_groups::TabGroupSyncService> tab_group_sync_service_ = nullptr;
+
+  // Callback used to create new WebStates.
+  WebStateFactory web_state_factory_;
 
   // The share kit service.
   raw_ptr<ShareKitService> share_kit_service_;

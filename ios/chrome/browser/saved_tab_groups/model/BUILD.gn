@@ -70,12 +70,13 @@ source_set("tab_group_service") {
     "//components/saved_tab_groups/public",
     "//ios/chrome/browser/collaboration/model",
     "//ios/chrome/browser/collaboration/model:features",
-    "//ios/chrome/browser/ntp/model",
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/profile:profile_keyed_service_factory",
     "//ios/chrome/browser/shared/model/url:constants",
     "//ios/chrome/browser/shared/model/web_state_list",
+    "//ios/web/public",
     "//ios/web/public/navigation",
+    "//url",
   ]
 }
 

@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_groups_panel_mediator.h"
 
+#import "base/functional/bind.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
@@ -152,7 +153,10 @@ class TabGroupsPanelMediatorTest : public PlatformTest {
     browser_list_->AddBrowser(browser_.get());
     mode_holder_ = [[TabGridModeHolder alloc] initWithTabGridState:nil];
     tab_group_service_ = std::make_unique<TabGroupService>(
-        profile_.get(), &tab_group_sync_service_);
+        &tab_group_sync_service_,
+        base::BindRepeating([]() -> std::unique_ptr<web::WebState> {
+          return std::make_unique<web::FakeWebState>();
+        }));
     share_kit_service_ = std::make_unique<TestShareKitService>(
         nullptr, nullptr, nullptr, tab_group_service_.get());
     collaboration_service_ = std::make_unique<MockCollaborationService>();
