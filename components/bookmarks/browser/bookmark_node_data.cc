@@ -393,38 +393,16 @@ void BookmarkNodeData::WriteToClipboard(bool is_off_the_record) {
     scw.MarkAsOffTheRecord();
   }
 
-#if BUILDFLAG(IS_WIN)
-  const std::u16string kEOL(u"\r\n");
-#else
-  const std::u16string kEOL = u"\n";
-#endif
-
-  // If there is only one element and it is a URL, write the URL to the
-  // clipboard.
+  // If there is only one element and it is a URL, also write it as a URL and
+  // as a hyperlink.
   if (has_single_url()) {
     const std::u16string& title = elements[0].title;
     const std::string url = elements[0].url.spec();
 
     scw.WriteURL(ui::ClipboardUrlInfo{.url = GURL(url), .title = title});
     scw.WriteHyperlink(title, url);
-    scw.WriteText(base::UTF8ToUTF16(url));
-  } else {
-    // We have either more than one URL, a folder, or a combination of URLs
-    // and folders.
-    std::u16string text;
-    for (size_t i = 0; i < size(); i++) {
-      text += i == 0 ? u"" : kEOL;
-      if (!elements[i].is_url) {
-        // Then it's a folder. Only copy the name of the folder.
-        const std::u16string title = elements[i].title;
-        text += title;
-      } else {
-        const std::u16string url = base::UTF8ToUTF16(elements[i].url.spec());
-        text += url;
-      }
-    }
-    scw.WriteText(text);
   }
+  scw.WriteText(GetText());
 
   base::Pickle pickle;
   WriteToPickle(base::FilePath(), &pickle);
@@ -518,7 +496,29 @@ bool BookmarkNodeData::ReadFromPickle(base::PickleIterator data_iterator) {
   // trigger a CHECK. See http://crbug.com/472245783 for details.
   return is_valid();
 }
-#endif  // BUILDFLAG(IS_APPLE)
+
+std::u16string BookmarkNodeData::GetText() const {
+#if BUILDFLAG(IS_WIN)
+  const std::u16string kEOL(u"\r\n");
+#else
+  const std::u16string kEOL = u"\n";
+#endif
+
+  std::u16string text;
+  for (size_t i = 0; i < size(); i++) {
+    text += i == 0 ? u"" : kEOL;
+    if (!elements[i].is_url) {
+      // Then it's a folder. Only copy the name of the folder.
+      const std::u16string title = elements[i].title;
+      text += title;
+    } else {
+      const std::u16string url = base::UTF8ToUTF16(elements[i].url.spec());
+      text += url;
+    }
+  }
+  return text;
+}
+#endif  // !BUILDFLAG(IS_APPLE)
 
 std::vector<raw_ptr<const BookmarkNode, DanglingUntriaged>>
 BookmarkNodeData::GetNodes(BookmarkModel* model,

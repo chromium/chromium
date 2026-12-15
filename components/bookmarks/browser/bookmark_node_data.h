@@ -159,9 +159,10 @@ struct BookmarkNodeData {
       base::OnceCallback<void(std::unique_ptr<BookmarkNodeData>)> callback);
 
 #if defined(TOOLKIT_VIEWS)
-  // Writes elements to data. If there is only one element and it is a URL
-  // the URL and title are written to the clipboard in a format other apps can
-  // use.
+  // Writes elements to data. If the first element is a URL, its URL and title
+  // are written in a format other apps can use. If there are several elements
+  // and all of them are URLs, they're also written as text, one per line, like
+  // WriteToClipboard() does.
   // `profile_path` is used to identify which profile the data came from. Use an
   // empty path to indicate that the data is not associated with any profile.
   void Write(const base::FilePath& profile_path,
@@ -219,6 +220,12 @@ struct BookmarkNodeData {
   std::vector<Element> elements;
 
  private:
+#if !BUILDFLAG(IS_APPLE)
+  // Returns the URL of each URL element and the title of each folder, one per
+  // line.
+  std::u16string GetText() const;
+#endif
+
   // Path of the profile we originated from.
   base::FilePath profile_path_;
 };

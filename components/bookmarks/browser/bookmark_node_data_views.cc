@@ -4,6 +4,8 @@
 
 #include "components/bookmarks/browser/bookmark_node_data.h"
 
+#include <algorithm>
+
 #include "base/check.h"
 #include "base/no_destructor.h"
 #include "base/pickle.h"
@@ -25,6 +27,14 @@ void BookmarkNodeData::Write(const base::FilePath& profile_path,
     if (elements[0].url.SchemeIs(url::kJavaScriptScheme)) {
       data->SetString(base::UTF8ToUTF16(elements[0].url.spec()));
     } else {
+      // When dragging several URLs and no folders, also write all the URLs as
+      // text, like WriteToClipboard() does. Since SetURL() is called too, drop
+      // targets that want a URL use the first one rather than parse the text.
+      // This has to come before SetURL(), which also writes the first URL as
+      // text: only the first text written is read.
+      if (size() > 1 && std::ranges::all_of(elements, &Element::is_url)) {
+        data->SetString(GetText());
+      }
       data->SetURL(elements[0].url, elements[0].title);
     }
   }
