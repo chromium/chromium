@@ -4,8 +4,16 @@
 
 #include "chrome/browser/android/autocomplete/tab_matcher_android.h"
 
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "base/android/device_info.h"
 #include "base/android/jni_array.h"
+#include "base/android/scoped_java_ref.h"
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/android/tab_android.h"
@@ -23,59 +31,150 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/jni_zero/default_conversions.h"
+#include "url/android/gurl_android.h"
+#include "url/gurl.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ui/android/omnibox/jni_headers/ChromeAutocompleteProviderClient_jni.h"
 
 namespace {
-class AutocompleteClientTabAndroidUserData
-    : public TabAndroidUserData<AutocompleteClientTabAndroidUserData>,
-      public TabAndroid::Observer {
- public:
-  ~AutocompleteClientTabAndroidUserData() override {
-    tab_->RemoveObserver(this);
+
+GURL ComputeStrippedURL(const GURL& url,
+                        const TemplateURLService* template_url_service) {
+  if (!url.is_valid()) {
+    return GURL();
   }
+  // Use a blank input as the stripped URL will be reused with other inputs.
+  // Also keep the search intent params. Otherwise, this can result in over
+  // triggering of the Switch to Tab action on plain-text suggestions for open
+  // entity SRPs, or vice versa, on entity suggestions for open plain-text SRPs.
+  return AutocompleteMatch::GURLToStrippedGURL(
+      url, AutocompleteInput(), template_url_service, std::u16string(),
+      /*keep_search_intent_params=*/true);
+}
+
+class AutocompleteClientWebContentsUserData
+    : public content::WebContentsUserData<
+          AutocompleteClientWebContentsUserData> {
+ public:
+  ~AutocompleteClientWebContentsUserData() override = default;
+
+  const GURL& GetStrippedURL(const GURL& current_url,
+                             const TemplateURLService* template_url_service) {
+    if (cached_url_ != current_url) {
+      cached_url_ = current_url;
+      stripped_url_ = ComputeStrippedURL(current_url, template_url_service);
+    }
+    return stripped_url_;
+  }
+
+ private:
+  explicit AutocompleteClientWebContentsUserData(
+      content::WebContents* web_contents)
+      : content::WebContentsUserData<AutocompleteClientWebContentsUserData>(
+            *web_contents) {}
+  friend class content::WebContentsUserData<
+      AutocompleteClientWebContentsUserData>;
+
+  GURL cached_url_;
+  GURL stripped_url_;
+
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+};
+WEB_CONTENTS_USER_DATA_KEY_IMPL(AutocompleteClientWebContentsUserData);
+
+class AutocompleteClientTabAndroidUserData
+    : public TabAndroidUserData<AutocompleteClientTabAndroidUserData> {
+ public:
+  ~AutocompleteClientTabAndroidUserData() override = default;
 
   const GURL& GetStrippedURL() const { return stripped_url_; }
 
   bool IsInitialized() const { return initialized_; }
 
-  void UpdateStrippedURL(const GURL& url,
-                         const TemplateURLService* template_url_service,
-                         const bool keep_search_intent_params) {
-    initialized_ = true;
-    if (url.is_valid()) {
-      // Use a blank input as the stripped URL will be reused with other inputs.
-      // Also keep the search intent params. Otherwise, this can result in over
-      // triggering of the Switch to Tab action on plain-text suggestions for
-      // open entity SRPs, or vice versa, on entity suggestions for open
-      // plain-text SRPs.
-      stripped_url_ = AutocompleteMatch::GURLToStrippedGURL(
-          url, AutocompleteInput(), template_url_service, std::u16string(),
-          keep_search_intent_params);
+  const GURL& GetStrippedURLForURL(
+      const GURL& current_url,
+      const TemplateURLService* template_url_service) {
+    if (!initialized_ || cached_url_ != current_url) {
+      initialized_ = true;
+      cached_url_ = current_url;
+      stripped_url_ = ComputeStrippedURL(current_url, template_url_service);
     }
-  }
-
-  // TabAndroid::Observer implementation
-  void OnInitWebContents(TabAndroid* tab) override {
-    tab->RemoveUserData(UserDataKey());
+    return stripped_url_;
   }
 
  private:
-  explicit AutocompleteClientTabAndroidUserData(TabAndroid* tab) : tab_(tab) {
-    CHECK(tab, base::NotFatalUntil::M161);
-    tab->AddObserver(this);
-  }
+  explicit AutocompleteClientTabAndroidUserData(TabAndroid* tab) {}
   friend class TabAndroidUserData<AutocompleteClientTabAndroidUserData>;
 
-  raw_ptr<TabAndroid> tab_;
   bool initialized_ = false;
+  GURL cached_url_;
   GURL stripped_url_;
 
   TAB_ANDROID_USER_DATA_KEY_DECL();
 };
 TAB_ANDROID_USER_DATA_KEY_IMPL(AutocompleteClientTabAndroidUserData)
+
+const GURL& GetStrippedURLForTab(
+    TabAndroid* tab,
+    const GURL* pending_url,
+    const TemplateURLService* template_url_service) {
+  if (pending_url) {
+    // Tabs with pending LoadUrlParams (e.g. lazy background tabs with an
+    // unnavigated WebContents or synced tabs updated via
+    // discardAndAppendPendingNavigation()) take precedence over
+    // WebContents::GetLastCommittedURL(), matching TabImpl#getUrl().
+    AutocompleteClientTabAndroidUserData::CreateForTabAndroid(tab);
+    AutocompleteClientTabAndroidUserData* user_data =
+        AutocompleteClientTabAndroidUserData::FromTabAndroid(tab);
+    CHECK(user_data);
+    return user_data->GetStrippedURLForURL(*pending_url, template_url_service);
+  }
+
+  if (content::WebContents* web_contents = tab->web_contents()) {
+    AutocompleteClientWebContentsUserData* user_data =
+        AutocompleteClientWebContentsUserData::FromWebContents(web_contents);
+    if (!user_data) {
+      // Discard any unloaded/pending-load tab cache once a live WebContents
+      // without pending LoadUrlParams takes over.
+      tab->RemoveUserData(AutocompleteClientTabAndroidUserData::UserDataKey());
+      AutocompleteClientWebContentsUserData::CreateForWebContents(web_contents);
+      user_data =
+          AutocompleteClientWebContentsUserData::FromWebContents(web_contents);
+      CHECK(user_data);
+    }
+
+    // Cache the stripped URL keyed on the tab's current committed URL so
+    // standard navigations as well as replace-entry navigations
+    // (history.replaceState() / location.replace(), where
+    // GetLastCommittedEntryIndex() does not change) stay accurate without
+    // crossing JNI to read TabImpl.getUrl(). Reading GetLastCommittedURL()
+    // matches TabMatcherDesktop and intentionally ignores uncommitted/pending
+    // loads.
+    return user_data->GetStrippedURL(web_contents->GetLastCommittedURL(),
+                                     template_url_service);
+  }
+
+  // Browser did not load the tab yet after Chrome started. To avoid
+  // reloading WebContents, cache the stripped URL on TabAndroid until
+  // WebContents is initialized.
+  AutocompleteClientTabAndroidUserData::CreateForTabAndroid(tab);
+  AutocompleteClientTabAndroidUserData* user_data =
+      AutocompleteClientTabAndroidUserData::FromTabAndroid(tab);
+  CHECK(user_data);
+  if (!user_data->IsInitialized()) {
+    return user_data->GetStrippedURLForURL(tab->GetURL(), template_url_service);
+  }
+  return user_data->GetStrippedURL();
+}
 }  // namespace
+
+TabMatcherAndroid::EligibleTabs::EligibleTabs() = default;
+TabMatcherAndroid::EligibleTabs::~EligibleTabs() = default;
+TabMatcherAndroid::EligibleTabs::EligibleTabs(EligibleTabs&&) noexcept =
+    default;
+TabMatcherAndroid::EligibleTabs& TabMatcherAndroid::EligibleTabs::operator=(
+    EligibleTabs&&) = default;
 
 TabMatcherAndroid::TabMatcherAndroid(
     const TemplateURLService* template_url_service,
@@ -132,7 +231,8 @@ std::vector<TabMatcher::TabWrapper> TabMatcherAndroid::GetOpenTabs(
     const AutocompleteInput* input,
     bool unused_exclude_active_tab) const {
   std::vector<TabMatcher::TabWrapper> open_tabs;
-  for (TabAndroid* open_tab : GetOpenAndroidTabs(input)) {
+  EligibleTabs eligible_tabs = GetOpenAndroidTabs(input);
+  for (TabAndroid* open_tab : eligible_tabs.tabs) {
     if (!open_tab) {
       continue;
     }
@@ -143,7 +243,7 @@ std::vector<TabMatcher::TabWrapper> TabMatcherAndroid::GetOpenTabs(
   return open_tabs;
 }
 
-std::vector<TabAndroid*> TabMatcherAndroid::GetOpenAndroidTabs(
+TabMatcherAndroid::EligibleTabs TabMatcherAndroid::GetOpenAndroidTabs(
     const AutocompleteInput* input) const {
   using chrome::android::ActivityType;
   static const bool is_desktop = base::android::device_info::is_desktop();
@@ -181,7 +281,7 @@ std::vector<TabAndroid*> TabMatcherAndroid::GetOpenAndroidTabs(
 
   // Short circuit in the event we have no tab models hosting eligible tabs.
   if (tab_models.size() == 0) {
-    return std::vector<TabAndroid*>();
+    return EligibleTabs();
   }
 
   // Create and populate an array of Java TabModels.
@@ -209,32 +309,63 @@ std::vector<TabAndroid*> TabMatcherAndroid::GetOpenAndroidTabs(
     }
   }
 
-  return Java_ChromeAutocompleteProviderClient_getAllEligibleTabs(
-      env, j_tab_model_array, input->current_page_classification(),
-      active_tab_id);
+  base::android::ScopedJavaLocalRef<jobject> j_eligible_tabs =
+      Java_ChromeAutocompleteProviderClient_getAllEligibleTabs(
+          env, j_tab_model_array, input->current_page_classification(),
+          active_tab_id);
+  if (!j_eligible_tabs) {
+    return EligibleTabs();
+  }
+
+  EligibleTabs result;
+  std::vector<TabAndroid*> raw_tabs =
+      Java_EligibleTabs_getTabs(env, j_eligible_tabs);
+  result.tabs.assign(raw_tabs.begin(), raw_tabs.end());
+
+  if (Java_EligibleTabs_hasPendingLoadTabs(env, j_eligible_tabs)) {
+    std::vector<TabAndroid*> pending_tabs =
+        Java_EligibleTabs_getPendingLoadTabs(env, j_eligible_tabs);
+    std::vector<GURL> pending_urls =
+        Java_EligibleTabs_getPendingLoadUrls(env, j_eligible_tabs);
+    CHECK_EQ(pending_tabs.size(), pending_urls.size());
+    std::vector<std::pair<raw_ptr<TabAndroid>, GURL>> entries;
+    entries.reserve(pending_tabs.size());
+    for (size_t i = 0; i < pending_tabs.size(); ++i) {
+      if (pending_tabs[i]) {
+        entries.emplace_back(pending_tabs[i], std::move(pending_urls[i]));
+      }
+    }
+    result.pending_urls =
+        base::flat_map<raw_ptr<TabAndroid>, GURL>(std::move(entries));
+  }
+
+  return result;
 }
 
 TabMatcher::GURLToTabInfoMap TabMatcherAndroid::GetAllHiddenAndNonCCTTabInfos(
     const AutocompleteInput* input) const {
-  using chrome::android::ActivityType;
   GURLToTabInfoMap tab_infos;
+  EligibleTabs eligible_tabs = GetOpenAndroidTabs(input);
 
-  for (TabAndroid* tab : GetOpenAndroidTabs(input)) {
+  for (TabAndroid* tab : eligible_tabs.tabs) {
     if (!tab) {
       continue;
     }
-    // Browser did not load the tab yet after Chrome started. To avoid
-    // reloading WebContents, we just compare URLs.
-    AutocompleteClientTabAndroidUserData::CreateForTabAndroid(tab);
-    AutocompleteClientTabAndroidUserData* user_data =
-        AutocompleteClientTabAndroidUserData::FromTabAndroid(tab);
-    CHECK(user_data, base::NotFatalUntil::M161);
-    if (!user_data->IsInitialized()) {
-      user_data->UpdateStrippedURL(tab->GetURL(), template_url_service_,
-                                   /*keep_search_intent_params=*/true);
+
+    const GURL* pending_url = nullptr;
+    if (!eligible_tabs.pending_urls.empty()) {
+      if (auto it = eligible_tabs.pending_urls.find(tab);
+          it != eligible_tabs.pending_urls.end()) {
+        pending_url = &it->second;
+      }
     }
 
-    const GURL& tab_stripped_url = user_data->GetStrippedURL();
+    const GURL& tab_stripped_url =
+        GetStrippedURLForTab(tab, pending_url, template_url_service_);
+    if (!tab_stripped_url.is_valid()) {
+      continue;
+    }
+
     TabInfo info;
     info.has_matching_tab = true;
     info.android_tab_id = tab->GetAndroidId();

@@ -570,6 +570,7 @@ robolectric_library("junit") {
   sources = [
     "java/src/org/chromium/chrome/browser/omnibox/AutocompleteEditTextUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/AutocompleteStateUnitTest.java",
+    "java/src/org/chromium/chrome/browser/omnibox/ChromeAutocompleteProviderClientUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/DeferredIMEWindowInsetApplicationCallbackUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/FuseboxGuidedTourControllerUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/FuseboxSessionStateUnitTest.java",

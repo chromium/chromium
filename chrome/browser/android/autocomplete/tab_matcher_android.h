@@ -5,11 +5,15 @@
 #ifndef CHROME_BROWSER_ANDROID_AUTOCOMPLETE_TAB_MATCHER_ANDROID_H_
 #define CHROME_BROWSER_ANDROID_AUTOCOMPLETE_TAB_MATCHER_ANDROID_H_
 
+#include <vector>
+
+#include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/omnibox/browser/tab_matcher.h"
 #include "components/search_engines/template_url_service.h"
+#include "url/gurl.h"
 
 namespace content {
 class WebContents;
@@ -37,9 +41,22 @@ class TabMatcherAndroid : public TabMatcher {
       const AutocompleteInput* input,
       bool unused_exclude_active_tab = true) const override;
 
+ protected:
+  struct EligibleTabs {
+    EligibleTabs();
+    ~EligibleTabs();
+    EligibleTabs(EligibleTabs&&) noexcept;
+    EligibleTabs& operator=(EligibleTabs&&);
+
+    std::vector<raw_ptr<TabAndroid>> tabs;
+    // Subset of `tabs` that currently have pending LoadUrlParams in Java,
+    // mapped to their Java Tab#getUrl() value. Empty in the common case.
+    base::flat_map<raw_ptr<TabAndroid>, GURL> pending_urls;
+  };
+
  private:
-  std::vector<TabAndroid*> GetOpenAndroidTabs(
-      const AutocompleteInput* input) const;
+  // Virtual for testing.
+  virtual EligibleTabs GetOpenAndroidTabs(const AutocompleteInput* input) const;
   GURLToTabInfoMap GetAllHiddenAndNonCCTTabInfos(
       const AutocompleteInput* input) const;
 
