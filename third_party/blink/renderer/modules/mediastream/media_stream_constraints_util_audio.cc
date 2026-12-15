@@ -1105,9 +1105,16 @@ class ProcessingBasedContainer {
         !constraint_set.latency.IsUnconstrained()) {
       auto [min_buffer_size, max_buffer_size] =
           GetMinMaxBufferSizesForAudioParameters(parameters);
+      // The device's default buffer size is not guaranteed to lie within its
+      // reported hardware limits (e.g. when overridden with
+      // `--audio-buffer-size` or by a driver reporting an inconsistent
+      // default), so clamp it to satisfy the `GetExactBufferSize()`
+      // preconditions.
+      const int hardware_buffer_size = std::clamp(
+          parameters.frames_per_buffer(), min_buffer_size, max_buffer_size);
       requested_buffer_size = media::AudioLatency::GetExactBufferSize(
           base::Seconds(*latency), parameters.sample_rate(),
-          parameters.frames_per_buffer(), min_buffer_size, max_buffer_size,
+          hardware_buffer_size, min_buffer_size, max_buffer_size,
           max_buffer_size);
     }
 

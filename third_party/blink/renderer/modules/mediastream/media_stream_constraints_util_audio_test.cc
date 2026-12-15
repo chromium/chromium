@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -16,6 +17,7 @@
 #include "base/types/optional_util.h"
 #include "build/build_config.h"
 #include "media/base/audio_parameters.h"
+#include "media/base/channel_layout.h"
 #include "media/base/media_switches.h"
 #include "media/media_buildflags.h"
 #include "media/webrtc/constants.h"
@@ -2973,6 +2975,75 @@ TEST_P(MediaStreamConstraintsUtilAudioTest, LatencyConstraint) {
   CheckLocalMediaStreamAudioSourceLatency(variable_latency_device_, 0.020, 896);
 #endif
   CheckLocalMediaStreamAudioSourceLatency(variable_latency_device_, 0.2, 4096);
+}
+
+// A device's default buffer size is not guaranteed to lie within its reported
+// hardware limits (e.g. when overridden with `--audio-buffer-size`). Latency
+// selection must clamp it into the limits instead of violating the
+// `media::AudioLatency::GetExactBufferSize()` preconditions.
+TEST_P(MediaStreamConstraintsUtilAudioTest,
+       LatencyConstraintDefaultBufferSizeOutsideHardwareLimits) {
+  if (!IsDeviceCapture()) {
+    return;
+  }
+
+  constexpr int kMinBufferSize = 128;
+  constexpr int kMaxBufferSize = 4096;
+  const AudioDeviceCaptureCapabilities capabilities = {
+      AudioDeviceCaptureCapability(
+          "below_min_device", "fake_group6",
+          media::AudioParameters(media::AudioParameters::AUDIO_PCM_LOW_LATENCY,
+                                 media::ChannelLayoutConfig::Stereo(),
+                                 media::AudioParameters::kAudioCDSampleRate,
+                                 kMinBufferSize / 2,
+                                 media::AudioParameters::HardwareCapabilities(
+                                     kMinBufferSize, kMaxBufferSize))),
+      AudioDeviceCaptureCapability(
+          "above_max_device", "fake_group7",
+          media::AudioParameters(media::AudioParameters::AUDIO_PCM_LOW_LATENCY,
+                                 media::ChannelLayoutConfig::Stereo(),
+                                 media::AudioParameters::kAudioCDSampleRate,
+                                 kMaxBufferSize * 2,
+                                 media::AudioParameters::HardwareCapabilities(
+                                     kMinBufferSize, kMaxBufferSize))),
+  };
+
+  const auto SelectBufferSize =
+      [&](const AudioDeviceCaptureCapability& device,
+          double requested_latency) -> std::optional<int> {
+    constraint_factory_.Reset();
+    constraint_factory_.basic().device_id.SetExact(device.DeviceID());
+    constraint_factory_.basic().echo_cancellation.SetExactBoolean(false);
+    constraint_factory_.basic().latency.SetIdeal(requested_latency);
+    const AudioCaptureSettings result = SelectSettings(
+        /*is_full_reconfiguration_allowed=*/false, capabilities);
+    EXPECT_TRUE(result.HasValue());
+    return result.HasValue() ? result.requested_buffer_size() : std::nullopt;
+  };
+
+  // Ideals at the hardware limits resolve to the limits regardless of the
+  // (out-of-range) default buffer size. The ideals are kept within the
+  // hardware range because only the unprocessed pipeline
+  // (`LocalMediaStreamAudioSource`) requests an explicit buffer size. The
+  // pipeline that bypasses the WebRTC Audio Processing Module (APM) is also
+  // eligible when echo cancellation is disabled, but its latency is fixed at
+  // the device's default buffer duration, which is the out-of-range value
+  // here, so it would score higher for ideals outside the hardware range.
+  constexpr auto kSampleRate =
+      static_cast<double>(media::AudioParameters::kAudioCDSampleRate);
+  constexpr double kMinLatency = kMinBufferSize / kSampleRate;
+  constexpr double kMaxLatency = kMaxBufferSize / kSampleRate;
+  for (const auto& device : capabilities) {
+    EXPECT_EQ(SelectBufferSize(device, kMinLatency), kMinBufferSize);
+    EXPECT_EQ(SelectBufferSize(device, kMaxLatency), kMaxBufferSize);
+  }
+
+  // ~397 frames at 44.1 kHz. With the default clamped up to the minimum, the
+  // result rounds up to a multiple of the minimum on every platform (unlike an
+  // unclamped 64-frame default on Windows, which would round up to 448); with
+  // the default clamped down to the maximum, the request fits in the default.
+  EXPECT_EQ(SelectBufferSize(capabilities[0], 0.009), 4 * kMinBufferSize);
+  EXPECT_EQ(SelectBufferSize(capabilities[1], 0.009), kMaxBufferSize);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,
