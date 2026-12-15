@@ -3115,8 +3115,8 @@ ci.thin_tester(
     ),
     targets = targets.bundle(
         targets = [
+            "gpu_common_gtests_passthrough",
             "gpu_dawn_telemetry_win_x64_tests",
-            "gpu_dawn_integration_gtests_passthrough_win_x64",
             "gpu_dawn_isolated_scripts_hardware",
         ],
         mixins = [
@@ -3130,18 +3130,6 @@ ci.thin_tester(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/win.uhd_770.gl_tests_passthrough.filter",
                 ],
-            ),
-            # TODO(crbug.com/453705239): Extra shards are needed here because UHD 770 bots are
-            # unexpectedly slow compared to UHD 630. Fix this and remove these modifications.
-            "dawn_end2end_validation_layers_tests": targets.mixin(
-                swarming = targets.swarming(
-                    shards = 16,
-                ),
-            ),
-            "dawn_end2end_no_dxc_validation_layers_tests": targets.mixin(
-                swarming = targets.swarming(
-                    shards = 16,
-                ),
             ),
         },
     ),
