@@ -19,6 +19,8 @@
 #include "base/containers/fixed_flat_set.h"
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
+#include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/notreached.h"
@@ -73,6 +75,7 @@
 #include "components/omnibox/browser/vector_icons.h"
 #include "extensions/buildflags/buildflags.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/base/webui/web_ui_util.h"
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "extensions/common/extension_features.h"
 #endif
@@ -1083,14 +1086,27 @@ SearchboxHandler::CreateAutocompleteMatch(
       match.GetVectorIcon(is_bookmarked, associated_keyword_turl));
   OverrideIconPaths(match, mojom_match.get());
   mojom_match->icon_url = match.icon_url;
-  // For featured enterprise search suggestions, use template url to generate
-  // the proper icon url.
+  // For featured agent extension and featured enterprise search suggestions,
+  // use template url to generate the proper icon url.
   const TemplateURL* keyword_turl =
       match.keyword.empty()
           ? nullptr
           : turl_service->GetTemplateURLForKeyword(match.keyword);
-  if (AutocompleteMatch::IsFeaturedEnterpriseSearchType(match.type) &&
-      keyword_turl) {
+  if (AutocompleteMatch::IsFeaturedAgentExtensionSearchType(match.type) &&
+      keyword_turl &&
+      keyword_turl->type() == TemplateURL::OMNIBOX_API_EXTENSION &&
+      match.destination_url.is_valid() &&
+      match.destination_url == GURL(keyword_turl->url()) && client()) {
+    gfx::Image extension_icon = client()->GetExtensionIcon(keyword_turl);
+    if (!extension_icon.IsEmpty()) {
+      scoped_refptr<base::RefCountedMemory> png_bytes =
+          extension_icon.As1xPNGBytes();
+      if (png_bytes->size() > 0) {
+        mojom_match->icon_url = GURL(webui::GetPngDataUrl(*png_bytes));
+      }
+    }
+  } else if (AutocompleteMatch::IsFeaturedEnterpriseSearchType(match.type) &&
+             keyword_turl) {
     GURL favicon_url = keyword_turl->favicon_url();
     if (favicon_url.is_valid()) {
       mojom_match->icon_url = favicon_url;

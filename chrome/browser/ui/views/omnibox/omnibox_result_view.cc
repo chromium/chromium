@@ -680,9 +680,7 @@ gfx::Image OmniboxResultView::GetIcon() const {
   // kColorOmniboxResultsUrl[Selected] color which is intended for the URL text
   // in suggestion texts.
   ui::ColorId vector_icon_color_id;
-  if (match_.type == omnibox::AutocompleteMatchType::kStarterPack ||
-      match_.type ==
-          omnibox::AutocompleteMatchType::kFeaturedEnterpriseSearch) {
+  if (AutocompleteMatch::IsFeaturedSearchType(match_.type)) {
     vector_icon_color_id = kColorOmniboxResultsStarterPackIcon;
   } else if (match_.type == omnibox::AutocompleteMatchType::kHistoryCluster ||
              match_.type == omnibox::AutocompleteMatchType::kPedal) {

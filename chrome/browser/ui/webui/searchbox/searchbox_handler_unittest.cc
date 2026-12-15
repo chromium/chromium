@@ -23,6 +23,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
@@ -77,6 +78,8 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/permissions/permission_prompt_observer.h"
 #include "components/search/ntp_features.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/strings/grit/components_strings.h"
@@ -103,12 +106,15 @@
 #include "third_party/omnibox_proto/suggest_template_info.pb.h"
 #include "third_party/omnibox_proto/tool_config.pb.h"
 #include "third_party/omnibox_proto/tool_mode.pb.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/base/webui/web_ui_util.h"
+#include "ui/gfx/image/image.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 #include "url/gurl.h"
 
@@ -2367,6 +2373,64 @@ TEST_F(WebuiOmniboxHandlerTest, CreateAutocompleteMatch_SecondaryTextIsUrl) {
     ASSERT_TRUE(mojom_match.has_value());
     EXPECT_FALSE(mojom_match.value()->secondary_text_is_url);
   }
+}
+
+TEST_F(WebuiOmniboxHandlerTest,
+       CreateAutocompleteMatch_FeaturedAgentExtensionIcon) {
+  bookmarks::BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile());
+  bookmark_model->LoadEmptyForTest();
+  auto* client = static_cast<TestOmniboxClient*>(omnibox_controller_->client());
+  TemplateURLService* turl_service = client->GetTemplateURLService();
+  turl_service->Load();
+  const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
+  turl_service->RegisterExtensionControlledTURL(
+      "ext_agent", "Agent Ext", "myagent",
+      "chrome-extension://ext_agent/?q={searchTerms}", install_time,
+      /*unscoped_mode_allowed=*/false);
+
+  auto create_mojom_match = [&](const AutocompleteMatch& match) {
+    return handler_->CreateAutocompleteMatch(
+        match, bookmark_model, omnibox::GroupConfigMap(), turl_service);
+  };
+
+  AutocompleteMatch agent_match(
+      nullptr, 1465, false,
+      omnibox::AutocompleteMatchType::kFeaturedAgentExtensionSearch);
+  agent_match.keyword = u"myagent";
+  agent_match.destination_url =
+      GURL("chrome-extension://ext_agent/?q={searchTerms}");
+
+  // Non-empty extension icon populates a PNG data URL.
+  EXPECT_CALL(*client, GetExtensionIcon(testing::_))
+      .WillOnce(
+          testing::Return(gfx::test::CreateImage(16, 16, SK_ColorYELLOW)));
+  auto mojom_match = create_mojom_match(agent_match);
+  ASSERT_TRUE(mojom_match.has_value());
+  EXPECT_TRUE(mojom_match.value()->icon_url.SchemeIs("data"));
+  EXPECT_TRUE(mojom_match.value()->icon_url.spec().starts_with(
+      "data:image/png;base64,"));
+
+  // Empty extension icon leaves icon_url empty.
+  EXPECT_CALL(*client, GetExtensionIcon(testing::_))
+      .WillOnce(testing::Return(gfx::Image()));
+  mojom_match = create_mojom_match(agent_match);
+  ASSERT_TRUE(mojom_match.has_value());
+  EXPECT_TRUE(mojom_match.value()->icon_url.is_empty());
+
+  // Stale match whose keyword is now owned by a non-extension TemplateURL must
+  // not call GetExtensionIcon().
+  turl_service->RemoveExtensionControlledTURL(
+      "ext_agent", TemplateURL::OMNIBOX_API_EXTENSION);
+  TemplateURLData normal_data;
+  normal_data.SetShortName(u"Other");
+  normal_data.SetKeyword(u"myagent");
+  normal_data.SetURL("https://other.example.com/?q={searchTerms}");
+  turl_service->Add(std::make_unique<TemplateURL>(normal_data));
+  EXPECT_CALL(*client, GetExtensionIcon(testing::_)).Times(0);
+  mojom_match = create_mojom_match(agent_match);
+  ASSERT_TRUE(mojom_match.has_value());
+  EXPECT_TRUE(mojom_match.value()->icon_url.is_empty());
 }
 
 // The WebUI omnibox shows the additional text after the input text and inline

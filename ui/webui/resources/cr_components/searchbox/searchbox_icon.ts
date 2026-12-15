@@ -14,6 +14,8 @@ import {getHtml} from './searchbox_icon.html.js';
 
 const CALCULATOR: string = 'search-calculator-answer';
 const DOCUMENT_MATCH_TYPE: string = 'document';
+const FEATURED_AGENT_EXTENSION_SEARCH: string =
+    'featured-agent-extension-search';
 const FEATURED_ENTERPRISE_SEARCH: string = 'featured-enterprise-search';
 const HISTORY_CLUSTER_MATCH_TYPE: string = 'history-cluster';
 const PEDAL: string = 'pedal';
@@ -21,6 +23,7 @@ const STARTER_PACK: string = 'starter-pack';
 
 const NON_FAVICON_MATCH_TYPES: Set<string> = new Set([
   DOCUMENT_MATCH_TYPE,
+  FEATURED_AGENT_EXTENSION_SEARCH,
   FEATURED_ENTERPRISE_SEARCH,
   HISTORY_CLUSTER_MATCH_TYPE,
   PEDAL,
@@ -559,7 +562,8 @@ export class SearchboxIconElement extends CrLitElement {
 
   private computeIsFeaturedSearch_(): boolean {
     return this.match?.type === STARTER_PACK ||
-        this.match?.type === FEATURED_ENTERPRISE_SEARCH;
+        this.match?.type === FEATURED_ENTERPRISE_SEARCH ||
+        this.match?.type === FEATURED_AGENT_EXTENSION_SEARCH;
   }
 
   // Returns the class that styles the badge on the type icon, or an empty
