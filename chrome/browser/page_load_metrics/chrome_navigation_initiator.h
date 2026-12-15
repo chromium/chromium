@@ -77,6 +77,13 @@ enum class Id : int {
   // initiated from the NTP Realbox (via `OnAutocompleteAccept()` or
   // `OpenUrl()`).
   kNewTabPageRealbox = 200,
+
+  // Navigation triggered from an AI Mode entry point on the New Tab Page (NTP).
+  //
+  // - Android: NTP Composeplate AI Mode button (direct SRP load) and Desktop
+  //   Android NTP search-box AI chip.
+  // - Desktop: NTP Action Chips and NTP Composebox.
+  kNewTabPageAiMode = 205,
 };
 
 inline constexpr page_load_metrics::NavigationInitiator kBookmarkBar{
@@ -95,6 +102,8 @@ inline constexpr page_load_metrics::NavigationInitiator kContextMenuOpenLink{
     static_cast<int>(Id::kContextMenuOpenLink), "ContextMenuOpenLink"};
 inline constexpr page_load_metrics::NavigationInitiator kNewTabPageRealbox{
     static_cast<int>(Id::kNewTabPageRealbox), "NewTabPageRealbox"};
+inline constexpr page_load_metrics::NavigationInitiator kNewTabPageAiMode{
+    static_cast<int>(Id::kNewTabPageAiMode), "NewTabPageAiMode"};
 // LINT.ThenChange(
 //     //tools/metrics/histograms/metadata/navigation/enums.xml:NavigationInitiatorType,
 //     //tools/metrics/histograms/metadata/preloading/histograms.xml:NavigationInitiator
@@ -120,6 +129,8 @@ inline constexpr std::optional<page_load_metrics::NavigationInitiator> FromId(
       return kContextMenuOpenLink;
     case Id::kNewTabPageRealbox:
       return kNewTabPageRealbox;
+    case Id::kNewTabPageAiMode:
+      return kNewTabPageAiMode;
   }
   return std::nullopt;
 }
