@@ -7,6 +7,9 @@ package org.chromium.chrome.browser.compositor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import org.junit.Rule;
@@ -15,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -31,7 +35,8 @@ import org.chromium.ui.mojom.VirtualKeyboardMode;
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
 public class VirtualKeyboardStateUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     // Reports a hidden keyboard with a settled inset and no animation, unless a test changes it.
     @Mock private VirtualKeyboardState.KeyboardStateProvider mKeyboardStateProvider;
@@ -373,17 +378,17 @@ public class VirtualKeyboardStateUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_TRANSIENT_INNER_HEIGHT_FIX)
     public void testClampWebContentsHeight_innerHeightFixDisabled_returnsHeight() {
-        // Arrange: a height of 900 was clamped while the keyboard was hidden and settled. The
-        // keyboard is visible now.
+        // Arrange: a height of 900 was clamped.
         VirtualKeyboardState state = new VirtualKeyboardState();
         clampWebContentsHeight(state, 900);
-        when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
 
         // Act: clamp another height.
         int height = clampWebContentsHeight(state, 950);
 
-        // Assert: with the fix disabled, the height is returned as it is.
+        // Assert: with the fix disabled, the height is returned as it is without consulting the
+        // keyboard state.
         assertEquals(950, height);
+        verifyNoInteractions(mKeyboardStateProvider);
     }
 
     @Test
@@ -404,11 +409,9 @@ public class VirtualKeyboardStateUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
     public void testClampWebContentsHeight_liveHeight_noAnimation_returnsAndRecordsHeight() {
-        // Arrange: a state with a stable height of 900. The keyboard is visible, and no keyboard
-        // animation is running.
+        // Arrange: a state with a stable height of 900 and no keyboard animation running.
         VirtualKeyboardState state = new VirtualKeyboardState();
         clampWebContentsHeight(state, 900);
-        when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
 
         // Act: clamp another height. Then a keyboard animation starts, and a third height is
         // clamped.
@@ -416,10 +419,11 @@ public class VirtualKeyboardStateUnitTest {
         when(mKeyboardStateProvider.isKeyboardAnimationRunning()).thenReturn(true);
         int heightDuringAnimation = clampWebContentsHeight(state, 1000);
 
-        // Assert: without an animation, the height is returned as it is, although the keyboard
-        // is visible. It became the stable height, so it is returned during the animation.
+        // Assert: without an animation, the height is returned as it is regardless of keyboard
+        // visibility. It became the stable height, so it is returned during the animation.
         assertEquals(950, heightWithoutAnimation);
         assertEquals(950, heightDuringAnimation);
+        verify(mKeyboardStateProvider, never()).isKeyboardVisible();
     }
 
     @Test
@@ -518,18 +522,18 @@ public class VirtualKeyboardStateUnitTest {
     @Test
     @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_RESIZES_CONTENT_TRANSIENT_OVERSHOOT_FIX)
     public void testClampWebContentsHeight_resizesContent_overshootFixDisabled_returnsHeight() {
-        // Arrange: a state in RESIZES_CONTENT mode. A height of 900 was clamped while the
-        // keyboard was hidden. The keyboard is visible now.
+        // Arrange: a state in RESIZES_CONTENT mode. A height of 900 was clamped.
         VirtualKeyboardState state = new VirtualKeyboardState();
         state.setMode(VirtualKeyboardMode.RESIZES_CONTENT);
         clampWebContentsHeight(state, 900);
-        when(mKeyboardStateProvider.isKeyboardVisible()).thenReturn(true);
 
         // Act: clamp a taller height.
         int height = clampWebContentsHeight(state, 1000);
 
-        // Assert: with the fix disabled, the height is returned as it is.
+        // Assert: with the fix disabled, the height is returned as it is without consulting the
+        // keyboard state.
         assertEquals(1000, height);
+        verifyNoInteractions(mKeyboardStateProvider);
     }
 
     /** Clamps {@code webContentsHeight} with the keyboard state of the mock provider. */
