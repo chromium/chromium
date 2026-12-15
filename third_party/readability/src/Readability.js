@@ -166,18 +166,10 @@ Readability.prototype = {
         "directions|steps",
       "i"
     ),
-    negative: new RegExp(
-      "-ad-|hidden|^hid$| hid$| hid |^hid |banner|combx|comment|com-|" +
-        "contact|footer|gdpr|masthead|media|meta|outbrain|promo|related|" +
-        "scroll|share|shoutbox|sidebar|skyscraper|sponsor|shopping|" +
-        "tags|widget",
-      "i"
-    ),
-    extraneous: new RegExp(
-      "print|archive|comment|discuss|e[\\-]?mail|share|reply|all|login|" +
-        "sign|single|utility",
-      "i"
-    ),
+    negative:
+      /-ad-|hidden|^hid$| hid$| hid |^hid |banner|combx|comment|com-|contact|footer|gdpr|masthead|media|meta|outbrain|promo|related|scroll|share|shoutbox|sidebar|skyscraper|sponsor|shopping|tags|widget/i,
+    extraneous:
+      /print|archive|comment|discuss|e[\-]?mail|share|reply|all|login|sign|single|utility/i,
     byline: /byline|author|dateline|writtenby|p-author/i,
     replaceFonts: /<(\/?)font[^>]*>/gi,
     normalize: /\s{2,}/g,
@@ -2135,7 +2127,7 @@ Readability.prototype = {
       if (/\b(credit|source|photo:)\b/i.test(pString)) {
         score = 95;
       }
-    return {score: score, captionFun: () => {
+      return {score: score, captionFun: () => {
         const figcaption = this._doc.createElement('figcaption');
         figcaption.textContent = pString;
         return figcaption;
@@ -2176,7 +2168,7 @@ Readability.prototype = {
     // Second pass: Find the best caption from the relevant slice.
     const captionCandidates = leadCandidates.slice(0, bestImageRatingIndex + 1);
     const captionRatings =
-      captionCandidates.map((el) => this._rateLeadCaptionIn(el));
+        captionCandidates.map((el) => this._rateLeadCaptionIn(el));
     const [bestCaptionRating, bestCaptionRatingIndex] =
         this._argmax(captionRatings, (rating) => rating?.score ?? -1);
 
