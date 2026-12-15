@@ -17,6 +17,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/no_destructor.h"
 #include "base/types/pass_key.h"
+#include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/interaction/tracked_element_android.h"
 #include "ui/gfx/geometry/rect.h"
@@ -159,6 +160,11 @@ void ElementTrackerAndroid::InstallProxy(
   CHECK_EQ(nullptr, proxy_);
   proxy_ = proxy;
   proxy_->set_delegate(this);
+}
+
+ui::ElementContext ElementTrackerAndroid::GetDefaultContextForTesting() const {
+  CHECK(proxy_);
+  return proxy_->GetDefaultContextForTesting();  // IN-TEST
 }
 
 void ElementTrackerAndroid::OnElementRegistered(

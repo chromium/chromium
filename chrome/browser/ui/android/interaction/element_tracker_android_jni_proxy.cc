@@ -33,7 +33,8 @@ void RegisterKnownIdentifiersAndEvents() {
   // processed to create both Java-side and C++-side tokens for this list, so
   // these don't need to be declared in two places.
   static constexpr auto kKnownElementIds = std::to_array<ui::ElementIdentifier>(
-      {kToolbarBackButtonElementId, kToolbarForwardButtonElementId,
+      {kLocationBarElementId, kToolbarAppMenuButtonElementId,
+       kToolbarBackButtonElementId, kToolbarForwardButtonElementId,
        kToolbarHomeButtonElementId});
   static constexpr auto kKnownEvents =
       std::to_array<ui::CustomElementEventType>({kBrowserThemeChangedEventId});
@@ -87,6 +88,12 @@ gfx::Rect ElementTrackerAndroidJniProxy::GetScreenBounds(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return ui::Java_ElementTrackerProxy_getElementBoundsInScreen(
       env, native_identifier.GetName(), secondary_identifier);
+}
+
+ui::ElementContext ElementTrackerAndroidJniProxy::GetDefaultContextForTesting()
+    const {
+  return ui::ElementContext(this,
+                            base::PassKey<ElementTrackerAndroidJniProxy>());
 }
 
 namespace ui {

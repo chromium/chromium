@@ -100,6 +100,7 @@ import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.WindowAndroid;
+import org.chromium.ui.interaction.TrackedElementViews;
 import org.chromium.ui.interpolators.Interpolators;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.widget.ViewRectProvider;
@@ -125,6 +126,8 @@ import java.util.function.Supplier;
 @NullMarked
 public class LocationBarCoordinator
         implements LocationBar, NativeInitObserver, AutocompleteDelegate {
+    /** The `ElementTracker` identifier for the location bar. */
+    public static final String ELEMENT_IDENTIFIER = "kLocationBarElementId";
 
     private static final int COMPACT_MODE_FADE_START_DELAY_MS = 100;
     private static final int COMPACT_MODE_ANIMATION_DURATION_MS = 150;
@@ -299,6 +302,8 @@ public class LocationBarCoordinator
         mActivityLifecycleDispatcher.register(this);
         Context context = mLocationBarLayout.getContext();
         mResourceProvider = resourceProvider;
+
+        TrackedElementViews.setTrackedElementIdentifier(mLocationBarLayout, ELEMENT_IDENTIFIER);
 
         OneshotSupplierImpl<TemplateUrlService> templateUrlServiceSupplier =
                 new OneshotSupplierImpl<>();
@@ -672,6 +677,8 @@ public class LocationBarCoordinator
             mFuseboxCoordinator.destroy();
             mFuseboxCoordinator = null;
         }
+
+        TrackedElementViews.setTrackedElementIdentifier(mLocationBarLayout, null);
 
         mLocationBarLayout.destroy();
         mLocationBarLayout = null;

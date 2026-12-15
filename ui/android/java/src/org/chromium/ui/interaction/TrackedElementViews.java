@@ -133,7 +133,7 @@ public class TrackedElementViews extends TrackedElement
      * <p>The element returned may not be registered with the tracker if it has no native identifier
      * or if it is not in the Views hierarchy.
      */
-    public static @Nullable TrackedElementViews getFromView(View view) {
+    public static @Nullable TrackedElementViews getFromView(@Nullable View view) {
         if (view != null) {
             Object tag = view.getTag(R.id.view_tracked_element);
             if (tag instanceof TrackedElementViews) {

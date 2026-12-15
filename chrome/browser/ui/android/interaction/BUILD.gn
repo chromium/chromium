@@ -40,3 +40,22 @@ generate_jni("jni") {
   visibility = [ ":*" ]
   sources = [ "java/src/org/chromium/chrome/browser/ui/interaction/ElementTrackerProxy.java" ]
 }
+
+source_set("android_browsertests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+
+  sources = [ "element_tracker_android_browsertest.cc" ]
+  deps = [
+    ":interaction",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/test/base:android_browser_test",
+    "//chrome/test/base:chrome_test_utils",
+    "//testing/gtest",
+    "//ui/base/interaction",
+    "//ui/base/interaction:test_support",
+    "//ui/gfx/geometry",
+  ]
+}

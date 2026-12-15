@@ -16,6 +16,7 @@ import android.view.LayoutInflater;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -90,6 +91,13 @@ public class MenuButtonCoordinatorTest {
         doReturn(mKeyboardDelegate).when(mWindowAndroid).getKeyboardDelegate();
 
         initMenuButtonCoordinator(null);
+    }
+
+    @After
+    public void tearDown() {
+        if (mMenuButtonCoordinator != null) {
+            mMenuButtonCoordinator.destroy();
+        }
     }
 
     @Test

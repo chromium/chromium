@@ -67,4 +67,9 @@ gfx::Rect ElementTrackerAndroidTestProxy::GetScreenBounds(
   return found ? *found : gfx::Rect();
 }
 
+ui::ElementContext ElementTrackerAndroidTestProxy::GetDefaultContextForTesting()
+    const {
+  return default_context_;
+}
+
 }  // namespace ui::test

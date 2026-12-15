@@ -24,6 +24,7 @@ class ElementTrackerAndroidJniProxy
   gfx::Rect GetScreenBounds(
       ui::ElementIdentifier native_identifier,
       std::string_view secondary_identifier) const override;
+  ui::ElementContext GetDefaultContextForTesting() const override;
 
   // Returns a default context for elements; in this implementation, there is
   // only one context for elements regardless of activity.
