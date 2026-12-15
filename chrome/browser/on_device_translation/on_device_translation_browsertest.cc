@@ -703,8 +703,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
         });
       return 'OK';
   )"),
-            "NotSupportedError: Unable to create translator for the given "
-            "source and target language.");
+            "OperationError: Failed to initialize the translation service.");
 
   // The console message should be logged.
   WaitForConsoleObserver(*console_observer);
@@ -833,8 +832,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationCrashBrowserTest,
               targetLanguage: 'ja',
             });
       )"),
-            "NotSupportedError: Unable to create translator for the given "
-            "source and target language.");
+            "OperationError: Failed to initialize the translation service.");
 
   // The console message should be logged.
   WaitForConsoleObserver(*console_observer);
@@ -887,8 +885,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
               targetLanguage: 'ja',
             });
       )"),
-            "NotSupportedError: Unable to create translator for the given "
-            "source and target language.");
+            "OperationError: Failed to initialize the translation service.");
   // The browser records why `create()` failed before it replies.
   histogram_tester.ExpectUniqueSample(
       "Translate.TranslatorApi.CreateTranslatorError",
@@ -919,8 +916,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
               targetLanguage: 'ja',
             });
       )"),
-            "NotSupportedError: Unable to create translator for the given "
-            "source and target language.");
+            "OperationError: Failed to initialize the translation service.");
 
   // The console message should be logged.
   WaitForConsoleObserver(*console_observer);
@@ -944,8 +940,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationBrowserTest,
               targetLanguage: 'en',
             });
       )"),
-            "NotSupportedError: Unable to create translator for the given "
-            "source and target language.");
+            "OperationError: Failed to initialize the translation service.");
 
   // The console message should be logged.
   WaitForConsoleObserver(*console_observer);

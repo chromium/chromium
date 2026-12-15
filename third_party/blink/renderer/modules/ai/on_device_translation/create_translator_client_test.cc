@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/ai/on_device_translation/create_translator_client.h"
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -43,6 +44,7 @@
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/modules/ai/on_device_translation/translator.h"
+#include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -50,6 +52,7 @@
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 #include "v8/include/v8.h"
@@ -156,7 +159,6 @@ class FakeTranslationManager : public TranslationManager {
     should_defer_create_ = should_defer_create;
   }
   int CreateCalls() const { return create_calls_; }
-  void ResetCreateCalls() { create_calls_ = 0; }
 
  private:
   CanCreateTranslatorResult availability_ = CanCreateTranslatorResult::kReadily;
@@ -240,17 +242,22 @@ class CreateTranslatorClientTest : public SimTest {
     ASSERT_TRUE(flushed.Wait());
   }
 
-  void ExpectRejected(ScriptState* state,
-                      ScriptPromise<Translator> promise,
-                      const char* expected_name = nullptr) {
+  static void ExpectRejected(
+      ScriptState* state,
+      ScriptPromise<Translator> promise,
+      const StringView& expected_name = StringView(),
+      const StringView& expected_message = StringView()) {
     ScriptPromiseTester tester(state, promise);
     tester.WaitUntilSettled();
     ASSERT_TRUE(tester.IsRejected());
     auto* exception = V8DOMException::ToWrappable(state->GetIsolate(),
                                                   tester.Value().V8Value());
     ASSERT_TRUE(exception);
-    if (expected_name) {
+    if (!expected_name.IsNull()) {
       EXPECT_EQ(exception->name(), expected_name);
+    }
+    if (!expected_message.IsNull()) {
+      EXPECT_EQ(exception->message(), expected_message);
     }
   }
 
@@ -277,91 +284,151 @@ class CreateTranslatorClientTest : public SimTest {
     return details;
   }
 
-  ScopedTranslationAPIForTest translation_api_enabled_{true};
-  FakeTranslationManager fake_;
-};
-
-TEST_F(CreateTranslatorClientTest, AllErrorsAndUnavailableResultsEmitIssues) {
-  ScriptState* state = ToScriptStateForMainWorld(GetDocument().GetFrame());
-  ScriptState::Scope scope(state);
-  auto Verify = [&](std::string_view reason, std::string_view target) {
+  void VerifyRejectionAndIssue(ScriptState* state,
+                               std::string_view reason,
+                               std::string_view target,
+                               DOMExceptionCode expected_code,
+                               const StringView& expected_message) {
     Issues().Clear();
     Console().Clear();
-    ExpectRejected(state, Create(state, String::FromUtf8(target)));
+    ExpectRejected(state, Create(state, String::FromUtf8(target)),
+                   DOMException::GetErrorName(expected_code), expected_message);
     auto* details = ExpectIssue(reason, target);
     ASSERT_TRUE(details);
     EXPECT_FALSE(details->hasSourceCodeLocation());
     EXPECT_EQ(WarningCount(), 1u);
+  }
+
+  ScopedTranslationAPIForTest translation_api_enabled_{true};
+  FakeTranslationManager fake_;
+};
+
+constexpr char kNotSupportedMessage[] =
+    "Unable to create translator for the given source and target language.";
+
+TEST_F(CreateTranslatorClientTest, CreateErrorsEmitIssuesAndDOMExceptions) {
+  static constexpr char kNetworkErrorMessage[] =
+      "Failed to download the translation model.";
+  static constexpr char kOperationErrorMessage[] =
+      "Failed to initialize the translation service.";
+  ScriptState* state = ToScriptStateForMainWorld(GetDocument().GetFrame());
+  ScriptState::Scope scope(state);
+
+  using enum CreateTranslatorError;
+  struct ErrorExpectation {
+    CreateTranslatorError error;
+    std::string_view reason;
+    DOMExceptionCode code;
+    std::string_view message;
   };
-
-  {
-    using enum CreateTranslatorError;
-    constexpr auto kErrors =
-        std::to_array<std::pair<CreateTranslatorError, std::string_view>>({
-            {kInvalidBinary, Reason::InitializationFailed},
-            {kInvalidFunctionPointer, Reason::InitializationFailed},
-            {kFailedToInitialize, Reason::InitializationFailed},
-            {kFailedToCreateTranslator, Reason::InitializationFailed},
-            {kServiceCrashed, Reason::InitializationFailed},
-            {kDisallowedByPolicy, Reason::DisallowedByPolicy},
-            {kExceedsServiceCountLimitation, Reason::ServiceLimitExceeded},
-            {kExceedsPendingTaskCountLimitation, Reason::ServiceLimitExceeded},
-            {kInvalidVersion, Reason::InitializationFailed},
-            {kInvalidStoragePartition, Reason::InvalidStoragePartition},
-            {kNotSupportedLanguage, Reason::UnsupportedLanguage},
-            {kLibraryInstallFailed, Reason::DownloadFailed},
-            {kLanguagePackDownloadFailed, Reason::DownloadFailed},
-            {kNotEnoughDiskSpace, Reason::InsufficientDiskSpace},
-            {kOffline, Reason::Offline},
-            {kUnsupportedDevice, Reason::UnsupportedDevice},
-            {kDataSaverEnabled, Reason::DataSaverEnabled},
-            {kExceedsLanguagePackCountLimitation,
-             Reason::LanguagePackLimitExceeded},
-            {kMeteredConnectionBlocked, Reason::MeteredConnectionBlocked},
-        });
-    static_assert(kErrors.size() == static_cast<size_t>(kMaxValue));
-    fake_.SetAvailability(CanCreateTranslatorResult::kReadily);
-    for (const auto& [error, reason] : kErrors) {
-      fake_.SetCreateError(error);
-      Verify(reason, "ja");
-    }
+  constexpr auto kErrors = std::to_array<ErrorExpectation>({
+      {kInvalidBinary, Reason::InitializationFailed,
+       DOMExceptionCode::kOperationError, kOperationErrorMessage},
+      {kInvalidFunctionPointer, Reason::InitializationFailed,
+       DOMExceptionCode::kOperationError, kOperationErrorMessage},
+      {kFailedToInitialize, Reason::InitializationFailed,
+       DOMExceptionCode::kOperationError, kOperationErrorMessage},
+      {kFailedToCreateTranslator, Reason::InitializationFailed,
+       DOMExceptionCode::kOperationError, kOperationErrorMessage},
+      {kServiceCrashed, Reason::InitializationFailed,
+       DOMExceptionCode::kOperationError, kOperationErrorMessage},
+      {kDisallowedByPolicy, Reason::DisallowedByPolicy,
+       DOMExceptionCode::kNotSupportedError, kNotSupportedMessage},
+      {kExceedsServiceCountLimitation, Reason::ServiceLimitExceeded,
+       DOMExceptionCode::kOperationError, kOperationErrorMessage},
+      {kExceedsPendingTaskCountLimitation, Reason::ServiceLimitExceeded,
+       DOMExceptionCode::kOperationError, kOperationErrorMessage},
+      {kInvalidVersion, Reason::InitializationFailed,
+       DOMExceptionCode::kOperationError, kOperationErrorMessage},
+      {kInvalidStoragePartition, Reason::InvalidStoragePartition,
+       DOMExceptionCode::kNotSupportedError, kNotSupportedMessage},
+      {kNotSupportedLanguage, Reason::UnsupportedLanguage,
+       DOMExceptionCode::kNotSupportedError, kNotSupportedMessage},
+      {kLibraryInstallFailed, Reason::DownloadFailed,
+       DOMExceptionCode::kNetworkError, kNetworkErrorMessage},
+      {kLanguagePackDownloadFailed, Reason::DownloadFailed,
+       DOMExceptionCode::kNetworkError, kNetworkErrorMessage},
+      {kNotEnoughDiskSpace, Reason::InsufficientDiskSpace,
+       DOMExceptionCode::kNotSupportedError, kNotSupportedMessage},
+      {kOffline, Reason::Offline, DOMExceptionCode::kNetworkError,
+       kNetworkErrorMessage},
+      {kUnsupportedDevice, Reason::UnsupportedDevice,
+       DOMExceptionCode::kNotSupportedError, kNotSupportedMessage},
+      {kDataSaverEnabled, Reason::DataSaverEnabled,
+       DOMExceptionCode::kNotSupportedError, kNotSupportedMessage},
+      {kExceedsLanguagePackCountLimitation, Reason::LanguagePackLimitExceeded,
+       DOMExceptionCode::kOperationError, kOperationErrorMessage},
+      {kMeteredConnectionBlocked, Reason::MeteredConnectionBlocked,
+       DOMExceptionCode::kNotSupportedError, kNotSupportedMessage},
+  });
+  static_assert(kErrors.size() == static_cast<size_t>(kMaxValue));
+  fake_.SetAvailability(CanCreateTranslatorResult::kReadily);
+  for (const ErrorExpectation& entry : kErrors) {
+    fake_.SetCreateError(entry.error);
+    VerifyRejectionAndIssue(state, entry.reason, "ja", entry.code,
+                            String::FromUtf8(entry.message));
   }
+}
 
-  {
-    using enum CanCreateTranslatorResult;
-    constexpr auto kUnavailable =
-        std::to_array<std::pair<CanCreateTranslatorResult, std::string_view>>({
-            {kNoNotSupportedLanguage, Reason::UnsupportedLanguage},
-            {kNoServiceCrashed, Reason::InitializationFailed},
-            {kNoDisallowedByPolicy, Reason::DisallowedByPolicy},
-            {kNoExceedsServiceCountLimitation, Reason::ServiceLimitExceeded},
-            {kNoInvalidStoragePartition, Reason::InvalidStoragePartition},
-            {kNoUnsupportedDevice, Reason::UnsupportedDevice},
-            {kNoNotEnoughDiskSpace, Reason::InsufficientDiskSpace},
-            {kNoDataSaverEnabled, Reason::DataSaverEnabled},
-            {kNoMeteredConnectionBlocked, Reason::MeteredConnectionBlocked},
-        });
-    constexpr size_t kUnavailableCount =
-        static_cast<size_t>(kMaxValue) -
-        static_cast<size_t>(kAfterDownloadTranslatorCreationRequired);
-    static_assert(kUnavailable.size() == kUnavailableCount);
-    fake_.ResetCreateCalls();
-    for (const auto& [availability, reason] : kUnavailable) {
-      fake_.SetAvailability(availability);
-      Verify(reason, "fr");
-    }
-    EXPECT_EQ(fake_.CreateCalls(), 0);
+TEST_F(CreateTranslatorClientTest,
+       UnavailableResultsEmitIssuesAndNotSupportedError) {
+  ScriptState* state = ToScriptStateForMainWorld(GetDocument().GetFrame());
+  ScriptState::Scope scope(state);
+
+  using enum CanCreateTranslatorResult;
+  constexpr auto kUnavailable =
+      std::to_array<std::pair<CanCreateTranslatorResult, std::string_view>>({
+          {kNoNotSupportedLanguage, Reason::UnsupportedLanguage},
+          {kNoServiceCrashed, Reason::InitializationFailed},
+          {kNoDisallowedByPolicy, Reason::DisallowedByPolicy},
+          {kNoExceedsServiceCountLimitation, Reason::ServiceLimitExceeded},
+          {kNoInvalidStoragePartition, Reason::InvalidStoragePartition},
+          {kNoUnsupportedDevice, Reason::UnsupportedDevice},
+          {kNoNotEnoughDiskSpace, Reason::InsufficientDiskSpace},
+          {kNoDataSaverEnabled, Reason::DataSaverEnabled},
+          {kNoMeteredConnectionBlocked, Reason::MeteredConnectionBlocked},
+      });
+  constexpr size_t kUnavailableCount =
+      static_cast<size_t>(kMaxValue) -
+      static_cast<size_t>(kAfterDownloadTranslatorCreationRequired);
+  static_assert(kUnavailable.size() == kUnavailableCount);
+  for (const auto& [availability, reason] : kUnavailable) {
+    fake_.SetAvailability(availability);
+    VerifyRejectionAndIssue(state, reason, "fr",
+                            DOMExceptionCode::kNotSupportedError,
+                            kNotSupportedMessage);
   }
+  EXPECT_EQ(fake_.CreateCalls(), 0);
+}
 
-  // Masked availability + user activation proceeds to OnResult and emits once.
-  fake_.ResetCreateCalls();
-  fake_.SetAvailability(CanCreateTranslatorResult::kNoNotEnoughDiskSpace);
+TEST_F(CreateTranslatorClientTest,
+       UnavailableDownloadBlockersRejectWithoutCallingCreateTranslator) {
+  LocalFrame* frame = GetDocument().GetFrame();
+  ScriptState* state = ToScriptStateForMainWorld(frame);
+  ScriptState::Scope scope(state);
+
+  // Even with user activation and a different browser-side create error (e.g.
+  // `kOffline`), unavailable download-blocker results reject directly in
+  // `OnGotAvailability()` with `NotSupportedError` instead of falling through
+  // to `CreateTranslator()`.
   fake_.SetCreateError(CreateTranslatorError::kOffline);
-  LocalFrame::NotifyUserActivation(
-      GetDocument().GetFrame(),
-      mojom::blink::UserActivationNotificationType::kTest);
-  Verify(Reason::Offline, "es");
-  EXPECT_EQ(fake_.CreateCalls(), 1);
+  using enum CanCreateTranslatorResult;
+  constexpr auto kDownloadBlockers =
+      std::to_array<std::pair<CanCreateTranslatorResult, std::string_view>>({
+          {kNoNotEnoughDiskSpace, Reason::InsufficientDiskSpace},
+          {kNoDataSaverEnabled, Reason::DataSaverEnabled},
+          {kNoMeteredConnectionBlocked, Reason::MeteredConnectionBlocked},
+      });
+  for (const auto& [availability, reason] : kDownloadBlockers) {
+    fake_.SetAvailability(availability);
+    LocalFrame::NotifyUserActivation(
+        frame, mojom::blink::UserActivationNotificationType::kTest);
+    VerifyRejectionAndIssue(state, reason, "es",
+                            DOMExceptionCode::kNotSupportedError,
+                            kNotSupportedMessage);
+    EXPECT_TRUE(LocalFrame::HasTransientUserActivation(frame));
+  }
+  EXPECT_EQ(fake_.CreateCalls(), 0);
 }
 
 TEST_F(CreateTranslatorClientTest, CapturesSourceLocationAcrossAsyncAndGc) {

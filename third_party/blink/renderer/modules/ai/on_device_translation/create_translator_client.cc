@@ -5,18 +5,24 @@
 #include "third_party/blink/renderer/modules/ai/on_device_translation/create_translator_client.h"
 
 #include <optional>
+#include <string_view>
 
+#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/notreached.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-shared.h"
-#include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-blink-forward.h"
+#include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/capture_source_location.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/inspector/inspector_audits_issue.h"
 #include "third_party/blink/renderer/modules/ai/ai_interface_proxy.h"
+#include "third_party/blink/renderer/modules/ai/ai_session_metrics.h"
 #include "third_party/blink/renderer/modules/ai/ai_utils.h"
+#include "third_party/blink/renderer/modules/ai/availability.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
 
@@ -24,8 +30,51 @@ namespace {
 using mojom::blink::CanCreateTranslatorResult;
 using mojom::blink::CreateTranslatorError;
 
-const char kExceptionMessageUnableToCreateTranslator[] =
+constexpr char kExceptionMessageUnableToCreateTranslator[] =
     "Unable to create translator for the given source and target language.";
+
+struct DOMExceptionMapping {
+  DOMExceptionCode code;
+  std::string_view message;
+};
+
+// Maps browser creation errors to spec-defined DOMExceptions.
+//
+// https://webmachinelearning.github.io/translation-api/#dom-translator-create
+DOMExceptionMapping ConvertCreateTranslatorErrorToDOMException(
+    CreateTranslatorError error) {
+  static constexpr char kExceptionMessageFailedToDownloadModel[] =
+      "Failed to download the translation model.";
+  static constexpr char kExceptionMessageFailedToInitializeService[] =
+      "Failed to initialize the translation service.";
+  switch (error) {
+    case CreateTranslatorError::kDataSaverEnabled:
+    case CreateTranslatorError::kDisallowedByPolicy:
+    case CreateTranslatorError::kInvalidStoragePartition:
+    case CreateTranslatorError::kMeteredConnectionBlocked:
+    case CreateTranslatorError::kNotEnoughDiskSpace:
+    case CreateTranslatorError::kNotSupportedLanguage:
+    case CreateTranslatorError::kUnsupportedDevice:
+      return {DOMExceptionCode::kNotSupportedError,
+              kExceptionMessageUnableToCreateTranslator};
+    case CreateTranslatorError::kLanguagePackDownloadFailed:
+    case CreateTranslatorError::kLibraryInstallFailed:
+    case CreateTranslatorError::kOffline:
+      return {DOMExceptionCode::kNetworkError,
+              kExceptionMessageFailedToDownloadModel};
+    case CreateTranslatorError::kExceedsLanguagePackCountLimitation:
+    case CreateTranslatorError::kExceedsPendingTaskCountLimitation:
+    case CreateTranslatorError::kExceedsServiceCountLimitation:
+    case CreateTranslatorError::kFailedToCreateTranslator:
+    case CreateTranslatorError::kFailedToInitialize:
+    case CreateTranslatorError::kInvalidBinary:
+    case CreateTranslatorError::kInvalidFunctionPointer:
+    case CreateTranslatorError::kInvalidVersion:
+    case CreateTranslatorError::kServiceCrashed:
+      return {DOMExceptionCode::kOperationError,
+              kExceptionMessageFailedToInitializeService};
+  }
+}
 
 String ConvertCreateTranslatorErrorToDebugString(CreateTranslatorError error) {
   switch (error) {
@@ -162,37 +211,6 @@ BuiltInAIIssueReason ConvertCanCreateTranslatorResultToIssueReason(
       ConvertUnavailableResultToCreateTranslatorError(result));
 }
 
-enum class AvailabilityAction {
-  kProceed,
-  kRequireUserActivation,
-  kRequireUserActivationOrRejectUnavailable,
-  kRejectUnavailable,
-};
-
-AvailabilityAction GetAvailabilityAction(CanCreateTranslatorResult result) {
-  switch (result) {
-    case CanCreateTranslatorResult::kReadily:
-      return AvailabilityAction::kProceed;
-    case CanCreateTranslatorResult::kAfterDownloadLibraryNotReady:
-    case CanCreateTranslatorResult::kAfterDownloadLanguagePackNotReady:
-    case CanCreateTranslatorResult::
-        kAfterDownloadLibraryAndLanguagePackNotReady:
-    case CanCreateTranslatorResult::kAfterDownloadTranslatorCreationRequired:
-      return AvailabilityAction::kRequireUserActivation;
-    case CanCreateTranslatorResult::kNoNotEnoughDiskSpace:
-    case CanCreateTranslatorResult::kNoDataSaverEnabled:
-    case CanCreateTranslatorResult::kNoMeteredConnectionBlocked:
-      return AvailabilityAction::kRequireUserActivationOrRejectUnavailable;
-    case CanCreateTranslatorResult::kNoNotSupportedLanguage:
-    case CanCreateTranslatorResult::kNoServiceCrashed:
-    case CanCreateTranslatorResult::kNoDisallowedByPolicy:
-    case CanCreateTranslatorResult::kNoExceedsServiceCountLimitation:
-    case CanCreateTranslatorResult::kNoInvalidStoragePartition:
-    case CanCreateTranslatorResult::kNoUnsupportedDevice:
-      return AvailabilityAction::kRejectUnavailable;
-  }
-}
-
 }  // namespace
 
 CreateTranslatorClient::CreateTranslatorClient(
@@ -256,8 +274,11 @@ void CreateTranslatorClient::OnResult(
       GetCreateRecorder()->RecordFailure(
           AISessionCreateRecorder::ToSessionCreateResult(error));
     }
-    RejectUnavailable(ConvertCreateTranslatorErrorToIssueReason(error),
-                      ConvertCreateTranslatorErrorToDebugString(error));
+    const DOMExceptionMapping exception =
+        ConvertCreateTranslatorErrorToDOMException(error);
+    RejectWithError(ConvertCreateTranslatorErrorToIssueReason(error),
+                    ConvertCreateTranslatorErrorToDebugString(error),
+                    exception.code, String::FromUtf8(exception.message));
     return;
   }
 
@@ -287,54 +308,41 @@ void CreateTranslatorClient::OnGotAvailability(
   ScriptState* script_state = GetScriptState();
   ExecutionContext* context = GetExecutionContext();
   LocalDOMWindow* const window = LocalDOMWindow::From(script_state);
+  // The Translator API is only available within a window or extension service
+  // worker context.
+  CHECK(window || context->IsServiceWorkerGlobalScope());
 
-  std::optional<AISessionCreateResult> availability_result;
-  if (GetCreateRecorder()) {
-    availability_result =
-        GetCreateRecorder()->ObserveTranslatorAvailability(result);
-  }
+  // `InitCreateMetrics()` runs unconditionally in the constructor and is only
+  // cleared alongside `resolver_` in `Cleanup()`.
+  AISessionCreateRecorder& recorder = CHECK_DEREF(GetCreateRecorder());
+  const AISessionCreateResult availability_result =
+      recorder.ObserveTranslatorAvailability(result);
 
-  const AvailabilityAction action = GetAvailabilityAction(result);
-  if (action == AvailabilityAction::kRejectUnavailable) {
-    if (availability_result && GetCreateRecorder()) {
-      GetCreateRecorder()->RecordFailure(*availability_result);
-    }
-    RejectUnavailable(result);
-    Cleanup();
-    return;
-  }
-
-  // The Translator API is only available within a window or extension
-  // service worker context. User activation is not consumed by workers, as
-  // they lack the ability to do so.
-  CHECK(window != nullptr || context->IsServiceWorkerGlobalScope());
-
-  if (!context->IsServiceWorkerGlobalScope() &&
-      action != AvailabilityAction::kProceed &&
-      !LocalFrame::ConsumeTransientUserActivation(window->GetFrame())) {
-    if (action ==
-        AvailabilityAction::kRequireUserActivationOrRejectUnavailable) {
-      if (availability_result && GetCreateRecorder()) {
-        GetCreateRecorder()->RecordFailure(*availability_result);
+  switch (ConvertTranslatorAvailabilityCheckResult(result)) {
+    case Availability::kAvailable:
+      break;
+    case Availability::kDownloadable:
+      // User activation is not consumed by workers, as they lack the ability to
+      // do so.
+      if (window &&
+          !LocalFrame::ConsumeTransientUserActivation(window->GetFrame())) {
+        recorder.RecordFailure(AISessionCreateResult::kMissingUserActivation);
+        GetResolver()->RejectWithDOMException(
+            DOMExceptionCode::kNotAllowedError,
+            kExceptionMessageUserActivationRequired);
+        Cleanup();
+        return;
       }
-      // Reject with `NotSupportedError` so installed masked pairs and missing
-      // pairs fail identically without a user gesture. With user activation,
-      // proceed to `CreateTranslator` so the browser enforces download blockers
-      // for both missing and masked installed pairs and records
-      // `CreateTranslatorError` (plus `FreeDiskSpaceAtInstall` for missing
-      // packs).
+      break;
+    case Availability::kDownloading:
+      // `ConvertTranslatorAvailabilityCheckResult()` never maps
+      // `CanCreateTranslatorResult` to `kDownloading`.
+      NOTREACHED();
+    case Availability::kUnavailable:
+      recorder.RecordFailure(availability_result);
       RejectUnavailable(result);
-    } else {
-      if (GetCreateRecorder()) {
-        GetCreateRecorder()->RecordFailure(
-            AISessionCreateResult::kMissingUserActivation);
-      }
-      GetResolver()->RejectWithDOMException(
-          DOMExceptionCode::kNotAllowedError,
-          kExceptionMessageUserActivationRequired);
-    }
-    Cleanup();
-    return;
+      Cleanup();
+      return;
   }
   mojo::PendingRemote<mojom::blink::TranslationManagerCreateTranslatorClient>
       client;
@@ -357,12 +365,20 @@ void CreateTranslatorClient::ResetReceiver() {
 
 void CreateTranslatorClient::RejectUnavailable(
     CanCreateTranslatorResult result) {
-  RejectUnavailable(ConvertCanCreateTranslatorResultToIssueReason(result),
-                    ConvertCanCreateTranslatorResultToDebugString(result));
+  // All unavailable `availability()` results reject with `NotSupportedError` to
+  // match the spec and avoid a zero-click cross-origin service-cap oracle.
+  //
+  // https://webmachinelearning.github.io/translation-api/#dom-translator-create
+  RejectWithError(ConvertCanCreateTranslatorResultToIssueReason(result),
+                  ConvertCanCreateTranslatorResultToDebugString(result),
+                  DOMExceptionCode::kNotSupportedError,
+                  kExceptionMessageUnableToCreateTranslator);
 }
 
-void CreateTranslatorClient::RejectUnavailable(BuiltInAIIssueReason reason,
-                                               const String& debug_message) {
+void CreateTranslatorClient::RejectWithError(BuiltInAIIssueReason reason,
+                                             const String& debug_message,
+                                             DOMExceptionCode exception_code,
+                                             const String& exception_message) {
   ExecutionContext* context = GetExecutionContext();
   AuditsIssue::ReportBuiltInAIIssue(context, BuiltInAIApi::kTranslator, reason,
                                     source_language_, target_language_,
@@ -372,8 +388,6 @@ void CreateTranslatorClient::RejectUnavailable(BuiltInAIIssueReason reason,
   context->AddConsoleMessage(mojom::blink::ConsoleMessageSource::kJavaScript,
                              mojom::blink::ConsoleMessageLevel::kWarning,
                              debug_message);
-  GetResolver()->RejectWithDOMException(
-      DOMExceptionCode::kNotSupportedError,
-      kExceptionMessageUnableToCreateTranslator);
+  GetResolver()->RejectWithDOMException(exception_code, exception_message);
 }
 }  // namespace blink

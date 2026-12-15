@@ -186,11 +186,8 @@ AISessionCreateResult AISessionCreateRecorder::ObserveTranslatorAvailability(
     case CanCreateTranslatorResult::kNoDisallowedByPolicy:
       start_state_ = AISessionStartState::kUnknownOrUnavailable;
       return AISessionCreateResult::kUnavailableEnterprisePolicyDisabled;
-    // Download-policy blockers apply to both missing and masked installed
-    // pairs. If a blocker clears between `TranslationAvailable()` and
-    // `CreateTranslator()`, Blink still cannot tell whether packs were on disk
-    // or downloaded, so keep `kUnknownOrUnavailable` to avoid skewing
-    // `Available` duration metrics.
+    // Download-policy blockers reject directly in `OnGotAvailability()` with
+    // `kUnknownOrUnavailable` so they record only under overall `CreateResult`.
     case CanCreateTranslatorResult::kNoDataSaverEnabled:
     case CanCreateTranslatorResult::kNoMeteredConnectionBlocked:
       start_state_ = AISessionStartState::kUnknownOrUnavailable;

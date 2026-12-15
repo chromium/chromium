@@ -900,10 +900,9 @@ TEST_F(AISessionMetricsTest, TranslatorAndLanguageDetectorCreateOutcomes) {
   }
 
   // 5. `kAfterDownloadTranslatorCreationRequired` records under `.Available`,
-  // whereas if `CreateTranslator()` succeeds after a download blocker clears
-  // (`kNoDataSaverEnabled` with user activation), only overall `CreateResult`
-  // is recorded because `TranslationAvailable()` did not reveal whether packs
-  // were already on disk or downloaded.
+  // whereas unavailable download blockers (`kNoDataSaverEnabled`) reject
+  // directly even with user activation and record only under overall
+  // `CreateResult`.
   {
     translation_manager_.availability_ = mojom::blink::
         CanCreateTranslatorResult::kAfterDownloadTranslatorCreationRequired;
@@ -941,9 +940,9 @@ TEST_F(AISessionMetricsTest, TranslatorAndLanguageDetectorCreateOutcomes) {
         script_state,
         Translator::create(script_state, create_opts, exception_state));
     create_tester.WaitUntilSettled();
-    ASSERT_TRUE(create_tester.IsFulfilled());
+    EXPECT_TRUE(create_tester.IsRejected());
     histograms.ExpectUniqueSample("AI.Session.Translator.CreateResult",
-                                  AISessionCreateResult::kSuccess, 1);
+                                  AISessionCreateResult::kDownloadBlocked, 1);
     histograms.ExpectTotalCount("AI.Session.Translator.CreateResult.Available",
                                 0);
     histograms.ExpectTotalCount(

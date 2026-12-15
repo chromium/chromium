@@ -21,6 +21,7 @@ namespace blink {
 
 class SourceLocation;
 enum class BuiltInAIIssueReason;
+enum class DOMExceptionCode;
 
 class CreateTranslatorClient
     : public GarbageCollected<CreateTranslatorClient>,
@@ -49,8 +50,10 @@ class CreateTranslatorClient
 
  private:
   void RejectUnavailable(mojom::blink::CanCreateTranslatorResult result);
-  void RejectUnavailable(BuiltInAIIssueReason reason,
-                         const String& debug_message);
+  void RejectWithError(BuiltInAIIssueReason reason,
+                       const String& debug_message,
+                       DOMExceptionCode exception_code,
+                       const String& exception_message);
 
   String source_language_;
   String target_language_;

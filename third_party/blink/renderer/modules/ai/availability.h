@@ -38,6 +38,11 @@ MODULES_EXPORT Availability HandleModelAvailabilityCheckResult(
     AIMetrics::AISessionType session_type,
     mojom::blink::ModelAvailabilityCheckResult result);
 
+// Converts `result` to the exposed `Availability` without logging warnings or
+// recording UMA histograms.
+Availability ConvertTranslatorAvailabilityCheckResult(
+    mojom::blink::CanCreateTranslatorResult result);
+
 MODULES_EXPORT Availability HandleTranslatorAvailabilityCheckResult(
     ExecutionContext* execution_context,
     mojom::blink::CanCreateTranslatorResult result);

@@ -94,10 +94,12 @@ using LanguagePackBehavior = BrowserTestInstaller::LanguagePackBehavior;
 constexpr char kTestPageUrl[] = "https://translator.test/index.html";
 constexpr char kTestPage[] = "<html><body></body></html>";
 
-// The error of a rejected `Translator.create()`.
-constexpr char kCreateError[] =
+// The errors of a rejected `Translator.create()`.
+constexpr char kNotSupportedCreateError[] =
     "NotSupportedError: Unable to create translator for the given source and "
     "target language.";
+constexpr char kNetworkCreateError[] =
+    "NetworkError: Failed to download the translation model.";
 
 bool ServeTestPage(content::URLLoaderInterceptor::RequestParams* params) {
   if (!params->url_request.url.SchemeIs(url::kHttpsScheme)) {
@@ -543,7 +545,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
   std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
       ObserveConsole("Failed to download the language pack.");
   EXPECT_THAT(CreateAndTranslate("en", "es", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNetworkCreateError)));
   EXPECT_TRUE(console_observer->Wait());
   EXPECT_EQ(GetAvailability("en", "es"), "downloadable");
 
@@ -563,7 +565,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
           "The translation model must be downloaded, but the device is "
           "offline.");
   EXPECT_THAT(CreateAndTranslate("en", "es", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNetworkCreateError)));
   EXPECT_TRUE(console_observer->Wait());
   EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
 }
@@ -600,37 +602,36 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPlatformBrowserTest,
   // Without a user gesture, `create()` rejects both pairs in Blink without
   // probing browser install state.
   EXPECT_THAT(CreateAndTranslateWithoutUserGesture("en", "es", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
   EXPECT_THAT(CreateAndTranslateWithoutUserGesture("en", "fr", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
   histogram_tester.ExpectTotalCount(
       "Translate.TranslatorApi.CreateTranslatorError", 0);
 
   // With a user gesture, `create()` also rejects both missing pairs and
-  // uninitialized installed pairs identically in the browser so sites cannot
-  // probe installed packs while downloads are blocked, while still recording
-  // `CreateTranslatorError`.
+  // uninitialized installed pairs identically in Blink from the unavailable
+  // availability result so sites cannot probe installed packs while downloads
+  // are blocked.
   constexpr char kDataSaverWarning[] =
       "The translation model must be downloaded, but Data Saver is enabled.";
   {
     std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
         ObserveConsole(kDataSaverWarning);
     EXPECT_THAT(CreateAndTranslate("en", "es", "hello"),
-                EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+                EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
     EXPECT_TRUE(console_observer->Wait());
   }
   {
     std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
         ObserveConsole(kDataSaverWarning);
     EXPECT_THAT(CreateAndTranslate("en", "fr", "hello"),
-                EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+                EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
     EXPECT_TRUE(console_observer->Wait());
   }
   EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
   EXPECT_EQ(GetAvailability("en", "fr"), "unavailable");
-  histogram_tester.ExpectUniqueSample(
-      "Translate.TranslatorApi.CreateTranslatorError",
-      blink::mojom::CreateTranslatorError::kDataSaverEnabled, 2);
+  histogram_tester.ExpectTotalCount(
+      "Translate.TranslatorApi.CreateTranslatorError", 0);
 
   // Already-initialized origins still open installed packs from disk.
   EXPECT_EQ(GetAvailability("en", "fr", frame0), "available");
@@ -750,7 +751,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationPolicyBrowserTest,
   std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
       ObserveConsole("The translation is disallowed by policy.");
   EXPECT_THAT(CreateAndTranslate("en", "es", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
   EXPECT_TRUE(console_observer->Wait());
   EXPECT_FALSE(
       GetServiceControllerManager()->IsServiceRunning(GetTestOrigin()));
@@ -777,7 +778,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationLowMemoryDeviceBrowserTest,
   std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
       ObserveConsole("Translation is not supported on this device.");
   EXPECT_THAT(CreateAndTranslate("en", "es", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
   EXPECT_TRUE(console_observer->Wait());
   // No language pack is downloaded for a device that can't use it.
   EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
@@ -807,41 +808,39 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationLowDiskSpaceBrowserTest,
 
   // Without a user gesture, `create()` rejects both pairs in Blink.
   EXPECT_THAT(CreateAndTranslateWithoutUserGesture("en", "es", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
   EXPECT_THAT(CreateAndTranslateWithoutUserGesture("en", "fr", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
   histogram_tester.ExpectTotalCount(
       "Translate.TranslatorApi.CreateTranslatorError", 0);
   histogram_tester.ExpectTotalCount(
       "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 0);
 
-  // With a user gesture, `create()` rejects both missing pairs and
-  // uninitialized installed pairs identically in the browser, recording
-  // `CreateTranslatorError` for both and `FreeDiskSpaceAtInstall` for the
-  // missing pack.
+  // With a user gesture, `create()` still rejects both missing pairs and
+  // uninitialized installed pairs identically in Blink from the unavailable
+  // availability result without calling into the browser installer.
   constexpr char kLowDiskWarning[] =
       "There is not enough free disk space to download the translation model.";
   {
     std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
         ObserveConsole(kLowDiskWarning);
     EXPECT_THAT(CreateAndTranslate("en", "es", "hello"),
-                EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+                EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
     EXPECT_TRUE(console_observer->Wait());
   }
   {
     std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
         ObserveConsole(kLowDiskWarning);
     EXPECT_THAT(CreateAndTranslate("en", "fr", "hello"),
-                EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+                EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
     EXPECT_TRUE(console_observer->Wait());
   }
   EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
   EXPECT_EQ(GetAvailability("en", "fr"), "unavailable");
-  histogram_tester.ExpectUniqueSample(
-      "Translate.TranslatorApi.CreateTranslatorError",
-      blink::mojom::CreateTranslatorError::kNotEnoughDiskSpace, 2);
   histogram_tester.ExpectTotalCount(
-      "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 1);
+      "Translate.TranslatorApi.CreateTranslatorError", 0);
+  histogram_tester.ExpectTotalCount(
+      "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 0);
 
   // Installed Accept-Language pairs need no download and stay usable.
   installer().InstallLanguagePackNow(LanguagePackKey::kEn_Es);
@@ -849,7 +848,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationLowDiskSpaceBrowserTest,
   EXPECT_EQ(CreateAndTranslate("en", "es", "hello"), "en to es: hello");
   EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
   histogram_tester.ExpectTotalCount(
-      "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 1);
+      "Translate.OnDeviceTranslation.FreeDiskSpaceAtInstall", 0);
 }
 
 // Tests the installed language pack count cap in `create()`.
@@ -863,6 +862,8 @@ class OnDeviceTranslationLanguagePackLimitBrowserTest
 
 IN_PROC_BROWSER_TEST_F(OnDeviceTranslationLanguagePackLimitBrowserTest,
                        EnforcesLimitInCreateOnly) {
+  static constexpr char kOperationCreateError[] =
+      "OperationError: Failed to initialize the translation service.";
   base::HistogramTester histogram_tester;
   installer().InstallLanguagePackNow(LanguagePackKey::kDe_En);
   installer().InstallLanguagePackNow(LanguagePackKey::kEn_Fr);
@@ -874,7 +875,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationLanguagePackLimitBrowserTest,
           "The number of installed translation language packs exceeded the "
           "limitation.");
   EXPECT_THAT(CreateAndTranslate("es", "ja", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kOperationCreateError)));
   EXPECT_TRUE(pivot_console->Wait());
   EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
   histogram_tester.ExpectUniqueSample(
@@ -900,7 +901,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationLanguagePackLimitBrowserTest,
           "The number of installed translation language packs exceeded the "
           "limitation.");
   EXPECT_THAT(CreateAndTranslate("en", "ja", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kOperationCreateError)));
   EXPECT_TRUE(fourth_console->Wait());
   EXPECT_THAT(installer().requested_language_packs(),
               ElementsAre(LanguagePackKey::kEn_Es));
@@ -956,9 +957,9 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationMeteredKillswitchBrowserTest,
   EXPECT_EQ(GetAvailability("en", "fr"), "unavailable");
 
   EXPECT_THAT(CreateAndTranslateWithoutUserGesture("en", "es", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
   EXPECT_THAT(CreateAndTranslateWithoutUserGesture("en", "fr", "hello"),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
   histogram_tester.ExpectTotalCount(
       "Translate.TranslatorApi.CreateTranslatorError", 0);
 
@@ -969,21 +970,20 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationMeteredKillswitchBrowserTest,
     std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
         ObserveConsole(kMeteredWarning);
     EXPECT_THAT(CreateAndTranslate("en", "es", "hello"),
-                EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+                EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
     EXPECT_TRUE(console_observer->Wait());
   }
   {
     std::unique_ptr<content::WebContentsConsoleObserver> console_observer =
         ObserveConsole(kMeteredWarning);
     EXPECT_THAT(CreateAndTranslate("en", "fr", "hello"),
-                EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+                EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
     EXPECT_TRUE(console_observer->Wait());
   }
   EXPECT_THAT(installer().requested_language_packs(), IsEmpty());
   EXPECT_EQ(GetAvailability("en", "fr"), "unavailable");
-  histogram_tester.ExpectUniqueSample(
-      "Translate.TranslatorApi.CreateTranslatorError",
-      blink::mojom::CreateTranslatorError::kMeteredConnectionBlocked, 2);
+  histogram_tester.ExpectTotalCount(
+      "Translate.TranslatorApi.CreateTranslatorError", 0);
 
   // Already-initialized origins still open installed packs from disk.
   EXPECT_EQ(GetAvailability("en", "fr", frame0), "available");
@@ -1116,7 +1116,7 @@ IN_PROC_BROWSER_TEST_F(OnDeviceTranslationServiceLimitBrowserTest,
       ObserveConsole("The translation service count exceeded the limitation.");
   EXPECT_EQ(GetAvailability("en", "es", frame2), "unavailable");
   EXPECT_THAT(CreateAndTranslate("en", "es", "hello", frame2),
-              EvalJsResult::ErrorIs(HasSubstr(kCreateError)));
+              EvalJsResult::ErrorIs(HasSubstr(kNotSupportedCreateError)));
   EXPECT_TRUE(console_observer->Wait());
 
   // Finish the pending downloads and translate in both iframes so both

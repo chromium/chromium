@@ -15,7 +15,38 @@
 
 namespace blink {
 
+using mojom::blink::CanCreateTranslatorResult;
 using mojom::blink::ModelAvailabilityCheckResult;
+
+namespace {
+
+ModelAvailabilityCheckResult ToModelAvailabilityCheckResult(
+    CanCreateTranslatorResult result) {
+  switch (result) {
+    case CanCreateTranslatorResult::kReadily:
+      return ModelAvailabilityCheckResult::kAvailable;
+    case CanCreateTranslatorResult::kAfterDownloadLanguagePackNotReady:
+    case CanCreateTranslatorResult::
+        kAfterDownloadLibraryAndLanguagePackNotReady:
+    case CanCreateTranslatorResult::kAfterDownloadLibraryNotReady:
+    case CanCreateTranslatorResult::kAfterDownloadTranslatorCreationRequired:
+      return ModelAvailabilityCheckResult::kDownloadable;
+    case CanCreateTranslatorResult::kNoNotSupportedLanguage:
+      return ModelAvailabilityCheckResult::kUnavailableUnsupportedLanguage;
+    case CanCreateTranslatorResult::kNoNotEnoughDiskSpace:
+      return ModelAvailabilityCheckResult::kUnavailableInsufficientDiskSpace;
+    case CanCreateTranslatorResult::kNoDataSaverEnabled:
+    case CanCreateTranslatorResult::kNoDisallowedByPolicy:
+    case CanCreateTranslatorResult::kNoExceedsServiceCountLimitation:
+    case CanCreateTranslatorResult::kNoInvalidStoragePartition:
+    case CanCreateTranslatorResult::kNoMeteredConnectionBlocked:
+    case CanCreateTranslatorResult::kNoServiceCrashed:
+    case CanCreateTranslatorResult::kNoUnsupportedDevice:
+      return ModelAvailabilityCheckResult::kUnavailableTranslationNotEligible;
+  }
+}
+
+}  // namespace
 
 Availability ConvertModelAvailabilityCheckResult(
     ModelAvailabilityCheckResult result) {
@@ -72,47 +103,18 @@ Availability HandleModelAvailabilityCheckResult(
   return availability;
 }
 
+Availability ConvertTranslatorAvailabilityCheckResult(
+    CanCreateTranslatorResult result) {
+  return ConvertModelAvailabilityCheckResult(
+      ToModelAvailabilityCheckResult(result));
+}
+
 Availability HandleTranslatorAvailabilityCheckResult(
     ExecutionContext* execution_context,
-    mojom::blink::CanCreateTranslatorResult result) {
-  switch (result) {
-    case mojom::blink::CanCreateTranslatorResult::kReadily:
-      return HandleModelAvailabilityCheckResult(
-          execution_context, AIMetrics::AISessionType::kTranslator,
-          mojom::blink::ModelAvailabilityCheckResult::kAvailable);
-    case mojom::blink::CanCreateTranslatorResult::kAfterDownloadLibraryNotReady:
-    case mojom::blink::CanCreateTranslatorResult::
-        kAfterDownloadLanguagePackNotReady:
-    case mojom::blink::CanCreateTranslatorResult::
-        kAfterDownloadLibraryAndLanguagePackNotReady:
-    case mojom::blink::CanCreateTranslatorResult::
-        kAfterDownloadTranslatorCreationRequired:
-      return HandleModelAvailabilityCheckResult(
-          execution_context, AIMetrics::AISessionType::kTranslator,
-          mojom::blink::ModelAvailabilityCheckResult::kDownloadable);
-    case mojom::blink::CanCreateTranslatorResult::kNoNotSupportedLanguage:
-      return HandleModelAvailabilityCheckResult(
-          execution_context, AIMetrics::AISessionType::kTranslator,
-          mojom::blink::ModelAvailabilityCheckResult::
-              kUnavailableUnsupportedLanguage);
-    case mojom::blink::CanCreateTranslatorResult::kNoNotEnoughDiskSpace:
-      return HandleModelAvailabilityCheckResult(
-          execution_context, AIMetrics::AISessionType::kTranslator,
-          mojom::blink::ModelAvailabilityCheckResult::
-              kUnavailableInsufficientDiskSpace);
-    case mojom::blink::CanCreateTranslatorResult::kNoServiceCrashed:
-    case mojom::blink::CanCreateTranslatorResult::kNoDisallowedByPolicy:
-    case mojom::blink::CanCreateTranslatorResult::
-        kNoExceedsServiceCountLimitation:
-    case mojom::blink::CanCreateTranslatorResult::kNoInvalidStoragePartition:
-    case mojom::blink::CanCreateTranslatorResult::kNoUnsupportedDevice:
-    case mojom::blink::CanCreateTranslatorResult::kNoDataSaverEnabled:
-    case mojom::blink::CanCreateTranslatorResult::kNoMeteredConnectionBlocked:
-      return HandleModelAvailabilityCheckResult(
-          execution_context, AIMetrics::AISessionType::kTranslator,
-          mojom::blink::ModelAvailabilityCheckResult::
-              kUnavailableTranslationNotEligible);
-  }
+    CanCreateTranslatorResult result) {
+  return HandleModelAvailabilityCheckResult(
+      execution_context, AIMetrics::AISessionType::kTranslator,
+      ToModelAvailabilityCheckResult(result));
 }
 
 Availability HandleLanguageDetectionModelCheckResult(
