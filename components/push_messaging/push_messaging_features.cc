@@ -12,4 +12,6 @@ BASE_FEATURE(kPushMessagingDisallowSenderIDs,
 BASE_FEATURE(kPushMessagingGcmEndpointWebpushPath,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kPushMessagingWebPushPQC, base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace features

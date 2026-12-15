@@ -15,6 +15,10 @@ BASE_DECLARE_FEATURE(kPushMessagingDisallowSenderIDs);
 // Feature flag to control use of new /wp/ path based Webpush endpoints.
 BASE_DECLARE_FEATURE(kPushMessagingGcmEndpointWebpushPath);
 
+// Feature flag to create ML-DSA-44 keys that authenticate requests to the Web
+// Push subscription service (go/wps-auth).
+BASE_DECLARE_FEATURE(kPushMessagingWebPushPQC);
+
 }  // namespace features
 
 #endif  // COMPONENTS_PUSH_MESSAGING_PUSH_MESSAGING_FEATURES_H_
