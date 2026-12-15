@@ -206,11 +206,11 @@ BASE_FEATURE(kBackForwardCacheMemoryControls,
 #endif
 );
 
-// WHen this flag is enabled, the cookies modification without cookie value
+// When this flag is enabled, the cookies modification without cookie value
 // change will not cause eviction of the back/forward cache entries with
 // Cache-control: no-store header.
 BASE_FEATURE(kBackForwardCacheCCNSIgnoreUnchangedCookies,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // If enabled, skips over ad-related entries that were silently inserted into
 // session history when navigating via back/forward buttons. This extends the
