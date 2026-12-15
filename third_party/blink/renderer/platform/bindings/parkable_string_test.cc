@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstring>
 #include <limits>
 
@@ -625,6 +626,88 @@ TEST_P(ParkableStringTest, BackgroundUnparkFromDisk) {
   // Run the pending move task.
   RunPostedTasks();
   EXPECT_FALSE(manager.IsOnDiskMapForTesting(impl));
+}
+
+TEST_P(ParkableStringTest, MainThreadToStringAfterBackgroundUnpark) {
+  // Once a background thread has unparked a string, `ToString()` on the main
+  // thread takes its lock-free fast path. The only thing ordering the
+  // background thread's write of the string and the main thread's read is then
+  // the release store / acquire load of the state. To let TSan check that,
+  // this test must not order the two threads in any other way. In particular
+  // it can't poll `is_parked()` like `BackgroundUnparkFromMemory` does, as
+  // that takes the string's lock.
+  ParkableString parkable(MakeLargeString().Impl());
+  String unparked_copy = MakeLargeString();
+  EXPECT_TRUE(ParkAndWait(parkable));
+  ParkableStringImpl* impl = parkable.Impl();
+  ASSERT_TRUE(impl->is_parked());
+
+  // Only accessed with relaxed ordering, which does not order the threads.
+  std::atomic<bool> done = false;
+  blink::worker_pool::PostTask(
+      FROM_HERE,
+      blink::CrossThreadBindOnce(
+          [](ParkableStringImpl* string, std::atomic<bool>* done) {
+            EXPECT_FALSE(IsMainThread());
+            string->ToString();
+            done->store(true, std::memory_order_relaxed);
+          },
+          blink::RetainedRef(impl), blink::CrossThreadUnretained(&done)));
+  while (!done.load(std::memory_order_relaxed)) {
+    base::PlatformThread::YieldCurrentThread();
+  }
+
+  EXPECT_EQ(parkable.ToString(), unparked_copy);
+  EXPECT_FALSE(impl->is_parked());
+
+  // Run the task that the background thread posted to complete unparking.
+  RunPostedTasks();
+}
+
+TEST_P(ParkableStringTest, ConcurrentBackgroundAndMainThreadToString) {
+  // Races `ToString()` on a background thread against `ToString()` on the main
+  // thread for a parked string. Either thread may end up unparking the string,
+  // and the main thread may take the fast or the slow path. It must see the
+  // whole string in all cases.
+  ParkableString parkable(MakeLargeString().Impl());
+  String unparked_copy = MakeLargeString();
+  ParkableStringImpl* impl = parkable.Impl();
+
+  for (int i = 0; i < 100; ++i) {
+    ASSERT_TRUE(ParkAndWait(parkable));
+    ASSERT_TRUE(impl->is_parked());
+
+    // The background thread waits for `go` so that both threads call
+    // `ToString()` at about the same time.
+    std::atomic<bool> ready = false;
+    std::atomic<bool> go = false;
+    blink::worker_pool::PostTask(
+        FROM_HERE,
+        blink::CrossThreadBindOnce(
+            [](ParkableStringImpl* string, std::atomic<bool>* ready,
+               std::atomic<bool>* go) {
+              EXPECT_FALSE(IsMainThread());
+              ready->store(true, std::memory_order_relaxed);
+              while (!go->load(std::memory_order_relaxed)) {
+                base::PlatformThread::YieldCurrentThread();
+              }
+              string->ToString();
+            },
+            blink::RetainedRef(impl), blink::CrossThreadUnretained(&ready),
+            blink::CrossThreadUnretained(&go)));
+    while (!ready.load(std::memory_order_relaxed)) {
+      base::PlatformThread::YieldCurrentThread();
+    }
+    go.store(true, std::memory_order_relaxed);
+
+    EXPECT_EQ(parkable.ToString(), unparked_copy);
+    EXPECT_FALSE(impl->is_parked());
+    EXPECT_EQ(parkable.ToString(), unparked_copy);
+
+    // Wait for the background task, and run the task it may have posted to
+    // complete unparking.
+    RunPostedTasks();
+  }
 }
 
 struct ParkableStringWrapper {

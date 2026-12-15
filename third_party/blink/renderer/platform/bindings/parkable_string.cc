@@ -202,17 +202,6 @@ struct BackgroundTaskParams final {
   ParkableStringImpl::ParkingMode parking_mode;
 };
 
-// Valid transitions are:
-//
-// Compression:
-// 1. kUnparked -> kParked: Parking completed normally
-// 4. kParked -> kUnparked: String has been unparked.
-//
-// Disk:
-// 1. kParked -> kOnDisk: Writing completed successfully
-// 4. kOnDisk -> kUnParked: The string is requested, triggering a read and
-//    decompression
-//
 // Since parking and disk writing are not synchronous operations the first time,
 // when the asynchronous background task is posted,
 // |background_task_in_progress_| is set to true. This prevents further string
@@ -229,7 +218,6 @@ struct BackgroundTaskParams final {
 // - kOnDisk:
 //   - Very Old: On disk, and not touched nor locked since then
 //   - Young: Lock() makes a string young but doesn't unpark it.
-enum class ParkableStringImpl::State : uint8_t { kUnparked, kParked, kOnDisk };
 
 // Current "ownership" status of the underlying data.
 //
@@ -249,13 +237,13 @@ ParkableStringImpl::ParkableMetadata::ParkableMetadata(
     std::unique_ptr<SecureStringDigest> digest)
     : lock_(),
       lock_depth_(0),
-      state_(State::kUnparked),
       compression_failed_(false),
       compressed_(nullptr),
       digest_(*digest),
-      age_(Age::kYoung),
+      length_(string.length()),
       is_8bit_(string.Is8Bit()),
-      length_(string.length()) {}
+      state_(State::kUnparked),
+      age_(Age::kYoung) {}
 
 // static
 std::unique_ptr<SecureStringDigest> ParkableStringImpl::HashString(
@@ -388,9 +376,31 @@ void ParkableStringImpl::Unlock() {
 }
 
 const String& ParkableStringImpl::ToString() {
-  if (!may_be_parked())
+  ParkableMetadata* metadata = metadata_.get();
+  if (!metadata) {
     return string_;
+  }
 
+  // Fast path on the owning (main) thread: only the main thread ever parks or
+  // discards `string_`, so once the state is `kUnparked` (acquire-ordered with
+  // the release store in `UnparkInternal()` after `string_` is assigned),
+  // `string_` cannot be modified concurrently.
+  //
+  // ASan builds always take the slow path. There, the characters of a string
+  // can be poisoned while it is still `kUnparked` (see `Unlock()` and
+  // `PostBackgroundCompressionTask()`), and `ToStringSlow()` is what unpoisons
+  // them, under the lock.
+#if !defined(ADDRESS_SANITIZER)
+  if (IsMainThread() && metadata->IsUnparkedLockFree()) [[likely]] {
+    metadata->MakeYoungLockFree();
+    return string_;
+  }
+#endif
+
+  return ToStringSlow();
+}
+
+const String& ParkableStringImpl::ToStringSlow() {
   base::AutoLock locker(metadata_->lock_);
   MakeYoung();
   AsanUnpoisonString(string_);
@@ -456,21 +466,21 @@ ParkableStringImpl::AgeOrParkResult ParkableStringImpl::MaybeAgeOrParkString() {
 
   // TODO(lizeb): Simplify logic below.
   if (is_parked_no_lock()) {
-    if (metadata_->age_ == Age::kVeryOld) {
+    if (metadata_->age() == Age::kVeryOld) {
       bool ok = ParkInternal(ParkingMode::kToDisk);
       if (!ok)
         return AgeOrParkResult::kNonTransientFailure;
     } else {
-      metadata_->age_ = MakeOlder(metadata_->age_);
+      metadata_->set_age(MakeOlder(metadata_->age()));
     }
     return AgeOrParkResult::kSuccessOrTransientFailure;
   }
 
   Status status = CurrentStatus();
-  Age age = metadata_->age_;
+  Age age = metadata_->age();
   if (age == Age::kYoung) {
     if (status == Status::kUnreferencedExternally)
-      metadata_->age_ = MakeOlder(age);
+      metadata_->set_age(MakeOlder(age));
   } else if (age == Age::kOld) {
     if (!CanParkNow()) {
       return AgeOrParkResult::kNonTransientFailure;
@@ -492,12 +502,13 @@ bool ParkableStringImpl::Park(ParkingMode mode) {
   AssertOnValidThread();
   DCHECK(may_be_parked());
 
-  if (metadata_->state_ == State::kParked)
+  if (metadata_->state() == State::kParked) {
     return true;
+  }
 
   // Making the string old to cancel parking if it is accessed/locked before
   // parking is complete.
-  metadata_->age_ = Age::kOld;
+  metadata_->set_age(Age::kOld);
   if (!CanParkNow())
     return false;
 
@@ -508,9 +519,9 @@ bool ParkableStringImpl::Park(ParkingMode mode) {
 // Returns false if parking fails and will fail in the future (non-transient
 // failure).
 bool ParkableStringImpl::ParkInternal(ParkingMode mode) {
-  DCHECK(metadata_->state_ == State::kUnparked ||
-         metadata_->state_ == State::kParked);
-  DCHECK(metadata_->age_ != Age::kYoung);
+  DCHECK(metadata_->state() == State::kUnparked ||
+         metadata_->state() == State::kParked);
+  DCHECK(metadata_->age() != Age::kYoung);
   DCHECK(CanParkNow());
 
   // No concurrent background tasks.
@@ -565,27 +576,32 @@ bool ParkableStringImpl::ParkInternal(ParkingMode mode) {
 }
 
 void ParkableStringImpl::DiscardUncompressedData() {
+  // The lock-free fast path of `ToString()` relies on this only running on the
+  // main thread: this is the only place that leaves `State::kUnparked`, and
+  // the only one that modifies `string_` while in that state. A violation
+  // would let the main thread read `string_` while it is being freed.
+  CHECK(IsMainThread());
   // Must unpoison the memory before releasing it.
   AsanUnpoisonString(string_);
   string_ = String();
 
-  metadata_->state_ = State::kParked;
+  metadata_->set_state(State::kParked);
   ParkableStringManager::Instance().OnParked(this);
 }
 
 void ParkableStringImpl::DiscardCompressedData() {
   metadata_->compressed_ = nullptr;
-  metadata_->state_ = State::kOnDisk;
+  metadata_->set_state(State::kOnDisk);
   metadata_->last_disk_parking_time_ = base::TimeTicks::Now();
   ParkableStringManager::Instance().OnWrittenToDisk(this);
 }
 
 bool ParkableStringImpl::is_parked_no_lock() const {
-  return metadata_->state_ == State::kParked;
+  return metadata_->state() == State::kParked;
 }
 
 bool ParkableStringImpl::is_on_disk_no_lock() const {
-  return metadata_->state_ == State::kOnDisk;
+  return metadata_->state() == State::kOnDisk;
 }
 
 bool ParkableStringImpl::is_compression_failed_no_lock() const {
@@ -623,14 +639,15 @@ ParkableStringImpl::Status ParkableStringImpl::CurrentStatus() const {
 
 bool ParkableStringImpl::CanParkNow() const {
   return CurrentStatus() == Status::kUnreferencedExternally &&
-         metadata_->age_ != Age::kYoung && !is_compression_failed_no_lock();
+         metadata_->age() != Age::kYoung && !is_compression_failed_no_lock();
 }
 
 void ParkableStringImpl::Unpark() {
   DCHECK(may_be_parked());
 
-  if (metadata_->state_ == State::kUnparked)
+  if (metadata_->state() == State::kUnparked) {
     return;
+  }
 
   TRACE_EVENT(
       "blink", "ParkableStringImpl::Unpark", [&](perfetto::EventContext ctx) {
@@ -647,7 +664,7 @@ void ParkableStringImpl::Unpark() {
       });
 
   DCHECK(metadata_->compressed_ || metadata_->on_disk_metadata_);
-  string_ = UnparkInternal();
+  UnparkInternal();
   if (metadata_->last_disk_parking_time_ != base::TimeTicks()) {
     // Can be quite short, can be multiple hours, hence long times, and 100
     // buckets.
@@ -655,7 +672,7 @@ void ParkableStringImpl::Unpark() {
   }
 }
 
-String ParkableStringImpl::UnparkInternal() {
+void ParkableStringImpl::UnparkInternal() {
   DCHECK(is_parked_no_lock() || is_on_disk_no_lock());
 
   base::ElapsedTimer timer;
@@ -734,9 +751,12 @@ String ParkableStringImpl::UnparkInternal() {
 
   base::TimeDelta elapsed = timer.Elapsed();
   RecordStatistics(CharactersSizeInBytes(), elapsed, ParkingAction::kUnparked);
-  metadata_->state_ = State::kUnparked;
+  // Populate `string_` before publishing `State::kUnparked` (`set_state()`
+  // stores with release ordering), so that the lock-free main-thread fast path
+  // in `ToString()` observes the fully initialized `string_`.
+  string_ = std::move(uncompressed);
+  metadata_->set_state(State::kUnparked);
   manager.CompleteUnpark(this, elapsed, was_on_disk);
-  return uncompressed;
 }
 
 void ParkableStringImpl::ReleaseAndRemoveIfNeeded() const {
@@ -876,7 +896,7 @@ void ParkableStringImpl::OnParkingCompleteOnMainThread(
     std::unique_ptr<Vector<uint8_t>> compressed) {
   DCHECK(metadata_->background_task_in_progress_);
   base::AutoLock locker(metadata_->lock_);
-  DCHECK_EQ(State::kUnparked, metadata_->state_);
+  DCHECK_EQ(State::kUnparked, metadata_->state());
   metadata_->background_task_in_progress_ = false;
 
   // Always keep the compressed data. Compression is expensive, so even if the
@@ -900,8 +920,6 @@ void ParkableStringImpl::OnParkingCompleteOnMainThread(
     // freed below.
     params->data = {};
     DiscardUncompressedData();
-  } else {
-    metadata_->state_ = State::kUnparked;
   }
 
   if (params->parking_mode == ParkingMode::kCompressThenToDisk &&
@@ -913,7 +931,7 @@ void ParkableStringImpl::OnParkingCompleteOnMainThread(
 void ParkableStringImpl::PostBackgroundWritingTask(
     std::unique_ptr<ReservedChunk> reserved_chunk) {
   DCHECK(!metadata_->background_task_in_progress_);
-  DCHECK_EQ(State::kParked, metadata_->state_);
+  DCHECK_EQ(State::kParked, metadata_->state());
   auto& manager = ParkableStringManager::Instance();
   DCHECK(manager.task_runner()->BelongsToCurrentThread());
   auto& data_allocator = manager.data_allocator();
@@ -972,14 +990,14 @@ void ParkableStringImpl::OnWritingCompleteOnMainThread(
   // State can be:
   // - kParked: unparking didn't happen in the meantime.
   // - Unparked: unparking happened in the meantime.
-  DCHECK(metadata_->state_ == State::kUnparked ||
-         metadata_->state_ == State::kParked);
-  if (metadata_->state_ == State::kParked) {
+  DCHECK(metadata_->state() == State::kUnparked ||
+         metadata_->state() == State::kParked);
+  if (metadata_->state() == State::kParked) {
     // Prevent `data` from dangling, since it points to the compressed data
     // freed below.
     params->data = {};
     DiscardCompressedData();
-    DCHECK_EQ(metadata_->state_, State::kOnDisk);
+    DCHECK_EQ(metadata_->state(), State::kOnDisk);
   }
 
   // Record the time no matter whether the string was discarded or not, as the

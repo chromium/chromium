@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_BINDINGS_PARKABLE_STRING_H_
 #define THIRD_PARTY_BLINK_RENDERER_PLATFORM_BINDINGS_PARKABLE_STRING_H_
 
+#include <atomic>
 #include <memory>
 #include <utility>
 #include <variant>
@@ -190,7 +191,7 @@ class PLATFORM_EXPORT ParkableStringImpl
 
   Age age_for_testing() {
     base::AutoLock locker(metadata_->lock_);
-    return metadata_->age_;
+    return metadata_->age();
   }
 
   bool background_task_in_progress_for_testing() const {
@@ -223,7 +224,12 @@ class PLATFORM_EXPORT ParkableStringImpl
   }
 
  private:
-  enum class State : uint8_t;
+  // Valid transitions are:
+  // - kUnparked -> kParked: Parking completed normally (main thread only).
+  // - kParked -> kUnparked: String has been unparked (any thread).
+  // - kParked -> kOnDisk: Writing completed successfully (main thread only).
+  // - kOnDisk -> kUnparked: String read and decompressed (any thread).
+  enum class State : uint8_t { kUnparked, kParked, kOnDisk };
   enum class Status : uint8_t;
   friend class ParkableStringManager;
 
@@ -245,7 +251,7 @@ class PLATFORM_EXPORT ParkableStringImpl
   }
 
   void MakeYoung() EXCLUSIVE_LOCKS_REQUIRED(metadata_->lock_) {
-    metadata_->age_ = Age::kYoung;
+    metadata_->set_age(Age::kYoung);
   }
   // Whether the string is referenced or locked. The return value is valid as
   // long as |lock_| is held.
@@ -254,7 +260,8 @@ class PLATFORM_EXPORT ParkableStringImpl
   bool ParkInternal(ParkingMode mode)
       EXCLUSIVE_LOCKS_REQUIRED(metadata_->lock_);
   void Unpark() EXCLUSIVE_LOCKS_REQUIRED(metadata_->lock_);
-  String UnparkInternal() EXCLUSIVE_LOCKS_REQUIRED(metadata_->lock_);
+  void UnparkInternal() EXCLUSIVE_LOCKS_REQUIRED(metadata_->lock_);
+  NOINLINE const String& ToStringSlow();
 
   // Called by `Release()` when the ref count would reach 0 to post or execute
   // the removal of the entry from the `ParkableStringManager` on the Main
@@ -307,18 +314,60 @@ class PLATFORM_EXPORT ParkableStringImpl
     ParkableMetadata(const ParkableMetadata&) = delete;
     ParkableMetadata& operator=(const ParkableMetadata&) = delete;
 
+    // `state_` and `age_` are atomic only so that the main-thread fast path of
+    // `ToString()` can access them without taking `lock_`. All other accesses
+    // must hold `lock_` and go through the accessors below, which keeps them
+    // checked by -Wthread-safety like `GUARDED_BY(lock_)` members.
+    State state() const EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      return state_.load(std::memory_order_relaxed);
+    }
+    // Always stores with release ordering, to pair with the acquire load in
+    // `IsUnparkedLockFree()`. `string_` must be populated before this is
+    // called with `State::kUnparked`.
+    void set_state(State state) EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      state_.store(state, std::memory_order_release);
+    }
+    Age age() const EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      return age_.load(std::memory_order_relaxed);
+    }
+    void set_age(Age age) EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      age_.store(age, std::memory_order_relaxed);
+    }
+
+    // Lock-free accessors, only for the main-thread fast path of `ToString()`.
+    //
+    // Parking and discarding only happen on the main thread, so observing
+    // `State::kUnparked` on the main thread guarantees that `string_` is fully
+    // initialized and will not be modified concurrently.
+    bool IsUnparkedLockFree() const {
+      return state_.load(std::memory_order_acquire) == State::kUnparked;
+    }
+    // Other threads only ever make a string young, and aging happens on the
+    // main thread, so this cannot lose an update. Only writes if needed, to
+    // keep the common case read-only.
+    void MakeYoungLockFree() {
+      if (age_.load(std::memory_order_relaxed) != Age::kYoung) [[unlikely]] {
+        age_.store(Age::kYoung, std::memory_order_relaxed);
+      }
+    }
+
     // `lock_` protects access to the metadata and prevents concurrent
     // execution of parking and unparking operations.
     base::Lock lock_;
     unsigned int lock_depth_ GUARDED_BY(lock_);
-
-    State state_ GUARDED_BY(lock_);
     bool background_task_in_progress_{false};
     bool compression_failed_ GUARDED_BY(lock_);
     std::unique_ptr<Vector<uint8_t>> compressed_;
     std::unique_ptr<DiskDataMetadata> on_disk_metadata_;
     const SecureStringDigest digest_;
     base::TimeTicks last_disk_parking_time_;
+    const unsigned length_;
+    const bool is_8bit_;
+
+   private:
+    // Private so that all accesses go through the accessors above. Kept next
+    // to `is_8bit_` for packing.
+    std::atomic<State> state_;
 
     // A string can be young, old or very old. It starts young, and ages with
     // |MaybeAgeOrParkString()|.
@@ -327,15 +376,15 @@ class PLATFORM_EXPORT ParkableStringImpl
     // Young -> Old -> Very old: By calling |MaybeAgeOrParkString()|.
     // (Old | Very Old) -> Young: When the string is accessed, either by
     //                            |Lock()|-ing it or calling |ToString()|.
-    Age age_ GUARDED_BY(lock_);
-    const bool is_8bit_;
-    const unsigned length_;
+    std::atomic<Age> age_;
   };
 
-  // Access to `string_` is guarded by `metadata_->lock_` with 2 exceptions:
+  // Access to `string_` is guarded by `metadata_->lock_` with 3 exceptions:
   // 1. There is no lock in unparkable ParkableStringImpls.
   // 2. Concurrent `AsanPoisonString()` and `AsanUnpoisonString()` are
   // prevented through lock levels.
+  // 3. The main thread may read it without the lock in `ToString()` once it
+  // has observed `State::kUnparked`, see `IsUnparkedLockFree()`.
   String string_;
   const std::unique_ptr<ParkableMetadata> metadata_;
 
