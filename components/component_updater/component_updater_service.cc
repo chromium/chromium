@@ -16,6 +16,7 @@
 
 #include "base/check.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/feature.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -33,6 +34,7 @@
 #include "base/sequence_checker.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/trace_event/trace_event.h"
@@ -47,6 +49,7 @@
 #include "components/update_client/configurator.h"
 #include "components/update_client/crx_cache.h"
 #include "components/update_client/crx_update_item.h"
+#include "components/update_client/task_traits.h"
 #include "components/update_client/update_client.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/utils.h"
@@ -274,6 +277,16 @@ bool CrxUpdateService::DoUnregisterComponent(const std::string& id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   const bool result = components_.find(id)->second.installer->Uninstall();
+  if (std::optional<base::FilePath> cache_dir =
+          config_->GetDownloadCacheRoot()) {
+    EnsurePartialCacheTaskRunner();
+    ++pending_partial_purges_[id];
+    partial_cache_task_runner_->PostTaskAndReply(
+        FROM_HERE,
+        base::BindOnce(&update_client::PurgePartialDownloads, *cache_dir, id),
+        base::BindOnce(&CrxUpdateService::OnPartialPurgeComplete,
+                       weak_ptr_factory_.GetWeakPtr(), id));
+  }
 
   const auto pos = std::ranges::find(components_order_, id);
   if (pos != components_order_.end()) {
@@ -423,7 +436,7 @@ void CrxUpdateService::OnDemandUpdate(const std::string& id,
 
 bool CrxUpdateService::OnDemandUpdateWithCooldown(const std::string& id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (update_checks_disabled_) {
+  if (update_checks_disabled_ || is_stopped_) {
     return false;
   }
 
@@ -467,6 +480,29 @@ void CrxUpdateService::StartOnDemandUpdate(const std::string& id,
                                            Priority priority,
                                            Callback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  RunAfterPartialPurges(
+      std::vector<std::string>{id},
+      base::BindOnce(&CrxUpdateService::StartOnDemandUpdateAfterPurge,
+                     weak_ptr_factory_.GetWeakPtr(), id, priority,
+                     std::move(callback), base::TimeTicks::Now()));
+}
+
+void CrxUpdateService::StartOnDemandUpdateAfterPurge(
+    const std::string& id,
+    Priority priority,
+    Callback callback,
+    base::TimeTicks start_time) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_stopped_ || !GetComponent(id)) {
+    const auto error = is_stopped_ ? update_client::Error::UPDATE_CANCELED
+                                   : update_client::Error::INVALID_ARGUMENT;
+    if (!callback.is_null()) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(std::move(callback), error));
+    }
+    RunReadyCallbacks(id);
+    return;
+  }
   const bool is_foreground = priority == Priority::FOREGROUND;
   if (is_foreground) {
     ++foreground_update_counts_[id];
@@ -478,7 +514,7 @@ void CrxUpdateService::StartOnDemandUpdate(const std::string& id,
       /*crx_state_change_callback=*/{}, is_foreground,
       base::BindOnce(&CrxUpdateService::OnDemandUpdateComplete,
                      weak_ptr_factory_.GetWeakPtr(), id, priority,
-                     std::move(callback), base::TimeTicks::Now()));
+                     std::move(callback), start_time));
 }
 
 bool CrxUpdateService::Cancel(const std::string& id,
@@ -512,13 +548,125 @@ void CrxUpdateService::CheckForUpdates() {
 
   config_->GetCrxCache()->RemoveIfNot(
       components_order_,
-      base::BindOnce(&UpdateClient::Update, update_client_, components_order_,
-                     base::BindOnce(&CrxUpdateService::GetCrxComponents,
-                                    weak_ptr_factory_.GetWeakPtr()),
-                     base::DoNothing(), /*is_foreground=*/false,
-                     base::BindOnce(&CrxUpdateService::OnUpdateComplete,
-                                    weak_ptr_factory_.GetWeakPtr(), Callback(),
-                                    base::TimeTicks::Now())));
+      base::BindOnce(&CrxUpdateService::OnCrxCachePrunedForUpdateCheck,
+                     weak_ptr_factory_.GetWeakPtr(), base::TimeTicks::Now()));
+}
+
+void CrxUpdateService::OnCrxCachePrunedForUpdateCheck(
+    base::TimeTicks start_time) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (components_order_.empty()) {
+    return;
+  }
+  base::OnceClosure start_update = base::BindOnce(
+      &CrxUpdateService::UpdateInBackground, weak_ptr_factory_.GetWeakPtr(),
+      /*ids=*/std::nullopt, start_time);
+  // Scheduled checks intentionally still reach `Update()` after `Stop()`
+  // (matching pre-existing behavior), while skipping new stale partial download
+  // sweeps once stopped.
+  if (std::optional<base::FilePath> cache_dir = config_->GetDownloadCacheRoot();
+      cache_dir && !is_stopped_ && !partial_cleanup_in_progress_) {
+    const bool any_updating =
+        std::ranges::any_of(components_order_, [this](const std::string& id) {
+          return update_client_->IsUpdating(id);
+        });
+    if (!any_updating) {
+      partial_cleanup_in_progress_ = true;
+      EnsurePartialCacheTaskRunner();
+      partial_cache_task_runner_->PostTaskAndReply(
+          FROM_HERE,
+          base::BindOnce(
+              &update_client::CleanupStalePartialDownloads, *cache_dir,
+              base::Time::Now() - update_client::kPartialDownloadTtl),
+          base::BindOnce(
+              &CrxUpdateService::OnPartialCleanupComplete,
+              weak_ptr_factory_.GetWeakPtr(),
+              base::BindOnce(&CrxUpdateService::RunAfterPartialPurges,
+                             weak_ptr_factory_.GetWeakPtr(),
+                             /*ids=*/std::nullopt, std::move(start_update))));
+      return;
+    }
+  }
+  RunAfterPartialPurges(/*ids=*/std::nullopt, std::move(start_update));
+}
+
+void CrxUpdateService::UpdateInBackground(
+    std::optional<std::vector<std::string>> ids,
+    base::TimeTicks start_time) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::vector<std::string> update_ids;
+  if (ids) {
+    update_ids = std::move(*ids);
+    std::erase_if(update_ids, [this](const std::string& id) {
+      return !GetComponent(id).has_value();
+    });
+  } else {
+    update_ids = components_order_;
+  }
+  if (update_ids.empty()) {
+    return;
+  }
+  update_client_->Update(
+      update_ids,
+      base::BindOnce(&CrxUpdateService::GetCrxComponents,
+                     weak_ptr_factory_.GetWeakPtr()),
+      /*crx_state_change_callback=*/{}, /*is_foreground=*/false,
+      base::BindOnce(&CrxUpdateService::OnUpdateComplete,
+                     weak_ptr_factory_.GetWeakPtr(), Callback(), start_time));
+}
+
+void CrxUpdateService::EnsurePartialCacheTaskRunner() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!partial_cache_task_runner_) {
+    partial_cache_task_runner_ =
+        base::ThreadPool::CreateSequencedTaskRunner(update_client::kTaskTraits);
+  }
+}
+
+bool CrxUpdateService::HasPendingPartialCacheOps(
+    base::span<const std::string> ids) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (partial_cleanup_in_progress_) {
+    return true;
+  }
+  return std::ranges::any_of(ids, [this](const std::string& id) {
+    return pending_partial_purges_.contains(id);
+  });
+}
+
+void CrxUpdateService::OnPartialPurgeComplete(const std::string& id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const auto it = pending_partial_purges_.find(id);
+  CHECK(it != pending_partial_purges_.end());
+  if (--it->second == 0) {
+    pending_partial_purges_.erase(it);
+  }
+}
+
+void CrxUpdateService::OnPartialCleanupComplete(base::OnceClosure callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(partial_cleanup_in_progress_);
+  partial_cleanup_in_progress_ = false;
+  std::move(callback).Run();
+}
+
+void CrxUpdateService::RunAfterPartialPurges(
+    std::optional<std::vector<std::string>> ids,
+    base::OnceClosure callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!HasPendingPartialCacheOps(ids ? *ids : components_order_)) {
+    std::move(callback).Run();
+    return;
+  }
+  EnsurePartialCacheTaskRunner();
+  // The runner is sequenced, so the reply runs after any purges or cleanups
+  // posted before this barrier. Re-check then in case more were queued while
+  // waiting.
+  partial_cache_task_runner_->PostTaskAndReply(
+      FROM_HERE, base::DoNothing(),
+      base::BindOnce(&CrxUpdateService::RunAfterPartialPurges,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(ids),
+                     std::move(callback)));
 }
 
 bool CrxUpdateService::MaybeDeferCheckForUpdates() {
@@ -659,6 +807,19 @@ void CrxUpdateService::OnDemandUpdateComplete(const std::string& id,
   OnUpdateComplete(std::move(callback), start_time, error);
 }
 
+void CrxUpdateService::RunReadyCallbacks(const std::string& id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::vector<base::OnceClosure> callbacks;
+  auto [first, last] = ready_callbacks_.equal_range(id);
+  for (auto it = first; it != last; ++it) {
+    callbacks.push_back(std::move(it->second));
+  }
+  ready_callbacks_.erase(first, last);
+  for (base::OnceClosure& callback : callbacks) {
+    std::move(callback).Run();
+  }
+}
+
 void CrxUpdateService::OnEvent(const CrxUpdateItem& update_item) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
@@ -666,11 +827,7 @@ void CrxUpdateService::OnEvent(const CrxUpdateItem& update_item) {
   if (update_item.state == update_client::ComponentState::kUpdated ||
       update_item.state == update_client::ComponentState::kUpToDate ||
       update_item.state == update_client::ComponentState::kUpdateError) {
-    auto [first, last] = ready_callbacks_.equal_range(update_item.id);
-    for (auto it = first; it != last; ++it) {
-      std::move(it->second).Run();
-    }
-    ready_callbacks_.erase(update_item.id);
+    RunReadyCallbacks(update_item.id);
   }
 
   // Update the state of the item.
@@ -815,15 +972,22 @@ void CrxUpdateService::ResumeDeferredUpdates() {
     }
   }
   if (!background_ids.empty()) {
-    update_client_->Update(background_ids,
-                           base::BindOnce(&CrxUpdateService::GetCrxComponents,
-                                          weak_ptr_factory_.GetWeakPtr()),
-                           /*crx_state_change_callback=*/{},
-                           /*is_foreground=*/false,
-                           base::BindOnce(&CrxUpdateService::OnUpdateComplete,
-                                          weak_ptr_factory_.GetWeakPtr(),
-                                          Callback(), base::TimeTicks::Now()));
+    RunAfterPartialPurges(
+        background_ids,
+        base::BindOnce(&CrxUpdateService::ResumeDeferredBackgroundUpdates,
+                       weak_ptr_factory_.GetWeakPtr(), background_ids,
+                       base::TimeTicks::Now()));
   }
+}
+
+void CrxUpdateService::ResumeDeferredBackgroundUpdates(
+    std::vector<std::string> ids,
+    base::TimeTicks start_time) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_stopped_) {
+    return;
+  }
+  UpdateInBackground(std::move(ids), start_time);
 }
 
 ///////////////////////////////////////////////////////////////////////////////

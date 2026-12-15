@@ -14,7 +14,9 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/feature.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
@@ -22,9 +24,14 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "build/branding_buildflags.h"
+#include "components/component_updater/component_updater_service.h"
 #include "components/component_updater/update_scheduler.h"
 #include "components/update_client/persisted_data.h"
 #include "net/base/network_change_notifier.h"
+
+namespace base {
+class SequencedTaskRunner;
+}  // namespace base
 
 namespace update_client {
 enum class CancelMode;
@@ -122,6 +129,11 @@ class CrxUpdateService
 
   void CheckForUpdates();
 
+  // Deletes stale partial downloads when the service is running and no
+  // component is updating, then starts a background update of all registered
+  // components using `start_time` for completion timing.
+  void OnCrxCachePrunedForUpdateCheck(base::TimeTicks start_time);
+
   // Defers a scheduled `CheckForUpdates()` call while a visible or focused
   // page is loading and `kDeferComponentUpdatesDuringPageLoad` is enabled.
   // Starts the retry timer and returns true when deferred; finishes any active
@@ -138,9 +150,46 @@ class CrxUpdateService
   void StartOnDemandUpdate(const std::string& id,
                            Priority priority,
                            Callback callback);
+  // Starts the on-demand update of `id` using `start_time` for completion
+  // timing. If the service is stopped or `id` is no longer registered, posts
+  // `Error::UPDATE_CANCELED` or `Error::INVALID_ARGUMENT` to `callback` and
+  // unblocks any `MaybeThrottle()` callbacks waiting on `id`.
+  void StartOnDemandUpdateAfterPurge(const std::string& id,
+                                     Priority priority,
+                                     Callback callback,
+                                     base::TimeTicks start_time);
+
+  // Starts a background update of the still-registered components in `ids`, or
+  // all registered components when `ids` is `std::nullopt`, using `start_time`
+  // for completion timing.
+  void UpdateInBackground(std::optional<std::vector<std::string>> ids,
+                          base::TimeTicks start_time);
   bool OnDemandUpdateWithCooldown(const std::string& id);
 
+  // Runs and removes all `MaybeThrottle()` callbacks waiting on `id`.
+  void RunReadyCallbacks(const std::string& id);
+
   bool DoUnregisterComponent(const std::string& id);
+
+  // Lazily creates `partial_cache_task_runner_`.
+  void EnsurePartialCacheTaskRunner();
+
+  // Returns true if a whole-cache stale cleanup is in progress or any
+  // component in `ids` has a pending partial download purge.
+  bool HasPendingPartialCacheOps(base::span<const std::string> ids) const;
+
+  // Decrements the pending partial download purge count for `id`.
+  void OnPartialPurgeComplete(const std::string& id);
+
+  // Clears `partial_cleanup_in_progress_` and invokes `callback`.
+  void OnPartialCleanupComplete(base::OnceClosure callback);
+
+  // Runs `callback` once no whole-cache cleanup and no partial download purges
+  // for `ids` (or `components_order_` when `ids` is `std::nullopt`) are
+  // pending, or synchronously if none are pending now. Re-checks on barrier
+  // completion in case new purges or cleanups were queued while waiting.
+  void RunAfterPartialPurges(std::optional<std::vector<std::string>> ids,
+                             base::OnceClosure callback);
 
   CrxComponent ToCrxComponent(const ComponentRegistration& component) const;
 
@@ -177,6 +226,11 @@ class CrxUpdateService
   // Resumes the updates recorded in `deferred_updates_`, unless the
   // connection is metered again.
   void ResumeDeferredUpdates();
+
+  // Resumes deferred background updates for `ids` unless the service has
+  // stopped while waiting for pending partial download purges.
+  void ResumeDeferredBackgroundUpdates(std::vector<std::string> ids,
+                                       base::TimeTicks start_time);
 
   SEQUENCE_CHECKER(sequence_checker_);
 
@@ -246,6 +300,17 @@ class CrxUpdateService
   base::OneShotTimer defer_update_check_timer_;
 
   bool is_stopped_ = false;
+
+  // Runs partial download purges and cleanups in order. Null until first use.
+  scoped_refptr<base::SequencedTaskRunner> partial_cache_task_runner_;
+
+  // Per-component counts of partial download purges posted to
+  // `partial_cache_task_runner_` whose replies haven't run yet.
+  base::flat_map<std::string, size_t> pending_partial_purges_;
+
+  // True while a whole-cache stale partial download cleanup is posted to
+  // `partial_cache_task_runner_` and its reply hasn't run yet.
+  bool partial_cleanup_in_progress_ = false;
 
 #if BUILDFLAG(CHROME_FOR_TESTING)
   std::unique_ptr<RequiredComponentsController> required_components_controller_;
