@@ -46,8 +46,10 @@ SmsProviderGms::SmsProviderGms() {
     backend = GmsBackend::kAuto;
   }
 
-  // This class is constructed a single time whenever the first web page uses
-  // the SMS Retriever API to wait for SMSes.
+  // This class is constructed a single time per browser process when
+  // BrowserMainLoop::GetSmsProvider() is first called (e.g., during profile
+  // initialization via SmsFetcher::Get() for SharingService, or on the first
+  // WebOTP request).
   JNIEnv* env = AttachCurrentThread();
   j_sms_provider_.Reset(Java_SmsProviderGms_create(
       env, reinterpret_cast<intptr_t>(this), static_cast<int>(backend)));

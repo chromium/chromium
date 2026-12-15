@@ -80,6 +80,12 @@ public class SmsProviderGms {
         ResettersForTesting.register(() -> mVerificationReceiver = oldValue);
     }
 
+    void setClientForTesting(Wrappers.SmsRetrieverClientWrapper client) {
+        var oldValue = mClient;
+        mClient = client;
+        ResettersForTesting.register(() -> mClient = oldValue);
+    }
+
     public @Nullable SmsUserConsentReceiver getUserConsentReceiverForTesting() {
         return mUserConsentReceiver;
     }
@@ -109,7 +115,11 @@ public class SmsProviderGms {
 
     @CalledByNative
     @VisibleForTesting
-    public void listen(WindowAndroid window, boolean isLocalRequest) {
+    public void listen(@Nullable WindowAndroid window, boolean isLocalRequest) {
+        // Intentionally overwrite mWindow (including with null) on every request. Only
+        // SmsVerificationReceiver reads mProvider.getWindow() to show its one-time permission
+        // prompt, and clearing mWindow on remote/windowless requests ensures that prompt is not
+        // shown on a stale local Activity (causing SmsVerificationReceiver to cancel cleanly).
         mWindow = window;
 
         // Using the verification receiver is preferable but also start user consent receiver in

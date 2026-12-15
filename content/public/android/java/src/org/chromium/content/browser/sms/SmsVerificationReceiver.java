@@ -73,12 +73,12 @@ public class SmsVerificationReceiver extends BroadcastReceiver {
         mProvider = provider;
         mContext = context;
 
-        // A broadcast receiver is registered upon the creation of this class which happens when the
-        // SMS Retriever API or SMS Browser Code API is used for the first time since chrome last
-        // restarted (which, on android, happens frequently). The broadcast receiver is fairly
-        // lightweight (e.g. it responds quickly without much computation). If this broadcast
-        // receiver becomes more heavyweight, we should make this registration expire after the SMS
-        // message is received.
+        // A broadcast receiver is registered upon the creation of this class, which happens once
+        // per browser process when SmsProviderGms is initialized (e.g., during profile
+        // initialization for SharingService, or on the first WebOTP request). The broadcast
+        // receiver is fairly lightweight (e.g. it responds quickly without much computation). If
+        // this broadcast receiver becomes more heavyweight, we should make this registration expire
+        // after the SMS message is received.
         if (DEBUG) Log.i(TAG, "Registering intent filters.");
         IntentFilter filter = new IntentFilter();
         filter.addAction(SmsCodeRetriever.SMS_CODE_RETRIEVED_ACTION);

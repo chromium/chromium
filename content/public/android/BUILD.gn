@@ -797,6 +797,9 @@ robolectric_binary("content_junit_tests") {
 
   deps = [
     ":content_java",
+    "$google_play_services_package:google_play_services_auth_api_phone_java",
+    "$google_play_services_package:google_play_services_basement_java",
+    "$google_play_services_package:google_play_services_tasks_java",
     "//base:base_java",
     "//base:base_java_process_launcher_test_support",
     "//base:base_java_test_support",
@@ -816,6 +819,7 @@ robolectric_binary("content_junit_tests") {
     "//mojo/public/mojom/base:base_java",
     "//services/device/public/mojom:mojom_java",
     "//skia/public/mojom:mojom_java",
+    "//third_party/android_deps:guava_java",
     "//third_party/androidx:androidx_activity_activity_java",
     "//third_party/androidx:androidx_core_core_java",
     "//third_party/androidx:androidx_test_core_java",
