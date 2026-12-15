@@ -59,10 +59,10 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
-#include "ui/gl/buildflags.h"
 
 #if BUILDFLAG(USE_BLINK)
 #include "gpu/config/gpu_info.h"
+#include "ui/gl/buildflags.h"
 #endif
 
 namespace on_device_model {
