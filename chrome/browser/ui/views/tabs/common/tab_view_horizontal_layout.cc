@@ -225,8 +225,10 @@ views::ProposedLayout TabViewHorizontalLayout::CalculateProposedLayout(
     if (showing_alert_indicator) {
       title_right = alert_indicator_bounds.x() - after_title_padding;
     } else if (showing_close_button) {
-      // Allow the title to overlay the close button's empty border padding.
-      title_right = close_x;
+      // `close_x` is already offset by `after_title_padding` from the close
+      // button's visible left edge; subtract it again for a total gap of
+      // `2 * kTabAfterTitlePadding` between the title and close button.
+      title_right = close_x - after_title_padding;
     }
     const int title_width = std::max(title_right - title_left, 0);
     // The Label will automatically center the font's cap height within the

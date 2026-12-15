@@ -2533,6 +2533,33 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest, SmallTabsHideCloseButton) {
   EXPECT_FALSE(close->GetVisible());
 }
 
+IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest, TitleToCloseButtonPadding) {
+  TabView* tab_view = GetTabView(0);
+  ASSERT_TRUE(tab_view);
+  EXPECT_TRUE(tab_view->IsActive());
+  const views::View* close = tab_view->close_button_for_testing();
+  const views::View* title = tab_view->title_for_testing();
+  const int height = GetLayoutConstant(LayoutConstant::kTabHeight);
+
+  for (bool touch_ui : {false, true}) {
+    SCOPED_TRACE(::testing::Message() << "touch_ui=" << touch_ui);
+    ui::TouchUiController::TouchUiScoperForTesting touch_scoper(touch_ui);
+
+    tab_view->SetBounds(0, 0, 200, height);
+    LayoutTab(tab_view);
+
+    ASSERT_TRUE(close->GetVisible());
+    ASSERT_TRUE(title->GetVisible());
+    const int close_button_visible_size =
+        GetLayoutConstant(LayoutConstant::kTabCloseButtonSize);
+    const int non_visible_left_padding =
+        (close->width() - close_button_visible_size) / 2;
+    const int close_button_visible_left = close->x() + non_visible_left_padding;
+    EXPECT_EQ(close_button_visible_left - title->bounds().right(),
+              2 * GetLayoutConstant(LayoutConstant::kTabAfterTitlePadding));
+  }
+}
+
 IN_PROC_BROWSER_TEST_F(HorizontalTabViewTest,
                        ExtraAlertPaddingNotShownOnSmallActiveTab) {
   TabView* tab_view = GetTabView(0);
