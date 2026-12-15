@@ -199,7 +199,7 @@ public final class SampleFeatures {
     public static final @Nullable Map<String, Boolean> FLAGS_DEFAULT_VALUES_IN_TESTS =
             !BuildConfig.IS_FOR_TEST
                     ? null
-                    : Map.ofEntries(
+                    : Map.<String, Boolean>ofEntries(
                             Map.entry(EnabledByConfig.NAME, true),
                             Map.entry(DisabledByConfig.NAME, false),
                             Map.entry(NotInConfig.NAME, true),
@@ -213,10 +213,10 @@ public final class SampleFeatures {
     public static final @Nullable Map<String, Map<String, String>> PARAMS_DEFAULT_VALUES_IN_TESTS =
             !BuildConfig.IS_FOR_TEST
                     ? null
-                    : Map.ofEntries(
+                    : Map.<String, Map<String, String>>ofEntries(
                             Map.entry(
                                     EnabledByConfig.NAME,
-                                    Map.ofEntries(
+                                    Map.<String, String>ofEntries(
                                             Map.entry(SetBool.NAME, "true"),
                                             Map.entry(SetInt.NAME, "-42"),
                                             Map.entry(UnknownDefaultValue.NAME, "3"),
@@ -227,19 +227,19 @@ public final class SampleFeatures {
                                             Map.entry(EmptyString.NAME, ""))),
                             Map.entry(
                                     DisabledByConfig.NAME,
-                                    Map.ofEntries(
+                                    Map.<String, String>ofEntries(
                                             Map.entry(OfDisabledFeature.NAME, "true"))),
                             Map.entry(
                                     InTwoStudies.NAME,
-                                    Map.ofEntries(
+                                    Map.<String, String>ofEntries(
                                             Map.entry(OfFeatureInTwoStudies.NAME, "1"))),
                             Map.entry(
                                     "NotExposed",
-                                    Map.ofEntries(
+                                    Map.<String, String>ofEntries(
                                             Map.entry(OfNotExposedFeature.NAME, "0"))),
                             Map.entry(
                                     NotInConfig.NAME,
-                                    Map.ofEntries(
+                                    Map.<String, String>ofEntries(
                                             Map.entry(DefaultDouble.NAME, "0.25"),
                                             Map.entry(EscapedDefault.NAME, "a\"b\\c"))));
 }

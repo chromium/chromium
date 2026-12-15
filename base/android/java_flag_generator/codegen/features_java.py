@@ -176,8 +176,11 @@ def _map_definition(
     if entries is None:
         return f'{javadoc}{declaration} null;\n'
     if entries:
+        # Explicit type arguments avoid slow javac type inference on large maps
+        # inside a ternary expression.
+        type_args = java_type.removeprefix('Map')
         joined = ',\n'.join(f'{_ENTRY_INDENT}{e}' for e in entries)
-        value = f'Map.ofEntries(\n{joined})'
+        value = f'Map.{type_args}ofEntries(\n{joined})'
     else:
         value = 'Map.of()'
     return (
@@ -222,7 +225,7 @@ def _default_values_in_tests(
             params_entries.append(
                 f'Map.entry(\n'
                 f'{_INNER_INDENT}{feature},\n'
-                f'{_INNER_INDENT}Map.ofEntries(\n'
+                f'{_INNER_INDENT}Map.<String, String>ofEntries(\n'
                 f'{inner}))'
             )
         features_javadoc = _member_javadoc(

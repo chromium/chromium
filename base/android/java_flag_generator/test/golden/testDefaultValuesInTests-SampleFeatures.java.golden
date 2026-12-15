@@ -126,7 +126,7 @@ public final class SampleFeatures {
     public static final @Nullable Map<String, Boolean> FLAGS_DEFAULT_VALUES_IN_TESTS =
             !BuildConfig.IS_FOR_TEST
                     ? null
-                    : Map.ofEntries(
+                    : Map.<String, Boolean>ofEntries(
                             Map.entry(EnabledByDefault.NAME, true),
                             Map.entry(DisabledByDefault.NAME, false),
                             Map.entry(EnabledByDefaultOnDesktop.NAME, false),
