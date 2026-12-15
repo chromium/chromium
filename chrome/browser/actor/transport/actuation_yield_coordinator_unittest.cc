@@ -114,25 +114,24 @@ class OnDestroyHandler final
   base::OnceClosure on_destroy_;
 };
 
-ActuationYieldCoordinator::BuildResponseCallback MakeOkResponseBuilder(
+auto MakeOkResponseBuilder(
     std::optional<proto::ObservationConfig::ObservationLevel>* recorded_level =
         nullptr,
     int* build_count = nullptr) {
-  return base::BindLambdaForTesting(
-      [recorded_level,
-       build_count](const proto::ObservationConfig* observation_config) {
-        if (build_count) {
-          ++(*build_count);
-        }
-        if (recorded_level) {
-          *recorded_level = observation_config
-                                ? std::optional(observation_config->level())
-                                : std::nullopt;
-        }
-        proto::PerformActionsResponse response;
-        response.set_status(proto::PerformActionsResponse::STATUS_OK);
-        return response;
-      });
+  return [recorded_level,
+          build_count](const proto::ObservationConfig* observation_config) {
+    if (build_count) {
+      ++(*build_count);
+    }
+    if (recorded_level) {
+      *recorded_level = observation_config
+                            ? std::optional(observation_config->level())
+                            : std::nullopt;
+    }
+    proto::PerformActionsResponse response;
+    response.set_status(proto::PerformActionsResponse::STATUS_OK);
+    return response;
+  };
 }
 
 class ActuationYieldCoordinatorTest : public testing::Test {

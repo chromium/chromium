@@ -371,12 +371,11 @@ class BrowserActuatorActorTaskDelegateCredentialSelectionTest
 
   void CompleteOkAct(ActuationYieldCoordinator::StartedAct started_act) {
     yield_coordinator_.CompleteAct(
-        std::move(started_act),
-        base::BindOnce([](const proto::ObservationConfig*) {
+        std::move(started_act), [](const proto::ObservationConfig*) {
           proto::PerformActionsResponse response;
           response.set_status(proto::PerformActionsResponse::STATUS_OK);
           return response;
-        }));
+        });
   }
 
   GaiaId tracked_gaia_id_{"test-gaia-id"};

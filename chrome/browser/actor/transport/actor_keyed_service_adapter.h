@@ -5,13 +5,17 @@
 #ifndef CHROME_BROWSER_ACTOR_TRANSPORT_ACTOR_KEYED_SERVICE_ADAPTER_H_
 #define CHROME_BROWSER_ACTOR_TRANSPORT_ACTOR_KEYED_SERVICE_ADAPTER_H_
 
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service_proto_wrapper.h"
+#include "chrome/browser/actor/actuation_flow_logger.h"
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/browser_actuator_actor_flow_delegate.h"
 #include "chrome/browser/actor/transport/browser_actuator_actor_task_delegate.h"
@@ -36,13 +40,16 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
   // `actor_service` and `enterprise_policy_checker` must be non-null and
   // outlive this adapter. `transport_session_id` identifies the transport
   // session this adapter serves; every task it starts is tagged with it. Must
-  // not be empty. Passing nullptr for `tab_context_item_uploader` causes
-  // credential selection requests to fail the task as unsupported instead of
-  // yielding.
+  // not be empty. `flow_log_sink` receives flushed actuation flow batches; it
+  // may be null to disable flow logging, and may be invoked during task
+  // teardown and profile shutdown. Passing nullptr for
+  // `tab_context_item_uploader` causes credential selection requests to fail
+  // the task as unsupported instead of yielding.
   ActorKeyedServiceAdapter(
       ActorKeyedService* actor_service,
       const EnterprisePolicyChecker* enterprise_policy_checker,
       std::string transport_session_id,
+      ActuationFlowLogger::FlowSink flow_log_sink = {},
       std::unique_ptr<TabContextItemUploader> tab_context_item_uploader =
           nullptr);
   ActorKeyedServiceAdapter(const ActorKeyedServiceAdapter&) = delete;
@@ -81,12 +88,42 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
       optimization_guide::proto::ActionsResult result,
       const proto::ObservationConfig* observation_config);
 
+  // Returns the flow logger of `task_id`, or nullptr if the task is gone or
+  // does not log flows.
+  ActuationFlowLogger* GetFlowLogger(TaskId task_id) const;
+
+  // Starts the next turn of this transport session and returns its index.
+  int32_t StartNextSessionTurn();
+
+  // Logs the start of a turn of `action_count` actions for `task_id`. Returns
+  // false if the task cannot accept a turn or has no flow logger.
+  bool LogTurnStart(TaskId task_id, int32_t action_count);
+
+  // Runs `callback` with the observations collected after a resume.
+  void OnObservationsCollectedForResume(
+      TaskId task_id,
+      base::TimeTicks start_time,
+      std::optional<proto::ObservationConfig> observation_config,
+      ResumeTaskCallback callback,
+      optimization_guide::proto::ActionsResult result);
+
+  void OnActionsPerformed(TaskId task_id,
+                          base::TimeTicks start_time,
+                          bool turn_started,
+                          ActuationFlowLogger::Actions actions,
+                          ActuationYieldCoordinator::StartedAct started_act,
+                          optimization_guide::proto::ActionsResult result);
   void OnTaskStateChanged(ActorTask& task);
 
   // ActorKeyedService and EnterprisePolicyChecker outlive this adapter.
   raw_ptr<ActorKeyedService> actor_service_;
   raw_ptr<const EnterprisePolicyChecker> enterprise_policy_checker_;
   const std::string transport_session_id_;
+  const ActuationFlowLogger::FlowSink flow_log_sink_;
+  // Index of the latest turn in this transport session. Valid once
+  // `has_started_any_turn_` is true.
+  int32_t session_turn_index_ = 0;
+  bool has_started_any_turn_ = false;
   ActorKeyedServiceProtoWrapper actor_keyed_service_proto_wrapper_{
       actor_service_};
   BrowserActuatorActorFlowDelegate flow_delegate_;

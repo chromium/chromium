@@ -519,8 +519,11 @@ source_set("chrome_actuation_transport_handler_factory_impl") {
   deps = [
     ":actor",
     "//base",
+    "//chrome/browser/browser_actuator:log_service_factory",
+    "//chrome/browser/profiles:profile",
     "//chrome/browser/sync",
     "//components/actor/transport",
+    "//components/browser_actuator/public",
     "//components/stream_transport/public",
     "//components/stream_transport/public:buildflags",
   ]
@@ -734,6 +737,7 @@ source_set("unit_tests") {
     "//components/autofill/content/browser",
     "//components/bookmarks/browser",
     "//components/bookmarks/test",
+    "//components/browser_actuator/public",
     "//components/browser_actuator/public:feature_list",
     "//components/critical_actions/core/browser",
     "//components/history/core/browser",

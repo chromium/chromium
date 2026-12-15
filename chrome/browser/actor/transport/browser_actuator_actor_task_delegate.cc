@@ -26,6 +26,7 @@
 #include "base/types/expected.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/actuation_flow_logger.h"
 #include "chrome/browser/actor/transport/actuation_yield_coordinator.h"
 #include "chrome/browser/actor/transport/credential_selection_payload.h"
 #include "chrome/browser/actor/transport/credential_selection_yield_handler.h"
@@ -246,6 +247,12 @@ void BrowserActuatorActorTaskDelegate::RespondAndStopTask(
   std::move(respond).Run();
   if (!weak_self) {
     return;
+  }
+  if (ActorTask* task = actor_service_->GetTask(task_id);
+      task && task->flow_logger() && !task->flow_logger()->pending_failure()) {
+    task->flow_logger()->SetPendingFailure(ActuationFlowLogger::FailureDetails{
+        .reason = ActuationFlowLogger::ActuationTurnMetadata::
+            PERFORM_ACTIONS_FAILED});
   }
   actor_service_->StopTask(task_id, ActorTask::StoppedReason::kChromeFailure);
 }

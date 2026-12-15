@@ -267,12 +267,11 @@ TEST(CredentialSelectionYieldHandlerTest,
              webui::mojom::SelectCredentialDialogResponsePtr response) {
             *out = std::move(response);
             coord->CompleteAct(
-                std::move(token),
-                base::BindOnce([](const proto::ObservationConfig*) {
+                std::move(token), [](const proto::ObservationConfig*) {
                   proto::PerformActionsResponse resp;
                   resp.set_status(proto::PerformActionsResponse::STATUS_OK);
                   return resp;
-                }));
+                });
           },
           &coordinator, std::move(*started), &delivered_response));
 
@@ -334,13 +333,12 @@ TEST(CredentialSelectionYieldHandlerTest,
              webui::mojom::SelectCredentialDialogResponsePtr response) {
             *out = std::move(response);
             coord->CompleteAct(
-                std::move(token),
-                base::BindOnce([](const proto::ObservationConfig*) {
+                std::move(token), [](const proto::ObservationConfig*) {
                   proto::PerformActionsResponse resp;
                   resp.set_status(
                       proto::PerformActionsResponse::STATUS_ACTION_FAILED);
                   return resp;
-                }));
+                });
           },
           &coordinator, std::move(*started), &expired_response));
 
