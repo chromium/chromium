@@ -146,7 +146,14 @@ BASE_FEATURE(kComponentExtensionAllowWorkerChromeResources,
 BASE_FEATURE(kCrxInstallerVerifyReloadedManifest,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kCWSReviewPromptingNativeUI, base::FEATURE_DISABLED_BY_DEFAULT);
+// Not launched on desktop Android.
+BASE_FEATURE(kCWSReviewPromptingNativeUI,
+#if BUILDFLAG(IS_ANDROID)
+             base::FEATURE_DISABLED_BY_DEFAULT
+#else
+             base::FEATURE_ENABLED_BY_DEFAULT
+#endif
+);
 
 BASE_FEATURE(kDeclarativeNetRequestRestrictResponseHeaderValueMatching,
              base::FEATURE_ENABLED_BY_DEFAULT);
