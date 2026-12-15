@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_full_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_content_config.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_full_webui.h"
+#include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/compositor/compositor.h"
 #include "ui/gfx/presentation_feedback.h"
@@ -73,6 +74,16 @@ void OmniboxPopupLocationBarHost::Show() {
   }
   content_->UpdateAimButtonVisibility();
   UpdateLayout();
+  if (!was_shown) {
+    // `NativeViewHost` shows the reattached page's native view only in its
+    // next layout, and on macOS a hidden view can't become first responder.
+    // Lay out now, so `RequestFocus()` can focus the page. Lay out the whole
+    // widget, so the view is shown at its final position: the page reports an
+    // unbounded element's bounds relative to it.
+    if (views::Widget* widget = location_bar_view_->GetWidget()) {
+      widget->LayoutRootViewIfNecessary();
+    }
+  }
 }
 
 void OmniboxPopupLocationBarHost::OnContentPresented(
@@ -141,7 +152,13 @@ bool OmniboxPopupLocationBarHost::CompletedFirstVisuallyNonEmptyPaint() {
   return content_ && content_->CompletedFirstVisuallyNonEmptyPaint();
 }
 
-void OmniboxPopupLocationBarHost::DeactivateAndKillFocus() {}
+void OmniboxPopupLocationBarHost::DeactivateAndKillFocus() {
+  // Blurs the omnibox through `OnViewBlurred()` if `content_` has views focus.
+  ClearFocusFromContent();
+  if (controller_->edit_model()->has_focus()) {
+    BlurForFocusLoss();
+  }
+}
 
 bool OmniboxPopupLocationBarHost::DeferReshowPopup() {
   return false;
@@ -172,6 +189,53 @@ void OmniboxPopupLocationBarHost::OnViewBlurred(views::View* observed_view) {
   if (observed_view != content_ || IsViewsFocusInOmnibox()) {
     return;
   }
+  views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
+  if (TabDragController::IsActive() && IsBrowserOrPopupActive() &&
+      focus_manager && !focus_manager->GetFocusedView()) {
+    // `TabDragController::SaveFocus()` cleared views focus as a tab drag
+    // starts, before `LocationBarView::OnTabDraggingStatusChanged()` runs
+    // later in the same task. Defer the blur, so `LocationBarView` still sees
+    // the omnibox focused, and blurs and refocuses it as it does for the popup
+    // widget. The posted task blurs if `LocationBarView` didn't, e.g. if no
+    // drag started.
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&OmniboxPopupLocationBarHost::BlurIfFocusLeftOmnibox,
+                       weak_factory_.GetWeakPtr()));
+    return;
+  }
+  BlurForFocusLoss();
+}
+
+void OmniboxPopupLocationBarHost::OnViewFocused(views::View* observed_view) {
+  if (observed_view != content_ || IsShown()) {
+    return;
+  }
+  // Something restored views focus to the hidden `content_`, e.g.
+  // `TabDragController::RestoreFocus()` after a drag that `LocationBarView`
+  // didn't handle. Clear it in a posted task, since clearing focus now would
+  // re-enter `FocusManager`.
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&OmniboxPopupLocationBarHost::ClearFocusFromHiddenContent,
+                     weak_factory_.GetWeakPtr()));
+}
+
+void OmniboxPopupLocationBarHost::ClearFocusFromHiddenContent() {
+  views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
+  if (content_ && !IsShown() && focus_manager &&
+      content_->Contains(focus_manager->GetFocusedView())) {
+    ClearFocusFromContent();
+  }
+}
+
+void OmniboxPopupLocationBarHost::BlurIfFocusLeftOmnibox() {
+  if (controller_->edit_model()->has_focus() && !IsViewsFocusInOmnibox()) {
+    BlurForFocusLoss();
+  }
+}
+
+void OmniboxPopupLocationBarHost::BlurForFocusLoss() {
   // Query the top-level widget via `IsBrowserOrPopupActive()`: in macOS
   // fullscreen, `LocationBarView` lives in a non-activatable overlay widget.
   const bool is_window_active = IsBrowserOrPopupActive();
@@ -254,16 +318,32 @@ bool OmniboxPopupLocationBarHost::IsViewsFocusInOmnibox() const {
 
 void OmniboxPopupLocationBarHost::StoreLocationBarForReactivation() {
   views::FocusManager* focus_manager = location_bar_view_->GetFocusManager();
-  if (!IsBrowserOrPopupActive() && focus_manager &&
-      focus_manager->GetStoredFocusView() == content_) {
-    focus_manager->SetStoredFocusView(&*location_bar_view_);
-#if BUILDFLAG(IS_MAC)
-    // While inactive, take native first responder away from the WebView, so
-    // reactivation doesn't focus the page (WebView::OnWebContentsFocused())
-    // before LocationBarView's posted refocus runs.
-    focus_manager->ClearNativeFocus();
-#endif
+  if (!focus_manager || focus_manager->GetStoredFocusView() != content_) {
+    return;
   }
+  if (IsBrowserOrPopupActive()) {
+    // The window was reactivated before this task ran, e.g. as the window a
+    // tab was dragged out into closes. `FocusManager` can't restore focus to
+    // the hidden `content_` and leaves it stored, so restore focus to
+    // `LocationBarView` instead, unless something else already took focus.
+    // TODO(crbug.com/584371333): Let the host name `LocationBarView` as the
+    // view to store when `FocusManager` stores focus, instead of swapping it
+    // in a posted task (see crrev.com/c/8787982). That would remove this
+    // task, its Mac line and this branch.
+    if (!focus_manager->GetFocusedView()) {
+      focus_manager->SetFocusedViewWithReason(
+          &*location_bar_view_,
+          views::FocusManager::FocusChangeReason::kFocusRestore);
+    }
+    return;
+  }
+  focus_manager->SetStoredFocusView(&*location_bar_view_);
+#if BUILDFLAG(IS_MAC)
+  // While inactive, take native first responder away from the WebView, so
+  // reactivation doesn't focus the page (WebView::OnWebContentsFocused())
+  // before LocationBarView's posted refocus runs.
+  focus_manager->ClearNativeFocus();
+#endif
 }
 
 void OmniboxPopupLocationBarHost::ClearFocusFromContent() {
