@@ -181,6 +181,12 @@ mojom::WriteBlobToFileResult CopyFileAndMaybeWriteTimeModified(
       base::DeleteFile(copy_to);
       return mojom::WriteBlobToFileResult::kIOError;
     }
+    // The destination must always be the same size after the copy (see
+    // crbug.com/513713744).
+    if (base::GetFileSize(copy_to) != size) {
+      base::DeleteFile(copy_to);
+      return mojom::WriteBlobToFileResult::kInvalidBlob;
+    }
     // TODO(crbug.com/503013398): Flush `copy_to` if `flush_on_close` is true.
     return last_modified
                ? SetFileModificationTime(copy_to, last_modified.value())
