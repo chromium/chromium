@@ -146,7 +146,17 @@ ActuationYieldCoordinator::StartedAct::StartedAct(StartedAct&& other) noexcept
 
 ActuationYieldCoordinator::StartedAct::~StartedAct() = default;
 
-ActuationYieldCoordinator::ActuationYieldCoordinator() = default;
+ActuationYieldCoordinator::ActuationYieldCoordinator(
+    YieldEventCallback on_yield_began,
+    YieldEventCallback on_yield_resolved,
+    YieldEventCallback on_yield_cancelled)
+    : on_yield_began_(std::move(on_yield_began)),
+      on_yield_resolved_(std::move(on_yield_resolved)),
+      on_yield_cancelled_(std::move(on_yield_cancelled)) {
+  CHECK(on_yield_began_);
+  CHECK(on_yield_resolved_);
+  CHECK(on_yield_cancelled_);
+}
 ActuationYieldCoordinator::~ActuationYieldCoordinator() = default;
 
 base::expected<ActuationYieldCoordinator::StartedAct,
@@ -235,6 +245,13 @@ bool ActuationYieldCoordinator::BeginYield(
   in_flight->pending_yield = std::move(pending);
   TurnResponder responder = std::move(in_flight->responder);
 
+  base::WeakPtr<ActuationYieldCoordinator> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
+  on_yield_began_.Run(task_id);
+  if (!weak_self) {
+    return true;
+  }
+
   proto::PerformActionsResponse yielded_response;
   yielded_response.set_status(
       proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
@@ -262,6 +279,10 @@ void ActuationYieldCoordinator::ResolveYield(
 
   if (base::Time::Now() >= pending->expire_time) {
     in_flight->observation_config.reset();
+    on_yield_cancelled_.Run(task_id);
+    if (!weak_self) {
+      return;
+    }
     pending->handler->Cancel();
     pending.reset();
     if (weak_self) {
@@ -284,18 +305,29 @@ void ActuationYieldCoordinator::ResolveYield(
   }
 
   const uint64_t generation = in_flight->generation;
-  if (!pending->handler->Resolve(request) && weak_self) {
-    auto active_it = in_flight_acts_.find(task_id);
-    if (active_it != in_flight_acts_.end() &&
-        active_it->second->generation == generation &&
-        active_it->second->responder) {
-      InFlightAct* active = active_it->second.get();
-      active->pending_yield = std::move(pending);
-      active->observation_config = std::move(previous_observation_config);
-      TurnResponder responder = std::move(active->responder);
-      std::move(responder).Run(
-          base::unexpected(proto::ResolveYieldResponse::STATUS_INVALID_ANSWER));
+  base::OnceClosure resume = pending->handler->Resolve(request);
+  if (!weak_self) {
+    return;
+  }
+  if (resume) {
+    on_yield_resolved_.Run(task_id);
+    if (!weak_self) {
+      return;
     }
+    pending.reset();
+    std::move(resume).Run();
+    return;
+  }
+  auto active_it = in_flight_acts_.find(task_id);
+  if (active_it != in_flight_acts_.end() &&
+      active_it->second->generation == generation &&
+      active_it->second->responder) {
+    InFlightAct* active = active_it->second.get();
+    active->pending_yield = std::move(pending);
+    active->observation_config = std::move(previous_observation_config);
+    TurnResponder responder = std::move(active->responder);
+    std::move(responder).Run(
+        base::unexpected(proto::ResolveYieldResponse::STATUS_INVALID_ANSWER));
   }
 }
 
@@ -307,6 +339,12 @@ void ActuationYieldCoordinator::InvalidatePendingYield(TaskId task_id) {
   InFlightAct* in_flight = it->second.get();
   std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
   in_flight->observation_config.reset();
+  base::WeakPtr<ActuationYieldCoordinator> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
+  on_yield_cancelled_.Run(task_id);
+  if (!weak_self) {
+    return;
+  }
   // Destroy `pending` only after mutating `in_flight`, since
   // `~PendingYieldHandler()` may synchronously complete or drop the
   // `StartedAct` and erase `in_flight` from `in_flight_acts_`.
@@ -342,7 +380,20 @@ void ActuationYieldCoordinator::CompleteAct(
 
   std::unique_ptr<InFlightAct> in_flight = std::move(it->second);
   in_flight_acts_.erase(it);
-  in_flight->pending_yield.reset();
+  std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
+
+  if (pending) {
+    base::WeakPtr<ActuationYieldCoordinator> weak_self =
+        weak_ptr_factory_.GetWeakPtr();
+    on_yield_cancelled_.Run(task_id);
+    if (!weak_self) {
+      return;
+    }
+    pending.reset();
+    if (!weak_self) {
+      return;
+    }
+  }
 
   if (!in_flight->responder) {
     return;
@@ -366,6 +417,12 @@ void ActuationYieldCoordinator::OnPendingYieldExpired(
   InFlightAct* in_flight = it->second.get();
   std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
   in_flight->observation_config.reset();
+  base::WeakPtr<ActuationYieldCoordinator> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
+  on_yield_cancelled_.Run(task_id);
+  if (!weak_self) {
+    return;
+  }
   pending->handler->Cancel();
 }
 
@@ -378,7 +435,20 @@ void ActuationYieldCoordinator::OnStartedActDropped(TaskId task_id,
 
   std::unique_ptr<InFlightAct> in_flight = std::move(it->second);
   in_flight_acts_.erase(it);
-  in_flight->pending_yield.reset();
+  std::unique_ptr<PendingYield> pending = std::move(in_flight->pending_yield);
+
+  if (pending) {
+    base::WeakPtr<ActuationYieldCoordinator> weak_self =
+        weak_ptr_factory_.GetWeakPtr();
+    on_yield_cancelled_.Run(task_id);
+    if (!weak_self) {
+      return;
+    }
+    pending.reset();
+    if (!weak_self) {
+      return;
+    }
+  }
 
   if (in_flight->responder) {
     std::move(in_flight->responder).Run(MakeDroppedActResponse());

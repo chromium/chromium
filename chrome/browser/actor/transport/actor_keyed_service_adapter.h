@@ -114,6 +114,9 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
                           ActuationYieldCoordinator::StartedAct started_act,
                           optimization_guide::proto::ActionsResult result);
   void OnTaskStateChanged(ActorTask& task);
+  void OnYieldBegan(TaskId task_id);
+  void OnYieldResolved(TaskId task_id);
+  void OnYieldCancelled(TaskId task_id);
 
   // ActorKeyedService and EnterprisePolicyChecker outlive this adapter.
   raw_ptr<ActorKeyedService> actor_service_;
@@ -127,10 +130,14 @@ class ActorKeyedServiceAdapter : public ActuationDelegate {
   ActorKeyedServiceProtoWrapper actor_keyed_service_proto_wrapper_{
       actor_service_};
   BrowserActuatorActorFlowDelegate flow_delegate_;
-  // Must be declared after `actor_keyed_service_proto_wrapper_`: the wrapper
-  // owns in-flight completion closures that hold `StartedAct` tokens, so
-  // destroying `yield_coordinator_` first ensures dropped tokens do not invoke
-  // `ActCallback`s during adapter destruction.
+  // Must be declared after `actor_service_`, `flow_log_sink_`, and
+  // `actor_keyed_service_proto_wrapper_`, and before
+  // `task_state_changed_subscription_` and `weak_ptr_factory_`. Its yield
+  // callbacks use `base::Unretained(this)`, so it must be destroyed after
+  // state callbacks unsubscribe and before the members those callbacks use.
+  // The wrapper owns in-flight completion closures that hold `StartedAct`
+  // tokens, so destroying `yield_coordinator_` first ensures dropped tokens
+  // do not invoke `ActCallback`s during adapter destruction.
   ActuationYieldCoordinator yield_coordinator_;
   // Declared after `yield_coordinator_` so `yield_coordinator_` outlives
   // `task_delegate_` and its in-flight uploads tear down before yield state.

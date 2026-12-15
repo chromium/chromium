@@ -1546,6 +1546,11 @@ void ActorTask::RecordFlowStateTransition(State old_state, State new_state) {
     case kPausedByUser:
       flow_logger_->LogActuationPaused();
       return;
+    case kWaitingOnUser:
+      if (interrupt_reason_ == InterruptReason::kWaitingUserConfirmation) {
+        flow_logger_->LogUserConfirmationRequired();
+      }
+      return;
     case kFinished:
       flow_logger_->LogTaskCompleted();
       return;
@@ -1577,13 +1582,19 @@ void ActorTask::RecordFlowStateTransition(State old_state, State new_state) {
       return;
     }
     case kCreated:
+      return;
     case kPausedByActor:
-    case kWaitingOnUser:
+      flow_logger_->CancelUserConfirmation();
       return;
     case kActing:
     case kReflecting:
+      // A user confirmation waits in kWaitingOnUser after an interrupt.
+      // `LogUserProvidedResponse()` does nothing unless a confirmation is
+      // pending.
       if (old_state == kPausedByUser) {
         flow_logger_->LogActuationResumed();
+      } else if (old_state == kWaitingOnUser) {
+        flow_logger_->LogUserProvidedResponse();
       }
       return;
   }

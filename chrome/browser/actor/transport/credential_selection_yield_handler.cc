@@ -7,6 +7,8 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "chrome/common/actor_webui.mojom.h"
 #include "components/actor/transport/proto/actuation_transport.pb.h"
 
@@ -32,10 +34,10 @@ CredentialSelectionYieldHandler::CredentialSelectionYieldHandler(
 
 CredentialSelectionYieldHandler::~CredentialSelectionYieldHandler() = default;
 
-bool CredentialSelectionYieldHandler::Resolve(
+base::OnceClosure CredentialSelectionYieldHandler::Resolve(
     const proto::ResolveYieldRequest& request) {
   if (!callback_ || !request.has_credential_selection()) {
-    return false;
+    return base::OnceClosure();
   }
 
   const proto::CredentialSelectionResolution& resolution =
@@ -45,20 +47,18 @@ bool CredentialSelectionYieldHandler::Resolve(
 
   if (!resolution.denied()) {
     if (resolution.opaque_choice_id().empty()) {
-      return false;
+      return base::OnceClosure();
     }
     auto it = choice_map_.find(resolution.opaque_choice_id());
     if (it == choice_map_.end()) {
-      return false;
+      return base::OnceClosure();
     }
     response->selected_credential_id = it->second.credential_id.value();
     response->permission_duration = it->second.permission_duration;
   }
 
   choice_map_.clear();
-  ActorTaskDelegate::CredentialSelectedCallback callback = std::move(callback_);
-  std::move(callback).Run(std::move(response));
-  return true;
+  return base::BindOnce(std::move(callback_), std::move(response));
 }
 
 void CredentialSelectionYieldHandler::Cancel() {

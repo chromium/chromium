@@ -292,6 +292,16 @@ ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
       transport_session_id_(std::move(transport_session_id)),
       flow_log_sink_(std::move(flow_log_sink)),
       flow_delegate_(*actor_service_),
+      // `base::Unretained(this)` is safe: `yield_coordinator_` is destroyed
+      // before `actor_service_` and `flow_log_sink_` (see the member order in
+      // the header).
+      yield_coordinator_(
+          base::BindRepeating(&ActorKeyedServiceAdapter::OnYieldBegan,
+                              base::Unretained(this)),
+          base::BindRepeating(&ActorKeyedServiceAdapter::OnYieldResolved,
+                              base::Unretained(this)),
+          base::BindRepeating(&ActorKeyedServiceAdapter::OnYieldCancelled,
+                              base::Unretained(this))),
       task_delegate_(actor_service_,
                      &yield_coordinator_,
                      std::move(tab_context_item_uploader)) {
@@ -766,4 +776,21 @@ void ActorKeyedServiceAdapter::OnTaskStateChanged(ActorTask& task) {
   }
 }
 
+void ActorKeyedServiceAdapter::OnYieldBegan(TaskId task_id) {
+  if (ActuationFlowLogger* flow_logger = GetFlowLogger(task_id)) {
+    flow_logger->LogUserConfirmationRequired();
+  }
+}
+
+void ActorKeyedServiceAdapter::OnYieldResolved(TaskId task_id) {
+  if (ActuationFlowLogger* flow_logger = GetFlowLogger(task_id)) {
+    flow_logger->LogUserProvidedResponse();
+  }
+}
+
+void ActorKeyedServiceAdapter::OnYieldCancelled(TaskId task_id) {
+  if (ActuationFlowLogger* flow_logger = GetFlowLogger(task_id)) {
+    flow_logger->CancelUserConfirmation();
+  }
+}
 }  // namespace actor
