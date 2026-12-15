@@ -20,7 +20,6 @@
 #include "base/version.h"
 #include "base/win/registry.h"
 #include "base/win/scoped_variant.h"
-#include "base/win/windows_version.h"
 #include "chrome/browser/google/google_update_app_command.h"
 #include "chrome/browser/platform_experience/delegated_tasks/peh_launcher.h"
 #include "chrome/install_static/install_util.h"
@@ -210,8 +209,7 @@ void SetInstallerLauncherDelegateForTesting(  // IN-TEST
 }
 
 void MaybeInstallPlatformExperienceHelper() {
-  if (base::win::GetVersion() < base::win::Version::WIN10 ||
-      base::IsManagedOrEnterpriseDevice()) {
+  if (base::IsManagedOrEnterpriseDevice()) {
     return;
   }
 
