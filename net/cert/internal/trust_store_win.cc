@@ -489,6 +489,7 @@ class TrustStoreWin::Impl
       // If a cert is in the windows distruted store, it is considered
       // distrusted for all purporses. EKU isn't checked. See crbug.com/1355961.
       if (std::ranges::equal(cert_span, cert_from_store_span)) {
+        CertFreeCertificateContext(cert_from_store);
         return bssl::CertificateTrust::ForDistrusted();
       }
     }
@@ -502,6 +503,7 @@ class TrustStoreWin::Impl
         // If we find at least one version of the cert that is trusted for TLS
         // Server Auth, we will trust the cert.
         if (IsCertTrustedForServerAuth(cert_from_store)) {
+          CertFreeCertificateContext(cert_from_store);
           return RootCertTrust();
         }
       }
@@ -516,6 +518,7 @@ class TrustStoreWin::Impl
         // If we find at least one version of the cert that is trusted for TLS
         // Server Auth, we will trust the cert.
         if (IsCertTrustedForServerAuth(cert_from_store)) {
+          CertFreeCertificateContext(cert_from_store);
           return TrustedPeopleTrust();
         }
       }
