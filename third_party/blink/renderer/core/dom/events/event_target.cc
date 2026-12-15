@@ -42,6 +42,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/js_event_listener.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_add_event_listener_options.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_observable_event_listener_options.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_addeventlisteneroptions_boolean.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_boolean_eventlisteneroptions.h"
@@ -329,6 +330,14 @@ void ObservableEventListener::Invoke(ExecutionContext* execution_context,
   // built-ins that push no JS frame onto the stack).
   v8::Context::BackupIncumbentScope backup_incumbent_scope(
       incumbent_script_state_->GetContext());
+  // Enter a microtasks scope for the subscriber's agent before invoking
+  // `subscriber_->next()`, which may synchronously run script (such as getters
+  // accessed by promise resolution or iterator close) when dispatched from
+  // another agent or outside script.
+  // TODO(crbug.com/580858212): Constructed inside `BackupIncumbentScope`
+  // (diverging from spec cleanup order, matching `JSEventListener`) until V8
+  // isolates incumbent lookups across microtask checkpoints.
+  V8RunMicrotasksScope microtasks_scope(script_state_);
   ScriptValue script_value = ScriptValue::From(script_state_, event);
 
   subscriber_->next(script_value);

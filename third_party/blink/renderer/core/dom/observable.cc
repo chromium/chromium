@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_catch_callback.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_mapper.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_microtasks_scope.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_observable_inspector.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_observable_inspector_abort_handler.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_observer.h"
@@ -1803,6 +1804,13 @@ class OperatorFromAsyncIterableSubscribeDelegate final
       // abort steps that may have been triggered from another realm.
       v8::Context::BackupIncumbentScope backup_incumbent_scope(
           incumbent_script_state_->GetContext());
+      // Enter a microtasks scope for the observable's agent before calling
+      // `CloseAsync()`, which synchronously accesses `return` (potentially
+      // invoking a getter) during aborts triggered from another agent.
+      // TODO(crbug.com/580858212): Constructed inside `BackupIncumbentScope`
+      // (diverging from spec cleanup order, matching `JSEventListener`) until
+      // V8 isolates incumbent lookups across microtask checkpoints.
+      V8RunMicrotasksScope microtasks_scope(script_state_);
       iterator_.CloseAsync(
           script_state_,
           ExceptionContext(v8::ExceptionContext::kOperation, "Observable",
@@ -2137,6 +2145,13 @@ class OperatorFromIterableSubscribeDelegate final
         // during abort steps that may have been triggered from another realm.
         v8::Context::BackupIncumbentScope backup_incumbent_scope(
             incumbent_script_state_->GetContext());
+        // Enter a microtasks scope for the observable's agent before calling
+        // `CloseSync()`, which synchronously accesses `return` (potentially
+        // invoking a getter) during aborts triggered from another agent.
+        // TODO(crbug.com/580858212): Constructed inside `BackupIncumbentScope`
+        // (diverging from spec cleanup order, matching `JSEventListener`) until
+        // V8 isolates incumbent lookups across microtask checkpoints.
+        V8RunMicrotasksScope microtasks_scope(script_state_);
         v8::TryCatch try_catch(isolate);
         // Don't ApplyContextToException(), because CloseSync() might return
         // a user-defined exception, which we shouldn't modify.
