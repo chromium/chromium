@@ -9,6 +9,7 @@
 
 #include "base/android/scoped_java_ref.h"
 #include "base/memory/raw_ptr.h"
+#include "components/find_in_page/find_types.h"
 #include "content/public/browser/web_contents.h"
 
 namespace find_in_page {
@@ -26,7 +27,7 @@ class FindInPageBridge {
                     bool forward_direction,
                     bool case_sensitive);
 
-  void StopFinding(JNIEnv* env, bool clearSelection);
+  void StopFinding(JNIEnv* env, SelectionAction selection_action);
 
   base::android::ScopedJavaLocalRef<jstring> GetPreviousFindText(JNIEnv* env);
 

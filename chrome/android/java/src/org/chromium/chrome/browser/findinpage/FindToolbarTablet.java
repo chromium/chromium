@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.SideUiSpecs;
 import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.UiUpdateRequest;
 import org.chromium.chrome.browser.ui.side_ui.SideUiObserver;
 import org.chromium.components.browser_ui.widget.animation.CancelAwareAnimatorListener;
+import org.chromium.components.find_in_page.SelectionAction;
 import org.chromium.ui.base.LocalizationUtils;
 import org.chromium.ui.interpolators.Interpolators;
 
@@ -112,9 +113,9 @@ public class FindToolbarTablet extends FindToolbar implements SideUiObserver {
     }
 
     @Override
-    protected void handleDeactivation(boolean clearSelection) {
+    protected void handleDeactivation(@SelectionAction int selectionAction) {
         if (mCurrentAnimation != mAnimationLeave) setShowState(false);
-        super.handleDeactivation(clearSelection);
+        super.handleDeactivation(selectionAction);
     }
 
     @Override

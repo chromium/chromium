@@ -11,6 +11,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
@@ -43,6 +44,7 @@ import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -59,6 +61,7 @@ import org.chromium.chrome.browser.ui.side_ui.SideUiCoordinator.UiUpdateRequest;
 import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.components.find_in_page.FindInPageBridge;
 import org.chromium.components.find_in_page.FindInPageBridgeJni;
+import org.chromium.components.find_in_page.SelectionAction;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.LocalizationUtils;
@@ -310,35 +313,8 @@ public class FindToolbarTabletUnitTest {
     @Test
     @EnableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
     public void testFindNext() {
-        setUpCurrentTab();
-        FindInPageBridgeJni.setInstanceForTesting(mFindInPageBridgeJni);
-        when(mFindInPageBridgeJni.init(any(), any()))
-                .thenAnswer(inv -> JniUniquePtr.createForTesting(1L));
-        when(mFindInPageBridgeJni.getPreviousFindText(any())).thenReturn("pitts");
-        when(mTabModelSelector.getCurrentTabModelSupplier())
-                .thenReturn(ObservableSuppliers.createMonotonic());
-        when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardDelegate);
-        doAnswer(
-                        inv -> {
-                            inv.<Animator>getArgument(0).end();
-                            return null;
-                        })
-                .when(mWindowAndroid)
-                .startAnimationOverContent(any());
-
-        Activity activity = mActivityController.get();
-        FrameLayout root = new FrameLayout(activity);
-        View otherView = new View(activity);
-        otherView.setFocusable(true);
-        otherView.setFocusableInTouchMode(true);
-        root.addView(otherView);
-        root.addView(mFindToolbarTablet);
-        activity.setContentView(root);
-        mActivityController.windowFocusChanged(true);
+        View otherView = setUpFindToolbarForInteraction("pitts");
         assertTrue(mFindToolbarTablet.mFindQuery.hasWindowFocus());
-        mFindToolbarTablet.setSecondaryUiContainer(root);
-        mFindToolbarTablet.setBrowserControlsStateProvider(mBrowserControlsStateProvider);
-        mFindToolbarTablet.setAnchorView(mAnchorView);
 
         // Hidden with restored query: activates, focuses input, and searches without showing
         // keyboard.
@@ -397,10 +373,86 @@ public class FindToolbarTabletUnitTest {
                 .startFinding(any(), anyString(), anyBoolean(), anyBoolean());
     }
 
+    @Test
+    public void testCtrlEnter() {
+        setUpFindToolbarForInteraction("link");
+        mFindToolbarTablet.activate();
+        ShadowLooper.idleMainLooper();
+        clearInvocations(mFindInPageBridgeJni);
+
+        // Ctrl+Shift+Enter steps backwards instead of closing/activating.
+        assertTrue(
+                dispatchToolbarKey(
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_ENTER,
+                        KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON));
+        assertEquals(View.VISIBLE, mFindToolbarTablet.getVisibility());
+        verify(mFindInPageBridgeJni).startFinding(any(), eq("link"), eq(false), eq(false));
+        verify(mFindInPageBridgeJni, never()).stopFinding(any(), anyInt());
+
+        // Ctrl+Enter activates even when a non-query child holds focus and consumes key-up.
+        mFindToolbarTablet.mFindNextButton.setEnabled(true);
+        mFindToolbarTablet.mFindNextButton.setFocusable(true);
+        mFindToolbarTablet.mFindNextButton.setFocusableInTouchMode(true);
+        mFindToolbarTablet.mFindNextButton.requestFocus();
+        assertTrue(mFindToolbarTablet.mFindNextButton.hasFocus());
+        clearInvocations(mFindInPageBridgeJni);
+        assertTrue(
+                dispatchToolbarKey(
+                        KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, KeyEvent.META_CTRL_ON));
+        assertTrue(
+                dispatchToolbarKey(
+                        KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, KeyEvent.META_CTRL_ON));
+        assertEquals(View.GONE, mFindToolbarTablet.getVisibility());
+        verify(mFindInPageBridgeJni).stopFinding(any(), eq(SelectionAction.ACTIVATE));
+    }
+
     private void setUpCurrentTab() {
         when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mTab.isNativePage()).thenReturn(false);
+    }
+
+    private View setUpFindToolbarForInteraction(String previousFindText) {
+        setUpCurrentTab();
+        FindInPageBridgeJni.setInstanceForTesting(mFindInPageBridgeJni);
+        when(mFindInPageBridgeJni.init(any(), any()))
+                .thenAnswer(inv -> JniUniquePtr.createForTesting(1L));
+        when(mFindInPageBridgeJni.getPreviousFindText(any())).thenReturn(previousFindText);
+        when(mTabModelSelector.getCurrentTabModelSupplier())
+                .thenReturn(ObservableSuppliers.createMonotonic());
+        when(mWindowAndroid.getKeyboardDelegate()).thenReturn(mKeyboardDelegate);
+        doAnswer(
+                        inv -> {
+                            inv.<Animator>getArgument(0).end();
+                            return null;
+                        })
+                .when(mWindowAndroid)
+                .startAnimationOverContent(any());
+
+        Activity activity = mActivityController.get();
+        FrameLayout root = new FrameLayout(activity);
+        View otherView = new View(activity);
+        otherView.setFocusable(true);
+        otherView.setFocusableInTouchMode(true);
+        root.addView(otherView);
+        mFindToolbarTablet.setLayoutParams(
+                new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(mFindToolbarTablet);
+        activity.setContentView(root);
+        mActivityController.windowFocusChanged(true);
+        ShadowLooper.idleMainLooper();
+        mFindToolbarTablet.setSecondaryUiContainer(root);
+        mFindToolbarTablet.setBrowserControlsStateProvider(mBrowserControlsStateProvider);
+        mFindToolbarTablet.setAnchorView(mAnchorView);
+        return otherView;
+    }
+
+    private boolean dispatchToolbarKey(int action, int keyCode, int metaState) {
+        return mFindToolbarTablet.dispatchKeyEvent(
+                new KeyEvent(0, 0, action, keyCode, 0, metaState));
     }
 
     private SideUiSpecs createSideUiSpecs(int rightWidth, @HeightType int rightHeightType) {

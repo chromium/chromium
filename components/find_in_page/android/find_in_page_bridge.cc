@@ -34,10 +34,10 @@ void FindInPageBridge::StartFinding(JNIEnv* env,
           true /* find_match */);
 }
 
-void FindInPageBridge::StopFinding(JNIEnv* env, bool clearSelection) {
+void FindInPageBridge::StopFinding(JNIEnv* env,
+                                   SelectionAction selection_action) {
   find_in_page::FindTabHelper::FromWebContents(web_contents_)
-      ->StopFinding(clearSelection ? find_in_page::SelectionAction::kClear
-                                   : find_in_page::SelectionAction::kKeep);
+      ->StopFinding(selection_action);
 }
 
 ScopedJavaLocalRef<jstring> FindInPageBridge::GetPreviousFindText(JNIEnv* env) {

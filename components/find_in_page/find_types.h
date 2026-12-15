@@ -9,6 +9,7 @@ namespace find_in_page {
 
 // An enum listing the possible actions to take on a find-in-page selection
 // in the page when ending the find session.
+// GENERATED_JAVA_ENUM_PACKAGE: org.chromium.components.find_in_page
 enum class SelectionAction {
   kKeep,     // Translate the find selection into a normal selection.
   kClear,    // Clear the find selection.

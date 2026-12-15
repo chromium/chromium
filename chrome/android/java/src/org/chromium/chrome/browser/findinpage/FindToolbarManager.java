@@ -21,6 +21,7 @@ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
+import org.chromium.components.find_in_page.SelectionAction;
 import org.chromium.ui.base.WindowAndroid;
 
 /** Manages the interactions with the find toolbar. */
@@ -107,7 +108,7 @@ public class FindToolbarManager {
     public void hideToolbar(boolean clearSelection) {
         if (mFindToolbar == null) return;
 
-        mFindToolbar.deactivate(clearSelection);
+        mFindToolbar.deactivate(clearSelection ? SelectionAction.CLEAR : SelectionAction.KEEP);
     }
 
     /**

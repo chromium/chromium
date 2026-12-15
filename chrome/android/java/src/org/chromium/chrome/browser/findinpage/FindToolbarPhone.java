@@ -15,6 +15,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.R;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
+import org.chromium.components.find_in_page.SelectionAction;
 
 /** A phone specific version of the {@link FindToolbar}. */
 @NullMarked
@@ -37,9 +38,9 @@ public class FindToolbarPhone extends FindToolbar {
     }
 
     @Override
-    protected void handleDeactivation(boolean clearSelection) {
+    protected void handleDeactivation(@SelectionAction int selectionAction) {
         setVisibility(View.GONE);
-        super.handleDeactivation(clearSelection);
+        super.handleDeactivation(selectionAction);
     }
 
     @Override
