@@ -5,13 +5,17 @@
 #include "chrome/browser/bookmarks/bookmark_parent_folder_children.h"
 
 #include <cstddef>
+#include <variant>
 
 #include "base/check_op.h"
+#include "base/notreached.h"
 #include "chrome/browser/bookmarks/permanent_folder_ordering_tracker.h"
 #include "components/bookmarks/browser/bookmark_node.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 
 using bookmarks::BookmarkNode;
+
+BookmarkParentFolderChildren::BookmarkParentFolderChildren() = default;
 
 BookmarkParentFolderChildren::BookmarkParentFolderChildren(
     const BookmarkNode* node)
@@ -47,6 +51,7 @@ const BookmarkNode* BookmarkParentFolderChildren::operator[](
   CHECK_LT(index, size());
   return std::visit(
       absl::Overload{
+          [](EmptyChildrenProvider) -> const BookmarkNode* { NOTREACHED(); },
           [index](const BookmarkNode* parent) -> const BookmarkNode* {
             return parent->children()[index];
           },
@@ -59,6 +64,7 @@ const BookmarkNode* BookmarkParentFolderChildren::operator[](
 size_t BookmarkParentFolderChildren::size() const {
   return std::visit(
       absl::Overload{
+          [](EmptyChildrenProvider) -> size_t { return 0u; },
           [](const BookmarkNode* parent) { return parent->children().size(); },
           [](const PermanentFolderOrderingTracker* tracker) {
             return tracker->GetChildrenCount();

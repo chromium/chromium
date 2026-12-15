@@ -4,6 +4,8 @@
 
 #include "components/sync_bookmarks/synced_bookmark_tracker.h"
 
+#include <memory>
+
 #include "base/base64.h"
 #include "base/hash/hash.h"
 #include "base/strings/utf_string_conversions.h"
@@ -43,6 +45,12 @@ constexpr int kNumPermanentNodes = 3;
 const char kBookmarkBarId[] = "bookmark_bar_id";
 const char kMobileBookmarksId[] = "synced_bookmarks_id";
 const char kOtherBookmarksId[] = "other_bookmarks_id";
+
+std::unique_ptr<bookmarks::BookmarkNode> CreateNode(int64_t id,
+                                                    const base::Uuid& uuid,
+                                                    const GURL& url = GURL()) {
+  return std::make_unique<bookmarks::BookmarkNode>(id, uuid, url);
+}
 
 // Redefinition of |enum CorruptionReason| in synced_bookmark_tracker.cc to be
 // used in tests.
@@ -147,11 +155,11 @@ TEST(SyncedBookmarkTrackerTest, ShouldAddEntity) {
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics(/*title=*/std::string(), /*url=*/std::string());
 
-  bookmarks::BookmarkNode node(kId, kGuid, kUrl);
+  std::unique_ptr<bookmarks::BookmarkNode> node = CreateNode(kId, kGuid, kUrl);
   const SyncedBookmarkTrackerEntity* entity = tracker->AddRemote(
-      &node, kSyncId, kServerVersion, kCreationTime, specifics);
+      node.get(), kSyncId, kServerVersion, kCreationTime, specifics);
   ASSERT_THAT(entity, NotNull());
-  EXPECT_THAT(entity->bookmark_node(), Eq(&node));
+  EXPECT_THAT(entity->bookmark_node(), Eq(node.get()));
   EXPECT_THAT(entity->GetClientTagHash(),
               Eq(syncer::ClientTagHash::FromUnhashed(
                   syncer::BOOKMARKS, kGuid.AsLowercaseString())));
@@ -164,7 +172,7 @@ TEST(SyncedBookmarkTrackerTest, ShouldAddEntity) {
           .Equals(syncer::UniquePosition::FromProto(
               specifics.bookmark().unique_position())));
   EXPECT_THAT(tracker->GetEntityForSyncIdExhaustively(kSyncId), Eq(entity));
-  EXPECT_THAT(tracker->GetEntityForBookmarkNode(&node), Eq(entity));
+  EXPECT_THAT(tracker->GetEntityForBookmarkNode(node.get()), Eq(entity));
   EXPECT_THAT(
       tracker->GetEntityForClientTagHash(syncer::ClientTagHash::FromUnhashed(
           syncer::BOOKMARKS, kGuid.AsLowercaseString())),
@@ -188,12 +196,12 @@ TEST(SyncedBookmarkTrackerTest, ShouldRemoveEntity) {
   const base::Time kModificationTime(base::Time::Now() - base::Seconds(1));
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics(/*title=*/std::string(), /*url=*/std::string());
-  bookmarks::BookmarkNode node(kId, kGuid, GURL());
+  std::unique_ptr<bookmarks::BookmarkNode> node = CreateNode(kId, kGuid);
   SyncedBookmarkTrackerEntity* entity = tracker->AddRemote(
-      &node, kSyncId, kServerVersion, kModificationTime, specifics);
+      node.get(), kSyncId, kServerVersion, kModificationTime, specifics);
   ASSERT_THAT(entity, NotNull());
   ASSERT_THAT(tracker->GetEntityForSyncIdExhaustively(kSyncId), Eq(entity));
-  ASSERT_THAT(tracker->GetEntityForBookmarkNode(&node), Eq(entity));
+  ASSERT_THAT(tracker->GetEntityForBookmarkNode(node.get()), Eq(entity));
   ASSERT_THAT(
       tracker->GetEntityForClientTagHash(syncer::ClientTagHash::FromUnhashed(
           syncer::BOOKMARKS, kGuid.AsLowercaseString())),
@@ -202,7 +210,7 @@ TEST(SyncedBookmarkTrackerTest, ShouldRemoveEntity) {
   tracker->Remove(entity);
 
   EXPECT_THAT(tracker->GetEntityForSyncIdExhaustively(kSyncId), IsNull());
-  EXPECT_THAT(tracker->GetEntityForBookmarkNode(&node), IsNull());
+  EXPECT_THAT(tracker->GetEntityForBookmarkNode(node.get()), IsNull());
   EXPECT_THAT(
       tracker->GetEntityForClientTagHash(syncer::ClientTagHash::FromUnhashed(
           syncer::BOOKMARKS, kGuid.AsLowercaseString())),
@@ -221,8 +229,10 @@ TEST(SyncedBookmarkTrackerTest, ShouldBuildBookmarkModelMetadata) {
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics(/*title=*/std::string(), /*url=*/std::string());
 
-  bookmarks::BookmarkNode node(kId, base::Uuid::GenerateRandomV4(), kUrl);
-  tracker->AddRemote(&node, kSyncId, kServerVersion, kCreationTime, specifics);
+  std::unique_ptr<bookmarks::BookmarkNode> node =
+      CreateNode(kId, base::Uuid::GenerateRandomV4(), kUrl);
+  tracker->AddRemote(node.get(), kSyncId, kServerVersion, kCreationTime,
+                     specifics);
 
   sync_pb::BookmarkModelMetadata bookmark_model_metadata =
       tracker->BuildBookmarkModelMetadata();
@@ -244,9 +254,10 @@ TEST(SyncedBookmarkTrackerTest,
   const base::Time kModificationTime(base::Time::Now() - base::Seconds(1));
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics(/*title=*/std::string(), /*url=*/std::string());
-  bookmarks::BookmarkNode node(kId, base::Uuid::GenerateRandomV4(), GURL());
+  std::unique_ptr<bookmarks::BookmarkNode> node =
+      CreateNode(kId, base::Uuid::GenerateRandomV4());
   SyncedBookmarkTrackerEntity* entity = tracker->AddRemote(
-      &node, kSyncId, kServerVersion, kModificationTime, specifics);
+      node.get(), kSyncId, kServerVersion, kModificationTime, specifics);
 
   EXPECT_THAT(tracker->HasLocalChanges(), Eq(false));
   entity->IncrementSequenceNumber();
@@ -265,11 +276,12 @@ TEST(SyncedBookmarkTrackerTest,
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics("Title", "http://foo.com");
 
-  bookmarks::BookmarkNode node(kId, kGuid, GURL("http://foo.com"));
+  std::unique_ptr<bookmarks::BookmarkNode> node =
+      CreateNode(kId, kGuid, GURL("http://foo.com"));
 
   // Track a new local creation.
   const SyncedBookmarkTrackerEntity* entity =
-      tracker->AddLocalCreation(&node, kSyncId, kCreationTime, specifics);
+      tracker->AddLocalCreation(node.get(), kSyncId, kCreationTime, specifics);
 
   ASSERT_THAT(entity, NotNull());
   ASSERT_FALSE(entity->metadata().specifics_hash().empty());
@@ -292,11 +304,12 @@ TEST(SyncedBookmarkTrackerTest,
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics("Title", "http://foo.com");
 
-  bookmarks::BookmarkNode node(kId, kGuid, GURL("http://foo.com"));
+  std::unique_ptr<bookmarks::BookmarkNode> node =
+      CreateNode(kId, kGuid, GURL("http://foo.com"));
 
   // Track a synced entity.
   SyncedBookmarkTrackerEntity* entity = tracker->AddRemote(
-      &node, kSyncId, kServerVersion, kCreationTime, specifics);
+      node.get(), kSyncId, kServerVersion, kCreationTime, specifics);
 
   ASSERT_THAT(entity, NotNull());
   ASSERT_FALSE(entity->metadata().specifics_hash().empty());
@@ -319,11 +332,11 @@ TEST(SyncedBookmarkTrackerTest, ShouldVerifyIsVersionAlreadyKnown) {
   const base::Time kCreationTime = base::Time::Now();
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics(/*title=*/std::string(), /*url=*/std::string());
-  bookmarks::BookmarkNode node(/*id=*/1, base::Uuid::GenerateRandomV4(),
-                               GURL());
+  std::unique_ptr<bookmarks::BookmarkNode> node =
+      CreateNode(/*id=*/1, base::Uuid::GenerateRandomV4());
 
   const SyncedBookmarkTrackerEntity* entity = tracker->AddRemote(
-      &node, kSyncId, kServerVersion, kCreationTime, specifics);
+      node.get(), kSyncId, kServerVersion, kCreationTime, specifics);
 
   EXPECT_TRUE(entity->IsVersionAlreadyKnown(kServerVersion - 1));
   EXPECT_TRUE(entity->IsVersionAlreadyKnown(kServerVersion));
@@ -341,11 +354,11 @@ TEST(SyncedBookmarkTrackerTest, ShouldRecordIgnoredRemoteUpdate) {
   const base::Time kModificationTime(base::Time::Now() - base::Seconds(1));
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics(/*title=*/std::string(), /*url=*/std::string());
-  bookmarks::BookmarkNode node(/*id=*/1, base::Uuid::GenerateRandomV4(),
-                               GURL());
+  std::unique_ptr<bookmarks::BookmarkNode> node =
+      CreateNode(/*id=*/1, base::Uuid::GenerateRandomV4());
   // Track a sync entity.
   SyncedBookmarkTrackerEntity* entity = tracker->AddRemote(
-      &node, kSyncId, kServerVersion, kModificationTime, specifics);
+      node.get(), kSyncId, kServerVersion, kModificationTime, specifics);
 
   ASSERT_THAT(entity, NotNull());
 
@@ -361,7 +374,7 @@ TEST(SyncedBookmarkTrackerTest, ShouldRecordIgnoredRemoteUpdate) {
   EXPECT_THAT(tracker->GetEntityForSyncIdExhaustively(kNewSyncId), Eq(entity));
 
   EXPECT_THAT(entity->metadata().server_id(), Eq(kNewSyncId));
-  EXPECT_THAT(entity->bookmark_node(), Eq(&node));
+  EXPECT_THAT(entity->bookmark_node(), Eq(node.get()));
   EXPECT_THAT(entity->metadata().server_version(), Eq(kNewServerVersion));
 }
 
@@ -507,27 +520,27 @@ TEST(SyncedBookmarkTrackerTest, ShouldMarkDeleted) {
   const base::Time kModificationTime(base::Time::Now() - base::Seconds(1));
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics(/*title=*/std::string(), /*url=*/std::string());
-  bookmarks::BookmarkNode node(kId, kGuid, GURL());
+  std::unique_ptr<bookmarks::BookmarkNode> node = CreateNode(kId, kGuid);
   SyncedBookmarkTrackerEntity* entity = tracker->AddRemote(
-      &node, kSyncId, kServerVersion, kModificationTime, specifics);
+      node.get(), kSyncId, kServerVersion, kModificationTime, specifics);
   const base::Location kLocation = FROM_HERE;
 
   ASSERT_THAT(tracker->TrackedUncommittedTombstonesCount(), Eq(0U));
   ASSERT_THAT(tracker->GetEntityForSyncIdExhaustively(kSyncId), Eq(entity));
-  ASSERT_THAT(tracker->GetEntityForBookmarkNode(&node), Eq(entity));
+  ASSERT_THAT(tracker->GetEntityForBookmarkNode(node.get()), Eq(entity));
   ASSERT_THAT(
       tracker->GetEntityForClientTagHash(syncer::ClientTagHash::FromUnhashed(
           syncer::BOOKMARKS, kGuid.AsLowercaseString())),
       Eq(entity));
   ASSERT_FALSE(entity->metadata().is_deleted());
-  ASSERT_THAT(entity->bookmark_node(), Eq(&node));
+  ASSERT_THAT(entity->bookmark_node(), Eq(node.get()));
 
   // Delete the bookmark, leading to a pending deletion (local tombstone).
   tracker->MarkDeleted(entity, kLocation);
 
   EXPECT_THAT(tracker->TrackedUncommittedTombstonesCount(), Eq(1U));
   EXPECT_THAT(tracker->GetEntityForSyncIdExhaustively(kSyncId), Eq(entity));
-  EXPECT_THAT(tracker->GetEntityForBookmarkNode(&node), IsNull());
+  EXPECT_THAT(tracker->GetEntityForBookmarkNode(node.get()), IsNull());
   EXPECT_THAT(
       tracker->GetEntityForClientTagHash(syncer::ClientTagHash::FromUnhashed(
           syncer::BOOKMARKS, kGuid.AsLowercaseString())),
@@ -554,9 +567,9 @@ TEST(SyncedBookmarkTrackerTest, ShouldUndeleteTombstone) {
   const base::Time kModificationTime(base::Time::Now() - base::Seconds(1));
   const sync_pb::EntitySpecifics specifics =
       GenerateSpecifics(/*title=*/std::string(), /*url=*/std::string());
-  bookmarks::BookmarkNode node(kId, kGuid, GURL());
+  std::unique_ptr<bookmarks::BookmarkNode> node = CreateNode(kId, kGuid);
   SyncedBookmarkTrackerEntity* entity = tracker->AddRemote(
-      &node, kSyncId, kServerVersion, kModificationTime, specifics);
+      node.get(), kSyncId, kServerVersion, kModificationTime, specifics);
 
   ASSERT_THAT(tracker->TrackedUncommittedTombstonesCount(), Eq(0U));
   ASSERT_THAT(tracker->GetEntityForSyncIdExhaustively(kSyncId), Eq(entity));
@@ -566,20 +579,20 @@ TEST(SyncedBookmarkTrackerTest, ShouldUndeleteTombstone) {
   ASSERT_THAT(entity->bookmark_node(), IsNull());
   ASSERT_TRUE(entity->metadata().is_deleted());
   ASSERT_THAT(tracker->TrackedUncommittedTombstonesCount(), Eq(1U));
-  ASSERT_THAT(tracker->GetEntityForBookmarkNode(&node), IsNull());
+  ASSERT_THAT(tracker->GetEntityForBookmarkNode(node.get()), IsNull());
   ASSERT_THAT(
       tracker->GetEntityForClientTagHash(syncer::ClientTagHash::FromUnhashed(
           syncer::BOOKMARKS, kGuid.AsLowercaseString())),
       Eq(entity));
 
   // Undelete it.
-  tracker->UndeleteTombstoneForBookmarkNode(entity, &node, specifics,
+  tracker->UndeleteTombstoneForBookmarkNode(entity, node.get(), specifics,
                                             base::Time::Now());
 
   EXPECT_THAT(entity->bookmark_node(), NotNull());
   EXPECT_FALSE(entity->metadata().is_deleted());
   EXPECT_THAT(tracker->TrackedUncommittedTombstonesCount(), Eq(0U));
-  ASSERT_THAT(tracker->GetEntityForBookmarkNode(&node), Eq(entity));
+  ASSERT_THAT(tracker->GetEntityForBookmarkNode(node.get()), Eq(entity));
   EXPECT_THAT(
       tracker->GetEntityForClientTagHash(syncer::ClientTagHash::FromUnhashed(
           syncer::BOOKMARKS, kGuid.AsLowercaseString())),
@@ -1067,9 +1080,10 @@ TEST(SyncedBookmarkTrackerTest,
   sync_pb::EntitySpecifics specifics = GenerateSpecifics(kTitle, kUrl.spec());
   specifics.mutable_bookmark()->set_favicon(kFaviconPngBytes);
 
-  bookmarks::BookmarkNode node(kId, base::Uuid::GenerateRandomV4(), kUrl);
+  std::unique_ptr<bookmarks::BookmarkNode> node =
+      CreateNode(kId, base::Uuid::GenerateRandomV4(), kUrl);
   const SyncedBookmarkTrackerEntity* entity = tracker->AddRemote(
-      &node, kSyncId, kServerVersion, kCreationTime, specifics);
+      node.get(), kSyncId, kServerVersion, kCreationTime, specifics);
 
   EXPECT_TRUE(entity->metadata().has_bookmark_favicon_hash());
   EXPECT_TRUE(entity->MatchesFaviconHash(kFaviconPngBytes));

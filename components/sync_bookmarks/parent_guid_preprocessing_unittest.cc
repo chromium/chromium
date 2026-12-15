@@ -186,9 +186,9 @@ TEST(ParentGuidPreprocessingTest,
                      /*specifics=*/fake_specifics);
 
   // Add one regular (non-permanent) node.
-  bookmarks::BookmarkNode tracked_node(/*id=*/1, base::Uuid::GenerateRandomV4(),
-                                       GURL());
-  tracker->AddRemote(&tracked_node, kSyncId,
+  auto tracked_node = std::make_unique<bookmarks::BookmarkNode>(
+      /*id=*/1, base::Uuid::GenerateRandomV4(), GURL());
+  tracker->AddRemote(tracked_node.get(), kSyncId,
                      /*server_version=*/0, /*creation_time=*/base::Time::Now(),
                      /*specifics=*/fake_specifics);
 
@@ -202,7 +202,7 @@ TEST(ParentGuidPreprocessingTest,
   PopulateParentGuidInSpecifics(tracker.get(), &updates);
 
   EXPECT_THAT(updates[0].entity.specifics.bookmark().parent_guid(),
-              Eq(tracked_node.uuid().AsLowercaseString()));
+              Eq(tracked_node->uuid().AsLowercaseString()));
   EXPECT_THAT(updates[1].entity.specifics.bookmark().parent_guid(),
               Eq(bookmarks::kBookmarkBarNodeUuid));
 }

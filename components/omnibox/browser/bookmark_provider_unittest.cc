@@ -17,7 +17,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
-#include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/titled_url_match.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
@@ -433,29 +432,31 @@ TEST_F(BookmarkProviderTest, InlineAutocompletion) {
       // actually bookmarked.
   });
 
-  for (size_t i = 0; i < std::size(query_data); ++i) {
+  std::unique_ptr<BookmarkModel> temp_model =
+      bookmarks::TestBookmarkClient::CreateModel();
+  for (const auto& item : query_data) {
     const std::string description =
-        "for query=" + query_data[i].query + " and url=" + query_data[i].url;
-    AutocompleteInput input(base::ASCIIToUTF16(query_data[i].query),
+        "for query=" + item.query + " and url=" + item.url;
+    AutocompleteInput input(base::ASCIIToUTF16(item.query),
                             metrics::OmniboxEventProto::OTHER,
                             TestSchemeClassifier());
     const std::u16string fixed_up_input(
         provider_->FixupUserInput(input).second);
-    BookmarkNode node(/*id=*/0, base::Uuid::GenerateRandomV4(),
-                      GURL(query_data[i].url));
-    node.SetTitle(base::ASCIIToUTF16(query_data[i].url));
+    const BookmarkNode* node =
+        temp_model->AddURL(temp_model->other_node(), 0,
+                           base::ASCIIToUTF16(item.url), GURL(item.url));
     TitledUrlMatch bookmark_match;
-    bookmark_match.node = &node;
+    bookmark_match.node = node;
     auto relevance_and_bookmark_count =
         provider_->CalculateBookmarkMatchRelevance(bookmark_match);
     const AutocompleteMatch& ac_match = TitledUrlMatchToAutocompleteMatch(
         bookmark_match, omnibox::AutocompleteMatchType::kBookmarkTitle,
         relevance_and_bookmark_count.first, relevance_and_bookmark_count.second,
         provider_.get(), classifier_, input, fixed_up_input);
-    EXPECT_EQ(query_data[i].allowed_to_be_default_match,
+    EXPECT_EQ(item.allowed_to_be_default_match,
               ac_match.allowed_to_be_default_match)
         << description;
-    EXPECT_EQ(base::ASCIIToUTF16(query_data[i].inline_autocompletion),
+    EXPECT_EQ(base::ASCIIToUTF16(item.inline_autocompletion),
               ac_match.inline_autocompletion)
         << description;
   }

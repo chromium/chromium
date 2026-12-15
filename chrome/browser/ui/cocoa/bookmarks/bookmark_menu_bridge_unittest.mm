@@ -27,6 +27,7 @@
 #import "components/bookmarks/browser/bookmark_node.h"
 #import "components/bookmarks/common/bookmark_metrics.h"
 #import "components/bookmarks/test/bookmark_test_helpers.h"
+#import "components/bookmarks/test/test_bookmark_client.h"
 #import "components/signin/public/base/signin_switches.h"
 #include "content/public/test/browser_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -466,9 +467,11 @@ TEST_F(BookmarkMenuBridgeTest, TestGetMenuItemForNode) {
   EXPECT_FALSE(MenuItemForNode(bridge_.get(), removed_node));
   EXPECT_TRUE(MenuItemForNode(bridge_.get(), node->children()[0]));
 
-  const BookmarkNode empty_node(/*id=*/0, base::Uuid::GenerateRandomV4(),
-                                GURL("http://no-where/"));
-  EXPECT_FALSE(MenuItemForNode(bridge_.get(), &empty_node));
+  std::unique_ptr<BookmarkModel> other_model =
+      bookmarks::TestBookmarkClient::CreateModel();
+  const BookmarkNode* empty_node = other_model->AddURL(
+      other_model->other_node(), 0, u"", GURL("http://no-where/"));
+  EXPECT_FALSE(MenuItemForNode(bridge_.get(), empty_node));
   EXPECT_FALSE(MenuItemForNode(bridge_.get(), nullptr));
 }
 

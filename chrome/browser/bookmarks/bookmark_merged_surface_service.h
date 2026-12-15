@@ -224,9 +224,6 @@ class BookmarkMergedSurfaceService
                        std::unique_ptr<PermanentFolderOrderingTracker>>
       permanent_folder_to_tracker_;
 
-  // Used in `GetChildren()` to return empty when managed node is null.
-  const bookmarks::BookmarkNode dummy_empty_node_;
-
   bool load_ordering_completed_ = false;
   // Not null during load.
   std::unique_ptr<BookmarkMergedSurfaceOrderingStorage::Loader> loader_;

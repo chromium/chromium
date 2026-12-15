@@ -49,6 +49,12 @@ class BookmarkParentFolderChildrenTest : public testing::Test {
   std::unique_ptr<BookmarkMergedSurfaceService> merged_service_;
 };
 
+TEST_F(BookmarkParentFolderChildrenTest, DefaultEmpty) {
+  BookmarkParentFolderChildren empty_children;
+  EXPECT_EQ(empty_children.size(), 0u);
+  EXPECT_EQ(empty_children.begin(), empty_children.end());
+}
+
 TEST_F(BookmarkParentFolderChildrenTest, FromNode) {
   const BookmarkNode* folder_node = bookmark_model().AddFolder(
       bookmark_model().bookmark_bar_node(), 0, u"folder");

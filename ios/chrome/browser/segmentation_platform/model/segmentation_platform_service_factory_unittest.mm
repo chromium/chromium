@@ -9,8 +9,9 @@
 #import "base/test/scoped_command_line.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
-#import "base/uuid.h"
+#import "components/bookmarks/browser/bookmark_model.h"
 #import "components/bookmarks/browser/bookmark_node.h"
+#import "components/bookmarks/test/test_bookmark_client.h"
 #import "components/commerce/core/commerce_feature_list.h"
 #import "components/commerce/core/mock_shopping_service.h"
 #import "components/optimization_guide/core/optimization_guide_features.h"
@@ -265,7 +266,9 @@ class SegmentationPlatformServiceFactoryTest : public PlatformTest {
                          const std::string& result_pref)
         : result_pref(result_pref),
           test_utils(test_utils),
-          bookmark_node_(/*id=*/100, base::Uuid::GenerateRandomV4(), GURL()) {
+          bookmark_model(bookmarks::TestBookmarkClient::CreateModel()) {
+      const bookmarks::BookmarkNode* bookmark_node = bookmark_model->AddFolder(
+          bookmark_model->other_node(), 0, std::u16string());
       TestProfileIOS::Builder builder;
       builder.AddTestingFactory(
           SegmentationPlatformServiceFactory::GetInstance(),
@@ -280,7 +283,7 @@ class SegmentationPlatformServiceFactoryTest : public PlatformTest {
                 service->SetGetAllShoppingBookmarksValue({bookmark_node});
                 return service;
               },
-              base::Unretained(&bookmark_node_)));
+              base::Unretained(bookmark_node)));
       profile = std::move(builder).Build();
       service =
           SegmentationPlatformServiceFactory::GetForProfile(profile.get());
@@ -300,7 +303,7 @@ class SegmentationPlatformServiceFactoryTest : public PlatformTest {
 
     const std::string result_pref;
     const raw_ptr<UkmDataManagerTestUtils> test_utils;
-    const bookmarks::BookmarkNode bookmark_node_;
+    const std::unique_ptr<bookmarks::BookmarkModel> bookmark_model;
     std::unique_ptr<TestProfileIOS> profile;
     raw_ptr<SegmentationPlatformService> service;
   };

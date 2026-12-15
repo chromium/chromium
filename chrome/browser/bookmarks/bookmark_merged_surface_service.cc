@@ -12,7 +12,6 @@
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/notreached.h"
-#include "base/uuid.h"
 #include "chrome/browser/bookmarks/bookmark_parent_folder_children.h"
 #include "chrome/browser/bookmarks/permanent_folder_ordering_tracker.h"
 #include "components/bookmarks/browser/bookmark_model.h"
@@ -98,8 +97,7 @@ BookmarkMergedSurfaceService::BookmarkMergedSurfaceService(
     : model_(model),
       managed_bookmark_service_(managed_bookmark_service),
       permanent_folder_to_tracker_(
-          CreatePermanentFolderToTrackerMap(model, /*delegate=*/this)),
-      dummy_empty_node_(/*id=*/0, base::Uuid::GenerateRandomV4(), GURL()) {
+          CreatePermanentFolderToTrackerMap(model, /*delegate=*/this)) {
   CHECK(model_);
 
   model_loaded_observer_ = std::make_unique<BookmarkModelLoadedObserver>(
@@ -222,10 +220,9 @@ BookmarkParentFolderChildren BookmarkMergedSurfaceService::GetChildren(
   }
 
   if (IsPermanentManagedFolder(folder)) {
-    const BookmarkNode* node = managed_permanent_node()
-                                   ? managed_permanent_node()
-                                   : &dummy_empty_node_;
-    return BookmarkParentFolderChildren(node);
+    return managed_permanent_node()
+               ? BookmarkParentFolderChildren(managed_permanent_node())
+               : BookmarkParentFolderChildren();
   }
 
   return BookmarkParentFolderChildren(

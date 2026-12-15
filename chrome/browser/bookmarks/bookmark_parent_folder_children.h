@@ -33,6 +33,9 @@ class BookmarkParentFolderChildren {
     size_t index_;
   };
 
+  // Constructs an empty children provider.
+  BookmarkParentFolderChildren();
+
   // `node` must be not null and outlive this.
   // All permanent nodes except the managed node are not accepted in this
   // constructor as the `PermanentFolderOrderingTracker` is required.
@@ -57,7 +60,10 @@ class BookmarkParentFolderChildren {
   size_t size() const;
 
  private:
-  const std::variant<raw_ptr<const bookmarks::BookmarkNode>,
+  struct EmptyChildrenProvider {};
+
+  const std::variant<EmptyChildrenProvider,
+                     raw_ptr<const bookmarks::BookmarkNode>,
                      raw_ptr<const PermanentFolderOrderingTracker>>
       children_provider_;
 };

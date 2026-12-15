@@ -75,6 +75,7 @@ source_set("unit_tests") {
     ":ukm_client",
     "//base/test:test_support",
     "//components/bookmarks/browser",
+    "//components/bookmarks/test",
     "//components/commerce/core:feature_list",
     "//components/commerce/core:shopping_service_test_support",
     "//components/history/core/browser",
