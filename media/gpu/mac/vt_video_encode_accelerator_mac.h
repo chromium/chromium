@@ -152,6 +152,8 @@ class MEDIA_GPU_EXPORT VTVideoEncodeAccelerator
 
   bool CanEncodeOpaqueSharedImage(const VideoFrame& frame) const;
 
+  bool IsInputFrameFormatSupported(const VideoFrame& frame) const;
+
   video_toolbox::ScopedVTCompressionSessionRef compression_session_;
 
   gfx::Size input_visible_size_;

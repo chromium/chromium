@@ -1145,12 +1145,35 @@ void VTVideoEncodeAccelerator::Encode(
     return;
   }
 
-  if (frame->HasSharedImage() && !frame->HasMappableSharedImage() &&
-      !CanEncodeOpaqueSharedImage(*frame)) {
-    NotifyErrorStatus(
-        {EncoderStatus::Codes::kEncoderFailedEncode,
-         "Unsupported opaque SharedImage for VideoToolbox encode"});
-    return;
+  const bool is_opaque_shared_image =
+      frame->HasSharedImage() && !frame->HasMappableSharedImage();
+  if (is_opaque_shared_image) {
+    if (!CanEncodeOpaqueSharedImage(*frame)) {
+      NotifyErrorStatus(
+          {EncoderStatus::Codes::kEncoderFailedEncode,
+           "Unsupported opaque SharedImage for VideoToolbox encode"});
+      return;
+    }
+  } else {
+    if (!IsInputFrameFormatSupported(*frame)) {
+      FailPendingEncodes({EncoderStatus::Codes::kInvalidInputFrame,
+                          "Unsupported input frame format " +
+                              VideoPixelFormatToString(frame->format()) +
+                              " for session format " +
+                              VideoPixelFormatToString(input_format_)});
+      return;
+    }
+    if (!frame->HasMappableSharedImage() &&
+        (frame->coded_size() != input_visible_size_ ||
+         frame->visible_rect() != gfx::Rect(input_visible_size_))) {
+      FailPendingEncodes(
+          {EncoderStatus::Codes::kInvalidInputFrame,
+           "Invalid CPU frame geometry: coded_size=" +
+               frame->coded_size().ToString() +
+               ", visible_rect=" + frame->visible_rect().ToString() +
+               ", expected=" + input_visible_size_.ToString()});
+      return;
+    }
   }
 
   pending_encode_queue_.push_back(
@@ -2110,6 +2133,27 @@ bool VTVideoEncodeAccelerator::CanEncodeOpaqueSharedImage(
              gpu::SHARED_IMAGE_USAGE_VIDEO_DECODE |
              gpu::SHARED_IMAGE_USAGE_VIDEO_ENCODE_ACCELERATOR) &&
          std::ranges::contains(gpu_supported_pixel_formats_, frame.format());
+}
+
+bool VTVideoEncodeAccelerator::IsInputFrameFormatSupported(
+    const VideoFrame& frame) const {
+  DCHECK(!frame.HasSharedImage() || frame.HasMappableSharedImage());
+  const VideoPixelFormat format = frame.format();
+  if (format == input_format_) {
+    return true;
+  }
+  if (frame.HasMappableSharedImage()) {
+    // 8-bit 4:2:0 sessions initialized with I420 (e.g. RTCVideoEncoder
+    // screenshare) may switch to NV12 mappable SharedImages.
+    if (input_format_ == PIXEL_FORMAT_I420 && format == PIXEL_FORMAT_NV12) {
+      return true;
+    }
+    return std::ranges::contains(gpu_supported_pixel_formats_, format);
+  }
+  // 8-bit 4:2:0 sessions initialized with NV12 also accept I420 CPU/SHMEM
+  // frames (e.g. VideoEncodeAcceleratorAdapter::PrepareCpuFrame and
+  // RTCVideoEncoder software fallback).
+  return input_format_ == PIXEL_FORMAT_NV12 && format == PIXEL_FORMAT_I420;
 }
 
 base::TimeDelta VTVideoEncodeAccelerator::AssignMonotonicTimestamp() {
