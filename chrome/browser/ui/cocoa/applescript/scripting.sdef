@@ -242,6 +242,9 @@
       <property name="muted" code="CrMu" description="Whether the tab&apos;s audio is muted." type="boolean">
         <cocoa key="muted"/>
       </property>
+      <property name="pinned" code="CrPn" description="Whether the tab is pinned." type="boolean">
+        <cocoa key="pinned"/>
+      </property>
       <responds-to command="undo">
         <cocoa method="handlesUndoScriptCommand:"/>
       </responds-to>

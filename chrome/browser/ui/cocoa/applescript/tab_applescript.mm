@@ -4,12 +4,14 @@
 
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 
+#include <optional>
 #include <string>
 
 #include "base/apple/foundation_util.h"
 #include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/sys_string_conversions.h"
@@ -17,14 +19,18 @@
 #include "chrome/browser/devtools/features.h"
 #include "chrome/browser/printing/print_view_manager.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/url_constants.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/reload_type.h"
@@ -59,6 +65,37 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
   [manager resumeWithSuspensionID:suspension_id];
 }
 
+struct TabStripLocation {
+  const raw_ref<BrowserWindowInterface> browser;
+  const raw_ref<TabStripModel> tab_strip;
+  const int index;
+};
+
+std::optional<TabStripLocation> FindTabStripLocation(
+    content::WebContents* web_contents) {
+  if (!web_contents) {
+    return std::nullopt;
+  }
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(web_contents);
+  if (!tab) {
+    return std::nullopt;
+  }
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  if (!browser) {
+    return std::nullopt;
+  }
+  TabStripModel* tab_strip = browser->GetTabStripModel();
+  if (!tab_strip) {
+    return std::nullopt;
+  }
+  int index = tab_strip->GetIndexOfTab(tab);
+  if (index == TabStripModel::kNoTab) {
+    return std::nullopt;
+  }
+  return TabStripLocation{raw_ref(*browser), raw_ref(*tab_strip), index};
+}
+
 }  // namespace
 
 @interface TabAppleScript ()
@@ -74,6 +111,12 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
 //
 //   make new tab with properties {muted:true}
 @property(nonatomic, copy) NSNumber* tempMuted;
+
+// Contains the temporary pinned state when a user creates a new tab with the
+// pinned property specified like:
+//
+//   make new tab with properties {pinned:true}
+@property(nonatomic, copy) NSNumber* tempPinned;
 
 @property(readonly) Profile* profile;
 
@@ -94,6 +137,7 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
 
 @synthesize tempURL = _tempURL;
 @synthesize tempMuted = _tempMuted;
+@synthesize tempPinned = _tempPinned;
 
 - (Profile*)profile {
   return Profile::FromBrowserContext(_webContents->GetBrowserContext());
@@ -141,8 +185,15 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
   self.uniqueID =
       [NSString stringWithFormat:@"%d", session_tab_helper->session_id().id()];
 
-  // Apply any deferred mute state before navigating to `tempURL` so the tab is
-  // already muted before the page loads and starts playing audio.
+  // Apply any deferred pinned and mute state before navigating to `tempURL` so
+  // the tab is already pinned/muted before the page loads. If
+  // `WindowAppleScript` already inserted the tab pinned, applying `tempPinned`
+  // here is a no-op.
+  if (NSNumber* tempPinned = self.tempPinned) {
+    self.tempPinned = nil;
+    self.pinned = tempPinned;
+  }
+
   if (NSNumber* tempMuted = self.tempMuted) {
     self.tempMuted = nil;
     self.muted = tempMuted;
@@ -155,6 +206,10 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
 
 - (content::WebContents*)webContents {
   return _webContents.get();
+}
+
+- (BOOL)pendingPinned {
+  return !_webContents && self.tempPinned.boolValue;
 }
 
 - (NSString*)URL {
@@ -258,6 +313,56 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
 
   SetTabAudioMuted(_webContents.get(), mutedNumber.boolValue,
                    TabMutedReason::kAppleScript, std::string());
+}
+
+- (NSNumber*)pinned {
+  std::optional<TabStripLocation> location =
+      FindTabStripLocation(_webContents.get());
+  if (!location) {
+    return nil;
+  }
+
+  return @(location->tab_strip->IsTabPinned(location->index));
+}
+
+- (void)setPinned:(NSNumber*)pinned {
+  NSNumber* pinnedNumber = base::apple::ObjCCast<NSNumber>(pinned);
+  if (!pinnedNumber) {
+    return;
+  }
+
+  // If a scripter sets `pinned` before `_webContents` is set (for example, via
+  // `make new tab with properties {pinned:true}`), save it temporarily and
+  // apply it once `_webContents` is attached.
+  if (!_webContents) {
+    self.tempPinned = pinnedNumber;
+    return;
+  }
+
+  std::optional<TabStripLocation> location =
+      FindTabStripLocation(_webContents.get());
+  if (!location) {
+    return;
+  }
+
+  // Only normal tabbed browser windows support user-pinnable tabs (popups and
+  // Document Picture-in-Picture windows have no tab strip, and web app windows
+  // use pinned state internally for their home tab).
+  if (location->browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
+    return;
+  }
+
+  const bool shouldPin = pinnedNumber.boolValue;
+  if (location->tab_strip->IsTabPinned(location->index) == shouldPin) {
+    return;
+  }
+
+  // Don't mutate the tab strip while a drag session is active in this profile.
+  if (!TabListInterface::CanEditTabList(*location->browser->GetProfile())) {
+    return;
+  }
+
+  location->tab_strip->SetTabPinned(location->index, shouldPin);
 }
 
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command {

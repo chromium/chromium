@@ -32,6 +32,11 @@ tell application "Chromium"
   set muted of tab 1 of window 1 to true
   set muted of tab 1 of window 1 to false
 
+  -- Check if a tab is pinned, and pin/unpin it.
+  get pinned of tab 1 of window 1
+  set pinned of tab 1 of window 1 to true
+  set pinned of tab 1 of window 1 to false
+
   -- Common edit/manipulation commands.
   tell tab 1 of window 1
     undo

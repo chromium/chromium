@@ -27,6 +27,11 @@ class WebContents;
 // Returns/sets the WebContents contained by this tab.
 @property(nonatomic, readwrite) content::WebContents* webContents;
 
+// Whether an unattached tab has a deferred `pinned:true` request (for example,
+// from `make new tab with properties {pinned:true}`) that should be honored
+// when inserting the tab into a window.
+@property(nonatomic, readonly) BOOL pendingPinned;
+
 // Returns/sets the URL currently visible to the user in the location bar.
 @property(copy) NSString* URL;
 
@@ -41,6 +46,9 @@ class WebContents;
 
 // Is the tab's audio muted?
 @property(copy) NSNumber* muted;
+
+// Is the tab pinned?
+@property(copy) NSNumber* pinned;
 
 // Standard user commands.
 - (void)handlesUndoScriptCommand:(NSScriptCommand*)command;

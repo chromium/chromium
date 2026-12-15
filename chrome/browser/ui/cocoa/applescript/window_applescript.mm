@@ -26,6 +26,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -40,8 +41,6 @@
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
-#include "chrome/browser/ui/navigator/browser_navigator.h"
-#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
@@ -51,8 +50,7 @@
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/base_window.h"
-#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
-#include "ui/base/page_transition_types.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -524,8 +522,13 @@ ProfileAppleScript* ProfileForCreateCommand(NSScriptCommand* command) {
   return tabs;
 }
 
-- (void)insertInTabs:(TabAppleScript*)aTab {
+- (void)insertTab:(TabAppleScript*)aTab atIndex:(int)index {
   if (!_browser) {
+    return;
+  }
+
+  // Don't mutate the tab strip while a drag session is active in this profile.
+  if (!TabListInterface::CanEditTabList(*_browser->GetProfile())) {
     return;
   }
 
@@ -533,28 +536,24 @@ ProfileAppleScript* ProfileForCreateCommand(NSScriptCommand* command) {
   // the container and property are set here.
   [aTab setContainer:self property:AppleScript::kTabsProperty];
 
-  content::WebContents* contents = chrome::AddSelectedTabWithURL(
-      _browser.get(), GURL(chrome::kChromeUINewTabURL),
-      ui::PAGE_TRANSITION_TYPED);
+  const bool shouldPin =
+      _browser->GetType() == BrowserWindowInterface::TYPE_NORMAL &&
+      aTab.pendingPinned;
+  content::WebContents* contents = chrome::AddAndReturnTabAt(
+      _browser.get(), GURL(chrome::kChromeUINewTabURL), index,
+      /*foreground=*/true, /*group=*/std::nullopt, shouldPin);
+  if (!contents) {
+    return;
+  }
   [aTab setWebContents:contents];
 }
 
+- (void)insertInTabs:(TabAppleScript*)aTab {
+  [self insertTab:aTab atIndex:-1];
+}
+
 - (void)insertInTabs:(TabAppleScript*)aTab atIndex:(int)index {
-  if (!_browser) {
-    return;
-  }
-
-  // This method gets called when a new tab is created so
-  // the container and property are set here.
-  [aTab setContainer:self property:AppleScript::kTabsProperty];
-
-  NavigateParams params(_browser.get(), GURL(chrome::kChromeUINewTabURL),
-                        ui::PAGE_TRANSITION_TYPED);
-  params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
-  params.tabstrip_index = index;
-  Navigate(&params);
-
-  [aTab setWebContents:params.navigated_or_inserted_contents];
+  [self insertTab:aTab atIndex:index];
 }
 
 - (void)removeFromTabsAtIndex:(int)index {

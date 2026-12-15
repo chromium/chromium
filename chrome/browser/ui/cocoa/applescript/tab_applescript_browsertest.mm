@@ -21,6 +21,8 @@
 #include "chrome/browser/devtools/devtools_window_testing.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
+#include "chrome/browser/ui/browser_window.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #include "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
@@ -33,6 +35,7 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/prefs/pref_service.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -302,6 +305,43 @@ int ExecuteSetBooleanPropertyEvent(TabAppleScript* tab,
   return err_desc ? err_desc.int32Value : 0;
 }
 
+// Executes `make new tab at <location> with properties <properties>` and
+// returns the newly created `TabAppleScript`.
+TabAppleScript* ExecuteCreateTabCommand(NSPositionalSpecifier* location,
+                                        NSDictionary<NSString*, id>* properties,
+                                        int* error_number = nullptr) {
+  NSScriptSuiteRegistry* registry =
+      NSScriptSuiteRegistry.sharedScriptSuiteRegistry;
+  NSScriptCommandDescription* command_desc =
+      [registry commandDescriptionWithAppleEventClass:kAECoreSuite
+                                    andAppleEventCode:kAECreateElement];
+  NSScriptCommand* command = [command_desc createCommandInstance];
+  command.arguments = @{
+    @"Location" : location,
+    @"ObjectClass" : @(FourCharCode{'CrTb'}),
+    @"KeyDictionary" : properties,
+  };
+
+  id create_result;
+  {
+    ScopedCurrentScriptCommand scoped_current_command(command);
+    create_result = [command executeCommand];
+  }
+  if (error_number) {
+    *error_number = command.scriptErrorNumber;
+  }
+  if (command.scriptErrorNumber != 0) {
+    return nil;
+  }
+  NSScriptObjectSpecifier* new_tab_spec =
+      base::apple::ObjCCast<NSScriptObjectSpecifier>(create_result);
+  if (!new_tab_spec) {
+    return nil;
+  }
+  return base::apple::ObjCCast<TabAppleScript>(
+      new_tab_spec.objectsByEvaluatingSpecifier);
+}
+
 // Evaluates `every tab of <window> whose <key> is <value>`.
 NSArray<TabAppleScript*>* EvaluateTabsWhosePropertyEquals(
     WindowAppleScript* window,
@@ -545,38 +585,20 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   // `make new tab with properties {URL:..., muted:true}` applies muting before
   // navigation and persists it across the load.
   {
-    NSScriptSuiteRegistry* registry =
-        NSScriptSuiteRegistry.sharedScriptSuiteRegistry;
-    NSScriptCommandDescription* command_desc =
-        [registry commandDescriptionWithAppleEventClass:kAECoreSuite
-                                      andAppleEventCode:kAECreateElement];
-    NSScriptCommand* command = [command_desc createCommandInstance];
     NSPositionalSpecifier* end_of_window =
         [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
                                         objectSpecifier:window.objectSpecifier];
-    command.arguments = @{
-      @"Location" : end_of_window,
-      @"ObjectClass" : @(FourCharCode{'CrTb'}),
-      @"KeyDictionary" : @{
-        @"URL" : base::SysUTF8ToNSString(url2.spec()),
-        @"muted" : @YES,
-      },
-    };
-
     content::TestNavigationObserver nav_observer(url2);
     nav_observer.StartWatchingNewWebContents();
 
-    id create_result;
-    {
-      ScopedCurrentScriptCommand scoped_current_command(command);
-      create_result = [command executeCommand];
-    }
-    ASSERT_EQ(0, command.scriptErrorNumber);
-    NSScriptObjectSpecifier* new_tab_spec =
-        base::apple::ObjCCast<NSScriptObjectSpecifier>(create_result);
-    ASSERT_TRUE(new_tab_spec);
-    TabAppleScript* new_tab = base::apple::ObjCCast<TabAppleScript>(
-        new_tab_spec.objectsByEvaluatingSpecifier);
+    int create_error = -1;
+    TabAppleScript* new_tab = ExecuteCreateTabCommand(
+        end_of_window, @{
+          @"URL" : base::SysUTF8ToNSString(url2.spec()),
+          @"muted" : @YES,
+        },
+        &create_error);
+    ASSERT_EQ(0, create_error);
     ASSERT_TRUE(new_tab);
 
     ASSERT_TRUE(new_tab.webContents);
@@ -596,6 +618,351 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Muted) {
   EXPECT_FALSE(second_tab.muted);
   second_tab.muted = @YES;
   EXPECT_FALSE(second_tab.muted);
+}
+
+IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Pinned) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  // Verify the SDEF metadata for `pinned`.
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:'CrTb'];
+  ASSERT_TRUE(tab_class_desc);
+  EXPECT_EQ(FourCharCode{'CrPn'},
+            [tab_class_desc appleEventCodeForKey:@"pinned"]);
+  EXPECT_NSEQ(@"boolean", [tab_class_desc typeForKey:@"pinned"]);
+  EXPECT_TRUE([tab_class_desc hasReadablePropertyForKey:@"pinned"]);
+  EXPECT_TRUE([tab_class_desc hasWritablePropertyForKey:@"pinned"]);
+
+  // An unattached tab has no WebContents and returns nil; non-boolean writes
+  // are safely ignored, while boolean writes update `pendingPinned`.
+  TabAppleScript* unattached_tab = [[TabAppleScript alloc] init];
+  EXPECT_FALSE(unattached_tab.pinned);
+  EXPECT_FALSE(unattached_tab.pendingPinned);
+  unattached_tab.pinned = nil;
+  [unattached_tab setValue:NSNull.null forKey:@"pinned"];
+  EXPECT_FALSE(unattached_tab.pinned);
+  EXPECT_FALSE(unattached_tab.pendingPinned);
+  unattached_tab.pinned = @YES;
+  EXPECT_FALSE(unattached_tab.pinned);
+  EXPECT_TRUE(unattached_tab.pendingPinned);
+  unattached_tab.pinned = @NO;
+  EXPECT_FALSE(unattached_tab.pinned);
+  EXPECT_FALSE(unattached_tab.pendingPinned);
+
+  // Add two more tabs so pinning/unpinning movement and `whose` filtering can
+  // be verified across three tabs.
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+  const GURL url3 = embedded_test_server()->GetURL("/title3.html");
+  content::WebContents* second_contents =
+      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(second_contents));
+  content::WebContents* third_contents =
+      chrome::AddSelectedTabWithURL(browser(), url2, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(third_contents));
+
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  ASSERT_EQ(3, tab_strip->count());
+
+  NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
+  ASSERT_EQ(1u, windows.count);
+  WindowAppleScript* window = windows[0];
+  ASSERT_EQ(3u, window.tabs.count);
+  TabAppleScript* first_tab = window.tabs[0];
+  TabAppleScript* second_tab = window.tabs[1];
+  TabAppleScript* third_tab = window.tabs[2];
+
+  // All tabs start unpinned, and the returned NSNumber is a boolean.
+  ExpectBooleanNumber(first_tab.pinned, false);
+  ExpectBooleanNumber(second_tab.pinned, false);
+  ExpectBooleanNumber(third_tab.pinned, false);
+
+  int error_number = -1;
+  NSAppleEventDescriptor* get_result =
+      ExecuteGetPropertyEvent(third_tab, @"pinned", &error_number);
+  EXPECT_EQ(0, error_number);
+  ASSERT_TRUE(get_result);
+  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
+  EXPECT_FALSE(get_result.booleanValue);
+  EXPECT_NSEQ(@[], EvaluateTabsWhosePropertyEquals(window, tab_class_desc,
+                                                   @"pinned", @YES));
+
+  // Pinning the third tab via AppleScript `set` pins it and moves it to the
+  // front of the tab strip.
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(third_tab, @"pinned", true));
+  EXPECT_EQ(0, tab_strip->GetIndexOfWebContents(third_contents));
+  EXPECT_TRUE(tab_strip->IsTabPinned(0));
+  EXPECT_FALSE(tab_strip->IsTabPinned(1));
+  EXPECT_FALSE(tab_strip->IsTabPinned(2));
+  ExpectBooleanNumber(third_tab.pinned, true);
+  ExpectBooleanNumber(first_tab.pinned, false);
+  ExpectBooleanNumber(second_tab.pinned, false);
+
+  get_result = ExecuteGetPropertyEvent(third_tab, @"pinned", &error_number);
+  EXPECT_EQ(0, error_number);
+  ASSERT_TRUE(get_result);
+  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
+  EXPECT_TRUE(get_result.booleanValue);
+
+  NSArray<TabAppleScript*>* pinned_tabs =
+      EvaluateTabsWhosePropertyEquals(window, tab_class_desc, @"pinned", @YES);
+  ASSERT_EQ(1u, pinned_tabs.count);
+  EXPECT_NSEQ(third_tab, pinned_tabs[0]);
+  NSArray<TabAppleScript*>* unpinned_tabs =
+      EvaluateTabsWhosePropertyEquals(window, tab_class_desc, @"pinned", @NO);
+  ASSERT_EQ(2u, unpinned_tabs.count);
+  EXPECT_NSEQ(first_tab, unpinned_tabs[0]);
+  EXPECT_NSEQ(second_tab, unpinned_tabs[1]);
+
+  // Pinning a second tab places it after the existing pinned tab.
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(second_tab, @"pinned", true));
+  EXPECT_EQ(0, tab_strip->GetIndexOfWebContents(third_contents));
+  EXPECT_EQ(1, tab_strip->GetIndexOfWebContents(second_contents));
+  EXPECT_TRUE(tab_strip->IsTabPinned(0));
+  EXPECT_TRUE(tab_strip->IsTabPinned(1));
+  EXPECT_FALSE(tab_strip->IsTabPinned(2));
+  pinned_tabs =
+      EvaluateTabsWhosePropertyEquals(window, tab_class_desc, @"pinned", @YES);
+  ASSERT_EQ(2u, pinned_tabs.count);
+  EXPECT_NSEQ(third_tab, pinned_tabs[0]);
+  EXPECT_NSEQ(second_tab, pinned_tabs[1]);
+
+  // Setting `pinned` to its current state is a no-op and preserves tab order.
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(third_tab, @"pinned", true));
+  EXPECT_EQ(0, tab_strip->GetIndexOfWebContents(third_contents));
+  EXPECT_EQ(1, tab_strip->GetIndexOfWebContents(second_contents));
+
+  // Navigating to another URL preserves the pinned state.
+  ASSERT_TRUE(content::NavigateToURL(third_contents, url3));
+  EXPECT_TRUE(
+      tab_strip->IsTabPinned(tab_strip->GetIndexOfWebContents(third_contents)));
+  ExpectBooleanNumber(third_tab.pinned, true);
+
+  // Non-NSNumber / nil writes via KVC are ignored without changing state.
+  third_tab.pinned = nil;
+  [third_tab setValue:NSNull.null forKey:@"pinned"];
+  ExpectBooleanNumber(third_tab.pinned, true);
+
+  // Unpinning via AppleScript `set` moves the tab out of the pinned section.
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(third_tab, @"pinned", false));
+  EXPECT_EQ(0, tab_strip->GetIndexOfWebContents(second_contents));
+  EXPECT_EQ(1, tab_strip->GetIndexOfWebContents(third_contents));
+  EXPECT_TRUE(tab_strip->IsTabPinned(0));
+  EXPECT_FALSE(tab_strip->IsTabPinned(1));
+  ExpectBooleanNumber(third_tab.pinned, false);
+  get_result = ExecuteGetPropertyEvent(third_tab, @"pinned", &error_number);
+  EXPECT_EQ(0, error_number);
+  ASSERT_TRUE(get_result);
+  EXPECT_EQ(DescType{typeBoolean}, get_result.descriptorType);
+  EXPECT_FALSE(get_result.booleanValue);
+
+  // Unpinning an already-unpinned tab is a no-op.
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(third_tab, @"pinned", false));
+  EXPECT_FALSE(
+      tab_strip->IsTabPinned(tab_strip->GetIndexOfWebContents(third_contents)));
+
+  // Pinning a tab in a tab group removes it from the group and pins it.
+  const int third_index = tab_strip->GetIndexOfWebContents(third_contents);
+  const tab_groups::TabGroupId group = tab_strip->AddToNewGroup({third_index});
+  ASSERT_EQ(group, tab_strip->GetTabGroupForTab(
+                       tab_strip->GetIndexOfWebContents(third_contents)));
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(third_tab, @"pinned", true));
+  const int pinned_third_index =
+      tab_strip->GetIndexOfWebContents(third_contents);
+  EXPECT_TRUE(tab_strip->IsTabPinned(pinned_third_index));
+  EXPECT_FALSE(tab_strip->GetTabGroupForTab(pinned_third_index).has_value());
+  ExpectBooleanNumber(third_tab.pinned, true);
+
+  // Direct `TabStripModel::SetTabPinned` updates are reflected by AppleScript.
+  tab_strip->SetTabPinned(pinned_third_index, false);
+  ExpectBooleanNumber(third_tab.pinned, false);
+  tab_strip->SetTabPinned(tab_strip->GetIndexOfWebContents(second_contents),
+                          false);
+  ExpectBooleanNumber(second_tab.pinned, false);
+
+  // Deferred `tempPinned` is also applied if `setWebContents:` is called
+  // directly without going through `WindowAppleScript`.
+  TabAppleScript* deferred_tab = [[TabAppleScript alloc] init];
+  deferred_tab.pinned = @YES;
+  ASSERT_TRUE(deferred_tab.pendingPinned);
+  [deferred_tab setWebContents:second_contents];
+  EXPECT_FALSE(deferred_tab.pendingPinned);
+  EXPECT_TRUE(tab_strip->IsTabPinned(
+      tab_strip->GetIndexOfWebContents(second_contents)));
+  ExpectBooleanNumber(deferred_tab.pinned, true);
+
+  // Closing the tab invalidates its WebContents weak pointer.
+  [third_tab handlesCloseScriptCommand:nil];
+  EXPECT_FALSE(third_tab.pinned);
+  third_tab.pinned = @YES;
+  EXPECT_FALSE(third_tab.pinned);
+}
+
+IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedMakeNewTab) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  const GURL url1 = embedded_test_server()->GetURL("/title1.html");
+  const GURL url2 = embedded_test_server()->GetURL("/title2.html");
+  const GURL url3 = embedded_test_server()->GetURL("/title3.html");
+
+  // Start with one pinned tab and one unpinned tab: [P0, U0].
+  content::WebContents* unpinned_contents =
+      chrome::AddSelectedTabWithURL(browser(), url1, ui::PAGE_TRANSITION_TYPED);
+  ASSERT_TRUE(content::WaitForLoadStop(unpinned_contents));
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  tab_strip->SetTabPinned(0, true);
+  ASSERT_EQ(2, tab_strip->count());
+  ASSERT_TRUE(tab_strip->IsTabPinned(0));
+  ASSERT_FALSE(tab_strip->IsTabPinned(1));
+
+  NSArray<WindowAppleScript*>* windows = [NSApp appleScriptWindows];
+  ASSERT_EQ(1u, windows.count);
+  WindowAppleScript* window = windows[0];
+
+  // `make new tab at end of window with properties {URL:..., pinned:true}`
+  // creates a pinned tab at the end of the pinned section: [P0, P_new, U0].
+  {
+    NSPositionalSpecifier* end_of_window =
+        [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
+                                        objectSpecifier:window.objectSpecifier];
+    content::TestNavigationObserver nav_observer(url2);
+    nav_observer.StartWatchingNewWebContents();
+
+    int error_number = -1;
+    TabAppleScript* new_tab = ExecuteCreateTabCommand(
+        end_of_window, @{
+          @"URL" : base::SysUTF8ToNSString(url2.spec()),
+          @"pinned" : @YES,
+        },
+        &error_number);
+    ASSERT_EQ(0, error_number);
+    ASSERT_TRUE(new_tab);
+    ASSERT_TRUE(new_tab.webContents);
+    EXPECT_EQ(1, tab_strip->GetIndexOfWebContents(new_tab.webContents));
+    EXPECT_TRUE(tab_strip->IsTabPinned(1));
+    ExpectBooleanNumber(new_tab.pinned, true);
+
+    nav_observer.Wait();
+    EXPECT_EQ(1, tab_strip->GetIndexOfWebContents(new_tab.webContents));
+    EXPECT_TRUE(tab_strip->IsTabPinned(1));
+    ExpectBooleanNumber(new_tab.pinned, true);
+  }
+
+  // `make new tab at beginning of tabs with properties {URL:..., pinned:true}`
+  // inserts at index 0 before existing pinned tabs: [P_first, P0, P_new, U0].
+  {
+    NSScriptObjectSpecifier* tabs_spec = [[NSPropertySpecifier alloc]
+        initWithContainerClassDescription:window.objectSpecifier
+                                              .keyClassDescription
+                       containerSpecifier:window.objectSpecifier
+                                      key:AppleScript::kTabsProperty];
+    NSPositionalSpecifier* start_of_tabs =
+        [[NSPositionalSpecifier alloc] initWithPosition:NSPositionBeginning
+                                        objectSpecifier:tabs_spec];
+    content::TestNavigationObserver nav_observer(url3);
+    nav_observer.StartWatchingNewWebContents();
+
+    int error_number = -1;
+    TabAppleScript* new_tab = ExecuteCreateTabCommand(
+        start_of_tabs, @{
+          @"URL" : base::SysUTF8ToNSString(url3.spec()),
+          @"pinned" : @YES,
+        },
+        &error_number);
+    ASSERT_EQ(0, error_number);
+    ASSERT_TRUE(new_tab);
+    ASSERT_TRUE(new_tab.webContents);
+    EXPECT_EQ(0, tab_strip->GetIndexOfWebContents(new_tab.webContents));
+    EXPECT_TRUE(tab_strip->IsTabPinned(0));
+    ExpectBooleanNumber(new_tab.pinned, true);
+
+    nav_observer.Wait();
+    EXPECT_EQ(0, tab_strip->GetIndexOfWebContents(new_tab.webContents));
+    EXPECT_TRUE(tab_strip->IsTabPinned(0));
+    ExpectBooleanNumber(new_tab.pinned, true);
+  }
+
+  // `make new tab at end of window with properties {URL:..., pinned:false}`
+  // creates an unpinned tab at the end of the tab strip.
+  {
+    NSPositionalSpecifier* end_of_window =
+        [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
+                                        objectSpecifier:window.objectSpecifier];
+    content::TestNavigationObserver nav_observer(url1);
+    nav_observer.StartWatchingNewWebContents();
+
+    int error_number = -1;
+    TabAppleScript* new_tab = ExecuteCreateTabCommand(
+        end_of_window, @{
+          @"URL" : base::SysUTF8ToNSString(url1.spec()),
+          @"pinned" : @NO,
+        },
+        &error_number);
+    ASSERT_EQ(0, error_number);
+    ASSERT_TRUE(new_tab);
+    ASSERT_TRUE(new_tab.webContents);
+    EXPECT_EQ(4, tab_strip->GetIndexOfWebContents(new_tab.webContents));
+    EXPECT_FALSE(tab_strip->IsTabPinned(4));
+    ExpectBooleanNumber(new_tab.pinned, false);
+
+    nav_observer.Wait();
+    EXPECT_FALSE(tab_strip->IsTabPinned(4));
+    ExpectBooleanNumber(new_tab.pinned, false);
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, PinnedIgnoredWhenDisallowed) {
+  ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
+
+  // Non-normal windows (such as popups) report `pinned` as false and ignore
+  // attempts to pin their tab.
+  BrowserWindowInterface* popup_browser =
+      CreateBrowserForPopup(browser()->GetProfile());
+  ASSERT_TRUE(popup_browser);
+  WindowAppleScript* popup_window =
+      [[WindowAppleScript alloc] initWithBrowser:popup_browser];
+  ASSERT_EQ(1u, popup_window.tabs.count);
+  TabAppleScript* popup_tab = popup_window.tabs[0];
+  ExpectBooleanNumber(popup_tab.pinned, false);
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(popup_tab, @"pinned", true));
+  EXPECT_FALSE(popup_browser->GetTabStripModel()->IsTabPinned(0));
+  ExpectBooleanNumber(popup_tab.pinned, false);
+  CloseBrowserSynchronously(popup_browser);
+
+  // Mutations (both `set pinned` and `make new tab`) are ignored while any
+  // tab strip in the same profile is not editable (for example, during a tab
+  // drag session). First verify the cross-window guard by disabling editing on
+  // a second window in the same profile.
+  WindowAppleScript* window =
+      [[WindowAppleScript alloc] initWithBrowser:browser()];
+  ASSERT_EQ(1u, window.tabs.count);
+  TabAppleScript* tab = window.tabs[0];
+  NSPositionalSpecifier* end_of_window =
+      [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
+                                      objectSpecifier:window.objectSpecifier];
+
+  BrowserWindowInterface* other_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(other_browser);
+  BrowserWindow::FromBrowser(other_browser)->DisableTabStripEditingForTesting();
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(tab, @"pinned", true));
+  EXPECT_FALSE(browser()->GetTabStripModel()->IsTabPinned(0));
+  ExpectBooleanNumber(tab.pinned, false);
+  EXPECT_FALSE(ExecuteCreateTabCommand(end_of_window, @{@"pinned" : @YES}));
+  EXPECT_EQ(1, browser()->GetTabStripModel()->count());
+  CloseBrowserSynchronously(other_browser);
+
+  // Also verify disabling editing directly on the target window blocks both
+  // pinning and pinned tab creation.
+  BrowserWindow::FromBrowser(browser())->DisableTabStripEditingForTesting();
+  EXPECT_EQ(0, ExecuteSetBooleanPropertyEvent(tab, @"pinned", true));
+  EXPECT_FALSE(browser()->GetTabStripModel()->IsTabPinned(0));
+  ExpectBooleanNumber(tab.pinned, false);
+  EXPECT_FALSE(ExecuteCreateTabCommand(end_of_window, @{@"pinned" : @YES}));
+  EXPECT_EQ(1, browser()->GetTabStripModel()->count());
 }
 
 }  // namespace
