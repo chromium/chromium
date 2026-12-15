@@ -1,16 +1,20 @@
 # About //components
 
 This directory is meant to house features or subsystems that are used in more
-than one part of the Chromium codebase (as described below). It is acceptable
-to bring up a feature in //components that has a single initial use case but
-for which a second use case is targeted (e.g., a feature that is initially
-used on Chrome Desktop but for which integration on Chrome for iOS is
-planned in the future). In that case, if the planned second use case ends up not
-occurring when the dust settles, the feature team and/or eng from the relevant
-platform team should loop back to do the relevant architectural
-simplifications (e.g., eliminating the component being layered, moving the
-code to //chrome if it becomes clear that it's actually a desktop Chrome-only
-feature).
+than one part of the Chromium codebase (as described below). It is
+**recommended** to bring up a feature's platform-agnostic core logic (keeping
+embedder-specific wiring and UI in the embedder) in `//components` from the
+start even when it has a single initial use case, if a second use case is
+planned as part of the feature or product charter (e.g., a feature that is
+initially built on Chrome Desktop or Chrome on Android, but for which
+integration on Chrome for iOS is planned). Genuinely single-embedder features
+should continue to live in their embedder (e.g., in `//chrome` as modular
+targets). If a planned second use case ends up not occurring when the dust
+settles, the feature team and/or eng from the relevant platform team should loop
+back to do the relevant architectural simplifications (e.g., moving the code to
+`//chrome` if it becomes clear that it is actually a `//chrome`-only feature, or
+removing unnecessary platform abstraction or layering if iOS is no longer
+planned).
 
 ## Use cases:
 
@@ -32,11 +36,11 @@ feature).
         chromium-dev@, where the right folks will see it).
 
 Note that the above list is meant to be exhaustive. A component should not be
-added just to separate it from other code in the same layer that is the only
-consumer; that can be done with strict `DEPS` and GN `visibility` rules. In
-particular, features that are added to //chrome can (and should) have
-proper modularity both between each other and between //chrome glue code such
-as Profile.
+added just to separate it from other code in the same layer when that layer is
+the only intended consumer (with no planned second use case as described above);
+that can be done with strict `DEPS` and GN `visibility` rules. In particular,
+features that are added to //chrome can (and should) have proper modularity both
+between each other and between //chrome glue code such as Profile.
 
 ## Before adding a new component
 
@@ -58,8 +62,10 @@ as Profile.
       * You must specify at least two OWNERS for any new component.
   * A `//components/OWNER` must approve of the location of your code.
   * The CL (either commit message or comment) must explicitly specify what [use
-    case(s)](#use-cases) justify the new component.
-  * Code must be needed in at least 2 places in Chrome that don't have a "higher
+    case(s)](#use-cases) justify the new component (including any planned second
+    use case).
+  * Code must be needed in at least 2 places in Chrome (currently, or with a
+    planned second use case as described above) that don't have a "higher
     layered" directory that could facilitate sharing (e.g. `//content/common`,
     `//chrome/utility`, etc.).
   * The CL adding a new component should be substantial enough so that
@@ -93,49 +99,58 @@ Components **can** depend on the lower layers of the Chromium codebase:
 Components **can** depend on each other. This must be made explicit in the
 `DEPS` file of the component.
 
-Components **can** depend on `//content/public`, `//ipc`, and
-`//third_party/blink/public` (or `//ios/web/public` on iOS). This must be made
-explicit in the `DEPS` file of the component.
+Whether (and how) a component may depend on `//content/public`, `//ipc`,
+`//third_party/blink/public`, or `//ios/web/public` depends on whether iOS
+usage is current or planned (as described above, even if not yet scheduled):
 
-However, code that is shared with iOS (which does not use `//content`, `//ipc`,
-or Blink) *cannot* depend on `//content/public`, `//ipc`, or
-`//third_party/blink/public` (nor can shared cross-platform code depend on
-`//ios/web/public`). It is not an acceptable solution to conditionally depend on
-these modules in code shared with iOS; any platform-specific dependencies must
-instead be injected into the shared code.
+  * **No current or planned iOS usage** (e.g., components shared only across
+    `//content` embedders such as `//chrome` and `//android_webview`, or
+    between Blink and the browser process): Components **can** freely depend on
+    `//content/public`, `//ipc`, and `//third_party/blink/public` directly
+    (explicitly listed in `DEPS`).
+  * **Current or planned iOS usage:** Because iOS does not use `//content`,
+    `//ipc`, or Blink, shared code *cannot* depend on `//content/public`,
+    `//ipc`, or `//third_party/blink/public` (nor on `//ios/web/public`). It is
+    not acceptable to conditionally depend on these modules in code shared (or
+    planned to be shared) with iOS; any platform-specific dependencies must
+    instead be injected into the shared code:
+      * **Default (non-layered, e.g., `//chrome` and `//ios/chrome`, or any
+        cross-platform component without substantial duplicated web-layer
+        glue):** Keep the component free of `//content`, `//ipc`,
+        `//third_party/blink`, and `//ios/web` dependencies from the start
+        (even if iOS integration has not begun yet) and inject
+        platform-specific dependencies directly from the embedders via
+        constructor parameters, callbacks, or narrow delegate/client
+        interfaces. Embedder-specific wiring and leaves (e.g., `KeyedService`
+        factories, tab-scoped feature/helper registration, Android JNI bridges,
+        and platform-specific UI or web-layer interactions) live in the
+        embedder (`//chrome`, `//ios/chrome`, etc.).
+      * **Alternative (layered component, only for cross-platform components
+        with multiple `//content` or multiple `//ios/web` embedders):** When
+        direct embedder injection would duplicate substantial platform-layer
+        glue across multiple embedders of the same web layer, a [layered
+        component](https://www.chromium.org/developers/design-documents/layered-components-design)
+        is an alternative option (with `//content/public`, `//ipc`,
+        `//third_party/blink/public`, or `//ios/web/public` dependencies
+        explicitly listed in the `content/` or `ios/` layer's `DEPS`).
 
-The most straightforward way to achieve this is to keep the component free of
-`//content`, `//ipc`, `//third_party/blink`, and `//ios/web` dependencies and
-inject platform-specific dependencies directly from the embedders (via
-constructor parameters, callbacks, or narrow delegate/client interfaces).
-Embedder-specific wiring and leaves (e.g., `KeyedService` factories, tab-scoped
-feature/helper registration, Android JNI bridges, and platform-specific UI or
-web-layer interactions) live in the embedder (`//chrome`, `//ios/chrome`, etc.).
-
-The above is recommended as the default approach (for example, for components
-shared only between `//chrome` and `//ios/chrome`). However, there are cases
-where that approach results in an undesirable amount of code duplication in
-embedders (e.g., when multiple `//content` embedders or multiple `//ios/web`
-embedders embed the component). In those cases, a [layered
-component](https://www.chromium.org/developers/design-documents/layered-components-design)
-is an alternative option. Because layered components introduce significant
-complexity, they should be used only when sharing platform-layer glue is a
-clear net win:
+Because layered components introduce significant complexity, they should be
+used only when sharing platform-layer glue is a clear net win:
 
   * A `content/` layer (separating `//content`, `//ipc`, or Blink dependencies
     from platform-agnostic `core/` code) should be used **only** if the
-    component is shared (either directly or transitively) **both** with iOS
-    **and** with at least one `//content` embedder beyond `//chrome` (e.g.,
-    `//android_webview`), **and** there are sufficient interactions with
-    `//content` (or `//ipc`/`//third_party/blink`) to justify sharing that glue
-    rather than duplicating it across those embedders.
+    component is shared or planned to be shared (directly or transitively)
+    **both** with iOS **and** with at least one `//content` embedder beyond
+    `//chrome` (e.g., `//android_webview`), **and** there are sufficient
+    interactions with `//content` (or `//ipc`/`//third_party/blink`) to justify
+    sharing that glue rather than duplicating it across those embedders.
   * Symmetrically, an `ios/` layer for the purpose of depending on `//ios/web`
-    should be used **only** if the component is shared (either directly or
-    transitively) across platforms **and** with multiple `//ios/web` embedders
-    (e.g., `//ios/chrome` and `//ios/web_view`), **and** there are sufficient
-    interactions with `//ios/web` to justify sharing that glue rather than
-    duplicating it across those embedders. (Code shared only among `//ios/web`
-    embedders belongs in `//ios/components/` instead.)
+    should be used **only** if the component is shared or planned to be shared
+    (directly or transitively) across platforms **and** with multiple
+    `//ios/web` embedders (e.g., `//ios/chrome` and `//ios/web_view`), **and**
+    there are sufficient interactions with `//ios/web` to justify sharing that
+    glue rather than duplicating it across those embedders. (Code shared only
+    among `//ios/web` embedders belongs in `//ios/components/` instead.)
   * Having one of these layers does not require having the other: for example, a
     component with an `ios/` layer shared by `//ios/chrome` and `//ios/web_view`
     still does not need a `content/` layer if `//chrome` is its only `//content`
@@ -170,13 +185,14 @@ component named 'foo' you might end up with a structure like the following:
   * `components/foo/renderer` - code that needs renderer process
 
 These subdirectories should have `DEPS` files with the relevant restrictions in
-place; e.g., assuming that `foo` is not shared with iOS, only
-`components/foo/browser` should be allowed to `#include` from
-`content/public/browser` (if such a component **is** additionally shared with
-iOS, it would be in the form of a layered component and place
-`content/public/browser` dependencies in `components/foo/content/browser`). Note
-that `third_party/blink/public` is a renderer process directory except for
-`third_party/blink/public/common` which can be used by all processes.
+place. For example, if `foo` is not shared (or planned to be shared) with
+iOS, only `components/foo/browser` should `#include` from
+`content/public/browser`. If `foo` is shared (or planned to be shared) with
+iOS, `content/public/browser` dependencies stay in the embedder by default, or
+live in `components/foo/content/browser` if `foo` is a layered component per the
+criteria above. Note that `third_party/blink/public` is a renderer process
+directory except for `third_party/blink/public/common` which can be used by all
+processes.
 
 Note that there may also be an `android` subdir, with a Java source code
 structure underneath it where the package name is org.chromium.components.foo,
