@@ -2,6 +2,7 @@ Name: ml_dtypes
 Short Name: ml_dtypes
 URL: https://github.com/jax-ml/ml_dtypes
 Version: v0.7.0
+Revision: cdf3a65e61de720c7da08df451894c8cbfdfd2ac
 Date: 2026-11-16
 Update Mechanism: Manual
 License: Apache-2.0, BSD-3-Clause
