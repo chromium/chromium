@@ -33,6 +33,7 @@ import org.chromium.chrome.browser.ChromeBaseAppCompatActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
+import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
 import org.chromium.components.browser_ui.settings.PreferenceUpdateObserver;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 
@@ -708,5 +709,11 @@ public class SettingsHostFragment extends Fragment
 
     public @Nullable FragmentDependencyProvider getDependencyProviderForTesting() {
         return mDependencyProvider;
+    }
+
+    public @Nullable SettingsSearchCoordinator getSearchCoordinatorForTesting() {
+        return mDependencyProvider != null
+                ? mDependencyProvider.getSearchCoordinatorForTesting() // IN-TEST
+                : null;
     }
 }

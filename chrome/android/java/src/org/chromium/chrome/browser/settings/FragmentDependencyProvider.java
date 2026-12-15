@@ -82,7 +82,7 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
     private final OneshotSupplier<BottomSheetController> mBottomSheetControllerSupplier;
     // TODO(crbug.com/469772349): Simplify to Supplier<@Nullable ModalDialogManagerSupplier>
     private final MonotonicObservableSupplier<ModalDialogManager> mModalDialogManagerSupplier;
-    private final Supplier<@Nullable SettingsSearchCoordinator> mSearchCoordinatorSupplier;
+    private Supplier<@Nullable SettingsSearchCoordinator> mSearchCoordinatorSupplier;
 
     /**
      * Whether settings is being shown in a tab. Injected by the host so that the value stays
@@ -92,11 +92,12 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
     private final boolean mShownInTab;
 
     // The UI suppliers of a provider made by createPending(), until populateFrom() has resolved
-    // them from the real provider. Null for a provider constructed with real suppliers.
+    // them from the real provider. Null/false for a provider constructed with real suppliers.
     private @Nullable OneshotSupplierImpl<WindowAndroid> mPendingWindowAndroidSupplier;
     private @Nullable OneshotSupplierImpl<SnackbarManager> mPendingSnackbarManagerSupplier;
     private @Nullable OneshotSupplierImpl<BottomSheetController>
             mPendingBottomSheetControllerSupplier;
+    private boolean mHasPendingSearchCoordinatorSupplier;
 
     public FragmentDependencyProvider(
             Activity activity,
@@ -154,6 +155,7 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
         provider.mPendingWindowAndroidSupplier = windowAndroidSupplier;
         provider.mPendingSnackbarManagerSupplier = snackbarManagerSupplier;
         provider.mPendingBottomSheetControllerSupplier = bottomSheetControllerSupplier;
+        provider.mHasPendingSearchCoordinatorSupplier = true;
         return provider;
     }
 
@@ -176,6 +178,10 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
             forwardOneshot(
                     source.mBottomSheetControllerSupplier, mPendingBottomSheetControllerSupplier);
             mPendingBottomSheetControllerSupplier = null;
+        }
+        if (mHasPendingSearchCoordinatorSupplier) {
+            mSearchCoordinatorSupplier = source.mSearchCoordinatorSupplier;
+            mHasPendingSearchCoordinatorSupplier = false;
         }
     }
 
@@ -328,5 +334,9 @@ public class FragmentDependencyProvider extends FragmentManager.FragmentLifecycl
                     mBottomSheetControllerSupplier,
                     mSnackbarManagerSupplier);
         }
+    }
+
+    public @Nullable SettingsSearchCoordinator getSearchCoordinatorForTesting() {
+        return mSearchCoordinatorSupplier.get();
     }
 }

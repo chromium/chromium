@@ -6,6 +6,7 @@ package org.chromium.chrome.browser.settings;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
@@ -117,5 +118,44 @@ public class FragmentDependencyProviderTest {
         // should update the delegate without throwing an AssertionError.
         provider.attachDependencies(null, fragment);
         assertNotNull(fragment.getSiteSettingsDelegate());
+    }
+
+    @Test
+    public void testCreatePending_populateFrom_forwardsSearchCoordinatorSupplier() {
+        FragmentDependencyProvider pending =
+                FragmentDependencyProvider.createPending(
+                        mActivity,
+                        mProfile,
+                        mActivityResultTracker,
+                        ObservableSuppliers.createMonotonic());
+        assertNull(pending.getSearchCoordinatorForTesting());
+
+        when(mSearchCoordinatorSupplier.get()).thenReturn(null);
+        pending.populateFrom(createProvider(/* shownInTab= */ true));
+        assertNull(pending.getSearchCoordinatorForTesting());
+
+        // The forwarded supplier reflects updates made after populateFrom().
+        when(mSearchCoordinatorSupplier.get()).thenReturn(mSearchCoordinator);
+        assertSame(mSearchCoordinator, pending.getSearchCoordinatorForTesting());
+
+        // Subsequent populateFrom() calls are no-ops once resolved.
+        FragmentDependencyProvider other =
+                new FragmentDependencyProvider(
+                        mActivity,
+                        /* shownInTab= */ true,
+                        mProfile,
+                        new OneshotSupplierImpl<>(),
+                        mActivityResultTracker,
+                        new OneshotSupplierImpl<>(),
+                        new OneshotSupplierImpl<>(),
+                        ObservableSuppliers.createMonotonic(),
+                        () -> null);
+        pending.populateFrom(other);
+        assertSame(mSearchCoordinator, pending.getSearchCoordinatorForTesting());
+
+        // Calling populateFrom() on a non-pending provider is also a no-op.
+        FragmentDependencyProvider direct = createProvider(/* shownInTab= */ true);
+        direct.populateFrom(other);
+        assertSame(mSearchCoordinator, direct.getSearchCoordinatorForTesting());
     }
 }

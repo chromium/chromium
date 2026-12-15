@@ -156,13 +156,13 @@ public class SettingsSearchCoordinator
     // FS_SEARCH: In search UI, entering queries and performing search
     // FS_RESULTS: After tapping one of the search results, navigating through them
     @VisibleForTesting(otherwise = PRIVATE)
-    static final int FS_SETTINGS = 0;
+    public static final int FS_SETTINGS = 0;
 
     @VisibleForTesting(otherwise = PRIVATE)
-    static final int FS_SEARCH = 1;
+    public static final int FS_SEARCH = 1;
 
     @VisibleForTesting(otherwise = PRIVATE)
-    static final int FS_RESULTS = 2;
+    public static final int FS_RESULTS = 2;
 
     private int mFragmentState;
 
@@ -189,6 +189,13 @@ public class SettingsSearchCoordinator
 
     // True once the search box margins in single-column layout are initialized.
     private boolean mSingleColumnWidthInitialized;
+
+    // True while the single-column search box Fade/ChangeBounds transition is running and its click
+    // listener is temporarily disabled.
+    private boolean mIsSearchBoxTransitioning;
+
+    // Latest sliding pane state reported by MultiColumnSettings.
+    private @MultiColumnSettings.SlideState int mSlideState = MultiColumnSettings.SlideState.CLOSED;
 
     // Toolbar search lens button shown in single-column MainSettings when the search bar is
     // scrolled completely out of view behind the toolbar, its intended visibility state, and
@@ -504,7 +511,10 @@ public class SettingsSearchCoordinator
         // The restored query text triggers the text listener to perform search, replaces
         // the restored fragment immediately with the same results, causing a flash. Removing
         // the search runnable prevents it.
-        if (mSearchRunnable != null) mHandler.removeCallbacks(mSearchRunnable);
+        if (mSearchRunnable != null) {
+            mHandler.removeCallbacks(mSearchRunnable);
+            mSearchRunnable = null;
+        }
     }
 
     @Override
@@ -527,6 +537,7 @@ public class SettingsSearchCoordinator
 
     @Override
     public void onSlideStateUpdated(@MultiColumnSettings.SlideState int state) {
+        mSlideState = state;
         updateSingleColumnSearchBoxVisibility();
     }
 
@@ -1050,23 +1061,44 @@ public class SettingsSearchCoordinator
             mHandler.post(() -> showUiInSingleColumn(searchBox, show));
             return;
         }
-        searchBox.setOnClickListener(
-                ViewUtils.emptyClickListener()); // Temporary disables search during the animation
-        Transition transition =
-                new TransitionSet()
-                        .addTransition(new Fade(show ? Fade.IN : Fade.OUT))
-                        .addTransition(new ChangeBounds())
-                        .setOrdering(TransitionSet.ORDERING_TOGETHER)
-                        .addListener(
-                                new TransitionListenerAdapter() {
-                                    @Override
-                                    public void onTransitionEnd(Transition transition) {
-                                        searchBox.setOnClickListener(v -> onClickSearchBox(v));
-                                        updateSearchUiWidth();
-                                    }
-                                });
         var parentView = (ViewGroup) findViewById(R.id.settings_activity);
-        TransitionManager.beginDelayedTransition(parentView, transition);
+        if (parentView != null && parentView.isLaidOut() && !mIsSearchBoxTransitioning) {
+            searchBox.setOnClickListener(
+                    ViewUtils.emptyClickListener()); // Temporarily disable search during animation
+            mIsSearchBoxTransitioning = true;
+            Transition transition =
+                    new TransitionSet()
+                            .addTransition(new Fade(show ? Fade.IN : Fade.OUT))
+                            .addTransition(new ChangeBounds())
+                            .setOrdering(TransitionSet.ORDERING_TOGETHER)
+                            .addListener(
+                                    new TransitionListenerAdapter() {
+                                        @Override
+                                        public void onTransitionEnd(Transition transition) {
+                                            mIsSearchBoxTransitioning = false;
+                                            searchBox.setOnClickListener(
+                                                    SettingsSearchCoordinator.this
+                                                            ::onClickSearchBox);
+                                            updateSearchUiWidth();
+                                        }
+
+                                        @Override
+                                        public void onTransitionCancel(Transition transition) {
+                                            mIsSearchBoxTransitioning = false;
+                                            searchBox.setOnClickListener(
+                                                    SettingsSearchCoordinator.this
+                                                            ::onClickSearchBox);
+                                        }
+                                    });
+            TransitionManager.beginDelayedTransition(parentView, transition);
+        } else {
+            if (parentView != null) {
+                TransitionManager.endTransitions(parentView);
+            }
+            mIsSearchBoxTransitioning = false;
+            searchBox.setOnClickListener(this::onClickSearchBox);
+            updateSearchUiWidth();
+        }
         searchBox.setVisibility(show ? View.VISIBLE : View.GONE);
         if (show && shouldAutoFocusSearchBox()) {
             requestAccessibilityFocus(searchBox);
@@ -2090,6 +2122,7 @@ public class SettingsSearchCoordinator
             // We sets some delay before initiating search (see postDelayed() below) so that
             // we can perform search only when user is likely to have typed the entire query.
             mHandler.removeCallbacks(mSearchRunnable);
+            mSearchRunnable = null;
         }
         if (!query.isEmpty()) {
             mQueryEntered = true;
@@ -2270,6 +2303,33 @@ public class SettingsSearchCoordinator
         } catch (IllegalArgumentException e) {
             ChromePureJavaExceptionReporter.reportJavaException(e);
         }
+    }
+
+    public int getFragmentStateForTesting() {
+        return mFragmentState;
+    }
+
+    public boolean isSearchPendingForTesting() {
+        return mSearchRunnable != null;
+    }
+
+    public boolean isSearchBoxReadyForTesting() {
+        View searchBox = findViewById(R.id.search_box);
+        return searchBox != null
+                && searchBox.isShown()
+                && (mUseMultiColumn
+                        || (!mIsSearchBoxTransitioning
+                                && mSingleColumnWidthInitialized
+                                && mSlideState == MultiColumnSettings.SlideState.CLOSED));
+    }
+
+    public boolean isDetailPaneOpenForTesting() {
+        return mMultiColumnSettings.isLayoutOpen();
+    }
+
+    public @Nullable Fragment getDetailFragmentForTesting() {
+        FragmentManager fm = getSettingsFragmentManager();
+        return fm != null ? fm.findFragmentById(R.id.preferences_detail) : null;
     }
 
     boolean hasRecentSearchEntriesForTesting() {

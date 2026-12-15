@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 
 import android.os.Bundle;
 import android.provider.Settings;
+import android.transition.Transition;
 import android.transition.TransitionManager;
 import android.view.Gravity;
 import android.view.Menu;
@@ -55,7 +56,10 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.util.ReflectionHelpers;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Promise;
@@ -2694,5 +2698,232 @@ public class SettingsSearchCoordinatorUnitTest {
         assertTrue(lensFocused[0]);
         assertFalse(headerRowFocused[0]);
         assertFalse(searchBoxFocused[0]);
+    }
+
+    /** Captures the transition passed to {@link TransitionManager#beginDelayedTransition}. */
+    @Implements(TransitionManager.class)
+    public static class ShadowTransitionManagerForCancel {
+        private static @Nullable Transition sLastTransition;
+
+        @Implementation
+        protected static void beginDelayedTransition(ViewGroup sceneRoot, Transition transition) {
+            sLastTransition = transition;
+        }
+
+        static void cancelLastTransition() {
+            assertNotNull(sLastTransition);
+            ReflectionHelpers.callInstanceMethod(sLastTransition, "cancel");
+        }
+
+        static void reset() {
+            sLastTransition = null;
+        }
+    }
+
+    private SlidingPaneLayout.PanelSlideListener setUpSingleColumnWithSlideListener(
+            boolean layOutRootView) {
+        SettingsIndexDataHolder.getForProfile(mProfile).resetNeedsIndexing();
+        FragmentManager childFragmentManager = mActivity.getSupportFragmentManager();
+        when(mMultiColumnSettings.getChildFragmentManagerOrNull()).thenReturn(childFragmentManager);
+        mUseMultiColumn = false;
+        when(mMultiColumnSettings.isLayoutOpen()).thenReturn(false);
+
+        SlidingPaneLayout.PanelSlideListener[] capturedListener =
+                new SlidingPaneLayout.PanelSlideListener[1];
+        SlidingPaneLayout slidingPane =
+                new SlidingPaneLayout(mActivity) {
+                    @Override
+                    public void addPanelSlideListener(PanelSlideListener listener) {
+                        capturedListener[0] = listener;
+                        super.addPanelSlideListener(listener);
+                    }
+                };
+        when(mMultiColumnSettings.getView()).thenReturn(slidingPane);
+        when(mMultiColumnSettings.requireView()).thenReturn(slidingPane);
+        when(mMultiColumnSettings.getSlidingPaneLayout()).thenReturn(slidingPane);
+        when(mMultiColumnSettings.getSlidingPaneLayoutOrNull()).thenReturn(slidingPane);
+
+        mCoordinator.initializeSearchUi(null);
+        ShadowLooper.idleMainLooper();
+        if (layOutRootView) {
+            layoutRootView();
+            ShadowLooper.idleMainLooper();
+        }
+        assertNotNull(capturedListener[0]);
+        return capturedListener[0];
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
+    public void testShowUiInSingleColumn_animatedTransition_guardsClickAndRestoresOnEnd() {
+        View decor = mActivity.getWindow().getDecorView();
+        mActivity.getWindowManager().addView(decor, mActivity.getWindow().getAttributes());
+        ViewGroup rootView = mActivity.findViewById(R.id.settings_activity);
+        try {
+            SlidingPaneLayout.PanelSlideListener slideListener =
+                    setUpSingleColumnWithSlideListener(/* layOutRootView= */ true);
+            View searchBox = mActivity.findViewById(R.id.search_box);
+            View detailPane = mActivity.findViewById(R.id.preferences_detail);
+
+            // Hide search box and let the hide transition settle.
+            slideListener.onPanelOpened(detailPane);
+            rootView.getViewTreeObserver().dispatchOnPreDraw();
+            ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+            assertEquals(View.GONE, searchBox.getVisibility());
+
+            // Show search box: transitioning guard blocks readiness and clicks until transition
+            // end.
+            slideListener.onPanelClosed(detailPane);
+            assertEquals(View.VISIBLE, searchBox.getVisibility());
+            assertFalse(mCoordinator.isSearchBoxReadyForTesting());
+            searchBox.performClick();
+            assertFalse(mCoordinator.isSearchOpen());
+
+            rootView.getViewTreeObserver().dispatchOnPreDraw();
+            assertFalse(mCoordinator.isSearchBoxReadyForTesting());
+            searchBox.performClick();
+            assertFalse(mCoordinator.isSearchOpen());
+
+            // Completing the transition clears the flag and restores the click listener.
+            ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+            assertTrue(mCoordinator.isSearchBoxReadyForTesting());
+            searchBox.performClick();
+            assertTrue(mCoordinator.isSearchOpen());
+        } finally {
+            TransitionManager.endTransitions(rootView);
+            mActivity.getWindowManager().removeViewImmediate(decor);
+        }
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
+    public void
+            testShowUiInSingleColumn_reentrantWhileTransitioning_endsTransitionAndRestoresClick() {
+        View decor = mActivity.getWindow().getDecorView();
+        mActivity.getWindowManager().addView(decor, mActivity.getWindow().getAttributes());
+        ViewGroup rootView = mActivity.findViewById(R.id.settings_activity);
+        try {
+            SlidingPaneLayout.PanelSlideListener slideListener =
+                    setUpSingleColumnWithSlideListener(/* layOutRootView= */ true);
+            View searchBox = mActivity.findViewById(R.id.search_box);
+            View detailPane = mActivity.findViewById(R.id.preferences_detail);
+
+            // 1. Re-entrant show mid-animation ends the running hide transition and keeps the box
+            // visible after the looper advances.
+            slideListener.onPanelOpened(detailPane);
+            rootView.getViewTreeObserver().dispatchOnPreDraw();
+            assertFalse(mCoordinator.isSearchBoxReadyForTesting());
+
+            slideListener.onPanelClosed(detailPane);
+            assertEquals(View.VISIBLE, searchBox.getVisibility());
+            assertTrue(mCoordinator.isSearchBoxReadyForTesting());
+
+            ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+            assertEquals(View.VISIBLE, searchBox.getVisibility());
+            assertTrue(mCoordinator.isSearchBoxReadyForTesting());
+
+            // 2. Re-entrant show before pre-draw cancels the pending hide transition (where
+            // onTransitionEnd never fires), clears the flag, and restores the click listener.
+            slideListener.onPanelOpened(detailPane);
+            slideListener.onPanelClosed(detailPane);
+            assertEquals(View.VISIBLE, searchBox.getVisibility());
+            assertTrue(mCoordinator.isSearchBoxReadyForTesting());
+
+            // Subsequent pre-draw and looper idle must not re-wedge the flag or hide the box.
+            rootView.getViewTreeObserver().dispatchOnPreDraw();
+            ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+            assertEquals(View.VISIBLE, searchBox.getVisibility());
+            assertTrue(mCoordinator.isSearchBoxReadyForTesting());
+            searchBox.performClick();
+            assertTrue(mCoordinator.isSearchOpen());
+        } finally {
+            TransitionManager.endTransitions(rootView);
+            mActivity.getWindowManager().removeViewImmediate(decor);
+        }
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
+    public void testShowUiInSingleColumn_beforeParentLaidOut_skipsTransitionAndRestoresClick() {
+        SlidingPaneLayout.PanelSlideListener slideListener =
+                setUpSingleColumnWithSlideListener(/* layOutRootView= */ false);
+        ViewGroup rootView = mActivity.findViewById(R.id.settings_activity);
+        View appBar = mActivity.findViewById(R.id.app_bar_layout);
+        // Lay out only app_bar_layout so width is initialized while parentView is not laid out.
+        appBar.measure(
+                View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        appBar.layout(0, 0, 1000, 100);
+        mCoordinator.updateSingleColumnSearchUiWidth();
+        assertFalse(rootView.isLaidOut());
+
+        View searchBox = mActivity.findViewById(R.id.search_box);
+        View detailPane = mActivity.findViewById(R.id.preferences_detail);
+
+        // Hide directly (leaving mIsSearchBoxTransitioning false) and clear the click listener so
+        // only !parentView.isLaidOut() routes onPanelClosed() into the non-animated else path.
+        searchBox.setVisibility(View.GONE);
+        searchBox.setOnClickListener(null);
+        slideListener.onPanelClosed(detailPane);
+        assertEquals(View.VISIBLE, searchBox.getVisibility());
+        searchBox.performClick();
+        assertTrue(mCoordinator.isSearchOpen());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
+    @Config(shadows = {ShadowTransitionManagerForCancel.class})
+    public void testShowUiInSingleColumn_onTransitionCancel_clearsFlagAndRestoresClick() {
+        View decor = mActivity.getWindow().getDecorView();
+        mActivity.getWindowManager().addView(decor, mActivity.getWindow().getAttributes());
+        try {
+            SlidingPaneLayout.PanelSlideListener slideListener =
+                    setUpSingleColumnWithSlideListener(/* layOutRootView= */ true);
+            View searchBox = mActivity.findViewById(R.id.search_box);
+            View detailPane = mActivity.findViewById(R.id.preferences_detail);
+
+            searchBox.setVisibility(View.GONE);
+            slideListener.onPanelClosed(detailPane);
+            assertEquals(View.VISIBLE, searchBox.getVisibility());
+            assertFalse(mCoordinator.isSearchBoxReadyForTesting());
+            searchBox.performClick();
+            assertFalse(mCoordinator.isSearchOpen());
+
+            ShadowTransitionManagerForCancel.cancelLastTransition();
+            assertTrue(mCoordinator.isSearchBoxReadyForTesting());
+            searchBox.performClick();
+            assertTrue(mCoordinator.isSearchOpen());
+        } finally {
+            ShadowTransitionManagerForCancel.reset();
+            mActivity.getWindowManager().removeViewImmediate(decor);
+        }
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX)
+    public void testIsSearchBoxReadyForTesting_falseWhileSlidingInSingleColumn() {
+        View decor = mActivity.getWindow().getDecorView();
+        mActivity.getWindowManager().addView(decor, mActivity.getWindow().getAttributes());
+        try {
+            setUpSingleColumnWithSlideListener(/* layOutRootView= */ true);
+            View searchBox = mActivity.findViewById(R.id.search_box);
+            assertEquals(View.VISIBLE, searchBox.getVisibility());
+            assertTrue(mCoordinator.isSearchBoxReadyForTesting());
+
+            mCoordinator.onSlideStateUpdated(MultiColumnSettings.SlideState.CLOSING);
+            assertEquals(View.VISIBLE, searchBox.getVisibility());
+            assertFalse(mCoordinator.isSearchBoxReadyForTesting());
+
+            mCoordinator.onSlideStateUpdated(MultiColumnSettings.SlideState.OPENING);
+            assertFalse(mCoordinator.isSearchBoxReadyForTesting());
+
+            mCoordinator.onSlideStateUpdated(MultiColumnSettings.SlideState.OPENED);
+            assertFalse(mCoordinator.isSearchBoxReadyForTesting());
+
+            mCoordinator.onSlideStateUpdated(MultiColumnSettings.SlideState.CLOSED);
+            assertTrue(mCoordinator.isSearchBoxReadyForTesting());
+        } finally {
+            mActivity.getWindowManager().removeViewImmediate(decor);
+        }
     }
 }

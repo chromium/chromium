@@ -6,6 +6,8 @@ package org.chromium.chrome.test.transit.settings;
 
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 
+import static org.chromium.base.test.transit.Condition.awaiting;
+import static org.chromium.base.test.transit.Condition.fulfilled;
 import static org.chromium.build.NullUtil.assertNonNull;
 
 import android.view.View;
@@ -15,9 +17,14 @@ import androidx.preference.Preference;
 import com.google.errorprone.annotations.CheckReturnValue;
 
 import org.chromium.base.test.transit.ActivityElement;
+import org.chromium.base.test.transit.ConditionStatusWithResult;
+import org.chromium.base.test.transit.DisplayedCondition;
+import org.chromium.base.test.transit.Element;
 import org.chromium.base.test.transit.Facility;
 import org.chromium.base.test.transit.FragmentElement;
 import org.chromium.base.test.transit.Outcome;
+import org.chromium.base.test.transit.RootSpec;
+import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.transit.Station;
 import org.chromium.base.test.transit.TripBuilder;
 import org.chromium.base.test.transit.ViewElement;
@@ -31,7 +38,9 @@ import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.settings.SettingsActivity;
 import org.chromium.chrome.browser.settings.SettingsHostFragment;
+import org.chromium.chrome.browser.settings.search.SettingsSearchCoordinator;
 import org.chromium.chrome.test.transit.ChromeTriggers;
+import org.chromium.chrome.test.transit.SoftKeyboardFacility;
 
 /**
  * The contents of a Settings screen: a {@link ChromeBaseSettingsFragment} and the search box.
@@ -50,6 +59,7 @@ public class SettingsFacility<FragmentT extends ChromeBaseSettingsFragment>
 
     public @MonotonicNonNull FragmentElement<FragmentT, ?> fragmentElement;
     public @Nullable ViewElement<View> searchBoxElement;
+    public @Nullable Element<SettingsSearchCoordinator> searchCoordinatorElement;
 
     public SettingsFacility(Class<FragmentT> fragmentClass) {
         mFragmentClass = fragmentClass;
@@ -92,6 +102,17 @@ public class SettingsFacility<FragmentT extends ChromeBaseSettingsFragment>
                                             && settingsActivity.isTwoColumnSettingsVisible());
                     if (mFragmentClass == MainSettings.class || isTwoColumn) {
                         searchBoxElement = delayedElements.declareView(withId(R.id.search_box));
+                        Element<SettingsSearchCoordinator> searchCoordinatorElement =
+                                delayedElements.declareEnterConditionAsElement(
+                                        SimpleConditions.uiThreadConditionWithResult(
+                                                "SettingsSearchCoordinator available",
+                                                fragmentElement,
+                                                this::checkSearchCoordinatorAvailable));
+                        this.searchCoordinatorElement = searchCoordinatorElement;
+                        delayedElements.declareEnterCondition(
+                                new SettingsSearchStateCondition(
+                                        searchCoordinatorElement,
+                                        SettingsSearchCoordinator.FS_SETTINGS));
                     } else {
                         delayedElements.declareNoView(withId(R.id.search_box));
                     }
@@ -128,6 +149,61 @@ public class SettingsFacility<FragmentT extends ChromeBaseSettingsFragment>
         return runOnUiThreadTo(() -> fragment.scrollToPreference(prefKey))
                 .withPossiblyAlreadyFulfilled()
                 .enterFacility(preference);
+    }
+
+    /** Opens Settings Search by clicking the search box and dismissing the soft keyboard. */
+    public SettingsSearchFacility openSearch() {
+        assertInPhase(Phase.ACTIVE);
+        SettingsSearchFacility search =
+                new SettingsSearchFacility(assertNonNull(searchCoordinatorElement).value());
+        search.setParent(this);
+        SoftKeyboardFacility keyboard = new SoftKeyboardFacility();
+        assertNonNull(searchBoxElement).clickTo().enterFacilities(search, keyboard);
+        if (keyboard.softKeyboardElement.value()
+                && mHostStation.getActivity().isInMultiWindowMode()) {
+            // Wait for split-screen IME shift and layout animations to settle before hiding the
+            // keyboard; hiding mid-show can leave WindowManager's appBounds desynced from
+            // SurfaceFlinger in the bottom split-screen window.
+            waitForQueryEditToSettle(search);
+            keyboard.close();
+            // Wait for the window to finish sliding back after the IME hides before callers click
+            // search results. Avoid keyboard.close(search.queryEditElement): it leaks an un-exited
+            // "ViewsSettled" Facility on mHostStation and starts the settle timer before the IME
+            // finishes hiding.
+            waitForQueryEditToSettle(search);
+        } else {
+            keyboard.close();
+        }
+        return search;
+    }
+
+    private void waitForQueryEditToSettle(SettingsSearchFacility search) {
+        search.noopTo()
+                .waitFor(
+                        new DisplayedCondition<>(
+                                search.queryEditElement.getViewSpec().getViewMatcher(),
+                                search.queryEditElement.getViewSpec().getViewClass(),
+                                () -> RootSpec.activityRoot(mHostStation.getActivity()),
+                                DisplayedCondition.newOptions().withSettleTimeMs(1000).build()));
+    }
+
+    private ConditionStatusWithResult<SettingsSearchCoordinator> checkSearchCoordinatorAvailable(
+            @Nullable FragmentT fragment) {
+        SettingsSearchCoordinator coordinator = getSearchCoordinator(fragment);
+        return coordinator != null
+                ? fulfilled().withResult(coordinator)
+                : awaiting("No SettingsSearchCoordinator").withoutResult();
+    }
+
+    private @Nullable SettingsSearchCoordinator getSearchCoordinator(@Nullable FragmentT fragment) {
+        SettingsHostFragment host = SettingsHostFragment.get(fragment);
+        if (host != null) {
+            return host.getSearchCoordinatorForTesting();
+        }
+        ChromeBaseAppCompatActivity activity = mHostStation.getActivity();
+        return activity instanceof SettingsActivity settingsActivity
+                ? settingsActivity.getSearchCoordinatorForTesting()
+                : null;
     }
 
     private static <
