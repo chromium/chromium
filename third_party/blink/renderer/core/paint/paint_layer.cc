@@ -2125,10 +2125,20 @@ gfx::RectF PaintLayer::BackdropFilterReferenceBox() const {
 }
 
 SkPath PaintLayer::BackdropFilterBounds() const {
-  return ContouredBorderGeometry::PixelSnappedContouredBorder(
-             GetLayoutObject().Style(),
-             PhysicalRect::EnclosingRect(BackdropFilterReferenceBox()))
-      .GetPath()
+  const ComputedStyle& style = GetLayoutObject().Style();
+  if (!RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled() ||
+      !style.HasBorderShape()) {
+    return ContouredBorderGeometry::PixelSnappedContouredBorder(
+               style, PhysicalRect::EnclosingRect(BackdropFilterReferenceBox()))
+        .GetPath()
+        .GetSkPath();
+  }
+  const auto* layout_inline = DynamicTo<LayoutInline>(GetLayoutObject());
+  const PhysicalRect reference_rect =
+      layout_inline ? layout_inline->PhysicalLinesBoundingBox()
+                    : GetLayoutBox()->PhysicalBorderBoxRect();
+  return ComputeBorderShapeOuterPath(style, reference_rect,
+                                     &GetLayoutObject())
       .GetSkPath();
 }
 

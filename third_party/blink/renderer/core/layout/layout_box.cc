@@ -719,6 +719,8 @@ void LayoutBox::StyleDidChange(StyleDifference diff,
     // recomputation.
     if ((new_style.HasBorderShape() || old_style->HasBorderShape()) &&
         (diff.needs_recompute_visual_overflow ||
+         (RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled() &&
+          diff.border_shape_changed) ||
          !base::ValuesEquivalent(old_style->BoxShadow(),
                                  new_style.BoxShadow()))) {
       SetNeedsPaintPropertyUpdate();

@@ -1100,6 +1100,14 @@
       name: "BlockSelectPopupUnfocusedWindow",
       status: "stable",
     },
+    {
+      // Kill switch for CSSWG border-shape rendering adjustments (backdrop-filter
+      // bounds, border-style strokes, background-clip areas, overflow,
+      // hit-testing, and bounding rects).
+      // https://crbug.com/590217342
+      name: "BorderShapeRenderingAdjustments",
+      status: "experimental",
+    },
     // https://crbug.com/415304289: Mouse and Pointer boundary event dispatch
     // (i.e. dispatch of enter, leave, over, out events) tracks DOM node removal
     // to fix event pairing on ancestor nodes.
