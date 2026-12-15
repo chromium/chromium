@@ -22,6 +22,7 @@ build_webui("build") {
     "app/read_anything_toolbar.ts",
     "app/visual_browser_proxy.ts",
     "content/block_selection_highlighter.ts",
+    "content/chunk_selector.ts",
     "content/content_browser_proxy.ts",
     "content/content_controller.ts",
     "content/readability_content_processing.ts",

@@ -388,6 +388,11 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingMochaTest, SettingsMenu) {
                    "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(ReadAnythingMochaTest, ChunkSelector) {
+  RunSidePanelTest("side_panel/read_anything/chunk_selector_test.js",
+                   "mocha.run()");
+}
+
 class ReadAnythingWithReadabilityMochaTest
     : public ReadAnythingMochaBrowserTest {
  protected:

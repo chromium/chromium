@@ -16,6 +16,8 @@ export type {ReadAnythingToolbarElement} from './app/read_anything_toolbar.js';
 export type {OriginalPageMetrics, VisualBrowserProxy} from './app/visual_browser_proxy.js';
 export {VisualBrowserProxyImpl} from './app/visual_browser_proxy.js';
 export {BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, BlockSelectionHighlighter} from './content/block_selection_highlighter.js';
+export type {ChunkSelectorOptions} from './content/chunk_selector.js';
+export {selectChunkStarts} from './content/chunk_selector.js';
 export type {AxSegment, ContentBrowserProxy, SkiaImageBitmap} from './content/content_browser_proxy.js';
 export {ContentBrowserProxyImpl} from './content/content_browser_proxy.js';
 export type {ContentListener, ContentState} from './content/content_controller.js';
