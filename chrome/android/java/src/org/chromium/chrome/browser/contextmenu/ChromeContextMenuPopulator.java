@@ -703,11 +703,14 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                     && !isEmptyUrl(mParams.getUrl())
                     && UrlUtilities.isAcceptedScheme(mParams.getUrl())) {
                 if (mMode == ContextMenuMode.NORMAL) {
-                    boolean isIncognitoForced = IncognitoUtils.isIncognitoModeForced(getProfile());
+                    boolean disableRegularLinkItems =
+                            !mItemDelegate.isIncognito()
+                                    && IncognitoUtils.isIncognitoModeForced(getProfile());
                     ListItem openInNewTabItem =
-                            createManagedListItem(Item.OPEN_IN_NEW_TAB, isIncognitoForced);
+                            createManagedListItem(Item.OPEN_IN_NEW_TAB, disableRegularLinkItems);
                     ListItem openInNewTabInGroupItem =
-                            createManagedListItem(Item.OPEN_IN_NEW_TAB_IN_GROUP, isIncognitoForced);
+                            createManagedListItem(
+                                    Item.OPEN_IN_NEW_TAB_IN_GROUP, disableRegularLinkItems);
                     linkGroup.add(openInNewTabItem);
                     linkGroup.add(openInNewTabInGroupItem);
                     if (!mItemDelegate.isIncognito()
@@ -717,10 +720,13 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                     }
                     if (MultiWindowUtils.isLinkNavigationToNewWindowSupported()) {
                         ListItem openInNewWindowItem =
-                                createManagedListItem(Item.OPEN_IN_NEW_WINDOW, isIncognitoForced);
+                                createManagedListItem(
+                                        Item.OPEN_IN_NEW_WINDOW, disableRegularLinkItems);
                         linkGroup.add(openInNewWindowItem);
                     } else if (mItemDelegate.isOpenInOtherWindowSupported()) {
-                        linkGroup.add(createListItem(Item.OPEN_IN_OTHER_WINDOW));
+                        linkGroup.add(
+                                createManagedListItem(
+                                        Item.OPEN_IN_OTHER_WINDOW, disableRegularLinkItems));
                     }
                     if (!mItemDelegate.isIncognito()
                             && mItemDelegate.isIncognitoSupported()
@@ -728,7 +734,9 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                         linkGroup.add(createListItem(Item.OPEN_IN_INCOGNITO_WINDOW));
                     }
                     if (mItemDelegate.supportsOpenInSplitView()) {
-                        linkGroup.add(createListItem(Item.OPEN_IN_SPLIT_VIEW));
+                        linkGroup.add(
+                                createManagedListItem(
+                                        Item.OPEN_IN_SPLIT_VIEW, disableRegularLinkItems));
                     }
                 } else if (mMode == ContextMenuMode.THIN_WEB_VIEW) {
                     if (mItemDelegate.supportsOpenInNewTab()) {
@@ -1890,11 +1898,11 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
         return createListItem(item, title, enabled);
     }
 
-    private ListItem createManagedListItem(@Item int item, boolean isIncognitoForced) {
+    private ListItem createManagedListItem(@Item int item, boolean isDisabledByPolicy) {
         ListItem listItem =
                 createListItem(
-                        item, /* showInProductHelp= */ false, /* enabled= */ !isIncognitoForced);
-        if (isIncognitoForced) {
+                        item, /* showInProductHelp= */ false, /* enabled= */ !isDisabledByPolicy);
+        if (isDisabledByPolicy) {
             listItem.model.set(ListMenuItemProperties.START_ICON_ID, R.drawable.ic_domain);
         }
         return listItem;

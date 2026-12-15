@@ -4,7 +4,10 @@
 
 package org.chromium.chrome.browser.contextmenu;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -13,6 +16,12 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import static org.chromium.ui.listmenu.ListMenuItemProperties.ENABLED;
+import static org.chromium.ui.listmenu.ListMenuItemProperties.MENU_ITEM_ID;
+import static org.chromium.ui.listmenu.ListMenuItemProperties.START_ICON_ID;
+
+import android.content.res.Resources;
 
 import org.junit.After;
 import org.junit.Before;
@@ -34,6 +43,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.blink_public.common.ContextMenuDataMediaFlags;
 import org.chromium.blink_public.common.ContextMenuDataMediaType;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulator.ContextMenuMode;
 import org.chromium.chrome.browser.contextmenu.ChromeContextMenuPopulator.ContextMenuUma;
@@ -46,6 +56,8 @@ import org.chromium.chrome.browser.glic.GlicKeyedService.GlicInvocationSource;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
 import org.chromium.chrome.browser.glic.GlicMetrics;
 import org.chromium.chrome.browser.glic.GlicMetricsJni;
+import org.chromium.chrome.browser.incognito.IncognitoUtils;
+import org.chromium.chrome.browser.incognito.IncognitoUtilsJni;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileJni;
@@ -60,6 +72,7 @@ import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.listmenu.MenuModelBridge;
+import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.mojom.MenuSourceType;
 import org.chromium.url.GURL;
@@ -91,6 +104,7 @@ public class ChromeContextMenuPopulatorUnitTest {
     @Mock private Profile.Natives mProfileNatives;
     @Mock private GlicKeyedService mGlicKeyedService;
     @Mock private GlicMetrics.Natives mGlicMetricsJni;
+    @Mock private IncognitoUtils.Natives mIncognitoUtilsJni;
     @Mock private ForcedSigninStatusProvider mForcedSigninStatusProvider;
     @Mock private MenuModelBridge mMenuModelBridge;
 
@@ -105,6 +119,7 @@ public class ChromeContextMenuPopulatorUnitTest {
         when(mProfileNatives.fromWebContents(mWebContents)).thenReturn(mProfile);
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedService);
         GlicMetricsJni.setInstanceForTesting(mGlicMetricsJni);
+        IncognitoUtilsJni.setInstanceForTesting(mIncognitoUtilsJni);
 
         when(mItemDelegate.getWebContents()).thenReturn(mWebContents);
         lenient().when(mItemDelegate.getTab()).thenReturn(mTab);
@@ -425,5 +440,94 @@ public class ChromeContextMenuPopulatorUnitTest {
         assertTrue(populator.onItemSelected(R.id.contextmenu_search_tab_with_google_lens));
 
         watcher.assertExpected();
+    }
+
+    private List<ModelList> buildLinkContextMenu(boolean isIncognito) {
+        when(mMenuModelBridge.populateModelList()).thenReturn(new ModelList());
+        when(mItemDelegate.isIncognito()).thenReturn(isIncognito);
+        ChromeContextMenuPopulator populator = Mockito.spy(createPopulator(createLinkParams()));
+        doReturn(false).when(populator).shouldShowDeveloperMenu();
+        doReturn(false).when(populator).shouldShowAskGeminiForLink();
+        return populator.buildContextMenu();
+    }
+
+    private @Nullable ListItem findItemById(List<ModelList> groups, int menuItemId) {
+        for (ModelList group : groups) {
+            for (ListItem item : group) {
+                if (item.model.containsKey(MENU_ITEM_ID)
+                        && item.model.get(MENU_ITEM_ID) == menuItemId) {
+                    return item;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void assertLinkItemState(
+            List<ModelList> groups, int menuItemId, boolean expectedEnabled, int expectedIconId) {
+        ListItem item = findItemById(groups, menuItemId);
+        assertNotNull("Expected menu item " + menuItemId, item);
+        assertEquals(expectedEnabled, item.model.get(ENABLED));
+        assertEquals(expectedIconId, item.model.get(START_ICON_ID));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID)
+    public void testLinkContextMenu_incognitoTab_forcedIncognito_keepsLinkOpenItemsEnabled() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
+        when(mItemDelegate.supportsOpenInSplitView()).thenReturn(true);
+        // Stubbed leniently because the `!isIncognito()` check short-circuits before querying
+        // `isIncognitoSupported()` or `getIncognitoModeForced()`.
+        lenient().when(mItemDelegate.isIncognitoSupported()).thenReturn(true);
+        lenient().when(mIncognitoUtilsJni.getIncognitoModeForced(mProfile)).thenReturn(true);
+
+        List<ModelList> groups = buildLinkContextMenu(/* isIncognito= */ true);
+
+        assertLinkItemState(groups, R.id.contextmenu_open_in_new_tab, true, Resources.ID_NULL);
+        assertLinkItemState(
+                groups, R.id.contextmenu_open_in_new_tab_in_group, true, Resources.ID_NULL);
+        assertLinkItemState(groups, R.id.contextmenu_open_in_new_window, true, Resources.ID_NULL);
+        assertLinkItemState(groups, R.id.contextmenu_open_in_split_view, true, Resources.ID_NULL);
+        assertNull(findItemById(groups, R.id.contextmenu_open_in_incognito_tab));
+        assertNull(findItemById(groups, R.id.contextmenu_open_in_incognito_window));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID)
+    public void testLinkContextMenu_regularTab_forcedIncognito_disablesRegularLinkOpenItems() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(false);
+        when(mItemDelegate.isIncognitoSupported()).thenReturn(true);
+        when(mItemDelegate.supportsOpenInSplitView()).thenReturn(true);
+        when(mIncognitoUtilsJni.getIncognitoModeForced(mProfile)).thenReturn(true);
+
+        List<ModelList> groups = buildLinkContextMenu(/* isIncognito= */ false);
+
+        assertLinkItemState(groups, R.id.contextmenu_open_in_new_tab, false, R.drawable.ic_domain);
+        assertLinkItemState(
+                groups, R.id.contextmenu_open_in_new_tab_in_group, false, R.drawable.ic_domain);
+        assertLinkItemState(
+                groups, R.id.contextmenu_open_in_new_window, false, R.drawable.ic_domain);
+        assertLinkItemState(
+                groups, R.id.contextmenu_open_in_split_view, false, R.drawable.ic_domain);
+        assertLinkItemState(
+                groups, R.id.contextmenu_open_in_incognito_tab, true, Resources.ID_NULL);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID)
+    public void testLinkContextMenu_otherWindow_forcedIncognito_matchesTabIncognitoState() {
+        MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
+        when(mItemDelegate.isOpenInOtherWindowSupported()).thenReturn(true);
+        when(mIncognitoUtilsJni.getIncognitoModeForced(mProfile)).thenReturn(true);
+
+        List<ModelList> regularGroups = buildLinkContextMenu(/* isIncognito= */ false);
+        assertLinkItemState(
+                regularGroups, R.id.contextmenu_open_in_other_window, false, R.drawable.ic_domain);
+
+        List<ModelList> incognitoGroups = buildLinkContextMenu(/* isIncognito= */ true);
+        assertLinkItemState(
+                incognitoGroups, R.id.contextmenu_open_in_other_window, true, Resources.ID_NULL);
     }
 }
