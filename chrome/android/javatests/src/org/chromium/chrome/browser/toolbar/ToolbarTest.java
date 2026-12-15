@@ -365,8 +365,9 @@ public class ToolbarTest {
 
     @Test
     @MediumTest
-    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
-    @DisabledTest(message = "Flaky, see crbug.com/464502425")
+    // Desktop windows hide the tab strip via fade transitions (covered by
+    // AppHeaderCoordinatorBrowserTest) rather than collapsing strip height.
+    @Restriction(DeviceFormFactor.ONLY_TABLET)
     public void testToggleTabStripVisibility() {
         int tabStripHeightResource =
                 mActivity.getResources().getDimensionPixelSize(R.dimen.tab_strip_height);

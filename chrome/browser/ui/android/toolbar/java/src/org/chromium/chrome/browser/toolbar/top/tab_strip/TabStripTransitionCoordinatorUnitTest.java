@@ -339,6 +339,45 @@ public class TabStripTransitionCoordinatorUnitTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp")
+    public void deferTokenReleasedBeforeInitialLayoutTransition() {
+        recreateCoordinatorBeforeInitialLayout();
+
+        int token = mCoordinator.requestDeferTabStripTransitionToken();
+        mCoordinator.releaseTabStripToken(token);
+        ShadowLooper.idleMainLooper();
+        assertEquals(
+                "Height transition should not run before initial layout width is applied.",
+                NOTHING_OBSERVED,
+                mTestHandler.heightRequested);
+
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        assertEquals("Tab strip height should transition to 0.", 0, mTestHandler.heightRequested);
+        assertObservedHeight(0);
+    }
+
+    @Test
+    public void suppressTabStripBeforeInitialLayoutTransition() {
+        recreateCoordinatorBeforeInitialLayout();
+
+        mCoordinator.suppressTabStrip(true);
+        ShadowLooper.idleMainLooper();
+        assertEquals("Tab strip height should transition to 0.", 0, mTestHandler.heightRequested);
+        assertTrue(
+                "Vertical tab toggle should be true when suppressing tab strip.",
+                mTestHandler.isVerticalTabToggleRequested);
+        assertObservedHeight(0);
+
+        mTestHandler.reset();
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+        assertEquals(
+                "Initial layout transition should be a no-op once already suppressed.",
+                NOTHING_OBSERVED,
+                mTestHandler.heightRequested);
+        assertEquals("Tab strip height should remain 0.", 0, mCoordinator.getTabStripHeight());
+    }
+
+    @Test
     @EnableFeatures(ChromeFeatureList.TAB_STRIP_LAYOUT_TRANSITION_DEBOUNCE_FIX)
     public void testDebounceLayoutPass_PreserveForceUpdate() {
         // Initialize and enter desktop windowing mode.
@@ -1271,6 +1310,22 @@ public class TabStripTransitionCoordinatorUnitTest {
                         mTestHandler,
                         suppressTabStripAtStart);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
+    }
+
+    private void recreateCoordinatorBeforeInitialLayout() {
+        // Recreate the coordinator without draining the 200ms initial layout debounce task.
+        mTestHandler = new TestHandler();
+        mDelegate.reset();
+        mCoordinator.destroy();
+        mCoordinator =
+                new TabStripTransitionCoordinator(
+                        mControlContainer,
+                        TEST_TAB_STRIP_HEIGHT,
+                        mTabObscuringHandler,
+                        mDesktopWindowStateManager,
+                        mDelegateSupplier,
+                        mTestHandler,
+                        /* suppressTabStripAtStart= */ false);
     }
 
     private void setDeviceWidthDp(int widthDp) {

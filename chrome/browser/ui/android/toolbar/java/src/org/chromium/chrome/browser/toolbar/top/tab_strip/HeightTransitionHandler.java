@@ -235,6 +235,12 @@ class HeightTransitionHandler {
     private void maybeUpdateTabStripVisibility(boolean isVerticalTabToggle) {
         // Do not allow callback to pass through when object is destroyed.
         if (mIsDestroyed) return;
+        // Wait for the initial layout width before evaluating unsuppressed visibility. While
+        // mTabStripWidth <= 0 and mUpdateStripVisibility is still false, evaluating showTabStrip
+        // would flip mTabStripVisible to false without collapsing height, causing a subsequent
+        // narrow layout pass to skip hiding the strip. Allow suppressed transitions (e.g. vertical
+        // tabs) to proceed immediately since they always collapse height to 0 regardless of width.
+        if (mTabStripWidth <= 0 && !mTabStripSuppressed) return;
 
         boolean showTabStrip =
                 (mTabStripWidth >= mTabStripTransitionThreshold) && !mTabStripSuppressed;
