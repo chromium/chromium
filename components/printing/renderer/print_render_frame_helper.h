@@ -6,6 +6,7 @@
 #define COMPONENTS_PRINTING_RENDERER_PRINT_RENDER_FRAME_HELPER_H_
 
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -152,6 +153,13 @@ class PrintRenderFrameHelper
 
   void SetWebDocumentCollectionCallbackForTest(
       PreviewDocumentTestCallback callback);
+
+  // Returns the PSL-derived registrable domain the print footer template
+  // receives for a `url_formatter::FormatUrl()`-shaped input, or an empty
+  // string when the host has no registrable domain (IP literal, bare host,
+  // chrome:// URLs, etc.).
+  static std::string GetFooterUrlRegistrableDomainForTesting(
+      const std::u16string& formatted_url);
 
  private:
   friend class PrintRenderFrameHelperPreviewTest;

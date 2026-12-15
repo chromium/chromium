@@ -18,6 +18,7 @@
 
 #include "base/check_is_test.h"
 #include "base/debug/alias.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
 #include "base/json/json_writer.h"
@@ -50,6 +51,7 @@
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "printing/buildflags/buildflags.h"
 #include "printing/metafile_skia.h"
 #include "printing/mojom/print.mojom.h"
@@ -97,12 +99,42 @@
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/geometry/size_f.h"
+#include "url/gurl.h"
 
 using blink::web_pref::WebPreferences;
 
 namespace printing {
 
 namespace {
+
+// TODO(crbug.com/339982324): Remove this kill switch once the elision
+// behavior has shipped and no regressions are reported.
+BASE_FEATURE(kMiddleElidePrintedUrl, base::FEATURE_ENABLED_BY_DEFAULT);
+
+// `formatted_url` is the `url_formatter::FormatUrl()` output print preview
+// hands to the renderer. FormatUrl drops the http:// scheme by default, so
+// retry the GURL parse with http:// prepended only for inputs that look
+// like scheme-less hierarchical URLs; otherwise non-hierarchical URLs with
+// an empty host (e.g. `data:`) would be reparsed into a different authority
+// and the footer could be rewritten to the wrong registrable domain.
+std::string ComputeFooterUrlRegistrableDomain(
+    const std::u16string& formatted_url) {
+  GURL url_for_psl(formatted_url);
+  if (!url_for_psl.is_valid() || url_for_psl.host().empty()) {
+    GURL retried(u"http://" + formatted_url);
+    // The scheme-less input must not parse into a URL that carries a
+    // userinfo component, which is what happens for `data:`, `mailto:`,
+    // etc. once `http://` is prepended.
+    if (!retried.is_valid() || retried.host().empty() ||
+        retried.has_username() || retried.has_password()) {
+      return std::string();
+    }
+    url_for_psl = std::move(retried);
+  }
+  return net::registry_controlled_domains::GetDomainAndRegistry(
+      url_for_psl,
+      net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+}
 
 #ifndef STATIC_ASSERT_ENUM
 #define STATIC_ASSERT_ENUM(a, b)                            \
@@ -606,6 +638,17 @@ void PrintHeaderAndFooter(cc::PaintCanvas* canvas,
   options.Set("pageNumber", base::checked_cast<int>(page_index + 1));
   options.Set("totalPages", base::checked_cast<int>(total_pages));
   options.Set("url", params.url);
+  if (base::FeatureList::IsEnabled(kMiddleElidePrintedUrl)) {
+    // The footer URL is rendered with CSS end-elision, which can hide the
+    // registrable domain behind a long attacker-controlled subdomain. Hand
+    // the PSL-derived registrable domain to the template so it can keep the
+    // meaningful end of the host visible when the URL does not fit.
+    std::string registrable_domain =
+        ComputeFooterUrlRegistrableDomain(params.url);
+    if (!registrable_domain.empty()) {
+      options.Set("registrableDomain", registrable_domain);
+    }
+  }
   std::u16string title = source_frame.GetDocument().Title().Utf16();
   options.Set("title", title.empty() ? params.title : title);
   options.Set("headerTemplate", params.header_template);
@@ -1187,6 +1230,13 @@ void PrintRenderFrameHelper::SetWebDocumentCollectionCallbackForTest(
     PreviewDocumentTestCallback callback) {
   CHECK_IS_TEST();
   preview_document_test_callback_ = std::move(callback);
+}
+
+// static
+std::string PrintRenderFrameHelper::GetFooterUrlRegistrableDomainForTesting(
+    const std::u16string& formatted_url) {
+  CHECK_IS_TEST();
+  return ComputeFooterUrlRegistrableDomain(formatted_url);
 }
 
 bool PrintRenderFrameHelper::IsScriptInitiatedPrintAllowed(

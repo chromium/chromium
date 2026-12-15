@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -17,11 +18,14 @@
 #include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/unguessable_token.h"
+#include "base/values.h"
 #include "build/build_config.h"
+#include "components/grit/components_resources.h"
 #include "components/printing/common/print.mojom-test-utils.h"
 #include "components/printing/common/print.mojom.h"
 #include "components/printing/common/print_params.h"
@@ -1290,6 +1294,137 @@ TEST_F(MAYBE_PrintRenderFrameHelperTest, HeaderAndFooter) {
                             gfx::Rect(0, kPageHeight - 24, kPageWidth, 24));
   EXPECT_EQ(pixel_count.with_target_color, 81u);
   EXPECT_EQ(pixel_count.unknown_nonwhite, 0u);
+}
+
+namespace {
+// Spoofy URL whose registrable domain (example.net) sits at the end of a
+// host padded with long subdomain labels. See crbug.com/339982324.
+constexpr char kLongSpoofyUrl[] =
+    "https://long-extended-subdomain-name-containing-many-letters-and-dashes."
+    "badssl.com.long-extended-subdomain-name-containing-many-letters-and-"
+    "dashes.badssl.com.evil.example.net/";
+// Same spoof pattern against a two-label public suffix.
+constexpr char kLongSpoofyUrlCoUk[] =
+    "https://long-extended-subdomain-name-containing-many-letters-and-dashes."
+    "example.com.long-extended-subdomain-name-containing-many-letters-and-"
+    "dashes.example.com.evil.example.co.uk/";
+}  // namespace
+
+class MAYBE_PrintRenderFrameHelperFooterUrlTest
+    : public MAYBE_PrintRenderFrameHelperTest {
+ protected:
+  // Runs the shipped header/footer template JS with `extra_options`
+  // overriding the options dict, then returns the footer URL element's
+  // rendered text.
+  std::string RunFooterTemplate(std::string_view url,
+                                std::string_view extra_options) {
+    std::string html(
+        ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
+            IDR_PRINT_HEADER_FOOTER_TEMPLATE_PAGE));
+    LoadHTML(html);
+    std::string script = base::StrCat(
+        {"setupHeaderFooterTemplate({date: 1700000000000, width: 400, "
+         "height: 300, topMargin: 60, bottomMargin: 60, leftMargin: 30, "
+         "rightMargin: 30, pageNumber: 1, totalPages: 1, isRtl: false, "
+         "title: 'Doc', url: ",
+         base::Value(std::string(url)).DebugString(), ", ", extra_options,
+         "}); document.title = document.querySelector('.url').textContent;"});
+    ExecuteJavaScriptForTests(script);
+    return GetMainFrame()->GetDocument().Title().Utf8();
+  }
+
+  // Runs the template with the same `registrableDomain` hint the renderer
+  // would compute for `url`, so the whole PSL+scheme-fallback chain is
+  // exercised. Returns the rendered footer URL text.
+  std::string RunFooterTemplateForUrl(std::string_view url) {
+    const std::string registrable_domain =
+        PrintRenderFrameHelper::GetFooterUrlRegistrableDomainForTesting(
+            base::UTF8ToUTF16(url));
+    return RunFooterTemplate(
+        url, base::StrCat({"registrableDomain: ",
+                           base::Value(registrable_domain).DebugString()}));
+  }
+};
+
+// Spoof URL with a .net registrable domain: the host must be elided down to
+// "\u2026{registrableDomain}", dropping the attacker-controlled prefix.
+TEST_F(MAYBE_PrintRenderFrameHelperFooterUrlTest, ElidesToRegistrableDomain) {
+  EXPECT_EQ(RunFooterTemplateForUrl(kLongSpoofyUrl),
+            "https://\xE2\x80\xA6"
+            "example.net/");
+}
+
+// Two-label public suffix: the PSL-derived eTLD+1 must be kept, not "co.uk".
+TEST_F(MAYBE_PrintRenderFrameHelperFooterUrlTest,
+       HandlesMultiLabelPublicSuffix) {
+  EXPECT_EQ(RunFooterTemplateForUrl(kLongSpoofyUrlCoUk),
+            "https://\xE2\x80\xA6"
+            "example.co.uk/");
+}
+
+// Without the registrableDomain option (feature off, or IP/private host
+// with no PSL match), the template leaves the URL alone.
+TEST_F(MAYBE_PrintRenderFrameHelperFooterUrlTest,
+       KeepsFullUrlWithoutRegistrableDomain) {
+  EXPECT_EQ(RunFooterTemplate(kLongSpoofyUrl, ""), kLongSpoofyUrl);
+}
+
+// IDN hosts come in as Unicode in `options.url` but the eTLD+1 hint is
+// punycode (from GURL). The elided tail must keep the Unicode form so the
+// footer does not switch to xn-- on overflow.
+TEST_F(MAYBE_PrintRenderFrameHelperFooterUrlTest,
+       KeepsUnicodeHostOnIdnRegistrableDomain) {
+  constexpr char kIdnSpoofUrl[] =
+      "http://long-extended-subdomain-name-containing-many-letters-and-"
+      "dashes.\xE4\xBE\x8B\xE3\x81\x88.test/";
+  EXPECT_EQ(RunFooterTemplateForUrl(kIdnSpoofUrl),
+            "http://\xE2\x80\xA6"
+            "\xE4\xBE\x8B\xE3\x81\x88.test/");
+}
+
+// End-to-end on a `url_formatter::FormatUrl()`-shaped (scheme-less) spoof:
+// the renderer's PSL+scheme-fallback computation feeds the template, and
+// the elided tail stays scheme-less to match the omit-http display.
+TEST_F(MAYBE_PrintRenderFrameHelperFooterUrlTest, ElidesSchemelessHttpUrl) {
+  constexpr char kSchemelessSpoof[] =
+      "long-extended-subdomain-name-containing-many-letters-and-dashes."
+      "badssl.com.long-extended-subdomain-name-containing-many-letters-and-"
+      "dashes.badssl.com.evil.example.net/";
+  EXPECT_EQ(RunFooterTemplateForUrl(kSchemelessSpoof),
+            "\xE2\x80\xA6"
+            "example.net/");
+}
+
+// Scheme-less http URL on a non-default port: the leading host label must
+// not be mistaken for a URL scheme. The elision must still fire and the
+// tail must keep the port.
+TEST_F(MAYBE_PrintRenderFrameHelperFooterUrlTest,
+       ElidesSchemelessHttpUrlWithPort) {
+  constexpr char kSchemelessSpoofWithPort[] =
+      "long-extended-subdomain-name-containing-many-letters-and-dashes."
+      "badssl.com.long-extended-subdomain-name-containing-many-letters-and-"
+      "dashes.badssl.com.evil.example.net:8080/";
+  EXPECT_EQ(RunFooterTemplateForUrl(kSchemelessSpoofWithPort),
+            "\xE2\x80\xA6"
+            "example.net:8080/");
+}
+
+// When the hostname is itself the registrable domain, a long path can push
+// the URL into overflow, but nothing in the host has been elided -- the
+// template must leave the URL alone so the leading `\u2026` does not lie
+// about the host.
+TEST_F(MAYBE_PrintRenderFrameHelperFooterUrlTest, KeepsBareHostOnLongPath) {
+  constexpr char kBareHostLongPath[] =
+      "https://example.com/very/long/path/that/does/not/fit/in/the/footer/"
+      "box/but/has/no/subdomain/to/hide/anything/dangerous/here/either";
+  EXPECT_EQ(RunFooterTemplateForUrl(kBareHostLongPath), kBareHostLongPath);
+}
+
+// A short URL that fits is not touched even when the hint is passed.
+TEST_F(MAYBE_PrintRenderFrameHelperFooterUrlTest, ShortUrlUnchanged) {
+  EXPECT_EQ(RunFooterTemplate("https://example.com/page",
+                              "registrableDomain: 'example.com'"),
+            "https://example.com/page");
 }
 
 TEST_F(MAYBE_PrintRenderFrameHelperTest, HeaderAndFooterFitToPrinter) {

@@ -80,6 +80,60 @@ function elementIntersects(element, topPos, bottomPos, leftPos, rightPos) {
          bottomPos > rect.top;
 }
 
+// When the URL overflows its box, CSS end-elision keeps the start of the URL
+// and hides the end -- including the registrable domain if the host has been
+// padded with long subdomain labels (crbug.com/339982324). If the browser
+// passed a `registrableDomain`, swap the URL text for `\u2026{registrableDomain}`
+// (plus any port/path/query that still fits) so the end of the host stays
+// visible.
+function elideUrlMiddle(element, options) {
+  if (element.scrollWidth <= element.clientWidth) {
+    return;
+  }
+  const registrableDomain = options.registrableDomain;
+  if (!registrableDomain) {
+    return;
+  }
+  // url_formatter::FormatUrl() omits the http:// scheme by default, so
+  // `new URL(options.url)` would throw for http pages and the elision would
+  // be skipped. Recover the scheme for parsing, but keep the tail
+  // scheme-less when the original URL came in scheme-less.
+  const schemeMatch = options.url.match(/^[a-z][a-z0-9+.-]*:\/\//i);
+  let parsed;
+  try {
+    parsed = new URL(schemeMatch ? options.url : `http://${options.url}`);
+  } catch (_) {
+    return;
+  }
+  // The scheme-less fallback must not reparse into a URL that carries a
+  // userinfo component -- that is what happens for `data:` / `mailto:`
+  // style inputs once `http://` is prepended, and would rewrite the footer
+  // to the wrong authority.
+  if (!schemeMatch && (parsed.username || parsed.password)) {
+    return;
+  }
+  // Only elide when a subdomain precedes the registrable domain; otherwise
+  // the host does not overflow and prepending `\u2026` would be misleading.
+  if (!parsed.hostname.endsWith(`.${registrableDomain}`)) {
+    return;
+  }
+  // `registrableDomain` is punycode (from GURL) but `options.url` shows
+  // IDN hosts in Unicode (from FormatUrl). Take the trailing labels from
+  // the host portion of `options.url` so the elided tail keeps whichever
+  // form the browser chose to display.
+  const afterScheme =
+      schemeMatch ? options.url.slice(schemeMatch[0].length) : options.url;
+  const displayHost = afterScheme.split(/[\/?#]/)[0].split(':')[0];
+  const labelCount = registrableDomain.split('.').length;
+  const displayRegistrable =
+      displayHost.split('.').slice(-labelCount).join('.') || registrableDomain;
+  const port = parsed.port ? `:${parsed.port}` : '';
+  const scheme = schemeMatch ? `${parsed.protocol}//` : '';
+  const tail = `${scheme}\u2026${displayRegistrable}${port}`;
+  const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  element.textContent = tail + path;
+}
+
 function setupHeaderFooterTemplate(options) {
   const body = document.querySelector('body');
   const header = document.querySelector('#header');
@@ -114,6 +168,9 @@ function setupHeaderFooterTemplate(options) {
     for (const element of document.querySelectorAll(`.${cssClass}`)) {
       element.textContent = options[cssClass];
     }
+  }
+  for (const element of document.querySelectorAll('.url')) {
+    elideUrlMiddle(element, options);
   }
   for (const element of document.querySelectorAll(`.text`)) {
     if (options.isRtl &&
