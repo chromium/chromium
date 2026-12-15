@@ -147,7 +147,7 @@ class AwContentsClientBridge {
   void ProvideClientCertificateResponse(
       JNIEnv* env,
       int32_t request_id,
-      const base::android::JavaRef<jobjectArray>& encoded_chain_ref,
+      const std::optional<std::vector<std::string>>& encoded_chain_strings,
       const base::android::JavaRef<jobject>& private_key_ref);
   void ConfirmJsResult(int id, std::optional<std::u16string> prompt);
   void CancelJsResult(int id);

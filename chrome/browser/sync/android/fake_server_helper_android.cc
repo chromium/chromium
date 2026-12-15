@@ -56,7 +56,6 @@
 #include "chrome/android/test_support_jni_headers/FakeServerHelper_jni.h"
 
 using jni_zero::JavaRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace {
 
@@ -203,10 +202,9 @@ static bool JNI_FakeServerHelper_VerifySessions(
   return result;
 }
 
-static ScopedJavaLocalRef<jobjectArray>
-JNI_FakeServerHelper_GetSyncEntitiesByDataType(JNIEnv* env,
-                                               int64_t fake_server,
-                                               int32_t data_type) {
+static std::vector<std::string> JNI_FakeServerHelper_GetSyncEntitiesByDataType(
+    int64_t fake_server,
+    int32_t data_type) {
   fake_server::FakeServer* fake_server_ptr =
       reinterpret_cast<fake_server::FakeServer*>(fake_server);
   std::vector<sync_pb::SyncEntity> entities =
@@ -219,7 +217,7 @@ JNI_FakeServerHelper_GetSyncEntitiesByDataType(JNIEnv* env,
     entity.SerializeToString(&s);
     entity_strings.push_back(s);
   }
-  return base::android::ToJavaArrayOfByteArray(env, entity_strings);
+  return entity_strings;
 }
 
 static void JNI_FakeServerHelper_InjectUniqueClientEntity(

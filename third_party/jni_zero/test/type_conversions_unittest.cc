@@ -188,6 +188,10 @@ static_assert(internal::HasToJniTrait<jintArray, std::vector<int32_t>>);
 static_assert(internal::HasFromJniObjectTrait<std::vector<int32_t>, jintArray>);
 static_assert(internal::HasToJniTrait<jbyteArray, std::vector<uint8_t>>);
 static_assert(internal::HasToJniTrait<jbyteArray, std::span<const uint8_t>>);
+static_assert(internal::HasToJniTrait<jbyteArray, std::string>);
+static_assert(internal::HasToJniTrait<jbyteArray, std::string_view>);
+static_assert(internal::HasFromJniObjectTrait<std::string, jbyteArray>);
+static_assert(!internal::HasToJniTrait<jbyteArray, std::u16string>);
 static_assert(internal::HasToJniTrait<JArray<uint8_t>, std::vector<uint8_t>>);
 static_assert(
     internal::HasToJniTrait<JArray<uint8_t>, std::span<const uint8_t>>);
@@ -525,6 +529,24 @@ TEST_F(TypeConversionsTest, JvmMultiDimensionalArrays) {
     EXPECT_TRUE(env->IsSameObject(expected_cls.obj(), actual_cls.obj()))
         << descriptor;
   };
+
+  // 2D byte[][] <-> std::vector<std::string> (raw bytes, including NUL and
+  // non-UTF-8 bytes), plus 1D string_view and null jbyteArray.
+  std::vector<std::string> byte_strs_in = {std::string("a\0b", 3), "",
+                                           "\x80\xff"};
+  ScopedJavaLocalRef<JArray<jbyteArray>> j_byte_strs =
+      ToJniType<JArray<jbyteArray>>(byte_strs_in);
+  ASSERT_TRUE(j_byte_strs);
+  expect_object_class(j_byte_strs.obj(), "[[B");
+  EXPECT_EQ(byte_strs_in, (FromJniType<std::vector<std::string>>(j_byte_strs)));
+
+  std::string_view raw_sv("\x00\x80\xff", 3);
+  ScopedJavaLocalRef<jbyteArray> j_raw_sv = ToJniType<jbyteArray>(raw_sv);
+  EXPECT_EQ(raw_sv, FromJniType<std::string>(j_raw_sv));
+  EXPECT_TRUE(
+      FromJniType<std::string>(ToJniType<jbyteArray>(std::string_view{}))
+          .empty());
+  EXPECT_TRUE(FromJniType<std::string>(JavaRef<jbyteArray>{}).empty());
 
   // 2D primitive array (int[][]): exercises GetPrimitiveArrayClass +
   // GetArrayClassForElementClass.

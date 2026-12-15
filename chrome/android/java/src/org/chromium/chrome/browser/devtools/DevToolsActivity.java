@@ -13,6 +13,7 @@ import android.util.SparseArray;
 import androidx.browser.customtabs.CustomTabsIntent;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.JniType;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
@@ -66,7 +67,8 @@ public class DevToolsActivity extends BaseCustomTabActivity {
     }
 
     @CalledByNative
-    static void showCertificateViewer(WebContents webContents, byte[][] certChain) {
+    static void showCertificateViewer(
+            WebContents webContents, @JniType("std::vector<std::string>") byte[][] certChain) {
         WindowAndroid windowAndroid = webContents.getTopLevelNativeWindow();
         if (windowAndroid == null) return;
         Activity activity = windowAndroid.getActivity().get();

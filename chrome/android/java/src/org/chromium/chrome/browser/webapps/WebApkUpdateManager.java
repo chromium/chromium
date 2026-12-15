@@ -963,7 +963,7 @@ public class WebApkUpdateManager implements WebApkUpdateDataFetcher.Observer, De
                 @JniType("std::vector<std::vector<std::u16string>>")
                         String[][] shareTargetParamAccepts,
                 @JniType("std::vector<std::vector<std::u16string>>") String[][] shortcuts,
-                byte[][] shortcutIconData,
+                @JniType("std::vector<std::string>") byte[][] shortcutIconData,
                 @JniType("std::string") @Nullable String manifestUrl,
                 @JniType("std::string") @Nullable String webApkPackage,
                 int webApkVersion,

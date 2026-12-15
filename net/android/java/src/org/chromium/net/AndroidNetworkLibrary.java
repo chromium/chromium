@@ -118,7 +118,7 @@ class AndroidNetworkLibrary {
      */
     @CalledByNative
     public static AndroidCertVerifyResult verifyServerCertificates(
-            byte[][] certChain,
+            @JniType("std::vector<std::string>") byte[][] certChain,
             String authType,
             String host,
             byte @Nullable [] ocspResponse,
@@ -140,7 +140,7 @@ class AndroidNetworkLibrary {
      * @return DER-encoded list of user-added roots.
      */
     @CalledByNative
-    public static byte[][] getUserAddedRoots() {
+    public static @JniType("std::vector<std::string>") byte[][] getUserAddedRoots() {
         return X509Util.getUserAddedRoots();
     }
 

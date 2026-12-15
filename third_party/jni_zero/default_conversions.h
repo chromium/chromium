@@ -31,6 +31,7 @@ ScopedJavaLocalRef<jarray> ToJniPrimitiveArray(JNIEnv* env,
 ScopedJavaLocalRef<jbooleanArray> ToJniPrimitiveArray(
     JNIEnv* env,
     const std::vector<bool>& vec);
+std::string FromJniByteArrayToString(JNIEnv* env, JavaRef<jbyteArray> j_array);
 }  // namespace internal
 
 #define DECLARE_PRIMITIVE_ARRAY_CONVERSIONS(T)                                \
@@ -211,6 +212,26 @@ struct ToJniTrait<JArrayType, ContainerType> {
     return internal::ToJniPrimitiveArray<ElemType>(
                env, std::span<const ElemType>(c.data(), c.size()))
         .template As<JArrayType>();
+  }
+};
+
+// Java byte[] <-> std::string / std::string_view (raw bytes, no UTF-8
+// conversion).
+template <>
+struct FromJniTrait<std::string, jbyteArray> {
+  static std::string Convert(JNIEnv* env, JavaRef<jbyteArray> j_array) {
+    return internal::FromJniByteArrayToString(env, j_array);
+  }
+};
+
+template <typename T>
+  requires(std::same_as<T, std::string> || std::same_as<T, std::string_view>)
+struct ToJniTrait<jbyteArray, T> {
+  static ScopedJavaLocalRef<jbyteArray> Convert(JNIEnv* env,
+                                                std::string_view str) {
+    return internal::ToJniPrimitiveArray<char>(
+               env, std::span<const char>(str.data(), str.size()))
+        .As<jbyteArray>();
   }
 };
 

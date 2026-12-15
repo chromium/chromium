@@ -4,6 +4,7 @@
 
 package org.chromium.components.page_info;
 
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
@@ -18,6 +19,7 @@ public class CertificateChainHelper {
 
     @NativeMethods
     interface Natives {
+        @JniType("std::optional<std::vector<std::string>>")
         byte[][] getCertificateChain(WebContents webContents);
     }
 }

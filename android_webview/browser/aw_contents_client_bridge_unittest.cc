@@ -5,6 +5,9 @@
 #include "android_webview/browser/aw_contents_client_bridge.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <vector>
 
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
@@ -141,8 +144,7 @@ TEST_F(AwContentsClientBridgeTest,
       base::WrapUnique(new TestClientCertificateDelegate(this)));
   bridge_->ProvideClientCertificateResponse(
       env_, Java_MockAwContentsClientBridge_getRequestId(env_, jbridge_),
-      Java_MockAwContentsClientBridge_createTestCertChain(env_, jbridge_),
-      nullptr);
+      std::vector<std::string>{"\x01"}, nullptr);
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(nullptr, selected_cert_.get());
   EXPECT_EQ(nullptr, selected_key_.get());
@@ -159,7 +161,8 @@ TEST_F(AwContentsClientBridgeTest,
       cert_request_info_.get(),
       base::WrapUnique(new TestClientCertificateDelegate(this)));
   int requestId = Java_MockAwContentsClientBridge_getRequestId(env_, jbridge_);
-  bridge_->ProvideClientCertificateResponse(env_, requestId, nullptr, nullptr);
+  bridge_->ProvideClientCertificateResponse(env_, requestId, std::nullopt,
+                                            nullptr);
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(nullptr, selected_cert_.get());
   EXPECT_EQ(nullptr, selected_key_.get());

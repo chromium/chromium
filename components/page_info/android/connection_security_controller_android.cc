@@ -4,8 +4,10 @@
 
 #include "components/page_info/android/connection_security_controller_android.h"
 
+#include <string>
+#include <vector>
+
 #include "base/android/jni_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/strings/utf_string_conversions.h"
@@ -25,7 +27,6 @@
 
 using base::android::ConvertUTF16ToJavaString;
 using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using net::x509_util::CryptoBufferAsStringPiece;
 
 // static
@@ -70,8 +71,7 @@ void ConnectionSecurityControllerAndroid::LoadIdentityInfo(JNIEnv* env) {
   presenter_->InitializeUiState(this, base::DoNothing());
 }
 
-ScopedJavaLocalRef<jobjectArray> CertToJavaArray(
-    JNIEnv* env,
+std::vector<std::string> CertToChain(
     const scoped_refptr<net::X509Certificate>& cert) {
   std::vector<std::string> cert_chain;
   if (cert) {
@@ -80,7 +80,7 @@ ScopedJavaLocalRef<jobjectArray> CertToJavaArray(
       cert_chain.emplace_back(CryptoBufferAsStringPiece(handle.get()));
     }
   }
-  return base::android::ToJavaArrayOfByteArray(env, cert_chain);
+  return cert_chain;
 }
 
 void ConnectionSecurityControllerAndroid::SetIdentityInfo(
@@ -96,7 +96,7 @@ void ConnectionSecurityControllerAndroid::SetIdentityInfo(
       PageInfoUI::GetIdentityIconColorID(identity_info.identity_status));
 
   scoped_refptr<net::X509Certificate> cert = identity_info.certificate;
-  auto cert_chain = CertToJavaArray(env, cert);
+  std::vector<std::string> cert_chain = CertToChain(cert);
 
   std::u16string qwac_identity;
   // This matches the same check performed in
@@ -105,7 +105,7 @@ void ConnectionSecurityControllerAndroid::SetIdentityInfo(
                       PageInfo::SITE_IDENTITY_STATUS_1QWAC_CERT &&
                   identity_info.connection_status ==
                       PageInfo::SITE_CONNECTION_STATUS_ENCRYPTED;
-  auto two_qwac_chain = CertToJavaArray(env, identity_info.two_qwac);
+  std::vector<std::string> two_qwac_chain = CertToChain(identity_info.two_qwac);
   scoped_refptr<net::X509Certificate> qwac_cert;
   if (is_1qwac) {
     qwac_cert = cert;

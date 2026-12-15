@@ -154,7 +154,7 @@ public class WebApkUpdateDataFetcher implements TabObserver {
             @JniType("std::vector<std::u16string>") String[] shareParamsFileNames,
             @JniType("std::vector<std::vector<std::u16string>>") String[][] shareParamsAccepts,
             @JniType("std::vector<std::vector<std::u16string>>") String[][] shortcuts,
-            byte[][] shortcutIconData) {
+            @JniType("std::vector<std::string>") byte[][] shortcutIconData) {
         Context appContext = ContextUtils.getApplicationContext();
 
         HashMap<String, String> iconUrlToMurmur2HashMap = new HashMap<>();

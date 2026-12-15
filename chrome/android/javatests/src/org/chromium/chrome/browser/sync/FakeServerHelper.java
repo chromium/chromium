@@ -413,6 +413,7 @@ public class FakeServerHelper {
         boolean verifySessions(
                 long fakeServer, @JniType("std::vector<std::string>") String[] urlArray);
 
+        @JniType("std::vector<std::string>")
         byte[][] getSyncEntitiesByDataType(long fakeServer, int dataType);
 
         void injectUniqueClientEntity(

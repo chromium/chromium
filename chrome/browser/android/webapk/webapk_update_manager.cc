@@ -111,7 +111,7 @@ static void JNI_WebApkUpdateManager_StoreWebApkUpdateRequestToFile(
     const std::vector<std::u16string>& java_share_target_param_file_names,
     std::vector<std::vector<std::u16string>>&& java_share_target_param_accepts,
     const std::vector<std::vector<std::u16string>>& shortcuts,
-    const JavaRef<jobjectArray>& java_shortcut_icon_data,
+    std::vector<std::string>&& shortcut_icon_data,
     const std::string& java_web_manifest_url,
     const std::string& webapk_package,
     int32_t java_webapk_version,
@@ -193,10 +193,6 @@ static void JNI_WebApkUpdateManager_StoreWebApkUpdateRequestToFile(
   auto splash_icon = MakeWebAppIcon(
       info.splash_image_url, info.is_splash_image_maskable,
       webapk::Image::SPLASH_ICON, std::move(splash_icon_data), webapk_icons);
-
-  std::vector<std::string> shortcut_icon_data;
-  base::android::JavaArrayOfByteArrayToStringVector(
-      env, java_shortcut_icon_data, &shortcut_icon_data);
 
   CHECK_EQ(shortcuts.size(), shortcut_icon_data.size(),
            base::NotFatalUntil::M161);

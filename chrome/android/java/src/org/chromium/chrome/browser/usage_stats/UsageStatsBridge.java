@@ -148,7 +148,8 @@ public class UsageStatsBridge {
 
     @CalledByNative
     private static void createEventListAndRunCallback(
-            byte[][] serializedEvents, Callback<List<WebsiteEvent>> callback) {
+            @JniType("std::vector<std::string>") byte[][] serializedEvents,
+            Callback<List<WebsiteEvent>> callback) {
         List<WebsiteEvent> events = new ArrayList<>(serializedEvents.length);
 
         for (byte[] serialized : serializedEvents) {
@@ -192,7 +193,10 @@ public class UsageStatsBridge {
                 long end,
                 Callback<List<WebsiteEvent>> callback);
 
-        void addEvents(long nativeUsageStatsBridge, byte[][] events, Callback<Boolean> callback);
+        void addEvents(
+                long nativeUsageStatsBridge,
+                @JniType("std::vector<std::string>") byte[][] events,
+                Callback<Boolean> callback);
 
         void deleteAllEvents(long nativeUsageStatsBridge, Callback<Boolean> callback);
 

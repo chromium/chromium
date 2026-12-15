@@ -6,6 +6,7 @@ package org.chromium.net;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
 
@@ -53,7 +54,7 @@ public class AndroidCertVerifyResult {
     }
 
     @CalledByNative
-    public byte[][] getCertificateChainEncoded() {
+    public @JniType("std::vector<std::string>") byte[][] getCertificateChainEncoded() {
         byte[][] verifiedChainArray = new byte[mCertificateChain.size()][];
         try {
             for (int i = 0; i < mCertificateChain.size(); i++) {

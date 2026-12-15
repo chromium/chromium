@@ -124,7 +124,6 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_android.h"
-#include "base/android/jni_array.h"
 #include "chrome/android/chrome_jni_headers/DevToolsActivity_jni.h"
 #else
 #include "chrome/browser/devtools/devtools_policy_dialog.h"
@@ -2223,8 +2222,7 @@ void DevToolsWindow::ShowCertificateViewer(const std::string& cert_chain) {
   }
   JNIEnv* env = base::android::AttachCurrentThread();
   Java_DevToolsActivity_showCertificateViewer(
-      env, main_web_contents_->GetJavaWebContents(),
-      base::android::ToJavaArrayOfByteArray(env, decoded));
+      env, main_web_contents_->GetJavaWebContents(), decoded);
 #else
   WebContents* inspected_contents =
       is_docked_ ? GetInspectedWebContents() : main_web_contents_.get();

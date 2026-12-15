@@ -287,7 +287,7 @@ public class SSLClientCertificateRequest {
             JniUniquePtr<NativeClientCertRequest> nativePtr,
             @JniType("ui::WindowAndroid*") WindowAndroid window,
             @JniType("std::vector<std::string>") String[] keyTypes,
-            byte[][] encodedPrincipals,
+            @JniType("std::vector<std::string>") byte[][] encodedPrincipals,
             @JniType("std::string") String hostName,
             int port) {
         ThreadUtils.assertOnUiThread();
@@ -363,7 +363,7 @@ public class SSLClientCertificateRequest {
         // Called to pass request results to native side.
         void onSystemRequestCompletion(
                 JniPtr<NativeClientCertRequest> requestPtr,
-                byte @Nullable [][] certChain,
+                @JniType("std::optional<std::vector<std::string>>") byte @Nullable [][] certChain,
                 @Nullable PrivateKey privateKey);
     }
 }

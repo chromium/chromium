@@ -813,28 +813,22 @@ void ComposeboxQueryControllerBridge::OnInputStateChanged(
     const contextual_search::InputState& state) {
   JNIEnv* env = base::android::AttachCurrentThread();
 
-  std::vector<std::vector<uint8_t>> tool_configs;
+  std::vector<std::string> tool_configs;
+  tool_configs.reserve(state.tool_configs.size());
   for (const auto& config : state.tool_configs) {
-    std::string serialized;
-    config.SerializeToString(&serialized);
-    tool_configs.emplace_back(
-        std::vector<uint8_t>(serialized.begin(), serialized.end()));
+    config.SerializeToString(&tool_configs.emplace_back());
   }
 
-  std::vector<std::vector<uint8_t>> model_configs;
+  std::vector<std::string> model_configs;
+  model_configs.reserve(state.model_configs.size());
   for (const auto& config : state.model_configs) {
-    std::string serialized;
-    config.SerializeToString(&serialized);
-    model_configs.emplace_back(
-        std::vector<uint8_t>(serialized.begin(), serialized.end()));
+    config.SerializeToString(&model_configs.emplace_back());
   }
 
-  std::vector<std::vector<uint8_t>> input_type_configs;
+  std::vector<std::string> input_type_configs;
+  input_type_configs.reserve(state.input_type_configs.size());
   for (const auto& config : state.input_type_configs) {
-    std::string serialized;
-    config.SerializeToString(&serialized);
-    input_type_configs.emplace_back(
-        std::vector<uint8_t>(serialized.begin(), serialized.end()));
+    config.SerializeToString(&input_type_configs.emplace_back());
   }
 
   std::vector<uint8_t> tools_section_config;
@@ -856,15 +850,12 @@ void ComposeboxQueryControllerBridge::OnInputStateChanged(
       contextual_search::Java_InputState_Constructor(
           env, state.hint_text, state.allowed_input_types,
           state.disabled_input_types, state.max_total_inputs,
-          state.max_inputs_by_type,
-          base::android::ToJavaArrayOfByteArray(env, input_type_configs),
-          state.active_tool, state.allowed_tools, state.disabled_tools,
-          state.image_gen_upload_active,
-          base::android::ToJavaArrayOfByteArray(env, tool_configs),
-          tools_section_config, state.active_model, state.GetDefaultModel(),
-          state.allowed_models, state.disabled_models,
-          base::android::ToJavaArrayOfByteArray(env, model_configs),
-          model_section_config, state.will_fulfill_in_aim);
+          state.max_inputs_by_type, input_type_configs, state.active_tool,
+          state.allowed_tools, state.disabled_tools,
+          state.image_gen_upload_active, tool_configs, tools_section_config,
+          state.active_model, state.GetDefaultModel(), state.allowed_models,
+          state.disabled_models, model_configs, model_section_config,
+          state.will_fulfill_in_aim);
 
   Java_ComposeboxQueryControllerBridge_onInputStateChanged(env, java_obj_,
                                                            j_input_state);

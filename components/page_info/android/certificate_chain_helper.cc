@@ -2,8 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "base/android/jni_android.h"
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
@@ -17,22 +20,20 @@
 #include "components/page_info/android/jni_headers/CertificateChainHelper_jni.h"
 
 using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
 using content::WebContents;
 
-static ScopedJavaLocalRef<jobjectArray>
+static std::optional<std::vector<std::string>>
 JNI_CertificateChainHelper_GetCertificateChain(
-    JNIEnv* env,
     const JavaRef<jobject>& java_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   if (!web_contents)
-    return ScopedJavaLocalRef<jobjectArray>();
+    return std::nullopt;
 
   scoped_refptr<net::X509Certificate> cert =
       web_contents->GetController().GetVisibleEntry()->GetSSL().certificate;
   if (!cert)
-    return ScopedJavaLocalRef<jobjectArray>();
+    return std::nullopt;
 
   std::vector<std::string> cert_chain;
   cert_chain.reserve(cert->cert_buffers().size());
@@ -41,7 +42,7 @@ JNI_CertificateChainHelper_GetCertificateChain(
         net::x509_util::CryptoBufferAsStringPiece(handle.get()));
   }
 
-  return base::android::ToJavaArrayOfByteArray(env, cert_chain);
+  return cert_chain;
 }
 
 DEFINE_JNI(CertificateChainHelper)

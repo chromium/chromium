@@ -22,10 +22,8 @@
 #include "chrome/android/chrome_jni_headers/UsageStatsBridge_jni.h"
 
 using base::android::AppendJavaStringArrayToStringVector;
-using base::android::JavaArrayOfByteArrayToStringVector;
 using base::android::JavaRef;
 using base::android::ScopedJavaLocalRef;
-using base::android::ToJavaArrayOfByteArray;
 using base::android::ToJavaArrayOfStrings;
 using jni_zero::AttachCurrentThread;
 
@@ -93,13 +91,10 @@ void UsageStatsBridge::QueryEventsInRange(JNIEnv* j_env,
                      weak_ptr_factory_.GetWeakPtr(), callback));
 }
 
-void UsageStatsBridge::AddEvents(JNIEnv* j_env,
-                                 JavaRef<jobjectArray> j_events,
-                                 JavaRef<jobject> j_callback) {
+void UsageStatsBridge::AddEvents(
+    const std::vector<std::string>& serialized_events,
+    JavaRef<jobject> j_callback) {
   // Deserialize events from byte arrays to proto messages.
-  std::vector<std::string> serialized_events;
-  JavaArrayOfByteArrayToStringVector(j_env, j_events, &serialized_events);
-
   std::vector<WebsiteEvent> events;
   events.reserve(serialized_events.size());
 
@@ -214,7 +209,7 @@ void UsageStatsBridge::OnGetEventsDone(ScopedJavaGlobalRef<jobject> callback,
 
   if (!isSuccess(error)) {
     Java_UsageStatsBridge_createEventListAndRunCallback(
-        env, ToJavaArrayOfByteArray(env, std::vector<std::string>()), callback);
+        env, std::vector<std::string>(), callback);
     return;
   }
 
@@ -229,12 +224,9 @@ void UsageStatsBridge::OnGetEventsDone(ScopedJavaGlobalRef<jobject> callback,
     serialized_events.emplace_back(serialized);
   }
 
-  ScopedJavaLocalRef<jobjectArray> j_serialized_events =
-      ToJavaArrayOfByteArray(env, serialized_events);
-
   // Over JNI, deserialize to list of WebsiteEvent messages, and run on given
   // callback.
-  Java_UsageStatsBridge_createEventListAndRunCallback(env, j_serialized_events,
+  Java_UsageStatsBridge_createEventListAndRunCallback(env, serialized_events,
                                                       callback);
 }
 

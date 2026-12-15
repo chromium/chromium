@@ -55,8 +55,7 @@ class UsageStatsBridge : public history::HistoryServiceObserver {
                           const int64_t j_end,
                           JavaRef<jobject> j_callback);
 
-  void AddEvents(JNIEnv* j_env,
-                 JavaRef<jobjectArray> j_events,
+  void AddEvents(const std::vector<std::string>& serialized_events,
                  JavaRef<jobject> j_callback);
 
   void DeleteAllEvents(JNIEnv* j_env, JavaRef<jobject> j_callback);

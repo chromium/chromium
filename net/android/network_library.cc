@@ -49,9 +49,7 @@
 using base::android::AttachCurrentThread;
 using base::android::ConvertJavaStringToUTF8;
 using base::android::ConvertUTF8ToJavaString;
-using base::android::JavaArrayOfByteArrayToStringVector;
 using base::android::ScopedJavaLocalRef;
-using base::android::ToJavaArrayOfByteArray;
 using base::android::ToJavaByteArray;
 
 namespace net::android {
@@ -65,13 +63,8 @@ BASE_FEATURE(kPropagateStrictEchMode,
 );
 
 std::vector<std::string> GetUserAddedRoots() {
-  std::vector<std::string> roots;
   JNIEnv* env = AttachCurrentThread();
-
-  ScopedJavaLocalRef<jobjectArray> roots_byte_array =
-      Java_AndroidNetworkLibrary_getUserAddedRoots(env);
-  JavaArrayOfByteArrayToStringVector(env, roots_byte_array, &roots);
-  return roots;
+  return Java_AndroidNetworkLibrary_getUserAddedRoots(env);
 }
 
 void VerifyX509CertChain(const std::vector<std::string>& cert_chain,
@@ -83,10 +76,6 @@ void VerifyX509CertChain(const std::vector<std::string>& cert_chain,
                          bool* is_issued_by_known_root,
                          std::vector<std::string>* verified_chain) {
   JNIEnv* env = AttachCurrentThread();
-
-  ScopedJavaLocalRef<jobjectArray> chain_byte_array =
-      ToJavaArrayOfByteArray(env, cert_chain);
-  DCHECK(!chain_byte_array.is_null());
 
   ScopedJavaLocalRef<jstring> auth_string =
       ConvertUTF8ToJavaString(env, auth_type);
@@ -113,7 +102,7 @@ void VerifyX509CertChain(const std::vector<std::string>& cert_chain,
 
   ScopedJavaLocalRef<jobject> result =
       Java_AndroidNetworkLibrary_verifyServerCertificates(
-          env, chain_byte_array, auth_string, host_string, ocsp_response_byte,
+          env, cert_chain, auth_string, host_string, ocsp_response_byte,
           sct_list_byte);
 
   ExtractCertVerifyResult(result, status, is_issued_by_known_root,

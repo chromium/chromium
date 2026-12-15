@@ -292,7 +292,7 @@ void WebApkUpdateDataFetcher::OnGotIconMurmur2Hashes(
       ui::OptionalSkColorToJavaColor(info_.dark_background_color), share_action,
       share_params_title, share_params_text, java_share_params_is_method_post,
       java_share_params_is_enctype_multipart, file_names, accepts, shortcuts,
-      base::android::ToJavaArrayOfByteArray(env, shortcut_icon_data));
+      shortcut_icon_data);
 }
 
 DEFINE_JNI(WebApkUpdateDataFetcher)

@@ -47,9 +47,4 @@ class MockAwContentsClientBridge extends AwContentsClientBridge {
     private int getRequestId() {
         return mId;
     }
-
-    @CalledByNative
-    private byte[][] createTestCertChain() {
-        return new byte[][] {{1}};
-    }
 }

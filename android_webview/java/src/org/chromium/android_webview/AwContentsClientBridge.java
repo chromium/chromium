@@ -214,7 +214,7 @@ public class AwContentsClientBridge {
     protected void selectClientCertificate(
             final int id,
             final @JniType("std::vector<std::string>") String[] keyTypes,
-            byte[][] encodedPrincipals,
+            @JniType("std::vector<std::string>") byte[][] encodedPrincipals,
             final @JniType("std::string") String host,
             final int port) {
         assert mNativeContentsClientBridge != null;
@@ -596,7 +596,7 @@ public class AwContentsClientBridge {
         void provideClientCertificateResponse(
                 JniPtr<NativeAwContentsClientBridge> self,
                 int id,
-                byte[][] certChain,
+                @JniType("std::optional<std::vector<std::string>>") byte @Nullable [][] certChain,
                 PrivateKey androidKey);
 
         void confirmJsResult(

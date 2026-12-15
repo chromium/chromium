@@ -94,6 +94,15 @@ ScopedJavaLocalRef<jbooleanArray> ToJniPrimitiveArray(
   return jni_zero::NewArray(env, vec);
 }
 
+std::string FromJniByteArrayToString(JNIEnv* env, JavaRef<jbyteArray> j_array) {
+  std::string ret;
+  if (j_array) {
+    ret.resize(j_array.GetSize(env));
+    j_array.CopyTo(env, ret.data(), ret.size());
+  }
+  return ret;
+}
+
 }  // namespace internal
 }  // namespace jni_zero
 #endif  // JNI_ZERO_ENABLE_TYPE_CONVERSIONS
