@@ -28,6 +28,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_icon.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/common/channel_info.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
@@ -36,6 +37,7 @@
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/version_info/channel.h"
 #include "content/public/browser/browser_thread.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/base_window.h"
@@ -43,6 +45,23 @@
 #include "ui/gfx/image/image_skia.h"
 
 namespace omnibox_everywhere {
+
+namespace {
+
+int GetStatusIconTooltipMessageId() {
+  switch (chrome::GetChannel()) {
+    case version_info::Channel::BETA:
+      return IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_BETA;
+    case version_info::Channel::DEV:
+      return IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_DEV;
+    case version_info::Channel::CANARY:
+      return IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_CANARY;
+    default:
+      return IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP;
+  }
+}
+
+}  // namespace
 
 OmniboxEverywhereBackgroundModeManager::OmniboxEverywhereBackgroundModeManager(
     ShowUICallback show_ui_callback,
@@ -216,7 +235,7 @@ void OmniboxEverywhereBackgroundModeManager::ShowStatusIcon() {
   }
 
   std::u16string tooltip =
-      l10n_util::GetStringUTF16(IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP);
+      l10n_util::GetStringUTF16(GetStatusIconTooltipMessageId());
   status_icon_ = status_tray->CreateStatusIcon(
       StatusTray::OMNIBOX_EVERYWHERE_ICON, GetStatusIconImage(), tooltip);
   if (status_icon_) {

@@ -20,7 +20,9 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_icon.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/common/channel_info.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/grit/branded_strings.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
@@ -32,9 +34,11 @@
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/vector_icons/vector_icons.h"
+#include "components/version_info/channel.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
@@ -70,7 +74,9 @@ constexpr int kLoupeDipSize =
 
 class MockStatusIcon : public StatusIcon {
  public:
-  explicit MockStatusIcon(const gfx::ImageSkia& image) : image_(image) {}
+  explicit MockStatusIcon(const gfx::ImageSkia& image,
+                          const std::u16string& tool_tip)
+      : image_(image), tool_tip_(tool_tip) {}
   ~MockStatusIcon() override = default;
 
   void SetImage(const gfx::ImageSkia& image) override {
@@ -86,7 +92,9 @@ class MockStatusIcon : public StatusIcon {
     is_template_ = is_template;
   }
 #endif
-  void SetToolTip(const std::u16string& tool_tip) override {}
+  void SetToolTip(const std::u16string& tool_tip) override {
+    tool_tip_ = tool_tip;
+  }
   void DisplayBalloon(const gfx::ImageSkia& icon,
                       const std::u16string& title,
                       const std::u16string& contents,
@@ -94,6 +102,7 @@ class MockStatusIcon : public StatusIcon {
   void UpdatePlatformContextMenu(StatusIconMenuModel* menu) override {}
 
   const gfx::ImageSkia& image() const { return image_; }
+  const std::u16string& tool_tip() const { return tool_tip_; }
   int set_image_count() const { return set_image_count_; }
 #if BUILDFLAG(IS_MAC)
   bool is_template() const { return is_template_; }
@@ -101,6 +110,7 @@ class MockStatusIcon : public StatusIcon {
 
  private:
   gfx::ImageSkia image_;
+  std::u16string tool_tip_;
   int set_image_count_ = 0;
 #if BUILDFLAG(IS_MAC)
   bool is_template_ = false;
@@ -116,7 +126,7 @@ class MockStatusTray : public StatusTray {
       StatusIconType type,
       const gfx::ImageSkia& image,
       const std::u16string& tool_tip) override {
-    return std::make_unique<MockStatusIcon>(image);
+    return std::make_unique<MockStatusIcon>(image, tool_tip);
   }
 };
 
@@ -778,6 +788,33 @@ TEST_F(OmniboxEverywhereBackgroundModeManagerTest,
   task_environment()->RunUntilIdle();
   EXPECT_NE(manager.status_icon_for_testing(), nullptr);
   EXPECT_NE(manager.context_menu_for_testing(), nullptr);
+}
+
+TEST_F(OmniboxEverywhereBackgroundModeManagerTest,
+       StatusIconTooltipMatchesChannel) {
+  OmniboxEverywhereBackgroundModeManager manager(base::DoNothing());
+  manager.SetProfile(profile());
+
+  auto* status_icon =
+      static_cast<MockStatusIcon*>(manager.status_icon_for_testing());
+  ASSERT_NE(status_icon, nullptr);
+
+  int expected_message_id = IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP;
+  switch (chrome::GetChannel()) {
+    case version_info::Channel::BETA:
+      expected_message_id = IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_BETA;
+      break;
+    case version_info::Channel::DEV:
+      expected_message_id = IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_DEV;
+      break;
+    case version_info::Channel::CANARY:
+      expected_message_id = IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_CANARY;
+      break;
+    default:
+      break;
+  }
+  EXPECT_EQ(status_icon->tool_tip(),
+            l10n_util::GetStringUTF16(expected_message_id));
 }
 
 }  // namespace omnibox_everywhere

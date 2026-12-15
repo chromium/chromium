@@ -3168,6 +3168,15 @@ Google Chrome is unable to recover your settings.
       <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP" desc="Tooltip text for the Search with Chrome status tray icon.">
         Search with Chrome
       </message>
+      <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_BETA" desc="Tooltip text for the Search with Chrome status tray icon in Chrome Beta.">
+        Search with Chrome (Beta)
+      </message>
+      <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_DEV" desc="Tooltip text for the Search with Chrome status tray icon in Chrome Dev.">
+        Search with Chrome (Dev)
+      </message>
+      <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_TOOLTIP_CANARY" desc="Tooltip text for the Search with Chrome status tray icon in Chrome Canary.">
+        Search with Chrome (Canary)
+      </message>
       <message name="IDS_OMNIBOX_EVERYWHERE_PROFILE_TOOLTIP" desc="Tooltip header for the profile icon in Omnibox Everywhere.">
         Chrome profile
       </message>
