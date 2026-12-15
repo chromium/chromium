@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -31,7 +32,8 @@ import org.chromium.ui.base.WindowAndroid;
 /** Unit tests for {@link CompositorViewHolderSupplier}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class CompositorViewHolderSupplierUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private WindowAndroid mWindowAndroid;
 
@@ -46,11 +48,11 @@ public class CompositorViewHolderSupplierUnitTest {
                         R.style.Theme_BrowserUI_DayNight);
         mCompositorViewHolder = new CompositorViewHolder(context, null);
         mUnownedUserDataHost = new UnownedUserDataHost();
-        when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(mUnownedUserDataHost);
     }
 
     @Test
     public void testAttachAndGet() {
+        when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(mUnownedUserDataHost);
         SettableMonotonicObservableSupplier<CompositorViewHolder> supplier =
                 ObservableSuppliers.createMonotonic();
         CompositorViewHolderSupplier.attach(mUnownedUserDataHost, supplier);
@@ -65,6 +67,7 @@ public class CompositorViewHolderSupplierUnitTest {
 
     @Test
     public void testDestroy() {
+        when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(mUnownedUserDataHost);
         SettableMonotonicObservableSupplier<CompositorViewHolder> supplier =
                 ObservableSuppliers.createMonotonic();
         CompositorViewHolderSupplier.attach(mUnownedUserDataHost, supplier);
@@ -83,6 +86,7 @@ public class CompositorViewHolderSupplierUnitTest {
 
     @Test
     public void testInstanceForTesting() {
+        when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(mUnownedUserDataHost);
         assertNull(CompositorViewHolderSupplier.getValueOrNullFrom(mWindowAndroid));
         CompositorViewHolderSupplier.setInstanceForTesting(mCompositorViewHolder);
         assertEquals(
