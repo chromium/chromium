@@ -47,7 +47,6 @@
 #include "android_webview/browser/popup_touch_handle_drawable.h"
 #include "android_webview/browser/prefetch/aw_preloading_utils.h"
 #include "android_webview/browser/signin/aw_google_accounts_delegate.h"
-#include "android_webview/browser/site_isolation/aw_password_site_isolation_observer.h"
 #include "android_webview/browser/state_serializer.h"
 #include "android_webview/common/aw_features.h"
 #include "android_webview/common/aw_switches.h"
@@ -456,11 +455,6 @@ void AwContents::InitializeAndroidAutofill(JNIEnv* env) {
   }
   android_autofill::AndroidAutofillClient::CreateForWebContents(
       web_contents_.get());
-  if (base::FeatureList::IsEnabled(
-          features::kWebViewSiteIsolationForPasswordSites)) {
-    AwPasswordSiteIsolationObserver::MaybeCreateForWebContents(
-        web_contents_.get());
-  }
 
   // We need to initialize the keyboard suppressor before creating any
   // AutofillManagers and after the autofill client is available.
