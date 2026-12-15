@@ -188,14 +188,20 @@ async function isUrlPrefetched(url) {
 // server-side, so callers should assert on the returned value rather than
 // calling isUrlPrefetched again.
 async function waitUntilPrefetched(t, url, deadline_ms) {
-  const start = performance.now();
-  let count = 0;
-  while (true) {
-    count = await isUrlPrefetched(url);
-    if (count > 0 || performance.now() - start >= deadline_ms) {
-      return count;
+  let timedOut = false;
+  const timerId = t.step_timeout(() => {
+    timedOut = true;
+  }, deadline_ms);
+  try {
+    while (true) {
+      const count = await isUrlPrefetched(url);
+      if (count > 0 || timedOut) {
+        return count;
+      }
+      await new Promise(resolve => t.step_timeout(resolve, 100));
     }
-    await new Promise(resolve => t.step_timeout(resolve, 100));
+  } finally {
+    clearTimeout(timerId);
   }
 }
 

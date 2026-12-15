@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] Same-site prefetch redirected to a URL not in the allowlist.
+  assert_false: A report must not contain the secret: {"connection":"https://www2.web-platform.test:8444/speculation-rules/prefetch/resources/prefetch.py?uuid={token}&secret=redirect-target-secret","disposition":"enforce"} expected false got true
+[FAIL] Same-site prefetch redirected to a cross-site URL not in the allowlist.
+  assert_false: A report must not contain the secret: {"connection":"https://www2.not-web-platform.test:8444/speculation-rules/prefetch/resources/prefetch.py?uuid={token}&secret=redirect-target-secret","disposition":"enforce"} expected false got true
+[FAIL] Cross-site prefetch redirected to a same-site URL not in the allowlist.
+  assert_false: A report must not contain the secret: {"connection":"https://www2.web-platform.test:8444/speculation-rules/prefetch/resources/prefetch.py?uuid={token}&secret=redirect-target-secret","disposition":"enforce"} expected false got true
+[FAIL] Same-site prefetch redirected via a cross-site URL to a same-site URL not in the allowlist.
+  assert_false: A report must not contain the secret: {"connection":"https://www2.web-platform.test:8444/speculation-rules/prefetch/resources/prefetch.py?uuid={token}&secret=redirect-target-secret","disposition":"enforce"} expected false got true
+Harness: the test ran to completion.
+
