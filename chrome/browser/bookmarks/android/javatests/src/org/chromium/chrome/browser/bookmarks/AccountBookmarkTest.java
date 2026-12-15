@@ -80,12 +80,19 @@ public class AccountBookmarkTest {
         mSyncTestRule.setUpAccountAndSignInForTesting();
         mBookmarkManagerCoordinator =
                 mBookmarkTestRule.showBookmarkManager(mCtaTestRule.getActivity());
+        // Disable animations so change animations don't keep a stale ViewHolder next to the
+        // rebound "Mobile bookmarks" row during root refreshes after sign-in, which makes row
+        // matchers ambiguous.
+        runOnUiThreadBlocking(
+                () ->
+                        mBookmarkManagerCoordinator
+                                .getRecyclerViewForTesting()
+                                .setItemAnimator(null));
     }
 
     @Test
     @SmallTest
     @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
-    @DisabledTest(message = "https://crbug.com/595570074")
     public void testAccountFoldersDisplay() {
         // Wait for an empty bookmarks: which one is waited on is based on
         // whether or not this test is running on a desktop device.
