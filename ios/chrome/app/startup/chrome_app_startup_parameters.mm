@@ -174,6 +174,13 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
                         sourceApplication:appID
                   secureSourceApplication:sourceWidget];
     appStartupParameters.openedViaWidgetScheme = YES;
+    // `startupParametersForCommand:` is shared with App Group commands sent by
+    // x-callback URLs, which attribute voice searches to External. WidgetKit
+    // URLs attribute them to the widget.
+    if (appStartupParameters.postOpeningAction ==
+        START_VOICE_SEARCH_FROM_EXTERNAL) {
+      appStartupParameters.postOpeningAction = START_VOICE_SEARCH_FROM_WIDGET;
+    }
     return appStartupParameters;
     // LINT.ThenChange(//ios/chrome/app/task_request_for_widget_url_context.mm)
   } else if ([self isRemoteActorURL:completeURL]) {
@@ -529,7 +536,7 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
             secureSourceApp:secureAppID
                 completeURL:URL
             applicationMode:ApplicationModeForTabOpening::NORMAL];
-    [params setPostOpeningAction:START_VOICE_SEARCH];
+    params.postOpeningAction = START_VOICE_SEARCH_FROM_EXTERNAL;
     action = ACTION_NEW_VOICE_SEARCH;
   }
 

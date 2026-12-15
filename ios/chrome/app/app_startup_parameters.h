@@ -26,7 +26,8 @@ enum class ApplicationModeForTabOpening {
 enum TabOpeningPostOpeningAction {
   // No action should be done
   NO_ACTION = 0,
-  START_VOICE_SEARCH,
+  START_VOICE_SEARCH_FROM_EXTERNAL,
+  START_VOICE_SEARCH_FROM_WIDGET,
   START_QR_CODE_SCANNER,
   START_LENS_FROM_HOME_SCREEN_WIDGET,
   START_LENS_FROM_APP_ICON_LONG_PRESS,

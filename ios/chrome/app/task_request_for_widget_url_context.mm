@@ -154,7 +154,8 @@ std::optional<WidgetKitExtensionAction> ActionForWidgetURL(NSURL* url) {
     case WidgetKitExtensionAction::ACTION_QUICK_ACTIONS_VOICE_SEARCH:
     case WidgetKitExtensionAction::ACTION_LOCKSCREEN_LAUNCHER_VOICE_SEARCH:
       externalGURL = GURL(kChromeUINewTabURL);
-      postOpeningAction = TabOpeningPostOpeningAction::START_VOICE_SEARCH;
+      postOpeningAction =
+          TabOpeningPostOpeningAction::START_VOICE_SEARCH_FROM_WIDGET;
       break;
 
     case WidgetKitExtensionAction::ACTION_QUICK_ACTIONS_QR_READER:

@@ -357,7 +357,10 @@ TEST_F(UserActivityBrowserAgentTest, ContinueUserActivityShortcutActions) {
   NSArray* parametersToTest = @[
     @[ spotlight::kSpotlightActionNewTab, @(NO_ACTION) ],
     @[ spotlight::kSpotlightActionNewIncognitoTab, @(NO_ACTION) ],
-    @[ spotlight::kSpotlightActionVoiceSearch, @(START_VOICE_SEARCH) ],
+    @[
+      spotlight::kSpotlightActionVoiceSearch,
+      @(START_VOICE_SEARCH_FROM_EXTERNAL)
+    ],
     @[ spotlight::kSpotlightActionQRScanner, @(START_QR_CODE_SCANNER) ]
   ];
 
@@ -601,7 +604,7 @@ TEST_F(UserActivityBrowserAgentTest,
   NSArray* parameters_to_test = @[
     @[ kShortcutNewSearch, @YES, @NO, @(FOCUS_OMNIBOX) ],
     @[ kShortcutNewIncognitoSearch, @YES, @YES, @(FOCUS_OMNIBOX) ],
-    @[ kShortcutVoiceSearch, @YES, @NO, @(START_VOICE_SEARCH) ],
+    @[ kShortcutVoiceSearch, @YES, @NO, @(START_VOICE_SEARCH_FROM_EXTERNAL) ],
     @[ kShortcutQRScanner, @YES, @NO, @(START_QR_CODE_SCANNER) ],
     @[
       kShortcutLensFromAppIconLongPress, @NO, @NO,
@@ -914,7 +917,7 @@ TEST_F(UserActivityBrowserAgentTest,
 
   user_activity_browser_agent_->ContinueUserActivity(mock_user_activity, YES);
 
-  EXPECT_EQ(START_VOICE_SEARCH,
+  EXPECT_EQ(START_VOICE_SEARCH_FROM_EXTERNAL,
             [connection_information_ startupParameters].postOpeningAction);
 }
 

@@ -1050,7 +1050,7 @@ TEST_F(NewTabPageCoordinatorTest, TestIsNTPBypassed) {
   scene_state_.controller = scene_controller_mock;
   EXPECT_TRUE([coordinator_ isNTPBypassed]);
 
-  startup_params.postOpeningAction = START_VOICE_SEARCH;
+  startup_params.postOpeningAction = START_VOICE_SEARCH_FROM_EXTERNAL;
   EXPECT_TRUE([coordinator_ isNTPBypassed]);
 
   startup_params.postOpeningAction = NO_ACTION;

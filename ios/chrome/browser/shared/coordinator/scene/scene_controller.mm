@@ -709,12 +709,15 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
     (TabOpeningPostOpeningAction)action {
   __weak __typeof(self) weakSelf = self;
   switch (action) {
-    case START_VOICE_SEARCH:
-      // TODO(crbug.com/571185104): Split widget launches into a separate
-      // action so they attribute to `VoiceSearchEntryPoint::kWidget`.
+    case START_VOICE_SEARCH_FROM_EXTERNAL:
       return ^{
         [weakSelf
             startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kExternal];
+      };
+    case START_VOICE_SEARCH_FROM_WIDGET:
+      return ^{
+        [weakSelf
+            startVoiceSearchFromEntryPoint:VoiceSearchEntryPoint::kWidget];
       };
     case START_QR_CODE_SCANNER:
       return ^{

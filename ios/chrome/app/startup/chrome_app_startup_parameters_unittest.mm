@@ -236,7 +236,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithAppGroupVoiceSearch) {
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
 
   EXPECT_EQ(expected_url_string, [params externalURL].spec());
-  EXPECT_EQ([params postOpeningAction], START_VOICE_SEARCH);
+  EXPECT_EQ(params.postOpeningAction, START_VOICE_SEARCH_FROM_EXTERNAL);
 }
 
 TEST_F(AppStartupParametersTest, ParseURLWithAppGroupQRCode) {
@@ -436,7 +436,7 @@ TEST_F(AppStartupParametersTest, ParseQuickActionsWidgetKitVoiceSearch) {
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
 
   EXPECT_EQ(params.externalURL.spec(), expected_url_string);
-  EXPECT_EQ(params.postOpeningAction, START_VOICE_SEARCH);
+  EXPECT_EQ(params.postOpeningAction, START_VOICE_SEARCH_FROM_WIDGET);
   histogram_tester.ExpectUniqueSample(kWidgetKitActionHistogram, 4, 1);
 }
 
@@ -599,7 +599,7 @@ TEST_F(AppStartupParametersTest, ParseLockscreenLauncherVoiceSearch) {
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
 
   EXPECT_EQ(params.externalURL.spec(), expected_url_string);
-  EXPECT_EQ(params.postOpeningAction, START_VOICE_SEARCH);
+  EXPECT_EQ(params.postOpeningAction, START_VOICE_SEARCH_FROM_WIDGET);
   histogram_tester.ExpectUniqueSample(kWidgetKitActionHistogram, 8, 1);
 }
 

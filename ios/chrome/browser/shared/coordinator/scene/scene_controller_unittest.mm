@@ -391,7 +391,7 @@ TEST_F(SceneControllerTest, TestOpenVoiceSearchForShortcutItem) {
                                 completionHandler:nil];
   EXPECT_EQ(ApplicationModeForTabOpening::NORMAL,
             [scene_controller_ applicationMode]);
-  EXPECT_EQ(START_VOICE_SEARCH,
+  EXPECT_EQ(START_VOICE_SEARCH_FROM_EXTERNAL,
             [connection_information_ startupParameters].postOpeningAction);
 }
 

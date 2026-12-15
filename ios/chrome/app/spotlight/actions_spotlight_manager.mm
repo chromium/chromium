@@ -68,7 +68,7 @@ BOOL SetStartupParametersForSpotlightAction(
                               SPOTLIGHT_ACTION_VOICE_SEARCH_PRESSED,
                               SPOTLIGHT_ACTION_COUNT);
     [startupParams setApplicationMode:ApplicationModeForTabOpening::NORMAL];
-    [startupParams setPostOpeningAction:START_VOICE_SEARCH];
+    startupParams.postOpeningAction = START_VOICE_SEARCH_FROM_EXTERNAL;
   } else if ([action isEqualToString:kSpotlightActionQRScanner]) {
     UMA_HISTOGRAM_ENUMERATION(kSpotlightActionsHistogram,
                               SPOTLIGHT_ACTION_QR_CODE_SCANNER_PRESSED,

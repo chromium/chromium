@@ -132,7 +132,8 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(NSString* app_id) {
     case START_LENS_FROM_INTENTS:
       [description appendString:@", should launch Lens"];
       break;
-    case START_VOICE_SEARCH:
+    case START_VOICE_SEARCH_FROM_EXTERNAL:
+    case START_VOICE_SEARCH_FROM_WIDGET:
       [description appendString:@", should launch voice search"];
       break;
     case FOCUS_OMNIBOX:

@@ -952,6 +952,35 @@ TEST_F(TaskRequestForURLContextTest, TestWidgetURLContextExecution) {
   EXPECT_TRUE(tab_opener.completionActionExecuted);
 }
 
+// Tests that WidgetKit voice search URLs start Voice Search attributed to the
+// widget.
+TEST_F(TaskRequestForURLContextTest, TestWidgetVoiceSearchExecution) {
+  for (NSString* url_string in @[
+         @"chromewidgetkit://quick-actions-widget/voicesearch",
+         @"chromewidgetkit://lockscreen-launcher-widget/voicesearch",
+       ]) {
+    UIOpenURLContext* context =
+        CreateMockURLContext([NSURL URLWithString:url_string]);
+    TaskRequestForURLContext* request =
+        [TaskRequestForURLContext taskRequestWithURLContext:context
+                                                 sceneState:scene_state_
+                                                isColdStart:YES];
+    ASSERT_NE(request, nil);
+
+    TaskRequestURLContextTestTabOpener* tab_opener =
+        [[TaskRequestURLContextTestTabOpener alloc]
+            initWithSceneState:scene_state_];
+    scene_state_.controller = tab_opener;
+
+    [request executeWithCompletion:base::DoNothing()];
+
+    EXPECT_EQ(tab_opener.urlLoadParams.web_params.url,
+              GURL("chrome://newtab/"));
+    EXPECT_EQ(tab_opener.completionAction,
+              TabOpeningPostOpeningAction::START_VOICE_SEARCH_FROM_WIDGET);
+  }
+}
+
 // Tests that Shortcuts widget open-URL commands open valid http(s) URLs.
 TEST_F(TaskRequestForURLContextTest, TestWidgetShortcutsOpenValidHTTPURL) {
   NSURL* url = [NSURL URLWithString:@"chromewidgetkit://shortcuts-widget/open"
@@ -1490,7 +1519,7 @@ TEST_F(TaskRequestForURLContextTest, TestAppGroupCommandExecution) {
        TabOpeningPostOpeningAction::NO_ACTION, true},
       {base::SysUTF8ToNSString(app_group::kChromeAppGroupVoiceSearchCommand),
        nil, kNTPURL, ApplicationModeForTabOpening::NORMAL,
-       TabOpeningPostOpeningAction::START_VOICE_SEARCH, true},
+       TabOpeningPostOpeningAction::START_VOICE_SEARCH_FROM_EXTERNAL, true},
       {base::SysUTF8ToNSString(app_group::kChromeAppGroupNewTabCommand), nil,
        kNTPURL, ApplicationModeForTabOpening::NORMAL,
        TabOpeningPostOpeningAction::NO_ACTION, true},

@@ -261,7 +261,7 @@ TEST_F(TaskRequestForShortcutItemTest, TestExecuteVoiceSearchShortcut) {
   EXPECT_TRUE(tab_opener_.dismissModalsCalled);
   EXPECT_EQ(ApplicationModeForTabOpening::NORMAL, tab_opener_.applicationMode);
   ExecuteCompletionBlock();
-  EXPECT_EQ(START_VOICE_SEARCH, tab_opener_.action);
+  EXPECT_EQ(START_VOICE_SEARCH_FROM_EXTERNAL, tab_opener_.action);
   EXPECT_TRUE(tab_opener_.dismissOmnibox);
   EXPECT_TRUE(handler_called);
 }
@@ -345,7 +345,7 @@ TEST_F(TaskRequestForShortcutItemTest, TestTriggeringActionTiming) {
   ExecuteCompletionBlock();
 
   // Now the action should be set.
-  EXPECT_EQ(START_VOICE_SEARCH, tab_opener_.action);
+  EXPECT_EQ(START_VOICE_SEARCH_FROM_EXTERNAL, tab_opener_.action);
 }
 
 // Tests that the execution completes once the tab is opened and the
@@ -368,7 +368,7 @@ TEST_F(TaskRequestForShortcutItemTest, TestExecutionCompletesOnceTabOpened) {
   EXPECT_FALSE(future.IsReady());
   ASSERT_TRUE(tab_opener_.completionBlock);
   tab_opener_.completionBlock();
-  EXPECT_EQ(START_VOICE_SEARCH, tab_opener_.action);
+  EXPECT_EQ(START_VOICE_SEARCH_FROM_EXTERNAL, tab_opener_.action);
   EXPECT_TRUE(future.IsReady());
 }
 

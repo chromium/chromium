@@ -292,9 +292,9 @@ std::optional<AppGroupCommandTab> SearchTextTabForAppGroupCommand(
           externalText, ApplicationModeForTabOpening::INCOGNITO, profile);
       break;
     case AppGroupCommandType::kVoiceSearch:
-      tab = AppGroupCommandTab{GURL(kChromeUINewTabURL),
-                               ApplicationModeForTabOpening::NORMAL,
-                               TabOpeningPostOpeningAction::START_VOICE_SEARCH};
+      tab = AppGroupCommandTab{
+          GURL(kChromeUINewTabURL), ApplicationModeForTabOpening::NORMAL,
+          TabOpeningPostOpeningAction::START_VOICE_SEARCH_FROM_EXTERNAL};
       break;
     case AppGroupCommandType::kNewTab:
       tab = AppGroupCommandTab{GURL(kChromeUINewTabURL),

@@ -183,7 +183,7 @@ bool IsValidShortcutItem(ShortcutItemType shortcut_item_type) {
       targetMode = ApplicationModeForTabOpening::INCOGNITO;
       break;
     case ShortcutItemType::kVoiceSearch:
-      action = START_VOICE_SEARCH;
+      action = START_VOICE_SEARCH_FROM_EXTERNAL;
       break;
     case ShortcutItemType::kQRScanner:
       action = START_QR_CODE_SCANNER;

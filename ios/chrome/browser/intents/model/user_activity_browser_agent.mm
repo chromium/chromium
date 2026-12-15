@@ -334,7 +334,7 @@ BOOL UserActivityBrowserAgent::ContinueUserActivity(
     RecordMetricsForSiriShortcut(IntentType::kOpenVoiceSearch);
     [connection_information_
         setStartupParameters:StartupParametersForOpeningNewTab(
-                                 START_VOICE_SEARCH)];
+                                 START_VOICE_SEARCH_FROM_EXTERNAL)];
   } else if ([user_activity.activityType isEqualToString:kSiriOpenNewTab]) {
     RecordMetricsForSiriShortcut(IntentType::kOpenNewTab);
     [connection_information_
@@ -552,7 +552,7 @@ BOOL UserActivityBrowserAgent::HandleShortcutItem(
   } else if ([shortcut_item.type isEqualToString:kShortcutVoiceSearch]) {
     base::RecordAction(
         UserMetricsAction("ApplicationShortcut.VoiceSearchPressed"));
-    startup_params.postOpeningAction = START_VOICE_SEARCH;
+    startup_params.postOpeningAction = START_VOICE_SEARCH_FROM_EXTERNAL;
     connection_information_.startupParameters = startup_params;
     return YES;
 
