@@ -1275,7 +1275,7 @@ void SourceBufferStream::PrepareRangesForNextAppend(
   // splitting) will occur.
   if (buffers_start_timestamp >= buffers_end_timestamp) {
     DCHECK(highest_timestamp_in_append_sequence_ != kNoTimestamp);
-    DCHECK(range_for_next_append_ != ranges_.end());
+    CHECK(range_for_next_append_ != ranges_.end());
     DCHECK((*range_for_next_append_)->BelongsToRange(buffers_start_timestamp));
 
     // Split the range at |buffers_start_timestamp|, if necessary, then return
@@ -1300,6 +1300,8 @@ void SourceBufferStream::PrepareRangesForNextAppend(
   // Exclude the start from removal to avoid deleting the highest appended
   // buffer in cases where the first buffer in |new_buffers| has same timestamp
   // as the highest appended buffer (even in out-of-order DTS vs PTS sequence).
+  // Only do this if |buffers_start_timestamp| was not already shifted past
+  // |highest_timestamp_in_append_sequence_| above.
   // Only do this when :
   //   A. Type is video. This may occur in cases of VP9 alt-ref frames or frames
   //      with incorrect timestamps. Removing a frame may break decode
@@ -1312,6 +1314,7 @@ void SourceBufferStream::PrepareRangesForNextAppend(
   //      buffers are zero-duration, they are duplicates and we want to
   //      overwrite them to prevent infinite accumulation.
   const bool exclude_start =
+      buffers_start_timestamp == highest_timestamp_in_append_sequence_ &&
       highest_timestamp_in_append_sequence_ ==
           new_buffers.front()->timestamp() &&
       (GetType() == SourceBufferStreamType::kVideo ||
@@ -1330,6 +1333,7 @@ void SourceBufferStream::PrepareRangesForNextAppend(
                << ": Resetting range_for_next_append_ since it cannot accept "
                   "new buffers after overlap removal.";
       range_for_next_append_ = ranges_.end();
+      ResetLastAppendedState();
     }
   }
 }

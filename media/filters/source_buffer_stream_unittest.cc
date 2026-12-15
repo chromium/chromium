@@ -189,6 +189,20 @@ class SourceBufferStreamTest : public testing::Test {
 
   bool IsRangeListSorted() { return stream_->IsRangeListSortedForTesting(); }
 
+  void PrepareRangesForNextAppend(const std::string& buffers_to_append) {
+    BufferQueue deleted_buffers;
+    stream_->PrepareRangesForNextAppend(StringToBufferQueue(buffers_to_append),
+                                        &deleted_buffers);
+  }
+
+  bool HasRangeForNextAppend() const {
+    return stream_->range_for_next_append_ != stream_->ranges_.end();
+  }
+
+  base::TimeDelta HighestTimestampInAppendSequence() const {
+    return stream_->highest_timestamp_in_append_sequence_;
+  }
+
   int GetRemovalRangeInMs(int start, int end, int bytes_to_free,
                           int* removal_end) {
     base::TimeDelta removal_end_timestamp = base::Milliseconds(*removal_end);
@@ -5947,6 +5961,67 @@ TEST_F(SourceBufferStreamTest, ForceConfigChangeWithAndWithoutConfigUpdate) {
   EXPECT_FALSE(stream_->IsNextBufferConfigChanged());
   EXPECT_STATUS_FOR_STREAM_OP(kSuccess, GetNextBuffer(&buffer));
   EXPECT_EQ(buffer->timestamp(), base::Milliseconds(50));
+}
+
+TEST_F(SourceBufferStreamTest, ExcludeStartDoesNotSkipMergedRangeWhenClamped) {
+  // 1. Append a later range starting at 110001us with a much larger DTS.
+  NewCodedFrameGroupAppend("110001u|500000uD1000uK");
+  CheckExpectedRangesByTimestamp("{ [110001,111001) }",
+                                 TimeGranularity::kMicrosecond);
+
+  // 2. Append a new coded frame group ending at PTS=110000us (1us duration).
+  // Append() records highest_timestamp_in_append_sequence_=110000us and then
+  // merges the adjacent [110001us, 111001us) range onto range_for_next_append_,
+  // leaving the range ending with the merged keyframe at DTS=500000us.
+  NewCodedFrameGroupAppend("100000u|0uD1000uK 110000u|1000uD1u");
+  CheckExpectedRangesByTimestamp("{ [100000,111001) }",
+                                 TimeGranularity::kMicrosecond);
+
+  // 3. Append non-keyframes starting at PTS=110000us with a second frame at
+  // PTS=105000us. PrepareRangesForNextAppend() clamps the removal start to
+  // 110001us; exclude_start must be false because start was already shifted
+  // past 110000us, ensuring the merged keyframe at 110001us is removed rather
+  // than skipped.
+  AppendBuffers("110000u|1001uD1000u 105000u|1002uD1000u");
+  CheckExpectedRangesByTimestamp("{ [100000,111000) }",
+                                 TimeGranularity::kMicrosecond);
+
+  // 4. Append another non-keyframe below the highest timestamp (105000us <
+  // 110000us).
+  AppendBuffers("105000u|1003uD1000u");
+  CheckExpectedRangesByTimestamp("{ [100000,111000) }",
+                                 TimeGranularity::kMicrosecond);
+  EXPECT_TRUE(IsRangeListSorted());
+
+  stream_->Seek(base::Microseconds(100000));
+  CheckExpectedBuffers(
+      "100000|0K 110000|1000 110000|1001 105000|1002 105000|1003",
+      TimeGranularity::kMicrosecond);
+  CheckNoNextBuffer();
+}
+
+TEST_F(SourceBufferStreamTest,
+       ResetLastAppendedStateWhenRangeCannotAcceptContinuation) {
+  // 1. Append a GOP ending at PTS=10ms with max_interbuffer_distance_=1ms
+  // (fudge room 2ms).
+  NewCodedFrameGroupAppend("0|0D1K 10|1D1");
+  CheckExpectedRangesByTimestamp("{ [0,11) }");
+  EXPECT_TRUE(HasRangeForNextAppend());
+  EXPECT_EQ(HighestTimestampInAppendSequence(), base::Milliseconds(10));
+
+  // 2. Prepare for an append at PTS=20ms (beyond the 2ms fudge room) so
+  // CanAppendBuffersToEnd() returns false and clears range_for_next_append_.
+  // ResetLastAppendedState() must also clear append-sequence state.
+  PrepareRangesForNextAppend("20|2D1K");
+  EXPECT_FALSE(HasRangeForNextAppend());
+  EXPECT_EQ(HighestTimestampInAppendSequence(), kNoTimestamp);
+
+  // 3. A subsequent non-keyframe append below the previous highest timestamp
+  // must not clamp buffers_start_timestamp past buffers_end_timestamp and
+  // dereference range_for_next_append_ == ranges_.end().
+  AppendBuffers("5|2D1");
+  CheckExpectedRangesByTimestamp("{ [0,1) }");
+  EXPECT_TRUE(IsRangeListSorted());
 }
 
 }  // namespace media
