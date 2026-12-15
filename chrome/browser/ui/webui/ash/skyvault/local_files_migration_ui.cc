@@ -99,8 +99,7 @@ void LocalFilesMigrationUI::CreatePageHandler(
   CHECK(!handler_);
 
   handler_ = std::make_unique<LocalFilesMigrationPageHandler>(
-      web_ui(), Profile::FromWebUI(web_ui()), destination_,
-      migration_start_time_,
+      web_ui(), destination_, migration_start_time_,
       base::BindOnce(&LocalFilesMigrationUI::ProcessResponseAndCloseDialog,
                      base::Unretained(this)),
       std::move(page), std::move(receiver));

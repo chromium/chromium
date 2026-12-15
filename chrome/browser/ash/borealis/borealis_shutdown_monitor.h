@@ -6,10 +6,7 @@
 #define CHROME_BROWSER_ASH_BOREALIS_BOREALIS_SHUTDOWN_MONITOR_H_
 
 #include "base/cancelable_callback.h"
-#include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
-
-class Profile;
 
 namespace borealis {
 
@@ -17,7 +14,7 @@ namespace borealis {
 // delay.
 class BorealisShutdownMonitor {
  public:
-  explicit BorealisShutdownMonitor(Profile* profile);
+  BorealisShutdownMonitor();
   ~BorealisShutdownMonitor();
 
   // Initiate a delayed shutdown, which will trigger the real shutdown after a
@@ -37,9 +34,6 @@ class BorealisShutdownMonitor {
  private:
   // Called when the shutdown timer finishes.
   void OnShutdownTimerElapsed();
-
-  // The profile which we will shutdown borealis for.
-  raw_ptr<Profile> profile_;
 
   // The length of time we wait before issuing a shutdown after a delayed
   // shutdown is requested.

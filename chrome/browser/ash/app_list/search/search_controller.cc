@@ -86,7 +86,7 @@ void SearchController::Initialize() {
       profile_, list_controller_, base::DefaultClock::GetInstance());
   app_discovery_metrics_manager_ =
       std::make_unique<AppDiscoveryMetricsManager>(profile_);
-  search_engine_ = std::make_unique<SearchEngine>(profile_);
+  search_engine_ = std::make_unique<SearchEngine>();
 
   if (search_features::IsLauncherSearchFileScanEnabled()) {
     search_file_scanner_ = std::make_unique<SearchFileScanner>(

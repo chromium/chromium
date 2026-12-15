@@ -28,7 +28,7 @@ class SearchEngineTest : public testing::Test {
   ~SearchEngineTest() override = default;
 
   void SetUp() override {
-    search_engine_ = std::make_unique<SearchEngine>(nullptr);
+    search_engine_ = std::make_unique<SearchEngine>();
     auto provider_a = std::make_unique<TestSearchProvider>(
         Result::kOsSettings, base::Milliseconds(100),
         SearchCategory::kSettings);

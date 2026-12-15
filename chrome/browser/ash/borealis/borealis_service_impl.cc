@@ -12,7 +12,7 @@ namespace borealis {
 
 BorealisServiceImpl::BorealisServiceImpl(Profile* profile)
     : profile_(profile),
-      app_launcher_(profile_),
+      app_launcher_(),
       app_uninstaller_(profile_),
       disk_cleanup_manager_(
           ash::ProfileHelper::GetUserIdHashFromProfile(profile_),
@@ -21,7 +21,7 @@ BorealisServiceImpl::BorealisServiceImpl(Profile* profile)
       features_(profile_),
       installer_(profile_),
       launch_options_(profile_),
-      shutdown_monitor_(profile_),
+      shutdown_monitor_(),
       window_manager_(profile_) {}
 
 BorealisServiceImpl::~BorealisServiceImpl() = default;

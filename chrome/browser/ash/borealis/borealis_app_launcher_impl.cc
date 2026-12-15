@@ -7,12 +7,9 @@
 #include "base/logging.h"
 #include "chrome/browser/ash/borealis/borealis_app_launcher.h"
 
-class Profile;
-
 namespace borealis {
 
-BorealisAppLauncherImpl::BorealisAppLauncherImpl(Profile* profile)
-    : profile_(profile) {}
+BorealisAppLauncherImpl::BorealisAppLauncherImpl() = default;
 
 BorealisAppLauncherImpl::~BorealisAppLauncherImpl() = default;
 

@@ -313,8 +313,7 @@ void QuickInsertClientImpl::StartCrosSearch(
     case ash::QuickInsertCategory::kLocalFiles: {
       if (filtered_search_engine_ == nullptr ||
           current_filter_category_ != category) {
-        filtered_search_engine_ =
-            std::make_unique<app_list::SearchEngine>(profile_);
+        filtered_search_engine_ = std::make_unique<app_list::SearchEngine>();
         filtered_search_engine_->AddProvider(
             CreateSearchProviderForCategory(*category));
         current_filter_category_ = category;
@@ -543,7 +542,7 @@ void QuickInsertClientImpl::SetProfile(Profile* profile) {
 
   profile_ = profile;
 
-  search_engine_ = std::make_unique<app_list::SearchEngine>(profile_);
+  search_engine_ = std::make_unique<app_list::SearchEngine>();
   search_engine_->AddProvider(CreateOmniboxProvider(
       /*bookmarks=*/true, /*history=*/true, /*open_tabs=*/true));
   search_engine_->AddProvider(

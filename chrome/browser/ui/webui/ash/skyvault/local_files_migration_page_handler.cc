@@ -85,14 +85,12 @@ mojom::TimeUnitAndValuePtr ConvertRemainingTimeToMojo(
 
 LocalFilesMigrationPageHandler::LocalFilesMigrationPageHandler(
     content::WebUI* web_ui,
-    Profile* profile,
     MigrationDestination destination,
     base::Time migration_start_time,
     DialogActionCallback callback,
     mojo::PendingRemote<mojom::Page> page,
     mojo::PendingReceiver<mojom::PageHandler> receiver)
-    : profile_(profile),
-      web_ui_(web_ui),
+    : web_ui_(web_ui),
       destination_(destination),
       migration_start_time_(migration_start_time),
       callback_(std::move(callback)),

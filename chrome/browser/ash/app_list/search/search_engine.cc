@@ -11,7 +11,6 @@
 #include "ash/public/cpp/app_list/app_list_controller.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/ash/app_list/search/chrome_search_result.h"
-#include "chrome/browser/profiles/profile.h"
 
 namespace app_list {
 
@@ -23,7 +22,7 @@ SearchOptions::SearchOptions(const SearchOptions&) = default;
 
 SearchOptions& SearchOptions::operator=(const SearchOptions&) = default;
 
-SearchEngine::SearchEngine(Profile* profile) : profile_(profile) {}
+SearchEngine::SearchEngine() = default;
 
 SearchEngine::~SearchEngine() = default;
 

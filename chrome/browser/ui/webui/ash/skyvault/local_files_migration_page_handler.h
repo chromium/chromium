@@ -18,8 +18,6 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 
-class Profile;
-
 namespace policy::local_user_files {
 
 // Callback invoked when the user interacts with the dialog.
@@ -30,7 +28,6 @@ class LocalFilesMigrationPageHandler : public mojom::PageHandler {
  public:
   LocalFilesMigrationPageHandler(
       content::WebUI* web_ui,
-      Profile* profile,
       MigrationDestination destination,
       base::Time migration_start_time,
       DialogActionCallback callback,
@@ -56,7 +53,6 @@ class LocalFilesMigrationPageHandler : public mojom::PageHandler {
   // Periodically updates the remaining time displayed in the UI.
   void UpdateRemainingTime();
 
-  raw_ptr<Profile> profile_;
   raw_ptr<content::WebUI> web_ui_;
   MigrationDestination destination_;
   base::Time migration_start_time_;

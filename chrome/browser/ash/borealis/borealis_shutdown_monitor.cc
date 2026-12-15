@@ -18,8 +18,7 @@ constexpr base::TimeDelta kDefaultDelay = base::Seconds(60);
 
 namespace borealis {
 
-BorealisShutdownMonitor::BorealisShutdownMonitor(Profile* profile)
-    : profile_(profile), delay_(kDefaultDelay) {}
+BorealisShutdownMonitor::BorealisShutdownMonitor() : delay_(kDefaultDelay) {}
 
 BorealisShutdownMonitor::~BorealisShutdownMonitor() = default;
 

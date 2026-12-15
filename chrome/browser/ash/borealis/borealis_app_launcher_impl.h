@@ -8,10 +8,7 @@
 #include <string>
 
 #include "base/functional/callback_helpers.h"
-#include "base/memory/raw_ptr.h"
 #include "chrome/browser/ash/borealis/borealis_app_launcher.h"
-
-class Profile;
 
 namespace borealis {
 
@@ -20,7 +17,7 @@ class BorealisAppLauncherImpl : public BorealisAppLauncher {
  public:
   using OnLaunchedCallback = base::OnceCallback<void(LaunchResult)>;
 
-  explicit BorealisAppLauncherImpl(Profile* profile);
+  BorealisAppLauncherImpl();
   ~BorealisAppLauncherImpl() override;
 
   // Launch the given |app_id|'s associated application. This can be the
@@ -38,7 +35,6 @@ class BorealisAppLauncherImpl : public BorealisAppLauncher {
               OnLaunchedCallback callback) override;
 
  private:
-  const raw_ptr<Profile, DanglingUntriaged> profile_;
   base::WeakPtrFactory<BorealisAppLauncherImpl> weak_factory_{this};
 };
 

@@ -40,8 +40,7 @@ class BorealisContextTest : public testing::Test,
  public:
   BorealisContextTest() {
     profile_ = std::make_unique<TestingProfile>();
-    borealis_shutdown_monitor_ =
-        std::make_unique<BorealisShutdownMonitor>(profile_.get());
+    borealis_shutdown_monitor_ = std::make_unique<BorealisShutdownMonitor>();
     borealis_window_manager_ =
         std::make_unique<BorealisWindowManager>(profile_.get());
 

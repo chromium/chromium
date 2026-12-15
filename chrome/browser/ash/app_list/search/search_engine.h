@@ -13,11 +13,9 @@
 #include "ash/public/cpp/app_list/app_list_types.h"
 #include "base/callback_list.h"
 #include "base/containers/flat_map.h"
-#include "base/memory/raw_ptr.h"
 #include "chrome/browser/ash/app_list/search/search_provider.h"
 
 class ChromeSearchResult;
-class Profile;
 
 namespace app_list {
 
@@ -38,7 +36,7 @@ class SearchEngine {
       ash::AppListSearchResultType result_type,
       std::vector<std::unique_ptr<ChromeSearchResult>> results)>;
 
-  explicit SearchEngine(Profile* profile);
+  SearchEngine();
   ~SearchEngine();
 
   SearchEngine(const SearchEngine&) = delete;
@@ -78,8 +76,6 @@ class SearchEngine {
       results_;
 
   SearchResultsCallback on_search_done_;
-
-  const raw_ptr<Profile> profile_;
 };
 
 }  // namespace app_list
