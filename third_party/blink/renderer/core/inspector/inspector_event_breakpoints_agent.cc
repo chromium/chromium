@@ -7,6 +7,7 @@
 #include "third_party/blink/renderer/core/inspector/protocol/debugger.h"
 #include "third_party/blink/renderer/core/inspector/v8_inspector_string.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
+#include "third_party/blink/renderer/platform/bindings/script_forbidden_scope.h"
 #include "third_party/inspector_protocol/crdtp/json.h"
 
 namespace blink {
@@ -210,6 +211,10 @@ std::vector<uint8_t> JsonFromDictionary(const protocol::DictionaryValue& dict) {
 
 void InspectorEventBreakpointsAgent::TriggerSyncBreakpoint(
     const protocol::DictionaryValue& breakpoint_data) {
+  // A synchronous pause can run script, which is not allowed here.
+  if (ScriptForbiddenScope::IsScriptForbidden()) {
+    return;
+  }
   std::vector<uint8_t> json = JsonFromDictionary(breakpoint_data);
   V8Session()->breakProgram(
       ToV8InspectorStringView(v8_inspector::protocol::Debugger::API::Paused::
