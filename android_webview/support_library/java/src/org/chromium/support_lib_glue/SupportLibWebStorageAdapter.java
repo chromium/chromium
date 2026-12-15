@@ -7,15 +7,14 @@ package org.chromium.support_lib_glue;
 import static org.chromium.support_lib_glue.SupportLibWebViewChromiumFactory.recordApiCall;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import org.chromium.android_webview.AwQuotaManagerBridge;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TraceEvent;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.support_lib_boundary.WebStorageBoundaryInterface;
 import org.chromium.support_lib_glue.SupportLibWebViewChromiumFactory.ApiCall;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -96,7 +95,7 @@ public class SupportLibWebStorageAdapter implements WebStorageBoundaryInterface 
     public void getBrowsingDataSites(
             @NonNull Executor callbackExecutor,
             @NonNull
-                    Consumer<List<Consumer<BiConsumer<@BrowsingDataSiteField Integer, Object>>>>
+                    Consumer<Consumer<BiConsumer<@BrowsingDataSiteField Integer, @Nullable Object>>>
                             callback) {
         ThreadUtils.checkUiThread();
         Objects.requireNonNull(callbackExecutor, "callbackExecutor must not be null");
@@ -105,22 +104,22 @@ public class SupportLibWebStorageAdapter implements WebStorageBoundaryInterface 
                 TraceEvent.scoped("WebView.APICall.AndroidX.WEB_STORAGE_GET_BROWSING_DATA_SITES")) {
             recordApiCall(ApiCall.WEB_STORAGE_GET_BROWSING_DATA_SITES);
             mWebStorageImpl.getBrowsingDataSites(
-                    sites -> {
-                        List<Consumer<BiConsumer<@BrowsingDataSiteField Integer, Object>>>
-                                serializedSites = new ArrayList<>(sites.size());
-                        for (AwQuotaManagerBridge.BrowsingDataSite site : sites) {
-                            serializedSites.add(
-                                    fieldConsumer -> {
-                                        fieldConsumer.accept(
-                                                BrowsingDataSiteField.SITE, site.getSite());
-                                        fieldConsumer.accept(
-                                                BrowsingDataSiteField.STORAGE_SIZE_BYTES,
-                                                site.getStorageSizeBytes());
-                                    });
-                        }
-                        callbackExecutor.execute(() -> callback.accept(serializedSites));
-                    });
+                    sites ->
+                            callbackExecutor.execute(
+                                    () -> callback.accept(streamBrowsingDataSites(sites))));
         }
+    }
+
+    private static Consumer<BiConsumer<@BrowsingDataSiteField Integer, @Nullable Object>>
+            streamBrowsingDataSites(List<AwQuotaManagerBridge.BrowsingDataSite> sites) {
+        return fieldConsumer -> {
+            for (AwQuotaManagerBridge.BrowsingDataSite site : sites) {
+                fieldConsumer.accept(BrowsingDataSiteField.SITE, site.getSite());
+                fieldConsumer.accept(
+                        BrowsingDataSiteField.STORAGE_SIZE_BYTES, site.getStorageSizeBytes());
+                fieldConsumer.accept(BrowsingDataSiteField.END_OF_OBJECT, null);
+            }
+        };
     }
 
     private static class DeleteBrowsingDataOptionsConfig

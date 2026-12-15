@@ -22,6 +22,7 @@ import org.chromium.android_webview.AwQuotaManagerBridge.BrowsingDataSite;
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.support_lib_boundary.WebStorageBoundaryInterface.BrowsingDataSiteField;
 import org.chromium.support_lib_boundary.WebStorageBoundaryInterface.DeleteBrowsingDataOptionsField;
 import org.chromium.support_lib_glue.SupportLibWebStorageAdapter;
@@ -222,7 +223,7 @@ public class SupportLibWebStorageAdapterTest {
                 .when(mMockQuotaManagerBridge)
                 .getBrowsingDataSites(any());
 
-        AtomicReference<List<Consumer<BiConsumer<@BrowsingDataSiteField Integer, Object>>>>
+        AtomicReference<Consumer<BiConsumer<@BrowsingDataSiteField Integer, @Nullable Object>>>
                 received = new AtomicReference<>();
         mAdapter.getBrowsingDataSites(recordingExecutor, received::set);
 
@@ -230,26 +231,35 @@ public class SupportLibWebStorageAdapterTest {
         Assert.assertEquals(1, executedTasks.size());
         executedTasks.get(0).run();
 
-        List<Consumer<BiConsumer<@BrowsingDataSiteField Integer, Object>>> serializedSites =
+        Consumer<BiConsumer<@BrowsingDataSiteField Integer, @Nullable Object>> resultStream =
                 received.get();
-        Assert.assertNotNull(serializedSites);
-        Assert.assertEquals(2, serializedSites.size());
+        Assert.assertNotNull(resultStream);
 
         Map<String, Long> deserialized = new HashMap<>();
-        for (Consumer<BiConsumer<@BrowsingDataSiteField Integer, Object>> siteStream :
-                serializedSites) {
-            AtomicReference<String> site = new AtomicReference<>();
-            AtomicReference<Long> size = new AtomicReference<>();
-            siteStream.accept(
-                    (key, value) -> {
-                        if (key == BrowsingDataSiteField.SITE) {
-                            site.set((String) value);
-                        } else if (key == BrowsingDataSiteField.STORAGE_SIZE_BYTES) {
-                            size.set((Long) value);
-                        }
-                    });
-            deserialized.put(site.get(), size.get());
-        }
+        AtomicReference<String> currentSite = new AtomicReference<>();
+        AtomicReference<Long> currentSize = new AtomicReference<>();
+        resultStream.accept(
+                (key, value) -> {
+                    switch (key) {
+                        case BrowsingDataSiteField.SITE:
+                            currentSite.set((String) value);
+                            break;
+                        case BrowsingDataSiteField.STORAGE_SIZE_BYTES:
+                            currentSize.set((Long) value);
+                            break;
+                        case BrowsingDataSiteField.END_OF_OBJECT:
+                            Assert.assertNull(value);
+                            Assert.assertNotNull(currentSite.get());
+                            Assert.assertNotNull(currentSize.get());
+                            deserialized.put(
+                                    currentSite.getAndSet(null), currentSize.getAndSet(null));
+                            break;
+                        default:
+                            Assert.fail("Unexpected field key: " + key);
+                    }
+                });
+        Assert.assertNull(currentSite.get());
+        Assert.assertNull(currentSize.get());
         Assert.assertEquals(Map.of("example.com", 4096L, "example.org", 0L), deserialized);
     }
 
@@ -265,11 +275,13 @@ public class SupportLibWebStorageAdapterTest {
                 .when(mMockQuotaManagerBridge)
                 .getBrowsingDataSites(any());
 
-        AtomicReference<List<Consumer<BiConsumer<@BrowsingDataSiteField Integer, Object>>>>
+        AtomicReference<Consumer<BiConsumer<@BrowsingDataSiteField Integer, @Nullable Object>>>
                 received = new AtomicReference<>();
         mAdapter.getBrowsingDataSites(Runnable::run, received::set);
 
         Assert.assertNotNull(received.get());
-        Assert.assertTrue(received.get().isEmpty());
+        AtomicBoolean anyFieldEmitted = new AtomicBoolean();
+        received.get().accept((key, value) -> anyFieldEmitted.set(true));
+        Assert.assertFalse(anyFieldEmitted.get());
     }
 }

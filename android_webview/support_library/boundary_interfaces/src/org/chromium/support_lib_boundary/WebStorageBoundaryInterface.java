@@ -7,12 +7,12 @@ package org.chromium.support_lib_boundary;
 import androidx.annotation.IntDef;
 
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -38,13 +38,17 @@ public interface WebStorageBoundaryInterface {
 
     @Target(ElementType.TYPE_USE)
     @IntDef({
+        BrowsingDataSiteField.END_OF_OBJECT,
         BrowsingDataSiteField.SITE,
         BrowsingDataSiteField.STORAGE_SIZE_BYTES,
     })
     @Retention(RetentionPolicy.SOURCE)
     @interface BrowsingDataSiteField {
-        int SITE = 0; /* String */
-        int STORAGE_SIZE_BYTES = 1; /* Long */
+        /** Sentinel emitted with a {@code null} value after all fields of a site. */
+        int END_OF_OBJECT = 0; /* null */
+
+        int SITE = 1; /* String */
+        int STORAGE_SIZE_BYTES = 2; /* Long */
     }
 
     void deleteBrowsingData(Executor callbackExecutor, Runnable doneCallback);
@@ -61,7 +65,8 @@ public interface WebStorageBoundaryInterface {
 
     default void getBrowsingDataSites(
             Executor callbackExecutor,
-            Consumer<List<Consumer<BiConsumer<@BrowsingDataSiteField Integer, Object>>>> callback) {
+            Consumer<Consumer<BiConsumer<@BrowsingDataSiteField Integer, @Nullable Object>>>
+                    callback) {
         throw new UnsupportedOperationException("This method is not implemented.");
     }
 }
