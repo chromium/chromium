@@ -5,19 +5,24 @@
 package org.chromium.chrome.browser.ui.edge_to_edge;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.CAN_SHOW;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.CAN_SHOW_SCENE_LAYER;
+import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.COLOR;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.HEIGHT;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.IS_VISIBLE;
 import static org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeBottomChinProperties.Y_OFFSET;
 
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -31,6 +36,9 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.browser_controls.BrowserControlsUtils;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 
@@ -62,10 +70,15 @@ public class EdgeToEdgeBottomChinViewBinderTest {
                 new EdgeToEdgeBottomChinViewBinder.ViewHolder(mAndroidView, mSceneLayer),
                 EdgeToEdgeBottomChinViewBinder::bind);
 
-        verify(mSceneLayer, atLeastOnce()).setCanShow(eq(true));
-        verify(mSceneLayer, atLeastOnce()).setIsVisible(eq(true));
+        verify(mSceneLayer, atLeastOnce()).setCanShow(eq(!isAndroidViewDrawn()));
+        verify(mSceneLayer, atLeastOnce()).setIsVisible(eq(!isAndroidViewDrawn()));
         assertEquals(View.VISIBLE, mAndroidView.getVisibility());
         clearInvocations(mSceneLayer);
+    }
+
+    /** With Controls-in-Browser, the Android view draws the chin instead of the scene layer. */
+    private static boolean isAndroidViewDrawn() {
+        return BrowserControlsUtils.isBrowserPositioningControls();
     }
 
     @Test
@@ -119,11 +132,88 @@ public class EdgeToEdgeBottomChinViewBinderTest {
     }
 
     @Test
+    public void testUpdate_CanShowSceneLayer_DoesNotShowAndroidView() {
+        // E.g. in the Hub while another bottom layer keeps the chin visible. The scene layer draws
+        // the chin there, and the Android view stays hidden.
+        mModel.set(CAN_SHOW, false);
+        assertEquals(View.GONE, mAndroidView.getVisibility());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testUpdate_CanShowSceneLayer_ShowsAndroidView_ControlsInBrowser() {
+        // E.g. in the Hub while another bottom layer keeps the chin visible. The Android view draws
+        // the chin instead of the scene layer, so it stays shown.
+        mModel.set(CAN_SHOW, false);
+        assertEquals(View.VISIBLE, mAndroidView.getVisibility());
+        verify(mSceneLayer, never()).setCanShow(eq(true));
+
+        mModel.set(CAN_SHOW_SCENE_LAYER, false);
+        assertEquals(View.GONE, mAndroidView.getVisibility());
+
+        mModel.set(CAN_SHOW_SCENE_LAYER, true);
+        assertEquals(View.VISIBLE, mAndroidView.getVisibility());
+        verify(mSceneLayer, never()).setCanShow(eq(true));
+    }
+
+    @Test
     public void testUpdate_IsVisible() {
         mModel.set(IS_VISIBLE, false);
         verify(mSceneLayer).setIsVisible(eq(false));
 
         mModel.set(IS_VISIBLE, true);
         verify(mSceneLayer).setIsVisible(eq(true));
+    }
+
+    @Test
+    public void testUpdate_YOffsetAndColor_DoNotChangeAndroidView() {
+        // Without Controls-in-Browser, the Android view is only a placeholder that stays in place.
+        mModel.set(Y_OFFSET, 30);
+        verify(mSceneLayer).setYOffset(30);
+        assertEquals(0.f, mAndroidView.getTranslationY(), 0.f);
+
+        mModel.set(COLOR, Color.RED);
+        verify(mSceneLayer).setColor(Color.RED);
+        assertNull(mAndroidView.getBackground());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testUpdate_YOffset_ControlsInBrowser() {
+        // The Android view draws the chin, so it moves with it.
+        mModel.set(Y_OFFSET, 30);
+        verify(mSceneLayer).setYOffset(30);
+        assertEquals(30.f, mAndroidView.getTranslationY(), 0.f);
+        assertEquals(View.VISIBLE, mAndroidView.getVisibility());
+
+        mModel.set(Y_OFFSET, mModel.get(HEIGHT));
+        assertEquals(mModel.get(HEIGHT), mAndroidView.getTranslationY(), 0.f);
+
+        mModel.set(Y_OFFSET, 0);
+        assertEquals(0.f, mAndroidView.getTranslationY(), 0.f);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testUpdate_Color_ControlsInBrowser() {
+        // The Android view draws the chin, so it draws its color.
+        mModel.set(COLOR, Color.RED);
+        verify(mSceneLayer).setColor(Color.RED);
+        assertEquals(Color.RED, ((ColorDrawable) mAndroidView.getBackground()).getColor());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.CONTROLS_IN_BROWSER)
+    public void testUpdate_SceneLayerHidden_ControlsInBrowser() {
+        // The Android view draws the chin, so the scene layer is never shown.
+        mModel.set(CAN_SHOW_SCENE_LAYER, false);
+        mModel.set(CAN_SHOW_SCENE_LAYER, true);
+        verify(mSceneLayer, times(2)).setCanShow(eq(false));
+        verify(mSceneLayer, never()).setCanShow(eq(true));
+
+        mModel.set(IS_VISIBLE, false);
+        mModel.set(IS_VISIBLE, true);
+        verify(mSceneLayer, times(2)).setIsVisible(eq(false));
+        verify(mSceneLayer, never()).setIsVisible(eq(true));
     }
 }
