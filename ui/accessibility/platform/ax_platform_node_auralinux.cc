@@ -4251,16 +4251,21 @@ void AXPlatformNodeAuraLinux::NotifyAccessibilityEvent(
 
 std::optional<std::pair<int, int>>
 AXPlatformNodeAuraLinux::GetEmbeddedObjectIndicesForId(int id) {
-  auto iterator = std::ranges::find(hypertext_.hyperlinks, id);
-  if (iterator == hypertext_.hyperlinks.end())
+  if (!hypertext_) {
     return std::nullopt;
-  int hyperlink_index = std::distance(hypertext_.hyperlinks.begin(), iterator);
+  }
+  auto iterator = std::ranges::find(hypertext_->hyperlinks, id);
+  if (iterator == hypertext_->hyperlinks.end()) {
+    return std::nullopt;
+  }
+  int hyperlink_index = std::distance(hypertext_->hyperlinks.begin(), iterator);
 
   auto offset =
-      std::ranges::find(hypertext_.hyperlink_offset_to_index, hyperlink_index,
+      std::ranges::find(hypertext_->hyperlink_offset_to_index, hyperlink_index,
                         &AXLegacyHypertext::OffsetToIndex::value_type::second);
-  if (offset == hypertext_.hyperlink_offset_to_index.end())
+  if (offset == hypertext_->hyperlink_offset_to_index.end()) {
     return std::nullopt;
+  }
 
   return std::make_pair(UTF16ToUnicodeOffsetInText(offset->first),
                         UTF16ToUnicodeOffsetInText(offset->first + 1));
@@ -4280,7 +4285,8 @@ void AXPlatformNodeAuraLinux::UpdateHypertext() {
   if (!atk_object)
     return;
 
-  AXLegacyHypertext old_hypertext = hypertext_;
+  AXLegacyHypertext old_hypertext =
+      hypertext_ ? *hypertext_ : AXLegacyHypertext();
   base::OffsetAdjuster::Adjustments old_adjustments = GetHypertextAdjustments();
 
   UpdateComputedHypertext();
@@ -4317,7 +4323,7 @@ void AXPlatformNodeAuraLinux::UpdateHypertext() {
 
   if (new_len > 0) {
     std::u16string inserted_substring =
-        hypertext_.hypertext.substr(shared_prefix, new_len);
+        hypertext_->hypertext.substr(shared_prefix, new_len);
     size_t shared_unicode_prefix = UTF16ToUnicodeOffsetInText(shared_prefix);
     size_t shared_unicode_suffix =
         UTF16ToUnicodeOffsetInText(shared_prefix + new_len);
@@ -4336,7 +4342,11 @@ void AXPlatformNodeAuraLinux::ResetComputedHypertext() {
 }
 
 const AXLegacyHypertext& AXPlatformNodeAuraLinux::GetAXHypertext() {
-  return hypertext_;
+  if (hypertext_) {
+    return *hypertext_;
+  }
+  static const base::NoDestructor<AXLegacyHypertext> kEmptyHypertext;
+  return *kEmptyHypertext;
 }
 
 const base::OffsetAdjuster::Adjustments&

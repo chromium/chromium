@@ -874,4 +874,31 @@ TEST_F(AXPlatformNodeTest, CanvasAnnotationName) {
   EXPECT_EQ(canvas_with_name->GetName(), "author_name. captured_text");
 }
 
+TEST_F(AXPlatformNodeTest, LazyHypertextAllocation) {
+  AXNodeData root_data;
+  root_data.id = 1;
+  root_data.role = ax::mojom::Role::kRootWebArea;
+  root_data.child_ids = {2};
+
+  AXNodeData text_data;
+  text_data.id = 2;
+  text_data.role = ax::mojom::Role::kStaticText;
+  text_data.SetName("hello");
+
+  AXTreeUpdate update;
+  update.root_id = 1;
+  update.nodes = {root_data, text_data};
+
+  AXTree* tree = Init(update);
+  ScopedAXModeSetter ax_mode_setter(kAXModeComplete);
+  auto* root = static_cast<AXPlatformNodeBase*>(
+      TestAXNodeWrapper::GetOrCreate(tree, tree->root())->ax_platform_node());
+
+  EXPECT_EQ(root->hypertext_, nullptr);
+  EXPECT_EQ(root->GetHypertext(), u"hello");
+  EXPECT_NE(root->hypertext_, nullptr);
+  root->ResetComputedHypertext();
+  EXPECT_EQ(root->hypertext_, nullptr);
+}
+
 }  // namespace ui

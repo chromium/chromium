@@ -529,7 +529,8 @@ IFACEMETHODIMP BrowserAccessibilityComWin::get_nHyperlinks(
 
   OnExtendedPropertiesUsed(WinApiType::kMsaa);
 
-  *hyperlink_count = hypertext_.hyperlink_offset_to_index.size();
+  *hyperlink_count =
+      hypertext_ ? hypertext_->hyperlink_offset_to_index.size() : 0;
 
   DCHECK(!IsIframe(GetOwner()->GetRole()) || *hyperlink_count <= 1)
       << "iframes should have 1 hyperlink, unless the child document is "
@@ -546,8 +547,8 @@ IFACEMETHODIMP BrowserAccessibilityComWin::get_hyperlink(
   if (IsDestroyed()) {
     return E_FAIL;
   }
-  if (!hyperlink || index < 0 ||
-      index >= static_cast<LONG>(hypertext_.hyperlinks.size())) {
+  if (!hyperlink || index < 0 || !hypertext_ ||
+      index >= static_cast<LONG>(hypertext_->hyperlinks.size())) {
     return E_INVALIDARG;
   }
   OnExtendedPropertiesUsed(WinApiType::kMsaa);
@@ -556,7 +557,7 @@ IFACEMETHODIMP BrowserAccessibilityComWin::get_hyperlink(
   DCHECK(!IsIframe(GetOwner()->GetRole()) || index == 0)
       << "An iframe cannot have more than 1 hyperlink";
 
-  int32_t id = hypertext_.hyperlinks[index];
+  int32_t id = hypertext_->hyperlinks[index];
   AXPlatformNode* node = AXPlatformNodeWin::GetFromUniqueId(id);
   if (!node) {
     // TODO(https://crbug.com/id=1164043) Fix illegal hyperlink of iframes.
@@ -568,7 +569,7 @@ IFACEMETHODIMP BrowserAccessibilityComWin::get_hyperlink(
     // Sample report for iframe issue: go/crash/93d7fce137a15ef0
     AXTreeManager* manager = GetDelegate()->GetTreeManager();
     LOG(FATAL) << "Hyperlink error:\n index=" << index
-               << " nHyperLinks=" << hypertext_.hyperlinks.size()
+               << " nHyperLinks=" << hypertext_->hyperlinks.size()
                << " hyperlink_id=" << id << "\nparent=" << GetDelegate()->node()
                << "\nframe=" << manager->GetRoot()
                << "\nroot=" << manager->GetRootManager()->GetRoot();
@@ -601,8 +602,12 @@ IFACEMETHODIMP BrowserAccessibilityComWin::get_hyperlinkIndex(
 
   OnExtendedPropertiesUsed(WinApiType::kMsaa);
 
-  auto it = hypertext_.hyperlink_offset_to_index.find(char_index);
-  if (it == hypertext_.hyperlink_offset_to_index.end()) {
+  if (!hypertext_) {
+    *hyperlink_index = -1;
+    return S_FALSE;
+  }
+  auto it = hypertext_->hyperlink_offset_to_index.find(char_index);
+  if (it == hypertext_->hyperlink_offset_to_index.end()) {
     *hyperlink_index = -1;
     return S_FALSE;
   }
@@ -1750,14 +1755,17 @@ void BrowserAccessibilityComWin::UpdateStep1ComputeWinAttributes(
     update_state->old_hypertext = std::move(update_state_->old_hypertext);
   } else {
     update_state->old_win_attributes = std::move(win_attributes_);
-    update_state->old_hypertext = std::move(hypertext_);
+    update_state->old_hypertext =
+        hypertext_ ? std::move(*hypertext_) : AXLegacyHypertext();
   }
 
   // Hold a pointer to this node's update state (which the caller of this
   // function shall keep valid) until the end of UpdateStep3FireEvents.
   update_state_ = update_state;
 
-  hypertext_ = AXLegacyHypertext();
+  if (hypertext_) {
+    *hypertext_ = AXLegacyHypertext();
+  }
 
   win_attributes_ = std::make_unique<WinAttributes>();
 

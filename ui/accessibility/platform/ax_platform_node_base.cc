@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <iomanip>
 #include <limits>
+#include <memory>
 #include <set>
 #include <sstream>
 #include <string>
@@ -836,9 +837,10 @@ std::u16string AXPlatformNodeBase::GetHypertext() const {
   if (IsChildOfLeaf())
     return GetTextContentUTF16();
 
-  if (hypertext_.needs_update)
+  if (!hypertext_ || hypertext_->needs_update) {
     UpdateComputedHypertext();
-  return hypertext_.hypertext;
+  }
+  return hypertext_->hypertext;
 }
 
 std::u16string AXPlatformNodeBase::GetTextContentUTF16() const {
@@ -1627,11 +1629,15 @@ void AXLegacyHypertext::Clear() {
 
 // TODO(nektar): To be able to use AXNode in Views, move this logic to AXNode.
 void AXPlatformNodeBase::UpdateComputedHypertext() const {
-  hypertext_.Clear();
+  if (!hypertext_) {
+    hypertext_ = std::make_unique<AXLegacyHypertext>();
+  } else {
+    hypertext_->Clear();
+  }
 
   if (GetData().IsIgnored() || IsLeaf()) {
-    hypertext_.hypertext = GetTextContentUTF16();
-    hypertext_.needs_update = false;
+    hypertext_->hypertext = GetTextContentUTF16();
+    hypertext_->needs_update = false;
     return;
   }
 
@@ -1648,23 +1654,23 @@ void AXPlatformNodeBase::UpdateComputedHypertext() const {
     // hypertext with the embedded object character. We copy all of their text
     // instead.
     if (child_iter->IsText()) {
-      hypertext_.hypertext += child_iter->GetTextContentUTF16();
+      hypertext_->hypertext += child_iter->GetTextContentUTF16();
     } else {
-      int32_t char_offset = static_cast<int32_t>(hypertext_.hypertext.size());
+      int32_t char_offset = static_cast<int32_t>(hypertext_->hypertext.size());
       int32_t child_unique_id = child_iter->GetUniqueId();
-      int32_t index = static_cast<int32_t>(hypertext_.hyperlinks.size());
+      int32_t index = static_cast<int32_t>(hypertext_->hyperlinks.size());
       indices.emplace_back(char_offset, index);
-      hypertext_.hyperlinks.push_back(child_unique_id);
-      hypertext_.hypertext += kEmbeddedCharacter;
+      hypertext_->hyperlinks.push_back(child_unique_id);
+      hypertext_->hypertext += kEmbeddedCharacter;
     }
   }
 
-  hypertext_.hyperlink_offset_to_index.replace(std::move(indices));
-  hypertext_.needs_update = false;
+  hypertext_->hyperlink_offset_to_index.replace(std::move(indices));
+  hypertext_->needs_update = false;
 }
 
 void AXPlatformNodeBase::ResetComputedHypertext() {
-  hypertext_ = AXLegacyHypertext();
+  hypertext_.reset();
 }
 
 void AXPlatformNodeBase::AddAttributeToList(const char* name,
@@ -1740,20 +1746,25 @@ void AXPlatformNodeBase::SanitizeStringAttribute(const std::string& input,
 
 int32_t AXPlatformNodeBase::GetHyperlinkIndexFromChild(
     AXPlatformNodeBase* child) {
-  if (hypertext_.hyperlinks.empty())
+  if (!hypertext_ || hypertext_->hyperlinks.empty()) {
     return -1;
+  }
 
   auto iterator =
-      std::ranges::find(hypertext_.hyperlinks, child->GetUniqueId());
-  if (iterator == hypertext_.hyperlinks.end())
+      std::ranges::find(hypertext_->hyperlinks, child->GetUniqueId());
+  if (iterator == hypertext_->hyperlinks.end()) {
     return -1;
+  }
 
-  return static_cast<int32_t>(iterator - hypertext_.hyperlinks.begin());
+  return static_cast<int32_t>(iterator - hypertext_->hyperlinks.begin());
 }
 
 int32_t AXPlatformNodeBase::GetHypertextOffsetFromHyperlinkIndex(
     int32_t hyperlink_index) {
-  for (auto& offset_index : hypertext_.hyperlink_offset_to_index) {
+  if (!hypertext_) {
+    return -1;
+  }
+  for (auto& offset_index : hypertext_->hyperlink_offset_to_index) {
     if (offset_index.second == hyperlink_index)
       return offset_index.first;
   }
@@ -2288,15 +2299,15 @@ bool AXPlatformNodeBase::IsSameHypertextCharacter(
     const AXLegacyHypertext& old_hypertext,
     size_t old_char_index,
     size_t new_char_index) {
-  if (old_char_index >= old_hypertext.hypertext.size() ||
-      new_char_index >= hypertext_.hypertext.size()) {
+  if (!hypertext_ || old_char_index >= old_hypertext.hypertext.size() ||
+      new_char_index >= hypertext_->hypertext.size()) {
     return false;
   }
 
   // For anything other than the "embedded character", we just compare the
   // characters directly.
   char16_t old_ch = old_hypertext.hypertext[old_char_index];
-  char16_t new_ch = hypertext_.hypertext[new_char_index];
+  char16_t new_ch = hypertext_->hypertext[new_char_index];
   if (old_ch != new_ch)
     return false;
   if (new_ch != kEmbeddedCharacter)
@@ -2313,8 +2324,8 @@ bool AXPlatformNodeBase::IsSameHypertextCharacter(
                          ? old_hyperlinks[old_index]
                          : -1;
 
-  const auto& new_offset_to_index = hypertext_.hyperlink_offset_to_index;
-  const std::vector<int32_t>& new_hyperlinks = hypertext_.hyperlinks;
+  const auto& new_offset_to_index = hypertext_->hyperlink_offset_to_index;
+  const std::vector<int32_t>& new_hyperlinks = hypertext_->hyperlinks;
   int32_t new_hyperlinkscount = static_cast<int32_t>(new_hyperlinks.size());
   iter = new_offset_to_index.find(static_cast<int32_t>(new_char_index));
   int new_index = (iter != new_offset_to_index.end()) ? iter->second : -1;
@@ -2356,7 +2367,8 @@ void AXPlatformNodeBase::ComputeHypertextRemovedAndInserted(
     return;
 
   const std::u16string& old_text = old_hypertext.hypertext;
-  const std::u16string& new_text = hypertext_.hypertext;
+  const std::u16string& new_text =
+      hypertext_ ? hypertext_->hypertext : base::EmptyString16();
 
   // TODO(accessibility) Plumb through which part of text changed so we don't
   // have to guess what changed based on character differences. This can be

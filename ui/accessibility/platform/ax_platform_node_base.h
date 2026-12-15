@@ -5,6 +5,7 @@
 #ifndef UI_ACCESSIBILITY_PLATFORM_AX_PLATFORM_NODE_BASE_H_
 #define UI_ACCESSIBILITY_PLATFORM_AX_PLATFORM_NODE_BASE_H_
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -659,7 +660,9 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeBase : public AXPlatformNode {
   raw_ptr<AXPlatformNodeDelegate> delegate_ = nullptr;
 
  protected:
-  mutable AXLegacyHypertext hypertext_;
+  // Lazily allocated in UpdateComputedHypertext() and reset to null in
+  // ResetComputedHypertext(). Subclasses must null-check before reading.
+  mutable std::unique_ptr<AXLegacyHypertext> hypertext_;
 
  private:
   friend AXPlatformNode::Pointer AXPlatformNode::Create(
@@ -669,6 +672,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) AXPlatformNodeBase : public AXPlatformNode {
   FRIEND_TEST_ALL_PREFIXES(AXPlatformNodeTest, GetTextSelection);
   FRIEND_TEST_ALL_PREFIXES(AXPlatformNodeTest, SetTextSelection);
   FRIEND_TEST_ALL_PREFIXES(AXPlatformNodeTest, ClearTextSelection);
+  FRIEND_TEST_ALL_PREFIXES(AXPlatformNodeTest, LazyHypertextAllocation);
 
   // Returns true if the index represents a text character.
   bool IsText(const std::u16string& text,
