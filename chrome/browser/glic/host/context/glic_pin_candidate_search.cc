@@ -16,6 +16,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
@@ -247,15 +248,15 @@ bool GlicPinCandidateQueryMatcher::AllTokensMatch(
 }
 
 void RankPinCandidates(std::vector<raw_ptr<tabs::TabInterface>>& candidates,
-                       base::optional_ref<const std::string> query,
-                       size_t max_candidates) {
+                       const mojom::GetPinCandidatesOptions& options) {
+  const size_t max_candidates = static_cast<size_t>(options.max_candidates);
   if (max_candidates == 0 || candidates.empty()) {
     candidates.clear();
     return;
   }
 
-  GlicPinCandidateQueryMatcher matcher(query ? base::UTF8ToUTF16(*query)
-                                             : std::u16string());
+  GlicPinCandidateQueryMatcher matcher(
+      options.query ? base::UTF8ToUTF16(*options.query) : std::u16string());
 
   struct RankedCandidate {
     PinCandidateMatchTier tier;
@@ -275,6 +276,10 @@ void RankPinCandidates(std::vector<raw_ptr<tabs::TabInterface>>& candidates,
       const std::u16string group_title = GetTabGroupTitle(tab, group_titles);
       tier = matcher.Match(
           {.title = title, .domain = domain, .group_title = group_title});
+      if (options.exclude_non_matches &&
+          tier == PinCandidateMatchTier::kNoMatch) {
+        continue;
+      }
     }
     ranked.push_back({tier, tab->GetLastActiveTime(), tab});
   }

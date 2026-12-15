@@ -18,6 +18,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/context/glic_pin_candidate_search.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_features.mojom-features.h"
 #include "chrome/browser/glic/host/glic_webui.mojom.h"
@@ -752,6 +753,33 @@ TEST_F(GuestUtilMultiInstanceTest,
 
   EXPECT_THAT(state->host_capabilities,
               Contains(mojom::HostCapability::kExecuteJs));
+}
+
+TEST_F(GuestUtilMultiInstanceTest,
+       PopulateGlobalClientInitialState_PinCandidateSearchFilteringDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kGlicPinCandidateRankedSearch);
+
+  TestingProfile* profile = CreateTestingProfile();
+  auto state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(state.get(), profile);
+
+  EXPECT_THAT(
+      state->host_capabilities,
+      Not(Contains(mojom::HostCapability::kPinCandidateSearchFiltering)));
+}
+
+TEST_F(GuestUtilMultiInstanceTest,
+       PopulateGlobalClientInitialState_PinCandidateSearchFilteringEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kGlicPinCandidateRankedSearch);
+
+  TestingProfile* profile = CreateTestingProfile();
+  auto state = mojom::WebClientInitialState::New();
+  PopulateGlobalClientInitialState(state.get(), profile);
+
+  EXPECT_THAT(state->host_capabilities,
+              Contains(mojom::HostCapability::kPinCandidateSearchFiltering));
 }
 
 TEST_F(GuestUtilMultiInstanceTest,

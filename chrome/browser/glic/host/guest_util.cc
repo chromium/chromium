@@ -40,6 +40,7 @@
 #include "chrome/browser/glic/gemini_enterprise/geic_url_allowlist.h"
 #include "chrome/browser/glic/glic_hotkey.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/context/glic_pin_candidate_search.h"
 #include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_client_data_storage.h"
 #include "chrome/browser/glic/host/glic_features.mojom.h"
@@ -1049,6 +1050,10 @@ void PopulateGlobalClientInitialState(mojom::WebClientInitialState* state,
   }
   if (CanSwitchToAnyAssistant(*profile)) {
     state->host_capabilities.push_back(mojom::HostCapability::kSwitchAssistant);
+  }
+  if (base::FeatureList::IsEnabled(kGlicPinCandidateRankedSearch)) {
+    state->host_capabilities.push_back(
+        mojom::HostCapability::kPinCandidateSearchFiltering);
   }
   state->enable_capture_region =
       GetGlicProviderSpec(profile).SupportsFeature(GlicFeature::kCaptureRegion);

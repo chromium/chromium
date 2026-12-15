@@ -13,7 +13,7 @@
 
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
-#include "base/types/optional_ref.h"
+#include "chrome/browser/glic/host/glic.mojom-forward.h"
 
 class GURL;
 
@@ -31,9 +31,11 @@ namespace glic {
 // ====================
 //
 // `RankPinCandidates()` orders the tabs offered for pinning (sharing) with a
-// Glic conversation, given the text the user typed in the tab picker. It never
-// filters: every candidate is returned (up to `max_candidates`), and the query
-// only decides the order.
+// Glic conversation, given the text the user typed in the tab picker. By
+// default it does not filter: every candidate is returned (up to
+// `max_candidates`), and the query only decides the order. When
+// `exclude_non_matches` is true and the normalized query is non-empty,
+// `kNoMatch` candidates are omitted before sorting and truncating.
 //
 // 1. Normalize the query. Surrounding whitespace is trimmed and the query is
 //    capped at `kMaxQueryLength` UTF-16 code units, dropping a surrogate pair
@@ -84,9 +86,9 @@ namespace glic {
 //
 // 4. Sort by tier (best first), then by last active time (most recent first).
 //    The sort is stable, so candidates that tie on both keep their incoming
-//    order (window activation order, then tab strip order). Candidates that
-//    don't match a non-empty query are kept, after all matches, so the user
-//    can still pick any tab.
+//    order (window activation order, then tab strip order). Unless
+//    `exclude_non_matches` is true for a non-empty query, candidates that don't
+//    match are kept, after all matches, so the user can still pick any tab.
 
 // When enabled, pin candidates are ordered by `RankPinCandidates()`. When
 // disabled, the legacy title-only `GlicPinCandidateComparator` is used.
@@ -183,14 +185,17 @@ class GlicPinCandidateQueryMatcher {
   std::vector<TokenMatcher> token_matchers_;
 };
 
-// Orders `candidates` best first for `query` and truncates them to at most
-// `max_candidates`. Candidates are ordered by `PinCandidateMatchTier` against
-// their title, domain and tab group title, then by last active time (most
-// recent first). Candidates that don't match a non-empty query are kept, after
-// all matches. Candidates that rank equally keep their incoming order.
+// Orders `candidates` best first for `options.query` and truncates them to at
+// most `options.max_candidates`. Candidates are ordered by
+// `PinCandidateMatchTier` against their title, domain and tab group title, then
+// by last active time (most recent first). When `options.exclude_non_matches`
+// is true and the normalized query is non-empty, candidates with
+// `PinCandidateMatchTier::kNoMatch` are omitted before sorting and truncating;
+// otherwise non-matching candidates are kept, after all matches (and when the
+// query is empty or whitespace-only, all candidates are returned ordered by
+// recency). Candidates that rank equally keep their incoming order.
 void RankPinCandidates(std::vector<raw_ptr<tabs::TabInterface>>& candidates,
-                       base::optional_ref<const std::string> query,
-                       size_t max_candidates);
+                       const mojom::GetPinCandidatesOptions& options);
 
 }  // namespace glic
 

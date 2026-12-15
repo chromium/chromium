@@ -1175,8 +1175,13 @@ export declare interface GlicBrowserHost {
    * list of candidates changes. The results are sorted by string match and then
    * last active time.
    *
-   * If a query is provided, it currently returns all top sorted results, even
-   * if entries don't match the query.
+   * By default, if a query is provided, all top sorted results are returned
+   * even if entries don't match the query. When `options.excludeNonMatches` is
+   * true and `options.query` is non-empty (after trimming whitespace),
+   * non-matching candidates are omitted; when the query is unset, empty, or
+   * whitespace-only, all candidates are still returned ordered by recency.
+   * Check `HostCapability.PIN_CANDIDATE_SEARCH_FILTERING` to detect whether the
+   * host honors `options.excludeNonMatches`.
    *
    * Calling this function will invalidate any previously returned
    * `ObservableValue` instances. So if a previous one existed, it will stop

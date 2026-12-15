@@ -624,6 +624,8 @@ export enum HostCapability {
   SWITCH_ASSISTANT = 22,
   // Indicates that the host supports the drive picker.
   DRIVE_PICKER = 23,
+  // Indicates that getPinCandidates() supports `excludeNonMatches` filtering.
+  PIN_CANDIDATE_SEARCH_FILTERING = 24,
 }
 
 // Reason why showDrivePicker() failed.
@@ -1133,6 +1135,10 @@ export declare interface GetPinCandidatesOptions {
   maxCandidates: number;
   // An optional query string.
   query?: string;
+  // If true, candidates that do not match a non-empty `query` are omitted
+  // instead of being ranked after matches. Has no effect when `query` is
+  // unset, empty, or whitespace-only. Defaults to false.
+  excludeNonMatches?: boolean;
 }
 
 // Params for scrollTo().

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/glic/host/context/glic_pin_candidate_search.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,6 +16,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/icu_test_util.h"
 #include "base/time/time.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/web_contents.h"
@@ -264,6 +266,17 @@ class GlicRankPinCandidatesTest : public ChromeRenderViewHostTestHarness {
         .WillRepeatedly(Return(last_active_time));
   }
 
+  static mojom::GetPinCandidatesOptions MakeOptions(
+      std::optional<std::string> query,
+      uint32_t max_candidates = 10,
+      bool exclude_non_matches = false) {
+    mojom::GetPinCandidatesOptions options;
+    options.max_candidates = max_candidates;
+    options.query = std::move(query);
+    options.exclude_non_matches = exclude_non_matches;
+    return options;
+  }
+
   tabs::MockTabInterface tab1_;
   tabs::MockTabInterface tab2_;
   tabs::MockTabInterface tab3_;
@@ -281,13 +294,14 @@ TEST_F(GlicRankPinCandidatesTest, SortsByTierThenRecencyAndTruncates) {
 
   std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_, &tab3_,
                                                          &tab4_};
-  RankPinCandidates(candidates, std::string("al"), /*max_candidates=*/10);
+  RankPinCandidates(candidates, MakeOptions("al", /*max_candidates=*/10));
   EXPECT_THAT(candidates, ElementsAre(&tab3_, &tab2_, &tab1_, &tab4_));
 
-  RankPinCandidates(candidates, std::string("al"), /*max_candidates=*/2);
+  RankPinCandidates(candidates, MakeOptions("al", /*max_candidates=*/2));
   EXPECT_THAT(candidates, ElementsAre(&tab3_, &tab2_));
 
-  RankPinCandidates(candidates, std::nullopt, /*max_candidates=*/0);
+  RankPinCandidates(candidates,
+                    MakeOptions(std::nullopt, /*max_candidates=*/0));
   EXPECT_TRUE(candidates.empty());
 }
 
@@ -304,7 +318,7 @@ TEST_F(GlicRankPinCandidatesTest, EmptyQuerySortsByRecency) {
     SCOPED_TRACE(query.value_or("<none>"));
     std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
                                                            &tab3_};
-    RankPinCandidates(candidates, query, /*max_candidates=*/10);
+    RankPinCandidates(candidates, MakeOptions(query));
     EXPECT_THAT(candidates, ElementsAre(&tab2_, &tab3_, &tab1_));
   }
 }
@@ -322,7 +336,7 @@ TEST_F(GlicRankPinCandidatesTest, TiesKeepIncomingOrder) {
     SCOPED_TRACE(query.value_or("<none>"));
     std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab2_, &tab3_,
                                                            &tab1_};
-    RankPinCandidates(candidates, query, /*max_candidates=*/10);
+    RankPinCandidates(candidates, MakeOptions(query));
     EXPECT_THAT(candidates, ElementsAre(&tab2_, &tab3_, &tab1_));
   }
 }
@@ -338,7 +352,7 @@ TEST_F(GlicRankPinCandidatesTest, KeepsNonMatchingCandidates) {
 
   std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
                                                          &tab3_};
-  RankPinCandidates(candidates, std::string("alpha"), /*max_candidates=*/10);
+  RankPinCandidates(candidates, MakeOptions("alpha"));
   EXPECT_THAT(candidates, ElementsAre(&tab3_, &tab1_, &tab2_));
 }
 
@@ -355,12 +369,11 @@ TEST_F(GlicRankPinCandidatesTest, DomainAndMultiTokenMatches) {
 
   std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
                                                          &tab3_};
-  RankPinCandidates(candidates, std::string("example"), /*max_candidates=*/10);
+  RankPinCandidates(candidates, MakeOptions("example"));
   EXPECT_THAT(candidates, ElementsAre(&tab3_, &tab2_, &tab1_));
 
   // "alpha example" is split across tab2's title and domain.
-  RankPinCandidates(candidates, std::string("alpha example"),
-                    /*max_candidates=*/10);
+  RankPinCandidates(candidates, MakeOptions("alpha example"));
   EXPECT_THAT(candidates, ElementsAre(&tab2_, &tab1_, &tab3_));
 }
 
@@ -372,7 +385,7 @@ TEST_F(GlicRankPinCandidatesTest, PunctuationQueryDoesNotMatchDomain) {
   SetUpTab(tab2_, u"beta", GURL("http://localhost/"), now);
 
   std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_};
-  RankPinCandidates(candidates, std::string("."), /*max_candidates=*/10);
+  RankPinCandidates(candidates, MakeOptions("."));
   EXPECT_THAT(candidates, ElementsAre(&tab2_, &tab1_));
 }
 
@@ -399,13 +412,13 @@ TEST_F(GlicRankPinCandidatesTest, UsesWebContentsTitleAndUrl) {
   for (const char* query : {"example", "alpha"}) {
     SCOPED_TRACE(query);
     std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab2_, &tab1_};
-    RankPinCandidates(candidates, std::string(query), /*max_candidates=*/10);
+    RankPinCandidates(candidates, MakeOptions(query));
     EXPECT_THAT(candidates, ElementsAre(&tab1_, &tab2_));
   }
   {
     // The stale TabInterface title doesn't match.
     std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_};
-    RankPinCandidates(candidates, std::string("stale"), /*max_candidates=*/10);
+    RankPinCandidates(candidates, MakeOptions("stale"));
     EXPECT_THAT(candidates, ElementsAre(&tab2_, &tab1_));
   }
 }
@@ -415,8 +428,99 @@ TEST_F(GlicRankPinCandidatesTest, ZeroMaxCandidatesReturnsNothing) {
   EXPECT_CALL(tab1_, GetTitle()).Times(0);
   EXPECT_CALL(tab1_, GetLastActiveTime()).Times(0);
   std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_};
-  RankPinCandidates(candidates, std::string("alpha"), /*max_candidates=*/0);
+  RankPinCandidates(candidates, MakeOptions("alpha", /*max_candidates=*/0));
   EXPECT_TRUE(candidates.empty());
+}
+
+TEST_F(GlicRankPinCandidatesTest, ExcludeNonMatchesOmitsNonMatchingCandidates) {
+  const auto now = base::Time::Now();
+  // Most recent, but matches nothing for "al".
+  SetUpTab(tab1_, u"gamma", GURL("https://one.test/"), now);
+  // Title word prefix.
+  SetUpTab(tab2_, u"beta alpha", GURL("https://two.test/"),
+           now - base::Seconds(1));
+  // Title prefix.
+  SetUpTab(tab3_, u"alpha", GURL("https://three.test/"),
+           now - base::Seconds(2));
+  // Domain match only.
+  SetUpTab(tab4_, u"delta", GURL("https://al.example.test/"),
+           now - base::Seconds(3));
+
+  {
+    std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
+                                                           &tab3_, &tab4_};
+    RankPinCandidates(candidates, MakeOptions("al", /*max_candidates=*/10,
+                                              /*exclude_non_matches=*/true));
+    EXPECT_THAT(candidates, ElementsAre(&tab3_, &tab2_, &tab4_));
+  }
+
+  // Truncation applies after omitting non-matches and sorting matches.
+  {
+    std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
+                                                           &tab3_, &tab4_};
+    RankPinCandidates(candidates, MakeOptions("al", /*max_candidates=*/2,
+                                              /*exclude_non_matches=*/true));
+    EXPECT_THAT(candidates, ElementsAre(&tab3_, &tab2_));
+  }
+
+  // Zero matches yields an empty result.
+  {
+    std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
+                                                           &tab3_, &tab4_};
+    RankPinCandidates(candidates, MakeOptions("zebra", /*max_candidates=*/10,
+                                              /*exclude_non_matches=*/true));
+    EXPECT_TRUE(candidates.empty());
+  }
+
+  // Ignorable-only queries have a query but match nothing, yielding empty.
+  {
+    std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
+                                                           &tab3_, &tab4_};
+    RankPinCandidates(candidates,
+                      MakeOptions("\xE2\x80\x8B", /*max_candidates=*/10,
+                                  /*exclude_non_matches=*/true));
+    EXPECT_TRUE(candidates.empty());
+  }
+
+  // Multi-token match across title and domain is retained, non-matches omitted.
+  {
+    std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
+                                                           &tab3_, &tab4_};
+    RankPinCandidates(candidates,
+                      MakeOptions("delta example", /*max_candidates=*/10,
+                                  /*exclude_non_matches=*/true));
+    EXPECT_THAT(candidates, ElementsAre(&tab4_));
+  }
+
+  // Punctuation-only query omits domain-only dots.
+  {
+    std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
+                                                           &tab3_, &tab4_};
+    RankPinCandidates(candidates, MakeOptions(".", /*max_candidates=*/10,
+                                              /*exclude_non_matches=*/true));
+    EXPECT_TRUE(candidates.empty());
+  }
+}
+
+TEST_F(GlicRankPinCandidatesTest,
+       ExcludeNonMatchesEmptyOrWhitespaceQueryReturnsAllByRecency) {
+  const auto now = base::Time::Now();
+  SetUpTab(tab1_, u"alpha", GURL("https://one.test/"), now - base::Seconds(2));
+  SetUpTab(tab2_, u"beta", GURL("https://two.test/"), now);
+  SetUpTab(tab3_, u"gamma", GURL("https://three.test/"),
+           now - base::Seconds(1));
+
+  for (const std::optional<std::string>& query :
+       {std::optional<std::string>(), std::optional<std::string>(""),
+        std::optional<std::string>("   "),
+        std::optional<std::string>("\t\xE3\x80\x80")}) {
+    SCOPED_TRACE(query.value_or("<none>"));
+    std::vector<raw_ptr<tabs::TabInterface>> candidates = {&tab1_, &tab2_,
+                                                           &tab3_};
+    RankPinCandidates(candidates, MakeOptions(query, /*max_candidates=*/10,
+                                              /*exclude_non_matches=*/true));
+    EXPECT_THAT(candidates, ElementsAre(&tab2_, &tab3_, &tab1_));
+  }
 }
 
 }  // namespace

@@ -2640,6 +2640,54 @@ class ApiTests extends ApiTestFixtureBase {
     await getCandidatesEquals({maxCandidates: 1}, '');
   }
 
+  async testGetPinCandidatesExcludeNonMatches() {
+    assertDefined(this.host.getPinCandidates);
+    assertDefined(this.host.getHostCapabilities);
+
+    assertTrue(this.host.getHostCapabilities().has(
+        HostCapability.PIN_CANDIDATE_SEARCH_FILTERING));
+
+    const getCandidatesEquals =
+        async (options: GetPinCandidatesOptions, expected: string) => {
+      const sequence = observeSequence(this.host.getPinCandidates!(options));
+      const candidates = await sequence.next();
+      sequence.unsubscribe();
+      assertEquals(candidates.map(c => c.tabData.title).join(', '), expected);
+    };
+
+    // Default (excludeNonMatches omitted or false) keeps non-matching tabs.
+    await getCandidatesEquals(
+        {maxCandidates: 10, query: 'Iframe'},
+        'Test Page with Iframe, Test Page');
+    await getCandidatesEquals(
+        {maxCandidates: 10, query: 'zxyzyz', excludeNonMatches: false},
+        'Test Page with Iframe, Test Page');
+
+    // With excludeNonMatches: true, only matching tabs are returned.
+    await getCandidatesEquals(
+        {maxCandidates: 10, query: 'Iframe', excludeNonMatches: true},
+        'Test Page with Iframe');
+    await getCandidatesEquals(
+        {maxCandidates: 10, query: 'Test Page', excludeNonMatches: true},
+        'Test Page with Iframe, Test Page');
+
+    // Zero matches returns an empty list.
+    await getCandidatesEquals(
+        {maxCandidates: 10, query: 'zxyzyz', excludeNonMatches: true}, '');
+
+    // Unset, empty, and whitespace-only queries return all candidates ordered
+    // by recency even with excludeNonMatches: true.
+    await getCandidatesEquals(
+        {maxCandidates: 10, excludeNonMatches: true},
+        'Test Page with Iframe, Test Page');
+    await getCandidatesEquals(
+        {maxCandidates: 10, query: '', excludeNonMatches: true},
+        'Test Page with Iframe, Test Page');
+    await getCandidatesEquals(
+        {maxCandidates: 10, query: '   ', excludeNonMatches: true},
+        'Test Page with Iframe, Test Page');
+  }
+
   async testGetPinCandidatesWithPanelClosed() {
     assertDefined(this.host.pinTabs);
     assertDefined(this.host.getPinCandidates);

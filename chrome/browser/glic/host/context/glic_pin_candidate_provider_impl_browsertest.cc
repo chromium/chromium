@@ -407,6 +407,92 @@ IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
   EXPECT_THAT(provider_->GetPinCandidates(options), Contains(pinned_tab));
 }
 
+// TODO(b/534710453): Re-enable this test on Android. Currently flaky.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_GetPinCandidatesExcludeNonMatches \
+  DISABLED_GetPinCandidatesExcludeNonMatches
+#else
+#define MAYBE_GetPinCandidatesExcludeNonMatches \
+  GetPinCandidatesExcludeNonMatches
+#endif
+IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
+                       MAYBE_GetPinCandidatesExcludeNonMatches) {
+  OpenQueryRankingTabs();
+
+  // Synchronous GetPinCandidates with matching query.
+  mojom::GetPinCandidatesOptions options;
+  options.max_candidates = 10;
+  options.query = "Guide";
+  options.exclude_non_matches = true;
+  if (GetParam()) {
+    EXPECT_THAT(GetTitles(provider_->GetPinCandidates(options)),
+                ElementsAre("Guide to Advanced Sock Puppetry",
+                            "Competitive Napping: A Professional's Guide"));
+  } else {
+    // Legacy search does not support filtering and keeps all candidates.
+    EXPECT_GE(provider_->GetPinCandidates(options).size(), 4u);
+  }
+
+  // Zero-match query returns empty when ranked search is enabled.
+  options.query = "zzzzzz";
+  if (GetParam()) {
+    EXPECT_THAT(provider_->GetPinCandidates(options), testing::IsEmpty());
+  } else {
+    EXPECT_GE(provider_->GetPinCandidates(options).size(), 4u);
+  }
+
+  // Empty, whitespace-only, and unset queries still return all candidates
+  // ordered by recency even with `exclude_non_matches = true`.
+  for (const std::optional<std::string>& query :
+       {std::optional<std::string>(), std::optional<std::string>(""),
+        std::optional<std::string>("   ")}) {
+    SCOPED_TRACE(query.value_or("<none>"));
+    mojom::GetPinCandidatesOptions empty_options;
+    empty_options.max_candidates = 4;
+    empty_options.query = query;
+    empty_options.exclude_non_matches = true;
+    EXPECT_THAT(
+        GetTitles(provider_->GetPinCandidates(empty_options)),
+        ElementsAre("Pigeons Aren't Real: The Government Drone Conspiracy",
+                    "Guide to Advanced Sock Puppetry",
+                    "Competitive Napping: A Professional's Guide",
+                    "Advanced Goldfish Obedience Training"));
+  }
+
+  // Subscription path forwards `exclude_non_matches` too.
+  {
+    FakePinCandidatesObserver observer;
+    auto sub_options = mojom::GetPinCandidatesOptions::New();
+    sub_options->max_candidates = 10;
+    sub_options->query = "Guide";
+    sub_options->exclude_non_matches = true;
+    provider_->SubscribeToPinCandidates(std::move(sub_options),
+                                        observer.Bind());
+    if (GetParam()) {
+      ExpectThatEventually(
+          observer,
+          ElementsAre(HasTitle("Guide to Advanced Sock Puppetry"),
+                      HasTitle("Competitive Napping: A Professional's Guide")));
+    } else {
+      ExpectThatEventually(observer, testing::SizeIs(testing::Ge(4u)));
+    }
+  }
+  {
+    FakePinCandidatesObserver observer;
+    auto sub_options = mojom::GetPinCandidatesOptions::New();
+    sub_options->max_candidates = 10;
+    sub_options->query = "zzzzzz";
+    sub_options->exclude_non_matches = true;
+    provider_->SubscribeToPinCandidates(std::move(sub_options),
+                                        observer.Bind());
+    if (GetParam()) {
+      ExpectThatEventually(observer, testing::IsEmpty());
+    } else {
+      ExpectThatEventually(observer, testing::SizeIs(testing::Ge(4u)));
+    }
+  }
+}
+
 IN_PROC_BROWSER_TEST_P(
     GlicPinCandidateProviderImplBrowserTest,
     AddPinCandidatesChangedCallbackNotifiesAndTearsDownObserver) {

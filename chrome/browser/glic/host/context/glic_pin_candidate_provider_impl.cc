@@ -111,14 +111,14 @@ GlicPinCandidateProviderImpl::GetPinCandidates(
   }
   std::vector<raw_ptr<tabs::TabInterface>> candidates =
       GetUnsortedPinCandidates();
-  const size_t max_candidates = static_cast<size_t>(options.max_candidates);
   if (base::FeatureList::IsEnabled(kGlicPinCandidateRankedSearch)) {
-    RankPinCandidates(candidates, options.query, max_candidates);
+    RankPinCandidates(candidates, options);
     return candidates;
   }
 
   GlicPinCandidateComparator comparator(options.query);
-  const size_t limit = std::min(max_candidates, candidates.size());
+  const size_t limit =
+      std::min(static_cast<size_t>(options.max_candidates), candidates.size());
   std::partial_sort(candidates.begin(), candidates.begin() + limit,
                     candidates.end(), std::ref(comparator));
   candidates.resize(limit);

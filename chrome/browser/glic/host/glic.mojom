@@ -482,6 +482,11 @@ struct GetPinCandidatesOptions {
   uint32 max_candidates;
   // An optional query string.
   string? query;
+  // If true, candidates that do not match a non-empty `query` are omitted
+  // instead of being ranked after matches. Has no effect when `query` is
+  // unset, empty, or whitespace-only. Defaults to false.
+  // @glic_optional
+  bool exclude_non_matches = false;
 };
 
 // @generate glic_api
@@ -2784,6 +2789,8 @@ enum HostCapability {
   kSwitchAssistant = 22,
   // Indicates that the host supports the drive picker.
   kDrivePicker = 23,
+  // Indicates that getPinCandidates() supports `excludeNonMatches` filtering.
+  kPinCandidateSearchFiltering = 24,
 };
 
 // @generate glic_api

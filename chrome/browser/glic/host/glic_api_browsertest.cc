@@ -44,6 +44,7 @@
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/glic_user_status_code.h"
 #include "chrome/browser/glic/glic_warming_checks.h"
+#include "chrome/browser/glic/host/context/glic_pin_candidate_search.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/context/glic_tab_favicon_observer.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -1126,6 +1127,17 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetPinCandidatesSingleTab) {
       embedded_test_server()->GetURL("/glic/browser_tests/test.html")));
   ASSERT_OK(OpenGlicForActiveTab());
   // The tab is automatically pinned. Unpin it now.
+  GetOnlyGlicInstance()->GetSharingManagerInternal().UnpinAllTabs();
+  ExecuteJsTest();
+}
+
+IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetPinCandidatesExcludeNonMatches) {
+  ASSERT_TRUE(content::NavigateToURL(
+      GetTabListInterface()->GetActiveTab()->GetContents(),
+      embedded_test_server()->GetURL("/glic/browser_tests/test.html")));
+  CreateAndActivateTab(
+      embedded_test_server()->GetURL("/glic/browser_tests/test_iframe.html"));
+  ASSERT_OK(OpenGlicForActiveTab());
   GetOnlyGlicInstance()->GetSharingManagerInternal().UnpinAllTabs();
   ExecuteJsTest();
 }
@@ -3513,6 +3525,10 @@ IN_PROC_BROWSER_TEST_P(GlicGetHostCapabilityApiTest, testGetHostCapabilities) {
           mojom::features::kGlicAppendModelQualityClientId)) {
     expected_capabilities.Append(
         std::to_underlying(mojom::HostCapability::kGetModelQualityClientId));
+  }
+  if (base::FeatureList::IsEnabled(kGlicPinCandidateRankedSearch)) {
+    expected_capabilities.Append(std::to_underlying(
+        mojom::HostCapability::kPinCandidateSearchFiltering));
   }
 
   ASSERT_OK(OpenGlicForActiveTab());
