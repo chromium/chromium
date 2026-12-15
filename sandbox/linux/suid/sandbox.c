@@ -74,7 +74,8 @@ static void FatalError(const char* msg, ...) {
 }
 
 static void ExitWithErrorSignalHandler(int signal) {
-  const char msg[] = "\nThe setuid sandbox got signaled, exiting.\n";
+  static constexpr char msg[] =
+      "\nThe setuid sandbox got signaled, exiting.\n";
   if (-1 == write(2, msg, sizeof(msg) - 1)) {
     // Do nothing.
   }
@@ -125,7 +126,7 @@ static bool SpawnChrootHelper() {
     // depth measure, we make sure that we can't open anything by mistake.
     // TODO(agl): drop CAP_SYS_RESOURCE / use SECURE_NOROOT
 
-    const struct rlimit nofile = {0, 0};
+    static constexpr struct rlimit nofile = {0, 0};
     if (setrlimit(RLIMIT_NOFILE, &nofile))
       FatalError("Setting RLIMIT_NOFILE");
 
@@ -242,7 +243,10 @@ static void WaitForChildAndExit(pid_t child_pid) {
 
 static bool MoveToNewNamespaces() {
   // These are the sets of flags which we'll try, in order.
-  const int kCloneExtraFlags[] = {CLONE_NEWPID | CLONE_NEWNET, CLONE_NEWPID, };
+  static constexpr int kCloneExtraFlags[] = {
+      CLONE_NEWPID | CLONE_NEWNET,
+      CLONE_NEWPID,
+  };
 
   // We need to close kZygoteIdFd before the child can continue. We use this
   // socketpair to tell the child when to continue;

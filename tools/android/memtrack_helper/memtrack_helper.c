@@ -25,7 +25,7 @@
  * More description in the design-doc: https://goo.gl/4Y30p9 .
  */
 
-static const char kShutdownRequest = 'Q';
+static constexpr char kShutdownRequest = 'Q';
 
 // See $ANDROID/system/core/include/memtrack/memtrack.h.
 typedef void* memtrack_proc_handle;

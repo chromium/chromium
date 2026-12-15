@@ -27,8 +27,8 @@
 
 // Ranges for the current (oom_score_adj) and previous (oom_adj)
 // flavors of OOM score.
-static const int kMaxOomScore = 1000;
-static const int kMaxOldOomScore = 15;
+static constexpr int kMaxOomScore = 1000;
+static constexpr int kMaxOldOomScore = 15;
 
 // NOTE: This is not the only version of this function in the source:
 // the base library (in process_util_linux.cc) also has its own C++ version.

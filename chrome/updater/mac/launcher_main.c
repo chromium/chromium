@@ -243,7 +243,7 @@ static int IncreaseRlimit(const rlimit_config* config) {
 // kEndOfDefaultRlimits.  Omits RLIMIT_NPROC, since its correct value is
 // machine-specific; we use sysctlbyname to get the real caps and call
 // setrlimit separately for this.
-static const rlimit_config default_rlimits[] = {
+static constexpr rlimit_config default_rlimits[] = {
     {.which = RLIMIT_CORE,
      .rlimit = {.rlim_cur = DFLCSIZ, .rlim_max = MAXCSIZ}},
     {.which = RLIMIT_CPU,

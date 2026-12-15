@@ -57,12 +57,12 @@ const char* MinimalCTest(void) {
 
   MojoMessageHandle message;
   EXPECT_EQ(MOJO_RESULT_OK, MojoCreateMessage(nullptr, &message));
-  const uint64_t message_contents = 42424242;
+  static constexpr uint64_t message_contents = 42424242;
   uint32_t message_size = sizeof(message_contents);
   void* buffer;
-  const struct MojoAppendMessageDataOptions options = {
-    .struct_size = sizeof(options),
-    .flags = MOJO_APPEND_MESSAGE_DATA_FLAG_COMMIT_SIZE,
+  static constexpr struct MojoAppendMessageDataOptions options = {
+      .struct_size = sizeof(struct MojoAppendMessageDataOptions),
+      .flags = MOJO_APPEND_MESSAGE_DATA_FLAG_COMMIT_SIZE,
   };
   EXPECT_EQ(MOJO_RESULT_OK,
             MojoAppendMessageData(message, message_size, nullptr, 0, &options,
