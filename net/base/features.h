@@ -1337,6 +1337,12 @@ NET_EXPORT BASE_DECLARE_FEATURE(kSuppressTLS12FalseStart);
 NET_EXPORT BASE_DECLARE_FEATURE(kAsyncCloseUDPSocket);
 #endif  // BUILDFLAG(IS_ANDROID)
 
+// When enabled, `NetworkAnonymizationKey::FromValue()` rejects legacy 2-element
+// keys and non-canonical single-element kGeneral keys.
+// TODO(crbug.com/594266604): Clean up this feature flag once verified in the
+// field.
+NET_EXPORT BASE_DECLARE_FEATURE(kCleanupLegacyNetworkAnonymizationKeys);
+
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_

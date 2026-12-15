@@ -569,11 +569,28 @@ TEST_F(NetworkAnonymizationKeyTest,
   EXPECT_EQ(new_nak.network_isolation_partition(),
             NetworkIsolationPartition::kGeneral);
 
-  // Accept a missing 3rd value.
+  // Legacy 2-element list and single-element [0] are accepted while the cleanup
+  // feature is disabled, and rejected when it is enabled.
   list.resize(list.size() - 1);
-  EXPECT_TRUE(NetworkAnonymizationKey::FromValue(value, &new_nak));
-  EXPECT_EQ(new_nak.network_isolation_partition(),
-            NetworkIsolationPartition::kGeneral);
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kCleanupLegacyNetworkAnonymizationKeys);
+    EXPECT_TRUE(NetworkAnonymizationKey::FromValue(value, &new_nak));
+    EXPECT_EQ(new_nak.network_isolation_partition(),
+              NetworkIsolationPartition::kGeneral);
+    EXPECT_TRUE(NetworkAnonymizationKey::FromValue(
+        base::Value(base::ListValue().Append(0)), &new_nak));
+    EXPECT_EQ(new_nak, NetworkAnonymizationKey());
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(
+        features::kCleanupLegacyNetworkAnonymizationKeys);
+    EXPECT_FALSE(NetworkAnonymizationKey::FromValue(value, &new_nak));
+    EXPECT_FALSE(NetworkAnonymizationKey::FromValue(
+        base::Value(base::ListValue().Append(0)), &new_nak));
+  }
 }
 
 TEST_F(NetworkAnonymizationKeyTest, SupportsAbslHash) {

@@ -193,7 +193,10 @@ bool NetworkAnonymizationKey::FromValue(
   if (list.size() == 1) {
     std::optional<NetworkIsolationPartition> network_isolation_partition =
         ValueToNetworkIsolationPartition(list[0]);
-    if (!network_isolation_partition) {
+    if (!network_isolation_partition ||
+        (*network_isolation_partition == NetworkIsolationPartition::kGeneral &&
+         base::FeatureList::IsEnabled(
+             features::kCleanupLegacyNetworkAnonymizationKeys))) {
       return false;
     }
     *network_anonymization_key =
@@ -203,12 +206,11 @@ bool NetworkAnonymizationKey::FromValue(
   }
 
   // Check the format.
-  // While migrating to using NetworkIsolationPartition, continue supporting
-  // values of length 2 for a few months.
-  // TODO(abigailkatcoff): Stop support for lists of length 2 after a few
-  // months.
   CHECK_GE(list.size(), 2u);
-  if (list.size() > 3 || !list[0].is_string() || !list[1].is_bool()) {
+  if (list.size() > 3 || !list[0].is_string() || !list[1].is_bool() ||
+      (list.size() == 2 &&
+       base::FeatureList::IsEnabled(
+           features::kCleanupLegacyNetworkAnonymizationKeys))) {
     return false;
   }
 
