@@ -867,7 +867,20 @@ void PersistentMemoryAllocator::MakeIterable(Reference ref) {
   // If so, tail will be automatically updated with a more recent value during
   // compare-exchange operations.
   uint32_t tail = shared_meta()->tailptr.load(std::memory_order_acquire);
-  for (;;) {
+  // Track a power-of-2 checkpoint (Brent's cycle detection) to catch static
+  // cycles in O(cycle_length) iterations, plus a lazy `max_records` cap to
+  // bound dynamic tampering.
+  uint32_t cycle_anchor = tail;
+  uint32_t cycle_power = 1;
+  uint32_t max_records = 0;
+  for (uint32_t iterations = 0;; ++iterations) {
+    // `ref` has not been linked into the queue yet, so `tailptr` pointing to
+    // it indicates corruption and would otherwise link `ref` to itself.
+    if (tail == ref) {
+      SetCorrupt();
+      return;
+    }
+
     // Acquire the current tail-pointer released by previous call to this
     // method and validate it.
     block = GetBlock(/*ref=*/tail, /*type_id=*/0, /*size=*/0, /*queue_ok=*/true,
@@ -896,14 +909,53 @@ void PersistentMemoryAllocator::MakeIterable(Reference ref) {
           tail, ref, std::memory_order_release, std::memory_order_relaxed);
       return;
     }
+
+    if (IsCorrupt()) {
+      return;
+    }
+
+    // Reject null or trivial self/pre-linked references before advancing
+    // `tailptr`, and bound total retries by the maximum number of blocks that
+    // could fit before `freeptr` (`used()`). `used()` must be read inside the
+    // retry path (after the acquire failure on `block->next`) so concurrent
+    // allocations made since loop entry are reflected.
+    if (next == kReferenceNull || next == tail || next == ref) {
+      SetCorrupt();
+      return;
+    }
+    if (iterations >= max_records) {
+      max_records = static_cast<uint32_t>(
+          used() / (sizeof(BlockHeader) + kAllocAlignment));
+      if (iterations >= max_records) {
+        SetCorrupt();
+        return;
+      }
+    }
+
     // In the unlikely case that a thread crashed or was killed between the
     // update of "next" and the update of "tailptr", it is necessary to
     // perform the operation that would have been done. There's no explicit
     // check for crash/kill which means that this operation may also happen
     // even when the other thread is in perfect working order which is what
     // necessitates the CompareAndSwap above.
-    shared_meta()->tailptr.compare_exchange_strong(
-        tail, next, std::memory_order_acq_rel, std::memory_order_acquire);
+    if (shared_meta()->tailptr.compare_exchange_strong(
+            tail, next, std::memory_order_acq_rel, std::memory_order_acquire)) {
+      // `compare_exchange_strong` leaves `tail` unchanged on success; advance
+      // it to `next` so the next iteration does not redundantly retry the old
+      // tail and so `tail` strictly progresses on every iteration.
+      tail = next;
+    }
+
+    // In a valid append-only queue, `tail` advances strictly forward on every
+    // retry, so revisiting `cycle_anchor` proves a cycle or backward tampering.
+    if (tail == cycle_anchor) {
+      SetCorrupt();
+      return;
+    }
+    if (iterations + 1 == cycle_power) {
+      cycle_anchor = tail;
+      cycle_power *= 2;
+    }
   }
 }
 
