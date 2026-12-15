@@ -11,10 +11,13 @@ include_rules = [
   # refactor //chrome/browser/ui/ash to break these dependencies; see crbug.com/332804822.
   # Whenever possible, avoid adding new //chrome dependencies to this list.
   "+chrome/grit",
-  "+chrome/test/base",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  "floating_workspace_dialog_browsertest\\.cc": [
+    "+chrome/test/base",
+  ],
   "floating_workspace_ui\\.cc": [
     "+chrome/browser/profiles/profile.h",
     "+chrome/browser/ui/webui/theme_source.h",

@@ -17,10 +17,13 @@ include_rules = [
   "+chrome/browser/speech/extension_api",
   "+chrome/browser/ui/webui/settings",
   "+chrome/grit",
-  "+chrome/test",
 ]
 
 specific_include_rules = {
+  # Only tests need these //chrome dependencies.
+  ".*_(unittest|browsertest)\\.cc": [
+    "+chrome/test",
+  ],
   'accessibility_handler_browsertest\\.cc': [
     "+chrome/browser/browser_process.h",
     "+chrome/browser/global_features.h",
