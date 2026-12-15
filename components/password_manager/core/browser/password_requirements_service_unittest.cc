@@ -5,13 +5,21 @@
 #include "components/password_manager/core/browser/password_requirements_service.h"
 
 #include <map>
+#include <memory>
+#include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/test/bind.h"
+#include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "components/autofill/core/browser/proto/password_requirements.pb.h"
+#include "components/autofill/core/browser/proto/password_requirements_shard.pb.h"
 #include "components/autofill/core/common/signatures.h"
 #include "components/password_manager/core/browser/generation/password_requirements_spec_fetcher.h"
+#include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace password_manager {
@@ -293,6 +301,67 @@ TEST_F(PasswordRequirementsServiceTest, SanitizeMaliciousSpecs) {
     EXPECT_FALSE(result_add.has_max_length());
   }
 }
+
+// Verifies that destroying the service in a `FetchPasswordRequirementsSpec()`
+// callback does not crash when a batched `PrefetchSpec()` request completes.
+TEST(PasswordRequirementsServiceLifetimeTest,
+     DestroyInFetchCallbackWithBatchedPrefetchSpecOnComplete) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  network::TestURLLoaderFactory test_url_loader_factory;
+  auto shared_url_loader_factory =
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &test_url_loader_factory);
+
+  std::unique_ptr<PasswordRequirementsService> service =
+      CreatePasswordRequirementsService(shared_url_loader_factory);
+
+  service->FetchPasswordRequirementsSpec(
+      GURL("https://a.example.com"),
+      base::BindLambdaForTesting(
+          [&service](autofill::PasswordRequirementsSpec) { service.reset(); }));
+  service->PrefetchSpec(GURL("https://b.example.com"));
+  EXPECT_EQ(1, test_url_loader_factory.NumPending());
+
+  autofill::PasswordRequirementsShard shard;
+  autofill::PasswordRequirementsSpec spec;
+  spec.set_min_length(12);
+  (*shard.mutable_specs())["b.example.com"] = spec;
+  std::string serialized_shard;
+  ASSERT_TRUE(shard.SerializeToString(&serialized_shard));
+
+  ASSERT_TRUE(test_url_loader_factory.SimulateResponseForPendingRequest(
+      "https://www.gstatic.com/chrome/autofill/password_generation_specs/1/"
+      "0000",
+      serialized_shard));
+  EXPECT_EQ(service, nullptr);
+}
+
+// Verifies that destroying the service in a `FetchPasswordRequirementsSpec()`
+// callback does not crash when a batched `PrefetchSpec()` request times out.
+TEST(PasswordRequirementsServiceLifetimeTest,
+     DestroyInFetchCallbackWithBatchedPrefetchSpecOnTimeout) {
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  network::TestURLLoaderFactory test_url_loader_factory;
+  auto shared_url_loader_factory =
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &test_url_loader_factory);
+
+  std::unique_ptr<PasswordRequirementsService> service =
+      CreatePasswordRequirementsService(shared_url_loader_factory);
+
+  service->FetchPasswordRequirementsSpec(
+      GURL("https://a.example.com"),
+      base::BindLambdaForTesting(
+          [&service](autofill::PasswordRequirementsSpec) { service.reset(); }));
+  service->PrefetchSpec(GURL("https://b.example.com"));
+  EXPECT_EQ(1, test_url_loader_factory.NumPending());
+
+  // Matches the default fetch timeout in `CreatePasswordRequirementsService()`.
+  task_environment.FastForwardBy(base::Milliseconds(5000));
+  EXPECT_EQ(service, nullptr);
+}
+
 }  // namespace
 
 }  // namespace password_manager

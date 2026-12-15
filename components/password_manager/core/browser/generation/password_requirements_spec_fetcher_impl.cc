@@ -11,6 +11,7 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -201,7 +202,7 @@ void PasswordRequirementsSpecFetcherImpl::OnFetchComplete(
   if (!response_body || lookup->url_loader->NetError() != net::Error::OK) {
     VLOG(1) << "Fetch for " << hash_prefix << ": failed to fetch. Net Error: "
             << net::ErrorToString(lookup->url_loader->NetError());
-    TriggerCallbackToAll(&lookup->callbacks, ResultCode::kErrorFailedToFetch,
+    TriggerCallbackToAll(lookup->callbacks, ResultCode::kErrorFailedToFetch,
                          PasswordRequirementsSpec());
     return;
   }
@@ -209,11 +210,17 @@ void PasswordRequirementsSpecFetcherImpl::OnFetchComplete(
   PasswordRequirementsShard shard;
   if (!shard.ParseFromString(*response_body)) {
     VLOG(1) << "Fetch for " << hash_prefix << ": failed to parse response";
-    TriggerCallbackToAll(&lookup->callbacks, ResultCode::kErrorFailedToParse,
+    TriggerCallbackToAll(lookup->callbacks, ResultCode::kErrorFailedToParse,
                          PasswordRequirementsSpec());
     return;
   }
+
+  base::WeakPtr<PasswordRequirementsSpecFetcherImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   for (auto& callback_pair : lookup->callbacks) {
+    if (!weak_this) {
+      return;
+    }
     const GURL& origin = callback_pair.first;
     FetchCallback& callback_function = callback_pair.second;
 
@@ -269,15 +276,20 @@ void PasswordRequirementsSpecFetcherImpl::OnFetchComplete(
 void PasswordRequirementsSpecFetcherImpl::OnFetchTimeout(
     const std::string& hash_prefix) {
   std::unique_ptr<LookupInFlight> lookup = RemoveLookupInFlight(hash_prefix);
-  TriggerCallbackToAll(&lookup->callbacks, ResultCode::kErrorTimeout,
+  TriggerCallbackToAll(lookup->callbacks, ResultCode::kErrorTimeout,
                        PasswordRequirementsSpec());
 }
 
 void PasswordRequirementsSpecFetcherImpl::TriggerCallbackToAll(
-    std::list<std::pair<GURL, FetchCallback>>* callbacks,
+    std::list<std::pair<GURL, FetchCallback>>& callbacks,
     ResultCode result,
     const PasswordRequirementsSpec& spec) {
-  for (auto& callback_pair : *callbacks) {
+  base::WeakPtr<PasswordRequirementsSpecFetcherImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  for (auto& callback_pair : callbacks) {
+    if (!weak_this) {
+      return;
+    }
     TriggerCallback(std::move(callback_pair.second), result, spec);
   }
 }

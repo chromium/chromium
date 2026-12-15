@@ -86,13 +86,10 @@ void PasswordRequirementsService::PrefetchSpec(const GURL& main_frame_domain) {
     return;
   }
 
-  // Using base::Unretained(this) is safe here because the
-  // PasswordRequirementsService owns fetcher_. If |this| is deleted, so is
-  // the |fetcher_|, and no callback can happen.
   fetcher_->Fetch(
       main_frame_domain,
       base::BindOnce(&PasswordRequirementsService::OnFetchedRequirements,
-                     base::Unretained(this), main_frame_domain));
+                     weak_ptr_factory_.GetWeakPtr(), main_frame_domain));
 }
 
 void PasswordRequirementsService::OnFetchedRequirements(

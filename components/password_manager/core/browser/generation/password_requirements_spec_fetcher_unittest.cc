@@ -2,15 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+#include <string>
+
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
 #include "components/autofill/core/browser/proto/password_requirements.pb.h"
 #include "components/autofill/core/browser/proto/password_requirements_shard.pb.h"
 #include "components/password_manager/core/browser/generation/password_requirements_spec_fetcher_impl.h"
+#include "net/http/http_status_code.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace autofill {
 
@@ -326,6 +333,95 @@ TEST(PasswordRequirementsSpecFetcherTest, FetchDataWithoutURLLoaderFactory) {
           [&](const PasswordRequirementsSpec& spec) { received_spec = spec; }));
   environment.RunUntilIdle();
   EXPECT_FALSE(received_spec.has_min_length());
+}
+
+TEST(PasswordRequirementsSpecFetcherTest,
+     StopDispatchingBatchedCallbacksWhenDestroyedOnComplete) {
+  base::test::TaskEnvironment environment;
+  network::TestURLLoaderFactory loader_factory;
+  auto fetcher = std::make_unique<PasswordRequirementsSpecFetcherImpl>(
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &loader_factory),
+      /*version=*/1, /*prefix_length=*/0, /*timeout=*/1000);
+  PasswordRequirementsShard shard;
+  (*shard.mutable_specs())["a.com"].set_min_length(17);
+  (*shard.mutable_specs())["b.com"].set_min_length(18);
+  std::string serialized_shard;
+  ASSERT_TRUE(shard.SerializeToString(&serialized_shard));
+  bool second_callback_called = false;
+
+  fetcher->Fetch(
+      GURL("http://a.com"),
+      base::BindLambdaForTesting(
+          [&fetcher](const PasswordRequirementsSpec&) { fetcher.reset(); }));
+  fetcher->Fetch(
+      GURL("http://b.com"),
+      base::BindLambdaForTesting(
+          [&second_callback_called](const PasswordRequirementsSpec&) {
+            second_callback_called = true;
+          }));
+  EXPECT_EQ(1, loader_factory.NumPending());
+  ASSERT_TRUE(loader_factory.SimulateResponseForPendingRequest(
+      SERVER_URL "1/0000", serialized_shard));
+
+  EXPECT_EQ(fetcher, nullptr);
+  EXPECT_FALSE(second_callback_called);
+}
+
+TEST(PasswordRequirementsSpecFetcherTest,
+     StopDispatchingBatchedCallbacksWhenDestroyedOnError) {
+  base::test::TaskEnvironment environment;
+  network::TestURLLoaderFactory loader_factory;
+  auto fetcher = std::make_unique<PasswordRequirementsSpecFetcherImpl>(
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &loader_factory),
+      /*version=*/1, /*prefix_length=*/0, /*timeout=*/1000);
+  bool second_callback_called = false;
+
+  fetcher->Fetch(
+      GURL("http://a.com"),
+      base::BindLambdaForTesting(
+          [&fetcher](const PasswordRequirementsSpec&) { fetcher.reset(); }));
+  fetcher->Fetch(
+      GURL("http://b.com"),
+      base::BindLambdaForTesting(
+          [&second_callback_called](const PasswordRequirementsSpec&) {
+            second_callback_called = true;
+          }));
+  EXPECT_EQ(1, loader_factory.NumPending());
+  ASSERT_TRUE(loader_factory.SimulateResponseForPendingRequest(
+      SERVER_URL "1/0000", "", net::HTTP_NOT_FOUND));
+
+  EXPECT_EQ(fetcher, nullptr);
+  EXPECT_FALSE(second_callback_called);
+}
+
+TEST(PasswordRequirementsSpecFetcherTest,
+     StopDispatchingBatchedCallbacksWhenDestroyedOnTimeout) {
+  base::test::TaskEnvironment environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  network::TestURLLoaderFactory loader_factory;
+  auto fetcher = std::make_unique<PasswordRequirementsSpecFetcherImpl>(
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &loader_factory),
+      /*version=*/1, /*prefix_length=*/0, /*timeout=*/1000);
+  bool second_callback_called = false;
+
+  fetcher->Fetch(
+      GURL("http://a.com"),
+      base::BindLambdaForTesting(
+          [&fetcher](const PasswordRequirementsSpec&) { fetcher.reset(); }));
+  fetcher->Fetch(
+      GURL("http://b.com"),
+      base::BindLambdaForTesting(
+          [&second_callback_called](const PasswordRequirementsSpec&) {
+            second_callback_called = true;
+          }));
+  EXPECT_EQ(1, loader_factory.NumPending());
+  environment.FastForwardBy(base::Milliseconds(1000));
+
+  EXPECT_EQ(fetcher, nullptr);
+  EXPECT_FALSE(second_callback_called);
 }
 
 #undef SERVER_URL

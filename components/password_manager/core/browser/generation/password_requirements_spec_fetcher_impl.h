@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/password_manager/core/browser/generation/password_requirements_spec_fetcher.h"
@@ -100,10 +101,11 @@ class PasswordRequirementsSpecFetcherImpl
                        std::optional<std::string> response_body);
   void OnFetchTimeout(const std::string& hash_prefix);
 
-  // Calls all |callbacks| in order. Note that these callbacks are OnceCallback
-  // instances. Therefore, entries are reset after this function returns.
+  // Calls all `callbacks` in order, stopping early if `this` is destroyed by a
+  // callback. Note that these callbacks are `OnceCallback` instances, so
+  // dispatched entries are reset after this function returns.
   void TriggerCallbackToAll(
-      std::list<std::pair<GURL, FetchCallback>>* callbacks,
+      std::list<std::pair<GURL, FetchCallback>>& callbacks,
       ResultCode result,
       const PasswordRequirementsSpec& spec);
 
@@ -142,6 +144,9 @@ class PasswordRequirementsSpecFetcherImpl
   // time of starting the network request until receiving the response or a
   // timeout.
   std::map<std::string, std::unique_ptr<LookupInFlight>> lookups_in_flight_;
+
+  base::WeakPtrFactory<PasswordRequirementsSpecFetcherImpl> weak_ptr_factory_{
+      this};
 };
 
 }  // namespace autofill
