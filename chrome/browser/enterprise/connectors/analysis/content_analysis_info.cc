@@ -35,6 +35,10 @@
 
 namespace enterprise_connectors {
 
+ContentAnalysisInfo::ContentAnalysisInfo() = default;
+
+ContentAnalysisInfo::~ContentAnalysisInfo() = default;
+
 void ContentAnalysisInfo::InitializeRequest(
     BinaryUploadRequest* request,
     bool include_enterprise_only_fields) {
@@ -44,6 +48,17 @@ void ContentAnalysisInfo::InitializeRequest(
 std::string ContentAnalysisInfo::GetContentAreaAccountEmail() const {
   if (!CanRetrieveActiveUser(tab_url())) {
     return "";
+  }
+
+  if (base::FeatureList::IsEnabled(kEnterpriseActiveAccountMetaTag)) {
+    if (!content_area_account_email_) {
+      // An empty result is kept too. A later call that found an account would
+      // make a report name an account that the request didn't.
+      std::optional<UrlHeuristicAccount> account = GetUrlHeuristicAccount();
+      content_area_account_email_ =
+          account ? std::move(account->email) : std::string();
+    }
+    return *content_area_account_email_;
   }
 
   std::optional<UrlHeuristicAccount> account = GetUrlHeuristicAccount();

@@ -26,6 +26,9 @@ namespace enterprise_connectors {
 // Implementation of `ContentAnalysisInfoBase` for chrome/ platforms.
 class ContentAnalysisInfo : public ContentAnalysisInfoBase {
  public:
+  ContentAnalysisInfo();
+  ~ContentAnalysisInfo() override;
+
   // Returns the web contents associated to the user action. This can return
   // nullptr, for example in cases where the tab is closed after the content
   // analysis triggering action has happened.
@@ -40,6 +43,11 @@ class ContentAnalysisInfo : public ContentAnalysisInfoBase {
   // Returns email of the active Gaia user based on the values provided by
   // `tab_url()` and `identity_manager()`. Only returns a value for Workspace
   // sites.
+  //
+  // When `kEnterpriseActiveAccountMetaTag` is enabled, the email is computed
+  // on the first call and the same value is returned for the lifetime of this
+  // object, so that a scan and the events reported for it name the same
+  // account even if the page or the signed-in accounts change in between.
   std::string GetContentAreaAccountEmail() const override;
 
   // Defaults to `std::nullopt`.
@@ -51,6 +59,10 @@ class ContentAnalysisInfo : public ContentAnalysisInfoBase {
   // `std::nullopt` if no account was found. Must only be called if
   // `CanRetrieveActiveUser(tab_url())` is true.
   std::optional<UrlHeuristicAccount> GetUrlHeuristicAccount() const;
+
+  // The email returned by the first call of `GetContentAreaAccountEmail()`
+  // while `kEnterpriseActiveAccountMetaTag` is enabled.
+  mutable std::optional<std::string> content_area_account_email_;
 };
 
 // Simple implementation of `ContentAnalysisInfo` meant to obtain the value

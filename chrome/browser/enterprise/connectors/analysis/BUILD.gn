@@ -90,6 +90,7 @@ source_set("unit_tests") {
     sources += [
       "clipboard_request_handler_unittest.cc",
       "content_analysis_downloads_delegate_unittest.cc",
+      "content_analysis_info_unittest.cc",
       "content_area_account_metrics_unittest.cc",
       "content_area_account_tab_helper_unittest.cc",
       "copy_warning_delegate_tracker_unittest.cc",
@@ -101,6 +102,8 @@ source_set("unit_tests") {
     deps += [
       "//chrome/browser/safe_browsing:test_support",
       "//chrome/browser/signin:identity_test_support",
+      "//components/signin/public/identity_manager:test_support",
+      "//google_apis",
       "//third_party/blink/public/common:headers",
     ]
   }
