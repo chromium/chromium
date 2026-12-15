@@ -479,7 +479,7 @@ TEST(PaymentRequestTest, IgnoreUpdatePaymentDetailsAfterShowPromiseResolved) {
   static_cast<payments::mojom::blink::PaymentRequestClient*>(request)
       ->OnPaymentResponse(BuildPaymentResponseForTest());
 
-  request->OnUpdatePaymentDetails(nullptr);
+  request->OnUpdatePaymentDetails(scope.GetScriptState(), nullptr);
   scope.PerformMicrotaskCheckpoint();
   EXPECT_TRUE(promise_tester.IsFulfilled());
 }
@@ -509,10 +509,12 @@ TEST(PaymentRequestTest,
       "\"shippingOptions\": [{\"id\": \"standardShippingOption\", \"label\": "
       "\"Standard shipping\", \"amount\": {\"currency\": \"USD\", \"value\": "
       "\"5.00\"}, \"selected\": true}]}";
-  request->OnUpdatePaymentDetails(PaymentDetailsUpdate::Create(
-      scope.GetIsolate(),
-      FromJSONString(scope.GetScriptState(), detail_with_shipping_options),
-      ASSERT_NO_EXCEPTION));
+  request->OnUpdatePaymentDetails(
+      scope.GetScriptState(),
+      PaymentDetailsUpdate::Create(
+          scope.GetIsolate(),
+          FromJSONString(scope.GetScriptState(), detail_with_shipping_options),
+          ASSERT_NO_EXCEPTION));
 
   EXPECT_EQ("standardShippingOption", request->shippingOption());
   static_cast<payments::mojom::blink::PaymentRequestClient*>(request)
@@ -520,10 +522,13 @@ TEST(PaymentRequestTest,
   String detail_without_shipping_options =
       "{\"total\": {\"label\": \"Total\", \"amount\": {\"currency\": \"USD\", "
       "\"value\": \"5.00\"}}}";
-  request->OnUpdatePaymentDetails(PaymentDetailsUpdate::Create(
-      scope.GetIsolate(),
-      FromJSONString(scope.GetScriptState(), detail_without_shipping_options),
-      ASSERT_NO_EXCEPTION));
+  request->OnUpdatePaymentDetails(
+      scope.GetScriptState(),
+      PaymentDetailsUpdate::Create(
+          scope.GetIsolate(),
+          FromJSONString(scope.GetScriptState(),
+                         detail_without_shipping_options),
+          ASSERT_NO_EXCEPTION));
 
   EXPECT_TRUE(request->shippingOption().IsNull());
 }
@@ -550,9 +555,11 @@ TEST(
       "{\"id\": \"fast\", \"label\": \"Fast\", \"amount\": {\"currency\": "
       "\"USD\", \"value\": \"50.00\"}}]}";
 
-  request->OnUpdatePaymentDetails(PaymentDetailsUpdate::Create(
-      scope.GetIsolate(), FromJSONString(scope.GetScriptState(), detail),
-      ASSERT_NO_EXCEPTION));
+  request->OnUpdatePaymentDetails(
+      scope.GetScriptState(),
+      PaymentDetailsUpdate::Create(
+          scope.GetIsolate(), FromJSONString(scope.GetScriptState(), detail),
+          ASSERT_NO_EXCEPTION));
 
   EXPECT_TRUE(request->shippingOption().IsNull());
 }
@@ -579,9 +586,11 @@ TEST(PaymentRequestTest, UseTheSelectedShippingOptionFromPaymentDetailsUpdate) {
       "{\"id\": \"fast\", \"label\": \"Fast\", \"amount\": {\"currency\": "
       "\"USD\", \"value\": \"50.00\"}, \"selected\": true}]}";
 
-  request->OnUpdatePaymentDetails(PaymentDetailsUpdate::Create(
-      scope.GetIsolate(), FromJSONString(scope.GetScriptState(), detail),
-      ASSERT_NO_EXCEPTION));
+  request->OnUpdatePaymentDetails(
+      scope.GetScriptState(),
+      PaymentDetailsUpdate::Create(
+          scope.GetIsolate(), FromJSONString(scope.GetScriptState(), detail),
+          ASSERT_NO_EXCEPTION));
 
   EXPECT_EQ("fast", request->shippingOption());
 }
@@ -601,10 +610,12 @@ TEST(PaymentRequestTest, NoExceptionWithErrorMessageInUpdate) {
       "\"value\": \"5.00\"}},"
       "\"error\": \"This is an error message.\"}";
 
-  request->OnUpdatePaymentDetails(PaymentDetailsUpdate::Create(
-      scope.GetIsolate(),
-      FromJSONString(scope.GetScriptState(), detail_with_error_msg),
-      ASSERT_NO_EXCEPTION));
+  request->OnUpdatePaymentDetails(
+      scope.GetScriptState(),
+      PaymentDetailsUpdate::Create(
+          scope.GetIsolate(),
+          FromJSONString(scope.GetScriptState(), detail_with_error_msg),
+          ASSERT_NO_EXCEPTION));
 }
 
 TEST(PaymentRequestTest,

@@ -35,7 +35,10 @@ class MockPaymentRequest : public GarbageCollected<MockPaymentRequest>,
 
   ~MockPaymentRequest() override = default;
 
-  MOCK_METHOD1(OnUpdatePaymentDetails, void(PaymentDetailsUpdate* details));
+  MOCK_METHOD(void,
+              OnUpdatePaymentDetails,
+              (ScriptState*, PaymentDetailsUpdate*),
+              (override));
   MOCK_METHOD1(OnUpdatePaymentDetailsFailure, void(const String& error));
   bool IsInteractive() const override { return true; }
 
@@ -58,7 +61,8 @@ TEST(PaymentRequestUpdateEventTest, OnUpdatePaymentDetailsCalled) {
                     scope.GetExceptionState());
   EXPECT_FALSE(scope.GetExceptionState().HadException());
 
-  EXPECT_CALL(*request, OnUpdatePaymentDetails(testing::_));
+  EXPECT_CALL(*request,
+              OnUpdatePaymentDetails(scope.GetScriptState(), testing::_));
   EXPECT_CALL(*request, OnUpdatePaymentDetailsFailure(testing::_)).Times(0);
 
   payment_details->Resolve();
@@ -80,7 +84,8 @@ TEST(PaymentRequestUpdateEventTest, OnUpdatePaymentDetailsFailureCalled) {
                     scope.GetExceptionState());
   EXPECT_FALSE(scope.GetExceptionState().HadException());
 
-  EXPECT_CALL(*request, OnUpdatePaymentDetails(testing::_)).Times(0);
+  EXPECT_CALL(*request, OnUpdatePaymentDetails(testing::_, testing::_))
+      .Times(0);
   EXPECT_CALL(*request, OnUpdatePaymentDetailsFailure(testing::_));
 
   payment_details->Reject("oops");

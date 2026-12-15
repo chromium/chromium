@@ -22,13 +22,13 @@ void UpdatePaymentDetailsResolve::Trace(Visitor* visitor) const {
       visitor);
 }
 
-void UpdatePaymentDetailsResolve::React(ScriptState*,
+void UpdatePaymentDetailsResolve::React(ScriptState* script_state,
                                         PaymentDetailsUpdate* value) {
   if (!delegate_) {
     return;
   }
 
-  delegate_->OnUpdatePaymentDetails(value);
+  delegate_->OnUpdatePaymentDetails(script_state, value);
   delegate_ = nullptr;
 }
 

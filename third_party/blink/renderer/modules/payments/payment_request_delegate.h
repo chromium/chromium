@@ -11,6 +11,7 @@
 
 namespace blink {
 class PaymentDetailsUpdate;
+class ScriptState;
 
 // The interface for updating the payment details (shopping cart, shipping
 // options, total) in response to shipping address or option change, or through
@@ -19,7 +20,12 @@ class MODULES_EXPORT PaymentRequestDelegate : public GarbageCollectedMixin {
  public:
   // Updates the payment details in response to a change in, e.g., shipping
   // address. This stops the spinner in the UI.
-  virtual void OnUpdatePaymentDetails(PaymentDetailsUpdate*) = 0;
+  //
+  // The `caller_script_state` must be from the realm where the payment details
+  // came from (i.e. either the one that called show(), or which called
+  // updateWith()), and must match the isolate's current realm.
+  virtual void OnUpdatePaymentDetails(ScriptState* caller_script_state,
+                                      PaymentDetailsUpdate* details) = 0;
 
   // Called when the merchant failed to update the payment details in response
   // to a change in, e.g., shipping address. This will abort the payment.

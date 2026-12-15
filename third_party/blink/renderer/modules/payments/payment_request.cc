@@ -8,6 +8,10 @@
 
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_deref.h"
+#include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -54,6 +58,7 @@
 #include "third_party/blink/renderer/modules/payments/payments_validators.h"
 #include "third_party/blink/renderer/modules/payments/secure_payment_confirmation_helper.h"
 #include "third_party/blink/renderer/modules/payments/update_payment_details_function.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -224,6 +229,11 @@ struct TypeConverter<AddressErrorsPtr, blink::AddressErrors> {
 namespace blink {
 
 BASE_FEATURE(kPaymentRequestAvoidConnectionErrorRace,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Kill switch for avoiding cross-JS-world leaks when updateWith() is called
+// from a world that is different than the world that called show()/retry().
+BASE_FEATURE(kPaymentRequestIsolateCrossWorldUpdateErrors,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
@@ -1328,7 +1338,12 @@ ScriptPromise<IDLUndefined> PaymentRequest::Complete(
   return complete_resolver_->Promise();
 }
 
-void PaymentRequest::OnUpdatePaymentDetails(PaymentDetailsUpdate* details) {
+void PaymentRequest::OnUpdatePaymentDetails(ScriptState* caller_script_state,
+                                            PaymentDetailsUpdate* details) {
+  v8::Isolate* isolate = CHECK_DEREF(caller_script_state).GetIsolate();
+  CHECK(isolate->InContext());
+  CHECK_EQ(caller_script_state, ScriptState::ForCurrentRealm(isolate));
+
   ScriptPromiseResolverBase* resolver = GetPendingAcceptPromiseResolver();
   if (!resolver || !payment_provider_.is_bound() ||
       !update_payment_details_timer_.IsActive()) {
@@ -1337,7 +1352,6 @@ void PaymentRequest::OnUpdatePaymentDetails(PaymentDetailsUpdate* details) {
 
   update_payment_details_timer_.Stop();
 
-  v8::Isolate* isolate = resolver->GetScriptState()->GetIsolate();
   v8::TryCatch try_catch(isolate);
   PaymentDetailsPtr validated_details =
       payments::mojom::blink::PaymentDetails::New();
@@ -1345,10 +1359,35 @@ void PaymentRequest::OnUpdatePaymentDetails(PaymentDetailsUpdate* details) {
       details, options_, validated_details, shipping_option_, ignore_total_,
       *GetExecutionContext(), PassThroughException(isolate));
   if (try_catch.HasCaught()) {
-    ApplyContextToException(resolver->GetScriptState(), try_catch.Exception(),
-                            v8::ExceptionContext::kConstructor,
-                            "PaymentDetailsUpdate", "");
-    resolver->Reject(try_catch.Exception());
+    ScriptState* resolver_script_state = resolver->GetScriptState();
+
+    if (&caller_script_state->World() != &resolver_script_state->World() &&
+        base::FeatureList::IsEnabled(
+            kPaymentRequestIsolateCrossWorldUpdateErrors)) {
+      // The JS that called updateWith() and the JS that originally called
+      // show()/retry() (and whom the resolver is for) may be in different
+      // worlds. In this case, we cannot leak exception data from the former to
+      // the latter, so we reject with a 'clean' TypeError instead.
+      //
+      // ValidateAndConvertPaymentDetailsUpdate() can run author script
+      // (e.g. toJSON() or getters) that terminates V8 execution or destroys
+      // the execution context while throwing, both of which make calling
+      // RejectWithTypeError() unsafe.
+      if (try_catch.HasTerminated() || isolate->IsExecutionTerminating()) {
+        resolver->Detach();
+      } else if (resolver->GetExecutionContext()) {
+        // Clear the pending exception (from `caller_script_state`'s world) from
+        // the isolate before calling into V8 to create the resolver-world
+        // TypeError.
+        try_catch.Reset();
+        resolver->RejectWithTypeError("Invalid payment details update.");
+      }
+    } else {
+      ApplyContextToException(resolver_script_state, try_catch.Exception(),
+                              v8::ExceptionContext::kConstructor,
+                              "PaymentDetailsUpdate", "");
+      resolver->Reject(try_catch.Exception());
+    }
     ClearResolversAndCloseMojoConnection();
     return;
   }

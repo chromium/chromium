@@ -35,6 +35,9 @@ namespace blink {
 // disconnects the PaymentRequest provider pipe before the client receiver.
 MODULES_EXPORT BASE_DECLARE_FEATURE(kPaymentRequestAvoidConnectionErrorRace);
 
+MODULES_EXPORT BASE_DECLARE_FEATURE(
+    kPaymentRequestIsolateCrossWorldUpdateErrors);
+
 class ExceptionState;
 class ExecutionContext;
 class PaymentAddress;
@@ -123,7 +126,8 @@ class MODULES_EXPORT PaymentRequest final
                                     ExceptionState&) override;
 
   // PaymentRequestDelegate:
-  void OnUpdatePaymentDetails(PaymentDetailsUpdate*) override;
+  void OnUpdatePaymentDetails(ScriptState* caller_script_state,
+                              PaymentDetailsUpdate* details) override;
   void OnUpdatePaymentDetailsFailure(const String& error) override;
   bool IsInteractive() const override;
 
