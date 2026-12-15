@@ -7966,4 +7966,21 @@ TEST_F(WidgetTest, MakeCloseSynchronousLatchesClosedReasonUnlessBlocked) {
             Widget::ClosedReason::kEscKeyPressed);
 }
 
+TEST_F(WidgetTest, MakeCloseSynchronousRespectsBlockCloseForTesting) {
+  std::unique_ptr<Widget> widget =
+      CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+
+  int close_count = 0;
+  widget->MakeCloseSynchronous(
+      base::BindLambdaForTesting([&](Widget::ClosedReason) { ++close_count; }));
+  widget->SetBlockCloseForTesting(true);
+
+  widget->CloseWithReason(Widget::ClosedReason::kLostFocus);
+  EXPECT_EQ(close_count, 0);
+
+  widget->SetBlockCloseForTesting(false);
+  widget->CloseWithReason(Widget::ClosedReason::kLostFocus);
+  EXPECT_EQ(close_count, 1);
+}
+
 }  // namespace views::test
