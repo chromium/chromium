@@ -84,7 +84,6 @@
 #include "services/viz/public/mojom/compositing/compositing_mode_watcher.mojom.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/associated_interfaces/associated_interfaces.mojom-forward.h"
-#include "third_party/blink/public/mojom/background_sync/background_sync.mojom-forward.h"
 #include "third_party/blink/public/mojom/blob/file_backed_blob_factory.mojom.h"
 #include "third_party/blink/public/mojom/buckets/bucket_manager_host.mojom-forward.h"
 #include "third_party/blink/public/mojom/call_stack_generator/call_stack_generator.mojom.h"
@@ -875,22 +874,6 @@ class CONTENT_EXPORT RenderProcessHostImpl
       mojo::PendingReceiver<media::mojom::FuchsiaMediaCodecProvider> receiver)
       override;
 #endif
-
-  // Binds |receiver| to a OneShotBackgroundSyncService instance owned by the
-  // StoragePartition associated with the render process host, and is used by
-  // frames and service workers via BrowserInterfaceBroker.
-  void CreateOneShotSyncService(
-      const blink::StorageKey& storage_key,
-      mojo::PendingReceiver<blink::mojom::OneShotBackgroundSyncService>
-          receiver) override;
-
-  // Binds |receiver| to a PeriodicBackgroundSyncService instance owned by the
-  // StoragePartition associated with the render process host, and is used by
-  // frames and service workers via BrowserInterfaceBroker.
-  void CreatePeriodicSyncService(
-      const blink::StorageKey& storage_key,
-      mojo::PendingReceiver<blink::mojom::PeriodicBackgroundSyncService>
-          receiver) override;
 
   // Binds |receiver| to a QuotaManagerHost instance indirectly owned by the
   // StoragePartition associated with the render process host. Used by workers

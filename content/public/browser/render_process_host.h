@@ -40,7 +40,6 @@
 #include "services/network/public/mojom/url_loader_factory.mojom-forward.h"
 #include "third_party/blink/public/common/oom_intervention/oom_intervention_types.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
-#include "third_party/blink/public/mojom/background_sync/background_sync.mojom.h"
 #include "third_party/blink/public/mojom/buckets/bucket_manager_host.mojom-forward.h"
 #include "third_party/blink/public/mojom/cache_storage/cache_storage.mojom-forward.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_manager.mojom.h"
@@ -765,14 +764,6 @@ class CONTENT_EXPORT RenderProcessHost : public IPC::Listener,
       mojo::PendingReceiver<media::mojom::FuchsiaMediaCodecProvider>
           receiver) = 0;
 #endif
-  virtual void CreateOneShotSyncService(
-      const blink::StorageKey& storage_key,
-      mojo::PendingReceiver<blink::mojom::OneShotBackgroundSyncService>
-          receiver) = 0;
-  virtual void CreatePeriodicSyncService(
-      const blink::StorageKey& storage_key,
-      mojo::PendingReceiver<blink::mojom::PeriodicBackgroundSyncService>
-          receiver) = 0;
   virtual void BindQuotaManagerHost(
       const blink::StorageKey& storage_key,
       mojo::PendingReceiver<blink::mojom::QuotaManagerHost> receiver) = 0;

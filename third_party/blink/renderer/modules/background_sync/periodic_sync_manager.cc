@@ -10,8 +10,10 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_background_sync_options.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/modules/service_worker/service_worker_registration.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 
@@ -60,6 +62,7 @@ ScriptPromise<IDLUndefined> PeriodicSyncManager::registerPeriodicSync(
   mojom::blink::SyncRegistrationOptionsPtr sync_registration =
       mojom::blink::SyncRegistrationOptions::New(tag, options->minInterval());
 
+  pending_requests_.insert(resolver);
   background_sync_service->Register(
       std::move(sync_registration), registration_->RegistrationId(),
       resolver->WrapCallbackInScriptScope(BindOnce(
@@ -79,34 +82,37 @@ ScriptPromise<IDLSequence<IDLString>> PeriodicSyncManager::getTags(
             "Periodic Background Sync is not allowed in fenced frames."));
   }
 
+  // Creating a Periodic Background Sync registration requires an activated
+  // service worker, so if |registration_| has not been activated yet, we can
+  // skip the Mojo roundtrip.
+  if (!registration_->active()) {
+    return ToResolvedPromise<IDLSequence<IDLString>>(script_state,
+                                                     Vector<String>());
+  }
+
+  auto* background_sync_service = GetBackgroundSyncServiceRemote();
+  if (!background_sync_service) {
+    return ScriptPromise<IDLSequence<IDLString>>::RejectWithDOMException(
+        script_state,
+        MakeGarbageCollected<DOMException>(
+            DOMExceptionCode::kInvalidStateError,
+            "The service worker registration is not associated with an "
+            "execution context."));
+  }
+
   auto* resolver =
       MakeGarbageCollected<ScriptPromiseResolver<IDLSequence<IDLString>>>(
           script_state);
   auto promise = resolver->Promise();
 
-  // Creating a Periodic Background Sync registration requires an activated
-  // service worker, so if |registration_| has not been activated yet, we can
-  // skip the Mojo roundtrip.
-  if (!registration_->active()) {
-    resolver->Resolve(Vector<String>());
-  } else {
-    auto* background_sync_service = GetBackgroundSyncServiceRemote();
-    if (!background_sync_service) {
-      return ScriptPromise<IDLSequence<IDLString>>::RejectWithDOMException(
-          script_state,
-          MakeGarbageCollected<DOMException>(
-              DOMExceptionCode::kInvalidStateError,
-              "The service worker registration is not associated with an "
-              "execution context."));
-    }
-    // TODO(crbug.com/932591): Optimize this to only get the tags from the
-    // browser process instead of the registrations themselves.
-    background_sync_service->GetRegistrations(
-        registration_->RegistrationId(),
-        resolver->WrapCallbackInScriptScope(
-            BindOnce(&PeriodicSyncManager::GetRegistrationsCallback,
-                     WrapPersistent(this))));
-  }
+  // TODO(crbug.com/932591): Optimize this to only get the tags from the
+  // browser process instead of the registrations themselves.
+  pending_requests_.insert(resolver);
+  background_sync_service->GetRegistrations(
+      registration_->RegistrationId(),
+      resolver->WrapCallbackInScriptScope(
+          BindOnce(&PeriodicSyncManager::GetRegistrationsCallback,
+                   WrapPersistent(this))));
   return promise;
 }
 
@@ -122,14 +128,9 @@ ScriptPromise<IDLUndefined> PeriodicSyncManager::unregister(
             "Periodic Background Sync is not allowed in fenced frames."));
   }
 
-  auto* resolver =
-      MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
-  auto promise = resolver->Promise();
-
   // Silently succeed if there's no active service worker registration.
   if (!registration_->active()) {
-    resolver->Resolve();
-    return promise;
+    return ToResolvedUndefinedPromise(script_state);
   }
 
   auto* background_sync_service = GetBackgroundSyncServiceRemote();
@@ -142,6 +143,11 @@ ScriptPromise<IDLUndefined> PeriodicSyncManager::unregister(
             "execution context."));
   }
 
+  auto* resolver =
+      MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
+  auto promise = resolver->Promise();
+
+  pending_requests_.insert(resolver);
   background_sync_service->Unregister(
       registration_->RegistrationId(), tag,
       resolver->WrapCallbackInScriptScope(BindOnce(
@@ -151,21 +157,52 @@ ScriptPromise<IDLUndefined> PeriodicSyncManager::unregister(
 
 mojom::blink::PeriodicBackgroundSyncService*
 PeriodicSyncManager::GetBackgroundSyncServiceRemote() {
-  if (!background_sync_service_.is_bound()) {
-    ExecutionContext* execution_context = registration_->GetExecutionContext();
-    if (execution_context) {
-      execution_context->GetBrowserInterfaceBroker().GetInterface(
-          background_sync_service_.BindNewPipeAndPassReceiver(
-              execution_context->GetTaskRunner(TaskType::kMiscPlatformAPI)));
-    }
+  ExecutionContext* execution_context = registration_->GetExecutionContext();
+  if (!execution_context) {
+    OnServiceConnectionError();
+    document_ = nullptr;
+    return nullptr;
+  }
+  Document* current_document = nullptr;
+  if (auto* window = DynamicTo<LocalDOMWindow>(execution_context)) {
+    current_document = window->document();
+  }
+  if (!background_sync_service_.is_bound() ||
+      !background_sync_service_.is_connected() ||
+      document_ != current_document) {
+    OnServiceConnectionError();
+    document_ = current_document;
+    execution_context->GetBrowserInterfaceBroker().GetInterface(
+        background_sync_service_.BindNewPipeAndPassReceiver(
+            execution_context->GetTaskRunner(TaskType::kMiscPlatformAPI)));
+    background_sync_service_.set_disconnect_handler(
+        BindOnce(&PeriodicSyncManager::OnServiceConnectionError,
+                 WrapWeakPersistent(this)));
   }
   return background_sync_service_.get();
+}
+
+void PeriodicSyncManager::OnServiceConnectionError() {
+  background_sync_service_.reset();
+  HeapHashSet<Member<ScriptPromiseResolverBase>> pending_requests;
+  pending_requests.swap(pending_requests_);
+  for (const auto& resolver : pending_requests) {
+    ScriptState* script_state = resolver->GetScriptState();
+    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
+                                       script_state)) {
+      continue;
+    }
+    ScriptState::Scope scope(script_state);
+    resolver->RejectWithDOMException(DOMExceptionCode::kUnknownError,
+                                     "Unknown error.");
+  }
 }
 
 void PeriodicSyncManager::RegisterCallback(
     ScriptPromiseResolver<IDLUndefined>* resolver,
     mojom::blink::BackgroundSyncError error,
     mojom::blink::SyncRegistrationOptionsPtr options) {
+  pending_requests_.erase(resolver);
   switch (error) {
     case mojom::blink::BackgroundSyncError::NONE:
       resolver->Resolve();
@@ -198,6 +235,7 @@ void PeriodicSyncManager::GetRegistrationsCallback(
     ScriptPromiseResolver<IDLSequence<IDLString>>* resolver,
     mojom::blink::BackgroundSyncError error,
     Vector<mojom::blink::SyncRegistrationOptionsPtr> registrations) {
+  pending_requests_.erase(resolver);
   switch (error) {
     case mojom::blink::BackgroundSyncError::NONE: {
       Vector<String> tags;
@@ -227,6 +265,7 @@ void PeriodicSyncManager::GetRegistrationsCallback(
 void PeriodicSyncManager::UnregisterCallback(
     ScriptPromiseResolver<IDLUndefined>* resolver,
     mojom::blink::BackgroundSyncError error) {
+  pending_requests_.erase(resolver);
   switch (error) {
     case mojom::blink::BackgroundSyncError::NONE:
       resolver->Resolve();
@@ -248,7 +287,9 @@ void PeriodicSyncManager::UnregisterCallback(
 
 void PeriodicSyncManager::Trace(Visitor* visitor) const {
   visitor->Trace(registration_);
+  visitor->Trace(document_);
   visitor->Trace(background_sync_service_);
+  visitor->Trace(pending_requests_);
   ScriptWrappable::Trace(visitor);
 }
 

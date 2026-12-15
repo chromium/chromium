@@ -255,14 +255,6 @@ class MockRenderProcessHost : public RenderProcessHost {
   void CreateLockManager(
       const blink::StorageKey& storage_key,
       mojo::PendingReceiver<blink::mojom::LockManager> receiver) override {}
-  void CreateOneShotSyncService(
-      const blink::StorageKey& storage_key,
-      mojo::PendingReceiver<blink::mojom::OneShotBackgroundSyncService>
-          receiver) override {}
-  void CreatePeriodicSyncService(
-      const blink::StorageKey& storage_key,
-      mojo::PendingReceiver<blink::mojom::PeriodicBackgroundSyncService>
-          receiver) override {}
   void CreatePermissionService(
       const url::Origin& origin,
       mojo::PendingReceiver<blink::mojom::PermissionService> receiver)

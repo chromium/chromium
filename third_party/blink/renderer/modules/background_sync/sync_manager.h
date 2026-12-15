@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_wrapper_mode.h"
@@ -17,6 +18,7 @@
 
 namespace blink {
 
+class Document;
 class ExceptionState;
 class ScriptState;
 class ServiceWorkerRegistration;
@@ -38,19 +40,22 @@ class SyncManager final : public ScriptWrappable {
 
  private:
   mojom::blink::OneShotBackgroundSyncService* GetBackgroundSyncServiceRemote();
+  void OnServiceConnectionError();
 
   // Callbacks
   void RegisterCallback(ScriptPromiseResolver<IDLUndefined>*,
                         mojom::blink::BackgroundSyncError,
                         mojom::blink::SyncRegistrationOptionsPtr options);
-  static void GetRegistrationsCallback(
+  void GetRegistrationsCallback(
       ScriptPromiseResolver<IDLSequence<IDLString>>*,
       mojom::blink::BackgroundSyncError,
       Vector<mojom::blink::SyncRegistrationOptionsPtr> registrations);
 
   Member<ServiceWorkerRegistration> registration_;
+  WeakMember<Document> document_;
   HeapMojoRemote<mojom::blink::OneShotBackgroundSyncService>
       background_sync_service_;
+  HeapHashSet<Member<ScriptPromiseResolverBase>> pending_requests_;
 };
 
 }  // namespace blink

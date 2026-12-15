@@ -5,13 +5,15 @@
 #ifndef CONTENT_BROWSER_BACKGROUND_SYNC_BACKGROUND_SYNC_REGISTRATION_HELPER_H_
 #define CONTENT_BROWSER_BACKGROUND_SYNC_BACKGROUND_SYNC_REGISTRATION_HELPER_H_
 
+#include <optional>
 #include <vector>
 
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "content/browser/background_sync/background_sync_status.h"
 #include "content/public/browser/background_sync_registration.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "third_party/blink/public/mojom/background_sync/background_sync.mojom.h"
 
 namespace blink {
@@ -35,8 +37,9 @@ class BackgroundSyncRegistrationHelper {
       std::vector<blink::mojom::SyncRegistrationOptionsPtr> results)>;
 
   BackgroundSyncRegistrationHelper(
-      BackgroundSyncContextImpl* background_sync_context,
-      RenderProcessHost* render_process_host);
+      scoped_refptr<BackgroundSyncContextImpl> background_sync_context,
+      RenderProcessHost* render_process_host,
+      std::optional<WeakDocumentPtr> weak_document_ptr = std::nullopt);
 
   BackgroundSyncRegistrationHelper(const BackgroundSyncRegistrationHelper&) =
       delete;
@@ -45,8 +48,10 @@ class BackgroundSyncRegistrationHelper {
 
   ~BackgroundSyncRegistrationHelper();
 
+  bool IsContextValid(bool allow_inactive_document = false) const;
   bool ValidateSWRegistrationID(int64_t sw_registration_id,
-                                const blink::StorageKey& storage_key);
+                                const blink::StorageKey& storage_key,
+                                bool allow_inactive_document = false);
 
   void Register(blink::mojom::SyncRegistrationOptionsPtr options,
                 int64_t sw_registration_id,
@@ -66,9 +71,12 @@ class BackgroundSyncRegistrationHelper {
   base::WeakPtr<BackgroundSyncRegistrationHelper> GetWeakPtr();
 
  private:
-  // |background_sync_context_| (indirectly) owns |this|.
-  const raw_ptr<BackgroundSyncContextImpl> background_sync_context_;
+  const scoped_refptr<BackgroundSyncContextImpl> background_sync_context_;
   int render_process_host_id_;
+  // Weakly refers to the originating document (or ancestor document for a
+  // dedicated worker). `std::nullopt` for service workers, which are not tied
+  // to a document lifecycle.
+  std::optional<WeakDocumentPtr> weak_document_ptr_;
   base::WeakPtrFactory<BackgroundSyncRegistrationHelper> weak_ptr_factory_{
       this};
 };

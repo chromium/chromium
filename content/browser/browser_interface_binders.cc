@@ -23,6 +23,8 @@
 #include "components/viz/host/gpu_client.h"
 #include "components/vrp_flags/buildflags.h"
 #include "content/browser/background_fetch/background_fetch_service_impl.h"
+#include "content/browser/background_sync/one_shot_background_sync_service_impl.h"
+#include "content/browser/background_sync/periodic_background_sync_service_impl.h"
 #include "content/browser/bad_message.h"
 #include "content/browser/bluetooth/web_bluetooth_service_impl.h"
 #include "content/browser/browser_context_impl.h"
@@ -1473,21 +1475,11 @@ void PopulateBinderMapWithContext(
           &RenderFrameHostImpl::BindMediaRemoterFactoryReceiver>);
 #endif
 
-  map->Add<blink::mojom::OneShotBackgroundSyncService>(base::BindRepeating(
-      [](RenderFrameHost* host,
-         mojo::PendingReceiver<blink::mojom::OneShotBackgroundSyncService>
-             receiver) {
-        host->GetProcess()->CreateOneShotSyncService(host->GetStorageKey(),
-                                                     std::move(receiver));
-      }));
+  map->Add<blink::mojom::OneShotBackgroundSyncService>(
+      &OneShotBackgroundSyncServiceImpl::CreateForFrame);
 
-  map->Add<blink::mojom::PeriodicBackgroundSyncService>(base::BindRepeating(
-      [](RenderFrameHost* host,
-         mojo::PendingReceiver<blink::mojom::PeriodicBackgroundSyncService>
-             receiver) {
-        host->GetProcess()->CreatePeriodicSyncService(host->GetStorageKey(),
-                                                      std::move(receiver));
-      }));
+  map->Add<blink::mojom::PeriodicBackgroundSyncService>(
+      &PeriodicBackgroundSyncServiceImpl::CreateForFrame);
 
   map->Add<media::mojom::VideoDecodePerfHistory>(base::BindRepeating(
       [](RenderFrameHost* host,
@@ -1829,11 +1821,11 @@ void PopulateDedicatedWorkerBinders(DedicatedWorkerHost* host,
       base::FeatureList::IsEnabled(
           blink::features::kServiceWorkerBackgroundSyncInDedicatedWorker)) {
     map->Add<blink::mojom::OneShotBackgroundSyncService>(
-        BindWorkerReceiverForStorageKey(
-            &RenderProcessHostImpl::CreateOneShotSyncService, host));
+        base::BindRepeating(&DedicatedWorkerHost::CreateOneShotSyncService,
+                            base::Unretained(host)));
     map->Add<blink::mojom::PeriodicBackgroundSyncService>(
-        BindWorkerReceiverForStorageKey(
-            &RenderProcessHostImpl::CreatePeriodicSyncService, host));
+        base::BindRepeating(&DedicatedWorkerHost::CreatePeriodicSyncService,
+                            base::Unretained(host)));
   }
   map->Add<blink::mojom::NotificationService>(BindNotificationService(
       host->GetAncestorRenderFrameHostId(),
@@ -2096,6 +2088,12 @@ void PopulateServiceWorkerBinders(ServiceWorkerHost* host,
       &ServiceWorkerHost::BindClipboardHost, base::Unretained(host)));
   map->Add<network::mojom::RestrictedCookieManager>(base::BindRepeating(
       &ServiceWorkerHost::BindRestrictedCookieManager, base::Unretained(host)));
+  map->Add<blink::mojom::OneShotBackgroundSyncService>(
+      base::BindRepeating(&ServiceWorkerHost::BindOneShotBackgroundSyncService,
+                          base::Unretained(host)));
+  map->Add<blink::mojom::PeriodicBackgroundSyncService>(
+      base::BindRepeating(&ServiceWorkerHost::BindPeriodicBackgroundSyncService,
+                          base::Unretained(host)));
 
   // RenderProcessHost binders
   map->Add<media::mojom::VideoDecodePerfHistory>(BindServiceWorkerReceiver(
@@ -2127,12 +2125,6 @@ void PopulateBinderMapWithContext(
       &RenderProcessHostImpl::CreatePermissionService, host));
 
   // RenderProcessHost binders taking a storage key
-  map->Add<blink::mojom::OneShotBackgroundSyncService>(
-      BindServiceWorkerReceiverForStorageKey(
-          &RenderProcessHostImpl::CreateOneShotSyncService, host));
-  map->Add<blink::mojom::PeriodicBackgroundSyncService>(
-      BindServiceWorkerReceiverForStorageKey(
-          &RenderProcessHostImpl::CreatePeriodicSyncService, host));
   map->Add<blink::mojom::PushMessaging>(BindServiceWorkerReceiverForStorageKey(
       &RenderProcessHostImpl::BindPushMessaging, host));
   map->Add<blink::mojom::IDBFactory>(

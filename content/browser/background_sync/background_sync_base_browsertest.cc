@@ -7,9 +7,11 @@
 #include <memory>
 #include <set>
 #include <vector>
+
 #include "base/metrics/field_trial_param_associator.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/test_future.h"
 #include "content/browser/background_sync/background_sync_manager.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/browser_context.h"
@@ -22,6 +24,7 @@
 #include "content/shell/browser/shell.h"
 #include "content/test/mock_background_sync_controller.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
+#include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom-shared.h"
 
 namespace content {
 
@@ -222,6 +225,30 @@ EvalJsResult BackgroundSyncBaseBrowserTest::PopConsoleString() {
 void BackgroundSyncBaseBrowserTest::RegisterServiceWorker() {
   ASSERT_EQ(BuildExpectedResult("service worker", "registered"),
             EvalJs(web_contents(), "registerServiceWorker()"));
+}
+
+scoped_refptr<ServiceWorkerRegistration>
+BackgroundSyncBaseBrowserTest::GetServiceWorkerRegistration() {
+  StoragePartitionImpl* storage = GetStorage();
+  auto* sw_context = static_cast<ServiceWorkerContextWrapper*>(
+      storage->GetServiceWorkerContext());
+  const GURL url = https_server_->GetURL(kDefaultTestURL);
+  base::test::TestFuture<blink::ServiceWorkerStatusCode,
+                         scoped_refptr<ServiceWorkerRegistration>>
+      future;
+  sw_context->FindReadyRegistrationForClientUrl(
+      url, blink::StorageKey::CreateFirstParty(url::Origin::Create(url)),
+      future.GetCallback());
+  EXPECT_EQ(blink::ServiceWorkerStatusCode::kOk, future.Get<0>());
+  EXPECT_TRUE(future.Get<1>());
+  return future.Get<1>();
+}
+
+int64_t BackgroundSyncBaseBrowserTest::GetServiceWorkerRegistrationId() {
+  scoped_refptr<ServiceWorkerRegistration> registration =
+      GetServiceWorkerRegistration();
+  return registration ? registration->id()
+                      : blink::mojom::kInvalidServiceWorkerRegistrationId;
 }
 
 }  // namespace content

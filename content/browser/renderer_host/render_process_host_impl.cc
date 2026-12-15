@@ -2948,24 +2948,6 @@ void RenderProcessHostImpl::BindAecDumpManager(
   aec_dump_manager_.AddReceiver(std::move(receiver));
 }
 
-void RenderProcessHostImpl::CreateOneShotSyncService(
-    const blink::StorageKey& storage_key,
-    mojo::PendingReceiver<blink::mojom::OneShotBackgroundSyncService>
-        receiver) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
-  storage_partition_impl_->GetBackgroundSyncContext()->CreateOneShotSyncService(
-      storage_key, this, std::move(receiver));
-}
-
-void RenderProcessHostImpl::CreatePeriodicSyncService(
-    const blink::StorageKey& storage_key,
-    mojo::PendingReceiver<blink::mojom::PeriodicBackgroundSyncService>
-        receiver) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
-  storage_partition_impl_->GetBackgroundSyncContext()
-      ->CreatePeriodicSyncService(storage_key, this, std::move(receiver));
-}
-
 void RenderProcessHostImpl::BindPushMessaging(
     const blink::StorageKey& storage_key,
     mojo::PendingReceiver<blink::mojom::PushMessaging> receiver) {

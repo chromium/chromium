@@ -9,8 +9,10 @@
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/modules/service_worker/service_worker_registration.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -28,15 +30,44 @@ SyncManager::SyncManager(ServiceWorkerRegistration* registration)
 
 mojom::blink::OneShotBackgroundSyncService*
 SyncManager::GetBackgroundSyncServiceRemote() {
-  if (!background_sync_service_.is_bound()) {
-    ExecutionContext* execution_context = registration_->GetExecutionContext();
-    if (execution_context) {
-      execution_context->GetBrowserInterfaceBroker().GetInterface(
-          background_sync_service_.BindNewPipeAndPassReceiver(
-              execution_context->GetTaskRunner(TaskType::kMiscPlatformAPI)));
-    }
+  ExecutionContext* execution_context = registration_->GetExecutionContext();
+  if (!execution_context) {
+    OnServiceConnectionError();
+    document_ = nullptr;
+    return nullptr;
+  }
+  Document* current_document = nullptr;
+  if (auto* window = DynamicTo<LocalDOMWindow>(execution_context)) {
+    current_document = window->document();
+  }
+  if (!background_sync_service_.is_bound() ||
+      !background_sync_service_.is_connected() ||
+      document_ != current_document) {
+    OnServiceConnectionError();
+    document_ = current_document;
+    execution_context->GetBrowserInterfaceBroker().GetInterface(
+        background_sync_service_.BindNewPipeAndPassReceiver(
+            execution_context->GetTaskRunner(TaskType::kMiscPlatformAPI)));
+    background_sync_service_.set_disconnect_handler(BindOnce(
+        &SyncManager::OnServiceConnectionError, WrapWeakPersistent(this)));
   }
   return background_sync_service_.get();
+}
+
+void SyncManager::OnServiceConnectionError() {
+  background_sync_service_.reset();
+  HeapHashSet<Member<ScriptPromiseResolverBase>> pending_requests;
+  pending_requests.swap(pending_requests_);
+  for (const auto& resolver : pending_requests) {
+    ScriptState* script_state = resolver->GetScriptState();
+    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
+                                       script_state)) {
+      continue;
+    }
+    ScriptState::Scope scope(script_state);
+    resolver->RejectWithDOMException(DOMExceptionCode::kUnknownError,
+                                     "Background Sync is disabled.");
+  }
 }
 
 ScriptPromise<IDLUndefined> SyncManager::registerFunction(
@@ -75,6 +106,7 @@ ScriptPromise<IDLUndefined> SyncManager::registerFunction(
       mojom::blink::SyncRegistrationOptions::New();
   sync_registration->tag = tag;
 
+  pending_requests_.insert(resolver);
   background_sync_service->Register(
       std::move(sync_registration), registration_->RegistrationId(),
       resolver->WrapCallbackInScriptScope(
@@ -108,10 +140,11 @@ ScriptPromise<IDLSequence<IDLString>> SyncManager::getTags(
           script_state);
   auto promise = resolver->Promise();
 
+  pending_requests_.insert(resolver);
   background_sync_service->GetRegistrations(
       registration_->RegistrationId(),
-      resolver->WrapCallbackInScriptScope(
-          BindOnce(&SyncManager::GetRegistrationsCallback)));
+      resolver->WrapCallbackInScriptScope(BindOnce(
+          &SyncManager::GetRegistrationsCallback, WrapPersistent(this))));
 
   return promise;
 }
@@ -121,6 +154,7 @@ void SyncManager::RegisterCallback(
     mojom::blink::BackgroundSyncError error,
     mojom::blink::SyncRegistrationOptionsPtr options) {
   DCHECK(resolver);
+  pending_requests_.erase(resolver);
   // TODO(iclelland): Determine the correct error message to return in each case
   switch (error) {
     case mojom::blink::BackgroundSyncError::NONE:
@@ -130,11 +164,12 @@ void SyncManager::RegisterCallback(
       }
       // Let the service know that the registration promise is resolved so that
       // it can fire the event.
-
-      background_sync_service_->DidResolveRegistration(
-          mojom::blink::BackgroundSyncRegistrationInfo::New(
-              registration_->RegistrationId(), options->tag,
-              mojom::blink::BackgroundSyncType::ONE_SHOT));
+      if (auto* background_sync_service = GetBackgroundSyncServiceRemote()) {
+        background_sync_service->DidResolveRegistration(
+            mojom::blink::BackgroundSyncRegistrationInfo::New(
+                registration_->RegistrationId(), options->tag,
+                mojom::blink::BackgroundSyncType::ONE_SHOT));
+      }
       break;
     case mojom::blink::BackgroundSyncError::NOT_FOUND:
       NOTREACHED();
@@ -160,12 +195,12 @@ void SyncManager::RegisterCallback(
   }
 }
 
-// static
 void SyncManager::GetRegistrationsCallback(
     ScriptPromiseResolver<IDLSequence<IDLString>>* resolver,
     mojom::blink::BackgroundSyncError error,
     Vector<mojom::blink::SyncRegistrationOptionsPtr> registrations) {
   DCHECK(resolver);
+  pending_requests_.erase(resolver);
   // TODO(iclelland): Determine the correct error message to return in each case
   switch (error) {
     case mojom::blink::BackgroundSyncError::NONE: {
@@ -195,7 +230,9 @@ void SyncManager::GetRegistrationsCallback(
 
 void SyncManager::Trace(Visitor* visitor) const {
   visitor->Trace(registration_);
+  visitor->Trace(document_);
   visitor->Trace(background_sync_service_);
+  visitor->Trace(pending_requests_);
   ScriptWrappable::Trace(visitor);
 }
 

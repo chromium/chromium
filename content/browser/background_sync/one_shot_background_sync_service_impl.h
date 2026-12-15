@@ -8,31 +8,38 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
-#include "base/memory/weak_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "content/browser/background_sync/background_sync_manager.h"
 #include "content/browser/background_sync/background_sync_registration_helper.h"
 #include "content/common/content_export.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
-#include "mojo/public/cpp/bindings/receiver.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/background_sync/background_sync.mojom.h"
 
 namespace content {
 
 class BackgroundSyncContextImpl;
+class RenderFrameHost;
 
 class CONTENT_EXPORT OneShotBackgroundSyncServiceImpl
     : public blink::mojom::OneShotBackgroundSyncService {
  public:
-  OneShotBackgroundSyncServiceImpl(
-      BackgroundSyncContextImpl* background_sync_context,
-      const blink::StorageKey& storage_key,
-      RenderProcessHost* render_process_host,
+  // Creates a document-scoped OneShotBackgroundSyncService bound to
+  // `render_frame_host`.
+  static void CreateForFrame(
+      RenderFrameHost* render_frame_host,
       mojo::PendingReceiver<blink::mojom::OneShotBackgroundSyncService>
           receiver);
+
+  OneShotBackgroundSyncServiceImpl(
+      scoped_refptr<BackgroundSyncContextImpl> background_sync_context,
+      const blink::StorageKey& storage_key,
+      RenderProcessHost* render_process_host,
+      std::optional<WeakDocumentPtr> weak_document_ptr = std::nullopt);
 
   OneShotBackgroundSyncServiceImpl(const OneShotBackgroundSyncServiceImpl&) =
       delete;
@@ -40,9 +47,6 @@ class CONTENT_EXPORT OneShotBackgroundSyncServiceImpl
       const OneShotBackgroundSyncServiceImpl&) = delete;
 
   ~OneShotBackgroundSyncServiceImpl() override;
-
- private:
-  friend class OneShotBackgroundSyncServiceImplTest;
 
   // blink::mojom::OneShotBackgroundSyncService methods:
   void Register(blink::mojom::SyncRegistrationOptionsPtr options,
@@ -53,19 +57,12 @@ class CONTENT_EXPORT OneShotBackgroundSyncServiceImpl
   void GetRegistrations(int64_t sw_registration_id,
                         GetRegistrationsCallback callback) override;
 
-  // Called when a disconnection is detected on |receiver_|.
-  void OnMojoDisconnect();
-
-  // |background_sync_context_| owns |this|.
-  const raw_ptr<BackgroundSyncContextImpl> background_sync_context_;
+ private:
+  const scoped_refptr<BackgroundSyncContextImpl> background_sync_context_;
 
   blink::StorageKey storage_key_;
 
   std::unique_ptr<BackgroundSyncRegistrationHelper> registration_helper_;
-  mojo::Receiver<blink::mojom::OneShotBackgroundSyncService> receiver_;
-
-  base::WeakPtrFactory<blink::mojom::OneShotBackgroundSyncService>
-      weak_ptr_factory_{this};
 };
 
 }  // namespace content

@@ -17,6 +17,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "components/services/storage/privileged/cpp/bucket_client_info.h"
 #include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -59,6 +60,7 @@
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/common/tokens/tokens_mojom_traits.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
+#include "third_party/blink/public/mojom/background_sync/background_sync.mojom.h"
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom.h"
 #include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
@@ -2625,6 +2627,49 @@ TEST_F(DedicatedWorkerServiceImplTest,
   worker->remote_host().FlushForTesting();
   EXPECT_TRUE(host->browser_interface_broker_receiver_for_testing().is_bound());
   worker->browser_interface_broker().FlushForTesting();
+}
+
+TEST_F(DedicatedWorkerServiceImplTest,
+       BackgroundSyncPipesDisconnectedWhenWorkerDestroyed) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {blink::features::kServiceWorkerInDedicatedWorker,
+       blink::features::kServiceWorkerBackgroundSyncInDedicatedWorker},
+      {});
+
+  WorkerAndHost state = CreateWorkerAndHost();
+  ASSERT_TRUE(state.host);
+
+  DidStartScriptLoad(state.host, GURL("https://example.com/worker.js"),
+                     /*response_head=*/nullptr);
+  state.worker->FlushForTesting();
+
+  mojo::Remote<blink::mojom::OneShotBackgroundSyncService> one_shot_remote;
+  mojo::Remote<blink::mojom::PeriodicBackgroundSyncService> periodic_remote;
+  state.worker->browser_interface_broker()->GetInterface(
+      one_shot_remote.BindNewPipeAndPassReceiver());
+  state.worker->browser_interface_broker()->GetInterface(
+      periodic_remote.BindNewPipeAndPassReceiver());
+  state.worker->browser_interface_broker().FlushForTesting();
+  one_shot_remote.FlushForTesting();
+  periodic_remote.FlushForTesting();
+  EXPECT_TRUE(one_shot_remote.is_connected());
+  EXPECT_TRUE(periodic_remote.is_connected());
+
+  // Destroying the dedicated worker tears down its DedicatedWorkerHost and
+  // disconnects both Background Sync pipes.
+  base::test::TestFuture<void> one_shot_disconnected;
+  base::test::TestFuture<void> periodic_disconnected;
+  one_shot_remote.set_disconnect_handler(one_shot_disconnected.GetCallback());
+  periodic_remote.set_disconnect_handler(periodic_disconnected.GetCallback());
+
+  state.host = nullptr;
+  state.worker.reset();
+
+  EXPECT_TRUE(one_shot_disconnected.Wait());
+  EXPECT_TRUE(periodic_disconnected.Wait());
+  EXPECT_FALSE(one_shot_remote.is_connected());
+  EXPECT_FALSE(periodic_remote.is_connected());
 }
 
 }  // namespace content

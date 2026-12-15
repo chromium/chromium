@@ -16,6 +16,8 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/notreached.h"
+#include "content/browser/background_sync/one_shot_background_sync_service_impl.h"
+#include "content/browser/background_sync/periodic_background_sync_service_impl.h"
 #include "content/browser/broadcast_channel/broadcast_channel_provider.h"
 #include "content/browser/broadcast_channel/broadcast_channel_service.h"
 #include "content/browser/buckets/bucket_manager.h"
@@ -29,6 +31,7 @@
 #include "content/browser/service_worker/service_worker_container_host.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_version.h"
+#include "content/browser/storage_partition_impl.h"
 #include "content/browser/websockets/websocket_connector_impl.h"
 #include "content/browser/webtransport/web_transport_connector_impl.h"
 #include "content/public/browser/browser_context.h"
@@ -559,6 +562,40 @@ void ServiceWorkerHost::OnRestrictedCookieManagerDisconnected(
     mojo::ReceiverId receiver_id) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   restricted_cookie_managers_.Remove(receiver_id);
+}
+
+void ServiceWorkerHost::BindOneShotBackgroundSyncService(
+    mojo::PendingReceiver<blink::mojom::OneShotBackgroundSyncService>
+        receiver) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  RenderProcessHost* process = RenderProcessHost::FromID(worker_process_id_);
+  if (!process) {
+    return;
+  }
+  auto* storage_partition =
+      static_cast<StoragePartitionImpl*>(process->GetStoragePartition());
+  one_shot_background_sync_services_.Add(
+      std::make_unique<OneShotBackgroundSyncServiceImpl>(
+          storage_partition->GetBackgroundSyncContext(), version_->key(),
+          process),
+      std::move(receiver));
+}
+
+void ServiceWorkerHost::BindPeriodicBackgroundSyncService(
+    mojo::PendingReceiver<blink::mojom::PeriodicBackgroundSyncService>
+        receiver) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  RenderProcessHost* process = RenderProcessHost::FromID(worker_process_id_);
+  if (!process) {
+    return;
+  }
+  auto* storage_partition =
+      static_cast<StoragePartitionImpl*>(process->GetStoragePartition());
+  periodic_background_sync_services_.Add(
+      std::make_unique<PeriodicBackgroundSyncServiceImpl>(
+          storage_partition->GetBackgroundSyncContext(), version_->key(),
+          process),
+      std::move(receiver));
 }
 
 void ServiceWorkerHost::BindUsbService(

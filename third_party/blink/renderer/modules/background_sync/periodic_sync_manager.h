@@ -11,6 +11,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/mojo/heap_mojo_wrapper_mode.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
@@ -18,6 +19,7 @@
 namespace blink {
 
 class BackgroundSyncOptions;
+class Document;
 class ExceptionState;
 class ScriptState;
 class ServiceWorkerRegistration;
@@ -46,6 +48,7 @@ class PeriodicSyncManager final : public ScriptWrappable {
   // with the the browser's BackgroundSyncService is created the first time this
   // method is called.
   mojom::blink::PeriodicBackgroundSyncService* GetBackgroundSyncServiceRemote();
+  void OnServiceConnectionError();
 
   // Callbacks
   void RegisterCallback(ScriptPromiseResolver<IDLUndefined>* resolver,
@@ -59,8 +62,10 @@ class PeriodicSyncManager final : public ScriptWrappable {
                           mojom::blink::BackgroundSyncError error);
 
   Member<ServiceWorkerRegistration> registration_;
+  WeakMember<Document> document_;
   HeapMojoRemote<mojom::blink::PeriodicBackgroundSyncService>
       background_sync_service_;
+  HeapHashSet<Member<ScriptPromiseResolverBase>> pending_requests_;
 };
 
 }  // namespace blink

@@ -71,6 +71,8 @@ class BackgroundSyncBaseBrowserTest : public ContentBrowserTest {
 
   EvalJsResult PopConsoleString();
   void RegisterServiceWorker();
+  scoped_refptr<ServiceWorkerRegistration> GetServiceWorkerRegistration();
+  int64_t GetServiceWorkerRegistrationId();
   void SetIncognitoMode(bool incognito);
   WebContents* web_contents();
   void LoadTestPage(const std::string& path);

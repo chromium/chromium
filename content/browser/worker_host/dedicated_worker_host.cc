@@ -19,6 +19,8 @@
 #include "base/memory/safety_checks.h"
 #include "base/strings/strcat.h"
 #include "build/build_config.h"
+#include "content/browser/background_sync/one_shot_background_sync_service_impl.h"
+#include "content/browser/background_sync/periodic_background_sync_service_impl.h"
 #include "content/browser/blob_storage/chrome_blob_storage_context.h"
 #include "content/browser/broadcast_channel/broadcast_channel_provider.h"
 #include "content/browser/broadcast_channel/broadcast_channel_service.h"
@@ -1082,6 +1084,28 @@ void DedicatedWorkerHost::CreateWebUsbService(
   }
 
   ancestor_render_frame_host->CreateWebUsbService(std::move(receiver));
+}
+
+void DedicatedWorkerHost::CreateOneShotSyncService(
+    mojo::PendingReceiver<blink::mojom::OneShotBackgroundSyncService>
+        receiver) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  one_shot_background_sync_services_.Add(
+      std::make_unique<OneShotBackgroundSyncServiceImpl>(
+          GetStoragePartitionImpl()->GetBackgroundSyncContext(),
+          GetWorkerStorageKey(), GetProcessHost(), ancestor_document_),
+      std::move(receiver));
+}
+
+void DedicatedWorkerHost::CreatePeriodicSyncService(
+    mojo::PendingReceiver<blink::mojom::PeriodicBackgroundSyncService>
+        receiver) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  periodic_background_sync_services_.Add(
+      std::make_unique<PeriodicBackgroundSyncServiceImpl>(
+          GetStoragePartitionImpl()->GetBackgroundSyncContext(),
+          GetWorkerStorageKey(), GetProcessHost(), ancestor_document_),
+      std::move(receiver));
 }
 
 void DedicatedWorkerHost::CreateWebSocketConnector(

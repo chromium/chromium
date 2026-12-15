@@ -12,13 +12,10 @@
 #include "build/build_config.h"
 #include "content/browser/background_sync/background_sync_launcher.h"
 #include "content/browser/background_sync/background_sync_manager.h"
-#include "content/browser/background_sync/one_shot_background_sync_service_impl.h"
-#include "content/browser/background_sync/periodic_background_sync_service_impl.h"
 #include "content/browser/devtools/devtools_background_services_context_impl.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
-#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/background_sync/background_sync.mojom.h"
 #include "url/origin.h"
 
@@ -37,8 +34,6 @@ BackgroundSyncContextImpl::~BackgroundSyncContextImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   CHECK(!background_sync_manager_, base::NotFatalUntil::M159);
-  CHECK(one_shot_sync_services_.empty(), base::NotFatalUntil::M159);
-  CHECK(periodic_sync_services_.empty(), base::NotFatalUntil::M159);
 }
 
 // static
@@ -64,53 +59,7 @@ void BackgroundSyncContextImpl::Init(
 
 void BackgroundSyncContextImpl::Shutdown() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  one_shot_sync_services_.clear();
-  periodic_sync_services_.clear();
   background_sync_manager_.reset();
-}
-
-void BackgroundSyncContextImpl::CreateOneShotSyncService(
-    const blink::StorageKey& storage_key,
-    RenderProcessHost* render_process_host,
-    mojo::PendingReceiver<blink::mojom::OneShotBackgroundSyncService>
-        receiver) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(background_sync_manager_, base::NotFatalUntil::M159);
-  one_shot_sync_services_.insert(
-      std::make_unique<OneShotBackgroundSyncServiceImpl>(
-          this, storage_key, render_process_host, std::move(receiver)));
-}
-
-void BackgroundSyncContextImpl::CreatePeriodicSyncService(
-    const blink::StorageKey& storage_key,
-    RenderProcessHost* render_process_host,
-    mojo::PendingReceiver<blink::mojom::PeriodicBackgroundSyncService>
-        receiver) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(background_sync_manager_, base::NotFatalUntil::M159);
-  periodic_sync_services_.insert(
-      std::make_unique<PeriodicBackgroundSyncServiceImpl>(
-          this, storage_key, render_process_host, std::move(receiver)));
-}
-
-void BackgroundSyncContextImpl::OneShotSyncServiceHadConnectionError(
-    OneShotBackgroundSyncServiceImpl* service) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(service, base::NotFatalUntil::M159);
-
-  auto iter = one_shot_sync_services_.find(service);
-  CHECK(iter != one_shot_sync_services_.end());
-  one_shot_sync_services_.erase(iter);
-}
-
-void BackgroundSyncContextImpl::PeriodicSyncServiceHadConnectionError(
-    PeriodicBackgroundSyncServiceImpl* service) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(service, base::NotFatalUntil::M159);
-
-  auto iter = periodic_sync_services_.find(service);
-  CHECK(iter != periodic_sync_services_.end());
-  periodic_sync_services_.erase(iter);
 }
 
 BackgroundSyncManager* BackgroundSyncContextImpl::background_sync_manager()
