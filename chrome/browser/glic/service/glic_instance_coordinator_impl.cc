@@ -1083,15 +1083,6 @@ GlicInvocationHandle GlicInstanceCoordinatorImpl::InvokeInternal(
     }
   }
 
-  // Route eligible profiles to Android native FRE. Keep after the rejections
-  // above: this logs, and can activate the Finch study.
-  const NativeFreSelectionOutcome fre_selection =
-      GetNativeFreSelectionOutcome(options, profile_);
-  metrics_.RecordNativeFreSelectionOutcome(fre_selection);
-  if (fre_selection == NativeFreSelectionOutcome::kNative) {
-    options.fre_override = mojom::FreOverride::kNativeFre;
-  }
-
   auto handler = std::make_unique<GlicInvokeHandler>(
       *instance, resolved_target, std::move(options),
       std::move(auto_submit_options), auto_submit_passkey, std::move(metrics),

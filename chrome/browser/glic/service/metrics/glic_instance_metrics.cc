@@ -1738,6 +1738,17 @@ void GlicInstanceMetrics::OnWebClientCleared() {
   tooltip_shown_in_session_ = false;
 }
 
+void GlicInstanceMetrics::RecordNativeFreSelectionOutcome(
+    NativeFreSelectionOutcome outcome) {
+#if BUILDFLAG(IS_ANDROID)
+  // A consented profile gets no FRE, so there is no routing decision to record.
+  if (outcome == NativeFreSelectionOutcome::kAlreadyConsented) {
+    return;
+  }
+  metric_reporter_.RecordEnumeration("Fre.Android.SelectionOutcome2", outcome);
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
 void GlicInstanceMetrics::OnNativeFreAccepted() {
   if (native_fre_state_ == NativeFreState::kAccepted) {
     return;

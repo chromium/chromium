@@ -312,6 +312,10 @@ class GlicInstanceMetrics : public GlicInstanceMetricsBackwardsCompatibility {
   // hibernation).
   void OnWebClientCleared();
 
+  // Records the native FRE routing outcome of an invocation for a profile
+  // that has not consented. Android only.
+  void RecordNativeFreSelectionOutcome(NativeFreSelectionOutcome outcome);
+
   // Updates metrics state when the user accepts the native FRE.
   void OnNativeFreAccepted();
 

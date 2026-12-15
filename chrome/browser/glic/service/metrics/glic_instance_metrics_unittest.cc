@@ -14,6 +14,7 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
@@ -5920,6 +5921,23 @@ TEST_F(GlicInstanceMetricsTest,
   metrics_.OnOptinImpression();
 
   EXPECT_EQ(user_action_tester_.GetActionCount("Glic.Fre.UnexpectedWebFre"), 0);
+}
+
+TEST_F(GlicInstanceMetricsTest, RecordNativeFreSelectionOutcome) {
+  metrics_.RecordNativeFreSelectionOutcome(
+      NativeFreSelectionOutcome::kAlreadyConsented);
+  histogram_tester_.ExpectTotalCount("Glic.Fre.Android.SelectionOutcome2", 0);
+
+  metrics_.RecordNativeFreSelectionOutcome(NativeFreSelectionOutcome::kNative);
+#if BUILDFLAG(IS_ANDROID)
+  histogram_tester_.ExpectUniqueSample("Glic.Fre.Android.SelectionOutcome2",
+                                       NativeFreSelectionOutcome::kNative, 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Glic.Consumer.Fre.Android.SelectionOutcome2",
+      NativeFreSelectionOutcome::kNative, 1);
+#else
+  histogram_tester_.ExpectTotalCount("Glic.Fre.Android.SelectionOutcome2", 0);
+#endif
 }
 
 TEST_F(GlicInstanceMetricsTest, FreShownAndDismissed) {

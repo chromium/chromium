@@ -26,6 +26,7 @@
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/service/glic_instance_helper.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
+#include "chrome/browser/glic/service/glic_invoke_preparation.h"
 #include "chrome/browser/glic/service/glic_invoke_task.h"
 #include "chrome/browser/glic/service/metrics/glic_invoke_metrics.h"
 #include "chrome/browser/profiles/profile.h"
@@ -422,6 +423,15 @@ void GlicInvokeHandler::Invoke() {
   // properly logged to the corresponding source.
   instance_->instance_metrics().MaybeSetInitialInvocationSource(
       options_.GetInvocationSource());
+
+  // Route eligible profiles to Android native FRE. Keep here (after all
+  // coordinator rejections): this logs, and can activate the Finch study.
+  const NativeFreSelectionOutcome fre_selection =
+      GetNativeFreSelectionOutcome(options_, instance_->profile());
+  instance_->instance_metrics().RecordNativeFreSelectionOutcome(fre_selection);
+  if (fre_selection == NativeFreSelectionOutcome::kNative) {
+    options_.fre_override = mojom::FreOverride::kNativeFre;
+  }
 
   timeout_timer_.Start(FROM_HERE, options_.timeout.value_or(kDefaultTimeout),
                        base::BindOnce(&GlicInvokeHandler::OnTimeout,

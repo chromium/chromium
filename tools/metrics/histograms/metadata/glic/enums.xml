@@ -1030,7 +1030,7 @@ chromium-metrics-reviews@google.com.
   </int>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/glic/service/glic_invoke_preparation.h:GlicNativeFreSelection) -->
+<!-- LINT.ThenChange(//chrome/browser/glic/service/metrics/metrics_types.h:GlicNativeFreSelection) -->
 
 <!-- LINT.IfChange(GlicNetworkWarmupResult) -->
 

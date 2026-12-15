@@ -481,6 +481,23 @@ enum class OptInFlow {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicOptInFlowSource)
 
+// Routing decision for whether an Android invocation uses the native FRE.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(GlicNativeFreSelection)
+enum class NativeFreSelectionOutcome {
+  kNative = 0,
+  kWebFreOverride = 1,
+  kWebSpecialCase = 2,
+  kWebIneligibleOrDisabled = 3,
+  kAlreadyConsented = 4,
+  kWebSignedOut = 5,
+  kWebSignInError = 6,
+  kWebNotReadyOther = 7,
+  kMaxValue = kWebNotReadyOther,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicNativeFreSelection)
+
 std::string GetDaisyChainSourceString(DaisyChainSource source);
 
 ResponseSegmentation GetResponseSegmentation(bool attached,

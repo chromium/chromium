@@ -10,6 +10,7 @@
 #include "base/types/expected.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/service/glic_invoke_handler.h"
+#include "chrome/browser/glic/service/metrics/metrics_types.h"
 
 class Profile;
 
@@ -39,23 +40,6 @@ bool ShouldUseTrustFirstInlineFre(Profile* profile);
 // Returns whether `options` uses a special-case web FRE where native FRE must
 // be skipped even when `options.fre_override` is `kUnspecified`.
 bool HasSpecialCaseWebFre(const GlicInvokeOptions& options);
-
-// Routing decision for whether an Android invocation uses the native FRE.
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-// LINT.IfChange(GlicNativeFreSelection)
-enum class NativeFreSelectionOutcome {
-  kNative = 0,
-  kWebFreOverride = 1,
-  kWebSpecialCase = 2,
-  kWebIneligibleOrDisabled = 3,
-  kAlreadyConsented = 4,
-  kWebSignedOut = 5,
-  kWebSignInError = 6,
-  kWebNotReadyOther = 7,
-  kMaxValue = kWebNotReadyOther,
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/glic/enums.xml:GlicNativeFreSelection)
 
 // Returns the Android native FRE routing outcome for an invocation.
 NativeFreSelectionOutcome GetNativeFreSelectionOutcome(
