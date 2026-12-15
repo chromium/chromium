@@ -8403,7 +8403,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Media.TrackChangePipelineStatus.{DemuxerName}"
-    enum="PipelineStatus" expires_after="2026-12-28">
+    enum="PipelineStatus" expires_after="2027-03-28">
   <owner>tmathmeyer@chromium.org</owner>
   <owner>media-dev@chromium.org</owner>
   <summary>
