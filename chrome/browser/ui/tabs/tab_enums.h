@@ -163,6 +163,15 @@ enum class TabGroupFocusExitReason {
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/tab/enums.xml:TabGroupFocusExitReason)
 
+// Reasons for placing a freezing vote on a tab.
+enum class FreezingVoteReason {
+  // For the tabs inside a collapsed tab group.
+  kCollapsedGroup,
+
+  // For the unpinned tabs outside a focused tab group.
+  kFocusedGroup,
+};
+
 namespace tabs {
 
 // Source-agnostic agent activity state for a tab in the tab strip.
@@ -175,5 +184,4 @@ enum class AgentActivityState {
 };
 
 }  // namespace tabs
-
 #endif  // CHROME_BROWSER_UI_TABS_TAB_ENUMS_H_
