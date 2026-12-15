@@ -15,10 +15,12 @@ export function signalSlice<T, K extends keyof T>(
   return computed({
     get: (): T[K] => signal.value[key],
     set: (val: T[K]) => {
-      signal.update((s) => ({
-                      ...s,
-                      [key]: val,
-                    }));
+      signal.update((s) => {
+        return {
+          ...s,
+          [key]: val,
+        };
+      });
     },
   });
 }

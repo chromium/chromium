@@ -51,10 +51,12 @@ export function formatDuration(
 }
 
 const useDateFormat = cacheLatest(
-  (locale: Intl.LocalesArgument) => new Intl.DateTimeFormat(locale, {
-    month: 'short',
-    day: 'numeric',
-  }),
+  (locale: Intl.LocalesArgument) => {
+    return new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      day: 'numeric',
+    });
+  },
 );
 
 /**
@@ -73,11 +75,13 @@ export function formatDate(
 }
 
 const useTimeFormat = cacheLatest(
-  (locale: Intl.LocalesArgument) => new Intl.DateTimeFormat(locale, {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  }),
+  (locale: Intl.LocalesArgument) => {
+    return new Intl.DateTimeFormat(locale, {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  },
 );
 
 /**
@@ -96,10 +100,12 @@ export function formatTime(
 }
 
 const useFullDatetimeFormat = cacheLatest(
-  (locale: Intl.LocalesArgument) => new Intl.DateTimeFormat(locale, {
-    dateStyle: 'long',
-    timeStyle: 'medium',
-  }),
+  (locale: Intl.LocalesArgument) => {
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: 'long',
+      timeStyle: 'medium',
+    });
+  },
 );
 
 /**
@@ -146,10 +152,12 @@ export function getYesterday(): number {
 }
 
 const useMonthFormat = cacheLatest(
-  (locale: Intl.LocalesArgument) => new Intl.DateTimeFormat(locale, {
-    month: 'long',
-    year: 'numeric',
-  }),
+  (locale: Intl.LocalesArgument) => {
+    return new Intl.DateTimeFormat(locale, {
+      month: 'long',
+      year: 'numeric',
+    });
+  },
 );
 
 /**

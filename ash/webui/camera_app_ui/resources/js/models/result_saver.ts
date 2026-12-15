@@ -166,11 +166,12 @@ export class DefaultResultSaver implements ResultSaver {
     }
 
     try {
-      const filesWithTime = await Promise.all(
-          files.map(async (file) => ({
-                      file,
-                      time: (await file.getLastModificationTime()),
-                    })));
+      const filesWithTime = await Promise.all(files.map(async (file) => {
+        return {
+          file,
+          time: (await file.getLastModificationTime()),
+        };
+      }));
       const lastFile =
           filesWithTime.reduce((last, cur) => last.time > cur.time ? last : cur)
               .file;

@@ -79,9 +79,10 @@ export class VideoResolutionSettings extends BaseSettings {
   private getSupportedConstFpsOptionsLength(option: VideoResolutionOption):
       number {
     return option.fpsOptions
-        .filter(
-            (fpsOption) => fpsOption.constFps !== null &&
-                SUPPORTED_CONSTANT_FPS.includes(fpsOption.constFps))
+        .filter((fpsOption) => {
+          return fpsOption.constFps !== null &&
+              SUPPORTED_CONSTANT_FPS.includes(fpsOption.constFps);
+        })
         .length;
   }
 

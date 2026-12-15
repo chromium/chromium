@@ -28,10 +28,10 @@ const MAX_SCAN_SIZE = 720;
 // TODO(b/172879638): Change 1.0 to match the final UI spec.
 const ACTIVE_SCAN_RATIO = 1.0;
 
-const getBarcodeWorker = lazySingleton(
-    () => comlink.wrap<BarcodeWorker>(new Worker(
-        getSanitizedScriptUrl('/js/models/barcode_worker.js'),
-        {type: 'module'})));
+const getBarcodeWorker = lazySingleton(() => {
+  return comlink.wrap<BarcodeWorker>(new Worker(
+      getSanitizedScriptUrl('/js/models/barcode_worker.js'), {type: 'module'}));
+});
 
 /**
  * A barcode scanner to detect barcodes from a camera stream.

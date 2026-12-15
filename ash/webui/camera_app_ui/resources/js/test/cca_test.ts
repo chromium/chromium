@@ -324,9 +324,10 @@ export class CcaTest {
   static async getNumOfCameras(): Promise<number> {
     const devices = await navigator.mediaDevices.enumerateDevices();
     return devices
-        .filter(
-            (d) => d.kind === 'videoinput' &&
-                !d.label.startsWith('Virtual Camera'))
+        .filter((d) => {
+          return d.kind === 'videoinput' &&
+              !d.label.startsWith('Virtual Camera');
+        })
         .length;
   }
 

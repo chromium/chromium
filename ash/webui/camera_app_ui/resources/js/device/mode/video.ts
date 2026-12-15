@@ -637,8 +637,10 @@ export class Video extends ModeBase {
       this.recordTime.start();
       let videoSaver: VideoSaver|null = null;
 
-      const isVideoTooShort = () => this.recordTime.inMilliseconds() <
-          MINIMUM_VIDEO_DURATION_IN_MILLISECONDS;
+      const isVideoTooShort = () => {
+        return this.recordTime.inMilliseconds() <
+            MINIMUM_VIDEO_DURATION_IN_MILLISECONDS;
+      };
 
       try {
         try {

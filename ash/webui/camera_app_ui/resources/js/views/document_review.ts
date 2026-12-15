@@ -182,10 +182,11 @@ export class DocumentReview extends View {
       },
       onUpdatePage: async ({corners, rotation}) => {
         const page = this.pages[this.selectedIndex];
-        const isCornersUpdated = page.isCornersUpdated ||
-            page.corners.some(
-                (oldCorner, i) => oldCorner.x !== corners[i].x ||
-                    oldCorner.y !== corners[i].y);
+        const isCornersUpdated =
+            page.isCornersUpdated || page.corners.some((oldCorner, i) => {
+              return oldCorner.x !== corners[i].x ||
+                  oldCorner.y !== corners[i].y;
+            });
         const isRotationUpdated =
             page.isRotationUpdated || page.rotation !== rotation;
         await this.updatePage(this.selectedIndex, {

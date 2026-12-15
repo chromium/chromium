@@ -148,12 +148,13 @@ export class DeviceMonitor {
   private async queryMojoDevicesInfo(devices: MediaDeviceInfo[]):
       Promise<DeviceInfo[]> {
     const isV3Supported = DeviceOperator.isSupported();
-    return Promise.all(devices.map(
-        async (d) => ({
-          v1Info: d,
-          v3Info: isV3Supported ?
-              (await Camera3DeviceInfo.create(d, this.videoConfigFilter)) :
-              null,
-        })));
+    return Promise.all(devices.map(async (d) => {
+      return {
+        v1Info: d,
+        v3Info: isV3Supported ?
+            (await Camera3DeviceInfo.create(d, this.videoConfigFilter)) :
+            null,
+      };
+    }));
   }
 }

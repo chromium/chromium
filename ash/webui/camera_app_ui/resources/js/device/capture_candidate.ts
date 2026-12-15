@@ -110,14 +110,16 @@ export class PhotoCaptureCandidate extends Camera3CaptureCandidate {
             undefined) {
       previewResolutions = [this.resolution];
     }
-    return previewResolutions.map(({width, height}) => ({
-                                    deviceId: this.deviceId,
-                                    audio: false,
-                                    video: {
-                                      width,
-                                      height,
-                                    },
-                                  }));
+    return previewResolutions.map(({width, height}) => {
+      return {
+        deviceId: this.deviceId,
+        audio: false,
+        video: {
+          width,
+          height,
+        },
+      };
+    });
   }
 }
 
@@ -132,16 +134,17 @@ export class VideoCaptureCandidate extends Camera3CaptureCandidate {
   getStreamConstraintsCandidates(): StreamConstraints[] {
     // Preview stream is used directly to do video recording.
     const {width, height} = this.resolution;
-    const buildConstraint = (frameRate: MediaTrackConstraints['frameRate']) =>
-        ({
-          deviceId: this.deviceId,
-          audio: this.hasAudio,
-          video: {
-            frameRate,
-            width,
-            height,
-          },
-        });
+    const buildConstraint = (frameRate: MediaTrackConstraints['frameRate']) => {
+      return {
+        deviceId: this.deviceId,
+        audio: this.hasAudio,
+        video: {
+          frameRate,
+          width,
+          height,
+        },
+      };
+    };
     const frameRate =
         this.constFps === null ? {min: 20, ideal: 30} : {exact: this.constFps};
     const streamConstraints = [buildConstraint(frameRate)];

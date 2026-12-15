@@ -165,8 +165,10 @@ export class Modes {
         },
         isSupported: () => Promise.resolve(true),
         isSupportPtz: checkSupportPtzForPhotoMode,
-        prepareDevice: async (constraints, resolution) => prepareDeviceForPhoto(
-            constraints, resolution, CaptureIntent.kStillCapture),
+        prepareDevice: async (constraints, resolution) => {
+          return prepareDeviceForPhoto(
+              constraints, resolution, CaptureIntent.kStillCapture);
+        },
         fallbackMode: Mode.SCAN,
       },
       [Mode.PORTRAIT]: {
@@ -187,8 +189,10 @@ export class Modes {
           return deviceOperator.isPortraitModeSupported(deviceId);
         },
         isSupportPtz: checkSupportPtzForPhotoMode,
-        prepareDevice: async (constraints, resolution) => prepareDeviceForPhoto(
-            constraints, resolution, CaptureIntent.kPortraitCapture),
+        prepareDevice: async (constraints, resolution) => {
+          return prepareDeviceForPhoto(
+              constraints, resolution, CaptureIntent.kPortraitCapture);
+        },
         fallbackMode: Mode.PHOTO,
       },
       [Mode.SCAN]: {
@@ -200,8 +204,10 @@ export class Modes {
         },
         isSupported: async () => Promise.resolve(true),
         isSupportPtz: checkSupportPtzForPhotoMode,
-        prepareDevice: async (constraints, resolution) => prepareDeviceForPhoto(
-            constraints, resolution, CaptureIntent.kStillCapture),
+        prepareDevice: async (constraints, resolution) => {
+          return prepareDeviceForPhoto(
+              constraints, resolution, CaptureIntent.kStillCapture);
+        },
         fallbackMode: Mode.PHOTO,
       },
     };

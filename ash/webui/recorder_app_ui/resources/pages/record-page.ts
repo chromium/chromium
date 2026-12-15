@@ -389,8 +389,10 @@ export class RecordPage extends ReactiveLitElement {
 
   // Speaker label state in the settings.
   private readonly globalSpeakerLabelEnabled = computed(
-    () => this.platformHandler.canUseSpeakerLabel.value &&
-      settings.value.speakerLabelEnabled === SpeakerLabelEnableState.ENABLED,
+    () => {
+      return this.platformHandler.canUseSpeakerLabel.value &&
+        settings.value.speakerLabelEnabled === SpeakerLabelEnableState.ENABLED;
+    },
   );
 
   // Speaker label state per-recording.

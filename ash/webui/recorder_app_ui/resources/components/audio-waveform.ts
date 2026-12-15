@@ -652,11 +652,13 @@ export class AudioWaveform extends ReactiveLitElement {
       repeat(
         toRenderSpeakerLabelRanges,
         ({startBarIdx}) => startBarIdx,
-        (range) => this.renderSpeakerRange(
-          this.speakerLabelInfo.value.speakerLabels,
-          range,
-          viewBox,
-        ),
+        (range) => {
+          return this.renderSpeakerRange(
+            this.speakerLabelInfo.value.speakerLabels,
+            range,
+            viewBox,
+          );
+        },
       ),
       repeat(
         toRenderBars,

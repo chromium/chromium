@@ -220,13 +220,16 @@ function app(): RecorderApp {
 
 // TODO: b/361015174 - Simplify the approach to access UI components.
 const UI_COMPONENTS = {
-  firstSuggestedTitle: () =>
-    app()
+  firstSuggestedTitle: () => {
+    return app()
       .playbackPageForTest.recordingTitleForTest.titleSuggestionForTest
-      .firstSuggestedTitleForTest,
-  firstRecordingCard: () => app()
-                              .mainPage.recordingFileListForTest
-                              .firstRecordingForTest.recordingCardForTest,
+      .firstSuggestedTitleForTest;
+  },
+  firstRecordingCard: () => {
+    return app()
+      .mainPage.recordingFileListForTest
+      .firstRecordingForTest.recordingCardForTest;
+  },
   mainPage: () => app().mainPage,
   playbackBackButton: () => app().playbackPageForTest.backButtonForTest,
   playbackPage: () => app().playbackPageForTest,

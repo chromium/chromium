@@ -381,15 +381,17 @@ export class CaptureCandidatePreferrer {
       const prefResolution =
           this.getPreferPhotoResolution(deviceId, aspectRatioSet);
       const candidatesByAspectRatio = [];
-      const photoPreviewPair = cameraInfo.photoPreviewPairs.find(
-          (pair) => pair.captureResolutions[0].aspectRatioEquals(
-              options[0].resolutions[0]));
+      const photoPreviewPair = cameraInfo.photoPreviewPairs.find((pair) => {
+        return pair.captureResolutions[0].aspectRatioEquals(
+            options[0].resolutions[0]);
+      });
       assert(photoPreviewPair !== undefined);
       for (const option of options) {
-        const candidatesByLevel = option.resolutions.map(
-            (r) => new PhotoCaptureCandidate(
-                deviceId, r, photoPreviewPair.previewResolutions,
-                cameraInfo.builtinPtzSupport));
+        const candidatesByLevel = option.resolutions.map((r) => {
+          return new PhotoCaptureCandidate(
+              deviceId, r, photoPreviewPair.previewResolutions,
+              cameraInfo.builtinPtzSupport);
+        });
         if (showAllResolutions &&
             option.resolutions[0].equals(prefResolution)) {
           candidatesByAspectRatio.unshift(...candidatesByLevel);
@@ -424,9 +426,10 @@ export class CaptureCandidatePreferrer {
       const prefFps = this.getFallbackFps(deviceId, option.resolutionLevel);
       const targetFpsCandidates = [];
       const otherFpsCandidates = [];
-      const videoPreviewPair = cameraInfo.videoPreviewPairs.find(
-          (pair) => pair.captureResolutions[0].aspectRatioEquals(
-              option.fpsOptions[0].resolutions[0]));
+      const videoPreviewPair = cameraInfo.videoPreviewPairs.find((pair) => {
+        return pair.captureResolutions[0].aspectRatioEquals(
+            option.fpsOptions[0].resolutions[0]);
+      });
       assert(videoPreviewPair !== undefined);
       const previewResolutions = videoPreviewPair.previewResolutions;
       for (const {constFps, resolutions} of option.fpsOptions) {
@@ -491,13 +494,15 @@ export class CaptureCandidatePreferrer {
       );
     }
     if (expert.isEnabled(expert.ExpertOption.SHOW_ALL_RESOLUTIONS)) {
-      return options.flatMap(
-          (option) =>
-              option.resolutions.map((r) => ({
-                                       resolutionLevel: option.resolutionLevel,
-                                       resolutions: [r],
-                                       checked: false,
-                                     })));
+      return options.flatMap((option) => {
+        return option.resolutions.map((r) => {
+          return {
+            resolutionLevel: option.resolutionLevel,
+            resolutions: [r],
+            checked: false,
+          };
+        });
+      });
     }
     return options;
   }
@@ -508,9 +513,10 @@ export class CaptureCandidatePreferrer {
     // Making sure that the prefer aspect ratio has resolution which is equal to
     // or larger than 720p.
     const prioritizedAspectRatioSet =
-        aspectRatioSetPreferOrder.find(
-            (ratio) => resolutions.some(
-                (r) => toAspectRatioSet(r) === ratio && r.height >= 720)) ??
+        aspectRatioSetPreferOrder.find((ratio) => {
+          return resolutions.some(
+              (r) => toAspectRatioSet(r) === ratio && r.height >= 720);
+        }) ??
         aspectRatioSetPreferOrder[0];
     const prioritizedAspectRatioOrder = [
       prioritizedAspectRatioSet,
@@ -671,11 +677,14 @@ export class CaptureCandidatePreferrer {
     }
 
     if (expert.isEnabled(expert.ExpertOption.SHOW_ALL_RESOLUTIONS)) {
-      matches =
-          matches.flatMap((match) => match.resolutions.map((r) => ({
-                                                             level: match.level,
-                                                             resolutions: [r],
-                                                           })));
+      matches = matches.flatMap((match) => {
+        return match.resolutions.map((r) => {
+          return {
+            level: match.level,
+            resolutions: [r],
+          };
+        });
+      });
     }
     this.videoOptions.set(deviceId, toVideoOptions(matches));
 
@@ -852,9 +861,10 @@ export class CaptureCandidatePreferrer {
         const configuredResolution = captureCandidate?.resolution;
         const isRunningCameraOption = deviceId === this.cameraConfig.deviceId &&
             configuredResolution !== null &&
-            option.fpsOptions.some(
-                (fpsOption) => fpsOption.resolutions.some(
-                    (r) => r.equals(configuredResolution)));
+            option.fpsOptions.some((fpsOption) => {
+              return fpsOption.resolutions.some(
+                  (r) => r.equals(configuredResolution));
+            });
         // Select the level corresponding to current resolution for opening
         // camera. Otherwise, select according to the use user preference.
         if (deviceId === this.cameraConfig.deviceId &&

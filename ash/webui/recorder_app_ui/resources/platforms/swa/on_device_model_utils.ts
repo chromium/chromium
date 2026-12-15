@@ -73,8 +73,10 @@ export function trimRepeatedBulletPoints(
 
   // Remove 0-word and repeated bullet point.
   return bulletPoints.filter(
-    (point, index) => (segmentStringToWords(point, language).length > 0) &&
-      !repeatedIndexSet.has(index),
+    (point, index) => {
+      return (segmentStringToWords(point, language).length > 0) &&
+        !repeatedIndexSet.has(index);
+    },
   );
 }
 
