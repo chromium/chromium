@@ -7,11 +7,13 @@
 #include <Security/Security.h>
 
 #include "base/apple/osstatus_logging.h"
-#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/process/process_handle.h"
+#include "base/synchronization/lock.h"
+#include "crypto/apple/security_framework_lock.h"
 #include "net/base/network_notification_thread_mac.h"
 
 namespace net {
@@ -39,7 +41,15 @@ class Notifier {
   void Init() {
     SecKeychainEventMask event_mask =
         kSecKeychainListChangedMask | kSecTrustSettingsChangedEventMask;
-    SecKeychainAddCallback(&Notifier::KeychainCallback, event_mask, nullptr);
+    OSStatus status;
+    {
+      base::AutoLock lock(crypto::apple::GetSecurityFrameworkLock());
+      status = SecKeychainAddCallback(&Notifier::KeychainCallback, event_mask,
+                                      nullptr);
+    }
+    if (status != noErr) {
+      OSSTATUS_LOG(ERROR, status) << "SecKeychainAddCallback failed";
+    }
   }
 
 #pragma clang diagnostic pop
