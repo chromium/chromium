@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.ui.web_content_hairline;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -16,6 +17,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.os.Looper;
 import android.view.View;
 
@@ -152,6 +154,27 @@ public class WebContentPaneFrameViewTest {
         assertEquals(Color.TRANSPARENT, bitmap.getPixel(32, 32));
         assertEquals(Color.TRANSPARENT, bitmap.getPixel(63, 0));
         assertEquals(Color.TRANSPARENT, bitmap.getPixel(63, 63));
+        assertTrue(
+                "VT bottom-left corner must not add a stroke path.",
+                mView.getStrokePathForTesting().isEmpty());
+
+        // Even if the left edge is drawn alongside a VT rail corner, the stroke stops above the
+        // rail corner mask and omits the bottom-left corner arc.
+        mView.applySpec(
+                WebContentPaneFrameSpec.forSinglePane(
+                        /* drawTopEdge= */ false,
+                        /* drawLeftEdge= */ true,
+                        /* drawRightEdge= */ false,
+                        /* topLeftRadiusPx= */ 0f,
+                        /* topRightRadiusPx= */ 0f,
+                        /* bottomLeftRadiusPx= */ 16f,
+                        /* useRailSurfaceForBottomLeft= */ true));
+        renderView(mView, /* width= */ 64, /* height= */ 64);
+        RectF strokeBounds = new RectF();
+        mView.getStrokePathForTesting().computeBounds(strokeBounds, /* exact= */ true);
+        float halfStroke = mView.getStrokeWidthForTesting() / 2f;
+        assertEquals(halfStroke, strokeBounds.right, EPSILON);
+        assertEquals(48f, strokeBounds.bottom, EPSILON);
     }
 
     @Test
@@ -170,6 +193,99 @@ public class WebContentPaneFrameViewTest {
         Bitmap rtlBitmap = renderSuppressedBottomEndMasks(View.LAYOUT_DIRECTION_RTL);
         assertEquals(Color.TRANSPARENT, rtlBitmap.getPixel(0, 63));
         assertEquals(surfaceColor, rtlBitmap.getPixel(63, 63));
+    }
+
+    @Test
+    public void testSplitPaneDrawAllEdgesAndHighlightedWidth() {
+        mView.applySpec(splitSpec(64, 8f, OutlineStyle.SPLIT_ACTIVE));
+        Bitmap activeBitmap = renderView(mView, /* width= */ 64, /* height= */ 64);
+
+        // Midpoints of all 4 edges have 1dp inset stroke; 2px inward is transparent.
+        int activeStroke = SemanticColorUtils.getColorOutline(mActivity);
+        assertEquals(activeStroke, activeBitmap.getPixel(32, 0));
+        assertEquals(Color.TRANSPARENT, activeBitmap.getPixel(32, 2));
+        assertEquals(activeStroke, activeBitmap.getPixel(32, 63));
+        assertEquals(activeStroke, activeBitmap.getPixel(0, 32));
+        assertEquals(activeStroke, activeBitmap.getPixel(63, 32));
+
+        // Highlighted style paints a 3dp inset stroke (pixels 0..2 on top edge) and rounded arcs.
+        mView.applySpec(splitSpec(64, 8f, OutlineStyle.SPLIT_HIGHLIGHTED));
+        Bitmap highlightedBitmap = renderView(mView, /* width= */ 64, /* height= */ 64);
+        int highlightedStroke = SemanticColorUtils.getColorPrimary(mActivity);
+        assertEquals(highlightedStroke, highlightedBitmap.getPixel(32, 0));
+        assertEquals(highlightedStroke, highlightedBitmap.getPixel(32, 2));
+        assertEquals(Color.TRANSPARENT, highlightedBitmap.getPixel(32, 4));
+        // Pixel (3, 3) lies inside the 3dp top-left arc band [5.0, 8.0] from center (8, 8).
+        assertEquals(highlightedStroke, highlightedBitmap.getPixel(3, 3));
+
+        RectF bounds = new RectF();
+        mView.getStrokePathForTesting().computeBounds(bounds, /* exact= */ true);
+        float halfHighlighted = mView.getStrokeWidthForTesting() / 2f;
+        assertEquals(halfHighlighted, bounds.left, EPSILON);
+        assertEquals(halfHighlighted, bounds.top, EPSILON);
+        assertEquals(64f - halfHighlighted, bounds.right, EPSILON);
+        assertEquals(64f - halfHighlighted, bounds.bottom, EPSILON);
+    }
+
+    @Test
+    public void testPartialEdgePaths() {
+        int dividerColor = SemanticColorUtils.getDividerColor(mActivity);
+
+        // Left + top single-pane Side Panel.
+        mView.applySpec(
+                WebContentPaneFrameSpec.forSinglePane(
+                        /* drawTopEdge= */ true,
+                        /* drawLeftEdge= */ true,
+                        /* drawRightEdge= */ false,
+                        /* topLeftRadiusPx= */ 8f,
+                        /* topRightRadiusPx= */ 0f,
+                        /* bottomLeftRadiusPx= */ 0f,
+                        /* useRailSurfaceForBottomLeft= */ false));
+        Bitmap leftTopBitmap = renderView(mView, /* width= */ 64, /* height= */ 64);
+        assertEquals(dividerColor, leftTopBitmap.getPixel(32, 0));
+        assertEquals(dividerColor, leftTopBitmap.getPixel(0, 32));
+        assertEquals(Color.TRANSPARENT, leftTopBitmap.getPixel(63, 32));
+        assertEquals(Color.TRANSPARENT, leftTopBitmap.getPixel(32, 63));
+
+        // Right-only Side Panel with top hairline hidden (starts subpath at top-right arc).
+        mView.applySpec(
+                WebContentPaneFrameSpec.forSinglePane(
+                        /* drawTopEdge= */ false,
+                        /* drawLeftEdge= */ false,
+                        /* drawRightEdge= */ true,
+                        /* topLeftRadiusPx= */ 0f,
+                        /* topRightRadiusPx= */ 8f,
+                        /* bottomLeftRadiusPx= */ 0f,
+                        /* useRailSurfaceForBottomLeft= */ false));
+        Bitmap rightOnlyBitmap = renderView(mView, /* width= */ 64, /* height= */ 64);
+        RectF rightOnlyBounds = new RectF();
+        mView.getStrokePathForTesting().computeBounds(rightOnlyBounds, /* exact= */ true);
+        assertEquals(mView.getStrokeWidthForTesting() / 2f, rightOnlyBounds.top, EPSILON);
+        assertEquals(dividerColor, rightOnlyBitmap.getPixel(63, 32));
+        assertEquals(Color.TRANSPARENT, rightOnlyBitmap.getPixel(0, 32));
+        assertEquals(Color.TRANSPARENT, rightOnlyBitmap.getPixel(32, 0));
+    }
+
+    @Test
+    public void testSmallEmptyAndClearedSpecBounds() {
+        mView.applySpec(splitSpec(4, 16f, OutlineStyle.SPLIT_HIGHLIGHTED));
+        renderView(mView, /* width= */ 4, /* height= */ 4);
+        assertFalse(mView.getStrokePathForTesting().isEmpty());
+        RectF bounds = new RectF();
+        mView.getStrokePathForTesting().computeBounds(bounds, /* exact= */ true);
+        assertTrue(bounds.left >= 0f && bounds.top >= 0f);
+        assertTrue(bounds.right <= 4f && bounds.bottom <= 4f);
+
+        // Width smaller than 3dp stroke omits the stroke cleanly.
+        renderView(mView, /* width= */ 2, /* height= */ 2);
+        assertTrue(mView.getStrokePathForTesting().isEmpty());
+
+        // Clearing spec rewinds a previously non-empty stroke path cleanly.
+        renderView(mView, /* width= */ 64, /* height= */ 64);
+        assertFalse(mView.getStrokePathForTesting().isEmpty());
+        mView.applySpec(/* spec= */ null);
+        renderView(mView, /* width= */ 64, /* height= */ 64);
+        assertTrue(mView.getStrokePathForTesting().isEmpty());
     }
 
     private void assertNonIncognitoThemeColors() {

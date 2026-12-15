@@ -38,11 +38,11 @@ import java.util.Objects;
 @NullMarked
 @DoNotMock
 /* package */ final class WebContentPaneFrameView extends FrameLayout {
-
     private final Paint mStrokePaint;
     private final Paint mSurfaceMaskPaint;
     private final Paint mRailMaskPaint;
     private final Path mCornerMaskPath = new Path();
+    private final Path mStrokePath = new Path();
 
     private @Nullable WebContentPaneFrameSpec mSpec;
     private boolean mIsIncognito;
@@ -105,6 +105,7 @@ import java.util.Objects;
         float width = getWidth();
         float height = getHeight();
         if (mSpec == null || mSpec.isEmpty() || width <= 0f || height <= 0f) {
+            mStrokePath.rewind();
             return;
         }
 
@@ -136,6 +137,12 @@ import java.util.Objects;
                 br,
                 mSpec.shouldUseRailSurfaceForBottomLeft(),
                 /* suppressBottomEndCorner= */ false);
+
+        float strokeWidth = mStrokePaint.getStrokeWidth();
+        buildStrokePath(mStrokePath, width, height, strokeWidth, radiusScale, mSpec);
+        if (!mStrokePath.isEmpty()) {
+            canvas.drawPath(mStrokePath, mStrokePaint);
+        }
     }
 
     @VisibleForTesting
@@ -222,6 +229,143 @@ import java.util.Objects;
                 /* forceMoveTo= */ false);
         outPath.close();
         canvas.drawPath(outPath, paint);
+    }
+
+    private static void buildStrokePath(
+            Path outPath,
+            float width,
+            float height,
+            float strokeWidth,
+            float radiusScale,
+            WebContentPaneFrameSpec spec) {
+        outPath.rewind();
+        if (strokeWidth <= 0f || width < strokeWidth || height < strokeWidth) return;
+
+        float halfStroke = strokeWidth / 2f;
+        float left = halfStroke;
+        float top = halfStroke;
+        float right = width - halfStroke;
+        float bottom = height - halfStroke;
+        float maxArcRadius = Math.min(right - left, bottom - top);
+
+        float tl = spec.getTopLeftRadiusPx() * radiusScale;
+        float tr = spec.getTopRightRadiusPx() * radiusScale;
+        float bl = spec.getBottomLeftRadiusPx() * radiusScale;
+        float br = spec.getBottomRightRadiusPx() * radiusScale;
+
+        boolean drawLeft = spec.shouldDrawLeftEdge();
+        boolean drawTop = spec.shouldDrawTopEdge();
+        boolean drawRight = spec.shouldDrawRightEdge();
+        boolean drawBottom = spec.shouldDrawBottomEdge();
+
+        // Single-pane VT bottom-left corner draws the exterior rail mask only with no stroke.
+        boolean hasVtRailBl = bl > 0f && spec.shouldUseRailSurfaceForBottomLeft();
+        float tlArc = clampArcRadius(drawTop || drawLeft, tl, halfStroke, maxArcRadius);
+        float trArc = clampArcRadius(drawTop || drawRight, tr, halfStroke, maxArcRadius);
+        float brArc = clampArcRadius(drawBottom || drawRight, br, halfStroke, maxArcRadius);
+        boolean allowBottomLeftArc = !hasVtRailBl && (drawBottom || drawLeft);
+        float blArc = clampArcRadius(allowBottomLeftArc, bl, halfStroke, maxArcRadius);
+
+        boolean isOpen = false;
+
+        // Left edge (bottom to top) + top-left arc.
+        if (drawLeft) {
+            float startY = drawBottom ? bottom : height;
+            if (blArc > 0f) {
+                startY = bottom - blArc;
+            } else if (hasVtRailBl) {
+                startY = height - bl;
+            }
+            float endY = drawTop ? top : 0f;
+            if (tlArc > 0f) endY = top + tlArc;
+            isOpen = appendLine(outPath, left, startY, left, endY, isOpen);
+        }
+        isOpen = appendArc(outPath, left, top, tlArc, /* startAngle= */ 180f, isOpen);
+
+        // Top edge (left to right) + top-right arc.
+        if (drawTop) {
+            float startX = drawLeft ? left : 0f;
+            if (tlArc > 0f) startX = left + tlArc;
+            float endX = drawRight ? right : width;
+            if (trArc > 0f) endX = right - trArc;
+            isOpen = appendLine(outPath, startX, top, endX, top, isOpen);
+        } else {
+            isOpen = false;
+        }
+        float trArcLeft = right - 2f * trArc;
+        isOpen = appendArc(outPath, trArcLeft, top, trArc, /* startAngle= */ 270f, isOpen);
+
+        // Right edge (top to bottom) + bottom-right arc.
+        if (drawRight) {
+            float startY = drawTop ? top : 0f;
+            if (trArc > 0f) startY = top + trArc;
+            float endY = drawBottom ? bottom : height;
+            if (brArc > 0f) endY = bottom - brArc;
+            isOpen = appendLine(outPath, right, startY, right, endY, isOpen);
+        } else {
+            isOpen = false;
+        }
+        float brArcLeft = right - 2f * brArc;
+        float brArcTop = bottom - 2f * brArc;
+        isOpen = appendArc(outPath, brArcLeft, brArcTop, brArc, /* startAngle= */ 0f, isOpen);
+
+        // Bottom edge (right to left) + bottom-left arc.
+        if (drawBottom) {
+            float startX = drawRight ? right : width;
+            if (brArc > 0f) startX = right - brArc;
+            float endX = drawLeft ? left : 0f;
+            if (blArc > 0f) {
+                endX = left + blArc;
+            } else if (hasVtRailBl) {
+                endX = bl;
+            }
+            isOpen = appendLine(outPath, startX, bottom, endX, bottom, isOpen);
+        } else {
+            isOpen = false;
+        }
+        if (!hasVtRailBl) {
+            float blArcTop = bottom - 2f * blArc;
+            appendArc(outPath, left, blArcTop, blArc, /* startAngle= */ 90f, isOpen);
+        }
+
+        if (drawTop && drawRight && drawBottom && drawLeft && !hasVtRailBl) {
+            outPath.close();
+        }
+    }
+
+    private static float clampArcRadius(
+            boolean hasArc, float radius, float halfStroke, float maxArcRadius) {
+        return hasArc ? Math.max(0f, Math.min(radius - halfStroke, maxArcRadius)) : 0f;
+    }
+
+    private static boolean appendLine(
+            Path outPath, float startX, float startY, float endX, float endY, boolean isOpen) {
+        if (startX == endX && startY == endY) return isOpen;
+        if (!isOpen) {
+            outPath.moveTo(startX, startY);
+        }
+        outPath.lineTo(endX, endY);
+        return true;
+    }
+
+    private static boolean appendArc(
+            Path outPath,
+            float arcLeft,
+            float arcTop,
+            float arcRadius,
+            float startAngle,
+            boolean isOpen) {
+        if (arcRadius <= 0f) return isOpen;
+        float arcDiameter = 2f * arcRadius;
+        outPath.arcTo(
+                arcLeft,
+                arcTop,
+                arcLeft + arcDiameter,
+                arcTop + arcDiameter,
+                startAngle,
+                90f,
+                /* forceMoveTo= */ !isOpen);
+        return true;
     }
 
     private @OutlineStyle int getCurrentOutlineStyle() {
@@ -318,5 +462,9 @@ import java.util.Objects;
     /* package */ @ColorInt
     int getRailMaskColorForTesting() {
         return mRailMaskPaint.getColor();
+    }
+
+    /* package */ Path getStrokePathForTesting() {
+        return mStrokePath;
     }
 }
