@@ -52,7 +52,7 @@
       ctx.drawImage(window.crossOriginImg, 0, 0);
     };
 
-    window.drawBasicTextOnTaintedCanvas = () => {
+    window.drawRenderedTextOnTaintedCanvas = () => {
       const canvas = document.getElementById('same_origin_canvas');
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = 'black';
