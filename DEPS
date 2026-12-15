@@ -2315,7 +2315,7 @@ deps = {
     Var('chromium_git') + '/chromium/deps/flac.git' + '@' + 'e7108e2ed031547c3759217819a032065c820d73',
 
   'src/third_party/flatbuffers/src':
-    Var('chromium_git') + '/external/github.com/google/flatbuffers.git' + '@' + 'e11f1860839e309a1824720d1fb7b42d56746e01',
+    Var('chromium_git') + '/external/github.com/google/flatbuffers.git' + '@' + '7cdd71b3e974837591795a7898b508be3c08e650',
 
   'src/third_party/fontconfig/src': {
       'url': Var('chromium_git') + '/external/fontconfig.git' + '@' + 'bb21be622280981392c0335fc22202fbba46d247',
