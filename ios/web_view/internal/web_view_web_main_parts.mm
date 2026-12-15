@@ -149,6 +149,10 @@ void WebViewWebMainParts::PreCreateThreads() {
   set_feature_state(
       kAutofillSubmissionDetectionFormSnapshotIos,
       global_state.isAutofillSubmissionDetectionFormSnapshotEnabled);
+  // JS reports hidden forms only when the browser can submit them.
+  set_feature_state(
+      kAutofillReportHiddenFormsIos,
+      global_state.isAutofillSubmissionDetectionHiddenFormsEnabled);
   set_feature_state(
       kAutofillSubmissionDetectionHiddenFormsIos,
       global_state.isAutofillSubmissionDetectionHiddenFormsEnabled);
