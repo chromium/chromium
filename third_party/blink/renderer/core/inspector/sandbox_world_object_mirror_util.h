@@ -2,15 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_OBJECT_MIRROR_BUILTINS_H_
-#define THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_OBJECT_MIRROR_BUILTINS_H_
+#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_OBJECT_MIRROR_UTIL_H_
+#define THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_OBJECT_MIRROR_UTIL_H_
 
 #include <cstdint>
 
 #include "v8/include/v8-function-callback.h"
 #include "v8/include/v8-local-handle.h"
 #include "v8/include/v8-object.h"
-#include "v8/include/v8-primitive.h"
 
 namespace blink {
 
@@ -44,4 +43,4 @@ bool UnpackCell(v8::Local<v8::Data> data,
 }  // namespace sandbox_world_object_mirror_internal
 }  // namespace blink
 
-#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_OBJECT_MIRROR_BUILTINS_H_
+#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_OBJECT_MIRROR_UTIL_H_

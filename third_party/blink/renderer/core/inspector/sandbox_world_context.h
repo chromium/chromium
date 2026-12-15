@@ -20,8 +20,8 @@ class DOMWrapperWorld;
 class LocalDOMWindow;
 class LocalFrame;
 class Node;
-class SandboxWorldObjectMirror;
 class SandboxWorldNode;
+class SandboxWorldObjectMirror;
 class ScriptState;
 
 // Owns one sandbox world of a LocalDOMWindow. This is a prototype. A DevTools
@@ -96,9 +96,7 @@ class CORE_EXPORT SandboxWorldContext final
   v8::Local<v8::Context> GetMainWorldContextIfInitialized() const;
 
   // Returns the single-sink SandboxWorldObjectMirror for this world.
-  SandboxWorldObjectMirror* ObjectMirror() const {
-    return object_mirror_.Get();
-  }
+  SandboxWorldObjectMirror* ObjectMirror() { return object_mirror_.Get(); }
 
   // ExecutionContextLifecycleObserver:
   void ContextDestroyed() override;

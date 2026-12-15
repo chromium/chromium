@@ -1,0 +1,393 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
+
+#include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
+#include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
+#include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
+#include "v8/include/v8.h"
+
+namespace blink {
+
+class SandboxWorldObjectMirrorTest : public PageTestBase {
+ protected:
+  // Runs `source` in `context` and returns the result as a string. Returns
+  // "exception: <message>" if the script throws.
+  String Run(v8::Local<v8::Context> context, const char* source) {
+    v8::Isolate* isolate = v8::Isolate::GetCurrent();
+    v8::Context::Scope context_scope(context);
+    v8::MicrotasksScope microtasks_scope(
+        context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> result;
+    v8::Local<v8::Script> script;
+    if (!v8::Script::Compile(context, V8String(isolate, source))
+             .ToLocal(&script) ||
+        !script->Run(context).ToLocal(&result)) {
+      v8::Local<v8::Message> message = try_catch.Message();
+      return StrCat(
+          {"exception: ", message.IsEmpty()
+                              ? String("unknown")
+                              : ToCoreString(isolate, message->Get())});
+    }
+    v8::Local<v8::String> string;
+    if (!result->ToString(context).ToLocal(&string)) {
+      return "exception: toString failed";
+    }
+    return ToCoreString(isolate, string);
+  }
+
+  // Reads `main_name` from `main_context`'s global object, mirrors it into
+  // `sandbox_context`, and optionally attaches it as `sandbox_name` on the
+  // sandbox global object.
+  v8::Local<v8::Value> MirrorMainWorldGlobal(
+      SandboxWorldContext* sandbox_context,
+      v8::Local<v8::Context> main_context,
+      const char* main_name,
+      const char* sandbox_name = nullptr) {
+    v8::Isolate* isolate = v8::Isolate::GetCurrent();
+    v8::Local<v8::Context> sandbox_v8_context =
+        sandbox_context->GetScriptState()->GetContext();
+    v8::Local<v8::Value> raw_value;
+    {
+      v8::Context::Scope main_scope(main_context);
+      EXPECT_TRUE(main_context->Global()
+                      ->Get(main_context, V8String(isolate, main_name))
+                      .ToLocal(&raw_value));
+    }
+    v8::Context::Scope sandbox_scope(sandbox_v8_context);
+    v8::Local<v8::Value> mirrored;
+    EXPECT_TRUE(sandbox_context->ObjectMirror()
+                    ->MirrorValue(main_context, raw_value)
+                    .ToLocal(&mirrored));
+    if (sandbox_name && !mirrored.IsEmpty()) {
+      EXPECT_TRUE(sandbox_v8_context->Global()
+                      ->CreateDataProperty(sandbox_v8_context,
+                                           V8String(isolate, sandbox_name),
+                                           mirrored)
+                      .FromMaybe(false));
+    }
+    return mirrored;
+  }
+
+  void CollectGarbage(v8::Isolate* isolate) {
+    isolate->ClearKeptObjects();
+    for (int i = 0; i < 3; ++i) {
+      isolate->RequestGarbageCollectionForTesting(
+          v8::Isolate::kFullGarbageCollection);
+    }
+  }
+};
+
+TEST_F(SandboxWorldObjectMirrorTest, CoreObjectsArraysFunctionsAndTraps) {
+  SetBodyInnerHTML("<div id='root'>hello</div>");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    window.traps = [];
+    Object.prototype.protoLeak = 'fromProto';
+    Object.defineProperty(Array.prototype, '1', {
+      get() { window.traps.push('arrayProto'); return 'bad'; },
+      configurable: true,
+    });
+    const root = document.getElementById('root');
+    const framelessNode =
+        document.implementation.createHTMLDocument('').createElement('div');
+    function MyWidget() { window.traps.push('fnCall'); }
+    MyWidget.displayName = 'WidgetDisplay';
+    const items = ['first', , 'third'];
+    Object.defineProperty(items, 2, {
+      get() { window.traps.push('arrayGetter'); return 'bad'; },
+      enumerable: true,
+      configurable: true,
+    });
+    const child = {
+      label: 'Save',
+      items,
+      win: window,
+      framelessNode,
+    };
+    const graph = {
+      type: MyWidget,
+      stateNode: root,
+      child,
+    };
+    child.return = graph;
+    Object.defineProperty(graph, 'hiddenData', {
+      value: 'non-enum',
+      enumerable: false,
+      configurable: true,
+    });
+    Object.defineProperty(graph, 'trapGetter', {
+      get() { window.traps.push('graphGetter'); return 'bad'; },
+      enumerable: true,
+      configurable: true,
+    });
+    window.sampleGraph = graph;
+    'setup';
+  )JS"));
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  MirrorMainWorldGlobal(sandbox_context.Get(), main_context, "sampleGraph",
+                        "mirrored");
+
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      const root = document.querySelector('#root');
+      const g = mirrored;
+      const fnNameDesc = Object.getOwnPropertyDescriptor(g.type, 'name');
+      const hiddenDesc = Object.getOwnPropertyDescriptor(g, 'hiddenData');
+      const forInKeys = [];
+      for (const k in g) {
+        forInKeys.push(k);
+      }
+      return String(
+        g.stateNode === root &&
+        g.child.return === g &&
+        typeof g.type === 'object' &&
+        g.type.name === 'MyWidget' &&
+        ('name' in g.type) &&
+        fnNameDesc &&
+        fnNameDesc.value === 'MyWidget' &&
+        fnNameDesc.enumerable === false &&
+        Object.keys(g.type).join(',') === 'displayName' &&
+        g.type.displayName === 'WidgetDisplay' &&
+        g.hiddenData === 'non-enum' &&
+        hiddenDesc &&
+        hiddenDesc.value === 'non-enum' &&
+        hiddenDesc.enumerable === false &&
+        !Object.keys(g).includes('hiddenData') &&
+        !forInKeys.includes('hiddenData') &&
+        Object.getOwnPropertyNames(g).includes('hiddenData') &&
+        !('hiddenData' in {...g}) &&
+        JSON.stringify(g.type) === '{"displayName":"WidgetDisplay"}' &&
+        g.child.label === 'Save' &&
+        g.protoLeak === undefined &&
+        g.trapGetter === undefined &&
+        !Object.keys(g).includes('trapGetter') &&
+        Array.isArray(g.child.items) &&
+        g.child.items.length === 3 &&
+        g.child.items[0] === 'first' &&
+        g.child.items[1] === undefined &&
+        g.child.items[2] === undefined &&
+        JSON.stringify(g.child.items) === '["first",null,null]' &&
+        Object.keys(g.child.win).length === 0 &&
+        g.child.win.document === undefined &&
+        Object.keys(g.child.framelessNode).length === 0 &&
+        g.child.framelessNode.nodeName === undefined
+      );
+    })();
+  )JS"));
+
+  EXPECT_EQ("TypeError:TypeError:TypeError", Run(context, R"JS(
+    (() => {
+      'use strict';
+      const tryOp = fn => { try { fn(); return 'ok'; } catch (e) { return e.name; } };
+      return [
+        tryOp(() => { mirrored.hacked = 1; }),
+        tryOp(() => { mirrored.child.items.push('x'); }),
+        tryOp(() => { mirrored.type(); }),
+      ].join(':');
+    })();
+  )JS"));
+
+  EXPECT_EQ("0", Run(main_context, "String(window.traps.length)"));
+}
+
+TEST_F(SandboxWorldObjectMirrorTest, ThrowsAfterWorldIsDestroyed) {
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("ok", Run(main_context, "window.obj = {a: 2, arr: [3]}; 'ok';"));
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  MirrorMainWorldGlobal(sandbox_context.Get(), main_context, "obj", "savedObj");
+  EXPECT_EQ("saved",
+            Run(context, "globalThis.savedArr = savedObj.arr; 'saved'"));
+
+  NavigateTo(KURL("https://other.example/"));
+  ASSERT_FALSE(sandbox_context->IsAlive());
+
+  EXPECT_EQ("true", Run(context, R"JS(
+    (() => {
+      const check = fn => {
+        try { fn(); return false; } catch (e) {
+          return e instanceof TypeError &&
+              e.message.includes('The sandbox world is destroyed.');
+        }
+      };
+      return String(
+        check(() => savedObj.a) &&
+        check(() => Object.keys(savedObj)) &&
+        check(() => savedArr[0])
+      );
+    })();
+  )JS"));
+}
+
+TEST_F(SandboxWorldObjectMirrorTest,
+       HandlesStackOverflowAndMalformedTrapCalls) {
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("ok",
+            Run(main_context,
+                "window.obj = {a: 1, b: {c: 2}}; window.arr = [1, 2]; 'ok';"));
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  v8::Local<v8::Value> obj_proxy =
+      MirrorMainWorldGlobal(sandbox_context.Get(), main_context, "obj", "obj");
+  v8::Local<v8::Value> arr_proxy =
+      MirrorMainWorldGlobal(sandbox_context.Get(), main_context, "arr");
+  ASSERT_FALSE(obj_proxy.IsEmpty());
+  ASSERT_TRUE(obj_proxy->IsProxy());
+  ASSERT_FALSE(arr_proxy.IsEmpty());
+  ASSERT_TRUE(arr_proxy->IsProxy());
+  {
+    v8::Context::Scope sandbox_scope(context);
+    v8::Local<v8::Value> handler = obj_proxy.As<v8::Proxy>()->GetHandler();
+    ASSERT_TRUE(handler->IsObject());
+    EXPECT_TRUE(handler->StrictEquals(arr_proxy.As<v8::Proxy>()->GetHandler()));
+    ASSERT_TRUE(
+        context->Global()
+            ->CreateDataProperty(context, V8String(isolate, "handler"), handler)
+            .FromMaybe(false));
+  }
+
+  EXPECT_EQ("RangeError:RangeError:RangeError", Run(context, R"JS(
+    (() => {
+      const exhaust = (fn) => {
+        try {
+          const recurse = () => { fn(); return recurse(); };
+          recurse();
+          return 'no-error';
+        } catch (e) {
+          return e.name;
+        }
+      };
+      return [
+        exhaust(() => obj.b),
+        exhaust(() => Object.keys(obj)),
+        exhaust(() => Object.getOwnPropertyDescriptor(obj, 'a')),
+      ].join(':');
+    })();
+  )JS"));
+
+  EXPECT_EQ("undefined:undefined:undefined:false:false:undefined:null:null",
+            Run(context, R"JS(
+    [
+      String(handler.get()),
+      String(handler.get(123, 'a')),
+      String(handler.get({}, 'a')),
+      String(handler.has()),
+      String(handler.has(123, 'a')),
+      String(handler.getOwnPropertyDescriptor()),
+      String(handler.getPrototypeOf()),
+      String(handler.getPrototypeOf(123)),
+    ].join(':');
+  )JS"));
+}
+
+TEST_F(SandboxWorldObjectMirrorTest, ReleasesStaleObjectsOnGC) {
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("ok", Run(main_context, R"JS(
+    let ephemeral = {payload: 'stale-fiber'};
+    window.ephemeralRef = new WeakRef(ephemeral);
+    window.ephemeralHolder = ephemeral;
+    ephemeral = null;
+    'ok';
+  )JS"));
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  {
+    v8::HandleScope inner(isolate);
+    v8::Local<v8::Value> mirrored = MirrorMainWorldGlobal(
+        sandbox_context.Get(), main_context, "ephemeralHolder");
+    ASSERT_FALSE(mirrored.IsEmpty());
+    ASSERT_TRUE(mirrored->IsProxy());
+  }
+
+  EXPECT_EQ("dropped",
+            Run(main_context, "window.ephemeralHolder = null; 'dropped';"));
+  CollectGarbage(isolate);
+  EXPECT_EQ("undefined",
+            Run(main_context, "typeof window.ephemeralRef.deref()"));
+
+  // Mirroring more than kSweepInterval (256) ephemeral objects triggers
+  // periodic dead-entry sweeping and releases dead entries and buckets on GC.
+  EXPECT_EQ("ok", Run(main_context, R"JS(
+    window.batch = [];
+    window.batchRefs = [];
+    for (let i = 0; i < 300; i++) {
+      const o = {idx: i};
+      window.batch.push(o);
+      window.batchRefs.push(new WeakRef(o));
+    }
+    'ok';
+  )JS"));
+  {
+    v8::HandleScope inner(isolate);
+    v8::Context::Scope main_scope(main_context);
+    v8::Local<v8::Value> raw_batch;
+    ASSERT_TRUE(main_context->Global()
+                    ->Get(main_context, V8String(isolate, "batch"))
+                    .ToLocal(&raw_batch));
+    ASSERT_TRUE(raw_batch->IsArray());
+    v8::Local<v8::Array> arr = raw_batch.As<v8::Array>();
+    v8::Context::Scope sandbox_scope(context);
+    for (uint32_t i = 0; i < arr->Length(); ++i) {
+      v8::Local<v8::Value> elem;
+      ASSERT_TRUE(arr->Get(main_context, i).ToLocal(&elem));
+      v8::Local<v8::Value> mirrored;
+      ASSERT_TRUE(sandbox_context->ObjectMirror()
+                      ->MirrorValue(main_context, elem)
+                      .ToLocal(&mirrored));
+      ASSERT_FALSE(mirrored.IsEmpty());
+      ASSERT_TRUE(mirrored->IsProxy());
+    }
+  }
+  EXPECT_EQ("dropped", Run(main_context, "window.batch = null; 'dropped';"));
+  CollectGarbage(isolate);
+  EXPECT_EQ("0", Run(main_context,
+                     "String(window.batchRefs.filter(r => r.deref()).length)"));
+}
+
+}  // namespace blink

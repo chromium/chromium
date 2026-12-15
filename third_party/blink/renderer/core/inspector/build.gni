@@ -145,8 +145,8 @@ blink_core_sources_inspector = [
   "sandbox_world_node.h",
   "sandbox_world_object_mirror.cc",
   "sandbox_world_object_mirror.h",
-  "sandbox_world_object_mirror_builtins.cc",
-  "sandbox_world_object_mirror_builtins.h",
+  "sandbox_world_object_mirror_util.cc",
+  "sandbox_world_object_mirror_util.h",
   "style_rule_to_style_sheet_contents_map.cc",
   "style_rule_to_style_sheet_contents_map.h",
   "thread_debugger_common_impl.cc",
@@ -185,4 +185,5 @@ blink_core_tests_inspector = [
   "protocol_parser_test.cc",
   "protocol_unittest.cc",
   "sandbox_world_context_test.cc",
+  "sandbox_world_object_mirror_test.cc",
 ]

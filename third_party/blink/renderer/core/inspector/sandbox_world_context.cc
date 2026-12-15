@@ -250,10 +250,10 @@ void SandboxWorldContext::ContextDestroyed() {
   }
   ScriptState* script_state = script_state_.Release();
   v8::Isolate* isolate = script_state->GetIsolate();
-  if (object_mirror_) {
+  {
     v8::HandleScope handle_scope(isolate);
     object_mirror_->Invalidate(isolate);
-    object_mirror_.Clear();
+    object_mirror_ = nullptr;
   }
   if (auto* window =
           DynamicTo<LocalDOMWindow>(ExecutionContext::From(script_state))) {
