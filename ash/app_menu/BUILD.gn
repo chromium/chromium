@@ -8,16 +8,6 @@ component("app_menu") {
   sources = [
     "app_menu_model_adapter.cc",
     "app_menu_model_adapter.h",
-    "notification_item_view.cc",
-    "notification_item_view.h",
-    "notification_menu_controller.cc",
-    "notification_menu_controller.h",
-    "notification_menu_header_view.cc",
-    "notification_menu_header_view.h",
-    "notification_menu_view.cc",
-    "notification_menu_view.h",
-    "notification_overflow_view.cc",
-    "notification_overflow_view.h",
   ]
 
   defines = [ "APP_MENU_IMPLEMENTATION" ]
@@ -27,11 +17,7 @@ component("app_menu") {
   deps = [
     "//ash/public/cpp",
     "//base",
-    "//ui/gfx",
     "//ui/gfx/geometry",
-    "//ui/message_center",
-    "//ui/strings:ui_strings_grit",
     "//ui/views",
-    "//ui/wm",
   ]
 }
