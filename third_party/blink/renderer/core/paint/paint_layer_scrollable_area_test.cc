@@ -7,11 +7,13 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "build/build_config.h"
+#include "cc/input/scroll_snap_data.h"
 #include "cc/layers/picture_layer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/animation/scroll_timeline.h"
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
@@ -26,7 +28,10 @@
 #include "third_party/blink/renderer/core/scroll/scroll_types.h"
 #include "third_party/blink/renderer/core/scroll/scrollbar_theme.h"
 #include "third_party/blink/renderer/core/testing/color_scheme_helper.h"
+#include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/graphics/compositing/paint_artifact_compositor.h"
+#include "third_party/blink/renderer/platform/graphics/compositor_element_id.h"
 #include "third_party/blink/renderer/platform/heap/process_heap.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "ui/display/screen_info.h"
@@ -126,6 +131,12 @@ class PaintLayerScrollableAreaTest : public PaintControllerPaintTest {
     EXPECT_EQ(area->VerticalScrollbarNeedsPaintInvalidation(), expectation);
     EXPECT_EQ(area->HorizontalScrollbarNeedsPaintInvalidation(), expectation);
     EXPECT_EQ(area->ScrollCornerNeedsPaintInvalidation(), expectation);
+  }
+
+  Node* GetSnapEventTargetAlongAxis(const PaintLayerScrollableArea& area,
+                                    const AtomicString& event_type,
+                                    cc::SnapAxis axis) const {
+    return area.GetSnapEventTargetAlongAxis(event_type, axis);
   }
 
  private:
@@ -1543,6 +1554,54 @@ TEST_P(PaintLayerScrollableAreaTest, ScrollingBackgroundVisualRect) {
             GetLayoutBoxByElementId("scroller")
                 ->GetScrollableArea()
                 ->ScrollingBackgroundVisualRect(PhysicalOffset()));
+}
+
+TEST_P(PaintLayerScrollableAreaTest,
+       SnapEventTargetRequiresSameDocumentElement) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #scroller {
+        overflow: auto;
+        width: 100px;
+        height: 100px;
+        scroll-snap-type: y mandatory;
+      }
+      #target {
+        height: 50px;
+        scroll-snap-align: start;
+      }
+      #spacer {
+        height: 200px;
+      }
+    </style>
+    <div id="scroller">
+      <div id="target"></div>
+      <div id="spacer"></div>
+    </div>
+  )HTML");
+  auto* area = GetLayoutBoxByElementId("scroller")->GetScrollableArea();
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(area && target);
+  ASSERT_TRUE(area->GetSnapContainerData());
+  const cc::ElementId target_id =
+      CompositorElementIdFromDOMNodeId(target->GetDomNodeId());
+  EXPECT_EQ(target_id,
+            area->GetSnapContainerData()->GetTargetSnapAreaElementIds().y);
+  EXPECT_EQ(target, GetSnapEventTargetAlongAxis(
+                        *area, event_type_names::kScrollsnapchange,
+                        cc::SnapAxis::kBlock));
+
+  DummyPageHolder other_page;
+  Document& other_doc = other_page.GetDocument();
+  other_doc.adoptNode(target, ASSERT_NO_EXCEPTION);
+  other_doc.body()->AppendChild(target);
+  EXPECT_TRUE(target->isConnected());
+  EXPECT_EQ(&other_doc, &target->GetDocument());
+  EXPECT_EQ(target_id,
+            area->GetSnapContainerData()->GetTargetSnapAreaElementIds().y);
+  EXPECT_EQ(nullptr, GetSnapEventTargetAlongAxis(
+                         *area, event_type_names::kScrollsnapchange,
+                         cc::SnapAxis::kBlock));
 }
 
 TEST_P(PaintLayerScrollableAreaTest, RtlScrollOriginSnapping) {
