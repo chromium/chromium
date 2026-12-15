@@ -4,7 +4,7 @@
 
 import("//build/config/chromeos/args.gni")
 
-assert(is_win || is_mac || is_linux || is_chromeos)
+assert(is_win || is_mac || is_linux || is_chromeos || is_android)
 
 source_set("hung_renderer") {
   sources = [
@@ -24,7 +24,7 @@ source_set("hung_renderer") {
   ]
 }
 
-if (!is_chromeos_device) {
+if (!is_chromeos_device && !is_android) {
   source_set("interactive_ui_tests") {
     testonly = true
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]

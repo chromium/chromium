@@ -84,7 +84,7 @@ std::vector<content::WebContents*> GetHungWebContentsList(
   };
   tabs::ForEachTabInterface([&result, &is_hung](tabs::TabInterface* tab) {
     content::WebContents* const web_contents = tab->GetContents();
-    if (is_hung(web_contents)) {
+    if (web_contents && is_hung(web_contents)) {
       result.push_back(web_contents);
     }
     return true;

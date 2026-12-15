@@ -15892,6 +15892,7 @@ from previous Chrome versions.
   <int value="229312162" label="PriceInsights:disabled"/>
   <int value="229476202" label="CryptAuthV2Enrollment:enabled"/>
   <int value="229877058" label="ShelfScrollable:disabled"/>
+  <int value="231685173" label="HungRendererDialogAndroid:enabled"/>
   <int value="231949727" label="ClipboardHistoryReorder:enabled"/>
   <int value="232006131" label="InstantHotspotOnNearby:enabled"/>
   <int value="232188832"
@@ -21702,6 +21703,7 @@ from previous Chrome versions.
   <int value="1924454983" label="UseGMSCoreForBrandingInfo:enabled"/>
   <int value="1924563140" label="(Obsolete) lacros-stability"/>
   <int value="1924773264" label="WakeOnWifiAllowed:disabled"/>
+  <int value="1924809078" label="HungRendererDialogAndroid:disabled"/>
   <int value="1925213304" label="FillingAcrossAffiliatedWebsites:enabled"/>
   <int value="1925346911" label="AssistEmojiEnhanced:enabled"/>
   <int value="1925627218" label="FullscreenToolbarReveal:disabled"/>

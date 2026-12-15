@@ -13966,6 +13966,13 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(
          autofill::features::kAutofillEnablePrioritizeCvcSaveOverVcn)},
 
+#if BUILDFLAG(IS_ANDROID)
+    {"hung-renderer-dialog-android",
+     flag_descriptions::kHungRendererDialogAndroidName,
+     flag_descriptions::kHungRendererDialogAndroidDescription, kOsAndroid,
+     FEATURE_VALUE_TYPE(chrome::android::kHungRendererDialogAndroid)},
+#endif  // BUILDFLAG(IS_ANDROID)
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag

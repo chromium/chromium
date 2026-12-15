@@ -6313,6 +6313,12 @@ inline constexpr char kHistoryPaneAndroidName[] = "History Pane Android";
 inline constexpr char kHistoryPaneAndroidDescription[] =
     "Enables showing a new pane in the hub that displays History.";
 
+inline constexpr char kHungRendererDialogAndroidName[] =
+    "Page Unresponsive dialog";
+inline constexpr char kHungRendererDialogAndroidDescription[] =
+    "Shows a Page Unresponsive dialog on Desktop Android when a foreground tab "
+    "hangs, allowing the user to wait or exit the page.";
+
 inline constexpr char kHighPrioritySiteNotificationsName[] =
     "High priority site notifications";
 inline constexpr char kHighPrioritySiteNotificationsDescription[] =
