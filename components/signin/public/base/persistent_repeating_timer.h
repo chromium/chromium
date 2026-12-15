@@ -20,6 +20,29 @@ namespace signin {
 // This class fires a task repeatedly, across application restarts. The timer
 // stores the date of the last invocation in a preference, which is persisted
 // to disk.
+//
+// The task is due `delay` after the time at which it last actually ran (not
+// the time at which it was due). Consequently:
+// - If the preference was never set, the task runs as soon as `Start()` is
+//   called.
+// - If the timer is not running when the task is due (e.g. Chrome is not
+//   running, or `Start()` was not called yet), the task runs when `Start()` is
+//   next called, and the following runs are scheduled relative to that late
+//   run. Missed runs are not caught up: the task runs only once, however many
+//   periods were missed.
+// - If the device is suspended while the timer is running and the task becomes
+//   due, the task runs as soon as the device resumes.
+//
+// For example, with a 24-hour `delay`, `Start()` called at each Chrome
+// startup, and Chrome started for the first time at noon on January 1st:
+// - The task runs at noon on January 1st, as the preference was never set.
+// - If Chrome is running at noon on January 2nd, the task runs then.
+// - If Chrome is not running at noon on January 2nd and is started at 6pm on
+//   January 2nd, the task runs at 6pm on January 2nd. It is then due at 6pm on
+//   January 3rd, not at noon.
+// - If Chrome is then closed before 6pm on January 3rd and started again at
+//   noon on January 10th, the task runs once at noon on January 10th. It is
+//   then due at noon on January 11th.
 class PersistentRepeatingTimer {
  public:
   // The timer is not started at creation.
@@ -36,6 +59,7 @@ class PersistentRepeatingTimer {
   ~PersistentRepeatingTimer();
 
   // Starts the timer. Calling Start() when the timer is running has no effect.
+  // If the task is already due, it is run synchronously before returning.
   void Start();
 
  private:
