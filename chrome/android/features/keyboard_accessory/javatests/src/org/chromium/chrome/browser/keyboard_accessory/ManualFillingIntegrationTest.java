@@ -4,12 +4,9 @@
 
 package org.chromium.chrome.browser.keyboard_accessory;
 
-import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.assertThat;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
-import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withChild;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -20,7 +17,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.chromium.base.test.transit.ViewElement.displayingAtLeastOption;
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.chrome.browser.keyboard_accessory.ManualFillingTestHelper.scrollToAndSelectTab;
-import static org.chromium.chrome.browser.keyboard_accessory.ManualFillingTestHelper.selectTabWithDescription;
 import static org.chromium.chrome.browser.keyboard_accessory.ManualFillingTestHelper.waitToBeHidden;
 
 import android.view.View;
@@ -40,7 +36,6 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ChromeWindow;
@@ -218,7 +213,6 @@ public class ManualFillingIntegrationTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "https://crbug.com/40887193,https://crbug.com/40276407")
     public void testHidingSheetBringsBackKeyboard() throws TimeoutException {
         mHelper.startAtTestPage(/* isRtl= */ false);
 
@@ -227,19 +221,16 @@ public class ManualFillingIntegrationTest {
         mHelper.waitForKeyboardAccessoryToBeShown();
 
         // Click the tab to show the sheet and hide the keyboard.
-        waitForView(isAssignableFrom(KeyboardAccessoryButtonGroupView.class))
-                .performViewAction(
-                        selectTabWithDescription(R.string.password_accessory_sheet_toggle));
+        scrollToAndSelectTab(R.string.password_accessory_sheet_toggle);
         mHelper.waitForKeyboardToDisappear();
         waitForView(withChild(withId(R.id.keyboard_accessory_sheet_frame)));
 
-        // Click the tab again to hide the sheet and show the keyboard.
-        waitForView(isAssignableFrom(KeyboardAccessoryButtonGroupView.class))
-                .performViewAction(
-                        selectTabWithDescription(R.string.password_accessory_sheet_toggle));
+        // Click the button to hide the sheet and show the keyboard.
+        waitForView(withId(R.id.show_keyboard)).performViewAction(click());
         mHelper.waitForKeyboardAccessoryToBeShown();
-        onView(withId(R.id.keyboard_accessory)).check(matches(isDisplayed()));
+        waitForView(withId(R.id.keyboard_accessory));
         waitToBeHidden(withChild(withId(R.id.keyboard_accessory_sheet_frame)));
+        mHelper.waitForKeyboardToShow();
     }
 
     @Test
