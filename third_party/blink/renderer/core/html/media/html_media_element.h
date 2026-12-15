@@ -756,9 +756,11 @@ class CORE_EXPORT HTMLMediaElement
   // This does not check user gesture restrictions.
   void PlayInternal();
 
-  // Processes any play requests that were deferred because the frame's
-  // visibility state was unknown (is_frame_hidden_ was nullopt).
+  // Processes queued play requests using the current playback policy.
   void ProcessDeferredPlay();
+
+  void RegisterPrerenderActivationForPlay();
+  void OnPrerenderActivationForPlay(const Document*);
 
   // Returns the error message for a rejected promise `play()` promise.
   String GetPlayErrorMessage(DOMExceptionCode code) const;
@@ -824,6 +826,7 @@ class CORE_EXPORT HTMLMediaElement
   void ResolveScheduledPlayPromises();
   void RejectScheduledPlayPromises();
   void RejectPlayPromises(DOMExceptionCode, const String&);
+  void RejectDeferredPlayPromises(DOMExceptionCode, const String&);
   void RejectPlayPromisesInternal(DOMExceptionCode, const String&);
 
   void OnRemovedFromDocumentTimerFired(TimerBase*);
@@ -1002,11 +1005,18 @@ class CORE_EXPORT HTMLMediaElement
   // initialization.
   std::optional<bool> is_frame_hidden_;
 
-  // When the media-playback-while-not-visible policy is active and the frame's
-  // visibility is not yet known, play requests are deferred here until the
-  // visibility state is resolved.
+  // Play requests waiting for frame visibility (when
+  // media-playback-while-not-visible is active and visibility is unknown) or
+  // prerender activation (when the initial autoplay restriction is active).
+  // Non-null |prerender_play_document_| means queued requests are waiting for
+  // that document's prerender activation before visibility or policy checks.
+  // |registered_prerender_activation_document_| tracks the document that
+  // already has a pending OnPrerenderActivationForPlay callback, avoiding
+  // duplicate callbacks across play/pause/load cycles.
   HeapVector<Member<ScriptPromiseResolverBase>>
       deferred_play_promise_resolvers_;
+  WeakMember<Document> prerender_play_document_;
+  WeakMember<Document> registered_prerender_activation_document_;
 
   WebString remote_device_friendly_name_;
   std::optional<media::AudioCodec> audio_codec_;

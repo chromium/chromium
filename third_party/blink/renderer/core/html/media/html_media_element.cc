@@ -218,6 +218,10 @@ enum class MediaPlaybackInterruptionType {
   kMaxValue = kFrameHiddenWhilePlaying
 };
 
+constexpr char kPlayInterruptedByLoadMessage[] =
+    "The play() request was interrupted by a new load "
+    "request. https://goo.gl/LdLk22";
+
 static const base::TimeDelta kStalledNotificationInterval = base::Seconds(3);
 
 void RecordMediaPlaybackInterruptionType(MediaPlaybackInterruptionType type) {
@@ -530,6 +534,16 @@ void HTMLMediaElement::DidMoveToNewDocument(Document& old_document) {
 
   autoplay_policy_->DidMoveToNewDocument(old_document);
 
+  if (auto* old_frame = old_document.GetFrame()) {
+    old_frame->RemoveVisibilityObserver(this);
+  }
+  if (auto* new_frame = GetDocument().GetFrame()) {
+    new_frame->AddVisibilityObserver(this);
+    is_frame_hidden_ = new_frame->IsHiddenForMediaPlayback();
+  } else {
+    is_frame_hidden_.reset();
+  }
+
   if (cue_timeline_) {
     cue_timeline_->DidMoveToNewDocument(old_document);
   }
@@ -648,6 +662,16 @@ void HTMLMediaElement::DidMoveToNewDocument(Document& old_document) {
 
   HTMLElement::DidMoveToNewDocument(old_document);
   UpdateContentVisibilityState();
+  prerender_play_document_ = nullptr;
+  if (!deferred_play_promise_resolvers_.empty()) {
+    if (GetDocument().IsPrerendering() &&
+        AutoplayPolicy::ShouldBlockForInitialAutoplayRestriction(
+            GetDocument())) {
+      RegisterPrerenderActivationForPlay();
+    } else {
+      ProcessDeferredPlay();
+    }
+  }
 }
 bool HTMLMediaElement::ShouldReusePlayer(Document& old_document,
                                          Document& new_document) const {
@@ -1213,6 +1237,12 @@ void HTMLMediaElement::InvokeLoadAlgorithm() {
   // 4 - Remove each task in pending tasks from its task queue.
   CancelPendingEventsAndCallbacks();
 
+  // A new load also cancels deferred play() requests. They have not called
+  // PlayInternal(), so paused_ may still be true or network_state_ may be
+  // kNetworkEmpty. Neither case reaches the rejection below.
+  RejectDeferredPlayPromises(DOMExceptionCode::kAbortError,
+                             kPlayInterruptedByLoadMessage);
+
   // 5 - If the media element's networkState is set to NETWORK_LOADING or
   // NETWORK_IDLE, queue a task to fire a simple event named abort at the media
   // element.
@@ -1251,8 +1281,7 @@ void HTMLMediaElement::InvokeLoadAlgorithm() {
       // 4.6.2 - Take pending play promises and reject pending play promises
       // with the result and an "AbortError" DOMException.
       RejectPlayPromises(DOMExceptionCode::kAbortError,
-                         "The play() request was interrupted by a new load "
-                         "request. https://goo.gl/LdLk22");
+                         kPlayInterruptedByLoadMessage);
     }
 
     // 4.7 - If seeking is true, set it to false.
@@ -3247,6 +3276,24 @@ ScriptPromise<IDLUndefined> HTMLMediaElement::playForBindings(
       MakeGarbageCollected<ScriptPromiseResolver<IDLUndefined>>(script_state);
   auto promise = resolver->Promise();
 
+  // If earlier requests are still waiting for prerender activation (including
+  // during prerenderingchange before post-prerendering activation steps run),
+  // keep later calls behind them so promise order and playback state stay
+  // consistent.
+  if (prerender_play_document_ == &GetDocument()) {
+    deferred_play_promise_resolvers_.push_back(resolver);
+    return promise;
+  }
+
+  // Defer muted playback too: unmuting before activation must not reject a
+  // request that could be allowed at activation.
+  if (GetDocument().IsPrerendering() &&
+      AutoplayPolicy::ShouldBlockForInitialAutoplayRestriction(GetDocument())) {
+    deferred_play_promise_resolvers_.push_back(resolver);
+    RegisterPrerenderActivationForPlay();
+    return promise;
+  }
+
   // When the media-playback-while-not-visible policy is active and the frame's
   // visibility state is not yet known, defer the play request until the
   // visibility state is resolved.
@@ -3368,6 +3415,20 @@ void HTMLMediaElement::PauseInternal(WebMediaPlayer::PauseReason pause_reason) {
 
   can_autoplay_ = false;
 
+  // Deferred play() leaves paused_ unchanged, so explicit pauses must still
+  // cancel it without firing a pause event. Autoplay-only auto-pause must not
+  // cancel a deferred explicit play().
+  const bool should_cancel_deferred_play =
+      !deferred_play_promise_resolvers_.empty() &&
+      pause_reason != WebMediaPlayer::PauseReason::kAutoplayAutoPause;
+  if (should_cancel_deferred_play) {
+    play_promise_resolvers_.append_range(deferred_play_promise_resolvers_);
+    deferred_play_promise_resolvers_.clear();
+    prerender_play_document_ = nullptr;
+  }
+
+  const bool should_reject_play_promises =
+      !paused_ || should_cancel_deferred_play;
   if (!paused_) {
     SetPaused(true);
     ScheduleTimeupdateEvent(false);
@@ -3378,7 +3439,8 @@ void HTMLMediaElement::PauseInternal(WebMediaPlayer::PauseReason pause_reason) {
     // blocking is desired while paused, but its good to update it one final
     // time to accurately reflect movie time at the moment we paused.
     SetOfficialPlaybackPosition(CurrentPlaybackPosition());
-
+  }
+  if (should_reject_play_promises) {
     ScheduleRejectPlayPromises(PauseReasonToPlayPromiseError(pause_reason));
   }
 
@@ -4614,6 +4676,12 @@ void HTMLMediaElement::ContextDestroyed() {
 
   // Close the async event queue so that no events are enqueued.
   CancelPendingEventsAndCallbacks();
+  for (auto& resolver : deferred_play_promise_resolvers_) {
+    resolver->Detach();
+  }
+  deferred_play_promise_resolvers_.clear();
+  prerender_play_document_ = nullptr;
+  registered_prerender_activation_document_ = nullptr;
 
   // Clear everything in the Media Element
   if (media_source_attachment_)
@@ -4647,6 +4715,13 @@ bool HTMLMediaElement::HasPendingActivity() const {
 }
 
 bool HTMLMediaElement::HasPendingActivityInternal() const {
+  // Deferred play() may have no player or queued media events to keep the
+  // element alive. Keep it alive until playback starts or rejection runs.
+  if (!deferred_play_promise_resolvers_.empty() ||
+      play_promise_reject_task_handle_.IsActive()) {
+    return true;
+  }
+
   // The delaying-the-load-event flag is set by resource selection algorithm
   // when looking for a resource to load, before networkState has reached to
   // kNetworkLoading.
@@ -5078,6 +5153,8 @@ void HTMLMediaElement::Trace(Visitor* visitor) const {
   visitor->Trace(play_promise_resolve_list_);
   visitor->Trace(play_promise_reject_list_);
   visitor->Trace(deferred_play_promise_resolvers_);
+  visitor->Trace(prerender_play_document_);
+  visitor->Trace(registered_prerender_activation_document_);
   visitor->Trace(audio_source_provider_);
   visitor->Trace(src_object_stream_descriptor_);
   visitor->Trace(src_object_media_source_handle_);
@@ -5275,11 +5352,20 @@ void HTMLMediaElement::RejectPlayPromises(DOMExceptionCode code,
   play_promise_reject_list_.append_range(play_promise_resolvers_);
   play_promise_resolvers_.clear();
 
-  // Also reject any deferred play promises that were waiting for visibility.
-  play_promise_reject_list_.append_range(deferred_play_promise_resolvers_);
-  deferred_play_promise_resolvers_.clear();
-
   RejectPlayPromisesInternal(code, message);
+}
+
+void HTMLMediaElement::RejectDeferredPlayPromises(DOMExceptionCode code,
+                                                  const String& message) {
+  prerender_play_document_ = nullptr;
+  if (deferred_play_promise_resolvers_.empty()) {
+    return;
+  }
+  HeapVector<Member<ScriptPromiseResolverBase>> resolvers;
+  deferred_play_promise_resolvers_.swap(resolvers);
+  for (auto& resolver : resolvers) {
+    resolver->Reject(MakeGarbageCollected<DOMException>(code, message));
+  }
 }
 
 void HTMLMediaElement::RejectPlayPromisesInternal(DOMExceptionCode code,
@@ -5520,19 +5606,53 @@ void HTMLMediaElement::OnFrameShown() {
   }
 }
 
+void HTMLMediaElement::RegisterPrerenderActivationForPlay() {
+  Document& document = GetDocument();
+  DCHECK(document.IsPrerendering());
+  prerender_play_document_ = &document;
+  if (registered_prerender_activation_document_ == &document) {
+    return;
+  }
+  registered_prerender_activation_document_ = &document;
+  document.AddPostPrerenderingActivationStep(
+      BindOnce(&HTMLMediaElement::OnPrerenderActivationForPlay,
+               WrapWeakPersistent(this), WrapWeakPersistent(&document)));
+}
+
+void HTMLMediaElement::OnPrerenderActivationForPlay(const Document* document) {
+  if (registered_prerender_activation_document_ == document) {
+    registered_prerender_activation_document_ = nullptr;
+  }
+  if (prerender_play_document_ != document) {
+    return;
+  }
+  prerender_play_document_ = nullptr;
+  ProcessDeferredPlay();
+}
+
 void HTMLMediaElement::ProcessDeferredPlay() {
-  if (deferred_play_promise_resolvers_.empty()) {
+  if (deferred_play_promise_resolvers_.empty() || prerender_play_document_) {
+    return;
+  }
+
+  if (!CanPlayWhileHidden() && !is_frame_hidden_.has_value()) {
     return;
   }
 
   // Move deferred promise resolvers into the main play promise list before
   // calling Play(), so they participate in the normal resolve/reject flow.
-  play_promise_resolvers_.append_range(deferred_play_promise_resolvers_);
-  deferred_play_promise_resolvers_.clear();
+  HeapVector<Member<ScriptPromiseResolverBase>> resolvers;
+  deferred_play_promise_resolvers_.swap(resolvers);
+  const wtf_size_t original_size = play_promise_resolvers_.size();
+  play_promise_resolvers_.append_range(resolvers);
 
   std::optional<DOMExceptionCode> code = Play();
-  if (code) {
-    RejectPlayPromises(code.value(), GetPlayErrorMessage(code.value()));
+  if (code.has_value()) {
+    play_promise_resolvers_.Shrink(original_size);
+    const String message = GetPlayErrorMessage(*code);
+    for (auto& resolver : resolvers) {
+      resolver->Reject(MakeGarbageCollected<DOMException>(*code, message));
+    }
   }
 }
 
