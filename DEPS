@@ -2720,7 +2720,7 @@ deps = {
     Var('chromium_git') + '/webm/libwebp.git' + '@' +  'ad9b751336569443faf5ce8a8307d4b17a176af8',
 
   'src/third_party/libyuv':
-    Var('chromium_git') + '/libyuv/libyuv.git' + '@' + 'f3dfcf65a7f2a966ebb06a21a3aca97cb795d45d',
+    Var('chromium_git') + '/libyuv/libyuv.git' + '@' + '8fde69a1903629131d371cc072e6409cbe646014',
 
   'src/third_party/lss': {
       'url': Var('chromium_git') + '/linux-syscall-support.git' + '@' + Var('lss_revision'),
