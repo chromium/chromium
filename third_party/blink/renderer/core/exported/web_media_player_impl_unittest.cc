@@ -944,8 +944,7 @@ class WebMediaPlayerImplTest
                                    false};
 
     if (!key_systems_) {
-      key_systems_ =
-          std::make_unique<media::KeySystemsImpl>(base::NullCallback());
+      key_systems_ = std::make_unique<media::KeySystemsImpl>();
     }
     web_cdm_ = WebContentDecryptionModuleImpl::CreateForTesting(
         mock_cdm_, cdm_config, key_systems_.get());

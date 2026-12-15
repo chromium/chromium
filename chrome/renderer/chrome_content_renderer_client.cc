@@ -140,6 +140,7 @@
 #include "content/public/common/url_constants.h"
 #include "content/public/common/url_utils.h"
 #include "content/public/common/webplugininfo.h"
+#include "content/public/renderer/key_system_support_client.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_frame_visitor.h"
 #include "content/public/renderer/worker_thread.h"
@@ -1541,14 +1542,14 @@ ChromeContentRendererClient::GetWebUIBundledCodeCacheResourceId(
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-std::unique_ptr<media::KeySystemSupportRegistration>
+std::unique_ptr<content::KeySystemSupportClient>
 ChromeContentRendererClient::GetSupportedKeySystems(
     content::RenderFrame* render_frame,
     media::GetSupportedKeySystemsCB cb) {
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
   return GetChromeKeySystems(render_frame, std::move(cb));
 #else
-  std::move(cb).Run({});
+  std::move(cb).Run(/*key_systems=*/{}, /*pending_key_systems=*/{});
   return nullptr;
 #endif
 }

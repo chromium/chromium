@@ -11,7 +11,6 @@
 #include "base/synchronization/waitable_event.h"
 #include "media/base/audio_parameters.h"
 #include "media/base/decoder.h"
-#include "media/base/key_systems_support_registration.h"
 #include "media/base/media_client.h"
 #include "media/base/supported_audio_decoder_config.h"
 #include "media/base/supported_video_decoder_config.h"

@@ -28,6 +28,7 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/common/pseudonymization_util.h"
 #include "content/public/common/web_identity.h"
+#include "content/public/renderer/key_system_support_client.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_thread.h"
 #include "content/public/test/test_service.mojom.h"
@@ -412,7 +413,7 @@ ShellContentRendererClient::CreateURLLoaderThrottleProvider(
 }
 
 #if BUILDFLAG(ENABLE_MOJO_CDM)
-std::unique_ptr<media::KeySystemSupportRegistration>
+std::unique_ptr<KeySystemSupportClient>
 ShellContentRendererClient::GetSupportedKeySystems(
     content::RenderFrame* render_frame,
     media::GetSupportedKeySystemsCB cb) {

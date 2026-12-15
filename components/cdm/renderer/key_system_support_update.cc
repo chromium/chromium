@@ -19,6 +19,7 @@
 #include "components/cdm/common/buildflags.h"
 #include "components/cdm/renderer/external_clear_key_key_system_info.h"
 #include "content/public/renderer/key_system_support.h"
+#include "content/public/renderer/key_system_support_client.h"
 #include "content/public/renderer/render_frame.h"
 #include "media/base/audio_codecs.h"
 #include "media/base/cdm_capability.h"
@@ -602,10 +603,10 @@ void OnKeySystemSupportUpdated(
 
 }  // namespace
 
-std::unique_ptr<media::KeySystemSupportRegistration>
-GetSupportedKeySystemsUpdates(content::RenderFrame* render_frame,
-                              bool can_persist_data,
-                              media::GetSupportedKeySystemsCB cb) {
+std::unique_ptr<content::KeySystemSupportClient> GetSupportedKeySystemsUpdates(
+    content::RenderFrame* render_frame,
+    bool can_persist_data,
+    media::GetSupportedKeySystemsCB cb) {
   return content::ObserveKeySystemSupportUpdate(
       render_frame, base::BindRepeating(&OnKeySystemSupportUpdated,
                                         can_persist_data, std::move(cb)));

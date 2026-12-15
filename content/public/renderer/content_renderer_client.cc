@@ -13,6 +13,7 @@
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
 #include "content/public/common/content_switches.h"
+#include "content/public/renderer/key_system_support_client.h"
 #include "media/base/demuxer.h"
 #include "media/base/renderer_factory.h"
 #include "third_party/blink/public/common/security/protocol_handler_security_level.h"
@@ -201,7 +202,7 @@ ContentRendererClient::CreatePrescientNetworking(RenderFrame* render_frame) {
   return nullptr;
 }
 
-std::unique_ptr<media::KeySystemSupportRegistration>
+std::unique_ptr<KeySystemSupportClient>
 ContentRendererClient::GetSupportedKeySystems(
     RenderFrame* render_frame,
     media::GetSupportedKeySystemsCB cb) {

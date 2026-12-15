@@ -4,14 +4,19 @@
 
 #include "content/public/renderer/key_system_support.h"
 
+#include <memory>
+#include <string>
+
 #include "base/functional/bind.h"
 #include "base/logging.h"
-#include "content/public/renderer/render_thread.h"
-#include "content/renderer/render_frame_impl.h"
+#include "base/task/single_thread_task_runner.h"
+#include "content/public/renderer/key_system_support_client.h"
+#include "content/public/renderer/render_frame.h"
 #include "media/base/cdm_capability.h"
-#include "media/base/key_systems_support_registration.h"
 #include "media/mojo/mojom/key_system_support.mojom.h"
-#include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/task_type.h"
 
 namespace content {
@@ -29,15 +34,17 @@ void ResolveIfPending(media::CdmCapabilityOrStatus& capability_or_status) {
 }
 
 class KeySystemSupportObserverImpl
-    : public media::KeySystemSupportRegistration,
+    : public KeySystemSupportClient,
       public media::mojom::KeySystemSupportObserver {
  public:
   KeySystemSupportObserverImpl(
-      media::KeySystemSupportCB cb,
-      mojo::PendingReceiver<media::mojom::KeySystemSupportObserver> receiver,
+      mojo::Remote<media::mojom::KeySystemSupport> remote,
+      KeySystemSupportCB cb,
       scoped_refptr<base::SingleThreadTaskRunner> task_runner)
       : key_system_support_cb_(std::move(cb)),
-        receiver_(this, std::move(receiver), std::move(task_runner)) {
+        remote_(std::move(remote)),
+        receiver_(this) {
+    remote_->SetObserver(receiver_.BindNewPipeAndPassRemote(task_runner));
     // base::Unretained is safe because `this` owns `receiver_`.
     receiver_.set_disconnect_handler(base::BindOnce(
         &KeySystemSupportObserverImpl::OnDisconnect, base::Unretained(this)));
@@ -47,6 +54,13 @@ class KeySystemSupportObserverImpl
   KeySystemSupportObserverImpl& operator=(const KeySystemSupportObserverImpl&) =
       delete;
   ~KeySystemSupportObserverImpl() override = default;
+
+  // KeySystemSupportClient
+  void RequestKeySystemCapabilities(const std::string& key_system) final {
+    if (remote_.is_connected()) {
+      remote_->RequestKeySystemCapabilities(key_system);
+    }
+  }
 
   // media::mojom::KeySystemSupportObserver
   void OnKeySystemSupportUpdated(
@@ -67,35 +81,29 @@ class KeySystemSupportObserverImpl
     key_system_support_cb_.Run(key_system_capabilities_);
   }
 
-  media::KeySystemSupportCB key_system_support_cb_;
+  KeySystemSupportCB key_system_support_cb_;
   // The last capabilities received from the browser.
   KeySystemCapabilities key_system_capabilities_;
+  // Declared before `receiver_` so `receiver_` is destroyed first.
+  mojo::Remote<media::mojom::KeySystemSupport> remote_;
   mojo::Receiver<media::mojom::KeySystemSupportObserver> receiver_;
 };
 
 }  // namespace
 
-std::unique_ptr<media::KeySystemSupportRegistration>
-ObserveKeySystemSupportUpdate(content::RenderFrame* render_frame,
-                              media::KeySystemSupportCB cb) {
+std::unique_ptr<KeySystemSupportClient> ObserveKeySystemSupportUpdate(
+    RenderFrame* render_frame,
+    KeySystemSupportCB cb) {
   DVLOG(1) << __func__;
 
-  RenderFrameImpl* impl = static_cast<RenderFrameImpl*>(render_frame);
   scoped_refptr<base::SingleThreadTaskRunner> task_runner =
-      impl->GetTaskRunner(blink::TaskType::kInternalMedia);
-  // The frame keeps the connection alive to request key system capabilities.
-  media::mojom::KeySystemSupport* key_system_support =
-      impl->BindKeySystemSupport();
+      render_frame->GetTaskRunner(blink::TaskType::kInternalMedia);
+  mojo::Remote<media::mojom::KeySystemSupport> key_system_support;
+  render_frame->GetBrowserInterfaceBroker().GetInterface(
+      key_system_support.BindNewPipeAndPassReceiver(task_runner));
 
-  mojo::PendingRemote<media::mojom::KeySystemSupportObserver> observer_remote;
-  std::unique_ptr<media::KeySystemSupportRegistration>
-      key_system_support_registration =
-          std::make_unique<KeySystemSupportObserverImpl>(
-              std::move(cb), observer_remote.InitWithNewPipeAndPassReceiver(),
-              std::move(task_runner));
-  key_system_support->SetObserver(std::move(observer_remote));
-
-  return key_system_support_registration;
+  return std::make_unique<KeySystemSupportObserverImpl>(
+      std::move(key_system_support), std::move(cb), std::move(task_runner));
 }
 
 }  // namespace content

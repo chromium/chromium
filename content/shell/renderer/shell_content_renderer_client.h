@@ -61,7 +61,7 @@ class ShellContentRendererClient : public ContentRendererClient {
       blink::URLLoaderThrottleProviderType provider_type) override;
 
 #if BUILDFLAG(ENABLE_MOJO_CDM)
-  std::unique_ptr<media::KeySystemSupportRegistration> GetSupportedKeySystems(
+  std::unique_ptr<KeySystemSupportClient> GetSupportedKeySystems(
       content::RenderFrame* render_frame,
       media::GetSupportedKeySystemsCB cb) override;
 #endif

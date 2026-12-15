@@ -13,7 +13,6 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
-#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
@@ -21,7 +20,6 @@
 #include "media/base/eme_constants.h"
 #include "media/base/key_system_names.h"
 #include "media/base/media.h"
-#include "media/base/media_client.h"
 #include "media/base/media_switches.h"
 #include "media/base/mime_util.h"
 #include "media/cdm/clear_key_cdm_common.h"
@@ -225,10 +223,8 @@ static bool CanBlock(const KeySystemInfo& key_system_info) {
 
 }  // namespace
 
-KeySystemsImpl::KeySystemsImpl(RegisterKeySystemsSupportCB cb,
-                               RequestKeySystemCapabilitiesCB request_cb)
-    : register_key_systems_support_cb_(std::move(cb)),
-      request_key_system_capabilities_cb_(std::move(request_cb)) {
+KeySystemsImpl::KeySystemsImpl(RequestKeySystemCapabilitiesCB request_cb)
+    : request_key_system_capabilities_cb_(std::move(request_cb)) {
   Initialize();
 }
 
@@ -242,57 +238,33 @@ void KeySystemsImpl::Initialize() {
   for (const auto& [mime_type, codecs] : kMimeTypeToCodecsMap)
     RegisterMimeType(mime_type, codecs);
 
-  UpdateSupportedKeySystems();
+  key_system_info_vector_.push_back(std::make_unique<ClearKeyKeySystemInfo>());
 }
 
-void KeySystemsImpl::ResetKeySystemSupport() {
+void KeySystemsImpl::ResetPendingUpdates() {
   DCHECK(thread_checker_.CalledOnValidThread());
 
-  // Stop observing. `key_system_info_vector_` is kept, so that the key systems
-  // known so far stay usable until the next update.
-  weak_factory_.InvalidateWeakPtrs();
-  key_system_support_registration_.reset();
-  is_registered_ = false;
   awaiting_initial_update_ = true;
   pending_key_systems_.clear();
 
-  if (!has_updated_) {
-    // No update was received, so only Clear Key is supported.
-    has_updated_ = true;
-    key_system_info_vector_.push_back(
-        std::make_unique<ClearKeyKeySystemInfo>());
-  }
-
   // The updates that the pending callbacks are waiting for will not arrive.
   // Run the callbacks, so that they do not wait forever. Post them because the
-  // caller may not expect them to run synchronously, e.g. when this is called
-  // while a navigation is being committed.
+  // caller may not expect them to run synchronously.
   for (auto& [key_system, done_cb] : std::exchange(pending_callbacks_, {})) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, std::move(done_cb));
   }
 }
 
-void KeySystemsImpl::UpdateSupportedKeySystems() {
-  is_registered_ = true;
-  if (!GetMediaClient() || !register_key_systems_support_cb_) {
-    OnSupportedKeySystemsUpdated(/*key_systems=*/{},
-                                 /*pending_key_systems=*/{});
-    return;
-  }
-
-  key_system_support_registration_ = register_key_systems_support_cb_.Run(
-      base::BindRepeating(&KeySystemsImpl::OnSupportedKeySystemsUpdated,
-                          weak_factory_.GetWeakPtr()));
-}
-
 void KeySystemsImpl::UpdateIfNeeded(const std::string& key_system,
                                     base::OnceClosure done_cb) {
   DCHECK(thread_checker_.CalledOnValidThread());
 
-  // Start observing again after ResetKeySystemSupport().
-  if (!is_registered_) {
-    UpdateSupportedKeySystems();
+  // Clear Key is always supported and an empty key system never is, so neither
+  // needs an update.
+  if (key_system.empty() || IsClearKey(key_system)) {
+    std::move(done_cb).Run();
+    return;
   }
 
   // Notify the browser whenever a non-ClearKey key system is queried so it can
@@ -303,10 +275,7 @@ void KeySystemsImpl::UpdateIfNeeded(const std::string& key_system,
   // Widevine) or in neither (hardware-only PlayReady) before its first query,
   // and the browser still needs that first query to report UMA. The browser
   // ignores repeated requests.
-  // TODO(crbug.com/489920801): Deduplicate requests per document once
-  // observation moves to content/.
-  if (request_key_system_capabilities_cb_ && !key_system.empty() &&
-      !IsClearKey(key_system)) {
+  if (request_key_system_capabilities_cb_) {
     request_key_system_capabilities_cb_.Run(key_system);
   }
 
@@ -387,7 +356,6 @@ void KeySystemsImpl::OnSupportedKeySystemsUpdated(
   DVLOG(1) << __func__;
 
   awaiting_initial_update_ = false;
-  has_updated_ = true;
   pending_key_systems_ = std::move(pending_key_systems);
 
   // Clear Key is always supported.
@@ -470,7 +438,6 @@ void KeySystemsImpl::ProcessSupportedKeySystems(KeySystemInfos key_systems) {
 
 const KeySystemInfo* KeySystemsImpl::GetKeySystemInfo(
     const std::string& key_system) const {
-  DCHECK(has_updated_);
   for (const auto& key_system_info : key_system_info_vector_) {
     const auto& base_key_system = key_system_info->GetBaseKeySystemName();
     if ((key_system == base_key_system ||
@@ -536,7 +503,7 @@ bool KeySystemsImpl::IsSupportedInitDataType(
 
   const auto* key_system_info = GetKeySystemInfo(key_system);
   if (!key_system_info) {
-    // A later update after ResetKeySystemSupport() may omit `key_system`.
+    // A later update after ResetPendingUpdates() may omit `key_system`.
     return false;
   }
 

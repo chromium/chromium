@@ -6,10 +6,10 @@
 
 #include "chrome/renderer/process_state.h"
 #include "components/cdm/renderer/key_system_support_update.h"
+#include "content/public/renderer/key_system_support_client.h"
 #include "content/public/renderer/render_frame.h"
-#include "media/base/key_systems_support_registration.h"
 
-std::unique_ptr<media::KeySystemSupportRegistration> GetChromeKeySystems(
+std::unique_ptr<content::KeySystemSupportClient> GetChromeKeySystems(
     content::RenderFrame* render_frame,
     media::GetSupportedKeySystemsCB cb) {
   return cdm::GetSupportedKeySystemsUpdates(

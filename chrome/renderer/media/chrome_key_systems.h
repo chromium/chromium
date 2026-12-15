@@ -5,12 +5,17 @@
 #ifndef CHROME_RENDERER_MEDIA_CHROME_KEY_SYSTEMS_H_
 #define CHROME_RENDERER_MEDIA_CHROME_KEY_SYSTEMS_H_
 
+#include <memory>
+
 #include "content/public/renderer/render_frame.h"
 #include "media/base/key_system_info.h"
-#include "media/base/key_systems_support_registration.h"
+
+namespace content {
+class KeySystemSupportClient;
+}
 
 // Register the key systems supported by the chrome/ layer.
-std::unique_ptr<media::KeySystemSupportRegistration> GetChromeKeySystems(
+std::unique_ptr<content::KeySystemSupportClient> GetChromeKeySystems(
     content::RenderFrame* render_frame,
     media::GetSupportedKeySystemsCB cb);
 

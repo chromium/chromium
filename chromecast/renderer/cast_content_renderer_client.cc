@@ -29,6 +29,7 @@
 #include "components/on_load_script_injector/renderer/on_load_script_injector.h"
 #include "components/url_rewrite/common/url_request_rewrite_rules.h"
 #include "content/public/common/content_switches.h"
+#include "content/public/renderer/key_system_support_client.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_thread.h"
 #include "media/base/audio_parameters.h"
@@ -162,7 +163,7 @@ void CastContentRendererClient::RunScriptsAtDocumentStart(
 void CastContentRendererClient::RunScriptsAtDocumentEnd(
     content::RenderFrame* render_frame) {}
 
-std::unique_ptr<::media::KeySystemSupportRegistration>
+std::unique_ptr<content::KeySystemSupportClient>
 CastContentRendererClient::GetSupportedKeySystems(
     content::RenderFrame* render_frame,
     ::media::GetSupportedKeySystemsCB cb) {

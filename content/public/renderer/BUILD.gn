@@ -32,6 +32,7 @@ target(link_target_type, "renderer_sources") {
     "chrome_object_extensions_utils.h",
     "content_renderer_client.cc",
     "content_renderer_client.h",
+    "key_system_support_client.h",
     "render_accessibility.h",
     "render_frame.h",
     "render_frame_observer.cc",

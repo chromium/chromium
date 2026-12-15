@@ -15,24 +15,16 @@
 #include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/threading/thread_checker.h"
 #include "media/base/decrypt_config.h"
 #include "media/base/eme_constants.h"
 #include "media/base/key_system_info.h"
 #include "media/base/key_systems.h"
-#include "media/base/key_systems_support_registration.h"
 #include "media/base/media_export.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace media {
-
-// TODO(b/321307544): Rename this callback to more appropriate name e.g.
-// GetSupportedKeySystemsCB.
-using RegisterKeySystemsSupportCB =
-    base::RepeatingCallback<std::unique_ptr<KeySystemSupportRegistration>(
-        GetSupportedKeySystemsCB)>;
 
 // Tells the browser that `key_system` was queried, so that it starts the lazy
 // capability checks of that key system.
@@ -43,28 +35,36 @@ using RequestKeySystemCapabilitiesCB =
 // registered key systems.
 class MEDIA_EXPORT KeySystemsImpl : public KeySystems {
  public:
-  // `request_cb`, if non-null, is run every time a non-ClearKey key system is
-  // passed to UpdateIfNeeded().
+  // `request_cb`, if non-null, is run every time a non-empty, non-ClearKey
+  // key system is passed to UpdateIfNeeded().
   explicit KeySystemsImpl(
-      RegisterKeySystemsSupportCB cb,
       RequestKeySystemCapabilitiesCB request_cb = base::NullCallback());
   ~KeySystemsImpl() override;
 
   KeySystemsImpl(const KeySystemsImpl&) = delete;
   KeySystemsImpl& operator=(const KeySystemsImpl&) = delete;
 
-  // Stops observing key system support. Called when the updates stop coming,
-  // e.g. because the frame navigated and its connection to the browser is gone.
-  // - The next UpdateIfNeeded() call starts observing again, and waits for the
-  //   first update.
-  // - Until that update, the key systems known so far stay usable, e.g. by a
-  //   MediaKeys object created earlier.
+  // Called by the owner whenever the supported key systems change.
+  // `key_systems` contains key systems with known capabilities, and
+  // `pending_key_systems` contains key systems whose capability checks have not
+  // finished yet.
+  //
+  // For non-ClearKey queries, UpdateIfNeeded() defers its `done_cb` until
+  // this method has been called at least once (or once after
+  // ResetPendingUpdates()) and the queried key system is no longer in
+  // `pending_key_systems`.
+  void OnSupportedKeySystemsUpdated(
+      KeySystemInfos key_systems,
+      base::flat_set<std::string> pending_key_systems);
+
+  // Called by the owner when updates stop coming, e.g. because their
+  // connection is gone. The next update starts over:
+  // - UpdateIfNeeded() waits for that update, like before the first one.
+  // - Until then, the key systems known so far stay usable, e.g. by a MediaKeys
+  //   object created earlier.
   // - UpdateIfNeeded() callbacks that are still waiting are run asynchronously,
   //   with the key systems known so far.
-  // TODO(crbug.com/489920801): Consider letting the owner (content/) observe
-  // key system support and push updates here, so that media/ does not need to
-  // know when to stop and restart observing.
-  void ResetKeySystemSupport();
+  void ResetPendingUpdates();
 
   // Implementation of KeySystems interface.
   void UpdateIfNeeded(const std::string& key_system,
@@ -110,10 +110,6 @@ class MEDIA_EXPORT KeySystemsImpl : public KeySystems {
 
   void Initialize();
 
-  void UpdateSupportedKeySystems();
-  void OnSupportedKeySystemsUpdated(
-      KeySystemInfos key_systems,
-      base::flat_set<std::string> pending_key_systems);
   void ProcessSupportedKeySystems(KeySystemInfos key_systems);
 
   const KeySystemInfo* GetKeySystemInfo(const std::string& key_system) const;
@@ -136,13 +132,8 @@ class MEDIA_EXPORT KeySystemsImpl : public KeySystems {
                                 const std::string& container_mime_type,
                                 const std::string& codec_string) const;
 
-  // Whether at least one supported key systems update has been received.
-  bool has_updated_ = false;
-
-  // Whether we are observing key system support, and whether we are still
-  // waiting for the first update since we started observing. Both are reset by
-  // ResetKeySystemSupport().
-  bool is_registered_ = false;
+  // True until the first OnSupportedKeySystemsUpdated() call (or again after
+  // ResetPendingUpdates()).
   bool awaiting_initial_update_ = true;
 
   // Pending UpdateIfNeeded() callbacks, with the key system each is waiting on.
@@ -171,15 +162,7 @@ class MEDIA_EXPORT KeySystemsImpl : public KeySystems {
   // Makes sure all methods are called from the same thread.
   base::ThreadChecker thread_checker_;
 
-  std::unique_ptr<KeySystemSupportRegistration>
-      key_system_support_registration_;
-
-  // Callback that is used to initialize key systems.
-  RegisterKeySystemsSupportCB register_key_systems_support_cb_;
-
   RequestKeySystemCapabilitiesCB request_key_system_capabilities_cb_;
-
-  base::WeakPtrFactory<KeySystemsImpl> weak_factory_{this};
 };
 
 }  // namespace media

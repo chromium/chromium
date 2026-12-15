@@ -61,7 +61,7 @@ class AwContentRendererClient : public content::ContentRendererClient,
                                   uint64_t salt) override;
   void RunScriptsAtDocumentStart(content::RenderFrame* render_frame) override;
   void RunScriptsAtDocumentEnd(content::RenderFrame* render_frame) override;
-  std::unique_ptr<media::KeySystemSupportRegistration> GetSupportedKeySystems(
+  std::unique_ptr<content::KeySystemSupportClient> GetSupportedKeySystems(
       content::RenderFrame* render_frame,
       media::GetSupportedKeySystemsCB cb) override;
   bool HandleNavigation(content::RenderFrame* render_frame,

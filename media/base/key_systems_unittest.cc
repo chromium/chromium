@@ -4,22 +4,23 @@
 
 #include "media/base/key_systems.h"
 
-#include <optional>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/notreached.h"
+#include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
-#include "media/base/audio_parameters.h"
 #include "media/base/decrypt_config.h"
 #include "media/base/eme_constants.h"
 #include "media/base/key_system_names.h"
 #include "media/base/key_systems_impl.h"
-#include "media/base/media.h"
-#include "media/base/media_client.h"
 #include "media/cdm/clear_key_cdm_common.h"
 #include "media/media_buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -186,122 +187,6 @@ class ExternalKeySystemInfo : public TestKeySystemInfoBase {
       TEST_CODEC_FOO_VIDEO | TEST_CODEC_FOO_SECURE_VIDEO;
 };
 
-class TestMediaClient : public MediaClient {
- public:
-  TestMediaClient();
-  ~TestMediaClient() override;
-
-  // MediaClient implementation.
-  bool IsDecoderSupportedAudioType(const AudioType& type) final;
-  bool IsDecoderSupportedVideoType(const VideoType& type) final;
-  bool IsEncoderSupportedVideoType(const VideoType& type) final;
-  bool IsSupportedBitstreamAudioCodec(AudioCodec codec) final;
-  bool ShouldSuppressAudioTracks() final;
-  ExternalMemoryAllocator* GetMediaAllocator() final;
-
-  // Helper function to disable "kExternal" key system support so that we can
-  // test the key system update case.
-  void DisableExternalKeySystemSupport();
-
-  // Helper function to reset and update key systems so that we can test another
-  // key system.
-  void ResetAndUpdateClientKeySystems(
-      std::unique_ptr<KeySystemInfo> key_system_info);
-
-  void SetDeferInitialUpdate(bool defer) { defer_initial_update_ = defer; }
-
-  void NotifyPendingLazyUpdate(
-      KeySystemInfos key_systems,
-      base::flat_set<std::string> pending_key_systems) {
-    get_supported_key_systems_cb_.Run(std::move(key_systems),
-                                      std::move(pending_key_systems));
-  }
-
-  std::optional<AudioRendererAlgorithmParameters>
-  GetAudioRendererAlgorithmParameters(AudioParameters audio_parameters) final;
-
-  std::unique_ptr<KeySystemSupportRegistration> GetSupportedKeySystems(
-      GetSupportedKeySystemsCB cb);
-
- private:
-  KeySystemInfos GetSupportedKeySystemsInternal();
-
-  GetSupportedKeySystemsCB get_supported_key_systems_cb_;
-  bool supports_external_key_system_ = true;
-  bool defer_initial_update_ = false;
-};
-
-TestMediaClient::TestMediaClient() = default;
-TestMediaClient::~TestMediaClient() = default;
-
-std::unique_ptr<::media::KeySystemSupportRegistration>
-TestMediaClient::GetSupportedKeySystems(GetSupportedKeySystemsCB cb) {
-  // Save the callback for future updates.
-  get_supported_key_systems_cb_ = std::move(cb);
-
-  if (!defer_initial_update_) {
-    get_supported_key_systems_cb_.Run(GetSupportedKeySystemsInternal(),
-                                      /*pending_key_systems=*/{});
-  }
-  return nullptr;
-}
-
-bool TestMediaClient::IsDecoderSupportedAudioType(const AudioType& type) {
-  return true;
-}
-
-bool TestMediaClient::IsDecoderSupportedVideoType(const VideoType& type) {
-  return true;
-}
-
-bool TestMediaClient::IsEncoderSupportedVideoType(const VideoType& type) {
-  return true;
-}
-
-bool TestMediaClient::IsSupportedBitstreamAudioCodec(AudioCodec codec) {
-  return false;
-}
-
-bool TestMediaClient::ShouldSuppressAudioTracks() {
-  return false;
-}
-
-ExternalMemoryAllocator* TestMediaClient::GetMediaAllocator() {
-  return nullptr;
-}
-
-void TestMediaClient::DisableExternalKeySystemSupport() {
-  supports_external_key_system_ = false;
-  get_supported_key_systems_cb_.Run(GetSupportedKeySystemsInternal(),
-                                    /*pending_key_systems=*/{});
-}
-
-std::optional<AudioRendererAlgorithmParameters>
-TestMediaClient::GetAudioRendererAlgorithmParameters(
-    AudioParameters audio_parameters) {
-  return std::nullopt;
-}
-
-KeySystemInfos TestMediaClient::GetSupportedKeySystemsInternal() {
-  KeySystemInfos key_systems;
-
-  key_systems.emplace_back(std::make_unique<AesKeySystemInfo>(kUsesAes));
-
-  if (supports_external_key_system_) {
-    key_systems.emplace_back(std::make_unique<ExternalKeySystemInfo>());
-  }
-
-  return key_systems;
-}
-
-void TestMediaClient::ResetAndUpdateClientKeySystems(
-    std::unique_ptr<KeySystemInfo> key_system_info) {
-  KeySystemInfos key_systems;
-  key_systems.emplace_back(std::move(key_system_info));
-  get_supported_key_systems_cb_.Run(std::move(key_systems),
-                                    /*pending_key_systems=*/{});
-}
-
 }  // namespace
 
 class KeySystemsTest : public testing::Test {
@@ -343,72 +228,54 @@ class KeySystemsTest : public testing::Test {
     mixed_codecs_.push_back("vorbis");
     mixed_codecs_.push_back("foovideo");
 
-    SetMediaClient(&test_media_client_);
-
-    key_systems_ = std::make_unique<KeySystemsImpl>(base::BindRepeating(
-        &KeySystemsTest::RegisterKeySystemsSupport, base::Unretained(this)));
+    key_systems_ = std::make_unique<KeySystemsImpl>();
   }
 
   void SetUp() override {
     AddContainerAndCodecMasksForTest();
 
-    base::RunLoop run_loop;
-    key_systems_->UpdateIfNeeded(std::string(), run_loop.QuitClosure());
-    run_loop.Run();
+    KeySystemInfos key_systems;
+    key_systems.emplace_back(std::make_unique<AesKeySystemInfo>(kUsesAes));
+    key_systems.emplace_back(std::make_unique<ExternalKeySystemInfo>());
+    key_systems_->OnSupportedKeySystemsUpdated(std::move(key_systems),
+                                               /*pending_key_systems=*/{});
   }
 
-  ~KeySystemsTest() override {
-    // Clear the use of |test_media_client_|, which was set in SetUp().
-    // NOTE: This does not clear any cached KeySystemInfo in the global
-    // KeySystems instance.
-    SetMediaClient(nullptr);
-  }
+  ~KeySystemsTest() override = default;
 
   void UpdateClientKeySystems() {
-    test_media_client_.DisableExternalKeySystemSupport();
-
-    base::RunLoop run_loop;
-    key_systems_->UpdateIfNeeded(std::string(), run_loop.QuitClosure());
-    run_loop.Run();
+    KeySystemInfos key_systems;
+    key_systems.emplace_back(std::make_unique<AesKeySystemInfo>(kUsesAes));
+    key_systems_->OnSupportedKeySystemsUpdated(std::move(key_systems),
+                                               /*pending_key_systems=*/{});
   }
 
   void ResetAndUpdateClientKeySystems(
       std::unique_ptr<KeySystemInfo> key_system_info) {
-    test_media_client_.ResetAndUpdateClientKeySystems(
-        std::move(key_system_info));
-
-    base::RunLoop run_loop;
-    key_systems_->UpdateIfNeeded(std::string(), run_loop.QuitClosure());
-    run_loop.Run();
+    KeySystemInfos key_systems;
+    key_systems.emplace_back(std::move(key_system_info));
+    key_systems_->OnSupportedKeySystemsUpdated(std::move(key_systems),
+                                               /*pending_key_systems=*/{});
   }
 
   void NotifyPendingLazyUpdate(
       KeySystemInfos key_systems,
       base::flat_set<std::string> pending_key_systems) {
-    test_media_client_.NotifyPendingLazyUpdate(std::move(key_systems),
+    key_systems_->OnSupportedKeySystemsUpdated(std::move(key_systems),
                                                std::move(pending_key_systems));
   }
 
   void DeferInitialUpdateAndReinitialize(
       RequestKeySystemCapabilitiesCB request_cb = base::NullCallback()) {
-    test_media_client_.SetDeferInitialUpdate(true);
-    key_systems_ = std::make_unique<KeySystemsImpl>(
-        base::BindRepeating(&KeySystemsTest::RegisterKeySystemsSupport,
-                            base::Unretained(this)),
-        std::move(request_cb));
+    key_systems_ = std::make_unique<KeySystemsImpl>(std::move(request_cb));
     AddContainerAndCodecMasksForTest();
   }
 
-  void ResetKeySystemSupport() { key_systems_->ResetKeySystemSupport(); }
+  void ResetPendingUpdates() { key_systems_->ResetPendingUpdates(); }
 
   bool IsSupportedInitDataType(const std::string& key_system,
                                EmeInitDataType init_data_type) {
     return key_systems_->IsSupportedInitDataType(key_system, init_data_type);
-  }
-
-  std::unique_ptr<KeySystemSupportRegistration> RegisterKeySystemsSupport(
-      GetSupportedKeySystemsCB cb) {
-    return test_media_client_.GetSupportedKeySystems(std::move(cb));
   }
 
   using CodecVector = std::vector<std::string>;
@@ -496,13 +363,6 @@ class KeySystemsTest : public testing::Test {
         kExternal, EmeMediaType::VIDEO, requested_robustness, nullptr);
   }
 
-  // Adds test container and codec masks.
-  // This function must be called after SetMediaClient() if a MediaClient will
-  // be provided. More details: AddXxxMask() will create KeySystems if it hasn't
-  // been created. During KeySystems's construction GetMediaClient() will be
-  // used to add key systems. In test code, the MediaClient is set by
-  // SetMediaClient(). Therefore, SetMediaClient() must be called before this
-  // function to make sure MediaClient in effect when constructing KeySystems.
   void AddContainerAndCodecMasksForTest() {
     key_systems_->AddCodecMaskForTesting(EmeMediaType::AUDIO, "fooaudio",
                                          TEST_CODEC_FOO_AUDIO);
@@ -540,7 +400,6 @@ class KeySystemsTest : public testing::Test {
   CodecVector mixed_codecs_;
 
   std::unique_ptr<KeySystemsImpl> key_systems_;
-  TestMediaClient test_media_client_;
 };
 
 TEST_F(KeySystemsTest, EmptyKeySystem) {
@@ -1081,10 +940,17 @@ TEST_F(KeySystemsTest, UpdateIfNeeded_ConcurrentQueriesSameKeySystem) {
   EXPECT_TRUE(called2);
 }
 
-// Scenario 10: Empty string query — Calling UpdateIfNeeded with an empty key
-// system resolves immediately once initial capabilities have updated, even when
-// a specific key system is still pending.
+// Scenario 10: Empty string query: calling UpdateIfNeeded with an empty key
+// system resolves immediately, both before and after initial capabilities have
+// updated (even when a specific key system is still pending).
 TEST_F(KeySystemsTest, UpdateIfNeeded_EmptyStringInstantSynchronous) {
+  DeferInitialUpdateAndReinitialize();
+
+  bool called_before_update = false;
+  UpdateIfNeeded(std::string(), base::BindOnce([](bool* flag) { *flag = true; },
+                                               &called_before_update));
+  EXPECT_TRUE(called_before_update);
+
   KeySystemInfos initial_systems;
   initial_systems.emplace_back(std::make_unique<AesKeySystemInfo>(kUsesAes));
   NotifyPendingLazyUpdate(std::move(initial_systems), {kExternal});
@@ -1095,10 +961,21 @@ TEST_F(KeySystemsTest, UpdateIfNeeded_EmptyStringInstantSynchronous) {
   EXPECT_TRUE(called);
 }
 
-// Scenario 11: ClearKey static availability — ClearKey is always registered
-// statically on update without querying browser CDMs, even when the update
-// contains no resolved client key systems and lazy checks are still pending.
+// Scenario 11: ClearKey static availability — ClearKey is supported immediately
+// on construction before any update, and stays supported when an update
+// contains no resolved client key systems while lazy checks are still pending.
 TEST_F(KeySystemsTest, ClearKey_SupportedStatically) {
+  DeferInitialUpdateAndReinitialize();
+
+  EXPECT_TRUE(IsSupportedKeySystem(kClearKeyKeySystem));
+  EXPECT_TRUE(IsSupportedKeySystemWithMediaMimeType(kVideoWebM, no_codecs(),
+                                                    kClearKeyKeySystem));
+
+  bool clearkey_before_update = false;
+  UpdateIfNeeded(kClearKeyKeySystem, base::BindOnce([](bool* f) { *f = true; },
+                                                    &clearkey_before_update));
+  EXPECT_TRUE(clearkey_before_update);
+
   NotifyPendingLazyUpdate(/*key_systems=*/{},
                           /*pending_key_systems=*/{kExternal});
 
@@ -1132,7 +1009,7 @@ TEST_F(KeySystemsTest, ClearKey_SupportedStatically) {
 TEST_F(KeySystemsTest, UpdateIfNeeded_PendingLazyKeySystemQueuesAndResolves) {
   DeferInitialUpdateAndReinitialize();
 
-  // Before the 1st broadcast (has_updated_ == false), all queries are queued.
+  // Before the 1st broadcast, non-ClearKey queries are queued.
   bool fast_called = false;
   UpdateIfNeeded(kUsesAes,
                  base::BindOnce([](bool* f) { *f = true; }, &fast_called));
@@ -1277,9 +1154,9 @@ TEST_F(KeySystemsTest, UpdateIfNeeded_DualLazySoftwareAndHardware) {
   EXPECT_TRUE(IsSupportedKeySystem(kDualLazyKeySystem));
 }
 
-// Every query of a non-ClearKey key system is reported to the browser: before
-// the first update, and also when the key system is not pending. The browser
-// ignores repeated requests, so there is no need to remember them here.
+// Every non-empty, non-ClearKey query invokes `request_cb`, while empty and
+// ClearKey queries resolve synchronously before any update without invoking
+// `request_cb`.
 TEST_F(KeySystemsTest, UpdateIfNeeded_RequestsKeySystems) {
   const std::string kPendingKeySystem = "x-org.example.pending";
   const std::string kStaticKeySystem = "x-org.example.static";
@@ -1291,14 +1168,16 @@ TEST_F(KeySystemsTest, UpdateIfNeeded_RequestsKeySystems) {
     return base::BindOnce([](int* count) { ++*count; }, &resolved);
   };
 
-  // Before the first update: non-ClearKey queries immediately notify the
-  // browser without waiting for the initial broadcast, while Clear Key and
-  // empty strings do not.
+  // Before the first update: non-empty, non-ClearKey queries invoke
+  // `request_cb` and wait, while ClearKey and empty strings resolve
+  // synchronously without invoking `request_cb`.
   UpdateIfNeeded(kExternal, done_cb());
   UpdateIfNeeded(kUsesAes, done_cb());
   UpdateIfNeeded(kClearKeyKeySystem, done_cb());
   UpdateIfNeeded(std::string(), done_cb());
-  EXPECT_EQ(resolved, 0);
+  EXPECT_EQ(resolved, 2);
+  EXPECT_TRUE(IsSupportedKeySystem(kClearKeyKeySystem));
+  EXPECT_FALSE(IsSupportedKeySystem(std::string()));
   EXPECT_EQ(requested, std::vector<std::string>({kExternal, kUsesAes}));
 
   KeySystemInfos initial_systems;
@@ -1307,7 +1186,7 @@ TEST_F(KeySystemsTest, UpdateIfNeeded_RequestsKeySystems) {
       std::make_unique<AesKeySystemInfo>(kStaticKeySystem));
   NotifyPendingLazyUpdate(std::move(initial_systems),
                           {kExternal, kPendingKeySystem});
-  // `kUsesAes`, `kClearKeyKeySystem`, and `""` resolve; `kExternal` waits.
+  // `kUsesAes` resolves; `kExternal` waits.
   EXPECT_EQ(resolved, 3);
 
   // After the first update: a pending sub-key system queues, a non-pending key
@@ -1436,12 +1315,11 @@ TEST_F(KeySystemsTest, UpdateIfNeeded_RetainsKnownKeySystemWhilePendingAgain) {
   EXPECT_FALSE(IsSupportedKeySystem(kExternal));
 }
 
-// ResetKeySystemSupport() keeps previously finalized KeySystemInfo entries
-// queryable for surviving MediaKeys/MediaKeySession instances, lazily
-// re-registers on the next UpdateIfNeeded(), and returns false (instead of
+// ResetPendingUpdates() keeps previously finalized KeySystemInfo entries
+// queryable for surviving MediaKeys/MediaKeySession instances, causes the next
+// UpdateIfNeeded() to wait for a fresh update, and returns false (instead of
 // crashing) from IsSupportedInitDataType() if a key system is later omitted.
-TEST_F(KeySystemsTest,
-       ResetKeySystemSupport_PreservesKnownKeySystemsAndReobserves) {
+TEST_F(KeySystemsTest, ResetPendingUpdates_PreservesKnownKeySystemsAndWaits) {
   std::vector<std::string> requested;
   DeferInitialUpdateAndReinitialize(base::BindLambdaForTesting(
       [&requested](const std::string& ks) { requested.push_back(ks); }));
@@ -1452,23 +1330,22 @@ TEST_F(KeySystemsTest,
   NotifyPendingLazyUpdate(std::move(doc1_systems), {kLateLazyKeySystem});
   EXPECT_TRUE(IsSupportedInitDataType(kUsesAes, EmeInitDataType::WEBM));
 
-  ResetKeySystemSupport();
+  ResetPendingUpdates();
 
-  // Surviving sessions can still check initDataType before the new document
-  // touches EME.
+  // Surviving sessions can still check initDataType before the next update.
   EXPECT_TRUE(IsSupportedInitDataType(kUsesAes, EmeInitDataType::WEBM));
   EXPECT_TRUE(
       IsSupportedInitDataType(kClearKeyKeySystem, EmeInitDataType::WEBM));
 
-  // Querying in the new document lazily re-registers, pipelines a fresh
-  // request, and waits for the new document's initial snapshot.
+  // After reset, querying re-invokes `request_cb` and waits for the next
+  // update.
   bool resolved = false;
   UpdateIfNeeded(kLateLazyKeySystem,
                  base::BindOnce([](bool* f) { *f = true; }, &resolved));
   EXPECT_FALSE(resolved);
   EXPECT_EQ(requested, std::vector<std::string>({kLateLazyKeySystem}));
 
-  // New document omits `kUsesAes` and finalizes `kLateLazyKeySystem`.
+  // The next update omits `kUsesAes` and finalizes `kLateLazyKeySystem`.
   KeySystemInfos doc2_systems;
   doc2_systems.emplace_back(
       std::make_unique<AesKeySystemInfo>(kLateLazyKeySystem));
@@ -1478,18 +1355,18 @@ TEST_F(KeySystemsTest,
   EXPECT_FALSE(IsSupportedInitDataType(kUsesAes, EmeInitDataType::WEBM));
 }
 
-// ResetKeySystemSupport() runs the UpdateIfNeeded() callbacks that are still
+// ResetPendingUpdates() runs the UpdateIfNeeded() callbacks that are still
 // waiting, since the updates they wait for will not arrive. The callbacks run
-// asynchronously, because ResetKeySystemSupport() can be called when it is not
+// asynchronously, because ResetPendingUpdates() can be called when it is not
 // safe to run them, e.g. while a navigation is being committed.
-TEST_F(KeySystemsTest, ResetKeySystemSupport_RunsPendingCallbacksAsync) {
+TEST_F(KeySystemsTest, ResetPendingUpdates_RunsPendingCallbacksAsync) {
   // No update is received before the reset.
   DeferInitialUpdateAndReinitialize();
   base::RunLoop run_loop;
   UpdateIfNeeded(kExternal, run_loop.QuitClosure());
 
   // The callback does not run synchronously.
-  ResetKeySystemSupport();
+  ResetPendingUpdates();
   EXPECT_FALSE(run_loop.AnyQuitCalled());
 
   run_loop.Run();

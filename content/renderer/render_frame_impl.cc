@@ -3784,11 +3784,15 @@ void RenderFrameImpl::DidCommitNavigation(
     render_accessibility_manager_->CloseConnection();
   }
 
-  // Drop the old document's `KeySystemSupport` connection. This is needed even
-  // when `BrowserInterfaceBroker` is reused (e.g. navigating from the initial
-  // empty document to a same-origin document), since browser-side
-  // `KeySystemSupportImpl` (`DocumentUserData`) is destroyed on every
-  // cross-document commit.
+  // Drop the old document's `KeySystemSupport` connection so the new document
+  // observes its own `KeySystemSupportImpl` (`DocumentUserData`), even when
+  // `BrowserInterfaceBroker` is reused (e.g. navigating from the initial empty
+  // document to a same-origin document).
+  // TODO(crbug.com/489920801): Rebinding over a reused `BrowserInterfaceBroker`
+  // can race with `DidCommitProvisionalLoad`, and synchronous `about:blank`
+  // commits do not reset `DocumentUserData` on the browser side. Order
+  // `KeySystemSupport` binding with navigation commit and handle browser-side
+  // rebinding/reset.
   media_factory_.ResetKeySystemSupport();
 
   // Notify the MediaPermissionDispatcher that its connection will be closed
@@ -6344,10 +6348,6 @@ url::Origin RenderFrameImpl::GetSecurityOriginOfTopFrame() {
 
 base::WeakPtr<media::DecoderFactory> RenderFrameImpl::GetMediaDecoderFactory() {
   return media_factory_.GetDecoderFactory();
-}
-
-media::mojom::KeySystemSupport* RenderFrameImpl::BindKeySystemSupport() {
-  return media_factory_.BindKeySystemSupport();
 }
 
 gfx::Rect RenderFrameImpl::ConvertViewportToWindow(const gfx::Rect& rect) {

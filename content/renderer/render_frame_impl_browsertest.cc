@@ -87,11 +87,11 @@
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
 #include "content/public/common/content_client.h"
 #include "content/public/renderer/key_system_support.h"
+#include "content/public/renderer/key_system_support_client.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "media/base/cdm_capability.h"
 #include "media/base/key_system_capability.h"
 #include "media/base/key_system_info.h"
-#include "media/base/media_client.h"
 #include "media/mojo/mojom/key_system_support.mojom.h"
 #include "third_party/blink/public/mojom/permissions/permission.mojom.h"
 #endif
@@ -1632,6 +1632,8 @@ class FakeKeySystemSupport : public media::mojom::KeySystemSupport {
         std::move(handle)));
   }
 
+  bool is_bound() const { return receiver_.is_bound(); }
+
   // Closes both connections, as the browser does when the document changes.
   void Disconnect() {
     receiver_.reset();
@@ -1710,33 +1712,9 @@ class TestKeySystemInfo : public media::KeySystemInfo {
   const std::string key_system_;
 };
 
-class FakeMediaClient : public media::MediaClient {
- public:
-  bool IsDecoderSupportedAudioType(const media::AudioType&) override {
-    return true;
-  }
-  bool IsDecoderSupportedVideoType(const media::VideoType&) override {
-    return true;
-  }
-  bool IsEncoderSupportedVideoType(const media::VideoType&) override {
-    return true;
-  }
-  bool IsSupportedBitstreamAudioCodec(media::AudioCodec) override {
-    return false;
-  }
-  bool ShouldSuppressAudioTracks() override { return false; }
-  std::optional<media::AudioRendererAlgorithmParameters>
-  GetAudioRendererAlgorithmParameters(media::AudioParameters) override {
-    return std::nullopt;
-  }
-  media::ExternalMemoryAllocator* GetMediaAllocator() override {
-    return nullptr;
-  }
-};
-
 class KeySystemSupportContentRendererClient : public ContentRendererClient {
  public:
-  std::unique_ptr<media::KeySystemSupportRegistration> GetSupportedKeySystems(
+  std::unique_ptr<KeySystemSupportClient> GetSupportedKeySystems(
       RenderFrame* render_frame,
       media::GetSupportedKeySystemsCB cb) override {
     return ObserveKeySystemSupportUpdate(
@@ -1794,11 +1772,17 @@ TEST_F(RenderFrameImplTest, KeySystemSupportDisconnectResolvesPending) {
       base::BindRepeating(&FakeKeySystemSupport::Bind,
                           base::Unretained(&key_system_support)));
 
+  base::test::TestFuture<std::string> requested;
+  key_system_support.set_on_request_cb(requested.GetRepeatingCallback());
+
   base::test::TestFuture<KeySystemCapabilities> update;
-  std::unique_ptr<media::KeySystemSupportRegistration> registration =
+  std::unique_ptr<KeySystemSupportClient> client =
       ObserveKeySystemSupportUpdate(GetMainRenderFrame(),
                                     update.GetRepeatingCallback());
   EXPECT_TRUE(update.Take().at(kKeySystem).IsPending());
+
+  client->RequestKeySystemCapabilities(kKeySystem);
+  EXPECT_EQ(kKeySystem, requested.Take());
 
   key_system_support.Disconnect();
   const media::KeySystemCapability capability = update.Take().at(kKeySystem);
@@ -1806,6 +1790,9 @@ TEST_F(RenderFrameImplTest, KeySystemSupportDisconnectResolvesPending) {
   ASSERT_FALSE(capability.hw_cdm_capability_or_status.has_value());
   EXPECT_EQ(capability.hw_cdm_capability_or_status.error(),
             media::CdmCapabilityQueryStatus::kDisconnectionError);
+
+  // Requesting after disconnect is a safe no-op.
+  client->RequestKeySystemCapabilities(kKeySystem);
 
   GetMainRenderFrame()->GetBrowserInterfaceBroker().SetBinderForTesting(
       media::mojom::KeySystemSupport::Name_, {});
@@ -1820,8 +1807,6 @@ TEST_F(RenderFrameImplTest, KeySystemSupportDisconnectResolvesPending) {
 TEST_F(RenderFrameImplTest, KeySystemSupportRebindsAfterNavigation) {
   constexpr char kLazyKeySystem[] = "com.example.foo";
   constexpr char kPermKeySystem[] = "com.example.perm";
-  FakeMediaClient media_client;
-  media::SetMediaClient(&media_client);
   KeySystemSupportContentRendererClient renderer_client;
   ContentRendererClient* old_renderer_client =
       SetRendererClientForTesting(&renderer_client);
@@ -1844,7 +1829,6 @@ TEST_F(RenderFrameImplTest, KeySystemSupportRebindsAfterNavigation) {
     sub_frame->GetBrowserInterfaceBroker().SetBinderForTesting(
         blink::mojom::PermissionService::Name_, {});
     SetRendererClientForTesting(old_renderer_client);
-    media::SetMediaClient(nullptr);
   }));
 
   // Hold the PermissionService pipe open so an in-flight RequestPermission()
@@ -1902,19 +1886,28 @@ TEST_F(RenderFrameImplTest, KeySystemSupportRebindsAfterNavigation) {
         "  return access.createMediaKeys();"
         "}).then((mediaKeys) => {"
         "  window.doc1MediaKeys = mediaKeys;"
-        "  subWin.navigator.requestMediaKeySystemAccess('com.example.perm', [{"
-        "    initDataTypes: ['cenc'],"
-        "    distinctiveIdentifier: 'required',"
-        "    audioCapabilities: [{contentType: 'audio/webm; codecs=\"opus\"'}]"
-        "  }]).then(() => { window.doc1PermResult = 'OK'; },"
-        "           () => { window.doc1PermResult = 'REJECTED'; });"
-        "  location.hash = 'DOC1_OK';"
+        "  location.hash = 'DOC1_CLEARKEY_OK';"
         "}, () => { location.hash = 'DOC1_ERR'; });");
     waiter.Wait();
   }
-  ASSERT_EQ("DOC1_OK", GURL(GetMainFrame()->GetDocument().Url()).GetRef());
+  ASSERT_EQ("DOC1_CLEARKEY_OK",
+            GURL(GetMainFrame()->GetDocument().Url()).GetRef());
+  // Clear Key-only pages should not connect to KeySystemSupport.
+  EXPECT_FALSE(doc1_support.is_bound());
+
+  ExecuteJavaScriptForTests(
+      "document.getElementById('sub').contentWindow.navigator"
+      ".requestMediaKeySystemAccess('com.example.perm', [{"
+      "  initDataTypes: ['cenc'],"
+      "  distinctiveIdentifier: 'required',"
+      "  audioCapabilities: [{contentType: 'audio/webm; codecs=\"opus\"'}]"
+      "}]).then(() => { window.doc1PermResult = 'OK'; },"
+      "         () => { window.doc1PermResult = 'REJECTED'; });");
   EXPECT_EQ(kPermKeySystem, requested_in_doc1.Take());
   ASSERT_TRUE(permission_requested.Wait());
+  EXPECT_TRUE(doc1_support.is_bound());
+  EXPECT_THAT(doc1_support.requested_key_systems(),
+              testing::ElementsAre(kPermKeySystem));
 
   // Commit a same-origin document in `sub_frame` (from the initial empty
   // document, so `should_reset_browser_interface_broker` is false).
@@ -1930,9 +1923,9 @@ TEST_F(RenderFrameImplTest, KeySystemSupportRebindsAfterNavigation) {
                           base::Unretained(&doc2_support)));
   doc1_support.Disconnect();
   {
-    // Within the same document after disconnect, `key_system_support_` stays
-    // bound (disconnected) without rebinding `doc2_support`, and unqueried
-    // pending key systems reject cleanly instead of hanging.
+    // Within the same document after disconnect, the KeySystemSupport remote
+    // stays bound (disconnected) without rebinding `doc2_support`, and
+    // unqueried pending key systems reject cleanly instead of hanging.
     SameDocumentNavigationWaiter waiter(GetMainRenderFrame());
     ExecuteJavaScriptForTests(
         "document.getElementById('sub').contentWindow.navigator"
@@ -2044,6 +2037,8 @@ TEST_F(RenderFrameImplTest, KeySystemSupportRebindsAfterNavigation) {
     waiter.Wait();
   }
   EXPECT_EQ("DOC3_OK", GURL(sub_web_frame->GetDocument().Url()).GetRef());
+  EXPECT_THAT(doc3_support.requested_key_systems(),
+              testing::ElementsAre(kLazyKeySystem));
 }
 #endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS) || BUILDFLAG(IS_WIN) ||
         // BUILDFLAG(IS_ANDROID)
