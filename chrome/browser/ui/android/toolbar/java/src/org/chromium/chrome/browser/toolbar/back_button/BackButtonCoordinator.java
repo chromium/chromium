@@ -21,6 +21,7 @@ import org.chromium.chrome.browser.theme.ThemeColorProvider;
 import org.chromium.chrome.browser.toolbar.top.NavigationPopup;
 import org.chromium.chrome.browser.toolbar.top.ToolbarChildButton;
 import org.chromium.chrome.browser.toolbar.top.ToolbarUtils;
+import org.chromium.ui.interaction.TrackedElementViews;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
 import org.chromium.ui.util.ClickWithMetaStateCallback;
@@ -32,6 +33,9 @@ import org.chromium.ui.widget.ChromeImageButton;
  */
 @NullMarked
 public class BackButtonCoordinator extends ToolbarChildButton {
+    /** The `ElementTracker` identifier for the back button. */
+    public static final String ELEMENT_IDENTIFIER = "kToolbarBackButtonElementId";
+
     private final BackButtonMediator mMediator;
     private final NavigationPopup.HistoryDelegate mHistoryDelegate;
     private final NullableObservableSupplier<Tab> mTabSupplier;
@@ -67,6 +71,14 @@ public class BackButtonCoordinator extends ToolbarChildButton {
         mHistoryDelegate = historyDelegate;
         mOnNavigationPopupShown = onNavigationPopupShown;
 
+        // Set element identifier and hook up activated event.
+        TrackedElementViews.setTrackedElementIdentifier(view, ELEMENT_IDENTIFIER);
+        ClickWithMetaStateCallback actualOnBackPressed =
+                (int metaState, int buttonState) -> {
+                    TrackedElementViews.maybeSendActivatedEvent(mView);
+                    onBackPressed.onClickWithMeta(metaState, buttonState);
+                };
+
         final ColorStateList iconColorList =
                 themeColorProvider.getActivityFocusTint() == null
                         ? view.getImageTintList()
@@ -84,7 +96,7 @@ public class BackButtonCoordinator extends ToolbarChildButton {
         mMediator =
                 new BackButtonMediator(
                         model,
-                        onBackPressed,
+                        actualOnBackPressed,
                         themeColorProvider,
                         tabSupplier,
                         enabledSupplier,
@@ -211,6 +223,7 @@ public class BackButtonCoordinator extends ToolbarChildButton {
     @Override
     public void destroy() {
         super.destroy();
+        TrackedElementViews.setTrackedElementIdentifier(mView, /* nativeIdentifier= */ null);
         mMediator.destroy();
     }
 }

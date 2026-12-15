@@ -63,7 +63,6 @@ source_set("impl") {
 
     deps += [
       "//chrome/browser/contextual_cueing",
-      "//chrome/browser/metrics/critical_user_journeys",
       "//chrome/browser/ui:browser_window_header",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/performance_controls",
@@ -77,6 +76,7 @@ source_set("impl") {
     "//chrome/browser:global_features",
     "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/metrics",
+    "//chrome/browser/metrics/critical_user_journeys",
     "//chrome/browser/prefs",
     "//chrome/browser/profiles",
     "//chrome/browser/signin",
@@ -137,6 +137,26 @@ if (is_android) {
   }
 }
 
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "mock_hats_service.cc",
+    "mock_hats_service.h",
+  ]
+
+  if (!is_android) {
+    sources += [
+      "mock_trust_safety_sentiment_service.cc",
+      "mock_trust_safety_sentiment_service.h",
+    ]
+  }
+
+  deps = [
+    ":hats",
+    "//testing/gmock",
+  ]
+}
+
 if (!is_android) {
   source_set("unit_tests") {
     testonly = true
@@ -167,21 +187,6 @@ if (!is_android) {
       "//content/test:test_support",
       "//testing/gmock",
       "//testing/gtest",
-    ]
-  }
-
-  source_set("test_support") {
-    testonly = true
-    sources = [
-      "mock_hats_service.cc",
-      "mock_hats_service.h",
-      "mock_trust_safety_sentiment_service.cc",
-      "mock_trust_safety_sentiment_service.h",
-    ]
-
-    deps = [
-      ":hats",
-      "//testing/gmock",
     ]
   }
 

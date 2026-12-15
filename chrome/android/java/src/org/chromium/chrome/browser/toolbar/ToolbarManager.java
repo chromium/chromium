@@ -3233,6 +3233,10 @@ public class ToolbarManager
             mBackButtonCoordinator.destroy();
         }
 
+        if (mForwardButtonCoordinator != null) {
+            mForwardButtonCoordinator.destroy();
+        }
+
         if (mHomeButtonCoordinator != null) {
             mHomeButtonCoordinator.destroy();
         }

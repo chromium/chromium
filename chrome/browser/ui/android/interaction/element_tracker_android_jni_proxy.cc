@@ -29,8 +29,12 @@ namespace {
 // lookups. Failure to register an identifier or event here will cause an
 // attempt to send an event about that identifier or event to crash.
 void RegisterKnownIdentifiersAndEvents() {
-  static constexpr auto kKnownElementIds =
-      std::to_array<ui::ElementIdentifier>({kToolbarBackButtonElementId});
+  // TODO(https://crbug.com/596942429): Create a single file which gets
+  // processed to create both Java-side and C++-side tokens for this list, so
+  // these don't need to be declared in two places.
+  static constexpr auto kKnownElementIds = std::to_array<ui::ElementIdentifier>(
+      {kToolbarBackButtonElementId, kToolbarForwardButtonElementId,
+       kToolbarHomeButtonElementId});
   static constexpr auto kKnownEvents =
       std::to_array<ui::CustomElementEventType>({kBrowserThemeChangedEventId});
   for (const auto id : kKnownElementIds) {

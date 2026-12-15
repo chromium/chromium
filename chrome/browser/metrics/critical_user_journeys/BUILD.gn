@@ -4,8 +4,6 @@
 
 import("//printing/buildflags/buildflags.gni")
 
-assert(!is_android)
-
 source_set("critical_user_journeys") {
   sources = [
     "critical_user_journey.h",
@@ -42,27 +40,34 @@ source_set("impl") {
     "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/hats",
-    "//chrome/browser/ui/toolbar",
-    "//chrome/browser/ui/webui/settings",
-    "//pdf:buildflags",
-    "//printing/buildflags",
   ]
+
+  if (!is_android) {
+    deps += [
+      "//chrome/browser/ui/toolbar",
+      "//chrome/browser/ui/webui/settings",
+      "//pdf:buildflags",
+      "//printing/buildflags",
+    ]
+  }
 }
 
-source_set("browser_utils") {
-  sources = [
-    "critical_user_journey_browser_utils.cc",
-    "critical_user_journey_browser_utils.h",
-  ]
-  public_deps = [ "//ui/base/interaction" ]
-  deps = [
-    "//chrome/browser/profiles:profile",
-    "//chrome/browser/ui:browser_element_identifiers",
-    "//chrome/browser/ui/browser_window",
-    "//chrome/browser/ui/interaction",
-    "//chrome/browser/ui/tabs:tab_strip",
-  ]
-}
+if (!is_android) {
+  source_set("browser_utils") {
+    sources = [
+      "critical_user_journey_browser_utils.cc",
+      "critical_user_journey_browser_utils.h",
+    ]
+    public_deps = [ "//ui/base/interaction" ]
+    deps = [
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/ui:browser_element_identifiers",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/interaction",
+      "//chrome/browser/ui/tabs:tab_strip",
+    ]
+  }
+}  # !is_android
 
 source_set("unit_tests") {
   testonly = true
@@ -74,7 +79,6 @@ source_set("unit_tests") {
   ]
   deps = [
     ":critical_user_journeys",
-    ":desktop_journeys_unit_tests",
     "//base",
     "//base/test:test_support",
     "//chrome/browser/ui/hats",
@@ -86,102 +90,111 @@ source_set("unit_tests") {
     "//ui/base/interaction",
     "//ui/base/interaction:test_support",
   ]
-}
 
-source_set("desktop_journeys_unit_tests") {
-  testonly = true
-  sources = [ "critical_user_journey_desktop_journeys_unittest.cc" ]
-  deps = [
-    ":critical_user_journeys",
-    "//base",
-    "//base/test:test_support",
-    "//chrome/browser/browsing_data",
-    "//chrome/browser/ui:browser_element_identifiers",
-    "//chrome/browser/ui:ui_features",
-    "//chrome/browser/ui/hats",
-    "//chrome/browser/ui/hats:test_support",
-    "//chrome/browser/ui/toolbar",
-    "//chrome/browser/ui/webui/settings:element_ids",
-    "//chrome/test:test_support",
-    "//content/test:test_support",
-    "//pdf:buildflags",
-    "//printing/buildflags",
-    "//testing/gmock",
-    "//testing/gtest",
-    "//ui/base/interaction",
-    "//ui/base/interaction:test_support",
-  ]
-}
-
-source_set("interactive_ui_tests") {
-  testonly = true
-  sources = [ "critical_user_journey_service_interactive_uitest.cc" ]
-  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  deps = [
-    ":critical_user_journeys",
-    "//base",
-    "//base/test:test_support",
-    "//chrome/browser",
-    "//chrome/browser/browsing_data",
-    "//chrome/browser/history",
-    "//chrome/browser/profiles:profile",
-    "//chrome/browser/sync",
-    "//chrome/browser/ui:browser_actions",
-    "//chrome/browser/ui:browser_commands",
-    "//chrome/browser/ui:browser_element_identifiers",
-    "//chrome/browser/ui:browser_window_header",
-    "//chrome/browser/ui:chrome_pages",
-    "//chrome/browser/ui:ui_features",
-    "//chrome/browser/ui/hats:test_support",
-    "//chrome/browser/ui/location_bar",
-    "//chrome/browser/ui/omnibox",
-    "//chrome/browser/ui/qrcode_generator",
-    "//chrome/browser/ui/send_tab_to_self",
-    "//chrome/browser/ui/tabs",
-    "//chrome/browser/ui/tabs:features",
-    "//chrome/browser/ui/tabs:pick_up_cuj_controller",
-    "//chrome/browser/ui/tabs:tab_menu",
-    "//chrome/browser/ui/tabs:tab_strip",
-    "//chrome/browser/ui/toolbar",
-    "//chrome/browser/ui/views:incognito_clear_browsing_data_dialog",
-    "//chrome/browser/ui/views/frame:browser_view_header",
-    "//chrome/browser/ui/views/location_bar",
-    "//chrome/browser/ui/views/omnibox",
-    "//chrome/browser/ui/views/qrcode_generator",
-    "//chrome/browser/ui/views/send_tab_to_self",
-    "//chrome/browser/ui/views/test:test_support",
-    "//chrome/browser/ui/views/toolbar:test_support",
-    "//chrome/common:chrome_features",
-    "//chrome/test:test_support",
-    "//components/history/core/test",
-    "//components/keyed_service/content",
-    "//components/keyed_service/core",
-    "//components/prefs",
-    "//components/send_tab_to_self",
-    "//components/send_tab_to_self:test_support",
-    "//components/sync_device_info",
-    "//components/tabs:public",
-    "//content/test:test_support",
-    "//printing/buildflags",
-    "//ui/base/clipboard",
-    "//ui/base/clipboard:clipboard_test_support",
-    "//ui/base/interaction",
-    "//ui/views",
-    "//url",
-  ]
-
-  if (enable_print_preview) {
+  if (!is_android) {
     deps += [
-      "//chrome/browser/printing",
-      "//chrome/browser/ui/webui/print_preview",
-    ]
-  }
-
-  # Download bubble UI is not used on ChromeOS.
-  if (!is_chromeos) {
-    deps += [
-      "//chrome/browser/ui/download",
-      "//chrome/browser/ui/views/download",
+      ":desktop_journeys_unit_tests",
+      "//chrome/browser/ui:ui_features",
     ]
   }
 }
+
+if (!is_android) {
+  source_set("desktop_journeys_unit_tests") {
+    testonly = true
+    sources = [ "critical_user_journey_desktop_journeys_unittest.cc" ]
+    deps = [
+      ":critical_user_journeys",
+      "//base",
+      "//base/test:test_support",
+      "//chrome/browser/browsing_data",
+      "//chrome/browser/ui:browser_element_identifiers",
+      "//chrome/browser/ui:ui_features",
+      "//chrome/browser/ui/hats",
+      "//chrome/browser/ui/hats:test_support",
+      "//chrome/browser/ui/toolbar",
+      "//chrome/browser/ui/webui/settings:element_ids",
+      "//chrome/test:test_support",
+      "//content/test:test_support",
+      "//pdf:buildflags",
+      "//printing/buildflags",
+      "//testing/gmock",
+      "//testing/gtest",
+      "//ui/base/interaction",
+      "//ui/base/interaction:test_support",
+    ]
+  }
+
+  source_set("interactive_ui_tests") {
+    testonly = true
+    sources = [ "critical_user_journey_service_interactive_uitest.cc" ]
+    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+    deps = [
+      ":critical_user_journeys",
+      "//base",
+      "//base/test:test_support",
+      "//chrome/browser",
+      "//chrome/browser/browsing_data",
+      "//chrome/browser/history",
+      "//chrome/browser/profiles:profile",
+      "//chrome/browser/sync",
+      "//chrome/browser/ui:browser_actions",
+      "//chrome/browser/ui:browser_commands",
+      "//chrome/browser/ui:browser_element_identifiers",
+      "//chrome/browser/ui:browser_window_header",
+      "//chrome/browser/ui:chrome_pages",
+      "//chrome/browser/ui:ui_features",
+      "//chrome/browser/ui/hats:test_support",
+      "//chrome/browser/ui/location_bar",
+      "//chrome/browser/ui/omnibox",
+      "//chrome/browser/ui/qrcode_generator",
+      "//chrome/browser/ui/send_tab_to_self",
+      "//chrome/browser/ui/tabs",
+      "//chrome/browser/ui/tabs:features",
+      "//chrome/browser/ui/tabs:pick_up_cuj_controller",
+      "//chrome/browser/ui/tabs:tab_menu",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/toolbar",
+      "//chrome/browser/ui/views:incognito_clear_browsing_data_dialog",
+      "//chrome/browser/ui/views/frame:browser_view_header",
+      "//chrome/browser/ui/views/location_bar",
+      "//chrome/browser/ui/views/omnibox",
+      "//chrome/browser/ui/views/qrcode_generator",
+      "//chrome/browser/ui/views/send_tab_to_self",
+      "//chrome/browser/ui/views/test:test_support",
+      "//chrome/browser/ui/views/toolbar:test_support",
+      "//chrome/common:chrome_features",
+      "//chrome/test:test_support",
+      "//components/history/core/test",
+      "//components/keyed_service/content",
+      "//components/keyed_service/core",
+      "//components/prefs",
+      "//components/send_tab_to_self",
+      "//components/send_tab_to_self:test_support",
+      "//components/sync_device_info",
+      "//components/tabs:public",
+      "//content/test:test_support",
+      "//printing/buildflags",
+      "//ui/base/clipboard",
+      "//ui/base/clipboard:clipboard_test_support",
+      "//ui/base/interaction",
+      "//ui/views",
+      "//url",
+    ]
+
+    if (enable_print_preview) {
+      deps += [
+        "//chrome/browser/printing",
+        "//chrome/browser/ui/webui/print_preview",
+      ]
+    }
+
+    # Download bubble UI is not used on ChromeOS.
+    if (!is_chromeos) {
+      deps += [
+        "//chrome/browser/ui/download",
+        "//chrome/browser/ui/views/download",
+      ]
+    }
+  }
+}  # !is_android

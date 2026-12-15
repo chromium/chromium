@@ -8,16 +8,21 @@
 
 #include "base/feature_list.h"
 #include "base/time/time.h"
-#include "chrome/browser/browsing_data/browsing_data_important_sites_util.h"
+#include "build/build_config.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "printing/buildflags/buildflags.h"
+#include "ui/base/interaction/interaction_sequence.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/browsing_data/browsing_data_important_sites_util.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/settings_element_ids.h"
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
-#include "ui/base/interaction/interaction_sequence.h"
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace metrics {
 
@@ -25,6 +30,7 @@ CriticalUserJourneyRegistry::CriticalUserJourneyRegistry() = default;
 CriticalUserJourneyRegistry::~CriticalUserJourneyRegistry() = default;
 
 void CriticalUserJourneyRegistry::AddJourneys() {
+#if !BUILDFLAG(IS_ANDROID)
   HatsParams download_hats_params;
   download_hats_params.trigger = metrics::kHatsSurveyTriggerDownloadJourney;
 
@@ -472,6 +478,8 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                      SettingsAppearanceThemesJourneySteps::kThemeChanged)
             .Build());
   }
+
+#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 void CriticalUserJourneyRegistry::AddJourney(

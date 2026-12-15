@@ -86,6 +86,7 @@ public class HomeButtonCoordinatorTest {
     @After
     public void tearDown() {
         mUserActionTester.tearDown();
+        mHomeButtonCoordinator.destroy();
     }
 
     @Test

@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "content/public/browser/browser_context.h"
@@ -13,7 +14,14 @@
 using ::testing::NiceMock;
 
 MockHatsService::MockHatsService(Profile* profile)
-    : HatsServiceDesktop(profile) {}
+    :
+#if BUILDFLAG(IS_ANDROID)
+      HatsService(profile)
+#else
+      HatsServiceDesktop(profile)
+#endif
+{
+}
 
 MockHatsService::~MockHatsService() = default;
 

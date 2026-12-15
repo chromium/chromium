@@ -11,6 +11,8 @@
 #include "base/feature_list.h"
 #include "base/features.h"
 #include "base/strings/string_util.h"
+#include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
+#include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/metrics/variations/google_groups_manager_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
@@ -33,8 +35,6 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/contextual_cueing/features.h"  // nogncheck
 #include "chrome/browser/download/download_warning_desktop_hats_utils.h"
-#include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
-#include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "components/performance_manager/public/features.h"  // nogncheck
 #include "components/permissions/constants.h"                // nogncheck
 #else

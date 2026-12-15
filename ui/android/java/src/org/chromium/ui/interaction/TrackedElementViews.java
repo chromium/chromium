@@ -155,7 +155,7 @@ public class TrackedElementViews extends TrackedElement
      * dynamically in response to UI events.
      */
     public static void setTrackedElementIdentifier(View view, @Nullable String nativeIdentifier) {
-        @Nullable TrackedElement trackedElement = getFromView(view);
+        TrackedElement trackedElement = getFromView(view);
         if (trackedElement != null) {
             trackedElement.setNativeIdentifier(nativeIdentifier);
             return;
@@ -164,5 +164,35 @@ public class TrackedElementViews extends TrackedElement
         if (nativeIdentifier != null) {
             new TrackedElementViews(view, nativeIdentifier);
         }
+    }
+
+    /**
+     * Sends an "activated" event on `view` if it is valid and has an identifier associated with it.
+     * (Convenience method; returns true if the event is sent.)
+     */
+    public static boolean maybeSendActivatedEvent(@Nullable View view) {
+        if (view != null) {
+            TrackedElement trackedElement = getFromView(view);
+            if (trackedElement != null) {
+                trackedElement.sendActivatedEvent();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Sends custom `event` on `view` if it is valid and has an identifier associated with it.
+     * (Convenience method; returns true if the event is sent.)
+     */
+    public static boolean maybeSendCustomEvent(@Nullable View view, String event) {
+        if (view != null) {
+            TrackedElement trackedElement = getFromView(view);
+            if (trackedElement != null) {
+                trackedElement.sendCustomEvent(event);
+                return true;
+            }
+        }
+        return false;
     }
 }

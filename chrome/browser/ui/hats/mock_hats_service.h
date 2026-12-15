@@ -7,9 +7,15 @@
 
 #include <memory>
 
-#include "chrome/browser/ui/hats/hats_service_desktop.h"
+#include "build/build_config.h"
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/hats/hats_service.h"
+#else
+#include "chrome/browser/ui/hats/hats_service_desktop.h"
+#endif
 
 namespace content {
 class BrowserContext;
@@ -18,7 +24,13 @@ class BrowserContext;
 class KeyedService;
 class Profile;
 
-class MockHatsService : public HatsServiceDesktop {
+class MockHatsService :
+#if BUILDFLAG(IS_ANDROID)
+    public HatsService
+#else
+    public HatsServiceDesktop
+#endif
+{
  public:
   explicit MockHatsService(Profile* profile);
   ~MockHatsService() override;
@@ -64,7 +76,15 @@ class MockHatsService : public HatsServiceDesktop {
                const std::optional<std::string>& supplied_trigger_id,
                const HatsService::SurveyOptions& survey_options),
               (override));
+#if !BUILDFLAG(IS_ANDROID)
   MOCK_METHOD(void, HatsNextDialogClosed, (), (override));
+#else
+  MOCK_METHOD(bool,
+              CanShowSurvey,
+              (const std::string& trigger),
+              (const, override));
+  MOCK_METHOD(void, RecordSurveyAsShown, (std::string trigger_id), (override));
+#endif
   MOCK_METHOD(bool, CanShowAnySurvey, (bool user_prompted), (const, override));
 };
 

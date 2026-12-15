@@ -90,11 +90,11 @@ The steps are as follows:
 ```Java
   CallbackType actualClickCallback =
                 (/*Callback params if any*/ clickParams) -> {
+                    // Useful to put this before the click, as the click may
+                    // hide this element, preventing the activation from
+                    // propagating.
+                    TrackedElementViews.maybeSendActivatedEvent(mButton);
                     clickCallback.clickAction(clickParams);
-                    var el = TrackedElementViews.getFromView(mButton);
-                    if (el != null) {
-                        el.sendActivatedEvent();
-                    }
                 };
 
     mView.setClickCallback(actualClickCallback);
