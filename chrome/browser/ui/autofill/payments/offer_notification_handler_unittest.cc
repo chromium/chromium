@@ -5,10 +5,13 @@
 #include "chrome/browser/ui/autofill/payments/offer_notification_handler.h"
 
 #include <memory>
+#include <optional>
+#include <utility>
 
 #include "base/i18n/language_tag.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/types/optional_util.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/autofill/content/browser/test_autofill_client_injector.h"
 #include "components/autofill/content/browser/test_content_autofill_client.h"
@@ -75,21 +78,21 @@ class MockAutofillClient : public TestContentAutofillClient {
   }
 };
 
-// Lets tests control whether the bubble is reported as showing.
+// Lets tests control the offer reported as currently shown in a bubble.
 class TestOfferNotificationHandler : public OfferNotificationHandler {
  public:
   using OfferNotificationHandler::OfferNotificationHandler;
 
-  void set_is_bubble_showing(bool is_bubble_showing) {
-    is_bubble_showing_ = is_bubble_showing;
+  void set_shown_bubble_offer(std::optional<AutofillOfferData> offer) {
+    shown_bubble_offer_ = std::move(offer);
   }
 
  private:
-  bool IsOfferNotificationBubbleShowing() const override {
-    return is_bubble_showing_;
+  const AutofillOfferData* GetShownBubbleOffer() const override {
+    return base::OptionalToPtr(shown_bubble_offer_);
   }
 
-  bool is_bubble_showing_ = false;
+  std::optional<AutofillOfferData> shown_bubble_offer_;
 };
 
 auto ShowsAutomatically(bool show_automatically) {
@@ -130,11 +133,12 @@ class OfferNotificationHandlerTest : public ChromeRenderViewHostTestHarness {
     return *autofill_client_injector_[web_contents()];
   }
 
-  void AddOffer() {
+  void AddOffer(
+      AutofillOfferData offer = test::GetPromoCodeOfferData(GURL(kOfferUrl))) {
     client()
         .GetPersonalDataManager()
         .test_payments_data_manager()
-        .AddAutofillOfferData(test::GetPromoCodeOfferData(GURL(kOfferUrl)));
+        .AddAutofillOfferData(std::move(offer));
   }
 
   MockPaymentsAutofillClient& payments_client() {
@@ -182,18 +186,67 @@ TEST_F(OfferNotificationHandlerTest, PaymentsDataChanged_UpdatesNotification) {
   AddOffer();
 }
 
-// A showing bubble is left alone when the payments data changes, since
-// re-evaluating would collapse it to its icon.
+// A showing bubble is left alone when unrelated payments data changes and its
+// offer is unchanged, since re-evaluating would collapse it to its icon.
 TEST_F(OfferNotificationHandlerTest,
        PaymentsDataChanged_SkipsWhileBubbleShowing) {
   std::unique_ptr<TestOfferNotificationHandler> handler =
       CreateHandler(client());
+  const AutofillOfferData offer = test::GetPromoCodeOfferData(GURL(kOfferUrl));
+  AddOffer(offer);
   NavigateAndCommit(GURL(kOfferUrl));
-  handler->set_is_bubble_showing(true);
+  handler->set_shown_bubble_offer(offer);
 
   EXPECT_CALL(payments_client(), UpdateOfferNotification).Times(0);
   EXPECT_CALL(payments_client(), DismissOfferNotification).Times(0);
-  AddOffer();
+  AddOffer(test::GetPromoCodeOfferData(GURL(kOtherUrl), /*is_expired=*/false,
+                                       /*offer_id=*/"999"));
+}
+
+// A showing bubble is updated when its offer changes in place.
+TEST_F(OfferNotificationHandlerTest,
+       PaymentsDataChanged_UpdatesShowingBubbleWhenOfferUpdated) {
+  std::unique_ptr<TestOfferNotificationHandler> handler =
+      CreateHandler(client());
+  const AutofillOfferData offer = test::GetPromoCodeOfferData(GURL(kOfferUrl));
+  AddOffer(offer);
+  NavigateAndCommit(GURL(kOfferUrl));
+  handler->set_shown_bubble_offer(offer);
+
+  AutofillOfferData updated_offer = offer;
+  updated_offer.SetPromoCode("NEWCODE");
+  client()
+      .GetPersonalDataManager()
+      .test_payments_data_manager()
+      .ClearCreditCardOfferData();
+
+  EXPECT_CALL(payments_client(), UpdateOfferNotification(
+                                     updated_offer, ShowsAutomatically(false)));
+  AddOffer(updated_offer);
+}
+
+// A showing bubble is replaced when a different offer becomes active for the
+// page.
+TEST_F(OfferNotificationHandlerTest,
+       PaymentsDataChanged_UpdatesShowingBubbleWhenOfferReplaced) {
+  std::unique_ptr<TestOfferNotificationHandler> handler =
+      CreateHandler(client());
+  const AutofillOfferData offer = test::GetPromoCodeOfferData(GURL(kOfferUrl));
+  AddOffer(offer);
+  NavigateAndCommit(GURL(kOfferUrl));
+  handler->set_shown_bubble_offer(offer);
+
+  const AutofillOfferData replacement_offer = test::GetPromoCodeOfferData(
+      GURL(kOfferUrl), /*is_expired=*/false, /*offer_id=*/"999");
+  client()
+      .GetPersonalDataManager()
+      .test_payments_data_manager()
+      .ClearCreditCardOfferData();
+
+  EXPECT_CALL(
+      payments_client(),
+      UpdateOfferNotification(replacement_offer, ShowsAutomatically(true)));
+  AddOffer(replacement_offer);
 }
 
 // A showing bubble is dismissed when the payments data changes and its offer is
@@ -202,9 +255,10 @@ TEST_F(OfferNotificationHandlerTest,
        PaymentsDataChanged_DismissesShowingBubbleWithoutOffer) {
   std::unique_ptr<TestOfferNotificationHandler> handler =
       CreateHandler(client());
-  AddOffer();
+  const AutofillOfferData offer = test::GetPromoCodeOfferData(GURL(kOfferUrl));
+  AddOffer(offer);
   NavigateAndCommit(GURL(kOfferUrl));
-  handler->set_is_bubble_showing(true);
+  handler->set_shown_bubble_offer(offer);
   client()
       .GetPersonalDataManager()
       .test_payments_data_manager()
@@ -219,8 +273,9 @@ TEST_F(OfferNotificationHandlerTest,
 TEST_F(OfferNotificationHandlerTest, Navigation_UpdatesWhileBubbleShowing) {
   std::unique_ptr<TestOfferNotificationHandler> handler =
       CreateHandler(client());
-  AddOffer();
-  handler->set_is_bubble_showing(true);
+  const AutofillOfferData offer = test::GetPromoCodeOfferData(GURL(kOfferUrl));
+  AddOffer(offer);
+  handler->set_shown_bubble_offer(offer);
 
   EXPECT_CALL(payments_client(), DismissOfferNotification);
   NavigateAndCommit(GURL(kOtherUrl));

@@ -88,28 +88,25 @@ void OfferNotificationHandler::OnVisibilityChanged(
 void OfferNotificationHandler::OnPaymentsDataChanged() {
   // This is sent for any change to the payments data, e.g. to cards or to
   // offers for other sites. Leave a showing bubble alone while its offer is
-  // still valid, since re-evaluating would collapse it to its icon. If the
-  // offer is gone, e.g. because offers were turned off, the notification is
-  // dismissed.
-  if (IsOfferNotificationBubbleShowing() &&
-      IsOfferValid(GetOfferManager().GetOfferForOrigin(
-          web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin()))) {
-    return;
-  }
-  UpdateOfferNotificationVisibility();
+  // unchanged, since re-evaluating would collapse it to its icon. If the offer
+  // changed or was replaced, update the notification; if it is gone, e.g.
+  // because offers were turned off, dismiss it.
+  UpdateOfferNotificationVisibility(/*preserve_showing_bubble=*/true);
 }
 
-bool OfferNotificationHandler::IsOfferNotificationBubbleShowing() const {
+const AutofillOfferData* OfferNotificationHandler::GetShownBubbleOffer() const {
 #if BUILDFLAG(IS_ANDROID)
-  return false;
+  return nullptr;
 #else
   OfferNotificationBubbleControllerImpl* controller =
       OfferNotificationBubbleControllerImpl::FromWebContents(web_contents());
-  return controller && controller->IsShowingBubble();
+  return controller && controller->IsShowingBubble() ? controller->GetOffer()
+                                                     : nullptr;
 #endif
 }
 
-void OfferNotificationHandler::UpdateOfferNotificationVisibility() {
+void OfferNotificationHandler::UpdateOfferNotificationVisibility(
+    bool preserve_showing_bubble) {
   if (!base::FeatureList::IsEnabled(
           features::kAutofillEnableWalletDirectOffers) ||
       !base::FeatureList::IsEnabled(
@@ -129,26 +126,26 @@ void OfferNotificationHandler::UpdateOfferNotificationVisibility() {
   AutofillOfferManager& offer_manager = GetOfferManager();
   const AutofillOfferData* const offer = offer_manager.GetOfferForOrigin(
       web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
-
-  if (IsOfferValid(offer)) {
-    // TODO(crbug.com/40179715): GetOfferForOrigin needs to know whether to give
-    // precedence to card-linked offers or promo code offers. Eventually, promo
-    // code offers should take precedence if a bubble is shown. Currently, if an
-    // origin has both types of offers and the promo code offer is selected, no
-    // bubble will end up being shown (due to not yet being implemented).
-    const std::string& offer_id = offer->offer_id();
-    bool offer_id_has_shown_before =
-        offer_manager.HasShownNotification(offer_id);
-    client_->GetPaymentsAutofillClient()->UpdateOfferNotification(
-        *offer,
-        {
-            .notification_has_been_shown = offer_id_has_shown_before,
-            .show_notification_automatically = !offer_id_has_shown_before,
-        });
-    offer_manager.MarkNotificationShown(offer_id);
-  } else {
+  if (!IsOfferValid(offer)) {
     client_->GetPaymentsAutofillClient()->DismissOfferNotification();
+    return;
   }
+
+  if (preserve_showing_bubble) {
+    if (const AutofillOfferData* shown_offer = GetShownBubbleOffer();
+        shown_offer && *shown_offer == *offer) {
+      return;
+    }
+  }
+
+  const std::string& offer_id = offer->offer_id();
+  bool offer_id_has_shown_before = offer_manager.HasShownNotification(offer_id);
+  client_->GetPaymentsAutofillClient()->UpdateOfferNotification(
+      *offer, {
+                  .notification_has_been_shown = offer_id_has_shown_before,
+                  .show_notification_automatically = !offer_id_has_shown_before,
+              });
+  offer_manager.MarkNotificationShown(offer_id);
 }
 
 AutofillOfferManager& OfferNotificationHandler::GetOfferManager() const {
