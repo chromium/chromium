@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/webui/settings/search/appearance_section.h"
 #include "chrome/browser/ui/webui/settings/search/people_section.h"
 #include "chrome/browser/ui/webui/settings/search/performance_section.h"
@@ -15,6 +16,10 @@
 #include "chrome/browser/ui/webui/settings/search/security_section.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/search/site_settings_section.h"
+
+#if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ui/webui/settings/search/default_browser_section.h"
+#endif
 
 namespace settings_search {
 
@@ -25,6 +30,10 @@ std::vector<std::unique_ptr<SettingsSection>> CreateSettingsSections(
   CHECK(profile);
   std::vector<std::unique_ptr<SettingsSection>> sections;
   sections.push_back(std::make_unique<AppearanceSection>(registry, profile));
+#if !BUILDFLAG(IS_CHROMEOS)
+  sections.push_back(
+      std::make_unique<DefaultBrowserSection>(registry, profile));
+#endif
   sections.push_back(std::make_unique<PeopleSection>(registry, profile));
   sections.push_back(std::make_unique<PerformanceSection>(registry, profile));
   sections.push_back(std::make_unique<PrivacySection>(registry, profile));

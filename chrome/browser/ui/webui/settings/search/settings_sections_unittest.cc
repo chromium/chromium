@@ -56,6 +56,11 @@ TEST(SettingsSectionsTest, CreateSettingsSectionsRegistersSections) {
   EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(Property(&SettingsSearchItem::id,
                                         mojom::SettingId::kAppearance))));
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_THAT(registry.GetItems(),
+              Contains(Pointee(Property(&SettingsSearchItem::id,
+                                        mojom::SettingId::kDefaultBrowser))));
+#endif
   EXPECT_THAT(registry.GetItems(),
               Contains(Pointee(
                   Property(&SettingsSearchItem::id, mojom::SettingId::kHome))));

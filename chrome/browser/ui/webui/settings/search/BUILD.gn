@@ -69,6 +69,10 @@ source_set("search") {
       "//chromeos/constants",
     ]
   } else {
+    sources += [
+      "default_browser_section.cc",
+      "default_browser_section.h",
+    ]
     deps += [
       "//chrome/browser:browser_process",
       "//chrome/browser/enterprise",
@@ -169,6 +173,7 @@ source_set("unit_tests") {
       "//components/user_manager",
     ]
   } else {
+    sources += [ "default_browser_section_unittest.cc" ]
     deps += [ "//components/prefs:test_support" ]
   }
 
