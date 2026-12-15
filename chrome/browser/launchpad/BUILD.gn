@@ -44,6 +44,8 @@ source_set("launchpad") {
     "//chrome/browser/launchpad/mojom:features",
     "//chrome/browser/profiles:profile",
     "//components/keyed_service/core",
+    "//components/signin/public/identity_manager",
+    "//net",
   ]
 
   deps = [
@@ -51,6 +53,7 @@ source_set("launchpad") {
     "//chrome/browser/glic",
     "//chrome/browser/glic/actor",
     "//chrome/browser/personal_context",
+    "//chrome/browser/signin",
     "//chrome/common:chrome_features",
     "//components/personal_context/core",
     "//components/personal_context/proto:personal_context_proto",
@@ -87,6 +90,7 @@ source_set("unit_tests") {
     "//components/personal_context/core:test_support",
     "//components/personal_context/proto:personal_context_proto",
     "//components/prefs",
+    "//components/signin/public/identity_manager:test_support",
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",

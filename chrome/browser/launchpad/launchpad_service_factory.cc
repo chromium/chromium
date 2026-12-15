@@ -13,6 +13,8 @@
 #include "chrome/browser/personal_context/personal_context_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 
 // static
 launchpad::LaunchpadService* LaunchpadServiceFactory::GetForProfile(
@@ -33,6 +35,7 @@ LaunchpadServiceFactory::LaunchpadServiceFactory()
           ProfileSelections::Builder()
               .WithRegular(ProfileSelection::kOriginalOnly)
               .Build()) {
+  DependsOn(IdentityManagerFactory::GetInstance());
   DependsOn(PersonalContextServiceFactory::GetInstance());
 }
 
@@ -49,11 +52,16 @@ LaunchpadServiceFactory::BuildServiceInstanceForBrowserContext(
     return nullptr;
   }
   Profile* profile = Profile::FromBrowserContext(context);
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  if (!identity_manager) {
+    return nullptr;
+  }
   personal_context::PersonalContextService* personal_context_service =
       PersonalContextServiceFactory::GetForProfile(profile);
   if (!personal_context_service) {
     return nullptr;
   }
   return std::make_unique<launchpad::LaunchpadService>(
-      profile, personal_context_service);
+      profile, personal_context_service, identity_manager);
 }
