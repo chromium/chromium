@@ -644,9 +644,14 @@ void LocalFrameView::InvalidateAllCustomScrollbarsOnActiveChanged() {
     frame_view.InvalidateAllCustomScrollbarsOnActiveChanged();
   });
 
+  if (!uses_window_inactive_selector) {
+    return;
+  }
+
   for (const auto& scrollbar : scrollbars_) {
-    if (uses_window_inactive_selector && scrollbar->IsCustomScrollbar())
-      scrollbar->StyleChanged();
+    if (scrollbar->IsCustomScrollbar()) {
+      scrollbar->SetNeedsStyleUpdate();
+    }
   }
 }
 

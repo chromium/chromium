@@ -394,7 +394,7 @@ void ScrollbarThemeMac::UpdateScrollbarsWithNSDefaults(
   s_jump_on_track_click = jump_on_track_click;
   if (redraw) {
     for (const auto& scrollbar : GetScrollbarSet()) {
-      scrollbar->StyleChanged();
+      scrollbar->SetNeedsStyleUpdate();
       scrollbar->SetNeedsPaintInvalidation(kAllParts);
     }
   }

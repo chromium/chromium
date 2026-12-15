@@ -735,6 +735,8 @@ bool Scrollbar::DeltaWillScroll(ScrollOffset delta) const {
   return clamped_offset != current_offset;
 }
 
+void Scrollbar::SetNeedsStyleUpdate() {}
+
 void Scrollbar::SetScrollbarsHiddenFromExternalAnimator(bool hidden) {
   if (scrollable_area_)
     scrollable_area_->SetScrollbarsHiddenFromExternalAnimator(hidden);

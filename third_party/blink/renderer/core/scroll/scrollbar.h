@@ -104,6 +104,8 @@ class CORE_EXPORT Scrollbar : public GarbageCollected<Scrollbar>,
   WebThemeEngine::State GetStateForPart(ScrollbarPart) const;
 
   virtual void StyleChanged() {}
+  virtual void SetNeedsStyleUpdate();
+
   void SetScrollbarsHiddenFromExternalAnimator(bool);
   bool Enabled() const { return enabled_; }
   virtual void SetEnabled(bool);

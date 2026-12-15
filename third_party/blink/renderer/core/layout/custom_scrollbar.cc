@@ -25,8 +25,11 @@
 
 #include "third_party/blink/renderer/core/layout/custom_scrollbar.h"
 
+#include "base/check.h"
+#include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/css/style_request.h"
+#include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/layout/layout_custom_scrollbar_part.h"
 #include "third_party/blink/renderer/core/layout/layout_embedded_content.h"
@@ -92,6 +95,18 @@ void CustomScrollbar::SetEnabled(bool enabled) {
 
 void CustomScrollbar::StyleChanged() {
   UpdateScrollbarParts();
+}
+
+void CustomScrollbar::SetNeedsStyleUpdate() {
+  if (!scrollable_area_) {
+    return;
+  }
+  Node* node = StyleSource()->GetNode();
+  CHECK(node);
+  CHECK(node->IsElementNode());
+  node->SetNeedsStyleRecalc(
+      kLocalStyleChange,
+      StyleChangeReasonForTracing::Create(style_change_reason::kPseudoClass));
 }
 
 void CustomScrollbar::SetHoveredPart(ScrollbarPart part) {

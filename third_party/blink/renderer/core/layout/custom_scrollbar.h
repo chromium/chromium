@@ -112,6 +112,7 @@ class CORE_EXPORT CustomScrollbar final : public Scrollbar {
   void SetPressedPart(ScrollbarPart, WebInputEvent::Type) override;
 
   void StyleChanged() override;
+  void SetNeedsStyleUpdate() override;
 
   bool IsCustomScrollbar() const override { return true; }
 
