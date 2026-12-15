@@ -39,4 +39,6 @@ BASE_DECLARE_FEATURE(kAutofillReshowSavePromptOnTabReturn);
 // return. Requires `kAutofillReshowSavePromptOnTabReturn`.
 BASE_DECLARE_FEATURE(kAutofillReshowScanCardPromptOnTabReturn);
 
+// Requires confirmation before filling a grouped password from manual fill.
+BASE_DECLARE_FEATURE(kIOSManualFillGroupedPasswordConfirmation);
 #endif  // IOS_CHROME_BROWSER_AUTOFILL_MODEL_FEATURES_H_

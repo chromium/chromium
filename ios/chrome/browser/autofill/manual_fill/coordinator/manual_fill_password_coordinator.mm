@@ -148,6 +148,12 @@
   }];
 }
 
+- (void)showGroupedPasswordConfirmationForOrigin:(NSString*)passwordOrigin
+                                      completion:(ProceduralBlock)completion {
+  [self.delegate showGroupedPasswordConfirmationForOrigin:passwordOrigin
+                                               completion:completion];
+}
+
 - (void)passwordsFetched {
   [self.consumer passwordsFetched];
 }

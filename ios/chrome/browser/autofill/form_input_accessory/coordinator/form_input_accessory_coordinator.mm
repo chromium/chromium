@@ -101,6 +101,7 @@
 #import "ios/web/public/web_state.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 
 namespace {
 // Delay between the time the view is shown, and the time the suggestion label
@@ -796,6 +797,13 @@ void UndoInSessionSuppressedEntity(
   [self dispatchCommandToEditPassword:credential];
 }
 
+- (void)showGroupedPasswordConfirmationForOrigin:(NSString*)passwordOrigin
+                                      completion:(ProceduralBlock)completion {
+  [self reset];
+  [self showConfirmationDialogForGroupedPasswordOrigin:passwordOrigin
+                                            completion:completion];
+}
+
 #pragma mark - ManualFillAllPasswordCoordinatorDelegate
 
 - (void)manualFillAllPasswordCoordinatorWantsToBeDismissed:
@@ -1144,6 +1152,74 @@ void UndoInSessionSuppressedEntity(
                                 style:UIAlertActionStyleDefault];
 
   [_alertCoordinator start];
+}
+
+// Shows confirmation dialog before filling a grouped password saved for
+// `passwordOrigin` into the active frame, running `completion` if confirmed.
+- (void)showConfirmationDialogForGroupedPasswordOrigin:(NSString*)passwordOrigin
+                                            completion:
+                                                (ProceduralBlock)completion {
+  // Don't prompt if focus moved to another frame or the origin is opaque.
+  ManualFillInjectionHandler* injectionHandler = self.injectionHandler;
+  if (![injectionHandler isFocusInRecordedFrame]) {
+    return;
+  }
+  url::Origin activeOrigin = [injectionHandler activeWebFrameOrigin];
+  if (activeOrigin.opaque()) {
+    return;
+  }
+  std::u16string passwordOrigin16 = base::SysNSStringToUTF16(passwordOrigin);
+  std::u16string currentOrigin16 =
+      base::UTF8ToUTF16(password_manager::GetShownOrigin(activeOrigin));
+
+  NSString* title = l10n_util::GetNSStringF(
+      IDS_IOS_MANUAL_FALLBACK_GROUPED_PASSWORD_DIALOG_TITLE, passwordOrigin16);
+  NSString* message = l10n_util::GetNSStringF(
+      IDS_IOS_MANUAL_FALLBACK_GROUPED_PASSWORD_DIALOG_MESSAGE, passwordOrigin16,
+      currentOrigin16);
+
+  [self dismissAlertCoordinator];
+  _alertCoordinator = [[AlertCoordinator alloc]
+      initWithBaseViewController:self.baseViewController
+                         browser:self.browser
+                           title:title
+                         message:message];
+
+  __weak __typeof__(self) weakSelf = self;
+  [_alertCoordinator addItemWithTitle:l10n_util::GetNSString(IDS_CANCEL)
+                               action:^{
+                                 [weakSelf dismissAlertCoordinator];
+                               }
+                                style:UIAlertActionStyleCancel];
+
+  NSString* confirmTitle = l10n_util::GetNSString(
+      IDS_IOS_MANUAL_FALLBACK_GROUPED_PASSWORD_DIALOG_CONFIRM_BUTTON);
+  [_alertCoordinator
+      addItemWithTitle:confirmTitle
+                action:^{
+                  [weakSelf confirmGroupedPasswordFillForOrigin:activeOrigin
+                                                     completion:completion];
+                }
+                 style:UIAlertActionStyleDefault
+             preferred:YES
+               enabled:YES];
+
+  [_alertCoordinator start];
+}
+
+// Dismisses the alert and runs `completion` if focus stayed on
+// `expectedOrigin` in the recorded frame.
+- (void)confirmGroupedPasswordFillForOrigin:(const url::Origin&)expectedOrigin
+                                 completion:(ProceduralBlock)completion {
+  [self dismissAlertCoordinator];
+  ManualFillInjectionHandler* injectionHandler = self.injectionHandler;
+  if (![injectionHandler isFocusInRecordedFrame] ||
+      [injectionHandler activeWebFrameOrigin] != expectedOrigin) {
+    return;
+  }
+  if (completion) {
+    completion();
+  }
 }
 
 // Opens other passwords.

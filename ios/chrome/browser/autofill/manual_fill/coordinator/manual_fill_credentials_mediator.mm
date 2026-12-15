@@ -8,6 +8,7 @@
 #import <vector>
 
 #import "base/base64.h"
+#import "base/feature_list.h"
 #import "base/i18n/message_formatter.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
@@ -23,6 +24,7 @@
 #import "components/password_manager/core/browser/password_manager_util.h"
 #import "components/password_manager/core/browser/password_store/password_form_converters.h"
 #import "components/password_manager/core/browser/password_string.h"
+#import "components/password_manager/core/browser/password_ui_utils.h"
 #import "components/password_manager/core/browser/ui/credential_ui_entry.h"
 #import "components/password_manager/core/browser/ui/saved_passwords_presenter.h"
 #import "components/sync/base/data_type.h"
@@ -40,6 +42,7 @@
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_password_cell.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/password_consumer.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/password_list_navigator.h"
+#import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/favicon/model/favicon_loader.h"
 #import "ios/chrome/browser/menu/ui_bundled/browser_action_factory.h"
 #import "ios/chrome/browser/net/model/crurl.h"
@@ -693,6 +696,26 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
       std::make_unique<FormFetcherConsumerBridge>(self, _formFetcher.get());
 }
 
+// Returns the shown origin for `credential` if it is a grouped match requiring
+// confirmation, or `nil` otherwise.
+- (NSString*)groupedPasswordOriginForCredential:
+    (ManualFillCredential*)credential {
+  for (const auto& entry : _credentials) {
+    if (entry.manual_fill_credential == credential) {
+      if (entry.password_form.match_type.has_value() &&
+          password_manager_util::GetMatchType(entry.password_form) ==
+              password_manager_util::GetLoginMatchType::kGrouped &&
+          base::FeatureList::IsEnabled(
+              kIOSManualFillGroupedPasswordConfirmation)) {
+        return base::SysUTF8ToNSString(password_manager::GetShownOrigin(
+            CredentialUIEntry(entry.password_form)));
+      }
+      return nil;
+    }
+  }
+  return nil;
+}
+
 #pragma mark - ManualFillPasswordCellMutator
 
 - (void)didTapUsernameChipForCredential:(ManualFillCredential*)credential {
@@ -709,32 +732,68 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
 
 - (void)didTapPasswordChipForCredential:(ManualFillCredential*)credential {
   CHECK(credential);
-  if (![self.contentInjector canUserInjectInPasswordField:YES
-                                            requiresHTTPS:YES]) {
+  id<ManualFillContentInjector> contentInjector = self.contentInjector;
+  if (![contentInjector canUserInjectInPasswordField:YES requiresHTTPS:YES]) {
     return;
   }
-  base::RecordAction(base::UserMetricsAction(
-      credential.isBackupCredential
-          ? "ManualFallback_Password_SelectBackupPassword"
-          : "ManualFallback_Password_SelectPassword"));
+  __weak id<ManualFillContentInjector> weakInjector = contentInjector;
+  ProceduralBlock fillPassword = ^{
+    id<ManualFillContentInjector> strongInjector = weakInjector;
+    if (!strongInjector) {
+      return;
+    }
+    base::RecordAction(base::UserMetricsAction(
+        credential.isBackupCredential
+            ? "ManualFallback_Password_SelectBackupPassword"
+            : "ManualFallback_Password_SelectPassword"));
+    [strongInjector userDidPickContent:credential.password
+                         passwordField:YES
+                         requiresHTTPS:YES
+                       jumpToNextField:YES
+                     requiresSameFrame:YES];
+  };
+  if (NSString* passwordOrigin =
+          [self groupedPasswordOriginForCredential:credential]) {
+    [self.navigator showGroupedPasswordConfirmationForOrigin:passwordOrigin
+                                                  completion:fillPassword];
+    return;
+  }
   [self.delegate manualFillCredentialsMediatorWillInjectContent:self];
-  [self.contentInjector userDidPickContent:credential.password
-                             passwordField:YES
-                             requiresHTTPS:YES
-                           jumpToNextField:YES
-                         requiresSameFrame:YES];
+  fillPassword();
 }
 
 - (void)didTapAutofillFormButtonForCredential:(ManualFillCredential*)credential
                                     cellIndex:(NSInteger)cellIndex {
   CHECK(credential);
   CHECK_GE(cellIndex, 0);
+  id<ManualFillContentInjector> contentInjector = self.contentInjector;
+  NSString* passwordOrigin =
+      [self groupedPasswordOriginForCredential:credential];
+  // Don't prompt if injection isn't allowed. Non-grouped or flag-disabled fills
+  // fall through and are checked during form autofill.
+  if (passwordOrigin && ![contentInjector canUserInjectInPasswordField:NO
+                                                         requiresHTTPS:YES]) {
+    return;
+  }
   BOOL fromAllPasswordsContext = [self isFromAllPasswordsContext];
-  LogAutofillFormButtonTappedMetrics(fromAllPasswordsContext,
-                                     credential.isBackupCredential, cellIndex);
+  __weak id<ManualFillContentInjector> weakInjector = contentInjector;
+  ProceduralBlock autofillForm = ^{
+    id<ManualFillContentInjector> strongInjector = weakInjector;
+    if (!strongInjector) {
+      return;
+    }
+    LogAutofillFormButtonTappedMetrics(
+        fromAllPasswordsContext, credential.isBackupCredential, cellIndex);
+    [strongInjector autofillFormWithCredential:credential
+                                  shouldReauth:!fromAllPasswordsContext];
+  };
+  if (passwordOrigin) {
+    [self.navigator showGroupedPasswordConfirmationForOrigin:passwordOrigin
+                                                  completion:autofillForm];
+    return;
+  }
   [self.delegate manualFillCredentialsMediatorWillInjectContent:self];
-  [self.contentInjector autofillFormWithCredential:credential
-                                      shouldReauth:!fromAllPasswordsContext];
+  autofillForm();
 }
 
 #pragma mark - TableViewFaviconDataSource

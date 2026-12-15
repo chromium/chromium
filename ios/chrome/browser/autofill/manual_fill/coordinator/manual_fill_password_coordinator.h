@@ -5,6 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_AUTOFILL_MANUAL_FILL_COORDINATOR_MANUAL_FILL_PASSWORD_COORDINATOR_H_
 #define IOS_CHROME_BROWSER_AUTOFILL_MANUAL_FILL_COORDINATOR_MANUAL_FILL_PASSWORD_COORDINATOR_H_
 
+#import "base/ios/block_types.h"
 #import "ios/chrome/browser/autofill/manual_fill/coordinator/fallback_coordinator.h"
 
 class GURL;
@@ -31,6 +32,11 @@ struct CredentialUIEntry;
 // Opens the details of the given credential in edit mode.
 - (void)openPasswordDetailsInEditModeForCredential:
     (password_manager::CredentialUIEntry)credential;
+
+// Asks the user to confirm filling a grouped password saved for
+// `passwordOrigin`, invoking `completion` if confirmed.
+- (void)showGroupedPasswordConfirmationForOrigin:(NSString*)passwordOrigin
+                                      completion:(ProceduralBlock)completion;
 
 @end
 

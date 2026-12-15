@@ -9,6 +9,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/run_until.h"
+#import "base/test/scoped_feature_list.h"
 #import "components/affiliations/core/browser/fake_affiliation_service.h"
 #import "components/autofill/core/common/autofill_test_util.h"
 #import "components/keyed_service/core/service_access_type.h"
@@ -26,6 +27,8 @@
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_password_cell.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/manual_fill_password_cell_mutator.h"
 #import "ios/chrome/browser/autofill/manual_fill/ui/password_consumer.h"
+#import "ios/chrome/browser/autofill/manual_fill/ui/password_list_navigator.h"
+#import "ios/chrome/browser/autofill/model/features.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
 #import "ios/chrome/browser/passwords/model/ios_chrome_profile_password_store_factory.h"
 #import "ios/chrome/browser/passwords/model/saved_passwords_presenter_observer.h"
@@ -42,6 +45,10 @@
 using password_manager::PasswordForm;
 using password_manager::SavedPasswordsPresenter;
 using password_manager::TestPasswordStore;
+
+@interface ManualFillCredentialItem (Testing)
+@property(nonatomic, strong, readonly) ManualFillCredential* credential;
+@end
 
 namespace {
 
@@ -219,6 +226,31 @@ class ManualFillCredentialsMediatorTest : public PlatformTest {
 
     EXPECT_OCMOCK_VERIFY(delegate());
     EXPECT_OCMOCK_VERIFY(content_injector());
+  }
+
+  // Fetches a single credential for `example.org` with `match_type`.
+  ManualFillCredential* FetchCredential(affiliations::MatchType match_type) {
+    PasswordForm form;
+    form.url = GURL("https://example.org/");
+    form.signon_realm = "https://example.org/";
+    form.password_value = password_manager::PasswordString(u"secret");
+    form.match_type = match_type;
+
+    auto fetcher = std::make_unique<password_manager::FakeFormFetcher>();
+    fetcher->SetBestMatches({form});
+    [mediator() setFormFetcher:std::move(fetcher)];
+
+    __block ManualFillCredential* credential = nil;
+    OCMExpect([consumer()
+        presentCredentials:[OCMArg
+                               checkWithBlock:^(
+                                   NSArray<ManualFillCredentialItem*>* items) {
+                                 credential = items.firstObject.credential;
+                                 return YES;
+                               }]]);
+    [static_cast<id<FormFetcherConsumer>>(mediator()) fetchDidComplete];
+    EXPECT_OCMOCK_VERIFY(consumer());
+    return credential;
   }
 
  private:
@@ -434,4 +466,137 @@ TEST_F(ManualFillCredentialsMediatorTest,
   histogram_tester.ExpectUniqueSample(kAcceptedSuggestionAllPasswordsHistogram,
                                       kSampleCellIndex, 2);
   histogram_tester.ExpectTotalCount(kAcceptedSuggestionHistogram, 0);
+}
+
+// Tests that tapping a grouped password chip confirms before injecting.
+TEST_F(ManualFillCredentialsMediatorTest,
+       DidTapGroupedPasswordChipRequiresConfirmation) {
+  base::UserActionTester user_action_tester;
+  ManualFillCredential* credential =
+      FetchCredential(affiliations::MatchType::kGrouped);
+  OCMockObject<PasswordListNavigator>* navigator =
+      OCMStrictProtocolMock(@protocol(PasswordListNavigator));
+  mediator().navigator = navigator;
+
+  __block ProceduralBlock confirm = nil;
+  OCMExpect([content_injector() canUserInjectInPasswordField:YES
+                                               requiresHTTPS:YES])
+      .andReturn(YES);
+  OCMExpect([navigator
+      showGroupedPasswordConfirmationForOrigin:@"example.org"
+                                    completion:[OCMArg
+                                                   checkWithBlock:^(
+                                                       ProceduralBlock block) {
+                                                     confirm = block;
+                                                     return block != nil;
+                                                   }]]);
+  [mediator() didTapPasswordChipForCredential:credential];
+  ASSERT_TRUE(confirm);
+  EXPECT_EQ(user_action_tester.GetActionCount(kSelectPasswordAction), 0);
+
+  OCMExpect([content_injector() userDidPickContent:@"secret"
+                                     passwordField:YES
+                                     requiresHTTPS:YES
+                                   jumpToNextField:YES
+                                 requiresSameFrame:YES]);
+  confirm();
+
+  EXPECT_EQ(user_action_tester.GetActionCount(kSelectPasswordAction), 1);
+  EXPECT_OCMOCK_VERIFY(navigator);
+  EXPECT_OCMOCK_VERIFY(content_injector());
+}
+
+// Tests that tapping the autofill form button for a grouped password confirms
+// before autofilling.
+TEST_F(ManualFillCredentialsMediatorTest,
+       DidTapGroupedAutofillFormButtonRequiresConfirmation) {
+  base::UserActionTester user_action_tester;
+  base::HistogramTester histogram_tester;
+  ManualFillCredential* credential =
+      FetchCredential(affiliations::MatchType::kGrouped);
+  OCMockObject<PasswordListNavigator>* navigator =
+      OCMStrictProtocolMock(@protocol(PasswordListNavigator));
+  mediator().navigator = navigator;
+  mediator().actionSectionEnabled = YES;
+
+  __block ProceduralBlock confirm = nil;
+  OCMExpect([content_injector() canUserInjectInPasswordField:NO
+                                               requiresHTTPS:YES])
+      .andReturn(YES);
+  OCMExpect([navigator
+      showGroupedPasswordConfirmationForOrigin:@"example.org"
+                                    completion:[OCMArg
+                                                   checkWithBlock:^(
+                                                       ProceduralBlock block) {
+                                                     confirm = block;
+                                                     return block != nil;
+                                                   }]]);
+  [mediator() didTapAutofillFormButtonForCredential:credential cellIndex:0];
+  ASSERT_TRUE(confirm);
+  EXPECT_EQ(
+      user_action_tester.GetActionCount(kPasswordSuggestionAcceptedAction), 0);
+  histogram_tester.ExpectTotalCount(kAcceptedSuggestionHistogram, 0);
+
+  OCMExpect([content_injector() autofillFormWithCredential:credential
+                                              shouldReauth:YES]);
+  confirm();
+
+  EXPECT_EQ(
+      user_action_tester.GetActionCount(kPasswordSuggestionAcceptedAction), 1);
+  histogram_tester.ExpectUniqueSample(kAcceptedSuggestionHistogram, 0, 1);
+  EXPECT_OCMOCK_VERIFY(navigator);
+  EXPECT_OCMOCK_VERIFY(content_injector());
+}
+
+// Tests that tapping a grouped password chip injects directly when the
+// confirmation feature is disabled.
+TEST_F(ManualFillCredentialsMediatorTest,
+       DidTapGroupedPasswordChipWithConfirmationDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kIOSManualFillGroupedPasswordConfirmation);
+  ManualFillCredential* credential =
+      FetchCredential(affiliations::MatchType::kGrouped);
+  OCMockObject<PasswordListNavigator>* navigator =
+      OCMStrictProtocolMock(@protocol(PasswordListNavigator));
+  mediator().navigator = navigator;
+
+  ExpectAndTapPasswordChip(credential, @"secret");
+  EXPECT_OCMOCK_VERIFY(navigator);
+}
+
+// Tests that tapping a non-grouped fetched password injects without prompting.
+TEST_F(ManualFillCredentialsMediatorTest,
+       DidTapExactPasswordChipDoesNotPrompt) {
+  ManualFillCredential* credential =
+      FetchCredential(affiliations::MatchType::kExact);
+  OCMockObject<PasswordListNavigator>* navigator =
+      OCMStrictProtocolMock(@protocol(PasswordListNavigator));
+  mediator().navigator = navigator;
+
+  ExpectAndTapPasswordChip(credential, @"secret");
+  EXPECT_OCMOCK_VERIFY(navigator);
+}
+
+// Tests that tapping the autofill form button for a grouped password does not
+// prompt or log metrics when injection is disallowed.
+TEST_F(ManualFillCredentialsMediatorTest,
+       DidTapGroupedAutofillFormButtonBlockedWhenInjectionDisallowed) {
+  base::UserActionTester user_action_tester;
+  base::HistogramTester histogram_tester;
+  ManualFillCredential* credential =
+      FetchCredential(affiliations::MatchType::kGrouped);
+  OCMockObject<PasswordListNavigator>* navigator =
+      OCMStrictProtocolMock(@protocol(PasswordListNavigator));
+  mediator().navigator = navigator;
+
+  OCMExpect([content_injector() canUserInjectInPasswordField:NO
+                                               requiresHTTPS:YES])
+      .andReturn(NO);
+  [mediator() didTapAutofillFormButtonForCredential:credential cellIndex:0];
+
+  EXPECT_EQ(
+      user_action_tester.GetActionCount(kPasswordSuggestionAcceptedAction), 0);
+  histogram_tester.ExpectTotalCount(kAcceptedSuggestionHistogram, 0);
+  EXPECT_OCMOCK_VERIFY(navigator);
+  EXPECT_OCMOCK_VERIFY(content_injector());
 }

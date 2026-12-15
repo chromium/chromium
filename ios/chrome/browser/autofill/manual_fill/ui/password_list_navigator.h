@@ -5,6 +5,10 @@
 #ifndef IOS_CHROME_BROWSER_AUTOFILL_MANUAL_FILL_UI_PASSWORD_LIST_NAVIGATOR_H_
 #define IOS_CHROME_BROWSER_AUTOFILL_MANUAL_FILL_UI_PASSWORD_LIST_NAVIGATOR_H_
 
+#import <Foundation/Foundation.h>
+
+#import "base/ios/block_types.h"
+
 namespace password_manager {
 struct CredentialUIEntry;
 }
@@ -27,6 +31,11 @@ struct CredentialUIEntry;
 // Opens the details of the given credential in edit mode.
 - (void)openPasswordDetailsInEditModeForCredential:
     (password_manager::CredentialUIEntry)credential;
+
+// Asks the user to confirm filling a grouped password saved for
+// `passwordOrigin`, invoking `completion` if confirmed.
+- (void)showGroupedPasswordConfirmationForOrigin:(NSString*)passwordOrigin
+                                      completion:(ProceduralBlock)completion;
 
 // Notifies that passwords were fetched.
 - (void)passwordsFetched;
