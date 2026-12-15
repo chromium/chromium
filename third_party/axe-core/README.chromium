@@ -9,7 +9,7 @@ License: MPL-2.0
 License Android Compatible: yes
 License File: LICENSE
 Security Critical: no
-Shipped: yes
+Shipped: no
 
 Description:
 Accessibility engine for automated Web UI testing. This will be used to run

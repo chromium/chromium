@@ -5,15 +5,17 @@ Version: 1.6.8
 Revision: b741e0c74f5436f0c925f7741140db0efd32cf4e
 License: MIT
 License File: LICENSE
-Security Critical: no
-Shipped: no
+Security Critical: yes
+Shipped: yes
 Update Mechanism: Manual
 CPEPrefix: cpe:/a:pipewire:pipewire:1.6.8
 
 Description:
 PipeWire is a server and user space API to deal with multimedia pipelines.
-This directory builds PipeWire from source for use in tests only; it is not
-shipped in any Chromium binary.
+The compiled PipeWire daemon, libraries, and plugins in this directory are
+test-only; however, public PipeWire and header-only inline SPA headers
+(via //third_party/pipewire:pipewire_public_config) are compiled into shipped
+Linux Chromium binaries by WebRTC when rtc_use_pipewire && !rtc_link_pipewire.
 
 The build covers the components required by:
   webrtc/modules/desktop_capture  (screen capture via PipeWire streams)

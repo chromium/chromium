@@ -7,7 +7,7 @@ Update Mechanism: Manual
 License: Apache-2.0
 License File: LICENSE
 Security Critical: no
-Shipped: yes
+Shipped: no
 
 Description:
 rJSmin is a javascript minifier written in python.
