@@ -30,6 +30,7 @@
 #import "components/autofill/core/browser/filling/form_filler.h"
 #import "components/autofill/core/browser/form_structure.h"
 #import "components/autofill/core/browser/foundations/autofill_driver_router.h"
+#import "components/autofill/core/common/autofill_data_validation.h"
 #import "components/autofill/core/common/autofill_debug_features.h"
 #import "components/autofill/core/common/field_data_manager.h"
 #import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
@@ -619,6 +620,11 @@ void AutofillDriverIOS::FormsSeen(
         /*pass_key=*/{});
   };
 
+  // Refresh `last_interacted_form_` before routing, in this frame's driver,
+  // where `TextFieldValueChanged()`, `SelectControlSelectionChanged()` and
+  // `DidAutofillForm()` set it.
+  RefreshLastInteractedForm(updated_forms);
+
   // Any RemoteFrameTokens encountered for the first time should be posted to
   // the registrar, which allows this driver to be established as the parent
   // of the child frame.
@@ -808,6 +814,79 @@ void AutofillDriverIOS::UpdateLastInteractedForm(
 
 void AutofillDriverIOS::ClearLastInteractedForm() {
   last_interacted_form_.reset();
+}
+
+void AutofillDriverIOS::RefreshLastInteractedForm(
+    base::span<const FormData> scanned_forms) {
+  if (!last_interacted_form_) {
+    return;
+  }
+  const FormGlobalId form_id = last_interacted_form_->form_data.global_id();
+  auto it = std::ranges::find(scanned_forms, form_id, &FormData::global_id);
+  // `AutofillManager` drops invalid forms, e.g. with too many <select>
+  // options, so keep the snapshot rather than lose the submission.
+  if (it == scanned_forms.end() || !IsValidFormData(*it)) {
+    return;
+  }
+  const FormData& scanned_form = *it;
+  // `UpdateLastInteractedFormFromFieldDataManager()` only restores the values
+  // of the fields in the snapshot, so keep the snapshot if the scanned form
+  // lacks a field that the user typed in or that Autofill filled, e.g. because
+  // the page removed a step of the form. This includes `formless_field`, whose
+  // removal can be reported after the scan.
+  const FieldRendererId formless_field = last_interacted_form_->formless_field;
+  web::WebFrame* frame = web_frame();
+  const FieldDataManager* field_data_manager =
+      frame ? FieldDataManagerFactoryIOS::FromWebFrame(frame) : nullptr;
+  const bool drops_tracked_field = std::ranges::any_of(
+      last_interacted_form_->form_data.fields(),
+      [&](const FormFieldData& field) {
+        const FieldRendererId id = field.renderer_id();
+        const bool is_tracked =
+            (formless_field && id == formless_field) ||
+            (field_data_manager && field_data_manager->HasFieldData(id));
+        return is_tracked &&
+               !std::ranges::contains(scanned_form.fields(), id,
+                                      &FormFieldData::renderer_id);
+      });
+  if (drops_tracked_field) {
+    return;
+  }
+  // Refresh only if the page added or removed fields or iframes, and check the
+  // feature only then, so that only the affected clients join the experiment.
+  // Values that a script sets in existing fields are therefore not refreshed.
+  const FormData& snapshot = last_interacted_form_->form_data;
+  const bool has_same_fields =
+      std::ranges::equal(scanned_form.fields(), snapshot.fields(), {},
+                         &FormFieldData::global_id,
+                         &FormFieldData::global_id) &&
+      scanned_form.child_frames() == snapshot.child_frames();
+  if (has_same_fields || !base::FeatureList::IsEnabled(
+                             kAutofillSubmissionDetectionFormSnapshotIos)) {
+    return;
+  }
+  // Keep the previous value of a field that the scan has empty, e.g. after the
+  // page reset the form, because `FieldDataManager` can't restore every value
+  // at submission, e.g. <select> picks. A user who clears a field still updates
+  // the snapshot with that edit.
+  FormData refreshed_form = scanned_form;
+  std::vector<FormFieldData> fields = refreshed_form.ExtractFields();
+  for (FormFieldData& field : fields) {
+    if (!field.value().empty()) {
+      continue;
+    }
+    if (const FormFieldData* previous_field =
+            snapshot.FindFieldByGlobalId(field.global_id());
+        previous_field && !previous_field->value().empty()) {
+      field.set_value(previous_field->value());
+    }
+  }
+  refreshed_form.set_fields(std::move(fields));
+  // Unlike `UpdateLastInteractedForm()`, keep `formless_field`, so that
+  // removing that field still detects a submission. The values that the user
+  // typed are applied at submission, see
+  // `UpdateLastInteractedFormFromFieldDataManager()`.
+  last_interacted_form_->form_data = std::move(refreshed_form);
 }
 
 void AutofillDriverIOS::OnAutofillManagerStateChanged(

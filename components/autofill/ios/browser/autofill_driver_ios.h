@@ -277,6 +277,10 @@ class AutofillDriverIOS final : public AutofillDriver,
   // field.
   void ClearLastInteractedForm();
 
+  // Replaces the existing snapshot of the last interacted form with the scanned
+  // form that has the same ID, so that it has the fields the page added later.
+  void RefreshLastInteractedForm(base::span<const FormData> scanned_forms);
+
   // Updates the snapshot of the last interacted form or formless form with
   // field data in `FieldDataManager`. Called before sending a submitted form to
   // `AutofillManager`.

@@ -5,16 +5,22 @@
 #import <algorithm>
 #import <optional>
 #import <set>
+#import <string>
+#import <utility>
+#import <vector>
 
+#import "base/task/thread_pool/thread_pool_instance.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/time/time.h"
 #import "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #import "components/autofill/core/browser/foundations/test_autofill_client.h"
+#import "components/autofill/core/common/autofill_constants.h"
 #import "components/autofill/core/common/autofill_test_util.h"
 #import "components/autofill/core/common/field_data_manager.h"
 #import "components/autofill/core/common/form_data.h"
+#import "components/autofill/core/common/form_data_test_api.h"
 #import "components/autofill/core/common/form_field_data.h"
 #import "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #import "components/autofill/core/common/unique_ids.h"
@@ -47,6 +53,18 @@ namespace {
 FormData WithoutVersion(FormData form) {
   form.set_version(FormVersion());
   return form;
+}
+
+// Returns a field of `form` with `renderer_id` and `value`.
+FormFieldData MakeField(const FormData& form,
+                        FieldRendererId renderer_id,
+                        std::u16string value) {
+  FormFieldData field;
+  field.set_renderer_id(renderer_id);
+  field.set_host_form_id(form.renderer_id());
+  field.set_host_frame(form.host_frame());
+  field.set_value(std::move(value));
+  return field;
 }
 
 }  // namespace
@@ -520,6 +538,504 @@ TEST_F(AutofillXHRSubmissionDetectionTest,
                   Property(&FormFieldData::value, u"picked_option"),
                   Property(&FormFieldData::properties_mask,
                            FieldPropertiesFlags::kAutofilledOnUserTrigger))));
+}
+
+// Test fixture for refreshing the last interacted form with the forms of a
+// form scan, which are reported to `FormsSeen()`.
+class AutofillXHRSubmissionDetectionFormSnapshotTest
+    : public AutofillXHRSubmissionDetectionTest {
+ public:
+  void SetUp() override {
+    AutofillXHRSubmissionDetectionTest::SetUp();
+    ASSERT_TRUE(main_frame_driver());
+    form_data_.set_renderer_id(FormRendererId(1));
+    form_data_.set_host_frame(main_frame_driver()->GetFrameToken());
+    typed_field_ = MakeField(form_data_, FieldRendererId(2), u"typed");
+    added_field_ = MakeField(form_data_, FieldRendererId(3), u"added");
+    form_data_.set_fields({typed_field_});
+  }
+
+  void TearDown() override {
+    // `FormsSeen()` and `TextFieldValueChanged()` parse forms on the thread
+    // pool, which reads features, so finish the parsing before `feature_list_`
+    // is destroyed.
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    AutofillXHRSubmissionDetectionTest::TearDown();
+  }
+
+ protected:
+  // Simulates the user typing in `typed_field_`.
+  void TypeInForm() {
+    main_frame_driver()->TextFieldValueChanged(
+        form_data_, typed_field_.global_id(), base::TimeTicks::Now());
+  }
+
+  // Returns `form_data_` after the page added a field and set its value.
+  FormData FormWithAddedField() const {
+    FormData form = form_data_;
+    form.set_fields({typed_field_, added_field_});
+    return form;
+  }
+
+  // Returns another form of the frame of `form_data_`.
+  FormData OtherForm() const {
+    FormData form;
+    form.set_renderer_id(FormRendererId(4));
+    form.set_host_frame(form_data_.host_frame());
+    form.set_fields({MakeField(form, FieldRendererId(5), u"other")});
+    return form;
+  }
+
+  // Returns a <select> field of `form_data_` with the option that the user
+  // picked.
+  FormFieldData PickedSelectField() const {
+    FormFieldData field = MakeField(form_data_, FieldRendererId(4), u"picked");
+    field.set_form_control_type(FormControlType::kSelectOne);
+    // Like extracted <select> fields, so that the form is valid.
+    field.set_max_length(0);
+    return field;
+  }
+
+  // Simulates the page removing `form_data_`.
+  void RemoveForm() {
+    main_frame_driver()->FormsRemoved(
+        /*removed_forms=*/{form_data_.renderer_id()},
+        /*removed_unowned_fields=*/{});
+  }
+
+  base::test::ScopedFeatureList feature_list_{
+      kAutofillSubmissionDetectionFormSnapshotIos};
+  FormData form_data_;
+  FormFieldData typed_field_;
+  FormFieldData added_field_;
+};
+
+// Tests that the submitted form has the fields that the page added after the
+// last interaction.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       SubmittedFormHasFieldsAddedAfterLastInteraction) {
+  TypeInForm();
+
+  // Simulate a form scan after the page added a field.
+  main_frame_driver()->FormsSeen({FormWithAddedField()}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(FormWithAddedField()));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed"),
+                          Property(&FormFieldData::value, u"added")));
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::XHR_SUCCEEDED,
+      /*expected_bucket_count=*/1);
+}
+
+// Tests that a form scan with several forms refreshes the last interacted form
+// with the form that has the same ID, even if it isn't the first form.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       SubmittedFormHasFieldsAddedAfterLastInteractionInMultiFormScan) {
+  TypeInForm();
+
+  // Simulate a form scan that has another form before the form that the page
+  // added a field to.
+  FormData form_with_added_field = FormWithAddedField();
+  main_frame_driver()->FormsSeen({OtherForm(), form_with_added_field},
+                                 /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_with_added_field));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed"),
+                          Property(&FormFieldData::value, u"added")));
+}
+
+// Tests that the submitted form has the fields that the page added after
+// Autofill filled the form.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       SubmittedFormHasFieldsAddedAfterFill) {
+  main_frame_driver()->DidAutofillForm(form_data_);
+
+  // Simulate a form scan after the page added a field.
+  FormData form_with_added_field = FormWithAddedField();
+  main_frame_driver()->FormsSeen({form_with_added_field}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_with_added_field));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed"),
+                          Property(&FormFieldData::value, u"added")));
+}
+
+// Tests that the submitted form has the fields that the page added after the
+// user picked an option in a <select> field.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       SubmittedFormHasFieldsAddedAfterSelectionChange) {
+  FormFieldData select_field = PickedSelectField();
+  FormData form = form_data_;
+  form.set_fields({select_field});
+  main_frame_driver()->SelectControlSelectionChanged(form,
+                                                     select_field.global_id());
+
+  // Simulate a form scan after the page added a field.
+  FormData scanned_form = form;
+  scanned_form.set_fields({select_field, added_field_});
+  main_frame_driver()->FormsSeen({scanned_form}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(scanned_form));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"picked"),
+                          Property(&FormFieldData::value, u"added")));
+}
+
+// Tests that the submitted form keeps the value that the user typed, even if
+// the form scan has an outdated value.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       SubmittedFormKeepsValueThatUserTyped) {
+  TypeInForm();
+  FieldDataManagerFactoryIOS::FromWebFrame(main_frame())
+      ->UpdateFieldDataMap(typed_field_.renderer_id(), u"typed",
+                           FieldPropertiesFlags::kUserTyped);
+
+  // Simulate a form scan after the page added a field, with an outdated value
+  // in the field that the user typed in.
+  FormData scanned_form = FormWithAddedField();
+  test_api(scanned_form).field(0).set_value(u"outdated");
+  main_frame_driver()->FormsSeen({scanned_form}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutValues(WithoutVersion(*autofill_manager.submitted_form())),
+              FormDataEq(WithoutValues(scanned_form)));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(AllOf(Property(&FormFieldData::value, u"typed"),
+                                Property(&FormFieldData::properties_mask,
+                                         FieldPropertiesFlags::kUserTyped)),
+                          Property(&FormFieldData::value, u"added")));
+}
+
+// Tests that a form scan of another form keeps the last interacted form, and
+// doesn't make the other form the last interacted form.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       ScanOfOtherFormKeepsLastInteractedForm) {
+  TypeInForm();
+
+  // Simulate a form scan that only has another form.
+  FormData other_form = OtherForm();
+  main_frame_driver()->FormsSeen({other_form}, /*removed_forms=*/{});
+
+  // Removing the other form doesn't detect a submission.
+  main_frame_driver()->FormsRemoved(
+      /*removed_forms=*/{other_form.renderer_id()},
+      /*removed_unowned_fields=*/{});
+  auto& autofill_manager = main_frame_manager();
+  EXPECT_FALSE(autofill_manager.submitted_form());
+
+  RemoveForm();
+
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data_));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed")));
+}
+
+// Tests that a form scan keeps the last interacted form if the scanned form is
+// invalid, because `AutofillManager` drops invalid forms on submission.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       ScanOfInvalidFormKeepsLastInteractedForm) {
+  TypeInForm();
+
+  // Simulate a form scan after the page added a <select> with more options
+  // than `AutofillManager` accepts.
+  FormData invalid_form = FormWithAddedField();
+  FormFieldData& select_field = test_api(invalid_form).field(1);
+  select_field.set_form_control_type(FormControlType::kSelectOne);
+  // Like extracted <select> fields, so that only the options are invalid.
+  select_field.set_max_length(0);
+  select_field.set_options(std::vector<SelectOption>(kMaxListSize + 1));
+  main_frame_driver()->FormsSeen({invalid_form}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data_));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed")));
+}
+
+// Tests that a form scan keeps the last interacted form if the scanned form has
+// the same fields, e.g. after a script changed the value of a field, so that
+// only the clients whose snapshot gains or loses fields join the experiment.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       ScanWithSameFieldsKeepsLastInteractedForm) {
+  FormData form = FormWithAddedField();
+  main_frame_driver()->TextFieldValueChanged(form, typed_field_.global_id(),
+                                             base::TimeTicks::Now());
+
+  // Simulate a form scan after a script changed the value of a field.
+  FormData scanned_form = form;
+  test_api(scanned_form).field(1).set_value(u"set_by_script");
+  main_frame_driver()->FormsSeen({scanned_form}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed"),
+                          Property(&FormFieldData::value, u"added")));
+}
+
+// Tests that the submitted form keeps the option that the user picked if a form
+// scan has the <select> field empty, e.g. because the page reset the form,
+// since `FieldDataManager` doesn't have the options that the user picked.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       SubmittedFormKeepsPickedOptionThatScanHasEmpty) {
+  FormFieldData select_field = PickedSelectField();
+  FormData form = form_data_;
+  form.set_fields({select_field});
+  main_frame_driver()->SelectControlSelectionChanged(form,
+                                                     select_field.global_id());
+
+  // Simulate a form scan after the page reset the form and added a field.
+  FormFieldData reset_select_field = select_field;
+  reset_select_field.set_value(u"");
+  FormData scanned_form = form;
+  scanned_form.set_fields({reset_select_field, added_field_});
+  main_frame_driver()->FormsSeen({scanned_form}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"picked"),
+                          Property(&FormFieldData::value, u"added")));
+}
+
+// Tests that a form scan doesn't set the last interacted form.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       ScanDoesNotSetLastInteractedForm) {
+  main_frame_driver()->FormsSeen({FormWithAddedField()}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  EXPECT_FALSE(main_frame_manager().submitted_form());
+  histogram_tester_->ExpectTotalCount(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*expected_count=*/0);
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kFormSubmissionAfterFormRemovalHistogram, /*sample=*/false,
+      /*expected_bucket_count=*/1);
+}
+
+// Tests that a form scan doesn't set the last interacted form again after a
+// submission cleared it.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       ScanAfterSubmissionDoesNotRestoreLastInteractedForm) {
+  TypeInForm();
+  RemoveForm();
+
+  // Simulate a form scan after the page added the form back.
+  main_frame_driver()->FormsSeen({FormWithAddedField()}, /*removed_forms=*/{});
+  RemoveForm();
+
+  // Only the first removal detects a submission.
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::XHR_SUCCEEDED,
+      /*expected_bucket_count=*/1);
+  histogram_tester_->ExpectBucketCount(
+      /*name=*/kFormSubmissionAfterFormRemovalHistogram, /*sample=*/false,
+      /*expected_count=*/1);
+}
+
+// Tests that a form scan keeps the last interacted form if
+// `kAutofillSubmissionDetectionFormSnapshotIos` is disabled.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       ScanKeepsLastInteractedFormIfFeatureDisabled) {
+  feature_list_.Reset();
+  feature_list_.InitAndDisableFeature(
+      kAutofillSubmissionDetectionFormSnapshotIos);
+  TypeInForm();
+  main_frame_driver()->FormsSeen({FormWithAddedField()}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data_));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed")));
+}
+
+// Tests that the submitted formless form has the formless fields that the page
+// added after the last interaction.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       SubmittedFormlessFormHasFieldsAddedAfterLastInteraction) {
+  FormData formless_form;
+  formless_form.set_host_frame(main_frame_driver()->GetFrameToken());
+  // Explicitly setting "formless form" renderer id for clarity.
+  formless_form.set_renderer_id(FormRendererId(0));
+  FormFieldData typed_field =
+      MakeField(formless_form, FieldRendererId(6), u"typed");
+  formless_form.set_fields({typed_field});
+  main_frame_driver()->TextFieldValueChanged(
+      formless_form, typed_field.global_id(), base::TimeTicks::Now());
+
+  // Simulate a form scan after the page added a formless field.
+  FormData scanned_form = formless_form;
+  scanned_form.set_fields(
+      {typed_field, MakeField(formless_form, FieldRendererId(7), u"added")});
+  main_frame_driver()->FormsSeen({scanned_form}, /*removed_forms=*/{});
+
+  // Removing the formless field that the user typed in still detects a
+  // submission.
+  main_frame_driver()->FormsRemoved(
+      /*removed_forms=*/{},
+      /*removed_unowned_fields=*/{typed_field.renderer_id()});
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(scanned_form));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed"),
+                          Property(&FormFieldData::value, u"added")));
+}
+
+// Tests that a form scan without the last interacted formless field keeps the
+// last interacted form, so that the removal of that field submits the value
+// that the user typed in it.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       ScanWithoutTypedFormlessFieldKeepsLastInteractedForm) {
+  FormData formless_form;
+  formless_form.set_host_frame(main_frame_driver()->GetFrameToken());
+  // Explicitly setting "formless form" renderer id for clarity.
+  formless_form.set_renderer_id(FormRendererId(0));
+  FormFieldData typed_field =
+      MakeField(formless_form, FieldRendererId(6), u"typed");
+  FormFieldData other_field =
+      MakeField(formless_form, FieldRendererId(7), u"other");
+  formless_form.set_fields({typed_field, other_field});
+  main_frame_driver()->TextFieldValueChanged(
+      formless_form, typed_field.global_id(), base::TimeTicks::Now());
+
+  // Simulate a form scan after the page removed the typed field and added
+  // another formless field, but before the removal is reported.
+  FormData scanned_form = formless_form;
+  scanned_form.set_fields(
+      {other_field, MakeField(formless_form, FieldRendererId(8), u"added")});
+  main_frame_driver()->FormsSeen({scanned_form}, /*removed_forms=*/{});
+
+  // Simulate the late report of the removal of the typed field.
+  main_frame_driver()->FormsRemoved(
+      /*removed_forms=*/{},
+      /*removed_unowned_fields=*/{typed_field.renderer_id()});
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(formless_form));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed"),
+                          Property(&FormFieldData::value, u"other")));
+}
+
+// Tests that a form scan keeps the last interacted form if the scanned form
+// lacks a field that the user typed in, e.g. because the page replaced a step
+// of a multi-step form, so that the submission keeps the typed value.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       ScanWithoutTypedFieldKeepsLastInteractedForm) {
+  TypeInForm();
+  FieldDataManagerFactoryIOS::FromWebFrame(main_frame())
+      ->UpdateFieldDataMap(typed_field_.renderer_id(), u"typed",
+                           FieldPropertiesFlags::kUserTyped);
+
+  // Simulate a form scan after the page replaced the typed field with another
+  // field.
+  FormData scanned_form = form_data_;
+  scanned_form.set_fields({added_field_});
+  main_frame_driver()->FormsSeen({scanned_form}, /*removed_forms=*/{});
+
+  RemoveForm();
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutValues(WithoutVersion(*autofill_manager.submitted_form())),
+              FormDataEq(WithoutValues(form_data_)));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"typed")));
+}
+
+// Tests that a form scan keeps the last interacted formless form if the scanned
+// form lacks a formless field that the user typed in before the last interacted
+// formless field, so that the submission keeps the values of both fields.
+TEST_F(AutofillXHRSubmissionDetectionFormSnapshotTest,
+       ScanWithoutEarlierTypedFormlessFieldKeepsLastInteractedForm) {
+  FormData formless_form;
+  formless_form.set_host_frame(main_frame_driver()->GetFrameToken());
+  // Explicitly setting "formless form" renderer id for clarity.
+  formless_form.set_renderer_id(FormRendererId(0));
+  FormFieldData first_typed_field =
+      MakeField(formless_form, FieldRendererId(6), u"first");
+  FormFieldData last_typed_field =
+      MakeField(formless_form, FieldRendererId(7), u"last");
+  formless_form.set_fields({first_typed_field, last_typed_field});
+  FieldDataManager* field_data_manager =
+      FieldDataManagerFactoryIOS::FromWebFrame(main_frame());
+  field_data_manager->UpdateFieldDataMap(first_typed_field.renderer_id(),
+                                         u"first",
+                                         FieldPropertiesFlags::kUserTyped);
+  field_data_manager->UpdateFieldDataMap(last_typed_field.renderer_id(),
+                                         u"last",
+                                         FieldPropertiesFlags::kUserTyped);
+  main_frame_driver()->TextFieldValueChanged(
+      formless_form, last_typed_field.global_id(), base::TimeTicks::Now());
+
+  // Simulate a form scan after the page removed the first typed field and
+  // added another formless field.
+  FormData scanned_form = formless_form;
+  scanned_form.set_fields(
+      {last_typed_field,
+       MakeField(formless_form, FieldRendererId(8), u"added")});
+  main_frame_driver()->FormsSeen({scanned_form}, /*removed_forms=*/{});
+
+  main_frame_driver()->FormsRemoved(
+      /*removed_forms=*/{},
+      /*removed_unowned_fields=*/{last_typed_field.renderer_id()});
+
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutValues(WithoutVersion(*autofill_manager.submitted_form())),
+              FormDataEq(WithoutValues(formless_form)));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"first"),
+                          Property(&FormFieldData::value, u"last")));
 }
 
 }  // namespace autofill
