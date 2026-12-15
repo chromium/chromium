@@ -9,6 +9,7 @@
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_helper.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_syncable_service.h"
@@ -21,8 +22,8 @@
 
 class FakeThemeService : public ThemeService {
  public:
-  explicit FakeThemeService(const ThemeHelper& theme_helper)
-      : ThemeService(nullptr, theme_helper) {}
+  FakeThemeService(Profile* profile, const ThemeHelper& theme_helper)
+      : ThemeService(profile, theme_helper) {}
 
   void SetThemeSyncableService(ThemeSyncableService* theme_syncable_service) {
     theme_syncable_service_ = theme_syncable_service;
@@ -68,7 +69,7 @@ class FakeThemeService : public ThemeService {
 class ProfileCustomizationSyncedThemeWaiterTest : public testing::Test {
  public:
   ProfileCustomizationSyncedThemeWaiterTest()
-      : fake_theme_service_(theme_helper_),
+      : fake_theme_service_(&profile_, theme_helper_),
         theme_syncable_service_(&profile_, &fake_theme_service_) {}
 
   void SetUp() override {

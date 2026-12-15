@@ -10,6 +10,7 @@
 #include "base/functional/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_helper.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -33,10 +34,12 @@ using ::testing::Return;
 // real ThemeServiceObserver notifications without a full theme stack.
 class TestThemeService : public ThemeService {
  public:
-  TestThemeService() : ThemeService(nullptr, theme_helper_) { set_ready(); }
+  explicit TestThemeService(Profile* profile)
+      : ThemeService(profile, theme_helper_) {}
   ~TestThemeService() override = default;
 
   using ThemeService::NotifyThemeChanged;
+  using ThemeService::set_ready;
 
  private:
   ThemeHelper theme_helper_;
@@ -44,7 +47,10 @@ class TestThemeService : public ThemeService {
 
 std::unique_ptr<KeyedService> BuildTestThemeService(
     content::BrowserContext* context) {
-  return std::make_unique<TestThemeService>();
+  auto service =
+      std::make_unique<TestThemeService>(Profile::FromBrowserContext(context));
+  service->set_ready();
+  return service;
 }
 
 class BrowserWindowThemeObserverTest : public testing::Test {

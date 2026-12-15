@@ -34,6 +34,7 @@
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform_page_handler.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/background/ntp_background_service_factory.h"
 #include "chrome/browser/search/background/ntp_custom_background_service.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -256,8 +257,10 @@ class MockNtpBackgroundService : public NtpBackgroundService {
 
 class MockThemeService : public ThemeService {
  public:
-  MockThemeService() : ThemeService(nullptr, theme_helper_) { set_ready(); }
+  explicit MockThemeService(Profile* profile)
+      : ThemeService(profile, theme_helper_) {}
   using ThemeService::NotifyThemeChanged;
+  using ThemeService::set_ready;
   MOCK_METHOD(void, UseDefaultTheme, ());
   MOCK_METHOD(void, UseDeviceTheme, (bool));
   MOCK_CONST_METHOD0(UsingDefaultTheme, bool());
@@ -291,7 +294,10 @@ std::unique_ptr<TestingProfile> MakeTestingProfile(
       ThemeServiceFactory::GetInstance(),
       base::BindRepeating([](content::BrowserContext* context)
                               -> std::unique_ptr<KeyedService> {
-        return std::make_unique<testing::NiceMock<MockThemeService>>();
+        auto service = std::make_unique<testing::NiceMock<MockThemeService>>(
+            Profile::FromBrowserContext(context));
+        service->set_ready();
+        return service;
       }));
   profile_builder.SetSharedURLLoaderFactory(url_loader_factory);
   auto profile = profile_builder.Build();
