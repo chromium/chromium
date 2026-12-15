@@ -4,6 +4,9 @@
 
 #import <XCTest/XCTest.h>
 
+#import <string>
+#import <string_view>
+
 #import "base/files/file_path.h"
 #import "base/functional/bind.h"
 #import "base/strings/string_number_conversions.h"
@@ -15,10 +18,12 @@
 #import "components/omnibox/common/composebox_features.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_constants.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
+#import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_ui_constants.h"
 #import "ios/chrome/browser/composebox/eg_tests/composebox_app_interface.h"
 #import "ios/chrome/browser/composebox/eg_tests/composebox_egtest_util.h"
 #import "ios/chrome/browser/composebox/shared/ui/composebox_ui_constants.h"
+#import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/scene/ui/scene_ui_constants.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -452,6 +457,40 @@ void RemoveSharedTab(NSString* title) {
   [[EarlGrey selectElementWithMatcher:selectTabsMenuItem]
       performAction:grey_swipeFastInDirection(kGREYDirectionDown)];
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:selectTabsMenuItem];
+}
+
+// Maps `AssistantContainerDetent` to the corresponding `AssistantAimDetent`
+// histogram bucket value.
+int DetentHistogramBucket(AssistantContainerDetent detent) {
+  switch (detent) {
+    case AssistantContainerDetent::kMinimized:
+      return static_cast<int>(AssistantAimDetent::kMinimized);
+    case AssistantContainerDetent::kMedium:
+      return static_cast<int>(AssistantAimDetent::kMedium);
+    case AssistantContainerDetent::kLarge:
+      return static_cast<int>(AssistantAimDetent::kLarge);
+  }
+}
+
+// Asserts that `histogram` recorded `expectedCount` unique samples in `bucket`.
+void ExpectUniqueHistogramSample(std::string_view histogram,
+                                 int bucket,
+                                 int expectedCount) {
+  NSError* error = [MetricsAppInterface
+      expectUniqueSampleWithCount:expectedCount
+                        forBucket:bucket
+                     forHistogram:base::SysUTF8ToNSString(histogram)];
+  GREYAssertNil(error, @"Unexpected histogram sample for %s: %@",
+                std::string(histogram).c_str(), error.localizedDescription);
+}
+
+// Asserts that `histogram` recorded `expectedCount` total samples.
+void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
+  NSError* error =
+      [MetricsAppInterface expectTotalCount:expectedCount
+                               forHistogram:base::SysUTF8ToNSString(histogram)];
+  GREYAssertNil(error, @"Unexpected histogram count for %s: %@",
+                std::string(histogram).c_str(), error.localizedDescription);
 }
 
 }  // namespace
@@ -2167,9 +2206,21 @@ void RemoveSharedTab(NSString* title) {
                    /*dismissAfterVerification=*/YES);
 }
 
-// Tests that navigating to a new webpage closes the assistant when
-// `kEphemeralBottomSheet` is enabled.
+// Sets up `MetricsAppInterface`'s histogram tester and registers a teardown
+// block to release it even if the test fails early.
+- (void)setupHistogramTester {
+  GREYAssertNil([MetricsAppInterface setupHistogramTester],
+                @"Cannot setup histogram tester.");
+  [self addTeardownBlock:^{
+    GREYAssertNil([MetricsAppInterface releaseHistogramTester],
+                  @"Cannot release histogram tester.");
+  }];
+}
+
+// Tests that navigating to a new webpage closes the assistant and records
+// dismissal and reopen metrics when `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantClosesOnNavigation {
+  [self setupHistogramTester];
   OpenCoBrowse(_defaultURL);
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
 
@@ -2177,11 +2228,29 @@ void RemoveSharedTab(NSString* title) {
   [ChromeEarlGrey waitForPageToFinishLoading];
 
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:CloseButton()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimDismissalReasonHistogram,
+      static_cast<int>(AssistantAimDismissalReason::kWebpageNavigation), 1);
+  ExpectUniqueHistogramSample(
+      kAssistantAimDetentAtDismissalHistogram,
+      DetentHistogramBucket([self defaultExpandedDetent]), 1);
+  ExpectTotalHistogramCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalHistogram, 0);
+
+  // Reopening the assistant immediately after an automatic dismissal records
+  // both overall and `.Navigation` `TimeToReopenAfterAutoDismissal`.
+  OpenCoBrowse(self.testServer->GetURL(kPonyPagePath));
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  ExpectTotalHistogramCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalHistogram, 1);
+  ExpectTotalHistogramCount(
+      kAssistantAimTimeToReopenAfterAutoDismissalNavigationHistogram, 1);
 }
 
-// Tests that reloading the webpage closes the assistant when
-// `kEphemeralBottomSheet` is enabled.
+// Tests that reloading the webpage closes the assistant and records dismissal
+// metrics when `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantClosesOnReload {
+  [self setupHistogramTester];
   OpenCoBrowse(_defaultURL);
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
 
@@ -2189,11 +2258,19 @@ void RemoveSharedTab(NSString* title) {
   [ChromeEarlGrey waitForPageToFinishLoading];
 
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:CloseButton()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimDismissalReasonHistogram,
+      static_cast<int>(AssistantAimDismissalReason::kWebpageReload), 1);
+  ExpectUniqueHistogramSample(
+      kAssistantAimDetentAtDismissalHistogram,
+      DetentHistogramBucket([self defaultExpandedDetent]), 1);
 }
 
 // Tests that a same-document navigation (e.g., an anchor jump) keeps the
-// assistant open when `kEphemeralBottomSheet` is enabled.
+// assistant open and records a preserved-event metric when
+// `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantStaysOpenOnSameDocumentNavigation {
+  [self setupHistogramTester];
   OpenCoBrowse(_defaultURL);
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
 
@@ -2204,11 +2281,19 @@ void RemoveSharedTab(NSString* title) {
 
   [[EarlGrey selectElementWithMatcher:CloseButton()]
       assertWithMatcher:grey_sufficientlyVisible()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      static_cast<int>(
+          AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation),
+      1);
+  ExpectTotalHistogramCount(kAssistantAimDismissalReasonHistogram, 0);
 }
 
 // Tests that a `history.pushState` same-document navigation keeps the assistant
-// open when `kEphemeralBottomSheet` is enabled.
+// open and records a preserved-event metric when `kEphemeralBottomSheet` is
+// enabled.
 - (void)testEphemeralAssistantStaysOpenOnPushState {
+  [self setupHistogramTester];
   OpenCoBrowse(_defaultURL);
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
 
@@ -2219,11 +2304,19 @@ void RemoveSharedTab(NSString* title) {
 
   [[EarlGrey selectElementWithMatcher:CloseButton()]
       assertWithMatcher:grey_sufficientlyVisible()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      static_cast<int>(
+          AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation),
+      1);
+  ExpectTotalHistogramCount(kAssistantAimDismissalReasonHistogram, 0);
 }
 
 // Tests that a `history.replaceState` same-document navigation keeps the
-// assistant open when `kEphemeralBottomSheet` is enabled.
+// assistant open and records a preserved-event metric when
+// `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantStaysOpenOnReplaceState {
+  [self setupHistogramTester];
   OpenCoBrowse(_defaultURL);
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
 
@@ -2234,11 +2327,19 @@ void RemoveSharedTab(NSString* title) {
 
   [[EarlGrey selectElementWithMatcher:CloseButton()]
       assertWithMatcher:grey_sufficientlyVisible()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      static_cast<int>(
+          AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation),
+      1);
+  ExpectTotalHistogramCount(kAssistantAimDismissalReasonHistogram, 0);
 }
 
 // Tests that clicking a link inside the bottom sheet opens the link in a new
-// tab and closes the assistant when `kEphemeralBottomSheet` is enabled.
+// tab, closes the assistant, and records `kSheetLinkClick` without logging
+// `ReturnedAfterLinkClick` when `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantClosesOnSheetLinkClick {
+  [self setupHistogramTester];
   [ChromeEarlGrey loadURL:[self simulatedAimURLForQuery:"sheet_link"]];
   [ChromeEarlGrey waitForPageToFinishLoading];
 
@@ -2266,11 +2367,20 @@ void RemoveSharedTab(NSString* title) {
   // Verify the link opens in a new tab and the assistant closes.
   [ChromeEarlGrey waitForMainTabCount:3];
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:CloseButton()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimDismissalReasonHistogram,
+      static_cast<int>(AssistantAimDismissalReason::kSheetLinkClick), 1);
+  ExpectUniqueHistogramSample(
+      kAssistantAimDetentAtDismissalHistogram,
+      DetentHistogramBucket([self defaultExpandedDetent]), 1);
+  ExpectTotalHistogramCount(kAssistantAimReturnedAfterLinkClickHistogram, 0);
 }
 
 // Tests that tapping the Help menu item inside the bottom sheet closes the
-// assistant when `kEphemeralBottomSheet` is enabled.
+// assistant and records `kSheetMenuLinkClick` when `kEphemeralBottomSheet` is
+// enabled.
 - (void)testEphemeralAssistantClosesOnHelpMenuLink {
+  [self setupHistogramTester];
   OpenCoBrowse(_defaultURL);
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
 
@@ -2283,17 +2393,30 @@ void RemoveSharedTab(NSString* title) {
                      IDS_IOS_TOOLS_MENU_HELP_MOBILE)] performAction:grey_tap()];
 
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:CloseButton()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimDismissalReasonHistogram,
+      static_cast<int>(AssistantAimDismissalReason::kSheetMenuLinkClick), 1);
+  ExpectUniqueHistogramSample(
+      kAssistantAimDetentAtDismissalHistogram,
+      DetentHistogramBucket([self defaultExpandedDetent]), 1);
 }
 
-// Tests that opening a new tab closes the assistant when
+// Tests that opening a new tab closes the assistant and records `kNewTab` when
 // `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantClosesOnNewTab {
+  [self setupHistogramTester];
   OpenCoBrowse(_defaultURL);
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
 
   [ChromeEarlGrey openNewTab];
   [ChromeEarlGrey waitForMainTabCount:2];
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:CloseButton()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimDismissalReasonHistogram,
+      static_cast<int>(AssistantAimDismissalReason::kNewTab), 1);
+  ExpectUniqueHistogramSample(
+      kAssistantAimDetentAtDismissalHistogram,
+      DetentHistogramBucket([self defaultExpandedDetent]), 1);
 
   // Navigating on the new tab should not re-open the terminated session.
   [ChromeEarlGrey loadURL:_defaultURL];
@@ -2302,9 +2425,10 @@ void RemoveSharedTab(NSString* title) {
       assertWithMatcher:grey_nil()];
 }
 
-// Tests that switching to another tab closes the assistant when
-// `kEphemeralBottomSheet` is enabled.
+// Tests that switching to another tab closes the assistant and records
+// `kTabSwitch` when `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantClosesOnTabSwitch {
+  [self setupHistogramTester];
   [ChromeEarlGrey loadURL:_defaultURL];
   [ChromeEarlGrey openNewTab];
   [ChromeEarlGrey waitForMainTabCount:2];
@@ -2314,11 +2438,19 @@ void RemoveSharedTab(NSString* title) {
 
   [ChromeEarlGrey selectTabAtIndex:0];
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:CloseButton()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimDismissalReasonHistogram,
+      static_cast<int>(AssistantAimDismissalReason::kTabSwitch), 1);
+  ExpectUniqueHistogramSample(
+      kAssistantAimDetentAtDismissalHistogram,
+      DetentHistogramBucket([self defaultExpandedDetent]), 1);
 }
 
-// Tests that entering the Tab Grid closes the assistant and does not restore it
-// when returning to the tab when `kEphemeralBottomSheet` is enabled.
+// Tests that entering the Tab Grid closes the assistant, records `kTabGrid`,
+// and does not restore it when returning to the tab when
+// `kEphemeralBottomSheet` is enabled.
 - (void)testEphemeralAssistantClosesOnEnterTabGrid {
+  [self setupHistogramTester];
   OpenCoBrowse(_defaultURL);
   AssistantContainerDetent initialDetent = [self defaultExpandedDetent];
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
@@ -2336,6 +2468,12 @@ void RemoveSharedTab(NSString* title) {
   [[EarlGrey selectElementWithMatcher:chrome_test_util::RegularTabGrid()]
       assertWithMatcher:grey_sufficientlyVisible()];
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:CloseButton()];
+  ExpectUniqueHistogramSample(
+      kAssistantAimDismissalReasonHistogram,
+      static_cast<int>(AssistantAimDismissalReason::kTabGrid), 1);
+  ExpectUniqueHistogramSample(
+      kAssistantAimDetentAtDismissalHistogram,
+      DetentHistogramBucket([self defaultExpandedDetent]), 1);
 
   [[EarlGrey selectElementWithMatcher:chrome_test_util::TabGridDoneButton()]
       performAction:grey_tap()];
