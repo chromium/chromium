@@ -28,7 +28,14 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorTabModelObserver;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** A class that provides the current {@link Tab} for various states of the browser's activity. */
+/**
+ * A class that provides the current active (focused) {@link Tab} for various states of the
+ * browser's activity.
+ *
+ * <p>Note: This provides only the single active tab, not all foreground tabs. When Split View is
+ * active, multiple tabs can be visible in the foreground simultaneously; callers that need all
+ * foreground tabs should observe {@link TabModelSelector#getForegroundTabsSupplier()} instead.
+ */
 @NullMarked
 @DoNotMock("Using a concrete class has worked everywhere so far.")
 public class ActivityTabProvider implements Destroyable, Supplier<@Nullable Tab> {

@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.tab;
 
+import com.google.errorprone.annotations.RestrictedApi;
+
 import org.chromium.build.annotations.MockedInTests;
 import org.chromium.build.annotations.NullMarked;
 
@@ -26,11 +28,50 @@ public interface TabLifecycle {
      * displayed. It restores the ContentView if it is not available after the cold start and
      * reloads the tab if its renderer has crashed.
      *
+     * <p>In multi-tab contexts, prefer {@code TabModelUtils.showForegroundTabs()} so all visible
+     * panes in a Split View are shown together.
+     *
      * @param type Specifies how the tab was activated to be shown.
      */
+    @RestrictedApi(
+            explanation =
+                    "Do not call Tab.show() directly in multi-tab contexts, as Split View can"
+                            + " have multiple foreground tabs visible simultaneously. Use"
+                            + " TabModelUtils.showForegroundTabs() instead.",
+            allowedOnPath =
+                    ".*/("
+                            + "TabModelSelectorImpl"
+                            + "|TabModelUtils"
+                            + "|WarmupManager"
+                            + "|HiddenTabHolder"
+                            + "|CustomTabActivityTabController"
+                            + "|CustomTabMinimizationManager"
+                            + ")\\.java$"
+                            + "|.*/(junit|javatests|test)/.*"
+                            + "|.*Test\\.java$")
     void show(@TabSelectionType int type);
 
-    /** Triggers the hiding logic for the view backing the tab. */
+    /**
+     * Triggers the hiding logic for the view backing the tab.
+     *
+     * <p>In multi-tab contexts, prefer {@code TabModelUtils.hideForegroundTabs()} so all visible
+     * panes in a Split View are hidden together.
+     */
+    @RestrictedApi(
+            explanation =
+                    "Do not call Tab.hide() directly in multi-tab contexts, as Split View can"
+                            + " have multiple foreground tabs visible simultaneously. Use"
+                            + " TabModelUtils.hideForegroundTabs() instead.",
+            allowedOnPath =
+                    ".*/("
+                            + "TabModelSelectorImpl"
+                            + "|TabModelUtils"
+                            + "|ToolbarSwipeLayout"
+                            + "|CustomTabActivityTabController"
+                            + "|CustomTabMinimizationManager"
+                            + ")\\.java$"
+                            + "|.*/(junit|javatests|test)/.*"
+                            + "|.*Test\\.java$")
     void hide(@TabHidingType int type);
 
     /**

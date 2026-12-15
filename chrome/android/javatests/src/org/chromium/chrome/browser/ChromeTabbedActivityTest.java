@@ -23,6 +23,7 @@ import android.provider.Browser;
 
 import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -81,6 +82,7 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
+import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabmodel.ChromeTabCreator;
 import org.chromium.chrome.browser.tabmodel.MismatchedIndicesHandler;
@@ -90,6 +92,7 @@ import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelSelectorImpl;
 import org.chromium.chrome.browser.tabstrip.StripVisibilityState;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
@@ -99,10 +102,15 @@ import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.util.ChromeApplicationTestUtils;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.components.prefs.PrefService;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabLayout;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
 import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
@@ -1689,5 +1697,50 @@ public class ChromeTabbedActivityTest {
                         ArgumentMatchers.any(),
                         ArgumentMatchers.anyLong(),
                         ArgumentMatchers.eq(false));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.ENABLE_ANDROID_SPLIT_VIEW)
+    public void testSplitViewVisibility_ActivityStopAndStartHidesAndShowsBothPanes()
+            throws Exception {
+        // Arrange: create a foreground Split View (tab0, tab1) with tab0 active.
+        Tab tab0 = mPage.getTab();
+        RegularNewTabPageStation page1 = mPage.openNewTabFast();
+        Tab tab1 = page1.getTab();
+        TabModelSelector selector = mActivity.getTabModelSelector();
+        TabModel regularModel = selector.getModel(/* incognito= */ false);
+        SplitTabId splitTabId =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                regularModel.createSplit(
+                                        List.of(tab0, tab1),
+                                        new SplitTabVisualData(
+                                                SplitTabLayout.SIDE_BY_SIDE,
+                                                /* splitRatio= */ 0.5f)));
+        assertNotNull(splitTabId);
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        regularModel.setIndex(
+                                regularModel.indexOf(tab0), TabSelectionType.FROM_USER));
+        Assert.assertFalse(ThreadUtils.runOnUiThreadBlocking(tab0::isHidden));
+        Assert.assertFalse(ThreadUtils.runOnUiThreadBlocking(tab1::isHidden));
+        Assert.assertEquals(
+                List.of(tab0, tab1),
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> selector.getForegroundTabsSupplier().get()));
+
+        // Act & Assert 1: backgrounding the Activity hides both Split View panes.
+        ChromeApplicationTestUtils.fireHomeScreenIntent(
+                ApplicationProvider.getApplicationContext());
+        CriteriaHelper.pollUiThread(() -> tab0.isHidden() && tab1.isHidden());
+
+        // Act & Assert 2: returning to Chrome shows both Split View panes.
+        ChromeApplicationTestUtils.launchChrome(ApplicationProvider.getApplicationContext());
+        CriteriaHelper.pollUiThread(() -> !tab0.isHidden() && !tab1.isHidden());
+        Assert.assertEquals(
+                List.of(tab0, tab1),
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> selector.getForegroundTabsSupplier().get()));
     }
 }

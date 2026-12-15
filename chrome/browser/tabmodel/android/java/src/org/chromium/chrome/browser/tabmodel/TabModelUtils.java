@@ -13,6 +13,7 @@ import org.chromium.base.supplier.SupplierUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
@@ -334,6 +335,92 @@ public class TabModelUtils {
     }
 
     /**
+     * Returns an unmodifiable snapshot containing {@code tab} and any foreground partner tabs in
+     * the given {@code selector}'s current {@link TabModel}.
+     *
+     * <p>If {@code selector} is {@code null} or {@code tab} is not among {@code selector}'s
+     * foreground tabs (e.g., an early Custom Tab before it is added to a {@link TabModel}, or a
+     * non-foreground tab), returns {@code List.of(tab)}.
+     *
+     * @param tab The {@link Tab} to query.
+     * @param selector The {@link TabModelSelector} to query, or {@code null} if not yet
+     *     initialized.
+     * @return An unmodifiable snapshot list containing {@code tab} and its foreground partners, if
+     *     any.
+     */
+    public static List<Tab> getTabWithForegroundPartners(
+            Tab tab, @Nullable TabModelSelector selector) {
+        if (selector == null) {
+            return List.of(tab);
+        }
+
+        List<Tab> foregroundTabs = selector.getForegroundTabsSupplier().get();
+        return foregroundTabs.contains(tab) ? List.copyOf(foregroundTabs) : List.of(tab);
+    }
+
+    /**
+     * Shows all foreground tabs in the current {@link TabModel} of the given {@code selector}.
+     *
+     * <p>Prefer this over calling {@link Tab#show(int)} directly so all visible panes in a Split
+     * View are shown together.
+     *
+     * @param selector The {@link TabModelSelector} whose current model's foreground tabs should be
+     *     shown.
+     * @param type The {@link TabSelectionType} passed to {@link Tab#show(int)}.
+     */
+    public static void showForegroundTabs(TabModelSelector selector, @TabSelectionType int type) {
+        showTabs(selector.getForegroundTabsSupplier().get(), type);
+    }
+
+    /**
+     * Shows {@code tab} and any foreground partner tabs.
+     *
+     * <p>Prefer this over calling {@link Tab#show(int)} directly when operating on a specific tab
+     * that may be detached or in a Split View.
+     *
+     * @param tab The {@link Tab} to show.
+     * @param selector The {@link TabModelSelector} to query, or {@code null} if not yet
+     *     initialized.
+     * @param type The {@link TabSelectionType} passed to {@link Tab#show(int)}.
+     * @see #getTabWithForegroundPartners(Tab, TabModelSelector)
+     */
+    public static void showTabWithForegroundPartners(
+            Tab tab, @Nullable TabModelSelector selector, @TabSelectionType int type) {
+        showTabs(getTabWithForegroundPartners(tab, selector), type);
+    }
+
+    /**
+     * Hides all foreground tabs in the current {@link TabModel} of the given {@code selector}.
+     *
+     * <p>Prefer this over calling {@link Tab#hide(int)} directly so all visible panes in a Split
+     * View are hidden together.
+     *
+     * @param selector The {@link TabModelSelector} whose current model's foreground tabs should be
+     *     hidden.
+     * @param type The {@link TabHidingType} passed to {@link Tab#hide(int)}.
+     */
+    public static void hideForegroundTabs(TabModelSelector selector, @TabHidingType int type) {
+        hideTabs(selector.getForegroundTabsSupplier().get(), type);
+    }
+
+    /**
+     * Hides {@code tab} and any foreground partner tabs.
+     *
+     * <p>Prefer this over calling {@link Tab#hide(int)} directly when operating on a specific tab
+     * that may be detached or in a Split View.
+     *
+     * @param tab The {@link Tab} to hide.
+     * @param selector The {@link TabModelSelector} to query, or {@code null} if not yet
+     *     initialized.
+     * @param type The {@link TabHidingType} passed to {@link Tab#hide(int)}.
+     * @see #getTabWithForegroundPartners(Tab, TabModelSelector)
+     */
+    public static void hideTabWithForegroundPartners(
+            Tab tab, @Nullable TabModelSelector selector, @TabHidingType int type) {
+        hideTabs(getTabWithForegroundPartners(tab, selector), type);
+    }
+
+    /**
      * Returns whether the given {@link TabModel} contains at least one unpinned tab.
      *
      * @param tabModel The {@link TabModel} to check.
@@ -360,5 +447,21 @@ public class TabModelUtils {
             }
         }
         return tabs;
+    }
+
+    private static void showTabs(List<Tab> tabs, @TabSelectionType int type) {
+        for (Tab tab : tabs) {
+            if (!tab.isDestroyed() && tab.isHidden()) {
+                tab.show(type);
+            }
+        }
+    }
+
+    private static void hideTabs(List<Tab> tabs, @TabHidingType int type) {
+        for (Tab tab : tabs) {
+            if (!tab.isDestroyed() && !tab.isHidden()) {
+                tab.hide(type);
+            }
+        }
     }
 }

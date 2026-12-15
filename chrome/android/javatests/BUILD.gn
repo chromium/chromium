@@ -537,6 +537,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser") {
     "//chrome/browser/settings:settings_in_tab_java",
     "//chrome/browser/ui/android/bars_common:java",
     "//chrome/browser/ui/vertical_tabs:java",
+    "//components/split_tabs:split_tabs_java",
     "//device/gamepad:java",
     "//net/android:net_java",
   ]
@@ -1666,6 +1667,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.tabmodel") {
     "src/org/chromium/chrome/browser/tabmodel/TabModelSelectorTabModelObserverTest.java",
     "src/org/chromium/chrome/browser/tabmodel/TabModelSelectorTabObserverTest.java",
     "src/org/chromium/chrome/browser/tabmodel/TabModelSelectorTest.java",
+    "src/org/chromium/chrome/browser/tabmodel/TabModelUtilsTest.java",
     "src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreIntegrationTest.java",
     "src/org/chromium/chrome/browser/tabmodel/TabPersistentStoreTest.java",
     "src/org/chromium/chrome/browser/tabmodel/TabbedModeTabPersistencePolicyTest.java",
@@ -1984,6 +1986,7 @@ android_library("chrome_test_java_various") {
     "//components/commerce/core:proto_java",
     "//components/optimization_guide/proto:optimization_guide_proto_java",
     "//components/segmentation_platform/public:public_java",
+    "//components/split_tabs:split_tabs_java",
     "//components/variations:variations_java",
     "//third_party/android_deps:com_squareup_leakcanary_leakcanary_object_watcher_android_core_java",
     "//third_party/android_deps:com_squareup_leakcanary_leakcanary_object_watcher_java",

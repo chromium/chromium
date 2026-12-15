@@ -379,10 +379,10 @@ public class HubLayout extends Layout implements HubLayoutController, AppHeaderO
                             super.onEnd(wasForcedToFinish);
                             doneShowing();
                             if (!wasForcedToFinish) {
-                                // We don't want to hide the tab if the animation was forced to
-                                // finish since that means another layout is going to show and
-                                // hiding the tab could leave the tab in a bad state.
-                                hideCurrentTab();
+                                // We don't want to hide the foreground tabs if the animation was
+                                // forced to finish since that means another layout is going to
+                                // show and hiding them could leave them in a bad state.
+                                hideForegroundTabs();
                             }
                         }
                     });
@@ -450,10 +450,7 @@ public class HubLayout extends Layout implements HubLayoutController, AppHeaderO
             forceAnimationToFinish();
 
             assumeNonNull(mTabModelSelector);
-            Tab currentTab = mTabModelSelector.getCurrentTab();
-            if (currentTab != null && currentTab.isHidden()) {
-                currentTab.show(TabSelectionType.FROM_USER);
-            }
+            TabModelUtils.showForegroundTabs(mTabModelSelector, TabSelectionType.FROM_USER);
 
             int tabId = mTabModelSelector.getCurrentTabId();
             @LayoutType int nextLayoutType = mLayoutStateProvider.getNextLayoutType();
@@ -805,7 +802,7 @@ public class HubLayout extends Layout implements HubLayoutController, AppHeaderO
     private void forceShowLayout() {
         queueAnimation();
         forceAnimationToFinish();
-        hideCurrentTab();
+        hideForegroundTabs();
         maybeUpdateLayout();
     }
 
@@ -885,12 +882,9 @@ public class HubLayout extends Layout implements HubLayoutController, AppHeaderO
         mLayoutTabs = null;
     }
 
-    private void hideCurrentTab() {
+    private void hideForegroundTabs() {
         assumeNonNull(mTabModelSelector);
-        Tab currentTab = mTabModelSelector.getCurrentTab();
-        if (currentTab != null) {
-            currentTab.hide(TabHidingType.TAB_SWITCHER_SHOWN);
-        }
+        TabModelUtils.hideForegroundTabs(mTabModelSelector, TabHidingType.TAB_SWITCHER_SHOWN);
     }
 
     private void updateEmptyLayerColor(@Nullable Pane pane) {

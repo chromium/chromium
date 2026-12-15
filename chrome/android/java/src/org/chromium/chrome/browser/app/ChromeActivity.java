@@ -1323,32 +1323,39 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     private void onActivityShown() {
         maybeRemoveWindowBackground();
 
-        Tab tab = getActivityTab();
-        if (tab != null && !isIncognitoReauthPending(tab)) {
-            if (tab.isHidden()) {
+        Tab currentTab = getActivityTab();
+        if (currentTab != null && !isIncognitoReauthPending(currentTab)) {
+            var tabModelSelector = getTabModelSelectorSupplier().get();
+            if (currentTab.isHidden()) {
                 if (shouldShowTabOnActivityShown()) {
-                    tab.show(TabSelectionType.FROM_USER);
+                    TabModelUtils.showTabWithForegroundPartners(
+                            currentTab, tabModelSelector, TabSelectionType.FROM_USER);
                 }
             } else {
                 // The visible Tab's renderer process may have died after the activity was
                 // paused. Ensure that it's restored appropriately.
-                tab.loadIfNeeded(/* forceBackingSize= */ false);
+                for (Tab tab :
+                        TabModelUtils.getTabWithForegroundPartners(currentTab, tabModelSelector)) {
+                    tab.loadIfNeeded(/* forceBackingSize= */ false);
+                }
             }
         }
-        MultiWindowUtils.getInstance().recordMultiWindowStateUkm(this, tab);
+        MultiWindowUtils.getInstance().recordMultiWindowStateUkm(this, currentTab);
     }
 
     private void onActivityHidden() {
         Tab tab = getActivityTab();
-        TabModelSelector tabModelSelector = mTabModelOrchestrator.getTabModelSelector();
+        if (tab == null) return;
+
+        var tabModelSelector = getTabModelSelectorSupplier().get();
+
         // If tab reparenting is in progress and the activity Tab isn't being reparented, e.g.
         // because it's an NTP, skip hiding the Tab since it will be destroyed when the Activity is
         // destroyed prior to recreation.
-        if (tab != null
-                && ((tabModelSelector != null && !tabModelSelector.isReparentingInProgress())
-                        || AsyncTabParamsManagerSingleton.getInstance()
-                                .hasParamsForTabId(tab.getId()))) {
-            tab.hide(TabHidingType.ACTIVITY_HIDDEN);
+        if ((tabModelSelector != null && !tabModelSelector.isReparentingInProgress())
+                || AsyncTabParamsManagerSingleton.getInstance().hasParamsForTabId(tab.getId())) {
+            TabModelUtils.hideTabWithForegroundPartners(
+                    tab, tabModelSelector, TabHidingType.ACTIVITY_HIDDEN);
         }
     }
 
@@ -2884,9 +2891,13 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
     }
 
     /**
-     * Returns the tab being displayed by this ChromeActivity instance. This allows differentiation
-     * between ChromeActivity subclasses that swap between multiple tabs (e.g. ChromeTabbedActivity)
-     * and subclasses that only display one Tab (e.g. DocumentActivity).
+     * Returns the active (focused) tab displayed by this ChromeActivity instance. This allows
+     * differentiation between ChromeActivity subclasses that swap between multiple tabs (e.g.
+     * ChromeTabbedActivity) and subclasses that only display one Tab (e.g. DocumentActivity).
+     *
+     * <p>Note: This returns only the single active tab, not all foreground tabs. When Split View is
+     * active, multiple tabs can be visible in the foreground simultaneously; callers that need all
+     * foreground tabs should observe {@link TabModelSelector#getForegroundTabsSupplier()} instead.
      *
      * <p>The default implementation grabs the tab currently selected by the TabModel, which may be
      * null if the Tab does not exist or the system is not initialized.

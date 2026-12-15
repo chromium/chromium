@@ -102,6 +102,7 @@ import org.chromium.ui.resources.ResourceManager;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -302,6 +303,8 @@ public class HubLayoutUnitTest {
         when(mTab.getId()).thenReturn(TAB_ID);
         when(mTab.isNativePage()).thenReturn(false);
         when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
+        when(mTabModelSelector.getForegroundTabsSupplier())
+                .thenReturn(ObservableSuppliers.createNonNull(List.of(mTab)));
 
         mHubLayoutAnimatorSupplier = new SyncOneshotSupplierImpl<>();
         when(mHubLayoutAnimatorProviderMock.getAnimatorSupplier())

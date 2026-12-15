@@ -26,7 +26,6 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.SaveInstanceStateObserver;
 import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabModelObserver;
@@ -406,10 +405,7 @@ public class IncognitoReauthControllerImpl
             return;
         }
         if (showFullScreen) {
-            Tab currentTab = mTabModelSelector.getCurrentTab();
-            if (currentTab != null && !currentTab.isHidden()) {
-                currentTab.hide(TabHidingType.ACTIVITY_HIDDEN);
-            }
+            TabModelUtils.hideForegroundTabs(mTabModelSelector, TabHidingType.ACTIVITY_HIDDEN);
         }
         mIncognitoReauthCoordinator =
                 mIncognitoReauthCoordinatorFactory.createIncognitoReauthCoordinator(
@@ -436,10 +432,7 @@ public class IncognitoReauthControllerImpl
             if (!mIncognitoReauthPending
                     && mTabModelSelector.isIncognitoBrandedModelSelected()
                     && shouldShowFullScreen()) {
-                Tab currentTab = mTabModelSelector.getCurrentTab();
-                if (currentTab != null && !currentTab.isDestroyed() && currentTab.isHidden()) {
-                    currentTab.show(TabSelectionType.FROM_USER);
-                }
+                TabModelUtils.showForegroundTabs(mTabModelSelector, TabSelectionType.FROM_USER);
             }
         }
     }

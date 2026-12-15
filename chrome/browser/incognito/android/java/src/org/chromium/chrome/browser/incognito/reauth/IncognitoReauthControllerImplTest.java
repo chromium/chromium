@@ -50,6 +50,8 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
 
+import java.util.List;
+
 /** Unit tests for {@link IncognitoReauthControllerImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class IncognitoReauthControllerImplTest {
@@ -105,6 +107,9 @@ public class IncognitoReauthControllerImplTest {
 
         doReturn(false).when(mTabModelSelectorMock).isTabStateInitialized();
         doReturn(false).when(mTabModelSelectorMock).isIncognitoBrandedModelSelected();
+        doReturn(ObservableSuppliers.createNonNull(List.of()))
+                .when(mTabModelSelectorMock)
+                .getForegroundTabsSupplier();
 
         doNothing()
                 .when(mTabModelSelectorMock)
@@ -447,7 +452,9 @@ public class IncognitoReauthControllerImplTest {
     @Test
     public void testShowsFullScreenReauth_HidesCurrentTabAndShowsOnSuccess() {
         doReturn(1).when(mIncognitoTabModelMock).getCount();
-        doReturn(mCurrentTabMock).when(mTabModelSelectorMock).getCurrentTab();
+        doReturn(ObservableSuppliers.createNonNull(List.of(mCurrentTabMock)))
+                .when(mTabModelSelectorMock)
+                .getForegroundTabsSupplier();
         doReturn(false).when(mCurrentTabMock).isHidden();
         switchToIncognitoTabModel();
 
@@ -470,7 +477,9 @@ public class IncognitoReauthControllerImplTest {
     @Test
     public void testOnIncognitoReauthNotPossible_ShowsCurrentTab() {
         doReturn(1).when(mIncognitoTabModelMock).getCount();
-        doReturn(mCurrentTabMock).when(mTabModelSelectorMock).getCurrentTab();
+        doReturn(ObservableSuppliers.createNonNull(List.of(mCurrentTabMock)))
+                .when(mTabModelSelectorMock)
+                .getForegroundTabsSupplier();
         doReturn(true).when(mCurrentTabMock).isHidden();
         switchToIncognitoTabModel();
 
@@ -490,7 +499,9 @@ public class IncognitoReauthControllerImplTest {
     @Test
     public void testSwitchToRegularTabModel_DoesNotShowIncognitoTab() {
         doReturn(1).when(mIncognitoTabModelMock).getCount();
-        doReturn(mCurrentTabMock).when(mTabModelSelectorMock).getCurrentTab();
+        doReturn(ObservableSuppliers.createNonNull(List.of(mCurrentTabMock)))
+                .when(mTabModelSelectorMock)
+                .getForegroundTabsSupplier();
         doReturn(true).when(mCurrentTabMock).isHidden();
         switchToIncognitoTabModel();
 
@@ -508,7 +519,9 @@ public class IncognitoReauthControllerImplTest {
     @Test
     public void testShowsFullScreenReauth_CurrentTabChangesBeforeSuccess_ShowsNewTab() {
         doReturn(1).when(mIncognitoTabModelMock).getCount();
-        doReturn(mCurrentTabMock).when(mTabModelSelectorMock).getCurrentTab();
+        doReturn(ObservableSuppliers.createNonNull(List.of(mCurrentTabMock)))
+                .when(mTabModelSelectorMock)
+                .getForegroundTabsSupplier();
         doReturn(false).when(mCurrentTabMock).isHidden();
         switchToIncognitoTabModel();
 
@@ -520,7 +533,9 @@ public class IncognitoReauthControllerImplTest {
 
         Tab newTabMock = mock(Tab.class);
         doReturn(true).when(newTabMock).isHidden();
-        doReturn(newTabMock).when(mTabModelSelectorMock).getCurrentTab();
+        doReturn(ObservableSuppliers.createNonNull(List.of(newTabMock)))
+                .when(mTabModelSelectorMock)
+                .getForegroundTabsSupplier();
 
         mIncognitoReauthController
                 .getIncognitoReauthCallbackForTesting()
