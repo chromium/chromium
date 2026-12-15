@@ -20,16 +20,16 @@ using intelligence::actor::kSpacingMedium;
 using intelligence::actor::kSpacingSmall;
 using intelligence::actor::kSpacingTiny;
 using intelligence::actor::kTimelineGutterWidth;
+using intelligence::actor::kTimelineLargeIndicatorSize;
 
 const CGFloat kDashLength = 6.0;
 const CGFloat kConnectorLineWidth = 2.0;
 const CGFloat kDotBorderWidth = 2.0;
 const CGFloat kDotSizeSimple = 8.0;
-const CGFloat kDotSizeLabeled = 32.0;
 // Leading inset of freeform text, aligned with the leading edge of the large
 // circle.
 const CGFloat kFreeformLeadingInset =
-    (kTimelineGutterWidth - kDotSizeLabeled) / 2.0;
+    (kTimelineGutterWidth - kTimelineLargeIndicatorSize) / 2.0;
 
 const CGFloat kIconSize = 16.0;
 const CGFloat kCaretSize = 14.0;
@@ -487,7 +487,7 @@ ItemStyleConfig ConfigForStyle(ActuationWorklogItemStyle style) {
     }
     case IndicatorKind::kLargeCircle:
       backgroundColor = [UIColor colorNamed:kGrey200Color];
-      dotSize = kDotSizeLabeled;
+      dotSize = kTimelineLargeIndicatorSize;
       break;
   }
 

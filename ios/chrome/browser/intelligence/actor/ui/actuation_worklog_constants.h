@@ -100,6 +100,9 @@ inline constexpr CGFloat kSpacingLarge = kIntelligenceSpacingLarge;
 inline constexpr CGFloat kTimelineGutterWidth =
     kIntelligenceHeaderLeadingIconContainerWidth;
 
+// Size of the largest indicators centered in the timeline gutter.
+inline constexpr CGFloat kTimelineLargeIndicatorSize = 32.0;
+
 // The fixed layout height of the actor tool chip view.
 inline constexpr CGFloat kToolChipHeight = 32.0;
 

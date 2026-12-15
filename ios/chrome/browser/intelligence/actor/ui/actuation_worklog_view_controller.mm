@@ -19,6 +19,15 @@
 
 namespace {
 
+using intelligence::actor::kSpacingLarge;
+using intelligence::actor::kTimelineGutterWidth;
+using intelligence::actor::kTimelineLargeIndicatorSize;
+
+// Leading inset of the header and compact worklog, so that the large
+// indicators' leading edge aligns with the content's `kSpacingLarge` margin.
+const CGFloat kLeadingInset =
+    kSpacingLarge - (kTimelineGutterWidth - kTimelineLargeIndicatorSize) / 2.0;
+
 // Text used to measure the header as if it displayed a title and a subtitle.
 NSString* const kHeaderSizingPlaceholderText = @"Placeholder";
 
@@ -179,9 +188,13 @@ IntelligenceHeaderDensity HeaderDensityForDisplayMode(
   _compactHeightConstraint =
       [_compactView.heightAnchor constraintEqualToConstant:0.0];
 
-  AddSameConstraintsToSides(_headerView, self.view,
-                            LayoutSides::kTop | LayoutSides::kHorizontal);
-  AddSameConstraintsToSides(_compactView, self.view, LayoutSides::kHorizontal);
+  AddSameConstraintsToSidesWithInsets(
+      _headerView, self.view,
+      LayoutSides::kTop | LayoutSides::kLeading | LayoutSides::kTrailing,
+      NSDirectionalEdgeInsetsMake(0.0, kLeadingInset, 0.0, 0.0));
+  AddSameConstraintsToSidesWithInsets(
+      _compactView, self.view, LayoutSides::kLeading | LayoutSides::kTrailing,
+      NSDirectionalEdgeInsetsMake(0.0, kLeadingInset, 0.0, 0.0));
 
   [NSLayoutConstraint activateConstraints:@[
     [_compactView.topAnchor constraintEqualToAnchor:_headerView.bottomAnchor],
@@ -247,8 +260,9 @@ IntelligenceHeaderDensity HeaderDensityForDisplayMode(
     _sizingHeaderView.title = kHeaderSizingPlaceholderText;
     _sizingHeaderView.subtitle = kHeaderSizingPlaceholderText;
   }
-  return [self fittingHeightForView:_sizingHeaderView
-                        targetWidth:self.view.bounds.size.width];
+  return
+      [self fittingHeightForView:_sizingHeaderView
+                     targetWidth:self.view.bounds.size.width - kLeadingInset];
 }
 
 // Calculates fitting height for `view` constrained to `targetWidth`.
