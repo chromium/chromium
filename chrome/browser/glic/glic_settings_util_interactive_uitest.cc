@@ -4,10 +4,12 @@
 
 #include "chrome/browser/glic/glic_settings_util.h"
 
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/compose/compose_enabling.h"
 #include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
+#include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -63,14 +65,17 @@ auto ElementIsHiddenStateChange(
 }
 }  // namespace
 
-class GlicSettingsUtilUiTest
-    : public glic::test::InteractiveGlicFeaturePromoTest {
+class GlicSettingsUtilUiTest : public glic::GlicBrowserFeaturePromoTest {
  public:
-  GlicSettingsUtilUiTest() = default;
+  GlicSettingsUtilUiTest() {
+    SetGlicPagePath("/glic/test_client/index.html");
+    scoped_feature_list_.InitAndEnableFeature(
+        features::kGlicKeyboardShortcutNewBadge);
+  }
   ~GlicSettingsUtilUiTest() override = default;
 
   void SetUpOnMainThread() override {
-    glic::test::InteractiveGlicFeaturePromoTest::SetUpOnMainThread();
+    glic::GlicBrowserFeaturePromoTest::SetUpOnMainThread();
     g_browser_process->local_state()->SetBoolean(
         glic::prefs::kGlicLauncherEnabled, true);
   }
@@ -81,35 +86,35 @@ class GlicSettingsUtilUiTest
   auto VerifyOpensGlicSettings(auto f) {
     return Steps(
         InstrumentTab(kFirstTab), Do([this] {
-          chrome::ShowSettingsSubPage(browser(), chrome::kGlicSettingsSubpage);
+          chrome::ShowSettingsSubPage(GetBrowser(),
+                                      chrome::kGlicSettingsSubpage);
         }),
         WaitForWebContentsNavigation(
             kFirstTab, chrome::GetSettingsUrl(chrome::kGlicSettingsSubpage)),
         AddInstrumentedTab(kSecondTab, GURL(chrome::kChromeUICreditsURL)),
         AddInstrumentedTab(kThirdTab, GURL(chrome::kChromeUIAboutURL)),
-        Do([this, f] { f(browser()->GetProfile()); }),
-        InstrumentTab(kSettingsTab),
+        Do([this, f] { f(GetProfile()); }), InstrumentTab(kSettingsTab),
         WaitForWebContentsReady(
             kSettingsTab, chrome::GetSettingsUrl(chrome::kGlicSettingsSubpage)),
-        CheckResult([this] { return browser()->tab_strip_model()->count(); }, 3,
+        CheckResult([this] { return GetTabListInterface()->GetTabCount(); }, 3,
                     "CheckTabCount"));
   }
 
   auto SetFRECompletion(glic::prefs::FreStatus status) {
     return Steps(
-        Do([this, status] { glic_test_service().SetFRECompletion(status); }));
+        Do([this, status] { glic::SetFRECompletion(GetProfile(), status); }));
   }
 
   auto NavigateToSettingsPage(std::string_view path) {
     return Steps(
-        Do([this, path] { chrome::ShowSettingsSubPage(browser(), path); }),
+        Do([this, path] { chrome::ShowSettingsSubPage(GetBrowser(), path); }),
         WaitForWebContentsNavigation(kFirstTab, chrome::GetSettingsUrl(path)));
   }
 
   auto ReloadTab(ui::ElementIdentifier id) {
     return Steps(Do([this]() {
                    chrome::Reload(
-                       browser(),
+                       GetBrowser(),
                        ui::mojom::WindowOpenDisposition::kCurrentTab);
                  }),
                  WaitForWebContentsNavigation(id));
@@ -127,7 +132,10 @@ class GlicSettingsUtilUiTest
       "settings-ui",           "settings-main", "settings-ai-page-index",
       "settings-glic-subpage", "help-bubble",   "#close"};
 
-  const DeepQuery kOpenSettingsButton = {"#openGlicSettings"};
+  static constexpr std::string_view kOpenSettingsButton = "#openGlicSettings";
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, OpenSettings) {
@@ -135,9 +143,10 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, OpenSettings) {
 }
 
 IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, RejectsIneligiblePromoWindow) {
-  Profile* profile = browser()->GetProfile();
-  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser(profile);
-  CloseBrowserSynchronously(browser());
+  Profile* profile = GetProfile();
+  BrowserWindowInterface* incognito_browser =
+      InteractiveFeaturePromoTest::CreateIncognitoBrowser(profile);
+  CloseBrowserSynchronously(GetBrowser());
   IncognitoModePrefs::SetAvailability(
       profile->GetPrefs(), policy::IncognitoModeAvailability::kForced);
   ASSERT_EQ(BrowserWindowInterface::CreationStatus::kErrorProfileUnsuitable,
@@ -183,8 +192,8 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
 IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest, ThrottleOpenOsToggleSetting) {
   for (int i = 0; i < user_education::features::GetNewBadgeFeatureUsedCount();
        i++) {
-    UserEducationService::MaybeNotifyNewBadgeFeatureUsed(
-        browser()->GetProfile(), features::kGlic);
+    UserEducationService::MaybeNotifyNewBadgeFeatureUsed(GetProfile(),
+                                                         features::kGlic);
   }
   RunTestSequence(
       VerifyOpensGlicSettings(glic::OpenGlicOsToggleSetting),
@@ -204,7 +213,7 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
   for (int i = 0; i < user_education::features::GetNewBadgeFeatureUsedCount();
        i++) {
     UserEducationService::MaybeNotifyNewBadgeFeatureUsed(
-        browser()->GetProfile(), features::kGlicKeyboardShortcutNewBadge);
+        GetProfile(), features::kGlicKeyboardShortcutNewBadge);
   }
   RunTestSequence(
       VerifyOpensGlicSettings(glic::OpenGlicKeyboardShortcutSetting),
@@ -222,11 +231,16 @@ IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
 // TODO(b/453696965): Broken in multi-instance.
 IN_PROC_BROWSER_TEST_F(GlicSettingsUtilUiTest,
                        DISABLED_OpenSettingsFromGlicUi) {
+  ASSERT_OK_AND_ASSIGN(auto* instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForGlicClient(instance));
   RunTestSequence(
-      DeprecatedOpenGlicWindow(GlicWindowMode::kAttached,
-                               GlicInstrumentMode::kHostAndContents),
-      InstrumentNextTab(kSettingsTab),
-      ClickMockGlicElement(kOpenSettingsButton),
+      InstrumentNextTab(kSettingsTab), Do([instance]() {
+        content::RenderFrameHost* frame = instance->host().GetGuestMainFrame();
+        ASSERT_TRUE(frame);
+        ASSERT_TRUE(content::ExecJs(
+            frame, content::JsReplace("document.querySelector($1).click()",
+                                      kOpenSettingsButton)));
+      }),
       WaitForWebContentsReady(
           kSettingsTab, chrome::GetSettingsUrl(chrome::kGlicSettingsSubpage)));
 }

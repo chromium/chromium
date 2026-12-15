@@ -7,10 +7,15 @@
 
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "chrome/test/user_education/interactive_feature_promo_test.h"
 
 namespace glic {
-class GlicBrowserInteractiveTest
-    : public GlicBrowserTestMixin<InteractiveBrowserTest> {};
+
+using GlicBrowserInteractiveTest = GlicBrowserTestMixin<InteractiveBrowserTest>;
+
+// For testing IPH associated with glic (e.g. help bubbles anchored in Chrome).
+using GlicBrowserFeaturePromoTest =
+    GlicBrowserTestMixin<InteractiveFeaturePromoTest>;
 
 }  // namespace glic
 

@@ -23,13 +23,12 @@
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/glic_ui_embedder.h"
 #include "chrome/browser/glic/service/glic_wayfinding_controller.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
@@ -55,14 +54,11 @@ namespace {
 
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTab);
 
-class GlicWayfindingTipInteractiveTest
-    : public test::InteractiveGlicFeaturePromoTest {
+class GlicWayfindingTipInteractiveTest : public GlicBrowserFeaturePromoTest {
  public:
   explicit GlicWayfindingTipInteractiveTest(
       const base::FieldTrialParams& wayfinding_params = {})
-      : test::InteractiveGlicFeaturePromoTest(
-            base::FieldTrialParams(),
-            GlicTestEnvironmentConfig(),
+      : GlicBrowserFeaturePromoTest(
             UseDefaultTrackerAllowingPromos(
                 {feature_engagement::kIPHGlicAskGeminiWayfindingFeature,
                  feature_engagement::kIPHTabGroupsSaveV2CloseGroupFeature}),
@@ -75,23 +71,48 @@ class GlicWayfindingTipInteractiveTest
   // Records that the user has sent Gemini a prompt.
   auto SetPromptSent() {
     return Do([this]() {
-      browser()->GetProfile()->GetPrefs()->SetTime(prefs::kGlicLastPromptTime,
-                                                   base::Time::Now());
+      GetProfile()->GetPrefs()->SetTime(prefs::kGlicLastPromptTime,
+                                        base::Time::Now());
     });
+  }
+
+  auto WaitForPanelHidden() {
+    return PollUntil(
+        [this]() {
+          auto* instance = GetOnlyGlicInstance();
+          return !instance || !instance->IsShowing();
+        },
+        "WaitForPanelHidden");
+  }
+
+  auto WaitForPanelShowing() {
+    return PollUntil(
+        [this]() {
+          auto* instance = GetOnlyGlicInstance();
+          return instance && instance->IsShowing();
+        },
+        "WaitForPanelShowing");
   }
 
   // Opens Glic the way the right-click menu does.
   auto OpenFromRightClick() {
-    return Steps(ToggleGlicWindowFromSource(
-                     GlicWindowMode::kDetached, ui::ElementIdentifier(),
-                     mojom::InvocationSource::kWebContentsContextMenuPage),
-                 WaitForGlicOpen());
+    return Steps(Do([this]() {
+                   coordinator().Toggle(
+                       GetBrowser(), false,
+                       mojom::InvocationSource::kWebContentsContextMenuPage);
+                 }),
+                 WaitForPanelShowing());
   }
 
   // Closes Glic the way the panel's close button does.
   auto CloseFromPanel() {
-    return Steps(Do([this]() { GetGlicInstanceImpl()->host().ClosePanel(); }),
-                 WaitForGlicClose());
+    return Steps(Do([this]() {
+                   auto* instance =
+                       GetInstanceForTab(GetTabListInterface()->GetActiveTab());
+                   ASSERT_TRUE(instance);
+                   instance->host().ClosePanel();
+                 }),
+                 WaitForPanelHidden());
   }
 
   // Checks that the tip isn't showing or waiting to show, after letting the
@@ -100,7 +121,8 @@ class GlicWayfindingTipInteractiveTest
     return CheckResult(
         [this]() {
           base::RunLoop().RunUntilIdle();
-          auto* user_education = BrowserUserEducationInterface::From(browser());
+          auto* user_education =
+              BrowserUserEducationInterface::From(GetBrowser());
           return user_education->IsFeaturePromoActive(
                      feature_engagement::kIPHGlicAskGeminiWayfindingFeature) ||
                  user_education->IsFeaturePromoQueued(
@@ -121,7 +143,7 @@ class GlicWayfindingTipInteractiveTest
   auto CheckCueCount(int count) {
     return CheckResult(
         [this]() {
-          return browser()->GetProfile()->GetPrefs()->GetInteger(
+          return GetProfile()->GetPrefs()->GetInteger(
               prefs::kGlicWayfindingCueCount);
         },
         count, "CheckCueCount");
@@ -156,7 +178,7 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, TabCloseShowsTip) {
   RunTestSequence(
       SetPromptSent(), AddInstrumentedTab(kSecondTab, GURL("about:blank")),
       SelectTab(kTabStripElementId, 0), OpenFromRightClick(),
-      Do([this]() { chrome::CloseTab(browser()); }),
+      Do([this]() { chrome::CloseTab(GetBrowser()); }),
       WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
       CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
 }
@@ -174,7 +196,7 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, NoTipOnTabSwitch) {
   RunTestSequence(
       SetPromptSent(), AddInstrumentedTab(kSecondTab, GURL("about:blank")),
       SelectTab(kTabStripElementId, 0), OpenFromRightClick(),
-      SelectTab(kTabStripElementId, 1), WaitForGlicClose(), CheckNoTip(),
+      SelectTab(kTabStripElementId, 1), WaitForPanelHidden(), CheckNoTip(),
       CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
 }
 
@@ -195,8 +217,8 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
                        NoTipWithinADayOfTheLastCue) {
   RunTestSequence(
       Do([this]() {
-        browser()->GetProfile()->GetPrefs()->SetTime(
-            prefs::kGlicWayfindingLastCueTime, base::Time::Now());
+        GetProfile()->GetPrefs()->SetTime(prefs::kGlicWayfindingLastCueTime,
+                                          base::Time::Now());
       }),
       SetPromptSent(), OpenFromRightClick(), CloseFromPanel(), CheckNoTip(),
       CheckCueResult(WayfindingCueResult::kNotEnoughTimeBetweenCues),
@@ -209,15 +231,15 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
                        DaisyChainedTabCloseThenPanelCloseShowsTip) {
   RunTestSequence(
       SetPromptSent(), OpenFromRightClick(), Do([this]() {
-        GetGlicInstanceImpl()->CreateTab(
+        GetOnlyGlicInstance()->CreateTab(
             embedded_test_server()->GetURL("/empty.html"),
             /*open_in_background=*/false, std::nullopt, base::DoNothing(),
             /*show_side_panel=*/true);
       }),
-      CheckResult([this]() { return browser()->tab_strip_model()->count(); }, 2,
+      CheckResult([this]() { return GetTabListInterface()->GetTabCount(); }, 2,
                   "DaisyChainedTabCreated"),
-      WaitForGlicOpen(), Do([this]() { chrome::CloseTab(browser()); }),
-      WaitForGlicOpen(), CheckNoTip(), CheckCueCount(0), CloseFromPanel(),
+      WaitForPanelShowing(), Do([this]() { chrome::CloseTab(GetBrowser()); }),
+      WaitForPanelShowing(), CheckNoTip(), CheckCueCount(0), CloseFromPanel(),
       WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
       CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
 }
@@ -228,13 +250,13 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, EscKeyCloseShowsTip) {
   RunTestSequence(
       SetPromptSent(), OpenFromRightClick(), Do([this]() {
         views::View* view =
-            GetGlicInstanceImpl()->GetActiveEmbedder()->GetView().get();
+            GetOnlyGlicInstance()->GetActiveEmbedder()->GetView().get();
         ASSERT_TRUE(view);
         view->RequestFocus();
         view->GetFocusManager()->ProcessAccelerator(
             ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE));
       }),
-      WaitForGlicClose(),
+      WaitForPanelHidden(),
       WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
       CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
 }
@@ -275,9 +297,9 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
                        ReplacedByAnotherSidePanelDoesNotShowTip) {
   RunTestSequence(
       SetPromptSent(), OpenFromRightClick(), Do([this]() {
-        SidePanelUI::From(browser())->Show(SidePanelEntryId::kBookmarks);
+        SidePanelUI::From(GetBrowser())->Show(SidePanelEntryId::kBookmarks);
       }),
-      WaitForGlicClose(), CheckNoTip(), CheckCueCount(0));
+      WaitForPanelHidden(), CheckNoTip(), CheckCueCount(0));
 }
 
 class GlicWayfindingTipOneClickAwayInteractiveTest

@@ -13,10 +13,9 @@
 #include "chrome/browser/glic/host/glic_features.mojom.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
+#include "chrome/browser/glic/test_support/glic_browser_interactive_test.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
-#include "chrome/browser/glic/test_support/interactive_glic_test.h"
 #include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -45,7 +44,7 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kFirstTab);
 
 }  // namespace
 
-using TestBase = test::InteractiveGlicFeaturePromoTest;
+using TestBase = GlicBrowserFeaturePromoTest;
 
 class GlicIphControllerTestBase : public TestBase {
  public:
@@ -56,9 +55,7 @@ class GlicIphControllerTestBase : public TestBase {
 
   explicit GlicIphControllerTestBase(
       std::vector<base::test::FeatureRef> features)
-      : TestBase(base::FieldTrialParams(),
-                 GlicTestEnvironmentConfig(),
-                 UseDefaultTrackerAllowingPromos(features),
+      : TestBase(UseDefaultTrackerAllowingPromos(features),
                  ClockMode::kUseDefaultClock) {}
   ~GlicIphControllerTestBase() override = default;
 
@@ -67,7 +64,7 @@ class GlicIphControllerTestBase : public TestBase {
     embedded_test_server()->ServeFilesFromSourceDirectory(
         GetChromeTestDataDir());
     TestBase::SetUpOnMainThread();
-    SetFRECompletion(browser()->GetProfile(), prefs::FreStatus::kNotStarted);
+    SetFRECompletion(GetProfile(), prefs::FreStatus::kNotStarted);
   }
 
   GURL Title1() const {
@@ -77,10 +74,9 @@ class GlicIphControllerTestBase : public TestBase {
     return test_url.ReplaceComponents(replacements);
   }
 
-
   auto ShowPromoForTest() {
     return Do([&]() {
-      glic::GlicIphController::From(browser())->MaybeShowPromoForTest();
+      glic::GlicIphController::From(GetBrowser())->MaybeShowPromoForTest();
     });
   }
 
@@ -90,6 +86,12 @@ class GlicIphControllerTestBase : public TestBase {
                             WaitForWebContentsReady(kFirstTab),
                             ShowPromoForTest(), WaitForPromo(*feature));
     return steps;
+  }
+
+  void VerifyGlicOpensAndConnects() {
+    ASSERT_OK_AND_ASSIGN(
+        auto* instance, WaitForGlicOpen(GetTabListInterface()->GetActiveTab()));
+    ASSERT_OK(WaitForGlicClient(instance));
   }
 
  protected:
@@ -128,7 +130,7 @@ IN_PROC_BROWSER_TEST_F(GlicIphControllerTestClassic,
       InstrumentTab(kFirstTab), NavigateWebContents(kFirstTab, Title1()),
       WaitForWebContentsReady(kFirstTab),
       // Disable model execution capabilities for the profile's account.
-      Do([this]() { glic_test_service().SetModelExecutionCapability(false); }),
+      Do([this]() { SetGlicCapability(GetProfile(), false); }),
       // Tries to trigger the showing of the IPH.
       ShowPromoForTest(),
       // Checks that the showing of the IPH was not actually requested to the
@@ -148,10 +150,10 @@ class GlicIphControllerTestTryIt : public GlicIphControllerTestBase {
 // TODO(b/503834154): Write a test for IPH promo leading into trust-first FRE
 
 IN_PROC_BROWSER_TEST_F(GlicIphControllerTestTryIt, ShowPromoWithCtaEndsInGlic) {
-  SetFRECompletion(browser()->GetProfile(), prefs::FreStatus::kCompleted);
+  SetFRECompletion(GetProfile(), prefs::FreStatus::kCompleted);
   RunTestSequence(WaitForGlicIph({feature_engagement::kIPHGlicTryItFeature}),
-                  PressDefaultPromoButton(),
-                  WaitForAndInstrumentGlic(kHostAndContents));
+                  PressDefaultPromoButton());
+  VerifyGlicOpensAndConnects();
 }
 
 class GlicIphControllerTestPromoDisabled : public GlicIphControllerTestBase {
@@ -166,10 +168,10 @@ class GlicIphControllerTestPromoDisabled : public GlicIphControllerTestBase {
 
 IN_PROC_BROWSER_TEST_F(GlicIphControllerTestPromoDisabled,
                        ShowPromoWithCtaEndsInGlic) {
-  SetFRECompletion(browser()->GetProfile(), prefs::FreStatus::kCompleted);
+  SetFRECompletion(GetProfile(), prefs::FreStatus::kCompleted);
   RunTestSequence(WaitForGlicIph({feature_engagement::kIPHGlicTryItFeature}),
-                  PressDefaultPromoButton(),
-                  WaitForAndInstrumentGlic(kHostAndContents));
+                  PressDefaultPromoButton());
+  VerifyGlicOpensAndConnects();
 }
 
 class GlicIphControllerTestMultiInstance : public GlicIphControllerTestBase {
@@ -188,10 +190,10 @@ class GlicIphControllerTestMultiInstance : public GlicIphControllerTestBase {
 
 IN_PROC_BROWSER_TEST_F(GlicIphControllerTestMultiInstance,
                        ShowPromoWithCtaEndsInGlic) {
-  SetFRECompletion(browser()->GetProfile(), prefs::FreStatus::kCompleted);
+  SetFRECompletion(GetProfile(), prefs::FreStatus::kCompleted);
   RunTestSequence(WaitForGlicIph({feature_engagement::kIPHGlicTryItFeature}),
-                  PressDefaultPromoButton(),
-                  WaitForAndInstrumentGlic(kHostAndContents));
+                  PressDefaultPromoButton());
+  VerifyGlicOpensAndConnects();
 }
 
 class GlicIphControllerWarmingInteractiveUiTest
@@ -218,10 +220,8 @@ class GlicIphControllerWarmingInteractiveUiTest
   }
 
   bool IsWarmed() {
-    auto* keyed_service = GlicKeyedService::Get(browser()->GetProfile());
-    auto& coordinator = static_cast<GlicInstanceCoordinatorImpl&>(
-        keyed_service->instance_coordinator());
-    return coordinator.GetWebContentsWarmingPoolForTesting()
+    return coordinator()
+        .GetWebContentsWarmingPoolForTesting()
         .HasWarmedContainerForTesting();
   }
 
@@ -269,10 +269,8 @@ class GlicIphControllerWarmingDisabledInteractiveUiTest
   }
 
   bool IsWarmed() {
-    auto* keyed_service = GlicKeyedService::Get(browser()->GetProfile());
-    auto& coordinator = static_cast<GlicInstanceCoordinatorImpl&>(
-        keyed_service->instance_coordinator());
-    return coordinator.GetWebContentsWarmingPoolForTesting()
+    return coordinator()
+        .GetWebContentsWarmingPoolForTesting()
         .HasWarmedContainerForTesting();
   }
 
