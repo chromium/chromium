@@ -42,15 +42,13 @@ namespace {
 // are returned, but not assigned to the `fields_` yet. Use
 // `AssignBestFieldTypes()` to do so.
 FieldCandidatesMap ParseFieldTypesWithPatterns(const FormData& form,
-                                               ParsingContext& context,
-                                               bool ignore_small_forms) {
+                                               ParsingContext& context) {
   FieldCandidatesMap field_type_map;
 
   const DenseSet<FormParsingPermission> parsing_permissions =
-      GetFormParsingPermissions(form, ignore_small_forms);
+      GetFormParsingPermissions(form);
   if (parsing_permissions.contains(FormParsingPermission::kHeuristics)) {
-    FormFieldParser::ParseFormFields(context, form.fields(), field_type_map,
-                                     ignore_small_forms);
+    FormFieldParser::ParseFormFields(context, form.fields(), field_type_map);
   } else if (parsing_permissions.contains(
                  FormParsingPermission::kSingleFieldHeuristics)) {
     FormFieldParser::ParseSingleFields(context, form.fields(), field_type_map);
@@ -148,8 +146,7 @@ void RegexPredictions::ApplyTo(
 RegexPredictions DetermineRegexTypes(const GeoIpCountryCode& client_country,
                                      const LanguageCode& current_page_language,
                                      const FormData& form,
-                                     LogManager* log_manager,
-                                     bool ignore_small_forms) {
+                                     LogManager* log_manager) {
   SCOPED_UMA_HISTOGRAM_TIMER("Autofill.Timing.DetermineHeuristicTypes");
 
   const LanguageCode& page_language =
@@ -163,10 +160,9 @@ RegexPredictions DetermineRegexTypes(const GeoIpCountryCode& client_country,
                          PatternFile::kLegacy,
 #endif
                          GetActiveRegexFeatures(), log_manager);
-  return RegexPredictions(
-      HeuristicSource::kRegexes,
-      ParseFieldTypesWithPatterns(form, context, ignore_small_forms),
-      form.fields());
+  return RegexPredictions(HeuristicSource::kRegexes,
+                          ParseFieldTypesWithPatterns(form, context),
+                          form.fields());
 }
 
 }  // namespace autofill

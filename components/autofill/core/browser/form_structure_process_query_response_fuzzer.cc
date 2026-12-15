@@ -49,18 +49,18 @@ std::string SerializeAndEncode(
 DEFINE_BINARY_PROTO_FUZZER(
     const fuzzable::autofill::AutofillQueryResponse& response) {
   std::vector<FormData> forms;
-  ParseServerPredictionsFromQueryResponse(
-      SerializeAndEncode(response), forms, test::GetEncodedSignatures(forms),
-      /*log_manager=*/nullptr, /*ignore_small_forms=*/true);
+  ParseServerPredictionsFromQueryResponse(SerializeAndEncode(response), forms,
+                                          test::GetEncodedSignatures(forms),
+                                          /*log_manager=*/nullptr);
 
   FormData form;
   AddField("username", "username", FormControlType::kInputText, &form);
   AddField("password", "password", FormControlType::kInputPassword, &form);
 
   forms.emplace_back(form);
-  ParseServerPredictionsFromQueryResponse(
-      SerializeAndEncode(response), forms, test::GetEncodedSignatures(forms),
-      /*log_manager=*/nullptr, /*ignore_small_forms=*/true);
+  ParseServerPredictionsFromQueryResponse(SerializeAndEncode(response), forms,
+                                          test::GetEncodedSignatures(forms),
+                                          /*log_manager=*/nullptr);
 }
 
 }  // namespace

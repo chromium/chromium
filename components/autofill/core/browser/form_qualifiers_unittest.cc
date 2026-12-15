@@ -23,12 +23,11 @@ class FormStructureShouldTest : public testing::Test {
  public:
   static DenseSet<FormParsingPermission> GetFormParsingPermissions(
       const FormStructure& form,
-      bool ignore_small_forms = true,
       FormParsingPermissionsParams params = {}) {
-    const DenseSet<FormParsingPermission> r = GetFormParsingPermissionsForTest(
-        form, ignore_small_forms, params, nullptr);
-    CHECK(r == GetFormParsingPermissionsForTest(
-                   form.ToFormData(), ignore_small_forms, params, nullptr))
+    const DenseSet<FormParsingPermission> r =
+        GetFormParsingPermissionsForTest(form, params, nullptr);
+    CHECK(r ==
+          GetFormParsingPermissionsForTest(form.ToFormData(), params, nullptr))
         << "GetFormParsingPermissions(FormStructure) and "
            "GetFormParsingPermissions(FormData) must be equivalent";
     return r;
@@ -36,14 +35,12 @@ class FormStructureShouldTest : public testing::Test {
 
   static bool ShouldBeParsed(const FormStructure& form,
                              FormParsingPermissionsParams params = {}) {
-    return !GetFormParsingPermissions(form, /*ignore_small_forms=*/true, params)
-                .empty();
+    return !GetFormParsingPermissions(form, params).empty();
   }
 
-  static bool ShouldRunHeuristics(const FormStructure& form,
-                                  bool ignore_small_forms) {
-    return GetFormParsingPermissions(form, ignore_small_forms)
-        .contains(FormParsingPermission::kHeuristics);
+  static bool ShouldRunHeuristics(const FormStructure& form) {
+    return GetFormParsingPermissions(form).contains(
+        FormParsingPermission::kHeuristics);
   }
 
   static bool ShouldBeQueried(const FormStructure& form) {
@@ -57,9 +54,8 @@ class FormStructureShouldTest : public testing::Test {
   }
 
   static bool FormIsAutofillable(const FormData& form) {
-    const RegexPredictions regex_predictions =
-        DetermineRegexTypes(GeoIpCountryCode(""), LanguageCode(""), form,
-                            nullptr, /*ignore_small_forms=*/true);
+    const RegexPredictions regex_predictions = DetermineRegexTypes(
+        GeoIpCountryCode(""), LanguageCode(""), form, nullptr);
     FormStructure form_structure(form);
     regex_predictions.ApplyTo(form_structure.fields());
     form_structure.RationalizeAndAssignSections(GeoIpCountryCode(""),
@@ -265,8 +261,7 @@ TEST_F(FormStructureShouldTest, ShouldBeParsed_BadScheme) {
   form.set_url(GURL("http://wwww.foo.com/myform"));
   form_structure = std::make_unique<FormStructure>(form);
   EXPECT_TRUE(ShouldBeParsed(*form_structure));
-  EXPECT_TRUE(
-      ShouldRunHeuristics(*form_structure, /*ignore_small_forms=*/true));
+  EXPECT_TRUE(ShouldRunHeuristics(*form_structure));
   EXPECT_TRUE(ShouldBeQueried(*form_structure));
   EXPECT_TRUE(ShouldBeUploaded(*form_structure));
 
@@ -274,8 +269,7 @@ TEST_F(FormStructureShouldTest, ShouldBeParsed_BadScheme) {
   form.set_url(GURL("https://wwww.foo.com/myform"));
   form_structure = std::make_unique<FormStructure>(form);
   EXPECT_TRUE(ShouldBeParsed(*form_structure));
-  EXPECT_TRUE(
-      ShouldRunHeuristics(*form_structure, /*ignore_small_forms=*/true));
+  EXPECT_TRUE(ShouldRunHeuristics(*form_structure));
   EXPECT_TRUE(ShouldBeQueried(*form_structure));
   EXPECT_TRUE(ShouldBeUploaded(*form_structure));
 
@@ -283,8 +277,7 @@ TEST_F(FormStructureShouldTest, ShouldBeParsed_BadScheme) {
   form.set_url(GURL("chrome://settings"));
   form_structure = std::make_unique<FormStructure>(form);
   EXPECT_FALSE(ShouldBeParsed(*form_structure));
-  EXPECT_FALSE(
-      ShouldRunHeuristics(*form_structure, /*ignore_small_forms=*/true));
+  EXPECT_FALSE(ShouldRunHeuristics(*form_structure));
   EXPECT_FALSE(ShouldBeQueried(*form_structure));
   EXPECT_FALSE(ShouldBeUploaded(*form_structure));
 
@@ -292,8 +285,7 @@ TEST_F(FormStructureShouldTest, ShouldBeParsed_BadScheme) {
   form.set_url(GURL("ftp://ftp.foo.com/form.html"));
   form_structure = std::make_unique<FormStructure>(form);
   EXPECT_FALSE(ShouldBeParsed(*form_structure));
-  EXPECT_FALSE(
-      ShouldRunHeuristics(*form_structure, /*ignore_small_forms=*/true));
+  EXPECT_FALSE(ShouldRunHeuristics(*form_structure));
   EXPECT_FALSE(ShouldBeQueried(*form_structure));
   EXPECT_FALSE(ShouldBeUploaded(*form_structure));
 
@@ -301,8 +293,7 @@ TEST_F(FormStructureShouldTest, ShouldBeParsed_BadScheme) {
   form.set_url(GURL("blob://blob.foo.com/form.html"));
   form_structure = std::make_unique<FormStructure>(form);
   EXPECT_FALSE(ShouldBeParsed(*form_structure));
-  EXPECT_FALSE(
-      ShouldRunHeuristics(*form_structure, /*ignore_small_forms=*/true));
+  EXPECT_FALSE(ShouldRunHeuristics(*form_structure));
   EXPECT_FALSE(ShouldBeQueried(*form_structure));
   EXPECT_FALSE(ShouldBeUploaded(*form_structure));
 
@@ -310,8 +301,7 @@ TEST_F(FormStructureShouldTest, ShouldBeParsed_BadScheme) {
   form.set_url(GURL("about://about.foo.com/form.html"));
   form_structure = std::make_unique<FormStructure>(form);
   EXPECT_FALSE(ShouldBeParsed(*form_structure));
-  EXPECT_FALSE(
-      ShouldRunHeuristics(*form_structure, /*ignore_small_forms=*/true));
+  EXPECT_FALSE(ShouldRunHeuristics(*form_structure));
   EXPECT_FALSE(ShouldBeQueried(*form_structure));
   EXPECT_FALSE(ShouldBeUploaded(*form_structure));
 }
@@ -328,13 +318,8 @@ TEST_F(FormStructureShouldTest, ShouldRunHeuristics_SmallForm) {
   form.set_url(GURL("http://wwww.foo.com/myform"));
   form_structure = std::make_unique<FormStructure>(form);
 
-  // Small address forms shouldn't run heuristics unless the small form
-  // requirement is explicitly bypassed.
-  EXPECT_FALSE(
-      ShouldRunHeuristics(*form_structure, /*ignore_small_forms=*/true));
-
-  EXPECT_TRUE(
-      ShouldRunHeuristics(*form_structure, /*ignore_small_forms=*/false));
+  // Small address forms shouldn't run heuristics.
+  EXPECT_FALSE(ShouldRunHeuristics(*form_structure));
 }
 
 // Tests that ShouldBeParsed returns true for a form containing less than three

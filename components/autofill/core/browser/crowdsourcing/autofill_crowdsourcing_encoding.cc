@@ -1286,8 +1286,7 @@ std::vector<ServerPredictions> ParseServerPredictionsFromQueryResponse(
     std::string_view payload,
     base::span<const FormData> forms,
     const std::vector<FormSignature>& queried_form_signatures,
-    LogManager* log_manager,
-    bool ignore_small_forms) {
+    LogManager* log_manager) {
   std::string decoded_payload;
   if (!base::Base64Decode(payload, &decoded_payload)) {
     DVLOG(1) << "Could not decode payload from base64 to bytes";
@@ -1309,8 +1308,7 @@ std::vector<ServerPredictions> ParseServerPredictionsFromQueryResponse(
   // Suppress crowdsourced suggestions for small forms if the form does
   // not contain non-address fields (meaning it is an address-only
   // form).
-  if (ignore_small_forms &&
-      base::FeatureList::IsEnabled(
+  if (base::FeatureList::IsEnabled(
           features::kAutofillMoveSmallFormLogicToClient)) {
     for (AutofillQueryResponse::FormSuggestion& form_suggestion :
          *response.mutable_form_suggestions()) {

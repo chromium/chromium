@@ -163,7 +163,6 @@ template <typename T>
   requires IsForm<T>
 DenseSet<FormParsingPermission> GetFormParsingPermissions(
     const T& form,
-    bool ignore_small_forms,
     FormParsingPermissionsParams params,
     LogManager* log_manager) {
   // Exclude URLs not on the web via HTTP(S).
@@ -199,8 +198,7 @@ DenseSet<FormParsingPermission> GetFormParsingPermissions(
   }
 
   DenseSet<FormParsingPermission> permissions;
-  if (!ignore_small_forms ||
-      fields(form).size() >= kMinRequiredFieldsForHeuristics) {
+  if (fields(form).size() >= kMinRequiredFieldsForHeuristics) {
     permissions.insert(FormParsingPermission::kHeuristics);
   }
   if (fields(form).size() >= 1) {
@@ -217,8 +215,7 @@ DenseSet<FormParsingPermission> GetFormParsingPermissions(
 }
 
 bool ShouldUploadUkm(const FormStructure& form, bool require_classified_field) {
-  if (GetFormParsingPermissions(form, /*ignore_small_forms=*/true, {}, nullptr)
-          .empty()) {
+  if (GetFormParsingPermissions(form, {}, nullptr).empty()) {
     return false;
   }
 
@@ -274,17 +271,13 @@ bool ShouldUploadUkm(const FormStructure& form, bool require_classified_field) {
 
 DenseSet<FormParsingPermission> GetFormParsingPermissions(
     const FormData& form,
-    bool ignore_small_forms,
     LogManager* log_manager) {
-  return internal::GetFormParsingPermissions(form, ignore_small_forms, {},
-                                             log_manager);
+  return internal::GetFormParsingPermissions(form, {}, log_manager);
 }
 
 DenseSet<FormParsingPermission> GetFormParsingPermissions(
-    const FormStructure& form,
-    bool ignore_small_forms) {
-  return internal::GetFormParsingPermissions(form, ignore_small_forms, {},
-                                             nullptr);
+    const FormStructure& form) {
+  return internal::GetFormParsingPermissions(form, {}, nullptr);
 }
 
 bool ShouldUploadUkm(const FormStructure& form, bool require_classified_field) {
@@ -301,20 +294,16 @@ bool IsAutofillable(const FormStructure& form) {
 
 DenseSet<FormParsingPermission> GetFormParsingPermissionsForTest(  // IN-TEST
     const FormData& form,
-    bool ignore_small_forms,
     FormParsingPermissionsParams params,
     LogManager* log_manager) {
-  return internal::GetFormParsingPermissions(form, ignore_small_forms, params,
-                                             log_manager);
+  return internal::GetFormParsingPermissions(form, params, log_manager);
 }
 
 DenseSet<FormParsingPermission> GetFormParsingPermissionsForTest(  // IN-TEST
     const FormStructure& form,
-    bool ignore_small_forms,
     FormParsingPermissionsParams params,
     LogManager* log_manager) {
-  return internal::GetFormParsingPermissions(form, ignore_small_forms, params,
-                                             log_manager);
+  return internal::GetFormParsingPermissions(form, params, log_manager);
 }
 
 }  // namespace autofill

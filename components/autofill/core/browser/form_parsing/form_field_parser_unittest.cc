@@ -38,13 +38,11 @@ class FormFieldParserTest : public FormFieldParserTestBase,
   // Parses all added fields using `ParseFormFields`.
   // Returns the number of fields parsed.
   int ParseFormFields(GeoIpCountryCode client_country = GeoIpCountryCode(""),
-                      LanguageCode language = LanguageCode(""),
-                      bool ignore_small_forms = true) {
+                      LanguageCode language = LanguageCode("")) {
     ParsingContext context(fields_, client_country, language,
                            GetActivePatternFile().value(),
                            GetActiveRegexFeatures(), /*log_manager=*/nullptr);
-    FormFieldParser::ParseFormFields(context, fields_, field_candidates_map_,
-                                     ignore_small_forms);
+    FormFieldParser::ParseFormFields(context, fields_, field_candidates_map_);
     return field_candidates_map_.size();
   }
 
@@ -203,18 +201,6 @@ TEST_F(FormFieldParserTest, ParseSingleFieldsIban) {
   // part of the expectations in `TestClassificationExpectations()`.
   AddTextFormFieldData("", "Address line 1", UNKNOWN_TYPE);
   EXPECT_EQ(ParseSingleFields(), 1);
-  TestClassificationExpectations();
-}
-
-// Verifies that for forms with less than `kMinRequiredFieldsForHeuristics`
-// fields, the predictions are not cleared if the small forms are ignored.
-TEST_F(FormFieldParserTest, ParseFormFields_SmallFormRequirementIgnored) {
-  AddTextFormFieldData("", "name", NAME_FULL);
-  AddTextFormFieldData("", "Address line 1", ADDRESS_HOME_LINE1);
-
-  EXPECT_EQ(ParseFormFields(GeoIpCountryCode(""), LanguageCode(""),
-                            /*ignore_small_forms=*/false),
-            2);
   TestClassificationExpectations();
 }
 

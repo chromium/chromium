@@ -199,17 +199,13 @@ class ServerPredictions {
   base::flat_map<FieldGlobalId, std::optional<FieldSuggestion>> predictions_;
 };
 
-// Parses `payload` as AutofillQueryResponse proto returns a list of
+// Parses `payload` as AutofillQueryResponse proto and returns a list of
 // `ServerPredictions`, one for each of the queried forms.
-// `ignore_small_forms` determines whether forms with less than
-// `kSmallFormThreshold` fields (all of which are address related), should have
-// server predictions cleared.
 std::vector<ServerPredictions> ParseServerPredictionsFromQueryResponse(
     std::string_view payload,
     base::span<const FormData> forms,
     const std::vector<FormSignature>& queried_form_signatures,
-    LogManager* log_manager,
-    bool ignore_small_forms);
+    LogManager* log_manager);
 
 void ClearSmallAddressFormPredictionsForTesting(
     AutofillQueryResponse::FormSuggestion& form_suggestion);

@@ -45,11 +45,9 @@ enum class FormParsingPermission {
 // Returns the set of parsing permissions for `form`.
 [[nodiscard]] DenseSet<FormParsingPermission> GetFormParsingPermissions(
     const FormData& form,
-    bool ignore_small_forms,
     LogManager* log_manager = nullptr);
 [[nodiscard]] DenseSet<FormParsingPermission> GetFormParsingPermissions(
-    const FormStructure& form,
-    bool ignore_small_forms);
+    const FormStructure& form);
 
 // Returns whether the form is considered parseable and meets a couple of other
 // requirements which makes uploading UKM data worthwhile. For example, the form
@@ -77,13 +75,11 @@ struct FormParsingPermissionsParams {
 [[nodiscard]] DenseSet<FormParsingPermission>
 GetFormParsingPermissionsForTest(  // IN-TEST
     const FormData& form,
-    bool ignore_small_forms,
     FormParsingPermissionsParams params,
     LogManager* log_manager);
 [[nodiscard]] DenseSet<FormParsingPermission>
 GetFormParsingPermissionsForTest(  // IN-TEST
     const FormStructure& form,
-    bool ignore_small_forms,
     FormParsingPermissionsParams params,
     LogManager* log_manager);
 

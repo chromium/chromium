@@ -2895,9 +2895,8 @@ void BrowserAutofillManager::OnDidEndTextFieldEditingImpl() {
 
 bool BrowserAutofillManager::ShouldUploadForm(const FormStructure& form) {
   return client().IsAutofillEnabled() && !client().IsOffTheRecord() &&
-         GetFormParsingPermissions(
-             form, /*ignore_small_forms=*/!client().IsTabInActorMode())
-             .contains(FormParsingPermission::kServerUpload);
+         GetFormParsingPermissions(form).contains(
+             FormParsingPermission::kServerUpload);
 }
 
 void BrowserAutofillManager::

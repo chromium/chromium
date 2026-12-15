@@ -99,8 +99,7 @@ std::unique_ptr<FormStructure> ConstructFormStructureFromFormData(
     GeoIpCountryCode geo_country) {
   auto form_structure = std::make_unique<FormStructure>(form);
   const RegexPredictions regex_predictions = DetermineRegexTypes(
-      geo_country, LanguageCode(""), form_structure->ToFormData(), nullptr,
-      /*ignore_small_forms=*/true);
+      geo_country, LanguageCode(""), form_structure->ToFormData(), nullptr);
   regex_predictions.ApplyTo(form_structure->fields());
   form_structure->RationalizeAndAssignSections(geo_country, LanguageCode(""),
                                                nullptr);

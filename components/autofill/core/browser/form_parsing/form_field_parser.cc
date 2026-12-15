@@ -203,8 +203,7 @@ bool FormFieldParser::MatchesRegexWithCache(
 // static
 void FormFieldParser::ParseFormFields(ParsingContext& context,
                                       base::span<const FormFieldData> fields,
-                                      FieldCandidatesMap& field_candidates,
-                                      bool ignore_small_forms) {
+                                      FieldCandidatesMap& field_candidates) {
   // Email pass.
   ParseFormFieldsPass(EmailFieldParser::Parse, context, fields, &IsRelevant,
                       field_candidates);
@@ -273,8 +272,7 @@ void FormFieldParser::ParseFormFields(ParsingContext& context,
                       field_candidates);
 
   ClearCandidatesIfHeuristicsDidNotFindEnoughFields(
-      fields, field_candidates, context.client_country, context.log_manager,
-      ignore_small_forms);
+      fields, field_candidates, context.client_country, context.log_manager);
 }
 
 // static
@@ -282,8 +280,7 @@ void FormFieldParser::ClearCandidatesIfHeuristicsDidNotFindEnoughFields(
     base::span<const FormFieldData> fields,
     FieldCandidatesMap& field_candidates,
     GeoIpCountryCode client_country,
-    LogManager* log_manager,
-    bool ignore_small_forms) {
+    LogManager* log_manager) {
   // Set to count distinct field types.
   FieldTypeSet heuristic_types;
   for (const auto& [field_id, candidates] : field_candidates) {
@@ -303,8 +300,7 @@ void FormFieldParser::ClearCandidatesIfHeuristicsDidNotFindEnoughFields(
   // Do not autofill a form if there aren't enough fields. Otherwise, it is
   // very easy to have false positives (see http://crbug.com/447332 for more
   // details) (see `permitted_single_field_types` for the exceptions).
-  if (!ignore_small_forms ||
-      fillable_distinct_field_types >= kMinRequiredFieldsForHeuristics) {
+  if (fillable_distinct_field_types >= kMinRequiredFieldsForHeuristics) {
     return;
   }
 

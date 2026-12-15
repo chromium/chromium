@@ -88,7 +88,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   FormStructure form_structure(form_data);
   const RegexPredictions regex_predictions = DetermineRegexTypes(
       GenerateGeoIpCountryCode(data_provider), LanguageCode(""), form_data,
-      /*log_manager=*/nullptr, /*ignore_small_forms=*/true);
+      /*log_manager=*/nullptr);
   regex_predictions.ApplyTo(form_structure.fields());
   form_structure.RationalizeAndAssignSections(
       GenerateGeoIpCountryCode(data_provider), LanguageCode(""),
@@ -99,10 +99,8 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   std::ignore = IsAutofillable(form_structure);
   std::ignore = form_structure.IsCompleteCreditCardForm(
       FormStructure::CreditCardFormCompleteness::kCompleteCreditCardForm);
-  std::ignore = GetFormParsingPermissions(form_data,
-                                          /*ignore_small_forms=*/true);
-  std::ignore = GetFormParsingPermissions(form_structure,
-                                          /*ignore_small_forms=*/true);
+  std::ignore = GetFormParsingPermissions(form_data);
+  std::ignore = GetFormParsingPermissions(form_structure);
   return 0;
 }
 

@@ -297,8 +297,7 @@ std::string CreateManualOverridePrediction(
 
 void ParseRationalizeAndSection(FormStructure& form) {
   const RegexPredictions regex_predictions = DetermineRegexTypes(
-      GeoIpCountryCode(""), LanguageCode(""), form.ToFormData(), nullptr,
-      /*ignore_small_forms=*/true);
+      GeoIpCountryCode(""), LanguageCode(""), form.ToFormData(), nullptr);
   regex_predictions.ApplyTo(form.fields());
   form.RationalizeAndAssignSections(GeoIpCountryCode(""), LanguageCode(""),
                                     /*log_manager=*/nullptr);
@@ -4102,47 +4101,6 @@ TEST_F(AutofillCrowdsourcingEncoding, ParseQueryResponse_WhenPayloadNotBase64) {
   // server's response that was badly encoded.
   ASSERT_GE(forms[0]->field_count(), 1U);
   EXPECT_EQ(forms[0]->field(0)->server_type(), NAME_FULL);
-}
-
-// Tests that predictions from small address fields are not removed when
-// ignoring small forms is disabled.
-TEST_F(AutofillCrowdsourcingEncoding, ParseQueryResponse_DontIgnoreSmallForms) {
-  base::test::ScopedFeatureList features{
-      features::kAutofillMoveSmallFormLogicToClient};
-  autofill_client().set_is_tab_in_actor_mode(/*is_in_actor_mode=*/true);
-
-  FormData form;
-  form.set_url(GURL("http://foo.com"));
-  form.set_fields(
-      {CreateTestFormField("Address line 1", "address-line-1", "",
-                           FormControlType::kInputText, "address-line1"),
-       CreateTestFormField("Address line 2", "address-line-2", "",
-                           FormControlType::kInputPassword, "address-line2")});
-  FormStructure& form_structure = SeeAndGetParsedForm(form);
-
-  std::vector<raw_ref<FormStructure>> forms = {raw_ref(form_structure)};
-
-  AutofillQueryResponse response;
-  auto* form_suggestion = response.add_form_suggestions();
-  AddFieldPredictionToForm(form.fields()[0], ADDRESS_HOME_LINE1,
-                           form_suggestion);
-  AddFieldPredictionToForm(form.fields()[1], ADDRESS_HOME_LINE2,
-                           form_suggestion);
-
-  // The small forms are not ignored - the Autofill on tab is in actor mode.
-  test_api(autofill_manager())
-      .OnLoadedServerPredictions(SerializeAndEncode(response),
-                                 test::GetEncodedSignatures(forms), {form});
-
-  // Verify that the form fields remain intact.
-  ASSERT_GE(forms[0]->field_count(), 2U);
-  // Server type is parsed from the response and is the end result type.
-  EXPECT_EQ(forms[0]->field(0)->server_type(), ADDRESS_HOME_LINE1);
-  EXPECT_THAT(forms[0]->field(0)->Type().GetTypes(),
-              ElementsAre(ADDRESS_HOME_LINE1));
-  EXPECT_EQ(forms[0]->field(1)->server_type(), ADDRESS_HOME_LINE2);
-  EXPECT_THAT(forms[0]->field(1)->Type().GetTypes(),
-              ElementsAre(ADDRESS_HOME_LINE2));
 }
 
 TEST_F(AutofillCrowdsourcingEncoding, ParseQueryResponse_AuthorDefinedTypes) {

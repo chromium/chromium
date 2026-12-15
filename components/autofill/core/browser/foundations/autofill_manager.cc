@@ -342,9 +342,8 @@ void AutofillManager::QueryServerPredictions(
     base::TimeTicks form_seen_timestamp) {
   std::vector<FormData> queryable_forms;
   for (const FormData& form : forms) {
-    if (GetFormParsingPermissions(
-            form, /*ignore_small_forms=*/!client().IsTabInActorMode())
-            .contains(FormParsingPermission::kServerQuery)) {
+    if (GetFormParsingPermissions(form).contains(
+            FormParsingPermission::kServerQuery)) {
       queryable_forms.push_back(form);
     }
   }
@@ -669,10 +668,7 @@ void AutofillManager::ParseFormsAsync(
                             << LogMessage::kAbortParsingTooManyForms << form;
       return true;
     }
-    if (GetFormParsingPermissions(
-            form, /*ignore_small_forms=*/!client().IsTabInActorMode(),
-            log_manager())
-            .empty()) {
+    if (GetFormParsingPermissions(form, log_manager()).empty()) {
       LogCurrentFieldTypes(&form);
       return true;
     }
@@ -702,10 +698,7 @@ void AutofillManager::ParseFormAsync(
     return;
   }
 
-  if (GetFormParsingPermissions(
-          form, /*ignore_small_forms=*/!client().IsTabInActorMode(),
-          log_manager())
-          .empty()) {
+  if (GetFormParsingPermissions(form, log_manager()).empty()) {
     LogCurrentFieldTypes(&form);
     // For Autocomplete, events need to be handled even for forms that cannot be
     // parsed.
@@ -745,13 +738,13 @@ void AutofillManager::ParseFormsAsyncCommon(
         callback) {
   // To be run on a different task (must not access global or member
   // variables).
-  auto run_heuristics = [](PredictionContext context, bool ignore_small_forms) {
+  auto run_heuristics = [](PredictionContext context) {
     SCOPED_UMA_HISTOGRAM_TIMER("Autofill.Timing.ParseFormsAsync.RunHeuristics");
     context.regex_predictions =
         base::ToVector(context.forms, [&](const FormData& form) {
-          return DetermineRegexTypes(
-              context.country_code, context.current_page_language, form,
-              context.log_manager.get(), ignore_small_forms);
+          return DetermineRegexTypes(context.country_code,
+                                     context.current_page_language, form,
+                                     context.log_manager.get());
         });
     return context;
   };
@@ -764,21 +757,18 @@ void AutofillManager::ParseFormsAsyncCommon(
   // To be run on the main thread (accesses member variables).
   auto run_heuristics_and_update_cache = base::BindOnce(
       [](base::WeakPtr<AutofillManager> self,
-         PredictionContext (*run_heuristics)(PredictionContext, bool),
+         PredictionContext (*run_heuristics)(PredictionContext),
          base::OnceCallback<void(PredictionContext)> update_cache,
-         bool ignore_small_forms, PredictionContext context) {
+         PredictionContext context) {
         if (!self) {
           return;
         }
         self->parsing_task_runner_->PostTaskAndReplyWithResult(
-            FROM_HERE,
-            base::BindOnce(run_heuristics, std::move(context),
-                           ignore_small_forms),
+            FROM_HERE, base::BindOnce(run_heuristics, std::move(context)),
             std::move(update_cache));
       },
       parsing_weak_ptr_factory_.GetWeakPtr(), run_heuristics,
-      std::move(update_cache),
-      /*ignore_small_forms=*/!client().IsTabInActorMode());
+      std::move(update_cache));
 
   // Parsing happens in the following order:
   // (1) Running ML models (Autofill and Password Manager).
@@ -831,7 +821,6 @@ void AutofillManager::RunMlModels(
     std::vector<FormData> forms = context.forms;
     ml_handler->GetModelPredictionsForForms(
         std::move(forms), country_code,
-        /*ignore_small_forms=*/!manager->client().IsTabInActorMode(),
         base::BindOnce(std::move(receive_predictions), std::move(context)));
   };
 
@@ -911,8 +900,7 @@ void AutofillManager::OnLoadedServerPredictions(
   if (std::vector<ServerPredictions> form_server_predictions =
           ParseServerPredictionsFromQueryResponse(
               response->response, forms, response->queried_form_signatures,
-              log_manager(),
-              /*ignore_small_forms=*/!client().IsTabInActorMode());
+              log_manager());
       !form_server_predictions.empty()) {
     PredictionContext context(*this, std::move(forms));
     context.server_predictions = std::move(form_server_predictions);

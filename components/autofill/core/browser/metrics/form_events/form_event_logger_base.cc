@@ -61,14 +61,13 @@ const char* AblationGroupToString(AblationGroup ablation_group) {
   return nullptr;
 }
 
-bool DetermineHeuristicOnlyEmailFormStatus(const FormStructure& form,
-                                           bool ignore_small_forms) {
+bool DetermineHeuristicOnlyEmailFormStatus(const FormStructure& form) {
   // First, check the prerequisites. The forms for which this classification is
   // applicable  must not run heuristics normally (i.e., their field count is
   // below `kMinRequiredFieldsForHeuristics`), but must be eligible for single
   // field form heuristics.
   const DenseSet<FormParsingPermission> permissions =
-      GetFormParsingPermissions(form, ignore_small_forms);
+      GetFormParsingPermissions(form);
   if (permissions.contains(FormParsingPermission::kHeuristics) ||
       !permissions.contains(FormParsingPermission::kSingleFieldHeuristics)) {
     return false;
@@ -193,10 +192,8 @@ void FormEventLoggerBase::OnWillSubmitForm(const FormStructure& form) {
   submitted_form_types_ = GetFormTypesForLogging(form);
 
   // Determine whether logging of email-heuristic only metrics is required.
-  is_heuristic_only_email_form_ =
-      (is_heuristic_only_email_form_ ||
-       DetermineHeuristicOnlyEmailFormStatus(
-           form, /*ignore_small_forms=*/!owner_->client().IsTabInActorMode()));
+  is_heuristic_only_email_form_ = (is_heuristic_only_email_form_ ||
+                                   DetermineHeuristicOnlyEmailFormStatus(form));
 
   LogWillSubmitForm(form);
 

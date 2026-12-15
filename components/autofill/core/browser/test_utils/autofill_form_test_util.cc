@@ -566,9 +566,9 @@ void FormStructureTest::CheckFormStructureTestData(
     auto form_structure = std::make_unique<FormStructure>(form);
 
     if (test_case.form_flags.determine_heuristic_type) {
-      const RegexPredictions regex_predictions = DetermineRegexTypes(
-          GeoIpCountryCode(""), LanguageCode(""), form_structure->ToFormData(),
-          nullptr, /*ignore_small_forms=*/true);
+      const RegexPredictions regex_predictions =
+          DetermineRegexTypes(GeoIpCountryCode(""), LanguageCode(""),
+                              form_structure->ToFormData(), nullptr);
       regex_predictions.ApplyTo(form_structure->fields());
       form_structure->RationalizeAndAssignSections(GeoIpCountryCode(""),
                                                    LanguageCode(""), nullptr);
@@ -578,17 +578,14 @@ void FormStructureTest::CheckFormStructureTestData(
       EXPECT_TRUE(IsAutofillable(*form_structure));
     }
     if (test_case.form_flags.should_be_parsed) {
-      EXPECT_FALSE(
-          GetFormParsingPermissions(form, /*ignore_small_forms=*/true).empty());
+      EXPECT_FALSE(GetFormParsingPermissions(form).empty());
     }
     if (test_case.form_flags.should_be_queried) {
-      EXPECT_TRUE(GetFormParsingPermissions(*form_structure,
-                                            /*ignore_small_forms=*/true)
+      EXPECT_TRUE(GetFormParsingPermissions(*form_structure)
                       .contains(FormParsingPermission::kServerQuery));
     }
     if (test_case.form_flags.should_be_uploaded) {
-      EXPECT_TRUE(GetFormParsingPermissions(*form_structure,
-                                            /*ignore_small_forms=*/true)
+      EXPECT_TRUE(GetFormParsingPermissions(*form_structure)
                       .contains(FormParsingPermission::kServerUpload));
     }
     if (test_case.form_flags.has_author_specified_types) {

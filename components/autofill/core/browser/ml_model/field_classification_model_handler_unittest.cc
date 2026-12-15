@@ -114,9 +114,9 @@ class FieldClassificationModelHandlerTest : public testing::Test {
 
   void ApplyModelPredictions(std::unique_ptr<FormStructure>& form_structure) {
     base::test::TestFuture<ModelPredictions> future;
-    model_handler().GetModelPredictionsForForm(
-        form_structure->ToFormData(), GeoIpCountryCode("US"),
-        /*ignore_small_forms=*/true, future.GetCallback());
+    model_handler().GetModelPredictionsForForm(form_structure->ToFormData(),
+                                               GeoIpCountryCode("US"),
+                                               future.GetCallback());
     future.Get().ApplyTo(form_structure->fields());
   }
 
@@ -125,8 +125,7 @@ class FieldClassificationModelHandlerTest : public testing::Test {
     base::test::TestFuture<std::vector<ModelPredictions>> future;
     model_handler().GetModelPredictionsForForms(
         base::ToVector(form_structures, &FormStructure::ToFormData),
-        GeoIpCountryCode("US"), /*ignore_small_forms=*/true,
-        future.GetCallback());
+        GeoIpCountryCode("US"), future.GetCallback());
     for (auto [form_structure, predictions] :
          std::views::zip(form_structures, future.Get())) {
       predictions.ApplyTo(form_structure->fields());
