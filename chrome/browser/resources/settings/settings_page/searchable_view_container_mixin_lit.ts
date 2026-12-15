@@ -66,6 +66,15 @@ export const SearchableViewContainerMixinLit = dedupingMixin(
           this.currentRoute = route;
         }
 
+        focusBackButton() {
+          const activeView =
+              this.getCrViewManager_()
+                  .querySelector<HTMLElement&SettingsViewMixinLitInterface>(
+                      '.active[slot=view]');
+          assert(activeView);
+          activeView.focusBackButton();
+        }
+
         async searchContents(query: string): Promise<SearchResult> {
           // Firstly search all parent views to detect any search hits and
           // update their visibility.
@@ -137,4 +146,5 @@ export interface SearchableViewContainerMixinLitInterface extends
   inSearchMode: boolean;
   shouldShowAll: boolean;
   currentRoute: Route|null;
+  focusBackButton(): void;
 }

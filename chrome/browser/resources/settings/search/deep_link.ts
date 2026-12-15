@@ -4,10 +4,8 @@
 
 /**
  * @fileoverview Scrolls to and focuses the setting deep linked by the
- * `settingId` URL query parameter. The element with the matching
- * data-setting-id must be focusable or forward focus() to an inner control. It
- * must also be visible a frame after the element being searched has rendered,
- * otherwise the deep link is ignored.
+ * `settingId` URL query parameter. The target must be visible a frame after
+ * the element being searched has rendered, otherwise the deep link is ignored.
  */
 
 import {assert} from '//resources/js/assert.js';
@@ -62,11 +60,12 @@ function findSetting(root: ShadowRoot, settingId: number): HTMLElement|null {
 
 /**
  * Scrolls to and focuses the element matching the `settingId` query parameter
- * in `element`'s shadow root, or in a component nested in it. Callers must
- * ensure `getDeepLinkSettingId()` is non-null.
+ * in `element`'s shadow root, or in a component nested in it. Returns whether
+ * the target was focused. Callers must ensure `getDeepLinkSettingId()` is
+ * non-null.
  */
 export async function showDeepLinkedSetting(element: CrLitElement):
-    Promise<void> {
+    Promise<boolean> {
   const settingId = getDeepLinkSettingId();
   assert(settingId !== null);
 
@@ -79,18 +78,19 @@ export async function showDeepLinkedSetting(element: CrLitElement):
   await new Promise(resolve => requestAnimationFrame(resolve));
   if (!element.isConnected || router.getCurrentRoute() !== route ||
       getDeepLinkSettingId() !== settingId) {
-    return;
+    return false;
   }
 
   // The target may be absent or hidden (e.g. due to a flag or policy).
   if (!element.checkVisibility()) {
-    return;
+    return false;
   }
   const target = findSetting(element.shadowRoot, settingId);
   if (!target) {
-    return;
+    return false;
   }
 
   target.scrollIntoView({block: 'center'});
   focusWithoutInk(target);
+  return target.matches(':focus-within');
 }

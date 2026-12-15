@@ -27,6 +27,7 @@ import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {loadTimeData} from '../i18n_setup.js';
 import type {Route} from '../router.js';
 import {RouteObserverMixinLit, Router} from '../router.js';
+import {getDeepLinkSettingId} from '../search/deep_link.js';
 
 import {getCss} from './settings_subpage.css.js';
 import {getHtml} from './settings_subpage.html.js';
@@ -176,12 +177,12 @@ export class SettingsSubpageElement extends SettingsSubpageElementBase {
     if (this.active_ && this.searchLabel && this.preserveSearchTerm) {
       this.getSearchField_().then(() => this.restoreSearchInput_());
     }
-    if (!oldRoute) {
+    if (!oldRoute && getDeepLinkSettingId() === null) {
       // If a settings subpage is opened directly (i.e the |oldRoute| is null,
       // e.g via linking from other places of Chrome UI), the back button should
-      // be focused since it's the first actionable element in the the subpage.
-      // An exception is when a setting is deep linked, focus that
-      // setting instead of back button.
+      // be focused since it's the first actionable element in the subpage.
+      // An exception is when a setting is deep linked; focus that setting
+      // instead of the back button.
       this.focusBackButton();
     }
   }

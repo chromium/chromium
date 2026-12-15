@@ -176,10 +176,12 @@ export class SettingsMainElement extends SettingsMainElementBase {
       // Nothing to do for view switching, though a query parameter like
       // `settingId` may have changed.
       this.pendingViewSwitching_.resolve();
-      this.focusDeepLinkedSetting_(effectiveRoute);
+      this.focusDeepLinkedSetting_(
+          effectiveRoute, /*canRestoreBackButton=*/ false);
       return;
     }
 
+    const previousRoute = this.lastRoute_;
     this.lastRoute_ = effectiveRoute;
     await this.updateComplete;
 
@@ -196,10 +198,21 @@ export class SettingsMainElement extends SettingsMainElementBase {
     await this.$.switcher.switchView(
         sectionElement.id, 'no-animation', 'no-animation');
     this.pendingViewSwitching_.resolve();
-    this.focusDeepLinkedSetting_(effectiveRoute);
+    // Mirrors SettingsViewMixinLit.onViewEnterStart_(), restricted to the same
+    // section so cross-section deep links to a shallower subpage still restore
+    // the back button; popstate is omitted because getDeepLinkSettingId()
+    // returns null on popstate.
+    const isNavigatingBack = !!previousRoute &&
+        previousRoute.section === effectiveRoute.section &&
+        previousRoute.depth > effectiveRoute.depth;
+    this.focusDeepLinkedSetting_(
+        effectiveRoute,
+        /*canRestoreBackButton=*/ !isNavigatingBack &&
+            effectiveRoute.isSubpage());
   }
 
-  private async focusDeepLinkedSetting_(effectiveRoute: Route) {
+  private async focusDeepLinkedSetting_(
+      effectiveRoute: Route, canRestoreBackButton: boolean) {
     const settingId = getDeepLinkSettingId();
     if (settingId === null) {
       return;
@@ -213,12 +226,18 @@ export class SettingsMainElement extends SettingsMainElementBase {
       return;
     }
 
-    const sectionElement =
-        this.$.switcher.querySelector(`#${effectiveRoute.section}`);
-    assert(sectionElement);
-    const plugin = sectionElement.firstElementChild;
+    const plugin = this.$.switcher.querySelector<CrLitElement&SettingsPlugin>(
+        `#${effectiveRoute.section} > *`);
     assert(plugin instanceof CrLitElement);
-    showDeepLinkedSetting(plugin);
+    const focused = await showDeepLinkedSetting(plugin);
+    if (!focused && canRestoreBackButton && this.isConnected &&
+        this.lastRoute_ === effectiveRoute &&
+        getDeepLinkSettingId() === settingId) {
+      // Subpages skip focusBackButton() while a deep link is pending; restore
+      // it if the target could not be focused.
+      assert(plugin.focusBackButton);
+      plugin.focusBackButton();
+    }
   }
 
   // Exposed for tests, to allow making visibility assertions about

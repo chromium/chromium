@@ -17,8 +17,8 @@ import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {routes} from '../route.js';
-import {RouteObserverMixinLit} from '../router.js';
 import type {Route} from '../router.js';
+import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 import type {SettingsSimpleConfirmationDialogElement} from '../simple_confirmation_dialog.js';
 
 import {GlicBrowserProxyImpl} from './glic_browser_proxy.js';
@@ -27,7 +27,7 @@ import {getCss} from './glic_login_permissions_page.css.js';
 import {getHtml} from './glic_login_permissions_page.html.js';
 
 const SettingsGlicLoginPermissionsPageElementBase =
-    RouteObserverMixinLit(WebUiListenerMixinLit(I18nMixinLit(CrLitElement)));
+    SettingsViewMixinLit(WebUiListenerMixinLit(I18nMixinLit(CrLitElement)));
 
 export class SettingsGlicLoginPermissionsPageElement extends
     SettingsGlicLoginPermissionsPageElementBase {
@@ -48,11 +48,8 @@ export class SettingsGlicLoginPermissionsPageElement extends
       actorLoginPermissions_: {type: Array},
       isOnline_: {type: Boolean},
       selectedPermissionToRemove_: {type: Object},
-      routePath: {type: String},
     };
   }
-
-  accessor routePath: string = '';
 
   protected accessor actorLoginPermissions_: LoginPermission[] = [];
   protected accessor selectedPermissionToRemove_: LoginPermission|null = null;
@@ -61,7 +58,8 @@ export class SettingsGlicLoginPermissionsPageElement extends
   private browserProxy_: GlicBrowserProxy = GlicBrowserProxyImpl.getInstance();
   private eventTracker_: EventTracker = new EventTracker();
 
-  override currentRouteChanged(newRoute: Route, _oldRoute?: Route) {
+  override currentRouteChanged(newRoute: Route, oldRoute?: Route) {
+    super.currentRouteChanged(newRoute, oldRoute);
     if (newRoute === routes.GEMINI_LOGIN) {
       this.browserProxy_.startObservingActorLoginPermissions();
       this.browserProxy_.getActorLoginPermissions().then(permissions => {
@@ -122,6 +120,11 @@ export class SettingsGlicLoginPermissionsPageElement extends
     return this.i18n(
         'glicRemoveActorLoginDialogDescription',
         this.selectedPermissionToRemove_.displayName);
+  }
+
+  // SettingsViewMixinLit implementation.
+  override focusBackButton() {
+    this.shadowRoot.querySelector('settings-subpage')!.focusBackButton();
   }
 }
 

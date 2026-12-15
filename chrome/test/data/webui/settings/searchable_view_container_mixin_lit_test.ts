@@ -15,8 +15,15 @@ suite('SearchableViewContainerMixinLit', function() {
       return 'test-parent-view-lit';
     }
 
+    focusBackButtonCount: number = 0;
+
     override render() {
       return html`<slot></slot>`;
+    }
+
+    // Override SettingsViewMixinLit
+    override focusBackButton() {
+      this.focusBackButtonCount++;
     }
 
     // Override SettingsViewMixinLit
@@ -233,5 +240,31 @@ suite('SearchableViewContainerMixinLit', function() {
     assertEquals(0, result.matchCount);
     assertFalse(result.wasClearSearch);
     assertDomState([false, false], [false, false]);
+  });
+
+  test('focusBackButton', async function() {
+    const viewManager = testElement.shadowRoot.querySelector('cr-view-manager');
+    assertTrue(!!viewManager);
+    const parentView0 =
+        testElement.shadowRoot.querySelector<TestParentViewLitElement>(
+            '#parentView0');
+    const parentView1 =
+        testElement.shadowRoot.querySelector<TestParentViewLitElement>(
+            '#parentView1');
+    assertTrue(!!parentView0);
+    assertTrue(!!parentView1);
+
+    await viewManager.switchView('parentView0', 'no-animation', 'no-animation');
+    // Reset any call triggered by SettingsViewMixinLit on 'view-enter-start'.
+    parentView0.focusBackButtonCount = 0;
+    testElement.focusBackButton();
+    assertEquals(1, parentView0.focusBackButtonCount);
+    assertEquals(0, parentView1.focusBackButtonCount);
+
+    await viewManager.switchView('parentView1', 'no-animation', 'no-animation');
+    parentView1.focusBackButtonCount = 0;
+    testElement.focusBackButton();
+    assertEquals(1, parentView0.focusBackButtonCount);
+    assertEquals(1, parentView1.focusBackButtonCount);
   });
 });

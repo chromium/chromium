@@ -8,12 +8,12 @@ import 'chrome://settings/lazy_load.js';
 
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import type {SettingsCookiesPageElement, SettingsDoNotTrackToggleElement} from 'chrome://settings/lazy_load.js';
-import type {Route, SettingsMainElement} from 'chrome://settings/settings.js';
+import type {CrLinkRowElement, Route, SettingsMainElement} from 'chrome://settings/settings.js';
 import {loadTimeData, PrefService, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SettingId} from 'chrome://settings/settings.js';
 // <if expr="not is_chromeos">
 import {SecurityPageBrowserProxyImpl} from 'chrome://settings/settings.js';
 // </if>
-import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 // <if expr="not is_chromeos">
@@ -38,6 +38,9 @@ suite('SettingsMainFocus', function() {
     await settingsMain.whenViewSwitchingDone();
     await microtasksFinished();
     await new Promise(resolve => requestAnimationFrame(resolve));
+    // Allow <settings-main>'s back-button fallback (and the subpage's async
+    // focusBackButton()) to settle.
+    await microtasksFinished();
   }
 
   function navigateWithSettingId(route: Route, settingId: SettingId) {
@@ -85,14 +88,6 @@ suite('SettingsMainFocus', function() {
     await settingsMain.whenViewSwitchingDone();
   });
 
-  test('DeepLinkFocusesSettingOnNavigation', async function() {
-    navigateWithSettingId(routes.COOKIES, SettingId.kDoNotTrack);
-    await waitForDeepLink();
-
-    const doNotTrack = getDoNotTrackToggle();
-    assertEquals(doNotTrack.$.toggle.$.control, getDeepActiveElement());
-  });
-
   test('DeepLinkFocusesSettingOnLoad', async function() {
     settingsMain.remove();
     navigateWithSettingId(routes.COOKIES, SettingId.kDoNotTrack);
@@ -101,6 +96,33 @@ suite('SettingsMainFocus', function() {
 
     const doNotTrack = getDoNotTrackToggle();
     assertEquals(doNotTrack.$.toggle.$.control, getDeepActiveElement());
+  });
+
+  test('DeepLinkFocusesSettingOnNavigation', async function() {
+    // Visit Cookies once first so we can observe whether the back button ever
+    // receives focus when navigating back into it via a deep link.
+    Router.getInstance().navigateTo(routes.COOKIES);
+    await settingsMain.whenViewSwitchingDone();
+    await microtasksFinished();
+    const subpage =
+        getCookiesPage().shadowRoot.querySelector('settings-subpage');
+    assertTrue(!!subpage);
+    assertEquals(subpage.$.closeButton, getDeepActiveElement());
+
+    let backButtonFocused = false;
+    subpage.$.closeButton.addEventListener('focus', () => {
+      backButtonFocused = true;
+    });
+
+    Router.getInstance().navigateTo(routes.PRIVACY);
+    await settingsMain.whenViewSwitchingDone();
+
+    navigateWithSettingId(routes.COOKIES, SettingId.kDoNotTrack);
+    await waitForDeepLink();
+
+    const doNotTrack = getDoNotTrackToggle();
+    assertEquals(doNotTrack.$.toggle.$.control, getDeepActiveElement());
+    assertFalse(backButtonFocused);
   });
 
   test('DeepLinkKeepsBackButtonFocusedForMissingSetting', async function() {
@@ -112,6 +134,68 @@ suite('SettingsMainFocus', function() {
     assertTrue(!!subpage);
     assertEquals(subpage.$.closeButton, getDeepActiveElement());
   });
+
+  test(
+      'DeepLinkKeepsBackButtonFocusedOnLoadForMissingSetting',
+      async function() {
+        settingsMain.remove();
+        navigateWithSettingId(routes.COOKIES, SettingId.kThemes);
+        createSettingsMain();
+        await waitForDeepLink();
+
+        const subpage =
+            getCookiesPage().shadowRoot.querySelector('settings-subpage');
+        assertTrue(!!subpage);
+        assertEquals(subpage.$.closeButton, getDeepActiveElement());
+      });
+
+  test(
+      'DeepLinkUpNavigationPreservesFocusConfigForMissingSetting',
+      async function() {
+        // Navigate down to a child of Cookies (depth 3), then up to Cookies
+        // (depth 2) with a missing setting ID. <settings-main> must not
+        // clobber SettingsViewMixinLit's getFocusConfig() focus with the back
+        // button.
+        Router.getInstance().navigateTo(routes.COOKIES);
+        await settingsMain.whenViewSwitchingDone();
+        Router.getInstance().navigateTo(routes.SITE_SETTINGS_ALL);
+        await settingsMain.whenViewSwitchingDone();
+
+        navigateWithSettingId(routes.COOKIES, SettingId.kThemes);
+        await waitForDeepLink();
+
+        const cookiesPage = getCookiesPage();
+        const trigger = cookiesPage.shadowRoot.querySelector<CrLinkRowElement>(
+            '#siteDataTrigger');
+        assertTrue(!!trigger);
+        assertEquals(trigger.$.icon, getDeepActiveElement());
+      });
+
+  test(
+      'DeepLinkCrossSectionShallowerSubpageRestoresBackButtonForMissingSetting',
+      async function() {
+        // Navigate from a depth-3 subpage in Privacy to a depth-2 subpage in
+        // another section with a missing setting ID. The depth decrease is
+        // cross-section (not navigating up to a parent view), so
+        // <settings-main> should still restore the back button.
+        assertTrue(routes.SITE_SETTINGS_ALL.depth > routes.TRAVEL.depth);
+        assertTrue(routes.SITE_SETTINGS_ALL.section !== routes.TRAVEL.section);
+        Router.getInstance().navigateTo(routes.SITE_SETTINGS_ALL);
+        await settingsMain.whenViewSwitchingDone();
+
+        navigateWithSettingId(routes.TRAVEL, SettingId.kThemes);
+        await waitForDeepLink();
+
+        const autofillIndex = settingsMain.shadowRoot.querySelector(
+            'settings-autofill-page-index');
+        assertTrue(!!autofillIndex);
+        const travelPage =
+            autofillIndex.shadowRoot.querySelector('settings-travel-page');
+        assertTrue(!!travelPage);
+        const subpage = travelPage.shadowRoot.querySelector('settings-subpage');
+        assertTrue(!!subpage);
+        assertEquals(subpage.$.closeButton, getDeepActiveElement());
+      });
 
   // <if expr="not is_chromeos">
   test('DeepLinkFocusesSettingOnSameRoute', async function() {

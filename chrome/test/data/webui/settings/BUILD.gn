@@ -171,6 +171,7 @@ build_webui_tests("build") {
     "settings_search_manager_test.ts",
     "settings_section_test.ts",
     "settings_slider_test.ts",
+    "settings_subpage_focus_test.ts",
     "settings_subpage_test.ts",
     "settings_toggle_button_test.ts",
     "settings_ui_test.ts",

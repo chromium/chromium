@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {CrLitElement, html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-import {Router, routes, SettingsViewMixinLit} from 'chrome://settings/settings.js';
+import {loadTimeData, Router, routes, SettingId, SettingsViewMixinLit} from 'chrome://settings/settings.js';
 import type {Route} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 
@@ -53,6 +53,7 @@ suite('SettingsViewMixinLit', function() {
   customElements.define(TestChildViewElement.is, TestChildViewElement);
 
   setup(function() {
+    loadTimeData.overrideValues({enableSettingsSearch2026: false});
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     Router.getInstance().navigateTo(routes.BASIC);
   });
@@ -129,6 +130,28 @@ suite('SettingsViewMixinLit', function() {
     // hosts all parent and child views.
     Router.getInstance().navigateTo(routes.SECURITY);
     assertFalse(Router.getInstance().lastRouteChangeWasPopstate());
+    childView.dispatchEvent(new Event('view-enter-start'));
+    assertEquals(
+        childView.shadowRoot.querySelector('#back')!.id,
+        childView.shadowRoot.activeElement!.id);
+  });
+
+  test('ChildViewSkipsBackButtonWhenDeepLinking', function() {
+    loadTimeData.overrideValues({enableSettingsSearch2026: true});
+    const childView =
+        document.createElement('test-child-view') as TestChildViewElement;
+    document.body.appendChild(childView);
+    assertEquals(null, childView.shadowRoot.activeElement);
+
+    Router.getInstance().navigateTo(
+        routes.SECURITY,
+        new URLSearchParams({settingId: `${SettingId.kSecureDns}`}));
+    childView.dispatchEvent(new Event('view-enter-start'));
+    assertEquals(null, childView.shadowRoot.activeElement);
+
+    // Without a settingId, navigating to the child route focuses #back.
+    Router.getInstance().navigateTo(routes.BASIC);
+    Router.getInstance().navigateTo(routes.SECURITY);
     childView.dispatchEvent(new Event('view-enter-start'));
     assertEquals(
         childView.shadowRoot.querySelector('#back')!.id,

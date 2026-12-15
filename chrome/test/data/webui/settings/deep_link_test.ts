@@ -5,7 +5,7 @@
 import {getDeepActiveElement} from 'chrome://resources/js/util.js';
 import {CrLitElement, html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {getDeepLinkSettingId, loadTimeData, Router, routes, SettingId, showDeepLinkedSetting} from 'chrome://settings/settings.js';
-import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {getTrustedHtml} from 'chrome://webui-test/trusted_html.js';
 
@@ -51,6 +51,12 @@ suite('DeepLink', function() {
         <button id="fontSize" data-setting-id="${SettingId.kFontSize}" hidden>
           Font size
         </button>
+        <h2 data-setting-id="${SettingId.kSidePanelPosition}">
+          Side panel
+        </h2>
+        <select disabled data-setting-id="${SettingId.kShowHomeButton}">
+          <option>Option</option>
+        </select>
         <test-nested id="hiddenNested" hidden></test-nested>
         <test-nested id="nested"></test-nested>
       `;
@@ -81,8 +87,21 @@ suite('DeepLink', function() {
     assertEquals(null, view.shadowRoot.activeElement);
 
     navigateWithSettingId(SettingId.kThemes);
-    await showDeepLinkedSetting(view);
+    assertTrue(await showDeepLinkedSetting(view));
     assertEquals(view.$.themes, getDeepActiveElement());
+  });
+
+  test('ReturnsFalseForUnfocusableSetting', async function() {
+    const view = await createView();
+    assertEquals(null, view.shadowRoot.activeElement);
+
+    navigateWithSettingId(SettingId.kSidePanelPosition);
+    assertFalse(await showDeepLinkedSetting(view));
+    assertEquals(null, view.shadowRoot.activeElement);
+
+    navigateWithSettingId(SettingId.kShowHomeButton);
+    assertFalse(await showDeepLinkedSetting(view));
+    assertEquals(null, view.shadowRoot.activeElement);
   });
 
   test('FocusesSettingInNestedComponent', async function() {
@@ -91,7 +110,7 @@ suite('DeepLink', function() {
     // #hiddenNested appears earlier in DOM order with the same setting ID, so
     // this also verifies that hidden nested components are skipped.
     navigateWithSettingId(SettingId.kPageZoom);
-    await showDeepLinkedSetting(view);
+    assertTrue(await showDeepLinkedSetting(view));
     assertEquals(view.$.nested.$.pageZoom, getDeepActiveElement());
   });
 
@@ -114,7 +133,7 @@ suite('DeepLink', function() {
     assertEquals(0, container.scrollTop);
 
     navigateWithSettingId(SettingId.kThemes);
-    await showDeepLinkedSetting(view);
+    assertTrue(await showDeepLinkedSetting(view));
 
     const containerRect = container.getBoundingClientRect();
     const targetRect = view.$.themes.getBoundingClientRect();
@@ -126,7 +145,7 @@ suite('DeepLink', function() {
   test('IgnoresHiddenSetting', async function() {
     const view = await createView();
     navigateWithSettingId(SettingId.kFontSize);
-    await showDeepLinkedSetting(view);
+    assertFalse(await showDeepLinkedSetting(view));
     assertEquals(null, view.shadowRoot.activeElement);
   });
 
@@ -153,7 +172,7 @@ suite('DeepLink', function() {
     navigateWithSettingId(SettingId.kThemes);
     const whenDone = showDeepLinkedSetting(view);
     Router.getInstance().navigateTo(routes.FONTS);
-    await whenDone;
+    assertFalse(await whenDone);
     assertEquals(null, view.shadowRoot.activeElement);
   });
 
@@ -162,7 +181,7 @@ suite('DeepLink', function() {
     navigateWithSettingId(SettingId.kThemes);
     const whenDone = showDeepLinkedSetting(view);
     Router.getInstance().navigateTo(routes.APPEARANCE);
-    await whenDone;
+    assertFalse(await whenDone);
     assertEquals(null, view.shadowRoot.activeElement);
   });
 

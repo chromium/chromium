@@ -22,4 +22,7 @@ export interface SettingsPlugin {
   // SearchResult object. It is the responsibility of a plugin to invoke search
   // and add any highlights before resolving the returned Promise.
   searchContents(query: string): Promise<SearchResult>;
+
+  // Focuses the back button of the active subpage view, if any.
+  focusBackButton?(): void;
 }

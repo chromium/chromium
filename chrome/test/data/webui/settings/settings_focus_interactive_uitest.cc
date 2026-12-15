@@ -43,6 +43,10 @@ IN_PROC_BROWSER_TEST_F(SettingsFocusTest, SettingsViewMixinLit) {
   RunTest("settings/settings_view_mixin_lit_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsFocusTest, Subpage) {
+  RunTest("settings/settings_subpage_focus_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsFocusTest, SyncPage) {
   RunTest("settings/people_page_sync_page_interactive_test.js", "mocha.run()");
 }
