@@ -65,8 +65,7 @@ class ProfileTabWindowLookupImpl implements ProfileTabWindowLookup {
             if (tabModel.containsTabGroup(tabGroupId)) {
                 return mTabWindowManager.getWindowIdForSelector(selector);
             }
-            if (includeClosingGroups
-                    && TabWindowManagerImpl.hasGroupInComprehensiveModel(tabModel, tabGroupId)) {
+            if (includeClosingGroups && hasGroupInComprehensiveModel(tabModel, tabGroupId)) {
                 return mTabWindowManager.getWindowIdForSelector(selector);
             }
         }
@@ -103,6 +102,15 @@ class ProfileTabWindowLookupImpl implements ProfileTabWindowLookup {
             @Nullable TabModelSelector selector, @TabId int tabId) {
         TabModel tabModel = getMatchingTabModel(selector);
         return tabModel != null ? tabModel.getTabById(tabId) : null;
+    }
+
+    private static boolean hasGroupInComprehensiveModel(TabModel tabModel, TabGroupId tabGroupId) {
+        for (Tab tab : tabModel.getComprehensiveModel()) {
+            if (tabGroupId.equals(tab.getTabGroupId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private @Nullable TabModel getMatchingTabModel(@Nullable TabModelSelector selector) {

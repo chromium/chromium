@@ -46,7 +46,7 @@ import org.chromium.chrome.browser.tab_group_suggestion.SuggestionMetricsService
 import org.chromium.chrome.browser.tab_ui.TabSwitcherGroupSuggestionService.SuggestionLifecycleObserver;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
-import org.chromium.chrome.browser.tabwindow.TabWindowManager;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tasks.tab_management.MessageCardView.ServiceDismissActionProvider;
 import org.chromium.chrome.browser.tasks.tab_management.MessageService.MessageModelFactory;
 import org.chromium.chrome.browser.tasks.tab_management.TabGroupSuggestionMessageService.StartMergeAnimation;
@@ -81,7 +81,7 @@ public class TabGroupSuggestionMessageServiceUnitTest {
     @Mock private SuggestionLifecycleObserver mSuggestionLifecycleObserver;
     @Mock private StartMergeAnimation mStartMergeAnimation;
     @Mock private SuggestionMetricsService mSuggestionMetricsService;
-    @Mock private TabWindowManager mTabWindowManager;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
     @Mock private Tab mTab1;
     @Mock private Tab mTab2;
     @Mock private Tab mTab3;
@@ -110,7 +110,7 @@ public class TabGroupSuggestionMessageServiceUnitTest {
                                 tabModelSupplier,
                                 mAddOnMessageAfterTabCallback,
                                 mStartMergeAnimation,
-                                mTabWindowManager));
+                                mProfileTabWindowLookup));
         mTabGroupSuggestionMessageService.initialize(mServiceDismissActionProvider);
 
         doAnswer(
@@ -220,7 +220,7 @@ public class TabGroupSuggestionMessageServiceUnitTest {
         List<Tab> tabs = List.of(mTab1, mTab2);
         TabGroupId tabGroupId = TabGroupId.generateNew();
         when(mTab1.getTabGroupId()).thenReturn(tabGroupId);
-        when(mTabWindowManager.findWindowIdForTabGroup(tabGroupId)).thenReturn(1);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(tabGroupId)).thenReturn(1);
 
         mTabGroupSuggestionMessageService.addGroupMessageForTabs(
                 tabIds, mSuggestionLifecycleObserver);

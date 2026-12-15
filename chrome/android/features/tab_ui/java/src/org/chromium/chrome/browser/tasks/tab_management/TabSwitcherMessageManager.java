@@ -382,7 +382,7 @@ public class TabSwitcherMessageManager {
                             mCurrentTabModelSupplier,
                             this::addTabGroupSuggestionMessage,
                             this::translateStartMergeAnimation,
-                            mTabWindowManager);
+                            mTabWindowManager.forProfile(profile));
             mMessageCardProvider.subscribeMessageService(mTabGroupSuggestionMessageService);
         }
         mPriceWelcomeMessageController =

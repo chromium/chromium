@@ -61,6 +61,7 @@ import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
+import org.chromium.chrome.browser.tabwindow.ProfileTabWindowLookup;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tasks.tab_management.PriceMessageService.PriceWelcomeMessageReviewActionProvider;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties.UiType;
@@ -116,6 +117,7 @@ public class TabSwitcherMessageManagerUnitTest {
     @Mock private TabArchiveSettings mTabArchiveSettings;
     @Mock private Supplier<LayoutStateProvider> mLayoutStateProviderSupplier;
     @Mock private TabWindowManager mTabWindowManager;
+    @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
     @Captor private ArgumentCaptor<TabModelObserver> mTabModelObserverCaptor;
 
     @Captor
@@ -151,6 +153,7 @@ public class TabSwitcherMessageManagerUnitTest {
         doNothing().when(mTabModel).addObserver(any());
         doReturn(mProfile).when(mTabModel).getProfile();
         doReturn(mProfile).when(mProfile).getOriginalProfile();
+        when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
 
         mCurrentTabModelSupplier.set(mTabModel);
         when(mTabArchiveSettings.getArchivedTabCountSupplier()).thenReturn(mTabCountSupplier);

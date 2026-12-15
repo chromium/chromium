@@ -2117,7 +2117,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                     tabGroupId, tabGroupSyncService, tabModel);
                         } else {
                             final @WindowId int windowId =
-                                    TabWindowManagerSingleton.getInstance()
+                                    TabWindowManagerSingleton.getForProfile(profile)
                                             .findWindowIdForTabGroup(syncGroup.localId.tabGroupId);
                             if (windowId == INVALID_WINDOW_ID) return;
 

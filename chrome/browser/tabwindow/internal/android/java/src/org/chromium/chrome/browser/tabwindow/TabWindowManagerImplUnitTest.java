@@ -76,7 +76,6 @@ import org.chromium.chrome.browser.tabmodel.StubTabModel;
 import org.chromium.chrome.browser.tabmodel.SupportedProfileType;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
-import org.chromium.chrome.browser.tabmodel.TabList;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelType;
@@ -121,10 +120,7 @@ public class TabWindowManagerImplUnitTest {
     @Mock private Destroyable mDestroyable;
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabModel mTabModel;
-    @Mock private TabModel mIncognitoTabModel;
     @Mock private TabGroupSyncService mTabGroupSyncService;
-    @Mock private Tab mClosingTab;
-    @Mock private TabList mComprehensiveModel;
 
     private final List<TabWindowManagerImpl> mCreatedManagers = new ArrayList<>();
     private OneshotSupplierImpl<ProfileProvider> mProfileProviderSupplier;
@@ -1557,81 +1553,6 @@ public class TabWindowManagerImplUnitTest {
 
         destroyActivity(activityController0);
         tabWindowManager.destroy();
-    }
-
-    @Test
-    public void testFindWindowIdForTabGroup_found() {
-        when(mTabModelSelectorFactory.buildHeadlessSelector(anyInt(), any()))
-                .thenReturn(new Pair<>(mTabModelSelector, mDestroyable));
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabModelSelector.getModels()).thenReturn(List.of(mTabModel));
-        when(mTabModel.containsTabGroup(GROUP_ID)).thenReturn(true);
-        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
-        tabWindowManager.requestSelectorWithoutActivity(1, mProfile);
-        assertEquals(1, tabWindowManager.findWindowIdForTabGroup(GROUP_ID));
-    }
-
-    @Test
-    @EnableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
-    public void testFindWindowIdForTabGroup_incognito_flagEnabled() {
-        when(mIncognitoTabModel.isIncognito()).thenReturn(true);
-        when(mTabModelSelectorFactory.buildHeadlessSelector(anyInt(), any()))
-                .thenReturn(new Pair<>(mTabModelSelector, mDestroyable));
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabModelSelector.getModels()).thenReturn(List.of(mTabModel, mIncognitoTabModel));
-        when(mTabModel.containsTabGroup(GROUP_ID)).thenReturn(false);
-        when(mIncognitoTabModel.containsTabGroup(GROUP_ID)).thenReturn(true);
-
-        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
-        tabWindowManager.requestSelectorWithoutActivity(1, mProfile);
-        assertEquals(1, tabWindowManager.findWindowIdForTabGroup(GROUP_ID));
-    }
-
-    @Test
-    @DisableFeatures(ChromeFeatureList.CROSS_WINDOW_TAB_GROUP_OPERATIONS)
-    public void testFindWindowIdForTabGroup_incognito_flagDisabled() {
-        when(mIncognitoTabModel.isIncognito()).thenReturn(true);
-        when(mTabModelSelectorFactory.buildHeadlessSelector(anyInt(), any()))
-                .thenReturn(new Pair<>(mTabModelSelector, mDestroyable));
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabModelSelector.getModels()).thenReturn(List.of(mTabModel, mIncognitoTabModel));
-        when(mTabModel.containsTabGroup(GROUP_ID)).thenReturn(false);
-        when(mIncognitoTabModel.containsTabGroup(GROUP_ID)).thenReturn(true);
-
-        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
-        tabWindowManager.requestSelectorWithoutActivity(1, mProfile);
-        assertEquals(INVALID_WINDOW_ID, tabWindowManager.findWindowIdForTabGroup(GROUP_ID));
-    }
-
-    @Test
-    public void testFindWindowIdForTabGroup_notFound() {
-        assertEquals(INVALID_WINDOW_ID, mSubject.findWindowIdForTabGroup(GROUP_ID));
-    }
-
-    @Test
-    public void testFindWindowIdForTabGroup_closingInComprehensiveModel() {
-        when(mTabModelSelectorFactory.buildHeadlessSelector(anyInt(), any()))
-                .thenReturn(new Pair<>(mTabModelSelector, mDestroyable));
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mTabModelSelector.getModels()).thenReturn(List.of(mTabModel));
-        when(mTabModel.containsTabGroup(GROUP_ID)).thenReturn(false);
-
-        when(mClosingTab.getTabGroupId()).thenReturn(GROUP_ID);
-        when(mComprehensiveModel.iterator()).thenAnswer(inv -> List.of(mClosingTab).iterator());
-        when(mTabModel.getComprehensiveModel()).thenReturn(mComprehensiveModel);
-
-        TabWindowManagerImpl tabWindowManager = createTabWindowManager(mTabModelSelectorFactory);
-        tabWindowManager.requestSelectorWithoutActivity(1, mProfile);
-
-        assertEquals(
-                INVALID_WINDOW_ID,
-                tabWindowManager.findWindowIdForTabGroup(
-                        GROUP_ID, /* includeClosingGroups= */ false));
-        assertEquals(INVALID_WINDOW_ID, tabWindowManager.findWindowIdForTabGroup(GROUP_ID));
-        assertEquals(
-                1,
-                tabWindowManager.findWindowIdForTabGroup(
-                        GROUP_ID, /* includeClosingGroups= */ true));
     }
 
     @Test

@@ -2715,7 +2715,9 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
 
             @Override
             public @WindowId int findWindowIdForTabGroup(TabGroupId tabGroupId) {
-                return TabWindowManagerSingleton.getInstance().findWindowIdForTabGroup(tabGroupId);
+                return TabWindowManagerSingleton.getForProfile(
+                                mProfileSupplier.asNonNull().get().getOriginalProfile())
+                        .findWindowIdForTabGroup(tabGroupId);
             }
 
             @Override
