@@ -26,6 +26,8 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_INDEXEDDB_IDB_DATABASE_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_INDEXEDDB_IDB_DATABASE_H_
 
+#include <stdint.h>
+
 #include <memory>
 
 #include "base/byte_size.h"
@@ -160,6 +162,10 @@ class MODULES_EXPORT IDBDatabase final
   void RevertObjectStoreCreation(int64_t object_store_id);
   void RevertObjectStoreMetadata(
       scoped_refptr<IDBObjectStoreMetadata> old_metadata);
+
+  static constexpr bool IsValidTransactionId(int64_t transaction_id) {
+    return transaction_id > 0;
+  }
 
   static int64_t NextTransactionId();
 

@@ -25,16 +25,20 @@
 
 #include "third_party/blink/renderer/modules/indexeddb/idb_database.h"
 
-#include <limits>
+#include <stdint.h>
+
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <utility>
 
-#include "base/atomic_sequence_num.h"
 #include "base/byte_size.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/frame/lifecycle.mojom-blink.h"
 #include "third_party/blink/public/mojom/indexeddb/indexeddb.mojom-blink.h"
@@ -63,6 +67,7 @@
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/assertions.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/hash_traits.h"
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 
 namespace blink {
@@ -208,11 +213,16 @@ void IDBDatabase::Trace(Visitor* visitor) const {
 }
 
 int64_t IDBDatabase::NextTransactionId() {
-  // Starts at 1, unlike AtomicSequenceNumber.
-  // Only keep a 32-bit counter to allow ports to use the other 32
-  // bits of the id.
-  static base::AtomicSequenceNumber current_transaction_id;
-  return current_transaction_id.GetNext() + 1;
+  static_assert(!IsValidTransactionId(HashTraits<int64_t>::EmptyValue()));
+  static_assert(!IsValidTransactionId(HashTraits<int64_t>::DeletedValue()));
+  // Valid IDs are strictly positive signed 64-bit integers ([1, INT64_MAX]),
+  // excluding HashTraits<int64_t> empty (0) and deleted (-1) sentinels and
+  // leaving a large guard band against wrap.
+  static std::atomic<uint64_t> next_transaction_id{1};
+  const uint64_t next_id =
+      next_transaction_id.fetch_add(1, std::memory_order_relaxed);
+  CHECK_GE(next_id, 1u);
+  return base::checked_cast<int64_t>(next_id);
 }
 
 void IDBDatabase::SetMetadata(const IDBDatabaseMetadata& metadata) {
@@ -226,11 +236,12 @@ void IDBDatabase::SetDatabaseMetadata(const IDBDatabaseMetadata& metadata) {
 void IDBDatabase::TransactionCreated(IDBTransaction* transaction) {
   TRACE_EVENT0("IndexedDB", "IDBDatabase::TransactionCreated");
   DCHECK(transaction);
-  DCHECK(!transactions_.Contains(transaction->Id()));
-  transactions_.insert(transaction->Id(), transaction);
+  const int64_t transaction_id = transaction->Id();
+  CHECK(IsValidTransactionId(transaction_id));
+  CHECK(transactions_.insert(transaction_id, transaction).is_new_entry);
 
   if (shared_connection_) {
-    shared_connection_->RegisterTransaction(transaction->Id(), this);
+    shared_connection_->RegisterTransaction(transaction_id, this);
   }
 
   // Log a histogram when the number of active transactions becomes unusually
@@ -268,12 +279,15 @@ void IDBDatabase::TransactionWillFinish(const IDBTransaction* transaction) {
 
 void IDBDatabase::TransactionFinished(const IDBTransaction* transaction) {
   DCHECK(transaction);
-  DCHECK(transactions_.Contains(transaction->Id()));
-  DCHECK_EQ(transactions_.at(transaction->Id()), transaction);
-  transactions_.erase(transaction->Id());
+  const int64_t transaction_id = transaction->Id();
+  CHECK(IsValidTransactionId(transaction_id));
+  auto it = transactions_.find(transaction_id);
+  CHECK(it != transactions_.end());
+  DCHECK_EQ(it->value, transaction);
+  transactions_.erase(it);
 
   if (shared_connection_) {
-    shared_connection_->UnregisterTransaction(transaction->Id());
+    shared_connection_->UnregisterTransaction(transaction_id);
   }
 
   TransactionWillFinish(transaction);
@@ -316,7 +330,10 @@ void IDBDatabase::VersionChange(int64_t old_version, int64_t new_version) {
 void IDBDatabase::Abort(int64_t transaction_id,
                         mojom::blink::IDBException code,
                         const String& message) {
-  DCHECK(transactions_.Contains(transaction_id));
+  CHECK(IsValidTransactionId(transaction_id));
+  auto it = transactions_.find(transaction_id);
+  CHECK(it != transactions_.end());
+  IDBTransaction* transaction = it->value;
   DOMException* dom_exception;
   if (code == mojom::blink::IDBException::kQuotaError &&
       RuntimeEnabledFeatures::QuotaExceededErrorUpdateEnabled()) {
@@ -325,12 +342,14 @@ void IDBDatabase::Abort(int64_t transaction_id,
     dom_exception = MakeGarbageCollected<DOMException>(
         static_cast<DOMExceptionCode>(code), message);
   }
-  transactions_.at(transaction_id)->OnAbort(dom_exception);
+  transaction->OnAbort(dom_exception);
 }
 
 void IDBDatabase::Complete(int64_t transaction_id) {
-  DCHECK(transactions_.Contains(transaction_id));
-  transactions_.at(transaction_id)->OnComplete();
+  CHECK(IsValidTransactionId(transaction_id));
+  auto it = transactions_.find(transaction_id);
+  CHECK(it != transactions_.end());
+  it->value->OnComplete();
 }
 
 DOMStringList* IDBDatabase::objectStoreNames() const {
