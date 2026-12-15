@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <title>SVGPointList simple API test</title>
-<script src="../../resources/testharness.js"></script>
-<script src="../../resources/testharnessreport.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
 <svg id="svg" xmlns="http://www.w3.org/2000/svg" width="200" height="200">
   <polyline id="poly1" stroke="green" points="0 0 100 0 100 100 0 100"/>
 </svg>
@@ -121,7 +121,11 @@
     assert_points(poly1, [[0, 100]]);
 
     // Test uncommon arguments for appendItem()
-    assert_point_equals(poly1.points.appendItem(point), {x: 200, y: 100});
+    const point2 = svg.createSVGPoint();
+    point2.x = 200;
+    point2.y = 100;
+    assert_point_equals(point2, {x: 200, y: 100});
+    assert_point_equals(poly1.points.appendItem(point2), point2);
     assert_points(poly1, [[0, 100], [200, 100]]);
   });
 </script>
