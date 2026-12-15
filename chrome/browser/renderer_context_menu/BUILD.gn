@@ -362,6 +362,8 @@ if (!is_android) {
       "//chrome/test/user_education",
       "//components/autofill/content/browser:test_support",
       "//components/feature_engagement/public",
+      "//components/language/core/browser",
+      "//components/prefs",
       "//components/proxy_config",
       "//components/reading_list/core",
       "//components/reading_list/core:test_support",
@@ -369,6 +371,7 @@ if (!is_android) {
       "//components/send_tab_to_self:features",
       "//components/send_tab_to_self:test_support",
       "//components/signin/public/base",
+      "//components/spellcheck/browser",
       "//components/spellcheck/common",
       "//components/sync/base",
       "//components/sync/model",
@@ -388,6 +391,10 @@ if (!is_android) {
         "//chrome/browser/ash/policy/dlp/test:test_support",
         "//chrome/browser/ui/ash/read_write_cards",
       ]
+    }
+
+    if (is_linux || is_chromeos || is_win) {
+      sources += [ "spelling_options_submenu_observer_unittest.cc" ]
     }
   }
 
@@ -456,14 +463,6 @@ if (!is_android) {
       "//ui/events:test_support",
       "//url",
     ]
-
-    if (is_linux || is_chromeos || is_win) {
-      sources += [
-        # This test is for the spelling options submenu that's only for
-        # Windows, ChromeOS, and Linux.
-        "spelling_options_submenu_observer_browsertest.cc",
-      ]
-    }
 
     if (is_chromeos) {
       deps += [

@@ -1,27 +1,27 @@
-// Copyright 2014 The Chromium Authors
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
 #include "chrome/browser/renderer_context_menu/spelling_options_submenu_observer.h"
 
 #include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "base/values.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/renderer_context_menu/mock_render_view_context_menu.h"
-#include "chrome/test/base/in_process_browser_test.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/spellcheck/browser/pref_names.h"
 #include "content/public/browser/context_menu_params.h"
-#include "content/public/test/browser_test.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace {
 
-// A test class used in this file. This test should be a browser test because it
-// accesses resources.
-class SpellingOptionsSubMenuObserverTest : public InProcessBrowserTest {
+class SpellingOptionsSubMenuObserverTest : public testing::Test {
  public:
   SpellingOptionsSubMenuObserverTest() = default;
 
@@ -32,7 +32,7 @@ class SpellingOptionsSubMenuObserverTest : public InProcessBrowserTest {
 
   ~SpellingOptionsSubMenuObserverTest() override = default;
 
-  void SetUpOnMainThread() override {
+  void SetUp() override {
     menu_ = std::make_unique<MockRenderViewContextMenu>(false);
     observer_ = std::make_unique<SpellingOptionsSubMenuObserver>(
         // Pass nullptr as a delegate so that submenu items do not get put into
@@ -41,7 +41,7 @@ class SpellingOptionsSubMenuObserverTest : public InProcessBrowserTest {
     menu_->SetObserver(observer_.get());
   }
 
-  void TearDownOnMainThread() override {
+  void TearDown() override {
     menu_->SetObserver(nullptr);
     observer_.reset();
     menu_.reset();
@@ -84,13 +84,14 @@ class SpellingOptionsSubMenuObserverTest : public InProcessBrowserTest {
   SpellingOptionsSubMenuObserver* observer() { return observer_.get(); }
 
  private:
+  content::BrowserTaskEnvironment task_environment_;
   std::unique_ptr<MockRenderViewContextMenu> menu_;
   std::unique_ptr<SpellingOptionsSubMenuObserver> observer_;
 };
 
 // Tests that selecting the "Use basic spell check" item toggles the value
 // of the "browser.enable_spellchecking" profile.
-IN_PROC_BROWSER_TEST_F(SpellingOptionsSubMenuObserverTest, ToggleSpelling) {
+TEST_F(SpellingOptionsSubMenuObserverTest, ToggleSpelling) {
   InitMenu(true, false, "en-US", std::vector<std::string>(1, "en-US"));
 
   // Verify this menu has the "Use basic spell check" item and this item
@@ -112,8 +113,8 @@ IN_PROC_BROWSER_TEST_F(SpellingOptionsSubMenuObserverTest, ToggleSpelling) {
   EXPECT_TRUE(menu()->IsCommandIdChecked(IDC_CHECK_SPELLING_WHILE_TYPING));
 }
 
-IN_PROC_BROWSER_TEST_F(SpellingOptionsSubMenuObserverTest,
-                       ToggleSpellingWithEnhancedSpellCheck) {
+TEST_F(SpellingOptionsSubMenuObserverTest,
+       ToggleSpellingWithEnhancedSpellCheck) {
   InitMenu(true, true, "en-US,es", std::vector<std::string>(1, "en-US"));
 
   // Verify that because 'Use Enhanced spell check' is checked, the
@@ -133,28 +134,21 @@ IN_PROC_BROWSER_TEST_F(SpellingOptionsSubMenuObserverTest,
 // Single accept language is selected based on the dictionaries preference.
 // Consequently selecting multilingual spellcheck should copy all accept
 // languages into spellcheck dictionaries preference.
-IN_PROC_BROWSER_TEST_F(SpellingOptionsSubMenuObserverTest, SelectMultilingual) {
+TEST_F(SpellingOptionsSubMenuObserverTest, SelectMultilingual) {
   InitMenu(true, false, "en-US,es", std::vector<std::string>(1, "en-US"));
   EXPECT_FALSE(menu()->IsCommandIdChecked(IDC_SPELLCHECK_MULTI_LINGUAL));
   EXPECT_TRUE(menu()->IsCommandIdChecked(IDC_SPELLCHECK_LANGUAGES_FIRST));
   EXPECT_FALSE(menu()->IsCommandIdChecked(IDC_SPELLCHECK_LANGUAGES_FIRST + 1));
 
   menu()->ExecuteCommand(IDC_SPELLCHECK_MULTI_LINGUAL, 0);
-  std::vector<std::string> dictionaries;
-  dictionaries.push_back("en-US");
-  dictionaries.push_back("es");
-  ExpectPreferences(true, dictionaries);
+  ExpectPreferences(true, {"en-US", "es"});
 }
 
 // Multilingual spellcheck is selected when all dictionaries are used for
 // spellcheck. Consequently selecting "English (United States)" should set
 // spellcheck dictionaries preferences to ["en-US"].
-IN_PROC_BROWSER_TEST_F(SpellingOptionsSubMenuObserverTest,
-                       SelectFirstLanguage) {
-  std::vector<std::string> dictionaries;
-  dictionaries.push_back("en-US");
-  dictionaries.push_back("es");
-  InitMenu(true, false, "en-US,es", dictionaries);
+TEST_F(SpellingOptionsSubMenuObserverTest, SelectFirstLanguage) {
+  InitMenu(true, false, "en-US,es", {"en-US", "es"});
   EXPECT_TRUE(menu()->IsCommandIdChecked(IDC_SPELLCHECK_MULTI_LINGUAL));
   EXPECT_FALSE(menu()->IsCommandIdChecked(IDC_SPELLCHECK_LANGUAGES_FIRST));
   EXPECT_FALSE(menu()->IsCommandIdChecked(IDC_SPELLCHECK_LANGUAGES_FIRST + 1));
@@ -164,16 +158,14 @@ IN_PROC_BROWSER_TEST_F(SpellingOptionsSubMenuObserverTest,
 }
 
 // Single dictionary should be selected based on preferences.
-IN_PROC_BROWSER_TEST_F(SpellingOptionsSubMenuObserverTest,
-                       SingleLanguageSelected) {
+TEST_F(SpellingOptionsSubMenuObserverTest, SingleLanguageSelected) {
   InitMenu(true, false, "en-US", std::vector<std::string>(1, "en-US"));
   EXPECT_TRUE(menu()->IsCommandIdChecked(IDC_SPELLCHECK_LANGUAGES_FIRST));
 }
 
 // Single dictionary should be deselected based on preferences. Selecting the
 // dictionary should update the preference.
-IN_PROC_BROWSER_TEST_F(SpellingOptionsSubMenuObserverTest,
-                       SelectTheOnlyLanguage) {
+TEST_F(SpellingOptionsSubMenuObserverTest, SelectTheOnlyLanguage) {
   InitMenu(true, false, "en-US", std::vector<std::string>());
   EXPECT_FALSE(menu()->IsCommandIdChecked(IDC_SPELLCHECK_LANGUAGES_FIRST));
 
