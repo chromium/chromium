@@ -13,11 +13,11 @@ import org.hamcrest.Matchers;
 import org.chromium.base.test.transit.ViewElement;
 import org.chromium.chrome.test.transit.page.BasePageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
+import org.chromium.chrome.test.transit.ui.TabModalDialogFacility;
 import org.chromium.ui.test.util.ViewUtils;
 
 /** The Ask-before-HTTP (HTTPS-First Mode) fallback dialog. */
-public class AskBeforeHttpDialogFacility extends ModalDialogFacility {
+public class AskBeforeHttpDialogFacility extends TabModalDialogFacility {
     public ViewElement<TextView> descriptionElement;
 
     public AskBeforeHttpDialogFacility() {

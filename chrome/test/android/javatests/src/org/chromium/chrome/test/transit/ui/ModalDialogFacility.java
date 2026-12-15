@@ -4,11 +4,13 @@
 
 package org.chromium.chrome.test.transit.ui;
 
+import static androidx.test.espresso.matcher.ViewMatchers.hasChildCount;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import android.view.View;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.chromium.base.test.transit.Facility;
@@ -27,6 +29,7 @@ import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 public class ModalDialogFacility extends Facility<Station<? extends ChromeActivity>> {
     public ViewElement<ModalDialogView> dialogElement;
     public ViewElement<TextView> titleElement;
+    public ViewElement<LinearLayout> messageParagraphsElement;
     public ViewElement<View> customViewElement;
     public ViewElement<Button> positiveButtonElement;
     public ViewElement<Button> negativeButtonElement;
@@ -50,6 +53,28 @@ public class ModalDialogFacility extends Facility<Station<? extends ChromeActivi
     /** Declare a ViewElement for the title of the dialog, expecting no particular title. */
     public void declareTitle() {
         titleElement = declareView(dialogElement.descendant(TextView.class, withId(R.id.title)));
+    }
+
+    /**
+     * Declare a ViewElement for the message paragraphs container, expecting it to have
+     * |expectedCount| paragraphs.
+     *
+     * <p>|expectedCount| must be greater than 0, since the container is GONE when empty.
+     */
+    public void declareMessageParagraphCount(int expectedCount) {
+        assert expectedCount > 0 : "Message paragraphs container is GONE when empty";
+        declareMessageParagraphs();
+        declareEnterCondition(
+                new ViewElementMatchesCondition(
+                        messageParagraphsElement, hasChildCount(expectedCount)));
+    }
+
+    /** Declare a ViewElement for the message paragraphs container. */
+    public void declareMessageParagraphs() {
+        messageParagraphsElement =
+                declareView(
+                        dialogElement.descendant(
+                                LinearLayout.class, withId(R.id.message_paragraphs_container)));
     }
 
     /** Declare a ViewElement for the custom view outside the scrollable area of the dialog. */

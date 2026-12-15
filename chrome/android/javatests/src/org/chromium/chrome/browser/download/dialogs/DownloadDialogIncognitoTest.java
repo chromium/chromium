@@ -4,17 +4,13 @@
 
 package org.chromium.chrome.browser.download.dialogs;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.matcher.RootMatchers.isDialog;
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
-
 import static org.mockito.Mockito.verify;
 
 import android.content.Context;
 
 import androidx.test.filters.LargeTest;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -29,8 +25,9 @@ import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
 import org.chromium.components.browser_ui.modaldialog.AppModalPresenter;
-import org.chromium.components.browser_ui.modaldialog.ModalDialogTestUtils;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.test.util.MockitoHelper;
@@ -50,18 +47,19 @@ public class DownloadDialogIncognitoTest {
     public AutoResetCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.fastAutoResetCtaActivityRule();
 
+    private WebPageStation mPage;
     private ModalDialogManager mModalDialogManager;
 
     private final Callback<Boolean> mResultCallback = MockitoHelper.mockCallback();
 
     @Before
     public void setUpTest() throws Exception {
-        mActivityTestRule.startOnBlankPage();
+        mPage = mActivityTestRule.startOnBlankPage();
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     AppModalPresenter appModalPresenter =
-                            new AppModalPresenter(mActivityTestRule.getActivity());
+                            new AppModalPresenter(mPage.getActivity());
                     mModalDialogManager =
                             new ModalDialogManager(
                                     appModalPresenter, ModalDialogManager.ModalDialogType.APP);
@@ -69,18 +67,24 @@ public class DownloadDialogIncognitoTest {
         ModalDialogView.disableButtonTapProtectionForTesting();
     }
 
+    @After
+    public void tearDownTest() {
+        if (mModalDialogManager != null) {
+            ThreadUtils.runOnUiThreadBlocking(() -> mModalDialogManager.destroy());
+        }
+    }
+
     @Test
     @LargeTest
     public void testDuplicateDownloadForIncognitoMode() throws Exception {
         // Showing a duplicate download dialog with an Incognito profile.
-        OtrProfileId primaryProfileId = OtrProfileId.getPrimaryOtrProfileId();
-        showDuplicateDialog(primaryProfileId);
-
         // Verify the Incognito warning message is shown (2 paragraphs).
-        ModalDialogTestUtils.assertMessageParagraphCount(2);
+        OtrProfileId primaryProfileId = OtrProfileId.getPrimaryOtrProfileId();
+        ModalDialogFacility dialog =
+                showDuplicateDialog(primaryProfileId, /* expectedParagraphCount= */ 2);
 
         // Dismiss the dialog and verify the callback is called with false.
-        onView(withId(R.id.negative_button)).inRoot(isDialog()).perform(click());
+        dialog.clickCancel();
         verify(mResultCallback).onResult(false);
     }
 
@@ -88,25 +92,24 @@ public class DownloadDialogIncognitoTest {
     @LargeTest
     public void testDuplicateDownloadForRegularProfile() throws Exception {
         // Showing a duplicate download dialog with a regular profile.
-        OtrProfileId regularProfileId = null;
-        showDuplicateDialog(regularProfileId);
-
         // Verify the Incognito warning message is NOT shown (1 paragraph).
-        ModalDialogTestUtils.assertMessageParagraphCount(1);
+        OtrProfileId regularProfileId = null;
+        ModalDialogFacility dialog =
+                showDuplicateDialog(regularProfileId, /* expectedParagraphCount= */ 1);
+        dialog.clickCancel();
     }
 
     @Test
     @LargeTest
     public void testDuplicateDownloadForIncognitoCct() throws Exception {
         // Showing a duplicate download dialog with a non-primary off-the-record profile.
-        OtrProfileId nonPrimaryOtrId = OtrProfileId.createUniqueIncognitoCctId();
-        showDuplicateDialog(nonPrimaryOtrId);
-
         // Verify the Incognito warning message is shown (2 paragraphs).
-        ModalDialogTestUtils.assertMessageParagraphCount(2);
+        OtrProfileId nonPrimaryOtrId = OtrProfileId.createUniqueIncognitoCctId();
+        ModalDialogFacility dialog =
+                showDuplicateDialog(nonPrimaryOtrId, /* expectedParagraphCount= */ 2);
 
         // Accept the dialog and verify the callback is called with true.
-        onView(withId(R.id.positive_button)).inRoot(isDialog()).perform(click());
+        dialog.positiveButtonElement.clickTo().exitFacility();
         verify(mResultCallback).onResult(true);
     }
 
@@ -114,13 +117,11 @@ public class DownloadDialogIncognitoTest {
     @LargeTest
     public void testInsecureDownloadDownloadDoNotShowIncognitoWarning() throws Exception {
         // Showing an insecure download dialog with a regular profile.
-        showInsecureDownloadDialog();
-
         // Verify the Incognito warning message is NOT shown (1 paragraph).
-        ModalDialogTestUtils.assertMessageParagraphCount(1);
+        ModalDialogFacility dialog = showInsecureDownloadDialog(/* expectedParagraphCount= */ 1);
 
         // Dismiss the dialog and verify the callback is called with false.
-        onView(withId(R.id.negative_button)).inRoot(isDialog()).perform(click());
+        dialog.clickCancel();
         verify(mResultCallback).onResult(false);
     }
 
@@ -128,67 +129,74 @@ public class DownloadDialogIncognitoTest {
     @LargeTest
     public void testDangerousContentDownloadDoNotShowIncognitoWarning() throws Exception {
         // Showing a dangerous content download dialog with a regular profile.
-        showDangerousContentDialog();
-
         // Verify the Incognito warning message is NOT shown (1 paragraph).
-        ModalDialogTestUtils.assertMessageParagraphCount(1);
+        ModalDialogFacility dialog = showDangerousContentDialog(/* expectedParagraphCount= */ 1);
 
         // Dismiss the dialog and verify the callback is called with false.
-        onView(withId(R.id.negative_button)).inRoot(isDialog()).perform(click());
+        dialog.clickCancel();
         verify(mResultCallback).onResult(false);
     }
 
-    private void showDuplicateDialog(OtrProfileId otrProfileId) {
-        Context context = mActivityTestRule.getActivity().getApplicationContext();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    new DuplicateDownloadDialog()
-                            .show(
-                                    context,
-                                    mModalDialogManager,
-                                    /* windowAndroid= */ null,
-                                    DOWNLOAD_PATH,
-                                    PAGE_URL,
-                                    TOTAL_BYTES,
-                                    true,
-                                    otrProfileId,
-                                    mResultCallback);
-                });
+    private ModalDialogFacility showDuplicateDialog(
+            OtrProfileId otrProfileId, int expectedParagraphCount) {
+        Context context = mPage.getActivity().getApplicationContext();
+        return showDialog(
+                expectedParagraphCount,
+                () ->
+                        new DuplicateDownloadDialog()
+                                .show(
+                                        context,
+                                        mModalDialogManager,
+                                        /* windowAndroid= */ null,
+                                        DOWNLOAD_PATH,
+                                        PAGE_URL,
+                                        TOTAL_BYTES,
+                                        true,
+                                        otrProfileId,
+                                        mResultCallback));
     }
 
-    private void showInsecureDownloadDialog() {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    Context context = mActivityTestRule.getActivity().getApplicationContext();
-                    new InsecureDownloadDialog()
-                            .show(
-                                    context,
-                                    mModalDialogManager,
-                                    FILE_NAME,
-                                    TOTAL_BYTES,
-                                    mResultCallback);
-                });
+    private ModalDialogFacility showInsecureDownloadDialog(int expectedParagraphCount) {
+        Context context = mPage.getActivity().getApplicationContext();
+        return showDialog(
+                expectedParagraphCount,
+                () ->
+                        new InsecureDownloadDialog()
+                                .show(
+                                        context,
+                                        mModalDialogManager,
+                                        FILE_NAME,
+                                        TOTAL_BYTES,
+                                        mResultCallback));
     }
 
-    private void showDangerousContentDialog() {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    Context context = mActivityTestRule.getActivity().getApplicationContext();
-                    new DangerousDownloadDialog()
-                            .show(
-                                    context,
-                                    mModalDialogManager,
-                                    FILE_NAME,
-                                    TOTAL_BYTES,
-                                    DOWNLOAD_DOMAIN,
-                                    ICON_ID,
-                                    (result) ->
-                                            mResultCallback.onResult(
-                                                    result
-                                                            == DangerousDownloadDialog
-                                                                    .DangerousDownloadDialogEvent
-                                                                    .DANGEROUS_DOWNLOAD_DIALOG_CONFIRM),
-                                    true);
-                });
+    private ModalDialogFacility showDangerousContentDialog(int expectedParagraphCount) {
+        Context context = mPage.getActivity().getApplicationContext();
+        return showDialog(
+                expectedParagraphCount,
+                () ->
+                        new DangerousDownloadDialog()
+                                .show(
+                                        context,
+                                        mModalDialogManager,
+                                        FILE_NAME,
+                                        TOTAL_BYTES,
+                                        DOWNLOAD_DOMAIN,
+                                        ICON_ID,
+                                        (result) ->
+                                                mResultCallback.onResult(
+                                                        result
+                                                                == DangerousDownloadDialog
+                                                                        .DangerousDownloadDialogEvent
+                                                                        .DANGEROUS_DOWNLOAD_DIALOG_CONFIRM),
+                                        true));
+    }
+
+    private ModalDialogFacility showDialog(int expectedParagraphCount, Runnable showAction) {
+        ModalDialogFacility dialog = new ModalDialogFacility();
+        dialog.declareMessageParagraphCount(expectedParagraphCount);
+        dialog.declarePositiveButton();
+        dialog.declareNegativeButton();
+        return mPage.runOnUiThreadTo(showAction).enterFacility(dialog);
     }
 }
