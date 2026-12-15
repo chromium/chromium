@@ -5,15 +5,21 @@
 package org.chromium.chrome.browser.glic.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.Manifest;
+import android.os.Build;
 import android.view.ViewStub;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
@@ -28,23 +34,45 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.chrome.browser.actor.ActorKeyedService;
+import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
+import org.chromium.chrome.browser.actor.ActorMetrics;
+import org.chromium.chrome.browser.actor.ActorMetrics.ActorNotificationOptInEligibility;
+import org.chromium.chrome.browser.actor.ActorTask;
+import org.chromium.chrome.browser.actor.ActorTaskState;
+import org.chromium.chrome.browser.actor.notifications.ActorNotificationEnablingMessageController;
+import org.chromium.chrome.browser.actor.notifications.ActorNotificationEnablingTaskObserver;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.glic.GlicEnabling;
+import org.chromium.chrome.browser.glic.GlicEnablingJni;
 import org.chromium.chrome.browser.glic.R;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObscuringHandler;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.floating_pill.FloatingPillLayer;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandlerRegistry;
+import org.chromium.components.messages.DismissReason;
+import org.chromium.components.messages.ManagedMessageDispatcher;
+import org.chromium.components.messages.MessagesFactory;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
 import org.chromium.ui.base.TestActivity;
+import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.permissions.AndroidPermissionDelegate;
 
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link GlicUiCoordinator} actor external-trigger snackbar notifications. */
@@ -58,6 +86,7 @@ public class GlicUiCoordinatorUnitTest {
             new ActivityScenarioRule<>(TestActivity.class);
 
     @Mock private SnackbarManager mSnackbarManager;
+    @Mock private ManagedMessageDispatcher mMessageDispatcher;
 
     private TestActivity mActivity;
     private ActivityWindowAndroid mWindowAndroid;
@@ -79,6 +108,7 @@ public class GlicUiCoordinatorUnitTest {
                         IntentRequestTracker.createFromActivity(mActivity),
                         /* insetObserver= */ null,
                         /* occlusionTrackingAllowed= */ false);
+        MessagesFactory.attachMessageDispatcher(mWindowAndroid, mMessageDispatcher);
     }
 
     @After
@@ -87,6 +117,8 @@ public class GlicUiCoordinatorUnitTest {
             mGlicUiCoordinator.destroy();
             mGlicUiCoordinator = null;
         }
+        MessagesFactory.detachMessageDispatcher(mMessageDispatcher);
+        ActorKeyedServiceFactory.setForTesting(null);
         mWindowAndroid.destroy();
     }
 
@@ -201,5 +233,92 @@ public class GlicUiCoordinatorUnitTest {
         GlicUiCoordinator.onPendingActorTaskFailed(mWindowAndroid);
 
         verify(mSnackbarManager, never()).showSnackbar(any());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @EnableFeatures({
+        ChromeFeatureList.ACTOR_NOTIFICATION_OPT_IN_MESSAGE,
+        ChromeFeatureList.GLIC_BACKGROUND_ACTUATION,
+    })
+    public void testNotificationEnablingObserver_TriggerDismissesMessageAndDestroy() {
+        Profile profile = mock(Profile.class);
+        when(profile.getOriginalProfile()).thenReturn(profile);
+        GlicEnabling.Natives glicEnablingJni = mock(GlicEnabling.Natives.class);
+        when(glicEnablingJni.isEnabledForProfile(profile)).thenReturn(true);
+        GlicEnablingJni.setInstanceForTesting(glicEnablingJni);
+        AndroidPermissionDelegate permissionDelegate = mock(AndroidPermissionDelegate.class);
+        when(permissionDelegate.canRequestPermission(Manifest.permission.POST_NOTIFICATIONS))
+                .thenReturn(true);
+        mWindowAndroid.setAndroidPermissionDelegate(permissionDelegate);
+        ActorKeyedService actorService = mock(ActorKeyedService.class);
+        ActorKeyedServiceFactory.setForTesting(actorService);
+
+        ActorTask task = mock(ActorTask.class);
+        when(task.isCompleted()).thenReturn(false);
+        when(task.getTabs()).thenReturn(Set.of(10));
+        when(actorService.getTask(101)).thenReturn(task);
+        when(actorService.getTask(102)).thenReturn(task);
+
+        TabModelSelector tabModelSelector = mock(TabModelSelector.class);
+        when(tabModelSelector.getCurrentTabSupplier()).thenReturn(ObservableSuppliers.alwaysNull());
+        when(tabModelSelector.getTabById(10)).thenReturn(mock(Tab.class));
+
+        mGlicUiCoordinator =
+                new GlicUiCoordinator(
+                        mActivity,
+                        mWindowAndroid,
+                        ObservableSuppliers.createMonotonic(profile),
+                        ObservableSuppliers.createNonNull(tabModelSelector),
+                        mock(BrowserControlsVisibilityManager.class),
+                        mock(FloatingPillLayer.class),
+                        mock(TabObscuringHandler.class),
+                        mSnackbarManager,
+                        mock(BackPressHandlerRegistry.class),
+                        ObservableSuppliers.alwaysNull(),
+                        new ViewStub(mActivity),
+                        mock(ActivityLifecycleDispatcher.class),
+                        ObservableSuppliers.createNonNull(false),
+                        /* sideUiStateProvider= */ null);
+
+        assertNotNull(ActorNotificationEnablingMessageController.from(mWindowAndroid));
+        ArgumentCaptor<ActorKeyedService.Observer> observerCaptor =
+                ArgumentCaptor.forClass(ActorKeyedService.Observer.class);
+        verify(actorService, atLeastOnce()).addObserver(observerCaptor.capture());
+        ActorNotificationEnablingTaskObserver taskObserver =
+                observerCaptor.getAllValues().stream()
+                        .filter(ActorNotificationEnablingTaskObserver.class::isInstance)
+                        .map(ActorNotificationEnablingTaskObserver.class::cast)
+                        .findFirst()
+                        .orElseThrow();
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecordTimes(
+                                ActorMetrics.ACTOR_NOTIFICATION_OPT_IN_MESSAGE_ELIGIBILITY,
+                                ActorNotificationOptInEligibility.ELIGIBLE,
+                                2)
+                        .build();
+        taskObserver.onTaskStateChanged(101, ActorTaskState.ACTING);
+        ArgumentCaptor<PropertyModel> messageCaptor = ArgumentCaptor.forClass(PropertyModel.class);
+        verify(mMessageDispatcher)
+                .enqueueWindowScopedMessage(messageCaptor.capture(), /* highPriority= */ eq(false));
+
+        mGlicUiCoordinator.onPendingActorTaskTrigger();
+        verify(mMessageDispatcher)
+                .dismissMessage(
+                        same(messageCaptor.getValue()), eq(DismissReason.DISMISSED_BY_FEATURE));
+
+        // The pending trigger only clears the visible message, so the task it starts can still
+        // prompt.
+        clearInvocations(mMessageDispatcher);
+        taskObserver.onTaskStateChanged(102, ActorTaskState.ACTING);
+        verify(mMessageDispatcher).enqueueWindowScopedMessage(any(), eq(false));
+        watcher.assertExpected();
+
+        mGlicUiCoordinator.destroy();
+        mGlicUiCoordinator = null;
+        verify(actorService).removeObserver(taskObserver);
+        assertNull(ActorNotificationEnablingMessageController.from(mWindowAndroid));
     }
 }

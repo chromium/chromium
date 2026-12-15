@@ -42,9 +42,9 @@ import java.util.concurrent.TimeUnit;
 /**
  * Prompts eligible users to turn on Actor notifications via the OS permission prompt.
  *
- * <p>Attached to {@link WindowAndroid} so any window-scoped caller (such as task-start observers or
- * standalone UI entry points) can evaluate eligibility and enqueue the prompt via {@link
- * #maybeShowMessage()}.
+ * <p>Attached to {@link WindowAndroid} so any window-scoped caller (such as {@link
+ * ActorNotificationEnablingTaskObserver} or standalone UI entry points) can evaluate eligibility
+ * and enqueue the prompt via {@link #maybeShowMessage()}.
  */
 @NullMarked
 public class ActorNotificationEnablingMessageController implements Destroyable {
