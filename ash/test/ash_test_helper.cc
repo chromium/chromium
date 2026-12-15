@@ -631,7 +631,9 @@ void AshTestHelper::SetUp(InitParams init_params) {
     const bool require_account_id = init_params.users.size() > 1;
     for (const auto& user : init_params.users) {
       CHECK(!require_account_id || user.account_id.has_value());
-      SimulateUserLogin(user);
+      if (user.initial_login) {
+        SimulateUserLogin(user);
+      }
     }
   }
 }

@@ -105,9 +105,10 @@ class AshTestHelper {
     static std::vector<LoginInfo> DefaultUsers();
 
     // Users to be created and logged in during `SetUp()`.
-    // Users are logged in sequentially in the order they appear in `users`
-    // (i.e., `users.front()` becomes the primary user), and `users.back()`
-    // becomes the active session at the end of `SetUp()`.
+    // Users with `LoginInfo::initial_login == true` are logged in
+    // sequentially in the order they appear in `users` (i.e., the first such
+    // user becomes the primary user), and the last such user becomes the
+    // active session at the end of `SetUp()`.
     // Empty by default, i.e. no user session is started during `SetUp()`.
     // Use `DefaultUsers()` to log in a single default user. When adding
     // multiple users, explicitly specifying a distinct `LoginInfo::account_id`

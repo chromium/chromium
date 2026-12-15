@@ -45,6 +45,11 @@ struct LoginInfo {
 
   // True if the account should be under policy management.
   bool is_account_managed = false;
+
+  // True if the user is logged in during `AshTestHelper::SetUp()`. This is
+  // used only for `AshTestHelper::InitParams::users`. If false, the user is
+  // not logged in during `AshTestHelper::SetUp()`.
+  bool initial_login = true;
 };
 
 inline constexpr LoginInfo kRegularUserLoginInfo = {};

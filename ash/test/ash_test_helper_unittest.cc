@@ -135,4 +135,29 @@ TEST(AshTestHelperInitParamsTest, MultipleUsers) {
   ash_test_helper.TearDown();
 }
 
+TEST(AshTestHelperInitParamsTest, InitialLogin) {
+  base::test::TaskEnvironment task_environment{
+      base::test::TaskEnvironment::MainThreadType::UI};
+  auto local_state = CreateLocalState();
+  AshTestHelper ash_test_helper;
+
+  const AccountId kUser1 = AccountId::FromUserEmail("user1@example.com");
+  const AccountId kUser2 = AccountId::FromUserEmail("user2@example.com");
+
+  AshTestHelper::InitParams init_params;
+  init_params.users.push_back({.account_id = kUser1});
+  init_params.users.push_back({.account_id = kUser2, .initial_login = false});
+  init_params.local_state = local_state.get();
+  ash_test_helper.SetUp(std::move(init_params));
+
+  // Only the user with `initial_login == true` is logged in.
+  auto* session_controller = Shell::Get()->session_controller();
+  EXPECT_EQ(1, session_controller->NumberOfLoggedInUsers());
+  EXPECT_EQ(session_manager::SessionState::ACTIVE,
+            session_controller->GetSessionState());
+  EXPECT_EQ(kUser1, session_controller->GetActiveAccountId());
+
+  ash_test_helper.TearDown();
+}
+
 }  // namespace ash
