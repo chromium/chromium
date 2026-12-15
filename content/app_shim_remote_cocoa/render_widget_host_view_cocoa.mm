@@ -2811,7 +2811,8 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
   }
 
   if (_textInputType == ui::TEXT_INPUT_TYPE_NONE ||
-      _textInputType == ui::TEXT_INPUT_TYPE_PASSWORD) {
+      _textInputType == ui::TEXT_INPUT_TYPE_PASSWORD ||
+      _textInputType == ui::TEXT_INPUT_TYPE_DATE_TIME_FIELD) {
     return nil;
   }
 
