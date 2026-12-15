@@ -44,6 +44,8 @@
 #endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
+#include <tuple>
+
 #include "components/enterprise/connectors/core/features.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_CHROMEOS)
@@ -106,10 +108,13 @@ class ProfileSignalsCollectorUnitTest : public testing::Test {
   }
 #elif BUILDFLAG(IS_ANDROID)
   explicit ProfileSignalsCollectorUnitTest(
-      bool enable_bulk_data_entry_android = false) {
-    scoped_feature_list_.InitWithFeatureState(
-        enterprise_connectors::kEnableBulkDataEntryAndroid,
-        enable_bulk_data_entry_android);
+      bool enable_bulk_data_entry_android = false,
+      bool enable_file_attached_android = false) {
+    scoped_feature_list_.InitWithFeatureStates(
+        {{enterprise_connectors::kEnableBulkDataEntryAndroid,
+          enable_bulk_data_entry_android},
+         {enterprise_connectors::kEnableFileAttachedEnterpriseScanOnClank,
+          enable_file_attached_android}});
   }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
 
@@ -389,11 +394,12 @@ TEST_F(ProfileSignalsCollectorAppBoundReportingEnabledTest,
 #if BUILDFLAG(IS_ANDROID)
 class ProfileSignalsCollectorAndroidConnectorsTest
     : public ProfileSignalsCollectorUnitTest,
-      public testing::WithParamInterface<bool> {
+      public testing::WithParamInterface<std::tuple<bool, bool>> {
  protected:
   ProfileSignalsCollectorAndroidConnectorsTest()
       : ProfileSignalsCollectorUnitTest(
-            /*enable_bulk_data_entry_android=*/GetParam()) {}
+            /*enable_bulk_data_entry_android=*/std::get<0>(GetParam()),
+            /*enable_file_attached_android=*/std::get<1>(GetParam())) {}
 };
 
 TEST_P(ProfileSignalsCollectorAndroidConnectorsTest,
@@ -411,19 +417,24 @@ TEST_P(ProfileSignalsCollectorAndroidConnectorsTest,
       response.profile_signals_response.value();
   EXPECT_THAT(profile_signals.file_downloaded_providers,
               testing::ElementsAre("google"));
-  if (GetParam()) {
+  if (std::get<0>(GetParam())) {
     EXPECT_THAT(profile_signals.bulk_data_entry_providers,
                 testing::ElementsAre("google"));
   } else {
     EXPECT_THAT(profile_signals.bulk_data_entry_providers, testing::IsEmpty());
   }
-  EXPECT_THAT(profile_signals.file_attached_providers, testing::IsEmpty());
+  if (std::get<1>(GetParam())) {
+    EXPECT_THAT(profile_signals.file_attached_providers,
+                testing::ElementsAre("google"));
+  } else {
+    EXPECT_THAT(profile_signals.file_attached_providers, testing::IsEmpty());
+  }
   EXPECT_THAT(profile_signals.print_providers, testing::IsEmpty());
 }
 
 INSTANTIATE_TEST_SUITE_P(All,
                          ProfileSignalsCollectorAndroidConnectorsTest,
-                         testing::Bool());
+                         testing::Combine(testing::Bool(), testing::Bool()));
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
