@@ -118,8 +118,43 @@ XRWebGLSwapChain::XRWebGLSwapChain(
     WebGLRenderingContextBase* context,
     const XRWebGLSwapChain::Descriptor& descriptor,
     bool webgl2)
-    : webgl_context_(context), descriptor_(descriptor), webgl2_(webgl2) {
+    : webgl_context_(context),
+      context_generation_(context ? context->GetContextGeneration() : 0),
+      descriptor_(descriptor),
+      webgl2_(webgl2) {
   CHECK(context);
+}
+
+void XRWebGLSwapChain::OnFrameStart() {
+  XRSwapChain::OnFrameStart();
+  SyncContextGeneration();
+}
+
+void XRWebGLSwapChain::OnBeforeGetCurrentTexture() {
+  SyncContextGeneration();
+}
+
+void XRWebGLSwapChain::SyncContextGeneration() {
+  if (IsContextGenerationValid()) {
+    return;
+  }
+  context_generation_ = webgl_context_->GetContextGeneration();
+  ResetTextureQueried();
+  InvalidateCurrentTexture();
+  framebuffer_ = nullptr;
+  OnContextGenerationChanged();
+}
+
+bool XRWebGLSwapChain::IsContextGenerationValid() const {
+  return webgl_context_->GetContextGeneration() == context_generation_;
+}
+
+void XRWebGLSwapChain::InvalidateCurrentTexture() {
+  if (WebGLUnownedTexture* texture = ResetCurrentTexture()) {
+    if (texture->HasObject()) {
+      texture->OnGLDeleteTextures();
+    }
+  }
 }
 
 void XRWebGLSwapChain::OnTextureQueried() {
@@ -134,8 +169,9 @@ void XRWebGLSwapChain::OnTextureQueried() {
 // depth/stencil textures).
 void XRWebGLSwapChain::ClearCurrentTexture() {
   DLOG(ERROR) << __func__;
+  SyncContextGeneration();
   WebGLUnownedTexture* texture = current_texture();
-  if (!texture) {
+  if (!texture || !texture->Validate(context()) || !texture->HasObject()) {
     DLOG(ERROR) << __func__ << " No texture";
     return;
   }
@@ -146,8 +182,13 @@ void XRWebGLSwapChain::ClearCurrentTexture() {
     return;
   }
 
+  WebGLFramebuffer* framebuffer = GetFramebuffer();
+  if (!framebuffer) {
+    return;
+  }
+
   GLenum attachment = descriptor_.attachment_target;
-  gl->BindFramebuffer(GL_FRAMEBUFFER, GetFramebuffer()->Object());
+  gl->BindFramebuffer(GL_FRAMEBUFFER, framebuffer->Object());
 
   GLbitfield clear_bits = 0;
   if (attachment == GL_COLOR_ATTACHMENT0) {
@@ -195,6 +236,15 @@ void XRWebGLSwapChain::ClearCurrentTexture() {
                              texture->Object(), 0);
     gl->Clear(clear_bits);
   }
+  if (ShouldDetachAfterClear()) {
+    if (descriptor_.is_texture_array) {
+      gl->FramebufferTextureLayer(GL_FRAMEBUFFER, attachment, 0, 0, 0);
+    } else {
+      gl->FramebufferTexture2D(
+          GL_FRAMEBUFFER, attachment,
+          IsCube() ? GL_TEXTURE_CUBE_MAP_POSITIVE_X : GL_TEXTURE_2D, 0, 0);
+    }
+  }
   gl->Flush();
 
   // WebGLRenderingContextBase inherits from DrawingBuffer::Client, but makes
@@ -209,10 +259,21 @@ void XRWebGLSwapChain::ClearCurrentTexture() {
 }
 
 WebGLFramebuffer* XRWebGLSwapChain::GetFramebuffer() {
-  if (!framebuffer_) {
+  SyncContextGeneration();
+  if (webgl_context_->isContextLost() || !webgl_context_->ContextGL()) {
+    framebuffer_ = nullptr;
+    return nullptr;
+  }
+  if (!framebuffer_ || !framebuffer_->Validate(webgl_context_) ||
+      !framebuffer_->HasObject()) {
     framebuffer_ = webgl_context_->createFramebuffer();
   }
-  return framebuffer_;
+  if (!framebuffer_ || !framebuffer_->Validate(webgl_context_) ||
+      !framebuffer_->HasObject()) {
+    framebuffer_ = nullptr;
+    return nullptr;
+  }
+  return framebuffer_.Get();
 }
 
 void XRWebGLSwapChain::Trace(Visitor* visitor) const {
@@ -227,7 +288,16 @@ XRWebGLStaticSwapChain::XRWebGLStaticSwapChain(
     bool webgl2)
     : XRWebGLSwapChain(context, descriptor, webgl2) {}
 
+void XRWebGLStaticSwapChain::OnContextGenerationChanged() {
+  owned_texture_ = 0;
+}
+
 void XRWebGLStaticSwapChain::Dispose() {
+  if (!IsContextGenerationValid()) {
+    SyncContextGeneration();
+    return;
+  }
+  InvalidateCurrentTexture();
   if (owned_texture_) {
     gpu::gles2::GLES2Interface* gl = context()->ContextGL();
     if (!gl) {
@@ -235,6 +305,7 @@ void XRWebGLStaticSwapChain::Dispose() {
     }
 
     gl->DeleteTextures(1, &owned_texture_);
+    owned_texture_ = 0;
   }
 }
 
@@ -246,8 +317,12 @@ WebGLUnownedTexture* XRWebGLStaticSwapChain::ProduceTexture() {
 
   GLenum target =
       descriptor().is_texture_array ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D;
-  gl->GenTextures(1, &owned_texture_);
-  gl->BindTexture(target, owned_texture_);
+  GLuint texture = 0;
+  gl->GenTextures(1, &texture);
+  if (!texture) {
+    return nullptr;
+  }
+  gl->BindTexture(target, texture);
 
   // WebGLRenderingContextBase inherits from DrawingBuffer::Client, but makes
   // all the methods private. Downcasting allows us to access them.
@@ -274,11 +349,13 @@ WebGLUnownedTexture* XRWebGLStaticSwapChain::ProduceTexture() {
     client->DrawingBufferClientRestoreTexture2DBinding();
   }
 
+  owned_texture_ = texture;
   return MakeGarbageCollected<WebGLUnownedTexture>(context(), owned_texture_,
                                                    target);
 }
 
 void XRWebGLStaticSwapChain::OnFrameEnd() {
+  SyncContextGeneration();
   // Intentionally not calling ResetCurrentTexture() here to keep the previously
   // produced texture for the next frame.
 }
@@ -291,7 +368,16 @@ XRWebGLSharedImageSwapChain::XRWebGLSharedImageSwapChain(
 
 XRWebGLSharedImageSwapChain::~XRWebGLSharedImageSwapChain() = default;
 
+void XRWebGLSharedImageSwapChain::OnContextGenerationChanged() {
+  EndTextureAccess(/*verify_sync_token=*/true);
+  sync_token_.Clear();
+}
+
 void XRWebGLSharedImageSwapChain::Dispose() {
+  if (!IsContextGenerationValid()) {
+    SyncContextGeneration();
+    return;
+  }
   EndTextureAccess(/*verify_sync_token=*/false);
 }
 
@@ -326,6 +412,10 @@ WebGLUnownedTexture* XRWebGLSharedImageSwapChain::ProduceTexture() {
     return nullptr;
   }
 
+  if (descriptor().clear_on_access && !GetFramebuffer()) {
+    return nullptr;
+  }
+
   // Create a texture backed by the shared image.
   CHECK(!context_provider_wrapper_);
   CHECK(!shared_image_texture_);
@@ -333,9 +423,9 @@ WebGLUnownedTexture* XRWebGLSharedImageSwapChain::ProduceTexture() {
 
   context_provider_wrapper_ = std::move(context_provider_wrapper);
   context_provider_wrapper_->AddObserver(this);
+  scoped_shared_image_ = content_image_data.shared_image;
 
-  shared_image_texture_ =
-      content_image_data.shared_image->CreateGLTexture(context_gl);
+  shared_image_texture_ = scoped_shared_image_->CreateGLTexture(context_gl);
   shared_image_scoped_access_ =
       shared_image_texture_->BeginAccess(content_image_data.sync_token,
                                          /*readonly=*/false);
@@ -351,38 +441,47 @@ void XRWebGLSharedImageSwapChain::EndTextureAccess(bool verify_sync_token) {
       context_provider_wrapper_
           ? context_provider_wrapper_->ContextProvider().ContextGL()
           : nullptr;
+  const bool same_context = gl && context() && gl == context()->ContextGL();
 
   if (shared_image_scoped_access_) {
-    if (gl && !verify_sync_token) {
+    if (gl && same_context && !verify_sync_token) {
       gl->Flush();
     }
 
     sync_token_ = gpu::SharedImageTexture::ScopedAccess::EndAccess(
         std::move(shared_image_scoped_access_));
-    if (verify_sync_token && sync_token_.HasData() && gl) {
-      int8_t* sync_token_data = sync_token_.GetData();
-      gl->VerifySyncTokensCHROMIUM(&sync_token_data, 1);
+    if (verify_sync_token && sync_token_.HasData() &&
+        !sync_token_.verified_flush()) {
+      if (gl) {
+        int8_t* sync_token_data = sync_token_.GetData();
+        gl->VerifySyncTokensCHROMIUM(&sync_token_data, 1);
+      }
+      if (!sync_token_.verified_flush()) {
+        sync_token_.Clear();
+      }
     }
   }
 
   if (shared_image_texture_) {
     shared_image_texture_.reset();
   }
+  scoped_shared_image_.reset();
 
   if (context_provider_wrapper_) {
     context_provider_wrapper_->RemoveObserver(this);
     context_provider_wrapper_.reset();
   }
 
-  if (WebGLUnownedTexture* texture = ResetCurrentTexture()) {
-    // Notify our WebGLUnownedTexture that we have deleted it.
-    texture->OnGLDeleteTextures();
-  }
+  InvalidateCurrentTexture();
 }
 
 void XRWebGLSharedImageSwapChain::OnFrameStart() {
+  sync_token_.Clear();
+  if (current_texture() || shared_image_texture_ ||
+      shared_image_scoped_access_) {
+    EndTextureAccess(/*verify_sync_token=*/false);
+  }
   XRWebGLSwapChain::OnFrameStart();
-  sync_token_ = gpu::SyncToken();
 }
 
 void XRWebGLSharedImageSwapChain::OnContextDestroyed() {
@@ -390,6 +489,7 @@ void XRWebGLSharedImageSwapChain::OnContextDestroyed() {
 }
 
 void XRWebGLSharedImageSwapChain::OnFrameEnd() {
+  SyncContextGeneration();
   EndTextureAccess(/*verify_sync_token=*/false);
 }
 

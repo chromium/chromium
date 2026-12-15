@@ -39,17 +39,7 @@ XRWebGLDrawingBufferSwapChain::XRWebGLDrawingBufferSwapChain(
     bool webgl2)
     : XRWebGLSwapChain(context, descriptor, webgl2) {
   CHECK(context);
-
-  const bool want_antialiasing = false;
-  const bool want_depth_buffer = false;
-  const bool want_stencil_buffer = false;
-  const bool want_alpha_channel = FormatNeedsAlpha(descriptor.format);
-  gfx::Size desired_size(descriptor.width, descriptor.height);
-
-  drawing_buffer_ = XRWebGLDrawingBuffer::Create(
-      context->GetDrawingBuffer(), GetFramebuffer()->Object(), desired_size,
-      want_alpha_channel, want_depth_buffer, want_stencil_buffer,
-      want_antialiasing);
+  EnsureDrawingBuffer();
 }
 
 XRWebGLDrawingBufferSwapChain::~XRWebGLDrawingBufferSwapChain() {
@@ -58,12 +48,63 @@ XRWebGLDrawingBufferSwapChain::~XRWebGLDrawingBufferSwapChain() {
   }
 }
 
+void XRWebGLDrawingBufferSwapChain::Dispose() {
+  if (!IsContextGenerationValid()) {
+    SyncContextGeneration();
+    return;
+  }
+  InvalidateCurrentTexture();
+  if (drawing_buffer_) {
+    drawing_buffer_->BeginDestruction();
+    drawing_buffer_ = nullptr;
+  }
+}
+
+void XRWebGLDrawingBufferSwapChain::OnContextGenerationChanged() {
+  if (drawing_buffer_) {
+    drawing_buffer_->BeginDestruction();
+    drawing_buffer_ = nullptr;
+  }
+}
+
+bool XRWebGLDrawingBufferSwapChain::EnsureDrawingBuffer() {
+  if (drawing_buffer_ && !drawing_buffer_->ContextLost()) {
+    return true;
+  }
+  if (drawing_buffer_) {
+    drawing_buffer_->BeginDestruction();
+    drawing_buffer_ = nullptr;
+  }
+  if (!context()->ContextGL() || !context()->GetDrawingBuffer()) {
+    return false;
+  }
+  WebGLFramebuffer* framebuffer = GetFramebuffer();
+  if (!framebuffer) {
+    return false;
+  }
+
+  const bool want_antialiasing = false;
+  const bool want_depth_buffer = false;
+  const bool want_stencil_buffer = false;
+  const bool want_alpha_channel = FormatNeedsAlpha(descriptor().format);
+  gfx::Size desired_size(descriptor().width, descriptor().height);
+
+  drawing_buffer_ = XRWebGLDrawingBuffer::Create(
+      context()->GetDrawingBuffer(), framebuffer->Object(), desired_size,
+      want_alpha_channel, want_depth_buffer, want_stencil_buffer,
+      want_antialiasing);
+  return drawing_buffer_ != nullptr;
+}
+
 WebGLUnownedTexture* XRWebGLDrawingBufferSwapChain::ProduceTexture() {
-  if (context()->isContextLost()) {
+  if (context()->isContextLost() || !EnsureDrawingBuffer()) {
     return nullptr;
   }
 
   GLuint owned_texture = drawing_buffer_->GetCurrentColorBufferTextureId();
+  if (!owned_texture) {
+    return nullptr;
+  }
 
   return MakeGarbageCollected<WebGLUnownedTexture>(context(), owned_texture,
                                                    GL_TEXTURE_2D);
@@ -71,18 +112,16 @@ WebGLUnownedTexture* XRWebGLDrawingBufferSwapChain::ProduceTexture() {
 
 std::unique_ptr<SharedImageHolder>
 XRWebGLDrawingBufferSwapChain::TransferToSharedImageHolder() {
-  WebGLUnownedTexture* texture = ResetCurrentTexture();
-  if (texture) {
-    // Notify our WebGLUnownedTexture that we have deleted it.
-    static_cast<WebGLUnownedTexture*>(texture)->OnGLDeleteTextures();
-  }
-  if (!drawing_buffer_) {
+  SyncContextGeneration();
+  InvalidateCurrentTexture();
+  if (!drawing_buffer_ || drawing_buffer_->ContextLost()) {
     return nullptr;
   }
   return drawing_buffer_->TransferToSharedImageHolder();
 }
 
 void XRWebGLDrawingBufferSwapChain::OnFrameEnd() {
+  SyncContextGeneration();
   // ResetCurrentTexture handled in TransferToSharedImageHolder.
 }
 

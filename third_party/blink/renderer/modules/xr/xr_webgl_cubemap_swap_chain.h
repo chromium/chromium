@@ -40,8 +40,10 @@ class XRWebGLCubemapSwapChain final : public XRWebGLSwapChain {
   void Trace(Visitor* visitor) const override;
 
  private:
-  Member<WebGLUnownedTexture> owned_texture_;
+  void OnContextGenerationChanged() override;
+
   Member<XRWebGLSwapChain> wrapped_swapchain_;
+  GLuint owned_texture_ = 0;
   GLuint vertex_buffer_ = 0;
   GLuint index_buffer_ = 0;
   GLuint vao_ = 0;

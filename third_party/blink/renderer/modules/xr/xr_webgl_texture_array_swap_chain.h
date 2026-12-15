@@ -40,6 +40,9 @@ class XRWebGLTextureArraySwapChain final : public XRWebGLSwapChain {
 
   void Trace(Visitor* visitor) const override;
 
+ protected:
+  void OnContextGenerationChanged() override;
+
  private:
   GLuint GetCopyProgram();
 
@@ -47,8 +50,8 @@ class XRWebGLTextureArraySwapChain final : public XRWebGLSwapChain {
   GLuint owned_texture_ = 0;
 
   GLuint copy_program_ = 0;
-  GLuint texture_uniform_ = 0;
-  GLuint layer_count_uniform_ = 0;
+  GLint texture_uniform_ = -1;
+  GLint layer_count_uniform_ = -1;
   GLuint vao_ = 0;
 };
 
