@@ -2,20 +2,37 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
+#include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/statistics_recorder.h"
+#include "base/notreached.h"
+#include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
+#include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/collaboration/messaging/messaging_backend_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sessions/tab_restore_service_factory.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
+#include "chrome/browser/sync/session_sync_service_factory.h"
+#include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/animation/browser_animation_types.h"
@@ -24,12 +41,18 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
+#include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/animations/common_animation_values.h"
 #include "chrome/browser/ui/views/animations/organizer_panel_animations.h"
 #include "chrome/browser/ui/views/animations/tab_strip_animations.h"
+#include "chrome/browser/ui/views/bookmarks/saved_tab_groups/saved_tab_group_tabs_menu_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
@@ -50,32 +73,65 @@
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "components/collaboration/public/messaging/empty_messaging_backend_service.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/prefs/pref_service.h"
+#include "components/saved_tab_groups/public/saved_tab_group.h"
+#include "components/saved_tab_groups/public/saved_tab_group_tab.h"
+#include "components/saved_tab_groups/public/tab_group_sync_service.h"
+#include "components/sessions/core/tab_restore_service.h"
+#include "components/signin/public/base/signin_buildflags.h"
+#include "components/split_tabs/split_tab_visual_data.h"
+#include "components/sync/test/test_sync_service.h"
+#include "components/sync_device_info/fake_device_info_sync_service.h"
+#include "components/sync_sessions/fake_open_tabs_ui_delegate.h"
+#include "components/sync_sessions/fake_session_sync_service.h"
+#include "components/sync_sessions/synced_session.h"
+#include "components/tab_groups/tab_group_color.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/base/base_window.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/test/ui_controls.h"
 #include "ui/compositor/layer.h"
 #include "ui/decoration/shadow.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/geometry/outsets.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/focus/focus_manager.h"
+#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/interaction/interactive_views_test.h"
 #include "ui/views/interaction/view_focus_observer.h"
+#include "ui/views/interaction/widget_focus_observer.h"
 #include "ui/views/view_decoration.h"
 #include "ui/views/view_tracker.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/window/non_client_view.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/ui/signin/cross_device_signin_qr_bubble.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_switches.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/sync/base/user_selectable_type.h"
+#include "components/sync/service/sync_user_settings.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if defined(USE_AURA)
 #include "ui/aura/window.h"
@@ -160,6 +216,8 @@ class OrganizerPanelUiTest : public InteractiveBrowserTest {
   }
 
   void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ASSERT_TRUE(embedded_test_server()->Start());
     InteractiveBrowserTest::SetUpOnMainThread();
 
     browser()->GetProfile()->GetPrefs()->SetBoolean(
@@ -177,6 +235,155 @@ class OrganizerPanelUiTest : public InteractiveBrowserTest {
     animation_subscriptions_.clear();
     expand_on_hover_lock_.reset();
     InteractiveBrowserTest::TearDownOnMainThread();
+  }
+
+  GURL GetTestUrl(std::string_view host,
+                  std::string_view path = "/title1.html") const {
+    return embedded_test_server()->GetURL(host, path);
+  }
+
+  [[nodiscard]] bool NavigateCurrentTab(BrowserWindowInterface* target_browser,
+                                        const GURL& url) {
+    return ui_test_utils::NavigateToURL(target_browser, url);
+  }
+
+  [[nodiscard]] bool AddNavigatedForegroundTab(
+      BrowserWindowInterface* target_browser,
+      const GURL& url) {
+    return ui_test_utils::NavigateToURLWithDisposition(
+               target_browser, url,
+               ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+               ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP) != nullptr;
+  }
+
+  static int SectionIndex(organizer_panel::mojom::SectionId section_id,
+                          bool is_incognito = false) {
+    using organizer_panel::mojom::SectionId;
+    switch (section_id) {
+      case SectionId::kOpenTabs:
+        return 1;
+      case SectionId::kRecentlyClosed:
+        CHECK(!is_incognito);
+        return 2;
+      case SectionId::kTabGroups:
+        return is_incognito ? 2 : 3;
+      case SectionId::kCrossDeviceTabs:
+        CHECK(!is_incognito);
+        return 4;
+    }
+    NOTREACHED();
+  }
+
+  static DeepQuery SectionQuery(organizer_panel::mojom::SectionId section_id,
+                                bool is_incognito = false) {
+    return {"organizer-panel-app", "organizer-list",
+            base::StringPrintf("organizer-list-section:nth-of-type(%d)",
+                               SectionIndex(section_id, is_incognito))};
+  }
+
+  static DeepQuery SectionItemQuery(
+      organizer_panel::mojom::SectionId section_id,
+      const std::string& item_selector,
+      bool is_incognito = false) {
+    return SectionQuery(section_id, is_incognito) + item_selector;
+  }
+
+  static DeepQuery FirstSectionItemQuery(
+      organizer_panel::mojom::SectionId section_id,
+      bool is_incognito = false) {
+    return SectionItemQuery(section_id,
+                            "organizer-list-section-item[data-index='0']",
+                            is_incognito);
+  }
+
+  auto WaitForSectionItems(organizer_panel::mojom::SectionId section_id,
+                           size_t expected_visible_count,
+                           bool is_incognito = false) {
+    auto steps = Steps(WaitForJsResultAt(
+        kWebContentsId, SectionQuery(section_id, is_incognito),
+        content::JsReplace(
+            "el => el.delegate?.getId() === $1 && "
+            "el.shadowRoot.querySelectorAll("
+            "'organizer-list-section-item[data-index]').length === $2",
+            std::to_underlying(section_id),
+            static_cast<int>(expected_visible_count)),
+        true));
+    AddDescriptionPrefix(steps, "WaitForSectionItems()");
+    return steps;
+  }
+
+  auto RevealWebUiElement(const DeepQuery& query) {
+    auto steps =
+        Steps(WaitForJsResultAt(kWebContentsId, query,
+                                "el => { const rect = "
+                                "el.getBoundingClientRect(); "
+                                "return rect.width > 0 && rect.height > 0; }",
+                                true),
+              ScrollIntoView(kWebContentsId, query),
+              WaitForElementVisible(kWebContentsId, query));
+    AddDescriptionPrefix(steps, "RevealWebUiElement()");
+    return steps;
+  }
+
+  auto ClickWebUiElement(const DeepQuery& query) {
+    auto steps =
+        Steps(RevealWebUiElement(query), ClickElement(kWebContentsId, query));
+    AddDescriptionPrefix(steps, "ClickWebUiElement()");
+    return steps;
+  }
+
+  auto RightClickWebUiElement(const DeepQuery& query) {
+    auto steps =
+        Steps(RevealWebUiElement(query), MoveMouseTo(kWebContentsId, query),
+              ClickMouse(ui_controls::RIGHT));
+    AddDescriptionPrefix(steps, "RightClickWebUiElement()");
+    return steps;
+  }
+
+  auto HoverAndClickActionButton(const DeepQuery& item_query) {
+    const DeepQuery action_button_query = item_query + "#actionButton";
+    auto steps = Steps(
+        RevealWebUiElement(item_query), MoveMouseTo(kWebContentsId, item_query),
+        WaitForJsResultAt(kWebContentsId, action_button_query,
+                          "el => el.getBoundingClientRect().width > 0 && "
+                          "getComputedStyle(el).pointerEvents === 'auto'",
+                          true),
+        MoveMouseTo(kWebContentsId, action_button_query), ClickMouse());
+    AddDescriptionPrefix(steps, "HoverAndClickActionButton()");
+    return steps;
+  }
+
+  auto CheckActiveTabUrl(BrowserWindowInterface* target_browser,
+                         const GURL& expected_url) {
+    return CheckResult(
+        [target_browser]() {
+          return target_browser->GetTabStripModel()
+              ->GetActiveWebContents()
+              ->GetLastCommittedURL();
+        },
+        expected_url,
+        base::StringPrintf("CheckActiveTabUrl(%s)",
+                           expected_url.spec().c_str()));
+  }
+
+  auto CheckTabCount(int expected_count) {
+    return CheckResult(
+        [this]() { return browser()->GetTabStripModel()->count(); },
+        expected_count,
+        base::StringPrintf("CheckTabCount(%d)", expected_count));
+  }
+
+  auto CheckTabGroupCount(size_t expected_count) {
+    return CheckResult(
+        [this]() {
+          return browser()
+              ->GetTabStripModel()
+              ->group_model()
+              ->ListTabGroups()
+              .size();
+        },
+        expected_count,
+        base::StringPrintf("CheckTabGroupCount(%zu)", expected_count));
   }
 
   auto SetVerticalTabsEnabled(bool vertical_tabs_enabled,
@@ -255,18 +462,24 @@ class OrganizerPanelUiTest : public InteractiveBrowserTest {
   }
 
   auto WaitForPanelClose() {
-    return InParallel(RunSubsequence(WaitForEvent(kBrowserViewElementId,
-                                                  kHideAnimationComplete)),
-                      RunSubsequence(WaitForHide(kOrganizerPanelElementId)));
+    auto steps = Steps(
+        InParallel(RunSubsequence(WaitForEvent(kBrowserViewElementId,
+                                               kHideAnimationComplete)),
+                   RunSubsequence(WaitForHide(kOrganizerPanelElementId))));
+    AddDescriptionPrefix(steps, "WaitForPanelClose()");
+    return steps;
   }
 
   auto WaitForPanelLoad() {
     auto steps =
-        Steps(WaitForShow(OrganizerPanelView::kWebViewElementId),
+        Steps(UninstrumentWebContents(kWebContentsId,
+                                      /*fail_if_not_instrumented=*/false),
+              WaitForShow(OrganizerPanelView::kWebViewElementId),
               CheckView(OrganizerPanelView::kWebViewElementId,
                         [](views::View* view) {
                           return view->size() == view->parent()->size();
-                        }),
+                        })
+                  .SetDescription("WebView fills parent view."),
               InstrumentNonTabWebView(kWebContentsId,
                                       OrganizerPanelView::kWebViewElementId),
               WaitForWebContentsReady(kWebContentsId,
@@ -1292,3 +1505,536 @@ IN_PROC_BROWSER_TEST_F(OrganizerPanelPixelTest, VerticalTabsCollapsedWithTray) {
       SetVerticalTabsEnabled(true, /*expand_on_hover_enabled=*/false),
       OpenOrganizerPanel(), ScreenshotPanel());
 }
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest, CloseOpenTabAndSplitTabInWebUi) {
+  const GURL active_url = GetTestUrl("active.example");
+  ASSERT_TRUE(NavigateCurrentTab(browser(), active_url));
+  ASSERT_TRUE(
+      AddNavigatedForegroundTab(browser(), GetTestUrl("single.example")));
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+
+  base::HistogramTester histogram_tester;
+  const DeepQuery kFirstOpenTabQuery =
+      FirstSectionItemQuery(organizer_panel::mojom::SectionId::kOpenTabs);
+
+  // Start with one inactive single tab so it is deterministically first.
+  ASSERT_TRUE(RunTestSequence(
+      SetVerticalTabsEnabled(false), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 2),
+      HoverAndClickActionButton(kFirstOpenTabQuery),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 1),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kRecentlyClosed,
+                          1),
+      CheckControllerState(true), CheckTabCount(1),
+      CheckActiveTabUrl(browser(), active_url), CloseOrganizerPanel()));
+
+  MergeChildProcessHistograms();
+  histogram_tester.ExpectUniqueSample("Tabs.Organizer.CloseAction",
+                                      OrganizerPanelCloseAction::kClosedTab, 1);
+  histogram_tester.ExpectUniqueSample("Tabs.Organizer.NumTabsClosedPerInstance",
+                                      1, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.WebUI.IndexOfCloseTabInUnfilteredList", 0, 1);
+
+  // Add a split pair so Open Tabs has only the active tab and the split item.
+  ASSERT_TRUE(
+      AddNavigatedForegroundTab(browser(), GetTestUrl("split-left.example")));
+  ASSERT_TRUE(
+      AddNavigatedForegroundTab(browser(), GetTestUrl("split-right.example")));
+  browser()->GetTabStripModel()->AddToNewSplit(
+      {1}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  ASSERT_EQ(3, browser()->GetTabStripModel()->count());
+
+  ASSERT_TRUE(RunTestSequence(
+      OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 2),
+      HoverAndClickActionButton(kFirstOpenTabQuery),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 1),
+      CheckControllerState(true), CheckTabCount(1),
+      CheckActiveTabUrl(browser(), active_url), CloseOrganizerPanel()));
+
+  MergeChildProcessHistograms();
+  histogram_tester.ExpectBucketCount("Tabs.Organizer.CloseAction",
+                                     OrganizerPanelCloseAction::kClosedTab, 2);
+  histogram_tester.ExpectBucketCount("Tabs.Organizer.NumTabsClosedPerInstance",
+                                     2, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest, RestoreRecentlyClosedTabInWebUi) {
+  const GURL closed_url = GetTestUrl("restored.example");
+  ASSERT_TRUE(NavigateCurrentTab(browser(), GetTestUrl("home.example")));
+  ASSERT_TRUE(AddNavigatedForegroundTab(browser(), closed_url));
+  browser()->GetTabStripModel()->CloseWebContentsAt(
+      1, TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
+
+  sessions::TabRestoreService* const tab_restore_service =
+      TabRestoreServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(tab_restore_service);
+
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(RunTestSequence(
+      PollUntil(
+          [tab_restore_service]() {
+            return !tab_restore_service->entries().empty();
+          },
+          "WaitForTabRestoreEntry"),
+      SetVerticalTabsEnabled(false), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kRecentlyClosed,
+                          1),
+      ClickWebUiElement(FirstSectionItemQuery(
+          organizer_panel::mojom::SectionId::kRecentlyClosed)),
+      WaitForPanelClose(), CheckControllerState(false), CheckTabCount(2),
+      CheckActiveTabUrl(browser(), closed_url)));
+
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.CloseAction",
+      OrganizerPanelCloseAction::kOpenRecentlyClosed, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
+                       MultiWindowSwitchToTabActivatesTargetWindow) {
+  ASSERT_TRUE(NavigateCurrentTab(browser(), GetTestUrl("window1.example")));
+
+  BrowserWindowInterface* const second_browser =
+      CreateBrowser(browser()->GetProfile());
+  base::ScopedClosureRunner close_second_browser(base::BindLambdaForTesting(
+      [&]() { CloseBrowserSynchronously(second_browser); }));
+  second_browser->GetWindow()->SetBounds(
+      gfx::Rect(40, 40, kBrowserWindowWidth, kBrowserWindowHeight));
+  const GURL window2_inactive_url = GetTestUrl("window2-target.example");
+  ASSERT_TRUE(
+      NavigateCurrentTab(second_browser, GetTestUrl("window2-active.example")));
+  ASSERT_TRUE(AddNavigatedForegroundTab(second_browser, window2_inactive_url));
+  second_browser->GetTabStripModel()->ActivateTabAt(0);
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+
+  const DeepQuery kTargetItemQuery =
+      FirstSectionItemQuery(organizer_panel::mojom::SectionId::kOpenTabs);
+
+  RunTestSequence(
+      ObserveState(views::test::kCurrentWidgetFocus),
+      SetVerticalTabsEnabled(false), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 3),
+      CheckJsResultAt(
+          kWebContentsId, kTargetItemQuery,
+          content::JsReplace("el => el.item?.data?.tab?.url?.includes($1)",
+                             window2_inactive_url.GetHost()),
+          true),
+      ClickWebUiElement(kTargetItemQuery), WaitForPanelClose(),
+      WaitForState(
+          views::test::kCurrentWidgetFocus,
+          BrowserView::GetBrowserViewForBrowser(second_browser)->GetWidget()),
+      CheckActiveTabUrl(second_browser, window2_inactive_url),
+      CheckResult([this]() { return browser_view()->GetWidget()->IsActive(); },
+                  false, "Original browser window is inactive."));
+}
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
+                       IncognitoModeHidesRecentlyClosedAndIsolatesRegularData) {
+  const GURL regular_open_url = GetTestUrl("regular-open.example");
+  ASSERT_TRUE(NavigateCurrentTab(browser(), regular_open_url));
+  ASSERT_TRUE(AddNavigatedForegroundTab(browser(),
+                                        GetTestUrl("regular-closed.example")));
+  browser()->GetTabStripModel()->CloseWebContentsAt(
+      1, TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
+
+  BrowserWindowInterface* const incognito_browser = CreateIncognitoBrowser();
+  std::vector<base::CallbackListSubscription> incognito_subscriptions =
+      SubscribeToAnimations(incognito_browser);
+  base::ScopedClosureRunner cleanup_incognito(base::BindLambdaForTesting([&]() {
+    incognito_subscriptions.clear();
+    CloseBrowserSynchronously(incognito_browser);
+  }));
+  incognito_browser->GetWindow()->SetBounds(
+      gfx::Rect(40, 40, kBrowserWindowWidth, kBrowserWindowHeight));
+  ASSERT_TRUE(NavigateCurrentTab(incognito_browser,
+                                 GetTestUrl("incognito-only.example")));
+  ASSERT_TRUE(AddNavigatedForegroundTab(incognito_browser,
+                                        GetTestUrl("incognito-group.example")));
+  incognito_browser->GetTabStripModel()->AddToNewGroup({1});
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(incognito_browser));
+
+  const DeepQuery kListQuery{"organizer-panel-app", "organizer-list"};
+  const DeepQuery kIncognitoOpenTabsQuery = SectionQuery(
+      organizer_panel::mojom::SectionId::kOpenTabs, /*is_incognito=*/true);
+
+  RunTestSequenceInContext(
+      BrowserElements::From(incognito_browser)->GetContext(),
+      OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForJsResultAt(
+          kWebContentsId, kListQuery,
+          content::JsReplace(
+              "el => { "
+              "const ids = el.getVisibleSections().map("
+              "s => s.delegate?.getId()); "
+              "return ids.length === 2 && ids[0] === $1 && ids[1] === $2; }",
+              std::to_underlying(organizer_panel::mojom::SectionId::kOpenTabs),
+              std::to_underlying(
+                  organizer_panel::mojom::SectionId::kTabGroups)),
+          true),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 2,
+                          /*is_incognito=*/true),
+      CheckJsResultAt(
+          kWebContentsId, kIncognitoOpenTabsQuery,
+          content::JsReplace(
+              "el => el.items.every(i => i.data?.tab?.url?.includes($1)) && "
+              "!el.items.some(i => i.data?.tab?.url?.includes($2))",
+              "incognito", regular_open_url.GetHost()),
+          true),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kTabGroups, 1,
+                          /*is_incognito=*/true));
+}
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
+                       SearchFilterAndKeyboardNavigationOpensTab) {
+  const GURL target_url = GetTestUrl("zebra.example");
+  ASSERT_TRUE(NavigateCurrentTab(browser(), GetTestUrl("first.example")));
+  ASSERT_TRUE(
+      AddNavigatedForegroundTab(browser(), GetTestUrl("second.example")));
+  ASSERT_TRUE(AddNavigatedForegroundTab(browser(), target_url));
+  ASSERT_TRUE(
+      AddNavigatedForegroundTab(browser(), GetTestUrl("third.example")));
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+
+  base::HistogramTester histogram_tester;
+  const DeepQuery kAppQuery{"organizer-panel-app"};
+  const DeepQuery kListQuery{"organizer-panel-app", "organizer-list"};
+  const DeepQuery kOpenTabsHeaderQuery =
+      SectionItemQuery(organizer_panel::mojom::SectionId::kOpenTabs, "#header");
+  const DeepQuery kFilteredItemQuery =
+      FirstSectionItemQuery(organizer_panel::mojom::SectionId::kOpenTabs);
+
+  ASSERT_TRUE(RunTestSequence(
+      SetVerticalTabsEnabled(false), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForJsResultAt(kWebContentsId, kAppQuery,
+                        "el => el.$.searchField.isSearchFocused()", true),
+      SendKeyPress(kBrowserViewElementId, ui::VKEY_Z),
+      WaitForJsResultAt(kWebContentsId, kAppQuery,
+                        "el => el.$.searchField.getValue()", "z"),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 1),
+      WaitForJsResultAt(kWebContentsId, kListQuery,
+                        "el => el.getVisibleSections().length === 1", true),
+      SendKeyPress(kBrowserViewElementId, ui::VKEY_DOWN),
+      WaitForJsResultAt(kWebContentsId, kOpenTabsHeaderQuery,
+                        "el => el.matches(':focus-within')", true),
+      SendKeyPress(kBrowserViewElementId, ui::VKEY_DOWN),
+      WaitForJsResultAt(kWebContentsId, kFilteredItemQuery,
+                        "el => el.matches(':focus-within')", true),
+      SendKeyPress(kBrowserViewElementId, ui::VKEY_RETURN), WaitForPanelClose(),
+      CheckControllerState(false), CheckActiveTabUrl(browser(), target_url)));
+
+  MergeChildProcessHistograms();
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.CloseAction", OrganizerPanelCloseAction::kSwitchToTab, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.WebUI.IndexOfSwitchTabInFilteredList", 0, 1);
+  histogram_tester.ExpectTotalCount(
+      "Tabs.Organizer.WebUI.TimeToSwitchTabInFilteredList", 1);
+}
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelUiTest,
+                       SectionOptionsMenuEscAndStatePersistence) {
+  ASSERT_TRUE(NavigateCurrentTab(browser(), GetTestUrl("tab0.example")));
+  for (int i = 1; i <= 5; ++i) {
+    ASSERT_TRUE(AddNavigatedForegroundTab(
+        browser(), GetTestUrl(base::StringPrintf("tab%d.example", i))));
+  }
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+
+  const DeepQuery kOpenTabsHeaderMenuButton =
+      SectionQuery(organizer_panel::mojom::SectionId::kOpenTabs) + "#header" +
+      "#menuButton";
+  const DeepQuery kOpenTabsHeaderMenu =
+      SectionQuery(organizer_panel::mojom::SectionId::kOpenTabs) + "#header" +
+      "#menu";
+  const DeepQuery kOpenTabsShowAllButton =
+      SectionQuery(organizer_panel::mojom::SectionId::kOpenTabs) + "#header" +
+      "#showAllButton";
+
+  RunTestSequence(
+      SetVerticalTabsEnabled(false), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 3),
+      ClickWebUiElement(kOpenTabsHeaderMenuButton),
+      WaitForJsResultAt(kWebContentsId, kOpenTabsHeaderMenu, "el => el.open",
+                        true),
+      SendKeyPress(kBrowserViewElementId, ui::VKEY_ESCAPE),
+      WaitForJsResultAt(kWebContentsId, kOpenTabsHeaderMenu, "el => el.open",
+                        false),
+      CheckControllerState(true), EnsurePresent(kOrganizerPanelElementId),
+      ClickWebUiElement(kOpenTabsHeaderMenuButton),
+      WaitForJsResultAt(kWebContentsId, kOpenTabsHeaderMenu, "el => el.open",
+                        true),
+      ClickWebUiElement(kOpenTabsShowAllButton),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 6),
+      CloseOrganizerPanel(), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kOpenTabs, 6));
+}
+
+class OrganizerPanelTabGroupsUiTest : public OrganizerPanelUiTest {
+ public:
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    OrganizerPanelUiTest::SetUpBrowserContextKeyedServices(context);
+    collaboration::messaging::MessagingBackendServiceFactory::GetInstance()
+        ->SetTestingFactory(
+            context,
+            base::BindRepeating(
+                [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+                  return std::make_unique<
+                      collaboration::messaging::EmptyMessagingBackendService>();
+                }));
+  }
+
+  void SetUpOnMainThread() override {
+    OrganizerPanelUiTest::SetUpOnMainThread();
+    ASSERT_TRUE(
+        tab_groups::WaitForTabGroupSyncServiceInitialized(sync_service()));
+  }
+
+  tab_groups::TabGroupSyncService* sync_service() {
+    return tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+        browser()->GetProfile());
+  }
+
+  base::Uuid AddSavedGroup(const std::u16string& title, const GURL& url) {
+    base::Uuid group_guid = base::Uuid::GenerateRandomV4();
+    tab_groups::SavedTabGroupTab tab(url, u"Saved Tab", group_guid,
+                                     /*position=*/0);
+    tab_groups::SavedTabGroup group(title, tab_groups::TabGroupColorId::kBlue,
+                                    {tab}, /*position=*/std::nullopt,
+                                    group_guid);
+    sync_service()->AddGroup(group);
+    return group_guid;
+  }
+
+  auto CheckGroupOpenedLocally(const base::Uuid& saved_guid) {
+    return CheckResult(
+        [this, saved_guid]() {
+          const std::optional<tab_groups::SavedTabGroup> group =
+              sync_service()->GetGroup(saved_guid);
+          return group.has_value() && group->local_group_id().has_value();
+        },
+        true, "Saved tab group is opened locally.");
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelTabGroupsUiTest,
+                       TabGroupsWebUiOpenAndCreateGroup) {
+  ASSERT_TRUE(NavigateCurrentTab(browser(), GetTestUrl("base.example")));
+  const base::Uuid saved_guid =
+      AddSavedGroup(u"Launch Group", GetTestUrl("saved-group.example"));
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+
+  base::HistogramTester histogram_tester;
+  const DeepQuery kFirstGroupQuery =
+      FirstSectionItemQuery(organizer_panel::mojom::SectionId::kTabGroups);
+  const DeepQuery kCreateGroupQuery =
+      SectionItemQuery(organizer_panel::mojom::SectionId::kTabGroups,
+                       "organizer-list-section-item:not([data-index])");
+  views::Widget* editor_bubble_widget = nullptr;
+
+  ASSERT_TRUE(RunTestSequence(
+      ObserveState(views::test::kCurrentWidgetFocus),
+      SetVerticalTabsEnabled(false), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kTabGroups, 1),
+      WaitForElementVisible(kWebContentsId, kCreateGroupQuery),
+      ClickWebUiElement(kFirstGroupQuery), WaitForPanelClose(),
+      CheckGroupOpenedLocally(saved_guid), CheckTabGroupCount(1u),
+      OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kTabGroups, 1),
+      ClickWebUiElement(kCreateGroupQuery), WaitForPanelClose(),
+      WaitForShow(kTabGroupEditorBubbleId), CheckControllerState(false),
+      WithView(kTabGroupEditorBubbleId,
+               [&editor_bubble_widget](views::View* bubble) {
+                 editor_bubble_widget = bubble->GetWidget();
+               }),
+      WaitForState(views::test::kCurrentWidgetFocus,
+                   std::ref(editor_bubble_widget)),
+      CheckTabGroupCount(2u)));
+
+  MergeChildProcessHistograms();
+  histogram_tester.ExpectBucketCount("Tabs.Organizer.CloseAction",
+                                     OrganizerPanelCloseAction::kOpenTabGroup,
+                                     1);
+  histogram_tester.ExpectBucketCount("Tabs.Organizer.CloseAction",
+                                     OrganizerPanelCloseAction::kCreateTabGroup,
+                                     1);
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.WebUI.IndexOfOpenTabGroupInUnfilteredList", 0, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelTabGroupsUiTest,
+                       TabGroupsWebUiContextMenuInteractions) {
+  auto* const dialog_controller =
+      tab_groups::DeletionDialogController::From(browser());
+  ASSERT_TRUE(dialog_controller);
+  dialog_controller->SetPrefsPreventShowingDialogForTesting(true);
+  ASSERT_TRUE(NavigateCurrentTab(browser(), GetTestUrl("base.example")));
+  const base::Uuid saved_guid =
+      AddSavedGroup(u"Menu Group", GetTestUrl("menu-group.example"));
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+
+  base::HistogramTester histogram_tester;
+  const DeepQuery kFirstGroupQuery =
+      FirstSectionItemQuery(organizer_panel::mojom::SectionId::kTabGroups);
+
+  // Action button click opens context menu without EventObserver closing tray,
+  // and Escape dismisses only the context menu.
+  ASSERT_TRUE(RunTestSequence(
+      SetVerticalTabsEnabled(false), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kTabGroups, 1),
+      HoverAndClickActionButton(kFirstGroupQuery),
+      InAnyContext(WaitForShow(tab_groups::STGTabsMenuModel::kOpenGroup)),
+      CheckControllerState(true), EnsurePresent(kOrganizerPanelElementId),
+      SendKeyPress(kBrowserViewElementId, ui::VKEY_ESCAPE),
+      InAnyContext(WaitForHide(tab_groups::STGTabsMenuModel::kOpenGroup)),
+      CheckControllerState(true), EnsurePresent(kOrganizerPanelElementId),
+      // Right-click opens context menu and selecting Open closes panel.
+      RightClickWebUiElement(kFirstGroupQuery),
+      InAnyContext(WaitForShow(tab_groups::STGTabsMenuModel::kOpenGroup)),
+      InSameContext(SelectMenuItem(tab_groups::STGTabsMenuModel::kOpenGroup)),
+      WaitForPanelClose(), CheckGroupOpenedLocally(saved_guid),
+      // Re-open and delete via context menu, verifying panel remains open.
+      OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kTabGroups, 1),
+      HoverAndClickActionButton(kFirstGroupQuery),
+      InAnyContext(
+          WaitForShow(tab_groups::STGTabsMenuModel::kDeleteGroupMenuItem)),
+      InSameContext(
+          SelectMenuItem(tab_groups::STGTabsMenuModel::kDeleteGroupMenuItem)),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kTabGroups, 0),
+      CheckControllerState(true), EnsurePresent(kOrganizerPanelElementId),
+      CheckResult(
+          [this, &saved_guid]() {
+            return sync_service()->GetGroup(saved_guid).has_value();
+          },
+          false, "Saved tab group is deleted.")));
+
+  histogram_tester.ExpectBucketCount(
+      "Tabs.Organizer.CloseAction",
+      OrganizerPanelCloseAction::kOpenTabGroupMenu, 1);
+}
+
+class OrganizerPanelForeignTabsUiTest : public OrganizerPanelUiTest {
+ public:
+  OrganizerPanelForeignTabsUiTest() {
+    foreign_tabs_feature_list_.InitWithFeatures(
+        {
+            organizer_panel::kOrganizerPanelForeignTabs,
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+            switches::kCrossDeviceSigninFromDesktop,
+            switches::kCrossDeviceSigninFromDesktopFollowup,
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+        },
+        {});
+  }
+
+  void SetUpBrowserContextKeyedServices(
+      content::BrowserContext* context) override {
+    OrganizerPanelUiTest::SetUpBrowserContextKeyedServices(context);
+    SessionSyncServiceFactory::GetInstance()->SetTestingFactory(
+        context,
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<sync_sessions::FakeSessionSyncService>();
+            }));
+    DeviceInfoSyncServiceFactory::GetInstance()->SetTestingFactory(
+        context,
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<syncer::FakeDeviceInfoSyncService>();
+            }));
+    SyncServiceFactory::GetInstance()->SetTestingFactory(
+        context,
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<syncer::TestSyncService>();
+            }));
+  }
+
+  sync_sessions::FakeSessionSyncService* session_sync_service() {
+    return static_cast<sync_sessions::FakeSessionSyncService*>(
+        SessionSyncServiceFactory::GetInstance()->GetForProfile(
+            browser()->GetProfile()));
+  }
+
+  syncer::TestSyncService* sync_service() {
+    return static_cast<syncer::TestSyncService*>(
+        SyncServiceFactory::GetInstance()->GetForProfile(
+            browser()->GetProfile()));
+  }
+
+ private:
+  base::test::ScopedFeatureList foreign_tabs_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(OrganizerPanelForeignTabsUiTest,
+                       OpenForeignTabFromWebUi) {
+  ASSERT_TRUE(NavigateCurrentTab(browser(), GetTestUrl("local.example")));
+  const GURL foreign_url = GetTestUrl("remote-device.example");
+  auto* const open_tabs = session_sync_service()->GetOpenTabsUIDelegate();
+  sync_sessions::SyncedSession* const session =
+      open_tabs->AddForeignSession("session_laptop", base::Time::Now());
+  session->SetSessionName("MacBook Pro");
+  sessions::SessionTab* const session_tab =
+      open_tabs->AddTabToForeignSession("session_laptop", foreign_url);
+  session_tab->timestamp = base::Time::Now();
+  session_tab->navigations[0].set_title(u"Remote Laptop Tab");
+
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(RunTestSequence(
+      SetVerticalTabsEnabled(false), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kCrossDeviceTabs,
+                          1),
+      ClickWebUiElement(FirstSectionItemQuery(
+          organizer_panel::mojom::SectionId::kCrossDeviceTabs)),
+      WaitForPanelClose(), CheckControllerState(false), CheckTabCount(2),
+      CheckActiveTabUrl(browser(), foreign_url)));
+
+  MergeChildProcessHistograms();
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.CloseAction",
+      OrganizerPanelCloseAction::kOpenCrossDeviceTab, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.WebUI.IndexOfOpenCrossDeviceTabInUnfilteredList", 0, 1);
+}
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+IN_PROC_BROWSER_TEST_F(OrganizerPanelForeignTabsUiTest,
+                       ClickCrossDeviceSignInPromoOpensQrBubble) {
+  ASSERT_TRUE(NavigateCurrentTab(browser(), GetTestUrl("local.example")));
+  signin::IdentityManager* const identity_manager =
+      IdentityManagerFactory::GetForProfile(browser()->GetProfile());
+  signin::MakePrimaryAccountAvailable(identity_manager, "user@example.com",
+                                      signin::ConsentLevel::kSignin);
+  sync_service()->GetUserSettings()->SetSelectedType(
+      syncer::UserSelectableType::kTabs, /*is_type_on=*/true);
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+
+  base::HistogramTester histogram_tester;
+  const DeepQuery kPromoItemQuery =
+      SectionItemQuery(organizer_panel::mojom::SectionId::kCrossDeviceTabs,
+                       "organizer-list-section-item:not([data-index])");
+
+  ASSERT_TRUE(RunTestSequence(
+      SetVerticalTabsEnabled(false), OpenOrganizerPanel(), WaitForPanelLoad(),
+      WaitForSectionItems(organizer_panel::mojom::SectionId::kCrossDeviceTabs,
+                          0),
+      ClickWebUiElement(kPromoItemQuery), WaitForPanelClose(),
+      InAnyContext(WaitForShow(kCrossDeviceSigninQrBubbleWebViewElementId)),
+      CheckControllerState(false),
+      CheckResult(
+          [this]() {
+            return IsCrossDeviceSigninPromoBubbleOpen(browser()->GetProfile());
+          },
+          true, "Cross-device sign-in promo bubble is open.")));
+
+  histogram_tester.ExpectUniqueSample(
+      "Tabs.Organizer.CloseAction",
+      OrganizerPanelCloseAction::kOpenCrossDevicePromo, 1);
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
