@@ -54,6 +54,7 @@ public interface SigninAndHistorySyncActivityLauncher {
         SigninAccessPoint.SETTINGS_AUTOFILL_AND_PASSWORDS,
         SigninAccessPoint.DEEP_LINK_DEFAULT,
         SigninAccessPoint.ACCOUNT_MENU_SIGNED_OUT_STATE,
+        SigninAccessPoint.ENTERPRISE_PROXY,
     })
     @Retention(RetentionPolicy.SOURCE)
     @interface AccessPoint {}

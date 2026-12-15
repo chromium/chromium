@@ -135,6 +135,8 @@ std::string_view GetSigninFunnelAccessPointName(AccessPoint access_point) {
       return "HistoryPage";
     case AccessPoint::kTipsNotification:
       return "TipsNotification";
+    case AccessPoint::kEnterpriseProxy:
+      return "EnterpriseProxy";
     default:
       return std::string_view();
   }

@@ -397,6 +397,8 @@ TEST(LogSigninFunnelEventTest, RecordsHistogramForSupportedAccessPoint) {
                        SigninFunnelEvent::kPromoShownWithAccount);
   LogSigninFunnelEvent(AccessPoint::kWebSignin,
                        SigninFunnelEvent::kPromoShownNoAccount);
+  LogSigninFunnelEvent(AccessPoint::kEnterpriseProxy,
+                       SigninFunnelEvent::kPromoShownWithAccount);
 
   histogram_tester.ExpectUniqueSample("Signin.SigninFunnel.StartPage",
                                       SigninFunnelEvent::kPromoShownWithAccount,
@@ -423,7 +425,10 @@ TEST(LogSigninFunnelEventTest, RecordsHistogramForSupportedAccessPoint) {
   histogram_tester.ExpectUniqueSample("Signin.SigninFunnel.WebSignin",
                                       SigninFunnelEvent::kPromoShownNoAccount,
                                       /*expected_bucket_count=*/1);
-  EXPECT_EQ(7, histogram_tester.GetTotalCountForPrefix("Signin.SigninFunnel."));
+  histogram_tester.ExpectUniqueSample("Signin.SigninFunnel.EnterpriseProxy",
+                                      SigninFunnelEvent::kPromoShownWithAccount,
+                                      /*expected_bucket_count=*/1);
+  EXPECT_EQ(8, histogram_tester.GetTotalCountForPrefix("Signin.SigninFunnel."));
 }
 
 TEST(LogSigninFunnelEventTest, ChecksForUnsupportedAccessPoint) {

@@ -384,7 +384,7 @@ enum class AccessPoint : int {
   kGeminiExternalAppStoreEvent = 113,
   // Sign-in promo card shown on the Password Manager page. Desktop only.
   kPasswordManagerCard = 114,
-  // Triggered by an enterprise proxy authentication challenge. iOS only.
+  // Triggered by an enterprise proxy authentication challenge. iOS and Android.
   kEnterpriseProxy = 115,
   // Triggered from the "Sync history to see other device tabs" item in the
   // "Other device tabs" app menu. Desktop only.

@@ -229,6 +229,7 @@ chromium-metrics-reviews@google.com.
   <variant name="CollaborationShareTabGroup"
       summary="Collaboration share tab group"/>
   <variant name="DeepLinkDefault" summary="Deep link"/>
+  <variant name="EnterpriseProxy" summary="Enterprise proxy"/>
   <variant name="Extensions" summary="Extensions"/>
   <variant name="ForcedSignin" summary="Forced sign-in"/>
   <variant name="FullscreenSigninPromo" summary="Fullscreen sign-in promo"/>
