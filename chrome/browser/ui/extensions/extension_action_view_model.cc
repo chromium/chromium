@@ -17,6 +17,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "build/build_config.h"
 #include "chrome/browser/extensions/api/side_panel/side_panel_service.h"
 #include "chrome/browser/extensions/commands/command_service.h"
 #include "chrome/browser/extensions/extension_action_runner.h"
@@ -54,6 +55,10 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/native_theme/native_theme.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/platform_util.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -732,6 +737,15 @@ bool ExtensionActionViewModel::CanHandleAccelerators() const {
   if (!ExtensionIsValid()) {
     return false;
   }
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Extension action shortcuts are suppressed while the ChromeOS session is in
+  // locked fullscreen mode (including popups stacked over a locked window),
+  // matching browser commands.
+  if (platform_util::IsSessionLockedFullscreen()) {
+    return false;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if DCHECK_IS_ON()
   {

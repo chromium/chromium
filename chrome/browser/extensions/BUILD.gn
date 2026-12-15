@@ -3374,7 +3374,10 @@ source_set("browser_tests") {
   }
 
   if (toolkit_views) {
-    deps += [ "//chrome/browser/ui/views/web_apps:launch_dialogs" ]
+    deps += [
+      "//chrome/browser/ui/views/extensions:extensions_views_utils",
+      "//chrome/browser/ui/views/web_apps:launch_dialogs",
+    ]
   }
 
   # Included here so `browser_tests` pulls in the extracted

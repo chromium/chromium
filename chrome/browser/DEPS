@@ -602,6 +602,8 @@ specific_include_rules = {
       "+chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java",
     ],
   r"platform_util_ash\.cc": [
+    "+ash/shell.h",
+    "+ash/wm/screen_pinning_controller.h",
     "+ash/wm/window_pin_util.h",
   ],
   r"platform_util_linux(_unittest)?\.cc": [

@@ -144,6 +144,10 @@ gfx::NativeWindow GetActiveWindow();
 // TODO(crbug.com/365146870): Deprecate in favor of LockedStateController and
 // BrowserDelegate::IsOnTaskState.
 bool IsBrowserLockedFullscreen(const BrowserWindowInterface* browser);
+
+// Returns true if any window in the current Ash session is in locked fullscreen
+// (`chromeos::WindowPinType::kTrustedPinned`) mode.
+bool IsSessionLockedFullscreen();
 #endif
 
 #if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)

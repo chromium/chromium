@@ -74,6 +74,9 @@ class ExtensionKeybindingRegistryViews
                            const std::string& command_name) override;
   void UnregisterAccelerator(const ui::Accelerator& accelerator) override;
   void OnShortcutHandlingSuspended(bool suspended) override;
+#if BUILDFLAG(IS_CHROMEOS)
+  bool CanDispatchCommands() const override;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 #if BUILDFLAG(IS_LINUX)
   bool CanHandleSystemMediaKeys() const override;
 #endif

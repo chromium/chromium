@@ -210,6 +210,9 @@ content::WebContents* ExtensionActionDelegateDesktop::GetActiveWebContents()
 
 bool ExtensionActionDelegateDesktop::AcceleratorPressed(
     const ui::Accelerator& accelerator) {
+  if (!CanHandleAccelerators()) {
+    return false;
+  }
   return model_->TryHandleAcceleratorPress();
 }
 

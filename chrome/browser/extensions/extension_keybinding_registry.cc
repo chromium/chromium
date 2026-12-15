@@ -302,6 +302,10 @@ bool ExtensionKeybindingRegistry::ShouldIgnoreCommand(
   return Command::IsActionRelatedCommand(command);
 }
 
+bool ExtensionKeybindingRegistry::CanDispatchCommands() const {
+  return true;
+}
+
 #if BUILDFLAG(IS_LINUX)
 bool ExtensionKeybindingRegistry::CanHandleSystemMediaKeys() const {
   return true;
@@ -330,7 +334,7 @@ void ExtensionKeybindingRegistry::CommandExecuted(
     const ExtensionId& extension_id,
     const std::string& command,
     const ui::Accelerator& accelerator) {
-  if (!browser_context_) {
+  if (!browser_context_ || !CanDispatchCommands()) {
     return;
   }
   const Extension* extension =
@@ -559,7 +563,7 @@ bool ExtensionKeybindingRegistry::ExtensionMatchesFilter(
 bool ExtensionKeybindingRegistry::ExecuteCommands(
     const ui::Accelerator& accelerator,
     const ExtensionId& extension_id) {
-  if (!browser_context_) {
+  if (!browser_context_ || !CanDispatchCommands()) {
     return false;
   }
   auto targets = event_targets_.find(accelerator);

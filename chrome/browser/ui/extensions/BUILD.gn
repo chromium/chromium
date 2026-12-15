@@ -188,6 +188,7 @@ source_set("impl") {
     ":extension_post_install_dialog",
     ":extensions",
     "//chrome/app:generated_resources",
+    "//chrome/browser:primitives",
     "//chrome/browser:resources_util",
     "//chrome/browser/extensions",
     "//chrome/browser/favicon",

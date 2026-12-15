@@ -16,6 +16,10 @@
 #include "ui/base/accelerators/command.h"
 #include "ui/views/focus/focus_manager.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/platform_util.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 DEFINE_USER_DATA(ExtensionKeybindingRegistryViews);
 
 ExtensionKeybindingRegistryViews::ExtensionKeybindingRegistryViews(
@@ -90,6 +94,15 @@ void ExtensionKeybindingRegistryViews::OnShortcutHandlingSuspended(
   focus_manager_->set_shortcut_handling_suspended(suspended);
 }
 
+#if BUILDFLAG(IS_CHROMEOS)
+bool ExtensionKeybindingRegistryViews::CanDispatchCommands() const {
+  // Extension shortcuts (including media keys routed to another window's
+  // registry) are suppressed while the ChromeOS session is in locked fullscreen
+  // mode, matching browser commands.
+  return profile_ && !platform_util::IsSessionLockedFullscreen();
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 #if BUILDFLAG(IS_LINUX)
 bool ExtensionKeybindingRegistryViews::CanHandleSystemMediaKeys() const {
   extensions::ExtensionCommandsGlobalRegistry* const global_registry =
@@ -105,7 +118,7 @@ bool ExtensionKeybindingRegistryViews::AcceleratorPressed(
 }
 
 bool ExtensionKeybindingRegistryViews::CanHandleAccelerators() const {
-  return true;
+  return CanDispatchCommands();
 }
 
 void ExtensionKeybindingRegistryViews::OnHostActivationChanged(bool active) {

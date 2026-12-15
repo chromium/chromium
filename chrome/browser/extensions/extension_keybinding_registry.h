@@ -114,6 +114,11 @@ class ExtensionKeybindingRegistry : public CommandService::Observer,
   // overridable.
   virtual bool ShouldIgnoreCommand(const std::string& command) const;
 
+  // Returns whether commands may currently be dispatched to extensions.
+  // Subclasses can override this to suppress dispatch while shortcuts are
+  // disabled for the current window or session state.
+  virtual bool CanDispatchCommands() const;
+
 #if BUILDFLAG(IS_LINUX)
   // Whether to handle media keys that the system media controls (MPRIS)
   // report. These keys are not tied to a window, so registries for a single

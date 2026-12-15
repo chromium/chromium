@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "ash/shell.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/window_pin_util.h"
 #include "base/containers/to_vector.h"
 #include "base/files/file_path.h"
@@ -114,6 +116,19 @@ bool IsBrowserLockedFullscreen(const BrowserWindowInterface* browser) {
   if (!window)
     return false;
   return ash::GetWindowPinType(window) ==
+         chromeos::WindowPinType::kTrustedPinned;
+}
+
+bool IsSessionLockedFullscreen() {
+  if (!ash::Shell::HasInstance()) {
+    return false;
+  }
+  const ash::ScreenPinningController* screen_pinning_controller =
+      ash::Shell::Get()->screen_pinning_controller();
+  if (!screen_pinning_controller || !screen_pinning_controller->IsPinned()) {
+    return false;
+  }
+  return ash::GetWindowPinType(screen_pinning_controller->pinned_window()) ==
          chromeos::WindowPinType::kTrustedPinned;
 }
 

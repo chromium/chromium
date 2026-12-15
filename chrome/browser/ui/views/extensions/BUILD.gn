@@ -520,6 +520,7 @@ source_set("extensions_views_utils") {
     "//ui/views",
   ]
   deps = [
+    "//chrome/browser:primitives",
     "//chrome/browser/ui/extensions",
     "//chrome/browser/ui/extensions:extensions_menu_handler",
     "//chrome/browser/ui/toolbar",
