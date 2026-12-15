@@ -241,6 +241,7 @@
 #include "third_party/blink/public/mojom/devtools/console_message.mojom.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom.h"
+#include "third_party/blink/public/mojom/frame/frame_replication_state.mojom.h"
 #include "third_party/blink/public/mojom/loader/mixed_content.mojom.h"
 #include "third_party/blink/public/mojom/loader/transferrable_url_loader.mojom.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
@@ -5762,6 +5763,8 @@ void NavigationRequest::SelectFrameHostForOnResponseStarted(
     CHECK(entry.has_value() && entry.value());
     CHECK(entry.value()->render_frame_host());
     render_frame_host_ = entry.value()->render_frame_host()->GetSafeRef();
+    activation_main_frame_replication_state_ =
+        entry.value()->main_frame_replication_state().Clone();
   } else if (IsPrerenderedPageActivation()) {
     // Prerendering requires changing pages starting at the root node.
     CHECK(IsInMainFrame());
@@ -10945,13 +10948,7 @@ void NavigationRequest::SetPrerenderActivationNavigationState(
   prerender_navigation_state_->prerender_navigation_entry =
       std::move(prerender_navigation_entry);
 
-  // Store the replication state of the prerender main frame to copy the
-  // necessary parameters from it during activation commit and compare with the
-  // final replication state after activation to ensure it hasn't changed.
-  // TODO(crbug.com/40192974): This will need to be removed when the
-  // Browsing Instance Frame State is implemented.
-  prerender_navigation_state_->prerender_main_frame_replication_state =
-      replication_state;
+  activation_main_frame_replication_state_ = replication_state.Clone();
 }
 
 void NavigationRequest::RemoveRequestHeader(std::string_view header_name) {
@@ -11061,6 +11058,12 @@ NavigationRequest::MakeDidCommitProvisionalLoadParamsForActivation() {
   params->history_list_was_cleared = false;
   params->request_id = GetGlobalRequestID().request_id;
 
+  // These fields can change after the last commit. Preserve the retained
+  // document's state rather than replaying stale values from that commit.
+  const auto& replication_state = activation_main_frame_replication_state();
+  params->insecure_request_policy = replication_state.insecure_request_policy;
+  params->insecure_navigations_set = replication_state.insecure_navigations_set;
+
   return params;
 }
 
@@ -11111,18 +11114,6 @@ NavigationRequest::MakeDidCommitProvisionalLoadParamsForPrerenderActivation() {
     params->document_sequence_number = frame_entry->document_sequence_number();
   }
 
-  // The insecure_request_policy and insecure_navigations_set fields are set
-  // during navigation commit based on DidCommitProvisionalLoadParams. As
-  // prerendering activates an existing page, copy its main frame replication
-  // state to ensure it doesn't change after activation.
-  // TODO(crbug.com/40192974): replication state should belong to the Browsing
-  // Instance Frame State.
-  params->insecure_request_policy =
-      prerender_navigation_state_->prerender_main_frame_replication_state
-          .insecure_request_policy;
-  params->insecure_navigations_set =
-      prerender_navigation_state_->prerender_main_frame_replication_state
-          .insecure_navigations_set;
   return params;
 }
 

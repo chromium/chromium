@@ -4,22 +4,28 @@
 
 #include "content/browser/renderer_host/stored_page.h"
 
+#include "base/check.h"
 #include "base/trace_event/typed_macros.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_frame_proxy_host.h"
 #include "content/browser/renderer_host/render_view_host_impl.h"
+#include "third_party/blink/public/mojom/frame/frame_replication_state.mojom.h"
 
 namespace content {
 namespace {
 using perfetto::protos::pbzero::ChromeTrackEvent;
 }
 
-StoredPage::StoredPage(std::unique_ptr<RenderFrameHostImpl> rfh,
-                       RenderFrameProxyHostMap proxy_hosts,
-                       RenderViewHostImplSafeRefSet render_view_hosts)
+StoredPage::StoredPage(
+    std::unique_ptr<RenderFrameHostImpl> rfh,
+    RenderFrameProxyHostMap proxy_hosts,
+    RenderViewHostImplSafeRefSet render_view_hosts,
+    blink::mojom::FrameReplicationStatePtr main_frame_replication_state)
     : render_frame_host_(std::move(rfh)),
+      main_frame_replication_state_(std::move(main_frame_replication_state)),
       proxy_hosts_(std::move(proxy_hosts)),
       render_view_hosts_(std::move(render_view_hosts)) {
+  CHECK(main_frame_replication_state_);
   for (const auto& rvh : render_view_hosts_) {
     rvh->site_instance_group()->AddObserver(this);
   }

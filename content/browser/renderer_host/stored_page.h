@@ -13,6 +13,7 @@
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/site_instance.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/blink/public/mojom/frame/frame_replication_state.mojom-forward.h"
 #include "third_party/blink/public/mojom/page/page.mojom.h"
 
 namespace content {
@@ -46,9 +47,11 @@ class StoredPage : public SiteInstanceGroup::Observer {
     virtual void RenderViewHostNoLongerStored(RenderViewHostImpl* rvh) = 0;
   };
 
-  StoredPage(std::unique_ptr<RenderFrameHostImpl> rfh,
-             RenderFrameProxyHostMap proxy_hosts,
-             RenderViewHostImplSafeRefSet render_view_hosts);
+  StoredPage(
+      std::unique_ptr<RenderFrameHostImpl> rfh,
+      RenderFrameProxyHostMap proxy_hosts,
+      RenderViewHostImplSafeRefSet render_view_hosts,
+      blink::mojom::FrameReplicationStatePtr main_frame_replication_state);
   ~StoredPage() override;
 
   void SetDelegate(Delegate* delegate);
@@ -66,6 +69,11 @@ class StoredPage : public SiteInstanceGroup::Observer {
   }
 
   RenderFrameHostImpl* render_frame_host() { return render_frame_host_.get(); }
+
+  const blink::mojom::FrameReplicationState& main_frame_replication_state()
+      const {
+    return *main_frame_replication_state_;
+  }
 
   const RenderViewHostImplSafeRefSet& render_view_hosts() const {
     return render_view_hosts_;
@@ -107,6 +115,13 @@ class StoredPage : public SiteInstanceGroup::Observer {
 
   // The main document being stored.
   std::unique_ptr<RenderFrameHostImpl> render_frame_host_;
+
+  // Snapshot of the main frame's replication state when the page is collected.
+  // For BFCache, the next document can overwrite shared BrowsingContextState.
+  // TODO(crbug.com/40192974): Revisit the need for this snapshot once
+  // replication state is preserved per BrowsingInstance. Activation must still
+  // refresh stale commit parameters.
+  blink::mojom::FrameReplicationStatePtr main_frame_replication_state_;
 
   // Proxies of the main document as seen by other processes.
   // Currently, we only store proxies for SiteInstanceGroups of all subframes on

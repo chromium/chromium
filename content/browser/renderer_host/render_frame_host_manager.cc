@@ -98,6 +98,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom.h"
+#include "third_party/blink/public/mojom/frame/frame_replication_state.mojom.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
 #include "third_party/blink/public/mojom/frame/user_activation_update_types.mojom.h"
 #include "third_party/blink/public/mojom/security_context/insecure_request_policy.mojom.h"
@@ -1333,6 +1334,11 @@ std::unique_ptr<StoredPage> RenderFrameHostManager::CollectPage(
     FrameTreeNodeId focused_frame_tree_node_id) {
   CHECK(main_render_frame_host->is_main_frame());
 
+  auto main_frame_replication_state =
+      main_render_frame_host->browsing_context_state()
+          ->current_replication_state()
+          .Clone();
+
   StoredPage::RenderViewHostImplSafeRefSet render_view_hosts;
   BrowsingContextState::RenderFrameProxyHostMap proxy_hosts;
 
@@ -1341,7 +1347,7 @@ std::unique_ptr<StoredPage> RenderFrameHostManager::CollectPage(
 
   auto stored_page = std::make_unique<StoredPage>(
       std::move(main_render_frame_host), std::move(proxy_hosts),
-      std::move(render_view_hosts));
+      std::move(render_view_hosts), std::move(main_frame_replication_state));
   stored_page->set_focused_frame_tree_node_id(focused_frame_tree_node_id);
   return stored_page;
 }

@@ -7010,7 +7010,7 @@ bool RenderFrameHostImpl::DidCommitPageActivation(
   std::string prerender_histogram_suffix;
   if (is_prerender_page_activation) {
     prerender_main_frame_replication_state =
-        owned_request->prerender_main_frame_replication_state();
+        owned_request->activation_main_frame_replication_state();
     prerender_trigger_type = owned_request->GetPrerenderTriggerType();
     prerender_histogram_suffix = owned_request->GetPrerenderHistogramSuffix();
   }

@@ -62,6 +62,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/common/client_hints/enabled_client_hints.h"
 #include "third_party/blink/public/common/navigation/preloading_headers.h"
+#include "third_party/blink/public/mojom/frame/frame_replication_state.mojom.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
 #include "url/origin.h"
 
@@ -960,10 +961,15 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
     subframe_node->render_manager()->ClearRFHsPendingShutdown();
   }
 
-  // Before the root's current_frame_host is cleared, collect the replication
-  // state so that it can be used for post-activation validation.
+  // Taking the page clears the root's current_frame_host. Do not add any code
+  // between here and frame_tree_.reset() below that calls into observer
+  // functions, to minimize the duration of current_frame_host being null.
+  std::unique_ptr<StoredPage> page =
+      GetFrameTree()->root()->render_manager()->TakePrerenderedPage();
+  CHECK(page);
+
   blink::mojom::FrameReplicationState prior_replication_state =
-      GetFrameTree()->root()->current_replication_state();
+      page->main_frame_replication_state();
 
   // Update FrameReplicationState::has_received_user_gesture_before_nav of the
   // prerendered page.
@@ -980,12 +986,6 @@ std::unique_ptr<StoredPage> PrerenderHost::Activate(
       navigation_request.frame_tree_node()
           ->has_received_user_gesture_before_nav();
 
-  // frame_tree_->root(). Do not add any code between here and
-  // frame_tree_.reset() that calls into observer functions to minimize the
-  // duration of current_frame_host being null.
-  std::unique_ptr<StoredPage> page =
-      GetFrameTree()->root()->render_manager()->TakePrerenderedPage();
-  CHECK(page);
   if (allow_cross_origin_subframe_navigation_) {
     page->render_frame_host()
         ->GetPage()

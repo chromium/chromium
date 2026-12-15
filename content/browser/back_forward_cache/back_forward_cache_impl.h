@@ -199,6 +199,11 @@ class CONTENT_EXPORT BackForwardCacheImpl
       return stored_page_->render_frame_host();
     }
 
+    const blink::mojom::FrameReplicationState& main_frame_replication_state()
+        const {
+      return stored_page_->main_frame_replication_state();
+    }
+
     const StoredPage::RenderViewHostImplSafeRefSet& render_view_hosts() {
       return stored_page_->render_view_hosts();
     }

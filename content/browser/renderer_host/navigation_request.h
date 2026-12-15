@@ -90,6 +90,7 @@
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/confidence_level.mojom.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-forward.h"
+#include "third_party/blink/public/mojom/frame/frame_replication_state.mojom-forward.h"
 #include "third_party/blink/public/mojom/lcp_critical_path_predictor/lcp_critical_path_predictor.mojom.h"
 #include "third_party/blink/public/mojom/loader/mixed_content.mojom-forward.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom-forward.h"
@@ -1221,10 +1222,11 @@ class CONTENT_EXPORT NavigationRequest
 
   std::unique_ptr<NavigationEntryImpl> TakePrerenderNavigationEntry();
 
-  // Returns value that is only valid for prerender activation navigations.
+  // Returns the snapshot used to synthesize page activation commit parameters.
   const blink::mojom::FrameReplicationState&
-  prerender_main_frame_replication_state() {
-    return prerender_navigation_state_->prerender_main_frame_replication_state;
+  activation_main_frame_replication_state() const {
+    CHECK(activation_main_frame_replication_state_);
+    return *activation_main_frame_replication_state_;
   }
 
   // Origin-keyed Agent Cluster (OAC) state needs to be tracked for origins that
@@ -3560,6 +3562,12 @@ class CONTENT_EXPORT NavigationRequest
   // `reserved_prerender_host_info_` is complete.
   std::optional<PrerenderHostId> activating_prerender_host_id_;
 
+  // Snapshot from StoredPage used to refresh activation commit parameters.
+  // For prerender, includes the user-gesture adjustment and is also used to
+  // validate that activation preserves the replication state.
+  blink::mojom::FrameReplicationStatePtr
+      activation_main_frame_replication_state_;
+
   // Contains state pertaining to a prerender activation. This is only used if
   // this navigation is a prerender activation.
   struct PrerenderActivationNavigationState {
@@ -3571,12 +3579,6 @@ class CONTENT_EXPORT NavigationRequest
     // when the prerendered page is transferred to the target FrameTree and is
     // consumed when NavigationController needs a new entry to commit.
     std::unique_ptr<NavigationEntryImpl> prerender_navigation_entry;
-
-    // Used to store the FrameReplicationState for the prerendered page prior to
-    // activation. Value is to be used to populate
-    // DidCommitProvisionalLoadParams values and to verify the replication state
-    // after activation.
-    blink::mojom::FrameReplicationState prerender_main_frame_replication_state;
   };
 
   std::optional<PrerenderActivationNavigationState> prerender_navigation_state_;

@@ -67,6 +67,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/expectation_handler.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "third_party/blink/public/common/features.h"
@@ -75,9 +76,11 @@
 #include "third_party/blink/public/common/page_state/page_state_serialization.h"
 #include "third_party/blink/public/common/permissions_policy/policy_value.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/frame/frame_replication_state.mojom.h"
 #include "third_party/blink/public/mojom/frame/policy_container.mojom.h"
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
 #include "third_party/blink/public/mojom/permissions_policy/document_policy_feature.mojom.h"
+#include "third_party/blink/public/mojom/security_context/insecure_request_policy.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_location_and_scroll_updates.h"
@@ -85,6 +88,7 @@
 #include "ui/accessibility/platform/browser_accessibility.h"
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
 #include "ui/events/base_event_utils.h"
+#include "url/gurl.h"
 
 #if defined(USE_AURA)
 #include "content/browser/renderer_host/render_widget_host_view_aura.h"
@@ -5452,6 +5456,67 @@ IN_PROC_BROWSER_TEST_F(HighCacheSizeBackForwardCacheBrowserTest,
         "BackForwardCache.History.EntryMatch",
         BackForwardCacheImpl::BackForwardCacheEntryMatchResult::kMatchNoIndex,
         1);
+  }
+}
+
+class BackForwardCacheInsecureRequestStateBrowserTest
+    : public BackForwardCacheBrowserTest {
+ protected:
+  void AddUpgradeInsecureRequestsCsp(RenderFrameHostImpl* rfh) {
+    ASSERT_TRUE(ExecJs(rfh, R"(
+      const meta = document.createElement('meta');
+      meta.httpEquiv = 'Content-Security-Policy';
+      meta.content = 'upgrade-insecure-requests';
+      document.head.appendChild(meta);
+    )"));
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      const auto& state =
+          rfh->browsing_context_state()->current_replication_state();
+      return state.insecure_request_policy ==
+                 blink::mojom::InsecureRequestPolicy::
+                     kUpgradeInsecureRequests &&
+             !state.insecure_navigations_set.empty();
+    }));
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(BackForwardCacheInsecureRequestStateBrowserTest,
+                       DynamicInsecureRequestStateIsRestored) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  const GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
+  ASSERT_TRUE(NavigateToURL(shell(), url_a));
+  RenderFrameHostImplWrapper rfh_a(current_frame_host());
+  ASSERT_TRUE(rfh_a->browsing_context_state()
+                  ->current_replication_state()
+                  .insecure_navigations_set.empty());
+
+  // Change the state after commit, without a same-document navigation that
+  // would refresh the saved commit parameters.
+  ASSERT_NO_FATAL_FAILURE(AddUpgradeInsecureRequestsCsp(rfh_a.get()));
+  const auto expected_state =
+      rfh_a->browsing_context_state()->current_replication_state().Clone();
+
+  for (int i = 0; i < 2; ++i) {
+    SCOPED_TRACE(i);
+    ASSERT_TRUE(NavigateToURL(shell(), url_b));
+    ASSERT_TRUE(rfh_a->IsInBackForwardCache());
+    const auto& state_b = current_frame_host()
+                              ->browsing_context_state()
+                              ->current_replication_state();
+    EXPECT_EQ(blink::mojom::InsecureRequestPolicy::kLeaveInsecureRequestsAlone,
+              state_b.insecure_request_policy);
+    EXPECT_TRUE(state_b.insecure_navigations_set.empty());
+
+    ASSERT_TRUE(HistoryGoBack(web_contents()));
+    ASSERT_EQ(rfh_a.get(), current_frame_host());
+    ExpectRestored(FROM_HERE);
+    const auto& restored_state =
+        rfh_a->browsing_context_state()->current_replication_state();
+    EXPECT_EQ(expected_state->insecure_request_policy,
+              restored_state.insecure_request_policy);
+    ASSERT_EQ(expected_state->insecure_navigations_set,
+              restored_state.insecure_navigations_set);
   }
 }
 
