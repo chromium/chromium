@@ -4454,8 +4454,8 @@ chromium-metrics-reviews@google.com.
 <histogram
     name="Android.MultiWindowMode.PopupBoundsAdjustment.Delta{Axis}.Outcome.{CrossDisplay}"
     enum="Boolean" expires_after="2027-05-09">
-  <owner>chominskib@google.com</owner>
-  <owner>lt-web-apps-team@google.com</owner>
+  <owner>jthiesen@chromium.org</owner>
+  <owner>clank-large-form-factors@google.com</owner>
   <summary>
     After a contextual popup is spawned we may adjust its bounds so that size of
     the website viewport is as requested by the caller in the |window.open()|
@@ -4476,8 +4476,8 @@ chromium-metrics-reviews@google.com.
 <histogram
     name="Android.MultiWindowMode.PopupBoundsAdjustment.Delta{Axis}.Positive.{CrossDisplay}"
     units="dips" expires_after="2027-05-09">
-  <owner>chominskib@google.com</owner>
-  <owner>lt-web-apps-team@google.com</owner>
+  <owner>jthiesen@chromium.org</owner>
+  <owner>clank-large-form-factors@google.com</owner>
   <summary>
     After a contextual popup is spawned we may adjust its bounds so that size of
     the website viewport is as requested by the caller in the |window.open()|
@@ -4497,10 +4497,9 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Android.MultiWindowMode.PopupLaunch.Outcome.{PopupLaunchSource}"
-    enum="PopupLaunchOutcome" expires_after="2026-12-31">
+    enum="PopupLaunchOutcome" expires_after="2027-06-30">
   <owner>jthiesen@chromium.org</owner>
-  <owner>chominskib@google.com</owner>
-  <owner>lt-web-apps-team@google.com</owner>
+  <owner>clank-large-form-factors@google.com</owner>
   <summary>
     Records the outcome of attempting to launch a popup window created
     {PopupLaunchSource}.
@@ -4516,9 +4515,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.MultiWindowMode.PopupOpensInNewWindow" enum="Boolean"
-    expires_after="2026-12-31">
-  <owner>chominskib@google.com</owner>
-  <owner>lt-web-apps-team@google.com</owner>
+    expires_after="2027-06-30">
+  <owner>jthiesen@chromium.org</owner>
+  <owner>clank-large-form-factors@google.com</owner>
   <summary>
     Records the outcome of a |window.open()| JavaScript call that should open a
     new popup window. Recorded only when the |window.open()| call is guaranteed
@@ -10964,9 +10963,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.Window.TimeToAcquireWindowBounds" units="ms"
-    expires_after="2026-12-27">
-  <owner>chominskib@google.com</owner>
-  <owner>lt-web-apps-team@google.com</owner>
+    expires_after="2027-06-27">
+  <owner>jthiesen@chromium.org</owner>
+  <owner>clank-large-form-factors@google.com</owner>
   <summary>
     Records the time it takes to acquire on-screen bounds of the browser window
     by the `WindowAndroid::GetBoundsInScreenCoordinates()` method.
@@ -10974,9 +10973,9 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.Window.TimeToUpdateWindowBounds" units="ms"
-    expires_after="2026-12-27">
-  <owner>chominskib@google.com</owner>
-  <owner>lt-web-apps-team@google.com</owner>
+    expires_after="2027-06-27">
+  <owner>jthiesen@chromium.org</owner>
+  <owner>clank-large-form-factors@google.com</owner>
   <summary>
     Records the time it takes to process a window bounds change event received
     from the OS, including notifying native counterparts and sending new bounds
