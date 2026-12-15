@@ -13949,6 +13949,12 @@ const FeatureEntry kFeatureEntries[] = {
          net::features::kRejectNonLeafEcdsaP256ForKnownRoots,
          kRejectNonLeafEcdsaP256ForKnownRootsVariations,
          "RejectNonLeafEcdsaP256ForKnownRoots")},
+    {"autofill-enable-prioritize-cvc-save-over-vcn",
+     flag_descriptions::kAutofillEnablePrioritizeCvcSaveOverVcnName,
+     flag_descriptions::kAutofillEnablePrioritizeCvcSaveOverVcnDescription,
+     kOsAll,
+     FEATURE_VALUE_TYPE(
+         autofill::features::kAutofillEnablePrioritizeCvcSaveOverVcn)},
 
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum

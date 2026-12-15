@@ -1153,6 +1153,13 @@ inline constexpr char kAutofillEnablePayNowPayLaterTabsDescription[] =
     "autofill when buy now pay later options are available for the merchant "
     "webpage.";
 
+inline constexpr char kAutofillEnablePrioritizeCvcSaveOverVcnName[] =
+    "Prioritize Autofill CVC save over virtual card enrollment";
+inline constexpr char kAutofillEnablePrioritizeCvcSaveOverVcnDescription[] =
+    "When enabled, server CVC save is offered before virtual card enrollment "
+    "after a credit card form is submitted. Virtual card enrollment is only "
+    "offered if card or CVC save was not offered.";
+
 inline constexpr char kAutofillEnableResurrectingPaymentsUsersName[] =
     "Enable resurrecting churned payments users";
 inline constexpr char kAutofillEnableResurrectingPaymentsUsersDescription[] =
