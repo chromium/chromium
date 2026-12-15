@@ -163,6 +163,7 @@ export class CommandProcessor extends EventEmitter<CommandProcessorEventsMap> {
       realmStorage,
       preloadScriptStorage,
       userContextStorage,
+      this.#aclManager,
       logger,
     );
     this.#sessionProcessor = new SessionProcessor(

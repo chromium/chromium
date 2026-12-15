@@ -437,8 +437,14 @@ export class BrowsingContextImpl {
   }
 
   /** Returns a sandbox which is exposed to user. */
-  async getOrCreateUserSandbox(sandbox: string | undefined): Promise<Realm> {
-    const realm = await this.#getOrCreateSandboxInternal(sandbox);
+  async getOrCreateUserSandbox(
+    sandbox: string | undefined,
+    useSandboxWorld = false,
+  ): Promise<Realm> {
+    const realm = await this.#getOrCreateSandboxInternal(
+      sandbox,
+      useSandboxWorld,
+    );
     if (realm.isHidden()) {
       throw new NoSuchFrameException(`Realm "${sandbox}" not found`);
     }
@@ -447,6 +453,7 @@ export class BrowsingContextImpl {
 
   async #getOrCreateSandboxInternal(
     sandbox: string | undefined,
+    useSandboxWorld = false,
   ): Promise<Realm> {
     // Always await the default realm first so that sandbox creation waits for
     // the active document to be ready rather than creating an isolated world
@@ -454,24 +461,28 @@ export class BrowsingContextImpl {
     const defaultRealm = await this.#defaultRealmDeferred;
 
     if (sandbox === undefined || sandbox === '') {
+      assert(!useSandboxWorld);
       return defaultRealm;
     }
 
     let maybeSandboxes = this.#realmStorage.findRealms({
       browsingContextId: this.id,
       sandbox,
+      isSandboxWorld: useSandboxWorld,
     });
 
     if (maybeSandboxes.length === 0) {
       await this.#cdpTarget.cdpClient.sendCommand('Page.createIsolatedWorld', {
         frameId: this.id,
         worldName: sandbox,
+        ...(useSandboxWorld ? {sandboxWorld: true} : {}),
       });
       // `Runtime.executionContextCreated` should be emitted by the time the
       // previous command is done.
       maybeSandboxes = this.#realmStorage.findRealms({
         browsingContextId: this.id,
         sandbox,
+        isSandboxWorld: useSandboxWorld,
       });
       assert(maybeSandboxes.length !== 0);
     }
@@ -781,17 +792,23 @@ export class BrowsingContextImpl {
           return;
         }
 
-        if (auxData.type === 'isolated' && name === '') {
-          // This is an internal isolated realm and it is not expected to be exposed to
+        if (
+          (auxData.type === 'isolated' || auxData.type === 'sandbox') &&
+          name === ''
+        ) {
+          // This is an internal isolated/sandbox realm and it is not expected to be exposed to
           // WebDriver BiDi users. Ignore it.
           return;
         }
 
         let origin: string;
         let sandbox: string | undefined;
+        let isSandboxWorld = false;
         // Only these execution contexts are supported for now.
         switch (auxData.type) {
+          case 'sandbox':
           case 'isolated':
+            isSandboxWorld = auxData.type === 'sandbox';
             sandbox = name;
             // Sandbox should have the same origin as the context itself, but in CDP
             // it has an empty one.
@@ -822,6 +839,7 @@ export class BrowsingContextImpl {
           uniqueId,
           this.#realmStorage,
           sandbox,
+          isSandboxWorld,
         );
 
         if (auxData.isDefault) {

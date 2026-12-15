@@ -38,6 +38,7 @@ export class WindowRealm extends Realm {
   readonly #browsingContextId: BrowsingContext.BrowsingContext;
   readonly #browsingContextStorage: BrowsingContextStorage;
   readonly sandbox: string | undefined;
+  readonly isSandboxWorld: boolean;
 
   constructor(
     browsingContextId: BrowsingContext.BrowsingContext,
@@ -50,6 +51,7 @@ export class WindowRealm extends Realm {
     realmId: Script.Realm,
     realmStorage: RealmStorage,
     sandbox: string | undefined,
+    isSandboxWorld = false,
   ) {
     super(
       cdpClient,
@@ -64,6 +66,7 @@ export class WindowRealm extends Realm {
     this.#browsingContextId = browsingContextId;
     this.#browsingContextStorage = browsingContextStorage;
     this.sandbox = sandbox;
+    this.isSandboxWorld = isSandboxWorld;
 
     this.initialize();
   }

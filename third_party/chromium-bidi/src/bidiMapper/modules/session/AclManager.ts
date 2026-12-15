@@ -232,8 +232,8 @@ const SUPPORTED_ACL_COMMAND_RULES: ReadonlyMap<
   ['goog:browsingContext.getAccessibilityTree', read(CONTEXT_TARGET_RULE)],
   ['input.performActions', write(CONTEXT_TARGET_RULE)],
   ['input.releaseActions', write(CONTEXT_TARGET_RULE)],
-  ['script.callFunction', write(SCRIPT_TARGET_RULE)],
-  ['script.evaluate', write(SCRIPT_TARGET_RULE)],
+  ['script.callFunction', read(SCRIPT_TARGET_RULE)],
+  ['script.evaluate', read(SCRIPT_TARGET_RULE)],
   // keep-sorted end
 ]);
 
@@ -592,6 +592,32 @@ export class AclManager {
         grant.active &&
         grant.context === topLevelContextId &&
         grant.events.includes(eventName)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Checks whether an active write-level grant exists for the top-level
+   * navigable containing `contextId`. Always returns `true` when ACL
+   * enforcement is disabled.
+   */
+  hasWriteAccess(contextId: BrowsingContext.BrowsingContext): boolean {
+    if (!this.#enabled) {
+      return true;
+    }
+    const topLevelContextId =
+      this.#browsingContextStorage.findTopLevelContextId(contextId);
+    if (topLevelContextId === null) {
+      return false;
+    }
+    for (const grant of this.#grants.values()) {
+      if (
+        grant.active &&
+        grant.context === topLevelContextId &&
+        AclManager.#getRequiredAccessLevel(grant) === 'write'
       ) {
         return true;
       }

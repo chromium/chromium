@@ -153,6 +153,20 @@ proposal
   `reason: "The browsing context was closed."`. Closing removes the grants of
   the navigable and fails its pending `goog:session.requestAccess` calls.
 
+### Field `goog:useSandboxWorld`
+
+`script.evaluate` and `script.callFunction` accept an optional boolean
+`goog:useSandboxWorld` parameter in restricted sessions:
+
+- When `goog:useSandboxWorld` is `true` in a restricted session, `target.sandbox`
+  must be a non-empty string, and the mapper creates a Blink `SandboxWorld`
+  (`Page.createIsolatedWorld` with `sandboxWorld: true`) instead of a regular
+  isolated world.
+- In restricted sessions, `script.evaluate` and `script.callFunction` require
+  `read` access when `goog:useSandboxWorld` is `true`, and `write` access
+  otherwise.
+- In unrestricted sessions, `goog:useSandboxWorld` is ignored.
+
 ### Field `goog:channel`
 
 Each command can be extended with a `goog:channel`:

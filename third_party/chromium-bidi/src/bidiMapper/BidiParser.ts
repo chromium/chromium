@@ -20,6 +20,7 @@ import type {
   Bluetooth,
   Browser,
   BrowsingContext,
+  ChromiumBidi,
   GoogCdp,
   GoogSession,
   Emulation,
@@ -252,9 +253,13 @@ export interface BidiCommandParameterParser {
   parseAddPreloadScriptParams(
     params: unknown,
   ): Script.AddPreloadScriptParameters;
-  parseCallFunctionParams(params: unknown): Script.CallFunctionParameters;
+  parseCallFunctionParams(
+    params: unknown,
+  ): ChromiumBidi.WithGoogParams<Script.CallFunctionParameters>;
   parseDisownParams(params: unknown): Script.DisownParameters;
-  parseEvaluateParams(params: unknown): Script.EvaluateParameters;
+  parseEvaluateParams(
+    params: unknown,
+  ): ChromiumBidi.WithGoogParams<Script.EvaluateParameters>;
   parseGetRealmsParams(params: unknown): Script.GetRealmsParameters;
   parseRemovePreloadScriptParams(
     params: unknown,

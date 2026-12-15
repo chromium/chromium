@@ -19,6 +19,7 @@ import type {
   Autofill,
   Browser,
   BrowsingContext,
+  ChromiumBidi,
   GoogCdp,
   GoogSession,
   Emulation,
@@ -311,14 +312,18 @@ export class BidiNoOpParser implements BidiCommandParameterParser {
   ): Script.AddPreloadScriptParameters {
     return params as Script.AddPreloadScriptParameters;
   }
-  parseCallFunctionParams(params: unknown): Script.CallFunctionParameters {
-    return params as Script.CallFunctionParameters;
+  parseCallFunctionParams(
+    params: unknown,
+  ): ChromiumBidi.WithGoogParams<Script.CallFunctionParameters> {
+    return params as ChromiumBidi.WithGoogParams<Script.CallFunctionParameters>;
   }
   parseDisownParams(params: unknown): Script.DisownParameters {
     return params as Script.DisownParameters;
   }
-  parseEvaluateParams(params: unknown): Script.EvaluateParameters {
-    return params as Script.EvaluateParameters;
+  parseEvaluateParams(
+    params: unknown,
+  ): ChromiumBidi.WithGoogParams<Script.EvaluateParameters> {
+    return params as ChromiumBidi.WithGoogParams<Script.EvaluateParameters>;
   }
   parseGetRealmsParams(params: unknown): Script.GetRealmsParameters {
     return params as Script.GetRealmsParameters;

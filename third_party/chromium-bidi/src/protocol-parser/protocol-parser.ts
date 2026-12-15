@@ -212,22 +212,26 @@ export namespace Script {
       WebDriverBidi.Script.AddPreloadScriptParametersSchema,
     ) as Protocol.Script.AddPreloadScriptParameters;
   }
-  export function parseCallFunctionParams(params: unknown) {
+  export function parseCallFunctionParams(
+    params: unknown,
+  ): Protocol.ChromiumBidi.WithGoogParams<Protocol.Script.CallFunctionParameters> {
     return parseObject(
       params,
       WebDriverBidi.Script.CallFunctionParametersSchema,
-    ) as Protocol.Script.CallFunctionParameters;
+    ) as Protocol.ChromiumBidi.WithGoogParams<Protocol.Script.CallFunctionParameters>;
   }
   export function parseDisownParams(
     params: unknown,
   ): Protocol.Script.DisownParameters {
     return parseObject(params, WebDriverBidi.Script.DisownParametersSchema);
   }
-  export function parseEvaluateParams(params: unknown) {
+  export function parseEvaluateParams(
+    params: unknown,
+  ): Protocol.ChromiumBidi.WithGoogParams<Protocol.Script.EvaluateParameters> {
     return parseObject(
       params,
       WebDriverBidi.Script.EvaluateParametersSchema,
-    ) as Protocol.Script.EvaluateParameters;
+    ) as Protocol.ChromiumBidi.WithGoogParams<Protocol.Script.EvaluateParameters>;
   }
   export function parseGetRealmsParams(
     params: unknown,

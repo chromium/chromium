@@ -33,6 +33,7 @@ interface RealmFilter {
   type?: Script.RealmType;
   // null indicates no sandbox.
   sandbox?: string | null;
+  isSandboxWorld?: boolean;
   cdpSessionId?: Protocol.Target.SessionID;
   isHidden?: boolean;
 }
@@ -80,6 +81,13 @@ export class RealmStorage {
         filter.sandbox !== undefined &&
         (!(realm instanceof WindowRealm) ||
           sandboxFilterValue !== realm.sandbox)
+      ) {
+        return false;
+      }
+      if (
+        filter.isSandboxWorld !== undefined &&
+        (!(realm instanceof WindowRealm) ||
+          filter.isSandboxWorld !== realm.isSandboxWorld)
       ) {
         return false;
       }

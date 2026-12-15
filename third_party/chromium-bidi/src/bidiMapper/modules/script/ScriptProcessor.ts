@@ -21,11 +21,13 @@ import {
   type EmptyResult,
   InvalidArgumentException,
   type Script,
+  UnsupportedOperationException,
 } from '../../../protocol/protocol.js';
 import type {LoggerFn} from '../../../utils/log.js';
 import type {UserContextStorage} from '../browser/UserContextStorage.js';
 import type {BrowsingContextImpl} from '../context/BrowsingContextImpl.js';
 import type {BrowsingContextStorage} from '../context/BrowsingContextStorage.js';
+import type {AclManager} from '../session/AclManager.js';
 import type {EventManager} from '../session/EventManager.js';
 
 import {PreloadScript} from './PreloadScript.js';
@@ -39,6 +41,7 @@ export class ScriptProcessor {
   readonly #realmStorage: RealmStorage;
   readonly #preloadScriptStorage;
   readonly #userContextStorage: UserContextStorage;
+  readonly #aclManager: AclManager;
   readonly #logger?: LoggerFn;
 
   constructor(
@@ -47,12 +50,14 @@ export class ScriptProcessor {
     realmStorage: RealmStorage,
     preloadScriptStorage: PreloadScriptStorage,
     userContextStorage: UserContextStorage,
+    aclManager: AclManager,
     logger?: LoggerFn,
   ) {
     this.#browsingContextStorage = browsingContextStorage;
     this.#realmStorage = realmStorage;
     this.#preloadScriptStorage = preloadScriptStorage;
     this.#userContextStorage = userContextStorage;
+    this.#aclManager = aclManager;
     this.#logger = logger;
 
     this.#eventManager = eventManager;
@@ -151,9 +156,12 @@ export class ScriptProcessor {
   }
 
   async callFunction(
-    params: Script.CallFunctionParameters,
+    params: ChromiumBidi.WithGoogParams<Script.CallFunctionParameters>,
   ): Promise<Script.EvaluateResult> {
-    const realm = await this.#getRealm(params.target);
+    const realm = await this.#getRealm(
+      params.target,
+      this.#getUseSandboxWorld('script.callFunction', params),
+    );
     return await realm.callFunction(
       params.functionDeclaration,
       params.awaitPromise,
@@ -166,9 +174,12 @@ export class ScriptProcessor {
   }
 
   async evaluate(
-    params: Script.EvaluateParameters,
+    params: ChromiumBidi.WithGoogParams<Script.EvaluateParameters>,
   ): Promise<Script.EvaluateResult> {
-    const realm = await this.#getRealm(params.target);
+    const realm = await this.#getRealm(
+      params.target,
+      this.#getUseSandboxWorld('script.evaluate', params),
+    );
     return await realm.evaluate(
       params.expression,
       params.awaitPromise,
@@ -201,10 +212,54 @@ export class ScriptProcessor {
     return {realms};
   }
 
-  async #getRealm(target: Script.Target): Promise<Realm> {
+  #getUseSandboxWorld(
+    command: 'script.callFunction' | 'script.evaluate',
+    params: ChromiumBidi.WithGoogParams<{target: Script.Target}>,
+  ): boolean {
+    if (!this.#aclManager.isEnabled()) {
+      return false;
+    }
+    const useSandboxWorld =
+      params['goog:params']?.['useSandboxWorld'] ??
+      (params as Record<string, unknown>)['goog:useSandboxWorld'];
+    if (useSandboxWorld !== undefined && typeof useSandboxWorld !== 'boolean') {
+      throw new InvalidArgumentException(
+        "Expected boolean for 'goog:useSandboxWorld'.",
+      );
+    }
+    if (useSandboxWorld === true) {
+      if (
+        !('context' in params.target) ||
+        typeof params.target.sandbox !== 'string' ||
+        params.target.sandbox === ''
+      ) {
+        throw new InvalidArgumentException(
+          "Parameter 'goog:useSandboxWorld' requires a non-empty 'sandbox' in target.",
+        );
+      }
+      return true;
+    }
+    if (
+      'context' in params.target &&
+      !this.#aclManager.hasWriteAccess(params.target.context)
+    ) {
+      throw new UnsupportedOperationException(
+        `Command '${command}' without 'goog:useSandboxWorld': true requires write access for browsing context '${params.target.context}'.`,
+      );
+    }
+    return false;
+  }
+
+  async #getRealm(
+    target: Script.Target,
+    useSandboxWorld = false,
+  ): Promise<Realm> {
     if ('context' in target) {
       const context = this.#browsingContextStorage.getContext(target.context);
-      return await context.getOrCreateUserSandbox(target.sandbox);
+      return await context.getOrCreateUserSandbox(
+        target.sandbox,
+        useSandboxWorld,
+      );
     }
     return this.#realmStorage.getRealm({
       realmId: target.realm,

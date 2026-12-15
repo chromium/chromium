@@ -252,6 +252,8 @@ describe('AclManager', () => {
         'browsingContext.getTree',
         'browsingContext.locateNodes',
         'goog:browsingContext.getAccessibilityTree',
+        'script.callFunction',
+        'script.evaluate',
       ];
       for (const command of SUPPORTED_ACL_COMMANDS) {
         // `browsingContext.create` takes no navigable, so it has no level.
@@ -986,33 +988,48 @@ describe('AclManager', () => {
         }
       });
 
-      it(`allows both main world and sandbox targets for \`${command}\``, async () => {
+      it(`tracks write access separately from read-level \`${command}\` grants`, async () => {
+        const requestAccess = sinon.stub().resolves({approved: true});
+        let onAccessChanged:
+          | ((navigables: Record<string, 'none' | 'read' | 'write'>) => void)
+          | undefined;
+        aclManager = new AclManager(browsingContextStorage, emitEvent, {
+          requestAccess,
+          setOnAccessChanged: (listener) => {
+            onAccessChanged = listener;
+          },
+        });
         aclManager.enable();
+
         await aclManager.requestAccess({
           grants: [
             {commands: [command], events: [], context: TOP_LEVEL_CONTEXT_1},
           ],
         });
+        sinon.assert.calledOnceWithExactly(requestAccess, {
+          [TOP_LEVEL_CONTEXT_1]: 'read',
+        });
+        assert.isFalse(aclManager.hasWriteAccess(TOP_LEVEL_CONTEXT_1));
+        assert.isFalse(aclManager.hasWriteAccess(CHILD_CONTEXT));
 
-        for (const params of [
-          // Omitted or empty `sandbox` runs in the page's main world.
-          {target: {context: TOP_LEVEL_CONTEXT_1}},
-          {target: {context: TOP_LEVEL_CONTEXT_1, sandbox: undefined}},
-          {target: {context: TOP_LEVEL_CONTEXT_1, sandbox: ''}},
-          {target: {context: TOP_LEVEL_CONTEXT_1, sandbox: SANDBOX}},
-          // `CommandProcessor` strips `realm` when `context` is present.
-          {
-            target: {
+        await aclManager.requestAccess({
+          grants: [
+            {
+              commands: ['browsingContext.navigate'],
+              events: [],
               context: TOP_LEVEL_CONTEXT_1,
-              sandbox: SANDBOX,
-              realm: 'ignored-realm',
             },
-          },
-        ]) {
-          assert.doesNotThrow(() =>
-            aclManager.assertCommandAllowed(command, params),
-          );
-        }
+          ],
+        });
+        assert.isTrue(aclManager.hasWriteAccess(TOP_LEVEL_CONTEXT_1));
+        assert.isTrue(aclManager.hasWriteAccess(CHILD_CONTEXT));
+
+        // Downgrading to `read` removes the write grant while keeping the script grant.
+        onAccessChanged?.({[TOP_LEVEL_CONTEXT_1]: 'read'});
+        assert.isFalse(aclManager.hasWriteAccess(TOP_LEVEL_CONTEXT_1));
+        assert.isTrue(
+          aclManager.isCommandAllowed(command, TOP_LEVEL_CONTEXT_1),
+        );
       });
     }
   });
