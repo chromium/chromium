@@ -110,10 +110,15 @@ function setupEvents() {
         loadTimeData.getBoolean('august2024Refresh')) {
       body.classList.add('https-only-august2024-refresh');
     }
-  } else if (enterpriseBlock) {
-    body.classList.add('enterprise-block');
-  } else if (enterpriseWarn) {
-    body.classList.add('enterprise-warn');
+  } else if (enterpriseBlock || enterpriseWarn) {
+    body.classList.add(
+        enterpriseBlock ? 'enterprise-block' : 'enterprise-warn');
+    // Keeps the buttons visible when a long admin message makes the page
+    // scroll.
+    if (loadTimeData.valueExists('enterprisePinnedNav') &&
+        loadTimeData.getBoolean('enterprisePinnedNav')) {
+      body.classList.add('enterprise-pinned-nav');
+    }
   } else if (managedProfileRequired) {
     body.classList.add('managed-profile-required');
   } else if (supervisedUserVerify) {

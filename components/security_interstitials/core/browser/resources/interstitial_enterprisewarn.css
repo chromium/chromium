@@ -14,3 +14,24 @@
     filter: invert(1);
   }
 }
+
+/* Adds space above the primary button, also in the fixed nav that smaller
+ * windows get from interstitial_common.css. */
+.enterprise-warn.enterprise-pinned-nav .nav-wrapper {
+  padding-top: 16px;
+}
+
+/* Keeps the buttons visible at the bottom of the window when a long admin
+ * message makes the page scroll. Smaller windows already get a fixed nav from
+ * interstitial_common.css. The top padding is 16px for the fade above the
+ * buttons plus the 16px above the primary button. */
+@media (min-width: 421px) and (min-height: 561px) {
+  .enterprise-warn.enterprise-pinned-nav .nav-wrapper {
+    background: var(--background-color);
+    bottom: 0;
+    box-shadow: 0 -12px 24px var(--background-color);
+    padding-top: 32px;
+    position: sticky;
+    z-index: 2;
+  }
+}

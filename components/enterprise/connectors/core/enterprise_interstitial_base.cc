@@ -4,7 +4,9 @@
 
 #include "components/enterprise/connectors/core/enterprise_interstitial_base.h"
 
+#include "base/feature_list.h"
 #include "components/enterprise/connectors/core/enterprise_interstitial_util.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/security_interstitials/core/common_string_util.h"
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -24,6 +26,11 @@ void EnterpriseInterstitialBase::PopulateStrings(
   load_time_data.Set(
       "enhancedProtectionMessage",
       l10n_util::GetStringUTF16(IDS_SAFE_BROWSING_ENHANCED_PROTECTION_MESSAGE));
+  // Keeps the buttons visible when a long custom message makes the page
+  // scroll.
+  load_time_data.Set(
+      "enterprisePinnedNav",
+      base::FeatureList::IsEnabled(kEnterpriseCustomMessageImprovements));
 
   std::u16string custom_message =
       GetUrlFilteringCustomMessage(unsafe_resources());

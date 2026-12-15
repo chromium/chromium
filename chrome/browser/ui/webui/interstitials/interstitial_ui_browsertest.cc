@@ -2,7 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+#include <tuple>
+
+#include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/devtools/devtools_window.h"
@@ -12,6 +18,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/strings/grit/components_strings.h"
@@ -19,6 +26,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_devtools_protocol_client.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -349,3 +357,143 @@ IN_PROC_BROWSER_TEST_F(InterstitialUITest, UseCorrectWebContents) {
   // Reloading the page shouldn't cause a crash.
   chrome::Reload(browser(), ui::mojom::WindowOpenDisposition::kCurrentTab);
 }
+
+// Tests the enterprise warn and block pages with a long admin message, with
+// `kEnterpriseCustomMessageImprovements` enabled or disabled.
+class EnterpriseInterstitialLongMessageTest
+    : public InterstitialUITest,
+      public testing::WithParamInterface<
+          std::tuple</*pinned_nav=*/bool, /*path=*/std::string>> {
+ public:
+  EnterpriseInterstitialLongMessageTest() {
+    scoped_feature_list_.InitWithFeatureState(
+        enterprise_connectors::kEnterpriseCustomMessageImprovements,
+        pinned_nav());
+  }
+
+  bool pinned_nav() const { return std::get<0>(GetParam()); }
+  GURL url() const {
+    return GURL(
+        base::StrCat({"chrome://interstitials/", std::get<1>(GetParam())}));
+  }
+
+  // Shows the page with a message as long as the longest one an admin can set,
+  // 5,000 characters, in place of the default one.
+  content::WebContents* ShowPageWithLongMessage() {
+    content::WebContents* contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), url()));
+    EXPECT_TRUE(content::ExecJs(
+        contents,
+        "document.querySelector('#main-message p').textContent ="
+        "    'Long text '.repeat(500);"));
+    return contents;
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(EnterpriseInterstitialLongMessageTest, PinnedNav) {
+  content::WebContents* contents = ShowPageWithLongMessage();
+
+  // The pinned layout is for windows that don't get the mobile fixed nav.
+  ASSERT_GE(content::EvalJs(contents, "window.innerWidth").ExtractInt(), 421);
+  ASSERT_GE(content::EvalJs(contents, "window.innerHeight").ExtractInt(), 561);
+
+  EXPECT_EQ(pinned_nav(), content::EvalJs(contents,
+                                          "document.body.classList.contains("
+                                          "    'enterprise-pinned-nav')"));
+
+  // The message is taller than the window.
+  EXPECT_EQ(true, content::EvalJs(
+                      contents,
+                      "document.querySelector('#main-message p')"
+                      "    .getBoundingClientRect().bottom > innerHeight"));
+
+  // With the feature, the button is visible at the top of the page. Without
+  // it, the button is below the fold, as before the feature.
+  constexpr char kButtonVisible[] =
+      "(() => {"
+      "  const r = document.querySelector('#primary-button')"
+      "      .getBoundingClientRect();"
+      "  return r.top >= 0 && r.bottom <= innerHeight;"
+      "})()";
+  EXPECT_EQ(pinned_nav(), content::EvalJs(contents, kButtonVisible));
+
+  // At the bottom of the page, the button is visible either way.
+  EXPECT_TRUE(content::ExecJs(
+      contents, "window.scrollTo(0, document.body.scrollHeight);"));
+  EXPECT_EQ(true, content::EvalJs(contents, kButtonVisible));
+}
+
+IN_PROC_BROWSER_TEST_P(EnterpriseInterstitialLongMessageTest,
+                       ShortMessageFitsWithoutScrolling) {
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url()));
+
+  // The default message fits, so the page doesn't scroll.
+  EXPECT_EQ(true, content::EvalJs(contents,
+                                  "document.documentElement.scrollHeight <= "
+                                  "    innerHeight"));
+}
+
+// With the feature, the pinned nav has 16px more space above the primary
+// button, both in the fixed nav of a phone-size viewport and in the sticky nav
+// of a wide window.
+IN_PROC_BROWSER_TEST_P(EnterpriseInterstitialLongMessageTest,
+                       SpaceAbovePrimaryButton) {
+  content::WebContents* contents = ShowPageWithLongMessage();
+  constexpr char kNavPosition[] =
+      "getComputedStyle(document.querySelector('.nav-wrapper')).position";
+  constexpr char kNavPaddingTop[] =
+      "parseFloat(getComputedStyle(document.querySelector('.nav-wrapper'))"
+      "    .paddingTop)";
+  constexpr char kButtonOffset[] =
+      "document.querySelector('#primary-button').getBoundingClientRect().top -"
+      "    document.querySelector('.nav-wrapper').getBoundingClientRect().top";
+
+  // Wide window: the sticky nav, whose 16px top padding for the fade gets
+  // 16px more. Without the feature, the nav isn't pinned and has no padding.
+  ASSERT_GE(content::EvalJs(contents, "innerWidth").ExtractInt(), 421);
+  ASSERT_GE(content::EvalJs(contents, "innerHeight").ExtractInt(), 561);
+  EXPECT_EQ(pinned_nav() ? "sticky" : "static",
+            content::EvalJs(contents, kNavPosition));
+  EXPECT_EQ(pinned_nav() ? 32 : 0,
+            content::EvalJs(contents, kNavPaddingTop).ExtractDouble());
+  const double wide_offset =
+      content::EvalJs(contents, kButtonOffset).ExtractDouble();
+
+  // Phone-size viewport (Pixel 7, 412x915): the mobile fixed nav from
+  // interstitial_common.css, which only gets the extra space with the
+  // feature.
+  content::TestDevToolsProtocolClient devtools;
+  devtools.AttachToWebContents(contents);
+  base::DictValue metrics;
+  metrics.Set("width", 412);
+  metrics.Set("height", 915);
+  metrics.Set("deviceScaleFactor", 1);
+  metrics.Set("mobile", true);
+  ASSERT_TRUE(devtools.SendCommandSync("Emulation.setDeviceMetricsOverride",
+                                       std::move(metrics)));
+  ASSERT_EQ(412, content::EvalJs(contents, "innerWidth"));
+  EXPECT_EQ("fixed", content::EvalJs(contents, kNavPosition));
+  EXPECT_EQ(pinned_nav() ? 16 : 0,
+            content::EvalJs(contents, kNavPaddingTop).ExtractDouble());
+  const double mobile_offset =
+      content::EvalJs(contents, kButtonOffset).ExtractDouble();
+  devtools.DetachProtocolClient();
+
+  // The padding is above the primary button, so it moves the button down in
+  // the nav by the same amount.
+  EXPECT_GE(wide_offset, pinned_nav() ? 32 : 0);
+  EXPECT_GE(mobile_offset, pinned_nav() ? 16 : 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    EnterpriseInterstitialLongMessageTest,
+    testing::Combine(/*pinned_nav=*/testing::Bool(),
+                     /*path=*/testing::Values("enterprise-block",
+                                              "enterprise-warn")));

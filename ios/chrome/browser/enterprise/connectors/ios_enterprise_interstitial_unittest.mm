@@ -11,6 +11,7 @@
 #import "base/strings/strcat.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "components/enterprise/connectors/core/features.h"
 #import "components/enterprise/connectors/core/reporting_event_router.h"
@@ -267,6 +268,22 @@ TEST_F(IOSEnterpriseInterstitialTest, CustomMessageDisplayed) {
       CreateWarningPage(warn_resource);
 
   EXPECT_NE(warn_page->GetHtmlContents().find(expected_primary_paragraph),
+            std::string::npos);
+}
+
+// Tests that iOS pages pin their buttons for long messages like other
+// platforms when the feature is enabled.
+TEST_F(IOSEnterpriseInterstitialTest, PinsButtonsWithFeature) {
+  base::test::ScopedFeatureList feature_list(
+      enterprise_connectors::kEnterpriseCustomMessageImprovements);
+
+  auto block_page = CreateBlockingPage(CreateBlockUnsafeResource());
+  EXPECT_NE(block_page->GetHtmlContents().find("\"enterprisePinnedNav\":true"),
+            std::string::npos);
+
+  std::unique_ptr<IOSEnterpriseInterstitial> warn_page =
+      CreateWarningPage(CreateWarnUnsafeResource());
+  EXPECT_NE(warn_page->GetHtmlContents().find("\"enterprisePinnedNav\":true"),
             std::string::npos);
 }
 
