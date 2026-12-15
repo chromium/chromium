@@ -52,27 +52,6 @@ const OVERRIDE_RULES: Record<string, TypeRule> = {
   'mojo_base.mojom.BigBuffer': {},
 };
 
-// Temporary errata for structs that cannot use a plain generated converter yet.
-// Each entry forces emitting a `*Base` helper omitting the listed camelCase
-// fields (or suppresses generation if all fields are omitted), and cascades
-// `*Base` to outer structs referencing it so callers cannot bypass the wrapper.
-// Every entry is validated against the parsed Mojom AST at generation time and
-// should be removed once its follow-up lands.
-export type ConversionErrata = Record<Dir, Record<string, string[]>>;
-
-export const CONVERSION_ERRATA: ConversionErrata = {
-  toClient: {},
-  fromClient: {
-    // `scriptToolRejectionsFromClient()` validates/normalizes `documentId` via
-    // `normalizeUnguessableToken()` (invalid/all-zero tokens throw or close the
-    // pipe), checks `reason` range, and filters empty `toolNames`/`documents`;
-    // suppressing avoids exporting unguarded drop-in converters. Remove once
-    // callers validate before conversion.
-    'ScriptToolRejectionDocument': ['tabId', 'documentId', 'toolNames'],
-    'ScriptToolRejection': ['reason', 'documents'],
-  },
-};
-
 const DIR_CFG = {
   toClient: {
     suffix: 'ToClient',
@@ -126,35 +105,10 @@ export class Generator {
   private valueFiles = new Set<string>();
   private needsOpt = false;
 
-  constructor(
-      private model: MojomModel,
-      private errata: ConversionErrata = CONVERSION_ERRATA) {
+  constructor(private model: MojomModel) {
     model.enums.forEach(e => this.enums.set(e.name, e));
     model.interfaces.forEach(i => this.ifaces.set(i.name, i));
-    this.validateErrata();
     this.computePlans();
-  }
-
-  private validateErrata() {
-    for (const dir of ['toClient', 'fromClient'] as const) {
-      for (const [ifaceName, fields] of Object.entries(this.errata[dir])) {
-        const iface = this.ifaces.get(ifaceName);
-        if (!iface) {
-          throw new Error(
-              `CONVERSION_ERRATA.${
-                  dir} references unknown @generate glic_api ` +
-              `type '${ifaceName}'`);
-        }
-        const fieldNames = new Set(iface.fields.map(f => f.name));
-        for (const fieldName of fields) {
-          if (!fieldNames.has(fieldName)) {
-            throw new Error(
-                `CONVERSION_ERRATA.${dir}['${ifaceName}'] references unknown ` +
-                `field '${fieldName}'`);
-          }
-        }
-      }
-    }
   }
 
   private use(set: Set<string>, name: string): string {
@@ -439,14 +393,12 @@ export class Generator {
       return null;
     }
     const hasTsFields = dir === 'toClient' && (iface.tsFields?.length ?? 0) > 0;
-    const manualOmit = new Set(this.errata[dir][iface.name] ?? []);
-    const isErrata = iface.name in this.errata[dir];
     const candidates = dir === 'toClient' ?
         iface.fields.filter(f => !f.isIgnored) :
         iface.fields;
 
     if (!partial) {
-      if (hasTsFields || isErrata ||
+      if (hasTsFields ||
           (dir === 'fromClient' && iface.fields.some(f => f.isIgnored)) ||
           !candidates.every(f => this.fieldExpr(dir, iface, f) !== null)) {
         return null;
@@ -477,8 +429,7 @@ export class Generator {
     const fields: Field[] = [];
     const omitted: string[] = [];
     for (const f of candidates) {
-      if (f.isIgnored || manualOmit.has(f.name) ||
-          this.fieldExpr(dir, iface, f) === null) {
+      if (f.isIgnored || this.fieldExpr(dir, iface, f) === null) {
         omitted.push(f.name);
       } else {
         fields.push(f);

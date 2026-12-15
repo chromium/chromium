@@ -14,13 +14,7 @@ import * as assert from 'assert';
 
 import {MojomModel} from './converter.js';
 import {Generator} from './gen_struct_conversions.js';
-import type {ConversionErrata} from './gen_struct_conversions.js';
 import type {MojomField, MojomModule, MojomStruct, MojomUnion} from './mojom_types.js';
-
-const EMPTY_ERRATA: ConversionErrata = {
-  toClient: {},
-  fromClient: {},
-};
 
 function makeModule(
     structs: MojomStruct[], unions: MojomUnion[] = []): MojomModule {
@@ -45,10 +39,8 @@ function field(
   };
 }
 
-function generate(
-    structs: MojomStruct[], unions: MojomUnion[] = [],
-    errata = EMPTY_ERRATA): string {
-  return new Generator(new MojomModel([makeModule(structs, unions)]), errata)
+function generate(structs: MojomStruct[], unions: MojomUnion[] = []): string {
+  return new Generator(new MojomModel([makeModule(structs, unions)]))
       .generate();
 }
 
@@ -239,38 +231,7 @@ function testMapsAndRecursion() {
   assert.match(out, /nodeToClientBase/);
 }
 
-function testErrataValidationAndCascade() {
-  const structs: MojomStruct[] = [
-    {
-      name: 'Leaf',
-      comments: ['// @generate glic_api'],
-      fields: [
-        field('keep', {kind: 'primitive', name: 'string'}),
-        field('custom', {kind: 'primitive', name: 'string'}),
-      ],
-    },
-    {
-      name: 'Outer',
-      comments: ['// @generate glic_api'],
-      fields: [
-        field('leaf', {kind: 'named', name: 'Leaf'}),
-        field('label', {kind: 'primitive', name: 'string'}),
-      ],
-    },
-  ];
-
-  const out = generate(structs, [], {
-    toClient: {'Leaf': ['custom']},
-    fromClient: {},
-  });
-  assert.match(
-      out,
-      /leafToClientBase\(v: mojomGlic\.Leaf\): Pick<glicApi\.Leaf, 'keep'>/);
-  assert.match(
-      out,
-      /outerToClientBase\(v: mojomGlic\.Outer\): Pick<glicApi\.Outer, 'label'>/);
-  assert.match(out, /leafFromClient\(/);
-
+function testLegacyOriginOverride() {
   const legacyOriginOut = generate([{
     name: 'WithOrigins',
     comments: ['// @generate glic_api'],
@@ -286,14 +247,6 @@ function testErrataValidationAndCascade() {
       /safeOrigin: originToClientOpaqueAsNull\(v\.safeOrigin\)/);
   assert.match(
       legacyOriginOut, /legacyOrigin: originToClient\(v\.legacyOrigin\)/);
-
-  assert.throws(
-      () => generate(structs, [], {toClient: {'Missing': []}, fromClient: {}}),
-      /unknown @generate glic_api type 'Missing'/);
-  assert.throws(
-      () =>
-          generate(structs, [], {toClient: {}, fromClient: {'Leaf': ['nope']}}),
-      /unknown field 'nope'/);
 }
 
 function testTsFields() {
@@ -354,7 +307,7 @@ function testTsFields() {
   assert.ok(!model.referencedTypes.has('AUTO'));
   assert.ok(!model.referencedTypes.has('MANUAL'));
 
-  const out = new Generator(model, EMPTY_ERRATA).generate();
+  const out = new Generator(model).generate();
   assert.match(
       out, /leafToClientBase\(v: mojomGlic\.Leaf\): Pick<glicApi\.Leaf, 'id'>/);
   assert.match(out, /leafFromClient\(v: glicApi\.Leaf\): mojomGlic\.Leaf/);
@@ -415,5 +368,5 @@ testUnions();
 testIdsOriginsAndIgnore();
 testDefaultExprEdgeCases();
 testMapsAndRecursion();
-testErrataValidationAndCascade();
+testLegacyOriginOverride();
 testTsFields();

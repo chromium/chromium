@@ -92,6 +92,7 @@ import type {                                  //
              PromptType,                       //
              ResizeWindowOptions,              //
              ScriptToolRejection,              //
+             ScriptToolRejectionDocument,      //
              SendTabToSelfDevice,              //
              SendTabToSelfRequest,             //
              SwitchAssistantOptions,           //
@@ -143,7 +144,7 @@ import {                                     //
   panelStateToClient,                        //
   pinCandidateToClient,                      //
   pinTabsOptionsFromClient,                  //
-  scriptToolRejectionsFromClient,            //
+  scriptToolRejectionFromClient,             //
   sendTabToSelfDeviceToClient,               //
   sendTabToSelfRequestFromClient,            //
   switchAssistantOptionsFromClient,          //
@@ -171,6 +172,67 @@ import {GlicBrowserHostZeroStateSuggestions} from './zero_state_suggestions/zero
 enum PanelOpenState {
   OPEN,
   CLOSED,
+}
+
+const UNGUESSABLE_TOKEN_REGEX = /^[0-9A-F]{32}$/;
+const ZERO_UNGUESSABLE_TOKEN = '0'.repeat(32);
+const MAX_INT32 = 0x7fffffff;
+
+// Validates and normalizes an UnguessableToken hex string before Mojo
+// serialization. `UnguessableTokenConverter` throws on non-uppercase / invalid
+// tokens, and an all-zero token fails C++ StructTraits::Read and disconnects
+// the Mojo pipe.
+function normalizeUnguessableToken(token: unknown): string|null {
+  if (typeof token !== 'string' || token.length !== 32) {
+    return null;
+  }
+  const normalized = token.toUpperCase();
+  if (!UNGUESSABLE_TOKEN_REGEX.test(normalized) ||
+      normalized === ZERO_UNGUESSABLE_TOKEN) {
+    return null;
+  }
+  return normalized;
+}
+
+function sanitizeScriptToolRejections(rejections: ScriptToolRejection[]):
+    ScriptToolRejection[] {
+  const sanitized: ScriptToolRejection[] = [];
+  for (const rejection of rejections) {
+    if (!rejection || typeof rejection !== 'object' ||
+        typeof rejection.reason !== 'number' ||
+        !Number.isInteger(rejection.reason) || rejection.reason < 0 ||
+        rejection.reason > MAX_INT32 || !Array.isArray(rejection.documents)) {
+      continue;
+    }
+    const documents: ScriptToolRejectionDocument[] = [];
+    for (const doc of rejection.documents) {
+      if (!doc || typeof doc !== 'object' || !Array.isArray(doc.toolNames)) {
+        continue;
+      }
+      const documentId = normalizeUnguessableToken(doc.documentId);
+      if (documentId === null) {
+        continue;
+      }
+      const toolNames = doc.toolNames.filter(
+          (name): name is string => typeof name === 'string');
+      if (toolNames.length === 0) {
+        continue;
+      }
+      documents.push({
+        tabId: typeof doc.tabId === 'string' ? doc.tabId : undefined,
+        documentId,
+        toolNames,
+      });
+    }
+    if (documents.length === 0) {
+      continue;
+    }
+    sanitized.push({
+      reason: rejection.reason,
+      documents,
+    });
+  }
+  return sanitized;
 }
 
 // Web client side of the Glic API.
@@ -780,11 +842,12 @@ export class GlicBrowserHostImpl implements GlicBrowserHost,
     if (!Array.isArray(rejections)) {
       return;
     }
-    const converted = scriptToolRejectionsFromClient(rejections);
-    if (converted.length === 0) {
+    const sanitized = sanitizeScriptToolRejections(rejections);
+    if (sanitized.length === 0) {
       return;
     }
-    this.handler.reportScriptToolRejections(converted);
+    this.handler.reportScriptToolRejections(
+        sanitized.map(r => scriptToolRejectionFromClient(r)));
   }
 
   async closePanel(): Promise<void> {

@@ -9,23 +9,21 @@
 // thin wrappers around `*Base` helpers (for structs with `@glic_ts_field`
 // members or non-generated fields), and the few structurally custom converters.
 
-import {enumFromClient, enumToClient} from '../enum_conversions.js';
-import type {                                                                //
-             ActuationLocalityState as ActuationLocalityStateMojo,           //
-             AdditionalContext as AdditionalContextMojo,                     //
-             AdditionalContextPart as AdditionalContextPartMojo,             //
-             ConversationStatus as ConversationStatusMojo,                   //
-             FileUploadPolicyState as FileUploadPolicyStateMojo,             //
-             FocusedTabData as FocusedTabDataMojo,                           //
-             HostCapability as HostCapabilityMojo,                           //
-             ImageBytesResult as ImageBytesResultMojo,                       //
-             InvokeOptions as InvokeOptionsMojo,                             //
-             PanelOpeningData as PanelOpeningDataMojo,                       //
-             PinCandidate as PinCandidateMojo,                               //
-             ScriptToolRejection as ScriptToolRejectionMojo,                 //
-             ScriptToolRejectionDocument as ScriptToolRejectionDocumentMojo, //
-             TabContextResult as TabContextResultMojo,                       //
-             TabData as TabDataMojo,                                         //
+import {enumToClient} from '../enum_conversions.js';
+import type {                                                      //
+             ActuationLocalityState as ActuationLocalityStateMojo, //
+             AdditionalContext as AdditionalContextMojo,           //
+             AdditionalContextPart as AdditionalContextPartMojo,   //
+             ConversationStatus as ConversationStatusMojo,         //
+             FileUploadPolicyState as FileUploadPolicyStateMojo,   //
+             FocusedTabData as FocusedTabDataMojo,                 //
+             HostCapability as HostCapabilityMojo,                 //
+             ImageBytesResult as ImageBytesResultMojo,             //
+             InvokeOptions as InvokeOptionsMojo,                   //
+             PanelOpeningData as PanelOpeningDataMojo,             //
+             PinCandidate as PinCandidateMojo,                     //
+             TabContextResult as TabContextResultMojo,             //
+             TabData as TabDataMojo,                               //
 } from '../glic.mojom-webui.js';
 import {MicrophoneStatus as MicrophoneStatusMojo, WebClientMode as WebClientModeMojo} from '../glic.mojom-webui.js';
 import type {                                                   //
@@ -40,7 +38,6 @@ import type {                                                   //
              InvokeOptions,                                     //
              PanelOpeningData,                                  //
              PinCandidate,                                      //
-             ScriptToolRejection,                               //
              TabContextOptions,                                 //
              TabContextResult,                                  //
              TabData,                                           //
@@ -67,7 +64,6 @@ import {                        //
   bitmapN32ToRGBAImage,         //
   conversionSettings,           //
   getArrayBufferFromBigBuffer,  //
-  idFromClient,                 //
   idToClient,                   //
   optionalToClient,             //
 } from './conversion_helpers.js';
@@ -294,65 +290,4 @@ export function actuationLocalityStateToClient(
     console.error('Invalid ActuationLocalityStateMojo');
   }
   return {locality: ActuationLocality.NOT_LOCAL};
-}
-
-const UNGUESSABLE_TOKEN_REGEX = /^[0-9A-F]{32}$/;
-const ZERO_UNGUESSABLE_TOKEN = '0'.repeat(32);
-const MAX_INT32 = 0x7fffffff;
-
-// Validates and normalizes an UnguessableToken hex string before Mojo
-// serialization. `UnguessableTokenConverter` throws on non-uppercase / invalid
-// tokens, and an all-zero token fails C++ StructTraits::Read and disconnects
-// the Mojo pipe.
-function normalizeUnguessableToken(token: unknown): string|null {
-  if (typeof token !== 'string' || token.length !== 32) {
-    return null;
-  }
-  const normalized = token.toUpperCase();
-  if (!UNGUESSABLE_TOKEN_REGEX.test(normalized) ||
-      normalized === ZERO_UNGUESSABLE_TOKEN) {
-    return null;
-  }
-  return normalized;
-}
-
-export function scriptToolRejectionsFromClient(
-    rejections: ScriptToolRejection[]): ScriptToolRejectionMojo[] {
-  const result: ScriptToolRejectionMojo[] = [];
-  for (const rejection of rejections) {
-    if (!rejection || typeof rejection !== 'object' ||
-        typeof rejection.reason !== 'number' ||
-        !Number.isInteger(rejection.reason) || rejection.reason < 0 ||
-        rejection.reason > MAX_INT32 || !Array.isArray(rejection.documents)) {
-      continue;
-    }
-    const documents: ScriptToolRejectionDocumentMojo[] = [];
-    for (const doc of rejection.documents) {
-      if (!doc || typeof doc !== 'object' || !Array.isArray(doc.toolNames)) {
-        continue;
-      }
-      const documentId = normalizeUnguessableToken(doc.documentId);
-      if (documentId === null) {
-        continue;
-      }
-      const toolNames = doc.toolNames.filter(
-          (name): name is string => typeof name === 'string');
-      if (toolNames.length === 0) {
-        continue;
-      }
-      documents.push({
-        tabId: typeof doc.tabId === 'string' ? idFromClient(doc.tabId) : null,
-        documentId,
-        toolNames,
-      });
-    }
-    if (documents.length === 0) {
-      continue;
-    }
-    result.push({
-      reason: enumFromClient(rejection.reason),
-      documents,
-    });
-  }
-  return result;
 }
