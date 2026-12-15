@@ -134,6 +134,7 @@ class TtcDebugSession final : public DebugSink {
     kTransport,
     kCaptureMuted,
     kError,
+    kSessionWarning,
     kSessionStarted,
     kAudioCapReached,
     kItemsTruncated,
@@ -410,6 +411,10 @@ class TtcDebugSession final : public DebugSink {
   // The session reported an error. `error` is the name of its
   // ErrorCode, e.g. "SetupTimeout".
   void OnError(std::string_view error);
+
+  // The session warned the user. `warning` is the name of its WarningCode,
+  // e.g. "SpeakerMuted".
+  void OnWarning(std::string_view warning);
 
   // The response to a tool call. A call that never ran (e.g. it was rejected
   // as busy, cancelled after an earlier call failed, or had malformed

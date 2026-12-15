@@ -265,6 +265,16 @@ TEST_F(TtcSessionControllerImplTest, DebugSinkWhenDebugToolsEnabled) {
   DebugSink* debug_sink = controller->GetDebugSink();
   ASSERT_EQ(debug_sink, session);
 
+  // Warnings reach the record.
+  controller->OnSystemMicMuteChanged(/*muted=*/true, /*at_stream_start=*/false);
+  EXPECT_THAT(session->events(),
+              testing::Contains(testing::AllOf(
+                  testing::Field(&TtcDebugSession::TimelineEvent::kind,
+                                 TtcDebugSession::EventKind::kSessionWarning),
+                  testing::Field(
+                      &TtcDebugSession::TimelineEvent::label,
+                      base::ToString(WarningCode::kSystemMicrophoneMuted)))));
+
   // Session errors reach the record.
   controller->OnError(ErrorCode::kInternalBackendError);
   EXPECT_EQ(session->GetSnapshot().last_error,

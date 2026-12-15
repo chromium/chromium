@@ -767,6 +767,11 @@ void SessionControllerImpl::NotifyWarning(WarningCode warning) {
   GetJournal().Log(
       "TtcWarning",
       actor::JournalDetailsBuilder().Add("warning", warning).Build());
+#if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
+  if (debug_session_) {
+    debug_session_->OnWarning(base::ToString(warning));
+  }
+#endif  // BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   for (SessionController::Observer& observer : observers_) {
     observer.OnWarning(warning);
   }

@@ -386,6 +386,7 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ListsEvents) {
   session->OnServerFrame(
       DebugSink::SessionStatus{.server_session_id = "srv-events"});
   session->OnFrameDropped();
+  session->OnWarning("SpeakerMuted");
   // Raises an error problem, whose event is labelled "error: <title>".
   session->OnError("boom");
   ASSERT_TRUE(std::ranges::any_of(
@@ -419,6 +420,12 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ListsEvents) {
       problems.push('the error problem is not listed');
     } else if (!issue.classList.contains('error')) {
       problems.push('the error problem is not highlighted');
+    }
+    const warning = lines().find(line => kind(line) === 'session_warning');
+    if (!warning) {
+      problems.push('the session warning is not listed');
+    } else if (warning.className) {
+      problems.push('the session warning is highlighted');
     }
     if (lines().some(line => kind(line) === 'server_frame' &&
                              line.classList.contains('error'))) {

@@ -465,6 +465,15 @@ TEST_F(TtcDebugSessionTest, ServerErrorsAreTheLastError) {
   EXPECT_EQ(session_->GetSnapshot().last_error, "UnparsableServerFrame");
 }
 
+TEST_F(TtcDebugSessionTest, WarningsAreTimelineEvents) {
+  session_->OnWarning("SpeakerMuted");
+  session_->OnWarning("SpeakerMuted");
+  EXPECT_THAT(EventLabels(EventKind::kSessionWarning),
+              ElementsAre("SpeakerMuted", "SpeakerMuted"));
+  EXPECT_TRUE(session_->issues().empty());
+  EXPECT_TRUE(session_->GetSnapshot().last_error.empty());
+}
+
 TEST_F(TtcDebugSessionTest, ObserversGetBatchedUpdates) {
   RecordingObserver observer;
   session_->AddObserver(&observer);
@@ -929,6 +938,7 @@ TEST_F(TtcDebugSessionTest, EndedSessionIgnoresFurtherInput) {
   session_->OnServerFrame(
       DebugSink::ServerError{.code = "INTERNAL", .message = "boom"});
   session_->OnCaptureMuted(true);
+  session_->OnWarning("SpeakerMuted");
   task_environment_.FastForwardBy(base::Seconds(5));
   EXPECT_EQ(session_->events().size(), events);
   EXPECT_EQ(session_->recorder().bytes(), 0u);

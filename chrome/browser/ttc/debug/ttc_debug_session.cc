@@ -189,6 +189,8 @@ std::string_view TtcDebugSession::EventKindName(EventKind kind) {
       return "capture_muted";
     case EventKind::kError:
       return "error";
+    case EventKind::kSessionWarning:
+      return "session_warning";
     case EventKind::kSessionStarted:
       return "session_started";
     case EventKind::kAudioCapReached:
@@ -860,6 +862,14 @@ void TtcDebugSession::OnError(std::string_view error) {
               .title = base::StrCat({"Session error: ", error}),
               .detail = "The TTC session reported an error.",
               .evidence = {{"error", last_error_}}});
+}
+
+void TtcDebugSession::OnWarning(std::string_view warning) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (ended_) {
+    return;
+  }
+  AddEvent(EventKind::kSessionWarning, 0, std::string(warning));
 }
 
 TtcDebugSession::Snapshot TtcDebugSession::GetSnapshot() const {
