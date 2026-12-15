@@ -65,6 +65,7 @@ ci.builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -132,6 +133,7 @@ ci.builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -205,6 +207,7 @@ ci.builder(
         android_config = builder_config.android_config(
             config = "base_config",
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -273,6 +276,7 @@ ci.builder(
         android_config = builder_config.android_config(
             config = "base_config",
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -336,6 +340,7 @@ ci.builder(
             target_platform = builder_config.target_platform.ANDROID,
         ),
         android_config = builder_config.android_config(config = "base_config"),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -387,6 +392,7 @@ ci.builder(
         android_config = builder_config.android_config(
             config = "base_config",
         ),
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
