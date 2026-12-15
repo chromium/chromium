@@ -16,8 +16,6 @@ import 'chrome://resources/ash/common/cr_elements/cros_color_overrides.css.js';
 import 'chrome://resources/ash/common/cr_elements/cr_view_manager/cr_view_manager.js';
 
 import type {CrViewManagerElement} from 'chrome://resources/ash/common/cr_elements/cr_view_manager/cr_view_manager.js';
-import {loadTimeData} from 'chrome://resources/ash/common/load_time_data.m.js';
-import {ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
@@ -50,15 +48,6 @@ export enum ParentAccessEvent {
   ON_SCREEN_SWITCHED = 'on-screen-switched',
 }
 
-/**
- * Returns true if the Parent Access Jelly feature flag is enabled.
- * @return {boolean}
- */
-export function isParentAccessJellyEnabled() {
-  return loadTimeData.valueExists('isParentAccessJellyEnabled') &&
-      loadTimeData.getBoolean('isParentAccessJellyEnabled');
-}
-
 export class ParentAccessApp extends PolymerElement {
   static get is() {
     return 'parent-access-app';
@@ -72,19 +61,6 @@ export class ParentAccessApp extends PolymerElement {
 
   override ready() {
     super.ready();
-
-    // TODO (b/297564545): Clean up Jelly flag logic after Jelly is enabled.
-    if (isParentAccessJellyEnabled()) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = 'chrome://theme/colors.css?sets=legacy,sys';
-      document.head.appendChild(link);
-      document.body.classList.add('jelly-enabled');
-      /** @suppress {checkTypes} */
-      (function() {
-        ColorChangeUpdater.forDocument().start();
-      })();
-    }
 
     this.addEventListeners();
     this.getInitialScreen().then((initialScreen: Screens) => {

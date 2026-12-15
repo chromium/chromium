@@ -1187,10 +1187,6 @@ BASE_FEATURE(kOrcaServiceProto, base::FEATURE_DISABLED_BY_DEFAULT);
 // Enables or disables Orca resizing support.
 BASE_FEATURE(kOrcaResizingSupport, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Enables Jelly colors and components to appear in the Parent Access Widget
-// if jelly-colors is also enabled.
-BASE_FEATURE(kParentAccessJelly, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // During online re-authentication, routes users whose PinWeaver-backed
 // password auth factor is locked out (too many wrong attempts) to cryptohome
 // recovery if they have a recovery factor, instead of failing with a generic
@@ -2333,10 +2329,6 @@ bool IsOobeAutoEnrollmentCheckForcedEnabled() {
 
 bool IsOobeSplitModifierKeyboardInfoEnabled() {
   return base::FeatureList::IsEnabled(kOobeSplitModifierKeyboardInfo);
-}
-
-bool IsParentAccessJellyEnabled() {
-  return base::FeatureList::IsEnabled(kParentAccessJelly);
 }
 
 bool IsPasswordLockoutRecoveryRoutingEnabled() {

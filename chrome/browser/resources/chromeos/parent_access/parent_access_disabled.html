@@ -1,6 +1,5 @@
 <style include="cros-color-overrides">
-  #action-button,
-  #action-button-jelly {
+  #action-button {
     margin-inline-start: 8px;
   }
 
@@ -13,8 +12,7 @@
     padding: 26px 24px 20px;
   }
 
-  #disabled-screen-buttons,
-  #disabled-screen-buttons-jelly {
+  #disabled-screen-buttons {
     display: flex;
     /* Allows the button that appears first visually to be last in tab order */
     flex-direction: row-reverse;
@@ -25,16 +23,6 @@
   #illustration {
     height: 96px;
     width: 96px;
-  }
-
-  /* Hide pre-existing buttons and show Jelly buttons if Jelly is enabled. */
-  /* TODO (b/297564545): Clean up Jelly flag logic after Jelly is enabled. */
-  :host-context(body.jelly-enabled) #disabled-screen-buttons {
-    display: none;
-  }
-
-  :host-context(body:not(.jelly-enabled)) #disabled-screen-buttons-jelly {
-    display: none;
   }
 </style>
 
@@ -52,14 +40,6 @@
           on-click="onDisabledScreenClosed">
           $i18n{okButtonText}
         </cr-button>
-      </div>
-      <div id="disabled-screen-buttons-jelly">
-        <cros-button
-          button-style="primary"
-          label="$i18n{okButtonText}"
-          id="action-button-jelly"
-          on-click="onDisabledScreenClosed">
-        </cros-button>
       </div>
     </div>
   </span>

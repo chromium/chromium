@@ -1,6 +1,5 @@
 <style include="cros-color-overrides">
-  #action-button,
-  #action-button-jelly {
+  #action-button {
     margin-inline-start: 8px;
   }
 
@@ -13,8 +12,7 @@
     padding: 26px 24px 20px;
   }
 
-  #before-screen-buttons,
-  #before-screen-buttons-jelly {
+  #before-screen-buttons {
     display: flex;
     /* Allows the button that appears first visually to be last in tab order */
     flex-direction: row-reverse;
@@ -25,15 +23,6 @@
   #illustration {
     height: 96px;
     width: 96px;
-  }
-  /* Hide pre-existing buttons and show Jelly buttons if Jelly is enabled. */
-  /* TODO (b/297564545): Clean up Jelly flag logic after Jelly is enabled. */
-  :host-context(body.jelly-enabled) #before-screen-buttons {
-    display: none;
-  }
-
-  :host-context(body:not(.jelly-enabled)) #before-screen-buttons-jelly {
-    display: none;
   }
 </style>
 
@@ -51,14 +40,6 @@
           on-click="showParentAccessUi">
           $i18n{askInPersonButtonText}
         </cr-button>
-      </div>
-      <div id="before-screen-buttons-jelly">
-        <cros-button
-          button-style="primary"
-          label="$i18n{askInPersonButtonText}"
-          id="action-button-jelly"
-          on-click="showParentAccessUi">
-        </cros-button>
       </div>
     </div>
   </span>
