@@ -291,15 +291,13 @@ void AutofillDriverIOSFactory::WebFrameBecameUnavailable(
     if (driver->GetLifecycleState() == LifecycleState::kPendingDeletion) {
       return;
     }
-    if (base::FeatureList::IsEnabled(kAutofillSubmissionDetectionIframesIos)) {
-      // Submit while the frame's forms still exist. Relies on
-      // `ChildFrameRegistrar` erasing the frame's token mapping after this.
-      base::WeakPtr<AutofillDriverIOS> weak_driver = driver->GetWeakPtr();
-      SubmitLastInteractedFormsOnUnload(*driver, removing_all_frames);
-      if (!weak_driver ||
-          driver->GetLifecycleState() == LifecycleState::kPendingDeletion) {
-        return;
-      }
+    // Submit while the frame's forms still exist. Relies on
+    // `ChildFrameRegistrar` erasing the frame's token mapping after this.
+    base::WeakPtr<AutofillDriverIOS> weak_driver = driver->GetWeakPtr();
+    SubmitLastInteractedFormsOnUnload(*driver, removing_all_frames);
+    if (!weak_driver ||
+        driver->GetLifecycleState() == LifecycleState::kPendingDeletion) {
+      return;
     }
     SetLifecycleStateAndNotifyObservers(*driver,
                                         LifecycleState::kPendingDeletion);
@@ -353,12 +351,23 @@ void AutofillDriverIOSFactory::SubmitLastInteractedFormsOnUnload(
     return;
   }
   // Collect the drivers first, because a submission can create drivers.
-  std::vector<base::WeakPtr<AutofillDriverIOS>> drivers_to_submit = {
-      driver.GetWeakPtr()};
+  std::vector<base::WeakPtr<AutofillDriverIOS>> drivers_to_submit;
+  if (driver.HasLastInteractedForm()) {
+    drivers_to_submit.push_back(driver.GetWeakPtr());
+  }
   for (const auto& [frame_id, nested_driver] : driver_map_) {
-    if (nested_driver && IsNestedIn(*nested_driver, driver)) {
+    if (nested_driver && nested_driver->HasLastInteractedForm() &&
+        IsNestedIn(*nested_driver, driver)) {
       drivers_to_submit.push_back(nested_driver->GetWeakPtr());
     }
+  }
+  if (drivers_to_submit.empty()) {
+    return;
+  }
+  // Checking the feature activates its field trial, so check it only when the
+  // unload submits a form, not for unrelated unloads like page loads.
+  if (!base::FeatureList::IsEnabled(kAutofillSubmissionDetectionIframesIos)) {
+    return;
   }
   // If the frame of `driver` is in a form across frames, the frames nested in
   // it are in the same form. The first submission then clears the last

@@ -127,7 +127,8 @@ class AutofillDriverIOSFactory final
   // Unlike on desktop, this includes iframes that navigate or reload, which
   // unload too. Does nothing while the main frame loads a new document, which
   // unloads all frames, or if `removing_all_frames` is true, e.g. when a
-  // navigation fails.
+  // navigation fails. Also does nothing with
+  // `kAutofillSubmissionDetectionIframesIos` disabled.
   void SubmitLastInteractedFormsOnUnload(AutofillDriverIOS& driver,
                                          bool removing_all_frames);
 

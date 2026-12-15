@@ -11,6 +11,8 @@
 #import <string_view>
 #import <vector>
 
+#import "base/feature_list.h"
+#import "base/metrics/field_trial.h"
 #import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/mock_callback.h"
@@ -189,6 +191,42 @@ constexpr auto kDeeperIframeIds = std::to_array<std::string_view>(
      "88888888888888888888888888888888", "99999999999999999999999999999999"});
 // Name of the form looked up by `FetchFormsFilteredByName`.
 constexpr char16_t kTestFormName[] = u"form";
+
+// Scopes an inactive field trial that enables
+// `kAutofillSubmissionDetectionIframesIos`, so that tests can check whether
+// `base::FeatureList::IsEnabled()` activated the trial.
+class ScopedIframesSubmissionFieldTrial {
+ public:
+  static constexpr std::string_view kTrialName =
+      "AutofillSubmissionDetectionIframesIos";
+
+  ScopedIframesSubmissionFieldTrial() {
+    // `InitWithEmptyFeatureAndFieldTrialLists()` backs up the global
+    // `FieldTrialList`, which `InitWithFeatureList()` alone doesn't, so that
+    // the trial doesn't leak into other tests. It also starts with an empty
+    // list, so that `CreateFieldTrial()` can't collide with an existing trial.
+    isolated_trial_scope_.InitWithEmptyFeatureAndFieldTrialLists();
+    base::FieldTrial* trial =
+        base::FieldTrialList::CreateFieldTrial(kTrialName, "Enabled");
+    auto feature_list = std::make_unique<base::FeatureList>();
+    // `kAutofillFixXhrForXframe` makes each frame keep the last interacted
+    // form of its own fields, which the tests rely on.
+    feature_list->InitFromCommandLine(kAutofillFixXhrForXframe.name,
+                                      /*disable_features=*/"");
+    feature_list->RegisterFieldTrialOverride(
+        kAutofillSubmissionDetectionIframesIos.name,
+        base::FeatureList::OVERRIDE_ENABLE_FEATURE, trial);
+    scoped_feature_list_.InitWithFeatureList(std::move(feature_list));
+  }
+
+  bool IsActive() const {
+    return base::FieldTrialList::IsTrialActive(kTrialName);
+  }
+
+ private:
+  base::test::ScopedFeatureList isolated_trial_scope_;
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
 
 class AutofillDriverIOSTest : public web::WebTest {
  protected:
@@ -1174,6 +1212,75 @@ TEST_F(AutofillDriverIOSNestedIframesTest,
 
   histogram_tester.ExpectTotalCount(kAutofillSubmissionDetectionSourceHistogram,
                                     /*expected_count=*/0);
+}
+
+// Tests that the unload of the main frame doesn't activate the field trial of
+// `kAutofillSubmissionDetectionIframesIos`, even if the main frame has a last
+// interacted form.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       MainFrameUnload_DoesNotActivateTrial) {
+  ScopedIframesSubmissionFieldTrial trial;
+  TypeInForm(*main_frame_driver(), main_frame_form_);
+
+  RemoveMainFrame();
+
+  EXPECT_FALSE(trial.IsActive());
+}
+
+// Tests that the unload of an iframe doesn't activate the field trial if
+// neither the iframe nor the frames nested in it have a last interacted form.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       IframeUnload_DoesNotActivateTrialWithoutLastInteractedForm) {
+  ScopedIframesSubmissionFieldTrial trial;
+  TypeInForm(*main_frame_driver(), main_frame_form_);
+
+  RemoveIframe();
+
+  EXPECT_FALSE(trial.IsActive());
+}
+
+// Tests that the unload of an iframe with a last interacted form doesn't
+// activate the field trial during a cross-document navigation of the main
+// frame.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       IframeUnload_DoesNotActivateTrialDuringCrossDocumentNavigation) {
+  ScopedIframesSubmissionFieldTrial trial;
+  TypeInForm(*nested_iframe_1_driver_, nested_iframe_1_form_);
+
+  web::FakeNavigationContext navigation;
+  web_state().OnNavigationStarted(&navigation);
+  RemoveFrame(nested_iframe_1_driver_);
+
+  EXPECT_FALSE(trial.IsActive());
+}
+
+// Tests that the unloads of iframes with last interacted forms don't activate
+// the field trial when all frames are removed at once.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       IframeUnload_DoesNotActivateTrialWhenAllFramesAreRemoved) {
+  ScopedIframesSubmissionFieldTrial trial;
+  TypeInForm(*nested_iframe_1_driver_, nested_iframe_1_form_);
+  TypeInForm(*nested_iframe_2_driver_, nested_iframe_2_form_);
+
+  RemoveAllFrames();
+
+  EXPECT_FALSE(trial.IsActive());
+}
+
+// Tests that the unload of an iframe with a last interacted form activates the
+// field trial and submits the form.
+TEST_F(AutofillDriverIOSNestedIframesTest,
+       IframeUnload_ActivatesTrialWhenSubmitting) {
+  ScopedIframesSubmissionFieldTrial trial;
+  base::HistogramTester histogram_tester;
+  TypeInForm(*nested_iframe_1_driver_, nested_iframe_1_form_);
+
+  RemoveFrame(nested_iframe_1_driver_);
+
+  EXPECT_TRUE(trial.IsActive());
+  histogram_tester.ExpectUniqueSample(
+      kAutofillSubmissionDetectionSourceHistogram,
+      mojom::SubmissionSource::FRAME_DETACHED, /*expected_count=*/1);
 }
 
 // Tests that deleting the unloading frame's driver synchronously during the
