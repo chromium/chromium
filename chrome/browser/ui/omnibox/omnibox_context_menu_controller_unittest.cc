@@ -30,8 +30,10 @@
 #include "chrome/browser/ui/omnibox/test_omnibox_popup_view.h"
 #include "chrome/browser/ui/views/location_bar/omnibox_popup_file_selector.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/contextual_searchbox_handler.h"
+#include "chrome/browser/ui/webui/omnibox_everywhere/omnibox_everywhere_ui.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_web_contents_helper.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/contextual_tasks/public/features.h"
@@ -42,9 +44,13 @@
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_service_impl.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/variations/scoped_variations_ids_provider.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/browser/web_ui_controller.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/scoped_web_ui_controller_factory_registration.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -1786,4 +1792,69 @@ TEST_F(OmniboxContextMenuControllerTest, PecModelCommandRecordsClick) {
             omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
   histogram_tester.ExpectUniqueSample(clicked,
                                       omnibox::ContextType::kThinkingModel, 1);
+}
+
+TEST_F(OmniboxContextMenuControllerTest,
+       ActiveModelShowsCheckmarkWhenOmniboxEverywhereInComposeboxMode) {
+  class TestOmniboxEverywhereUIConfig : public OmniboxEverywhereUIConfig {
+   public:
+    bool IsWebUIEnabled(content::BrowserContext*) override { return true; }
+  };
+  variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider(
+      variations::VariationsIdsProvider::Mode::kUseSignedInState);
+  base::test::ScopedFeatureList feature_list(omnibox::kOmniboxEverywhere);
+  content::ScopedWebUIConfigRegistration webui_config_reg(
+      std::make_unique<TestOmniboxEverywhereUIConfig>());
+  content::WebContentsTester::For(web_contents_.get())
+      ->NavigateAndCommit(GURL(chrome::kChromeUIOmniboxEverywhereURL));
+  ASSERT_TRUE(web_contents_->GetWebUI());
+  auto* omnibox_everywhere_ui =
+      web_contents_->GetWebUI()->GetController()->GetAs<OmniboxEverywhereUI>();
+  ASSERT_TRUE(omnibox_everywhere_ui);
+
+  omnibox::InputState state;
+  state.allowed_models = {omnibox::ModelMode::MODEL_MODE_GEMINI_PRO};
+  state.active_model = omnibox::ModelMode::MODEL_MODE_GEMINI_PRO;
+  omnibox::ModelConfig model_config;
+  model_config.set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  model_config.set_menu_label("Thinking");
+  state.model_configs.push_back(model_config);
+
+  const gfx::VectorIcon& expected_check_icon =
+      features::IsRoundedIconsEnabled() ? kCheckSmallIcon : kCheckOldIcon;
+
+  auto find_model_index = [&]() -> std::optional<size_t> {
+    ui::SimpleMenuModel* menu_model = controller()->menu_model();
+    for (size_t i = 0; i < menu_model->GetItemCount(); ++i) {
+      if (menu_model->GetLabelAt(i) == u"Thinking") {
+        return i;
+      }
+    }
+    return std::nullopt;
+  };
+
+  auto has_checkmark_at = [&](size_t index) {
+    ui::SimpleMenuModel* menu_model = controller()->menu_model();
+    auto is_check = [&](const ui::ImageModel& icon) {
+      return icon.IsVectorIcon() &&
+             icon.GetVectorIcon().vector_icon() == &expected_check_icon;
+    };
+    return is_check(menu_model->GetIconAt(index)) ||
+           is_check(menu_model->GetMinorIconAt(index));
+  };
+
+  // In Searchbox mode, the model item does not show a selected checkmark.
+  omnibox_everywhere_ui->SetIsComposebox(false);
+  controller()->OnInputStateChanged(state);
+  std::optional<size_t> model_index = find_model_index();
+  ASSERT_TRUE(model_index.has_value());
+  EXPECT_FALSE(has_checkmark_at(*model_index));
+
+  // In Composebox mode, IsAimPopupOpen() is true and the active model shows
+  // the selected checkmark.
+  omnibox_everywhere_ui->SetIsComposebox(true);
+  controller()->RebuildMenu();
+  model_index = find_model_index();
+  ASSERT_TRUE(model_index.has_value());
+  EXPECT_TRUE(has_checkmark_at(*model_index));
 }
