@@ -97,4 +97,22 @@ TEST(ChromeColorMixersTest, MaterialOverridesHaveFallbacksWithFeatureFlags) {
   ExpectMaterialOverridesHaveFallbacks();
 }
 
+TEST(ChromeColorMixersTest, AgentTabGroupHeaderTokensDefined) {
+  for (ColorMode color_mode : {ColorMode::kLight, ColorMode::kDark}) {
+    ui::ColorProviderKey key;
+    key.color_mode = color_mode;
+    const auto provider = BuildColorProvider(key);
+    const SkColor start =
+        provider->GetColor(kColorTabGroupAgentHeaderBackgroundGradientStart);
+    const SkColor end =
+        provider->GetColor(kColorTabGroupAgentHeaderBackgroundGradientEnd);
+    const SkColor fg = provider->GetColor(kColorTabGroupAgentHeaderForeground);
+    EXPECT_NE(start, gfx::kPlaceholderColor);
+    EXPECT_NE(end, gfx::kPlaceholderColor);
+    EXPECT_NE(fg, gfx::kPlaceholderColor);
+    EXPECT_NE(start, end);
+    EXPECT_NE(start, fg);
+  }
+}
+
 }  // namespace

@@ -6,9 +6,12 @@
 
 #include <optional>
 
+#include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
+#include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -18,7 +21,19 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/color/color_mixer.h"
+#include "ui/color/color_provider.h"
+#include "ui/color/color_provider_key.h"
+#include "ui/color/color_provider_manager.h"
+#include "ui/color/color_recipe.h"
+#include "ui/gfx/canvas.h"
+#include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/views/background.h"
+#include "ui/views/test/views_test_base.h"
+#include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -303,4 +318,97 @@ TEST(HorizontalTabStyleViewsSeparatorTest,
   EXPECT_LT(at_origin.leading.x(), at_origin.trailing.x());
   EXPECT_EQ(at_origin.trailing.size(),
             gfx::SizeF(TabStyle::Get()->GetSeparatorSize()));
+}
+
+class TabGroupStyleAgentBackgroundTest : public views::ViewsTestBase {
+ public:
+  void SetUp() override {
+    views::ViewsTestBase::SetUp();
+    ui::ColorProviderManager::Get().AppendColorProviderInitializer(
+        base::BindRepeating(
+            [](ui::ColorProvider* provider, const ui::ColorProviderKey&) {
+              ui::ColorMixer& mixer = provider->AddMixer();
+              mixer[kColorTabGroupAgentHeaderBackgroundGradientStart] = {
+                  SkColorSetRGB(0x7C, 0xAC, 0xF8)};
+              mixer[kColorTabGroupAgentHeaderBackgroundGradientEnd] = {
+                  SkColorSetRGB(0xA8, 0xC7, 0xFA)};
+            }));
+  }
+
+  void TearDown() override {
+    ui::ColorProviderManager::ResetForTesting();
+    views::ViewsTestBase::TearDown();
+  }
+};
+
+TEST_F(TabGroupStyleAgentBackgroundTest, PaintsGradientInLtrAndMirrorsInRtl) {
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  views::View* view = widget->SetContentsView(std::make_unique<views::View>());
+  view->SetBounds(0, 0, 120, 24);
+
+  const gfx::RoundedCornersF radii(6.0f);
+  view->SetBackground(TabGroupStyle::CreateAgentHeaderBackground(
+      kColorTabGroupAgentHeaderBackgroundGradientStart,
+      kColorTabGroupAgentHeaderBackgroundGradientEnd, radii));
+
+  ASSERT_NE(nullptr, view->background());
+  EXPECT_EQ(radii, view->background()->GetRoundedCornerRadii());
+
+  const ui::ColorProvider* cp = view->GetColorProvider();
+  ASSERT_NE(nullptr, cp);
+  const SkColor start =
+      cp->GetColor(kColorTabGroupAgentHeaderBackgroundGradientStart);
+  const SkColor end =
+      cp->GetColor(kColorTabGroupAgentHeaderBackgroundGradientEnd);
+  ASSERT_NE(start, end);
+  EXPECT_EQ(color_utils::AlphaBlend(start, end, 0.5f),
+            view->background()->color().ResolveToSkColor(cp));
+
+  // LTR: leading-top is start color, trailing-bottom is end color, and pixels
+  // outside the rounded corners are clipped.
+  {
+    gfx::Canvas canvas(view->size(), 1.0f, /*is_opaque=*/false);
+    view->background()->Paint(&canvas, view);
+    const SkBitmap bitmap = canvas.GetBitmap();
+    EXPECT_EQ(SK_ColorTRANSPARENT, bitmap.getColor(0, 0));
+    EXPECT_EQ(start, bitmap.getColor(8, 3));
+    EXPECT_EQ(end, bitmap.getColor(111, 20));
+    const SkColor mid = bitmap.getColor(60, 12);
+    EXPECT_NE(start, mid);
+    EXPECT_NE(end, mid);
+  }
+
+  // RTL: gradient mirrors horizontally (top-right is start, bottom-left end).
+  {
+    base::i18n::ScopedRTLForTesting scoped_rtl(true);
+    gfx::Canvas canvas(view->size(), 1.0f, /*is_opaque=*/false);
+    view->background()->Paint(&canvas, view);
+    const SkBitmap bitmap = canvas.GetBitmap();
+    EXPECT_EQ(start, bitmap.getColor(111, 3));
+    EXPECT_EQ(end, bitmap.getColor(8, 20));
+  }
+
+  // Updating the ColorProvider and triggering a theme change updates the
+  // resolved midpoint color on the background.
+  constexpr SkColor kUpdatedStart = SkColorSetRGB(0x10, 0x20, 0x30);
+  constexpr SkColor kUpdatedEnd = SkColorSetRGB(0x40, 0x50, 0x60);
+  ui::ColorProviderManager::Get().AppendColorProviderInitializer(
+      base::BindRepeating([](ui::ColorProvider* provider,
+                             const ui::ColorProviderKey&) {
+        ui::ColorMixer& mixer = provider->AddMixer();
+        mixer[kColorTabGroupAgentHeaderBackgroundGradientStart] = {
+            kUpdatedStart};
+        mixer[kColorTabGroupAgentHeaderBackgroundGradientEnd] = {kUpdatedEnd};
+      }));
+  widget->ThemeChanged();
+  const ui::ColorProvider* updated_cp = view->GetColorProvider();
+  ASSERT_NE(nullptr, updated_cp);
+  EXPECT_EQ(color_utils::AlphaBlend(kUpdatedStart, kUpdatedEnd, 0.5f),
+            view->background()->color().ResolveToSkColor(updated_cp));
+
+  // Empty bounds no-op safely.
+  view->SetBounds(0, 0, 0, 0);
+  gfx::Canvas empty_canvas(gfx::Size(1, 1), 1.0f, /*is_opaque=*/false);
+  view->background()->Paint(&empty_canvas, view);
 }

@@ -5,12 +5,14 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_GROUP_STYLE_H_
 #define CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_GROUP_STYLE_H_
 
+#include <memory>
 #include <optional>
 
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/models/image_model.h"
+#include "ui/color/color_id.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -20,6 +22,10 @@ class TabStyleViewDelegate;
 namespace ui {
 class ColorProvider;
 }  // namespace ui
+
+namespace views {
+class Background;
+}  // namespace views
 
 // Default styling of tab groups.
 class TabGroupStyle {
@@ -52,6 +58,12 @@ class TabGroupStyle {
       SkColor foreground_color,
       int icon_size,
       const ui::ColorProvider* color_provider = nullptr);
+  // Creates the rounded linear-gradient background used for agent tab group
+  // headers.
+  static std::unique_ptr<views::Background> CreateAgentHeaderBackground(
+      ui::ColorId start_color_id,
+      ui::ColorId end_color_id,
+      const gfx::RoundedCornersF& radii);
 
   // Unfocus button styling.
   // Returns the height of the horizontal Unfocus button.

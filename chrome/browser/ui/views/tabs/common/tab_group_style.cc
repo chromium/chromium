@@ -4,24 +4,41 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
 
+#include <cmath>
+#include <memory>
+#include <numbers>
 #include <optional>
 
 #include "base/i18n/rtl.h"
+#include "cc/paint/paint_flags.h"
+#include "cc/paint/paint_shader.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkPath.h"
+#include "third_party/skia/include/core/SkPoint.h"
+#include "third_party/skia/include/core/SkRRect.h"
+#include "third_party/skia/include/core/SkTileMode.h"
 #include "ui/base/models/image_model.h"
+#include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
 #include "ui/gfx/animation/tween.h"
+#include "ui/gfx/canvas.h"
+#include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
+#include "ui/views/background.h"
 #include "ui/views/controls/focus_ring.h"
+#include "ui/views/view.h"
 
 namespace {
 
@@ -97,6 +114,84 @@ float GetTrailingSeparatorOpacity(bool is_collapsed,
       /*for_layout=*/false, adjacent_tab, /*hover_value=*/0.0f);
 }
 
+class AgentHeaderGradientBackground : public views::Background {
+ public:
+  AgentHeaderGradientBackground(ui::ColorId start_color_id,
+                                ui::ColorId end_color_id,
+                                const gfx::RoundedCornersF& radii)
+      : start_color_id_(start_color_id),
+        end_color_id_(end_color_id),
+        radii_(radii) {}
+
+  AgentHeaderGradientBackground(const AgentHeaderGradientBackground&) = delete;
+  AgentHeaderGradientBackground& operator=(
+      const AgentHeaderGradientBackground&) = delete;
+  ~AgentHeaderGradientBackground() override = default;
+
+  void Paint(gfx::Canvas* canvas, views::View* view) const override {
+    const gfx::Rect local_bounds = view->GetLocalBounds();
+    const ui::ColorProvider* color_provider = view->GetColorProvider();
+    if (local_bounds.IsEmpty() || !color_provider) {
+      return;
+    }
+
+    const SkColor start_color = color_provider->GetColor(start_color_id_);
+    const SkColor end_color = color_provider->GetColor(end_color_id_);
+
+    // Matches CSS `linear-gradient(155deg, start 14%, end 79%)` flowing from
+    // leading-top to trailing-bottom (mirrored horizontally in RTL).
+    constexpr float kAngleRadians = 155.0f * std::numbers::pi_v<float> / 180.0f;
+    float dx = std::sin(kAngleRadians);
+    const float dy = -std::cos(kAngleRadians);
+    if (base::i18n::IsRTL()) {
+      dx = -dx;
+    }
+    const gfx::RectF bounds(local_bounds);
+    const float length =
+        std::abs(bounds.width() * dx) + std::abs(bounds.height() * dy);
+    const gfx::PointF center = bounds.CenterPoint();
+    const SkPoint points[2] = {
+        SkPoint::Make(center.x() - dx * length * 0.5f,
+                      center.y() - dy * length * 0.5f),
+        SkPoint::Make(center.x() + dx * length * 0.5f,
+                      center.y() + dy * length * 0.5f),
+    };
+    const SkColor4f colors[2] = {
+        SkColor4f::FromColor(start_color),
+        SkColor4f::FromColor(end_color),
+    };
+    constexpr SkScalar kPositions[2] = {0.14f, 0.79f};
+
+    cc::PaintFlags flags;
+    flags.setAntiAlias(true);
+    flags.setStyle(cc::PaintFlags::kFill_Style);
+    flags.setShader(cc::PaintShader::MakeLinearGradient(
+        points, colors, kPositions, /*count=*/2, SkTileMode::kClamp));
+
+    const SkPath path =
+        SkPath::RRect(gfx::RoundedRectToSkRRect(local_bounds, radii_));
+    canvas->DrawPath(path, flags);
+  }
+
+  void OnViewThemeChanged(views::View* view) override {
+    if (const ui::ColorProvider* color_provider = view->GetColorProvider()) {
+      set_color(color_utils::AlphaBlend(
+          color_provider->GetColor(start_color_id_),
+          color_provider->GetColor(end_color_id_), 0.5f));
+    }
+    view->SchedulePaint();
+  }
+
+  std::optional<gfx::RoundedCornersF> GetRoundedCornerRadii() const override {
+    return radii_;
+  }
+
+ private:
+  const ui::ColorId start_color_id_;
+  const ui::ColorId end_color_id_;
+  const gfx::RoundedCornersF radii_;
+};
+
 }  // namespace
 
 // static
@@ -157,6 +252,15 @@ ui::ImageModel TabGroupStyle::ResolveAgentHeaderIcon(
             agent_icon.Rasterize(color_provider), alpha / 255.0));
   }
   return agent_icon;
+}
+
+// static
+std::unique_ptr<views::Background> TabGroupStyle::CreateAgentHeaderBackground(
+    ui::ColorId start_color_id,
+    ui::ColorId end_color_id,
+    const gfx::RoundedCornersF& radii) {
+  return std::make_unique<AgentHeaderGradientBackground>(start_color_id,
+                                                         end_color_id, radii);
 }
 
 // static

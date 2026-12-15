@@ -1118,6 +1118,9 @@
   E_CPONLY(kColorTabGroupEphemeralHeaderBackgroundFrameInactive) \
   E_CPONLY(kColorTabGroupEphemeralHeaderForegroundFrameActive) \
   E_CPONLY(kColorTabGroupEphemeralHeaderForegroundFrameInactive) \
+  E_CPONLY(kColorTabGroupAgentHeaderBackgroundGradientStart) \
+  E_CPONLY(kColorTabGroupAgentHeaderBackgroundGradientEnd) \
+  E_CPONLY(kColorTabGroupAgentHeaderForeground) \
   E_CPONLY(kColorTabStrokeFrameActive) \
   E_CPONLY(kColorTabStrokeFrameInactive) \
   E_CPONLY(kColorTabstripScrollContainerShadow) \

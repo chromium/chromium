@@ -230,6 +230,12 @@ void AddTabStripColorMixer(ui::ColorProvider* provider,
           kColorTabGroupEphemeralHeaderBackgroundFrameInactive,
           ui::GetColorWithMaxContrast(
               kColorTabGroupEphemeralHeaderBackgroundFrameInactive));
+  mixer[kColorTabGroupAgentHeaderBackgroundGradientStart] = {
+      SkColorSetRGB(0x7C, 0xAC, 0xF8)};
+  mixer[kColorTabGroupAgentHeaderBackgroundGradientEnd] = {
+      SkColorSetRGB(0xA8, 0xC7, 0xFA)};
+  mixer[kColorTabGroupAgentHeaderForeground] = ui::GetColorWithMaxContrast(
+      kColorTabGroupAgentHeaderBackgroundGradientStart);
   mixer[kColorTabStripComboButtonSeparator] = {ui::kColorSeparator};
   mixer[kColorTabStripControlButtonInkDrop] = ui::SetAlpha(
       kColorNewTabButtonInkDropFrameActive, std::ceil(0.16f * 255.0f));

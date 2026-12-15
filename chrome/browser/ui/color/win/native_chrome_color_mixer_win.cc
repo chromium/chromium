@@ -226,6 +226,12 @@ void AddNativeHighContrastColors(ui::ColorMixer& mixer) {
       kColorTabForegroundActiveFrameActive};
   mixer[kColorTabGroupEphemeralHeaderForegroundFrameInactive] = {
       kColorTabForegroundActiveFrameActive};
+  mixer[kColorTabGroupAgentHeaderBackgroundGradientStart] = {
+      kColorTabBackgroundActiveFrameActive};
+  mixer[kColorTabGroupAgentHeaderBackgroundGradientEnd] = {
+      kColorTabBackgroundActiveFrameActive};
+  mixer[kColorTabGroupAgentHeaderForeground] = {
+      kColorTabForegroundActiveFrameActive};
   mixer[kColorNewTabButtonInkDropFrameActive] = {kColorToolbarText};
   mixer[kColorNewTabButtonInkDropFrameInactive] = {kColorToolbarText};
   mixer[kColorTabStripControlButtonInkDrop] = {kColorToolbarText};
