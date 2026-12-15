@@ -37,7 +37,7 @@
 // checks and call it from a unit test, to make sure that link problems aren't
 // missed due to deadstripping. Returns null on success and a string on failure
 // (describing the failure).
-const char* MinimalCTest(void) {
+const char* MinimalCTest() {
   // MSVS before 2013 *really* only supports C90: All variables must be declared
   // at the top. (MSVS 2013 is more reasonable.)
   MojoTimeTicks ticks;

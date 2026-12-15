@@ -19,7 +19,7 @@
  *   All memory counters are expressed in Kb.
  */
 
-static void dump_time(void) {
+static void dump_time() {
   float uptime_secs = 0.0F;
   const long rate = sysconf(_SC_CLK_TCK);
   FILE *f = fopen("/proc/uptime", "r");
@@ -31,7 +31,7 @@ static void dump_time(void) {
   printf("  \"time\": { \"ticks\": %ld, \"rate\": %ld}", ticks, rate);
 }
 
-static void dump_cpu_stats(void) {
+static void dump_cpu_stats() {
   FILE *f = fopen("/proc/stat", "r");
   if (!f)
     return;
@@ -65,7 +65,7 @@ static void dump_cpu_stats(void) {
   printf("\n  ]");
 }
 
-static void dump_mem_stats(void) {
+static void dump_mem_stats() {
   FILE *f = fopen("/proc/meminfo", "r");
   if (!f)
     return;
@@ -90,7 +90,7 @@ static void dump_mem_stats(void) {
   printf("\n  }");
 }
 
-static void dump_proc_stats(void) {
+static void dump_proc_stats() {
   struct dirent *de;
   DIR *d = opendir("/proc");
   if (!d)

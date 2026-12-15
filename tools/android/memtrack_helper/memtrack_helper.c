@@ -29,8 +29,8 @@ static constexpr char kShutdownRequest = 'Q';
 
 // See $ANDROID/system/core/include/memtrack/memtrack.h.
 typedef void* memtrack_proc_handle;
-typedef int (*memtrack_init_t)(void);
-typedef memtrack_proc_handle (*memtrack_proc_new_t)(void);
+typedef int (*memtrack_init_t)();
+typedef memtrack_proc_handle (*memtrack_proc_new_t)();
 typedef void (*memtrack_proc_destroy_t)(memtrack_proc_handle);
 typedef int (*memtrack_proc_get_t)(memtrack_proc_handle, pid_t);
 typedef ssize_t (*memtrack_proc_graphics_total_t)(memtrack_proc_handle);
