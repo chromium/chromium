@@ -16,28 +16,39 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
 import android.os.Environment;
 
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.Implementation;
 import org.robolectric.annotation.Implements;
 
 import org.chromium.base.UserDataHost;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileJni;
+import org.chromium.chrome.browser.profiles.ProfileKey;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
+import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.chrome.browser.tabmodel.TabModelObserver;
+import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.test.util.SadTabRule;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkType;
@@ -49,6 +60,7 @@ import org.chromium.url.JUnitTestGURLs;
 import org.chromium.url.Origin;
 
 import java.io.File;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Unit tests for OfflinePageUtils. */
@@ -58,6 +70,7 @@ public class OfflinePageUtilsUnitTest {
     private static final String UNTRUSTED_PAGE_FILE_URL = "file:///sdcard/Download/page.mhtml";
 
     @Mock public Profile.Natives mMockProfileNatives;
+    @Mock private OfflinePageBridge.Natives mOfflinePageBridgeJni;
 
     @Mock private File mMockDataDirectory;
     @Mock private Tab mTab;
@@ -72,6 +85,7 @@ public class OfflinePageUtilsUnitTest {
     @Before
     public void setUp() {
         ProfileJni.setInstanceForTesting(mMockProfileNatives);
+        OfflinePageBridgeJni.setInstanceForTesting(mOfflinePageBridgeJni);
         WrappedEnvironment.setDataDirectoryForTest(mMockDataDirectory);
         Origin.setOpaqueOriginFactoryForTesting(() -> mOpaqueOrigin);
 
@@ -218,6 +232,57 @@ public class OfflinePageUtilsUnitTest {
         assertEquals(
                 PageTransition.RELOAD | PageTransition.FROM_ADDRESS_BAR,
                 params.getTransitionType());
+    }
+
+    @Test
+    @Feature({"OfflinePages"})
+    public void testRecentTabTrackerWillCloseTabs_notifiesOfflinePageBridge() {
+        Profile profile = mock(Profile.class);
+        ProfileKey profileKey = mock(ProfileKey.class);
+        doReturn(profileKey).when(profile).getProfileKey();
+        doReturn(mOfflinePageBridge)
+                .when(mOfflinePageBridgeJni)
+                .getOfflinePageBridgeForProfileKey(profileKey);
+
+        TabModel tabModel = mock(TabModel.class);
+        doReturn(profile).when(tabModel).getProfile();
+
+        SettableMonotonicObservableSupplier<TabModel> currentTabModelSupplier =
+                ObservableSuppliers.createMonotonic();
+        currentTabModelSupplier.set(tabModel);
+
+        TabModelSelector selector = mock(TabModelSelector.class);
+        doReturn(currentTabModelSupplier).when(selector).getCurrentTabModelSupplier();
+        doReturn(List.of(tabModel)).when(selector).getModels();
+        doReturn(tabModel).when(selector).getModel(/* incognito= */ false);
+
+        Tab secondTab = mock(Tab.class);
+        WebContents secondWebContents = mock(WebContents.class);
+        doReturn(secondWebContents).when(secondTab).getWebContents();
+
+        Tab nullWebContentsTab = mock(Tab.class);
+        doReturn(null).when(nullWebContentsTab).getWebContents();
+
+        ActivityController<Activity> activityController =
+                Robolectric.buildActivity(Activity.class).create();
+        OfflinePageUtils.observeTabModelSelector(activityController.get(), selector);
+        try {
+            ArgumentCaptor<TabModelObserver> observerCaptor =
+                    ArgumentCaptor.forClass(TabModelObserver.class);
+            verify(tabModel).addObserver(observerCaptor.capture());
+            observerCaptor
+                    .getValue()
+                    .willCloseTabs(
+                            List.of(mTab, secondTab, nullWebContentsTab),
+                            /* isAllTabs= */ false,
+                            /* allowUndo= */ true);
+        } finally {
+            activityController.destroy();
+        }
+
+        verify(mOfflinePageBridge).willCloseTab(mWebContents);
+        verify(mOfflinePageBridge).willCloseTab(secondWebContents);
+        verifyNoMoreInteractions(mOfflinePageBridge);
     }
 
     private void setUpUntrustedOfflinePage(GURL onlineUrl) {

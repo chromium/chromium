@@ -16,6 +16,9 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -85,6 +88,7 @@ public class RecentTabsTest {
     @Test
     @CommandLineFlags.Add("short-offline-page-snapshot-delay-for-test")
     @MediumTest
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testLastNClosingTabIsNotSaved() throws Exception {
         // Create the tab of interest.
         final Tab tab = mActivityTestRule.loadUrlInNewTab(mTestPage);
@@ -136,6 +140,51 @@ public class RecentTabsTest {
                 ThreadUtils.runOnUiThreadBlocking(() -> tabModelSelector.getCurrentTab()), newTab);
         Assert.assertTrue(tab.isHidden());
         waitForPageWithClientId(firstTabClientId);
+    }
+
+    @Test
+    @CommandLineFlags.Add("short-offline-page-snapshot-delay-for-test")
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testLastNClosingTabIsNotSaved_Rework() throws Exception {
+        // 1. Closing a foreground tab with undo enabled does not trigger a Last N snapshot.
+        final Tab tab = mActivityTestRule.loadUrlInNewTab(mTestPage);
+        final ClientId firstTabClientId =
+                new ClientId(OfflinePageBridge.LAST_N_NAMESPACE, Integer.toString(tab.getId()));
+        TabModelSelector tabModelSelector = mActivityTestRule.getActivity().getTabModelSelector();
+        Assert.assertEquals(
+                ThreadUtils.runOnUiThreadBlocking(() -> tabModelSelector.getCurrentTab()), tab);
+        Assert.assertNull(OfflineTestUtil.getPageByClientId(firstTabClientId));
+
+        final TabModel tabModel =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> tabModelSelector.getModelForTabId(tab.getId()));
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        tabModel.getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(tab).build(),
+                                        /* allowDialog= */ false));
+        Assert.assertTrue(ThreadUtils.runOnUiThreadBlocking(tab::isDestroyed));
+
+        Assert.assertNull(OfflineTestUtil.getPageByClientId(firstTabClientId));
+
+        // 2. Closing a background tab that already has a Last N snapshot deletes it immediately.
+        final Tab secondTab = mActivityTestRule.loadUrlInNewTab(mTestPage);
+        final ClientId secondTabClientId =
+                new ClientId(
+                        OfflinePageBridge.LAST_N_NAMESPACE, Integer.toString(secondTab.getId()));
+        mActivityTestRule.loadUrlInNewTab("about:blank");
+        waitForPageWithClientId(secondTabClientId);
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        tabModel.getTabRemover()
+                                .closeTabs(
+                                        TabClosureParams.closeTab(secondTab).build(),
+                                        /* allowDialog= */ false));
+        CriteriaHelper.pollInstrumentationThread(
+                () -> OfflineTestUtil.getPageByClientId(secondTabClientId) == null);
     }
 
     private void waitForPageWithClientId(final ClientId clientId) {
