@@ -83,6 +83,9 @@ if (!is_android) {
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui/dialogs:browser_dialogs",
       "//chrome/browser/ui/tabs:tab_strip",
+      "//chrome/browser/ui/views/location_bar:test_support",
+      "//chrome/browser/ui/views/page_info",
+      "//chrome/browser/ui/webui/settings",
       "//chrome/test:test_support",
       "//components/content_settings/core/browser",
       "//components/permissions",
@@ -94,6 +97,8 @@ if (!is_android) {
       "//device/bluetooth/public/cpp",
       "//net:test_support",
       "//third_party/blink/public/common:headers",
+      "//ui/accessibility",
+      "//ui/views",
     ]
 
     # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and

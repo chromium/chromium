@@ -227,6 +227,8 @@ class TestStoragePartition : public StoragePartition {
 
   void ResetURLLoaderFactories() override;
   void ClearBluetoothAllowedDevicesMap() override;
+  void ClearBluetoothAllowedDevicesMapForOrigin(
+      const url::Origin& origin) override;
   bool IsGuest() const override;
 
   void AddObserver(DataRemovalObserver* observer) override;

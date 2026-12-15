@@ -236,6 +236,9 @@ void TestStoragePartition::ResetURLLoaderFactories() {}
 
 void TestStoragePartition::ClearBluetoothAllowedDevicesMap() {}
 
+void TestStoragePartition::ClearBluetoothAllowedDevicesMapForOrigin(
+    const url::Origin& origin) {}
+
 bool TestStoragePartition::IsGuest() const {
   return is_guest_;
 }

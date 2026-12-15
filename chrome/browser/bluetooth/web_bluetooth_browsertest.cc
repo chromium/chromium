@@ -6,6 +6,7 @@
 // defined in chrome/, not just in content/.
 
 #include <optional>
+#include <string_view>
 
 #include "base/command_line.h"
 #include "base/functional/callback.h"
@@ -28,10 +29,15 @@
 #include "chrome/browser/ui/chooser_bubble_testapi.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/location_bar/location_icon_test_accessor.h"
+#include "chrome/browser/ui/views/page_info/page_info_bubble_view.h"
+#include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
+#include "chrome/browser/ui/webui/settings/site_settings_handler.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_types.h"
+#include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/permissions/bluetooth_delegate_impl.h"
 #include "components/permissions/content_setting_permission_context_base.h"
 #include "components/permissions/contexts/bluetooth_chooser_context.h"
@@ -71,7 +77,10 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/bluetooth/web_bluetooth_device_id.h"
+#include "ui/accessibility/ax_action_data.h"
+#include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
 
 namespace {
 
@@ -250,13 +259,25 @@ IN_PROC_BROWSER_TEST_F(WebBluetoothTest,
   AddFakeDevice(kDeviceAddress);
   SetDeviceToSelect(kDeviceAddress);
 
-  // 1) User grants a device via the chooser. On the legacy backend this is
-  //    recorded via allowed_devices().AddDevice() into the storage-partition
-  //    scoped BluetoothAllowedDevicesMap.
-  EXPECT_EQ("granted", content::EvalJs(web_contents_.get(), R"((async () => {
+  // 1) User grants a device via the chooser and establishes an active GATT
+  //    connection with cached service and characteristic handles. On the
+  //    legacy backend this grant is recorded via allowed_devices().AddDevice()
+  //    into the storage-partition scoped BluetoothAllowedDevicesMap.
+  EXPECT_EQ(1, content::EvalJs(web_contents_.get(), R"((async () => {
+      const kHeartRateMeasurementUUID = '00001234-0000-1000-8000-00805f9b34fb';
       window.pocDevice = await navigator.bluetooth.requestDevice(
           {filters: [{name: 'Test Device', services: ['heart_rate']}]});
-      return window.pocDevice ? 'granted' : 'no-device';
+      window.disconnectedPromise = new Promise(resolve => {
+        window.pocDevice.addEventListener('gattserverdisconnected', () => {
+          resolve('event fired');
+        });
+      });
+      window.pocGatt = await window.pocDevice.gatt.connect();
+      window.pocService = await window.pocGatt.getPrimaryService('heart_rate');
+      window.pocCharacteristic =
+          await window.pocService.getCharacteristic(kHeartRateMeasurementUUID);
+      const value = await window.pocCharacteristic.readValue();
+      return value.getUint8(0);
   })())"));
 
   // Control: write a per-origin BLUETOOTH_GUARD exception into
@@ -288,9 +309,41 @@ IN_PROC_BROWSER_TEST_F(WebBluetoothTest,
             hcsm->GetContentSetting(GURL(kExampleUrl), GURL(kExampleUrl),
                                     ContentSettingsType::BLUETOOTH_GUARD));
 
-  // 3) Verify that the grant was revoked along with all other site
-  //    permissions, causing gatt.connect() to reject with SecurityError
-  //    (GATT_NOT_AUTHORIZED).
+  // 3) Verify the active GATT connection disconnected cleanly without crashing
+  //    the renderer, subsequent operations on cached handles reject cleanly,
+  //    and reconnecting rejects with SecurityError (GATT_NOT_AUTHORIZED).
+  EXPECT_EQ("event fired",
+            content::EvalJs(web_contents_.get(), "window.disconnectedPromise"));
+  EXPECT_FALSE(web_contents_->IsCrashed());
+
+  EXPECT_THAT(
+      content::EvalJs(web_contents_.get(), R"((async () => {
+      const kHeartRateMeasurementUUID = '00001234-0000-1000-8000-00805f9b34fb';
+      try {
+        await window.pocService.getCharacteristic(kHeartRateMeasurementUUID);
+        return 'unexpected-success';
+      } catch (e) {
+        return `${e.name}: ${e.message}`;
+      }
+  })())")
+          .ExtractString(),
+      ::testing::AllOf(::testing::StartsWith("NetworkError: "),
+                       ::testing::HasSubstr("GATT Server is disconnected.")));
+
+  EXPECT_THAT(
+      content::EvalJs(web_contents_.get(), R"((async () => {
+      try {
+        await window.pocCharacteristic.readValue();
+        return 'unexpected-success';
+      } catch (e) {
+        return `${e.name}: ${e.message}`;
+      }
+  })())")
+          .ExtractString(),
+      ::testing::AllOf(::testing::StartsWith("NetworkError: "),
+                       ::testing::HasSubstr("GATT Server is disconnected.")));
+  EXPECT_FALSE(web_contents_->IsCrashed());
+
   EXPECT_EQ("SecurityError: GATT operation not authorized.",
             content::EvalJs(web_contents_.get(), R"((async () => {
       try {
@@ -300,6 +353,264 @@ IN_PROC_BROWSER_TEST_F(WebBluetoothTest,
       } catch (e) {
         return e.toString();
       }
+  })())"));
+}
+
+// Verifies that resetting permissions for a single origin in Site Settings
+// clears legacy Web Bluetooth grants for that origin, closes active GATT
+// connections so subsequent operations do not crash the renderer, and leaves
+// other origins connected.
+IN_PROC_BROWSER_TEST_F(WebBluetoothTest,
+                       LegacyGrantRevokedBySiteSettingsReset) {
+  ASSERT_FALSE(base::FeatureList::IsEnabled(
+      features::kWebBluetoothNewPermissionsBackend));
+
+  ASSERT_TRUE(CreateHttpsServer()->Start());
+  AddFakeDevice(kDeviceAddress);
+  SetDeviceToSelect(kDeviceAddress);
+
+  const GURL origin1_url =
+      https_server()->GetURL("origin1.com", "/simple_page.html");
+  const GURL origin2_url =
+      https_server()->GetURL("origin2.com", "/simple_page.html");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), origin1_url));
+  content::WebContents* tab1 =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  constexpr std::string_view kConnectAndReadScript = R"((async () => {
+      const kHeartRateMeasurementUUID = '00001234-0000-1000-8000-00805f9b34fb';
+      window.pocDevice = await navigator.bluetooth.requestDevice(
+          {filters: [{name: 'Test Device', services: ['heart_rate']}]});
+      window.disconnectedPromise = new Promise(resolve => {
+        window.pocDevice.addEventListener('gattserverdisconnected', () => {
+          resolve('event fired');
+        });
+      });
+      window.pocGatt = await window.pocDevice.gatt.connect();
+      window.pocService = await window.pocGatt.getPrimaryService('heart_rate');
+      window.pocCharacteristic =
+          await window.pocService.getCharacteristic(kHeartRateMeasurementUUID);
+      const value = await window.pocCharacteristic.readValue();
+      return value.getUint8(0);
+  })())";
+
+  EXPECT_EQ(1, content::EvalJs(tab1, kConnectAndReadScript));
+  const std::string old_device_id =
+      content::EvalJs(tab1, "window.pocDevice.id").ExtractString();
+
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), origin2_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  content::WebContents* tab2 =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  EXPECT_EQ(1, content::EvalJs(tab2, kConnectAndReadScript));
+
+  // Reset all permissions for origin1 via SiteSettingsHandler.
+  settings::SiteSettingsHandler site_settings_handler(browser()->GetProfile());
+  base::ListValue reset_args;
+  reset_args.Append(url::Origin::Create(origin1_url).GetURL().spec());
+  reset_args.Append(base::Value());
+  reset_args.Append(
+      content_settings::ContentSettingToString(CONTENT_SETTING_DEFAULT));
+  site_settings_handler.HandleSetOriginPermissions(reset_args);
+
+  // origin1 must disconnect cleanly without crashing the renderer, reject
+  // further GATT operations cleanly, and reject reconnection attempts.
+  EXPECT_EQ("event fired", content::EvalJs(tab1, "window.disconnectedPromise"));
+  EXPECT_EQ(false, content::EvalJs(tab1, "window.pocGatt.connected"));
+  EXPECT_FALSE(tab1->IsCrashed());
+
+  EXPECT_THAT(
+      content::EvalJs(tab1, R"((async () => {
+      try {
+        await window.pocGatt.getPrimaryService('heart_rate');
+        return 'unexpected-success';
+      } catch (e) {
+        return `${e.name}: ${e.message}`;
+      }
+  })())")
+          .ExtractString(),
+      ::testing::AllOf(::testing::StartsWith("NetworkError: "),
+                       ::testing::HasSubstr("GATT Server is disconnected.")));
+
+  EXPECT_THAT(
+      content::EvalJs(tab1, R"((async () => {
+      const kHeartRateMeasurementUUID = '00001234-0000-1000-8000-00805f9b34fb';
+      try {
+        await window.pocService.getCharacteristic(kHeartRateMeasurementUUID);
+        return 'unexpected-success';
+      } catch (e) {
+        return `${e.name}: ${e.message}`;
+      }
+  })())")
+          .ExtractString(),
+      ::testing::AllOf(::testing::StartsWith("NetworkError: "),
+                       ::testing::HasSubstr("GATT Server is disconnected.")));
+
+  EXPECT_THAT(
+      content::EvalJs(tab1, R"((async () => {
+      try {
+        await window.pocCharacteristic.readValue();
+        return 'unexpected-success';
+      } catch (e) {
+        return `${e.name}: ${e.message}`;
+      }
+  })())")
+          .ExtractString(),
+      ::testing::AllOf(::testing::StartsWith("NetworkError: "),
+                       ::testing::HasSubstr("GATT Server is disconnected.")));
+  EXPECT_FALSE(tab1->IsCrashed());
+
+  EXPECT_EQ("SecurityError: GATT operation not authorized.",
+            content::EvalJs(tab1, R"((async () => {
+      try {
+        await window.pocDevice.gatt.connect();
+        return 'unexpected-success';
+      } catch (e) {
+        return e.toString();
+      }
+  })())"));
+
+  // Re-requesting the device on origin1 after reset must rotate its ID.
+  const std::string new_device_id = content::EvalJs(tab1, R"((async () => {
+      const device = await navigator.bluetooth.requestDevice(
+          {filters: [{name: 'Test Device', services: ['heart_rate']}]});
+      return device.id;
+  })())")
+                                        .ExtractString();
+  EXPECT_NE(old_device_id, new_device_id);
+
+  // origin2 must remain connected and able to read the characteristic.
+  EXPECT_EQ(true, content::EvalJs(tab2, "window.pocGatt.connected"));
+  EXPECT_EQ(1, content::EvalJs(tab2, R"((async () => {
+      const value = await window.pocCharacteristic.readValue();
+      return value.getUint8(0);
+  })())"));
+}
+
+// Verifies that clicking "Reset permissions" in Page Info clears legacy Web
+// Bluetooth grants for that origin, closes active GATT connections so
+// subsequent operations do not crash the renderer, and leaves other origins
+// connected.
+IN_PROC_BROWSER_TEST_F(WebBluetoothTest, LegacyGrantRevokedByPageInfoReset) {
+  ASSERT_FALSE(base::FeatureList::IsEnabled(
+      features::kWebBluetoothNewPermissionsBackend));
+
+  ASSERT_TRUE(CreateHttpsServer()->Start());
+  AddFakeDevice(kDeviceAddress);
+  SetDeviceToSelect(kDeviceAddress);
+
+  const GURL origin1_url =
+      https_server()->GetURL("origin1.com", "/simple_page.html");
+  const GURL origin2_url =
+      https_server()->GetURL("origin2.com", "/simple_page.html");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), origin1_url));
+  content::WebContents* tab1 =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  constexpr std::string_view kConnectAndReadScript = R"((async () => {
+      const kHeartRateMeasurementUUID = '00001234-0000-1000-8000-00805f9b34fb';
+      window.pocDevice = await navigator.bluetooth.requestDevice(
+          {filters: [{name: 'Test Device', services: ['heart_rate']}]});
+      window.disconnectedPromise = new Promise(resolve => {
+        window.pocDevice.addEventListener('gattserverdisconnected', () => {
+          resolve('event fired');
+        });
+      });
+      window.pocGatt = await window.pocDevice.gatt.connect();
+      window.pocService = await window.pocGatt.getPrimaryService('heart_rate');
+      window.pocCharacteristic =
+          await window.pocService.getCharacteristic(kHeartRateMeasurementUUID);
+      const value = await window.pocCharacteristic.readValue();
+      return value.getUint8(0);
+  })())";
+
+  EXPECT_EQ(1, content::EvalJs(tab1, kConnectAndReadScript));
+  const std::string old_device_id =
+      content::EvalJs(tab1, "window.pocDevice.id").ExtractString();
+
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), origin2_url,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  content::WebContents* tab2 =
+      browser()->tab_strip_model()->GetActiveWebContents();
+
+  EXPECT_EQ(1, content::EvalJs(tab2, kConnectAndReadScript));
+
+  // Grant a visible permission on origin1 so Page Info shows "Reset
+  // permissions", then switch back to tab1 and click it.
+  HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile())
+      ->SetContentSettingDefaultScope(origin1_url, GURL(),
+                                      ContentSettingsType::NOTIFICATIONS,
+                                      CONTENT_SETTING_ALLOW);
+  browser()->tab_strip_model()->ActivateTabAt(
+      browser()->tab_strip_model()->GetIndexOfWebContents(tab1));
+
+  LocationIconTestAccessor(browser()).ShowBubble();
+  views::BubbleDialogDelegateView* page_info =
+      PageInfoBubbleView::GetPageInfoBubbleForTesting(tab1);
+  ASSERT_NE(nullptr, page_info);
+  page_info->set_close_on_deactivate(false);
+
+  views::View* reset_button =
+      page_info->GetWidget()->GetRootView()->GetViewByID(
+          PageInfoViewFactory::VIEW_ID_PAGE_INFO_RESET_PERMISSIONS_BUTTON);
+  ASSERT_NE(nullptr, reset_button);
+  ASSERT_TRUE(reset_button->GetVisible());
+  ASSERT_TRUE(reset_button->GetEnabled());
+
+  ui::AXActionData click_action;
+  click_action.action = ax::mojom::Action::kDoDefault;
+  reset_button->HandleAccessibleAction(click_action);
+
+  // origin1 must disconnect cleanly without crashing the renderer, reject
+  // further GATT operations cleanly, reject reconnection, and rotate its ID.
+  EXPECT_EQ("event fired", content::EvalJs(tab1, "window.disconnectedPromise"));
+  EXPECT_EQ(false, content::EvalJs(tab1, "window.pocGatt.connected"));
+  EXPECT_FALSE(tab1->IsCrashed());
+
+  EXPECT_THAT(
+      content::EvalJs(tab1, R"((async () => {
+      try {
+        await window.pocCharacteristic.readValue();
+        return 'unexpected-success';
+      } catch (e) {
+        return `${e.name}: ${e.message}`;
+      }
+  })())")
+          .ExtractString(),
+      ::testing::AllOf(::testing::StartsWith("NetworkError: "),
+                       ::testing::HasSubstr("GATT Server is disconnected.")));
+  EXPECT_FALSE(tab1->IsCrashed());
+
+  EXPECT_EQ("SecurityError: GATT operation not authorized.",
+            content::EvalJs(tab1, R"((async () => {
+      try {
+        await window.pocDevice.gatt.connect();
+        return 'unexpected-success';
+      } catch (e) {
+        return e.toString();
+      }
+  })())"));
+
+  const std::string new_device_id = content::EvalJs(tab1, R"((async () => {
+      const device = await navigator.bluetooth.requestDevice(
+          {filters: [{name: 'Test Device', services: ['heart_rate']}]});
+      return device.id;
+  })())")
+                                        .ExtractString();
+  EXPECT_NE(old_device_id, new_device_id);
+
+  // origin2 must remain connected and able to read the characteristic.
+  EXPECT_EQ(true, content::EvalJs(tab2, "window.pocGatt.connected"));
+  EXPECT_EQ(1, content::EvalJs(tab2, R"((async () => {
+      const value = await window.pocCharacteristic.readValue();
+      return value.getUint8(0);
   })())"));
 }
 

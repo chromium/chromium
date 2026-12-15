@@ -68,6 +68,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/reload_type.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/url_constants.h"
 #include "media/base/media_switches.h"
@@ -864,6 +865,18 @@ void PageInfo::OnSiteChosenObjectDeleted(const ChooserUIInfo& ui_info,
   // Refresh the UI to reflect the changed settings.
   PresentSitePermissions();
   RecordPageInfoAction(page_info::PAGE_INFO_CHOOSER_OBJECT_DELETED);
+}
+
+void PageInfo::OnPermissionsReset() {
+  if (web_contents_ && !base::FeatureList::IsEnabled(
+                           features::kWebBluetoothNewPermissionsBackend)) {
+    const url::Origin origin = url::Origin::Create(site_url_);
+    web_contents_->GetBrowserContext()->ForEachLoadedStoragePartition(
+        [&origin](content::StoragePartition* partition) {
+          partition->ClearBluetoothAllowedDevicesMapForOrigin(origin);
+        });
+  }
+  RecordPageInfoAction(page_info::PAGE_INFO_PERMISSIONS_CLEARED);
 }
 
 void PageInfo::OnUIClosing(bool* reload_prompt) {

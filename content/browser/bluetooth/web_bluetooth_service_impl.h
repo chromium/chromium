@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -18,6 +19,7 @@
 #include "base/scoped_observation.h"
 #include "build/build_config.h"
 #include "content/browser/bad_message.h"
+#include "content/browser/bluetooth/bluetooth_allowed_devices_map.h"
 #include "content/browser/bluetooth/web_bluetooth_pairing_manager_delegate.h"
 #include "content/browser/renderer_host/back_forward_cache_disabling_feature_handle.h"
 #include "content/common/content_export.h"
@@ -74,6 +76,7 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
       public WebContentsObserver,
       public device::BluetoothAdapter::Observer,
       public BluetoothDelegate::FramePermissionObserver,
+      public BluetoothAllowedDevicesMap::Observer,
       public WebBluetoothPairingManagerDelegate {
  public:
   static blink::mojom::WebBluetoothResult TranslateConnectErrorAndRecord(
@@ -125,6 +128,10 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
   // BluetoothDelegate::FramePermissionObserverimplementation:
   void OnPermissionRevoked(const url::Origin& origin) override;
   content::RenderFrameHost* GetRenderFrameHost() override;
+
+  // BluetoothAllowedDevicesMap::Observer:
+  void OnAllowedDevicesClearedForOrigin(const url::Origin& origin) override;
+  void OnAllowedDevicesCleared() override;
 
 #if PAIR_BLUETOOTH_ON_DEMAND()
   void SetPairingManagerForTesting(
@@ -511,6 +518,12 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
   // advertisement clients associated with `device_id`.
   void CleanupDeviceState(const blink::WebBluetoothDeviceId& device_id);
 
+  // Cleans up active GATT connections, pending connections, watch
+  // advertisement clients, and notify sessions for devices not in
+  // `permitted_ids`.
+  void RevokeUnpermittedDevices(
+      const std::set<blink::WebBluetoothDeviceId>& permitted_ids);
+
   // Returns true if the device identified by |device_id| has permission to be
   // accessed. Checks either the new permissions backend (BluetoothDelegate) or
   // the legacy allowed_devices list.
@@ -629,6 +642,10 @@ class CONTENT_EXPORT WebBluetoothServiceImpl
   base::ScopedObservation<BluetoothDelegate,
                           BluetoothDelegate::FramePermissionObserver>
       observer_{this};
+
+  base::ScopedObservation<BluetoothAllowedDevicesMap,
+                          BluetoothAllowedDevicesMap::Observer>
+      allowed_devices_map_observer_{this};
 
   // A set contains device ids that have GATT connection attempt ongoing.
   std::unordered_set<blink::WebBluetoothDeviceId,

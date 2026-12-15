@@ -219,6 +219,9 @@ class PageInfo : private content_settings::CookieControlsObserver,
   void OnSiteChosenObjectDeleted(const ChooserUIInfo& ui_info,
                                  const base::Value& object);
 
+  // Called when the user clicks "Reset permissions" in Page Info.
+  void OnPermissionsReset();
+
   // This method is called by the UI when the UI is closing.
   // If specified, |reload_prompt| is set to whether closing the UI resulted in
   // a prompt to the user to reload the page.

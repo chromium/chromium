@@ -356,6 +356,10 @@ class CONTENT_EXPORT StoragePartition {
   // Clears the bluetooth allowed devices map.
   virtual void ClearBluetoothAllowedDevicesMap() = 0;
 
+  // Clears the bluetooth allowed devices map for a specific origin.
+  virtual void ClearBluetoothAllowedDevicesMapForOrigin(
+      const url::Origin& origin) = 0;
+
   // Returns whether this `StoragePartition` is used for guests (e.g.
   // `<webview>`).
   virtual bool IsGuest() const = 0;

@@ -14,6 +14,14 @@ BluetoothAllowedDevicesMap::BluetoothAllowedDevicesMap() = default;
 
 BluetoothAllowedDevicesMap::~BluetoothAllowedDevicesMap() = default;
 
+void BluetoothAllowedDevicesMap::AddObserver(Observer* observer) {
+  observer_list_.AddObserver(observer);
+}
+
+void BluetoothAllowedDevicesMap::RemoveObserver(Observer* observer) {
+  observer_list_.RemoveObserver(observer);
+}
+
 content::BluetoothAllowedDevices&
 BluetoothAllowedDevicesMap::GetOrCreateAllowedDevices(
     const url::Origin& origin) {
@@ -23,8 +31,21 @@ BluetoothAllowedDevicesMap::GetOrCreateAllowedDevices(
   return origin_to_allowed_devices_map_.try_emplace(origin).first->second;
 }
 
+void BluetoothAllowedDevicesMap::ClearForOrigin(const url::Origin& origin) {
+  if (origin.opaque()) {
+    return;
+  }
+  origin_to_allowed_devices_map_.erase(origin);
+  for (auto& observer : observer_list_) {
+    observer.OnAllowedDevicesClearedForOrigin(origin);
+  }
+}
+
 void BluetoothAllowedDevicesMap::Clear() {
   origin_to_allowed_devices_map_.clear();
+  for (auto& observer : observer_list_) {
+    observer.OnAllowedDevicesCleared();
+  }
 }
 
 }  //  namespace content

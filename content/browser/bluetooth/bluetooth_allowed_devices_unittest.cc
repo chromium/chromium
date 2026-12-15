@@ -4,8 +4,10 @@
 
 #include "content/browser/bluetooth/bluetooth_allowed_devices.h"
 
+#include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "content/browser/bluetooth/bluetooth_allowed_devices_map.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/bluetooth/web_bluetooth_device_id.h"
 #include "third_party/blink/public/mojom/bluetooth/web_bluetooth.mojom.h"
@@ -31,6 +33,16 @@ const BluetoothUUID kBatteryServiceUUID(kBatteryServiceUUIDString);
 const BluetoothUUID kBloodPressureUUID(kBloodPressureUUIDString);
 const BluetoothUUID kCyclingPowerUUID(kCyclingPowerUUIDString);
 
+class MockBluetoothAllowedDevicesMapObserver
+    : public BluetoothAllowedDevicesMap::Observer {
+ public:
+  MOCK_METHOD(void,
+              OnAllowedDevicesClearedForOrigin,
+              (const url::Origin& origin),
+              (override));
+  MOCK_METHOD(void, OnAllowedDevicesCleared, (), (override));
+};
+
 class BluetoothAllowedDevicesTest : public testing::Test {
  protected:
   BluetoothAllowedDevicesTest() {
@@ -48,6 +60,97 @@ TEST_F(BluetoothAllowedDevicesTest, UniqueOriginNotSupported) {
   auto allowed_devices_map = std::make_unique<BluetoothAllowedDevicesMap>();
   EXPECT_DEATH_IF_SUPPORTED(
       allowed_devices_map->GetOrCreateAllowedDevices(url::Origin()), "");
+}
+
+TEST_F(BluetoothAllowedDevicesTest, ClearForOrigin) {
+  BluetoothAllowedDevicesMap allowed_devices_map;
+  const url::Origin origin1 = url::Origin::Create(GURL("https://example1.com"));
+  const url::Origin origin2 = url::Origin::Create(GURL("https://example2.com"));
+
+  BluetoothAllowedDevices& devices1 =
+      allowed_devices_map.GetOrCreateAllowedDevices(origin1);
+  const blink::WebBluetoothDeviceId device_id1 =
+      devices1.AddDevice(kDeviceAddress1, empty_options_);
+  EXPECT_EQ(device_id1, *devices1.GetDeviceId(kDeviceAddress1));
+
+  BluetoothAllowedDevices& devices2 =
+      allowed_devices_map.GetOrCreateAllowedDevices(origin2);
+  const blink::WebBluetoothDeviceId device_id2 =
+      devices2.AddDevice(kDeviceAddress2, empty_options_);
+  EXPECT_EQ(device_id2, *devices2.GetDeviceId(kDeviceAddress2));
+
+  // Clear origin1.
+  allowed_devices_map.ClearForOrigin(origin1);
+
+  // origin1 entry should have been wiped, so GetOrCreateAllowedDevices returns
+  // a fresh instance without device_id1.
+  BluetoothAllowedDevices& devices1_post =
+      allowed_devices_map.GetOrCreateAllowedDevices(origin1);
+  EXPECT_EQ(nullptr, devices1_post.GetDeviceId(kDeviceAddress1));
+
+  // origin2 entry should remain untouched.
+  BluetoothAllowedDevices& devices2_post =
+      allowed_devices_map.GetOrCreateAllowedDevices(origin2);
+  EXPECT_EQ(device_id2, *devices2_post.GetDeviceId(kDeviceAddress2));
+}
+
+TEST_F(BluetoothAllowedDevicesTest, ClearAll) {
+  BluetoothAllowedDevicesMap allowed_devices_map;
+  const url::Origin origin1 = url::Origin::Create(GURL("https://example1.com"));
+  const url::Origin origin2 = url::Origin::Create(GURL("https://example2.com"));
+
+  BluetoothAllowedDevices& devices1 =
+      allowed_devices_map.GetOrCreateAllowedDevices(origin1);
+  devices1.AddDevice(kDeviceAddress1, empty_options_);
+
+  BluetoothAllowedDevices& devices2 =
+      allowed_devices_map.GetOrCreateAllowedDevices(origin2);
+  devices2.AddDevice(kDeviceAddress2, empty_options_);
+
+  allowed_devices_map.Clear();
+
+  BluetoothAllowedDevices& devices1_post =
+      allowed_devices_map.GetOrCreateAllowedDevices(origin1);
+  EXPECT_EQ(nullptr, devices1_post.GetDeviceId(kDeviceAddress1));
+
+  BluetoothAllowedDevices& devices2_post =
+      allowed_devices_map.GetOrCreateAllowedDevices(origin2);
+  EXPECT_EQ(nullptr, devices2_post.GetDeviceId(kDeviceAddress2));
+}
+
+TEST_F(BluetoothAllowedDevicesTest, ClearForOriginNotifiesObserver) {
+  BluetoothAllowedDevicesMap allowed_devices_map;
+  testing::StrictMock<MockBluetoothAllowedDevicesMapObserver> observer;
+  base::ScopedObservation<BluetoothAllowedDevicesMap,
+                          BluetoothAllowedDevicesMap::Observer>
+      observation(&observer);
+  observation.Observe(&allowed_devices_map);
+
+  const url::Origin origin1 = url::Origin::Create(GURL("https://example1.com"));
+  allowed_devices_map.GetOrCreateAllowedDevices(origin1).AddDevice(
+      kDeviceAddress1, empty_options_);
+
+  EXPECT_CALL(observer, OnAllowedDevicesClearedForOrigin(origin1)).Times(1);
+  allowed_devices_map.ClearForOrigin(origin1);
+
+  // Clearing an opaque origin is a no-op and must not notify observers.
+  allowed_devices_map.ClearForOrigin(url::Origin());
+}
+
+TEST_F(BluetoothAllowedDevicesTest, ClearAllNotifiesObserver) {
+  BluetoothAllowedDevicesMap allowed_devices_map;
+  testing::StrictMock<MockBluetoothAllowedDevicesMapObserver> observer;
+  base::ScopedObservation<BluetoothAllowedDevicesMap,
+                          BluetoothAllowedDevicesMap::Observer>
+      observation(&observer);
+  observation.Observe(&allowed_devices_map);
+
+  const url::Origin origin1 = url::Origin::Create(GURL("https://example1.com"));
+  allowed_devices_map.GetOrCreateAllowedDevices(origin1).AddDevice(
+      kDeviceAddress1, empty_options_);
+
+  EXPECT_CALL(observer, OnAllowedDevicesCleared()).Times(1);
+  allowed_devices_map.Clear();
 }
 
 TEST_F(BluetoothAllowedDevicesTest, AddDevice) {

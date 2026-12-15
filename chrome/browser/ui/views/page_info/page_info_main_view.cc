@@ -421,8 +421,7 @@ void PageInfoMainView::SetPermissionInfo(
               view->chosen_object_rows_[i]->ResetPermission();
             }
             view->PreferredSizeChanged();
-            view->presenter_->RecordPageInfoAction(
-                page_info::PAGE_INFO_PERMISSIONS_CLEARED);
+            view->presenter_->OnPermissionsReset();
           },
           base::Unretained(this))));
   reset_button_->SetProperty(views::kCrossAxisAlignmentKey,

@@ -442,6 +442,14 @@ WebBluetoothServiceImpl::WebBluetoothServiceImpl(
   if (delegate) {
     observer_.Observe(delegate);
   }
+
+  if (!base::FeatureList::IsEnabled(
+          features::kWebBluetoothNewPermissionsBackend)) {
+    StoragePartitionImpl* partition = static_cast<StoragePartitionImpl*>(
+        render_frame_host->GetStoragePartition());
+    allowed_devices_map_observer_.Observe(
+        partition->GetBluetoothAllowedDevicesMap());
+  }
 }
 
 blink::mojom::WebBluetoothResult
@@ -471,12 +479,14 @@ bool WebBluetoothServiceImpl::Bind(
 WebBluetoothServiceImpl::~WebBluetoothServiceImpl() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
 
-  // Stop observing WebContents and BluetoothDelegate before tearing down
-  // controllers or members. Closing UI (such as the chooser or scanning prompt)
-  // can synchronously fire visibility, focus, or permission callbacks that
-  // would otherwise re-enter `this` during destruction.
+  // Stop observing WebContents, BluetoothDelegate, and
+  // BluetoothAllowedDevicesMap before tearing down controllers or members.
+  // Closing UI (such as the chooser or scanning prompt) can synchronously fire
+  // visibility, focus, or permission callbacks that would otherwise re-enter
+  // `this` during destruction.
   Observe(nullptr);
   observer_.Reset();
+  allowed_devices_map_observer_.Reset();
 
 #if PAIR_BLUETOOTH_ON_DEMAND()
   // Destroy the pairing manager before releasing the adapter to give it an
@@ -630,6 +640,32 @@ void WebBluetoothServiceImpl::OnPermissionRevoked(const url::Origin& origin) {
     permitted_ids.insert(device->id);
   }
 
+  RevokeUnpermittedDevices(permitted_ids);
+}
+
+content::RenderFrameHost* WebBluetoothServiceImpl::GetRenderFrameHost() {
+  return &render_frame_host();
+}
+
+void WebBluetoothServiceImpl::OnAllowedDevicesClearedForOrigin(
+    const url::Origin& origin) {
+  CHECK(!render_frame_host().IsNestedWithinFencedFrame());
+
+  if (render_frame_host().GetMainFrame()->GetLastCommittedOrigin() != origin) {
+    return;
+  }
+
+  RevokeUnpermittedDevices(/*permitted_ids=*/{});
+}
+
+void WebBluetoothServiceImpl::OnAllowedDevicesCleared() {
+  CHECK(!render_frame_host().IsNestedWithinFencedFrame());
+
+  RevokeUnpermittedDevices(/*permitted_ids=*/{});
+}
+
+void WebBluetoothServiceImpl::RevokeUnpermittedDevices(
+    const std::set<blink::WebBluetoothDeviceId>& permitted_ids) {
   connected_devices_->CloseConnectionsToDevicesNotInList(permitted_ids);
 
   std::erase_if(pending_connection_device_ids_, [&](const auto& device_id) {
@@ -685,10 +721,6 @@ void WebBluetoothServiceImpl::OnPermissionRevoked(const url::Origin& origin) {
     std::move(callback).Run(
         blink::mojom::WebBluetoothResult::GATT_NOT_AUTHORIZED);
   }
-}
-
-content::RenderFrameHost* WebBluetoothServiceImpl::GetRenderFrameHost() {
-  return &render_frame_host();
 }
 
 void WebBluetoothServiceImpl::OnVisibilityChanged(Visibility visibility) {
@@ -2492,14 +2524,17 @@ void WebBluetoothServiceImpl::OnCharacteristicReadValue(
     if (render_frame_host().IsActive() &&
         (error_code.value() == GattErrorCode::kNotAuthorized ||
          error_code.value() == GattErrorCode::kNotPaired)) {
-      BluetoothDevice* device = GetCachedDevice(
-          GetCharacteristicDeviceID(characteristic_instance_id));
-      if (device && !device->IsPaired()) {
-        // Initiate pairing. See (Secure Characteristics) in README.md for more
-        // information.
-        pairing_manager_->PairForCharacteristicReadValue(
-            characteristic_instance_id, std::move(callback));
-        return;
+      const blink::WebBluetoothDeviceId device_id =
+          GetCharacteristicDeviceID(characteristic_instance_id);
+      if (device_id.IsValid() && HasDevicePermission(device_id)) {
+        BluetoothDevice* device = GetCachedDevice(device_id);
+        if (device && !device->IsPaired()) {
+          // Initiate pairing. See (Secure Characteristics) in README.md for
+          // more information.
+          pairing_manager_->PairForCharacteristicReadValue(
+              characteristic_instance_id, std::move(callback));
+          return;
+        }
       }
     }
 #endif  // PAIR_BLUETOOTH_ON_DEMAND()
@@ -2507,6 +2542,13 @@ void WebBluetoothServiceImpl::OnCharacteristicReadValue(
         TranslateGATTErrorAndRecord(error_code.value(),
                                     UMAGATTOperation::kCharacteristicRead),
         /*value=*/{});
+    return;
+  }
+  const blink::WebBluetoothDeviceId device_id =
+      GetCharacteristicDeviceID(characteristic_instance_id);
+  if (!device_id.IsValid() || !HasDevicePermission(device_id)) {
+    std::move(callback).Run(
+        blink::mojom::WebBluetoothResult::GATT_NOT_AUTHORIZED, /*value=*/{});
     return;
   }
   RecordCharacteristicReadValueOutcome(UMAGATTOperationOutcome::kSuccess);
@@ -2531,14 +2573,17 @@ void WebBluetoothServiceImpl::OnCharacteristicWriteValueFailed(
 #if PAIR_BLUETOOTH_ON_DEMAND()
   if (render_frame_host().IsActive() &&
       error_code == GattErrorCode::kNotAuthorized) {
-    BluetoothDevice* device =
-        GetCachedDevice(GetCharacteristicDeviceID(characteristic_instance_id));
-    if (device && !device->IsPaired()) {
-      // Initiate pairing. See (Secure Characteristics) in README.md for more
-      // information.
-      pairing_manager_->PairForCharacteristicWriteValue(
-          characteristic_instance_id, value, write_type, std::move(callback));
-      return;
+    const blink::WebBluetoothDeviceId device_id =
+        GetCharacteristicDeviceID(characteristic_instance_id);
+    if (device_id.IsValid() && HasDevicePermission(device_id)) {
+      BluetoothDevice* device = GetCachedDevice(device_id);
+      if (device && !device->IsPaired()) {
+        // Initiate pairing. See (Secure Characteristics) in README.md for more
+        // information.
+        pairing_manager_->PairForCharacteristicWriteValue(
+            characteristic_instance_id, value, write_type, std::move(callback));
+        return;
+      }
     }
   }
 #endif  // PAIR_BLUETOOTH_ON_DEMAND()
@@ -2662,14 +2707,17 @@ void WebBluetoothServiceImpl::OnStartNotifySessionFailed(
 #if PAIR_BLUETOOTH_ON_DEMAND()
   if (render_frame_host().IsActive() &&
       error_code == GattErrorCode::kNotAuthorized && client) {
-    BluetoothDevice* device =
-        GetCachedDevice(GetCharacteristicDeviceID(characteristic_instance_id));
-    if (device && !device->IsPaired()) {
-      // Initiate pairing. See (Secure Characteristics) in README.md for more
-      // information.
-      pairing_manager_->PairForCharacteristicStartNotifications(
-          characteristic_instance_id, std::move(client), std::move(callback));
-      return;
+    const blink::WebBluetoothDeviceId device_id =
+        GetCharacteristicDeviceID(characteristic_instance_id);
+    if (device_id.IsValid() && HasDevicePermission(device_id)) {
+      BluetoothDevice* device = GetCachedDevice(device_id);
+      if (device && !device->IsPaired()) {
+        // Initiate pairing. See (Secure Characteristics) in README.md for more
+        // information.
+        pairing_manager_->PairForCharacteristicStartNotifications(
+            characteristic_instance_id, std::move(client), std::move(callback));
+        return;
+      }
     }
   }
 #endif  // PAIR_BLUETOOTH_ON_DEMAND()
@@ -2697,14 +2745,17 @@ void WebBluetoothServiceImpl::OnDescriptorReadValue(
 #if PAIR_BLUETOOTH_ON_DEMAND()
     if (render_frame_host().IsActive() &&
         error_code.value() == GattErrorCode::kNotAuthorized) {
-      BluetoothDevice* device =
-          GetCachedDevice(GetDescriptorDeviceId(descriptor_instance_id));
-      if (device && !device->IsPaired()) {
-        // Initiate pairing. See (Secure Characteristics) in README.md for more
-        // information.
-        pairing_manager_->PairForDescriptorReadValue(descriptor_instance_id,
-                                                     std::move(callback));
-        return;
+      const blink::WebBluetoothDeviceId device_id =
+          GetDescriptorDeviceId(descriptor_instance_id);
+      if (device_id.IsValid() && HasDevicePermission(device_id)) {
+        BluetoothDevice* device = GetCachedDevice(device_id);
+        if (device && !device->IsPaired()) {
+          // Initiate pairing. See (Secure Characteristics) in README.md for
+          // more information.
+          pairing_manager_->PairForDescriptorReadValue(descriptor_instance_id,
+                                                       std::move(callback));
+          return;
+        }
       }
     }
 #endif  // PAIR_BLUETOOTH_ON_DEMAND()
@@ -2712,6 +2763,13 @@ void WebBluetoothServiceImpl::OnDescriptorReadValue(
         TranslateGATTErrorAndRecord(error_code.value(),
                                     UMAGATTOperation::kDescriptorReadObsolete),
         /*value=*/{});
+    return;
+  }
+  const blink::WebBluetoothDeviceId device_id =
+      GetDescriptorDeviceId(descriptor_instance_id);
+  if (!device_id.IsValid() || !HasDevicePermission(device_id)) {
+    std::move(callback).Run(
+        blink::mojom::WebBluetoothResult::GATT_NOT_AUTHORIZED, /*value=*/{});
     return;
   }
   std::move(callback).Run(blink::mojom::WebBluetoothResult::SUCCESS, value);
@@ -2733,14 +2791,17 @@ void WebBluetoothServiceImpl::OnDescriptorWriteValueFailed(
 #if PAIR_BLUETOOTH_ON_DEMAND()
   if (render_frame_host().IsActive() &&
       error_code == GattErrorCode::kNotAuthorized) {
-    BluetoothDevice* device =
-        GetCachedDevice(GetDescriptorDeviceId(descriptor_instance_id));
-    if (device && !device->IsPaired()) {
-      // Initiate pairing. See (Secure Characteristics) in README.md for more
-      // information.
-      pairing_manager_->PairForDescriptorWriteValue(descriptor_instance_id,
-                                                    value, std::move(callback));
-      return;
+    const blink::WebBluetoothDeviceId device_id =
+        GetDescriptorDeviceId(descriptor_instance_id);
+    if (device_id.IsValid() && HasDevicePermission(device_id)) {
+      BluetoothDevice* device = GetCachedDevice(device_id);
+      if (device && !device->IsPaired()) {
+        // Initiate pairing. See (Secure Characteristics) in README.md for more
+        // information.
+        pairing_manager_->PairForDescriptorWriteValue(
+            descriptor_instance_id, value, std::move(callback));
+        return;
+      }
     }
   }
 #endif  // PAIR_BLUETOOTH_ON_DEMAND()

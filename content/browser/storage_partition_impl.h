@@ -242,6 +242,8 @@ class CONTENT_EXPORT StoragePartitionImpl
   void Flush() override;
   void ResetURLLoaderFactories() override;
   void ClearBluetoothAllowedDevicesMap() override;
+  void ClearBluetoothAllowedDevicesMapForOrigin(
+      const url::Origin& origin) override;
   bool IsGuest() const override;
   void AddObserver(DataRemovalObserver* observer) override;
   void RemoveObserver(DataRemovalObserver* observer) override;

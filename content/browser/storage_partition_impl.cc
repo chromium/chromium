@@ -3432,6 +3432,13 @@ void StoragePartitionImpl::ClearBluetoothAllowedDevicesMap() {
   bluetooth_allowed_devices_map_->Clear();
 }
 
+void StoragePartitionImpl::ClearBluetoothAllowedDevicesMapForOrigin(
+    const url::Origin& origin) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK(initialized_);
+  bluetooth_allowed_devices_map_->ClearForOrigin(origin);
+}
+
 void StoragePartitionImpl::AddObserver(DataRemovalObserver* observer) {
   data_removal_observers_.AddObserver(observer);
 }

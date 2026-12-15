@@ -1588,6 +1588,33 @@ void SiteSettingsHandler::HandleSetOriginPermissions(
         permissions::ObjectPermissionContextBase* chooser_context =
             chooser_type->get_context(profile_);
         if (!chooser_context) {
+          if (content_type == ContentSettingsType::BLUETOOTH_CHOOSER_DATA) {
+            std::vector<url::Origin> origins_to_clear = {
+                url::Origin::Create(origin)};
+            if (origin.SchemeIs(url::kHttpScheme)) {
+              GURL::Replacements replacements;
+              replacements.SetSchemeStr(url::kHttpsScheme);
+              origins_to_clear.push_back(
+                  url::Origin::Create(origin.ReplaceComponents(replacements)));
+            }
+            auto clear_for_profile = [&origins_to_clear](Profile* profile) {
+              profile->ForEachLoadedStoragePartition(
+                  [&origins_to_clear](content::StoragePartition* partition) {
+                    for (const url::Origin& bluetooth_origin :
+                         origins_to_clear) {
+                      partition->ClearBluetoothAllowedDevicesMapForOrigin(
+                          bluetooth_origin);
+                    }
+                  });
+            };
+            clear_for_profile(profile_);
+            if (!profile_->IsOffTheRecord()) {
+              for (Profile* otr_profile :
+                   profile_->GetAllOffTheRecordProfiles()) {
+                clear_for_profile(otr_profile);
+              }
+            }
+          }
           continue;
         }
 
