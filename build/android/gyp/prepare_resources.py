@@ -227,7 +227,7 @@ def _TransformArchivePath(archive_path, existing_dirs, renamed_dirs):
     return archive_path
 
 
-def _ConvertToWebPSingle(png_path, cwebp_binary, cwebp_version, webp_cache_dir):
+def _ConvertToWebPSingle(png_path, cwebp_binary, webp_cache_dir):
     with open(png_path, 'rb') as f:
         sha1_hash = hashlib.sha1(f.read()).hexdigest()
 
@@ -236,7 +236,7 @@ def _ConvertToWebPSingle(png_path, cwebp_binary, cwebp_version, webp_cache_dir):
 
     webp_cache_path = os.path.join(
         webp_cache_dir,
-        '{}-{}-{}'.format(sha1_hash, cwebp_version, ''.join(quality_args)),
+        f'{sha1_hash}-{"".join(quality_args)}',
     )
 
     cache_hit = os.path.exists(webp_cache_path)
@@ -264,14 +264,27 @@ def _ConvertToWebPSingle(png_path, cwebp_binary, cwebp_version, webp_cache_dir):
 
 
 def _ConvertToWebP(cwebp_binary, png_paths, webp_cache_dir):
-    cwebp_version = subprocess.check_output([cwebp_binary, '-version']).rstrip()
-    build_utils.MakeDirectory(webp_cache_dir)
+    with open(cwebp_binary, 'rb') as f:
+        cwebp_hash = hashlib.sha1(f.read()).hexdigest()
+    versioned_cache_dir = os.path.join(webp_cache_dir, cwebp_hash)
+    if not os.path.isdir(versioned_cache_dir):
+        build_utils.MakeDirectory(versioned_cache_dir)
+        # Prune stale cache entries from previous cwebp binaries.
+        for entry in os.scandir(webp_cache_dir):
+            if entry.name == cwebp_hash:
+                continue
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    shutil.rmtree(entry.path, ignore_errors=True)
+                else:
+                    os.unlink(entry.path)
+            except FileNotFoundError:
+                pass
     results = parallel.BulkForkAndCall(
         _ConvertToWebPSingle,
         [(f,) for f in png_paths],
         cwebp_binary=cwebp_binary,
-        cwebp_version=cwebp_version,
-        webp_cache_dir=webp_cache_dir,
+        webp_cache_dir=versioned_cache_dir,
     )
     webp_map = {}
     total_cache_hits = 0
