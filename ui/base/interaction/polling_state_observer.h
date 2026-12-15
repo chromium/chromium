@@ -31,7 +31,7 @@ class PollingStateObserver : public StateObserver<M> {
   using PollCallback = base::RepeatingCallback<T()>;
 
   static constexpr base::TimeDelta kDefaultPollingInterval =
-      base::Milliseconds(100);
+      base::Milliseconds(50);
 
   // Calls `poll_callback` to get an updated value every `polling_interval`.
   // `poll_callback` will also be called on initialization to get an initial
@@ -45,8 +45,7 @@ class PollingStateObserver : public StateObserver<M> {
         timer_(FROM_HERE,
                polling_interval,
                base::BindRepeating(&PollingStateObserver<T>::OnPoll,
-                                   base::Unretained(this))) {
-  }
+                                   base::Unretained(this))) {}
 
   ~PollingStateObserver() override = default;
 
