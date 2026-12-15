@@ -61,7 +61,8 @@ class DateTimeFieldElement : public HTMLSpanElement {
   class FieldOwner : public GarbageCollectedMixin {
    public:
     virtual ~FieldOwner();
-    virtual void DidBlurFromField(mojom::blink::FocusType) = 0;
+    virtual void DidBlurFromField(mojom::blink::FocusType,
+                                  BlurEventBehavior) = 0;
     virtual void DidFocusOnField(mojom::blink::FocusType) = 0;
     virtual void FieldValueChanged() = 0;
     virtual bool FocusOnNextField(const DateTimeFieldElement&) = 0;

@@ -54,7 +54,8 @@ class DateTimeEditElement final : public HTMLDivElement,
   class EditControlOwner : public GarbageCollectedMixin {
    public:
     virtual ~EditControlOwner();
-    virtual void DidBlurFromControl(mojom::blink::FocusType) = 0;
+    virtual void DidBlurFromControl(mojom::blink::FocusType,
+                                    BlurEventBehavior) = 0;
     virtual void DidFocusOnControl(mojom::blink::FocusType) = 0;
     virtual void EditControlValueChanged() = 0;
     virtual String FormatDateTimeFieldsState(
@@ -149,7 +150,7 @@ class DateTimeEditElement final : public HTMLDivElement,
   bool IsDateTimeEditElement() const override;
 
   // DateTimeFieldElement::FieldOwner functions.
-  void DidBlurFromField(mojom::blink::FocusType) override;
+  void DidBlurFromField(mojom::blink::FocusType, BlurEventBehavior) override;
   void DidFocusOnField(mojom::blink::FocusType) override;
   void FieldValueChanged() override;
   bool FocusOnNextField(const DateTimeFieldElement&) override;
