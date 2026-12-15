@@ -4003,6 +4003,9 @@ constexpr char kTabsFromOtherDevicesEnhancementFeatures[] =
     "CrossDeviceTabsInAppMenu,"
     "DeviceTabVisibilitySettings";
 
+constexpr char kAgentsFeatures[] =
+    "Agents,ApiAgent,ChromeDriverExtensionApi,FeaturedAgentExtensionSearch";
+
 const FeatureEntry::FeatureParam kMobileNTPPromoOnDesktopGeneral[] = {
     {kMobileNTPPromoOnDesktopVariationParam, "0"}};
 const FeatureEntry::FeatureParam kMobileNTPPromoOnDesktopPasswords[] = {
@@ -13856,11 +13859,10 @@ const FeatureEntry kFeatureEntries[] = {
 
     {"agents", flag_descriptions::kAgentsName,
      flag_descriptions::kAgentsDescription, kOsDesktop | kOsAndroid,
-     ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(
-         switches::kEnableFeatures,
-         "Agents,ApiAgent,ChromeDriverExtensionApi",
-         switches::kDisableFeatures,
-         "Agents,ApiAgent,ChromeDriverExtensionApi")},
+     ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(switches::kEnableFeatures,
+                                         kAgentsFeatures,
+                                         switches::kDisableFeatures,
+                                         kAgentsFeatures)},
 
 #if BUILDFLAG(IS_ANDROID)
     {"android-account-profile-mapper",
