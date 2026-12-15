@@ -2452,7 +2452,7 @@ int HttpCache::Transaction::DoPartialHeadersReceived() {
 int HttpCache::Transaction::DoHeadersPhaseCannotProceed(int result) {
   // If its the Start state machine and it cannot proceed due to a cache
   // failure, restart this transaction.
-  DCHECK(!reading_);
+  CHECK(!reading_);
 
   entry_.reset();
   new_entry_.reset();
@@ -3135,6 +3135,14 @@ int HttpCache::Transaction::BeginCacheValidation() {
         UpdateCacheEntryStatus(CacheEntryStatus::ENTRY_CANT_CONDITIONALIZE);
       }
       if (partial_) {
+        if (reading_) {
+          // Response headers were already returned to the caller, so do not
+          // restart the partial request or open another cache entry.
+          DoomPartialEntry(/*delete_object=*/true);
+          mode_ = NONE;
+          TransitionToState(STATE_NONE);
+          return ERR_CACHE_READ_FAILURE;
+        }
         return DoRestartPartialRequest();
       }
       if (IsUsingURLFromNoVarySearchCache()) {
@@ -3183,6 +3191,7 @@ int HttpCache::Transaction::BeginPartialCacheValidation() {
 // This should only be called once per request.
 int HttpCache::Transaction::ValidateEntryHeadersAndContinue() {
   DCHECK_EQ(mode_, READ_WRITE);
+  CHECK(!reading_);
 
   if (!partial_->UpdateFromStoredHeaders(response_.headers.get(),
                                          entry_->GetEntry(), truncated_,
@@ -3272,6 +3281,7 @@ ValidationType HttpCache::Transaction::RequiresValidation() {
   //  - make sure we have a matching request method
   //  - watch out for cached responses that depend on authentication
 
+  vary_mismatch_ = false;
   if (response_.vary_data.is_valid() &&
       !response_.vary_data.MatchesRequest(request_->extra_headers,
                                           *response_.headers.get())) {
@@ -3898,7 +3908,7 @@ int HttpCache::Transaction::OnCacheReadError(int result, bool restart) {
   }
 
   if (restart) {
-    DCHECK(!reading_);
+    CHECK(!reading_);
     DCHECK(!network_trans_.get());
 
     // Since we are going to add this to a new entry, not recording histograms
@@ -3987,6 +3997,7 @@ int HttpCache::Transaction::DoPartialCacheReadCompleted(int result) {
 
 int HttpCache::Transaction::DoRestartPartialRequest() {
   // The stored data cannot be used. Get rid of it and restart this request.
+  CHECK(!reading_);
   net_log_.AddEvent(NetLogEventType::HTTP_CACHE_RESTART_PARTIAL_REQUEST);
 
   ResetPartialState(!range_requested_);
