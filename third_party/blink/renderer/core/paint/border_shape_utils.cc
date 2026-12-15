@@ -71,11 +71,13 @@ DerivedStroke RelevantSideForBorderShape(const ComputedStyle& style) {
     if (edge.BorderStyle() == EBorderStyle::kNone) {
       continue;
     }
-    return DerivedStroke{static_cast<float>(edge.UsedWidth()), edge.GetColor()};
+    return DerivedStroke{static_cast<float>(edge.UsedWidth()), edge.GetColor(),
+                         edge.BorderStyle()};
   }
   // Return block-start.
   return DerivedStroke{static_cast<float>(edges_in_order[0].UsedWidth()),
-                       edges_in_order[0].GetColor()};
+                       edges_in_order[0].GetColor(),
+                       edges_in_order[0].BorderStyle()};
 }
 
 }  // namespace blink

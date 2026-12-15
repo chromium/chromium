@@ -17,6 +17,7 @@
 #include "third_party/blink/renderer/platform/graphics/graphics_context_state_saver.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context_types.h"
 #include "third_party/blink/renderer/platform/graphics/styled_stroke_data.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/writing_mode_utils.h"
 #include "third_party/blink/renderer/platform/transforms/affine_transform.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
@@ -195,6 +196,91 @@ Path BorderShapePainter::OuterPathWithOffset(
   return builder.resolve(&result) ? Path(result) : base_path;
 }
 
+void FillShapeBand(GraphicsContext& context,
+                   const ComputedStyle& style,
+                   const PhysicalRect& outer_reference_rect,
+                   float outer_extent,
+                   float inner_extent,
+                   const AutoDarkMode& auto_dark_mode) {
+  const Path outer_path = BorderShapePainter::OuterPathWithOffset(
+      style, outer_reference_rect, outer_extent);
+  const Path inner_path = BorderShapePainter::OuterPathWithOffset(
+      style, outer_reference_rect, inner_extent);
+  SkPathBuilder builder(SkPathFillType::kEvenOdd);
+  builder.addPath(outer_path.GetSkPath());
+  builder.addPath(inner_path.GetSkPath());
+  context.FillPath(Path(builder.detach()), auto_dark_mode);
+}
+
+void PaintDottedOrDashedShapeBand(GraphicsContext& context,
+                                  const ComputedStyle& style,
+                                  const PhysicalRect& outer_reference_rect,
+                                  const Path& center_path,
+                                  float width,
+                                  const Color& color,
+                                  EBorderStyle border_style,
+                                  float outer_extent,
+                                  float inner_extent,
+                                  const AutoDarkMode& auto_dark_mode) {
+  const StrokeStyle stroke_style =
+      border_style == EBorderStyle::kDashed ? kDashedStroke : kDottedStroke;
+  StyledStrokeData styled_stroke;
+  styled_stroke.SetStyle(stroke_style);
+  const int int_width = static_cast<int>(std::round(width));
+  // The stroke is clipped to the band; drawing wider than the band ensures
+  // dashes/dots fill the clip when width is odd (matches the behavior in
+  // ComplexOutlinePainter::PaintDottedOrDashedOutline).
+  const bool odd_dashed = (int_width % 2) && StyledStrokeData::StrokeIsDashed(
+                                                 int_width, stroke_style);
+  styled_stroke.SetThickness(odd_dashed ? width + 2 : width);
+
+  const StrokeData stroke_data = GetStrokeData(
+      *style.BorderShape(), center_path, styled_stroke.Thickness(),
+      styled_stroke.ConvertToStrokeData({static_cast<int>(center_path.length()),
+                                         int_width, center_path.IsClosed()}));
+
+  // Clip to the band so an oversized stroke stays within it.
+  GraphicsContextStateSaver saver(context);
+  const Path outer_path = BorderShapePainter::OuterPathWithOffset(
+      style, outer_reference_rect, outer_extent);
+  const Path inner_path = BorderShapePainter::OuterPathWithOffset(
+      style, outer_reference_rect, inner_extent);
+  SkPathBuilder clip_builder(SkPathFillType::kEvenOdd);
+  clip_builder.addPath(outer_path.GetSkPath());
+  clip_builder.addPath(inner_path.GetSkPath());
+  context.ClipPath(clip_builder.detach(), kAntiAliased);
+
+  context.SetStrokeColor(color);
+  context.SetStroke(stroke_data);
+  context.StrokePath(center_path, auto_dark_mode);
+}
+
+void PaintDoubleShapeBand(GraphicsContext& context,
+                          const ComputedStyle& style,
+                          const PhysicalRect& outer_reference_rect,
+                          float width,
+                          const Color& color,
+                          float outer_extent,
+                          float inner_extent,
+                          const AutoDarkMode& auto_dark_mode) {
+  context.SetFillColor(color);
+  const int int_width = static_cast<int>(std::round(width));
+  const BorderEdge edge(int_width, color, EBorderStyle::kDouble);
+  const int outer_stripe =
+      edge.GetDoubleBorderStripeWidth(BorderEdge::kDoubleBorderStripeOuter);
+  const int inner_stripe =
+      edge.GetDoubleBorderStripeWidth(BorderEdge::kDoubleBorderStripeInner);
+  if (outer_stripe <= 0 || inner_stripe >= int_width) {
+    FillShapeBand(context, style, outer_reference_rect, outer_extent,
+                  inner_extent, auto_dark_mode);
+    return;
+  }
+  FillShapeBand(context, style, outer_reference_rect, outer_extent,
+                outer_extent - outer_stripe, auto_dark_mode);
+  FillShapeBand(context, style, outer_reference_rect,
+                outer_extent - inner_stripe, inner_extent, auto_dark_mode);
+}
+
 // Shared implementation for Paint() and PaintBorderArea().
 static void PaintBorderShape(GraphicsContext& context,
                              const ComputedStyle& style,
@@ -202,7 +288,8 @@ static void PaintBorderShape(GraphicsContext& context,
                              const PhysicalRect& outer_reference_rect,
                              const PhysicalRect& inner_reference_rect,
                              const Color& color,
-                             float stroke_thickness) {
+                             float stroke_thickness,
+                             EBorderStyle border_style) {
   const Path outer_path = OuterPathWithoutStroke(style, outer_reference_rect);
 
   const AutoDarkMode auto_dark_mode(
@@ -232,7 +319,24 @@ static void PaintBorderShape(GraphicsContext& context,
   }
 
   // When only a single <basic-shape> is given, the border is rendered as a
-  // stroke with the relevant side’s computed border width as the stroke width.
+  // stroke with the relevant side’s computed border width and style.
+  if (RuntimeEnabledFeatures::BorderShapeRenderingAdjustmentsEnabled()) {
+    switch (border_style) {
+      case EBorderStyle::kDotted:
+      case EBorderStyle::kDashed:
+        PaintDottedOrDashedShapeBand(
+            context, style, outer_reference_rect, outer_path, stroke_thickness,
+            color, border_style, 0, -stroke_thickness, auto_dark_mode);
+        return;
+      case EBorderStyle::kDouble:
+        PaintDoubleShapeBand(context, style, outer_reference_rect,
+                             stroke_thickness, color, 0, -stroke_thickness,
+                             auto_dark_mode);
+        return;
+      default:
+        break;
+    }
+  }
   StrokeData stroke_data =
       GetStrokeData(*style.BorderShape(), outer_path, stroke_thickness);
   context.SetStrokeColor(color);
@@ -252,7 +356,7 @@ bool BorderShapePainter::Paint(GraphicsContext& context,
   DerivedStroke derived_stroke = RelevantSideForBorderShape(style);
   PaintBorderShape(context, style, *border_shape, outer_reference_rect,
                    inner_reference_rect, derived_stroke.color,
-                   derived_stroke.thickness);
+                   derived_stroke.thickness, derived_stroke.style);
   return true;
 }
 
@@ -267,11 +371,12 @@ void BorderShapePainter::PaintBorderArea(
 
   // Dark mode color inversion is harmless here because the result is used as
   // a DstIn mask where only the alpha channel matters, not the RGB values.
-  float thickness = border_shape->HasSeparateInnerShape()
-                        ? 0
-                        : RelevantSideForBorderShape(style).thickness;
+  DerivedStroke derived_stroke = RelevantSideForBorderShape(style);
+  float thickness =
+      border_shape->HasSeparateInnerShape() ? 0 : derived_stroke.thickness;
   PaintBorderShape(context, style, *border_shape, outer_reference_rect,
-                   inner_reference_rect, Color::kBlack, thickness);
+                   inner_reference_rect, Color::kBlack, thickness,
+                   derived_stroke.style);
 }
 
 void BorderShapePainter::PaintOutline(GraphicsContext& context,
@@ -294,55 +399,6 @@ void BorderShapePainter::PaintOutline(GraphicsContext& context,
 
   context.SetShouldAntialias(true);
 
-  auto fill_outline_band = [&](float outer_extent, float inner_extent) {
-    const Path outer_path =
-        OuterPathWithOffset(style, outer_reference_rect, outer_extent);
-    const Path inner_path =
-        OuterPathWithOffset(style, outer_reference_rect, inner_extent);
-    SkPathBuilder builder(SkPathFillType::kEvenOdd);
-    builder.addPath(outer_path.GetSkPath());
-    builder.addPath(inner_path.GetSkPath());
-    context.FillPath(Path(builder.detach()), auto_dark_mode);
-  };
-
-  auto paint_dotted_or_dashed = [&](EBorderStyle outline_style) {
-    const StrokeStyle stroke_style =
-        outline_style == EBorderStyle::kDashed ? kDashedStroke : kDottedStroke;
-    StyledStrokeData styled_stroke;
-    styled_stroke.SetStyle(stroke_style);
-    // The stroke is clipped to the band; drawing wider than the band ensures
-    // dashes/dots fill the clip when outline_width is odd (matches the
-    // behavior in ComplexOutlinePainter::PaintDottedOrDashedOutline).
-    const bool odd_dashed =
-        (outline_width % 2) &&
-        StyledStrokeData::StrokeIsDashed(outline_width, stroke_style);
-    styled_stroke.SetThickness(odd_dashed ? outline_width + 2 : outline_width);
-
-    const float center_extent = outline_offset + outline_width / 2.0f;
-    const Path center_path =
-        OuterPathWithOffset(style, outer_reference_rect, center_extent);
-    const StrokeData stroke_data = GetStrokeData(
-        *style.BorderShape(), center_path, styled_stroke.Thickness(),
-        styled_stroke.ConvertToStrokeData(
-            {static_cast<int>(center_path.length()), outline_width,
-             center_path.IsClosed()}));
-
-    // Clip to the outline band so an oversized stroke stays within it.
-    GraphicsContextStateSaver saver(context);
-    const Path outer_path = OuterPathWithOffset(style, outer_reference_rect,
-                                                outline_offset + outline_width);
-    const Path inner_path =
-        OuterPathWithOffset(style, outer_reference_rect, outline_offset);
-    SkPathBuilder clip_builder(SkPathFillType::kEvenOdd);
-    clip_builder.addPath(outer_path.GetSkPath());
-    clip_builder.addPath(inner_path.GetSkPath());
-    context.ClipPath(clip_builder.detach(), kAntiAliased);
-
-    context.SetStrokeColor(edge.GetColor());
-    context.SetStroke(stroke_data);
-    context.StrokePath(center_path, auto_dark_mode);
-  };
-
   switch (edge.BorderStyle()) {
     case EBorderStyle::kNone:
     case EBorderStyle::kHidden:
@@ -350,26 +406,28 @@ void BorderShapePainter::PaintOutline(GraphicsContext& context,
 
     case EBorderStyle::kSolid:
       context.SetFillColor(edge.GetColor());
-      fill_outline_band(outline_offset + outline_width, outline_offset);
+      FillShapeBand(context, style, outer_reference_rect,
+                    outline_offset + outline_width, outline_offset,
+                    auto_dark_mode);
       return;
 
-    case EBorderStyle::kDouble: {
-      context.SetFillColor(edge.GetColor());
-      const int outer_stripe =
-          edge.GetDoubleBorderStripeWidth(BorderEdge::kDoubleBorderStripeOuter);
-      const int inner_stripe =
-          edge.GetDoubleBorderStripeWidth(BorderEdge::kDoubleBorderStripeInner);
-      fill_outline_band(outline_offset + outline_width,
-                        outline_offset + outline_width - outer_stripe);
-      fill_outline_band(outline_offset + outline_width - inner_stripe,
-                        outline_offset);
+    case EBorderStyle::kDouble:
+      PaintDoubleShapeBand(context, style, outer_reference_rect, outline_width,
+                           edge.GetColor(), outline_offset + outline_width,
+                           outline_offset, auto_dark_mode);
       return;
-    }
 
     case EBorderStyle::kDotted:
-    case EBorderStyle::kDashed:
-      paint_dotted_or_dashed(edge.BorderStyle());
+    case EBorderStyle::kDashed: {
+      const float center_extent = outline_offset + outline_width / 2.0f;
+      const Path center_path =
+          OuterPathWithOffset(style, outer_reference_rect, center_extent);
+      PaintDottedOrDashedShapeBand(
+          context, style, outer_reference_rect, center_path, outline_width,
+          edge.GetColor(), edge.BorderStyle(), outline_offset + outline_width,
+          outline_offset, auto_dark_mode);
       return;
+    }
 
     case EBorderStyle::kInset:
     case EBorderStyle::kOutset: {
@@ -380,7 +438,9 @@ void BorderShapePainter::PaintOutline(GraphicsContext& context,
       const bool is_inset = edge.BorderStyle() == EBorderStyle::kInset;
       context.SetFillColor(BoxBorderPainter::CalculateInsetOutsetColor(
           is_inset, edge.GetColor()));
-      fill_outline_band(outline_offset + outline_width, outline_offset);
+      FillShapeBand(context, style, outer_reference_rect,
+                    outline_offset + outline_width, outline_offset,
+                    auto_dark_mode);
       return;
     }
 
@@ -390,11 +450,13 @@ void BorderShapePainter::PaintOutline(GraphicsContext& context,
       const float half = outline_width / 2.0f;
       context.SetFillColor(
           BoxBorderPainter::CalculateInsetOutsetColor(groove, edge.GetColor()));
-      fill_outline_band(outline_offset + outline_width,
-                        outline_offset + outline_width - half);
+      FillShapeBand(context, style, outer_reference_rect,
+                    outline_offset + outline_width,
+                    outline_offset + outline_width - half, auto_dark_mode);
       context.SetFillColor(BoxBorderPainter::CalculateInsetOutsetColor(
           !groove, edge.GetColor()));
-      fill_outline_band(outline_offset + half, outline_offset);
+      FillShapeBand(context, style, outer_reference_rect, outline_offset + half,
+                    outline_offset, auto_dark_mode);
       return;
     }
   }

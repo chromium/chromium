@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_PAINT_BORDER_SHAPE_UTILS_H_
 
 #include "third_party/blink/renderer/core/paint/border_shape_painter.h"
+#include "third_party/blink/renderer/core/style/computed_style_constants.h"
 #include "third_party/blink/renderer/platform/graphics/color.h"
 
 namespace blink {
@@ -29,6 +30,7 @@ Path ComputeBorderShapeOuterPath(const ComputedStyle& style,
 struct DerivedStroke {
   float thickness;
   Color color;
+  EBorderStyle style;
 };
 
 // https://drafts.csswg.org/css-borders-4/#relevant-side-for-border-shape
