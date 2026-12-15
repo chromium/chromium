@@ -466,7 +466,8 @@ CGFloat MeasureWrappedTextHeight(
       [text boundingRectWithSize:NSMakeSize(max_width, CGFLOAT_MAX)
                          options:NSStringDrawingUsesLineFragmentOrigin |
                                  NSStringDrawingUsesFontLeading
-                      attributes:attributes];
+                      attributes:attributes
+                         context:nil];
   return std::max(min_height, std::ceil(NSHeight(bounding_rect)));
 }
 
@@ -778,14 +779,16 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
     [_titleText drawWithRect:layout.rects.title_rect
                      options:NSStringDrawingUsesLineFragmentOrigin |
                              NSStringDrawingUsesFontLeading
-                  attributes:layout.title_attrs];
+                  attributes:layout.title_attrs
+                     context:nil];
   }
 
   if (_sharingText.length > 0 && NSHeight(layout.rects.sharing_rect) > 0.0) {
     [_sharingText drawWithRect:layout.rects.sharing_rect
                        options:NSStringDrawingUsesLineFragmentOrigin |
                                NSStringDrawingUsesFontLeading
-                    attributes:layout.body_attrs];
+                    attributes:layout.body_attrs
+                       context:nil];
   }
 }
 
