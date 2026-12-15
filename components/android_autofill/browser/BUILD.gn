@@ -187,6 +187,8 @@ source_set("unit_tests") {
     "//components/webauthn/android",
     "//components/webauthn/android:test_support",
     "//content/test:test_support",
+    "//net",
+    "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//url",

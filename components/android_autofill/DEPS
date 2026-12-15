@@ -8,6 +8,7 @@ include_rules = [
   "+components/user_prefs",
   "+components/webauthn/android",
   "+components/security_state/content",
+  "+components/security_state/core",
   "+content/public/android",
   "+content/public/browser",
   "+ui",
@@ -18,6 +19,9 @@ specific_include_rules = {
   '.*_[a-z]*test\\.cc': [
     "+content/public/test",
     "+mojo/public/cpp/bindings",
+    "+net/cert/cert_status_flags.h",
+    "+net/ssl/ssl_info.h",
+    "+net/test",
     "+third_party/blink/public/mojom",
   ],
 }

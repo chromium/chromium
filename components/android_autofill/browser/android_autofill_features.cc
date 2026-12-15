@@ -96,6 +96,13 @@ BASE_FEATURE(kAndroidAutofillDisablePrefillKeyboardSuppression,
 BASE_FEATURE(kAndroidAutofillFetchServiceInfoAsync,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// If enabled, no Android Autofill session is started and no prefill request is
+// sent on pages whose main frame was loaded with a certificate error, e.g.
+// after the user proceeded through an SSL interstitial. This matches Chrome's
+// password manager. This is a kill switch.
+BASE_FEATURE(kAndroidAutofillBlockOnCertificateError,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 static int64_t JNI_AndroidAutofillFeatures_GetFeature(JNIEnv* env,
                                                       int32_t ordinal) {
   return reinterpret_cast<int64_t>(kFeaturesExposedToJava[ordinal]);

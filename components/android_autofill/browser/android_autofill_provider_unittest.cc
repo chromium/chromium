@@ -58,6 +58,10 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/text_input_test_utils.h"
+#include "net/cert/cert_status_flags.h"
+#include "net/ssl/ssl_info.h"
+#include "net/test/cert_test_util.h"
+#include "net/test/test_data_directory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ime/mojom/text_input_state.mojom.h"
@@ -380,6 +384,138 @@ TEST_F(AndroidAutofillProviderTest, OnAskForValuesToFillStartsSession) {
                            /*has_server_predictions=*/false));
   android_autofill_manager().OnAskForValuesToFillTest(
       form, form.fields().front().global_id());
+}
+
+// Fixture for tests where the main frame commits an HTTPS document with or
+// without a certificate error.
+class AndroidAutofillProviderCertificateErrorTest
+    : public AndroidAutofillProviderTest {
+ public:
+  // Navigates the main frame to an HTTPS URL with the given `cert_status`.
+  void NavigateWithCertStatus(net::CertStatus cert_status) {
+    std::unique_ptr<content::NavigationSimulator> simulator =
+        content::NavigationSimulator::CreateBrowserInitiated(
+            GURL("https://foo.com/form.html"), web_contents());
+    net::SSLInfo ssl_info;
+    ssl_info.cert_status = cert_status;
+    ssl_info.cert =
+        net::ImportCertFromFile(net::GetTestCertsDirectory(), "ok_cert.pem");
+    simulator->SetSSLInfo(std::move(ssl_info));
+    simulator->Commit();
+  }
+};
+
+// Tests that an Autofill session is started on an HTTPS page without a
+// certificate error (control for the test below).
+TEST_F(AndroidAutofillProviderCertificateErrorTest,
+       StartsSessionWithoutCertificateError) {
+  base::HistogramTester histogram_tester;
+  NavigateWithCertStatus(/*cert_status=*/0);
+  FormData form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
+                                         AutofillManagerTestApi::pass_key());
+
+  EXPECT_CALL(provider_bridge(), StartAutofillSession);
+  android_autofill_manager().OnAskForValuesToFillTest(
+      form, form.fields().front().global_id());
+  histogram_tester.ExpectUniqueSample(
+      AndroidAutofillProvider::kCertificateErrorOnSessionStartUma, false, 1);
+}
+
+// Tests that the certificate error metric is recorded only once per form, even
+// if the session for that form is restarted.
+TEST_F(AndroidAutofillProviderCertificateErrorTest,
+       RecordsMetricOncePerFormWhenSessionRestarts) {
+  base::HistogramTester histogram_tester;
+  NavigateWithCertStatus(/*cert_status=*/0);
+  FormData form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
+                                         AutofillManagerTestApi::pass_key());
+
+  EXPECT_CALL(provider_bridge(), StartAutofillSession).Times(2);
+  android_autofill_manager().OnAskForValuesToFillTest(
+      form, form.fields().front().global_id());
+  provider_bridge_delegate().OnSessionEndedByContextSwitch();
+  android_autofill_manager().OnAskForValuesToFillTest(
+      form, form.fields().front().global_id());
+  histogram_tester.ExpectUniqueSample(
+      AndroidAutofillProvider::kCertificateErrorOnSessionStartUma, false, 1);
+}
+
+// Tests that no Autofill session is started on a page that was loaded with a
+// certificate error, e.g. after the user proceeded through an SSL
+// interstitial. The metric is recorded once per form, even though the blocked
+// form never becomes the linked form.
+TEST_F(AndroidAutofillProviderCertificateErrorTest,
+       NoSessionWithCertificateError) {
+  base::HistogramTester histogram_tester;
+  NavigateWithCertStatus(net::CERT_STATUS_AUTHORITY_INVALID);
+  FormData form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  FormData other_form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  android_autofill_manager().OnFormsSeen({form, other_form},
+                                         /*removed_forms=*/{},
+                                         AutofillManagerTestApi::pass_key());
+
+  EXPECT_CALL(provider_bridge(), StartAutofillSession).Times(0);
+  android_autofill_manager().OnAskForValuesToFillTest(
+      form, form.fields().front().global_id());
+  android_autofill_manager().OnAskForValuesToFillTest(
+      form, form.fields().back().global_id());
+  autofill_provider().OnSelectControlSelectionChanged(
+      &android_autofill_manager(), form, form.fields().front());
+  histogram_tester.ExpectUniqueSample(
+      AndroidAutofillProvider::kCertificateErrorOnSessionStartUma, true, 1);
+
+  android_autofill_manager().OnAskForValuesToFillTest(
+      other_form, other_form.fields().front().global_id());
+  histogram_tester.ExpectUniqueSample(
+      AndroidAutofillProvider::kCertificateErrorOnSessionStartUma, true, 2);
+}
+
+// Tests that a session is started on a page with a certificate error if
+// `kAndroidAutofillBlockOnCertificateError` is disabled, and that the metric
+// is still recorded.
+TEST_F(AndroidAutofillProviderCertificateErrorTest,
+       StartsSessionWithCertificateErrorIfFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAndroidAutofillBlockOnCertificateError);
+  base::HistogramTester histogram_tester;
+  NavigateWithCertStatus(net::CERT_STATUS_AUTHORITY_INVALID);
+  FormData form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
+                                         AutofillManagerTestApi::pass_key());
+
+  EXPECT_CALL(provider_bridge(), StartAutofillSession);
+  android_autofill_manager().OnAskForValuesToFillTest(
+      form, form.fields().front().global_id());
+  histogram_tester.ExpectUniqueSample(
+      AndroidAutofillProvider::kCertificateErrorOnSessionStartUma, true, 1);
+}
+
+// Tests that no prefill request is sent on a page that was loaded with a
+// certificate error.
+TEST_F(AndroidAutofillProviderCertificateErrorTest,
+       NoPrefillRequestWithCertificateError) {
+  if (base::android::android_info::sdk_int() <
+      base::android::android_info::SDK_VERSION_U) {
+    GTEST_SKIP();
+  }
+  NavigateWithCertStatus(net::CERT_STATUS_AUTHORITY_INVALID);
+  FormData form =
+      CreateFormDataForFrame(CreateTestLoginForm(), main_frame_token());
+  android_autofill_manager().OnFormsSeen({form}, /*removed_forms=*/{},
+                                         AutofillManagerTestApi::pass_key());
+  ASSERT_TRUE(android_autofill_manager().FindCachedFormById(form.global_id()));
+
+  EXPECT_CALL(provider_bridge(), SendPrefillRequest).Times(0);
+  android_autofill_manager().SimulatePropagateAutofillPredictions(
+      form.global_id());
 }
 
 // Tests that a context switch cancels and resets an active session so a new

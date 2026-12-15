@@ -65,6 +65,8 @@ class AndroidAutofillProvider : public AutofillProvider,
 
   static constexpr char kPrefillRequestStateUma[] =
       "Autofill.WebView.PrefillRequestState";
+  static constexpr char kCertificateErrorOnSessionStartUma[] =
+      "Autofill.AndroidAutofill.CertificateErrorOnSessionStart";
 
   static void CreateForWebContents(content::WebContents* web_contents);
 
@@ -394,6 +396,11 @@ class AndroidAutofillProvider : public AutofillProvider,
   static constexpr SessionId kMaximumSessionId = SessionId(0xffff);
   // The last assigned session id.
   std::optional<SessionId> last_session_id_;
+
+  // The last form for which `StartNewSession()` was called. Used to record
+  // `kCertificateErrorOnSessionStartUma` once per form. Form ids are unique
+  // across documents, so this does not need to be reset on navigation.
+  std::optional<FormGlobalId> last_form_with_session_start_attempt_;
 
   // The bridge for C++ <-> Java communication.
   std::unique_ptr<AndroidAutofillProviderBridge> bridge_;

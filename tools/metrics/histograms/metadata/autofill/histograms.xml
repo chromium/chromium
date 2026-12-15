@@ -2975,6 +2975,23 @@ Called by update_autofill_enums.py. This is a manual comment.-->
   </summary>
 </histogram>
 
+<histogram name="Autofill.AndroidAutofill.CertificateErrorOnSessionStart"
+    enum="Boolean" expires_after="2027-06-11">
+  <owner>battre@chromium.org</owner>
+  <owner>beverloo@chromium.org</owner>
+  <owner>chrome-autofill-alerts@google.com</owner>
+  <summary>
+    Clank (only in &quot;Autofill using another service&quot; mode) and WebView
+    only. Records whether the main frame of the page was loaded with a
+    certificate error (e.g. after the user proceeded through an SSL
+    interstitial) when an Android Autofill session is about to be started.
+    Emitted once per form for which AndroidAutofillProvider tries to start a
+    session, independently of whether the AndroidAutofillBlockOnCertificateError
+    feature is enabled. If the feature is enabled, sessions recorded as true are
+    blocked.
+  </summary>
+</histogram>
+
 <histogram name="Autofill.AndroidAutofillAvailabilityStatus"
     enum="AndroidAutofillAvailabilityStatus" expires_after="2027-04-11">
   <owner>friedrichh@chromium.org</owner>
