@@ -13,6 +13,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -1553,6 +1554,38 @@ public class BookmarkBarMediatorTest {
         mRunnableCaptor.getValue().run();
 
         verify(mockBookmarkModel, never()).addObserver(any());
+    }
+
+    @Test
+    public void testOnProfileChange_CancelsPendingBookmarkModelLoadCallback() {
+        // Flush the initial profile notification which is posted during construction.
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        // Simulate a bookmark model which has not yet finished loading.
+        FakeBookmarkModel model = spy(mBookmarkModel);
+        doReturn(false).when(model).finishLoadingBookmarkModel(any());
+        BookmarkModel.setInstanceForTesting(model);
+        clearInvocations(mImageServiceBridgeJni);
+
+        // Change the active profile multiple times before the model finishes loading, ending on
+        // the original profile. This happens, for example, when the last incognito tab is closed
+        // and the incognito tab model is then selected and deselected (crbug.com/597016494).
+        Profile otrProfile = mock(Profile.class);
+        mProfileSupplier.set(otrProfile);
+        mProfileSupplier.set(mProfile);
+        mProfileSupplier.set(otrProfile);
+        mProfileSupplier.set(mProfile);
+
+        // Finish loading the model.
+        verify(model, atLeastOnce()).finishLoadingBookmarkModel(mRunnableCaptor.capture());
+        for (Runnable callback : mRunnableCaptor.getAllValues()) {
+            callback.run();
+        }
+
+        // Only the latest profile change should instantiate dependencies. Dependencies instantiated
+        // by stale callbacks would otherwise be overwritten without being destroyed.
+        verify(mImageServiceBridgeJni).init(mProfile);
+        verify(model).addObserver(any(BookmarkBarItemsProvider.class));
     }
 
     @Test

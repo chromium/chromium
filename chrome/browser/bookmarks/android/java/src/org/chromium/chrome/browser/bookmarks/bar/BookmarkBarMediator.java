@@ -148,6 +148,13 @@ class BookmarkBarMediator
     private BookmarkBarPopupCoordinator mPopupCoordinator;
     private final BookmarkBarContextMenuMediator mContextMenuMediator;
     private @Nullable CallbackController mCallbackController = new CallbackController();
+
+    /**
+     * Used to cancel the pending instantiation of dependencies scoped to the active profile when
+     * the active profile changes or the mediator is destroyed.
+     */
+    private @Nullable CallbackController mProfileChangeCallbackController;
+
     private @Nullable BookmarkImageFetcher mImageFetcher;
     private @Nullable BookmarkBarItemsProvider mItemsProvider;
 
@@ -266,20 +273,7 @@ class BookmarkBarMediator
 
         mFolderIconBitmap = null;
 
-        if (mImageFetcher != null) {
-            mImageFetcher.destroy();
-            mImageFetcher = null;
-        }
-
-        if (mItemsProvider != null) {
-            mItemsProvider.destroy();
-            mItemsProvider = null;
-        }
-
-        if (mBookmarkUndoController != null) {
-            mBookmarkUndoController.destroy();
-            mBookmarkUndoController = null;
-        }
+        destroyProfileDependencies();
 
         mProfileSupplier.removeObserver(mProfileSupplierObserver);
     }
@@ -610,32 +604,25 @@ class BookmarkBarMediator
     }
 
     private void onProfileChange(@Nullable Profile newProfile) {
-        if (mImageFetcher != null) {
-            mImageFetcher.destroy();
-            mImageFetcher = null;
-        }
-
-        if (mItemsProvider != null) {
-            mItemsProvider.destroy();
-            mItemsProvider = null;
-        }
-
-        if (mBookmarkUndoController != null) {
-            mBookmarkUndoController.destroy();
-            mBookmarkUndoController = null;
-        }
+        // NOTE: This also cancels any pending instantiation of dependencies for a previously
+        // active profile. Otherwise, if the active profile changes more than once before the
+        // bookmark model finishes loading (e.g. A -> B -> A), multiple callbacks could pass the
+        // relevance check below and all but the last set of dependencies would be leaked.
+        destroyProfileDependencies();
 
         mItemsModel.clear();
 
         mPopupCoordinator.dismiss();
 
-        if (newProfile == null) {
+        if (newProfile == null || mCallbackController == null) {
             return;
         }
 
         // Instantiate dependencies iff the active profile and model are unchanged to prevent
         // accidentally instantiating dependencies for the wrong profile/model.
+        mProfileChangeCallbackController = new CallbackController();
         runIfStillRelevantAfterFinishLoadingBookmarkModel(
+                mProfileChangeCallbackController,
                 (profile, model) -> {
                     mImageFetcher =
                             new BookmarkImageFetcher(
@@ -658,16 +645,46 @@ class BookmarkBarMediator
                 });
     }
 
+    /**
+     * Destroys dependencies scoped to the active profile and cancels their pending instantiation,
+     * if any.
+     */
+    private void destroyProfileDependencies() {
+        if (mProfileChangeCallbackController != null) {
+            mProfileChangeCallbackController.destroy();
+            mProfileChangeCallbackController = null;
+        }
+
+        if (mImageFetcher != null) {
+            mImageFetcher.destroy();
+            mImageFetcher = null;
+        }
+
+        if (mItemsProvider != null) {
+            mItemsProvider.destroy();
+            mItemsProvider = null;
+        }
+
+        if (mBookmarkUndoController != null) {
+            mBookmarkUndoController.destroy();
+            mBookmarkUndoController = null;
+        }
+    }
+
     private void runIfStillRelevantAfterFinishLoadingBookmarkModel(
             BiConsumer<Profile, BookmarkModel> callback) {
         if (mCallbackController == null) return;
+        runIfStillRelevantAfterFinishLoadingBookmarkModel(mCallbackController, callback);
+    }
 
+    private void runIfStillRelevantAfterFinishLoadingBookmarkModel(
+            CallbackController callbackController, BiConsumer<Profile, BookmarkModel> callback) {
         final var profile = mProfileSupplier.get();
         if (profile == null) return;
 
         final var model = BookmarkModel.getForProfile(profile);
         model.finishLoadingBookmarkModel(
-                mCallbackController.makeCancelable(
+                callbackController.makeCancelable(
                         () -> {
                             // Ensure the active profile hasn't changed while loading the model.
                             final var profileAfterLoading = assertNonNull(mProfileSupplier.get());
