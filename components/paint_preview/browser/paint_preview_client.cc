@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
@@ -673,6 +674,30 @@ void PaintPreviewClient::AwaitSubframeCapture(
   pending_previews_on_subframe_[frame_guid].insert(params.get_document_guid());
 }
 
+void PaintPreviewClient::RemovePendingPreview(
+    const base::UnguessableToken& frame_guid,
+    const base::UnguessableToken& document_guid) {
+  auto it = pending_previews_on_subframe_.find(frame_guid);
+  if (it == pending_previews_on_subframe_.end()) {
+    return;
+  }
+  it->second.erase(document_guid);
+  if (it->second.empty()) {
+    pending_previews_on_subframe_.erase(it);
+    interface_ptrs_.erase(frame_guid);
+  }
+}
+
+void PaintPreviewClient::AbortCapture(
+    const base::UnguessableToken& document_guid,
+    InProgressDocumentCaptureState& document_data) {
+  for (const auto& subframe_guid : document_data.awaiting_subframes) {
+    RemovePendingPreview(subframe_guid, document_guid);
+  }
+  document_data.awaiting_subframes.clear();
+  OnFinished(document_guid, document_data);
+}
+
 void PaintPreviewClient::RenderFrameDeleted(
     content::RenderFrameHost* render_frame_host) {
   // TODO(crbug.com/40115832): Investigate possible issues with cleanup if just
@@ -684,12 +709,15 @@ void PaintPreviewClient::RenderFrameDeleted(
 
   bool is_main_frame = render_frame_host->GetParentOrOuterDocument() == nullptr;
   base::UnguessableToken frame_guid = maybe_token.value();
-  auto* tokens = base::FindOrNull(pending_previews_on_subframe_, frame_guid);
-  if (!tokens) {
+  auto it = pending_previews_on_subframe_.find(frame_guid);
+  if (it == pending_previews_on_subframe_.end()) {
     return;
   }
+  base::flat_set<base::UnguessableToken> tokens = std::move(it->second);
+  pending_previews_on_subframe_.erase(it);
+  interface_ptrs_.erase(frame_guid);
 
-  for (const auto& document_guid : *tokens) {
+  for (const auto& document_guid : tokens) {
     auto* document_data = base::FindOrNull(all_document_data_, document_guid);
     if (!document_data) {
       continue;
@@ -698,22 +726,12 @@ void PaintPreviewClient::RenderFrameDeleted(
     document_data->awaiting_subframes.erase(frame_guid);
     document_data->finished_subframes.insert(frame_guid);
     document_data->had_error = true;
-    if (document_data->awaiting_subframes.empty() || is_main_frame) {
-      if (is_main_frame) {
-        for (const auto& subframe_guid : document_data->awaiting_subframes) {
-          auto subframe_docs = pending_previews_on_subframe_[subframe_guid];
-          subframe_docs.erase(document_guid);
-          if (subframe_docs.empty()) {
-            pending_previews_on_subframe_.erase(subframe_guid);
-          }
-        }
-        document_data->awaiting_subframes.clear();
-      }
-      interface_ptrs_.erase(frame_guid);
+    if (is_main_frame) {
+      AbortCapture(document_guid, *document_data);
+    } else if (document_data->awaiting_subframes.empty()) {
       OnFinished(document_guid, *document_data);
     }
   }
-  pending_previews_on_subframe_.erase(frame_guid);
 }
 
 void PaintPreviewClient::CapturePaintPreviewInternal(
@@ -852,8 +870,7 @@ void PaintPreviewClient::OnPaintPreviewCapturedCallback(
 
     // If this is the main frame we should just abort the capture on failure.
     if (params.is_main_frame) {
-      document_data->awaiting_subframes.clear();
-      OnFinished(params.get_document_guid(), *document_data);
+      AbortCapture(params.get_document_guid(), *document_data);
       return;
     }
   }
@@ -867,11 +884,7 @@ void PaintPreviewClient::MarkFrameAsProcessed(
     base::UnguessableToken guid,
     const base::UnguessableToken& frame_guid,
     InProgressDocumentCaptureState* document_data) {
-  auto& tokens = pending_previews_on_subframe_[frame_guid];
-  tokens.erase(guid);
-  if (tokens.empty()) {
-    interface_ptrs_.erase(frame_guid);
-  }
+  RemovePendingPreview(frame_guid, guid);
   if (!document_data) {
     return;
   }

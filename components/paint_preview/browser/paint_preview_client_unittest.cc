@@ -4,6 +4,13 @@
 
 #include "components/paint_preview/browser/paint_preview_client.h"
 
+#include <stddef.h>
+
+#include <utility>
+#include <vector>
+
+#include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -12,7 +19,9 @@
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/protobuf_matchers.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
+#include "base/types/expected.h"
 #include "base/unguessable_token.h"
 #include "base/version.h"
 #include "build/build_config.h"
@@ -34,6 +43,9 @@
 #include "content/public/test/test_utils.h"
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_associated_receiver.h"
+#include "mojo/public/cpp/bindings/scoped_interface_endpoint_handle.h"
 #include "mojo/public/cpp/bindings/struct_ptr.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -128,6 +140,61 @@ SkBitmap MakeBitmapFromPicture(sk_sp<SkPicture> pic) {
   return bitmap;
 }
 
+mojom::PaintPreviewCaptureResponsePtr NewMemoryBufferResponse() {
+  auto response = MockPaintPreviewRecorder::NewResponse();
+  response->skp = {mojo_base::BigBuffer()};
+  return response;
+}
+
+class QueueingPaintPreviewRecorder : public mojom::PaintPreviewRecorder {
+ public:
+  QueueingPaintPreviewRecorder() = default;
+  ~QueueingPaintPreviewRecorder() override = default;
+
+  void CapturePaintPreview(mojom::PaintPreviewCaptureParamsPtr params,
+                           CapturePaintPreviewCallback callback) override {
+    pending_requests_.emplace_back(params->guid, std::move(callback));
+  }
+
+  void GetGeometryMetadata(mojom::GeometryMetadataParamsPtr params,
+                           GetGeometryMetadataCallback callback) override {
+    NOTREACHED();
+  }
+
+  void BindRequest(mojo::ScopedInterfaceEndpointHandle handle) {
+    binding_.reset();
+    binding_.Bind(mojo::PendingAssociatedReceiver<mojom::PaintPreviewRecorder>(
+        std::move(handle)));
+  }
+
+  void WaitForRequestCount(size_t count) {
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return pending_requests_.size() >= count; }));
+  }
+
+  void SendResponseForGuid(const base::UnguessableToken& guid,
+                           base::expected<mojom::PaintPreviewCaptureResponsePtr,
+                                          mojom::PaintPreviewStatus> response) {
+    for (auto it = pending_requests_.begin(); it != pending_requests_.end();
+         ++it) {
+      if (it->first == guid) {
+        auto callback = std::move(it->second);
+        pending_requests_.erase(it);
+        std::move(callback).Run(std::move(response));
+        return;
+      }
+    }
+    FAIL() << "No pending request for guid " << guid;
+  }
+
+ private:
+  std::vector<std::pair<base::UnguessableToken, CapturePaintPreviewCallback>>
+      pending_requests_;
+  // Declared after `pending_requests_` so the receiver unbinds before any
+  // uninvoked callbacks are destroyed.
+  mojo::AssociatedReceiver<mojom::PaintPreviewRecorder> binding_{this};
+};
+
 }  // namespace
 
 class PaintPreviewClientRenderViewHostTestBase
@@ -157,15 +224,58 @@ class PaintPreviewClientRenderViewHostTestBase
     content::RenderViewHostTestHarness::TearDown();
   }
 
-  void OverrideInterface(content::RenderFrameHost* rfh,
-                         MockPaintPreviewRecorder* service) {
+  template <typename RecorderT>
+  void OverrideInterface(content::RenderFrameHost* rfh, RecorderT* service) {
     ASSERT_TRUE(rfh);
     blink::AssociatedInterfaceProvider* remote_interfaces =
         rfh->GetRemoteAssociatedInterfaces();
     remote_interfaces->OverrideBinderForTesting(
         mojom::PaintPreviewRecorder::Name_,
-        base::BindRepeating(&MockPaintPreviewRecorder::BindRequest,
+        base::BindRepeating(&RecorderT::BindRequest,
                             base::Unretained(service)));
+  }
+
+  const base::flat_map<base::UnguessableToken,
+                       base::flat_set<base::UnguessableToken>>&
+  pending_previews_on_subframe(const PaintPreviewClient* client) const {
+    return client->pending_previews_on_subframe_;
+  }
+
+  const base::flat_map<base::UnguessableToken,
+                       mojo::AssociatedRemote<mojom::PaintPreviewRecorder>>&
+  interface_ptrs(const PaintPreviewClient* client) const {
+    return client->interface_ptrs_;
+  }
+
+  void StartMainAndSubframesCapture(
+      QueueingPaintPreviewRecorder* main_recorder,
+      const std::vector<std::pair<content::RenderFrameHost*,
+                                  QueueingPaintPreviewRecorder*>>& subframes,
+      CaptureResultFuture* capture_future,
+      base::UnguessableToken* out_doc_guid) {
+    OverrideInterface(main_rfh(), main_recorder);
+    for (const auto& [subframe, recorder] : subframes) {
+      OverrideInterface(subframe, recorder);
+    }
+
+    PaintPreviewClient::CreateForWebContents(web_contents());
+    auto* client = PaintPreviewClient::FromWebContents(web_contents());
+    ASSERT_NE(client, nullptr);
+
+    PaintPreviewClient::PaintPreviewParams params(
+        RecordingPersistence::kMemoryBuffer);
+    params.inner.is_main_frame = true;
+    *out_doc_guid = params.inner.get_document_guid();
+
+    client->CapturePaintPreview(params.Clone(), main_rfh(),
+                                capture_future->GetCallback());
+    main_recorder->WaitForRequestCount(1);
+
+    for (const auto& [subframe, recorder] : subframes) {
+      client->CaptureSubframePaintPreview(*out_doc_guid,
+                                          gfx::Rect(0, 0, 100, 100), subframe);
+      recorder->WaitForRequestCount(1);
+    }
   }
 
   content::RenderFrameHost* AddChildRFH(content::RenderFrameHost* parent,
@@ -654,5 +764,184 @@ INSTANTIATE_TEST_SUITE_P(
           OrderingToString(std::get<1>(param.param)),
       });
     });
+
+TEST_F(PaintPreviewClientRenderViewHostTestBase,
+       MapsClearedAfterCaptureCompletes) {
+  content::RenderFrameHost* subframe = AddChildRFH(main_rfh(), kMainFrameUrl);
+  ASSERT_TRUE(subframe);
+
+  QueueingPaintPreviewRecorder main_recorder;
+  QueueingPaintPreviewRecorder subframe_recorder;
+  CaptureResultFuture capture_future;
+  base::UnguessableToken doc_guid;
+  StartMainAndSubframesCapture(&main_recorder, {{subframe, &subframe_recorder}},
+                               &capture_future, &doc_guid);
+  auto* client = PaintPreviewClient::FromWebContents(web_contents());
+
+  EXPECT_EQ(pending_previews_on_subframe(client).size(), 2u);
+  EXPECT_EQ(interface_ptrs(client).size(), 2u);
+
+  main_recorder.SendResponseForGuid(doc_guid, NewMemoryBufferResponse());
+  subframe_recorder.SendResponseForGuid(doc_guid, NewMemoryBufferResponse());
+
+  auto [returned_guid, status, result] = capture_future.Take();
+  EXPECT_EQ(returned_guid, doc_guid);
+  EXPECT_EQ(status, mojom::PaintPreviewStatus::kOk);
+  EXPECT_TRUE(pending_previews_on_subframe(client).empty());
+  EXPECT_TRUE(interface_ptrs(client).empty());
+}
+
+TEST_F(PaintPreviewClientRenderViewHostTestBase,
+       RenderFrameDeletedMainFrameCleansUpSubframes) {
+  content::RenderFrameHost* subframe1 = AddChildRFH(main_rfh(), kMainFrameUrl);
+  content::RenderFrameHost* subframe2 = AddChildRFH(main_rfh(), kMainFrameUrl);
+  ASSERT_TRUE(subframe1);
+  ASSERT_TRUE(subframe2);
+
+  QueueingPaintPreviewRecorder main_recorder;
+  QueueingPaintPreviewRecorder subframe1_recorder;
+  QueueingPaintPreviewRecorder subframe2_recorder;
+  CaptureResultFuture capture_future;
+  base::UnguessableToken doc_guid;
+  StartMainAndSubframesCapture(
+      &main_recorder,
+      {{subframe1, &subframe1_recorder}, {subframe2, &subframe2_recorder}},
+      &capture_future, &doc_guid);
+  auto* client = PaintPreviewClient::FromWebContents(web_contents());
+
+  EXPECT_EQ(pending_previews_on_subframe(client).size(), 3u);
+  EXPECT_EQ(interface_ptrs(client).size(), 3u);
+
+  client->RenderFrameDeleted(main_rfh());
+
+  auto [returned_guid, status, result] = capture_future.Take();
+  EXPECT_EQ(returned_guid, doc_guid);
+  EXPECT_EQ(status, mojom::PaintPreviewStatus::kFailed);
+  EXPECT_EQ(result, nullptr);
+  EXPECT_TRUE(pending_previews_on_subframe(client).empty());
+  EXPECT_TRUE(interface_ptrs(client).empty());
+}
+
+TEST_F(PaintPreviewClientRenderViewHostTestBase,
+       RenderFrameDeletedMainFramePreservesConcurrentSubframeCapture) {
+  content::RenderFrameHost* subframe = AddChildRFH(main_rfh(), kMainFrameUrl);
+  ASSERT_TRUE(subframe);
+  const base::UnguessableToken main_token =
+      main_rfh()->GetEmbeddingToken().value();
+  const base::UnguessableToken subframe_token =
+      subframe->GetEmbeddingToken().value();
+
+  QueueingPaintPreviewRecorder main_recorder;
+  QueueingPaintPreviewRecorder subframe_recorder;
+  CaptureResultFuture main_capture_future;
+  base::UnguessableToken main_doc_guid;
+  StartMainAndSubframesCapture(&main_recorder, {{subframe, &subframe_recorder}},
+                               &main_capture_future, &main_doc_guid);
+  auto* client = PaintPreviewClient::FromWebContents(web_contents());
+
+  // Start a concurrent capture rooted directly at `subframe`.
+  PaintPreviewClient::PaintPreviewParams subframe_params(
+      RecordingPersistence::kMemoryBuffer);
+  subframe_params.inner.is_main_frame = false;
+  const base::UnguessableToken subframe_doc_guid =
+      subframe_params.inner.get_document_guid();
+
+  CaptureResultFuture subframe_capture_future;
+  client->CapturePaintPreview(subframe_params.Clone(), subframe,
+                              subframe_capture_future.GetCallback());
+  subframe_recorder.WaitForRequestCount(2);
+
+  ASSERT_TRUE(pending_previews_on_subframe(client).contains(subframe_token));
+  EXPECT_THAT(pending_previews_on_subframe(client).at(subframe_token),
+              UnorderedElementsAre(main_doc_guid, subframe_doc_guid));
+
+  // Deleting the main frame should abort `main_doc_guid` and remove only
+  // `main_doc_guid` from `subframe_token`'s pending set.
+  client->RenderFrameDeleted(main_rfh());
+
+  auto [aborted_guid, aborted_status, aborted_result] =
+      main_capture_future.Take();
+  EXPECT_EQ(aborted_guid, main_doc_guid);
+  EXPECT_EQ(aborted_status, mojom::PaintPreviewStatus::kFailed);
+  EXPECT_EQ(aborted_result, nullptr);
+
+  EXPECT_FALSE(pending_previews_on_subframe(client).contains(main_token));
+  EXPECT_FALSE(interface_ptrs(client).contains(main_token));
+  ASSERT_TRUE(pending_previews_on_subframe(client).contains(subframe_token));
+  EXPECT_THAT(pending_previews_on_subframe(client).at(subframe_token),
+              UnorderedElementsAre(subframe_doc_guid));
+  EXPECT_TRUE(interface_ptrs(client).contains(subframe_token));
+
+  // Completing `subframe_doc_guid` should now clean up both maps completely.
+  subframe_recorder.SendResponseForGuid(subframe_doc_guid,
+                                        NewMemoryBufferResponse());
+
+  auto [completed_guid, completed_status, completed_result] =
+      subframe_capture_future.Take();
+  EXPECT_EQ(completed_guid, subframe_doc_guid);
+  EXPECT_EQ(completed_status, mojom::PaintPreviewStatus::kOk);
+  EXPECT_NE(completed_result, nullptr);
+  EXPECT_TRUE(pending_previews_on_subframe(client).empty());
+  EXPECT_TRUE(interface_ptrs(client).empty());
+}
+
+TEST_F(PaintPreviewClientRenderViewHostTestBase,
+       RenderFrameDeletedSubframeCleansUpInterfacePtr) {
+  content::RenderFrameHost* subframe = AddChildRFH(main_rfh(), kMainFrameUrl);
+  ASSERT_TRUE(subframe);
+  const base::UnguessableToken main_token =
+      main_rfh()->GetEmbeddingToken().value();
+  const base::UnguessableToken subframe_token =
+      subframe->GetEmbeddingToken().value();
+
+  QueueingPaintPreviewRecorder main_recorder;
+  QueueingPaintPreviewRecorder subframe_recorder;
+  CaptureResultFuture capture_future;
+  base::UnguessableToken doc_guid;
+  StartMainAndSubframesCapture(&main_recorder, {{subframe, &subframe_recorder}},
+                               &capture_future, &doc_guid);
+  auto* client = PaintPreviewClient::FromWebContents(web_contents());
+
+  // Delete the subframe while the main frame capture is still in flight.
+  client->RenderFrameDeleted(subframe);
+
+  EXPECT_FALSE(pending_previews_on_subframe(client).contains(subframe_token));
+  EXPECT_FALSE(interface_ptrs(client).contains(subframe_token));
+  EXPECT_TRUE(pending_previews_on_subframe(client).contains(main_token));
+  EXPECT_TRUE(interface_ptrs(client).contains(main_token));
+
+  main_recorder.SendResponseForGuid(doc_guid, NewMemoryBufferResponse());
+
+  auto [returned_guid, status, result] = capture_future.Take();
+  EXPECT_EQ(returned_guid, doc_guid);
+  EXPECT_EQ(status, mojom::PaintPreviewStatus::kPartialSuccess);
+  EXPECT_NE(result, nullptr);
+  EXPECT_TRUE(pending_previews_on_subframe(client).empty());
+  EXPECT_TRUE(interface_ptrs(client).empty());
+}
+
+TEST_F(PaintPreviewClientRenderViewHostTestBase,
+       MainFrameCaptureFailureCleansUpPendingSubframe) {
+  content::RenderFrameHost* subframe = AddChildRFH(main_rfh(), kMainFrameUrl);
+  ASSERT_TRUE(subframe);
+
+  QueueingPaintPreviewRecorder main_recorder;
+  QueueingPaintPreviewRecorder subframe_recorder;
+  CaptureResultFuture capture_future;
+  base::UnguessableToken doc_guid;
+  StartMainAndSubframesCapture(&main_recorder, {{subframe, &subframe_recorder}},
+                               &capture_future, &doc_guid);
+  auto* client = PaintPreviewClient::FromWebContents(web_contents());
+
+  main_recorder.SendResponseForGuid(
+      doc_guid, base::unexpected(mojom::PaintPreviewStatus::kCaptureFailed));
+
+  auto [returned_guid, status, result] = capture_future.Take();
+  EXPECT_EQ(returned_guid, doc_guid);
+  EXPECT_EQ(status, mojom::PaintPreviewStatus::kFailed);
+  EXPECT_EQ(result, nullptr);
+  EXPECT_TRUE(pending_previews_on_subframe(client).empty());
+  EXPECT_TRUE(interface_ptrs(client).empty());
+}
 
 }  // namespace paint_preview

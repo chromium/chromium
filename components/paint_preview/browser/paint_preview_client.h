@@ -106,6 +106,7 @@ class PaintPreviewClient
  private:
   explicit PaintPreviewClient(content::WebContents* web_contents);
   friend class content::WebContentsUserData<PaintPreviewClient>;
+  friend class PaintPreviewClientRenderViewHostTestBase;
 
   // Internal Storage Classes -------------------------------------------------
 
@@ -281,6 +282,18 @@ class PaintPreviewClient
   void AwaitSubframeCapture(const base::UnguessableToken& frame_guid,
                             const RecordingParams& params,
                             InProgressDocumentCaptureState& document_data);
+
+  // Removes `document_guid` from `pending_previews_on_subframe_[frame_guid]`,
+  // erasing the entry and its Mojo remote if no pending previews remain for
+  // `frame_guid`.
+  void RemovePendingPreview(const base::UnguessableToken& frame_guid,
+                            const base::UnguessableToken& document_guid);
+
+  // Aborts an in-progress capture by unregistering all awaiting subframes from
+  // `pending_previews_on_subframe_` (and `interface_ptrs_` when empty),
+  // clearing `document_data.awaiting_subframes`, and finishing the capture.
+  void AbortCapture(const base::UnguessableToken& document_guid,
+                    InProgressDocumentCaptureState& document_data);
 
   // Returns a reference to the PaintPreviewRecorder remote for the given frame.
   // If no such remote exists yet, one is created.
