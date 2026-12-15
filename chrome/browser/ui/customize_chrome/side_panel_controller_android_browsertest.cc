@@ -7,13 +7,18 @@
 #include <android/input.h>
 #include <android/keycodes.h>
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/process/kill.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
@@ -25,24 +30,35 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/customize_chrome/side_panel_controller.h"
+#include "chrome/browser/ui/side_panel/android/side_panel_native_view_android.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
+#include "chrome/browser/ui/side_panel/side_panel_native_view.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/test/android/side_panel_android_browser_test_base.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/common/webui_url_constants.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/sessions/core/session_id.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/common/result_codes.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -50,6 +66,9 @@
 #include "ui/base/base_window.h"
 #include "ui/events/android/key_event_android.h"
 #include "url/gurl.h"
+
+// Must come after headers that provide symbols used by @JniType.
+#include "chrome/browser/ui/side_panel/test/android/browser_test_support_jni/SidePanelCoordinatorAndroidBrowserTestSupport_jni.h"
 
 namespace {
 
@@ -107,6 +126,85 @@ void WaitUntilCustomizeChromeShowing(SidePanelUI* side_panel_ui) {
   ASSERT_TRUE(base::test::RunUntil([side_panel_ui]() {
     return side_panel_ui->IsSidePanelEntryShowing(CustomizeChromeKey());
   })) << "Customize Chrome never became the showing side panel entry.";
+}
+
+// Waits until the side panel reports that it is no longer showing.
+void WaitUntilCustomizeChromeClosed(const SidePanelUI* side_panel_ui) {
+  ASSERT_TRUE(base::test::RunUntil([side_panel_ui]() {
+    return !side_panel_ui->IsSidePanelShowing();
+  })) << "Customize Chrome side panel never finished closing.";
+}
+
+void WaitUntilCustomizeChromeLoaded(content::WebContents* panel_wc) {
+  ASSERT_NE(nullptr, panel_wc);
+  ASSERT_TRUE(content::WaitForLoadStop(panel_wc));
+  EXPECT_EQ(GURL(chrome::kChromeUICustomizeChromeSidePanelURL),
+            panel_wc->GetLastCommittedURL());
+  ASSERT_NE(nullptr, panel_wc->GetRenderWidgetHostView());
+  EXPECT_TRUE(panel_wc->GetRenderWidgetHostView()->IsShowing());
+  EXPECT_EQ(true, content::EvalJs(panel_wc,
+                                  "Boolean(document.querySelector('customize-"
+                                  "chrome-app')?.shadowRoot)"));
+}
+
+void KillProcessForHost(content::RenderProcessHost* rph) {
+  ASSERT_NE(nullptr, rph);
+  content::RenderProcessHostWatcher watcher(
+      rph, content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  ASSERT_TRUE(rph->Shutdown(content::RESULT_CODE_KILLED));
+  ASSERT_TRUE(watcher.Wait());
+}
+
+void KillRendererProcess(content::WebContents* wc) {
+  ASSERT_NE(nullptr, wc);
+  ASSERT_NO_FATAL_FAILURE(
+      KillProcessForHost(wc->GetPrimaryMainFrame()->GetProcess()));
+}
+
+// Android reports hidden/backgrounded renderer deaths as
+// TERMINATION_STATUS_NORMAL_TERMINATION (where IsCrashed() is false).
+// FastShutdownIfPossible() synchronously exercises that status.
+void FastShutdownRenderer(content::WebContents* wc) {
+  ASSERT_NE(nullptr, wc);
+  content::RenderProcessHost* rph = wc->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_NE(nullptr, rph);
+  ASSERT_TRUE(rph->FastShutdownIfPossible(
+      /*page_count=*/0, /*skip_unload_handlers=*/true,
+      /*ignore_workers=*/true, /*ignore_keep_alive=*/true,
+      /*ignore_pending_reuse=*/true));
+  EXPECT_FALSE(wc->IsCrashed());
+  EXPECT_EQ(base::TERMINATION_STATUS_NORMAL_TERMINATION,
+            wc->GetCrashedStatus());
+}
+
+// Clicks the close button in the WebUI header. The close destroys `wc` right
+// after the click is handled, so this waits for that instead of the script.
+void ClickCloseButtonAndWaitUntilDestroyed(content::WebContents* wc) {
+  content::WebContentsDestroyedWatcher destroyed(wc);
+  content::ExecuteScriptAsync(wc, kClickCloseButtonJs);
+  destroyed.Wait();
+}
+
+// Registers a test entry that shows a plain Android View in `tab`'s side panel,
+// and returns its key.
+SidePanelEntryKey RegisterTestEntry(tabs::TabInterface* tab,
+                                    BrowserWindowInterface* browser) {
+  const SidePanelEntryKey key(SidePanelEntryId::kTestTabScopedEntry);
+  auto entry = std::make_unique<SidePanelEntry>(
+      key,
+      base::BindRepeating(
+          [](BrowserWindowInterface* browser,
+             SidePanelEntryScope& /*scope*/) -> SidePanelNativeView {
+            return std::make_unique<SidePanelNativeViewAndroid>(
+                Java_SidePanelCoordinatorAndroidBrowserTestSupport_createTestView(
+                    jni_zero::AttachCurrentThread(),
+                    GetWindowAndroid(browser)));
+          },
+          base::Unretained(browser)),
+      /*default_content_width_callback=*/base::NullCallback());
+  entry->SetProperty(kSidePanelTitleKey, std::u16string(u"Test"));
+  CHECK(SidePanelRegistry::From(tab)->Register(std::move(entry)));
+  return key;
 }
 
 input::NativeWebKeyboardEvent CreateKeyDownEvent(int key_code,
@@ -177,7 +275,17 @@ class CustomizeChromeSidePanelAndroidBrowserTest
     side_panel_ui_->Show(CustomizeChromeKey(),
                          SidePanelOpenTrigger::kToolbarButton,
                          /*suppress_animations=*/true);
-    WaitUntilCustomizeChromeShowing(side_panel_ui_);
+    ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeShowing(side_panel_ui_));
+  }
+
+  void ExpectClosedForRendererExit(
+      const customize_chrome::SidePanelControllerAndroid* controller,
+      const PrefService* prefs) {
+    ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeClosed(side_panel_ui_));
+    EXPECT_EQ(nullptr, controller->GetWebContentsForTesting());
+    EXPECT_FALSE(
+        controller->GetWebContentsHostForTesting()->HasViewForTesting());
+    EXPECT_FALSE(prefs->GetBoolean(prefs::kNtpCustomizeChromeExplicitlyClosed));
   }
 
   // Shows Customize Chrome in `tab`, and returns its `WebContents` once its
@@ -188,7 +296,7 @@ class CustomizeChromeSidePanelAndroidBrowserTest
     content::WebContents* side_panel_contents =
         GetCustomizeChromeController(tab)->GetWebContentsForTesting();
     CHECK(side_panel_contents);
-    EXPECT_TRUE(content::WaitForLoadStop(side_panel_contents));
+    WaitUntilCustomizeChromeLoaded(side_panel_contents);
     return side_panel_contents;
   }
 
@@ -412,19 +520,15 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
 
   // Clicking the WebUI close button closes the side panel as an explicit close.
   ASSERT_FALSE(HasStartedClosingCustomizeChrome());
-  ASSERT_TRUE(content::ExecJs(side_panel_contents, kClickCloseButtonJs));
-  EXPECT_TRUE(base::test::RunUntil([this]() {
-    return !side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey());
-  }));
+  ClickCloseButtonAndWaitUntilDestroyed(side_panel_contents);
+  EXPECT_FALSE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
   EXPECT_TRUE(HasStartedClosingCustomizeChrome());
 
-  // The side panel `WebContents` stays loaded when closed; its close button
-  // must still work after Customize Chrome is shown again.
-  ASSERT_EQ(side_panel_contents, ShowCustomizeChromeAndWaitForWebUI(tab));
-  ASSERT_TRUE(content::ExecJs(side_panel_contents, kClickCloseButtonJs));
-  EXPECT_TRUE(base::test::RunUntil([this]() {
-    return !side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey());
-  }));
+  // Showing Customize Chrome again creates a new `WebContents`, whose close
+  // button must work too.
+  ClickCloseButtonAndWaitUntilDestroyed(
+      ShowCustomizeChromeAndWaitForWebUI(tab));
+  EXPECT_FALSE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
 }
 
 class CustomizeChromeSidePanelAndroidRefreshDisabledBrowserTest
@@ -439,11 +543,11 @@ class CustomizeChromeSidePanelAndroidRefreshDisabledBrowserTest
   base::test::ScopedFeatureList refresh_feature_list_;
 };
 
-// Without the refresh, the side panel shows its common header, the WebUI
-// doesn't draw a second one, and calling CloseSidePanel() from it does nothing.
+// Without the refresh, the side panel shows its common header and the WebUI
+// doesn't draw a second one, but the page can still close the side panel.
 IN_PROC_BROWSER_TEST_F(
     CustomizeChromeSidePanelAndroidRefreshDisabledBrowserTest,
-    SidePanelDrawsHeaderAndPageCannotClose) {
+    SidePanelDrawsHeaderAndPageCanClose) {
   tabs::TabInterface* tab = OpenTabWithCustomizeChromeEntry();
   SidePanelEntry* entry = GetCustomizeChromeEntry(tab);
   ASSERT_NE(nullptr, entry);
@@ -459,17 +563,18 @@ IN_PROC_BROWSER_TEST_F(
         return !!app.shadowRoot.querySelector('#header');
       })())"));
 
-  ASSERT_TRUE(content::ExecJs(side_panel_contents, R"(
+  // The close destroys `side_panel_contents`, so this doesn't wait for the
+  // script.
+  content::WebContentsDestroyedWatcher destroyed(side_panel_contents);
+  content::ExecuteScriptAsync(side_panel_contents, R"(
       (async () => {
         const {browserProxyFactory} =
             await import('./customize_chrome.mojom-webui.js');
         browserProxyFactory.getInstance().handler.closeSidePanel();
-      })())"));
-  ASSERT_TRUE(
-      content::ExecJs(side_panel_contents, kWaitForBrowserToHandleCallsJs));
-
-  EXPECT_FALSE(HasStartedClosingCustomizeChrome());
-  EXPECT_TRUE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
+      })())");
+  ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeClosed(side_panel_ui_));
+  EXPECT_TRUE(HasStartedClosingCustomizeChrome());
+  destroyed.Wait();
 }
 
 // A tab keeps its side panel `WebContents` when it moves to another window. The
@@ -492,11 +597,9 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
             GetCustomizeChromeController(tab)->GetWebContentsForTesting());
   ASSERT_FALSE(HasStartedClosingCustomizeChrome());
 
-  ASSERT_TRUE(content::ExecJs(side_panel_contents, kClickCloseButtonJs));
-
-  EXPECT_TRUE(base::test::RunUntil([dst_side_panel_ui]() {
-    return !dst_side_panel_ui->IsSidePanelEntryShowing(CustomizeChromeKey());
-  }));
+  ClickCloseButtonAndWaitUntilDestroyed(side_panel_contents);
+  EXPECT_FALSE(
+      dst_side_panel_ui->IsSidePanelEntryShowing(CustomizeChromeKey()));
   EXPECT_TRUE(HasStartedClosingCustomizeChrome());
 }
 
@@ -529,4 +632,187 @@ IN_PROC_BROWSER_TEST_F(
       content::ExecJs(side_panel_contents, kWaitForBrowserToHandleCallsJs));
   EXPECT_FALSE(HasStartedClosingCustomizeChrome());
   EXPECT_TRUE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
+}
+
+// If the panel renderer exits or its initial load fails while the panel is
+// visible, the panel closes without counting as an explicit close. If that
+// happens while the panel is hidden, a fresh WebContents replaces the dead one
+// in the same view once the panel is visible again.
+IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
+                       RendererExitAndExplicitClose_ClosesOrRecreatesPanel) {
+  tabs::TabInterface* tab = OpenTabWithCustomizeChromeEntry();
+  auto* controller = GetCustomizeChromeController(tab);
+  ASSERT_NE(nullptr, controller);
+  TabThinWebViewHost* host = controller->GetWebContentsHostForTesting();
+  PrefService* prefs = browser_->GetProfile()->GetPrefs();
+  const GURL panel_url(chrome::kChromeUICustomizeChromeSidePanelURL);
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+
+  {
+    SCOPED_TRACE("aborted_live_navigation_and_foreground_exits");
+    content::WebContents* panel_wc = ShowCustomizeChromeAndWaitForWebUI(tab);
+    ASSERT_FALSE(prefs->GetBoolean(prefs::kNtpCustomizeChromeExplicitlyClosed));
+
+    // An uncommitted navigation while the renderer stays live must not close
+    // the panel.
+    panel_wc->GetController().LoadURLWithParams(
+        content::NavigationController::LoadURLParams(panel_url));
+    panel_wc->Stop();
+    content::RunAllPendingInMessageLoop();
+    EXPECT_TRUE(side_panel_ui_->IsSidePanelShowing());
+    EXPECT_EQ(panel_wc, controller->GetWebContentsForTesting());
+
+    ASSERT_NO_FATAL_FAILURE(KillRendererProcess(panel_wc));
+    ASSERT_NO_FATAL_FAILURE(ExpectClosedForRendererExit(controller, prefs));
+
+    panel_wc = ShowCustomizeChromeAndWaitForWebUI(tab);
+    ASSERT_NO_FATAL_FAILURE(FastShutdownRenderer(panel_wc));
+    ASSERT_NO_FATAL_FAILURE(ExpectClosedForRendererExit(controller, prefs));
+  }
+
+  {
+    SCOPED_TRACE("aborted_initial_load_and_pre_commit_crash");
+    content::WebContents* intercepted_wc = nullptr;
+    std::unique_ptr<content::TestNavigationManager> nav_manager;
+    base::CallbackListSubscription creation_sub =
+        content::RegisterWebContentsCreationCallback(
+            base::BindLambdaForTesting([&](content::WebContents* created_wc) {
+              if (!intercepted_wc) {
+                intercepted_wc = created_wc;
+                nav_manager = std::make_unique<content::TestNavigationManager>(
+                    created_wc, panel_url);
+              }
+            }));
+
+    // Aborting the initial load with a live renderer still closes the panel
+    // via the IsInitialNavigation() check.
+    ASSERT_NO_FATAL_FAILURE(ShowCustomizeChrome(tab));
+    ASSERT_EQ(intercepted_wc, controller->GetWebContentsForTesting());
+    ASSERT_TRUE(nav_manager->WaitForRequestStart());
+    intercepted_wc->Stop();
+    EXPECT_EQ(base::TERMINATION_STATUS_STILL_RUNNING,
+              intercepted_wc->GetCrashedStatus());
+    EXPECT_TRUE(intercepted_wc->GetPrimaryMainFrame()->IsRenderFrameLive());
+    ASSERT_NO_FATAL_FAILURE(ExpectClosedForRendererExit(controller, prefs));
+
+    // Pre-commit renderer exit during initial load also closes cleanly.
+    intercepted_wc = nullptr;
+    nav_manager.reset();
+    ASSERT_NO_FATAL_FAILURE(ShowCustomizeChrome(tab));
+    ASSERT_EQ(intercepted_wc, controller->GetWebContentsForTesting());
+    ASSERT_TRUE(nav_manager->WaitForResponse());
+    ASSERT_TRUE(intercepted_wc->GetController().IsInitialNavigation());
+    content::RenderProcessHost* rph =
+        nav_manager->GetNavigationHandle()->GetRenderFrameHost()->GetProcess();
+    ASSERT_TRUE(base::test::RunUntil([rph]() { return rph->IsReady(); }));
+
+    ASSERT_NO_FATAL_FAILURE(KillProcessForHost(rph));
+    ASSERT_TRUE(nav_manager->WaitForNavigationFinished());
+    EXPECT_FALSE(nav_manager->was_committed());
+    ASSERT_NO_FATAL_FAILURE(ExpectClosedForRendererExit(controller, prefs));
+  }
+
+  {
+    SCOPED_TRACE("exit_in_background_tab_recreates_panel_on_switch_back");
+    content::WebContents* old_wc = ShowCustomizeChromeAndWaitForWebUI(tab);
+    auto view = host->GetView();
+    content::WebContentsDestroyedWatcher old_destroyed(old_wc);
+
+    // The other tab has no panel, so the panel closes while it is active.
+    tabs::TabInterface* other_tab = OpenTabWithCustomizeChromeEntry();
+    tab_list_->ActivateTab(other_tab->GetHandle());
+    ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeClosed(side_panel_ui_));
+    ASSERT_FALSE(tab->IsActivated());
+
+    ASSERT_NO_FATAL_FAILURE(KillRendererProcess(old_wc));
+    content::RunAllPendingInMessageLoop();
+    EXPECT_EQ(old_wc, controller->GetWebContentsForTesting());
+
+    tab_list_->ActivateTab(tab->GetHandle());
+    ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeShowing(side_panel_ui_));
+    content::WebContents* new_wc = controller->GetWebContentsForTesting();
+    ASSERT_NE(old_wc, new_wc);
+    old_destroyed.Wait();
+    ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeLoaded(new_wc));
+    EXPECT_TRUE(view.IsSameObject(env, host->GetView()));
+    EXPECT_FALSE(prefs->GetBoolean(prefs::kNtpCustomizeChromeExplicitlyClosed));
+
+    // The new WebContents is observed like the first one.
+    ASSERT_NO_FATAL_FAILURE(KillRendererProcess(new_wc));
+    ASSERT_NO_FATAL_FAILURE(ExpectClosedForRendererExit(controller, prefs));
+  }
+
+  {
+    SCOPED_TRACE("explicit_close_destroys_web_contents");
+    content::WebContents* panel_wc = ShowCustomizeChromeAndWaitForWebUI(tab);
+    content::WebContentsDestroyedWatcher destroyed(panel_wc);
+    side_panel_ui_->Close(SidePanelEntryHideReason::kSidePanelClosed,
+                          /*suppress_animations=*/true);
+    ASSERT_EQ(nullptr, controller->GetWebContentsForTesting());
+    EXPECT_FALSE(destroyed.IsDestroyed());
+    destroyed.Wait();
+    ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeClosed(side_panel_ui_));
+    EXPECT_FALSE(host->HasViewForTesting());
+    EXPECT_TRUE(prefs->GetBoolean(prefs::kNtpCustomizeChromeExplicitlyClosed));
+  }
+
+  {
+    // Runs after the explicit close, so it can't check that the pref stays
+    // unset.
+    SCOPED_TRACE("exit_in_background_app_recreates_panel_in_place");
+    content::WebContents* old_wc = ShowCustomizeChromeAndWaitForWebUI(tab);
+    auto view = host->GetView();
+    content::WebContentsDestroyedWatcher old_destroyed(old_wc);
+
+    // Hides and shows the tab like Chrome going to the background and back. In
+    // between, only runs the tasks posted so far, i.e. the close check for the
+    // exit, so that TabImpl doesn't show the tab again.
+    tab->GetContents()->UpdateWebContentsVisibility(
+        content::Visibility::HIDDEN);
+    ASSERT_NO_FATAL_FAILURE(FastShutdownRenderer(old_wc));
+    content::RunAllPendingInMessageLoop();
+    ASSERT_EQ(content::Visibility::HIDDEN, tab->GetContents()->GetVisibility());
+    EXPECT_EQ(old_wc, controller->GetWebContentsForTesting());
+    EXPECT_TRUE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
+    tab->GetContents()->UpdateWebContentsVisibility(
+        content::Visibility::VISIBLE);
+
+    content::WebContents* new_wc = controller->GetWebContentsForTesting();
+    ASSERT_FALSE(old_destroyed.IsDestroyed());
+    ASSERT_NE(old_wc, new_wc);
+    EXPECT_EQ(nullptr, old_wc->GetDelegate());
+    EXPECT_TRUE(view.IsSameObject(env, host->GetView()));
+    old_destroyed.Wait();
+    ASSERT_NO_FATAL_FAILURE(WaitUntilCustomizeChromeLoaded(new_wc));
+    EXPECT_TRUE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
+
+    // The close button of the new page works.
+    ClickCloseButtonAndWaitUntilDestroyed(new_wc);
+    EXPECT_FALSE(side_panel_ui_->IsSidePanelEntryShowing(CustomizeChromeKey()));
+  }
+}
+
+// Replacing the panel with another entry also destroys its WebContents, which
+// would otherwise stay loaded until its tab closes.
+IN_PROC_BROWSER_TEST_F(CustomizeChromeSidePanelAndroidBrowserTest,
+                       ReplacedByAnotherEntry_DestroysWebContents) {
+  tabs::TabInterface* tab = OpenTabWithCustomizeChromeEntry();
+  auto* controller = GetCustomizeChromeController(tab);
+  ASSERT_NE(nullptr, controller);
+  content::WebContents* panel_wc = ShowCustomizeChromeAndWaitForWebUI(tab);
+  content::WebContentsDestroyedWatcher destroyed(panel_wc);
+
+  const SidePanelEntryKey test_key = RegisterTestEntry(tab, browser_);
+  side_panel_ui_->Show(test_key, SidePanelOpenTrigger::kToolbarButton,
+                       /*suppress_animations=*/true);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return side_panel_ui_->IsSidePanelEntryShowing(test_key); }));
+  ASSERT_EQ(nullptr, controller->GetWebContentsForTesting());
+  EXPECT_FALSE(controller->GetWebContentsHostForTesting()->HasViewForTesting());
+  EXPECT_FALSE(GetCustomizeChromeEntry(tab)->CachedView());
+  destroyed.Wait();
+  EXPECT_FALSE(HasStartedClosingCustomizeChrome());
+
+  // Showing Customize Chrome again loads a fresh page.
+  ShowCustomizeChromeAndWaitForWebUI(tab);
 }
