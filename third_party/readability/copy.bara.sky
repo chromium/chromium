@@ -1,0 +1,24 @@
+load("//crowbar", "crowbar_workflow")
+
+crowbar_workflow(
+    origin_files = [
+        "LICENSE.md",
+        "Readability-readerable.js",
+        "Readability.js",
+    ],
+    transformations = [
+        patch.apply(
+            patches = [
+                "patches/0001-preserve-img-in-figure.patch",
+                "patches/0002-lead-image-and-caption.patch",
+                "patches/0003-json-ld-title-longer-match.patch",
+                "patches/0004-remove-label-for-removed-input.patch",
+                "patches/0005-json-ld-title-document-title-fallback.patch",
+                "patches/0006-recipe-content.patch",
+                "patches/0007-strip-shopping-carousels.patch",
+                "patches/0008-cite-as-image-caption.patch",
+                "patches/0009-anchor-ad-break.patch",
+            ],
+        ),
+    ],
+)

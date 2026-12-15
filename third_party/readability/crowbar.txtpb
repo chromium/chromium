@@ -1,0 +1,15 @@
+upstream {
+  commit: "d7949dc47dd9ed9ee1d3b34ffdcf3bce28cde435"
+  artifacts {
+    git {
+      repository: "https://github.com/mozilla/readability"
+      commit: "d7949dc47dd9ed9ee1d3b34ffdcf3bce28cde435"
+    }
+  }
+}
+stages {
+  input {
+    patch { copybara {} }
+  }
+  publish { git {} }
+}

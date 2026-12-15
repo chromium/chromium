@@ -5,7 +5,22 @@
 the DOM Distiller component to extract the main content of web pages for
 Reader Mode.
 
-Modifications to the upstream library should be done directly in those files.
+Crowbar rebuilds `../src/` from upstream and `../patches/`, so the next build
+overwrites hand edits there. To change the code, edit `../src/`, test it with
+the tool below, then save the edit as a new patch from the chromium/src root:
+
+```bash
+git diff --relative=third_party/readability --src-prefix=a/ --dst-prefix=b/ \
+  -- third_party/readability/src > third_party/readability/patches/NNNN-name.patch
+```
+
+Give the patch a header that says what it does and why. List it last in
+`../copy.bara.sky` and under Local Modifications in `../README.chromium`.
+Commit the `src/` edit, the patch and both lists, then run
+`crowbar build ./third_party/readability`. It must report `already up-to-date`.
+More on patches is in
+[crowbar-workflow.md](/docs/managing-third-party/crowbar-workflow.md#apply-and-maintain-patches).
+
 Always ensure that regexes and common logic are kept in sync between
 `Readability.js` and `Readability-readerable.js`.
 
@@ -74,6 +89,7 @@ autonomously test distillation fixes:
 2. Run `run_readability.cjs input.html output.html 2> debug.log`.
 3. Analyze `debug.log` to understand node scoring or regex matching.
 4. Modify `../src/Readability.js` and re-run to verify the fix.
+5. Save the change as a patch (see above).
 
 ### Caveats
 *   **No JavaScript Execution:** `jsdom` does not execute scripts. `<noscript>`

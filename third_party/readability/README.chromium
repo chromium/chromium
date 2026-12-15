@@ -10,8 +10,7 @@ Shipped: yes
 Security Critical: no
 Description: A JavaScript library to distill the DOM.
 Local Modifications:
-The patches are in patches/. Applied in this order to the upstream Revision,
-they give src/.
+The patches are in patches/. copy.bara.sky applies them in this order.
 Effort should be made to upstream these changes to Readability.
 - 0001-preserve-img-in-figure.patch: keep a single-image <div> inside
   <figure> (crbug.com/457771156).
@@ -32,3 +31,12 @@ Effort should be made to upstream these changes to Readability.
   (crbug.com/494366222).
 - 0009-anchor-ad-break.patch: anchor "ad-break" in unlikelyCandidates
   (crbug.com/554109645).
+
+Update instructions:
+Update commit hashes in crowbar.txtpb, then run from this directory:
+crowbar build --no-dry-run ./
+copy.bara.sky lists every file it imports. If the new upstream version adds a
+file Chromium needs, add it there, and add a // <include src=...> line for it
+to web_distiller.js or web_distiller_triggering.js in
+components/web_distiller/core/javascript/.
+To change Chromium's code, see tools/README.md.
