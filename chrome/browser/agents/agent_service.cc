@@ -490,12 +490,36 @@ TabActivityState AgentService::GetTabActivityState(tabs::TabHandle tab) const {
   return result;
 }
 
+bool AgentService::IsTabActuationPaused(tabs::TabHandle tab) const {
+  return tab != tabs::TabHandle::Null() && paused_actuation_tabs_.contains(tab);
+}
+
 bool AgentService::PauseTabActuation(tabs::TabHandle tab) {
   if (GetTabActivityState(tab) != TabActivityState::kWorking) {
     return false;
   }
   paused_actuation_tabs_.insert(tab);
-  observers_.Notify(&Observer::OnAgentsChanged);
+  // Revoke granted write access across all agents before notifying observers.
+  // Snapshot extension IDs and check `weak_this` so re-entrant listeners
+  // unloading an extension or shutting down `AgentService` stay safe.
+  std::vector<extensions::ExtensionId> extension_ids;
+  extension_ids.reserve(permissions_managers_.size());
+  for (const auto& [extension_id, manager] : permissions_managers_) {
+    extension_ids.push_back(extension_id);
+  }
+  base::WeakPtr<AgentService> weak_this = weak_ptr_factory_.GetWeakPtr();
+  for (const extensions::ExtensionId& extension_id : extension_ids) {
+    if (!weak_this) {
+      return true;
+    }
+    if (AgentPermissionsManager* manager =
+            base::FindPtrOrNull(permissions_managers_, extension_id)) {
+      manager->OnTabActuationPaused(tab);
+    }
+  }
+  if (weak_this) {
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
   return true;
 }
 
@@ -599,7 +623,7 @@ void AgentService::IsNavigationAllowed(
     const GURL& source,
     const GURL& destination,
     base::OnceCallback<void(bool)> callback) {
-  if (!origin_gating_registration_) {
+  if (!origin_gating_registration_ || IsTabActuationPaused(tab)) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback), false));
     return;
@@ -612,10 +636,15 @@ void AgentService::IsNavigationAllowed(
       std::make_unique<TabGatingContext>(tab),
       origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
           .source = source, .destination = destination}),
-      base::BindOnce([](std::unique_ptr<origin_gating::GatingDecisionContext>,
-                        origin_gating::GatingDecision decision) {
-        return decision.is_allowed;
-      }).Then(std::move(callback)));
+      base::BindOnce(
+          [](base::WeakPtr<AgentService> service, tabs::TabHandle tab,
+             std::unique_ptr<origin_gating::GatingDecisionContext>,
+             origin_gating::GatingDecision decision) {
+            return decision.is_allowed && service &&
+                   !service->IsTabActuationPaused(tab);
+          },
+          weak_ptr_factory_.GetWeakPtr(), tab)
+          .Then(std::move(callback)));
 }
 
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
@@ -683,9 +712,12 @@ void AgentService::OnIconLoaded(
 std::unique_ptr<AgentPermissionsManager> AgentService::CreatePermissionsManager(
     const extensions::ExtensionId& extension_id) {
   // `base::Unretained(this)` is safe because `AgentService` owns the manager,
-  // and the manager runs the lookup synchronously inside its own methods.
-  return std::make_unique<AgentPermissionsManager>(base::BindRepeating(
-      &AgentService::GetConversation, base::Unretained(this), extension_id));
+  // and the manager runs both lookups synchronously inside its own methods.
+  return std::make_unique<AgentPermissionsManager>(
+      base::BindRepeating(&AgentService::GetConversation,
+                          base::Unretained(this), extension_id),
+      base::BindRepeating(&AgentService::IsTabActuationPaused,
+                          base::Unretained(this)));
 }
 
 Agent* AgentService::GetMutableAgent(
@@ -734,6 +766,9 @@ origin_gating::Decision AgentService::EvaluateTaskAllowedOrigins(
   return origin_gating::Decision::kNoDecision;
 }
 
+// TODO(crbug.com/597068760): Prevent agents from clearing a user pause without
+// confirmation when auto-approve is enabled (e.g., removing and re-adding the
+// tab via `setTaskPermissions()`, or calling `stopTask()` + `startTask()`).
 void AgentService::PrunePausedActuationTabs() {
   base::EraseIf(paused_actuation_tabs_, [this](tabs::TabHandle tab) {
     return !IsTabInAnyActiveTaskWriteSet(tab);

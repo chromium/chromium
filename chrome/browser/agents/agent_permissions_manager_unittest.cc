@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -53,6 +54,15 @@ class AgentPermissionsManagerTest : public testing::Test {
                                base::Unretained(this));
   }
 
+  bool IsTabPaused(tabs::TabHandle tab) const {
+    return paused_tabs_.contains(tab);
+  }
+
+  AgentPermissionsManager::TabPausedLookup MakePausedLookup() {
+    return base::BindRepeating(&AgentPermissionsManagerTest::IsTabPaused,
+                               base::Unretained(this));
+  }
+
   std::optional<NavigableInfo> ResolveNavigable(
       std::string_view navigable_id) const {
     const NavigableInfo* info = base::FindOrNull(navigables_, navigable_id);
@@ -90,7 +100,8 @@ class AgentPermissionsManagerTest : public testing::Test {
   base::test::TaskEnvironment task_environment_;
   std::vector<Agent::Conversation> conversations_;
   base::flat_map<std::string, NavigableInfo> navigables_;
-  AgentPermissionsManager manager_{MakeLookup()};
+  base::flat_set<tabs::TabHandle> paused_tabs_;
+  AgentPermissionsManager manager_{MakeLookup(), MakePausedLookup()};
 };
 
 // Registering a session gives it no access, and unregistering removes it.
@@ -349,6 +360,166 @@ TEST_F(AgentPermissionsManagerTest, DestructionDropsPendingCallback) {
 
   ASSERT_TRUE(base::test::RunUntil([&] { return callback_destroyed; }));
   EXPECT_FALSE(callback_called);
+}
+
+// Pausing actuation refuses new and in-flight write requests, caps granted
+// access at `kRead` (for both write-only and write+read tabs, since write
+// implies read), leaves read-only and unrelated tabs untouched, and permits
+// re-requesting write access after resuming.
+TEST_F(AgentPermissionsManagerTest, PauseActuationEnforcesAndLowersAccess) {
+  const tabs::TabHandle kWriteOnlyTab(1);
+  const tabs::TabHandle kWriteAndReadTab(2);
+  const tabs::TabHandle kReadOnlyTab(3);
+  const tabs::TabHandle kUnpausedTab(4);
+
+  Agent::Conversation::Task& task = AddConversationWithTask("conv-1");
+  task.permissions.allowed_write_tabs = {kWriteOnlyTab, kWriteAndReadTab,
+                                         kUnpausedTab};
+  task.permissions.allowed_read_tabs = {kWriteAndReadTab, kReadOnlyTab};
+  navigables_["nav-write-only"] = {.tab = kWriteOnlyTab};
+  navigables_["nav-write-read"] = {.tab = kWriteAndReadTab};
+  navigables_["nav-read-only"] = {.tab = kReadOnlyTab};
+  navigables_["nav-other"] = {.tab = kUnpausedTab};
+  RegisterAndAttach("session-1", "conv-1");
+
+  ASSERT_TRUE(
+      RequestAccess("session-1", {{"nav-write-only", TabAccessLevel::kWrite},
+                                  {"nav-write-read", TabAccessLevel::kWrite},
+                                  {"nav-read-only", TabAccessLevel::kRead},
+                                  {"nav-other", TabAccessLevel::kWrite}})
+          .approved);
+
+  std::vector<std::pair<NavigableAccessLevels, std::optional<std::string>>>
+      changes;
+  manager_.SetOnAccessChanged(
+      "session-1",
+      base::BindRepeating(
+          [](std::vector<std::pair<NavigableAccessLevels,
+                                   std::optional<std::string>>>* out,
+             const NavigableAccessLevels& levels,
+             std::optional<std::string> reason) {
+            out->emplace_back(levels, std::move(reason));
+          },
+          &changes));
+
+  // Pausing a write-only tab caps it at `kRead` and notifies the listener.
+  paused_tabs_.insert(kWriteOnlyTab);
+  manager_.OnTabActuationPaused(kWriteOnlyTab);
+  ASSERT_EQ(changes.size(), 1u);
+  EXPECT_EQ(changes[0].first,
+            (NavigableAccessLevels{{"nav-write-only", TabAccessLevel::kRead}}));
+  EXPECT_EQ(changes[0].second, "Tab actuation is paused by the user.");
+  EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-1"),
+            (NavigableAccessLevels{{"nav-write-only", TabAccessLevel::kRead},
+                                   {"nav-write-read", TabAccessLevel::kWrite},
+                                   {"nav-read-only", TabAccessLevel::kRead},
+                                   {"nav-other", TabAccessLevel::kWrite}}));
+
+  // New `kRead` requests succeed, while `kWrite` requests are refused with the
+  // pause reason.
+  EXPECT_TRUE(
+      RequestAccess("session-1", {{"nav-write-only", TabAccessLevel::kRead}})
+          .approved);
+  RequestAccessResult refused =
+      RequestAccess("session-1", {{"nav-write-only", TabAccessLevel::kWrite}});
+  EXPECT_FALSE(refused.approved);
+  EXPECT_EQ(refused.reason, "Tab actuation is paused by the user.");
+
+  // Pausing a tab in both sets behaves identically: lowers to `kRead`, allows
+  // `kRead`, and refuses `kWrite` with the pause reason.
+  paused_tabs_.insert(kWriteAndReadTab);
+  manager_.OnTabActuationPaused(kWriteAndReadTab);
+  ASSERT_EQ(changes.size(), 2u);
+  EXPECT_EQ(changes[1].first,
+            (NavigableAccessLevels{{"nav-write-read", TabAccessLevel::kRead}}));
+  EXPECT_EQ(changes[1].second, "Tab actuation is paused by the user.");
+  EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-1"),
+            (NavigableAccessLevels{{"nav-write-only", TabAccessLevel::kRead},
+                                   {"nav-write-read", TabAccessLevel::kRead},
+                                   {"nav-read-only", TabAccessLevel::kRead},
+                                   {"nav-other", TabAccessLevel::kWrite}}));
+  EXPECT_TRUE(
+      RequestAccess("session-1", {{"nav-write-read", TabAccessLevel::kRead}})
+          .approved);
+  RequestAccessResult refused_both =
+      RequestAccess("session-1", {{"nav-write-read", TabAccessLevel::kWrite}});
+  EXPECT_FALSE(refused_both.approved);
+  EXPECT_EQ(refused_both.reason, "Tab actuation is paused by the user.");
+
+  // Pausing a tab that is read-only for this task does not notify, keeps
+  // `kRead`, and refuses `kWrite` with the normal not-allowed reason.
+  paused_tabs_.insert(kReadOnlyTab);
+  manager_.OnTabActuationPaused(kReadOnlyTab);
+  EXPECT_EQ(changes.size(), 2u);
+  EXPECT_TRUE(
+      RequestAccess("session-1", {{"nav-read-only", TabAccessLevel::kRead}})
+          .approved);
+  RequestAccessResult refused_read_only =
+      RequestAccess("session-1", {{"nav-read-only", TabAccessLevel::kWrite}});
+  EXPECT_FALSE(refused_read_only.approved);
+  EXPECT_EQ(refused_read_only.reason,
+            "The active task does not allow the requested access.");
+
+  // Calling `OnTabActuationPaused` again when already lowered is a no-op.
+  manager_.OnTabActuationPaused(kWriteAndReadTab);
+  EXPECT_EQ(changes.size(), 2u);
+
+  // Resuming allows re-granting write access, while an in-flight request
+  // paused before its reply executes is refused and stays at `kRead`.
+  paused_tabs_.erase(kWriteOnlyTab);
+  EXPECT_TRUE(
+      RequestAccess("session-1", {{"nav-write-only", TabAccessLevel::kWrite}})
+          .approved);
+
+  base::test::TestFuture<RequestAccessResult> in_flight;
+  manager_.RequestAccess("session-1",
+                         {{"nav-write-only", TabAccessLevel::kWrite}},
+                         in_flight.GetCallback());
+  paused_tabs_.insert(kWriteOnlyTab);
+  manager_.OnTabActuationPaused(kWriteOnlyTab);
+  RequestAccessResult in_flight_result = in_flight.Take();
+  EXPECT_FALSE(in_flight_result.approved);
+  EXPECT_EQ(in_flight_result.reason, "Tab actuation is paused by the user.");
+  EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-1"),
+            (NavigableAccessLevels{{"nav-write-only", TabAccessLevel::kRead},
+                                   {"nav-write-read", TabAccessLevel::kRead},
+                                   {"nav-read-only", TabAccessLevel::kRead},
+                                   {"nav-other", TabAccessLevel::kWrite}}));
+}
+
+// Re-entrant `UnregisterSession()` inside an `AccessChangedCallback` skips the
+// unregistered session without dereferencing freed state.
+TEST_F(AgentPermissionsManagerTest,
+       OnTabActuationPausedHandlesReentrantUnregister) {
+  const tabs::TabHandle kTab(7);
+  AddConversationWithTask("conv-1").permissions.allowed_write_tabs = {kTab};
+  navigables_["nav-1"] = {.tab = kTab};
+  RegisterAndAttach("session-1", "conv-1");
+  RegisterAndAttach("session-2", "conv-1");
+  ASSERT_TRUE(
+      RequestAccess("session-1", {{"nav-1", TabAccessLevel::kWrite}}).approved);
+  ASSERT_TRUE(
+      RequestAccess("session-2", {{"nav-1", TabAccessLevel::kWrite}}).approved);
+
+  bool session2_notified = false;
+  manager_.SetOnAccessChanged(
+      "session-1",
+      base::BindRepeating(
+          [](AgentPermissionsManager* manager, const NavigableAccessLevels&,
+             std::optional<std::string>) {
+            manager->UnregisterSession("session-2");
+          },
+          &manager_));
+  manager_.SetOnAccessChanged(
+      "session-2",
+      base::BindRepeating([](bool* called, const NavigableAccessLevels&,
+                             std::optional<std::string>) { *called = true; },
+                          &session2_notified));
+
+  paused_tabs_.insert(kTab);
+  manager_.OnTabActuationPaused(kTab);
+  EXPECT_FALSE(session2_notified);
+  EXPECT_EQ(manager_.GetGrantedAccessForTesting("session-2"), std::nullopt);
 }
 
 // `RequestAccess()` CHECK-fails for an unregistered session, and

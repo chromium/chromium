@@ -83,6 +83,13 @@ class AgentNavigationThrottleBrowserTest : public InProcessBrowserTest {
     return observer.last_net_error_code();
   }
 
+  void StartNavigationFromApi(const GURL& url) {
+    content::NavigationController::LoadURLParams params(url);
+    params.transition_type = ui::PageTransitionFromInt(
+        ui::PAGE_TRANSITION_TYPED | ui::PAGE_TRANSITION_FROM_API);
+    web_contents()->GetController().LoadURLWithParams(params);
+  }
+
   net::Error NavigateFromApi(const GURL& url) {
     return NavigateWithTransition(
         url, ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
@@ -203,6 +210,61 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
   EXPECT_EQ(net::OK, NavigateFromApi(read_only_url));
 }
 
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       CancelsNavigationResponseAfterLastRedirectWhenPaused) {
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL target_url =
+      embedded_test_server()->GetURL("target.example", "/empty.html");
+  const GURL redirect_url = embedded_test_server()->GetURL(
+      "allowed.example", "/server-redirect?" + target_url.spec());
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {active_tab_handle()};
+  permissions.allowed_origins = {url::Origin::Create(redirect_url),
+                                 url::Origin::Create(target_url)};
+  SetActiveTask(std::move(permissions));
+
+  content::TestNavigationManager nav(web_contents(), redirect_url);
+  StartNavigationFromApi(redirect_url);
+  ASSERT_TRUE(nav.WaitForRequestRedirected());
+  ASSERT_TRUE(service()->PauseTabActuation(active_tab_handle()));
+  nav.ResumeNavigation();
+  EXPECT_FALSE(nav.WaitForResponse());
+  ASSERT_TRUE(nav.WaitForNavigationFinished());
+  EXPECT_FALSE(nav.was_committed());
+  EXPECT_EQ(start_url, web_contents()->GetLastCommittedURL());
+  EXPECT_FALSE(web_contents()->GetPrimaryMainFrame()->IsErrorDocument());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleBrowserTest,
+                       CancelsFailedNavigationWhenPaused) {
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL error_url =
+      embedded_test_server()->GetURL("allowed.example", "/close-socket");
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {active_tab_handle()};
+  permissions.allowed_origins = {url::Origin::Create(error_url)};
+  SetActiveTask(std::move(permissions));
+
+  content::TestNavigationManager nav(web_contents(), error_url);
+  StartNavigationFromApi(error_url);
+  ASSERT_TRUE(nav.WaitForRequestStart());
+  ASSERT_TRUE(service()->PauseTabActuation(active_tab_handle()));
+  nav.ResumeNavigation();
+  EXPECT_FALSE(nav.WaitForRequestFailed());
+  ASSERT_TRUE(nav.WaitForNavigationFinished());
+  EXPECT_FALSE(nav.was_committed());
+  EXPECT_EQ(start_url, web_contents()->GetLastCommittedURL());
+  EXPECT_FALSE(web_contents()->GetPrimaryMainFrame()->IsErrorDocument());
+}
+
 class AgentNavigationThrottleDisabledBrowserTest
     : public AgentNavigationThrottleBrowserTest {
  protected:
@@ -225,6 +287,47 @@ IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleDisabledBrowserTest,
 
   EXPECT_EQ(net::OK, NavigateFromApi(blocked_url));
   EXPECT_EQ(blocked_url, web_contents()->GetLastCommittedURL());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentNavigationThrottleDisabledBrowserTest,
+                       CancelsMidNavigationRedirectAndResponseWhenPaused) {
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/empty.html");
+  const GURL target_url =
+      embedded_test_server()->GetURL("target.example", "/empty.html");
+  const GURL redirect_url = embedded_test_server()->GetURL(
+      "other.example", "/server-redirect?" + target_url.spec());
+
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+
+  Agent::Conversation::Permissions permissions;
+  permissions.allowed_write_tabs = {active_tab_handle()};
+  SetActiveTask(std::move(permissions));
+
+  // Pausing after start cancels a subsequent redirect even with gating off.
+  content::TestNavigationManager redirect_nav(web_contents(), redirect_url);
+  StartNavigationFromApi(redirect_url);
+  ASSERT_TRUE(redirect_nav.WaitForRequestStart());
+  ASSERT_TRUE(service()->PauseTabActuation(active_tab_handle()));
+  redirect_nav.ResumeNavigation();
+  EXPECT_FALSE(redirect_nav.WaitForRequestRedirected());
+  ASSERT_TRUE(redirect_nav.WaitForNavigationFinished());
+  EXPECT_FALSE(redirect_nav.was_committed());
+  EXPECT_EQ(start_url, web_contents()->GetLastCommittedURL());
+
+  ASSERT_TRUE(service()->ResumeTabActuation(active_tab_handle()));
+
+  // Pausing after start also cancels a direct navigation before commit.
+  content::TestNavigationManager response_nav(web_contents(), target_url);
+  StartNavigationFromApi(target_url);
+  ASSERT_TRUE(response_nav.WaitForRequestStart());
+  ASSERT_TRUE(service()->PauseTabActuation(active_tab_handle()));
+  response_nav.ResumeNavigation();
+  EXPECT_FALSE(response_nav.WaitForResponse());
+  ASSERT_TRUE(response_nav.WaitForNavigationFinished());
+  EXPECT_FALSE(response_nav.was_committed());
+  EXPECT_EQ(start_url, web_contents()->GetLastCommittedURL());
+  EXPECT_FALSE(web_contents()->GetPrimaryMainFrame()->IsErrorDocument());
 }
 
 }  // namespace

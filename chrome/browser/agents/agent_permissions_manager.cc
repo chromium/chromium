@@ -29,6 +29,12 @@ namespace agents {
 
 namespace {
 
+constexpr char kNoActiveTaskReason[] = "The session has no active task.";
+constexpr char kNotAllowedReason[] =
+    "The active task does not allow the requested access.";
+constexpr char kActuationPausedReason[] =
+    "Tab actuation is paused by the user.";
+
 // A single entry of a `RequestAccess()` call after resolving its navigable ID
 // synchronously via `NavigableResolver`.
 struct ResolvedNavigableRequest {
@@ -38,17 +44,18 @@ struct ResolvedNavigableRequest {
 };
 
 TabAccessLevel GetAllowedAccessLevel(const Agent::Conversation::Task& task,
-                                     tabs::TabHandle tab) {
+                                     tabs::TabHandle tab,
+                                     bool is_actuation_paused) {
   if (tab == tabs::TabHandle::Null()) {
     return TabAccessLevel::kNone;
   }
+  TabAccessLevel level = TabAccessLevel::kNone;
   if (task.permissions.allowed_write_tabs.contains(tab)) {
-    return TabAccessLevel::kWrite;
+    level = TabAccessLevel::kWrite;
+  } else if (task.permissions.allowed_read_tabs.contains(tab)) {
+    level = TabAccessLevel::kRead;
   }
-  if (task.permissions.allowed_read_tabs.contains(tab)) {
-    return TabAccessLevel::kRead;
-  }
-  return TabAccessLevel::kNone;
+  return is_actuation_paused ? std::min(level, TabAccessLevel::kRead) : level;
 }
 
 }  // namespace
@@ -66,11 +73,6 @@ struct AgentPermissionsManager::SessionState {
   void DeliverRequestAccessResult(
       std::vector<ResolvedNavigableRequest> requests,
       RequestAccessCallback callback) {
-    static constexpr char kNoActiveTaskReason[] =
-        "The session has no active task.";
-    static constexpr char kNotAllowedReason[] =
-        "The active task does not allow the requested access.";
-
     const Agent::Conversation::Task* task =
         conversation_id ? manager->GetActiveTask(*conversation_id) : nullptr;
     if (!task) {
@@ -80,16 +82,29 @@ struct AgentPermissionsManager::SessionState {
     }
     for (const ResolvedNavigableRequest& request : requests) {
       // A request asks for `kRead` or `kWrite`; `kNone` is malformed.
-      if (request.level == TabAccessLevel::kNone ||
-          GetAllowedAccessLevel(*task, request.tab) < request.level) {
+      if (request.level == TabAccessLevel::kNone) {
         std::move(callback).Run(
             {.approved = false, .reason = kNotAllowedReason});
+        return;
+      }
+      const bool is_paused = manager->IsTabActuationPaused(request.tab);
+      if (GetAllowedAccessLevel(*task, request.tab, is_paused) <
+          request.level) {
+        const bool blocked_by_pause =
+            is_paused && GetAllowedAccessLevel(*task, request.tab,
+                                               /*is_actuation_paused=*/false) >=
+                             request.level;
+        std::move(callback).Run({.approved = false,
+                                 .reason = blocked_by_pause
+                                               ? kActuationPausedReason
+                                               : kNotAllowedReason});
         return;
       }
     }
     for (const ResolvedNavigableRequest& request : requests) {
       TabAccessLevel& granted = granted_access[request.navigable_id];
       granted = std::max(granted, request.level);
+      granted_tabs[request.navigable_id] = request.tab;
     }
     std::move(callback).Run({.approved = true});
   }
@@ -100,14 +115,19 @@ struct AgentPermissionsManager::SessionState {
   // The access that approved requests gave to the session. Navigables without
   // access are absent.
   NavigableAccessLevels granted_access;
+  // Maps each navigable in `granted_access` to the tab handle it resolved to
+  // when access was approved.
+  base::flat_map<std::string, tabs::TabHandle> granted_tabs;
   AccessChangedCallback access_changed_listener;
   std::optional<std::string> conversation_id;
   base::WeakPtrFactory<SessionState> weak_factory{this};
 };
 
 AgentPermissionsManager::AgentPermissionsManager(
-    ConversationLookup conversation_lookup)
-    : conversation_lookup_(std::move(conversation_lookup)) {
+    ConversationLookup conversation_lookup,
+    TabPausedLookup tab_paused_lookup)
+    : conversation_lookup_(std::move(conversation_lookup)),
+      tab_paused_lookup_(std::move(tab_paused_lookup)) {
   CHECK(conversation_lookup_);
 }
 
@@ -198,6 +218,59 @@ void AgentPermissionsManager::SetOnAccessChanged(
   }
 }
 
+void AgentPermissionsManager::OnTabActuationPaused(tabs::TabHandle tab) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (tab == tabs::TabHandle::Null()) {
+    return;
+  }
+
+  // Update every session's grants first and collect notifications via WeakPtr
+  // so re-entrant listener calls (for example, unregistering a session or
+  // clearing a listener) cannot invalidate `sessions_` iteration or invoke a
+  // stale listener.
+  std::vector<std::pair<base::WeakPtr<SessionState>, NavigableAccessLevels>>
+      notifications;
+  for (auto& [session_id, session] : sessions_) {
+    const Agent::Conversation::Task* task =
+        session->conversation_id ? GetActiveTask(*session->conversation_id)
+                                 : nullptr;
+    const TabAccessLevel max_allowed =
+        task ? GetAllowedAccessLevel(*task, tab, /*is_actuation_paused=*/true)
+             : TabAccessLevel::kNone;
+
+    NavigableAccessLevels lowered;
+    for (auto it = session->granted_access.begin();
+         it != session->granted_access.end();) {
+      const tabs::TabHandle* granted_tab =
+          base::FindOrNull(session->granted_tabs, it->first);
+      if (!granted_tab || *granted_tab != tab || it->second <= max_allowed) {
+        ++it;
+        continue;
+      }
+      lowered.emplace(it->first, max_allowed);
+      if (max_allowed == TabAccessLevel::kNone) {
+        session->granted_tabs.erase(it->first);
+        it = session->granted_access.erase(it);
+      } else {
+        it->second = max_allowed;
+        ++it;
+      }
+    }
+    if (!lowered.empty() && session->access_changed_listener) {
+      notifications.emplace_back(session->weak_factory.GetWeakPtr(),
+                                 std::move(lowered));
+    }
+  }
+
+  for (const auto& [weak_session, lowered] : notifications) {
+    if (!weak_session || !weak_session->access_changed_listener) {
+      continue;
+    }
+    AccessChangedCallback listener = weak_session->access_changed_listener;
+    listener.Run(lowered, std::string(kActuationPausedReason));
+  }
+}
+
 const Agent::Conversation::Task* AgentPermissionsManager::GetActiveTask(
     std::string_view conversation_id) const {
   const Agent::Conversation* conversation =
@@ -206,6 +279,11 @@ const Agent::Conversation::Task* AgentPermissionsManager::GetActiveTask(
     return nullptr;
   }
   return &*conversation->active_task;
+}
+
+bool AgentPermissionsManager::IsTabActuationPaused(tabs::TabHandle tab) const {
+  return tab != tabs::TabHandle::Null() && tab_paused_lookup_ &&
+         tab_paused_lookup_.Run(tab);
 }
 
 }  // namespace agents

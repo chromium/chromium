@@ -1612,6 +1612,53 @@ TEST_F(AgentServiceOriginGatingTest,
                                       GURL("https://example.com/")));
 }
 
+TEST_F(AgentServiceOriginGatingTest,
+       IsNavigationAllowedBlocksWhileActuationPaused) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
+
+  const tabs::TabHandle kPausedTab(1);
+  const tabs::TabHandle kOtherTab(2);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {kPausedTab, kOtherTab};
+  task.permissions.allowed_origins = {
+      url::Origin::Create(GURL("https://allowed.example"))};
+  ASSERT_TRUE(service->StartTask(id, "c1", task));
+
+  EXPECT_TRUE(CheckNavigationAllowed(service, kPausedTab,
+                                     GURL("https://allowed.example/start"),
+                                     GURL("https://allowed.example/next")));
+  EXPECT_TRUE(CheckNavigationAllowed(service, kPausedTab, GURL("about:blank"),
+                                     GURL("https://other.example/")));
+
+  // Pausing actuation on `kPausedTab` rejects all API-initiated navigations on
+  // that tab (allowed origin, auto-approve, same-origin, and `about:blank`),
+  // while leaving `kOtherTab` unaffected.
+  ASSERT_TRUE(service->PauseTabActuation(kPausedTab));
+  EXPECT_TRUE(service->IsTabActuationPaused(kPausedTab));
+  EXPECT_FALSE(service->IsTabActuationPaused(kOtherTab));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kPausedTab,
+                                      GURL("https://allowed.example/start"),
+                                      GURL("https://allowed.example/next")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kPausedTab, GURL("about:blank"),
+                                      GURL("https://other.example/")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kPausedTab,
+                                      GURL("https://allowed.example/start"),
+                                      GURL("about:blank")));
+  EXPECT_TRUE(CheckNavigationAllowed(service, kOtherTab, GURL("about:blank"),
+                                     GURL("https://allowed.example/")));
+
+  // Resuming actuation restores navigation permission.
+  ASSERT_TRUE(service->ResumeTabActuation(kPausedTab));
+  EXPECT_FALSE(service->IsTabActuationPaused(kPausedTab));
+  EXPECT_TRUE(CheckNavigationAllowed(service, kPausedTab,
+                                     GURL("https://allowed.example/start"),
+                                     GURL("https://allowed.example/next")));
+}
+
 TEST_F(AgentServiceTest, SetTabStatesValidationAndAtomicity) {
   using Activity = Agent::Conversation::Task::TabState;
   using State = TabActivityState;
@@ -2196,6 +2243,106 @@ TEST_F(AgentServiceTest, StartUpdateAndStopTaskCoordinateDefaultTabGroup) {
   tab_strip.CloseAllTabs();
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+TEST_F(AgentServiceTest, PauseTabActuationEnforcesWriteRevocationAcrossAgents) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id_a =
+      LoadAgentWithConversations(service, {"c1"}, "Agent A");
+  const extensions::ExtensionId id_b =
+      LoadAgentWithConversations(service, {"c2"}, "Agent B");
+
+  const tabs::TabHandle kTab(42);
+  ASSERT_TRUE(service->StartTask(id_a, "c1", MakeTask({kTab})));
+  ASSERT_TRUE(service->StartTask(id_b, "c2", MakeTask({kTab}, {kTab})));
+
+  AgentPermissionsManager* manager_a = service->GetPermissionsManager(id_a);
+  AgentPermissionsManager* manager_b = service->GetPermissionsManager(id_b);
+  ASSERT_NE(nullptr, manager_a);
+  ASSERT_NE(nullptr, manager_b);
+
+  auto resolver = base::BindRepeating(
+      [](tabs::TabHandle tab, std::string_view)
+          -> std::optional<NavigableInfo> { return NavigableInfo{.tab = tab}; },
+      kTab);
+  ASSERT_TRUE(manager_a->RegisterSession("sess-a", resolver));
+  ASSERT_TRUE(manager_a->AttachSession("sess-a", "c1"));
+  ASSERT_TRUE(manager_b->RegisterSession("sess-b", resolver));
+  ASSERT_TRUE(manager_b->AttachSession("sess-b", "c2"));
+
+  {
+    base::test::TestFuture<RequestAccessResult> fa;
+    base::test::TestFuture<RequestAccessResult> fb;
+    manager_a->RequestAccess("sess-a", {{"nav-1", TabAccessLevel::kWrite}},
+                             fa.GetCallback());
+    manager_b->RequestAccess("sess-b", {{"nav-1", TabAccessLevel::kWrite}},
+                             fb.GetCallback());
+    EXPECT_TRUE(fa.Take().approved);
+    EXPECT_TRUE(fb.Take().approved);
+  }
+
+  NavigableAccessLevels lowered_a;
+  NavigableAccessLevels lowered_b;
+  manager_a->SetOnAccessChanged(
+      "sess-a",
+      base::BindRepeating(
+          [](NavigableAccessLevels* out, const NavigableAccessLevels& levels,
+             std::optional<std::string>) { *out = levels; },
+          &lowered_a));
+  manager_b->SetOnAccessChanged(
+      "sess-b",
+      base::BindRepeating(
+          [](NavigableAccessLevels* out, const NavigableAccessLevels& levels,
+             std::optional<std::string>) { *out = levels; },
+          &lowered_b));
+
+  // Pausing `kTab` lowers write access to `kRead` across both agents (both
+  // write-only and write+read, since write implies read), keeps `kRead`
+  // allowed, and rejects new `kWrite` requests until resumed.
+  ASSERT_TRUE(service->PauseTabActuation(kTab));
+  EXPECT_EQ(lowered_a,
+            (NavigableAccessLevels{{"nav-1", TabAccessLevel::kRead}}));
+  EXPECT_EQ(lowered_b,
+            (NavigableAccessLevels{{"nav-1", TabAccessLevel::kRead}}));
+  EXPECT_EQ(manager_a->GetGrantedAccessForTesting("sess-a"),
+            (NavigableAccessLevels{{"nav-1", TabAccessLevel::kRead}}));
+  EXPECT_EQ(manager_b->GetGrantedAccessForTesting("sess-b"),
+            (NavigableAccessLevels{{"nav-1", TabAccessLevel::kRead}}));
+
+  {
+    base::test::TestFuture<RequestAccessResult> ra;
+    base::test::TestFuture<RequestAccessResult> rb;
+    manager_a->RequestAccess("sess-a", {{"nav-1", TabAccessLevel::kRead}},
+                             ra.GetCallback());
+    manager_b->RequestAccess("sess-b", {{"nav-1", TabAccessLevel::kRead}},
+                             rb.GetCallback());
+    EXPECT_TRUE(ra.Take().approved);
+    EXPECT_TRUE(rb.Take().approved);
+  }
+
+  {
+    base::test::TestFuture<RequestAccessResult> fa;
+    base::test::TestFuture<RequestAccessResult> fb;
+    manager_a->RequestAccess("sess-a", {{"nav-1", TabAccessLevel::kWrite}},
+                             fa.GetCallback());
+    manager_b->RequestAccess("sess-b", {{"nav-1", TabAccessLevel::kWrite}},
+                             fb.GetCallback());
+    EXPECT_FALSE(fa.Take().approved);
+    EXPECT_FALSE(fb.Take().approved);
+  }
+
+  ASSERT_TRUE(service->ResumeTabActuation(kTab));
+  {
+    base::test::TestFuture<RequestAccessResult> fa;
+    base::test::TestFuture<RequestAccessResult> fb;
+    manager_a->RequestAccess("sess-a", {{"nav-1", TabAccessLevel::kWrite}},
+                             fa.GetCallback());
+    manager_b->RequestAccess("sess-b", {{"nav-1", TabAccessLevel::kWrite}},
+                             fb.GetCallback());
+    EXPECT_TRUE(fa.Take().approved);
+    EXPECT_TRUE(fb.Take().approved);
+  }
+}
 
 }  // namespace
 }  // namespace agents

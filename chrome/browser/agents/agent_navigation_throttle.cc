@@ -27,8 +27,7 @@ namespace agents {
 // static
 void AgentNavigationThrottle::MaybeCreateAndAdd(
     content::NavigationThrottleRegistry& registry) {
-  if (!base::FeatureList::IsEnabled(features::kAgents) ||
-      !base::FeatureList::IsEnabled(features::kAgentsOriginGating)) {
+  if (!base::FeatureList::IsEnabled(features::kAgents)) {
     return;
   }
 
@@ -78,21 +77,48 @@ AgentNavigationThrottle::WillRedirectRequest() {
   return WillStartOrRedirectRequest();
 }
 
+content::NavigationThrottle::ThrottleCheckResult
+AgentNavigationThrottle::WillFailRequest() {
+  return GetAgentService()->IsTabActuationPaused(tab_handle_)
+             ? CANCEL_AND_IGNORE
+             : PROCEED;
+}
+
+content::NavigationThrottle::ThrottleCheckResult
+AgentNavigationThrottle::WillProcessResponse() {
+  return GetAgentService()->IsTabActuationPaused(tab_handle_)
+             ? CANCEL_AND_IGNORE
+             : PROCEED;
+}
+
 const char* AgentNavigationThrottle::GetNameForLogging() {
   return "AgentNavigationThrottle";
 }
 
-content::NavigationThrottle::ThrottleCheckResult
-AgentNavigationThrottle::WillStartOrRedirectRequest() {
+AgentService* AgentNavigationThrottle::GetAgentService() const {
   content::WebContents* web_contents = navigation_handle()->GetWebContents();
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   CHECK(profile);
   AgentService* service = AgentServiceFactory::GetForProfile(profile);
   CHECK(service);
+  return service;
+}
+
+content::NavigationThrottle::ThrottleCheckResult
+AgentNavigationThrottle::WillStartOrRedirectRequest() {
+  AgentService* service = GetAgentService();
+
+  if (service->IsTabActuationPaused(tab_handle_)) {
+    return CANCEL_AND_IGNORE;
+  }
+  if (!base::FeatureList::IsEnabled(features::kAgentsOriginGating)) {
+    return PROCEED;
+  }
 
   // Avoid treating an error page or sandboxed document's URL as a committed
   // origin for same-origin checks.
+  content::WebContents* web_contents = navigation_handle()->GetWebContents();
   const GURL source =
       web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque()
           ? GURL()

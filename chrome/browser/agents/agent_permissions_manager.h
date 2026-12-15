@@ -73,6 +73,11 @@ class AgentPermissionsManager {
   using NavigableResolver =
       base::RepeatingCallback<std::optional<NavigableInfo>(
           std::string_view navigable_id)>;
+  // Returns whether agent actuation on `tab` is currently paused by the user.
+  // May be null if no pause tracking is wired (all tabs treated as unpaused).
+  // The manager runs it only synchronously inside its own methods, so the owner
+  // can bind it with `base::Unretained()`.
+  using TabPausedLookup = base::RepeatingCallback<bool(tabs::TabHandle)>;
   using RequestAccessCallback = base::OnceCallback<void(RequestAccessResult)>;
   // Receives the new level of each navigable whose access was lowered.
   // Navigables that are not listed keep their level. `reason` optionally says
@@ -81,7 +86,8 @@ class AgentPermissionsManager {
       base::RepeatingCallback<void(const NavigableAccessLevels& navigables,
                                    std::optional<std::string> reason)>;
 
-  explicit AgentPermissionsManager(ConversationLookup conversation_lookup);
+  explicit AgentPermissionsManager(ConversationLookup conversation_lookup,
+                                   TabPausedLookup tab_paused_lookup = {});
   AgentPermissionsManager(const AgentPermissionsManager&) = delete;
   AgentPermissionsManager& operator=(const AgentPermissionsManager&) = delete;
   ~AgentPermissionsManager();
@@ -133,10 +139,18 @@ class AgentPermissionsManager {
   // null `listener` removes the current one. Does nothing if `session_id` is
   // not registered.
   //
-  // TODO(b/592594343): Run the listener when task permissions shrink or the
-  // task stops. Nothing runs it yet.
+  // TODO(b/592594343): Also run the listener when task permissions shrink or
+  // the task stops.
   void SetOnAccessChanged(std::string_view session_id,
                           AccessChangedCallback listener);
+
+  // Enforces a user-initiated actuation pause on `tab` across all registered
+  // sessions: lowers any granted navigable mapped to `tab` to the level allowed
+  // while paused (capped at `kRead` since write implies read, or `kNone` if the
+  // session no longer has an active task granting access), removes `kNone`
+  // entries from granted access, and notifies each affected session's
+  // `AccessChangedCallback` synchronously.
+  void OnTabActuationPaused(tabs::TabHandle tab);
 
  private:
   struct SessionState;
@@ -147,8 +161,12 @@ class AgentPermissionsManager {
   const Agent::Conversation::Task* GetActiveTask(
       std::string_view conversation_id) const;
 
+  // Returns whether actuation on `tab` is currently paused by the user.
+  bool IsTabActuationPaused(tabs::TabHandle tab) const;
+
   SEQUENCE_CHECKER(sequence_checker_);
   ConversationLookup conversation_lookup_;
+  TabPausedLookup tab_paused_lookup_;
   // Registered sessions, keyed by WebDriver BiDi session ID. Owned via
   // `std::unique_ptr` so pending `RequestAccess()` replies are tied to each
   // registration's lifetime rather than to its ID.

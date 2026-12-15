@@ -15,9 +15,12 @@ class NavigationThrottleRegistry;
 
 namespace agents {
 
+class AgentService;
+
 // Gates browser-initiated API navigations (such as WebDriver BiDi
 // `browsingContext.navigate`) in tabs belonging to an active agent task's
-// `allowed_write_tabs` against the task's `allowed_origins`.
+// `allowed_write_tabs`, blocking navigations while actuation is paused by the
+// user and checking unpaused navigations against the task's `allowed_origins`.
 class AgentNavigationThrottle : public content::NavigationThrottle {
  public:
   static void MaybeCreateAndAdd(content::NavigationThrottleRegistry& registry);
@@ -31,9 +34,12 @@ class AgentNavigationThrottle : public content::NavigationThrottle {
   // content::NavigationThrottle:
   ThrottleCheckResult WillStartRequest() override;
   ThrottleCheckResult WillRedirectRequest() override;
+  ThrottleCheckResult WillFailRequest() override;
+  ThrottleCheckResult WillProcessResponse() override;
   const char* GetNameForLogging() override;
 
  private:
+  AgentService* GetAgentService() const;
   ThrottleCheckResult WillStartOrRedirectRequest();
   void OnGatingDecision(bool is_allowed);
 

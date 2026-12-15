@@ -208,8 +208,12 @@ class AgentService : public KeyedService,
   // `kPausedByAgent` > `kIdle`.
   TabActivityState GetTabActivityState(tabs::TabHandle tab) const;
 
+  // Returns whether agent actuation on `tab` is currently paused by the user.
+  bool IsTabActuationPaused(tabs::TabHandle tab) const;
+
   // Pauses agent actuation on `tab` while an active task has write access to
-  // it, and notifies observers. Pause state is tab-scoped across all agents and
+  // it, revokes write access across all agents' `AgentPermissionsManager`s, and
+  // notifies observers. Pause state is tab-scoped across all agents and
   // persists across `SetTabStates()` updates until `ResumeTabActuation()` is
   // called or no active task retains write access to `tab`. Returns false
   // without changing state if `tab` is not currently in
@@ -248,8 +252,9 @@ class AgentService : public KeyedService,
   // `source` to `destination` is allowed by the active tasks that include `tab`
   // in `allowed_write_tabs` (and `GetAutoApprovePermissions()` for `http(s)`
   // destinations). Non-`http(s)` schemes other than `about:blank` are always
-  // blocked. Returns false asynchronously if `features::kAgentsOriginGating` is
-  // disabled or after `Shutdown()`.
+  // blocked. Returns false asynchronously if actuation on `tab` is paused by
+  // the user, if `features::kAgentsOriginGating` is disabled, or after
+  // `Shutdown()`.
   void IsNavigationAllowed(tabs::TabHandle tab,
                            const GURL& source,
                            const GURL& destination,
