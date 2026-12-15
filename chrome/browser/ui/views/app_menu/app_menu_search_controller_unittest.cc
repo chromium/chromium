@@ -741,6 +741,7 @@ TEST_F(AppMenuSearchControllerTest,
   EXPECT_EQ(items[0]->GetType(), AppMenuSearchItem::Type::kBookmark);
   EXPECT_EQ(items[0]->GetSecondaryText(), u"google.com");
 
+  bookmarks_menu.OnMenuClosed();
   menu_root_->ResetActionList();
 }
 

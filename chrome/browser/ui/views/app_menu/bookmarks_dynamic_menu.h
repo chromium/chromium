@@ -82,6 +82,7 @@ class BookmarksDynamicMenu : public AppMenuContextMenuDelegate,
   }
 
   void BuildBookmarksActions(actions::BaseAction* parent_item);
+  void OnMenuClosed();
 
   static const GURL* GetBookmarkUrl(const actions::BaseAction* action);
 
