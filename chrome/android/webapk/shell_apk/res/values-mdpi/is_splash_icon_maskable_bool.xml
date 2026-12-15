@@ -5,6 +5,15 @@ Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
 
+<!-- The WebAPK minting server rewrites every boolean token in this file to
+     the maskability of the splash icon it picked for this density. Keep
+     any other boolean words out of this file (comments included). -->
 <resources>
     <bool name="is_splash_icon_maskable">false</bool>
+    <!-- Inset used by drawable-v31/os_splash_icon.xml and
+         SplashUtilsForS#createSplashView(). The name of the referenced
+         fraction ends with the same boolean token as the value above, so the
+         server rewrite keeps it in sync with is_splash_icon_maskable. The
+         values live in values/dimens.xml. -->
+    <item name="splash_icon_inset" type="fraction">@fraction/splash_icon_inset_for_maskable_false</item>
 </resources>

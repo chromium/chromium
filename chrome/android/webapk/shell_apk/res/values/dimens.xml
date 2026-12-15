@@ -16,4 +16,16 @@ found in the LICENSE file.
     <dimen name="dialog_content_top_padding">6dp</dimen>
     <dimen name="title_bottom_padding">6dp</dimen>
     <dimen name="list_column_padding">16dp</dimen>
+
+    <!-- Insets applied to the splash icon by drawable-v31/os_splash_icon.xml
+         and by SplashUtilsForS#createSplashView() on Android S+. The OS
+         starting window masks the icon into an adaptive shape that keeps the
+         central 2/3 of the drawable bounds. A square non-maskable icon has to
+         be inset by at least (1 - (2/3) / sqrt(2)) / 2 ~= 26.43% per side so
+         that its corners stay inside the mask circle, rounded up to 26.5%.
+         Maskable icons already contain a safe zone and are not inset.
+         @fraction/splash_icon_inset (values-<density>/is_splash_icon_maskable_bool.xml)
+         points at one of these depending on @bool/is_splash_icon_maskable. -->
+    <fraction name="splash_icon_inset_for_maskable_true">0%</fraction>
+    <fraction name="splash_icon_inset_for_maskable_false">26.5%</fraction>
 </resources>

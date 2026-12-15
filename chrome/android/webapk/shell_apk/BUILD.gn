@@ -210,6 +210,7 @@ template("webapk_tmpl") {
       "res/drawable-mdpi/shortcut_3_icon.png",
       "res/drawable-mdpi/shortcut_4_icon.png",
       "res/drawable-mdpi/splash_icon.xml",
+      "res/drawable-v31/os_splash_icon.xml",
       "res/drawable-xhdpi/ic_site_settings.png",
       "res/drawable-xhdpi/notification_badge.png",
       "res/drawable-xhdpi/shortcut_1_icon.png",

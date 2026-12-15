@@ -12,11 +12,17 @@ import static org.mockito.Mockito.when;
 import static org.robolectric.Robolectric.setupActivity;
 
 import android.app.Activity;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 import android.view.View;
+import android.widget.ImageView;
 import android.window.SplashScreen;
 import android.window.SplashScreenView;
 
@@ -55,7 +61,84 @@ public final class SplashUtilsUnitTest {
         Activity testActivity = setupActivity(Activity.class);
         View view = SplashUtilsForS.createSplashView(testActivity);
         Assert.assertNotNull(view);
-        Assert.assertNotNull(view.findViewById(R.id.splashscreen_icon_view));
+        ImageView iconView = view.findViewById(R.id.splashscreen_icon_view);
+        Assert.assertNotNull(iconView);
+
+        // The icon is @drawable/os_splash_icon (26.5% inset for the template's non-maskable icon)
+        // on the splash background.
+        Assert.assertTrue(iconView.getDrawable() instanceof AdaptiveIconDrawable);
+        AdaptiveIconDrawable icon = (AdaptiveIconDrawable) iconView.getDrawable();
+        Assert.assertTrue(icon.getForeground() instanceof InsetDrawable);
+        InsetDrawable foreground = (InsetDrawable) icon.getForeground();
+        Assert.assertTrue(foreground.getDrawable() instanceof BitmapDrawable);
+        foreground.setBounds(0, 0, 1000, 1000);
+        Rect padding = new Rect();
+        foreground.getPadding(padding);
+        Assert.assertEquals(new Rect(265, 265, 265, 265), padding);
+        Assert.assertEquals(
+                ((ColorDrawable) view.getBackground()).getColor(),
+                ((ColorDrawable) icon.getBackground()).getColor());
+    }
+
+    @Test
+    @Config(sdk = 31, qualifiers = "night")
+    public void testCreateSplashViewForSWhenNightMode() {
+        Activity testActivity = setupActivity(Activity.class);
+        View view = SplashUtilsForS.createSplashView(testActivity);
+        ImageView iconView = view.findViewById(R.id.splashscreen_icon_view);
+        AdaptiveIconDrawable icon = (AdaptiveIconDrawable) iconView.getDrawable();
+
+        Assert.assertEquals(
+                Color.parseColor("#202020"), ((ColorDrawable) view.getBackground()).getColor());
+        Assert.assertEquals(
+                Color.parseColor("#202020"), ((ColorDrawable) icon.getBackground()).getColor());
+    }
+
+    /** Test that the icon background follows the view's background, not the night mode. */
+    @Test
+    @Config(sdk = 31, qualifiers = "night")
+    public void testGetBackgroundColorUsesViewBackground() {
+        Activity testActivity = setupActivity(Activity.class);
+        View lightView = new View(testActivity);
+        lightView.setBackgroundColor(Color.WHITE);
+        Assert.assertEquals(
+                Color.WHITE, SplashUtilsForS.getBackgroundColor(lightView, testActivity));
+
+        // Without a color background, fall back to the night mode.
+        Assert.assertEquals(
+                Color.parseColor("#202020"),
+                SplashUtilsForS.getBackgroundColor(new View(testActivity), testActivity));
+    }
+
+    /** Test that {@code @drawable/os_splash_icon} insets the template's non-maskable icon. */
+    @Test
+    @Config(sdk = 31)
+    public void testOsSplashIconIsInsetForNonMaskableSplashIcon() {
+        Activity testActivity = setupActivity(Activity.class);
+        Resources resources = testActivity.getResources();
+
+        Assert.assertFalse(resources.getBoolean(R.bool.is_splash_icon_maskable));
+        Assert.assertEquals(
+                0.265f, resources.getFraction(R.fraction.splash_icon_inset, 1, 1), 0.0005f);
+        // The minting server switches to this value for maskable icons.
+        Assert.assertEquals(
+                0f,
+                resources.getFraction(R.fraction.splash_icon_inset_for_maskable_true, 1, 1),
+                0f);
+        Assert.assertEquals(
+                0.265f,
+                resources.getFraction(R.fraction.splash_icon_inset_for_maskable_false, 1, 1),
+                0.0005f);
+
+        Drawable drawable = resources.getDrawable(R.drawable.os_splash_icon, null);
+        Assert.assertTrue(drawable instanceof InsetDrawable);
+        drawable.setBounds(0, 0, 1000, 1000);
+        Rect padding = new Rect();
+        drawable.getPadding(padding);
+        Assert.assertEquals(265, padding.left);
+        Assert.assertEquals(265, padding.top);
+        Assert.assertEquals(265, padding.right);
+        Assert.assertEquals(265, padding.bottom);
     }
 
     @Test

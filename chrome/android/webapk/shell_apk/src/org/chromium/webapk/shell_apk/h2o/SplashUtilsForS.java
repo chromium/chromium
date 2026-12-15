@@ -9,10 +9,11 @@ import static org.chromium.webapk.shell_apk.h2o.SplashUtils.createScaledBitmapAn
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Resources;
-import android.graphics.Bitmap;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.drawable.Icon;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION_CODES;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -172,18 +173,14 @@ class SplashUtilsForS {
     static View createSplashView(Context context) {
         View view = LayoutInflater.from(context).inflate(R.layout.splash_screen_view, null);
         ImageView imageView = view.findViewById(R.id.splashscreen_icon_view);
-        Bitmap icon =
-                WebApkUtils.decodeBitmapFromDrawable(
-                        context.getResources(), R.drawable.splash_icon);
+        Drawable icon = getOsSplashIcon(context.getResources());
         if (icon != null && imageView != null) {
-            // On Android S+, values-v31/styles.xml sets android:windowSplashScreenAnimatedIcon to
-            // @drawable/splash_icon, which Android's SplashScreen starting window always masks
-            // into an adaptive circle regardless of R.bool.is_splash_icon_maskable. Always wrap
-            // the bitmap with Icon.createWithAdaptiveBitmap so this view matches the OS starting
-            // window and does not jump from a circle to a square.
-            // TODO(crbug.com/570598402): The adaptive mask crops non-maskable splash icons. Pad
-            // them (in the WebAPK minting server and here) so that they fit inside the mask.
-            imageView.setImageIcon(Icon.createWithAdaptiveBitmap(icon));
+            // Mask the icon like the OS starting window does so that it doesn't change when this
+            // view replaces that window. AdaptiveIconDrawable paints transparent pixels black, so
+            // fill its background layer with the view's background.
+            imageView.setImageDrawable(
+                    new AdaptiveIconDrawable(
+                            new ColorDrawable(getBackgroundColor(view, context)), icon));
         }
         if (imageView != null) {
             view.addOnLayoutChangeListener(
@@ -209,5 +206,29 @@ class SplashUtilsForS {
                     });
         }
         return view;
+    }
+
+    private static @Nullable Drawable getOsSplashIcon(Resources resources) {
+        try {
+            return resources.getDrawable(R.drawable.os_splash_icon, null);
+        } catch (Resources.NotFoundException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Returns the background color of the splash view. Use this rather than {@link
+     * WebApkUtils#inDarkMode}: WebAPKs minted without the -night resources show a light splash
+     * screen even in dark mode.
+     */
+    static int getBackgroundColor(View view, Context context) {
+        Drawable background = view.getBackground();
+        if (background instanceof ColorDrawable) {
+            return ((ColorDrawable) background).getColor();
+        }
+        Resources resources = context.getResources();
+        return WebApkUtils.inDarkMode(context)
+                ? WebApkUtils.getColor(resources, R.color.dark_background_color_non_empty)
+                : WebApkUtils.getColor(resources, R.color.background_color_non_empty);
     }
 }

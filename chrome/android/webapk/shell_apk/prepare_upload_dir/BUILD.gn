@@ -45,6 +45,7 @@ copy_dir("copy_res_to_upload_dir") {
     "drawable-mdpi/shortcut_3_icon.png",
     "drawable-mdpi/shortcut_4_icon.png",
     "drawable-mdpi/splash_icon.xml",
+    "drawable-v31/os_splash_icon.xml",
     "drawable-xhdpi/ic_site_settings.png",
     "drawable-xhdpi/notification_badge.png",
     "drawable-xhdpi/shortcut_1_icon.png",

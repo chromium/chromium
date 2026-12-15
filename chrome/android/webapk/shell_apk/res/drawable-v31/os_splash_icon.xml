@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<!-- The icon shown by the Android S+ OS starting window
+     (android:windowSplashScreenAnimatedIcon in values-v31/styles.xml).
+
+     The starting window always masks the icon into an adaptive shape that
+     keeps only the central 2/3 of the drawable bounds, regardless of
+     @bool/is_splash_icon_maskable. Insetting the bitmap by
+     @fraction/splash_icon_inset (26.5% for non-maskable icons, 0% for
+     maskable icons, see values/dimens.xml) keeps the whole icon inside the
+     mask instead of cropping its corners.
+
+     @drawable/splash_icon itself must stay a plain <bitmap>: the shell and
+     Chrome decode it as a BitmapDrawable. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/splash_icon"
+    android:inset="@fraction/splash_icon_inset"/>
