@@ -10,10 +10,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
@@ -40,6 +43,7 @@ import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModelSelector;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.test.util.MockitoHelper;
 
@@ -273,5 +277,183 @@ public class TabModelUtilsUnitTest {
 
         List<Tab> unpinnedOnly = TabModelUtils.getUnpinnedTabs(mTabModel);
         assertEquals(List.of(unpinnedTab), unpinnedOnly);
+    }
+
+    @Test
+    public void testSelectRelativeTab_skipsCollapsedGroups() {
+        TabGroupId collapsedGroup1 = TabGroupId.generateNew();
+        TabGroupId collapsedGroup2 = TabGroupId.generateNew();
+        TabGroupId collapsedGroup3 = TabGroupId.generateNew();
+        TabGroupId expandedGroup = TabGroupId.generateNew();
+
+        // Layout: [0: collapsed1, 1: ungrouped, 2: collapsed2, 3: collapsed2, 4: expanded,
+        //          5: expanded, 6: ungrouped, 7: collapsed3]
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {
+                            collapsedGroup1,
+                            null,
+                            collapsedGroup2,
+                            collapsedGroup2,
+                            expandedGroup,
+                            expandedGroup,
+                            null,
+                            collapsedGroup3
+                        },
+                        List.of(collapsedGroup1, collapsedGroup2, collapsedGroup3));
+
+        // Forward from 1 skips collapsed2 (2, 3) with a single collapsed-state query and lands on
+        // expanded group tab 4.
+        when(tabModel.index()).thenReturn(1);
+        assertSelectsRelativeTab(tabModel, /* forward= */ true, 4);
+        verify(tabModel, times(1)).getTabGroupCollapsed(collapsedGroup2);
+
+        // Forward from 4 steps within the multi-tab expanded group to 5.
+        when(tabModel.index()).thenReturn(4);
+        assertSelectsRelativeTab(tabModel, /* forward= */ true, 5);
+
+        // Forward from 5 leaves the expanded group to ungrouped tab 6.
+        when(tabModel.index()).thenReturn(5);
+        assertSelectsRelativeTab(tabModel, /* forward= */ true, 6);
+
+        // Forward from 6 wraps past adjacent collapsed groups (7: collapsed3, 0: collapsed1) to 1.
+        when(tabModel.index()).thenReturn(6);
+        assertSelectsRelativeTab(tabModel, /* forward= */ true, 1);
+
+        // Backward from 5 steps within the multi-tab expanded group to 4.
+        when(tabModel.index()).thenReturn(5);
+        assertSelectsRelativeTab(tabModel, /* forward= */ false, 4);
+
+        // Backward from 4 skips collapsed2 (3, 2) with a single query and lands on index 1.
+        when(tabModel.index()).thenReturn(4);
+        assertSelectsRelativeTab(tabModel, /* forward= */ false, 1);
+        verify(tabModel, times(1)).getTabGroupCollapsed(collapsedGroup2);
+
+        // Backward from 1 wraps past adjacent collapsed groups (0: collapsed1, 7: collapsed3) to 6.
+        when(tabModel.index()).thenReturn(1);
+        assertSelectsRelativeTab(tabModel, /* forward= */ false, 6);
+    }
+
+    @Test
+    public void testSelectRelativeTab_onlyCurrentTabUncollapsed_noOps() {
+        TabGroupId collapsedGroup = TabGroupId.generateNew();
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {null, collapsedGroup, collapsedGroup},
+                        List.of(collapsedGroup));
+        when(tabModel.index()).thenReturn(0);
+
+        assertSelectRelativeTabNoOp(tabModel, /* forward= */ true);
+        assertSelectRelativeTabNoOp(tabModel, /* forward= */ false);
+    }
+
+    @Test
+    public void testSelectRelativeTab_currentTabCollapsed_selectsUncollapsedTab() {
+        TabGroupId collapsedGroup = TabGroupId.generateNew();
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {null, collapsedGroup, collapsedGroup},
+                        List.of(collapsedGroup));
+        when(tabModel.index()).thenReturn(1);
+
+        assertSelectsRelativeTab(tabModel, /* forward= */ true, 0);
+        assertSelectsRelativeTab(tabModel, /* forward= */ false, 0);
+    }
+
+    @Test
+    public void testSelectRelativeTab_skipsNullTab() {
+        TabModel tabModel = setUpMockTabModel(new TabGroupId[] {null, null, null}, List.of());
+        when(tabModel.getTabAt(1)).thenReturn(null);
+
+        when(tabModel.index()).thenReturn(0);
+        assertSelectsRelativeTab(tabModel, /* forward= */ true, 2);
+
+        when(tabModel.index()).thenReturn(2);
+        assertSelectsRelativeTab(tabModel, /* forward= */ false, 0);
+
+        // When the only other slot is null, both directions are no-ops.
+        TabModel onlyOtherSlotNull = setUpMockTabModel(new TabGroupId[] {null, null}, List.of());
+        when(onlyOtherSlotNull.getTabAt(1)).thenReturn(null);
+        when(onlyOtherSlotNull.index()).thenReturn(0);
+        assertSelectRelativeTabNoOp(onlyOtherSlotNull, /* forward= */ true);
+        assertSelectRelativeTabNoOp(onlyOtherSlotNull, /* forward= */ false);
+    }
+
+    @Test
+    public void testSelectRelativeTab_allTabsCollapsed_noOps() {
+        TabGroupId collapsedGroup = TabGroupId.generateNew();
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {collapsedGroup, collapsedGroup}, List.of(collapsedGroup));
+        when(tabModel.index()).thenReturn(0);
+
+        assertSelectRelativeTabNoOp(tabModel, /* forward= */ true);
+        verify(tabModel, times(1)).getTabGroupCollapsed(collapsedGroup);
+        assertSelectRelativeTabNoOp(tabModel, /* forward= */ false);
+        verify(tabModel, times(1)).getTabGroupCollapsed(collapsedGroup);
+    }
+
+    @Test
+    public void testSelectRelativeTab_outOfBoundsActiveIndex_noOps() {
+        TabGroupId collapsedGroup = TabGroupId.generateNew();
+        TabModel tabModel =
+                setUpMockTabModel(
+                        new TabGroupId[] {collapsedGroup, collapsedGroup}, List.of(collapsedGroup));
+
+        for (int outOfBoundsIndex : new int[] {TabList.INVALID_TAB_INDEX, -2, 2}) {
+            when(tabModel.index()).thenReturn(outOfBoundsIndex);
+            assertSelectRelativeTabNoOp(tabModel, /* forward= */ true);
+            assertSelectRelativeTabNoOp(tabModel, /* forward= */ false);
+        }
+    }
+
+    @Test
+    public void testSelectRelativeTab_emptyModel_noOps() {
+        TabModel tabModel = setUpMockTabModel(new TabGroupId[0], List.of());
+        when(tabModel.index()).thenReturn(TabList.INVALID_TAB_INDEX);
+
+        assertSelectRelativeTabNoOp(tabModel, /* forward= */ true);
+        verify(tabModel, never()).index();
+        assertSelectRelativeTabNoOp(tabModel, /* forward= */ false);
+        verify(tabModel, never()).index();
+    }
+
+    @Test
+    public void testSelectRelativeTab_singleTab_noOps() {
+        TabModel tabModel = setUpMockTabModel(new TabGroupId[] {null}, List.of());
+        when(tabModel.index()).thenReturn(0);
+
+        assertSelectRelativeTabNoOp(tabModel, /* forward= */ true);
+        verify(tabModel, never()).index();
+        assertSelectRelativeTabNoOp(tabModel, /* forward= */ false);
+        verify(tabModel, never()).index();
+    }
+
+    private static TabModel setUpMockTabModel(
+            TabGroupId[] tabGroupIds, List<TabGroupId> collapsedGroups) {
+        TabModel tabModel = mock(TabModel.class);
+        when(tabModel.getCount()).thenReturn(tabGroupIds.length);
+        for (int i = 0; i < tabGroupIds.length; i++) {
+            Tab tab = mock(Tab.class);
+            when(tab.getTabGroupId()).thenReturn(tabGroupIds[i]);
+            when(tabModel.getTabAt(i)).thenReturn(tab);
+        }
+        for (TabGroupId groupId : collapsedGroups) {
+            when(tabModel.getTabGroupCollapsed(groupId)).thenReturn(true);
+        }
+        return tabModel;
+    }
+
+    private static void assertSelectsRelativeTab(
+            TabModel tabModel, boolean forward, int expectedIndex) {
+        clearInvocations(tabModel);
+        TabModelUtils.selectRelativeTab(tabModel, forward);
+        verify(tabModel).setIndex(expectedIndex, TabSelectionType.FROM_USER);
+    }
+
+    private static void assertSelectRelativeTabNoOp(TabModel tabModel, boolean forward) {
+        clearInvocations(tabModel);
+        TabModelUtils.selectRelativeTab(tabModel, forward);
+        verify(tabModel, never()).setIndex(anyInt(), anyInt());
     }
 }

@@ -5078,19 +5078,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 newTabPage.listenToFeed(mRootUiCoordinator.getReadAloudControllerSupplier());
                 RecordUserAction.record("MobileMenuListenToFeed");
             }
-        } else if (id == R.id.select_next_tab) {
-            TabModel currentTabModel = getCurrentTabModel();
-            int tabCount = currentTabModel.getCount();
-            if (tabCount > 1) {
-                TabModelUtils.setIndex(currentTabModel, (currentTabModel.index() + 1) % tabCount);
-            }
-        } else if (id == R.id.select_previous_tab) {
-            TabModel currentTabModel = getCurrentTabModel();
-            int tabCount = currentTabModel.getCount();
-            if (tabCount > 1) {
-                TabModelUtils.setIndex(
-                        currentTabModel, (currentTabModel.index() + tabCount - 1) % tabCount);
-            }
+        } else if (id == R.id.select_next_tab || id == R.id.select_previous_tab) {
+            TabModelUtils.selectRelativeTab(
+                    getCurrentTabModel(), /* forward= */ id == R.id.select_next_tab);
         } else if (id == R.id.select_tab_0
                 || id == R.id.select_tab_1
                 || id == R.id.select_tab_2

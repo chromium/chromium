@@ -15,12 +15,14 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabHidingType;
 import org.chromium.chrome.browser.tab.TabSelectionType;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
 
 /**
@@ -132,6 +134,41 @@ public class TabModelUtils {
      */
     public static void setIndex(TabModel model, int index) {
         model.setIndex(index, TabSelectionType.FROM_USER);
+    }
+
+    /**
+     * Activates the next or previous non-null tab in {@code model} that does not belong to a
+     * collapsed tab group, wrapping around the ends of the model. No-ops if fewer than two tabs
+     * exist, the active index is out of bounds, or no other eligible tab exists.
+     *
+     * @param model The {@link TabModel} to act on.
+     * @param forward Whether to advance forward ({@code true}) or backward ({@code false}).
+     */
+    public static void selectRelativeTab(TabModel model, boolean forward) {
+        int tabCount = model.getCount();
+        if (tabCount <= 1) return;
+
+        int startIndex = model.index();
+        if (startIndex < 0 || startIndex >= tabCount) return;
+
+        int delta = forward ? 1 : -1;
+        int nextIndex = Math.floorMod(startIndex + delta, tabCount);
+        @Nullable TabGroupId lastCollapsedGroupId = null;
+        while (nextIndex != startIndex) {
+            @Nullable Tab tab = model.getTabAt(nextIndex);
+            if (tab != null) {
+                @Nullable TabGroupId tabGroupId = tab.getTabGroupId();
+                if (tabGroupId == null) break;
+                if (!Objects.equals(tabGroupId, lastCollapsedGroupId)) {
+                    if (!model.getTabGroupCollapsed(tabGroupId)) break;
+                    lastCollapsedGroupId = tabGroupId;
+                }
+            }
+            nextIndex = Math.floorMod(nextIndex + delta, tabCount);
+        }
+        if (nextIndex == startIndex) return;
+
+        setIndex(model, nextIndex);
     }
 
     /**
