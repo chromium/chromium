@@ -605,6 +605,13 @@ scoped_refptr<EntryImpl> BackendImpl::CreateEntryImpl(const std::string& key) {
     }
   }
 
+  // Trying to check for existing entry or collisions may have detected a
+  // fatal error.
+  if (disabled_) {
+    stats_.OnEvent(Stats::CREATE_ERROR);
+    return nullptr;
+  }
+
   // The general flow is to allocate disk space and initialize the entry data,
   // followed by saving that to disk, then linking the entry though the index
   // and finally through the lists. If there is a crash in this process, we may
@@ -1935,6 +1942,9 @@ void BackendImpl::SubstractStorageSize(int32_t bytes) {
 }
 
 void BackendImpl::IncreaseNumRefs() {
+  // We shouldn't be increasing `num_refs_` from 0 if we triggered
+  // `disabled_` since it means a restart after a fatal error is pending.
+  DCHECK(!disabled_ || num_refs_ > 0);
   num_refs_++;
   if (max_refs_ < num_refs_)
     max_refs_ = num_refs_;
@@ -1944,10 +1954,11 @@ void BackendImpl::DecreaseNumRefs() {
   DCHECK(num_refs_);
   num_refs_--;
 
-  if (!num_refs_ && disabled_)
+  if (!num_refs_ && disabled_) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(&BackendImpl::RestartCache, GetWeakPtr(), true));
+  }
 }
 
 void BackendImpl::IncreaseNumEntries() {
