@@ -20,6 +20,7 @@ import org.junit.runners.Parameterized.UseParametersRunnerFactory;
 
 import org.chromium.android_webview.AwContents;
 import org.chromium.android_webview.AwNavigationInitiator;
+import org.chromium.android_webview.AwNavigationParams;
 import org.chromium.android_webview.common.PlatformServiceBridge;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
@@ -247,6 +248,12 @@ public class AwPageLoadMetricsTest extends AwParameterizedTest {
     public void testNavigationInitiatorMetricsForNavigate() throws Throwable {
         final String data = "<html><head></head><body><p>Hello World</p></body></html>";
         final String url = mWebServer.setResponse(MAIN_FRAME_FILE, data, null);
+        final AwNavigationParams params =
+                new AwNavigationParams(
+                        url,
+                        /* shouldReplaceCurrentEntry= */ false,
+                        /* extraHeaders= */ null,
+                        /* referrer= */ null);
 
         var navigateHistograms =
                 HistogramWatcher.newBuilder()
@@ -256,7 +263,8 @@ public class AwPageLoadMetricsTest extends AwParameterizedTest {
                         .build();
         CallbackHelper onPageFinishedHelper = mContentsClient.getOnPageFinishedHelper();
         int currentCallCount = onPageFinishedHelper.getCallCount();
-        ThreadUtils.runOnUiThreadBlocking(() -> mTestContainerView.getAwContents().navigate(url));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> mTestContainerView.getAwContents().navigate(params));
         onPageFinishedHelper.waitForCallback(currentCallCount);
         navigateHistograms.assertExpected();
     }

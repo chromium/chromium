@@ -100,7 +100,7 @@ public class NavigateApiTest extends AwParameterizedTest {
         int currentCallCount = mOnPageLoadFinished.getCallCount();
 
         // Test that calling navigate...
-        ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(mPage1Url));
+        ThreadUtils.runOnUiThreadBlocking(() -> navigate(mPage1Url));
 
         // ... results in a page load.
         mOnPageLoadFinished.waitForCallback(currentCallCount);
@@ -117,7 +117,7 @@ public class NavigateApiTest extends AwParameterizedTest {
                     IllegalArgumentException thrown =
                             Assert.assertThrows(
                                     IllegalArgumentException.class,
-                                    () -> mAwContents.navigate("http://\u0000badurl.com"));
+                                    () -> navigate("http://\u0000badurl.com"));
                     Assert.assertTrue(
                             "Message should mention invalid URL: " + thrown.getMessage(),
                             thrown.getMessage().contains("Invalid URL"));
@@ -135,7 +135,7 @@ public class NavigateApiTest extends AwParameterizedTest {
                     IllegalArgumentException thrown =
                             Assert.assertThrows(
                                     IllegalArgumentException.class,
-                                    () -> mAwContents.navigate("chrome://hang"));
+                                    () -> navigate("chrome://hang"));
                     Assert.assertTrue(
                             "Message should mention debug URL: " + thrown.getMessage(),
                             thrown.getMessage().contains("URL does not result in a navigation"));
@@ -178,14 +178,14 @@ public class NavigateApiTest extends AwParameterizedTest {
         int currentCallCount = mOnPageLoadFinished.getCallCount();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    nav1Ref.set(mAwContents.navigate(url));
+                    nav1Ref.set(navigate(url));
                 });
         latch1.await();
 
         // Second navigation to the same URL within threshold should return the ongoing navigation.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    nav2Ref.set(mAwContents.navigate(url));
+                    nav2Ref.set(navigate(url));
                 });
         latch2.countDown();
 
@@ -205,7 +205,7 @@ public class NavigateApiTest extends AwParameterizedTest {
         AtomicReference<AwNavigation> navigationRef = new AtomicReference<>();
 
         // Tests that the AwNavigation object returned by navigate...
-        ThreadUtils.runOnUiThreadBlocking(() -> navigationRef.set(mAwContents.navigate(mPage1Url)));
+        ThreadUtils.runOnUiThreadBlocking(() -> navigationRef.set(navigate(mPage1Url)));
 
         mOnPageLoadFinished.waitForCallback(currentCallCount);
         Assert.assertEquals(1, mWebServer.getRequestCount(PAGE1_PATH));
@@ -225,10 +225,10 @@ public class NavigateApiTest extends AwParameterizedTest {
         int currentCallCount = mOnPageLoadFinished.getCallCount();
 
         // Tests that calling navigate twice with default arguments...
-        ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(mPage1Url));
+        ThreadUtils.runOnUiThreadBlocking(() -> navigate(mPage1Url));
         mOnPageLoadFinished.waitForCallback(currentCallCount);
 
-        ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(mPage2Url));
+        ThreadUtils.runOnUiThreadBlocking(() -> navigate(mPage2Url));
         mOnPageLoadFinished.waitForCallback(currentCallCount + 1);
 
         Assert.assertEquals(1, mWebServer.getRequestCount(PAGE1_PATH));
@@ -303,7 +303,7 @@ public class NavigateApiTest extends AwParameterizedTest {
         ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(params));
         mOnPageLoadFinished.waitForCallback(currentCallCount);
 
-        ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(mPage2Url));
+        ThreadUtils.runOnUiThreadBlocking(() -> navigate(mPage2Url));
         mOnPageLoadFinished.waitForCallback(currentCallCount + 1);
 
         ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.goBack());
@@ -328,7 +328,7 @@ public class NavigateApiTest extends AwParameterizedTest {
         ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(params));
         mOnPageLoadFinished.waitForCallback(currentCallCount);
 
-        ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(mPage1Url));
+        ThreadUtils.runOnUiThreadBlocking(() -> navigate(mPage1Url));
         mOnPageLoadFinished.waitForCallback(currentCallCount + 1);
 
         // ... results in the headers not being sent on the 2nd navigation.
@@ -569,7 +569,7 @@ public class NavigateApiTest extends AwParameterizedTest {
     public void secFetchHeaders() throws TimeoutException {
         int currentCallCount = mOnPageLoadFinished.getCallCount();
 
-        ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(mPage1Url));
+        ThreadUtils.runOnUiThreadBlocking(() -> navigate(mPage1Url));
 
         mOnPageLoadFinished.waitForCallback(currentCallCount);
         Assert.assertEquals(1, mWebServer.getRequestCount(PAGE1_PATH));
@@ -594,14 +594,14 @@ public class NavigateApiTest extends AwParameterizedTest {
         int currentCallCount = mOnPageLoadFinished.getCallCount();
 
         // First navigation:
-        ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(mPage1Url));
+        ThreadUtils.runOnUiThreadBlocking(() -> navigate(mPage1Url));
         mOnPageLoadFinished.waitForCallback(currentCallCount);
         Assert.assertEquals(1, mWebServer.getRequestCount(PAGE1_PATH));
         HTTPRequest request1 = mWebServer.getLastRequest(PAGE1_PATH);
         Assert.assertNull(getHeader(request1, "Cache-Control"));
 
         // Second navigation to same URL:
-        ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(mPage1Url));
+        ThreadUtils.runOnUiThreadBlocking(() -> navigate(mPage1Url));
         mOnPageLoadFinished.waitForCallback(currentCallCount + 1);
         Assert.assertEquals(2, mWebServer.getRequestCount(PAGE1_PATH));
         HTTPRequest request2 = mWebServer.getLastRequest(PAGE1_PATH);
@@ -628,13 +628,13 @@ public class NavigateApiTest extends AwParameterizedTest {
 
             // Navigate to B:
             int currentCallCount = mOnPageLoadFinished.getCallCount();
-            ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(urlB));
+            ThreadUtils.runOnUiThreadBlocking(() -> navigate(urlB));
             mOnPageLoadFinished.waitForCallback(currentCallCount);
             Assert.assertEquals(1, serverB.getRequestCount("/pageB.html"));
 
             // Navigate to A using navigate() API.
             // This is cross-origin, but since it's via API it should send SameSite=Strict.
-            ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(urlA));
+            ThreadUtils.runOnUiThreadBlocking(() -> navigate(urlA));
             mOnPageLoadFinished.waitForCallback(currentCallCount + 1);
             Assert.assertEquals(1, mWebServer.getRequestCount(PAGE1_PATH));
 
@@ -664,7 +664,7 @@ public class NavigateApiTest extends AwParameterizedTest {
 
             // Navigate to redirectUrlA (Origin A) which redirects to urlB (Origin B)
             int currentCallCount = mOnPageLoadFinished.getCallCount();
-            ThreadUtils.runOnUiThreadBlocking(() -> mAwContents.navigate(redirectUrlA));
+            ThreadUtils.runOnUiThreadBlocking(() -> navigate(redirectUrlA));
             mOnPageLoadFinished.waitForCallback(currentCallCount);
 
             Assert.assertEquals(1, mWebServer.getRequestCount("/redirect.html"));
@@ -824,6 +824,15 @@ public class NavigateApiTest extends AwParameterizedTest {
         }
 
         return null;
+    }
+
+    private AwNavigation navigate(String url) {
+        return mAwContents.navigate(
+                new AwNavigationParams(
+                        url,
+                        /* shouldReplaceCurrentEntry= */ false,
+                        /* extraHeaders= */ null,
+                        /* referrer= */ null));
     }
 
     private static AwNavigationParams paramsWithReplaceCurrentEntry(String url) {

@@ -2715,10 +2715,6 @@ public class AwContents implements SmartClipProvider {
         loadUrl(url, null);
     }
 
-    public AwNavigation navigate(String url) {
-        return navigate(new AwNavigationParams(url));
-    }
-
     public AwNavigation navigate(AwNavigationParams params) {
         if (!AwFeatureMap.isEnabled(AwFeatures.WEBVIEW_NAVIGATE)) {
             throw new IllegalStateException("Navigate is disabled");

@@ -39,13 +39,4 @@ public class AwNavigationParams {
         }
         this.referrer = referrer;
     }
-
-    /** Constructs the object with default values. */
-    public AwNavigationParams(String url) {
-        this(
-                url,
-                /* shouldReplaceCurrentEntry= */ false,
-                /* extraHeaders= */ null,
-                /* referrer= */ null);
-    }
 }
