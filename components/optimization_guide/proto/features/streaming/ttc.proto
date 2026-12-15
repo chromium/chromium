@@ -297,6 +297,13 @@ message ContextUpdate {
   // Reason why page context was withheld for the active tab. Populated by the
   // browser process, never from page content.
   PageRestrictionReason restriction_reason = 3;
+
+  // Set to true by the browser process to signal that prior-origin model
+  // context must be cleared before applying this update (for example, on
+  // cross-origin navigation or tab switch). May be sent without active_tab or
+  // annotated_page_content to clear context immediately on navigation commit.
+  // Always populated by the browser, never from page content.
+  bool reset_context = 4;
 }
 
 // Context for active browser tab navigation.
