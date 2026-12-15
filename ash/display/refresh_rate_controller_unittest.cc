@@ -26,7 +26,6 @@
 #include "ui/display/manager/display_configurator.h"
 #include "ui/display/manager/display_manager.h"
 #include "ui/display/manager/test/action_logger.h"
-#include "ui/display/manager/test/action_logger_util.h"
 #include "ui/display/manager/test/fake_display_snapshot.h"
 #include "ui/display/manager/test/test_native_display_delegate.h"
 #include "ui/display/manager/util/display_manager_test_util.h"
@@ -46,7 +45,6 @@ using display::test::ActionLogger;
 using display::test::TestNativeDisplayDelegate;
 using power_manager::PowerSupplyProperties;
 
-using ModeState = DisplayPerformanceModeController::ModeState;
 using DisplayStateList = display::DisplayConfigurator::DisplayStateList;
 
 class MockNativeDisplayDelegate : public TestNativeDisplayDelegate {
@@ -167,8 +165,6 @@ class RefreshRateControllerTest : public AshTestBase {
         new testing::NiceMock<MockNativeDisplayDelegate>(logger_.get());
     display_manager()->configurator()->SetDelegateForTesting(
         std::unique_ptr<NativeDisplayDelegate>(native_display_delegate_));
-    performance_controller_ =
-        Shell::Get()->display_performance_mode_controller();
     controller_ = Shell::Get()->refresh_rate_controller();
     display_change_observer_ =
         std::make_unique<display::DisplayChangeObserver>(display_manager());
@@ -181,7 +177,6 @@ class RefreshRateControllerTest : public AshTestBase {
         display_change_observer_.get());
     display_change_observer_.reset();
     controller_ = nullptr;
-    performance_controller_ = nullptr;
     native_display_delegate_ = nullptr;
     AshTestBase::TearDown();
     logger_.reset();
@@ -211,8 +206,6 @@ class RefreshRateControllerTest : public AshTestBase {
   std::unique_ptr<display::DisplayChangeObserver> display_change_observer_;
   // Not owned.
   raw_ptr<RefreshRateController> controller_;
-  // Not owned.
-  raw_ptr<DisplayPerformanceModeController> performance_controller_;
   // Owned by DisplayConfigurator.
   raw_ptr<MockNativeDisplayDelegate> native_display_delegate_;
   base::test::ScopedFeatureList scoped_features_;
@@ -237,10 +230,8 @@ TEST_F(RefreshRateControllerTest, ThrottleStateSetAtConstruction) {
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
       switches::kForceRefreshRateThrottle);
 
-  std::unique_ptr<RefreshRateController> controller =
-      std::make_unique<RefreshRateController>(
-          Shell::Get()->display_configurator(), PowerStatus::Get(),
-          performance_controller_);
+  auto controller = std::make_unique<RefreshRateController>(
+      Shell::Get()->display_configurator(), PowerStatus::Get());
 
   // Expect the state to be 60 Hz.
   {
@@ -248,6 +239,38 @@ TEST_F(RefreshRateControllerTest, ThrottleStateSetAtConstruction) {
     ASSERT_NE(snapshot, nullptr);
     ASSERT_NE(snapshot->current_mode(), nullptr);
     EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 60.f);
+  }
+}
+
+TEST_F(RefreshRateControllerTest,
+       ThrottleStateSetAtConstructionWithBatterySaver) {
+  constexpr int64_t kDisplayId = 12345;
+  std::vector<std::unique_ptr<DisplaySnapshot>> snapshots;
+  snapshots.push_back(BuildDualRefreshPanelSnapshot(
+      kDisplayId, display::DISPLAY_CONNECTION_TYPE_INTERNAL));
+  SetUpDisplays(std::move(snapshots));
+
+  // Enable Battery Saver while on AC without notifying the existing controller.
+  PowerStatus* power_status = PowerStatus::Get();
+  power_status->SetProtoForTesting(
+      BuildFakePowerSupplyProperties(PowerSupplyProperties::AC, 100.0f));
+  power_status->SetBatterySaverStateForTesting(true);
+  {
+    const DisplaySnapshot* snapshot = GetDisplaySnapshot(kDisplayId);
+    ASSERT_NE(snapshot, nullptr);
+    ASSERT_NE(snapshot->current_mode(), nullptr);
+    EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 120.0f);
+  }
+
+  // A newly constructed RefreshRateController should observe the active
+  // Battery Saver state immediately.
+  auto controller = std::make_unique<RefreshRateController>(
+      Shell::Get()->display_configurator(), power_status);
+  {
+    const DisplaySnapshot* snapshot = GetDisplaySnapshot(kDisplayId);
+    ASSERT_NE(snapshot, nullptr);
+    ASSERT_NE(snapshot->current_mode(), nullptr);
+    EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 60.0f);
   }
 }
 
@@ -297,10 +320,11 @@ TEST_F(RefreshRateControllerTest, ShouldThrottleWithBatterySaverMode) {
 
   // Set power state to indicate the device is on AC, and
   // Battery Saver Mode is enabled.
-  PowerStatus::Get()->SetProtoForTesting(
-      BuildFakePowerSupplyProperties(PowerSupplyProperties::AC, 100.f));
-  PowerStatus::Get()->SetBatterySaverStateForTesting(true);
-  performance_controller_->OnPowerStatusChanged();
+  PowerStatus* power_status = PowerStatus::Get();
+  power_status->SetProtoForTesting(
+      BuildFakePowerSupplyProperties(PowerSupplyProperties::AC, 100.0f));
+  power_status->SetBatterySaverStateForTesting(true);
+  controller_->OnPowerStatusChanged();
 
   // Expect the new state to be 60Hz.
   {
@@ -308,6 +332,49 @@ TEST_F(RefreshRateControllerTest, ShouldThrottleWithBatterySaverMode) {
     ASSERT_NE(snapshot, nullptr);
     ASSERT_NE(snapshot->current_mode(), nullptr);
     EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 60.f);
+  }
+
+  // Disabling Battery Saver Mode while on AC should restore 120Hz.
+  power_status->SetBatterySaverStateForTesting(false);
+  controller_->OnPowerStatusChanged();
+  {
+    const DisplaySnapshot* snapshot = GetDisplaySnapshot(display_id);
+    ASSERT_NE(snapshot, nullptr);
+    ASSERT_NE(snapshot->current_mode(), nullptr);
+    EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 120.0f);
+  }
+
+  // Enabling Battery Saver Mode on battery should throttle to 60Hz, and
+  // disabling it while still on battery should keep throttling active until AC
+  // is reconnected.
+  power_status->SetProtoForTesting(BuildFakePowerSupplyProperties(
+      PowerSupplyProperties::DISCONNECTED, 50.0f));
+  power_status->SetBatterySaverStateForTesting(true);
+  controller_->OnPowerStatusChanged();
+  {
+    const DisplaySnapshot* snapshot = GetDisplaySnapshot(display_id);
+    ASSERT_NE(snapshot, nullptr);
+    ASSERT_NE(snapshot->current_mode(), nullptr);
+    EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 60.0f);
+  }
+
+  power_status->SetBatterySaverStateForTesting(false);
+  controller_->OnPowerStatusChanged();
+  {
+    const DisplaySnapshot* snapshot = GetDisplaySnapshot(display_id);
+    ASSERT_NE(snapshot, nullptr);
+    ASSERT_NE(snapshot->current_mode(), nullptr);
+    EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 60.0f);
+  }
+
+  power_status->SetProtoForTesting(
+      BuildFakePowerSupplyProperties(PowerSupplyProperties::AC, 50.0f));
+  controller_->OnPowerStatusChanged();
+  {
+    const DisplaySnapshot* snapshot = GetDisplaySnapshot(display_id);
+    ASSERT_NE(snapshot, nullptr);
+    ASSERT_NE(snapshot->current_mode(), nullptr);
+    EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 120.0f);
   }
 }
 
@@ -462,9 +529,9 @@ TEST_F(RefreshRateControllerTest, SeamlessRefreshRatesChanged) {
     EXPECT_EQ(snapshot->current_mode()->refresh_rate(), 120.f);
   }
 
-  // Set PowerSaver mode, which will prefer a throttled refresh rate.
-  controller_->OnDisplayPerformanceModeChanged(
-      DisplayPerformanceModeController::ModeState::kPowerSaver);
+  // Enable Battery Saver mode, which will prefer a throttled refresh rate.
+  PowerStatus::Get()->SetBatterySaverStateForTesting(true);
+  controller_->OnPowerStatusChanged();
 
   // Expect the state to be 120Hz, since there are no downclock modes.
   {

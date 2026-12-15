@@ -497,10 +497,6 @@ bool PowerStatus::IsBatterySaverActive() const {
   return battery_saver_active_;
 }
 
-base::WeakPtr<PowerStatus> PowerStatus::GetWeakPtr() {
-  return weak_ptr_factory_.GetWeakPtr();
-}
-
 PowerStatus::PowerStatus()
     : proto_(std::make_unique<power_manager::PowerSupplyProperties>()) {
   chromeos::PowerManagerClient::Get()->AddObserver(this);

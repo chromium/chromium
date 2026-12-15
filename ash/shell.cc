@@ -66,7 +66,6 @@
 #include "ash/display/display_configuration_observer.h"
 #include "ash/display/display_error_observer.h"
 #include "ash/display/display_highlight_controller.h"
-#include "ash/display/display_performance_mode_controller.h"
 #include "ash/display/display_prefs.h"
 #include "ash/display/display_shutdown_observer.h"
 #include "ash/display/event_transformation_handler.h"
@@ -1208,8 +1207,6 @@ Shell::~Shell() {
 
   refresh_rate_controller_.reset();
 
-  display_performance_mode_controller_.reset();
-
   if (display_change_observer_) {
     display_manager_->configurator()->RemoveObserver(
         display_change_observer_.get());
@@ -1978,12 +1975,8 @@ void Shell::InitializeDisplayManager() {
     display_manager_->InitDefaultDisplay();
   }
 
-  display_performance_mode_controller_ =
-      std::make_unique<DisplayPerformanceModeController>();
-
   refresh_rate_controller_ = std::make_unique<RefreshRateController>(
-      display_configurator(), PowerStatus::Get(),
-      display_performance_mode_controller());
+      display_configurator(), PowerStatus::Get());
 }
 
 void Shell::InitRootWindow(aura::Window* root_window) {

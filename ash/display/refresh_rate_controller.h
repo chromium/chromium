@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "ash/ash_export.h"
-#include "ash/display/display_performance_mode_controller.h"
 #include "ash/system/power/power_status.h"
 #include "base/scoped_observation.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -23,13 +22,10 @@ namespace ash {
 class ASH_EXPORT RefreshRateController
     : public PowerStatus::Observer,
       public display::DisplayConfigurator::Observer,
-      public DisplayPerformanceModeController::Observer,
       public aura::WindowTreeHostObserver {
  public:
-  RefreshRateController(
-      display::DisplayConfigurator* display_configurator,
-      PowerStatus* power_status,
-      DisplayPerformanceModeController* display_performance_mode_controller);
+  RefreshRateController(display::DisplayConfigurator* display_configurator,
+                        PowerStatus* power_status);
 
   RefreshRateController(const RefreshRateController&) = delete;
   RefreshRateController& operator=(const RefreshRateController&) = delete;
@@ -43,10 +39,6 @@ class ASH_EXPORT RefreshRateController
   void OnDisplayConfigurationChanged(
       const display::DisplayConfigurator::DisplayStateList& displays) override;
 
-  // DisplayPerformanceModeController::Observer implementation.
-  void OnDisplayPerformanceModeChanged(
-      DisplayPerformanceModeController::ModeState new_state) override;
-
   // WindowTreeHostObserver implementation.
   void OnSetPreferredRefreshRate(aura::WindowTreeHost* host,
                                  float preferred_refresh_rate) override;
@@ -56,33 +48,23 @@ class ASH_EXPORT RefreshRateController
   void OnWindowTreeHostCreated(aura::WindowTreeHost* host);
 
  private:
-  // The requested state for refresh rate throttling.
-  enum class ThrottleState {
-    kEnabled,
-    kDisabled,
-  };
-
   void UpdateSeamlessRefreshRates(int64_t display_id);
   void OnSeamlessRefreshRatesReceived(
       int64_t display_id,
       const std::optional<std::vector<float>>& refresh_rates);
 
   void RefreshOverrideState();
-  ThrottleState GetDesiredThrottleState();
-  // Returns a refresh rates override map populated according to the desired
-  // throttle state.
-  display::DisplayConfigurator::RefreshRateOverrideMap GetThrottleOverrides();
+  bool ShouldThrottle() const;
+  // Returns a refresh rates override map populated according to whether
+  // throttling is active.
+  display::DisplayConfigurator::RefreshRateOverrideMap GetThrottleOverrides()
+      const;
 
   // Not owned.
   raw_ptr<display::DisplayConfigurator> display_configurator_;
   raw_ptr<PowerStatus> power_status_;
 
-  raw_ptr<DisplayPerformanceModeController>
-      display_performance_mode_controller_;
-  DisplayPerformanceModeController::ModeState current_performance_mode_ =
-      DisplayPerformanceModeController::ModeState::kDefault;
-
-  bool force_throttle_ = false;
+  const bool force_throttle_;
 
   absl::flat_hash_map<int64_t, std::vector<float>> display_refresh_rates_;
   absl::flat_hash_map<int64_t, float> refresh_rate_preferences_;

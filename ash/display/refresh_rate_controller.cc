@@ -25,7 +25,6 @@ namespace {
 const float kMinThrottledRefreshRate = 59.f;
 
 using DisplayStateList = display::DisplayConfigurator::DisplayStateList;
-using ModeState = DisplayPerformanceModeController::ModeState;
 using RefreshRateOverrideMap =
     display::DisplayConfigurator::RefreshRateOverrideMap;
 
@@ -40,24 +39,17 @@ std::string RefreshRatesToString(const std::vector<float>& refresh_rates) {
 
 RefreshRateController::RefreshRateController(
     display::DisplayConfigurator* display_configurator,
-    PowerStatus* power_status,
-    DisplayPerformanceModeController* display_performance_mode_controller)
+    PowerStatus* power_status)
     : display_configurator_(display_configurator),
       power_status_(power_status),
-      display_performance_mode_controller_(display_performance_mode_controller),
-      force_throttle_(
-          base::CommandLine::ForCurrentProcess()->HasSwitch(
-              switches::kForceRefreshRateThrottle)) {
+      force_throttle_(base::CommandLine::ForCurrentProcess()->HasSwitch(
+          switches::kForceRefreshRateThrottle)) {
   power_status_observer_.Observe(power_status);
   display_configurator_observer_.Observe(display_configurator);
-  current_performance_mode_ =
-      display_performance_mode_controller_->AddObserver(this);
   OnDisplayConfigurationChanged(display_configurator->cached_displays());
 }
 
-RefreshRateController::~RefreshRateController() {
-  display_performance_mode_controller_->RemoveObserver(this);
-}
+RefreshRateController::~RefreshRateController() = default;
 
 void RefreshRateController::OnPowerStatusChanged() {
   RefreshOverrideState();
@@ -127,12 +119,6 @@ void RefreshRateController::OnSeamlessRefreshRatesReceived(
   }
 }
 
-void RefreshRateController::OnDisplayPerformanceModeChanged(
-    ModeState new_state) {
-  current_performance_mode_ = new_state;
-  RefreshOverrideState();
-}
-
 void RefreshRateController::RefreshOverrideState() {
   if (!base::FeatureList::IsEnabled(
           ash::features::kSeamlessRefreshRateSwitching)) {
@@ -151,9 +137,13 @@ void RefreshRateController::RefreshOverrideState() {
   display_configurator_->SetRefreshRateOverrides(refresh_rate_overrides);
 }
 
-RefreshRateOverrideMap RefreshRateController::GetThrottleOverrides() {
-  const ThrottleState throttle_state = GetDesiredThrottleState();
-  if (throttle_state == ThrottleState::kDisabled) {
+bool RefreshRateController::ShouldThrottle() const {
+  return force_throttle_ || power_status_->IsBatterySaverActive() ||
+         !power_status_->IsMainsChargerConnected();
+}
+
+RefreshRateOverrideMap RefreshRateController::GetThrottleOverrides() const {
+  if (!ShouldThrottle()) {
     return {};
   }
 
@@ -184,23 +174,6 @@ RefreshRateOverrideMap RefreshRateController::GetThrottleOverrides() {
   }
 
   return refresh_rate_overrides;
-}
-
-RefreshRateController::ThrottleState
-RefreshRateController::GetDesiredThrottleState() {
-  if (force_throttle_) {
-    return ThrottleState::kEnabled;
-  }
-
-  switch (current_performance_mode_) {
-    case ModeState::kPowerSaver:
-      return ThrottleState::kEnabled;
-    case ModeState::kIntelligent:
-      return power_status_->IsMainsChargerConnected() ? ThrottleState::kDisabled
-                                                      : ThrottleState::kEnabled;
-    default:
-      NOTREACHED();
-  }
 }
 
 void RefreshRateController::OnSetPreferredRefreshRate(
