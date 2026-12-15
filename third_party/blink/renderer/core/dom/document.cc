@@ -9263,6 +9263,10 @@ void Document::UpdateHoverActiveState(bool is_active,
   UpdateHoverState(inner_element_in_document);
 }
 
+void Document::ClearActiveState() {
+  UpdateActiveState(/*is_active=*/false, /*update_active_chain=*/true, nullptr);
+}
+
 void Document::UpdateActiveState(bool is_active,
                                  bool update_active_chain,
                                  Element* new_active_element) {

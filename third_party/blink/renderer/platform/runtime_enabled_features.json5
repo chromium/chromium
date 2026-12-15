@@ -1440,6 +1440,15 @@
       status: "stable",
     },
     {
+      // Killswitch for clearing the cached mouse position when a touch gesture
+      // updates hover state, so subsequent layout changes or scrolls do not
+      // revert hover back to stale mouse coordinates.
+      // https://crbug.com/368256331
+      // https://crbug.com/593343270
+      name: "ClearMousePositionOnTouchHover",
+      status: "stable",
+    },
+    {
       // Determine clearing of target and relatedTarget by checking
       // if the top node is in shadow tree.
       // This was added in M142 and can be removed after M144.

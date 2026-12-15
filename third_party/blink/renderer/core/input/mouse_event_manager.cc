@@ -344,15 +344,18 @@ MouseEventManager::SetElementUnderMouseAndDispatchMouseEvent(
     const WebMouseEvent& web_mouse_event,
     PointerEventFactory::PointerTarget* pointer_down_target,
     PointerEventFactory::PointerTarget* pointer_up_target) {
-  // This method is used by GestureManager::HandleGestureTap to apply hover
-  // states based on the tap. Note that we do not want to update the cached
-  // mouse position here (using SetLastKnownMousePosition), since that would
-  // cause the hover state to stick to the tap's viewport coordinates after a
-  // scroll.
-  //
-  // TODO(crbug.com/368256331): If there IS a cached mouse position, the hover
-  // state will revert to it as soon as somebody calls MarkHoverStateDirty,
-  // which isn't ideal.
+  // This method is used by GestureManager to apply hover states based on touch
+  // gestures. Note that we do not want to update the cached mouse position here
+  // (using SetLastKnownMousePosition), since that would cause the hover state
+  // to stick to the tap's viewport coordinates after a scroll
+  // (crbug.com/366020097). Instead, clear the cached mouse position across the
+  // local frame tree so subsequent layout changes or scrolls do not revert
+  // hover to a stale mouse position (crbug.com/368256331).
+  if (web_mouse_event.FromTouch()) {
+    frame_->LocalFrameRoot()
+        .GetEventHandler()
+        .ClearLastKnownMousePositionInLocalSubtree();
+  }
 
   SetElementUnderMouse(target_element, web_mouse_event);
   return DispatchMouseEvent(

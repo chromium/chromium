@@ -259,14 +259,11 @@ WebInputEventResult GestureManager::HandleGestureTap(
             WebInputEvent::Modifiers::kIsCompatibilityEventForTouch),
         gesture_event.TimeStamp());
 
-    // This updates hover state to the location of the tap, but does NOT update
-    // MouseEventManager::last_known_mouse_position_*. That's deliberate, since
-    // we don't want the page to continue to act as if this point is hovered
-    // (if the user scrolls for example).
-    //
-    // TODO(crbug.com/368256331): When we've applied a tap-based hover state, we
-    // should actually suppress RecomputeMouseHoverStateIfNeeded until the user
-    // moves the mouse or navigates away.
+    // This updates hover state to the location of the tap and clears any
+    // cached mouse position (rather than updating last_known_mouse_position_*),
+    // so hover neither sticks to the tap's viewport coordinates after a scroll
+    // (crbug.com/366020097) nor reverts to a stale mouse position on layout
+    // changes (crbug.com/368256331).
     mouse_event_manager_->SetElementUnderMouseAndDispatchMouseEvent(
         current_hit_test.InnerPossiblyPseudoElement(),
         event_type_names::kMousemove, fake_mouse_move);

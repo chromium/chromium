@@ -4355,6 +4355,390 @@ TEST_F(EventHandlerSimTest, GestureTapHoverState) {
   EXPECT_EQ(rgb_white, ColorOf(b));
 }
 
+namespace {
+
+String BackgroundColorOf(const Element* element) {
+  const auto& bg_color_prop = GetCSSPropertyBackgroundColor();
+  Color color =
+      element->GetLayoutObject()->Style().VisitedDependentColor(bg_color_prop);
+  return color.SerializeAsCSSColor();
+}
+
+}  // namespace
+
+class EventHandlerMockTimeSimTest : public SimTest {
+ protected:
+  EventHandlerMockTimeSimTest()
+      : SimTest(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+};
+
+TEST_F(EventHandlerSimTest, GestureTapHoverNotRevertedByStaleMousePosition) {
+  ResizeView(gfx::Size(800, 600));
+  GetPage().SetFocused(true);
+
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        body { height: 1000px; margin: 0; }
+        p, #container { margin: 0; background: white; }
+        p { height: 100px; }
+        p:hover, #container:hover { background: red; }
+      </style>
+      <body>
+        <p id=a>A</p>
+        <div id=container><p id=b>B</p></div>
+        <p id=c>C</p>
+        <div id=leaves>0</div>
+      </body>
+      <script>
+        const container = document.getElementById('container');
+        const b = document.getElementById('b');
+        const leaves = document.getElementById('leaves');
+        b.addEventListener('click', () => {
+          b.style.height = '120px';
+        });
+        container.addEventListener('mouseleave', () => {
+          leaves.textContent = String(Number(leaves.textContent) + 1);
+        });
+      </script>
+      )HTML");
+
+  Compositor().BeginFrame();
+  Document& doc = GetDocument();
+  doc.GetPage()->SetIsCursorVisible(true);
+  Element* a_elem = doc.getElementById(AtomicString("a"));
+  Element* container_elem = doc.getElementById(AtomicString("container"));
+  Element* b_elem = doc.getElementById(AtomicString("b"));
+  Element* c_elem = doc.getElementById(AtomicString("c"));
+  Element* leaves = doc.getElementById(AtomicString("leaves"));
+
+  String rgb_white = "rgb(255, 255, 255)";
+  String rgb_red = "rgb(255, 0, 0)";
+
+  // Establish a real mouse position over #a.
+  WebMouseEvent mouse_move_a(
+      WebInputEvent::Type::kMouseMove, gfx::PointF(10, 10), gfx::PointF(10, 10),
+      WebPointerProperties::Button::kNoButton, 0, WebInputEvent::kNoModifiers,
+      WebInputEvent::GetStaticTimeStampForTests());
+  doc.GetFrame()->GetEventHandler().HandleMouseMoveEvent(mouse_move_a, {}, {});
+  Compositor().BeginFrame();
+  EXPECT_EQ(rgb_red, BackgroundColorOf(a_elem));
+  EXPECT_EQ(rgb_white, BackgroundColorOf(b_elem));
+  EXPECT_FALSE(doc.GetFrame()->GetEventHandler().IsMousePositionUnknown());
+
+  // Tap #b; its click handler mutates layout, marking hover state dirty.
+  // Even with cursor visible, hover must stay on #b without reverting to #a
+  // or firing a spurious mouseleave.
+  TapEventBuilder tap_b(gfx::PointF(10, 150), 1);
+  doc.GetFrame()->GetEventHandler().HandleGestureEvent(tap_b);
+  Compositor().BeginFrame();
+  EXPECT_TRUE(doc.GetFrame()->GetEventHandler().IsMousePositionUnknown());
+  EXPECT_EQ(rgb_white, BackgroundColorOf(a_elem));
+  EXPECT_EQ(rgb_red, BackgroundColorOf(b_elem));
+  EXPECT_EQ("0", leaves->textContent());
+
+  // Scrolling after the tap keeps hover on #b without reverting to #a or
+  // hovering #c scrolling into the tap viewport coordinates.
+  doc.scrollingElement()->scrollByForTesting(0, 100);
+  Compositor().BeginFrame();
+  EXPECT_EQ(rgb_white, BackgroundColorOf(a_elem));
+  EXPECT_EQ(rgb_red, BackgroundColorOf(b_elem));
+  EXPECT_EQ(rgb_white, BackgroundColorOf(c_elem));
+  EXPECT_EQ("0", leaves->textContent());
+
+  // Removing the tapped element preserves hover on its surviving ancestor
+  // without HoverTimerFired reverting to the stale mouse position.
+  b_elem->remove();
+  test::RunPendingTasks();
+  Compositor().BeginFrame();
+  EXPECT_EQ(rgb_white, BackgroundColorOf(a_elem));
+  EXPECT_EQ(rgb_red, BackgroundColorOf(container_elem));
+  EXPECT_EQ("0", leaves->textContent());
+
+  // Moving the real mouse resumes normal mouse hover tracking.
+  doc.scrollingElement()->scrollToForTesting(0, 0);
+  Compositor().BeginFrame();
+  WebMouseEvent mouse_move_a2(
+      WebInputEvent::Type::kMouseMove, gfx::PointF(15, 15), gfx::PointF(15, 15),
+      WebPointerProperties::Button::kNoButton, 0, WebInputEvent::kNoModifiers,
+      WebInputEvent::GetStaticTimeStampForTests());
+  doc.GetFrame()->GetEventHandler().HandleMouseMoveEvent(mouse_move_a2, {}, {});
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+  EXPECT_FALSE(doc.GetFrame()->GetEventHandler().IsMousePositionUnknown());
+  EXPECT_EQ(rgb_red, BackgroundColorOf(a_elem));
+  EXPECT_EQ(rgb_white, BackgroundColorOf(container_elem));
+  EXPECT_EQ("1", leaves->textContent());
+}
+
+TEST_F(EventHandlerSimTest, GestureTapInSubframeClearsLocalRootMousePosition) {
+  ResizeView(gfx::Size(800, 600));
+  GetPage().SetFocused(true);
+
+  SimRequest main_request("https://example.com/main.html", "text/html");
+  SimRequest child_request("https://example.com/child.html", "text/html");
+  LoadURL("https://example.com/main.html");
+  main_request.Complete(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        body { margin: 0; }
+        #parent-a { height: 100px; background: white; }
+        #parent-a:hover { background: red; }
+        iframe { display: block; width: 300px; height: 300px; border: 0; }
+      </style>
+      <div id=parent-a>Parent A</div>
+      <iframe id=child src="https://example.com/child.html"></iframe>
+      )HTML");
+  child_request.Complete(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        body { margin: 0; }
+        p { height: 100px; margin: 0; background: white; }
+        p:hover { background: red; }
+      </style>
+      <p id=child-a>Child A</p>
+      <p id=child-b>Child B</p>
+      <div id=leaves>0</div>
+      <script>
+        const childB = document.getElementById('child-b');
+        const leaves = document.getElementById('leaves');
+        childB.addEventListener('click', () => {
+          childB.style.height = '120px';
+        });
+        childB.addEventListener('mouseleave', () => {
+          leaves.textContent = String(Number(leaves.textContent) + 1);
+        });
+      </script>
+      )HTML");
+
+  Compositor().BeginFrame();
+  Document& main_doc = GetDocument();
+  main_doc.GetPage()->SetIsCursorVisible(true);
+  LocalFrame* child_frame =
+      To<LocalFrame>(main_doc.GetFrame()->Tree().FirstChild());
+  Document* child_doc = child_frame->GetDocument();
+
+  Element* parent_a = main_doc.getElementById(AtomicString("parent-a"));
+  Element* child_a = child_doc->getElementById(AtomicString("child-a"));
+  Element* child_b = child_doc->getElementById(AtomicString("child-b"));
+  Element* leaves = child_doc->getElementById(AtomicString("leaves"));
+
+  String rgb_white = "rgb(255, 255, 255)";
+  String rgb_red = "rgb(255, 0, 0)";
+
+  // Case 1: Mouse moves inside child frame over #child-a, then tap #child-b.
+  WebMouseEvent mouse_in_child(
+      WebInputEvent::Type::kMouseMove, gfx::PointF(20, 120),
+      gfx::PointF(20, 120), WebPointerProperties::Button::kNoButton, 0,
+      WebInputEvent::kNoModifiers, WebInputEvent::GetStaticTimeStampForTests());
+  main_doc.GetFrame()->GetEventHandler().HandleMouseMoveEvent(mouse_in_child,
+                                                              {}, {});
+  Compositor().BeginFrame();
+  EXPECT_EQ(rgb_red, BackgroundColorOf(child_a));
+  EXPECT_FALSE(main_doc.GetFrame()->GetEventHandler().IsMousePositionUnknown());
+  EXPECT_FALSE(child_frame->GetEventHandler().IsMousePositionUnknown());
+
+  TapEventBuilder tap_child_b(gfx::PointF(20, 220), 1);
+  main_doc.GetFrame()->GetEventHandler().HandleGestureEvent(tap_child_b);
+  Compositor().BeginFrame();
+  EXPECT_TRUE(main_doc.GetFrame()->GetEventHandler().IsMousePositionUnknown());
+  EXPECT_TRUE(child_frame->GetEventHandler().IsMousePositionUnknown());
+  EXPECT_EQ(rgb_white, BackgroundColorOf(child_a));
+  EXPECT_EQ(rgb_red, BackgroundColorOf(child_b));
+  EXPECT_EQ("0", leaves->textContent());
+
+  // Case 2: Mouse moves over #parent-a in parent frame, then tap #child-b.
+  WebMouseEvent mouse_in_parent(
+      WebInputEvent::Type::kMouseMove, gfx::PointF(20, 20), gfx::PointF(20, 20),
+      WebPointerProperties::Button::kNoButton, 0, WebInputEvent::kNoModifiers,
+      WebInputEvent::GetStaticTimeStampForTests());
+  main_doc.GetFrame()->GetEventHandler().HandleMouseMoveEvent(mouse_in_parent,
+                                                              {}, {});
+  Compositor().BeginFrame();
+  EXPECT_EQ(rgb_red, BackgroundColorOf(parent_a));
+  EXPECT_EQ(rgb_white, BackgroundColorOf(child_b));
+  EXPECT_EQ("1", leaves->textContent());
+
+  main_doc.GetFrame()->GetEventHandler().HandleGestureEvent(tap_child_b);
+  Compositor().BeginFrame();
+  EXPECT_TRUE(main_doc.GetFrame()->GetEventHandler().IsMousePositionUnknown());
+  EXPECT_EQ(rgb_white, BackgroundColorOf(parent_a));
+  EXPECT_EQ(rgb_red, BackgroundColorOf(child_b));
+  EXPECT_EQ("1", leaves->textContent());
+}
+
+TEST_F(EventHandlerSimTest, GestureLongPressClearsStaleMousePosition) {
+  ResizeView(gfx::Size(800, 600));
+  GetPage().SetFocused(true);
+
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        body { margin: 0; }
+        p { height: 100px; margin: 0; background: white; }
+        p:hover { background: red; }
+      </style>
+      <p id=a>A</p>
+      <p id=b>B</p>
+      <div id=leaves>0</div>
+      <script>
+        const b = document.getElementById('b');
+        const leaves = document.getElementById('leaves');
+        b.addEventListener('contextmenu', e => {
+          e.preventDefault();
+          b.style.height = '120px';
+          void b.offsetHeight;
+        });
+        b.addEventListener('mouseleave', () => {
+          leaves.textContent = String(Number(leaves.textContent) + 1);
+        });
+      </script>
+      )HTML");
+
+  Compositor().BeginFrame();
+  Document& doc = GetDocument();
+  doc.GetPage()->SetIsCursorVisible(true);
+  Element* leaves = doc.getElementById(AtomicString("leaves"));
+
+  WebMouseEvent mouse_move_a(
+      WebInputEvent::Type::kMouseMove, gfx::PointF(10, 10), gfx::PointF(10, 10),
+      WebPointerProperties::Button::kNoButton, 0, WebInputEvent::kNoModifiers,
+      WebInputEvent::GetStaticTimeStampForTests());
+  doc.GetFrame()->GetEventHandler().HandleMouseMoveEvent(mouse_move_a, {}, {});
+  Compositor().BeginFrame();
+  EXPECT_FALSE(doc.GetFrame()->GetEventHandler().IsMousePositionUnknown());
+
+  // LongPress uses a read-only TargetGestureEvent hit test and dispatches its
+  // compatibility mousemove via SendContextMenuEventForGesture ->
+  // SetElementUnderMouseAndDispatchMouseEvent.
+  LongPressEventBuilder long_press_b(gfx::PointF(10, 150));
+  doc.GetFrame()->GetEventHandler().HandleGestureEvent(long_press_b);
+  GetWebFrameWidget().LayerTreeHostForTesting()->SetNeedsCommit();
+  Compositor().BeginFrame();
+  EXPECT_TRUE(doc.GetFrame()->GetEventHandler().IsMousePositionUnknown());
+  EXPECT_EQ("0", leaves->textContent());
+}
+
+TEST_F(EventHandlerMockTimeSimTest, DeferredTapActiveTimerInteractions) {
+  ResizeView(gfx::Size(800, 600));
+  GetPage().SetFocused(true);
+
+  SimRequest request("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  request.Complete(R"HTML(
+      <!DOCTYPE html>
+      <style>
+        body { margin: 0; }
+        p, #container { margin: 0; background: white; }
+        p { height: 100px; }
+        p:hover, #container:hover { background: red; }
+      </style>
+      <p id=a>A</p>
+      <div id=container><p id=b>B</p></div>
+      )HTML");
+
+  Compositor().BeginFrame();
+  Document& doc = GetDocument();
+  Element* a_elem = doc.getElementById(AtomicString("a"));
+  Element* container_elem = doc.getElementById(AtomicString("container"));
+  Element* b_elem = doc.getElementById(AtomicString("b"));
+
+  auto SendDeferredTapOnB = [&]() {
+    ShowPressEventBuilder show_press(gfx::PointF(10, 150));
+    doc.GetFrame()->GetEventHandler().HandleGestureEvent(show_press);
+    TapEventBuilder tap_b(gfx::PointF(10, 150), 1);
+    doc.GetFrame()->GetEventHandler().HandleGestureEvent(tap_b);
+    if (Compositor().NeedsBeginFrame()) {
+      Compositor().BeginFrame();
+    }
+    ASSERT_TRUE(b_elem->IsHovered());
+    ASSERT_TRUE(b_elem->IsActive());
+  };
+
+  // 1. Real mousemove cancels the deferred tap timer so it cannot later
+  // overwrite #a's :hover back to #b.
+  SendDeferredTapOnB();
+  WebMouseEvent mouse_move_a(
+      WebInputEvent::Type::kMouseMove, gfx::PointF(10, 10), gfx::PointF(10, 10),
+      WebPointerProperties::Button::kNoButton, 0, WebInputEvent::kNoModifiers,
+      WebInputEvent::GetStaticTimeStampForTests());
+  doc.GetFrame()->GetEventHandler().HandleMouseMoveEvent(mouse_move_a, {}, {});
+  Compositor().BeginFrame();
+  EXPECT_TRUE(a_elem->IsHovered());
+  EXPECT_FALSE(b_elem->IsHovered());
+  EXPECT_FALSE(b_elem->IsActive());
+
+  task_environment().FastForwardBy(base::Milliseconds(200));
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+  EXPECT_TRUE(a_elem->IsHovered());
+  EXPECT_FALSE(b_elem->IsHovered());
+
+  // 2. Real mousedown cancels the deferred tap timer and activates #a rather
+  // than leaving #b stuck :active.
+  SendDeferredTapOnB();
+  WebMouseEvent mouse_down_a(
+      WebInputEvent::Type::kMouseDown, gfx::PointF(10, 10), gfx::PointF(10, 10),
+      WebPointerProperties::Button::kLeft, 1, WebInputEvent::kLeftButtonDown,
+      WebInputEvent::GetStaticTimeStampForTests());
+  doc.GetFrame()->GetEventHandler().HandleMousePressEvent(mouse_down_a);
+  Compositor().BeginFrame();
+  EXPECT_TRUE(a_elem->IsActive());
+  EXPECT_TRUE(a_elem->IsHovered());
+  EXPECT_FALSE(b_elem->IsActive());
+  EXPECT_FALSE(b_elem->IsHovered());
+
+  task_environment().FastForwardBy(base::Milliseconds(200));
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+  EXPECT_TRUE(a_elem->IsActive());
+  EXPECT_TRUE(a_elem->IsHovered());
+
+  WebMouseEvent mouse_up_a(
+      WebInputEvent::Type::kMouseUp, gfx::PointF(10, 10), gfx::PointF(10, 10),
+      WebPointerProperties::Button::kLeft, 1, WebInputEvent::kNoModifiers,
+      WebInputEvent::GetStaticTimeStampForTests());
+  doc.GetFrame()->GetEventHandler().HandleMouseReleaseEvent(mouse_up_a);
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+
+  // 3. Real mouseup cancels the deferred tap timer so it cannot overwrite #a.
+  SendDeferredTapOnB();
+  doc.GetFrame()->GetEventHandler().HandleMouseReleaseEvent(mouse_up_a);
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+  EXPECT_TRUE(a_elem->IsHovered());
+  EXPECT_FALSE(b_elem->IsHovered());
+  EXPECT_FALSE(b_elem->IsActive());
+
+  task_environment().FastForwardBy(base::Milliseconds(200));
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+  EXPECT_TRUE(a_elem->IsHovered());
+  EXPECT_FALSE(b_elem->IsHovered());
+
+  // 4. Removing the tapped element before the deferred active timer fires
+  // clears :active without wiping out :hover on the surviving ancestor.
+  SendDeferredTapOnB();
+  b_elem->remove();
+  task_environment().FastForwardBy(base::Milliseconds(200));
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+  EXPECT_TRUE(container_elem->IsHovered());
+  EXPECT_FALSE(container_elem->IsActive());
+}
+
 // Tests LocalFrameFromTargetNode for HTMLPlugInElement (object tag).
 // Verifies that the function returns a non-null LocalFrame from an object
 // element.

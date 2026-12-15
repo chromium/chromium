@@ -1320,6 +1320,7 @@ class CORE_EXPORT Document : public ContainerNode,
   void UpdateHoverActiveState(bool is_active,
                               bool update_active_chain,
                               Element*);
+  void ClearActiveState();
 
   // Updates for :target (CSS3 selector).
   void SetCSSTarget(Element*);

@@ -114,6 +114,7 @@ class CORE_EXPORT EventHandler final : public GarbageCollected<EventHandler> {
   bool IsMousePositionUnknown() const {
     return mouse_event_manager_->IsMousePositionUnknown();
   }
+  void ClearLastKnownMousePositionInLocalSubtree();
   void ResetLastMousePositionForWebTest();
   void ClearMouseEventManager() const { mouse_event_manager_->Clear(); }
 
@@ -364,6 +365,9 @@ class CORE_EXPORT EventHandler final : public GarbageCollected<EventHandler> {
   void HoverTimerFired(TimerBase*);
   void CursorUpdateTimerFired(TimerBase*);
   void ActiveIntervalTimerFired(TimerBase*);
+  void CancelDeferredTapActiveTimer();
+  void ClearDeferredTapActiveState();
+  void ClearLastKnownMousePositionRecursive();
 
   ScrollableArea* AssociatedScrollableArea(const PaintLayer*) const;
 
