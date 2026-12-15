@@ -34,6 +34,7 @@
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "components/optimization_guide/proto/model_execution.pb.h"
 #include "mojo/public/cpp/bindings/message.h"
+#include "services/on_device_model/public/cpp/capabilities.h"
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/cpp/model_assets.h"
 
@@ -268,23 +269,30 @@ class ManifestSolutionFactory::Solution : public ModelBrokerImpl::Solution {
     config->model_versions =
         MakeModelVersions(state().config_, factory_->manifest_,
                           factory_->GetBaseModelRecipeId(solution_id_));
+    config->model_capabilities = GetCapabilities();
+    return config;
+  }
+
+  on_device_model::Capabilities GetCapabilities() const override {
+    if (!IsValid()) {
+      return {};
+    }
+    on_device_model::Capabilities capabilities;
     for (int c : state().config_.capabilities()) {
       switch (c) {
         case proto::OnDeviceModelCapability::
             ON_DEVICE_MODEL_CAPABILITY_IMAGE_INPUT:
-          config->model_capabilities.Put(
-              on_device_model::CapabilityFlags::kImageInput);
+          capabilities.Put(on_device_model::CapabilityFlags::kImageInput);
           break;
         case proto::OnDeviceModelCapability::
             ON_DEVICE_MODEL_CAPABILITY_AUDIO_INPUT:
-          config->model_capabilities.Put(
-              on_device_model::CapabilityFlags::kAudioInput);
+          capabilities.Put(on_device_model::CapabilityFlags::kAudioInput);
           break;
         default:
           break;
       }
     }
-    return config;
+    return capabilities;
   }
 
   void CreateSession(

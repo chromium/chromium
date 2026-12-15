@@ -8,23 +8,37 @@
 #include <optional>
 #include <utility>
 
+#include "base/byte_size.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
+#include "base/version.h"
+#include "components/optimization_guide/core/model_execution/configs/manifest_builder.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/scenario_builder.h"
+#include "components/optimization_guide/core/model_execution/test/fake_model_assets.h"
 #include "components/optimization_guide/core/model_execution/test/feature_config_builder.h"
 #include "components/optimization_guide/core/model_execution/test/response_holder.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/core/optimization_guide_logger.h"
 #include "components/optimization_guide/proto/features/example_for_testing.pb.h"
+#include "components/optimization_guide/proto/manifest.pb.h"
 #include "components/optimization_guide/proto/model_quality_metadata.pb.h"
-#include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
+#include "services/on_device_model/public/cpp/capabilities.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace optimization_guide {
@@ -104,8 +118,8 @@ TEST(ModelBrokerClientTest, ReentrantDestructionInCanCreateSessionCallback) {
               }));
 
   remote->CapabilitiesUpdated(on_device_model::Capabilities());
-  remote->Unavailable(mojom::ModelUnavailableReason::kPendingAssets,
-                      std::nullopt);
+  remote->Unavailable(mojom::ModelUnavailableInfo::New(
+      mojom::ModelUnavailableReason::kPendingAssets, std::nullopt));
   remote.FlushForTesting();
   EXPECT_TRUE(first_called);
   EXPECT_TRUE(second_called);
@@ -135,11 +149,275 @@ TEST(ModelBrokerClientTest,
               }));
 
   remote->CapabilitiesUpdated(on_device_model::Capabilities());
-  remote->Unavailable(mojom::ModelUnavailableReason::kNotSupported,
-                      std::nullopt);
+  remote->Unavailable(mojom::ModelUnavailableInfo::New(
+      mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
   remote.FlushForTesting();
   EXPECT_TRUE(wait_called);
   EXPECT_TRUE(can_create_called);
+}
+
+TEST(ModelBrokerClientTest, DisconnectedClientCheckAvailability) {
+  base::test::TaskEnvironment task_environment_;
+  OptimizationGuideLogger logger;
+
+  mojo::PendingReceiver<mojom::ModelBroker> receiver;
+  ModelBrokerClient client(receiver.InitWithNewPipeAndPassRemote(),
+                           logger.GetWeakPtr());
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                           future.GetCallback());
+  receiver.reset();
+
+  EXPECT_EQ(future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
+}
+
+TEST(ModelBrokerClientTest, CheckAvailabilityAfterDisconnect) {
+  base::test::TaskEnvironment task_environment_;
+  OptimizationGuideLogger logger;
+
+  mojo::PendingReceiver<mojom::ModelBroker> receiver;
+  ModelBrokerClient client(receiver.InitWithNewPipeAndPassRemote(),
+                           logger.GetWeakPtr());
+
+  // Wait for the disconnect handler to fire before issuing a follow-up check.
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> initial_future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                           initial_future.GetCallback());
+  receiver.reset();
+  EXPECT_EQ(initial_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
+
+  // Subsequent checks after disconnect resolve immediately without hanging.
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> followup_future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                           followup_future.GetCallback());
+  EXPECT_TRUE(followup_future.IsReady());
+  EXPECT_EQ(followup_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
+}
+
+TEST(ModelBrokerClientTest, ClientDestructionDropsPendingCheckAvailability) {
+  base::test::TaskEnvironment task_environment_;
+  OptimizationGuideLogger logger;
+
+  mojo::PendingReceiver<mojom::ModelBroker> receiver;
+  auto client = std::make_unique<ModelBrokerClient>(
+      receiver.InitWithNewPipeAndPassRemote(), logger.GetWeakPtr());
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  client->CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                            future.GetCallback());
+
+  receiver.reset();
+  client.reset();
+  EXPECT_FALSE(future.IsReady());
+
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(future.IsReady());
+}
+
+TEST(ModelBrokerClientTest,
+     ReentrantDestructionInCheckAvailabilityOnDisconnect) {
+  base::test::TaskEnvironment task_environment_;
+  OptimizationGuideLogger logger;
+
+  mojo::PendingReceiver<mojom::ModelBroker> receiver;
+  auto client = std::make_unique<ModelBrokerClient>(
+      receiver.InitWithNewPipeAndPassRemote(), logger.GetWeakPtr());
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> first_future;
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> second_future;
+  client->CheckAvailability(
+      mojom::OnDeviceFeature::kTest, {},
+      base::BindLambdaForTesting([&](mojom::ModelUnavailableInfoPtr info) {
+        client.reset();
+        first_future.SetValue(std::move(info));
+      }));
+  client->CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                            second_future.GetCallback());
+  receiver.reset();
+
+  EXPECT_EQ(first_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
+  EXPECT_EQ(second_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
+  EXPECT_EQ(client, nullptr);
+}
+
+TEST(ModelBrokerClientTest, ReentrantDestructionInCheckAvailabilityCallback) {
+  ScopedModelBrokerFeatureList scoped_feature_list;
+  base::test::TaskEnvironment task_environment_;
+  FakeManifestBroker broker;
+  ScenarioBuilder::MinimalTestScenario(broker.component_state());
+  broker.Startup();
+
+  auto client = std::make_unique<ModelBrokerClient>(
+      broker.state().BindAndPassRemoteBroker(), /*logger=*/nullptr);
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  client->CheckAvailability(
+      mojom::OnDeviceFeature::kTest, {},
+      base::BindLambdaForTesting([&](mojom::ModelUnavailableInfoPtr info) {
+        client.reset();
+        future.SetValue(std::move(info));
+      }));
+
+  EXPECT_EQ(future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
+  EXPECT_EQ(client, nullptr);
+}
+
+TEST(ModelBrokerClientTest, CheckAvailabilityDoesNotCreateSubscriber) {
+  ScopedModelBrokerFeatureList scoped_feature_list;
+  base::test::TaskEnvironment task_environment_;
+  FakeManifestBroker broker;
+  ScenarioBuilder::MinimalTestScenario(broker.component_state());
+  broker.Startup();
+
+  ModelBrokerClient& client = broker.client();
+  EXPECT_FALSE(client.HasSubscriber(mojom::OnDeviceFeature::kTest));
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                           future.GetCallback());
+  EXPECT_EQ(future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
+  EXPECT_FALSE(client.HasSubscriber(mojom::OnDeviceFeature::kTest));
+}
+
+TEST(ModelBrokerClientTest, CheckAvailabilityRejectsUnknownUseCase) {
+  ScopedModelBrokerFeatureList scoped_feature_list;
+  base::test::TaskEnvironment task_environment_;
+  FakeManifestBroker broker;
+  ScenarioBuilder::MinimalTestScenario(broker.component_state());
+  broker.Startup();
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  mojo::Remote<mojom::ModelBroker> raw_remote(
+      broker.state().BindAndPassRemoteBroker());
+  raw_remote->CheckAvailability(
+      "unknown_use_case", on_device_model::Capabilities(), base::DoNothing());
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(), "Unsupported use case");
+}
+
+TEST(ModelBrokerClientTest, CheckAvailabilityDisabledFeature) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kOptimizationGuideModelExecution);
+  base::test::TaskEnvironment task_environment_;
+  OptimizationGuideLogger logger;
+
+  mojo::PendingReceiver<mojom::ModelBroker> receiver;
+  ModelBrokerClient client(receiver.InitWithNewPipeAndPassRemote(),
+                           logger.GetWeakPtr());
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                           future.GetCallback());
+  EXPECT_EQ(future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported,
+                mojom::ModelNotSupportedDetailedReason::kFeatureNotEnabled));
+}
+
+TEST(ModelBrokerClientTest,
+     CheckAvailabilityReportsTransientErrorDetailedReason) {
+  ScopedModelBrokerFeatureList scoped_feature_list;
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  FakeManifestBroker broker;
+  ScenarioBuilder(broker.component_state())
+      .AddBaseModel(
+          "model_A",
+          BaseModelRecipeArgs(
+              proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+              proto::BaseModelRecipe::PERFORMANCE_HINT_HIGHEST_QUALITY, {},
+              100),
+          FakeBaseModelAsset::Content{.shader_cache_data = nullptr}, "1.0.0.0")
+      .AddUnsafeSolution("test", "model_A")
+      .AddUnsafeSolution("compose", "model_A")
+      .Finish();
+  broker.Startup();
+  broker.client().RequestAssetsFor("test");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return broker.state().GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kTest) ==
+           OnDeviceModelEligibilityReason::kSuccess;
+  }));
+
+  // Drop free space below the cache-build threshold and trigger a fresh disk
+  // space evaluation.
+  broker.component_state().SetFreeDiskSpace(base::GiB(8));
+  task_environment_.FastForwardBy(base::Seconds(11));
+  broker.client().RequestAssetsFor("compose");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return broker.state().GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kTest) ==
+           OnDeviceModelEligibilityReason::kInsufficientDiskSpaceForCaches;
+  }));
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  broker.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                    future.GetCallback());
+  EXPECT_EQ(future.Get(), mojom::ModelUnavailableInfo::New(
+                              mojom::ModelUnavailableReason::kTransientError,
+                              mojom::ModelNotSupportedDetailedReason::
+                                  kInsufficientDiskSpaceForCaches));
+}
+
+TEST(ModelBrokerClientTest, CheckAvailabilityToolUseMatchesModelClient) {
+  ScopedModelBrokerFeatureList scoped_feature_list;
+  base::test::TaskEnvironment task_environment_;
+  FakeManifestBroker broker;
+  ScenarioBuilder::MinimalTestScenario(broker.component_state());
+  broker.Startup();
+  broker.client().RequestAssetsFor("test");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return broker.state().GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kTest) ==
+           OnDeviceModelEligibilityReason::kSuccess;
+  }));
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  broker.client().CheckAvailability(
+      mojom::OnDeviceFeature::kTest,
+      {on_device_model::CapabilityFlags::kToolUse}, future.GetCallback());
+  EXPECT_FALSE(future.Get());
+}
+
+TEST(ModelBrokerClientTest, BrokerDestructionWithQueuedCheckAvailability) {
+  ScopedModelBrokerFeatureList scoped_feature_list;
+  base::test::TaskEnvironment task_environment_;
+  auto broker = std::make_unique<FakeManifestBroker>();
+  ScenarioBuilder::MinimalTestScenario(broker->component_state());
+  ASSERT_TRUE(broker->WarmupPrefsAndAssets());
+  broker->component_state().SetDeferRegistrationCallbacks(true);
+  broker->Startup();
+  ASSERT_TRUE(broker->component_state().WaitForRegistration(
+      {"model_A_key", base::Version("1.0.0.0")}));
+
+  mojo::Remote<mojom::ModelBroker> raw_remote(
+      broker->state().BindAndPassRemoteBroker());
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  raw_remote->CheckAvailability("test", on_device_model::Capabilities(),
+                                future.GetCallback());
+  raw_remote.FlushForTesting();
+  EXPECT_FALSE(future.IsReady());
+
+  broker.reset();
+  raw_remote.FlushForTesting();
+  EXPECT_FALSE(raw_remote.is_connected());
 }
 
 TEST(ModelBrokerClientTest, WaitForClientOnTransientError) {
@@ -160,24 +438,61 @@ TEST(ModelBrokerClientTest, WaitForClientOnTransientError) {
   subscriber->CanCreateSession({}, can_create_future.GetCallback());
 
   remote->CapabilitiesUpdated(on_device_model::Capabilities());
-  remote->Unavailable(
+  remote->Unavailable(mojom::ModelUnavailableInfo::New(
       mojom::ModelUnavailableReason::kTransientError,
-      mojom::ModelNotSupportedDetailedReason::kInsufficientDiskSpace);
+      mojom::ModelNotSupportedDetailedReason::kInsufficientDiskSpaceForCaches));
   remote.FlushForTesting();
 
+  ASSERT_TRUE(subscriber->unavailable_info());
+  EXPECT_EQ(subscriber->unavailable_info()->reason,
+            mojom::ModelUnavailableReason::kTransientError);
+  EXPECT_EQ(
+      subscriber->unavailable_info()->detailed_reason,
+      mojom::ModelNotSupportedDetailedReason::kInsufficientDiskSpaceForCaches);
   EXPECT_TRUE(default_wait_future.IsReady());
   EXPECT_FALSE(default_wait_future.Get());
   EXPECT_FALSE(persistent_wait_future.IsReady());
   EXPECT_EQ(can_create_future.Get<0>(),
             mojom::ModelUnavailableReason::kTransientError);
-  EXPECT_EQ(can_create_future.Get<1>(),
-            mojom::ModelNotSupportedDetailedReason::kInsufficientDiskSpace);
+  EXPECT_EQ(
+      can_create_future.Get<1>(),
+      mojom::ModelNotSupportedDetailedReason::kInsufficientDiskSpaceForCaches);
 
-  remote->Unavailable(mojom::ModelUnavailableReason::kNotSupported,
-                      std::nullopt);
+  remote->Unavailable(mojom::ModelUnavailableInfo::New(
+      mojom::ModelUnavailableReason::kNotSupported,
+      mojom::ModelNotSupportedDetailedReason::kGpuBlocked));
   remote.FlushForTesting();
+  ASSERT_TRUE(subscriber->unavailable_info());
+  EXPECT_EQ(subscriber->unavailable_info()->reason,
+            mojom::ModelUnavailableReason::kNotSupported);
+  EXPECT_EQ(subscriber->unavailable_info()->detailed_reason,
+            mojom::ModelNotSupportedDetailedReason::kGpuBlocked);
   EXPECT_TRUE(persistent_wait_future.IsReady());
   EXPECT_FALSE(persistent_wait_future.Get());
+}
+
+TEST(ModelBrokerClientTest, GetClientIfAvailableResolvesNullOnPendingAssets) {
+  base::test::TaskEnvironment task_environment_;
+  mojo::Remote<mojom::ModelSubscriber> remote;
+  auto subscriber =
+      std::make_unique<ModelSubscriber>(remote.BindNewPipeAndPassReceiver());
+
+  base::test::TestFuture<base::WeakPtr<ModelClient>> pending_future;
+  subscriber->GetClientIfAvailable(pending_future.GetCallback());
+  EXPECT_FALSE(pending_future.IsReady());
+
+  remote->Unavailable(mojom::ModelUnavailableInfo::New(
+      mojom::ModelUnavailableReason::kPendingAssets,
+      /*detailed_reason=*/std::nullopt));
+  remote.FlushForTesting();
+  EXPECT_TRUE(pending_future.IsReady());
+  EXPECT_FALSE(pending_future.Get());
+
+  // Subsequent calls while unavailable resolve synchronously to nullptr.
+  base::test::TestFuture<base::WeakPtr<ModelClient>> immediate_future;
+  subscriber->GetClientIfAvailable(immediate_future.GetCallback());
+  EXPECT_TRUE(immediate_future.IsReady());
+  EXPECT_FALSE(immediate_future.Get());
 }
 
 // Verify that when requesting a session while assets are still pending, the
@@ -316,8 +631,8 @@ TEST(ModelBrokerClientTest, UnavailableDisconnectsOpenSessionsImmediately) {
 
   // Sending Unavailable must immediately sever existing sessions and invalidate
   // ModelClient weak pointers.
-  subscriber_remote->Unavailable(mojom::ModelUnavailableReason::kNotSupported,
-                                 std::nullopt);
+  subscriber_remote->Unavailable(mojom::ModelUnavailableInfo::New(
+      mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
   subscriber_remote.FlushForTesting();
   EXPECT_FALSE(weak_client);
   EXPECT_FALSE(subscriber->client());
@@ -500,8 +815,8 @@ TEST(ModelBrokerClientTest,
 
   // Sending Unavailable must destroy draining clients alongside the active
   // client and immediately fail execution on their open sessions.
-  subscriber_remote->Unavailable(mojom::ModelUnavailableReason::kNotSupported,
-                                 std::nullopt);
+  subscriber_remote->Unavailable(mojom::ModelUnavailableInfo::New(
+      mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
   subscriber_remote.FlushForTesting();
   EXPECT_FALSE(weak_client_1);
   EXPECT_FALSE(subscriber->client());

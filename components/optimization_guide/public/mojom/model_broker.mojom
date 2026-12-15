@@ -102,6 +102,13 @@ enum ModelNotSupportedDetailedReason {
   kMeteredNetwork = 11,
 };
 
+// Details explaining why a model solution is currently unavailable.
+struct ModelUnavailableInfo {
+  ModelUnavailableReason reason;
+  // Additional detail when `reason` is `kNotSupported` or `kTransientError`.
+  ModelNotSupportedDetailedReason? detailed_reason;
+};
+
 // A consumer that needs to the current configs and models for some feature.
 // The receiver end may be held by any process, the remote will be in the
 // browser process.
@@ -109,10 +116,7 @@ interface ModelSubscriber {
   // Indicates that a model solution is currently unavailable and whether it is
   // expected to become available. A disconnect may be sent shortly if the
   // model will not become available later.
-  // The second argument provides more details when the reason is
-  // `kNotSupported` or `kTransientError`.
-  Unavailable(ModelUnavailableReason reason,
-              ModelNotSupportedDetailedReason? detailed_reason);
+  Unavailable(ModelUnavailableInfo info);
 
   // Indicates that the model solution is available, and provides the config for
   // how to use it. The solution may still become unavailable later or be
@@ -154,6 +158,19 @@ interface ModelBroker {
   // Fetches a feature-specific opaque configuration from the manifest. Returns
   // nullopt if the feature is not found in the manifest.
   GetConfig(OnDeviceFeature feature) => (mojo_base.mojom.ProtoWrapper? config);
+
+  // Checks whether a model solution is available for `use_case` with required
+  // `capabilities` without triggering asset downloads. Returns null
+  // `unavailable_info` when a session can be created immediately.
+  // Note: `on_device_model.mojom.Capabilities` currently only serializes
+  // `image_input` and `audio_input`; `kToolUse` is assumed supported when
+  // enabled in Blink (see crbug.com/422803232).
+  // A valid use case is either the string representation of an OnDeviceFeature
+  // or a use case defined in the on-device model manifest. Invalid use cases
+  // will be rejected via mojo::ReportBadMessage.
+  CheckAvailability(
+      string use_case, on_device_model.mojom.Capabilities capabilities)
+      => (ModelUnavailableInfo? unavailable_info);
 
   // Start listening for download progress updates for models.
   AddModelDownloadProgressObserver(

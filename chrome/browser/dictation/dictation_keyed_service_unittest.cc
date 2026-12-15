@@ -51,6 +51,7 @@
 #include "extensions/browser/test_event_router.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "services/on_device_model/public/cpp/capabilities.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
@@ -908,6 +909,9 @@ class FakeModelBroker : public optimization_guide::mojom::ModelBroker {
                      subscriber) override {}
   void GetConfig(optimization_guide::mojom::OnDeviceFeature feature,
                  GetConfigCallback callback) override {}
+  void CheckAvailability(const std::string& use_case,
+                         const on_device_model::Capabilities& capabilities,
+                         CheckAvailabilityCallback callback) override {}
   void AddModelDownloadProgressObserver(
       const std::string& use_case,
       mojo::PendingRemote<on_device_model::mojom::DownloadObserver> observer)

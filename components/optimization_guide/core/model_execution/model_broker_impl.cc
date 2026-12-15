@@ -4,8 +4,10 @@
 
 #include "components/optimization_guide/core/model_execution/model_broker_impl.h"
 
+#include <optional>
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -118,6 +120,99 @@ void ModelBrokerImpl::GetConfigInternal(
     return;
   }
   std::move(callback).Run(mojo_base::ProtoWrapper(it->second));
+}
+
+void ModelBrokerImpl::CheckAvailability(
+    const std::string& use_case,
+    const on_device_model::Capabilities& capabilities,
+    CheckAvailabilityCallback callback) {
+  TRACE_EVENT("optimization_guide", "ModelBrokerImpl::CheckAvailability",
+              perfetto::Flow::FromPointer(this));
+  ensure_init_callback_.Run(
+      base::BindOnce(&ModelBrokerImpl::CheckAvailabilityInternal,
+                     weak_ptr_factory_.GetWeakPtr(), use_case, capabilities,
+                     std::move(callback), receivers_.GetBadMessageCallback()));
+}
+
+void ModelBrokerImpl::CheckAvailabilityInternal(
+    const std::string& use_case,
+    const on_device_model::Capabilities& required_capabilities,
+    CheckAvailabilityCallback callback,
+    mojo::ReportBadMessageCallback bad_message_callback,
+    const on_device_model::Capabilities& possible_capabilities) {
+  TRACE_EVENT("optimization_guide",
+              "ModelBrokerImpl::CheckAvailabilityInternal",
+              perfetto::Flow::FromPointer(this));
+  if (!solution_providers_.contains(use_case) &&
+      !GetFeatureForUseCase(use_case)) {
+    std::move(bad_message_callback).Run("Unsupported use case");
+    return;
+  }
+  auto it = solution_providers_.find(use_case);
+  const bool has_valid_solution =
+      it != solution_providers_.end() && it->second.HasValidSolution();
+  if (!refresh_callback_ || has_valid_solution) {
+    FinishCheckAvailability(use_case, required_capabilities,
+                            std::move(callback), possible_capabilities);
+    return;
+  }
+  uint64_t request_id = next_availability_request_id_++;
+  pending_availability_callbacks_.emplace(request_id, std::move(callback));
+  refresh_callback_.Run(
+      base::BindOnce(&ModelBrokerImpl::OnCheckAvailabilityRefreshed,
+                     weak_ptr_factory_.GetWeakPtr(), request_id, use_case,
+                     required_capabilities, possible_capabilities));
+}
+
+void ModelBrokerImpl::OnCheckAvailabilityRefreshed(
+    uint64_t request_id,
+    const std::string& use_case,
+    const on_device_model::Capabilities& required_capabilities,
+    const on_device_model::Capabilities& possible_capabilities) {
+  auto it = pending_availability_callbacks_.find(request_id);
+  CHECK(it != pending_availability_callbacks_.end());
+  CheckAvailabilityCallback callback = std::move(it->second);
+  pending_availability_callbacks_.erase(it);
+  FinishCheckAvailability(use_case, required_capabilities, std::move(callback),
+                          possible_capabilities);
+}
+
+void ModelBrokerImpl::FinishCheckAvailability(
+    const std::string& use_case,
+    const on_device_model::Capabilities& required_capabilities,
+    CheckAvailabilityCallback callback,
+    const on_device_model::Capabilities& possible_capabilities) {
+  OnDeviceModelEligibilityReason reason = EvaluateAvailability(
+      use_case, required_capabilities, possible_capabilities);
+  std::optional<mojom::ModelUnavailableReason> unavailable_reason =
+      AvailabilityFromEligibilityReason(reason);
+  if (!unavailable_reason.has_value()) {
+    std::move(callback).Run(nullptr);
+    return;
+  }
+  std::move(callback).Run(mojom::ModelUnavailableInfo::New(
+      *unavailable_reason,
+      NotSupportedDetailedReasonFromEligibilityReason(reason)));
+}
+
+OnDeviceModelEligibilityReason ModelBrokerImpl::EvaluateAvailability(
+    const std::string& use_case,
+    const on_device_model::Capabilities& required_capabilities,
+    const on_device_model::Capabilities& possible_capabilities) const {
+  // Tool use is assumed supported since it is gated by RuntimeEnabledFeatures
+  // in Blink, matching `ModelClient`. TODO(crbug.com/422803232): Expose actual
+  // model tool use capability from model metadata instead of assuming support.
+  on_device_model::Capabilities checked_capabilities = required_capabilities;
+  checked_capabilities.Remove(on_device_model::CapabilityFlags::kToolUse);
+
+  if (!possible_capabilities.HasAll(checked_capabilities)) {
+    return OnDeviceModelEligibilityReason::kModelAdaptationNotAvailable;
+  }
+  auto it = solution_providers_.find(use_case);
+  if (it == solution_providers_.end()) {
+    return OnDeviceModelEligibilityReason::kUnknown;
+  }
+  return it->second.EvaluateAvailability(checked_capabilities);
 }
 
 void ModelBrokerImpl::RequestAssetsFor(const std::string& use_case,
@@ -303,6 +398,22 @@ void ModelBrokerImpl::SolutionProvider::Update(MaybeSolution solution) {
   UpdateObservers();
 }
 
+OnDeviceModelEligibilityReason
+ModelBrokerImpl::SolutionProvider::EvaluateAvailability(
+    const on_device_model::Capabilities& required_capabilities) const {
+  if (!current_.has_value()) {
+    return current_.error();
+  }
+  if (!current_.value()->solution->IsValid()) {
+    return OnDeviceModelEligibilityReason::kModelToBeInstalled;
+  }
+  if (!current_.value()->solution->GetCapabilities().HasAll(
+          required_capabilities)) {
+    return OnDeviceModelEligibilityReason::kModelAdaptationNotAvailable;
+  }
+  return OnDeviceModelEligibilityReason::kSuccess;
+}
+
 void ModelBrokerImpl::SolutionProvider::UpdateSubscribers() {
   for (auto& subscriber : subscribers_) {
     UpdateSubscriber(*subscriber);
@@ -316,14 +427,15 @@ void ModelBrokerImpl::SolutionProvider::UpdateSubscriber(
               "ModelBrokerImpl::SolutionProvider::UpdateSubscriber",
               perfetto::Flow::FromPointer(this), "use_case", use_case_);
   if (!current_.has_value()) {
-    subscriber.Unavailable(
+    subscriber.Unavailable(mojom::ModelUnavailableInfo::New(
         *AvailabilityFromEligibilityReason(current_.error()),
-        NotSupportedDetailedReasonFromEligibilityReason(current_.error()));
+        NotSupportedDetailedReasonFromEligibilityReason(current_.error())));
     return;
   }
   if (!current_.value()->solution->IsValid()) {
-    subscriber.Unavailable(mojom::ModelUnavailableReason::kPendingAssets,
-                           std::nullopt);
+    subscriber.Unavailable(mojom::ModelUnavailableInfo::New(
+        mojom::ModelUnavailableReason::kPendingAssets,
+        /*detailed_reason=*/std::nullopt));
     return;
   }
   auto config = current_.value()->solution->MakeConfig();

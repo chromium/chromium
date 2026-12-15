@@ -162,9 +162,11 @@ class ManifestBrokerState final : public OnDeviceCapability,
   IsModelEnabledCallback is_model_enabled_;
   UsageTracker usage_tracker_;
   OnDeviceModelAccessController access_controller_{*local_state_};
+  // Must outlive `model_broker_impl_` so Mojo receivers are closed before
+  // queued `BrokerInit` tasks holding response callbacks are destroyed.
+  BrokerInit broker_init_;
   ModelBrokerImpl model_broker_impl_;
   PerformanceClassifier performance_classifier_;
-  BrokerInit broker_init_;
   // Unlike `broker_init_`, this resets for each replacement manifest.
   bool manifest_initialization_complete_ = false;
   ManifestMonitor manifest_monitor_;

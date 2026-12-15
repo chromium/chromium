@@ -46,10 +46,11 @@
 #include "components/optimization_guide/proto/model_execution.pb.h"
 #include "components/optimization_guide/proto/model_quality_metadata.pb.h"
 #include "components/optimization_guide/proto/on_device_model_execution_config.pb.h"
-#include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "services/on_device_model/android/model_downloader_android.h"
 #include "services/on_device_model/on_device_model_mojom_impl.h"
+#include "services/on_device_model/public/cpp/capabilities.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace optimization_guide {
@@ -338,6 +339,31 @@ TEST_F(ModelBrokerAndroidTest, EnterprisePolicyDisallowsModel) {
                 mojom::ModelUnavailableReason::kNotSupported,
                 mojom::ModelNotSupportedDetailedReason::kFeatureNotEnabled));
   EXPECT_EQ(future.Get(), nullptr);
+}
+
+// Verify that CheckAvailability evaluates solution and AICore capabilities once
+// a solution is ready.
+TEST_F(ModelBrokerAndroidTest, CheckAvailabilityCapabilities) {
+  InstallTestFeatureConfig();
+  ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
+  ASSERT_TRUE(
+      DownloadModelAndCreateSession(client, mojom::OnDeviceFeature::kTest));
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> image_future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest,
+                           {on_device_model::CapabilityFlags::kImageInput},
+                           image_future.GetCallback());
+  EXPECT_FALSE(image_future.Get());
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> audio_future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest,
+                           {on_device_model::CapabilityFlags::kAudioInput},
+                           audio_future.GetCallback());
+  EXPECT_EQ(audio_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported,
+                mojom::ModelNotSupportedDetailedReason::
+                    kModelAdaptationNotAvailable));
 }
 
 // Verify that model download is triggered for a feature that has recently
@@ -718,6 +744,55 @@ TEST_F(ModelBrokerAndroidStatusCheckTest, ModelStatusDownloadable) {
            mojom::ModelUnavailableReason::kPendingUsage;
   }));
   EXPECT_FALSE(future.IsReady());
+}
+
+// Verify that CheckAvailability returns kPendingUsage for a downloadable model
+// without creating a persistent subscriber.
+TEST_F(ModelBrokerAndroidStatusCheckTest,
+       CheckAvailabilityDownloadableDoesNotCreateSubscriber) {
+  fake_broker_.java_helper().settings().SetDefaultStatusCheckResult(
+      ModelStatus::kDownloadable);
+  InstallTestFeatureConfig();
+  ModelBrokerClient client(fake_broker_.BindAndPassRemote(), nullptr);
+  EXPECT_FALSE(client.HasSubscriber(mojom::OnDeviceFeature::kTest));
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                           future.GetCallback());
+  EXPECT_EQ(future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
+  EXPECT_FALSE(client.HasSubscriber(mojom::OnDeviceFeature::kTest));
+}
+
+// Verify that destroying ModelBrokerAndroid while CheckAvailability is queued
+// in BrokerInit closes Mojo receivers before dropping pending callbacks.
+TEST(ModelBrokerAndroidTeardownTest,
+     BrokerDestructionWithQueuedCheckAvailability) {
+  base::test::TaskEnvironment task_environment{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  std::optional<FakeModelBrokerAndroid> fake_broker;
+  fake_broker.emplace(FakeModelBrokerAndroid::Options{
+      .preinstall_base_model = false,
+  });
+  fake_broker->java_helper().settings().SetDefaultStatusCheckResult(
+      std::nullopt);
+  fake_broker->UpdateManifest(
+      MakeFeatureManifestAsset(mojom::OnDeviceFeature::kTest));
+
+  ModelBrokerClient client(fake_broker->BindAndPassRemote(), nullptr);
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                           future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return fake_broker->java_helper().GetStatusCheckerCount() == 2;
+  }));
+  EXPECT_FALSE(future.IsReady());
+
+  fake_broker.reset();
+  EXPECT_EQ(future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
 }
 
 // Verify that when model status is kApiNotAvailable (e.g., Chrome-branded

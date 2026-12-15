@@ -39,6 +39,7 @@
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/features/example_for_testing.pb.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
+#include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/on_device_model/public/cpp/features.h"
@@ -576,6 +577,66 @@ TEST_F(ManifestBrokerStateTest,
   }));
   EXPECT_TRUE(
       fake_.state().StartSession(mojom::OnDeviceFeature::kTest, {}, nullptr));
+}
+
+TEST_F(ManifestBrokerStateTest, CheckAvailabilityRefreshesStaleDiskSpace) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  fake_.component_state().SetFreeDiskSpace(base::GiB(15));
+  fake_.Startup();
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> initial_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   initial_future.GetCallback());
+  EXPECT_EQ(
+      initial_future.Get(),
+      mojom::ModelUnavailableInfo::New(
+          mojom::ModelUnavailableReason::kTransientError,
+          mojom::ModelNotSupportedDetailedReason::kInsufficientDiskSpace));
+
+  fake_.component_state().SetFreeDiskSpace(base::GiB(25));
+  task_environment_.FastForwardBy(base::Seconds(11));
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> recovered_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   recovered_future.GetCallback());
+  EXPECT_EQ(recovered_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
+}
+
+TEST_F(ManifestBrokerStateTest,
+       BrokerDestructionWithPendingCheckAvailabilityDiskRefresh) {
+  auto broker = std::make_unique<FakeManifestBroker>();
+  ScenarioBuilder::MinimalTestScenario(broker->component_state());
+  broker->component_state().SetFreeDiskSpace(base::GiB(15));
+  broker->Startup();
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> initial_future;
+  broker->client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                     initial_future.GetCallback());
+  EXPECT_EQ(
+      initial_future.Get(),
+      mojom::ModelUnavailableInfo::New(
+          mojom::ModelUnavailableReason::kTransientError,
+          mojom::ModelNotSupportedDetailedReason::kInsufficientDiskSpace));
+
+  task_environment_.FastForwardBy(base::Seconds(11));
+  broker->component_state().SetDeferDiskSpaceCallbacks(true);
+
+  ModelBrokerClient client(broker->state().BindAndPassRemoteBroker(),
+                           /*logger=*/nullptr);
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> pending_future;
+  client.CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                           pending_future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return broker->component_state().pending_disk_space_checks() == 1;
+  }));
+  EXPECT_FALSE(pending_future.IsReady());
+
+  broker.reset();
+  EXPECT_EQ(pending_future.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kNotSupported, std::nullopt));
 }
 
 TEST_F(ManifestBrokerStateTest, EnsureInitializationBypassesBestEffortFence) {

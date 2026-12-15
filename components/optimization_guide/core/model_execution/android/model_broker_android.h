@@ -142,6 +142,10 @@ class ModelBrokerAndroid final : public OnDeviceCapability,
   // Tracks which assets have been used recently.
   UsageTracker usage_tracker_;
 
+  // Must outlive `impl_` so Mojo receivers are closed before queued
+  // `BrokerInit` tasks holding response callbacks are destroyed.
+  BrokerInit broker_init_;
+
   // Tracks and updates the broker subscribers.
   ModelBrokerImpl impl_;
 
@@ -166,8 +170,6 @@ class ModelBrokerAndroid final : public OnDeviceCapability,
       model_services_;
 
   mojo::ReceiverSet<ModelBrokerDebug> receivers_;
-
-  BrokerInit broker_init_;
 
   // Observers for download progress updates.
   mojo::RemoteSet<on_device_model::mojom::DownloadObserver> download_observers_;

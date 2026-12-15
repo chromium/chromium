@@ -41,6 +41,7 @@
 #include "services/on_device_model/android/downloader_params.mojom.h"
 #include "services/on_device_model/android/model_downloader_android.h"
 #include "services/on_device_model/on_device_model_mojom_impl.h"
+#include "services/on_device_model/public/cpp/capabilities.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
@@ -152,6 +153,7 @@ class SolutionImpl : public ModelBrokerImpl::Solution {
   // ModelBrokerImpl::Solution:
   bool IsValid() const override;
   mojom::ModelSolutionConfigPtr MakeConfig() const override;
+  on_device_model::Capabilities GetCapabilities() const override;
 
   // mojom::ModelSolution
   void CreateSession(
@@ -193,8 +195,12 @@ mojom::ModelSolutionConfigPtr SolutionImpl::MakeConfig() const {
   auto config = mojom::ModelSolutionConfig::New();
   config->feature_config = mojo_base::ProtoWrapper(config_.feature());
   config->model_versions = mojo_base::ProtoWrapper(GetModelVersions(spec_));
-  config->model_capabilities = AICoreModelCapabilities();
+  config->model_capabilities = GetCapabilities();
   return config;
+}
+
+on_device_model::Capabilities SolutionImpl::GetCapabilities() const {
+  return AICoreModelCapabilities();
 }
 
 void SolutionImpl::CreateSession(

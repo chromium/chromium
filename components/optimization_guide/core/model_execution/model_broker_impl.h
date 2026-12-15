@@ -5,11 +5,13 @@
 #ifndef COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_MODEL_BROKER_IMPL_H_
 #define COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_MODEL_BROKER_IMPL_H_
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -24,6 +26,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
+#include "services/on_device_model/public/cpp/capabilities.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
 
 namespace optimization_guide {
@@ -34,7 +37,9 @@ class UsageTracker;
 class ModelBrokerImpl final : public mojom::ModelBroker {
  public:
   // A function that calls `BrokerInit::TaskCallback` once some init has been
-  // completed.
+  // completed. Any task queue backing this callback must outlive
+  // `ModelBrokerImpl` so Mojo receivers are closed before queued response
+  // callbacks are dropped.
   using EnsureInitCallback =
       base::RepeatingCallback<void(BrokerInit::TaskCallback)>;
 
@@ -65,6 +70,8 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
 
     // Creates a config describing this solution;
     virtual mojom::ModelSolutionConfigPtr MakeConfig() const = 0;
+    // Returns the model capabilities supported by this solution.
+    virtual on_device_model::Capabilities GetCapabilities() const = 0;
 
    private:
     Id id_;
@@ -92,6 +99,8 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
     bool HasValidSolution() const {
       return current_.has_value() && (*current_)->solution->IsValid();
     }
+    OnDeviceModelEligibilityReason EvaluateAvailability(
+        const on_device_model::Capabilities& required_capabilities) const;
     // The local subscriber is a special subscriber that gets updated
     // synchronously.
     ModelSubscriberImpl& local_subscriber() { return local_subscriber_; }
@@ -157,6 +166,9 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
       mojo::PendingRemote<mojom::ModelSubscriber> subscriber) override;
   void GetConfig(mojom::OnDeviceFeature feature,
                  GetConfigCallback callback) override;
+  void CheckAvailability(const std::string& use_case,
+                         const on_device_model::Capabilities& capabilities,
+                         CheckAvailabilityCallback callback) override;
   void RequestAssetsFor(const std::string& use_case,
                         mojom::AssetRequestPriority priority) override;
 
@@ -191,6 +203,27 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
   void GetConfigInternal(mojom::OnDeviceFeature feature,
                          GetConfigCallback callback,
                          const on_device_model::Capabilities& capabilities);
+  // Finishes `CheckAvailability` after initialization is finished.
+  void CheckAvailabilityInternal(
+      const std::string& use_case,
+      const on_device_model::Capabilities& required_capabilities,
+      CheckAvailabilityCallback callback,
+      mojo::ReportBadMessageCallback bad_message_callback,
+      const on_device_model::Capabilities& possible_capabilities);
+  void OnCheckAvailabilityRefreshed(
+      uint64_t request_id,
+      const std::string& use_case,
+      const on_device_model::Capabilities& required_capabilities,
+      const on_device_model::Capabilities& possible_capabilities);
+  void FinishCheckAvailability(
+      const std::string& use_case,
+      const on_device_model::Capabilities& required_capabilities,
+      CheckAvailabilityCallback callback,
+      const on_device_model::Capabilities& possible_capabilities);
+  OnDeviceModelEligibilityReason EvaluateAvailability(
+      const std::string& use_case,
+      const on_device_model::Capabilities& required_capabilities,
+      const on_device_model::Capabilities& possible_capabilities) const;
 
   raw_ref<UsageTracker> usage_tracker_;
   EnsureInitCallback ensure_init_callback_;
@@ -199,6 +232,11 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
   base::flat_map<mojom::OnDeviceFeature, proto::Any> feature_configs_;
   std::map<std::string, SolutionProvider> solution_providers_;
   Solution::Id::Generator solution_id_generator_;
+  uint64_t next_availability_request_id_ = 0;
+  base::flat_map<uint64_t, CheckAvailabilityCallback>
+      pending_availability_callbacks_;
+  // Must be destroyed before `pending_availability_callbacks_` so Mojo
+  // receivers close before any pending reply callbacks are dropped.
   mojo::ReceiverSet<mojom::ModelBroker> receivers_;
   base::WeakPtrFactory<ModelBrokerImpl> weak_ptr_factory_{this};
 };

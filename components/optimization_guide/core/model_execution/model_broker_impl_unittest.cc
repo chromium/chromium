@@ -46,6 +46,7 @@ class FakeBrokerSolution final : public ModelBrokerImpl::Solution {
         mojo_base::ProtoWrapper(proto::OnDeviceModelVersions{});
     return config;
   }
+  on_device_model::Capabilities GetCapabilities() const override { return {}; }
 
   void CreateSession(
       mojo::PendingReceiver<on_device_model::mojom::Session> pending,

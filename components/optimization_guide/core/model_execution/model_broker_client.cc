@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -225,7 +226,18 @@ void ModelSubscriberImpl::WaitForClient(ClientCallback callback,
                                         bool fail_on_transient_error) {
   TRACE_EVENT("optimization_guide", "ModelSubscriberImpl::WaitForClient",
               perfetto::Flow::FromPointer(this));
-  callbacks_.emplace_back(std::move(callback), fail_on_transient_error);
+  callbacks_.emplace_back(std::move(callback),
+                          fail_on_transient_error
+                              ? WaitPolicy::kFailOnTransientError
+                              : WaitPolicy::kWaitThroughTransientError);
+  RunAll(FlushModelClientCallbacks());
+}
+
+void ModelSubscriberImpl::GetClientIfAvailable(ClientCallback callback) {
+  TRACE_EVENT("optimization_guide", "ModelSubscriberImpl::GetClientIfAvailable",
+              perfetto::Flow::FromPointer(this));
+  callbacks_.emplace_back(std::move(callback),
+                          WaitPolicy::kFailOnAnyUnavailable);
   RunAll(FlushModelClientCallbacks());
 }
 
@@ -245,13 +257,11 @@ void ModelSubscriberImpl::CanCreateSession(
   RunAll(FlushCanCreateSessionCallbacks());
 }
 
-void ModelSubscriberImpl::Unavailable(
-    mojom::ModelUnavailableReason reason,
-    std::optional<mojom::ModelNotSupportedDetailedReason> detailed_reason) {
+void ModelSubscriberImpl::Unavailable(mojom::ModelUnavailableInfoPtr info) {
+  CHECK(info);
   TRACE_EVENT("optimization_guide", "ModelSubscriberImpl::Unavailable",
-              perfetto::Flow::FromPointer(this), "reason", reason);
-  unavailable_reason_ = reason;
-  detailed_reason_ = detailed_reason;
+              perfetto::Flow::FromPointer(this), "reason", info->reason);
+  unavailable_info_ = std::move(info);
   client_.reset();
   draining_clients_.clear();
   RunAll(FlushAllCallbacks());
@@ -262,8 +272,7 @@ void ModelSubscriberImpl::Available(
     mojo::PendingRemote<mojom::ModelSolution> remote) {
   TRACE_EVENT("optimization_guide", "ModelSubscriberImpl::Available",
               perfetto::Flow::FromPointer(this));
-  unavailable_reason_ = std::nullopt;
-  detailed_reason_ = std::nullopt;
+  unavailable_info_.reset();
   if (client_) {
     if (client_->HasLeases()) {
       client_->Drain(base::BindOnce(&ModelSubscriberImpl::OnDrainingClientDone,
@@ -312,16 +321,25 @@ ModelSubscriberImpl::FlushModelClientCallbacks() {
     for (auto& [callback, _] : std::exchange(callbacks_, {})) {
       closures.push_back(base::BindOnce(std::move(callback), client));
     }
-  } else if (unavailable_reason_ ==
-             mojom::ModelUnavailableReason::kNotSupported) {
-    for (auto& [callback, _] : std::exchange(callbacks_, {})) {
-      closures.push_back(base::BindOnce(std::move(callback), nullptr));
-    }
-  } else if (unavailable_reason_ ==
-             mojom::ModelUnavailableReason::kTransientError) {
+  } else if (unavailable_info_) {
+    const mojom::ModelUnavailableReason reason = unavailable_info_->reason;
     std::erase_if(callbacks_, [&](auto& entry) {
-      auto& [callback, fail_on_transient_error] = entry;
-      if (!fail_on_transient_error) {
+      auto& [callback, policy] = entry;
+      bool should_fail = false;
+      switch (policy) {
+        case WaitPolicy::kWaitThroughTransientError:
+          should_fail = reason == mojom::ModelUnavailableReason::kNotSupported;
+          break;
+        case WaitPolicy::kFailOnTransientError:
+          should_fail =
+              reason == mojom::ModelUnavailableReason::kNotSupported ||
+              reason == mojom::ModelUnavailableReason::kTransientError;
+          break;
+        case WaitPolicy::kFailOnAnyUnavailable:
+          should_fail = true;
+          break;
+      }
+      if (!should_fail) {
         return false;
       }
       closures.push_back(base::BindOnce(std::move(callback), nullptr));
@@ -337,7 +355,7 @@ ModelSubscriberImpl::FlushCanCreateSessionCallbacks() {
   // Wait until `CapabilitiesUpdated()` has reported device capabilities and
   // either `Available()` or `Unavailable()` has reported the solution state.
   const bool is_solution_state_known =
-      client_ != nullptr || unavailable_reason_.has_value();
+      client_ != nullptr || static_cast<bool>(unavailable_info_);
   if (!capabilities_.has_value() || !is_solution_state_known) {
     return closures;
   }
@@ -345,11 +363,12 @@ ModelSubscriberImpl::FlushCanCreateSessionCallbacks() {
   for (auto& [capability, callback] :
        std::exchange(can_create_session_callbacks_, {})) {
     std::optional<mojom::ModelUnavailableReason> unavailable_reason =
-        unavailable_reason_;
+        unavailable_info_ ? std::optional(unavailable_info_->reason)
+                          : std::nullopt;
     std::optional<mojom::ModelNotSupportedDetailedReason> detailed_reason =
-        (unavailable_reason_ == mojom::ModelUnavailableReason::kNotSupported ||
-         unavailable_reason_ == mojom::ModelUnavailableReason::kTransientError)
-            ? detailed_reason_
+        (unavailable_reason == mojom::ModelUnavailableReason::kNotSupported ||
+         unavailable_reason == mojom::ModelUnavailableReason::kTransientError)
+            ? unavailable_info_->detailed_reason
             : std::nullopt;
 
     if ((client_ && !client_->capabilities().HasAll(capability)) ||
@@ -385,14 +404,42 @@ void ModelSubscriber::OnDisconnect() {
   // connection (e.g. on-device execution is disabled or stubbed out) or if
   // `ModelBrokerImpl` is destroyed during browser shutdown.
   capabilities_.emplace();
-  Unavailable(mojom::ModelUnavailableReason::kNotSupported, std::nullopt);
+  Unavailable(mojom::ModelUnavailableInfo::New(
+      mojom::ModelUnavailableReason::kNotSupported,
+      /*detailed_reason=*/std::nullopt));
 }
 
 ModelBrokerClient::ModelBrokerClient(
     mojo::PendingRemote<mojom::ModelBroker> remote,
     base::WeakPtr<OptimizationGuideLogger> logger)
-    : remote_(std::move(remote)), logger_(logger) {}
+    : logger_(logger), remote_(std::move(remote)) {
+  // Disconnects occur if `BindModelBroker()` rejected the initial connection
+  // (e.g. on-device execution is disabled or stubbed out) or if
+  // `ModelBrokerImpl` is destroyed during browser shutdown.
+  remote_.set_disconnect_handler(
+      base::BindOnce(&ModelBrokerClient::OnDisconnect, base::Unretained(this)));
+}
 ModelBrokerClient::~ModelBrokerClient() = default;
+
+void ModelBrokerClient::OnDisconnect() {
+  TRACE_EVENT("optimization_guide", "ModelBrokerClient::OnDisconnect");
+  for (auto& [_, callback] :
+       std::exchange(pending_availability_callbacks_, {})) {
+    std::move(callback).Run(mojom::ModelUnavailableInfo::New(
+        mojom::ModelUnavailableReason::kNotSupported,
+        /*detailed_reason=*/std::nullopt));
+  }
+}
+
+void ModelBrokerClient::OnCheckAvailabilityReply(
+    uint64_t request_id,
+    mojom::ModelUnavailableInfoPtr unavailable_info) {
+  auto it = pending_availability_callbacks_.find(request_id);
+  CHECK(it != pending_availability_callbacks_.end());
+  CheckAvailabilityCallback callback = std::move(it->second);
+  pending_availability_callbacks_.erase(it);
+  std::move(callback).Run(std::move(unavailable_info));
+}
 
 ModelSubscriber& ModelBrokerClient::GetSubscriber(const std::string& use_case) {
   std::unique_ptr<ModelSubscriber>& ptr = subscribers_[use_case];
@@ -430,6 +477,39 @@ bool ModelBrokerClient::HasSubscriber(const std::string& use_case) {
 
 bool ModelBrokerClient::HasSubscriber(mojom::OnDeviceFeature feature) {
   return HasSubscriber(ToUseCaseName(feature));
+}
+
+void ModelBrokerClient::CheckAvailability(
+    const std::string& use_case,
+    const on_device_model::Capabilities& capabilities,
+    CheckAvailabilityCallback callback) {
+  TRACE_EVENT("optimization_guide", "ModelBrokerClient::CheckAvailability",
+              "use_case", use_case);
+  if (!features::IsOnDeviceExecutionEnabled()) {
+    std::move(callback).Run(mojom::ModelUnavailableInfo::New(
+        mojom::ModelUnavailableReason::kNotSupported,
+        mojom::ModelNotSupportedDetailedReason::kFeatureNotEnabled));
+    return;
+  }
+  if (!remote_.is_connected()) {
+    std::move(callback).Run(mojom::ModelUnavailableInfo::New(
+        mojom::ModelUnavailableReason::kNotSupported,
+        /*detailed_reason=*/std::nullopt));
+    return;
+  }
+  uint64_t request_id = next_availability_request_id_++;
+  pending_availability_callbacks_.emplace(request_id, std::move(callback));
+  remote_->CheckAvailability(
+      use_case, capabilities,
+      base::BindOnce(&ModelBrokerClient::OnCheckAvailabilityReply,
+                     base::Unretained(this), request_id));
+}
+
+void ModelBrokerClient::CheckAvailability(
+    mojom::OnDeviceFeature feature,
+    const on_device_model::Capabilities& capabilities,
+    CheckAvailabilityCallback callback) {
+  CheckAvailability(ToUseCaseName(feature), capabilities, std::move(callback));
 }
 
 void ModelBrokerClient::CreateSession(const std::string& use_case,

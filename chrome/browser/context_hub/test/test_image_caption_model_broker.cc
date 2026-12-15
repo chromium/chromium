@@ -94,7 +94,9 @@ void TestImageCaptionModelBroker::SetUnavailable(
     optimization_guide::mojom::ModelUnavailableReason reason) {
   unavailable_reason_ = reason;
   for (const auto& subscriber : subscribers_) {
-    subscriber->Unavailable(reason, /*detailed_reason=*/std::nullopt);
+    subscriber->Unavailable(
+        optimization_guide::mojom::ModelUnavailableInfo::New(
+            reason, /*detailed_reason=*/std::nullopt));
   }
   subscribers_.FlushForTesting();
 }
@@ -143,8 +145,8 @@ void TestImageCaptionModelBroker::Subscribe(
   }
   remote->CapabilitiesUpdated(capabilities);
   if (unavailable_reason.has_value()) {
-    remote->Unavailable(*unavailable_reason,
-                        /*detailed_reason=*/std::nullopt);
+    remote->Unavailable(optimization_guide::mojom::ModelUnavailableInfo::New(
+        *unavailable_reason, /*detailed_reason=*/std::nullopt));
     return;
   }
   mojo::PendingRemote<optimization_guide::mojom::ModelSolution> solution;
@@ -168,6 +170,13 @@ void TestImageCaptionModelBroker::GetConfig(
     return;
   }
   std::move(callback).Run(std::nullopt);
+}
+
+void TestImageCaptionModelBroker::CheckAvailability(
+    const std::string& use_case,
+    const on_device_model::Capabilities& capabilities,
+    CheckAvailabilityCallback callback) {
+  std::move(callback).Run(nullptr);
 }
 
 void TestImageCaptionModelBroker::AddModelDownloadProgressObserver(

@@ -20,6 +20,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
+#include "services/on_device_model/public/cpp/capabilities.h"
 #include "services/on_device_model/public/mojom/download_observer.mojom-forward.h"
 #include "services/on_device_model/public/mojom/on_device_model.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -118,6 +119,9 @@ class TestImageCaptionModelBroker
                      subscriber) override;
   void GetConfig(optimization_guide::mojom::OnDeviceFeature feature,
                  GetConfigCallback callback) override;
+  void CheckAvailability(const std::string& use_case,
+                         const on_device_model::Capabilities& capabilities,
+                         CheckAvailabilityCallback callback) override;
   void AddModelDownloadProgressObserver(
       const std::string& use_case,
       mojo::PendingRemote<on_device_model::mojom::DownloadObserver> observer)

@@ -6,10 +6,12 @@
 #define COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_MODEL_BROKER_CLIENT_H_
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
-#include <tuple>
+#include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/callback.h"
@@ -144,9 +146,14 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
       std::optional<mojom::ModelUnavailableReason>,
       std::optional<mojom::ModelNotSupportedDetailedReason>)>;
 
-  // Get info about whether the model is / will be available.
+  // Get info about whether the model is / will be available. Null when a
+  // solution is available or availability has not been reported yet.
+  const mojom::ModelUnavailableInfo* unavailable_info() const {
+    return unavailable_info_.get();
+  }
   std::optional<mojom::ModelUnavailableReason> unavailable_reason() const {
-    return unavailable_reason_;
+    return unavailable_info_ ? std::optional(unavailable_info_->reason)
+                             : std::nullopt;
   }
 
   ModelClient* client() { return client_.get(); }
@@ -163,6 +170,11 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
   void WaitForClient(ClientCallback callback,
                      bool fail_on_transient_error = true);
 
+  // Returns the client via `callback` once initial availability is known, or
+  // nullptr if the model is currently unavailable for any reason (without
+  // waiting for asset downloads or usage).
+  void GetClientIfAvailable(ClientCallback callback);
+
   // Check whether a session can be created with the given capabilities, and
   // return the reason if not.
   void CanCreateSession(const on_device_model::Capabilities& capabilities,
@@ -170,16 +182,14 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
 
  protected:
   // mojom::ModelSubscriber
-  void Unavailable(mojom::ModelUnavailableReason reason,
-                   std::optional<mojom::ModelNotSupportedDetailedReason>
-                       detailed_reason) override;
+  void Unavailable(mojom::ModelUnavailableInfoPtr info) override;
   void Available(mojom::ModelSolutionConfigPtr config,
                  mojo::PendingRemote<mojom::ModelSolution> remote) override;
   void CapabilitiesUpdated(
       const on_device_model::Capabilities& capabilities) override;
 
-  // Collect ready `WaitForClient()` callbacks to run once `this` is no longer
-  // needed on the stack.
+  // Collect ready client callbacks to run once `this` is no longer needed on
+  // the stack.
   [[nodiscard]] std::vector<base::OnceClosure> FlushModelClientCallbacks();
 
   // Collect ready `CanCreateSession()` callbacks to run once `this` is no
@@ -189,12 +199,17 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
   // Collect all ready callbacks from both queues.
   [[nodiscard]] std::vector<base::OnceClosure> FlushAllCallbacks();
 
+  enum class WaitPolicy {
+    kWaitThroughTransientError,
+    kFailOnTransientError,
+    kFailOnAnyUnavailable,
+  };
+
   void OnClientDisconnected();
   void OnDrainingClientDone(base::WeakPtr<ModelClient> client);
 
-  std::vector<std::pair<ClientCallback, bool>> callbacks_;
-  std::optional<mojom::ModelUnavailableReason> unavailable_reason_;
-  std::optional<mojom::ModelNotSupportedDetailedReason> detailed_reason_;
+  std::vector<std::pair<ClientCallback, WaitPolicy>> callbacks_;
+  mojom::ModelUnavailableInfoPtr unavailable_info_;
   std::vector<
       std::pair<on_device_model::Capabilities, CanCreateSessionCallback>>
       can_create_session_callbacks_;
@@ -223,6 +238,8 @@ class ModelBrokerClient final {
 
   using CreateSessionResult = ModelSubscriber::CreateSessionResult;
   using CreateSessionCallback = ModelSubscriber::CreateSessionCallback;
+  using CheckAvailabilityCallback =
+      base::OnceCallback<void(mojom::ModelUnavailableInfoPtr)>;
 
   // Get or create the subscriber for the given key.
   ModelSubscriber& GetSubscriber(const std::string& use_case);
@@ -240,6 +257,15 @@ class ModelBrokerClient final {
   // Whether the subscriber for this key already exists.
   bool HasSubscriber(const std::string& use_case);
   bool HasSubscriber(mojom::OnDeviceFeature feature);
+
+  // Checks whether a session can be created with the given capabilities without
+  // triggering asset downloads.
+  void CheckAvailability(const std::string& use_case,
+                         const on_device_model::Capabilities& capabilities,
+                         CheckAvailabilityCallback callback);
+  void CheckAvailability(mojom::OnDeviceFeature feature,
+                         const on_device_model::Capabilities& capabilities,
+                         CheckAvailabilityCallback callback);
 
   // Async session creation.
   void CreateSession(const std::string& use_case,
@@ -265,11 +291,19 @@ class ModelBrokerClient final {
   base::WeakPtr<OptimizationGuideLogger> logger() const { return logger_; }
 
  private:
-  mojo::Remote<mojom::ModelBroker> remote_;
+  void OnDisconnect();
+  void OnCheckAvailabilityReply(
+      uint64_t request_id,
+      mojom::ModelUnavailableInfoPtr unavailable_info);
+
   base::WeakPtr<OptimizationGuideLogger> logger_;
 
   absl::flat_hash_map<std::string, std::unique_ptr<ModelSubscriber>>
       subscribers_;
+  uint64_t next_availability_request_id_ = 0;
+  base::flat_map<uint64_t, CheckAvailabilityCallback>
+      pending_availability_callbacks_;
+  mojo::Remote<mojom::ModelBroker> remote_;
 };
 
 }  // namespace optimization_guide
