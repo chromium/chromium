@@ -14,6 +14,8 @@ import android.os.Build;
 import android.view.View;
 import android.view.Window;
 
+import com.google.errorprone.annotations.CheckReturnValue;
+
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
@@ -167,6 +169,34 @@ public abstract class Station<HostActivityT extends Activity> extends Conditiona
         }
     }
 
+    void requireToBeRecreatedInSameTask(Station<?> originStation) {
+        assertInPhase(Phase.NEW);
+        originStation.assertInPhase(Phase.ACTIVE);
+        assert mActivityElement != null
+                : String.format(
+                        "%s must declare an ActivityElement to recreate an Activity", getName());
+        ActivityElement<? extends Activity> originActivityElement =
+                originStation.getActivityElement();
+        assert originActivityElement != null
+                : String.format(
+                        "%s must have an ActivityElement to recreate its Activity",
+                        originStation.getName());
+        Activity originActivity = originActivityElement.value();
+        Class<?> declaredClass = mActivityElement.getActivityClass();
+        Class<?> originClass = originActivity.getClass();
+        assert declaredClass.isInstance(originActivity)
+                : String.format(
+                        "%s's Activity %s is not an instance of %s's Activity class %s",
+                        originStation.getName(),
+                        originActivity,
+                        getName(),
+                        declaredClass.getCanonicalName());
+        if (!declaredClass.equals(originClass)) {
+            mActivityElement.allowSubclasses();
+        }
+        mActivityElement.requireToBeRecreatedInSameTask(originActivity);
+    }
+
     /**
      * Resolve this Station's Activity to |activity| instead of searching for one by class.
      *
@@ -201,6 +231,23 @@ public abstract class Station<HostActivityT extends Activity> extends Conditiona
     public void finishActivity() {
         assert mActivityElement != null;
         runTo(() -> getActivity().finish()).reachLastStop();
+    }
+
+    /**
+     * Start a Trip that recreates the Activity associated with this Station via {@link
+     * Activity#recreate()}.
+     *
+     * <p>The destination must be reached with {@link Outcome#inRecreatedActivity()}, e.g. {@code
+     * station.recreateActivityTo().reach(Outcome.enter(destination).inRecreatedActivity())}.
+     * Otherwise the destination matches the origin Activity, which is still RESUMED until the
+     * relaunch posted by {@link Activity#recreate()} runs.
+     *
+     * @see Outcome#inRecreatedActivity()
+     */
+    @CheckReturnValue
+    public TripBuilder recreateActivityTo() {
+        assert mActivityElement != null;
+        return runOnUiThreadTo(() -> getActivity().recreate());
     }
 
     /**

@@ -187,6 +187,9 @@ Use `inNewTask().arriveAt(...)` instead of polling
   sets `activityElement.expectActivityDestroyed()`.
 * **Orientation changes**: use `station.rotateTo(Configuration.ORIENTATION_...)`
   instead of manual `setRequestedOrientation()` calls.
+* **Activity recreation**: use `Outcome#inRecreatedActivity()` instead of
+  `ApplicationTestUtils.recreateActivity()` or `setActivity()` + `hopOnAt()`
+  (which abandons active `Station`s in other windows).
 
 Keep the number of concurrent windows a test leaves open as low as the scenario
 allows.

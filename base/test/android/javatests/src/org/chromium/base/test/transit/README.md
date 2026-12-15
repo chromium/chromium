@@ -350,6 +350,8 @@ Built-in `Station` helpers manage the host window:
 * `finishActivity()` runs `activity.finish()` and completes via
   `reachLastStop()`, exiting the `Station` and waiting for its `Activity` to be
   `DESTROYED`.
+* `recreateActivityTo()` runs `activity.recreate()` to start a Trip whose
+  destination uses `Outcome#inRecreatedActivity()`.
 
 Example of a concrete `Station`:
 
@@ -483,7 +485,8 @@ accessors (`value()` while `ACTIVE`, `getFromPast()` after exit):
 * **`ActivityElement`** (`declareActivity(...)`, automatically created by
   `Station(Class)`): Resolves the host `Activity` and exposes `allowSubclasses()`
   (for `ChromeTabbedActivity2` etc.) and `expectActivityDestroyed()`. Defaults
-  to `ActivityElement.NEW_TASK_TIMEOUT_MS` (10000 ms) for new-task launches.
+  to `ActivityElement.NEW_TASK_TIMEOUT_MS` (10000 ms) for new-task launches and
+  `ActivityElement.RECREATE_TIMEOUT_MS` (10000 ms) for Activity recreation.
 * **`FragmentElement`**: Matches a live AndroidX `Fragment` hosted by an
   `ActivityElement`.
 * **`LogicalElement`**: Symmetric boolean enter/exit check built from a lambda
@@ -624,6 +627,14 @@ Transitions that open a new window or task use `inNewTask()`, e.g.
 `clickTo().inNewTask().arriveAt(station)`. Its `ActivityElement` checks
 `TrafficControl.getActiveStations()` live on every poll and skips tasks owned by
 other active `Station`s. See [New Windows and Tasks](best_practices.md#new-task).
+
+Transitions that recreate the current window's `Activity` (e.g. via
+`activity.recreate()`, night mode/theme change, or moving to a display of
+different density) use `Outcome#inRecreatedActivity()`, e.g.
+`station.recreateActivityTo().reach(Outcome.enter(destination).inRecreatedActivity())`.
+This waits for the origin `Activity` instance to be `DESTROYED` and a new
+`RESUMED` instance in the same task, keeps other windows' `Station`s active, and
+replaces the origin `Station` in-place in `TrafficControl`.
 
 [`Outcome`]: https://source.chromium.org/search?q=symbol:org.chromium.base.test.transit.Outcome&ss=chromium
 

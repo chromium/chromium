@@ -95,6 +95,7 @@ robolectric_library("public_transit_robolectric_tests_java") {
   ]
 
   sources = [
+    "ActivityRecreationUnitTest.java",
     "ConditionsSummaryUnitTest.java",
     "ConditionsUnitTest.java",
     "DefaultFacilitiesUnitTest.java",

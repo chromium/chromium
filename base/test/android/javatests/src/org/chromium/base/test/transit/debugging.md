@@ -63,8 +63,10 @@ debugging:
 Transition timeouts share a single polling window computed by
 `ConditionWaiter.calculateTimeoutMs()` (defaults: **`5000 ms`**
 `ConditionWaiter.MAX_TIME_TO_POLL`, **`10000 ms`**
-`ActivityElement.NEW_TASK_TIMEOUT_MS` for `inNewTask()`, and **`12000 ms`**
-`EntryPointSentinelStation.ENTRY_POINT_TIMEOUT_MS` for entry points).
+`ActivityElement.NEW_TASK_TIMEOUT_MS` for `inNewTask()` and
+`ActivityElement.RECREATE_TIMEOUT_MS` for `inRecreatedActivity()`, and
+**`12000 ms`** `EntryPointSentinelStation.ENTRY_POINT_TIMEOUT_MS` for entry
+points).
 
 * **Check `[OK  ]` timestamps before blaming `[FAIL]`**: every `Condition`'s
   timer starts when the transition starts, not when upstream suppliers fulfill.

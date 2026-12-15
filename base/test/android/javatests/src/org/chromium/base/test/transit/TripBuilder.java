@@ -399,13 +399,16 @@ public class TripBuilder {
         assert !mTriggers.isEmpty() : "Trigger not set";
         @Nullable Station<?> destinationStation = mOutcome.getDestination();
         @Nullable Activity hopOnActivity = mOutcome.getHopOnActivity();
-        boolean hopOn = hopOnActivity != null;
-        boolean inNewTask = mOutcome.isInNewTask();
-        assert !hopOn || !inNewTask : "Hopping on cannot be combined with a new task";
+        @Outcome.ArrivalMode int arrivalMode = mOutcome.getArrivalMode();
+        boolean hopOn = arrivalMode == Outcome.ArrivalMode.HOP_ON;
+        boolean inNewTask = arrivalMode == Outcome.ArrivalMode.NEW_TASK;
+        boolean inRecreatedActivity = arrivalMode == Outcome.ArrivalMode.RECREATED_ACTIVITY;
+        assert hopOn == (hopOnActivity != null);
         List<Facility<?>> facilitiesToEnter = mOutcome.getFacilitiesToEnter();
         List<State> statesToEnter = mOutcome.getStatesToEnter();
-        assert !inNewTask || destinationStation != null
-                : "A new Station needs to be entered in the new task";
+        assert arrivalMode == Outcome.ArrivalMode.SAME_TASK || destinationStation != null
+                : "A destination Station is required for "
+                        + Outcome.describeArrivalMode(arrivalMode);
         List<ConditionalState> defaultChildrenToSkip = mOutcome.getDefaultChildrenToSkip();
         assert defaultChildrenToSkip.isEmpty() || destinationStation != null
                 : "Outcome#withoutDefaultChild() requires a destination Station";
@@ -443,16 +446,37 @@ public class TripBuilder {
         }
 
         if (destinationStation != null) {
-            if (hopOnActivity != null) {
-                destinationStation.requireActivityInstance(hopOnActivity);
-            } else if (inNewTask) {
-                destinationStation.requireToBeInNewTask();
-            } else {
-                // If entering a station and not in a new task, assume to be exiting an active
-                // Station too.
-                mOriginStation = mContextStation;
-                mOriginStation.assertInPhase(Phase.ACTIVE);
-                destinationStation.requireToBeInSameTask(mOriginStation);
+            switch (arrivalMode) {
+                case Outcome.ArrivalMode.HOP_ON:
+                    assert hopOnActivity != null;
+                    destinationStation.requireActivityInstance(hopOnActivity);
+                    break;
+                case Outcome.ArrivalMode.NEW_TASK:
+                    destinationStation.requireToBeInNewTask();
+                    break;
+                case Outcome.ArrivalMode.RECREATED_ACTIVITY:
+                    mOriginStation = mContextStation;
+                    assert mOriginStation != null;
+                    mOriginStation.assertInPhase(Phase.ACTIVE);
+                    destinationStation.requireToBeRecreatedInSameTask(mOriginStation);
+                    // The origin Station's ActivityElement does not expect its Activity to be
+                    // destroyed, and its exit Condition would be filtered out anyway since the
+                    // destination declares an ActivityElement with the same id. Wait for the
+                    // origin instance to be DESTROYED as a Trip Condition instead. A real
+                    // recreation destroys it before creating the new instance; this catches
+                    // Triggers that start a new instance in the same task without recreating.
+                    var _ =
+                            mOutcome.andWaitFor(
+                                    ActivityElement.createDestroyedCondition(
+                                            mOriginStation.getActivity()));
+                    break;
+                case Outcome.ArrivalMode.SAME_TASK:
+                    // If entering a station and not in a new task, assume to be exiting an active
+                    // Station too.
+                    mOriginStation = mContextStation;
+                    mOriginStation.assertInPhase(Phase.ACTIVE);
+                    destinationStation.requireToBeInSameTask(mOriginStation);
+                    break;
             }
             List<ConditionalState> defaultChildren = destinationStation.getDefaultChildren();
             for (ConditionalState child : defaultChildrenToSkip) {
@@ -513,6 +537,7 @@ public class TripBuilder {
                         facilitiesToEnter,
                         mOutcome.getStatesToExit(),
                         statesToEnter,
+                        inRecreatedActivity,
                         mOptions,
                         buildCompleteTrigger());
         trip.transitionSync();

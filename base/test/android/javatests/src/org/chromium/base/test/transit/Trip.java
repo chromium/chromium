@@ -22,6 +22,7 @@ public class Trip extends Transition {
     private final List<Facility<?>> mFacilitiesToEnter;
     private final List<State> mStatesToExit;
     private final List<State> mStatesToEnter;
+    private final boolean mInRecreatedActivity;
     private final String mTransitionName;
 
     /** Use {@link TripBuilder} to create a Trip. */
@@ -32,6 +33,7 @@ public class Trip extends Transition {
             List<Facility<?>> facilitiesToEnter,
             List<State> statesToExit,
             List<State> statesToEnter,
+            boolean inRecreatedActivity,
             TransitionOptions options,
             @Nullable Trigger trigger) {
         super(
@@ -45,6 +47,7 @@ public class Trip extends Transition {
         mFacilitiesToEnter = facilitiesToEnter;
         mStatesToExit = statesToExit;
         mStatesToEnter = statesToEnter;
+        mInRecreatedActivity = inRecreatedActivity;
 
         String transitionTypeName = determineTransitionTypeName();
         mTransitionName = determineTransitionName(transitionTypeName);
@@ -82,7 +85,7 @@ public class Trip extends Transition {
     private String determineTransitionTypeName() {
         if (mDestinationStation != null) {
             if (mOriginStation != null) {
-                return "StationToStationTrip";
+                return mInRecreatedActivity ? "ActivityRecreationTrip" : "StationToStationTrip";
             } else {
                 return "StationSpawn";
             }

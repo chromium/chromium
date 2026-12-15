@@ -6,6 +6,8 @@ package org.chromium.base.test.transit;
 
 import android.app.Activity;
 
+import androidx.annotation.IntDef;
+
 import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.google.errorprone.annotations.CheckReturnValue;
 
@@ -13,6 +15,8 @@ import org.chromium.base.test.transit.ConditionalState.Phase;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -60,8 +64,40 @@ public class Outcome<R extends @Nullable Object> {
     private @Nullable Station<?> mDestination;
     private Supplier<R> mResult;
     private @Nullable Activity mHopOnActivity;
-    private boolean mInNewTask;
+    private @ArrivalMode int mArrivalMode = ArrivalMode.SAME_TASK;
     private boolean mReached;
+
+    /** How the destination Station is arrived at. The modes are mutually exclusive. */
+    @IntDef({
+        ArrivalMode.SAME_TASK,
+        ArrivalMode.NEW_TASK,
+        ArrivalMode.RECREATED_ACTIVITY,
+        ArrivalMode.HOP_ON
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface ArrivalMode {
+        /** In the origin Station's task, replacing the origin Station. The default. */
+        int SAME_TASK = 0;
+
+        /** In a new task, keeping the active Stations. See {@link Outcome#inNewTask()}. */
+        int NEW_TASK = 1;
+
+        /** In the origin's recreated Activity. See {@link Outcome#inRecreatedActivity()}. */
+        int RECREATED_ACTIVITY = 2;
+
+        /** Without an origin Station. See {@link Outcome#hoppingOnAt(Activity)}. */
+        int HOP_ON = 3;
+    }
+
+    static String describeArrivalMode(@ArrivalMode int arrivalMode) {
+        return switch (arrivalMode) {
+            case ArrivalMode.SAME_TASK -> "the same task";
+            case ArrivalMode.NEW_TASK -> "a new task";
+            case ArrivalMode.RECREATED_ACTIVITY -> "recreating an Activity";
+            case ArrivalMode.HOP_ON -> "hopping on";
+            default -> throw new IllegalArgumentException("Unexpected value: " + arrivalMode);
+        };
+    }
 
     private Outcome(@Nullable Station<?> destination, Supplier<R> result) {
         mDestination = destination;
@@ -185,8 +221,7 @@ public class Outcome<R extends @Nullable Object> {
      */
     public Outcome<R> inNewTask() {
         assert mDestination != null : "A new Station needs to be entered in the new task";
-        assert mHopOnActivity == null : "Hopping on cannot be combined with a new task";
-        mInNewTask = true;
+        setArrivalMode(ArrivalMode.NEW_TASK);
         return this;
     }
 
@@ -197,9 +232,32 @@ public class Outcome<R extends @Nullable Object> {
      */
     public Outcome<R> hoppingOnAt(Activity activity) {
         assert mDestination != null : "A Station needs to be entered to hop on";
-        assert !mInNewTask : "Hopping on cannot be combined with a new task";
+        setArrivalMode(ArrivalMode.HOP_ON);
         mHopOnActivity = activity;
         return this;
+    }
+
+    /**
+     * The origin Station's Activity is recreated in the same task, and the destination Station is
+     * entered in the new Activity instance.
+     *
+     * <p>The origin Station is exited and its Activity instance is expected to be DESTROYED. The
+     * destination Station waits for a different Activity instance of the expected class to be
+     * RESUMED in the same task. Stations in other windows stay ACTIVE. With several windows open,
+     * start the Trip from the Station being recreated.
+     */
+    public Outcome<R> inRecreatedActivity() {
+        assert mDestination != null : "A new Station needs to be entered in the recreated Activity";
+        setArrivalMode(ArrivalMode.RECREATED_ACTIVITY);
+        return this;
+    }
+
+    private void setArrivalMode(@ArrivalMode int arrivalMode) {
+        assert mArrivalMode == ArrivalMode.SAME_TASK || mArrivalMode == arrivalMode
+                : String.format(
+                        "Cannot combine %s with %s",
+                        describeArrivalMode(mArrivalMode), describeArrivalMode(arrivalMode));
+        mArrivalMode = arrivalMode;
     }
 
     /**
@@ -269,14 +327,17 @@ public class Outcome<R extends @Nullable Object> {
         }
         mConditions.addAll(other.mConditions);
         mDefaultChildrenToSkip.addAll(other.mDefaultChildrenToSkip);
-        mInNewTask |= other.mInNewTask;
+        if (other.mArrivalMode != ArrivalMode.SAME_TASK) {
+            setArrivalMode(other.mArrivalMode);
+        }
     }
 
     /** Set the Station to arrive at, or to hop on at if |hopOnActivity| is not null. */
     void setDestination(Station<?> destination, @Nullable Activity hopOnActivity) {
         assert mDestination == null : "Destination already set to " + mDestination.getName();
-        assert hopOnActivity == null || !mInNewTask
-                : "Hopping on cannot be combined with a new task";
+        if (hopOnActivity != null) {
+            setArrivalMode(ArrivalMode.HOP_ON);
+        }
         destination.assertInPhase(Phase.NEW);
         mDestination = destination;
         mHopOnActivity = hopOnActivity;
@@ -314,8 +375,9 @@ public class Outcome<R extends @Nullable Object> {
         return mConditions;
     }
 
-    boolean isInNewTask() {
-        return mInNewTask;
+    @ArrivalMode
+    int getArrivalMode() {
+        return mArrivalMode;
     }
 
     /** The result, after the Trip. */
