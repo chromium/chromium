@@ -55,7 +55,9 @@
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/script/script.h"
 #include "third_party/blink/renderer/core/workers/shared_worker_client_holder.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
@@ -65,6 +67,9 @@
 namespace blink {
 
 namespace {
+
+constexpr char kSharedWorkerDisabledInWorldMessage[] =
+    "SharedWorker creation is disabled in this isolated world.";
 
 void RecordSharedWorkerUsage(LocalDOMWindow* window) {
   UseCounter::Count(window, WebFeature::kSharedWorkerStart);
@@ -89,36 +94,42 @@ SharedWorker::SharedWorker(ExecutionContext* context)
   }
 }
 SharedWorker* SharedWorker::Create(
-    ExecutionContext* context,
+    ScriptState* script_state,
     const V8UnionTrustedScriptURLOrUSVString* url,
     const V8UnionSharedWorkerOptionsOrString* name_or_options,
     ExceptionState& exception_state) {
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kSharedWorkerDisabledInWorldMessage);
+    return nullptr;
+  }
+  ExecutionContext* context = ExecutionContext::From(script_state);
   String compliant_url = TrustedTypesCheckForScriptURL(
       url, context, trusted_types_names::kSharedWorker,
       trusted_types_names::kCreate, exception_state);
   if (exception_state.HadException()) {
     return 0;
   }
-  return CreateImpl(context, compliant_url, name_or_options, exception_state,
+  return CreateImpl(script_state, compliant_url, name_or_options,
+                    exception_state,
                     &To<LocalDOMWindow>(context)->GetPublicURLManager(),
                     /*connector_override=*/nullptr);
 }
 
 SharedWorker* SharedWorker::Create(
     base::PassKey<StorageAccessHandle>,
-    ExecutionContext* context,
+    ScriptState* script_state,
     const String& url,
     const V8UnionSharedWorkerOptionsOrString* name_or_options,
     ExceptionState& exception_state,
     PublicURLManager* public_url_manager,
     const HeapMojoRemote<mojom::blink::SharedWorkerConnector>*
         connector_override) {
-  return CreateImpl(context, url, name_or_options, exception_state,
+  return CreateImpl(script_state, url, name_or_options, exception_state,
                     public_url_manager, connector_override);
 }
 
 SharedWorker* SharedWorker::CreateImpl(
-    ExecutionContext* context,
+    ScriptState* script_state,
     const String& url,
     const V8UnionSharedWorkerOptionsOrString* name_or_options,
     ExceptionState& exception_state,
@@ -126,7 +137,12 @@ SharedWorker* SharedWorker::CreateImpl(
     const HeapMojoRemote<mojom::blink::SharedWorkerConnector>*
         connector_override) {
   DCHECK(IsMainThread());
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kSharedWorkerDisabledInWorldMessage);
+    return nullptr;
+  }
 
+  ExecutionContext* context = ExecutionContext::From(script_state);
   if (context->IsContextDestroyed()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidAccessError,
                                       "The context provided is invalid.");

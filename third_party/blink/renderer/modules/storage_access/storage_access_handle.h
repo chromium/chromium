@@ -78,7 +78,7 @@ class MODULES_EXPORT StorageAccessHandle final
       const String& name,
       ExceptionState& exception_state) const;
   blink::SharedWorker* SharedWorker(
-      ExecutionContext* context,
+      ScriptState* script_state,
       const V8UnionTrustedScriptURLOrUSVString* url,
       const V8UnionSharedWorkerOptionsOrString* name_or_options,
       ExceptionState& exception_state) const;

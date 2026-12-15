@@ -73,7 +73,7 @@ class CORE_EXPORT DedicatedWorker final
   USING_PRE_FINALIZER(DedicatedWorker, Dispose);
 
  public:
-  static DedicatedWorker* Create(ExecutionContext*,
+  static DedicatedWorker* Create(ScriptState*,
                                  const V8UnionTrustedScriptURLOrUSVString* url,
                                  const WorkerOptions*,
                                  ExceptionState&);

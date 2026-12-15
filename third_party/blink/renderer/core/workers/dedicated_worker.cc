@@ -61,6 +61,7 @@
 #include "third_party/blink/renderer/core/workers/worker_classic_script_loader.h"
 #include "third_party/blink/renderer/core/workers/worker_clients.h"
 #include "third_party/blink/renderer/core/workers/worker_global_scope.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/enumeration_base.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -79,11 +80,17 @@
 namespace blink {
 
 DedicatedWorker* DedicatedWorker::Create(
-    ExecutionContext* context,
+    ScriptState* script_state,
     const V8UnionTrustedScriptURLOrUSVString* url,
     const WorkerOptions* options,
     ExceptionState& exception_state) {
+  ExecutionContext* context = ExecutionContext::From(script_state);
   DCHECK(context->IsContextThread());
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(
+        "Worker creation is disabled in this isolated world.");
+    return nullptr;
+  }
   UseCounter::Count(context, WebFeature::kWorkerStart);
   if (context->IsContextDestroyed()) {
     exception_state.ThrowDOMException(DOMExceptionCode::kInvalidAccessError,

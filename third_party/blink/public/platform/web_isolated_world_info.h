@@ -47,10 +47,12 @@ struct WebIsolatedWorldInfo {
   //     getDirectory}`, `navigator.{webkitTemporaryStorage,
   //     webkitPersistentStorage}.{queryUsageAndQuota,requestQuota}`)
   //   - Storage Access API (`StorageAccessHandle.{localStorage,sessionStorage,
-  //     indexedDB,caches,getDirectory,estimate}`)
+  //     indexedDB,caches,getDirectory,estimate,SharedWorker}`)
   //   - Storage Buckets (`navigator.storageBuckets.{open,keys,delete}`)
   //   - Legacy FileSystem API (`webkitRequestFileSystem`,
   //     `webkitResolveLocalFileSystemURL`)
+  // - can't create a `Worker` or `SharedWorker` (throws a SecurityError, since
+  //   workers would otherwise run in an unrestricted worker world).
   //
   // Callers must configure `is_restricted` via `SetIsolatedWorldInfo()` before
   // any script executes in the world. The storage gate applies to the entry
@@ -68,10 +70,9 @@ struct WebIsolatedWorldInfo {
   // other isolated worlds, and script may still reach storage via other
   // main-world DOM routes (e.g. `<script>` injection or `javascript:` URLs). It
   // also does not yet cover DOM Storage (`window.localStorage` /
-  // `sessionStorage`) or `Worker` / `SharedWorker` creation (follow-up CLs
-  // address these), Web Locks, `BroadcastChannel`, `navigator.serviceWorker`,
-  // or experimental `navigator.crossOriginStorage` (behind
-  // `CrossOriginStorage`).
+  // `sessionStorage`; a follow-up CL addresses this), Web Locks,
+  // `BroadcastChannel`, `navigator.serviceWorker`, or experimental
+  // `navigator.crossOriginStorage` (behind `CrossOriginStorage`).
   bool is_restricted = false;
 
   // Associates an isolated world with human-readable name which is useful for

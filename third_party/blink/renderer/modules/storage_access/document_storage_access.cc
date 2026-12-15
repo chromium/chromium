@@ -167,8 +167,7 @@ ScriptPromise<StorageAccessHandle> DocumentStorageAccess::requestStorageAccess(
       storage_access_types->locks() ||
       storage_access_types->createObjectURL() ||
       storage_access_types->revokeObjectURL() ||
-      storage_access_types->broadcastChannel() ||
-      storage_access_types->sharedWorker();
+      storage_access_types->broadcastChannel();
   if (!requests_ungated_access &&
       script_state->World().IsRestrictedIsolatedWorld()) {
     return ScriptPromise<StorageAccessHandle>::RejectWithDOMException(

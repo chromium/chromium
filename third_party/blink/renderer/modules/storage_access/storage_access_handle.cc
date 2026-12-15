@@ -180,7 +180,7 @@ StorageAccessHandle::StorageAccessHandle(
         WebFeature::
             kStorageAccessAPI_requestStorageAccess_BeyondCookies_BroadcastChannel);
   }
-  if (storage_access_types_->sharedWorker()) {
+  if (can_access_storage && storage_access_types_->sharedWorker()) {
     window.CountUse(
         WebFeature::
             kStorageAccessAPI_requestStorageAccess_BeyondCookies_SharedWorker);
@@ -219,14 +219,15 @@ StorageAccessHandle::StorageAccessHandle(
   if (storage_access_types_->all() ||
       storage_access_types_->createObjectURL() ||
       storage_access_types_->revokeObjectURL() ||
-      storage_access_types_->sharedWorker()) {
+      (can_access_storage && storage_access_types_->sharedWorker())) {
     GlobalStorageAccessHandle::From(window).GetPublicURLManager();
   }
   if (storage_access_types_->all() ||
       storage_access_types_->broadcastChannel()) {
     GlobalStorageAccessHandle::From(window).GetBroadcastChannelProvider();
   }
-  if (storage_access_types_->all() || storage_access_types_->sharedWorker()) {
+  if (can_access_storage &&
+      (storage_access_types_->all() || storage_access_types_->sharedWorker())) {
     GlobalStorageAccessHandle::From(window).GetSharedWorkerConnector();
   }
 }
@@ -504,10 +505,15 @@ BroadcastChannel* StorageAccessHandle::BroadcastChannel(
 }
 
 blink::SharedWorker* StorageAccessHandle::SharedWorker(
-    ExecutionContext* context,
+    ScriptState* script_state,
     const V8UnionTrustedScriptURLOrUSVString* url,
     const V8UnionSharedWorkerOptionsOrString* name_or_options,
     ExceptionState& exception_state) const {
+  if (script_state->World().IsRestrictedIsolatedWorld()) {
+    exception_state.ThrowSecurityError(kStorageDisabledInIsolatedWorld);
+    return nullptr;
+  }
+  ExecutionContext* context = ExecutionContext::From(script_state);
   String compliant_url = TrustedTypesCheckForScriptURL(
       url, context, trusted_types_names::kStorageAccessHandle,
       trusted_types_names::kSharedWorker, exception_state);
@@ -534,7 +540,7 @@ blink::SharedWorker* StorageAccessHandle::SharedWorker(
   GetSupplementable()->CountUse(
       WebFeature::
           kStorageAccessAPI_requestStorageAccess_BeyondCookies_SharedWorker_Use);
-  return SharedWorker::Create(PassKey(), context, compliant_url,
+  return SharedWorker::Create(PassKey(), script_state, compliant_url,
                               name_or_options, exception_state,
                               public_url_manager, &shared_worker_connector);
 }
