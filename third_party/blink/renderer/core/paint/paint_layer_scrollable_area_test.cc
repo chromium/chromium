@@ -16,6 +16,8 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/animation/scroll_timeline.h"
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
@@ -1875,6 +1877,101 @@ TEST_P(PaintLayerScrollableAreaTest,
             area->GetSnapContainerData()->GetTargetSnapAreaElementIds().y);
   EXPECT_EQ(nullptr, GetSnapEventTargetAlongAxis(
                          *area, event_type_names::kScrollsnapchange,
+                         cc::SnapAxis::kBlock));
+}
+
+TEST_P(PaintLayerScrollableAreaTest,
+       SnapEventTargetRetargetsClosedShadowElement) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #scroller {
+        overflow: auto;
+        width: 100px;
+        height: 100px;
+        scroll-snap-type: y mandatory;
+      }
+      #spacer {
+        height: 300px;
+      }
+    </style>
+    <div id="scroller">
+      <div id="shadow-host"></div>
+      <div id="spacer"></div>
+    </div>
+  )HTML");
+
+  Element* shadow_host = GetElementById("shadow-host");
+  ShadowRoot& closed_root =
+      shadow_host->AttachShadowRootForTesting(ShadowRootMode::kClosed);
+  closed_root.SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      #inner {
+        height: 50px;
+        scroll-snap-align: start;
+      }
+    </style>
+    <div id="inner"></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* area = GetLayoutBoxByElementId("scroller")->GetScrollableArea();
+  Element* inner = closed_root.getElementById(AtomicString("inner"));
+  ASSERT_TRUE(area && inner);
+  ASSERT_TRUE(area->GetSnapContainerData());
+  EXPECT_EQ(CompositorElementIdFromDOMNodeId(inner->GetDomNodeId()),
+            area->GetSnapContainerData()->GetTargetSnapAreaElementIds().y);
+  EXPECT_EQ(shadow_host, GetSnapEventTargetAlongAxis(
+                             *area, event_type_names::kScrollsnapchange,
+                             cc::SnapAxis::kBlock));
+}
+
+TEST_P(PaintLayerScrollableAreaTest,
+       SnapEventTargetDoesNotRetargetSlottedLightDomElement) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #slotted {
+        height: 50px;
+        scroll-snap-align: start;
+      }
+    </style>
+    <div id="slot-host">
+      <div id="slotted"></div>
+    </div>
+  )HTML");
+
+  Element* slot_host = GetElementById("slot-host");
+  ShadowRoot& slot_root =
+      slot_host->AttachShadowRootForTesting(ShadowRootMode::kClosed);
+  slot_root.SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      #shadow-scroller {
+        overflow: auto;
+        width: 100px;
+        height: 100px;
+        scroll-snap-type: y mandatory;
+      }
+      #spacer {
+        height: 300px;
+      }
+    </style>
+    <div id="shadow-scroller">
+      <slot></slot>
+      <div id="spacer"></div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* shadow_area = slot_root.getElementById(AtomicString("shadow-scroller"))
+                          ->GetLayoutBox()
+                          ->GetScrollableArea();
+  Element* slotted = GetElementById("slotted");
+  ASSERT_TRUE(shadow_area && slotted);
+  ASSERT_TRUE(shadow_area->GetSnapContainerData());
+  EXPECT_EQ(
+      CompositorElementIdFromDOMNodeId(slotted->GetDomNodeId()),
+      shadow_area->GetSnapContainerData()->GetTargetSnapAreaElementIds().y);
+  EXPECT_EQ(slotted, GetSnapEventTargetAlongAxis(
+                         *shadow_area, event_type_names::kScrollsnapchange,
                          cc::SnapAxis::kBlock));
 }
 
