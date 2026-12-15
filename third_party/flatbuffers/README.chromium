@@ -2,8 +2,8 @@ Name: FlatBuffers
 Short Name: flatbuffers
 URL: https://github.com/google/flatbuffers
 Version: N/A
-Revision: 7b68c61fff587b14ce6d660681da58e44edb6916
-Date: 2026-12-14
+Revision: e11f1860839e309a1824720d1fb7b42d56746e01
+Date: 2026-12-15
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: LICENSE
