@@ -365,7 +365,7 @@ suite('LensChipTest', () => {
           assertEquals('2px', afterStyle.borderTopWidth);
           assertEquals('dashed', afterStyle.borderTopStyle);
           assertEquals('rgb(255, 0, 0)', afterStyle.borderTopColor);
-          assertEquals('12px', afterStyle.borderRadius);
+          assertEquals('20px', afterStyle.borderRadius);
           assertEquals('none', afterStyle.pointerEvents);
           assertEquals('fixed', afterStyle.position);
 
@@ -375,6 +375,92 @@ suite('LensChipTest', () => {
         } finally {
           app.remove();
           loadTimeData.overrideValues({debugUiBordersEnabled: false});
+        }
+      });
+
+  test(
+      'Debug UI borders switch border radius at 72x72 and inset clipped edges',
+      async () => {
+        const OriginalIntersectionObserver = window.IntersectionObserver;
+        const mockState: {
+          intersectionCallback: IntersectionObserverCallback|null,
+        } = {
+          intersectionCallback: null,
+        };
+
+        class MockIntersectionObserver {
+          constructor(callback: IntersectionObserverCallback) {
+            mockState.intersectionCallback = callback;
+          }
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+          takeRecords() {
+            return [];
+          }
+        }
+
+        window.IntersectionObserver =
+            MockIntersectionObserver as unknown as typeof IntersectionObserver;
+        loadTimeData.overrideValues({debugUiBordersEnabled: true});
+        try {
+          browserProxy.handler.setLensCropPreviewResult(null);
+          app = document.createElement('lens-chip-app');
+          document.body.appendChild(app);
+          await microtasksFinished();
+          assertTrue(!!mockState.intersectionCallback);
+
+          const rootStyle = document.documentElement.style;
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+
+          // Small visible rect (< 72x72) uses borderRadius ('12px') and adds
+          // +1px only to clipped edges while keeping unclipped edges at 0px.
+          mockState.intersectionCallback(
+              [{
+                intersectionRect: new DOMRectReadOnly(3, 0, 48, 48),
+              } as IntersectionObserverEntry],
+              {} as IntersectionObserver);
+          assertEquals(
+              '12px', rootStyle.getPropertyValue('--debug-ui-border-radius'));
+          assertEquals(
+              '4px', rootStyle.getPropertyValue('--debug-ui-border-left'));
+          assertEquals(
+              '0px', rootStyle.getPropertyValue('--debug-ui-border-top'));
+          assertEquals(
+              `${vw - 51 + 1}px`,
+              rootStyle.getPropertyValue('--debug-ui-border-right'));
+          assertEquals(
+              `${vh - 48 + 1}px`,
+              rootStyle.getPropertyValue('--debug-ui-border-bottom'));
+
+          // Large visible rect (>= 72x72) switches to largeBorderRadius
+          // ('20px') and uses 0px inset on unclipped edges.
+          mockState.intersectionCallback(
+              [{
+                intersectionRect: new DOMRectReadOnly(0, 0, vw, vh),
+              } as IntersectionObserverEntry],
+              {} as IntersectionObserver);
+          assertEquals(
+              '20px', rootStyle.getPropertyValue('--debug-ui-border-radius'));
+          assertEquals(
+              '0px', rootStyle.getPropertyValue('--debug-ui-border-left'));
+          assertEquals(
+              '0px', rootStyle.getPropertyValue('--debug-ui-border-top'));
+          assertEquals(
+              '0px', rootStyle.getPropertyValue('--debug-ui-border-right'));
+          assertEquals(
+              '0px', rootStyle.getPropertyValue('--debug-ui-border-bottom'));
+
+          app.remove();
+          assertFalse(
+              document.documentElement.hasAttribute('debug-ui-borders'));
+          assertEquals(
+              '', rootStyle.getPropertyValue('--debug-ui-border-radius'));
+        } finally {
+          app?.remove();
+          loadTimeData.overrideValues({debugUiBordersEnabled: false});
+          window.IntersectionObserver = OriginalIntersectionObserver;
         }
       });
 });

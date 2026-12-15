@@ -69,8 +69,10 @@ export class LensChipAppElement extends CrLitElement {
         callbackRouter.onLensCropUpdated.addListener((dataUri: Url) => {
           this.dataUri = dataUri;
         }));
-    this.stopObservingDebugUiBorders_ =
-        applyDebugUiBorders({borderRadius: '12px'});
+    this.stopObservingDebugUiBorders_ = applyDebugUiBorders({
+      borderRadius: '12px',
+      largeBorderRadius: '20px',
+    });
   }
 
   override disconnectedCallback() {
