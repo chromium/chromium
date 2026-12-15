@@ -71,6 +71,14 @@ std::vector<sandbox::syscall_broker::BrokerFilePermission>
 GetNvidiaDriverFilePermissions(const std::vector<base::FilePath>& manifest_dirs,
                                const std::vector<base::FilePath>& gbm_dirs);
 
+// Allow SteamVR's OpenVR path registry and log directories, including custom
+// install layouts declared in openvrpaths.vrpath or VR_LOG_PATH.
+std::vector<sandbox::syscall_broker::BrokerFilePermission>
+GetSteamVrFilePermissions(const base::FilePath& config_home,
+                          const base::FilePath& home,
+                          const base::FilePath& vr_log_path,
+                          const base::FilePath& vr_pathreg_override);
+
 // Pre-sandbox hook for the XR Device Service (kXrCompositing) on Linux: maps
 // the OpenXR loader and active runtime in before the sandbox seals, and
 // brokers the manifest paths, runtime library, Vulkan ICD and DRM nodes.

@@ -360,17 +360,16 @@ std::vector<BrokerFilePermission> GetOpenXrFilePermissions(
   add_dir("/usr/share/openxr");
   add_dir("/usr/local/share/openxr");
 
-  // SteamVR only: openvrpaths.vrpath locates the SteamVR install, and the
-  // runtime writes logs under ~/.config/openvr/logs (PC) or the Steam
-  // directory (Steam Frame).
+  // SteamVR only: openvrpaths.vrpath locates the SteamVR install and log
+  // directory (which varies across Steam packages, e.g. ~/.local/share/Steam
+  // vs Ubuntu/Debian's ~/.steam/debian-installation).
   if (runtime_id == XrRuntimeId::kSteamVr) {
-    if (!config_home.empty()) {
-      add_dir(config_home + "/openvr");
-      add_dir_rw(config_home + "/openvr/logs");
-    }
-    if (!home.empty()) {
-      add_dir_rw(home + "/.local/share/Steam/logs");
-    }
+    auto steamvr_permissions = GetSteamVrFilePermissions(
+        base::FilePath(config_home), base::FilePath(home),
+        base::FilePath(GetEnv("VR_LOG_PATH")),
+        base::FilePath(GetEnv("VR_PATHREG_OVERRIDE")));
+    permissions.insert(permissions.end(), steamvr_permissions.begin(),
+                       steamvr_permissions.end());
   }
 
   // Mesa on-disk shader caches; the driver creates and rewrites entries.
@@ -551,6 +550,26 @@ std::vector<base::FilePath> GetGbmBackendDirs() {
   }
   for (const char* lib_dir : kLibrarySearchDirs) {
     dirs.push_back(base::FilePath(lib_dir).Append("gbm"));
+  }
+  return dirs;
+}
+
+std::vector<std::string> ParseOpenVrLogDirs(std::string_view json) {
+  std::vector<std::string> dirs;
+  std::optional<base::DictValue> root =
+      base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
+  if (!root) {
+    return dirs;
+  }
+  const base::ListValue* logs = root->FindList("log");
+  if (!logs) {
+    return dirs;
+  }
+  for (const base::Value& entry : *logs) {
+    if (std::optional<std::string_view> path = entry.GetIfStr();
+        path && !path->empty()) {
+      dirs.emplace_back(*path);
+    }
   }
   return dirs;
 }
@@ -820,6 +839,118 @@ std::vector<BrokerFilePermission> GetNvidiaDriverFilePermissions() {
             base::FilePath("/etc/vulkan/icd.d")})) {
     AddResolvedReadOnlyFile(base::FilePath(lib), permissions);
   }
+  return permissions;
+}
+
+std::vector<BrokerFilePermission> GetSteamVrFilePermissions(
+    const base::FilePath& config_home,
+    const base::FilePath& home,
+    const base::FilePath& vr_log_path,
+    const base::FilePath& vr_pathreg_override) {
+  std::vector<BrokerFilePermission> permissions;
+  const base::FilePath config_path = NormalizePath(config_home.value());
+  const base::FilePath home_path = NormalizePath(home.value());
+  std::set<std::string> granted_log_dirs;
+
+  // Read openvrpaths.vrpath (or $VR_PATHREG_OVERRIDE) so packaged Steam
+  // installs (e.g. ~/.steam/debian-installation/logs, Flatpak, or custom
+  // libraries) get their configured log directory.
+  base::FilePath vrpath_file;
+  if (!vr_pathreg_override.empty()) {
+    if (vr_pathreg_override.IsAbsolute() &&
+        !vr_pathreg_override.ReferencesParent()) {
+      vrpath_file = NormalizePath(vr_pathreg_override.value());
+    }
+  } else if (!config_path.empty()) {
+    vrpath_file = config_path.Append("openvr/openvrpaths.vrpath");
+  }
+
+  // Reject log paths equal to or an ancestor of sensitive directories or the
+  // path registry file (both lexical and symlink-resolved, e.g. /home ->
+  // /var/home), so a crafted entry cannot widen the sandbox or make
+  // openvrpaths.vrpath writable.
+  std::vector<base::FilePath> protected_paths;
+  auto add_protected = [&protected_paths](const base::FilePath& path) {
+    if (path.empty()) {
+      return;
+    }
+    protected_paths.push_back(path);
+    base::FilePath resolved = base::MakeAbsoluteFilePath(path);
+    if (!resolved.empty() && resolved != path) {
+      protected_paths.push_back(std::move(resolved));
+    }
+  };
+  add_protected(home_path);
+  add_protected(config_path);
+  if (!config_path.empty()) {
+    add_protected(config_path.Append("openvr"));
+  }
+  if (!vrpath_file.empty()) {
+    add_protected(vrpath_file);
+    add_protected(vrpath_file.DirName());
+  }
+
+  auto is_too_broad = [&protected_paths](const base::FilePath& path) {
+    if (path.empty() || path.value() == "/") {
+      return true;
+    }
+    for (const base::FilePath& protected_path : protected_paths) {
+      if (path == protected_path || path.IsParent(protected_path)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  auto grant_log_dir = [&](const base::FilePath& dir) {
+    if (dir.empty() || !dir.IsAbsolute() || dir.ReferencesParent()) {
+      return;
+    }
+    base::FilePath normalized = NormalizePath(dir.value());
+    base::FilePath resolved = base::MakeAbsoluteFilePath(normalized);
+    if (is_too_broad(normalized) ||
+        (!resolved.empty() && is_too_broad(resolved))) {
+      return;
+    }
+    if (base::PathExists(normalized) && !base::DirectoryExists(normalized)) {
+      return;
+    }
+    auto add_rw = [&](const base::FilePath& path) {
+      if (!granted_log_dirs.insert(path.value()).second) {
+        return;
+      }
+      permissions.push_back(BrokerFilePermission::ReadOnly(path.value()));
+      permissions.push_back(BrokerFilePermission::ReadWriteCreateRecursive(
+          path.AsEndingWithSeparator().value()));
+    };
+    add_rw(normalized);
+    if (!resolved.empty() && resolved != normalized) {
+      add_rw(resolved);
+    }
+  };
+
+  if (!config_path.empty()) {
+    AddReadOnlyDirWithListing(config_path.Append("openvr"), permissions);
+    grant_log_dir(config_path.Append("openvr/logs"));
+  }
+  if (!home_path.empty()) {
+    grant_log_dir(home_path.Append(".local/share/Steam/logs"));
+  }
+
+  if (!vrpath_file.empty()) {
+    AddResolvedReadOnlyFile(vrpath_file, permissions);
+    std::string contents;
+    if (base::ReadFileToString(vrpath_file, &contents)) {
+      for (const std::string& log_dir : ParseOpenVrLogDirs(contents)) {
+        grant_log_dir(base::FilePath(log_dir));
+      }
+    }
+  }
+
+  if (!vr_log_path.empty()) {
+    grant_log_dir(vr_log_path);
+  }
+
   return permissions;
 }
 
