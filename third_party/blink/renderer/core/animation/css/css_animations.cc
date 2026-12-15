@@ -101,6 +101,7 @@
 #include "third_party/blink/renderer/core/style/scoped_css_name.h"
 #include "third_party/blink/renderer/core/style/style_base_data.h"
 #include "third_party/blink/renderer/core/style/style_timeline_scope.h"
+#include "third_party/blink/renderer/core/style/style_trigger_attachment.h"
 #include "third_party/blink/renderer/core/style_property_shorthand.h"
 #include "third_party/blink/renderer/platform/animation/timing_function.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -2083,7 +2084,8 @@ void CSSAnimations::CalculateAnimationUpdate(
             existing_animation->specified_timing != specified_timing ||
             is_paused != was_paused || logical_property_mapping_change ||
             timeline != existing_animation->Timeline() || range_changed ||
-            trigger_attachments != existing_trigger_attachments) {
+            !TriggerAttachmentsEqual(trigger_attachments,
+                                     existing_trigger_attachments)) {
           DCHECK(!is_animation_style_change);
 
           CSSAnimationProxy animation_proxy(timeline, trigger_attachments,
