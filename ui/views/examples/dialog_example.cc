@@ -113,6 +113,10 @@ class DialogExampleDialog : public DialogExampleDelegate<DialogDelegateView> {
     // platforms this will be weird unless the modal type is "none", but helps
     // test layout.
     SetCanResize(true);
+    // Unlike bubbles, DialogDelegate has no default content margins, so set
+    // them explicitly to match the bubble variant.
+    set_margins(LayoutProvider::Get()->GetDialogInsetsForContentType(
+        DialogContentType::kText, DialogContentType::kText));
   }
 
   DialogExampleDialog(const DialogExampleDialog&) = delete;
