@@ -6,6 +6,7 @@
 
 #include "base/time/time.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 
 namespace views {
 

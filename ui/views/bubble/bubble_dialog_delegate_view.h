@@ -12,7 +12,7 @@
 #include <utility>
 
 #include "base/check.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -34,7 +34,6 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
-#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/metadata/view_factory.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
@@ -599,7 +598,7 @@ class VIEWS_EXPORT BubbleDialogDelegate
       BubbleAnchor anchor,
       BubbleBorder::Arrow arrow,
       bool adjust_if_offscreen,
-      BubbleFrameView::PreferredArrowAdjustment arrow_adjustment);
+      BubbleBorder::PreferredArrowAdjustment arrow_adjustment);
 
   // Get the available space to place a bubble anchored to |anchor_rect| at
   // |arrow| inside |screen_rect|.
@@ -620,7 +619,7 @@ class VIEWS_EXPORT BubbleDialogDelegate
   virtual gfx::Rect GetBubbleBounds();
 
   using GetAvailableScreenBoundsCallback =
-      BubbleFrameView::GetAvailableScreenBoundsCallback;
+      base::RepeatingCallback<gfx::Rect(const gfx::Rect&)>;
 
   // This sets the callback to customize how the BubbleFrameView calculates the
   // available screen bounds. When it is not set, the default implementation in
@@ -828,7 +827,7 @@ class VIEWS_EXPORT BubbleDialogDelegate
 #endif
 
   // Used to ensure the button remains highlighted while this dialog is open.
-  std::optional<Button::ScopedAnchorHighlight> button_anchor_highlight_;
+  base::ScopedClosureRunner button_anchor_highlight_;
   // Same if going via TrackedElement.
   std::unique_ptr<ui::ElementHighlighter::Highlight> element_anchor_highlight_;
 

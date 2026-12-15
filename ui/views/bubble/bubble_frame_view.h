@@ -71,7 +71,7 @@ class VIEWS_EXPORT BubbleFrameView : public FrameView {
   using GetAvailableScreenBoundsCallback =
       base::RepeatingCallback<gfx::Rect(const gfx::Rect&)>;
 
-  enum class PreferredArrowAdjustment { kMirror, kOffset };
+  using PreferredArrowAdjustment = BubbleBorder::PreferredArrowAdjustment;
 
   BubbleFrameView(const gfx::Insets& title_margins,
                   const gfx::Insets& content_margins);

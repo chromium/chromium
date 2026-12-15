@@ -11,6 +11,7 @@
 #include "build/build_config.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/test/test_widget_observer.h"
 #include "ui/views/test/view_metadata_test_utils.h"

@@ -17,6 +17,7 @@
 #include "base/containers/adapters.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -55,6 +56,7 @@
 #include "ui/views/background.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/bubble_histograms_variant.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/interaction/view_subregion_anchor.h"
@@ -973,13 +975,13 @@ gfx::Size BubbleDialogDelegate::GetMaxAvailableScreenSpaceToPlaceBubble(
     BubbleAnchor anchor,
     BubbleBorder::Arrow arrow,
     bool adjust_if_offscreen,
-    BubbleFrameView::PreferredArrowAdjustment arrow_adjustment) {
+    BubbleBorder::PreferredArrowAdjustment arrow_adjustment) {
   // TODO(sanchit.abrol@microsoft.com): Implement for other arrows.
   CHECK(arrow == BubbleBorder::TOP_LEFT || arrow == BubbleBorder::TOP_RIGHT ||
             arrow == BubbleBorder::BOTTOM_RIGHT ||
             arrow == BubbleBorder::BOTTOM_LEFT,
         base::NotFatalUntil::M163);
-  CHECK_EQ(arrow_adjustment, BubbleFrameView::PreferredArrowAdjustment::kMirror,
+  CHECK_EQ(arrow_adjustment, BubbleBorder::PreferredArrowAdjustment::kMirror,
            base::NotFatalUntil::M163);
 
 #if BUILDFLAG(IS_OZONE)
@@ -1582,16 +1584,17 @@ void BubbleDialogDelegate::UpdateHighlightedButton(bool highlighted) {
   if (highlight_button_when_shown_) {
     if (highlighted && (button || element)) {
       if (button) {
-        button_anchor_highlight_ = button->AddAnchorHighlight();
+        button_anchor_highlight_ = base::ScopedClosureRunner(
+            base::DoNothingWithBoundArgs(button->AddAnchorHighlight()));
         element_anchor_highlight_.reset();
       } else {
         element_anchor_highlight_ =
             ui::ElementHighlighter::GetElementHighlighter()->AddHighlight(
                 element);
-        button_anchor_highlight_.reset();
+        button_anchor_highlight_.RunAndReset();
       }
     } else {
-      button_anchor_highlight_.reset();
+      button_anchor_highlight_.RunAndReset();
       element_anchor_highlight_.reset();
     }
   }

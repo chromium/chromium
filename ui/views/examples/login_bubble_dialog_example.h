@@ -17,6 +17,7 @@
 
 namespace views {
 
+class Label;
 class LabelButton;
 
 namespace examples {

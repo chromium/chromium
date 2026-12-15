@@ -70,6 +70,8 @@ class VIEWS_EXPORT BubbleBorder : public Border {
     FLOAT = 17,  // No arrow. Centered over the supplied rect.
   };
 
+  enum class PreferredArrowAdjustment { kMirror, kOffset };
+
   enum Shadow {
     STANDARD_SHADOW = 0,
 #if BUILDFLAG(IS_CHROMEOS)
