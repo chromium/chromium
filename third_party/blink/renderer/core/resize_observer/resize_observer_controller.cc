@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/resize_observer/resize_observer_controller.h"
 
+#include "base/auto_reset.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/resize_observer/resize_observer.h"
 
@@ -31,6 +32,7 @@ ResizeObserverController::ResizeObserverController(LocalDOMWindow& window)
     : Supplement(window) {}
 
 void ResizeObserverController::AddObserver(ResizeObserver& observer) {
+  CHECK(!gathering_observations_);
   switch (observer.Delivery()) {
     case ResizeObserver::DeliveryTime::kInsertionOrder:
       observers_.insert(&observer);
@@ -43,6 +45,9 @@ void ResizeObserverController::AddObserver(ResizeObserver& observer) {
 
 size_t ResizeObserverController::GatherObservations() {
   size_t shallowest = ResizeObserverController::kDepthBottom;
+
+  CHECK(!gathering_observations_);
+  base::AutoReset<bool> reentry_guard(&gathering_observations_, true);
 
   for (auto& observer : observers_) {
     size_t depth = observer->GatherObservations(min_depth_);
@@ -62,6 +67,7 @@ bool ResizeObserverController::SkippedObservations() {
 }
 
 void ResizeObserverController::DeliverObservations() {
+  CHECK(!gathering_observations_);
   // Copy is needed because m_observers might get modified during
   // deliverObservations.
   HeapVector<Member<ResizeObserver>> observers(observers_);
@@ -74,6 +80,7 @@ void ResizeObserverController::DeliverObservations() {
 }
 
 void ResizeObserverController::ClearObservations() {
+  CHECK(!gathering_observations_);
   for (auto& observer : observers_)
     observer->ClearObservations();
 }

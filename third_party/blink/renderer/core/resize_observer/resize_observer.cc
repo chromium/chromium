@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/resize_observer/resize_observer.h"
 
+#include "base/auto_reset.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_resize_observer_callback.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_resize_observer_options.h"
 #include "third_party/blink/renderer/core/core_probes_inl.h"
@@ -32,8 +33,7 @@ ResizeObserver::ResizeObserver(V8ResizeObserverCallback* callback,
                                LocalDOMWindow* window)
     : ActiveScriptWrappable<ResizeObserver>({}),
       ExecutionContextClient(window),
-      callback_(callback),
-      skipped_observations_(false) {
+      callback_(callback) {
   DCHECK(callback_);
   if (window) {
     controller_ = ResizeObserverController::From(*window);
@@ -44,8 +44,7 @@ ResizeObserver::ResizeObserver(V8ResizeObserverCallback* callback,
 ResizeObserver::ResizeObserver(Delegate* delegate, LocalDOMWindow* window)
     : ActiveScriptWrappable<ResizeObserver>({}),
       ExecutionContextClient(window),
-      delegate_(delegate),
-      skipped_observations_(false) {
+      delegate_(delegate) {
   DCHECK(delegate_);
   if (window) {
     controller_ = ResizeObserverController::From(*window);
@@ -68,6 +67,8 @@ ResizeObserverBoxOptions ResizeObserver::V8EnumToBoxOptions(
 
 void ResizeObserver::observeInternal(Element* target,
                                      ResizeObserverBoxOptions box_option) {
+  CHECK(!gathering_observations_);
+  CHECK(!(controller_ && controller_->IsGatheringObservations()));
   auto& observer_map = target->EnsureResizeObserverData();
 
   if (observer_map.Contains(this)) {
@@ -108,6 +109,8 @@ void ResizeObserver::observe(Element* target) {
 }
 
 void ResizeObserver::unobserve(Element* target) {
+  CHECK(!gathering_observations_);
+  CHECK(!(controller_ && controller_->IsGatheringObservations()));
   auto* observer_map = target ? target->ResizeObserverData() : nullptr;
   if (!observer_map)
     return;
@@ -123,6 +126,8 @@ void ResizeObserver::unobserve(Element* target) {
 }
 
 void ResizeObserver::disconnect() {
+  CHECK(!gathering_observations_);
+  CHECK(!(controller_ && controller_->IsGatheringObservations()));
   ObservationList observations;
   observations_.Swap(observations);
 
@@ -136,6 +141,9 @@ void ResizeObserver::disconnect() {
 
 size_t ResizeObserver::GatherObservations(size_t deeper_than) {
   DCHECK(active_observations_.empty());
+
+  CHECK(!gathering_observations_);
+  base::AutoReset<bool> reentry_guard(&gathering_observations_, true);
 
   size_t min_observed_depth = ResizeObserverController::kDepthBottom;
   for (ResizeObservation* observation : observations_) {
@@ -154,8 +162,11 @@ size_t ResizeObserver::GatherObservations(size_t deeper_than) {
 }
 
 void ResizeObserver::DeliverObservations() {
-  if (active_observations_.empty())
+  if (active_observations_.empty()) {
     return;
+  }
+  CHECK(!gathering_observations_);
+  CHECK(!(controller_ && controller_->IsGatheringObservations()));
 
   HeapVector<Member<ResizeObserverEntry>> entries;
 
@@ -195,6 +206,8 @@ void ResizeObserver::DeliverObservations() {
 }
 
 void ResizeObserver::ClearObservations() {
+  CHECK(!gathering_observations_);
+  CHECK(!(controller_ && controller_->IsGatheringObservations()));
   active_observations_.clear();
   skipped_observations_ = false;
 }
