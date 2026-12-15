@@ -195,20 +195,25 @@ class PaymentRequest : public content::DocumentService<mojom::PaymentRequest>,
 
  private:
   using IsCrossSiteIframe = base::StrongAlias<class IsCrossSiteIframeTag, bool>;
+  using IsActivationlessShow =
+      base::StrongAlias<class IsActivationlessShowTag, bool>;
 
   struct InitError;
+  struct ShowError;
 
   struct Uninitialized {};
 
-  // Temporary catch-all phase holding pre-refactor state while later phases
+  struct Initialized {
+    // Timestamp for checkout duration tracking.
+    base::TimeTicks init_time;
+  };
+
+  // Temporary catch-all phase holding pre-refactor state while post-Show phases
   // are extracted in follow-up CLs.
   struct LegacyPhase {
     // Timestamps for checkout duration tracking.
     base::TimeTicks init_time;
     base::TimeTicks show_time;
-
-    // Whether PaymentRequest.show() has been called.
-    bool is_show_called = false;
 
     // Whether PaymentRequestState::AreRequestedMethodsSupported callback has
     // been invoked. This is distinct from state_->IsInitialized(), because the
@@ -239,8 +244,13 @@ class PaymentRequest : public content::DocumentService<mojom::PaymentRequest>,
       const mojom::PaymentDetailsPtr& details,
       const mojom::PaymentOptionsPtr& options) const;
   void RecordInitiated(IsCrossSiteIframe is_cross_site_iframe);
+  [[nodiscard]] base::expected<IsActivationlessShow, ShowError> PrepareShow(
+      bool has_display_handle,
+      bool had_user_activation) const;
+  void RecordShowCalled(IsActivationlessShow is_activationless_show);
   void RejectInit(const InitError& error,
                   mojo::PendingRemote<mojom::PaymentRequestClient> client);
+  void RejectShow(const ShowError& error);
   // Takes const std::string& rather than std::string_view because
   // ErrorLogger::Error() and RenderFrameHost::AddMessageToConsole() take
   // const std::string&, avoiding an extra copy for std::string callers.
@@ -354,7 +364,7 @@ class PaymentRequest : public content::DocumentService<mojom::PaymentRequest>,
   // Whether a completion was already recorded for this Payment Request.
   bool has_recorded_completion_ = false;
 
-  std::variant<Uninitialized, LegacyPhase> phase_;
+  std::variant<Uninitialized, Initialized, LegacyPhase> phase_;
 
   // Whether the PaymentRequest.show() call should check the containing window
   // size and reject if it is too small before or during the call. Should always

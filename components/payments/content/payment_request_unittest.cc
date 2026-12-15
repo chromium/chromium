@@ -730,6 +730,131 @@ TEST_F(PaymentRequestLifecycleTest,
                        JourneyLogger::Event2::kInitiatedInCrossSiteIframe));
 }
 
+TEST_F(PaymentRequestLifecycleTest, ShowWithoutInitDoesNotRecordShowCalled) {
+  base::HistogramTester histogram_tester;
+  CreatePaymentRequest();
+  Show();
+  EXPECT_FALSE(FlushAndIsConnected());
+  histogram_tester.ExpectBucketCount(
+      "PaymentRequest.CheckoutFunnel",
+      JourneyLogger::CheckoutFunnelStep::kShowCalled, 0);
+}
+
+TEST_F(PaymentRequestLifecycleTest, ShowTwiceRecordsShowCalledOnce) {
+  base::HistogramTester histogram_tester;
+  CreatePaymentRequest();
+  Init();
+  Show();
+  ASSERT_TRUE(FlushAndIsConnected());
+
+  Show();
+  EXPECT_FALSE(FlushAndIsConnected());
+  histogram_tester.ExpectBucketCount(
+      "PaymentRequest.CheckoutFunnel",
+      JourneyLogger::CheckoutFunnelStep::kShowCalled, 1);
+}
+
+TEST_F(PaymentRequestLifecycleTest,
+       ShowWhileAnotherUiShowingRecordsShowCalled) {
+  base::HistogramTester histogram_tester;
+  auto other_delegate = CreateMockDelegate();
+  std::unique_ptr<PaymentRequestDisplayManager::DisplayHandle> other_ui =
+      display_manager_.TryShow(other_delegate->GetContentWeakPtr());
+  ASSERT_TRUE(other_ui);
+
+  CreatePaymentRequest();
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client, OnError(mojom::PaymentErrorReason::ALREADY_SHOWING,
+                              errors::kAnotherUiShowing))
+      .Times(1);
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+
+  Show();
+  EXPECT_FALSE(FlushAndIsConnected());
+  client_receiver.FlushForTesting();
+  histogram_tester.ExpectBucketCount(
+      "PaymentRequest.CheckoutFunnel",
+      JourneyLogger::CheckoutFunnelStep::kShowCalled, 1);
+}
+
+TEST_F(PaymentRequestLifecycleTest, AllowedActivationlessShowIsRecorded) {
+  base::HistogramTester histogram_tester;
+  PaymentRequest* first_request = CreatePaymentRequest();
+  Init();
+
+  payment_request_->Show(/*wait_for_updated_details=*/false,
+                         /*had_user_activation=*/false);
+  ASSERT_TRUE(FlushAndIsConnected());
+  histogram_tester.ExpectBucketCount(
+      "PaymentRequest.CheckoutFunnel",
+      JourneyLogger::CheckoutFunnelStep::kShowCalled, 1);
+
+  first_request->OnUserCancelled();
+  ASSERT_FALSE(FlushAndIsConnected());
+
+  payment_request_.reset();
+  CreatePaymentRequest();
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client,
+              OnError(mojom::PaymentErrorReason::USER_ACTIVATION_REQUIRED,
+                      errors::kCannotShowWithoutUserActivation))
+      .Times(1);
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+
+  payment_request_->Show(/*wait_for_updated_details=*/false,
+                         /*had_user_activation=*/false);
+  EXPECT_FALSE(FlushAndIsConnected());
+  client_receiver.FlushForTesting();
+  histogram_tester.ExpectBucketCount(
+      "PaymentRequest.CheckoutFunnel",
+      JourneyLogger::CheckoutFunnelStep::kShowCalled, 2);
+}
+
+// A show() without user activation that is rejected for being in a background
+// tab still uses up the tab's only activationless show.
+TEST_F(PaymentRequestLifecycleTest,
+       ActivationlessShowRejectedInBackgroundTabIsRecorded) {
+  base::HistogramTester histogram_tester;
+  auto background_delegate = CreateMockDelegate();
+  ON_CALL(*background_delegate, IsBrowserWindowActive())
+      .WillByDefault(testing::Return(false));
+  base::MakeSelfDeleting<PaymentRequest>(
+      std::move(background_delegate),
+      payment_request_.BindNewPipeAndPassReceiver());
+  testing::NiceMock<MockPaymentRequestClient> background_client;
+  mojo::Receiver<mojom::PaymentRequestClient> background_client_receiver{
+      &background_client};
+  EXPECT_CALL(background_client, OnError(mojom::PaymentErrorReason::USER_CANCEL,
+                                         errors::kCannotShowInBackgroundTab))
+      .Times(1);
+  InitWithClient(background_client_receiver.BindNewPipeAndPassRemote());
+
+  payment_request_->Show(/*wait_for_updated_details=*/false,
+                         /*had_user_activation=*/false);
+  ASSERT_FALSE(FlushAndIsConnected());
+  background_client_receiver.FlushForTesting();
+
+  payment_request_.reset();
+  CreatePaymentRequest();
+  testing::NiceMock<MockPaymentRequestClient> client;
+  mojo::Receiver<mojom::PaymentRequestClient> client_receiver{&client};
+  EXPECT_CALL(client,
+              OnError(mojom::PaymentErrorReason::USER_ACTIVATION_REQUIRED,
+                      errors::kCannotShowWithoutUserActivation))
+      .Times(1);
+  InitWithClient(client_receiver.BindNewPipeAndPassRemote());
+
+  payment_request_->Show(/*wait_for_updated_details=*/false,
+                         /*had_user_activation=*/false);
+  EXPECT_FALSE(FlushAndIsConnected());
+  client_receiver.FlushForTesting();
+  histogram_tester.ExpectBucketCount(
+      "PaymentRequest.CheckoutFunnel",
+      JourneyLogger::CheckoutFunnelStep::kShowCalled, 2);
+}
+
 struct MojoCallCase {
   const char* name;
   void (*invoke)(mojom::PaymentRequest*);
