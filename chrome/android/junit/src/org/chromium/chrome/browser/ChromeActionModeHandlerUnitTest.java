@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
@@ -129,6 +131,25 @@ public class ChromeActionModeHandlerUnitTest {
     public void tearDown() {
         DataProtectionBridge.setInstanceForTesting(null);
         FirstRunStatus.setFirstRunFlowComplete(false);
+    }
+
+    @Test
+    public void testDestroyRemovesActivityTabObserver() {
+        ActivityTabProvider activityTabProvider = new ActivityTabProvider();
+        ChromeActionModeHandler handler =
+                new ChromeActionModeHandler(
+                        activityTabProvider,
+                        (query) -> {},
+                        /* showWebSearch= */ true,
+                        () -> mShareDelegate,
+                        mControlsState,
+                        () -> mReadAloudController);
+
+        assertTrue(activityTabProvider.asObservable().hasObservers());
+
+        handler.destroy();
+
+        assertFalse(activityTabProvider.asObservable().hasObservers());
     }
 
     @Test

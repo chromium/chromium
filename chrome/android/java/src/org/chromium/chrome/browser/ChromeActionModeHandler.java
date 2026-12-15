@@ -62,6 +62,8 @@ public class ChromeActionModeHandler {
     /** Observes the active WebContents being initialized into a Tab. */
     private final Callback<WebContents> mInitWebContentsObserver;
 
+    private final ActivityTabProvider.ActivityTabTabObserver mActivityTabObserver;
+
     private @Nullable Tab mActiveTab;
 
     /**
@@ -103,34 +105,46 @@ public class ChromeActionModeHandler {
                                     new GlicSelectionMenuTracker(profileSupplier)));
                 };
 
-        new ActivityTabProvider.ActivityTabTabObserver(activityTabProvider) {
-            @Override
-            public void onObservingDifferentTab(@Nullable Tab tab) {
-                // ActivityTabProvider will null out the tab passed to onObservingDifferentTab when
-                // the tab is non-interactive (e.g. when entering the TabSwitcher), but in those
-                // cases we actually still want to use the most recently selected tab.
-                if (tab == null || tab == mActiveTab) return;
-                if (mActiveTab != null && mActiveTab.isInitialized()) {
-                    TabWebContentsObserver.from(mActiveTab)
-                            .removeInitWebContentsObserver(mInitWebContentsObserver);
-                }
-                mActiveTab = tab;
-                TabWebContentsObserver.from(tab)
-                        .addInitWebContentsObserver(mInitWebContentsObserver);
-            }
+        mActivityTabObserver =
+                new ActivityTabProvider.ActivityTabTabObserver(activityTabProvider) {
+                    @Override
+                    public void onObservingDifferentTab(@Nullable Tab tab) {
+                        // ActivityTabProvider passes null for a non-interactive tab, such as when
+                        // entering the TabSwitcher. Keep using the most recently selected tab.
+                        if (tab == null || tab == mActiveTab) return;
+                        if (mActiveTab != null && !mActiveTab.isDestroyed()) {
+                            TabWebContentsObserver.from(mActiveTab)
+                                    .removeInitWebContentsObserver(mInitWebContentsObserver);
+                        }
+                        mActiveTab = tab;
+                        TabWebContentsObserver.from(tab)
+                                .addInitWebContentsObserver(mInitWebContentsObserver);
+                    }
 
-            @Override
-            public void onPageLoadStarted(Tab tab, GURL url) {
-                SelectionPopupController.fromWebContents(assertNonNull(tab.getWebContents()))
-                        .clearSelection();
-            }
+                    @Override
+                    public void onPageLoadStarted(Tab tab, GURL url) {
+                        SelectionPopupController.fromWebContents(
+                                        assertNonNull(tab.getWebContents()))
+                                .clearSelection();
+                    }
 
-            @Override
-            public void onContentChanged(Tab tab) {
-                SelectionPopupController.fromWebContents(assertNonNull(tab.getWebContents()))
-                        .clearSelection();
-            }
-        };
+                    @Override
+                    public void onContentChanged(Tab tab) {
+                        SelectionPopupController.fromWebContents(
+                                        assertNonNull(tab.getWebContents()))
+                                .clearSelection();
+                    }
+                };
+    }
+
+    /** Stops observing the activity tab and releases callbacks registered on the active tab. */
+    public void destroy() {
+        mActivityTabObserver.destroy();
+        if (mActiveTab != null && !mActiveTab.isDestroyed()) {
+            TabWebContentsObserver.from(mActiveTab)
+                    .removeInitWebContentsObserver(mInitWebContentsObserver);
+        }
+        mActiveTab = null;
     }
 
     @VisibleForTesting

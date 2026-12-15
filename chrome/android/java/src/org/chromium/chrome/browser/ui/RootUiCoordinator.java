@@ -400,6 +400,7 @@ public class RootUiCoordinator
     private @Nullable BottomSheetObserver mBottomSheetObserver;
     protected final CallbackController mCallbackController;
     protected final BrowserControlsManager mBrowserControlsManager;
+    private @Nullable ChromeActionModeHandler mChromeActionModeHandler;
     private BrowserControlsStateProvider.@Nullable Observer mBrowserControlsObserver;
     protected final MonotonicObservableSupplier<TabModelSelector> mTabModelSelectorSupplier;
     protected final OneshotSupplier<TabSwitcher> mTabSwitcherSupplier;
@@ -974,6 +975,11 @@ public class RootUiCoordinator
         destroyUnownedUserDataSuppliers();
         mActivityLifecycleDispatcher.unregister(this);
 
+        if (mChromeActionModeHandler != null) {
+            mChromeActionModeHandler.destroy();
+            mChromeActionModeHandler = null;
+        }
+
         if (mExclusiveAccessManager != null) {
             mExclusiveAccessManager.destroy();
         }
@@ -1313,14 +1319,15 @@ public class RootUiCoordinator
                     };
             modalDialogManager.addObserver(mModalDialogManagerObserver);
         }
-        new ChromeActionModeHandler(
-                mActivityTabProvider,
-                new WebSearchDelegate(mActivityTabProvider, mTabModelSelectorSupplier)
-                        ::performSearch,
-                showWebSearchInActionMode(),
-                mShareDelegateSupplier,
-                mBrowserControlsManager,
-                mReadAloudControllerSupplier);
+        mChromeActionModeHandler =
+                new ChromeActionModeHandler(
+                        mActivityTabProvider,
+                        new WebSearchDelegate(mActivityTabProvider, mTabModelSelectorSupplier)
+                                ::performSearch,
+                        showWebSearchInActionMode(),
+                        mShareDelegateSupplier,
+                        mBrowserControlsManager,
+                        mReadAloudControllerSupplier);
 
         mCaptureController =
                 new MediaCaptureOverlayController(
