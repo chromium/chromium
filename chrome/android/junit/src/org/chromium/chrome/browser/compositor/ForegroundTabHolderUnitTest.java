@@ -90,6 +90,27 @@ public class ForegroundTabHolderUnitTest {
     }
 
     @Test
+    public void testGetContentViewAndWebContents_returnThoseOfTab() {
+        // Act: set a tab that has a ContentView and a WebContents.
+        ForegroundTabHolder holder = createHolderWithTab();
+
+        // Assert: the holder returns the ContentView and the WebContents of the tab.
+        assertEquals(mContentView, holder.getContentView());
+        assertEquals(mWebContents, holder.getWebContents());
+    }
+
+    @Test
+    public void testGetContentViewAndWebContents_noTab_returnNull() {
+        // Arrange: a holder that had a tab and has none now.
+        ForegroundTabHolder holder = createHolderWithTab();
+        holder.setTab(null);
+
+        // Assert: the holder returns no ContentView and no WebContents.
+        assertNull(holder.getContentView());
+        assertNull(holder.getWebContents());
+    }
+
+    @Test
     public void testSetTab_addsListenersToContentView() {
         // Arrange: a tab with a WebContents and EventForwarder.
         when(mTab.getWebContents()).thenReturn(mWebContents);
@@ -328,17 +349,13 @@ public class ForegroundTabHolderUnitTest {
     }
 
     @Test
-    public void testEventOffsetHandler_noTab_doesNotSetOffsets() {
+    public void testGetEventOffsetHandler_noTab_returnsNull() {
         // Arrange: a holder that had a tab and has none now.
         ForegroundTabHolder holder = createHolderWithTab();
         holder.setTab(null);
 
-        // Act: pass the start of a touch to the handler.
-        holder.getEventOffsetHandler().onInterceptTouchDownEvent(createTouchDownEvent());
-
-        // Assert: the previous tab gets no touch offsets.
-        verify(mEventForwarder, never()).setCurrentTouchOffsetX(anyFloat());
-        verify(mEventForwarder, never()).setCurrentTouchOffsetY(anyFloat());
+        // Assert: the holder has no handler to pass events to.
+        assertNull(holder.getEventOffsetHandler());
     }
 
     @Test

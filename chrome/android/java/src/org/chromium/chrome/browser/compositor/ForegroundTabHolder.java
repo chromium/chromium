@@ -29,9 +29,9 @@ import org.chromium.ui.mojom.VirtualKeyboardMode;
  * states in this class are needed once per foreground tab. See
  * //chrome/browser/ui/android/split_view/README.md.
  *
- * <p>{@link CompositorViewHolder} keeps a holder for as long as it lives. It calls {@link
- * #setTab(Tab)} when the foreground tab changes. The holder has no tab while {@link
- * CompositorViewHolder} shows none.
+ * <p>{@link CompositorViewHolder} keeps its holders for as long as it lives. It calls {@link
+ * #setTab(Tab)} on a holder when the foreground tab of that holder changes. A holder has no tab
+ * while {@link CompositorViewHolder} shows no tab for it.
  *
  * <p>The holder observes its tab. It tells its {@link Listener} about the events that {@link
  * CompositorViewHolder} acts on.
@@ -271,6 +271,16 @@ final class ForegroundTabHolder {
         return mTab;
     }
 
+    /** Returns the ContentView of the foreground tab, or null if there is none. */
+    @Nullable ContentView getContentView() {
+        return mTab != null ? mTab.getContentView() : null;
+    }
+
+    /** Returns the WebContents of the foreground tab, or null if there is none. */
+    @Nullable WebContents getWebContents() {
+        return mTab != null ? mTab.getWebContents() : null;
+    }
+
     /** Returns the tracked view of the tab. See {@link #mTrackedTabView}. */
     @Nullable View getTrackedTabView() {
         return mTrackedTabView;
@@ -282,12 +292,12 @@ final class ForegroundTabHolder {
     }
 
     /**
-     * Returns the handler that offsets events for the foreground tab. {@link CompositorViewHolder}
-     * passes the touch, hover and drag events that it gets to this handler. The handler does
-     * nothing while the holder has no tab.
+     * Returns the handler that offsets events for the foreground tab, or null if the holder has no
+     * tab. {@link CompositorViewHolder} passes the touch, hover and drag events that it gets to
+     * this handler.
      */
-    EventOffsetHandler getEventOffsetHandler() {
-        return mEventOffsetHandler;
+    @Nullable EventOffsetHandler getEventOffsetHandler() {
+        return mTab != null ? mEventOffsetHandler : null;
     }
 
     /** Returns whether the content of the foreground tab is scrolling. */

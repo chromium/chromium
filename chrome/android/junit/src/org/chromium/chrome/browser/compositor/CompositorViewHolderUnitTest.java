@@ -2288,7 +2288,7 @@ public class CompositorViewHolderUnitTest {
         mTabModelSelector
                 .getModel(false)
                 .setIndex(TabModel.INVALID_TAB_INDEX, TabSelectionType.FROM_USER);
-        mCompositorViewHolder.mForegroundTabHolder.setTab(null);
+        mCompositorViewHolder.mForegroundTabHolders[0].setTab(null);
 
         clearInvocations(mSideUiStateProvider);
 
@@ -2315,7 +2315,7 @@ public class CompositorViewHolderUnitTest {
         mTabModelSelector
                 .getModel(false)
                 .setIndex(TabModel.INVALID_TAB_INDEX, TabSelectionType.FROM_USER);
-        mCompositorViewHolder.mForegroundTabHolder.setTab(null);
+        mCompositorViewHolder.mForegroundTabHolders[0].setTab(null);
 
         // Clear invocations from initial provider availability.
         clearInvocations(mSideUiStateProvider);
@@ -3554,6 +3554,238 @@ public class CompositorViewHolderUnitTest {
         assertNull(newContentView.getParent());
     }
 
+    @Test
+    public void testSwitchTab_usesFirstForegroundTabHolderOnly() {
+        // Arrange: show the current tab, then add another tab with its own ContentView.
+        showCurrentTab();
+        Tab newTab = mTabModelSelector.addMockTab();
+        ContentView newContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        when(newTab.getWebContents()).thenReturn(mock(WebContents.class));
+        when(newTab.getContentView()).thenReturn(newContentView);
+        when(newTab.getView()).thenReturn(newContentView);
+
+        // Act: switch to the other tab.
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+
+        // Assert: the first ForegroundTabHolder has the other tab, and the second one has no tab.
+        assertEquals(newTab, mCompositorViewHolder.mForegroundTabHolders[0].getTab());
+        assertNull(mCompositorViewHolder.mForegroundTabHolders[1].getTab());
+    }
+
+    @Test
+    public void testInterceptTouchDown_secondForegroundTab_getsTouchOffsets() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab.
+        showCurrentTab();
+        EventForwarder secondEventForwarder = getEventForwarder(addSecondForegroundTab());
+
+        // Act: a touch starts.
+        mCompositorViewHolder.onInterceptTouchEvent(MOTION_EVENT_DOWN);
+
+        // Assert: the touch offsets are set for the second tab too.
+        verify(secondEventForwarder).setCurrentTouchOffsetX(anyFloat());
+        verify(secondEventForwarder).setCurrentTouchOffsetY(anyFloat());
+    }
+
+    @Test
+    public void testTouchUp_secondForegroundTab_clearsTouchOffsets() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab.
+        showCurrentTab();
+        EventForwarder secondEventForwarder = getEventForwarder(addSecondForegroundTab());
+
+        // Act: a touch ends.
+        mCompositorViewHolder.onTouchEvent(MOTION_EVENT_UP);
+
+        // Assert: the touch offsets are cleared for the second tab too.
+        verify(secondEventForwarder).setCurrentTouchOffsetX(0f);
+        verify(secondEventForwarder).setCurrentTouchOffsetY(0f);
+    }
+
+    @Test
+    public void testInterceptHoverEnter_secondForegroundTab_getsTouchOffsets() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab.
+        showCurrentTab();
+        EventForwarder secondEventForwarder = getEventForwarder(addSecondForegroundTab());
+
+        // Act: the pointer starts to hover.
+        mCompositorViewHolder.onInterceptHoverEvent(MOTION_ACTION_HOVER_ENTER);
+
+        // Assert: the touch offsets are set for the second tab too.
+        verify(secondEventForwarder).setCurrentTouchOffsetX(anyFloat());
+        verify(secondEventForwarder).setCurrentTouchOffsetY(anyFloat());
+    }
+
+    @Test
+    public void testHoverEnter_secondForegroundTab_getsTouchOffsets() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab.
+        showCurrentTab();
+        EventForwarder secondEventForwarder = getEventForwarder(addSecondForegroundTab());
+
+        // Act: the pointer starts to hover.
+        mCompositorViewHolder.onHoverEvent(MOTION_ACTION_HOVER_ENTER);
+
+        // Assert: the touch offsets are set for the second tab too.
+        verify(secondEventForwarder).setCurrentTouchOffsetX(anyFloat());
+        verify(secondEventForwarder).setCurrentTouchOffsetY(anyFloat());
+    }
+
+    @Test
+    public void testDispatchDragStarted_secondForegroundTab_getsDragOffsets() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab.
+        showCurrentTab();
+        EventForwarder secondEventForwarder = getEventForwarder(addSecondForegroundTab());
+
+        // Act: a drag starts.
+        mCompositorViewHolder.dispatchDragEvent(createDragEvent(DragEvent.ACTION_DRAG_STARTED));
+
+        // Assert: the offsets for drag events are set for the second tab too.
+        verify(secondEventForwarder).setCurrentTouchOffsetX(anyFloat());
+        verify(secondEventForwarder).setCurrentTouchOffsetY(anyFloat());
+        verify(secondEventForwarder).setDragDispatchingOffset(0f, 0f);
+    }
+
+    @Test
+    public void testDispatchDragEnded_secondForegroundTab_clearsOffsetsAfterDispatch() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab. The layout
+        // viewport starts at (5, 30), so that the offsets for the event are not zero.
+        showCurrentTab();
+        EventForwarder secondEventForwarder = getEventForwarder(addSecondForegroundTab());
+        setLayoutViewportOrigin(5f, 30f);
+
+        // Act: a drag ends.
+        mCompositorViewHolder.dispatchDragEvent(createDragEvent(DragEvent.ACTION_DRAG_ENDED));
+
+        // Assert: after the dispatch, the offsets are cleared for the second tab too.
+        verify(secondEventForwarder).setCurrentTouchOffsetX(0f);
+        verify(secondEventForwarder).setCurrentTouchOffsetY(0f);
+    }
+
+    @Test
+    public void testSecondForegroundTabScrolling_isInMotion() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab.
+        showCurrentTab();
+        TabObserver secondTabObserver = getLastAddedTabObserver(addSecondForegroundTab());
+        assertFalse(mCompositorViewHolder.getInMotionSupplier().get());
+
+        // Act: the content of the second tab starts to scroll.
+        secondTabObserver.onContentViewScrollingStateChanged(true);
+
+        // Assert: the content is in motion.
+        assertTrue(mCompositorViewHolder.getInMotionSupplier().get());
+    }
+
+    @Test
+    public void testCurrentTabTouchUp_secondForegroundTabScrolling_staysInMotion() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab. The content
+        // of the second tab scrolls, and a touch on the current tab is in progress.
+        TabObserver tabObserver = showCurrentTabAndCaptureTabObserver();
+        TabObserver secondTabObserver = getLastAddedTabObserver(addSecondForegroundTab());
+        secondTabObserver.onContentViewScrollingStateChanged(true);
+        tabObserver.onTouchDown();
+
+        // Act: the touch on the current tab ends.
+        tabObserver.onTouchUp();
+
+        // Assert: the content is still in motion, because the second tab still scrolls.
+        assertTrue(mCompositorViewHolder.getInMotionSupplier().get());
+    }
+
+    @Test
+    public void testCurrentTabTouch_defersKeepScreenOnOfSecondForegroundTab() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab.
+        TabObserver tabObserver = showCurrentTabAndCaptureTabObserver();
+        ContentView secondContentView = addSecondForegroundTab().getContentView();
+
+        // Act: a touch on the current tab starts. Then the ContentView of the second tab is asked
+        // to keep the screen on.
+        tabObserver.onTouchDown();
+        secondContentView.setKeepScreenOn(true);
+
+        // Assert: the ContentView of the second tab defers the change until the touch ends.
+        assertFalse(secondContentView.getKeepScreenOn());
+        tabObserver.onTouchUp();
+        assertTrue(secondContentView.getKeepScreenOn());
+    }
+
+    @Test
+    public void testOnControlsOffsetChanged_secondForegroundTabScrolling_noRequestRender() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab. The content
+        // of the second tab scrolls.
+        showCurrentTab();
+        TabObserver secondTabObserver = getLastAddedTabObserver(addSecondForegroundTab());
+        secondTabObserver.onContentViewScrollingStateChanged(true);
+        clearInvocations(mCompositorViewJni);
+
+        // Act: the browser controls move and ask for a new frame.
+        mCompositorViewHolder.onControlsOffsetChanged(0, 0, false, 0, 0, false, true, false);
+
+        // Assert: no frame is requested during the scroll.
+        verify(mCompositorViewJni, never()).setNeedsComposite(any());
+    }
+
+    @Test
+    public void testSecondForegroundTabScrollingStopped_updatesControlsResizeView() {
+        // Arrange: show the current tab with browser controls that resize the view, and give the
+        // second ForegroundTabHolder a tab. Start a scroll on the content of the second tab, then
+        // hide the controls. During the scroll, the controls keep resizing the view.
+        showCurrentTab();
+        TabObserver secondTabObserver = getLastAddedTabObserver(addSecondForegroundTab());
+        int topHeight = 100;
+        mBrowserControlsManager.setTopControlsHeight(topHeight, /* topControlsMinHeight= */ 0);
+        secondTabObserver.onContentViewScrollingStateChanged(true);
+        hideTopControls(topHeight);
+        assertTrue(mCompositorViewHolder.controlsResizeView());
+
+        // Act: the scroll stops.
+        secondTabObserver.onContentViewScrollingStateChanged(false);
+
+        // Assert: the hidden controls no longer resize the view.
+        assertFalse(mCompositorViewHolder.controlsResizeView());
+    }
+
+    @Test
+    public void testDragEnd_forwardedToSecondForegroundTabThatMissedIt() {
+        // Arrange: give the second ForegroundTabHolder a tab. A drag starts from its ContentView.
+        Tab secondTab = addSecondForegroundTab();
+        ContentView secondContentView = secondTab.getContentView();
+        setUpDragStateTracker(
+                secondTab.getWebContents(), secondContentView, /* isDragStarted= */ true);
+        mCompositorViewHolder.dispatchDragEvent(createDragEvent(DragEvent.ACTION_DRAG_STARTED));
+
+        // Act: the drag ends. The drag state of the source stays started, as if it was detached
+        // and missed the drag end.
+        DragEvent dragEndEvent = createDragEvent(DragEvent.ACTION_DRAG_ENDED);
+        mCompositorViewHolder.dispatchDragEvent(dragEndEvent);
+
+        // Assert: the drag end is forwarded to the ContentView of the second tab.
+        verify(mOnDragListener).onDrag(secondContentView, dragEndEvent);
+        verify(mEventForwarder).onDragEvent(dragEndEvent, secondContentView);
+    }
+
+    @Test
+    public void testShutDown_clearsSecondForegroundTab() {
+        // Arrange: show the current tab and give the second ForegroundTabHolder a tab. The content
+        // of the second tab scrolls.
+        showCurrentTab();
+        Tab secondTab = addSecondForegroundTab();
+        TabObserver secondTabObserver = getLastAddedTabObserver(secondTab);
+        secondTabObserver.onContentViewScrollingStateChanged(true);
+        assertTrue(mCompositorViewHolder.getInMotionSupplier().get());
+
+        // Act: shut down.
+        mCompositorViewHolder.shutDown();
+
+        // Assert: the second ForegroundTabHolder has no tab and no longer observes it, and the
+        // content is not in motion.
+        assertNull(mCompositorViewHolder.mForegroundTabHolders[1].getTab());
+        verify(secondTab).removeObserver(secondTabObserver);
+        assertFalse(mCompositorViewHolder.getInMotionSupplier().get());
+        // ContentView asserts that no drag-drop handler is set before accepting a new one, so this
+        // verifies that shutDown() cleared it.
+        secondTab.getContentView().setEventOffsetHandlerForDragDrop(mock(EventOffsetHandler.class));
+    }
+
     /** Shows {@link #mTab}, the current tab. */
     private void showCurrentTab() {
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
@@ -3571,6 +3803,36 @@ public class CompositorViewHolderUnitTest {
         showCurrentTab();
         verify(mTab, atLeast(1)).addObserver(mTabObserverCaptor.capture());
         return mTabObserverCaptor.getValue();
+    }
+
+    /**
+     * Gives the second ForegroundTabHolder a new tab that has its own ContentView, WebContents and
+     * EventForwarder.
+     *
+     * @return The tab.
+     */
+    private Tab addSecondForegroundTab() {
+        Tab tab = mTabModelSelector.addMockTab();
+        ContentView contentView = ContentView.createContentView(mActivity, /* webContents= */ null);
+        WebContents webContents = mock(WebContents.class);
+        when(webContents.getEventForwarder()).thenReturn(mock(EventForwarder.class));
+        when(tab.getWebContents()).thenReturn(webContents);
+        when(tab.getContentView()).thenReturn(contentView);
+        when(tab.getView()).thenReturn(contentView);
+        mCompositorViewHolder.mForegroundTabHolders[1].setTab(tab);
+        return tab;
+    }
+
+    /** Returns the EventForwarder of the WebContents of {@code tab}. */
+    private static EventForwarder getEventForwarder(Tab tab) {
+        return tab.getWebContents().getEventForwarder();
+    }
+
+    /** Returns the observer that was added to {@code tab} last. */
+    private static TabObserver getLastAddedTabObserver(Tab tab) {
+        ArgumentCaptor<TabObserver> captor = ArgumentCaptor.forClass(TabObserver.class);
+        verify(tab, atLeast(1)).addObserver(captor.capture());
+        return captor.getValue();
     }
 
     /** Makes the layout viewport start at ({@code left}, {@code top}). */

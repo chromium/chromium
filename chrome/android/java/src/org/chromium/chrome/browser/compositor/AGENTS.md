@@ -1,32 +1,41 @@
 # Compositor (`chrome/android/java/.../browser/compositor`)
 
-## `CompositorViewHolder`: visible tab vs. current tab
+## `CompositorViewHolder`: visible tab(s) vs. current tab
 
-`CompositorViewHolder` keeps the state of the tab whose view it shows in
-`mForegroundTabHolder`, a `ForegroundTabHolder`. The holder always exists. Its
-tab is null when no tab is shown. `getCurrentTab()` returns the tab model's
-current tab instead. The two are usually the same tab, but not always:
+`CompositorViewHolder` shows one or two tabs, for single-tab mode or Split View.
+It always owns two `ForegroundTabHolder`s (stored in `mForegroundTabHolders`, a
+`ForegroundTabHolder[]`), where each holder keeps the state of a visible tab.
 
-- The current tab changes before `setTab()` updates `mForegroundTabHolder`.
-- Split View (`chrome/browser/ui/android/split_view`) shows two tabs, and only
-  one of them is the current tab.
+- For single-tab mode, the first holder contains the visible tab and the second
+  one contains no tab.
+- For Split View, both holders contain the visible tabs, which are arranged in
+  their pane order.
+
+The tab model's current tab, from `getCurrentTab()`, is not always held by the
+`ForegroundTabHolder`s:
+
+- The current tab changes before `setTab()` updates the first
+  `ForegroundTabHolder`.
 - Actor PiP detaches the current tab with `overrideTab(null)`. No tab is shown
   then, and the tab is rendered offscreen at its own size.
 
 Rules for new code:
 
-- To size, position, show or hide tab content, act on the visible tab. Use
-  `mForegroundTabHolder.getTab()`, or `getContentView()`, `getWebContents()`
-  and `updateWebContentsSize()`, which resolve it. While no tab is visible, do
-  not update the current tab instead.
+- To size, position, show or hide tab content, act on the visible tab(s). Use
+  the `ForegroundTabHolder`s in `mForegroundTabHolders` to reach them. While no
+  tab is visible, do not update the current tab instead.
+- Loop over `mForegroundTabHolders`. Do this also when the code needs only one
+  visible tab, for example the current tab: look for that tab in the loop.
+  `getFirstForegroundTabHolder()` is for existing code that handles only one
+  visible tab. Do not call it in new code.
 - Call `getCurrentTab()` only when the code is about the current tab
   specifically, such as moving focus to it. Do not use it for anything that must
   apply to every visible tab. Say why in a comment.
 - Put state that belongs to one visible tab in `ForegroundTabHolder`, not in a
   new field of `CompositorViewHolder`. Split View needs that state once per
   visible tab.
-- The holder outlives its tab. If state in the holder must not carry over to
-  the next tab, reset it in `ForegroundTabHolder#setTab()`.
+- A `ForegroundTabHolder` outlives its tab. If state in it must not carry over
+  to the next tab, reset it in `ForegroundTabHolder#setTab()`.
 - The virtual keyboard state of a tab, such as the virtual keyboard mode, is per
   tab. Keep it in `VirtualKeyboardState`, which `ForegroundTabHolder` owns, not
   in `CompositorViewHolder`.
