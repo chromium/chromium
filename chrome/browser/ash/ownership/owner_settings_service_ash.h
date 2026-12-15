@@ -20,14 +20,16 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/ownership/owner_key_util.h"
 #include "components/ownership/owner_settings_service.h"
-#include "components/policy/core/common/cloud/cloud_policy_constants.h"
-#include "components/policy/proto/chrome_device_policy.pb.h"
 
 class Profile;
 
 namespace content {
 class WebUI;
 }  // namespace content
+
+namespace enterprise_management {
+class ChromeDeviceSettingsProto;
+}  // namespace enterprise_management
 
 namespace ownership {
 class OwnerKeyUtil;
