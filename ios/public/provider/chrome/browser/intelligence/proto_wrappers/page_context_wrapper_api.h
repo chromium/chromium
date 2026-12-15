@@ -16,8 +16,10 @@ namespace ios::provider {
 bool IsProtectedUrl(const GURL& url);
 
 // Returns the JavaScript snippet body that evaluates whether PageContext
-// should be detached from the request for the current frame. Callers wrap this
-// snippet inside a JavaScript function body, so it must `return` a boolean.
+// should be detached from the request for a given frame. Callers wrap this
+// snippet inside a function accepting `(window, document)` (passing an empty
+// object for `window` if `document.defaultView` is null), so the snippet must
+// `return` a boolean.
 std::u16string GetPageContextShouldDetachScript();
 
 }  // namespace ios::provider

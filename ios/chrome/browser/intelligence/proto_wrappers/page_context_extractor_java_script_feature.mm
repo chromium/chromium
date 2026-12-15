@@ -7,6 +7,7 @@
 #import <string>
 
 #import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/json/json_reader.h"
 #import "base/strings/strcat.h"
 #import "base/strings/sys_string_conversions.h"
@@ -33,6 +34,15 @@ constexpr char kActionableOptimizationPlaceholder[] =
 std::optional<base::Value> ParseJSONExtractionResult(
     const std::string& json_string) {
   return base::JSONReader::Read(json_string, base::JSON_PARSE_RFC);
+}
+
+// Returns the boolean detach check result from JS, or `std::nullopt` on
+// failure or unexpected return type.
+std::optional<bool> ProcessCheckShouldDetachResult(const base::Value* result) {
+  if (!result || !result->is_bool()) {
+    return std::nullopt;
+  }
+  return result->GetBool();
 }
 
 // Parses the JSON extraction result asynchronously to avoid blocking the main
@@ -88,7 +98,7 @@ PageContextExtractorJavaScriptFeature::
 web::JavaScriptFeature::FeatureScript::PlaceholderReplacements
 PageContextExtractorJavaScriptFeature::GetReplacements() {
   std::u16string detach_script_block =
-      base::StrCat({u"(() => { ",
+      base::StrCat({u"((window, document) => { ",
                     ios::provider::GetPageContextShouldDetachScript(), u" })"});
   return @{
     base::SysUTF8ToNSString(kDetachLogicPlaceholder) :
@@ -127,4 +137,23 @@ void PageContextExtractorJavaScriptFeature::ExtractPageContext(
       frame, "pageContextExtractor.extractPageContext", parameters,
       base::BindOnce(&ProcessJSONExtractionResult, std::move(callback)),
       timeout);
+}
+
+void PageContextExtractorJavaScriptFeature::CheckShouldDetach(
+    web::WebFrame* frame,
+    base::TimeDelta timeout,
+    base::OnceCallback<void(std::optional<bool>)> callback) {
+  if (!frame) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  auto [on_called, on_not_called] =
+      base::SplitOnceCallback(std::move(callback));
+  if (!CallJavaScriptFunction(frame, "pageContextExtractor.checkShouldDetach",
+                              base::ListValue(),
+                              base::BindOnce(&ProcessCheckShouldDetachResult)
+                                  .Then(std::move(on_called)),
+                              timeout)) {
+    std::move(on_not_called).Run(std::nullopt);
+  }
 }

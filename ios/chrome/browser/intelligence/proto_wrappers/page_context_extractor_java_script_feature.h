@@ -59,6 +59,16 @@ class PageContextExtractorJavaScriptFeature : public web::JavaScriptFeature {
       base::TimeDelta timeout,
       base::OnceCallback<void(std::optional<base::Value>)> callback);
 
+  // Evaluates whether the page context should be detached for `frame` or any
+  // same-origin subframe reachable from its DOM (including open Shadow DOM).
+  // Calls `callback` with the boolean result, or `std::nullopt` if `frame` is
+  // null, the JS call cannot be executed, returns an unexpected value, or
+  // times out.
+  void CheckShouldDetach(
+      web::WebFrame* frame,
+      base::TimeDelta timeout,
+      base::OnceCallback<void(std::optional<bool>)> callback);
+
  private:
   friend class base::NoDestructor<PageContextExtractorJavaScriptFeature>;
 

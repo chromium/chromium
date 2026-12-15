@@ -73,6 +73,16 @@ constexpr std::string_view kCrashReportEndpointPrefix =
     "https://clients2.google.com/cr/report";
 constexpr std::string_view kPageContextExtractorApiName =
     "pageContextExtractor.extractPageContext";
+NSString* const kShadowDomIframeDetachScript =
+    @"const host = document.createElement('div');"
+    @"document.body.appendChild(host);"
+    @"const shadow = host.attachShadow({mode: 'open'});"
+    @"const iframe = document.createElement('iframe');"
+    @"iframe.src = 'about:blank';"
+    @"iframe.style.display = 'none';"
+    @"shadow.appendChild(iframe);"
+    @"iframe.contentWindow.__gCrWeb = {pageContext: {shouldDetach: true}};"
+    @"true;";
 
 // Returns the URL-decoded query parameter `key` from `url`, or `std::nullopt`
 // when absent.
@@ -172,6 +182,41 @@ class PageContextExtractorJavaScriptFeatureTest : public PlatformTest {
         /*extract_password_screenshot_redactions=*/false, nonce,
         effective_timeout, future.GetCallback());
     return future.Take();
+  }
+
+  // Runs `CheckShouldDetach` on `frame` (defaulting to the main frame).
+  std::optional<bool> RunCheckShouldDetach(web::WebFrame* frame) {
+    EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForJSCompletionTimeout, ^bool {
+          return feature()
+                     ->GetWebFramesManager(web_state())
+                     ->GetMainWebFrame() != nullptr;
+        }));
+    if (!frame) {
+      frame = feature()->GetWebFramesManager(web_state())->GetMainWebFrame();
+    }
+    base::test::TestFuture<std::optional<bool>> future;
+    feature()->CheckShouldDetach(frame,
+                                 base::test::ios::kWaitForJSCompletionTimeout,
+                                 future.GetCallback());
+    return future.Take();
+  }
+
+  // Waits until element `#target` exposes a same-origin `contentWindow` and
+  // sets its test `shouldDetach` flag.
+  bool SetTargetSubframeShouldDetach() {
+    NSString* const kScript =
+        @"const el = document.getElementById('target');"
+        @"if (!el || !el.contentWindow) { false; } else {"
+        @"  el.contentWindow.__gCrWeb = {pageContext: {shouldDetach: true}};"
+        @"  true;"
+        @"}";
+    return base::test::ios::WaitUntilConditionOrTimeout(
+        base::test::ios::kWaitForJSCompletionTimeout, ^bool {
+          id result = web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+              web_state(), kScript, feature());
+          return [result isKindOfClass:[NSNumber class]] && [result boolValue];
+        });
   }
 
   // Returns true if the given APC node dictionary contains
@@ -4874,4 +4919,245 @@ TEST_F(PageContextExtractorJavaScriptFeatureTest,
   EXPECT_TRUE(FindTextNodeByContent(*default_root, "HeadingText"));
   EXPECT_TRUE(FindTextNodeByContent(*default_root, "PriceRangeText"));
   EXPECT_FALSE(TreeContainsAnyContainer(*default_root));
+}
+
+// Tests that `CheckShouldDetach` returns false by default on a normal page.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_FalseByDefault) {
+  web::test::LoadHtml(@"<html><body><p>Hello</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  std::optional<bool> result = RunCheckShouldDetach(/*frame=*/nullptr);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE(*result);
+}
+
+// Tests that `CheckShouldDetach` returns true when the main frame signals
+// detachment.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_MainFrameDetaches) {
+  web::test::LoadHtml(@"<html><body><p>Hello</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  NSString* const kForceDetachScript =
+      @"if (!window.__gCrWeb) { window.__gCrWeb = {}; }"
+      @"window.__gCrWeb.pageContext = {shouldDetach: true};"
+      @"true;";
+  ASSERT_TRUE(web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+      web_state(), kForceDetachScript, feature()));
+
+  std::optional<bool> result = RunCheckShouldDetach(/*frame=*/nullptr);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(*result);
+}
+
+// Tests that `CheckShouldDetach` returns true when a same-origin `about:blank`
+// child iframe signals detachment.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_SameOriginAboutBlankIframe) {
+  web::test::LoadHtml(@"<html><body><p>Main</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  NSString* const kAboutBlankIframeDetachScript =
+      @"const iframe = document.createElement('iframe');"
+      @"iframe.src = 'about:blank';"
+      @"document.body.appendChild(iframe);"
+      @"iframe.contentWindow.__gCrWeb = {pageContext: {shouldDetach: true}};"
+      @"true;";
+  ASSERT_TRUE(web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+      web_state(), kAboutBlankIframeDetachScript, feature()));
+
+  std::optional<bool> result = RunCheckShouldDetach(/*frame=*/nullptr);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(*result);
+}
+
+// Tests that `CheckShouldDetach` traverses nested same-origin `about:blank`
+// grandchildren and detects their detach signals.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_NestedSameOriginAboutBlankGrandchild) {
+  web::test::LoadHtml(@"<html><body><p>Main</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  NSString* const kNestedAboutBlankScript =
+      @"const outer = document.createElement('iframe');"
+      @"outer.src = 'about:blank';"
+      @"document.body.appendChild(outer);"
+      @"const inner = outer.contentDocument.createElement('iframe');"
+      @"inner.src = 'about:blank';"
+      @"outer.contentDocument.body.appendChild(inner);"
+      @"inner.contentWindow.__gCrWeb = {pageContext: {shouldDetach: true}};"
+      @"true;";
+  ASSERT_TRUE(web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+      web_state(), kNestedAboutBlankScript, feature()));
+
+  std::optional<bool> result = RunCheckShouldDetach(/*frame=*/nullptr);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(*result);
+}
+
+// Tests that `CheckShouldDetach` pierces open shadow roots and traverses hidden
+// `about:blank` iframes inside them.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_HiddenIframeInOpenShadowDom) {
+  web::test::LoadHtml(@"<html><body><p>Main</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  ASSERT_TRUE(web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+      web_state(), kShadowDomIframeDetachScript, feature()));
+
+  std::optional<bool> result = RunCheckShouldDetach(/*frame=*/nullptr);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(*result);
+}
+
+// Tests that `CheckShouldDetach` returns false when same-origin subframes (in
+// light DOM and open Shadow DOM) do not signal detachment.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_NonDetachingSubframesReturnFalse) {
+  web::test::LoadHtml(@"<html><body><p>Main</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  NSString* const kNonDetachingSubframesScript =
+      @"const lightIframe = document.createElement('iframe');"
+      @"lightIframe.src = 'about:blank';"
+      @"document.body.appendChild(lightIframe);"
+      @"lightIframe.contentWindow.__gCrWeb = {pageContext: {shouldDetach: "
+      @"false}};"
+      @"const host = document.createElement('div');"
+      @"document.body.appendChild(host);"
+      @"const shadow = host.attachShadow({mode: 'open'});"
+      @"const shadowIframe = document.createElement('iframe');"
+      @"shadowIframe.src = 'about:blank';"
+      @"shadow.appendChild(shadowIframe);"
+      @"true;";
+  ASSERT_TRUE(web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+      web_state(), kNonDetachingSubframesScript, feature()));
+
+  std::optional<bool> result = RunCheckShouldDetach(/*frame=*/nullptr);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE(*result);
+}
+
+// Tests that `CheckShouldDetach` continues inspecting subsequent same-origin
+// subframes when preceded by cross-origin or sandboxed iframes.
+TEST_F(
+    PageContextExtractorJavaScriptFeatureTest,
+    CheckShouldDetach_CrossOriginAndSandboxedIframesDoNotBlockSameOriginDetach) {
+  const std::string main_html = base::StrCat(
+      {"<html><body><p>Main</p><iframe src=\"",
+       xorigin_test_server_.GetURL(kIframe2Path).spec(),
+       "\"></iframe><iframe sandbox srcdoc=\"<p>Sandboxed</p>\"></iframe>"
+       "</body></html>"});
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  NSString* const kAppendDetachingSameOriginScript =
+      @"const sameOrigin = document.createElement('iframe');"
+      @"sameOrigin.src = 'about:blank';"
+      @"document.body.appendChild(sameOrigin);"
+      @"sameOrigin.contentWindow.__gCrWeb = {pageContext: {shouldDetach: "
+      @"true}};"
+      @"true;";
+  ASSERT_TRUE(web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+      web_state(), kAppendDetachingSameOriginScript, feature()));
+
+  std::optional<bool> result = RunCheckShouldDetach(/*frame=*/nullptr);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(*result);
+}
+
+// Tests that `CheckShouldDetach` inspects same-origin `<frame>` elements.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_SameOriginFrameElementDetaches) {
+  web::test::LoadHtml(@"<!DOCTYPE html><html><frameset>"
+                      @"<frame id=\"target\" src=\"about:blank\">"
+                      @"</frameset></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  ASSERT_TRUE(SetTargetSubframeShouldDetach());
+
+  std::optional<bool> result = RunCheckShouldDetach(/*frame=*/nullptr);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(*result);
+}
+
+// Tests that `CheckShouldDetach` inspects same-origin `<object>` elements.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_SameOriginObjectElementDetaches) {
+  const std::string main_html = base::StrCat(
+      {"<html><body><object id=\"target\" type=\"text/html\" data=\"",
+       test_server_.GetURL(kIframe1Path).spec(), "\"></object></body></html>"});
+  web::test::LoadHtml(base::SysUTF8ToNSString(main_html),
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  ASSERT_TRUE(SetTargetSubframeShouldDetach());
+
+  std::optional<bool> result = RunCheckShouldDetach(/*frame=*/nullptr);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(*result);
+}
+
+// Tests that `CheckShouldDetach` invokes its callback with `std::nullopt` when
+// JS evaluation times out.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_TimeoutReturnsNullopt) {
+  web::test::LoadHtml(@"<html><body><p>Hello</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  NSString* const kTimeoutScript =
+      @"window.__gCrWeb = {pageContext: {shouldTimeout: true}};"
+      @"true;";
+  ASSERT_TRUE(web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+      web_state(), kTimeoutScript, feature()));
+
+  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForJSCompletionTimeout, ^bool {
+        return feature()->GetWebFramesManager(web_state())->GetMainWebFrame() !=
+               nullptr;
+      }));
+  web::WebFrame* main_frame =
+      feature()->GetWebFramesManager(web_state())->GetMainWebFrame();
+  base::test::TestFuture<std::optional<bool>> future;
+  feature()->CheckShouldDetach(main_frame, base::Milliseconds(10),
+                               future.GetCallback());
+  std::optional<bool> result = future.Take();
+  EXPECT_FALSE(result.has_value());
+}
+
+// Tests that `CheckShouldDetach` handles a null `WebFrame*` by invoking the
+// callback with `std::nullopt`.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       CheckShouldDetach_NullFrameReturnsNullopt) {
+  base::test::TestFuture<std::optional<bool>> future;
+  feature()->CheckShouldDetach(/*frame=*/nullptr, base::Milliseconds(100),
+                               future.GetCallback());
+  std::optional<bool> result = future.Take();
+  EXPECT_FALSE(result.has_value());
+}
+
+// Tests that `ExtractPageContext` detaches in both light and rich extraction
+// modes when a hidden `about:blank` iframe in open Shadow DOM signals detach.
+TEST_F(PageContextExtractorJavaScriptFeatureTest,
+       ExtractPageContext_DetachesOnAboutBlankIframeInRichAndLightModes) {
+  web::test::LoadHtml(@"<html><body><p>Main</p></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+
+  ASSERT_TRUE(web::test::ExecuteJavaScriptForFeatureAndReturnResult(
+      web_state(), kShadowDomIframeDetachScript, feature()));
+
+  for (bool use_rich_extraction : {false, true}) {
+    SCOPED_TRACE(use_rich_extraction);
+    std::optional<base::Value> result_value = RunExtraction(
+        /*frame=*/nullptr,
+        /*include_cross_origin_frame_content=*/false, use_rich_extraction,
+        /*use_rich_extraction_with_actionable=*/false,
+        /*extract_paid_content=*/false,
+        /*attempt_paid_content_json_fixing=*/false, "nonce",
+        base::Milliseconds(100));
+    ASSERT_TRUE(result_value.has_value());
+    ASSERT_TRUE(result_value->is_dict());
+    EXPECT_EQ(result_value->GetDict().FindBool("shouldDetachPageContext"),
+              true);
+  }
 }
