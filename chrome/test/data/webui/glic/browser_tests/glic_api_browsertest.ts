@@ -1779,6 +1779,37 @@ class ApiTests extends ApiTestFixtureBase {
     assertEquals(data.url, url);
   }
 
+  // Hands off to a new tab, then closes the panel, as the GE web app does when
+  // opening a conversation in the full web app.
+  private async createTabThenClosePanel() {
+    assertDefined(this.host.createTab);
+    assertDefined(this.host.closePanel);
+    const url = location.href + '#handoff';
+    const data = await this.host.createTab(url, {openInBackground: false});
+    assertEquals(data.url, url);
+
+    const closedPromise = Promise.withResolvers<void>();
+    this.client.onNotifyPanelWasClosed = closedPromise.resolve;
+    await this.host.closePanel();
+    await waitFor(closedPromise.promise);
+  }
+
+  async testCreateTabThenClosePanel() {
+    await this.createTabThenClosePanel();
+  }
+
+  async testCreateTabThenClosePanelDetached() {
+    assertDefined(this.host.getPanelState);
+    assertDefined(this.host.detachPanel);
+    const panelStates = observeSequence(this.host.getPanelState());
+    await panelStates.waitFor(state => state.kind === PanelStateKind.ATTACHED);
+    this.host.detachPanel();
+    await panelStates.waitFor(state => state.kind === PanelStateKind.DETACHED);
+
+    await this.createTabThenClosePanel();
+    await panelStates.waitFor(state => state.kind === PanelStateKind.HIDDEN);
+  }
+
   async testActivateTabWithUrl() {
     assertDefined(this.host.createTab);
     assertDefined(this.host.activateTabWithUrl);

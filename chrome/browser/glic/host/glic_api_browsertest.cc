@@ -2543,6 +2543,95 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testCreateTab) {
   EXPECT_EQ(active_tab->GetGroup(), group_id);
 }
 
+class GlicApiCreateTabThenClosePanelTest : public GlicApiTest {
+ protected:
+  // Returns whether a Glic instance's UI is showing for `tab`.
+  bool IsGlicShowingForTab(tabs::TabInterface* tab) {
+    GlicInstanceImpl* instance = GetInstanceForTab(tab);
+    return instance && instance->IsShowing();
+  }
+
+  // Runs `ExecuteJsTest()` (which calls `createTab()` then `closePanel()`) and
+  // verifies the newly opened handoff tab has no panel showing while the
+  // original tab reaches `expected_original_tab_state`.
+  void RunCreateTabThenClosePanel(
+      GlicSidePanelCoordinator::State expected_original_tab_state) {
+    tabs::TabInterface* original_tab = GetTabListInterface()->GetActiveTab();
+    ASSERT_TRUE(original_tab);
+    ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+    InstanceId instance_id = instance->id();
+    ExecuteJsTest();
+
+    tabs::TabInterface* new_tab = GetTabListInterface()->GetActiveTab();
+    ASSERT_TRUE(new_tab);
+    ASSERT_NE(new_tab, original_tab);
+    if (GlicInstanceImpl* current = GetInstanceById(instance_id)) {
+      ASSERT_OK(WaitForGlicClose(current));
+    }
+    ASSERT_OK(WaitForSidePanelState(new_tab,
+                                    GlicSidePanelCoordinator::State::kClosed));
+    EXPECT_FALSE(IsGlicShowingForTab(new_tab));
+
+    ActivateTab(original_tab);
+    ASSERT_OK(WaitForSidePanelState(original_tab, expected_original_tab_state));
+    if (expected_original_tab_state ==
+        GlicSidePanelCoordinator::State::kShown) {
+      ASSERT_OK(WaitForGlicOpen(original_tab));
+      EXPECT_TRUE(IsGlicShowingForTab(original_tab));
+    } else {
+      EXPECT_FALSE(IsGlicShowingForTab(original_tab));
+    }
+  }
+};
+
+class GlicApiCreateTabThenClosePanelWithDaisyChainTest
+    : public GlicApiCreateTabThenClosePanelTest {
+ public:
+  GlicApiCreateTabThenClosePanelWithDaisyChainTest() {
+    daisy_chain_features_.InitAndEnableFeature(
+        features::kGlicDaisyChainNewTabs);
+  }
+
+  void SetUpOnMainThread() override {
+    SKIP_TEST_FOR_NON_DESKTOP_ANDROID();
+    GlicApiCreateTabThenClosePanelTest::SetUpOnMainThread();
+    GetProfile()->GetPrefs()->SetBoolean(
+        prefs::kGlicKeepSidepanelOpenOnNewTabsEnabled, true);
+  }
+
+ private:
+  base::test::ScopedFeatureList daisy_chain_features_;
+};
+
+// Handing off from the side panel to a web app tab (`createTab()` followed by
+// `closePanel()`) must not show the panel on the newly opened tab. When
+// attached, `createTab()` activates the new tab so `closePanel()` leaves the
+// original tab's side panel open when switching back.
+IN_PROC_BROWSER_TEST_P(GlicApiCreateTabThenClosePanelTest,
+                       testCreateTabThenClosePanel) {
+  SKIP_TEST_FOR_NON_DESKTOP_ANDROID();
+  RunCreateTabThenClosePanel(GlicSidePanelCoordinator::State::kShown);
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+// Same as `testCreateTabThenClosePanel`, but with the panel detached into a
+// floating window, which closes across all tabs.
+IN_PROC_BROWSER_TEST_P(GlicApiCreateTabThenClosePanelTest,
+                       testCreateTabThenClosePanelDetached) {
+  if (IsGeic()) {
+    GTEST_SKIP() << "Floaty is not supported by GEiC.";
+  }
+  RunCreateTabThenClosePanel(GlicSidePanelCoordinator::State::kClosed);
+  EXPECT_EQ(coordinator().GetInstanceWithFloaty(), nullptr);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+// Same as `testCreateTabThenClosePanel`, with `kGlicDaisyChainNewTabs` enabled.
+IN_PROC_BROWSER_TEST_P(GlicApiCreateTabThenClosePanelWithDaisyChainTest,
+                       testCreateTabThenClosePanel) {
+  RunCreateTabThenClosePanel(GlicSidePanelCoordinator::State::kShown);
+}
+
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testCreateTabFailsWithUnsupportedScheme) {
   ASSERT_OK(OpenGlicForActiveTab());
   EXPECT_EQ(GetTabListInterface()->GetTabCount(), 1);
@@ -6404,5 +6493,15 @@ INSTANTIATE_TEST_SUITE_P(
                     TestParams{.enable_embedded_pdf_bytes_extraction = true}),
     &WithTestParams::PrintTestVariant);
 #endif
+
+INSTANTIATE_TEST_SUITE_P(,
+                         GlicApiCreateTabThenClosePanelTest,
+                         DefaultTestParamSet(),
+                         &WithTestParams::PrintTestVariant);
+
+INSTANTIATE_TEST_SUITE_P(,
+                         GlicApiCreateTabThenClosePanelWithDaisyChainTest,
+                         DefaultTestParamSet(),
+                         &WithTestParams::PrintTestVariant);
 
 }  // namespace glic
