@@ -16,6 +16,7 @@
 #include "third_party/blink/renderer/core/loader/resource/image_resource_info.h"
 #include "third_party/blink/renderer/core/page/drag_image.h"
 #include "third_party/blink/renderer/core/paint/paint_flags.h"
+#include "third_party/blink/renderer/core/paint/timing/effective_visual_size_result.h"
 #include "third_party/blink/renderer/core/paint/timing/largest_contentful_paint_manager.h"
 #include "third_party/blink/renderer/core/paint/timing/mock_paint_timing_callback_manager.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
@@ -641,7 +642,8 @@ TEST_F(LargestContentfulPaintCalculatorTest,
   EffectiveVisualSizeResult truncated_result =
       LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
           *content, gfx::RectF(0, 0, 10, 10), gfx::RectF(0, 0, 200, 200),
-          gfx::Size(1, 1), /*viewport_area=*/480000u);
+          gfx::Size(1, 1), /*viewport_area=*/480000u,
+          LargestContentfulPaintCalculator::IsDocumentBackground(false));
   EXPECT_EQ(truncated_result.size, 0u);
   EXPECT_EQ(truncated_result.entropy, 0.0);
   EXPECT_FALSE(truncated_result.is_viewport_covered);
@@ -649,10 +651,20 @@ TEST_F(LargestContentfulPaintCalculatorTest,
   EffectiveVisualSizeResult empty_rect_result =
       LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
           *content, gfx::RectF(), gfx::RectF(0, 0, 200, 200),
-          gfx::Size(200, 200), /*viewport_area=*/480000u);
+          gfx::Size(200, 200), /*viewport_area=*/480000u,
+          LargestContentfulPaintCalculator::IsDocumentBackground(false));
   EXPECT_EQ(empty_rect_result.size, 0u);
   EXPECT_EQ(empty_rect_result.entropy, 0.0);
   EXPECT_FALSE(empty_rect_result.is_viewport_covered);
+
+  EffectiveVisualSizeResult document_background_result =
+      LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
+          *content, gfx::RectF(0, 0, 10, 10), gfx::RectF(0, 0, 200, 200),
+          gfx::Size(1, 1), /*viewport_area=*/480000u,
+          LargestContentfulPaintCalculator::IsDocumentBackground(true));
+  EXPECT_EQ(document_background_result.size, 100u);
+  EXPECT_TRUE(document_background_result.is_viewport_covered);
+  EXPECT_TRUE(document_background_result.is_document_background);
 
   trace_analyzer::Stop();
 }

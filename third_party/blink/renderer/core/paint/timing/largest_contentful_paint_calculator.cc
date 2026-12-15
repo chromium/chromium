@@ -615,7 +615,8 @@ LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
     const gfx::RectF& mapped_visual_rect,
     const gfx::RectF& client_content_rect,
     const gfx::Size& intrinsic_size,
-    uint64_t viewport_area) {
+    uint64_t viewport_area,
+    IsDocumentBackground is_document_background) {
   EffectiveVisualSizeResult result;
   const bool use_upscaling_fix =
       RuntimeEnabledFeatures::LcpImageUpscalingEnabled();
@@ -651,11 +652,15 @@ LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
   //
   // Note: An SVG image size is computed with respect to the virtual viewport of
   // the SVG, so `size` can be larger than `viewport_area` in edge cases.
-  if (size >= viewport_area) {
+  //
+  // Background images of <body>, <html> or their pseudo-elements are handled
+  // like viewport-covering images.
+  if (size >= viewport_area || is_document_background) {
     // Rather than returning null, return the actual size to differentiate from
     // the 0-size case, which downstream processing handles differently.
     result.size = size;
     result.is_viewport_covered = true;
+    result.is_document_background = is_document_background.value();
     return result;
   }
 

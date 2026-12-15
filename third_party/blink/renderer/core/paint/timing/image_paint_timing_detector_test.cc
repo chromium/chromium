@@ -935,14 +935,17 @@ TEST_P(ImagePaintTimingDetectorTest,
   EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 1u);
 }
 
-TEST_P(ImagePaintTimingDetectorTest, BackgroundImage_IgnoreBody) {
+TEST_P(ImagePaintTimingDetectorTest, BackgroundImage_NotLcpEligibleBody) {
   SetMainFrameBodyContent("<style>body { background-image: url(" SIMPLE_IMAGE
                           ")}</style>");
   SimulateRenderingAndPresentationTime();
-  EXPECT_EQ(main_frame_client_->PaintedImageRecordCount(), 0u);
+  EXPECT_EQ(main_frame_client_->PaintedImageRecordCount(), 1u);
+  EXPECT_EQ(LcpCandidateCount(), 0u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
 }
 
-TEST_P(ImagePaintTimingDetectorTest, BackgroundImage_IgnoreBodyPseudoElement) {
+TEST_P(ImagePaintTimingDetectorTest,
+       BackgroundImage_NotLcpEligibleBodyPseudoElement) {
   SetMainFrameBodyContent(R"HTML(
     <style>
       body::before {
@@ -955,17 +958,22 @@ TEST_P(ImagePaintTimingDetectorTest, BackgroundImage_IgnoreBodyPseudoElement) {
     </style>
   )HTML");
   SimulateRenderingAndPresentationTime();
-  EXPECT_EQ(main_frame_client_->PaintedImageRecordCount(), 0u);
+  EXPECT_EQ(main_frame_client_->PaintedImageRecordCount(), 1u);
+  EXPECT_EQ(LcpCandidateCount(), 0u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
 }
 
-TEST_P(ImagePaintTimingDetectorTest, BackgroundImage_IgnoreHtml) {
+TEST_P(ImagePaintTimingDetectorTest, BackgroundImage_NotLcpEligibleHtml) {
   SetMainFrameBodyContent("<style>html { background-image: url(" SIMPLE_IMAGE
                           ")}</style>");
   SimulateRenderingAndPresentationTime();
-  EXPECT_EQ(main_frame_client_->PaintedImageRecordCount(), 0u);
+  EXPECT_EQ(main_frame_client_->PaintedImageRecordCount(), 1u);
+  EXPECT_EQ(LcpCandidateCount(), 0u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
 }
 
-TEST_P(ImagePaintTimingDetectorTest, BackgroundImage_IgnoreHtmlPseudoElement) {
+TEST_P(ImagePaintTimingDetectorTest,
+       BackgroundImage_NotLcpEligibleHtmlPseudoElement) {
   SetMainFrameBodyContent(R"HTML(
     <style>
       html::before {
@@ -978,7 +986,9 @@ TEST_P(ImagePaintTimingDetectorTest, BackgroundImage_IgnoreHtmlPseudoElement) {
     </style>
   )HTML");
   SimulateRenderingAndPresentationTime();
-  EXPECT_EQ(main_frame_client_->PaintedImageRecordCount(), 0u);
+  EXPECT_EQ(main_frame_client_->PaintedImageRecordCount(), 1u);
+  EXPECT_EQ(LcpCandidateCount(), 0u);
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
 }
 
 TEST_P(ImagePaintTimingDetectorTest,
@@ -1462,6 +1472,23 @@ TEST_P(ImagePaintTimingDetectorTest, LargestImagePaint_FullViewportImage) {
   auto* entry = entries[0].get();
   test_ukm_recorder.ExpectEntryMetric(
       entry, UkmPaintTiming::kLCPDebugging_HasViewportImageName, true);
+}
+
+TEST_P(ImagePaintTimingDetectorTest,
+       LargestImagePaint_DocumentBackgroundIsNotViewportImage) {
+  ukm::TestAutoSetUkmRecorder test_ukm_recorder;
+  SetMainFrameBodyContent("<style>html { background-image: url(" SIMPLE_IMAGE
+                          ")}</style>");
+  SimulateRenderingAndPresentationTime();
+  EXPECT_EQ(main_frame_client_->PaintedImageRecordCount(), 1u);
+  EXPECT_EQ(LcpCandidateCount(), 0u);
+  // Simulate input to force recording the debugging ukm entry.
+  SimulateKeyDown();
+  auto entries = test_ukm_recorder.GetEntriesByName(UkmPaintTiming::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  test_ukm_recorder.ExpectEntryMetric(
+      entries[0].get(), UkmPaintTiming::kLCPDebugging_HasViewportImageName,
+      false);
 }
 
 #if BUILDFLAG(IS_ANDROID)

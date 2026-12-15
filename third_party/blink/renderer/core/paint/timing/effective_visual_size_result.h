@@ -26,6 +26,11 @@ struct EffectiveVisualSizeResult {
   // Whether the entire viewport is covered by the image. When true, the image
   // should be ignored by the LCP algorithm.
   bool is_viewport_covered = false;
+
+  // Whether this is a background image of <body>, <html> or their
+  // pseudo-elements. Implies `is_viewport_covered`, but such images do not
+  // count as viewport images in UKM.
+  bool is_document_background = false;
 };
 
 }  // namespace blink

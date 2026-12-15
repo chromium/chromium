@@ -8,6 +8,7 @@
 #include <type_traits>
 
 #include "base/feature_list.h"
+#include "base/types/strong_alias.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/paint/timing/effective_visual_size_result.h"
 #include "third_party/blink/renderer/core/paint/timing/lcp_objects.h"
@@ -100,11 +101,19 @@ class CORE_EXPORT LargestContentfulPaintCalculator final
     std::unique_ptr<TracedValue> lcp_trace_data;
   };
 
+  using IsDocumentBackground =
+      base::StrongAlias<class IsDocumentBackgroundTag, bool>;
+
   // Computes the effective size of an image, downsizing the size of images with
   // low intrinsic size. `EffectiveVisualSizeResult` encapsulates extra details
   // about the computation, such as whether the minimum entropy was met and
   // whether the viewport was covered, which are used by downstream algorithms
   // to filter out invalid candidates.
+  //
+  // `is_document_background` is true for background images of <body>, <html>
+  // or their pseudo-elements. They are handled like viewport-covering images:
+  // the upscaling and entropy steps are skipped, and the result has both
+  // `is_viewport_covered` and `is_document_background` set.
   //
   // See also:
   // https://www.w3.org/TR/largest-contentful-paint/#sec-effective-visual-size
@@ -113,7 +122,8 @@ class CORE_EXPORT LargestContentfulPaintCalculator final
       const gfx::RectF& mapped_visual_rect,
       const gfx::RectF& client_content_rect,
       const gfx::Size& intrinsic_size,
-      uint64_t viewport_area);
+      uint64_t viewport_area,
+      IsDocumentBackground is_document_background);
 
   LargestContentfulPaintCalculator(WindowPerformance*, Delegate*);
 

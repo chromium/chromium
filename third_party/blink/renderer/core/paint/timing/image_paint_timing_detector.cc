@@ -132,16 +132,6 @@ void ImagePaintTimingDetector::RecordImage(
     return;
   }
 
-  // Background images attached to <body> or <html> (or a pseudo-element
-  // thereof) are ignored.
-  //
-  // TODO(crbug.com/571179206): Consider moving this to
-  // `PaintTimingDetector::NotifyBackgroundImagePaint` once generating node is
-  // used for all images.
-  if (style_image && IsBodyOrDocumentElement(*node->GetLayoutObject())) {
-    return;
-  }
-
   if (paint_timing::ShouldIgnoreImageContentForPaintTiming(image_layout_object,
                                                            &media_timing)) {
     return;
@@ -228,7 +218,10 @@ void ImagePaintTimingDetector::RecordImage(
       effective_visual_size_result =
           LargestContentfulPaintCalculator::ComputeEffectiveVisualSize(
               media_timing, mapped_visual_rect, client_content_rect,
-              intrinsic_size, ViewportSize());
+              intrinsic_size, ViewportSize(),
+              LargestContentfulPaintCalculator::IsDocumentBackground(
+                  style_image &&
+                  IsBodyOrDocumentElement(*node->GetLayoutObject())));
     }
 
     // Don't process the image yet if it is invisible, as it may later become
