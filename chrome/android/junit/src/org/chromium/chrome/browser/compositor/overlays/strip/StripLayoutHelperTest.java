@@ -1079,6 +1079,123 @@ public class StripLayoutHelperTest {
                 mStripLayoutHelper.getRunningAnimatorForTesting());
     }
 
+    private void startRunningCloseAnimationForTab(int index) {
+        List<Tab> closingTabs = List.of(mModel.getTabAt(index));
+        mModel.closeTabs(TabClosureParams.closeTabs(closingTabs).build());
+        mStripLayoutHelper.multipleTabsClosed(closingTabs);
+        mStripLayoutHelper.updateLayout(TIMESTAMP);
+        Animator runningAnimator = mStripLayoutHelper.getRunningAnimatorForTesting();
+        assertNotNull("Close animation should have started.", runningAnimator);
+        assertTrue("Close animation should be running.", runningAnimator.isRunning());
+    }
+
+    @Test
+    public void testTabMoved_DuringRunningCloseAnimation_FinishesCloseAnimations() {
+        CompositorAnimationHandler.setTestingMode(/* enabled= */ false);
+        initializeTest(/* tabIndex= */ 2);
+        resizeStrip(STRIP_WIDTH);
+
+        // Close tab 0 and start its close animation so mCloseAnimationsRequested is false while
+        // tab 0 remains in mStripTabs.
+        startRunningCloseAnimationForTab(/* index= */ 0);
+        assertEquals(5, mStripLayoutHelper.getStripLayoutTabsForTesting().length);
+
+        // Moving another tab must flush the running close animation before rebuilding views.
+        mStripLayoutHelper.tabMoved(/* id= */ 1, /* oldIndex= */ 0, /* newIndex= */ 2);
+        assertTrue(mStripLayoutHelper.getClosingTabsForTesting().isEmpty());
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        assertEquals(4, stripTabs.length);
+        assertEquals(1, stripTabs[2].getTabId());
+    }
+
+    @Test
+    public void testGroupIdToHideSupplier_DuringRunningCloseAnimation_SkipsRebuild() {
+        CompositorAnimationHandler.setTestingMode(/* enabled= */ false);
+        initializeTest(/* tabIndex= */ 2);
+        resizeStrip(STRIP_WIDTH);
+        groupTabs(0, 2, TAB_GROUP_ID_1);
+
+        // Close tab 0 and start its close animation so mCloseAnimationsRequested is false while
+        // tab 0 remains in mStripTabs.
+        startRunningCloseAnimationForTab(/* index= */ 0);
+        assertEquals(6, mStripLayoutHelper.getStripLayoutViewsForTesting().length);
+
+        // Updating mGroupIdToHideSupplier while close animations are running must skip rebuilding
+        // strip views until the close animation finishes.
+        mStripLayoutHelper.getGroupIdToHideSupplierForTesting().set(TAB_GROUP_ID_1);
+        assertEquals(6, mStripLayoutHelper.getStripLayoutViewsForTesting().length);
+
+        // Finishing animations removes tab 0 and hides TAB_GROUP_ID_1's group title (4 tabs left).
+        mStripLayoutHelper.finishAnimations();
+        assertTrue(mStripLayoutHelper.getClosingTabsForTesting().isEmpty());
+        assertEquals(4, mStripLayoutHelper.getStripLayoutViewsForTesting().length);
+    }
+
+    @Test
+    public void testReorderDragAndAutoScroll_DuringCloseAnimation_FinishesCloseAnimations() {
+        CompositorAnimationHandler.setTestingMode(/* enabled= */ false);
+        initializeTest(/* tabIndex= */ 2);
+        resizeStrip(STRIP_WIDTH);
+        mStripLayoutHelper.setReorderDelegateForTesting(mReorderDelegate);
+
+        // 1. Auto-scroll during a running close animation flushes it before updating reorder.
+        startRunningCloseAnimationForTab(/* index= */ 0);
+        assertEquals(5, mStripLayoutHelper.getStripLayoutTabsForTesting().length);
+        when(mReorderDelegate.getInReorderMode()).thenReturn(true);
+        mStripLayoutHelper.updateLayout(TIMESTAMP);
+        verify(mReorderDelegate)
+                .updateReorderPositionAutoScroll(
+                        any(),
+                        any(),
+                        argThat(tabs -> tabs.length == 4),
+                        eq(TIMESTAMP),
+                        anyFloat(),
+                        anyFloat());
+        assertTrue(mStripLayoutHelper.getClosingTabsForTesting().isEmpty());
+
+        // 2. Dragging during a running close animation flushes it before updating reorder.
+        when(mReorderDelegate.getInReorderMode()).thenReturn(false);
+        startRunningCloseAnimationForTab(/* index= */ 0);
+        assertEquals(4, mStripLayoutHelper.getStripLayoutTabsForTesting().length);
+        when(mReorderDelegate.getInReorderMode()).thenReturn(true);
+        mStripLayoutHelper.drag(100f, 100f, 10f);
+        verify(mReorderDelegate)
+                .updateReorderPosition(
+                        any(),
+                        any(),
+                        argThat(tabs -> tabs.length == 3),
+                        eq(100f),
+                        eq(10f),
+                        eq(ReorderType.DRAG_WITHIN_STRIP));
+        assertTrue(mStripLayoutHelper.getClosingTabsForTesting().isEmpty());
+    }
+
+    @Test
+    public void testMoveSelectedStripView_DuringRunningCloseAnimation_FinishesCloseAnimations() {
+        CompositorAnimationHandler.setTestingMode(/* enabled= */ false);
+        initializeTest(/* tabIndex= */ 2);
+        resizeStrip(STRIP_WIDTH);
+        mStripLayoutHelper.setReorderDelegateForTesting(mReorderDelegate);
+
+        // Close tab 0 and start its close animation while tab 2 is keyboard-focused.
+        StripLayoutTab focusedTab = mStripLayoutHelper.getStripLayoutTabsForTesting()[2];
+        focusedTab.setKeyboardFocused(true);
+        startRunningCloseAnimationForTab(/* index= */ 0);
+        assertEquals(5, mStripLayoutHelper.getStripLayoutTabsForTesting().length);
+
+        // Reordering via keyboard must flush the running close animation before reading mStripTabs.
+        assertTrue(mStripLayoutHelper.moveSelectedStripView(/* toLeft= */ true));
+        verify(mReorderDelegate)
+                .reorderViewInDirection(
+                        any(),
+                        any(),
+                        any(),
+                        argThat(tabs -> tabs.length == 4),
+                        eq(focusedTab),
+                        eq(true));
+        assertTrue(mStripLayoutHelper.getClosingTabsForTesting().isEmpty());
+    }
+
     @Test
     @Feature("Pinned Tabs")
     public void testTabSelected_Pinned_HideCloseBtn() {

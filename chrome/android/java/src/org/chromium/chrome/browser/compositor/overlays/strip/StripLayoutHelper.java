@@ -872,13 +872,13 @@ public class StripLayoutHelper
         mActionConfirmationManager = actionConfirmationManager;
         mGroupIdToHideSupplier.addSyncObserverAndPostIfNonNull(
                 (newIdToHide) -> {
-                    // If a close animation is requested, we'll just rebuild after the close
-                    // animation completes. Doing so now can hit a NPE. Even if it didn't, it would
-                    // likely clobber the upcoming close animations.
+                    // If a close animation is pending or running, we'll just rebuild after the
+                    // close animation completes. Doing so now can hit a NPE on a closed tab still
+                    // in mStripTabs or clobber the active close animations.
                     //
                     // We can reach this state if the group title is temporarily removed during the
                     // confirmation dialog, and then the closure is confirmed.
-                    if (!mCloseAnimationsRequested) rebuildStripViews();
+                    if (!hasPendingOrRunningCloseAnimations()) rebuildStripViews();
                 });
 
         if (!mIncognito
@@ -2123,7 +2123,7 @@ public class StripLayoutHelper
         // See crbug.com/455498650. When re-parenting a tab group, the sequence of events is such
         // that we move a tab (out of the group), then attempt to close it. The delayed close
         // animations need to be completed between each event to avoid interacting with stale state.
-        if (mCloseAnimationsRequested) finishAnimations();
+        if (hasPendingOrRunningCloseAnimations()) finishAnimations();
         StripLayoutTab tab = findTabById(id);
         if (tab == null || oldIndex == newIndex) return;
 
@@ -2673,6 +2673,7 @@ public class StripLayoutHelper
             resetDelayedReorderState();
         } else if (mReorderDelegate.getInReorderMode()) {
             // 2.b. If already reordering, instead update the in-progress reorder.
+            if (hasPendingOrRunningCloseAnimations()) finishAnimations();
             mReorderDelegate.updateReorderPosition(
                     mStripViews,
                     mStripGroupTitles,
@@ -2831,12 +2832,15 @@ public class StripLayoutHelper
                                 // Don't use anchorTab here, since that will be the anchor of the
                                 // first-opened tab context menu (it won't change when a new context
                                 // menu is opened).
+                                if (hasPendingOrRunningCloseAnimations()) finishAnimations();
+                                StripLayoutGroupTitle targetGroupTitle = findGroupTitle(groupId);
+                                if (targetGroupTitle == null) return;
                                 mReorderDelegate.reorderViewInDirection(
                                         mTabDelegate,
                                         mStripViews,
                                         mStripGroupTitles,
                                         mStripTabs,
-                                        findGroupTitle(groupId),
+                                        targetGroupTitle,
                                         toLeft);
                             },
                             TabClosingSource.TABLET_TAB_STRIP,
@@ -2915,12 +2919,15 @@ public class StripLayoutHelper
                                 // Don't use anchorTab here, since that will be the anchor of the
                                 // first-opened tab context menu (it won't change when a new context
                                 // menu is opened).
+                                if (hasPendingOrRunningCloseAnimations()) finishAnimations();
+                                StripLayoutTab stripTab = findTabById(ids.getAnchorTabId());
+                                if (stripTab == null) return;
                                 mReorderDelegate.reorderViewInDirection(
                                         mTabDelegate,
                                         mStripViews,
                                         mStripGroupTitles,
                                         mStripTabs,
-                                        assumeNonNull(findTabById(ids.getAnchorTabId())),
+                                        stripTab,
                                         toLeft);
                             },
                             mSnackbarManager,
@@ -2973,6 +2980,11 @@ public class StripLayoutHelper
             if (stripTab.getTabId() == Tab.INVALID_TAB_ID) return false;
         } else if (!(focusedView instanceof StripLayoutGroupTitle)) {
             return false;
+        }
+        if (hasPendingOrRunningCloseAnimations()) {
+            finishAnimations();
+            focusedView = getKeyboardFocusedView();
+            if (focusedView == null) return false;
         }
         mReorderDelegate.reorderViewInDirection(
                 mTabDelegate, mStripViews, mStripGroupTitles, mStripTabs, focusedView, toLeft);
@@ -4137,6 +4149,12 @@ public class StripLayoutHelper
         clearPendingMouseTabClosureState();
         mClosingTabs.clear();
         mClosingGroupTitles.clear();
+    }
+
+    private boolean hasPendingOrRunningCloseAnimations() {
+        return mCloseAnimationsRequested
+                || !mClosingTabs.isEmpty()
+                || !mClosingGroupTitles.isEmpty();
     }
 
     private AnimatorSet getAnimatorSet(
@@ -5545,6 +5563,7 @@ public class StripLayoutHelper
 
     private void handleReorderAutoScrolling(long time) {
         if (!mReorderDelegate.getInReorderMode()) return;
+        if (hasPendingOrRunningCloseAnimations()) finishAnimations();
         float leftBound = getFullyVisibleLeftUnpinnedBound();
         float rightBound = getFullyVisibleRightUnpinnedBound();
         mReorderDelegate.updateReorderPositionAutoScroll(
