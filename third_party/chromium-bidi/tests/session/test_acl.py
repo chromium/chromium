@@ -227,28 +227,48 @@ async def test_acl_not_granted_script_rejected_for_target_context(
     ],
     ids=["missing_sandbox", "empty_sandbox"],
 )
-async def test_acl_script_requires_non_empty_sandbox(
-    websocket, context_id, method, make_target
+async def test_acl_script_allowed_in_main_world(
+    websocket, context_id, html, method, make_target
 ):
     await request_access(
         websocket,
         [
             {
-                "commands": ["script.callFunction", "script.evaluate"],
+                "commands": [
+                    "browsingContext.navigate",
+                    "script.callFunction",
+                    "script.evaluate",
+                ],
                 "events": [],
                 "context": context_id,
             }
         ],
     )
-    with pytest.raises(Exception) as exception_info:
-        await execute_command(
-            websocket, make_script_command(method, make_target(context_id))
-        )
+    url = html("<script>window.PAGE_GLOBAL = 'from_page';</script>")
+    await execute_command(
+        websocket,
+        {
+            "method": "browsingContext.navigate",
+            "params": {"context": context_id, "url": url, "wait": "complete"},
+        },
+    )
 
-    assert exception_info.value.args[0] == {
-        "error": "unsupported operation",
-        "message": "Restricted sessions require a browsing context target with a non-empty 'sandbox'.",
-    }
+    result = await execute_command(
+        websocket, make_script_command(method, make_target(context_id))
+    )
+
+    assert result == AnyExtending(
+        {
+            "type": "success",
+            "result": {
+                "type": "array",
+                "value": [
+                    {"type": "number", "value": 2},
+                    {"type": "string", "value": "string"},
+                ],
+            },
+        }
+    )
 
 
 @pytest.mark.asyncio

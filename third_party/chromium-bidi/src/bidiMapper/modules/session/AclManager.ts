@@ -139,11 +139,6 @@ interface AclCommandRule {
   readonly level: RequestableTabAccessLevel;
   /** Target browsing context ID, or `undefined` if `params` names none. */
   getTargetContext(params: object): BrowsingContext.BrowsingContext | undefined;
-  /**
-   * Extra parameter check for restricted sessions. Throws an exception with a
-   * detailed message if the command is not allowed with `params`.
-   */
-  assertParamsAllowed?(params: unknown): void;
 }
 
 /** How a command names its target; shared by commands of both levels. */
@@ -196,8 +191,8 @@ const GET_TREE_RULE: AclTargetRule = {
   },
 };
 
-/** For `script` commands, with `params.target` and a required `sandbox`. */
-const SANDBOXED_SCRIPT_TARGET_RULE: AclTargetRule = {
+/** For `script` commands, with `params.target`. */
+const SCRIPT_TARGET_RULE: AclTargetRule = {
   // Scripts run in the navigable of `target.context`.
   grantScope: 'navigable',
   getTargetContext(params) {
@@ -206,22 +201,6 @@ const SANDBOXED_SCRIPT_TARGET_RULE: AclTargetRule = {
       return context;
     }
     return undefined;
-  },
-  assertParamsAllowed(params) {
-    // An empty or missing `sandbox` runs in the page's default realm, while a
-    // named `sandbox` runs in an isolated world.
-    const target = (
-      params as {target?: {context?: unknown; sandbox?: unknown}} | null
-    )?.target;
-    if (
-      typeof target?.context !== 'string' ||
-      typeof target?.sandbox !== 'string' ||
-      target.sandbox === ''
-    ) {
-      throw new UnsupportedOperationException(
-        "Restricted sessions require a browsing context target with a non-empty 'sandbox'.",
-      );
-    }
   },
 };
 
@@ -253,10 +232,8 @@ const SUPPORTED_ACL_COMMAND_RULES: ReadonlyMap<
   ['goog:browsingContext.getAccessibilityTree', read(CONTEXT_TARGET_RULE)],
   ['input.performActions', write(CONTEXT_TARGET_RULE)],
   ['input.releaseActions', write(CONTEXT_TARGET_RULE)],
-  // Require a named sandbox for `script.callFunction` too, because default or
-  // `{realm}` targets share globals with the page.
-  ['script.callFunction', write(SANDBOXED_SCRIPT_TARGET_RULE)],
-  ['script.evaluate', write(SANDBOXED_SCRIPT_TARGET_RULE)],
+  ['script.callFunction', write(SCRIPT_TARGET_RULE)],
+  ['script.evaluate', write(SCRIPT_TARGET_RULE)],
   // keep-sorted end
 ]);
 
@@ -652,7 +629,6 @@ export class AclManager {
         `Command '${command}' is not allowed by the session ACL for browsing context '${contextId}'.`,
       );
     }
-    rule.assertParamsAllowed?.(params);
   }
 
   /**

@@ -986,7 +986,7 @@ describe('AclManager', () => {
         }
       });
 
-      it(`requires a browsing context target with a non-empty sandbox for \`${command}\``, async () => {
+      it(`allows both main world and sandbox targets for \`${command}\``, async () => {
         aclManager.enable();
         await aclManager.requestAccess({
           grants: [
@@ -994,33 +994,23 @@ describe('AclManager', () => {
           ],
         });
 
-        assert.doesNotThrow(() =>
-          aclManager.assertCommandAllowed(command, {
-            target: {context: TOP_LEVEL_CONTEXT_1, sandbox: SANDBOX},
-          }),
-        );
-        // `CommandProcessor` strips `realm` when `context` is present.
-        assert.doesNotThrow(() =>
-          aclManager.assertCommandAllowed(command, {
-            target: {
-              context: TOP_LEVEL_CONTEXT_1,
-              sandbox: SANDBOX,
-              realm: 'ignored-realm',
-            },
-          }),
-        );
-
         for (const params of [
           // Omitted or empty `sandbox` runs in the page's main world.
           {target: {context: TOP_LEVEL_CONTEXT_1}},
           {target: {context: TOP_LEVEL_CONTEXT_1, sandbox: undefined}},
           {target: {context: TOP_LEVEL_CONTEXT_1, sandbox: ''}},
-          {target: {context: TOP_LEVEL_CONTEXT_1, sandbox: 42}},
+          {target: {context: TOP_LEVEL_CONTEXT_1, sandbox: SANDBOX}},
+          // `CommandProcessor` strips `realm` when `context` is present.
+          {
+            target: {
+              context: TOP_LEVEL_CONTEXT_1,
+              sandbox: SANDBOX,
+              realm: 'ignored-realm',
+            },
+          },
         ]) {
-          assert.throws(
-            () => aclManager.assertCommandAllowed(command, params),
-            UnsupportedOperationException,
-            "Restricted sessions require a browsing context target with a non-empty 'sandbox'.",
+          assert.doesNotThrow(() =>
+            aclManager.assertCommandAllowed(command, params),
           );
         }
       });
