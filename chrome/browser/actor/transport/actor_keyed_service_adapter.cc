@@ -586,6 +586,12 @@ optimization_guide::proto::Actions ActorKeyedServiceAdapter::BuildActionsProto(
          ->mutable_security()
          ->mutable_agent_container_config() = request.agent_container_config();
   }
+  if (!request.added_writable_mainframe_origins().empty()) {
+    *actions.mutable_task_metadata()
+         ->mutable_security()
+         ->mutable_added_writable_mainframe_origins() =
+        request.added_writable_mainframe_origins();
+  }
   return actions;
 }
 

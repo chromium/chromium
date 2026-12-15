@@ -189,7 +189,7 @@ message StartTaskResponse {
 }
 
 // Downstream request to execute one or more browser actions sequentially.
-// Next ID: 4
+// Next ID: 5
 message PerformActionsRequest {
   // Atomic sequence of actions to perform.
   repeated optimization_guide.proto.Action actions = 1;
@@ -201,6 +201,11 @@ message PerformActionsRequest {
   // Optional updated agent container policy to apply before executing actions.
   optional optimization_guide.proto.AgentContainerConfig
       agent_container_config = 3;
+
+  // Optional mainframe origins approved by the server for this turn. Chrome
+  // adds them to the task's set of writable mainframe origins (subject to
+  // `agent_container_config` policy if set).
+  repeated string added_writable_mainframe_origins = 4;
 }
 
 // Configures observation collection to control latency and payload size.

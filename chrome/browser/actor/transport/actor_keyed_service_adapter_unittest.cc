@@ -1245,6 +1245,10 @@ TEST_F(ActorKeyedServiceAdapterTest, ActExecutesWaitActionAndBuildsResult) {
 
 TEST_F(ActorKeyedServiceAdapterTest,
        BuildActionsProtoMapsActionsAndAgentContainerConfig) {
+  proto::PerformActionsRequest empty_request;
+  empty_request.add_actions()->mutable_wait()->set_wait_time_ms(0);
+  EXPECT_FALSE(BuildActionsProto(TaskId(6), empty_request).has_task_metadata());
+
   proto::PerformActionsRequest request;
   request.add_actions()->mutable_wait()->set_wait_time_ms(10);
   // Observation skipping is controlled dynamically by the post-action callback
@@ -1256,6 +1260,8 @@ TEST_F(ActorKeyedServiceAdapterTest,
       ->mutable_location()
       ->mutable_site()
       ->set_domain("example.com");
+  request.add_added_writable_mainframe_origins("https://example.com");
+  request.add_added_writable_mainframe_origins("https://partner.example.org");
 
   optimization_guide::proto::Actions actions =
       BuildActionsProto(TaskId(8), request);
@@ -1267,6 +1273,40 @@ TEST_F(ActorKeyedServiceAdapterTest,
                 .agent_container_config()
                 .location_rules_size(),
             1);
+  EXPECT_THAT(
+      actions.task_metadata().security().added_writable_mainframe_origins(),
+      testing::ElementsAre("https://example.com",
+                           "https://partner.example.org"));
+}
+
+TEST_F(ActorKeyedServiceAdapterTest,
+       ActForwardsAddedWritableMainframeOriginsToOriginGatingChecker) {
+  proto::StartTaskRequest start_request;
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+  adapter_.StartTask(start_request, start_future.GetCallback());
+  const auto& [task_id, start_response] = start_future.Get();
+  ASSERT_EQ(start_response.status(), proto::StartTaskResponse::STATUS_OK);
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  const auto& checker = task->GetExecutionEngine().GetOriginGatingChecker();
+  EXPECT_EQ(checker.GetCacheSizeMetrics().allow_list_size, 0u);
+
+  proto::PerformActionsRequest act_request;
+  act_request.add_actions()->mutable_wait()->set_wait_time_ms(0);
+  act_request.add_added_writable_mainframe_origins("https://example.com");
+  act_request.add_added_writable_mainframe_origins(
+      "https://partner.example.org");
+  act_request.add_added_writable_mainframe_origins("https://example.com");
+  act_request.add_added_writable_mainframe_origins("not-a-valid-origin");
+
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  adapter_.Act(task_id, act_request, act_future.GetCallback());
+  EXPECT_EQ(act_future.Get().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+
+  EXPECT_EQ(checker.GetCacheSizeMetrics().allow_list_size, 2u);
+  EXPECT_EQ(checker.GetCacheSizeMetrics().confirmed_list_size, 0u);
 }
 
 TEST_F(ActorKeyedServiceAdapterTest,
