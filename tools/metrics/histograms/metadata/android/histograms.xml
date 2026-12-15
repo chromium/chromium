@@ -7500,7 +7500,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="Android.VerticalTabs.DragDropResult"
     enum="AndroidVerticalTabsDragDropResult" expires_after="2027-07-22">
   <owner>agazal@google.com</owner>
-  <owner>kije@chromium.org</owner>
+  <owner>jthiesen@chromium.org</owner>
   <summary>
     Tracks the outcome of a drag-and-drop interaction session in Vertical Tabs.
     Recorded when the drag interaction ends (finger is lifted).
@@ -7510,7 +7510,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="Android.VerticalTabs.DragDropTimeToUngroup" units="ms"
     expires_after="2027-07-22">
   <owner>agazal@google.com</owner>
-  <owner>kije@chromium.org</owner>
+  <owner>jthiesen@chromium.org</owner>
   <summary>
     Records the duration (in milliseconds) between when a tab was grouped via
     drag and drop and when it was subsequently ungrouped (dragged back out) in
@@ -7521,7 +7521,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="Android.VerticalTabs.DropRegion.{WindowRelation}"
     enum="AndroidVerticalTabsDropRegion" expires_after="2027-07-22">
   <owner>agazal@google.com</owner>
-  <owner>kije@chromium.org</owner>
+  <owner>jthiesen@chromium.org</owner>
   <summary>
     Records where on the vertical tabs rail a drop landed, when the drag started
     {WindowRelation}. Recorded once per ACTION_DROP delivered to the rail. The
