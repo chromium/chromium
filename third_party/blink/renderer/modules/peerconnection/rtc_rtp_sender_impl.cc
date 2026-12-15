@@ -27,6 +27,7 @@
 #include "third_party/blink/renderer/platform/peerconnection/rtc_stats.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_void_request.h"
 #include "third_party/blink/renderer/platform/peerconnection/sframe_encryptor_adapter.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
@@ -253,18 +254,23 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
     DCHECK(main_task_runner_->BelongsToCurrentThread());
     std::unique_ptr<blink::WebRtcMediaStreamTrackAdapterMap::AdapterRef>
         track_ref;
-    webrtc::MediaStreamTrackInterface* webrtc_track = nullptr;
     if (with_track) {
       track_ref = track_map_->GetOrCreateLocalTrackAdapter(with_track);
-      webrtc_track = track_ref->webrtc_track().get();
     }
-    PostCrossThreadTask(
-        *signaling_task_runner_, FROM_HERE,
-        CrossThreadBindOnce(&RTCRtpSenderImpl::RTCRtpSenderInternal::
-                                ReplaceTrackOnSignalingThread,
-                            WrapRefCounted(this), std::move(track_ref),
-                            CrossThreadUnretained(webrtc_track),
-                            synced_track_state_id_, std::move(callback)));
+    if (RuntimeEnabledFeatures::WebRtcDeferReplaceTrackTaskEnabled()) {
+      // Defer posting to the signaling thread by one main-thread task so that
+      // synchronous operations invoked in the same JS turn (such as
+      // removeTrack() or addTrack()) do not flush ReplaceTrack() ahead of
+      // themselves via their blocking signaling-thread invoke.
+      PostCrossThreadTask(
+          *main_task_runner_, FROM_HERE,
+          CrossThreadBindOnce(&RTCRtpSenderImpl::RTCRtpSenderInternal::
+                                  StartReplaceTrackOnMainThread,
+                              WrapRefCounted(this), std::move(track_ref),
+                              std::move(callback)));
+    } else {
+      StartReplaceTrackOnMainThread(std::move(track_ref), std::move(callback));
+    }
   }
 
   std::unique_ptr<blink::RtcDtmfSenderHandler> GetDtmfSender() const {
@@ -420,6 +426,21 @@ class RTCRtpSenderImpl::RTCRtpSenderInternal
   ~RTCRtpSenderInternal() {
     // Ensured by destructor traits.
     DCHECK(main_task_runner_->BelongsToCurrentThread());
+  }
+
+  void StartReplaceTrackOnMainThread(
+      std::unique_ptr<WebRtcMediaStreamTrackAdapterMap::AdapterRef> track_ref,
+      CrossThreadOnceFunction<void(bool)> callback) {
+    CHECK(main_task_runner_->BelongsToCurrentThread());
+    webrtc::MediaStreamTrackInterface* webrtc_track =
+        track_ref ? track_ref->webrtc_track().get() : nullptr;
+    PostCrossThreadTask(
+        *signaling_task_runner_, FROM_HERE,
+        CrossThreadBindOnce(&RTCRtpSenderImpl::RTCRtpSenderInternal::
+                                ReplaceTrackOnSignalingThread,
+                            WrapRefCounted(this), std::move(track_ref),
+                            CrossThreadUnretained(webrtc_track),
+                            synced_track_state_id_, std::move(callback)));
   }
 
   // |webrtc_track| is passed as an argument because |track_ref->webrtc_track()|

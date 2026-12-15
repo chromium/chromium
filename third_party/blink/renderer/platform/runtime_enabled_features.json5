@@ -8591,6 +8591,18 @@
       status: {"Android": "", "ChromeOS": "stable", "default": "test"},
     },
     {
+      // If enabled, RTCRtpSender.replaceTrack() defers posting to the signaling
+      // thread by one main-thread task so same-turn synchronous operations
+      // (such as addTrack() or removeTrack()) execute first, and leaves the
+      // promise pending if the RTCPeerConnection closes while replaceTrack()
+      // is in flight.
+      //
+      // TODO(crbug.com/595034511): Kill switch landed in M162; remove in M164
+      // once the new behavior has been stable without regressions.
+      name: "WebRtcDeferReplaceTrackTask",
+      status: "stable",
+    },
+    {
       // Experimental implementation of
       // https://www.ietf.org/archive/id/draft-hancke-tsvwg-snap-00.html
       name: "WebRtcSctpSnap",

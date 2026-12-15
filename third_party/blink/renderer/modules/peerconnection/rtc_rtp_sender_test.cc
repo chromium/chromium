@@ -17,6 +17,7 @@
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/idl_types.h"
 #include "third_party/blink/renderer/bindings/core/v8/native_value_traits_impl.h"
+#include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
@@ -232,6 +233,22 @@ class RejectingFakeRTCRtpSenderPlatform : public FakeRTCRtpSenderPlatform {
   }
 };
 
+// Captures in-flight ReplaceTrack requests so tests can settle them manually.
+class PendingReplaceTrackFakeRTCRtpSenderPlatform
+    : public FakeRTCRtpSenderPlatform {
+ public:
+  void ReplaceTrack(MediaStreamComponent*, RTCVoidRequest* request) override {
+    pending_replace_track_requests_.push_back(request);
+  }
+
+  Vector<Persistent<RTCVoidRequest>> TakePendingRequests() {
+    return std::move(pending_replace_track_requests_);
+  }
+
+ private:
+  Vector<Persistent<RTCVoidRequest>> pending_replace_track_requests_;
+};
+
 class MockTransformedFrameCallback : public webrtc::TransformedFrameCallback {
  public:
   MOCK_METHOD(void,
@@ -266,6 +283,58 @@ class RTCRtpSenderTest : public testing::Test {
     return MakeGarbageCollected<RTCRtpSender>(
         pc, std::move(platform), std::move(kind), nullptr, MediaStreamVector(),
         false, blink::scheduler::GetSingleThreadTaskRunnerForTesting());
+  }
+
+  struct ReplaceTrackSettlement {
+    bool succeed_fulfilled = false;
+    bool succeed_rejected = false;
+    bool fail_fulfilled = false;
+    bool fail_rejected = false;
+  };
+
+  // Starts two replaceTrack() calls, closes the peer connection while both are
+  // in flight, settles one with success and the other with failure, and returns
+  // the resulting promise states.
+  std::optional<ReplaceTrackSettlement>
+  RunReplaceTrackAndClosePeerConnection() {
+    V8TestingScope scope;
+    RTCPeerConnection* pc = CreatePC(scope);
+    EXPECT_TRUE(pc);
+    if (!pc) {
+      return std::nullopt;
+    }
+
+    auto platform =
+        std::make_unique<PendingReplaceTrackFakeRTCRtpSenderPlatform>();
+    PendingReplaceTrackFakeRTCRtpSenderPlatform* platform_ptr = platform.get();
+    RTCRtpSender* sender = CreateSender(pc, std::move(platform));
+
+    ScriptPromise<IDLUndefined> succeed_promise = sender->replaceTrack(
+        scope.GetScriptState(), nullptr, scope.GetExceptionState());
+    ScriptPromise<IDLUndefined> fail_promise = sender->replaceTrack(
+        scope.GetScriptState(), nullptr, scope.GetExceptionState());
+    Vector<Persistent<RTCVoidRequest>> requests =
+        platform_ptr->TakePendingRequests();
+    EXPECT_EQ(requests.size(), 2u);
+    if (requests.size() != 2u) {
+      return std::nullopt;
+    }
+
+    ScriptPromiseTester succeed_tester(scope.GetScriptState(), succeed_promise);
+    ScriptPromiseTester fail_tester(scope.GetScriptState(), fail_promise);
+
+    pc->close();
+    requests[0]->RequestSucceeded();
+    requests[1]->RequestFailed(
+        webrtc::RTCError(webrtc::RTCErrorType::INVALID_STATE, "Closed"));
+    scope.PerformMicrotaskCheckpoint();
+
+    return ReplaceTrackSettlement{
+        .succeed_fulfilled = succeed_tester.IsFulfilled(),
+        .succeed_rejected = succeed_tester.IsRejected(),
+        .fail_fulfilled = fail_tester.IsFulfilled(),
+        .fail_rejected = fail_tester.IsRejected(),
+    };
   }
 
  protected:
@@ -790,6 +859,35 @@ TEST_F(RTCRtpSenderTest, GenerateKeyFrameRejectsNotFoundWhenTrackEnded) {
             RTCRtpScriptTransform::GenerateKeyFrameRequestResult::kNotFound);
   EXPECT_TRUE(selected_rids.empty());
   EXPECT_EQ(platform_ptr->generate_keyframe_call_count_, 0);
+}
+
+// Regression test for crbug.com/595034511. Verify that when
+// WebRtcDeferReplaceTrackTask is enabled, closing the peer connection while
+// replaceTrack() is in flight leaves the promise pending.
+TEST_F(RTCRtpSenderTest,
+       ReplaceTrackLeavesPromisePendingAfterPeerConnectionClose) {
+  ScopedWebRtcDeferReplaceTrackTaskForTest scoped_feature(true);
+  std::optional<ReplaceTrackSettlement> result =
+      RunReplaceTrackAndClosePeerConnection();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE(result->succeed_fulfilled);
+  EXPECT_FALSE(result->succeed_rejected);
+  EXPECT_FALSE(result->fail_fulfilled);
+  EXPECT_FALSE(result->fail_rejected);
+}
+
+// Regression test for crbug.com/595034511. Verify that when the
+// WebRtcDeferReplaceTrackTask kill switch is disabled, closing the peer
+// connection while replaceTrack() is in flight still settles the promise.
+TEST_F(
+    RTCRtpSenderTest,
+    ReplaceTrackSettlesPromiseAfterPeerConnectionCloseWhenKillSwitchDisabled) {
+  ScopedWebRtcDeferReplaceTrackTaskForTest scoped_feature(false);
+  std::optional<ReplaceTrackSettlement> result =
+      RunReplaceTrackAndClosePeerConnection();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_TRUE(result->succeed_fulfilled);
+  EXPECT_TRUE(result->fail_rejected);
 }
 
 class RTCRtpSenderEncodedSourceTest : public RTCRtpSenderTest {};

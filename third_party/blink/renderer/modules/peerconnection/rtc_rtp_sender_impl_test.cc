@@ -18,6 +18,7 @@
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
@@ -43,6 +44,7 @@
 #include "third_party/blink/renderer/platform/peerconnection/sframe_encryptor_adapter.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/testing/io_task_runner_testing_platform_support.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
@@ -135,6 +137,49 @@ class RTCRtpSenderImplTest : public ::testing::Test {
     run_loop.Run();
   }
 
+  // Wait for all tasks currently queued on the main thread to execute.
+  void FlushMainThread() const {
+    base::RunLoop run_loop;
+    main_thread_->PostTask(FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  // Blocks the signaling thread until `Unblock()` or destruction, ensuring the
+  // signaling thread exits `Wait()` before the underlying event is destroyed.
+  class ScopedSignalingThreadBlocker {
+   public:
+    explicit ScopedSignalingThreadBlocker(
+        scoped_refptr<base::SingleThreadTaskRunner> signaling_task_runner)
+        : signaling_task_runner_(std::move(signaling_task_runner)) {
+      PostCrossThreadTask(
+          *signaling_task_runner_, FROM_HERE,
+          CrossThreadBindOnce([](base::WaitableEvent* event) { event->Wait(); },
+                              CrossThreadUnretained(&unblock_event_)));
+    }
+
+    ~ScopedSignalingThreadBlocker() {
+      Unblock();
+      base::RunLoop run_loop;
+      signaling_task_runner_->PostTask(FROM_HERE, run_loop.QuitClosure());
+      run_loop.Run();
+    }
+
+    ScopedSignalingThreadBlocker(const ScopedSignalingThreadBlocker&) = delete;
+    ScopedSignalingThreadBlocker& operator=(
+        const ScopedSignalingThreadBlocker&) = delete;
+
+    void Unblock() { unblock_event_.Signal(); }
+
+   private:
+    scoped_refptr<base::SingleThreadTaskRunner> signaling_task_runner_;
+    base::WaitableEvent unblock_event_;
+  };
+
+  ScopedSignalingThreadBlocker BlockSignalingThread() const {
+    return ScopedSignalingThreadBlocker(
+        dependency_factory_->GetWebRtcSignalingTaskRunner());
+  }
+
   MediaStreamComponent* CreateTrack(const std::string& id) {
     auto audio_source = std::make_unique<MediaStreamAudioSource>(
         blink::scheduler::GetSingleThreadTaskRunnerForTesting(), true);
@@ -188,6 +233,26 @@ class RTCRtpSenderImplTest : public ::testing::Test {
     return base::BindOnce(&RTCRtpSenderImplTest::RunLoopAndReturnResult,
                           base::Unretained(this), std::move(result_holder),
                           std::move(run_loop));
+  }
+
+  // Runs ReplaceTrack(track2) followed synchronously in the same turn by a
+  // synced set_state(nullptr) (simulating removeTrack()), waits for
+  // ReplaceTrack() to complete, and returns track2.
+  MediaStreamComponent* RunReplaceTrackWithSameTurnSyncedSetState() {
+    MediaStreamComponent* component1 = CreateTrack("track1");
+    sender_ = CreateSender(component1);
+
+    MediaStreamComponent* component2 = CreateTrack("track2");
+    EXPECT_CALL(*mock_webrtc_sender_, SetTrack(_)).WillOnce(Return(true));
+    base::OnceCallback<bool()> replace_to_track2 = ReplaceTrack(component2);
+
+    // Simulate removeTrack() running synchronously in the same JS turn.
+    sender_->set_state(CreateSenderState(nullptr),
+                       TransceiverStateUpdateMode::kAll);
+    EXPECT_FALSE(sender_->Track());
+
+    EXPECT_TRUE(std::move(replace_to_track2).Run());
+    return component2;
   }
 
   scoped_refptr<blink::TestWebRTCStatsReportObtainer> CallGetStats() {
@@ -470,22 +535,33 @@ TEST_F(RTCRtpSenderImplTest, CopiedSenderSharesInternalStates) {
 }
 
 // Regression test for crbug.com/40188308. Verify that if a blocking operation
-// such as addTrack() surfaces a newer synced state via set_state() before an
-// earlier ReplaceTrack() callback runs on the main thread, the stale callback
-// still resolves without overwriting the newer track or dropping its adapter
-// ref from track_map_.
+// such as addTrack() surfaces a newer synced state via set_state() after an
+// earlier ReplaceTrack() has already been posted to the signaling thread and
+// before its callback runs on the main thread, the stale callback still
+// resolves without overwriting the newer track or dropping its adapter ref
+// from track_map_.
 TEST_F(RTCRtpSenderImplTest, ReplaceTrackDoesNotOverwriteNewerSyncedState) {
   MediaStreamComponent* component1 = CreateTrack("track1");
   sender_ = CreateSender(component1);
 
+  // Hold the signaling thread so we can pump the main thread's deferred
+  // StartReplaceTrackOnMainThread() task before ReplaceTrackOnSignalingThread()
+  // finishes and posts ReplaceTrackCallback() back.
+  ScopedSignalingThreadBlocker signaling_blocker = BlockSignalingThread();
+
   EXPECT_CALL(*mock_webrtc_sender_, SetTrack(nullptr)).WillOnce(Return(true));
   base::OnceCallback<bool()> replace_to_null = ReplaceTrack(nullptr);
+
+  // Run StartReplaceTrackOnMainThread() so ReplaceTrackOnSignalingThread() is
+  // queued on the signaling thread with the pre-set_state() state ID.
+  FlushMainThread();
 
   // Simulate a synchronous addTrack(track2) reusing this sender and surfacing
   // the newer state before ReplaceTrackCallback(nullptr) runs on main thread.
   MediaStreamComponent* component2 = CreateTrack("track2");
   sender_->set_state(CreateSenderState(component2),
                      TransceiverStateUpdateMode::kAll);
+  signaling_blocker.Unblock();
   ASSERT_TRUE(sender_->Track());
   EXPECT_EQ(component2->UniqueId(), sender_->Track()->UniqueId());
   EXPECT_TRUE(track_map_->GetLocalTrackAdapter(component2));
@@ -506,6 +582,28 @@ TEST_F(RTCRtpSenderImplTest, ReplaceTrackDoesNotOverwriteNewerSyncedState) {
   EXPECT_EQ(component3->UniqueId(), sender_->Track()->UniqueId());
 }
 
+// Regression test for crbug.com/595034511. Verify that when
+// WebRtcDeferReplaceTrackTask is enabled, ReplaceTrack() defers posting to the
+// signaling thread by one main-thread task so a same-turn synced set_state()
+// runs first and the deferred ReplaceTrack() applies afterward.
+TEST_F(RTCRtpSenderImplTest, ReplaceTrackAppliesAfterSameTurnSyncedSetState) {
+  ScopedWebRtcDeferReplaceTrackTaskForTest scoped_feature(true);
+  MediaStreamComponent* component2 =
+      RunReplaceTrackWithSameTurnSyncedSetState();
+  ASSERT_TRUE(sender_->Track());
+  EXPECT_EQ(component2->UniqueId(), sender_->Track()->UniqueId());
+}
+
+// Regression test for crbug.com/595034511. Verify that when the
+// WebRtcDeferReplaceTrackTask kill switch is disabled, ReplaceTrack() posts
+// immediately and is superseded by a same-turn synced set_state().
+TEST_F(RTCRtpSenderImplTest,
+       ReplaceTrackSupersededBySameTurnSyncedSetStateWhenKillSwitchDisabled) {
+  ScopedWebRtcDeferReplaceTrackTaskForTest scoped_feature(false);
+  RunReplaceTrackWithSameTurnSyncedSetState();
+  EXPECT_FALSE(sender_->Track());
+}
+
 // Verify that unsynced set_state() updates (e.g. from setLocalDescription or
 // setRemoteDescription via TransceiverStateUpdateMode::kSetDescription) do not
 // suppress an in-flight ReplaceTrack() callback.
@@ -513,12 +611,17 @@ TEST_F(RTCRtpSenderImplTest, ReplaceTrackAppliesAfterUnsyncedSetState) {
   MediaStreamComponent* component1 = CreateTrack("track1");
   sender_ = CreateSender(component1);
 
+  ScopedSignalingThreadBlocker signaling_blocker = BlockSignalingThread();
+
   MediaStreamComponent* component2 = CreateTrack("track2");
   EXPECT_CALL(*mock_webrtc_sender_, SetTrack(_)).WillOnce(Return(true));
   base::OnceCallback<bool()> replace_to_track2 = ReplaceTrack(component2);
 
+  FlushMainThread();
+
   sender_->set_state(CreateSenderState(component1),
                      TransceiverStateUpdateMode::kSetDescription);
+  signaling_blocker.Unblock();
 
   EXPECT_TRUE(std::move(replace_to_track2).Run());
   ASSERT_TRUE(sender_->Track());
