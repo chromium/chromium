@@ -182,12 +182,14 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1176471985365269981">Không được phép chỉnh sửa tệp hoặc thư mục trên thiết bị của bạn</translation>
 <translation id="1177548198167638471">Không hỏi lại</translation>
 <translation id="1177863135347784049">Tùy chỉnh</translation>
+<translation id="1177936198506050342">Không kết nối được (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Được phép đọc và thay đổi trang web này</translation>
 <translation id="1178581264944972037">Tạm dừng</translation>
 <translation id="117916940443676133">Bạn chưa thiết lập mã PIN để bảo vệ khóa bảo mật. Để quản lý dữ liệu đăng nhập, trước tiên, hãy tạo một mã PIN.</translation>
 <translation id="1179400851034021914">IBAN không hợp lệ</translation>
 <translation id="118057123461613219">Mức tiết kiệm rất lớn</translation>
 <translation id="1181037720776840403">Xoá</translation>
+<translation id="1182836053331840193">Đã ẩn. Tìm tiện ích trong phần Tuỳ chỉnh Chrome</translation>
 <translation id="1184037892196730210">Không truyền được màn hình</translation>
 <translation id="1187214683155615962">Cảnh báo vấn đề về hiệu suất</translation>
 <translation id="1187722533808055681">Đánh thức khỏi chế độ rảnh</translation>
@@ -976,6 +978,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2051669996101374349">Sử dụng HTTPS bất cứ khi nào có thể và nhận thông tin cảnh báo trước khi tải những trang web không hỗ trợ HTTPS. Bạn không thể thay đổi chế độ cài đặt này vì đã bật tính năng Bảo vệ nâng cao.</translation>
 <translation id="2052353138844549871">Bạn không nên sử dụng Gemini Enterprise bằng hồ sơ không được quản lý</translation>
 <translation id="2052723746739622752">Bỏ ghim Gemini</translation>
+<translation id="2054657007637467767">Dịch vụ không sẵn dùng. Hãy thử lại sau.</translation>
 <translation id="2061366302742593739">Không có nội dung nào để hiện</translation>
 <translation id="2061589908388230480">Nếu Chromium nhận thấy một trong những mật khẩu của bạn trong sự cố rò rỉ dữ liệu công khai, Trình quản lý mật khẩu của Google có thể đề xuất thay đổi mật khẩu nếu bạn đã đăng nhập. <ph name="BEGIN_LINK" />Xem thêm thông tin về tính năng thay đổi mật khẩu tự động<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Xoá dữ liệu khi bạn đóng tất cả cửa sổ. Dữ liệu được xử lý theo cách tương tự như trang web bạn đang xem</translation>
@@ -1938,6 +1941,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3109161228145689140">ẩn danh, mở cửa sổ ẩn danh, incognito, duyệt web ẩn danh, cửa sổ riêng tư, duyệt web riêng tư, cửa sổ bí mật, chống theo dõi, xoá cookie, xoá bộ nhớ đệm, mở cửa sổ ẩn danh</translation>
 <translation id="3109206895301430738">Nhóm thẻ đã lưu</translation>
 <translation id="3109724472072898302">Đã thu gọn</translation>
+<translation id="3111160012329776038">Cá nhân hoá trang này</translation>
 <translation id="3112378005171663295">Thu gọn</translation>
 <translation id="3112532142993641404">Để truy cập các thẻ mà bạn mở trên những thiết bị khác, hãy đăng nhập và đồng bộ hoá nhật ký. Bạn cũng có thể truy cập dấu trang và nhiều dữ liệu khác trên mọi thiết bị của mình. Bạn có thể dừng đồng bộ hoá bất cứ lúc nào trong phần cài đặt. Google có thể cá nhân hoá dịch vụ Tìm kiếm và các dịch vụ khác dựa trên nhật ký của bạn.</translation>
 <translation id="311347022006935575">Đã thêm thẻ này</translation>
@@ -2479,6 +2483,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3666196264870170605">Tệp kết xuất hoạt động gỡ lỗi bộ điều khiển giao diện mạng Wi-Fi của Intel</translation>
 <translation id="3666971425390608309">Đã tạm dừng tải <ph name="FILE_NAME" /> xuống.</translation>
 <translation id="3667189852455120515">Sử dụng nhóm thẻ trên <ph name="DEVICE_TYPE" /> của bạn</translation>
+<translation id="3668645023570871543">Xem nhanh nội dung nghiên cứu, kế hoạch và ghi chú của bạn.</translation>
 <translation id="3668703890943804691">Đã dừng việc cần làm</translation>
 <translation id="3670113805793654926">Thiết bị của nhà cung cấp bất kỳ</translation>
 <translation id="3670159164851218963">Nhật ký sử dụng Chế độ AI</translation>
@@ -2897,6 +2902,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Đã lưu chế độ cài đặt. Đã bắt đầu đồng bộ hóa.</translation>
+<translation id="4091346685368677743">Chia sẻ kèm âm thanh hệ thống. Thiết bị này sẽ được tắt tiếng để ngăn tiếng vọng.</translation>
 <translation id="4092709865241032354">Để giúp Trình quản lý mật khẩu của Google lưu thông tin đăng nhập của bạn, hãy thêm tên người dùng cho trang web này</translation>
 <translation id="4093955363990068916">Tệp cục bộ:</translation>
 <translation id="4095425503313512126">Duyệt web và tìm kiếm nhanh hơn</translation>
@@ -4193,6 +4199,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="5541091577812545428">Mật khẩu không thay đổi</translation>
 <translation id="5542132724887566711">Cấu hình</translation>
 <translation id="5543983818738093899">Đang kiểm tra trạng thái...</translation>
+<translation id="5544910982070988770">Một ngày của bạn qua các thẻ</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Thêm thẻ vào nhóm}other{Thêm các thẻ vào nhóm}}</translation>
 <translation id="554535686826424776">Tìm phiếu giảm giá</translation>
 <translation id="5546865291508181392">Tìm</translation>
@@ -5134,6 +5141,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6602937173026466876">Truy cập vào máy in của bạn</translation>
 <translation id="6603185457265641428">Chọn có đồng bộ hoá nhật ký hay không</translation>
 <translation id="6605847144724004692">Chưa có người dùng nào xếp hạng.</translation>
+<translation id="6607616419565585433">Thông tin đăng nhập không hợp lệ (thông tin đăng nhập bị máy chủ từ chối).</translation>
 <translation id="6607831829715835317">Côn&amp;g cụ khác</translation>
 <translation id="6608725880745776452">Sử dụng mật khẩu và nhiều dữ liệu khác trên <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Dữ liệu đăng nhập sẽ được lưu trữ trên thiết bị này sau khi bạn thoát khỏi Chế độ ẩn danh. Bạn sẽ có thể đăng nhập lại vào trang web này vào lúc khác bằng thiết bị của mình.</translation>
@@ -5490,6 +5498,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="697312151395002334">Được phép gửi cửa sổ bật lên và dùng lệnh chuyển hướng</translation>
 <translation id="69739764870135975">Nếu cũng đặt Google là công cụ tìm kiếm mặc định, thì bạn sẽ nhận được nội dung đề xuất phù hợp và có liên quan đến ngữ cảnh hơn</translation>
 <translation id="6975703659587052829">bản cập nhật bảo mật quan trọng</translation>
+<translation id="6977072448896632778">Yêu cầu đã bị huỷ.</translation>
 <translation id="6978121630131642226">Công cụ Tìm kiếm</translation>
 <translation id="6979041727349121225">Trình tiết kiệm pin</translation>
 <translation id="6979044105893951891">Chạy và thoát khỏi các phiên khách được quản lý</translation>
@@ -5988,6 +5997,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="749028671485790643">Cá nhân <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Kiểm tra các mật khẩu còn lại</translation>
 <translation id="7493355200491857618">Đã từ chối giá trị nhận dạng cho nội dung được bảo vệ</translation>
+<translation id="7496914811650928195">Tìm kiếm và lối tắt</translation>
 <translation id="7497981768003291373">Bạn không ghi nhật ký văn bản WebRTC nào gần đây.</translation>
 <translation id="7502220299952823578">Thêm vào danh sách "luôn duy trì các trang web này ở trạng thái hoạt động"</translation>
 <translation id="7502528909759062987">Tạm dừng truyền thẻ tới <ph name="DEVICE_NAME" /></translation>
@@ -6948,6 +6958,7 @@ Giữ tệp khóa của bạn ở nơi an toàn. Bạn sẽ cần tệp khóa đ
 <translation id="8564894539416715395">Trang thẻ mới</translation>
 <translation id="8565021320663436446">Xoá <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">Đã nhận được mật khẩu mới</translation>
+<translation id="8567071953506976243">Duyệt xem các tiện ích</translation>
 <translation id="8569682776816196752">Không tìm thấy điểm đến nào</translation>
 <translation id="857026972772582291">Các chính sách của <ph name="APP_NAME" /></translation>
 <translation id="8571213806525832805">4 tuần qua</translation>

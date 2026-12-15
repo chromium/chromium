@@ -534,6 +534,13 @@ Lưu ý: Chính sách này chỉ ngăn chặn việc xoá thủ công từ giao 
 <translation id="1392703142209771447">Biểu thức chính quy để so khớp với mã máy in.</translation>
 <translation id="1393485621820363363">Đã bật máy in kết nối với thiết bị dành cho doanh nghiệp</translation>
 <translation id="1395505489889158859">Cho phép gửi tên người dùng và tên tệp đến máy in gốc</translation>
+<translation id="1395535539622745621">Giá trị của tiêu đề, có thể chứa các phần giữ chỗ mà trình duyệt sẽ mở rộng một cách linh động:
+
+* "${profile_id}": Mở rộng thành một giá trị nhận dạng riêng biệt và ổn định đại diện cho hồ sơ trình duyệt cụ thể trên thiết bị (do Dịch vụ mã nhận dạng hồ sơ của trình duyệt tạo ra).
+
+* "${accept_language}": Mở rộng thành các ngôn ngữ ưu tiên hiện tại của trình duyệt.
+
+* "${is_isolated_mode}": Mở rộng thành "true" nếu yêu cầu bắt nguồn từ một hồ sơ Chế độ biệt lập dành cho doanh nghiệp hoặc "false" nếu không phải. Có từ phiên bản 161.</translation>
 <translation id="1395988776118675626">Bật tính năng "Ghi nhớ mật khẩu" cho Kerberos</translation>
 <translation id="1396119629372155901">Đã tắt tính năng ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes</translation>
 <translation id="1397855852561539316">URL đề xuất của nhà cung cấp dịch vụ tìm kiếm mặc định</translation>
@@ -2969,6 +2976,17 @@ Khi chính sách này được đặt thành false hoặc không được địn
       Khi bạn không đặt hoặc đặt chính sách này thành bật, trình xem PDF sẽ có thể chú thích trong tệp PDF.
 
       Khi bạn đặt chính sách này thành tắt, trình xem PDF sẽ không thể chú thích trong tệp PDF.</translation>
+<translation id="2768760584140302840">Chính sách này kiểm soát việc người dùng có được phép chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý mà người dùng tạo sau khi đăng nhập vào tài khoản được quản lý trong vùng nội dung hay không.
+
+Nếu bạn không đặt hoặc đặt chính sách này thành <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (giá trị 1), thì người dùng có thể chọn chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý hoặc không. Hộp đánh dấu sẽ xuất hiện trong hộp thoại tạo hồ sơ và được bỏ đánh dấu theo mặc định.
+
+Nếu bạn đặt chính sách này thành <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (giá trị 2), thì người dùng có thể chọn chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý hoặc không. Hộp đánh dấu sẽ xuất hiện trong hộp thoại tạo hồ sơ và được đánh dấu theo mặc định. Lựa chọn này chỉ áp dụng trên các thiết bị được quản lý và chỉ có hiệu lực khi được định cấu hình ở cấp máy. Việc định cấu hình lựa chọn này ở cấp người dùng cho tài khoản đăng nhập sẽ không có hiệu lực.
+
+Nếu bạn đặt chính sách này thành <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (giá trị 3), thì người dùng không thể chuyển bất kỳ dữ liệu duyệt web hiện có nào sang hồ sơ được quản lý. Hộp đánh dấu sẽ không xuất hiện trong hộp thoại tạo hồ sơ.
+
+Nếu người dùng chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý, thì hồ sơ hiện tại sẽ trở thành hồ sơ được quản lý. Người dùng không cần tạo hồ sơ mới.
+
+Nếu không chuyển dữ liệu duyệt web hiện có sang hồ sơ được quản lý, thì người dùng sẽ cần tạo một hồ sơ mới và hợp lệ. Dữ liệu duyệt web hiện có vẫn nằm trong hồ sơ không được quản lý và người dùng vẫn có thể truy cập hồ sơ này thông qua bộ chọn hồ sơ.</translation>
 <translation id="2769952903507981510">Định cấu hình tên miền bắt buộc cho máy chủ truy cập từ xa</translation>
 <translation id="2770376586681635746">Kiểm soát việc người dùng có thể thêm tài khoản Kerberos hay không.
 
@@ -5292,6 +5310,13 @@ Nếu bạn đặt chính sách này thành Disabled (Tắt), một thông báo 
 
 Nếu bạn không đặt chính sách này, thì giá trị mặc định chung sẽ được sử dụng cho tất cả các trang web. Giá trị này được định cấu hình theo chính sách <ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" /> (Chế độ cài đặt mặc định cho tính năng phát hiện trạng thái không hoạt động) nếu bạn đã đặt chính sách này, hoặc theo cấu hình cá nhân của người dùng nếu bạn chưa đặt chính sách này.</translation>
 <translation id="4248277954659222481">Cho phép tự động phát nội dung nghe nhìn thuộc danh sách các mẫu URL được phép</translation>
+<translation id="4248722430554973477">Nếu bạn đặt chính sách này thành True, thì <ph name="PRODUCT_NAME" /> sẽ luôn kiểm tra xem đây có phải là trình duyệt mặc định hay không khi khởi động và sẽ tự động đăng ký làm trình duyệt mặc định nếu có thể. Nếu bạn đặt chính sách này thành False, thì <ph name="PRODUCT_NAME" /> sẽ không thể kiểm tra xem đây có phải là trình duyệt mặc định hay không và sẽ tắt các chế độ kiểm soát của người dùng cho lựa chọn này.
+
+      Nếu bạn không đặt chính sách này, thì <ph name="PRODUCT_NAME" /> sẽ cho phép người dùng kiểm soát xem đây có phải là trình duyệt mặc định hay không; nếu không phải là trình duyệt mặc định, thì có hiển thị thông báo cho người dùng hay không.
+
+      Lưu ý: Đối với quản trị viên <ph name="MS_WIN_NAME" />, thao tác bật chế độ cài đặt này chỉ thực hiện được trên máy chạy Windows 7. Đối với các phiên bản mới, bạn phải triển khai tệp "liên kết ứng dụng mặc định" để đặt <ph name="PRODUCT_NAME" /> làm trình xử lý cho giao thức <ph name="HTTPS_PROTOCOL" /> và <ph name="HTTP_PROTOCOL" /> (và giao thức <ph name="FTP_PROTOCOL" /> cũng như các định dạng tệp khác (không bắt buộc)). Hãy xem bài viết trên Trung tâm trợ giúp của Chrome ( https://support.google.com/chrome?p=make_chrome_default_win).
+
+      Trên <ph name="ANDROID_NAME" />, <ph name="PRODUCT_NAME" /> không thể tự động đăng ký làm trình duyệt mặc định. Nếu bạn đặt chính sách này thành True, <ph name="PRODUCT_NAME" /> sẽ không tự động hiển thị lời nhắc đặt làm trình duyệt mặc định sau lần chạy đầu tiên. Nếu bạn đặt chính sách này thành False, tất cả lời nhắc đặt <ph name="PRODUCT_NAME" /> làm trình duyệt mặc định sẽ bị tắt, kể cả trong lần chạy đầu tiên, đồng thời các chế độ kiểm soát của người dùng cho lựa chọn này trong phần cài đặt và trình đơn ứng dụng sẽ bị ẩn. Để đặt trình duyệt mặc định trên các thiết bị được quản lý, hãy sử dụng chính sách ứng dụng mặc định của giải pháp quản lý <ph name="ANDROID_NAME" />.</translation>
 <translation id="4250680216510889253">Không</translation>
 <translation id="4251370222792468420">Chrome nỗ lực nâng cấp một số loại nguồn phụ của nội dung hỗn hợp (HTTP trên trang web HTTPS) trên iOS.
 Truy cập https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md để biết thông tin chi tiết.
@@ -5571,6 +5596,23 @@ Nếu bạn đặt chính sách này, người dùng sẽ không thể thay đ�
 <translation id="4447668084338250480">Hoạt động chuyển hướng mạng nội bộ</translation>
 <translation id="4449469846627734399">Đặt cấu hình ngày cho chế độ chuyển đổi điện năng cao điểm</translation>
 <translation id="4449545651113180484">Xoay màn hình 270 độ theo chiều kim đồng hồ</translation>
+<translation id="4451614606665615389">Định cấu hình danh sách các Miền cấp phép (PvD) mà <ph name="PRODUCT_NAME" /> sẽ sử dụng để tìm nạp cấu hình proxy một cách linh động.
+
+Chính sách này cho phép chỉ định danh sách tên miền (có thể có cổng, ví dụ: "api.prod.securegateway.goog:443") đại diện cho các Miền cấp phép theo định nghĩa trong RFC 8801 ("Khám phá tên miền và dữ liệu cấp phép"). Đối với mỗi PvD, trình duyệt sẽ phân giải cấu hình JSON tương ứng bằng cách gửi một yêu cầu HTTPS đến đường dẫn điểm cuối phổ biến: "https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd".
+
+Mỗi mục trong danh sách chỉ định:
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: Giá trị nhận dạng của Miền cấp phép dưới dạng tên miền (có thể có hậu tố ":port"), không có lược đồ URL (chẳng hạn như "https://") hoặc đường dẫn.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: Cấu hình xác thực không bắt buộc. Nếu bạn không định cấu hình hoặc đặt thành "none" (không có), thì hệ thống sẽ không thực hiện quy trình xác thực. Khi được đặt thành "profile_bearer_token", trình duyệt sẽ truy xuất một mã truy cập OAuth2 có phạm vi được cung cấp cho tài khoản chính đã đăng nhập và đính kèm mã đó vào tiêu đề "Authorization" dưới dạng mã thông báo "Bearer".
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: Một danh sách không bắt buộc gồm các tiêu đề HTTP tuỳ chỉnh cần đưa vào khi truy vấn điểm cuối PvD. Có thể chèn các giá trị động, chẳng hạn như "profile_id" (đại diện cho một giá trị nhận dạng riêng biệt và ổn định của hồ sơ trình duyệt trên thiết bị, cho phép nhắm mục tiêu cấu hình theo từng hồ sơ), "accept_language" (đại diện cho các ngôn ngữ ưu tiên của trình duyệt) hoặc "is_isolated_mode" (có từ phiên bản 161; mở rộng thành "true" hoặc "false" tuỳ thuộc vào việc yêu cầu có bắt nguồn từ một hồ sơ Chế độ biệt lập dành cho doanh nghiệp hay không).
+
+Các cấu hình đã tìm nạp được phân giải theo lược đồ RFC 8801. Chỉ các quy tắc định tuyến liên quan đến cấu hình proxy và các proxy từ tải trọng JSON của PvD mới được áp dụng. Nếu bạn không đặt chính sách này, thì hệ thống sẽ không truy vấn hoặc sử dụng Miền cấp phép nào để tìm nạp cấu hình proxy.
+
+Bạn chỉ có thể đặt chính sách này ở cấp người dùng nếu người dùng đó liên kết với trình duyệt, nếu trình duyệt đó không được quản lý hoặc nếu chính sách <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> được đặt thành 1 ở cấp máy. Trên các thiết bị Android (Hồ sơ công việc hoặc thiết bị được quản lý hoàn toàn thông qua EMM) và iOS (được quản lý bằng MDM) do nền tảng quản lý, <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> ở phạm vi người dùng yêu cầu phải có mối liên kết người dùng của tính năng Quản lý trình duyệt Chrome qua đám mây hoặc phải đặt <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> thành 1 ở cấp máy.
+
+Chính sách này áp dụng cho hồ sơ thông thường và hồ sơ ở Chế độ biệt lập dành cho doanh nghiệp, đồng thời không áp dụng cho chế độ ẩn danh, hồ sơ khách hoặc Thẻ tuỳ chỉnh tạm thời trên Android, bao gồm cả các cấu hình sử dụng phương thức xác thực "profile_bearer_token". Để ngăn người dùng bỏ qua các Miền cấp phép đã định cấu hình, quản trị viên có thể định cấu hình <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> để tắt chế độ ẩn danh (lưu ý rằng chế độ này không chặn Thẻ tuỳ chỉnh tạm thời trên Android) và <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> để tắt hồ sơ khách.</translation>
 <translation id="4452653762766030431">Kiểm soát khả năng dùng ứng dụng Chia sẻ tệp trên cùng mạng trong Chrome OS</translation>
 <translation id="445270821089253489">Kiểm soát loại thông tin thiết bị và người dùng được báo cáo.</translation>
 <translation id="4453913621209182880">Chỉ cho phép in có đồ họa nền</translation>
@@ -8302,6 +8344,7 @@ Nếu bạn đặt chính sách này thành false (sai), thì người dùng s�
 <translation id="6075316301208933536">Nếu bạn đặt <ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" /> thành <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />, tùy chọn cài đặt <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> sẽ tùy chỉnh thời điểm pin ngừng sạc, dựa vào phần trăm pin đã sạc. <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" /> phải thấp hơn <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> tối thiểu là 5 điểm phần trăm.
 
       Nếu bạn không đặt chính sách này, chế độ sạc pin <ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" /> sẽ được áp dụng.</translation>
+<translation id="6075775203983932320">Mã nhận dạng PvD của Miền cấp phép dưới dạng tên miền (có thể có ":port"), không có lược đồ URL hoặc đường dẫn. URL đầy đủ của PvD sẽ là https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd.</translation>
 <translation id="6077759101739558312">Khi bạn đặt chính sách này thành Enabled (Bật), tính năng Duyệt web an toàn sẽ tin cậy các miền mà bạn chỉ định. Tính năng này sẽ không dò tìm tài nguyên nguy hiểm trong các miền đó, chẳng hạn như dò tìm hoạt động lừa đảo, phần mềm độc hại hoặc phần mềm không mong muốn. Dịch vụ bảo vệ khi tải xuống của tính năng Duyệt web an toàn (không được hỗ trợ trên iOS) sẽ không kiểm tra nội dung tải xuống được lưu trữ trên những miền đó. Dịch vụ bảo vệ mật khẩu của tính năng này sẽ không dò tìm mật khẩu trùng lặp.
 
 Nếu bạn không đặt chính sách này, dịch vụ bảo vệ mặc định của tính năng Duyệt web an toàn sẽ được áp dụng cho mọi tài nguyên.
@@ -8626,6 +8669,13 @@ Xem thêm thông tin chi tiết tại https://developer.chrome.com/blog/immutabl
 <translation id="626942726350419209">Cho phép các trang web tự động tải xuống nhiều tệp</translation>
 <translation id="6270615143812355589">Bật đầu vào âm thanh</translation>
 <translation id="6270791075656665237">Không cho phép QUIC</translation>
+<translation id="627113547395002135">Định cấu hình dung lượng bộ nhớ mà một phiên bản <ph name="PRODUCT_NAME" /> có thể sử dụng trước khi các thẻ bắt đầu bị đóng (nghĩa là dung lượng bộ nhớ mà thẻ sử dụng sẽ được giải phóng và thẻ sẽ phải tải lại khi chuyển đổi) để tiết kiệm bộ nhớ.
+
+      Nếu bạn đặt chính sách này, thì trình duyệt sẽ bắt đầu đóng các thẻ để tiết kiệm bộ nhớ sau khi vượt quá giới hạn. Tuy nhiên, không thể đảm bảo rằng trình duyệt sẽ luôn chạy trong mức giới hạn. Mọi giá trị xấp xỉ 1024 sẽ được làm tròn thành 1024.
+
+      Nếu bạn không đặt chính sách này, thì trình duyệt sẽ chỉ bắt đầu tìm cách tiết kiệm bộ nhớ sau khi phát hiện ra rằng dung lượng bộ nhớ thực trên máy ở mức thấp.
+
+      Trên <ph name="LINUX_OS_NAME" />, mức sử dụng bộ nhớ được đo lường bằng tổng mức sử dụng bộ nhớ riêng tư trên các quy trình (khớp với Trình quản lý tác vụ của <ph name="PRODUCT_NAME" />). Trên <ph name="MS_WIN_NAME" /> và <ph name="MAC_OS_NAME" />, mức sử dụng này được đo lường bằng tổng dung lượng RAM mà mỗi quy trình chiếm dụng.</translation>
 <translation id="6273015149273504999">
       Chỉ định danh sách các ứng dụng và tiện ích được cài đặt tự động trên màn hình đăng nhập mà không có sự tương tác của người dùng và người dùng không thể gỡ cài đặt hay tắt.
 

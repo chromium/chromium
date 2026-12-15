@@ -1159,7 +1159,6 @@
 <translation id="2931453528659195355">ショッピング情報を管理</translation>
 <translation id="2933624813161016821">ホイル（エンボス）</translation>
 <translation id="2935726091208500473">タブの共有</translation>
-<translation id="293796669683825859">コメント</translation>
 <translation id="2938225289965773019">「<ph name="PROTOCOL" />」リンクを開く</translation>
 <translation id="2938370569652058706"><ph name="ORIGIN" /> – カーソルを表示するには、アプリを切り替えるか、ページを再読み込みするか、前に戻ります</translation>
 <translation id="2940418897281183211">PNG 画像</translation>
@@ -3576,7 +3575,6 @@
 <translation id="6935077351544118151">Google ウォレットからポイントカードを自動入力できるようになりました</translation>
 <translation id="6935179587384421592"><ph name="SIZE" />。サイトによっては、次回アクセスする際に読み込みに時間がかかる可能性があります。</translation>
 <translation id="6936976777388162184">これはバンドルされたデバイスです。Kiosk &amp; Signage Upgrade に登録することはできません。</translation>
-<translation id="6942444979237658241">コメント - <ph name="GROUP_NAME" /></translation>
 <translation id="6944692733090228304"><ph name="BEGIN_BOLD" /><ph name="ORG_NAME" /><ph name="END_BOLD" /> が管理していないサイトでパスワードを入力しました。アカウントを保護するには、他のアプリやサイトでパスワードを再使用しないでください。</translation>
 <translation id="6945116087771548601">ダウンロードに移動</translation>
 <translation id="6948051842255602737">ゲームオーバー、スコアは <ph name="SCORE" /> です。</translation>

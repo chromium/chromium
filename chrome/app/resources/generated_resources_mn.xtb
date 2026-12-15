@@ -16,6 +16,7 @@
 <translation id="1008261151167010035"><ph name="BRAND" /> таныг хэрхэн нэвтэрсэн болохыг санадаг бөгөөд боломжтой үед нь таныг автоматаар нэвтрүүлнэ. Унтраалттай үед танаас баталгаажуулахыг үргэлж хүснэ.</translation>
 <translation id="1008557486741366299">Боломжгүй байна</translation>
 <translation id="100881991356161927">Сайтын нэр</translation>
+<translation id="1009435228598430690">Хуваалцсан табууд: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{Хуудас хариу өгөхгүй байна}other{Хуудас хариу өгөхгүй байна}}</translation>
 <translation id="1011431628606634753">Google Нууц үгний менежерийн сэргээх ПИН-ээ өөрчилнө үү</translation>
 <translation id="1015318665228971643">Фолдерын нэрийг засах</translation>
@@ -235,6 +236,7 @@
 <translation id="1227260640693522019">Цайз</translation>
 <translation id="1227660082540388410">Passkey-г засах</translation>
 <translation id="1227993798763400520">Дамжуулж чадсангүй. Дахин оролдоно уу.</translation>
+<translation id="123061949293974774"><ph name="PRESET_NAME" /> руу буцаж сэлгэх</translation>
 <translation id="1230961867057865279">Хуудас <ph name="LANGUAGE" /> хэлээр биш байна</translation>
 <translation id="1231489110997683307">Хуудас <ph name="LANGUAGE" /> хэлээр биш байна</translation>
 <translation id="1231572247662419826">Сайтууд таны хулганын оролтын мэдээллийг авч, ашиглахыг хүсэх боломжтой</translation>
@@ -484,6 +486,7 @@
 <translation id="1512642802859169995"><ph name="FILE_NAME" />-г шифрлэсэн байна. Өмчлөгчөөс нь үүний кодыг тайлахыг хүснэ үү.</translation>
 <translation id="151501797353681931">Safari-аас импортолж авсан</translation>
 <translation id="1517467582299994451">Кодоор дамжуулахын тулд Chrome хөтчийн синк хийх тохиргоог асаана уу</translation>
+<translation id="1518936887781519196">Зассан · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">Гэрчилгээг удирдан зохион байгуулах</translation>
 <translation id="1524903662136734524">Драйваас нэмэх</translation>
 <translation id="1526274304859009691"><ph name="DEVICE" />-с өргөтгөл болон бусад зүйлээ авахын тулд нэвтэрнэ үү</translation>
@@ -811,6 +814,7 @@
 <translation id="1869433484041798909">Хавчуурганы товчлуур</translation>
 <translation id="1871098866036088250">Chrome хөтөч дээр нээх</translation>
 <translation id="1871131409931646355">Таталтын бүтэн түүх</translation>
+<translation id="1871706713528993521">Хайх хэсэг, таны товчлол</translation>
 <translation id="1872846000961079826">Нууц үгийг өөрчлөх үед нууц үгний хуудасны контент болон холбогдох мэдээллийг Google-д илгээдэг бөгөөд энэ онцлогийн чанарыг сайжруулахын тулд хүмүүс хянаж болно</translation>
 <translation id="1873513359268939357">Outlook-н календарь</translation>
 <translation id="1873920700418191231"><ph name="WEBSITE" />-д зөвшөөрлийг дахин зөвшөөрөх</translation>
@@ -1551,6 +1555,7 @@
 <translation id="268053382412112343">Түүх</translation>
 <translation id="2683638487103917598">Эрэмбэлсэн фолдер</translation>
 <translation id="2690024944919328218">Хэлний сонголтыг харуулах</translation>
+<translation id="2691456337999647108">Хамгаалалттай видеог дамжуулах боломжгүй</translation>
 <translation id="2692901429679246677">Усан</translation>
 <translation id="2694330288297637442">Даалгавар дээр ажиллаж байна. Gemini-с асуух</translation>
 <translation id="2695943520968279338">Өргөтгөлтэй танилцах</translation>
@@ -3286,6 +3291,7 @@
 <translation id="4531451811601110068">Та дахин оролдох эсвэл тусламж авахаар администратортайгаа холбогдох боломжтой</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 нэвтрэх түлхүүр}other{{COUNT} нэвтрэх түлхүүр}}</translation>
 <translation id="4532646538815530781">Энэ сайт хөдөлгөөн мэдрэгч ашиглаж байна.</translation>
+<translation id="4533776209722472459"><ph name="PRESET_NAME" />-г хадгалах</translation>
 <translation id="4533985347672295764">CPU Цаг</translation>
 <translation id="4535127706710932914">Стандарт профайл</translation>
 <translation id="4538417792467843292">Үгийг устгах</translation>
@@ -4049,6 +4055,7 @@
 <translation id="5376169624176189338">Буцахаар бол энд дарж, түүхийг хараарай</translation>
 <translation id="5376931455988532197">Файл хэтэрхий том байна</translation>
 <translation id="5379140238605961210">Микрофон руу нэвтрэхийг үргэлжүүлэн хориглох</translation>
+<translation id="5382844068579584645">Энэ хуудасны шинэ харагдах байдал, карт таны загварт байна. Таны виджетүүд яг доор, байгаагаараа үлдэнэ.</translation>
 <translation id="5386856927586721327"><ph name="LENS_ICON" />Google Lens-р дэлгэцийнхээ талаар асууна уу</translation>
 <translation id="5387116558048951800"><ph name="CREDENTIAL_TYPE" />-г засах</translation>
 <translation id="538822246583124912">Байгууллагын бодлого өөрчлөгдсөн. Туршилтын товчлуурыг самбарт нэмсэн. Туршилтуудыг идэвхжүүлэх харилцах цонхыг нээхийн тулд товчлуурыг дарна уу.</translation>
@@ -4727,6 +4734,7 @@
 <translation id="6155141482566063812">Дэвсгэр чихтэй хуудaс таны дэлгэцийг хуваалцаж байна</translation>
 <translation id="6156323911414505561">Хавчуургын хэсгийг харуулах</translation>
 <translation id="6156863943908443225">Скрипт кэш</translation>
+<translation id="6157917544115107235">Та Gmail, YouTube зэрэг Google-н зарим аппын табыг сэргээх шаардлагатай байж магадгүй.</translation>
 <translation id="615930144153753547">Сайтууд зураг харуулах боломжтой</translation>
 <translation id="6160625263637492097">Нотолгоонд зориулсан сертификат олгох</translation>
 <translation id="6160887111111841751">Хадгалсан мэдээлэл энд харагдана</translation>
@@ -4938,6 +4946,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{Байхгүй}=1{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> болон өөр 1 вебсайтад}other{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> болон өөр {COUNT} вебсайтад}}</translation>
 <translation id="6393156038355142111">Сайн нууц үг санал болгох</translation>
 <translation id="6393550101331051049">Аюултай контент харуулахыг зөвшөөрсөн</translation>
+<translation id="6394271730634470150">Энэ дэлгэцээс сонгох</translation>
 <translation id="6394634179843537518">Файл нэмэх</translation>
 <translation id="6395423953133416962"><ph name="BEGIN_LINK1" /> системийн мэдээллийг илгээх <ph name="END_LINK1" /> ба<ph name="BEGIN_LINK2" /> хэмжигдэхүүн <ph name="END_LINK2" /></translation>
 <translation id="6397487714290370018">Chrome дахь Gemini Enterprise-р үзэж эхлэхийн тулд дахин ачаална уу</translation>
@@ -5279,6 +5288,7 @@
 <translation id="6756882635793733911">Дэлгэц дээрээ байгаа аливаа зүйлийн талаар асуугаарай</translation>
 <translation id="6757615605516049275"><ph name="TOKEN_NAME" />-н түгжээг тайлна уу.</translation>
 <translation id="6760354150216532978">Сануулга: энэ сайт таны хийх засваруудыг харах боломжтой</translation>
+<translation id="6760445870754327294">Таны Шинэ таб дээрх шинэ зүйл</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">Төхөөрөмж дээрх сайтын өгөгдлийг зөвшөөрдөггүй</translation>
 <translation id="6762861159308991328">Та холбооснуудыг хэрхэн нээхийг Аппын тохиргоонд өөрчлөх боломжтой</translation>
@@ -5343,6 +5353,7 @@
 <translation id="6815787852028615386">Энэ файл хуурамч бөгөөд таны төхөөрөмжид гэнэтийн өөрчлөлт хийж магадгүй</translation>
 <translation id="6816637904848970547">Дээш, доош сумтай товчийг ашиглан жагсаалтаар шилжинэ үү.</translation>
 <translation id="6818198425579322765">Хуудсыг орчуулах хэл</translation>
+<translation id="6819620738406509436">Энэ өргөтгөлийг ашиглаж эхлэхийн тулд хэрэгслийн мөр дэх өргөтгөлийн цэсийг нээж, энэ өргөтгөл дээр товшино уу</translation>
 <translation id="6820107710950761542">Нэмэлт мэдээлэл авах бол администратортайгаа холбогдох эсвэл <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" />-г шалгана уу</translation>
 <translation id="6821439254917412979"><ph name="EXTENSION_NAME" />-г бэхэлснийг болиулах</translation>
 <translation id="6822549133264420850">Жижиг сонголтын загвар</translation>
@@ -5746,6 +5757,7 @@
 <translation id="7235873936132740888">Сайтууд таныг тодорхой төрлийн холбоос дээр дарах үед таны имэйл хэрэглэгчид шинэ мессеж үүсгэх эсвэл таны онлайн календарьд шинэ арга хэмжээ нэмэх зэргээр тусгай ажлуудыг хийх боломжтой.</translation>
 <translation id="7237454422623102448">Системийн тохиргоо</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" />-д</translation>
+<translation id="7239335629631933323">Бусад төхөөрөмжийн табыг харахын тулд түүхийг синк хийнэ үү</translation>
 <translation id="7239401402533584029">Багахан нэмэлт сайжруулалт, бүтээлч урам зоригоор веб дээр хүссэн зүйлээ бичихэд тань тусална</translation>
 <translation id="7241763419756062043">Хайлт болон хайлтын чанараа сонгоно уу</translation>
 <translation id="7243092385765551741">Нэвтрэх түлхүүрийг устгах уу?</translation>
@@ -5868,6 +5880,7 @@
 <translation id="7364796246159120393">Файлаа сонгоно уу</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - Бэхэлсэн</translation>
 <translation id="7366415735885268578">Сайт нэмэх</translation>
+<translation id="7368269419268714200">Бүс сонгохын тулд энэ дэлгэцийг хуваалцана уу</translation>
 <translation id="7368695150573390554">Аливаа офлайн өгөгдлийг устгана</translation>
 <translation id="736877393389250337"><ph name="URL" />-г <ph name="ALTERNATIVE_BROWSER_NAME" />-д нээж чадсангүй. Системийнхээ админтай холбогдоно уу.</translation>
 <translation id="7368927539449986686">Сайтын хайлтыг засах</translation>
@@ -6012,6 +6025,7 @@
 <translation id="7508707215237589321">"<ph name="CERT_NAME" />"-г устгах уу?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{Табыг хааж, бүлгийг устгах уу?}=1{Табуудыг хааж, бүлгийг устгах уу?}other{Табуудыг хааж, бүлгүүдийг устгах уу?}}</translation>
 <translation id="7509539379068593709">Аппыг устгах</translation>
+<translation id="7511089201454813690">Хуудсаа байгаагаар нь үлдээх</translation>
 <translation id="7513438205469584978">Зөвлөмжүүд нь таны <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />Google үйл ажиллагаан дээр үндэслэсэн<ph name="END_LINK_GOOGLE_ACTIVITY" /></translation>
 <translation id="7514365320538308">Татаж авах</translation>
 <translation id="7515139121338932179">Цонхоо хуваалцахын тулд системийнхээ цонх сонгогчийг ашиглана уу</translation>
@@ -6045,6 +6059,7 @@
 <translation id="7552196109089297786">Microsoft-с гарах</translation>
 <translation id="7552846755917812628">Дараах зөвлөгөөг дагана уу:</translation>
 <translation id="7554791636758816595">Шинэ таб</translation>
+<translation id="755673540429820145"><ph name="PRESET_NAME" /> урьдчилсан тохируулгыг туршиж үзэх</translation>
 <translation id="7561196759112975576">Үргэлж</translation>
 <translation id="7563576896417108627"><ph name="APP_NAME" />-г тусгайлан өөрчилж, хянана уу. Шинэчлэх боломжтой.</translation>
 <translation id="756445078718366910">Хөтөч цонхыг нээх</translation>
@@ -6066,6 +6081,7 @@
 <translation id="7586498138629385861">Chrome-г хэрэглээний программыг нээсэн байгаа тохиолдолд Chrome нь ачаалласан хэвээр байна.</translation>
 <translation id="7587297195142686341">Gemini таны өмнөөс нэвтрэх боломжтой</translation>
 <translation id="7589448773774086276">Одоогийн табтай шинэ хуваасан харагдах байдал</translation>
+<translation id="7592220421768782272">Виджет байхгүй</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (алдааны код <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Mac-н цэсийн мөрөөс нээнэ үү</translation>
 <translation id="7600054753482800821">&amp;Хайлтын систем болон сайтын хайлтыг удирдах</translation>
@@ -7184,6 +7200,7 @@
 <translation id="8805140816472474147">Синкийг эхлүүлэхийн тулд синкийн тохиргоог баталгаажуулна уу.</translation>
 <translation id="8805255531353778052">Маш том хэмнэлт</translation>
 <translation id="8805385115381080995">Сайт танаас жинхэнэ хүн болохоо баталгаажуулахыг хүсэх магадлал багатай тул үзэхэд илүү хурдан байдаг</translation>
+<translation id="8806541647632154365">Энэ өргөтгөлийг ашиглаж эхлэхийн тулд хэрэгслийн мөр дэх дүрс тэмдгийг нь товших эсвэл өргөтгөлийн цэсээс сонгоно уу</translation>
 <translation id="8808478386290700967">Web Store</translation>
 <translation id="8808686172382650546">Муур</translation>
 <translation id="8809147117840417135">Цайвар номин ногоон</translation>
@@ -7446,6 +7463,7 @@
 <translation id="909554839118732438">Нууцлалтайг хаах</translation>
 <translation id="9095819602391364796">Таны MIDI төхөөрөмжүүдийг хянаж, дахин программчлахыг сайтуудад бүү зөвшөөр</translation>
 <translation id="9096776523567481218">дотоодод суулгаагүй</translation>
+<translation id="9097305144250507866">Хуваалцсан табын тооны дээд хязгаарт хүрсэн</translation>
 <translation id="9099383880226822604">Ширэнгэн ой</translation>
 <translation id="9100765901046053179">Сайжруулсан тохиргоонууд</translation>
 <translation id="9100928301185810363">Нэргүй бүлэгт төвлөрсөн - <ph name="GROUP_CONTENTS" /></translation>

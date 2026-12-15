@@ -119,6 +119,7 @@
 <translation id="4861611890274104875">Картыг хаана уу.</translation>
 <translation id="4861953997778766866">Хүн бүр таны хуваалцсан табын бүлэгт өөрчлөлт хийх боломжтой</translation>
 <translation id="4871719318659334896">Бүлгийг хаах</translation>
+<translation id="4873349390401707819">Хайлтдаа таб нэмэх</translation>
 <translation id="4876860795942196286">{NUMBER_OF_TABS,plural, =1{<ph name="COLOR_NAME" /> өнгөтэй, <ph name="TABS_COUNT_ONE" /> табтай <ph name="TITLE_OF_GROUP" /> табын бүлгийг сэргээж, нээнэ үү.}other{<ph name="COLOR_NAME" /> өнгөтэй, <ph name="TABS_COUNT_MANY" /> табтай <ph name="TITLE_OF_GROUP" /> табын бүлгийг сэргээж, нээнэ үү.}}</translation>
 <translation id="4881695831933465202">Нээх</translation>
 <translation id="4894777338623123366">Табын дэлгэцийг хуваалцаж байна</translation>
