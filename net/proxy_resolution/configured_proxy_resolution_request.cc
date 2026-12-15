@@ -15,6 +15,7 @@
 #include "net/base/net_errors.h"
 #include "net/log/net_log_event_type.h"
 #include "net/proxy_resolution/configured_proxy_resolution_service.h"
+#include "net/proxy_resolution/proxy_config_with_annotation.h"
 #include "net/proxy_resolution/proxy_info.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
@@ -90,14 +91,16 @@ int ConfiguredProxyResolutionRequest::Start() {
     state_ = State::kNotStarted;
   }
 
-  CHECK(service_->config_);
-  traffic_annotation_ = MutableNetworkTrafficAnnotationTag(
-      service_->config_->traffic_annotation());
+  const std::optional<ProxyConfigWithAnnotation>& fetched_config =
+      service_->fetched_config();
+  CHECK(fetched_config);
+  traffic_annotation_ =
+      MutableNetworkTrafficAnnotationTag(fetched_config->traffic_annotation());
 
-  if (!service_->config_->value().proxy_override_rules().empty()) {
+  if (!fetched_config->value().proxy_override_rules().empty()) {
     net_log_.BeginEvent(NetLogEventType::PROXY_RESOLUTION_OVERRIDE_RULES);
 
-    for (const auto& rule : service_->config_->value().proxy_override_rules()) {
+    for (const auto& rule : fetched_config->value().proxy_override_rules()) {
       if (rule.MatchesDestination(url_)) {
         bool skip_rule = false;
         for (const auto& dns_condition : rule.dns_conditions) {

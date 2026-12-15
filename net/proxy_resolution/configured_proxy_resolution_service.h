@@ -434,6 +434,11 @@ class NET_EXPORT ConfiguredProxyResolutionService
       int result_code,
       const NetLogWithSource& net_log);
 
+  // Populates `config_` by combining `base_config` with the latest overlay
+  // rules (`proxy_override_rules` and `dynamic_routing_config`) and traffic
+  // annotation from `fetched_config_`.
+  void UpdateEffectiveConfig(ProxyConfig base_config);
+
   // Start initialization using |fetched_config_|.
   void InitializeUsingLastFetchedConfig();
 

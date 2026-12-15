@@ -1036,10 +1036,10 @@ int ConfiguredProxyResolutionService::ResolveProxy(
   // to be disclosed to the resolver.
   GURL url = SanitizeUrlForProxyResolution(raw_url);
 
-  if (config_ && !host_resolver_for_override_rules_) {
+  if (fetched_config_ && !host_resolver_for_override_rules_) {
     // A host resolver should always be configured in services which may receive
     // configurations with override rules.
-    CHECK(config_->value().proxy_override_rules().empty());
+    CHECK(fetched_config_->value().proxy_override_rules().empty());
   }
 
   // Check if the request can be completed right away. (This is the case when
@@ -1106,10 +1106,10 @@ ConfiguredProxyResolutionService::TryResolveProxyOverrideRulesSynchronously(
     const NetLogWithSource& net_log,
     ProxyInfo* result) const {
   CHECK(IsReady());
-  CHECK(config_);
+  CHECK(fetched_config_);
 
   // Override rules are prioritized in the order that they are defined.
-  for (const auto& rule : config_->value().proxy_override_rules()) {
+  for (const auto& rule : fetched_config_->value().proxy_override_rules()) {
     if (rule.MatchesDestination(url)) {
       if (rule.dns_conditions.empty()) {
         net_log.AddEvent(
@@ -1117,8 +1117,8 @@ ConfiguredProxyResolutionService::TryResolveProxyOverrideRulesSynchronously(
             [&] { return rule.ToDict(); });
 
         result->UseProxyList(rule.proxy_list);
-        result->set_traffic_annotation(
-            MutableNetworkTrafficAnnotationTag(config_->traffic_annotation()));
+        result->set_traffic_annotation(MutableNetworkTrafficAnnotationTag(
+            fetched_config_->traffic_annotation()));
         return OK;
       }
 
@@ -1136,17 +1136,17 @@ bool ConfiguredProxyResolutionService::TryResolveDynamicRoutingRules(
     const NetLogWithSource& net_log,
     ProxyInfo* result) const {
   CHECK(IsReady());
-  CHECK(config_);
+  CHECK(fetched_config_);
 
   for (const auto& rule :
-       config_->value().dynamic_routing_config().routing_rules) {
+       fetched_config_->value().dynamic_routing_config().routing_rules) {
     if (rule.MatchesDestination(url)) {
       net_log.AddEvent(NetLogEventType::PROXY_RESOLUTION_DYNAMIC_RULE_APPLIED,
                        [&] { return rule.ToDict(); });
 
       result->UseProxyList(rule.proxy_list);
-      result->set_traffic_annotation(
-          MutableNetworkTrafficAnnotationTag(config_->traffic_annotation()));
+      result->set_traffic_annotation(MutableNetworkTrafficAnnotationTag(
+          fetched_config_->traffic_annotation()));
       return true;
     }
   }
@@ -1331,15 +1331,9 @@ void ConfiguredProxyResolutionService::OnInitProxyResolverComplete(int result) {
   DCHECK(init_proxy_resolver_.get());
   DCHECK(fetched_config_);
   DCHECK(fetched_config_->value().HasAutomaticSettings());
-  config_ = init_proxy_resolver_->effective_config();
-
-  // We will need to include the newest dynamic routing rules as well when PAC
-  // resolver is completed, to prevent outdated rules from being applied.
-  if (config_ && fetched_config_) {
-    ProxyConfig value = config_->value();
-    value.set_dynamic_routing_config(
-        fetched_config_->value().dynamic_routing_config());
-    config_ = ProxyConfigWithAnnotation(value, config_->traffic_annotation());
+  ProxyConfig resolved_base_config;
+  if (result == OK) {
+    resolved_base_config = init_proxy_resolver_->effective_config().value();
   }
 
   // At this point we have decided which proxy settings to use (i.e. which PAC
@@ -1358,21 +1352,20 @@ void ConfiguredProxyResolutionService::OnInitProxyResolverComplete(int result) {
 
   init_proxy_resolver_.reset();
 
-  if (result != OK) {
-    if (fetched_config_->value().pac_mandatory()) {
-      VLOG(1) << "Failed configuring with mandatory PAC script, blocking all "
-                 "traffic.";
-      config_ = fetched_config_;
-      result = ERR_MANDATORY_PROXY_CONFIGURATION_FAILED;
-    } else {
-      VLOG(1) << "Failed configuring with PAC script, falling-back to manual "
-                 "proxy servers.";
-      ProxyConfig proxy_config = fetched_config_->value();
-      proxy_config.ClearAutomaticSettings();
-      config_ = ProxyConfigWithAnnotation(
-          proxy_config, fetched_config_->traffic_annotation());
-      result = OK;
-    }
+  if (result == OK) {
+    UpdateEffectiveConfig(std::move(resolved_base_config));
+  } else if (fetched_config_->value().pac_mandatory()) {
+    VLOG(1) << "Failed configuring with mandatory PAC script, blocking all "
+               "traffic.";
+    UpdateEffectiveConfig(fetched_config_->value());
+    result = ERR_MANDATORY_PROXY_CONFIGURATION_FAILED;
+  } else {
+    VLOG(1) << "Failed configuring with PAC script, falling-back to manual "
+               "proxy servers.";
+    ProxyConfig fallback_config = fetched_config_->value();
+    fallback_config.ClearAutomaticSettings();
+    UpdateEffectiveConfig(std::move(fallback_config));
+    result = OK;
   }
   permanent_error_ = result;
 
@@ -1680,8 +1673,9 @@ bool ConfiguredProxyResolutionService::IsPacReady() const {
 }
 
 bool ConfiguredProxyResolutionService::IsDynamicRoutesReady() const {
-  return !config_ ||
-         !config_->value().dynamic_routing_config().is_update_in_progress;
+  return !fetched_config_ || !fetched_config_->value()
+                                  .dynamic_routing_config()
+                                  .is_update_in_progress;
 }
 
 void ConfiguredProxyResolutionService::MaybeBeginDynamicRoutingPause() {
@@ -1820,11 +1814,7 @@ void ConfiguredProxyResolutionService::OnProxyConfigChanged(
   }
 
   CHECK(config_);
-  ProxyConfig new_config = config_->value();
-  new_config.set_dynamic_routing_config(
-      effective_config.value().dynamic_routing_config());
-  config_ =
-      ProxyConfigWithAnnotation(new_config, config_->traffic_annotation());
+  UpdateEffectiveConfig(config_->value());
 
   const bool is_dynamic_routing_ready = IsReady();
   if (!is_dynamic_routing_ready) {
@@ -1890,13 +1880,24 @@ bool ConfiguredProxyResolutionService::ApplySystemImplicitBypassRules(
   return true;
 }
 
+void ConfiguredProxyResolutionService::UpdateEffectiveConfig(
+    ProxyConfig base_config) {
+  CHECK(fetched_config_);
+  base_config.set_proxy_override_rules(
+      fetched_config_->value().proxy_override_rules());
+  base_config.set_dynamic_routing_config(
+      fetched_config_->value().dynamic_routing_config());
+  config_ = ProxyConfigWithAnnotation(std::move(base_config),
+                                      fetched_config_->traffic_annotation());
+}
+
 void ConfiguredProxyResolutionService::InitializeUsingLastFetchedConfig() {
   ResetProxyConfig(false, ShouldResetPacRetryStateForNextReset());
 
   DCHECK(fetched_config_);
   if (ShouldUseSystemProxyResolver(fetched_config_->value()) ||
       !fetched_config_->value().HasAutomaticSettings()) {
-    config_ = fetched_config_;
+    UpdateEffectiveConfig(fetched_config_->value());
     SetPacReadyAndResumePendingRequests();
     return;
   }

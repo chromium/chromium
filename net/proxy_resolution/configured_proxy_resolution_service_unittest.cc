@@ -8763,4 +8763,155 @@ TEST_F(ConfiguredProxyResolutionServiceTest,
             pending->request->GetLoadState());
 }
 
+namespace {
+
+ProxyConfig MakePacConfigWithOverlays(
+    bool pac_mandatory,
+    const ProxyConfig::ProxyOverrideRule& override_rule,
+    const ProxyConfig::DynamicRoutingRule& pvd_rule) {
+  ProxyConfig config =
+      ProxyConfig::CreateFromCustomPacURL(GURL("http://foopy/proxy.pac"));
+  config.set_pac_mandatory(pac_mandatory);
+  config.proxy_rules().ParseFromString("http=manual_proxy:8080");
+  config.set_proxy_override_rules({override_rule});
+  ProxyConfig::DynamicRoutingConfig dynamic_config;
+  dynamic_config.routing_rules = {pvd_rule};
+  config.set_dynamic_routing_config(std::move(dynamic_config));
+  return config;
+}
+
+int ResolveProxySynchronously(ConfiguredProxyResolutionService* service,
+                              const std::string& url,
+                              ProxyInfo* info) {
+  TestCompletionCallback callback;
+  std::unique_ptr<ProxyResolutionRequest> request;
+  return service->ResolveProxy(
+      GURL(url), std::string(), NetworkAnonymizationKey(),
+      handles::kInvalidNetworkHandle, info, callback.callback(), &request,
+      NetLogWithSource(), DEFAULT_PRIORITY);
+}
+
+void ExpectEffectiveConfigOverlays(
+    const ConfiguredProxyResolutionService& service,
+    const ProxyConfig::ProxyOverrideRule& expected_override,
+    const ProxyConfig::DynamicRoutingRule& expected_pvd_rule) {
+  ASSERT_TRUE(service.config().has_value());
+  EXPECT_THAT(service.config()->value().dynamic_routing_config().routing_rules,
+              ElementsAre(expected_pvd_rule));
+  EXPECT_THAT(service.config()->value().proxy_override_rules(),
+              ElementsAre(expected_override));
+}
+
+}  // namespace
+
+TEST_F(ConfiguredProxyResolutionServiceTest,
+       DynamicRoutingUpdateDuringPacInitPreservedOnPacSuccess) {
+  mock_host_resolver_ = std::make_unique<MockCachingHostResolver>();
+  const ProxyList override_proxy = CreateProxyList(kProxy1);
+  const auto override_rule =
+      CreateOverrideRule("http://override.test", override_proxy);
+  const auto stale_pvd_rule = CreateDynamicRoutingRule(
+      "stale.test", "old_pvd:443", ProxyServer::SCHEME_HTTPS);
+  const auto fresh_pvd_rule = CreateDynamicRoutingRule(
+      "fresh.test", "new_pvd:443", ProxyServer::SCHEME_HTTPS);
+
+  auto [resolver, service, config_service, factory] =
+      CreateServiceWithPacResolver(MakePacConfigWithOverlays(
+          /*pac_mandatory=*/false, override_rule, stale_pvd_rule));
+  auto pending = StartAsyncResolve(service.get(), "http://fresh.test");
+  config_service->SetDynamicRoutingConfig(/*is_update_in_progress=*/false,
+                                          {fresh_pvd_rule});
+  CompletePendingPacInit(factory, resolver.get());
+
+  EXPECT_THAT(pending->callback.WaitForResult(), IsOk());
+  EXPECT_EQ("HTTPS new_pvd:443", pending->info.ToPacString());
+  ExpectEffectiveConfigOverlays(*service, override_rule, fresh_pvd_rule);
+
+  ProxyInfo override_info;
+  EXPECT_THAT(ResolveProxySynchronously(service.get(), "http://override.test",
+                                        &override_info),
+              IsOk());
+  EXPECT_TRUE(override_info.proxy_list().Equals(override_proxy));
+
+  auto base_req = StartAsyncResolve(service.get(), "http://stale.test");
+  ASSERT_EQ(1u, resolver->pending_jobs().size());
+  resolver->pending_jobs()[0]->results()->UseNamedProxy("pac_proxy:8080");
+  resolver->pending_jobs()[0]->CompleteNow(OK);
+  EXPECT_THAT(base_req->callback.WaitForResult(), IsOk());
+  EXPECT_EQ("PROXY pac_proxy:8080", base_req->info.ToPacString());
+}
+
+TEST_F(ConfiguredProxyResolutionServiceTest,
+       DynamicRoutingUpdateDuringPacInitPreservedOnNonMandatoryPacFailure) {
+  mock_host_resolver_ = std::make_unique<MockCachingHostResolver>();
+  const ProxyList override_proxy = CreateProxyList(kProxy1);
+  const auto override_rule =
+      CreateOverrideRule("http://override.test", override_proxy);
+  const auto stale_pvd_rule = CreateDynamicRoutingRule(
+      "stale.test", "old_pvd:443", ProxyServer::SCHEME_HTTPS);
+  const auto fresh_pvd_rule = CreateDynamicRoutingRule(
+      "fresh.test", "new_pvd:443", ProxyServer::SCHEME_HTTPS);
+
+  auto [resolver, service, config_service, factory] =
+      CreateServiceWithPacResolver(MakePacConfigWithOverlays(
+          /*pac_mandatory=*/false, override_rule, stale_pvd_rule));
+  auto pending = StartAsyncResolve(service.get(), "http://fresh.test");
+  config_service->SetDynamicRoutingConfig(/*is_update_in_progress=*/false,
+                                          {fresh_pvd_rule});
+  ASSERT_EQ(1u, factory->pending_requests().size());
+  factory->pending_requests()[0]->CompleteNow(ERR_PAC_SCRIPT_FAILED, nullptr);
+
+  EXPECT_THAT(pending->callback.WaitForResult(), IsOk());
+  EXPECT_EQ("HTTPS new_pvd:443", pending->info.ToPacString());
+  ExpectEffectiveConfigOverlays(*service, override_rule, fresh_pvd_rule);
+
+  ProxyInfo override_info;
+  EXPECT_THAT(ResolveProxySynchronously(service.get(), "http://override.test",
+                                        &override_info),
+              IsOk());
+  EXPECT_TRUE(override_info.proxy_list().Equals(override_proxy));
+
+  ProxyInfo fallback_info;
+  EXPECT_THAT(ResolveProxySynchronously(service.get(), "http://stale.test",
+                                        &fallback_info),
+              IsOk());
+  EXPECT_EQ("PROXY manual_proxy:8080", fallback_info.ToPacString());
+}
+
+TEST_F(ConfiguredProxyResolutionServiceTest,
+       DynamicRoutingUpdateDuringPacInitPreservedOnMandatoryPacFailure) {
+  mock_host_resolver_ = std::make_unique<MockCachingHostResolver>();
+  const ProxyList override_proxy = CreateProxyList(kProxy1);
+  const auto override_rule =
+      CreateOverrideRule("http://override.test", override_proxy);
+  const auto stale_pvd_rule = CreateDynamicRoutingRule(
+      "stale.test", "old_pvd:443", ProxyServer::SCHEME_HTTPS);
+  const auto fresh_pvd_rule = CreateDynamicRoutingRule(
+      "fresh.test", "new_pvd:443", ProxyServer::SCHEME_HTTPS);
+
+  auto [resolver, service, config_service, factory] =
+      CreateServiceWithPacResolver(MakePacConfigWithOverlays(
+          /*pac_mandatory=*/true, override_rule, stale_pvd_rule));
+  auto pending = StartAsyncResolve(service.get(), "http://fresh.test");
+  config_service->SetDynamicRoutingConfig(/*is_update_in_progress=*/false,
+                                          {fresh_pvd_rule});
+  ASSERT_EQ(1u, factory->pending_requests().size());
+  factory->pending_requests()[0]->CompleteNow(ERR_PAC_SCRIPT_FAILED, nullptr);
+
+  EXPECT_THAT(pending->callback.WaitForResult(), IsOk());
+  EXPECT_EQ("HTTPS new_pvd:443", pending->info.ToPacString());
+  ExpectEffectiveConfigOverlays(*service, override_rule, fresh_pvd_rule);
+
+  ProxyInfo override_info;
+  EXPECT_THAT(ResolveProxySynchronously(service.get(), "http://override.test",
+                                        &override_info),
+              IsOk());
+  EXPECT_TRUE(override_info.proxy_list().Equals(override_proxy));
+
+  ProxyInfo unmatched_info;
+  EXPECT_THAT(ResolveProxySynchronously(service.get(), "http://stale.test",
+                                        &unmatched_info),
+              IsError(ERR_MANDATORY_PROXY_CONFIGURATION_FAILED));
+}
+
 }  // namespace net
