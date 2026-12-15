@@ -816,14 +816,13 @@ std::optional<bool> WaylandSurface::ApplyPendingState() {
   }
 
   CHECK_LE(pending_state_.damage_px.size(), 1u, base::NotFatalUntil::M163);
+  // Damage is meaningless without a buffer, so drop it in that case.
   if (pending_state_.damage_px.empty() ||
-      pending_state_.damage_px.back().IsEmpty()) {
+      pending_state_.damage_px.back().IsEmpty() || !pending_state_.buffer) {
     pending_state_.damage_px.clear();
     state_ = pending_state_;
     return needs_commit;
   }
-
-  CHECK(pending_state_.buffer, base::NotFatalUntil::M163);
 
   gfx::Rect damage = ScaleToEnclosingRect(
       pending_state_.damage_px.back(), 1.f / GetWaylandScale(pending_state_));

@@ -71,6 +71,28 @@ TEST_P(WaylandSurfaceTest, SurfaceReenterOutput) {
   EXPECT_THAT(wayland_surface->entered_outputs(), ElementsAre(output_id));
 }
 
+// Regression test for crbug.com/596282553: damage without a buffer must be
+// dropped instead of failing a CHECK.
+TEST_P(WaylandSurfaceTest, DamageWithoutBufferIsDropped) {
+  WaylandSurface* wayland_surface = window_->root_surface();
+  const uint32_t surface_id = wayland_surface->get_surface_id();
+
+  PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
+    auto* mock_surface = server->GetObject<wl::MockSurface>(surface_id);
+    EXPECT_CALL(*mock_surface, Damage(_, _, _, _)).Times(0);
+  });
+
+  wayland_surface->AttachBuffer(nullptr);
+  wayland_surface->UpdateBufferDamageRegion(gfx::Rect(kDefaultSize));
+  EXPECT_TRUE(wayland_surface->ApplyPendingState().has_value());
+  wayland_surface->Commit(true);
+
+  PostToServerAndWait([surface_id](wl::TestWaylandServerThread* server) {
+    Mock::VerifyAndClearExpectations(
+        server->GetObject<wl::MockSurface>(surface_id));
+  });
+}
+
 INSTANTIATE_TEST_SUITE_P(XdgVersionStableTest,
                          WaylandSurfaceTest,
                          ::testing::Values(wl::ServerConfig{}));
