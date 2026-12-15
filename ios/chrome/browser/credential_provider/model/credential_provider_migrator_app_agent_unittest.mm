@@ -54,6 +54,7 @@
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
+#import "ios/chrome/browser/signin/model/signin_test_util.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/browser/webauthn/model/ios_passkey_model_factory.h"
@@ -85,7 +86,13 @@ class CredentialProviderMigratorAppAgentTest : public PlatformTest {
     PlatformTest::SetUp();
     ClearAppGroupUserDefaults();
 
-    profile_ = profile_manager_.AddProfileWithBuilder(CreateProfileBuilder());
+    TestProfileIOS::Builder builder = CreateProfileBuilder();
+    builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
+    profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
     passkey_model_ = static_cast<webauthn::TestPasskeyModel*>(
         IOSPasskeyModelFactory::GetForProfile(profile_));
 
@@ -140,15 +147,11 @@ class CredentialProviderMigratorAppAgentTest : public PlatformTest {
     PlatformTest::TearDown();
   }
 
-  // Returns a `TestProfileIOS::Builder` configured with the factories required
-  // by `CredentialProviderMigratorAppAgent`.
+  // Returns a `TestProfileIOS::Builder` configured with the password store and
+  // passkey model testing factories required by
+  // `CredentialProviderMigratorAppAgent`.
   TestProfileIOS::Builder CreateProfileBuilder() {
     TestProfileIOS::Builder builder;
-    builder.AddTestingFactory(
-        AuthenticationServiceFactory::GetInstance(),
-        AuthenticationServiceFactory::GetDefaultFactory());
-    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
-                              base::BindOnce(&CreateTestSyncService));
     builder.AddTestingFactory(
         IOSChromeProfilePasswordStoreFactory::GetInstance(),
         base::BindOnce(&password_manager::BuildPasswordStore<
@@ -506,11 +509,6 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
 
   FakeSystemIdentity* managed_identity =
       [FakeSystemIdentity fakeManagedIdentity];
-  FakeSystemIdentityManager* system_identity_manager =
-      FakeSystemIdentityManager::FromSystemIdentityManager(
-          GetApplicationContext()->GetSystemIdentityManager());
-  system_identity_manager->AddIdentity(managed_identity);
-  system_identity_manager->WaitForServiceCallbacksToComplete();
 
   ArchivableCredential* managed_new_credential = FreshPasskeyCredential({
       .gaia = managed_identity.gaiaId.ToNSString(),
@@ -527,11 +525,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return CreateTemporalStore().credentials.count == 1u; }));
 
-  TestProfileIOS* managed_profile =
-      profile_manager_.AddManagedProfileForGaiaIDWithBuilder(
-          managed_identity.gaiaId, CreateProfileBuilder());
-  AuthenticationServiceFactory::GetForProfile(managed_profile)
-      ->SignIn(managed_identity, signin_metrics::AccessPoint::kStartPage);
+  TestProfileIOS* managed_profile = AddManagedProfileWithBuilder(
+      profile_manager_, managed_identity, CreateProfileBuilder());
 
   ProfileState* managed_profile_state =
       [[ProfileState alloc] initWithAppState:app_state_];
@@ -648,11 +643,6 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
 
   FakeSystemIdentity* managed_identity =
       [FakeSystemIdentity fakeManagedIdentity];
-  FakeSystemIdentityManager* system_identity_manager =
-      FakeSystemIdentityManager::FromSystemIdentityManager(
-          GetApplicationContext()->GetSystemIdentityManager());
-  system_identity_manager->AddIdentity(managed_identity);
-  system_identity_manager->WaitForServiceCallbacksToComplete();
 
   ArchivableCredential* personal_credential =
       FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()});
@@ -674,11 +664,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   AuthenticationServiceFactory::GetForProfile(profile_)->SignOut(
       signin_metrics::ProfileSignout::kTest);
 
-  TestProfileIOS* managed_profile =
-      profile_manager_.AddManagedProfileForGaiaIDWithBuilder(
-          managed_identity.gaiaId, CreateProfileBuilder());
-  AuthenticationServiceFactory::GetForProfile(managed_profile)
-      ->SignIn(managed_identity, signin_metrics::AccessPoint::kStartPage);
+  TestProfileIOS* managed_profile = AddManagedProfileWithBuilder(
+      profile_manager_, managed_identity, CreateProfileBuilder());
 
   ProfileState* managed_profile_state =
       [[ProfileState alloc] initWithAppState:app_state_];
@@ -720,11 +707,6 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
 
   FakeSystemIdentity* managed_identity =
       [FakeSystemIdentity fakeManagedIdentity];
-  FakeSystemIdentityManager* system_identity_manager =
-      FakeSystemIdentityManager::FromSystemIdentityManager(
-          GetApplicationContext()->GetSystemIdentityManager());
-  system_identity_manager->AddIdentity(managed_identity);
-  system_identity_manager->WaitForServiceCallbacksToComplete();
 
   ArchivableCredential* stale_credential = TestPasskeyCredential({
       .gaia = identity_.gaiaId.ToNSString(),
@@ -745,11 +727,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return CreateTemporalStore().credentials.count == 1u; }));
 
-  TestProfileIOS* managed_profile =
-      profile_manager_.AddManagedProfileForGaiaIDWithBuilder(
-          managed_identity.gaiaId, CreateProfileBuilder());
-  AuthenticationServiceFactory::GetForProfile(managed_profile)
-      ->SignIn(managed_identity, signin_metrics::AccessPoint::kStartPage);
+  TestProfileIOS* managed_profile = AddManagedProfileWithBuilder(
+      profile_manager_, managed_identity, CreateProfileBuilder());
 
   ProfileState* managed_profile_state =
       [[ProfileState alloc] initWithAppState:app_state_];
@@ -794,17 +773,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
 
   FakeSystemIdentity* managed_identity =
       [FakeSystemIdentity fakeManagedIdentity];
-  FakeSystemIdentityManager* system_identity_manager =
-      FakeSystemIdentityManager::FromSystemIdentityManager(
-          GetApplicationContext()->GetSystemIdentityManager());
-  system_identity_manager->AddIdentity(managed_identity);
-  system_identity_manager->WaitForServiceCallbacksToComplete();
-
-  TestProfileIOS* managed_profile =
-      profile_manager_.AddManagedProfileForGaiaIDWithBuilder(
-          managed_identity.gaiaId, CreateProfileBuilder());
-  AuthenticationServiceFactory::GetForProfile(managed_profile)
-      ->SignIn(managed_identity, signin_metrics::AccessPoint::kStartPage);
+  TestProfileIOS* managed_profile = AddManagedProfileWithBuilder(
+      profile_manager_, managed_identity, CreateProfileBuilder());
 
   ProfileState* managed_profile_state =
       [[ProfileState alloc] initWithAppState:app_state_];
