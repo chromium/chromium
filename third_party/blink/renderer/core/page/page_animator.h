@@ -77,9 +77,17 @@ class CORE_EXPORT PageAnimator final : public GarbageCollected<PageAnimator> {
   void ReportFrameAnimations(cc::AnimationHost* animation_host);
 
  private:
+  // Schedules a follow-up animation frame for each non-throttled, active
+  // document if a re-entrant `ServiceScriptedAnimations()` call was deferred.
+  void MaybeScheduleDeferredAnimations();
+
   Member<Page> page_;
-  bool servicing_animations_;
-  bool updating_layout_and_style_for_painting_;
+  bool servicing_animations_ = false;
+  // True if a re-entrant `ServiceScriptedAnimations()` call was deferred while
+  // `servicing_animations_` was true and a follow-up frame should be scheduled
+  // once outer servicing finishes.
+  bool has_deferred_service_scripted_animations_ = false;
+  bool updating_layout_and_style_for_painting_ = false;
   bool suppress_frame_requests_workaround_for704763_only_ = false;
   AnimationClock animation_clock_;
 
