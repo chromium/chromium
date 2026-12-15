@@ -106,11 +106,9 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/grit/contextual_tasks_extension_resources.h"
 #include "chrome/grit/contextual_tasks_extension_resources_map.h"
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
-#endif
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1031,7 +1029,7 @@ void ContextualTasksUIBase::MoveTaskUiToNewTab() {
 }
 
 void ContextualTasksUIBase::ShowThreadHistory() {
-#if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   lens::ClientToSearchMessage message;
   message.mutable_open_threads_view();
 
@@ -1436,12 +1434,10 @@ bool ContextualTasksUIBase::CanExpandToFullTab() const {
 }
 
 void ContextualTasksUIBase::UpdateExpandButtonEnabled(bool enabled) {
-#if !BUILDFLAG(IS_ANDROID)
   if (contextual_tasks_toolbar::mojom::Page* toolbar_page =
           GetToolbarPageRemote()) {
     toolbar_page->SetExpandButtonEnabled(enabled);
   }
-#endif
 }
 
 const std::optional<std::string>& ContextualTasksUIBase::GetThreadTitle() {

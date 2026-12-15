@@ -47,7 +47,6 @@
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"  // nogncheck
 #include "chrome/test/user_education/mock_browser_user_education_interface.h"
 #include "components/feature_engagement/public/feature_constants.h"
-#include "third_party/lens_server_proto/search_communication.pb.h"
 #include "ui/actions/actions.h"  // nogncheck
 #include "ui/base/pointer/touch_ui_controller.h"
 #endif
@@ -84,6 +83,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_web_ui.h"
 #include "content/public/test/web_contents_tester.h"
+#include "extensions/buildflags/buildflags.h"
 #include "google_apis/gaia/gaia_auth_test_util.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_urls.h"
@@ -107,6 +107,10 @@
 #include "ui/webui/tracked_element/tracked_element_handler.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "third_party/lens_server_proto/search_communication.pb.h"
+#endif
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
@@ -3920,9 +3924,6 @@ TEST_F(ContextualTasksUiTest, MoveTaskUiToNewTab_CallsUiService) {
   contextual_tasks_ui->MoveTaskUiToNewTab();
 }
 
-// MockToolbarPage and the toolbar page remote are desktop-only, so these tests
-// cannot be compiled on Android.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksUiTest, OnAiPageStatusChanged) {
   content::TestWebUI web_ui;
   web_ui.set_web_contents(embedded_web_contents_.get());
@@ -3949,7 +3950,6 @@ TEST_F(ContextualTasksUiTest, NotifyAiPageStatusChanged_Unbound_SafeNoOp) {
   auto contextual_tasks_ui = std::make_unique<ContextualTasksUI>(&web_ui);
   contextual_tasks_ui->NotifyAiPageStatusChanged(true);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ContextualTasksUiTest, ShowThreadHistory_SafeNoOp) {
   content::TestWebUI web_ui;
@@ -4193,9 +4193,6 @@ TEST_F(ContextualTasksUiTest, OnLogoPointerDown_Legacy) {
   legacy_ui->OnLogoPointerDown();
 }
 
-// ContextualTasksUI::UpdateExpandButtonEnabled() only forwards to the toolbar
-// page on desktop, so this test would hang waiting on the mock on Android.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksUiTest, UpdateExpandButtonEnabled) {
   content::TestWebUI web_ui;
   web_ui.set_web_contents(embedded_web_contents_.get());
@@ -4226,7 +4223,6 @@ TEST_F(ContextualTasksUiTest, UpdateExpandButtonEnabled) {
   ui_interface->UpdateExpandButtonEnabled(false);
   run_loop_false.Run();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ContextualTasksUiTest, CreateNewThread_NoPanelController_SafeNoOp) {
   content::TestWebUI web_ui;
@@ -6168,7 +6164,6 @@ TEST_F(ContextualTasksUiTest,
       false);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksUiTest, ShowThreadHistory_NoPanelController_SafeNoOp) {
   content::TestWebUI web_ui;
   web_ui.set_web_contents(embedded_web_contents_.get());
@@ -6179,6 +6174,7 @@ TEST_F(ContextualTasksUiTest, ShowThreadHistory_NoPanelController_SafeNoOp) {
   controller.ShowThreadHistory();
 }
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 TEST_F(ContextualTasksUiTest, ShowThreadHistory_PostsOpenThreadsViewMessage) {
   content::TestWebUI web_ui;
   web_ui.set_web_contents(embedded_web_contents_.get());
@@ -6254,6 +6250,7 @@ TEST_F(
   ASSERT_TRUE(dispatched_message.has_value());
   EXPECT_TRUE(dispatched_message->has_open_threads_view());
 }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 TEST_F(ContextualTasksUiTest,
        GetContextualTasksLoadTimeData_BaseIncludesOverflowAndToolbarKeys) {
@@ -6402,7 +6399,6 @@ TEST_F(ContextualTasksUiTest, TrackedElementsRegistered_PostRearchitecture) {
   ASSERT_TRUE(handler);
   EXPECT_NE(handler->context(), ui::ElementContext());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace {
 
