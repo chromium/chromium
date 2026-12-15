@@ -20,32 +20,39 @@
           </div>
         </div>
       ` : html`
-        <div class="section-list">
-          ${this.files.map((item, index) => html`
-            <a class="file-row widget-file"
-                data-file-type="${this.getFileType_(item.iconUrl)}"
-                href="${item.itemUrl}"
-                data-index="${index}"
-                title="${item.title}"
-                @click="${this.onFileClick_}">
-              <div class="hover-layer" aria-hidden="true"></div>
-              <div class="row-mark">
-                <img is="cr-auto-img"
-                    class="file-icon"
-                    draggable="false"
-                    alt=""
-                    .autoSrc="${item.iconUrl}">
-              </div>
-              <div class="widget-file-info">
-                <div class="widget-file-title">${item.title}</div>
-                <div class="widget-file-description ${item.hasMention ?
-                    'mention' : ''}">
-                  ${item.justificationText}
-                </div>
-              </div>
-            </a>
-          `)}
-        </div>
+        ${this.visibleSections_.map(section => html`
+          <div class="section-group">
+            ${section.label ? html`
+              <div class="section-header">${section.label}</div>
+            ` : ''}
+            <div class="section-list">
+              ${section.items.map(item => html`
+                <a class="file-row widget-file"
+                    data-file-type="${this.getFileType_(item.file.iconUrl)}"
+                    href="${item.file.itemUrl}"
+                    data-index="${item.originalIndex}"
+                    title="${item.file.title}"
+                    @click="${this.onFileClick_}">
+                  <div class="hover-layer" aria-hidden="true"></div>
+                  <div class="row-mark">
+                    <img is="cr-auto-img"
+                        class="file-icon"
+                        draggable="false"
+                        alt=""
+                        .autoSrc="${item.file.iconUrl}">
+                  </div>
+                  <div class="widget-file-info">
+                    <div class="widget-file-title">${item.file.title}</div>
+                    <div class="widget-file-description ${item.file.hasMention ?
+                        'mention' : ''}">
+                      ${item.file.justificationText}
+                    </div>
+                  </div>
+                </a>
+              `)}
+            </div>
+          </div>
+        `)}
       `}
     ` : html`
       ${this.files.map((item, index) => html`

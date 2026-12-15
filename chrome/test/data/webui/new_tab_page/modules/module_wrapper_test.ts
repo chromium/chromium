@@ -926,17 +926,22 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
             moduleWrapper.style.height = '276px';
             document.body.appendChild(moduleWrapper);
             await microtasksFinished();
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            await microtasksFinished();
 
             const moduleStyle = getComputedStyle(moduleElement);
             assertEquals('flex', moduleStyle.display);
             assertEquals('column', moduleStyle.flexDirection);
 
-            // The items list overflows and is clipped.
+            // The items list fits only the rows that do not overflow.
             const root = fileSuggestion.shadowRoot;
             const filesList = root.querySelector<HTMLElement>('#filesList')!;
-            assertTrue(filesList.scrollHeight > filesList.clientHeight);
+            assertTrue(filesList.scrollHeight <= filesList.clientHeight);
+            assertTrue(
+                root.querySelectorAll('.file-row:not([hidden])').length <
+                files.length);
 
-            // The rounded frame stays inside the wrapper's bottom padding, and
+            // The frame stays inside the wrapper's bottom padding, and
             // the see more link stays fully visible below the list.
             const wrapperRect = moduleWrapper.getBoundingClientRect();
             const frameRect =
