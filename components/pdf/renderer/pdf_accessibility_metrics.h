@@ -64,8 +64,9 @@ enum class ListEndReason {
   kParagraph = 7,
   kHeading = 8,
   kTable = 9,
+  kCellEnd = 10,
 
-  kMaxValue = kTable,
+  kMaxValue = kCellEnd,
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:PdfAccessibilityListEndReason)
 

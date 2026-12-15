@@ -295,11 +295,12 @@ class PdfAccessibilityTreeBuilderHeuristic {
       const chrome_pdf::AccessibilityFormGraphicInfo* graphic);
 
   // Creates a `kListItem` node for `run_context` with `marker_kind`, updating
-  // `list_levels_` to open a new list, nest inside the previous item, or pop
-  // outdented levels.
+  // `list_levels_` to open a new list in `container_node`, nest inside the
+  // previous item, or pop outdented levels.
   ui::AXNodeData* CreateListItemNode(const TextRunContext& run_context,
                                      const ListMarkerKind& marker_kind,
-                                     std::vector<ListLevel> levels);
+                                     std::vector<ListLevel> levels,
+                                     ui::AXNodeData* container_node);
 
   ui::AXNodeData* CreateLineBreakingNode(ax::mojom::Role role,
                                          const std::string& language);
@@ -408,9 +409,9 @@ class PdfAccessibilityTreeBuilderHeuristic {
       const HeuristicTable& table,
       const HeuristicPageProperties& page_properties);
 
-  // Populates `cell_node` with the text runs of `cell`, wrapping paragraphs in
-  // `kParagraph` when the cell has multiple paragraphs and leaving plain
-  // single-paragraph cells unwrapped.
+  // Populates `cell_node` with the text runs of `cell`, building lists and
+  // multiple paragraphs when present and leaving plain single-paragraph cells
+  // unwrapped.
   void BuildTableCellContents(const HeuristicTableCell& cell,
                               const HeuristicPageProperties& page_properties,
                               ui::AXNodeData* cell_node);

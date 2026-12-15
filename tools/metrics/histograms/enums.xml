@@ -24405,6 +24405,7 @@ Called by update_net_error_codes.py.-->
   <int value="7" label="Paragraph"/>
   <int value="8" label="Heading"/>
   <int value="9" label="Table"/>
+  <int value="10" label="Table cell end"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/pdf/renderer/pdf_accessibility_metrics.h:PdfAccessibilityListEndReason) -->

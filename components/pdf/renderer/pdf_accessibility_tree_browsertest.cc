@@ -13111,6 +13111,249 @@ TEST_F(PdfAccessibilityTreeTest,
   CheckPlainCell(GetGridTableCell(table, 1u, 1u), "B2");
 }
 
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellUnorderedList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+  base::HistogramTester histogram_tester;
+
+  // 2 rows x 3 cols so swapped row and column logic fails.
+  constexpr auto kCols = std::to_array<float>({50.0f, 180.0f, 310.0f, 440.0f});
+  constexpr auto kRows = std::to_array<float>({50.0f, 140.0f, 180.0f});
+  page_objects_.line_segments = CreateGridLineSegments(kCols, kRows);
+
+  // Cell (0, 1) holds a combined unordered list and cell (0, 2) holds a
+  // standalone bullet list, emitted interleaved row by row. Cell (0, 2)'s
+  // longer first item sits between cell (0, 1)'s items in stream order, so
+  // per-cell char counting keeps (0, 1)'s length ratio at 100%.
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"Header", "• Cats", "•", "Long item", "• Dogs", "•", "Two", "A2", "B2",
+       "C2"},
+      {
+          gfx::RectF(55.0f, 55.0f, 60.0f, 12.0f),    // "Header" in (0, 0)
+          gfx::RectF(185.0f, 55.0f, 60.0f, 12.0f),   // "• Cats" in (0, 1)
+          gfx::RectF(315.0f, 55.0f, 10.0f, 12.0f),   // "•" in (0, 2)
+          gfx::RectF(330.0f, 55.0f, 90.0f, 12.0f),   // "Long item" in (0, 2)
+          gfx::RectF(185.0f, 69.0f, 60.0f, 12.0f),   // "• Dogs" in (0, 1)
+          gfx::RectF(315.0f, 69.0f, 10.0f, 12.0f),   // "•" in (0, 2)
+          gfx::RectF(330.0f, 69.0f, 40.0f, 12.0f),   // "Two" in (0, 2)
+          gfx::RectF(55.0f, 150.0f, 30.0f, 12.0f),   // "A2" in (1, 0)
+          gfx::RectF(185.0f, 150.0f, 30.0f, 12.0f),  // "B2" in (1, 1)
+          gfx::RectF(315.0f, 150.0f, 30.0f, 12.0f),  // "C2" in (1, 2)
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* table = page->GetChildAtIndex(0u);
+  EXPECT_EQ(2, table->GetTableDomRowCount());
+  EXPECT_EQ(3, table->GetTableDomColCount());
+
+  CheckPlainCell(GetGridTableCell(table, 0u, 0u), "Header");
+
+  const ui::AXNode* cell_0_1 = GetGridTableCell(table, 0u, 1u);
+  ASSERT_NE(nullptr, cell_0_1);
+  ASSERT_EQ(1u, cell_0_1->GetChildCount());
+  CheckUnorderedList(cell_0_1->GetChildAtIndex(0u), {"Cats", "Dogs"});
+
+  const ui::AXNode* cell_0_2 = GetGridTableCell(table, 0u, 2u);
+  ASSERT_NE(nullptr, cell_0_2);
+  ASSERT_EQ(1u, cell_0_2->GetChildCount());
+  CheckUnorderedList(cell_0_2->GetChildAtIndex(0u), {"Long item", "Two"});
+
+  CheckPlainCell(GetGridTableCell(table, 1u, 0u), "A2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 1u), "B2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 2u), "C2");
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ListEndReason", ListEndReason::kCellEnd, 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ListLastItemLengthRatio", 100, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ListLastItemLengthRatio", 33, 1);
+}
+
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellOrderedList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+  base::HistogramTester histogram_tester;
+
+  constexpr auto kCols = std::to_array<float>({50.0f, 180.0f, 310.0f, 440.0f});
+  constexpr auto kRows = std::to_array<float>({50.0f, 140.0f, 180.0f});
+  page_objects_.line_segments = CreateGridLineSegments(kCols, kRows);
+
+  // Cell (0, 0) starts with plain text followed by an ordered list whose first
+  // item is bold before a normal second item, testing `CellHasMultipleBlocks()`
+  // lookahead deduplication and heading-skip in
+  // `ContinuesOrConfirmsOrderedList()`. Cell (0, 1) has an indented ordered
+  // item wrapping back left onto an all-caps line while "Side" in (0, 2) sits
+  // on the same line, testing `GetLineRightEdgeForSubset()` and heading-skip in
+  // `IsOrderedListStartConfirmed()` and `BreakAtListBoundary()`. Cell (0, 2)
+  // has a single unconfirmed "1. Only" that stays plain text.
+  const std::vector<std::string> words = {
+      "Steps:",    "1. First ", "1. Only ", "1. First", "WRAPS", "Side",
+      "2. Second", "2. Next",   "A2",       "B2",       "C2",
+  };
+  std::vector<chrome_pdf::AccessibilityTextStyleInfo> styles(
+      words.size(), CreateNormalStyle());
+  styles[3] = CreateBoldStyle();
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      words,
+      {
+          gfx::RectF(55.0f, 55.0f, 50.0f, 12.0f),    // "Steps:" in (0, 0)
+          gfx::RectF(195.0f, 55.0f, 110.0f, 12.0f),  // "1. First " in (0, 1)
+          gfx::RectF(315.0f, 55.0f, 80.0f, 12.0f),   // "1. Only " in (0, 2)
+          gfx::RectF(55.0f, 69.0f, 80.0f, 12.0f),    // "1. First" in (0, 0)
+          gfx::RectF(185.0f, 69.0f, 60.0f, 12.0f),   // "WRAPS" in (0, 1)
+          gfx::RectF(315.0f, 69.0f, 115.0f, 12.0f),  // "Side" in (0, 2)
+          gfx::RectF(55.0f, 83.0f, 90.0f, 12.0f),    // "2. Second" in (0, 0)
+          gfx::RectF(195.0f, 83.0f, 70.0f, 12.0f),   // "2. Next" in (0, 1)
+          gfx::RectF(55.0f, 150.0f, 30.0f, 12.0f),   // "A2" in (1, 0)
+          gfx::RectF(185.0f, 150.0f, 30.0f, 12.0f),  // "B2" in (1, 1)
+          gfx::RectF(315.0f, 150.0f, 30.0f, 12.0f),  // "C2" in (1, 2)
+      },
+      /*directions=*/{}, styles);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* table = page->GetChildAtIndex(0u);
+  const ui::AXNode* cell_0_0 = GetGridTableCell(table, 0u, 0u);
+  ASSERT_NE(nullptr, cell_0_0);
+  ASSERT_EQ(2u, cell_0_0->GetChildCount());
+  CheckParagraph(cell_0_0->GetChildAtIndex(0u), "Steps:");
+  CheckOrderedList(cell_0_0->GetChildAtIndex(1u), {"First", "Second"},
+                   {"1. ", "2. "});
+
+  const ui::AXNode* cell_0_1 = GetGridTableCell(table, 0u, 1u);
+  ASSERT_NE(nullptr, cell_0_1);
+  ASSERT_EQ(1u, cell_0_1->GetChildCount());
+  CheckOrderedList(cell_0_1->GetChildAtIndex(0u), {"First WRAPS", "Next"},
+                   {"1. ", "2. "});
+
+  CheckPlainCell(GetGridTableCell(table, 0u, 2u), "1. Only Side");
+  CheckPlainCell(GetGridTableCell(table, 1u, 0u), "A2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 1u), "B2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 2u), "C2");
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ListEndReason", ListEndReason::kCellEnd, 2);
+  // Lookahead is recorded once per candidate start (cells (0, 0) and (0, 1)),
+  // not duplicated by `CellHasMultipleBlocks()`.
+  histogram_tester.ExpectTotalCount(
+      "Accessibility.PdfHeuristics.OrderedListLookaheadLines", 2);
+}
+
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellNestedList) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+  base::HistogramTester histogram_tester;
+
+  constexpr auto kCols = std::to_array<float>({50.0f, 200.0f, 320.0f, 440.0f});
+  constexpr auto kRows = std::to_array<float>({50.0f, 150.0f, 190.0f});
+  page_objects_.line_segments = CreateGridLineSegments(kCols, kRows);
+
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"• Parent", "B1", "– Child A", "– Child B", "• Sibling", "C1", "A2",
+       "B2", "C2"},
+      {
+          gfx::RectF(55.0f, 55.0f, 80.0f, 12.0f),    // "• Parent" in (0, 0)
+          gfx::RectF(205.0f, 55.0f, 30.0f, 12.0f),   // "B1" in (0, 1)
+          gfx::RectF(85.0f, 69.0f, 90.0f, 12.0f),    // "– Child A" in (0, 0)
+          gfx::RectF(85.0f, 83.0f, 90.0f, 12.0f),    // "– Child B" in (0, 0)
+          gfx::RectF(55.0f, 97.0f, 80.0f, 12.0f),    // "• Sibling" in (0, 0)
+          gfx::RectF(325.0f, 55.0f, 30.0f, 12.0f),   // "C1" in (0, 2)
+          gfx::RectF(55.0f, 160.0f, 30.0f, 12.0f),   // "A2" in (1, 0)
+          gfx::RectF(205.0f, 160.0f, 30.0f, 12.0f),  // "B2" in (1, 1)
+          gfx::RectF(325.0f, 160.0f, 30.0f, 12.0f),  // "C2" in (1, 2)
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* table = page->GetChildAtIndex(0u);
+  const ui::AXNode* cell_0_0 = GetGridTableCell(table, 0u, 0u);
+  ASSERT_NE(nullptr, cell_0_0);
+  ASSERT_EQ(1u, cell_0_0->GetChildCount());
+
+  const ui::AXNode* outer_list = cell_0_0->GetChildAtIndex(0u);
+  EXPECT_EQ(ax::mojom::Role::kList, outer_list->GetRole());
+  EXPECT_EQ("ul", outer_list->GetStringAttribute(
+                      ax::mojom::StringAttribute::kHtmlTag));
+  ASSERT_EQ(2u, outer_list->GetChildCount());
+
+  const ui::AXNode* nested_list =
+      CheckListItemWithNestedList(outer_list->GetChildAtIndex(0u), "Parent");
+  ASSERT_NE(nullptr, nested_list);
+  CheckUnorderedList(nested_list, {"Child A", "Child B"}, "– ");
+  CheckListItem(outer_list->GetChildAtIndex(1u), "Sibling");
+
+  CheckPlainCell(GetGridTableCell(table, 0u, 1u), "B1");
+  CheckPlainCell(GetGridTableCell(table, 0u, 2u), "C1");
+  CheckPlainCell(GetGridTableCell(table, 1u, 0u), "A2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 1u), "B2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 2u), "C2");
+
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ListEndReason",
+      ListEndReason::kShallowerMarker, 1);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PdfHeuristics.ListEndReason", ListEndReason::kCellEnd, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ListMaxNestingDepth", 2, 1);
+}
+
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableCellListWithParagraphs) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+  base::HistogramTester histogram_tester;
+
+  constexpr auto kCols = std::to_array<float>({50.0f, 180.0f, 310.0f, 440.0f});
+  constexpr auto kRows = std::to_array<float>({50.0f, 180.0f, 220.0f});
+  page_objects_.line_segments = CreateGridLineSegments(kCols, kRows);
+
+  // Cell (0, 1) mixes an intro paragraph, an unordered list, and an outdented
+  // outro paragraph, so both surrounding paragraphs wrap in `kParagraph`.
+  const ui::AXNode* page = SetUpUniformHeuristicPage(
+      {"A1", "Intro:", "C1", "• Alpha", "• Beta", "Outro", "A2", "B2", "C2"},
+      {
+          gfx::RectF(55.0f, 55.0f, 30.0f, 12.0f),    // "A1" in (0, 0)
+          gfx::RectF(185.0f, 55.0f, 60.0f, 12.0f),   // "Intro:" in (0, 1)
+          gfx::RectF(315.0f, 55.0f, 30.0f, 12.0f),   // "C1" in (0, 2)
+          gfx::RectF(195.0f, 69.0f, 60.0f, 12.0f),   // "• Alpha" in (0, 1)
+          gfx::RectF(195.0f, 83.0f, 60.0f, 12.0f),   // "• Beta" in (0, 1)
+          gfx::RectF(185.0f, 97.0f, 50.0f, 12.0f),   // "Outro" in (0, 1)
+          gfx::RectF(55.0f, 190.0f, 30.0f, 12.0f),   // "A2" in (1, 0)
+          gfx::RectF(185.0f, 190.0f, 30.0f, 12.0f),  // "B2" in (1, 1)
+          gfx::RectF(315.0f, 190.0f, 30.0f, 12.0f),  // "C2" in (1, 2)
+      });
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* table = page->GetChildAtIndex(0u);
+  CheckPlainCell(GetGridTableCell(table, 0u, 0u), "A1");
+
+  const ui::AXNode* cell_0_1 = GetGridTableCell(table, 0u, 1u);
+  ASSERT_NE(nullptr, cell_0_1);
+  ASSERT_EQ(3u, cell_0_1->GetChildCount());
+  CheckParagraph(cell_0_1->GetChildAtIndex(0u), "Intro:");
+  CheckUnorderedList(cell_0_1->GetChildAtIndex(1u), {"Alpha", "Beta"});
+  CheckParagraph(cell_0_1->GetChildAtIndex(2u), "Outro");
+
+  CheckPlainCell(GetGridTableCell(table, 0u, 2u), "C1");
+  CheckPlainCell(GetGridTableCell(table, 1u, 0u), "A2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 1u), "B2");
+  CheckPlainCell(GetGridTableCell(table, 1u, 2u), "C2");
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.PdfHeuristics.ListEndReason", ListEndReason::kOutdent, 1);
+}
+
 class PdfAccessibilityTreeSplitTextRunsTest
     : public PdfAccessibilityTreeTest,
       public testing::WithParamInterface<bool> {
