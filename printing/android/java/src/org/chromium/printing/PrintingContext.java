@@ -37,10 +37,7 @@ public class PrintingContext {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
 
         PrintingController controller = PrintingControllerImpl.getInstance(window);
-        if (controller.isBusy()) return false;
-        controller.setPendingPrint(
+        return controller.startPrint(
                 printable, new PrintManagerDelegateImpl(activity), renderProcessId, renderFrameId);
-        controller.startPendingPrint();
-        return controller.isBusy();
     }
 }

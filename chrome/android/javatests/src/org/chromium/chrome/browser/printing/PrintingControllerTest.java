@@ -239,8 +239,6 @@ public class PrintingControllerTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    printingController.setPendingPrint(
-                            new TabPrinter(currentTab), mockPrintManagerDelegate, -1, -1);
                     TabModel currentModel = mActivityTestRule.getActivity().getCurrentTabModel();
                     Tab tab = TabModelUtils.getCurrentTab(currentModel);
                     Assert.assertNotNull(tab);
@@ -251,7 +249,9 @@ public class PrintingControllerTest {
                                     /* allowDialog= */ false);
                     Assert.assertFalse(
                             "currentTab should be closed already.", currentTab.isInitialized());
-                    printingController.startPendingPrint();
+                    Assert.assertFalse(
+                            printingController.startPrint(
+                                    new TabPrinter(currentTab), mockPrintManagerDelegate));
                 });
     }
 
@@ -703,13 +703,15 @@ public class PrintingControllerTest {
         }
 
         @Override
-        public void setPendingPrint(
+        public boolean startPrint(
                 Printable printable,
                 PrintManagerDelegate printManager,
                 int renderProcessId,
                 int renderFrameId) {
-            super.setPendingPrint(printable, mMockPrintManager, renderProcessId, renderFrameId);
+            boolean started =
+                    super.startPrint(printable, mMockPrintManager, renderProcessId, renderFrameId);
             mPrintStartedLatch.countDown();
+            return started;
         }
 
         public void waitForPrintToStart() throws InterruptedException {
@@ -793,10 +795,9 @@ public class PrintingControllerTest {
                 () -> {
                     PrintingControllerImpl printingController =
                             (PrintingControllerImpl) PrintingControllerImpl.getInstance(window);
-                    printingController.setPendingPrint(
-                            new TabPrinter(tab), failingPrintManager, -1, -1);
-
-                    printingController.startPendingPrint();
+                    Assert.assertFalse(
+                            printingController.startPrint(
+                                    new TabPrinter(tab), failingPrintManager));
 
                     Assert.assertFalse(printingController.isBusy());
                     Assert.assertTrue(printingController.hasPrintingFinished());
@@ -804,13 +805,13 @@ public class PrintingControllerTest {
     }
 
     /**
-     * Test to verify that calling startPendingPrint() when already busy does not clobber the
-     * in-flight job's state.
+     * Test to verify that calling startPrint() when already busy does not clobber the in-flight
+     * job's state.
      */
     @Test
     @SmallTest
     @Feature({"Printing"})
-    public void testStartPendingPrintWhenBusyDoesNotClobberState() throws Throwable {
+    public void testStartPrintWhenBusyDoesNotClobberState() throws Throwable {
         WebPageStation page = mActivityTestRule.startOnUrl(URL);
         Tab tab = page.getTab();
         WindowAndroid window = tab.getWindowAndroid();
@@ -825,21 +826,24 @@ public class PrintingControllerTest {
                         return true;
                     }
                 };
+        PrintManagerDelegate failIfCalledPrintManager =
+                mockPrintManagerDelegate(() -> Assert.fail("Shouldn't start a second print job."));
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     PrintingControllerImpl printingController =
                             (PrintingControllerImpl) PrintingControllerImpl.getInstance(window);
-                    printingController.startPrint(new TabPrinter(tab), successfulPrintManager);
+                    Assert.assertTrue(
+                            printingController.startPrint(
+                                    new TabPrinter(tab), successfulPrintManager));
                     Assert.assertTrue(printingController.isBusy());
 
-                    // Calling startPendingPrint while busy should be a safe no-op.
-                    printingController.startPendingPrint();
+                    Assert.assertFalse(
+                            printingController.startPrint(
+                                    new TabPrinter(tab), failIfCalledPrintManager));
 
-                    // The controller should remain busy with the original job.
                     Assert.assertTrue(printingController.isBusy());
 
-                    // Cleanup
                     printingController.onActivityDestroyed();
                 });
     }

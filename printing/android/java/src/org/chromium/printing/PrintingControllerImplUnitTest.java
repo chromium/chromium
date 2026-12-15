@@ -71,7 +71,7 @@ public class PrintingControllerImplUnitTest {
     }
 
     @Test
-    public void testStartPendingPrintWhenActivityIsFinishing() {
+    public void testStartPrintWhenActivityIsFinishing() {
         ActivityController<Activity> activityController =
                 Robolectric.buildActivity(Activity.class).setup();
         Activity activity = activityController.get();
@@ -98,16 +98,15 @@ public class PrintingControllerImplUnitTest {
                     }
                 };
 
-        printingController.setPendingPrint(
-                new FakePrintable(),
-                failIfCalledPrintManager,
-                /* renderProcessId= */ -1,
-                /* renderFrameId= */ -1);
-
         activity.finish();
         assertTrue(activity.isFinishing());
 
-        printingController.startPendingPrint();
+        assertFalse(
+                printingController.startPrint(
+                        new FakePrintable(),
+                        failIfCalledPrintManager,
+                        /* renderProcessId= */ -1,
+                        /* renderFrameId= */ -1));
 
         assertFalse(printingController.isBusy());
         assertTrue(printingController.hasPrintingFinished());
