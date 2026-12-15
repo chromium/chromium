@@ -4,13 +4,10 @@
 
 #include "components/autofill/core/browser/data_model/addresses/name_info.h"
 
-#include <stddef.h>
-
+#include <algorithm>
 #include <concepts>
 #include <memory>
 #include <optional>
-#include <ranges>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -18,11 +15,8 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/i18n/language_tag.h"
-#include "base/metrics/histogram_macros.h"
-#include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -40,8 +34,6 @@
 
 namespace autofill {
 namespace {
-
-constexpr std::u16string_view kSpace = u" ";
 
 // Finalizes the structure of `component` and returns the result of the
 // finalization. If the `component` could not be completed, it is possible
@@ -100,154 +92,22 @@ std::u16string GetNameForComparison(
   }
 }
 
-// Generate the set of full/initial variants for `name_part`, where
-// `name_part` is the user's first or middle name. For example, given "jean
-// francois" (the normalized for comparison form of "Jean-François") this
-// function returns the set:
+// Returns true if `full_name_2` is a variant of `full_name_1`.
 //
-//   { "", "f", "francois,
-//     "j", "j f", "j francois",
-//     "jean", "jean f", "jean francois", "jf" }
+// Consider these names:
+// full_name_1 = "john quincy public"
+// full_name_2 = "john q public"
 //
-// Note: Expects that `name` is already normalized for comparison.
-// TODO(crbug.com/479905438) Remove once launched.
-std::set<std::u16string> GetNamePartVariantsDeprecated(
-    std::u16string_view name_part) {
-  static constexpr size_t kMaxSupportedSubNames = 8;
-
-  std::vector<std::u16string_view> sub_names = base::SplitStringPiece(
-      name_part, kSpace, base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-
-  // Limit the number of sub-names we support (to constrain memory usage);
-  if (sub_names.size() > kMaxSupportedSubNames) {
-    return {std::u16string(name_part)};
-  }
-
-  // Start with the empty string as a variant.
-  std::set<std::u16string> variants = {{}};
-
-  // For each sub-name, add a variant of all the already existing variants that
-  // appends this sub-name and one that appends the initial of this sub-name.
-  // Duplicates will be discarded when they're added to the variants set.
-  for (const auto& sub_name : sub_names) {
-    if (sub_name.empty()) {
-      continue;
-    }
-    std::vector<std::u16string> new_variants;
-    new_variants.reserve(variants.size() * 2);
-    for (const std::u16string& variant : variants) {
-      new_variants.push_back(base::CollapseWhitespace(
-          base::JoinString({variant, sub_name}, kSpace), true));
-      new_variants.push_back(base::CollapseWhitespace(
-          base::JoinString({variant, sub_name.substr(0, 1)}, kSpace), true));
-    }
-    variants.insert_range(std::views::as_rvalue(new_variants));
-  }
-
-  // As a common case, also add the variant that just concatenates all of the
-  // initials.
-  std::u16string initials;
-  for (const auto& sub_name : sub_names) {
-    if (sub_name.empty()) {
-      continue;
-    }
-    initials.push_back(sub_name[0]);
-  }
-  variants.insert(initials);
-
-  // And, we're done.
-  return variants;
-}
-
-// TODO(crbug.com/479905438) Remove once launched.
-bool MatchesCjkVariant(std::u16string_view full_name,
-                       const std::set<std::u16string>& given_name_variants,
-                       const std::set<std::u16string>& family_name_variants) {
-  // CJK names are formatted like this: Family Name + Given Name
-  // Note: CJK names typically do not have middle names in this structure.
-  for (const std::u16string& family : family_name_variants) {
-    for (const std::u16string& given : given_name_variants) {
-      if (base::CollapseWhitespace(base::StrCat({family, given}), true) ==
-          full_name) {
-        return true;
-      }
-      // Typically CJK names do not have separators, but this case should be
-      // supported as well.
-      if (base::CollapseWhitespace(base::JoinString({family, given}, kSpace),
-                                   true) == full_name) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-// An implementation of `IsNormalizedNameVariantOf` with exponential time
-// complexity in the number of given and middle name tokens in `full_name_1`.
+// In this case, `full_name_2` is a variant of `full_name_1` because the middle
+// name is abbreviated to its initial.
 //
-// `GetNamePartVariantsDeprecated` generates all possible subsequences where
-// tokens are either fully included, abbreviated to a one-letter initial, or
-// skipped. This results in 3^n subsequences, where n is the number of tokens.
-// TODO(crbug.com/479905438) Remove once launched.
-bool IsNormalizedNameVariantOfExponential(std::u16string_view full_name_1,
-                                          std::u16string_view full_name_2) {
-  // This early return is just an optimization, the rest of the logic should
-  // handle this case as well.
-  if (full_name_1 == full_name_2) {
-    return true;
-  }
-
-  data_util::NameParts name_1_parts = data_util::SplitName(full_name_1);
-
-  // Build the variants of full_name_1`s given, middle and family names.
-  const std::set<std::u16string> given_name_variants =
-      GetNamePartVariantsDeprecated(name_1_parts.given);
-  const std::set<std::u16string> middle_name_variants =
-      GetNamePartVariantsDeprecated(name_1_parts.middle);
-  const std::set<std::u16string> family_name_variants = {name_1_parts.family,
-                                                         u""};
-
-  if (HasCjkNameCharacteristics(base::UTF16ToUTF8(full_name_1)) &&
-      MatchesCjkVariant(full_name_2, given_name_variants,
-                        family_name_variants)) {
-    return true;
-  }
-  // Iterate over all full name variants of profile 1 and see if any of them
-  // match the full name from profile 2.
-  for (const std::u16string& given_name : given_name_variants) {
-    for (const std::u16string& middle_name : middle_name_variants) {
-      for (const std::u16string& family_name : family_name_variants) {
-        std::u16string candidate = base::CollapseWhitespace(
-            base::JoinString({given_name, middle_name, family_name}, kSpace),
-            true);
-        if (candidate == full_name_2) {
-          return true;
-        }
-      }
-    }
-  }
-
-  // Also check if the name is just composed of the user's initials. For
-  // example, "thomas jefferson miller" could be composed as "tj miller".
-  if (!name_1_parts.given.empty() && !name_1_parts.middle.empty()) {
-    std::u16string initials;
-    initials.push_back(name_1_parts.given[0]);
-    initials.push_back(name_1_parts.middle[0]);
-    std::u16string candidate = base::CollapseWhitespace(
-        base::JoinString({initials, name_1_parts.family}, kSpace), true);
-    if (candidate == full_name_2) {
-      return true;
-    }
-  }
-
-  // There was no match found.
-  return false;
-}
-
-// An implementation of `IsNormalizedNameVariantOf` with linear time complexity
-// in the number of tokens in `full_name_1` and `full_name_2`.
-bool IsNormalizedNameVariantOfLinear(std::u16string_view full_name_1,
-                                     std::u16string_view full_name_2) {
+// At the same time, `full_name_1` is not a variant of `full_name_2` because
+// we cannot be sure that "q" is an abbreviation of "quincy".
+//
+// Note: Expects that `full_name_1` and `full_name_2` are already normalized for
+// comparison.
+bool IsNormalizedNameVariantOf(std::u16string_view full_name_1,
+                               std::u16string_view full_name_2) {
   // These early returns are just optimizations, the rest of the logic should
   // handle these cases as well.
   if (full_name_1 == full_name_2 || full_name_2.empty()) {
@@ -263,7 +123,7 @@ bool IsNormalizedNameVariantOfLinear(std::u16string_view full_name_1,
   data_util::NameParts name_1_parts = data_util::SplitName(full_name_1);
 
   auto tokenize = [](std::u16string_view str) {
-    return base::SplitStringPiece(str, kSpace, base::TRIM_WHITESPACE,
+    return base::SplitStringPiece(str, u" ", base::TRIM_WHITESPACE,
                                   base::SPLIT_WANT_NONEMPTY);
   };
 
@@ -298,29 +158,6 @@ bool IsNormalizedNameVariantOfLinear(std::u16string_view full_name_1,
   }
 
   return IsAbbreviatedConcatenatedSubsequence(tokens_1, tokens_2);
-}
-
-// Returns true if `full_name_2` is a variant of `full_name_1`.
-//
-// Consider these names:
-// full_name_1 = "john quincy public"
-// full_name_2 = "john q public"
-//
-// In this case, full_name_2 is a variant of full_name_1 because full_name_2
-// can be derived from full_name_1 by using the middle initial.
-//
-// At the same time, full_name_1 is not a variant of full_name_2 because
-// we cannot be sure that "q" is an abbreviation of "quincy".
-//
-// Note: Expects that `full_name` is already normalized for comparison.
-bool IsNormalizedNameVariantOf(std::u16string_view full_name_1,
-                               std::u16string_view full_name_2) {
-  SCOPED_UMA_HISTOGRAM_TIMER("Autofill.Timing.IsNormalizedNameVariantOf");
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillOptimizeIsNormalizedNameVariantOf)) {
-    return IsNormalizedNameVariantOfLinear(full_name_1, full_name_2);
-  }
-  return IsNormalizedNameVariantOfExponential(full_name_1, full_name_2);
 }
 
 template <NameType T>

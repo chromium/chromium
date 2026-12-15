@@ -355,8 +355,6 @@ BASE_DECLARE_FEATURE(kAutofillOnTypingIgnoresAutocompleteOff);
 COMPONENT_EXPORT(AUTOFILL)
 BASE_DECLARE_FEATURE(kAutofillOnlyConsiderSingleFieldFormsAsSearchForms);
 COMPONENT_EXPORT(AUTOFILL)
-BASE_DECLARE_FEATURE(kAutofillOptimizeIsNormalizedNameVariantOf);
-COMPONENT_EXPORT(AUTOFILL)
 BASE_DECLARE_FEATURE(kAutofillOptimizeSuggestionGeneration);
 COMPONENT_EXPORT(AUTOFILL)
 BASE_DECLARE_FEATURE(kAutofillOtpCoordinator);

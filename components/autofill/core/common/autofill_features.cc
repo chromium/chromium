@@ -925,12 +925,6 @@ BASE_FEATURE(kAutofillOnTypingIgnoresAutocompleteOff,
 BASE_FEATURE(kAutofillOnlyConsiderSingleFieldFormsAsSearchForms,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// When enabled, `IsNormalizedNameVariantOf()` uses a linear-time greedy
-// algorithm instead of an exponential one that generates all name variants.
-// TODO(crbug.com/479905438) Remove once launched.
-BASE_FEATURE(kAutofillOptimizeIsNormalizedNameVariantOf,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // When enabled, launches asynchronous suggestion generators first and uses
 // `SuggestionBarrierCallback` to eagerly cancel lower-priority non-mergeable
 // generators once a higher-priority source returns suggestions.

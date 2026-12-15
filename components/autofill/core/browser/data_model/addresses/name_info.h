@@ -113,12 +113,10 @@ class NameInfo : public FormGroup {
 
   // Returns true if `full_name` is a variant of name stored in `this`.
   //
-  // This function generates all variations of `full_name` and returns true if
-  // one of these variants is equal to the one stored in `this`. For example,
-  // this function will return true if `this` holds "john q public" and
-  // `full_name` is "john quincy public" because full_name hold by `this` can be
-  // derived from `full_name` by using the middle initial. Note that the reverse
-  // is not true, "john quincy public" is not a name variant of "john q public".
+  // For example, this function will return true if `this` holds "john quincy
+  // public" and `full_name` is "john q public" because the middle name is
+  // abbreviated to its initial. Note that the reverse is not true, "john quincy
+  // public" is not a name variant of "john q public".
   bool IsNameVariantOf(std::u16string_view full_name,
                        const base::i18n::LanguageTag& app_locale) const;
 

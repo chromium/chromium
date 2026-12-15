@@ -567,8 +567,6 @@ bool AutofillProfile::IsSubsetOfForFieldSet(
     const AutofillProfileComparator& comparator,
     const AutofillProfile& profile,
     const FieldTypeSet& types) const {
-  SCOPED_UMA_HISTOGRAM_TIMER("Autofill.Timing.IsSubsetOfForFieldSet");
-
   // Do not process `profile` if it is trivially unrelated to `this` for having
   // different source country code, for performance reasons.
   if (types.contains(ADDRESS_HOME_COUNTRY) &&
