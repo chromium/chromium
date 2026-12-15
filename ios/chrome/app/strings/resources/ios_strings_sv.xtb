@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">Kortnamn</translation>
 <translation id="169048873465870056">Vill du ta bort fliken och radera gruppen?</translation>
 <translation id="1692115862433274081">Använd ett annat konto</translation>
+<translation id="1692775886887472370">Granska plan för automatisk webbsökning</translation>
 <translation id="1698090540708020240">Importera lösenord …</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> valda</translation>
 <translation id="1702583479431863204">Webbplatsen har lossats</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">Radera om en månad</translation>
 <translation id="2161446265348023004">Byt till öppet fönster</translation>
 <translation id="2164946989711475905">Logga in …</translation>
+<translation id="2169879829959363619">Gemini väljer vilka webbplatser som ska användas för att slutföra uppgiften och kan dela dina personliga uppgifter. Du ansvarar för det Gemini gör när den utför uppgifter.</translation>
 <translation id="2175927920773552910">QR-kod</translation>
 <translation id="2180338296831857171">Radera adress</translation>
 <translation id="218350106843433823">Autofyll lösenord och nycklar</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">Din senast öppna flik på alla dina enheter</translation>
 <translation id="325717987950204592">Tryck på Integritet och säkerhet</translation>
 <translation id="3259451381796379533">Det här kontot fungerar inte med Gemini. Logga in med ett annat Google-konto.</translation>
+<translation id="3265340268770723962">Godkänn planen</translation>
 <translation id="3265736395246760288">Logga in snabbare från alla dina synkroniserade enheter.</translation>
 <translation id="3268166994745151153">Det innebär att du förlorar dina nuvarande framsteg</translation>
 <translation id="3272527697863656322">Avbryt</translation>
@@ -1496,6 +1499,7 @@ Du måste även aktivera Handoff i avsnittet Allmänt i inställningarna och sam
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">Hantera Anslutna appar</translation>
 <translation id="567881659373499783">Version <ph name="PRODUCT_VERSION" /></translation>
+<translation id="5681317534997853121">Använd Gemini försiktigt och <ph name="BEGIN_LINK" />på ett säkert sätt<ph name="END_LINK" />. Du ansvarar för åtgärderna som Gemini vidtar under en uppgift, inklusive misstag och <ph name="BEGIN_LINK" />oväntade resultat<ph name="END_LINK" />, till exempel köp.</translation>
 <translation id="5683499062697987550">Verifiera din identitet för att använda och spara lösenord i Google-kontot.</translation>
 <translation id="5684761169742812828">Det här lösenordet har läckt ut vid ett dataintrång på internet. Om du inte har tid att ändra det just nu rekommenderar Google att du behåller den här varningen som en påminnelse att göra det senare.</translation>
 <translation id="5691020463738411542">Synkronisera inställningar för Säker webbsökning på alla enheter</translation>
@@ -2567,6 +2571,7 @@ Du kan starta om när som helst.</translation>
 <translation id="8900845556227858314">Webbläsarapp</translation>
 <translation id="8903042868629070803">Om du har fyllt 18 år använder Google även din historik för att <ph name="BEGIN_LINK" />träna generativa AI-modeller<ph name="END_LINK" />. Du kan <ph name="BEGIN_LINK" />inaktivera detta<ph name="END_LINK" /> för framtida chattar när som helst.</translation>
 <translation id="890565330728586731">Tillbaka</translation>
+<translation id="8907218563710492903">Alltid</translation>
 <translation id="8907722425137681851">Sök på sidan …</translation>
 <translation id="8909135823018751308">Dela …</translation>
 <translation id="8909459547399237818">Välj Lösenordshantering och tryck på Lägg till widget</translation>

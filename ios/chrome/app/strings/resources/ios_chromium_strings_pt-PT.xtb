@@ -93,6 +93,7 @@ Não é possível guardar novos marcadores na sua conta até eliminar alguns. Se
 <translation id="2640367368802736659">Dica do Chromium: pesquise o que vê com o Google Lens</translation>
 <translation id="2650312721222849884">Para ver os seus separadores onde quer que esteja a utilizar o Chromium, ative a sincronização.</translation>
 <translation id="2684230048001240293">Defina o Chromium como a predefinição para sincronizar os separadores, as palavras-chave e as informações de pagamento em todos os seus dispositivos</translation>
+<translation id="2718579559592158649">Faça tudo com a navegação automática do Chromium</translation>
 <translation id="2730884209570016437">O Chromium não pode utilizar a câmara porque está a ser utilizada por outra aplicação</translation>
 <translation id="2798503587425057129">Abre a Lista de leitura do Chromium.</translation>
 <translation id="28276745681323897">Pode <ph name="BEGIN_LINK" />gerir que dados do Chromium são guardados<ph name="END_LINK" /> na sua Conta Google.
@@ -121,6 +122,7 @@ Para ver mais definições que usam dados para melhorar a sua experiência do Ch
 Experimente aguardar alguns minutos antes de mudar de conta. Se mudar de conta agora, estes dados vão ser eliminados.</translation>
 <translation id="3440830787838130530">Partilhe de forma fácil e segura uma cópia de uma palavra-passe com o seu grupo familiar no Gestor de Palavras-passe da Google</translation>
 <translation id="3445351634096573377">Abra links de mensagens e documentos diretamente no Chromium.</translation>
+<translation id="3452692166512968448">O Gemini no Chromium usa a navegação automática para trabalhar nos seus separadores e concluir as tarefas que lhe atribuir. <ph name="BEGIN_LINK" />Saiba mais<ph name="END_LINK" /></translation>
 <translation id="3472200483164753384">Opção não suportada no Chromium Canary.</translation>
 <translation id="347967311580159871">Para ver mais definições que usam dados para melhorar a sua experiência do Chromium, aceda aos <ph name="BEGIN_LINK" />serviços Google<ph name="END_LINK" />.</translation>
 <translation id="3512168799938877162">A sua palavra-passe não foi partilhada. Verifique a ligação à Internet e certifique-se de que tem sessão iniciada no Chromium. Em seguida, tente novamente.</translation>
@@ -365,6 +367,7 @@ Só alguém com a sua frase de acesso pode ler os dados encriptados. A Google n�
 <translation id="8663480472502753423">Mantenha o Chromium atualizado.</translation>
 <translation id="8671588626059602995">Certifique-se que todos os links são sempre abertos no Chromium.</translation>
 <translation id="8685813584220679697">Inicie sessão neste site e no Chromium.</translation>
+<translation id="86879825373524322">O Gemini no Chromium usa a navegação automática para funcionar nos seus separadores e ajudar a realizar tarefas, como marcar reuniões, criar carrinhos de compras e muito mais. Mostra os respetivos passos e tenta confirmar antes de realizar ações confidenciais. Pode parar ou assumir o controlo em qualquer altura.</translation>
 <translation id="8697693743327341604">Se selecionar ou ignorar uma sugestão, o Chromium adapta-se para ajudar a mostrar-lhe sugestões mais relevantes no futuro.</translation>
 <translation id="869832267508702259">Predefina o Chromium para obter estatísticas do Gemini onde quer que navegue</translation>
 <translation id="8698780336333802489">Importar para Chromium</translation>

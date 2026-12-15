@@ -95,6 +95,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="1086486568852410168">Mit Google Lens suchen</translation>
 <translation id="1090126737595388931">Es werden keine Apps im Hintergrund ausgeführt.</translation>
 <translation id="109038914521989341">Gib einen Grund für das Kopieren dieser Daten an:</translation>
+<translation id="1092336815781089546">Deaktivieren, um die Seite in den Fokusmodus zu versetzen</translation>
 <translation id="1094158807129647987">Nach Informationen zu „<ph name="SELECTION" />“ fragen</translation>
 <translation id="1095879482467973146">Google Passwortmanager im Web</translation>
 <translation id="1097016918605049747">Diese Seite konnte nicht übersetzt werden</translation>
@@ -1912,6 +1913,7 @@ Du kannst deine Passwörter jederzeit im <ph name="GOOGLE_PASSWORD_MANAGER" /> p
 <translation id="3088052000289932193">Die Website verwendet ein MIDI-Gerät</translation>
 <translation id="3088325635286126843">&amp;Umbenennen...</translation>
 <translation id="3089137131053189723">Suche gelöscht</translation>
+<translation id="3089311951553368322">Angebot abgelehnt</translation>
 <translation id="3093714882666365141">Websites dürfen keine Zahlungs-Handler installieren</translation>
 <translation id="3094521107841754472">Der Preis hat sich von <ph name="PREVIOUS_PRICE" /> zu <ph name="CURRENT_PRICE" /> geändert.</translation>
 <translation id="3099754485438181407">Du kannst den neuen Stil in den Einstellungen aktivieren. Du kannst jederzeit wieder zum klassischen Design zurückwechseln.</translation>
@@ -2921,6 +2923,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4135370802895537423">Link in Ansicht rechts öffnen</translation>
 <translation id="4137923333452716643">Markiere den Text, der im Lesemodus aufgerufen werden soll</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – HID-Gerät verbunden</translation>
+<translation id="4142827529465076053">„<ph name="PRESET_NAME" />“ beibehalten</translation>
 <translation id="4146026355784316281">Immer mit System Viewer öffnen</translation>
 <translation id="4148957013307229264">Installation wird ausgeführt...</translation>
 <translation id="4150201353443180367">Display</translation>
@@ -4490,6 +4493,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
   Öffentlicher Exponent (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> Bits):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Speichern von Daten genehmigen</translation>
+<translation id="5915683862610989323">Für später planen</translation>
 <translation id="5916664084637901428">An</translation>
 <translation id="59174027418879706">Aktiviert</translation>
 <translation id="5922493635960054020">Blockiert den Zugriff auf den JavaScript-Optimierer auf Websites, die du zum ersten Mal aufrufst. Erfordert Safe Browsing.</translation>
@@ -5994,6 +5998,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7517292544534877198">Standardverschlüsselung von Google für die Passwörter in meinem Google-Konto verwenden</translation>
 <translation id="7517959947270534934">Dein Familienmitglied kann derzeit keine Passwörter erhalten. Bitte es, Chrome zu aktualisieren und seine Passwörter zu synchronisieren.</translation>
 <translation id="7518079994230200553">Diese Option ist momentan nicht verfügbar.</translation>
+<translation id="7518369641379048523">Zu vertikalen Tabs gewechselt</translation>
 <translation id="752021853309481824">Wenn du auf allen deinen Geräten auf deine gespeicherten Informationen und andere Daten zugreifen möchtest, melde dich als <ph name="EMAIL" /> an</translation>
 <translation id="752098910262610337">Verknüpfungen anzeigen</translation>
 <translation id="7521805955117875767">Die Lesezeichenleiste wurde ausgeblendet, weil du sie in letzter Zeit nicht verwendet hast</translation>
@@ -6442,6 +6447,7 @@ Speichere deine Schlüsseldatei an einem sicheren Ort. Du benötigst die Datei, 
 <translation id="803639495237134713">Tastenkombination anpassen</translation>
 <translation id="8036504271468642248">Vorheriger Satz</translation>
 <translation id="8037117027592400564">Alle mit künstlicher Sprachausgabe gesprochenen Texte lesen</translation>
+<translation id="8037262207035689217">Zu „<ph name="PRESET_NAME" />“ gewechselt</translation>
 <translation id="8037357227543935929">Nachfragen (Standard)</translation>
 <translation id="803771048473350947">Datei</translation>
 <translation id="8037801708772278989">Zuletzt geprüft: gerade eben</translation>

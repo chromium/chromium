@@ -292,6 +292,7 @@ Bet kuriuo metu patikrinkite slaptažodžius skiltyje „<ph name="GOOGLE_PASSWO
 <translation id="1285484354230578868">Saugoti duomenis „Google“ disko paskyroje</translation>
 <translation id="1286901453440314450">Nepatikimi sertifikatai</translation>
 <translation id="1288235441231062220">Pasiekėte <ph name="MAX_CHARS" /> simbolių apribojimą</translation>
+<translation id="1291216973208695748">Pateikite papildomą atsiliepimą</translation>
 <translation id="1293556467332435079">Failai</translation>
 <translation id="12951065153783848">Jūsų paskyrą tvarko organizacija</translation>
 <translation id="129553762522093515">Neseniai uždarytas</translation>
@@ -6070,6 +6071,7 @@ Turite dar # pažeistų slaptažodžių. „Google“ slaptažodžių tvarkyklė
 <translation id="7568014768212280234">Jūsų skirtukų grupė pilna, nauji nariai negali prisijungti naudodami nuorodą</translation>
 <translation id="756876171895853918">Tinkinti pseudoportretą</translation>
 <translation id="7568790562536448087">Atnaujinama</translation>
+<translation id="7569074589409043705">Parašykite atsiliepimą</translation>
 <translation id="7569983096843329377">Juoda</translation>
 <translation id="7573594921350120855">Paprastai svetainėse naudojama vaizdo kamera bendravimo funkcijoms, pvz., vaizdo pokalbiams, vykdyti</translation>
 <translation id="7576690715254076113">Gretinti</translation>
@@ -6217,6 +6219,7 @@ Tai gali būti informacija apie įdiegtą programinę įrangą, failus, naršykl
 <translation id="7744047395460924128">Žr. spausdinimo istoriją</translation>
 <translation id="7744192722284567281">Rasta duomenų saugos pažeidime</translation>
 <translation id="7745554356330788383">Atnaujintų plėtinio „<ph name="EXTENSION_NAME" />“ nustatymų pritaikymas šioje svetainėje iš naujo įkėlus šį puslapį</translation>
+<translation id="7746547737780904959">Išankstiniai nustatymai</translation>
 <translation id="7750228210027921155">Vaizdas vaizde</translation>
 <translation id="7751260505918304024">Rodyti visas</translation>
 <translation id="7752832973194460442">„Android“ programos informacija</translation>

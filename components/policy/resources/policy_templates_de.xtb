@@ -651,6 +651,7 @@ Wenn diese Richtlinie auf einen Wert größer als „0“ und kleiner als „214
 
 Beachte, dass andere Einstellungen für Geräteupdates, z. B. das Festlegen der Version (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />), das Deaktivieren von Updates (<ph name="DEVICE_AUTO_UPDATE_DISABLED_POLICY" />) oder die Einstellungen für die Release-Version (<ph name="DEVICE_RELEASE_CHANNEL_POLICY" />), verhindern können, dass das Gerät die erforderlichen Updates zum Starten der Migration erhält, selbst wenn hier ein Zieldatum festgelegt ist. Die Richtlinie soll immer angewendet werden. „Nicht festgelegt“ entspricht dem Google-Standard, da der Wert die Verarbeitung der Richtlinien für Geräteupdates beeinflussen kann.</translation>
 <translation id="1447252610864877219">Zulassen, dass die Gemini App Aktionen auf Webseiten ausführt.</translation>
+<translation id="1448532609997015362">RTP-Header-Verschlüsselung (Cryptex) für WebRTC aktivieren</translation>
 <translation id="1449083855104537880">Wenn du die Richtlinie auf "True" setzt, werden die Optionen für Bedienungshilfen im Taskleistenmenü angezeigt. Wenn die Richtlinie auf "False" gesetzt ist, werden die Optionen nicht im Taskleistenmenü angezeigt.
 
       Wenn du diese Richtlinie konfigurierst, kann sie von Nutzern nicht geändert werden. Wird sie nicht konfiguriert, erscheinen keine Optionen für Bedienungshilfen im Taskleistenmenü, die Nutzer können sie auf der Seite "Einstellungen" jedoch anzeigen lassen.
@@ -1081,6 +1082,15 @@ Unter <ph name="MAC_OS_NAME" /> steht diese Richtlinie nur bei Instanzen zur Ver
 Wenn die Richtlinie „<ph name="CLOUD_REPORTING_ENABLED_POLICY_NAME" />“ für verwaltete Geräte deaktiviert oder nicht konfiguriert ist, werden diese Richtlinien auf Browserebene ignoriert. Auf anderen Plattformen als <ph name="PRODUCT_OS_NAME" /> wird diese Richtlinie nur in Browsern unterstützt, die für <ph name="PRODUCT_NAME" /> mit <ph name="CLOUD_MANAGEMENT_ENROLLMENT_TOKEN" /> registriert sind.
 
 Wenn die Richtlinie „<ph name="CLOUD_PROFILE_REPORTING_ENABLED_POLICY_NAME" />“ für verwaltete Profile deaktiviert oder nicht konfiguriert ist, werden diese Richtlinien auf Profilebene ignoriert.</translation>
+<translation id="167696939740943514">Mit dieser Richtlinie wird die RTP-Header-Verschlüsselung gemäß RFC 9335 („Cryptex“) für WebRTC gesteuert.
+
+Wenn die Richtlinie aktiviert ist, wird die RTP-Header-Verschlüsselung für WebRTC ausgehandelt, es sei denn, die Website legt „rtpHeaderEncryptionPolicy“ auf „disable“ fest.
+
+Wenn sie deaktiviert ist, wird die RTP-Header-Verschlüsselung für WebRTC weder angeboten noch akzeptiert, es sei denn, die Website legt „rtpHeaderEncryptionPolicy“ auf „require“ fest.
+
+Ist die Richtlinie nicht konfiguriert, wird der Wert durch den standardmäßigen Einführungsprozess für die RTP-Header-Verschlüsselung für WebRTC festgelegt.
+
+Diese Richtlinie ist eine vorübergehende Maßnahme und wird in kommenden Versionen entfernt.</translation>
 <translation id="1678137412645922426">Die Richtlinie legt die Verwendung von <ph name="AES_KL_NAME" /> für die Verschlüsselung des Nutzerdatenspeichers fest, wenn diese unterstützt wird</translation>
 <translation id="1682063842123336408">Für die Installation von <ph name="PLUGIN_VM_NAME" /> erforderlicher freier Speicherplatz (in GB).
 
@@ -3993,6 +4003,7 @@ Diese Richtlinie wurde in Chrome-Version 145 entfernt. Es wird empfohlen, statt
       Ausführliche Informationen zu gültigen Website-URL-Mustern findest du unter https://chromeenterprise.google/policies/url-patterns. Platzhalter wie <ph name="WILDCARD_VALUE" /> sind zulässig. Diese Richtlinie gleicht nur anhand des Ursprungs ab, daher werden alle Pfade des URL-Musters ignoriert.
 
       Wenn die Richtlinie für eine Website nicht konfiguriert ist, gilt die Richtlinie aus <ph name="DEFAULT_LOCAL_FONTS_SETTING_POLICY_NAME" /> für die Website, falls konfiguriert. Andernfalls werden die Standardeinstellungen des Browsers verwendet und Nutzer können auswählen, für welche Websites sie die Berechtigung gewähren möchten.</translation>
+<translation id="3435774311504119791">Standardwert für die RTP-Header-Verschlüsselung für WebRTC verwenden</translation>
 <translation id="3435796032110614169">Zulassen, dass der Druckauftragsverlauf gelöscht wird</translation>
 <translation id="3435849940943480491">Erweiterungen mit erzwungener Installation sind im isolierten Modus immer aktiviert und können nicht deaktiviert werden</translation>
 <translation id="3436217793443508863">Zeitraum ohne Nutzereingabe im Akkubetrieb, nach dem der Bildschirm gesperrt wird, angegeben in Millisekunden.</translation>
@@ -10290,6 +10301,7 @@ Ist eine Domain nicht in der Liste enthalten, ist der <ph name="PASSWORD_MANAGER
 Wenn die Richtlinie nicht konfiguriert ist, ist der <ph name="PASSWORD_MANAGER_NAME" /> für alle Domains verfügbar.
 
 Weitere Informationen zu gültigen <ph name="URL_LABEL" />-Mustern findest du unter https://support.google.com/chrome/a?p=url_blocklist_filter_format.</translation>
+<translation id="7350486684289471921">RTP-Header-Verschlüsselung für WebRTC aktivieren</translation>
 <translation id="7357148531287978404">Audioeingabe deaktivieren</translation>
 <translation id="7358299261566939984">„ServiceWorkerAutoPreload“ aktivieren</translation>
 <translation id="7358359585412734876"><ph name="LACROS_NAME" /> aktivieren</translation>
@@ -10685,6 +10697,7 @@ Ausführliche Informationen zu gültigen URL‑Mustern findest du unter https://
 <translation id="7635106595080609261">Wenn die Richtlinie aktiviert oder nicht konfiguriert ist, kann Chrome Dialogfelder zur Dateiauswahl anzeigen und Nutzer können diese öffnen.
 
       Wird die Richtlinie deaktiviert, erscheint stattdessen eine Meldung, wenn Nutzer mit einer Aktion ein Dialogfeld zur Dateiauswahl öffnen würden, etwa beim Importieren von Lesezeichen, Hochladen von Dateien und Speichern von Links. Es wird angenommen, dass der Nutzer im Dialogfeld zur Dateiauswahl auf „Abbrechen“ geklickt hat.</translation>
+<translation id="7636125652726482842">RTP-Header-Verschlüsselung für WebRTC deaktivieren</translation>
 <translation id="7637522465980672147">Mimik-Steuerung aktivieren</translation>
 <translation id="7638300388094655454">Google Cast</translation>
 <translation id="7638764766629234761">Verwendung von Systembenachrichtigungen zulassen</translation>

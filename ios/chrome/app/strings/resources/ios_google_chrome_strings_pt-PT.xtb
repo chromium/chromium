@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="pt-PT">
+<translation id="1074351264807130949">O Gemini no Chrome usa a navegação automática para funcionar nos seus separadores e ajudar a realizar tarefas, como marcar reuniões, criar carrinhos de compras e muito mais. Mostra os respetivos passos e tenta confirmar antes de realizar ações confidenciais. Pode parar ou assumir o controlo em qualquer altura.</translation>
 <translation id="1076643793026027628">O Chrome abre automaticamente links de Navegação anónima do YouTube na Navegação anónima.</translation>
 <translation id="1081114897601629648">As seguintes palavras-passe não foram importadas para o Gestor de Palavras-passe da Google porque não correspondem aos requisitos.</translation>
 <translation id="1086486568852410168">Pesquisar com o Google Lens</translation>
@@ -164,6 +165,7 @@ Não é possível guardar novos marcadores na sua conta até eliminar alguns. Se
 <translation id="4647910807533196601">Abra o separador mais recente no Chrome.</translation>
 <translation id="4693084815234024320">Está na Navegação anónima do Chrome</translation>
 <translation id="4713740144985377441">Volte ao Chrome para carregar o ficheiro</translation>
+<translation id="472030797110265740">O Gemini no Chrome usa a navegação automática para trabalhar nos seus separadores e concluir as tarefas que lhe atribuir. <ph name="BEGIN_LINK" />Saiba mais<ph name="END_LINK" /></translation>
 <translation id="4724297637870447613">Use o Chrome em todas as plataformas</translation>
 <translation id="4733290155432110050">Aceda diretamente ao Chrome</translation>
 <translation id="4738647308035481133">Página do Google Chrome</translation>
@@ -245,6 +247,7 @@ Experimente aguardar alguns minutos antes de mudar de conta. Se mudar de conta a
 <translation id="6373751563207403289">A verificação de segurança protege contra violações de dados, Websites inseguros e muito mais. Receba alertas sobre quaisquer problemas de privacidade ou segurança detetados pelo Chrome.</translation>
 <translation id="6389317667633680932">Explore novas funcionalidades que ajudam a tirar o máximo partido do Chrome.</translation>
 <translation id="6427126399757991875">A sua entidade está a configurar o Chrome…</translation>
+<translation id="6453685805545451386">Faça tudo com a navegação automática do Chrome</translation>
 <translation id="6481963882741794338">Associe o Chrome e outros serviços Google para personalização e outras finalidades</translation>
 <translation id="6484712497741564393">Com sessão iniciada como <ph name="EMAIL" />.
 

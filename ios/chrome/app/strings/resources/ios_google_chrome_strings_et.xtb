@@ -1,6 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="et">
+<translation id="1074351264807130949">Gemini Chrome’is kasutab automaatset sirvimist, et töötada teie vahelehtedel ning aidata teil asjad tehtud saada, näiteks kohtumisi kokku leppida ja ostukorve luua. See kuvab oma toimingud ja püüab enne delikaatsete toimingute tegemist kinnitust saada. Saate igal ajal katkestada või ise üle võtta.</translation>
 <translation id="1076643793026027628">Chrome avab YouTube'i inkognito lingid automaatselt inkognito režiimis.</translation>
 <translation id="1081114897601629648">Järgmiseid paroole ei imporditud Google’i paroolihaldurisse, kuna need ei vasta nõuetele.</translation>
 <translation id="1086486568852410168">Otsing Google Lensiga</translation>
@@ -245,6 +246,7 @@ Oodake enne konto vahetamist paar minutit. Kui vahetate kohe kontot, siis need a
 <translation id="6373751563207403289">Ohutuskontroll kaitseb teid andmetega seotud rikkumiste, ebaturvaliste veebisaitide ja muu eest. Saate hoiatusi mis tahes privaatsus- ja turvaprobleemide kohta, mille Chrome teie eest tuvastab.</translation>
 <translation id="6389317667633680932">Avastage uusi funktsioone, mis aitavad teil Chrome'i parimal moel kasutada.</translation>
 <translation id="6427126399757991875">Teie organisatsioon seadistab Chrome'i …</translation>
+<translation id="6453685805545451386">Kasutage toimingute tegemiseks Chrome’i automaatset sirvimist.</translation>
 <translation id="6481963882741794338">Linkige Chrome ja teised Google’i teenused isikupärastamiseks ja muudel eesmärkidel</translation>
 <translation id="6484712497741564393">Sisse logitud kasutajana <ph name="EMAIL" />.
 

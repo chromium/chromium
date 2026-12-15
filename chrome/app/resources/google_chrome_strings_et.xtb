@@ -863,6 +863,7 @@ Uusi järjehoidjaid ei saa teie kontole salvestada, enne kui mõned kustutate. K
 <translation id="93760716455950538">Taaskäivitage Chrome OS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Lõpeta vahelehe jagamine Google’i otsinguga}other{Lõpeta # vahelehe jagamine Google’i otsinguga}}</translation>
 <translation id="945522503751344254">Tagasiside saatmine</translation>
+<translation id="977913350136942227">Sule Google Lens</translation>
 <translation id="983803489796659991">Installimine ebaõnnestus, kuna värskendusserveril pole rakenduse kohta räsiandmeid.</translation>
 <translation id="989816563149873169">Chrome'i profiilide vahel vahetamiseks vajutage klahve <ph name="SHORTCUT" /></translation>
 </translationbundle>

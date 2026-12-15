@@ -248,6 +248,7 @@
 <translation id="1689333818294560261">අපනාමය</translation>
 <translation id="169048873465870056">පටිත්ත ඉවත් කර සමූහය මකන්න ද?</translation>
 <translation id="1692115862433274081">වෙනත් ගිණුමක් භාවිතා කරන්න</translation>
+<translation id="1692775886887472370">ස්වයංක්‍රීයව පිරික්සීම් සැලසුම සමාලෝචනය කරන්න</translation>
 <translation id="1698090540708020240">මුරපද ආයාත කරන්න…</translation>
 <translation id="1700629756560807968"><ph name="NUMBER_OF_SELECTED_BOOKMARKS" /> ක් තෝරා ගන්නා ලදි</translation>
 <translation id="1702583479431863204">අඩවිය නොඅමුණන ලදි</translation>
@@ -397,6 +398,7 @@
 <translation id="2155663190508912427">මාස 1කින් මකන්න</translation>
 <translation id="2161446265348023004">කවුළුව විවෘත කරන්න වෙත මාරු වන්න</translation>
 <translation id="2164946989711475905">පුරන්න…</translation>
+<translation id="2169879829959363619">Gemini කාර්යය සම්පූර්ණ කිරීමට භාවිතා කළ යුතු අඩවි තෝරා ගනු ඇති අතර, ඔබේ පුද්ගලික තතු බෙදා ගත හැක. කාර්යයන් අතරතුර Gemini හි ක්‍රියාවන් සඳහා ඔබ වගකිව යුතු ය.</translation>
 <translation id="2175927920773552910">QR කේතය</translation>
 <translation id="2180338296831857171">ලිපින මකන්න</translation>
 <translation id="218350106843433823">මුරපද සහ මුරයතුරු ස්වයං පුරවන්න</translation>
@@ -735,6 +737,7 @@
 <translation id="3254806613790954367">ඔබේ සියලු උපාංග හරහා ඔබේ අවසන් විවෘත පටිත්ත</translation>
 <translation id="325717987950204592">"පෞද්ගලිකත්වය සහ ආරක්ෂාව" තට්ටු කරන්න</translation>
 <translation id="3259451381796379533">මෙම ගිණුම Gemini සමග ක්‍රියා නොකරනු ඇත. වෙනස් Google ගිණුමක් සමග පුරන්න</translation>
+<translation id="3265340268770723962">සැලසුම අනුමත කරන්න</translation>
 <translation id="3265736395246760288">ඔබේ ඕනෑම සමමුහුර්ත උපාංගයකින් වේගයෙන් පුරන්න.</translation>
 <translation id="3268166994745151153">මෙයින් අදහස් කරන්නේ ඔබට ඔබේ වත්මන් ප්‍රගතිය අහිමි වනු ඇති බවයි</translation>
 <translation id="3272527697863656322">අවලංගු කරන්න</translation>
@@ -1496,6 +1499,7 @@
 <translation id="5669528293118408608">www</translation>
 <translation id="5676124785522323481">සම්බන්‍ධිත යෙදුම් කළමනා කරන්න</translation>
 <translation id="567881659373499783"><ph name="PRODUCT_VERSION" /> සංස්කරණය</translation>
+<translation id="5681317534997853121">Gemini ප්‍රවේශමෙන් සහ <ph name="BEGIN_LINK" />සුරක්ෂිතව<ph name="END_LINK" /> භාවිතා කරන්න. මිල දී ගැනීම් වැනි වැරදි සහ <ph name="BEGIN_LINK" />අනපේක්ෂිත ප්‍රතිඵල<ph name="END_LINK" /> ඇතුළුව, කාර්යයක් අතරතුර Gemini සිදු කරන ක්‍රියාවන් සම්බන්ධයෙන් ඔබ වගකිව යුතු වේ.</translation>
 <translation id="5683499062697987550">ඔබේ Google ගිණුමේ මුරපද භාවිතා කිරීමට සහ සුරැකීමට, ඒ ඔබ බව සත්‍යාපනය කරන්න.</translation>
 <translation id="5684761169742812828">මෙම මුරපදය අන්තර්ජාලයෙහි දත්ත කඩකිරීමකින් හෙළිදරව් විය. ඔබට දැන් එය වෙනස් කිරීමට කාලය නොමැති නම්, පසුව ඔබට මතක් කිරීමට මෙම අනතුරු ඇඟවීම තබා ගැනීමට Google නිර්දේශ කරයි.</translation>
 <translation id="5691020463738411542">උපාංග හරහා ආරක්ෂිත බ්‍රවුස් කිරීමේ මනාප සමමුහුර්ත කරන්න</translation>
@@ -2567,6 +2571,7 @@
 <translation id="8900845556227858314">බ්‍රව්සර යෙදුම</translation>
 <translation id="8903042868629070803">ඔබ වයස අවුරුදු 18 හෝ ඊට වැඩි නම්, Google ඔබේ ඉතිහාසය <ph name="BEGIN_LINK" />ජනන AI ආකෘති පුහුණු කිරීමට<ph name="END_LINK" /> ද භාවිත කරයි. ඔබට ඉදිරි ගනුදෙනු කතාබස් සඳහා ඕනෑම වේලාවක <ph name="BEGIN_LINK" />මෙය ක්‍රියාවිරහිත<ph name="END_LINK" /> කළ හැක.</translation>
 <translation id="890565330728586731">ආපසු</translation>
+<translation id="8907218563710492903">සැමවිටම</translation>
 <translation id="8907722425137681851">පිටුව තුළ සොයා ගන්න…</translation>
 <translation id="8909135823018751308">බෙදාගන්න…</translation>
 <translation id="8909459547399237818">මුරපද කළමනාකරු තෝරා, පසුව විජට්ටුව එක් කරන්න තට්ටු කරන්න</translation>

@@ -859,6 +859,7 @@ No es poden desar adreces d'interès noves al teu compte fins que no en suprimei
 <translation id="93760716455950538">Reinicia ChromeOS Flex</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Deixa de compartir la pestanya amb la Cerca de Google}other{Deixa de compartir # pestanyes amb la Cerca de Google}}</translation>
 <translation id="945522503751344254">Envia comentaris</translation>
+<translation id="977913350136942227">Tanca Google Lens</translation>
 <translation id="983803489796659991">La instal·lació ha fallat perquè el servidor d'actualitzacions no disposa de dades de valor resum per a l'aplicació.</translation>
 <translation id="989816563149873169"><ph name="SHORTCUT" /> permet canviar entre perfils de Chrome</translation>
 </translationbundle>

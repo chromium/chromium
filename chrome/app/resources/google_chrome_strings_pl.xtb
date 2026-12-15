@@ -858,6 +858,7 @@ Dopóki nie usuniesz niektórych zakładek, nie będzie można zapisywać nowych
 <translation id="93760716455950538">Uruchom ChromeOS Flex ponownie</translation>
 <translation id="942523836246905265">{NUM_TABS,plural, =1{Przestań udostępniać kartę wyszukiwarce Google}few{Przestań udostępniać # karty wyszukiwarce Google}many{Przestań udostępniać # kart wyszukiwarce Google}other{Przestań udostępniać # karty wyszukiwarce Google}}</translation>
 <translation id="945522503751344254">Prześlij opinię</translation>
+<translation id="977913350136942227">Zamknij Obiektyw Google</translation>
 <translation id="983803489796659991">Instalacja się nie udała, ponieważ na serwerze aktualizacji nie ma żadnych danych skrótu aplikacji.</translation>
 <translation id="989816563149873169">Profile Chrome przełącza skrót <ph name="SHORTCUT" /></translation>
 </translationbundle>

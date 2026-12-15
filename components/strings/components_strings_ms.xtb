@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Muatkan halaman kemudian</translation>
 <translation id="1010225406377140704">Hubungi pengirim untuk meminta pautan baharu</translation>
 <translation id="1011206368273183593">Menyediakan fail</translation>
+<translation id="1014131330798096362">Corak ini nampaknya tidak sepadan dengan domain alamat e-mel yang sah. Pengguna mungkin tidak dapat log masuk atau mungkin dilog keluar.</translation>
 <translation id="1014509239502131234">Membuat asal hasil</translation>
 <translation id="1015730422737071372">Berikan butiran tambahan</translation>
 <translation id="1016671033299705843">Tambahkan lesen memandu dengan selamat</translation>
@@ -2212,6 +2213,7 @@ Untuk menyembunyikan pilihan bayar kemudian, akses <ph name="BEGIN_LINK" />tetap
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realiti maya</translation>
 <translation id="4671339777629075741">Sampul DL</translation>
+<translation id="4673368870541813206">Data dihantar oleh halaman web</translation>
 <translation id="4675391562155186035">Kunci laluan • Profil Chrome anda</translation>
 <translation id="467662567472608290">Pelayan ini tidak dapat membuktikan bahawa domainnya ialah <ph name="DOMAIN" />; sijil keselamatannya mengandungi ralat. Ini mungkin disebabkan oleh kesilapan konfigurasi atau penyerang yang memintas sambungan anda.</translation>
 <translation id="4677585247300749148"><ph name="URL" /> ingin menjawab acara kebolehaksesan</translation>
@@ -4478,6 +4480,7 @@ Butiran tambahan:
 <translation id="8406071103346257942">berhenti menggunakan kunci skrin anda untuk mengisikan kata laluan</translation>
 <translation id="8407618705357144341">Sertai Microsoft Entra:</translation>
 <translation id="8409413588194360210">pengendali pembayaran</translation>
+<translation id="8410622133567216434">Kandungan yang dihantar oleh halaman yang anda lawati pada laman web tertentu, seperti permintaan latar, entri borang atau gesaan, dihantar kepada Google Cloud atau pihak ketiga untuk dianalisis. Berdasarkan dasar organisasi anda, data mungkin diimbas untuk mengesan kandungan sensitif atau disimpan untuk semakan oleh pentadbir.</translation>
 <translation id="8410956920192583322">Bulanan atau 4 ansuran</translation>
 <translation id="8412145213513410671">Nahas (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Anda mesti memasukkan frasa laluan yang sama dua kali.</translation>

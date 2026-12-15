@@ -95,6 +95,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1086486568852410168">Iskanje z Googlom Lens</translation>
 <translation id="1090126737595388931">Ni aktivnih programov v ozadju</translation>
 <translation id="109038914521989341">Navedite razlog za kopiranje teh podatkov:</translation>
+<translation id="1092336815781089546">Izklopite, če želite preklopiti stran na način Osredotočenost</translation>
 <translation id="1094158807129647987">Vprašajte glede tega: »<ph name="SELECTION" />«</translation>
 <translation id="1095879482467973146">Googlov upravitelj gesel v spletu</translation>
 <translation id="1097016918605049747">Te strani ni bilo mogoče prevesti</translation>
@@ -1927,6 +1928,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="3088052000289932193">Spletno mesto uporablja MIDI</translation>
 <translation id="3088325635286126843">&amp;Preimenuj ...</translation>
 <translation id="3089137131053189723">Iskanje je izbrisano</translation>
+<translation id="3089311951553368322">Promocija je opuščena</translation>
 <translation id="3093714882666365141">Spletnim mestom ne dovoli namestitve rutin za obravnavo plačil.</translation>
 <translation id="3094521107841754472">Cena se je spremenila iz <ph name="PREVIOUS_PRICE" /> v <ph name="CURRENT_PRICE" />.</translation>
 <translation id="3099754485438181407">Preizkusite nov slog v nastavitvah. Kadar koli lahko preklopite nazaj na klasični videz.</translation>
@@ -2941,6 +2943,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="4135370802895537423">Odpiranje povezave v desnem pogledu</translation>
 <translation id="4137923333452716643">Označite besedilo, ki ga želite odpreti v načinu za branje</translation>
 <translation id="413915106327509564"><ph name="WINDOW_TITLE" /> – naprava HID je povezana</translation>
+<translation id="4142827529465076053">Ohranjeno: <ph name="PRESET_NAME" /></translation>
 <translation id="4146026355784316281">Vedno odpri s sistemskim pregledovalnikom</translation>
 <translation id="4148957013307229264">Nameščanje ...</translation>
 <translation id="4150201353443180367">Prikaz</translation>
@@ -4516,6 +4519,7 @@ Poskrbite, da ne boste razkrili morebitnih občutljivih podatkov.</translation>
   Javni eksponent (št. bitov: <ph name="PUBLIC_EXPONENT_NUM_BITS" />):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">Omogoči za varčevanje s podatki</translation>
+<translation id="5915683862610989323">Naroči za pozneje</translation>
 <translation id="5916664084637901428">Vklopljeno</translation>
 <translation id="59174027418879706">Omogočeno</translation>
 <translation id="5922493635960054020">Blokiranje dostopa do optimizatorja za JavaScript na novo obiskanih spletnih mestih. Zahteva varno brskanje</translation>
@@ -6030,6 +6034,7 @@ Imate še # ogroženih gesel. Googlov upravitelj gesel priporoča, da takoj prev
 <translation id="7517292544534877198">Za gesla v računu Google uporabi Googlovo privzeto šifriranje</translation>
 <translation id="7517959947270534934">Družinski član trenutno ne more prejemati gesel. Prosite ga, da posodobi Chrome in sinhronizira gesla.</translation>
 <translation id="7518079994230200553">Ta možnost trenutno ni na voljo.</translation>
+<translation id="7518369641379048523">Preklopljeno na navpične zavihke</translation>
 <translation id="752021853309481824">Če želite dostopati do shranjenih podatkov in drugega v vseh napravah, se prijavite kot <ph name="EMAIL" /></translation>
 <translation id="752098910262610337">Pokaži bližnjice</translation>
 <translation id="7521805955117875767">Vrstica z zaznamki je bila skrita, ker je nedavno niste uporabljali</translation>
@@ -6478,6 +6483,7 @@ Datoteko s ključem shranite na varnem. Potrebovali jo boste za izdelavo novih r
 <translation id="803639495237134713">Prilagajanje bližnjičnih tipk</translation>
 <translation id="8036504271468642248">Prejšnji stavek</translation>
 <translation id="8037117027592400564">Branje in izgovarjava vsega besedila z uporabo sintetiziranega govora</translation>
+<translation id="8037262207035689217">Preklopljeno na: <ph name="PRESET_NAME" /></translation>
 <translation id="8037357227543935929">Zahteva (privzeto)</translation>
 <translation id="803771048473350947">Datoteka</translation>
 <translation id="8037801708772278989">Pravkar preverjeno</translation>

@@ -16,6 +16,7 @@
 <translation id="1008261151167010035">നിങ്ങൾ സൈൻ ഇൻ ചെയ്‌തതെങ്ങനെയെന്ന് <ph name="BRAND" /> ഓർത്ത് വയ്ക്കുന്നു, സാധ്യമാകുമ്പോൾ നിങ്ങളെ സ്വയമേവ സൈൻ ഇൻ ചെയ്യിക്കും. ഓഫായിരിക്കുമ്പോൾ, ഓരോ തവണയും സ്ഥിരീകരിക്കാൻ നിങ്ങളോട് ആവശ്യപ്പെടും.</translation>
 <translation id="1008557486741366299">ഇപ്പോഴല്ല</translation>
 <translation id="100881991356161927">സൈറ്റിന്റെ പേര്</translation>
+<translation id="1009435228598430690">പങ്കിട്ട ടാബുകൾ: <ph name="COUNT" /></translation>
 <translation id="1010833424573920260">{NUM_PAGES,plural, =1{പേജ് പ്രതികരിക്കുന്നില്ല}other{പേജുകൾ പ്രതികരിക്കുന്നില്ല}}</translation>
 <translation id="1011431628606634753">Google Password Manager-ൽ നിങ്ങളുടെ വീണ്ടെടുക്കൽ പിൻ മാറ്റുക</translation>
 <translation id="1015318665228971643">ഫോള്‍ഡര്‍ പേര് എഡിറ്റ് ചെയ്യുക</translation>
@@ -237,6 +238,7 @@
 <translation id="1227260640693522019">കോട്ട</translation>
 <translation id="1227660082540388410">പാസ്‌കീ എഡിറ്റ് ചെയ്യുക</translation>
 <translation id="1227993798763400520">കാസ്‌റ്റ് ചെയ്യാനായില്ല. വീണ്ടും ശ്രമിക്കുക.</translation>
+<translation id="123061949293974774"><ph name="PRESET_NAME" /> എന്നതിലേക്ക് വീണ്ടും മാറുക</translation>
 <translation id="1230961867057865279">പേജ് <ph name="LANGUAGE" /> ഭാഷയിൽ ലഭ്യമല്ല</translation>
 <translation id="1231489110997683307">പേജ് <ph name="LANGUAGE" /> ഭാഷയിൽ ലഭ്യമല്ല</translation>
 <translation id="1231572247662419826">നിങ്ങളുടെ മൗസ് ഇൻപുട്ട് ക്യാപ്‌ചർ ചെയ്യാനും ഉപയോഗിക്കാനും സൈറ്റുകൾക്ക് ആവശ്യപ്പെടാം</translation>
@@ -485,6 +487,7 @@
 <translation id="1512642802859169995"><ph name="FILE_NAME" /> എന്നത് എൻക്രിപ്റ്റ് ചെയ്‌തതാണ്. ഡീക്രിപ്റ്റ് ചെയ്യാൻ അതിന്റെ ഉടമയോട് ആവശ്യപ്പെടുക.</translation>
 <translation id="151501797353681931">Safari യില്‍‌ നിന്നും ഇറക്കുമതി ചെയ്‌തത്</translation>
 <translation id="1517467582299994451">കോഡ് ഉപയോഗിച്ച് കാസ്‌റ്റ് ചെയ്യാൻ, Chrome ബ്രൗസർ സമന്വയിപ്പിക്കൽ ക്രമീകരണം ഓണാക്കുക</translation>
+<translation id="1518936887781519196">എഡിറ്റ് ചെയ്‌തത് · <ph name="WIDGET_SUMMARY" /></translation>
 <translation id="1521442365706402292">സര്‍ട്ടിഫിക്കറ്റുകള്‍ മാനേജ് ചെയ്യുക</translation>
 <translation id="1524903662136734524">Drive-ൽ നിന്ന് ചേർക്കുക</translation>
 <translation id="1526274304859009691"><ph name="DEVICE" /> എന്നതിൽ നിന്ന് നിങ്ങളുടെ വിപുലീകരണങ്ങളും മറ്റും ലഭിക്കാൻ സൈൻ ഇൻ ചെയ്യുക</translation>
@@ -803,6 +806,7 @@
 <translation id="1869433484041798909">ബുക്ക്‌മാർക്ക് ബട്ടൺ</translation>
 <translation id="1871098866036088250">Chrome ബ്രൗസറിൽ തുറക്കുക</translation>
 <translation id="1871131409931646355">ഡൗൺലോഡുകളുടെ പൂർണ്ണ ചരിത്രം</translation>
+<translation id="1871706713528993521">സെർച്ച് ബോക്‌സും നിങ്ങളുടെ കുറുക്കുവഴികളും</translation>
 <translation id="1872846000961079826">പാസ്‌വേഡ് മാറ്റുന്ന സമയത്ത് പാസ്‌വേഡ് പേജുകളിൽ നിന്നുള്ള ഉള്ളടക്കവും അനുബന്ധ വിവരങ്ങളും Google-ലേക്ക് അയയ്ക്കുന്നു, ഈ ഫീച്ചറിന്റെ നിലവാരം മെച്ചപ്പെടുത്താനായി മനുഷ്യർ അവ അവലോകനം ചെയ്തേക്കാം</translation>
 <translation id="1873513359268939357">Outlook കലണ്ടർ</translation>
 <translation id="1873920700418191231"><ph name="WEBSITE" /> എന്നതിന് വീണ്ടും അനുമതികൾ നൽകുക</translation>
@@ -1540,6 +1544,7 @@
 <translation id="268053382412112343">ച&amp;രിത്രം</translation>
 <translation id="2683638487103917598">ഫോൾഡർ അടുക്കി</translation>
 <translation id="2690024944919328218">ഭാഷ ഓപ്‌ഷനുകൾ കാണിക്കുക</translation>
+<translation id="2691456337999647108">പരിരക്ഷിത വീഡിയോ കാസ്റ്റ് ചെയ്യാനാകില്ല</translation>
 <translation id="2692901429679246677">അക്വാ നിറം</translation>
 <translation id="2694330288297637442">ടാസ്‌ക്കിൽ പ്രവർത്തിക്കുന്നു. Gemini-യോട് ചോദിക്കുക</translation>
 <translation id="2695943520968279338">വിപുലീകരണങ്ങൾ കണ്ടെത്തൂ</translation>
@@ -3277,6 +3282,7 @@
 <translation id="4531451811601110068">നിങ്ങൾക്ക് വീണ്ടും ശ്രമിക്കാം അല്ലെങ്കിൽ സഹായത്തിനായി നിങ്ങളുടെ അഡ്‌മിനെ ബന്ധപ്പെടാം</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{ഒരു പാസ്‌കീ}other{{COUNT} പാസ്‌കീകൾ}}</translation>
 <translation id="4532646538815530781">ഈ സൈറ്റ് ചലന സെൻസറുകൾ ഉപയോഗിക്കുന്നു.</translation>
+<translation id="4533776209722472459"><ph name="PRESET_NAME" /> നിലനിർത്തുക</translation>
 <translation id="4533985347672295764">CPU സമയം</translation>
 <translation id="4535127706710932914">ഡിഫോൾട്ട് പ്രൊഫൈൽ</translation>
 <translation id="4538417792467843292">പദം ഇല്ലാതാക്കുക</translation>
@@ -4041,6 +4047,7 @@
 <translation id="5376169624176189338">പുറകിലേക്ക് പോകാൻ ക്ലിക്ക് ചെയ്യുക, ചരിത്രം കാണാൻ ഹോൾഡ് ചെയ്യുക</translation>
 <translation id="5376931455988532197">ഫയല്‍ വളരെ വലുതാണ്</translation>
 <translation id="5379140238605961210">മൈക്രോഫോൺ ആക്‌സസ് തടയുന്നത് തുടരുക</translation>
+<translation id="5382844068579584645">നിങ്ങളുടെ തീമിൽ, ഈ പേജിനുള്ള പുതിയ രൂപങ്ങളും കാർഡുകളും. നിങ്ങളുടെ വിജറ്റുകൾ താഴെ, ഇപ്പോഴുള്ളതുപോലെ തന്നെ തുടരും.</translation>
 <translation id="5386856927586721327"><ph name="LENS_ICON" />Google Lens ഉപയോഗിച്ച് നിങ്ങളുടെ സ്ക്രീനിനെ കുറിച്ച് ചോദിക്കുക</translation>
 <translation id="5387116558048951800"><ph name="CREDENTIAL_TYPE" /> എഡിറ്റ് ചെയ്യുക</translation>
 <translation id="538822246583124912">എന്റർപ്രൈസ് നയം മാറ്റി. ടൂൾബാറിലേക്ക് "പരീക്ഷണങ്ങൾ" ബട്ടൺ ചേർത്തു. പരീക്ഷണങ്ങൾ പ്രവർത്തനക്ഷമമാക്കുന്നതിന് ഒരു ഡയലോഗ് തുറക്കാൻ ബട്ടൺ ക്ലിക്ക് ചെയ്യുക.</translation>
@@ -4720,6 +4727,7 @@
 <translation id="6155141482566063812">പശ്ചാത്തല ടാബ് നിങ്ങളുടെ സ്ക്രീൻ പങ്കിടുന്നു</translation>
 <translation id="6156323911414505561">ബുക്ക്‌മാർക്ക് ബാർ കാണിക്കുക</translation>
 <translation id="6156863943908443225">സ്‌ക്രിപ്റ്റ് കാഷെ</translation>
+<translation id="6157917544115107235">Gmail അല്ലെങ്കിൽ YouTube പോലുള്ള ചില Google ആപ്പുകൾക്കായി നിങ്ങൾ ടാബുകൾ റീഫ്രഷ് ചെയ്യേണ്ടി വന്നേക്കാം.</translation>
 <translation id="615930144153753547">സൈറ്റുകൾക്ക് ചിത്രങ്ങൾ കാണിക്കാം</translation>
 <translation id="6160625263637492097">പരിശോധിച്ചുറപ്പിക്കലിനായി സർട്ടിഫിക്കറ്റുകൾ നൽകുക</translation>
 <translation id="6160887111111841751">സംരക്ഷിച്ച വിവരങ്ങൾ ഇവിടെ ദൃശ്യമാകും</translation>
@@ -4931,6 +4939,7 @@
 <translation id="6390046581187330789">{COUNT,plural, =0{ഒന്നുമില്ല}=1{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> എന്നിവയ്ക്കും മറ്റൊരെണ്ണത്തിനും കൂടി}other{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> എന്നിവയ്ക്കും മറ്റ് {COUNT} എണ്ണത്തിനും കൂടി}}</translation>
 <translation id="6393156038355142111">ശക്തമായ പാസ്‌വേഡ് നിർദ്ദേശിക്കുക</translation>
 <translation id="6393550101331051049">സുരക്ഷിതമല്ലാത്ത ഉള്ളടക്കം കാണിക്കാൻ അനുവദിച്ചിരിക്കുന്നു</translation>
+<translation id="6394271730634470150">ഈ സ്ക്രീനിൽ നിന്ന് തിരഞ്ഞെടുക്കുക</translation>
 <translation id="6394634179843537518">ഫയൽ ചേർക്കുക</translation>
 <translation id="6395423953133416962"><ph name="BEGIN_LINK1" />സിസ്റ്റം വിവരങ്ങളും<ph name="END_LINK1" /> <ph name="BEGIN_LINK2" />മെട്രിക്‌സും<ph name="END_LINK2" /> അയയ്‌ക്കുക</translation>
 <translation id="6397487714290370018">Chrome-ലെ Gemini Enterprise ഉപയോഗിച്ച് ബ്രൗസിംഗ് ആരംഭിക്കാൻ റീലോഞ്ച് ചെയ്യുക</translation>
@@ -5272,6 +5281,7 @@
 <translation id="6756882635793733911">നിങ്ങളുടെ സ്ക്രീനിലുള്ള എന്തിനെക്കുറിച്ചും ചോദിക്കൂ</translation>
 <translation id="6757615605516049275"><ph name="TOKEN_NAME" /> അൺലോക്ക് ചെയ്യുക.</translation>
 <translation id="6760354150216532978">മുന്നറിയിപ്പ്: നിങ്ങൾ വരുത്തുന്ന എഡിറ്റുകൾ ഈ സൈറ്റിന് കാണാനാകും</translation>
+<translation id="6760445870754327294">നിങ്ങളുടെ പുതിയ ടാബിൽ പുതിയത്</translation>
 <translation id="676158322851696513">"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="6761623907967804682">ഉപകരണത്തിലുള്ള സൈറ്റ് ഡാറ്റ അനുവദനീയമല്ല</translation>
 <translation id="6762861159308991328">ആപ്പ് ക്രമീകരണത്തിൽ ലിങ്കുകൾ തുറക്കുന്ന രീതി നിങ്ങൾക്ക് മാറ്റാം</translation>
@@ -5336,6 +5346,7 @@
 <translation id="6815787852028615386">ഈ ഫയൽ വഞ്ചനാപരമാണ്, ഇത് നിങ്ങളുടെ ഉപകരണത്തിൽ അപ്രതീക്ഷിത മാറ്റങ്ങൾ വരുത്തിയേക്കാം</translation>
 <translation id="6816637904848970547">ലിസ്‌റ്റ് നാവിഗേറ്റ് ചെയ്യാൻ മുകളിലേക്കും താഴേക്കുമുള്ള അമ്പടയാള കീകൾ ഉപയോഗിക്കുക.</translation>
 <translation id="6818198425579322765">വിവർത്തനം ചെയ്യേണ്ട പേജ് ഭാഷ</translation>
+<translation id="6819620738406509436">ഈ വിപുലീകരണം ഉപയോഗിച്ച് തുടങ്ങാൻ, ടൂൾബാറിലെ വിപുലീകരണ മെനു തുറന്ന് ഈ വിപുലീകരണത്തിൽ ക്ലിക്ക് ചെയ്യുക</translation>
 <translation id="6820107710950761542">കൂടുതൽ വിവരങ്ങൾക്ക് നിങ്ങളുടെ അഡ്മിനെ ബന്ധപ്പെടുക അല്ലെങ്കിൽ <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /> പരിശോധിക്കുക</translation>
 <translation id="6821439254917412979"><ph name="EXTENSION_NAME" /> അൺപിൻ ചെയ്യുക</translation>
 <translation id="6822549133264420850">ചെറിയ ഫോക്കസ് സ്റ്റൈൽ</translation>
@@ -5740,6 +5751,7 @@
 <translation id="7235873936132740888">നിങ്ങളുടെ ഇമെയിൽ ക്ലയന്റിൽ പുതിയ സന്ദേശം സൃഷ്‌ടിക്കുന്നതോ ഓൺലൈൻ കലണ്ടറിൽ പുതിയ ഇവന്റുകൾ ചേർക്കുന്നതോ പോലുള്ള പ്രത്യേക തരത്തിലുള്ള ലിങ്കുകളിൽ നിങ്ങൾ ക്ലിക്ക് ചെയ്യുമ്പോൾ സൈറ്റുകൾക്ക് പ്രത്യേക ടാസ്ക്കുകൾ കൈകാര്യം ചെയ്യാനാകും</translation>
 <translation id="7237454422623102448">സിസ്‌റ്റം ക്രമീകരണം</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_2" />, <ph name="EXAMPLE_DOMAIN_1" /> എന്നിവയ്ക്ക്</translation>
+<translation id="7239335629631933323">മറ്റ് ഉപകരണ ടാബുകൾ കാണാൻ ചരിത്രം സമന്വയിപ്പിക്കുക</translation>
 <translation id="7239401402533584029">കൂടുതൽ മികച്ചതാക്കിയോ ക്രിയേറ്റീവായ പ്രചോദനത്തോടെയോ വെബിൽ എന്തെങ്കിലും എഴുതാൻ സഹായിക്കുന്നു</translation>
 <translation id="7241763419756062043">നിങ്ങളുടെ തിരയൽ, ബ്രൗസിംഗ് നിലവാരം തിരഞ്ഞെടുക്കുക</translation>
 <translation id="7243092385765551741">പാസ്‌കീ ഇല്ലാതാക്കണോ?</translation>
@@ -5862,6 +5874,7 @@
 <translation id="7364796246159120393">ഫയല്‍ തിരഞ്ഞെടുക്കൂ</translation>
 <translation id="7365995455115045224"><ph name="WINDOW_TITLE" /> - പിൻ ചെയ്‌തത്</translation>
 <translation id="7366415735885268578">ഒരു സൈറ്റ് ചേർക്കുക</translation>
+<translation id="7368269419268714200">ഒരു പ്രദേശം തിരഞ്ഞെടുക്കാൻ ഈ സ്ക്രീൻ പങ്കിടുക</translation>
 <translation id="7368695150573390554">എല്ലാ ഓഫ്‌ലൈൻ ഡാറ്റയും ഇല്ലാതാക്കും</translation>
 <translation id="736877393389250337"><ph name="URL" />, <ph name="ALTERNATIVE_BROWSER_NAME" />-ൽ തുറക്കാനായില്ല. നിങ്ങളുടെ സിസ്‌റ്റം അഡ്‌മിനെ ബന്ധപ്പെടുക.</translation>
 <translation id="7368927539449986686">സൈറ്റ് തിരയൽ എഡിറ്റ് ചെയ്യുക</translation>
@@ -6006,6 +6019,7 @@
 <translation id="7508707215237589321">"<ph name="CERT_NAME" />" ഇല്ലാതാക്കണോ?</translation>
 <translation id="7508971277215079477">{MULTI_GROUP_TAB_COUNT,plural, =0{ടാബ് അടച്ച് ഗ്രൂപ്പ് ഇല്ലാതാക്കണോ?}=1{ടാബുകൾ അടച്ച് ഗ്രൂപ്പ് ഇല്ലാതാക്കണോ?}other{ടാബുകൾ അടച്ച് ഗ്രൂപ്പുകൾ ഇല്ലാതാക്കണോ?}}</translation>
 <translation id="7509539379068593709">ആപ്പ് അൺഇൻസ്‌റ്റാൾ ചെയ്യുക</translation>
+<translation id="7511089201454813690">എന്റെ പേജ് അതേപടി നിലനിർത്തുക</translation>
 <translation id="7513438205469584978">നിങ്ങളുടെ <ph name="BEGIN_LINK_GOOGLE_ACTIVITY" />Google ആക്റ്റിവിറ്റി<ph name="END_LINK_GOOGLE_ACTIVITY" /> അടിസ്ഥാനമാക്കിയുള്ള നിർദ്ദേശങ്ങൾ</translation>
 <translation id="7514365320538308">ഡൗൺലോഡ് ചെയ്യുക</translation>
 <translation id="7515139121338932179">നിങ്ങളുടെ വിൻഡോ പങ്കിടാൻ, സിസ്റ്റത്തിന്റെ വിൻഡോ പിക്കർ ഉപയോഗിക്കുക</translation>
@@ -6040,6 +6054,7 @@
 <translation id="7552196109089297786">Microsoft-ൽ നിന്ന് സൈൻ ഔട്ട് ചെയ്യുക</translation>
 <translation id="7552846755917812628">ഇനിപ്പറയുന്ന നുറുങ്ങുകൾ പരീക്ഷിക്കൂ:</translation>
 <translation id="7554791636758816595">പുതിയ ടാബ്</translation>
+<translation id="755673540429820145"><ph name="PRESET_NAME" /> പ്രീസെറ്റ് പരീക്ഷിക്കുക</translation>
 <translation id="7561196759112975576">എല്ലായ്പ്പോഴും</translation>
 <translation id="7563576896417108627"><ph name="APP_NAME" /> ഇഷ്ടാനുസൃതമാക്കുകയും നിയന്ത്രിക്കുകയും ചെയ്യുക. അപ്‌ഡേറ്റ് ലഭ്യമാണ്.</translation>
 <translation id="756445078718366910">ബ്രൗസര്‍‌ വിന്‍‌ഡോ തുറക്കുക</translation>
@@ -6061,6 +6076,7 @@
 <translation id="7586498138629385861">Chrome അപ്ലിക്കേഷനുകൾ തുറന്നിരിക്കുമ്പോൾ, Chrome പ്രവർത്തനം തുടരും.</translation>
 <translation id="7587297195142686341">Gemini-ക്ക് നിങ്ങൾക്കായി സൈൻ ഇൻ ചെയ്യാനാകും</translation>
 <translation id="7589448773774086276">നിലവിലെ ടാബിനൊപ്പം പുതിയ വിഭജിത കാഴ്ച</translation>
+<translation id="7592220421768782272">വിജറ്റുകളൊന്നുമില്ല</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (പിശക് കോഡ് <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Mac മെനു ബാറിൽ നിന്ന് തുറക്കുക</translation>
 <translation id="7600054753482800821">തിരയൽ യന്ത്രങ്ങളും സൈറ്റ് തിരയലും മാനേജ് ചെയ്യുക</translation>
@@ -7182,6 +7198,7 @@
 <translation id="8805140816472474147">സമന്വയിപ്പിക്കൽ ആരംഭിക്കുന്നതിന് സമന്വയിപ്പിക്കൽ ക്രമീകരണം സ്ഥിരീകരിക്കുക.</translation>
 <translation id="8805255531353778052">വളരെയധികം ലാഭിക്കൽ</translation>
 <translation id="8805385115381080995">ഒരു യഥാർത്ഥ വ്യക്തിയാണെന്ന് സ്ഥിരീകരിക്കാൻ സൈറ്റുകൾ നിങ്ങളോട് ആവശ്യപ്പെടാനുള്ള സാധ്യത കുറവായതിനാൽ ബ്രൗസിംഗ് വേഗത്തിലാകും</translation>
+<translation id="8806541647632154365">ഈ വിപുലീകരണം ഉപയോഗിച്ച് തുടങ്ങാൻ, ടൂൾബാറിലെ അതിന്റെ ഐക്കണിൽ ക്ലിക്ക് ചെയ്യുക അല്ലെങ്കിൽ വിപുലീകരണങ്ങളുടെ മെനുവിൽ നിന്ന് അത് തിരഞ്ഞെടുക്കുക</translation>
 <translation id="8808478386290700967">വെബ് സ്റ്റോര്‍</translation>
 <translation id="8808686172382650546">പൂച്ച</translation>
 <translation id="8809147117840417135">ഇളം ടീൽ</translation>
@@ -7444,6 +7461,7 @@
 <translation id="909554839118732438">അദൃശ്യ വിൻഡോകൾ അടയ്ക്കുക</translation>
 <translation id="9095819602391364796">നിങ്ങളുടെ MIDI ഉപകരണങ്ങൾ നിയന്ത്രിക്കാനും റീപ്രോഗ്രാം ചെയ്യാനും സൈറ്റുകളെ അനുവദിക്കരുത്</translation>
 <translation id="9096776523567481218">ലോക്കലായി ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല</translation>
+<translation id="9097305144250507866">പങ്കിട്ട ടാബുകളുടെ പരമാവധി എണ്ണത്തിലെത്തി</translation>
 <translation id="9099383880226822604">മഴക്കാട്</translation>
 <translation id="9100765901046053179">വിപുലമായ ക്രമീകരണം</translation>
 <translation id="9100928301185810363">പേരില്ലാത്ത ഗ്രൂപ്പിൽ ഫോക്കസ് ചെയ്തു - <ph name="GROUP_CONTENTS" /></translation>

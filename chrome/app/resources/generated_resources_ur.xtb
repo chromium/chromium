@@ -95,6 +95,7 @@
 <translation id="1086486568852410168">‏Google لینز سے تلاش کریں</translation>
 <translation id="1090126737595388931">پس منظر کی کوئی ایپس نہیں چل رہی ہیں</translation>
 <translation id="109038914521989341">براہ کرم اس ڈیٹا کو کاپی کرنے کی وجہ درج کریں:</translation>
+<translation id="1092336815781089546">اپنے صفحے کو فوکس موڈ میں تبدیل کرنے کے لیے اسے آف کریں</translation>
 <translation id="1094158807129647987">‫"<ph name="SELECTION" />" کے بارے میں پوچھیں</translation>
 <translation id="1095879482467973146">‏ویب پر موجود Google پاس ورڈ مینیجر</translation>
 <translation id="1097016918605049747">اس صفحہ کا ترجمہ نہیں ہو سکا</translation>
@@ -1915,6 +1916,7 @@
 <translation id="3088052000289932193">‏سائٹ MIDI استعمال کر رہی ہے</translation>
 <translation id="3088325635286126843">&amp;نام بدلیں…</translation>
 <translation id="3089137131053189723">تلاش کو صاف کر دیا گیا</translation>
+<translation id="3089311951553368322">پرومو برخاست کر دیا گیا</translation>
 <translation id="3093714882666365141">سائٹس کو ادائیگی کے ہینڈلرز انسٹال کرنے کی اجازت نہ دیں</translation>
 <translation id="3094521107841754472">قیمت <ph name="PREVIOUS_PRICE" /> سے تبدیل ہو کر <ph name="CURRENT_PRICE" /> ہو گئی ہے۔</translation>
 <translation id="3099754485438181407">ترتیبات میں نیا اسٹائل آزمائیں۔ آپ کسی بھی وقت کلاسک شکل پر واپس سوئچ کر سکتے ہیں۔</translation>
@@ -2927,6 +2929,7 @@
 <translation id="4135370802895537423">دائیں منظر میں لنک کھولیں</translation>
 <translation id="4137923333452716643">اس ٹیکسٹ کو نمایاں کریں جسے آپ پڑھنے کی وضع میں کھولنا چاہتے ہیں</translation>
 <translation id="413915106327509564">‏<ph name="WINDOW_TITLE" /> - HID آلہ منسلک ہے</translation>
+<translation id="4142827529465076053">‫<ph name="PRESET_NAME" /> کو رکھا گیا</translation>
 <translation id="4146026355784316281">ہمیشہ سسٹم ناظر کے ساتھ کھولیں</translation>
 <translation id="4148957013307229264">انسٹال جاری…</translation>
 <translation id="4150201353443180367">ڈسپلے</translation>
@@ -4499,6 +4502,7 @@
   عوامی قوت نما (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> بٹس):
   <ph name="EXPONENT_HEX_DUMP" /></translation>
 <translation id="5915207966717429886">ڈیٹا کو محفوظ کرنے اجازت دیں</translation>
+<translation id="5915683862610989323">بعد کیلئے شیڈول کریں</translation>
 <translation id="5916664084637901428">آن</translation>
 <translation id="59174027418879706">فعال</translation>
 <translation id="5922493635960054020">‏نئی ملاحظہ کردہ سائٹس پر JavaScript آپٹیمائزر تک رسائی کو بلاک کریں۔ محفوظ براؤزنگ کی ضرورت ہے</translation>
@@ -6006,6 +6010,7 @@
 <translation id="7517292544534877198">‏اپنے Google اکاؤنٹ میں پاس ورڈز کے لیے Google کی ڈیفالٹ مرموز کاری کا استعمال کریں</translation>
 <translation id="7517959947270534934">‏آپ کا فیملی ممبر ابھی پاس ورڈز موصول نہیں کر سکتا۔ ان سے Chrome اپ ڈیٹ کرنے اور پاس ورڈز کو مطابقت پذیر کرنے کے لیے کہیں۔</translation>
 <translation id="7518079994230200553">یہ اختیار اب دستیاب نہیں ہے۔</translation>
+<translation id="7518369641379048523">عمودی ٹیبز پر سوئچ کیا گیا</translation>
 <translation id="752021853309481824">اپنے تمام آلات پر اپنی محفوظ کردہ معلومات وغیرہ حاصل کرنے کے لیے، <ph name="EMAIL" /> کے بطور سائن ان کریں</translation>
 <translation id="752098910262610337">شارٹ کٹس دکھائيں</translation>
 <translation id="7521805955117875767">آپ کا بُک مارکس بار چھپا دیا گیا کیونکہ آپ نے اسے حال ہی میں استعمال نہیں کیا ہے</translation>
@@ -6454,6 +6459,7 @@
 <translation id="803639495237134713">کی بورڈ شارٹ کٹ کو حسب ضرورت بنائیں</translation>
 <translation id="8036504271468642248">پچھلا جملہ</translation>
 <translation id="8037117027592400564">سنتھیسائز کردہ اسپیچ کا استعمال کر کے بولے گئے سبھی متن کو پڑھیں</translation>
+<translation id="8037262207035689217">‫<ph name="PRESET_NAME" /> پر سوئچ ہو گیا</translation>
 <translation id="8037357227543935929">پوچھیں (ڈیفالٹ)</translation>
 <translation id="803771048473350947">فائل</translation>
 <translation id="8037801708772278989">ابھی چیک کیا گيا</translation>
