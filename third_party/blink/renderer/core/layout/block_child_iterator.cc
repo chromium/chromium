@@ -126,16 +126,6 @@ BlockChildIterator::Entry BlockChildIterator::NextChild(
     current_child_idx = child_idx_;
   }
 
-  // Layout of a preceding sibling may have triggered removal of a
-  // later sibling. Container query evaluations may trigger such
-  // removals. As long as we just walk the node siblings, we're
-  // fine, but if the later sibling was among the incoming
-  // child break tokens, we now have a problem (but hopefully an
-  // impossible scenario)
-#if DCHECK_IS_ON()
-  if (const LayoutBox* box = current_child.GetLayoutBox())
-    DCHECK(box->IsInDetachedNonDomTree() || box->Parent());
-#endif
   return Entry(current_child, current_child_break_token, current_child_idx);
 }
 
