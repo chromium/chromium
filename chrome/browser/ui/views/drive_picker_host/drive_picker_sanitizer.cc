@@ -117,22 +117,6 @@ std::optional<SanitizedDriveFileData> DrivePickerSanitizer::Sanitize(
     }
   }
 
-  // Validate Thumbnail URL: Strictly restrict to trusted Google Drive
-  // storage domains and only for photo and video types.
-  if ((file->type == "photo" || file->type == "video") && file->thumbnail_url) {
-    if (IsThumbnailUrlAcceptable(file->thumbnail_url.value())) {
-      sanitized.thumbnail_url = file->thumbnail_url;
-    } else {
-      DLOG(WARNING) << "Untrusted thumbnail URL blocked by C++ sanitizer: "
-                    << file->thumbnail_url->spec();
-      sanitized.thumbnail_url = std::nullopt;
-    }
-  } else {
-    // Non-photo/video types or invalid/missing URLs are nulled out for
-    // security.
-    sanitized.thumbnail_url = std::nullopt;
-  }
-
   if (file->icon_url) {
     sanitized.icon_url = SanitizeDriveIconUrl(file->icon_url->spec());
     if (sanitized.icon_url->is_empty()) {
@@ -199,44 +183,4 @@ bool DrivePickerSanitizer::IsIdValid(const std::string& id) {
     }
   }
   return !id.empty();
-}
-
-// static
-bool DrivePickerSanitizer::IsThumbnailUrlAcceptable(const GURL& url) {
-  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme)) {
-    return false;
-  }
-
-  static constexpr auto kTrustedHosts =
-      base::MakeFixedFlatSet<std::string_view>({
-          "lh3.googleusercontent.com",
-          "lh4.googleusercontent.com",
-          "lh5.googleusercontent.com",
-          "lh6.googleusercontent.com",
-          "drive.google.com",
-      });
-
-  if (!kTrustedHosts.contains(url.host())) {
-    return false;
-  }
-
-  // For drive.google.com, path must be exactly /thumbnail
-  if (url.host() == "drive.google.com") {
-    return url.path() == "/thumbnail";
-  }
-
-  // Path must start with a valid Google Drive content/thumbnail prefix:
-  // - "/drive-storage/": Direct Drive content/thumbnail endpoint.
-  // - "/d/": Guessable FIFE URL path used to fetch/scale Google Drive files
-  //   (go/fife-urls).
-  //   (e.g., /d/<drive_file_id> or /d/<drive_file_id>=wXXX-hXXX).
-  // - "/rd-d/": Ephemeral redirect authentication path returned as a 302
-  //   when a client attempts to access a private /d/ asset without session
-  //   credentials.
-  if (!url.path().starts_with("/drive-storage/") &&
-      !url.path().starts_with("/d/") && !url.path().starts_with("/rd-d/")) {
-    return false;
-  }
-
-  return true;
 }

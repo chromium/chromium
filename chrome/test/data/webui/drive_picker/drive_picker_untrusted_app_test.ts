@@ -211,7 +211,6 @@ suite('DrivePickerHostUntrustedAppTest', function() {
       sizeBytes: 42n,
       resourceKey: null,
       iconUrl: null,
-      thumbnailUrl: null,
       videoDurationSec: null,
     };
     apiProxy.pickerResolver.resolve([sampleFile]);
@@ -521,5 +520,46 @@ suite('DrivePickerHostUntrustedAppTest', function() {
           allInvalidError = e;
         }
         assertEquals(DrivePickerError.kUnsupportedFileType, allInvalidError);
+
+        // 5. Photo and video selections preserve allowlisted `iconUrl` without
+        // synthesizing a thumbnail URL.
+        const photoIconUrl =
+            'https://drive-thirdparty.googleusercontent.com/16/type/image/jpeg';
+        const videoIconUrl =
+            'https://drive-thirdparty.googleusercontent.com/16/type/video/mp4';
+        const mediaPromise = realProxy.showPicker('tok', 'key', '12345', false);
+        await microtasksFinished();
+        capturedCallback({
+          action: 'picked',
+          docs: [
+            {
+              id: 'photo-id-1',
+              mimeType: 'image/jpeg',
+              name: 'photo.jpg',
+              type: 'photo',
+              sizeBytes: 123,
+              iconUrl: photoIconUrl,
+            },
+            {
+              id: 'video-id-1',
+              mimeType: 'video/mp4',
+              name: 'clip.mp4',
+              type: 'video',
+              sizeBytes: 456,
+              iconUrl: videoIconUrl,
+            },
+          ],
+        });
+        const mediaResult = await mediaPromise;
+        assertTrue(Array.isArray(mediaResult));
+        assertEquals(2, mediaResult.length);
+        assertEquals('photo', mediaResult[0]!.type);
+        assertEquals('image/jpeg', mediaResult[0]!.mimeType);
+        assertEquals(photoIconUrl, mediaResult[0]!.iconUrl);
+        assertFalse('thumbnailUrl' in mediaResult[0]!);
+        assertEquals('video', mediaResult[1]!.type);
+        assertEquals('video/mp4', mediaResult[1]!.mimeType);
+        assertEquals(videoIconUrl, mediaResult[1]!.iconUrl);
+        assertFalse('thumbnailUrl' in mediaResult[1]!);
       });
 });

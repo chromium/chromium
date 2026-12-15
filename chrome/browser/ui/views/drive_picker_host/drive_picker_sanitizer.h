@@ -24,7 +24,6 @@ struct SanitizedDriveFileData {
   std::string file_name;
   uint64_t size_bytes;
   std::optional<std::string> resource_key;
-  std::optional<GURL> thumbnail_url;
   std::optional<GURL> icon_url;
   std::optional<double> video_duration_sec;
 };
@@ -57,14 +56,6 @@ class DrivePickerSanitizer {
    * Matches the regex: [a-zA-Z0-9\-_]+
    */
   static bool IsIdValid(const std::string& id);
-
-  /**
-   * Validates that the given thumbnail URL is a valid HTTPS URL and points
-   * to a trusted Google Drive storage domain.
-   * Security rationale: Prevents the browser from loading images from
-   * arbitrary or malicious domains.
-   */
-  static bool IsThumbnailUrlAcceptable(const GURL& url);
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_DRIVE_PICKER_HOST_DRIVE_PICKER_SANITIZER_H_

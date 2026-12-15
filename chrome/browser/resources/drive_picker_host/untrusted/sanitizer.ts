@@ -5,33 +5,6 @@
 import type {Url} from '//resources/mojo/url/mojom/url.mojom-webui.js';
 
 /**
- * Supported file types from the Google Picker.
- */
-export enum DriveFileType {
-  DOCUMENT = 'document',
-  FILE = 'file',
-  PHOTO = 'photo',
-  VIDEO = 'video',
-}
-
-/**
- * The base URL used for manually fetching thumbnails from Google Drive.
- */
-export const DRIVE_THUMBNAIL_BASE_URL: string =
-    'https://drive.google.com/thumbnail';
-
-/**
- * The size parameter ('sz') specifies the requested thumbnail dimensions.
- * 'w320' requests a thumbnail with a width of 320 pixels.
- */
-export const DRIVE_THUMBNAIL_SIZE_PARAM: string = 'sz=w320';
-
-/**
- * The prefix for the ID parameter used to fetch a specific file's thumbnail.
- */
-export const DRIVE_THUMBNAIL_ID_PARAM_PREFIX: string = '&id=';
-
-/**
  * Sanitized file metadata. Matches the DriveFile struct in Mojom.
  */
 export interface SanitizedDriveFile {
@@ -41,7 +14,6 @@ export interface SanitizedDriveFile {
   type: string;
   sizeBytes: bigint;
   resourceKey: string|null;
-  thumbnailUrl: Url|null;
   iconUrl: Url|null;
   videoDurationSec: number|null;
 }
@@ -76,7 +48,6 @@ export class DrivePickerSanitizer {
         ICON_URL: string,
         DURATION: string,
       },
-      thumbnailUrl: string|null,
       allowedTypes: Set<string>): SanitizedDriveFile {
     const id = doc[pickerKeys.ID];
     const mimeType = doc[pickerKeys.MIME_TYPE];
@@ -132,10 +103,6 @@ export class DrivePickerSanitizer {
       type,
       sizeBytes: sizeBytesBigInt,
       resourceKey: this.isValidId(resourceKey) ? resourceKey : null,
-      thumbnailUrl:
-          (type === DriveFileType.PHOTO || type === DriveFileType.VIDEO) ?
-          this.sanitizeThumbnailUrl(thumbnailUrl) :
-          null,
       iconUrl: this.sanitizeIconUrl(iconUrl),
       videoDurationSec: typeof rawDuration === 'number' &&
               Number.isFinite(rawDuration) && rawDuration >= 0 ?
@@ -150,52 +117,6 @@ export class DrivePickerSanitizer {
   static isValidId(value: unknown): value is string {
     const idRegex = /^[a-zA-Z0-9\-_]+$/;
     return typeof value === 'string' && idRegex.test(value);
-  }
-
-  /**
-   * Helper function to validate if a string is a properly formatted
-   * UserContent thumbnail URL.
-   */
-  static isValidUserContentThumbnailUrl(url: string): boolean {
-    // Matches
-    // https://lh[3-6].googleusercontent.com/(drive-storage|rd-d|d)/[safe_chars]
-    const lhRegex =
-        /^https:\/\/lh[3-6]\.googleusercontent\.com\/(drive-storage|rd-d|d)\/[a-zA-Z0-9\-_=]+$/;
-    return lhRegex.test(url);
-  }
-
-  /**
-   * Helper function to validate if a string is a properly formatted
-   * Drive thumbnail URL.
-   */
-  static isValidGoogleDriveThumbnailUrl(url: string): boolean {
-    const expectedPrefix = `${DRIVE_THUMBNAIL_BASE_URL}?${
-        DRIVE_THUMBNAIL_SIZE_PARAM}${DRIVE_THUMBNAIL_ID_PARAM_PREFIX}`;
-    if (!url.startsWith(expectedPrefix)) {
-      return false;
-    }
-
-    const id = url.substring(expectedPrefix.length);
-    return this.isValidId(id);
-  }
-
-  /**
-   * Validates that a thumbnail URL points to a trusted Google domain.
-   */
-  static sanitizeThumbnailUrl(url: unknown): Url|null {
-    if (typeof url !== 'string') {
-      return null;
-    }
-
-    if (this.isValidUserContentThumbnailUrl(url)) {
-      return (url as unknown) as Url;
-    }
-
-    if (this.isValidGoogleDriveThumbnailUrl(url)) {
-      return (url as unknown) as Url;
-    }
-
-    return null;
   }
 
   /**

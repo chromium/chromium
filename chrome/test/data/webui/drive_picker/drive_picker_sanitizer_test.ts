@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import {DrivePickerSanitizer, SanitizationError} from 'chrome://drive-picker-host/untrusted/sanitizer.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 
 suite('DrivePickerSanitizerTest', function() {
   const pickerKeys = {
@@ -13,7 +13,6 @@ suite('DrivePickerSanitizerTest', function() {
     TYPE: 'type',
     SIZE_BYTES: 'sizeBytes',
     RESOURCE_KEY: 'resourceKey',
-    THUMBNAIL_URL: 'thumbnailUrl',
     ICON_URL: 'iconUrl',
     DURATION: 'duration',
   };
@@ -27,13 +26,10 @@ suite('DrivePickerSanitizerTest', function() {
       type: 'document',
       sizeBytes: 100,
       resourceKey: 'valid-key',
-      thumbnailUrl:
-          'https://lh3.googleusercontent.com/drive-storage/AJQWtBOI_xcNPWAVolLfcNDZGWus_ELL8GP-ZYLdkxOcPlUxsVOMr5jn-i261zxtYVcpA0kZePsVWT2Ghrxdg03aoJYX7t9vlc4ojecNyW7QNrP6muY9-wvmO77SsiXHrwnU2GbRCt2V9NDv62u2R96rpvI=s220',
     };
 
     const sanitized = DrivePickerSanitizer.sanitizeDocument(
-        doc as Record<string, unknown>, pickerKeys, doc.thumbnailUrl,
-        allowedTypes);
+        doc as Record<string, unknown>, pickerKeys, allowedTypes);
 
     assertEquals('valid-id_123', sanitized.id);
     assertEquals('application/pdf', sanitized.mimeType);
@@ -41,8 +37,6 @@ suite('DrivePickerSanitizerTest', function() {
     assertEquals('document', sanitized.type);
     assertEquals(100n, sanitized.sizeBytes);
     assertEquals('valid-key', sanitized.resourceKey);
-    // Non-photo types should have null thumbnailUrl even if provided.
-    assertEquals(null, sanitized.thumbnailUrl);
   });
 
   test('SanitizesValidFile', function() {
@@ -53,13 +47,10 @@ suite('DrivePickerSanitizerTest', function() {
       type: 'file',
       sizeBytes: 100,
       resourceKey: 'valid-key',
-      thumbnailUrl:
-          'https://lh3.googleusercontent.com/drive-storage/AJQWtBOI_xcNPWAVolLfcNDZGWus_ELL8GP-ZYLdkxOcPlUxsVOMr5jn-i261zxtYVcpA0kZePsVWT2Ghrxdg03aoJYX7t9vlc4ojecNyW7QNrP6muY9-wvmO77SsiXHrwnU2GbRCt2V9NDv62u2R96rpvI=s220',
     };
 
     const sanitized = DrivePickerSanitizer.sanitizeDocument(
-        doc as Record<string, unknown>, pickerKeys, doc.thumbnailUrl,
-        allowedTypes);
+        doc as Record<string, unknown>, pickerKeys, allowedTypes);
 
     assertEquals('valid-id_123', sanitized.id);
     assertEquals('application/zip', sanitized.mimeType);
@@ -67,79 +58,46 @@ suite('DrivePickerSanitizerTest', function() {
     assertEquals('file', sanitized.type);
     assertEquals(100n, sanitized.sizeBytes);
     assertEquals('valid-key', sanitized.resourceKey);
-    // Non-photo types should have null thumbnailUrl even if provided.
-    assertEquals(null, sanitized.thumbnailUrl);
   });
 
-  test('SanitizesValidPhotoWithThumbnail', function() {
-    const validUrl =
-        'https://lh3.googleusercontent.com/drive-storage/AJQWtBOI_xcNPWAVolLfcNDZGWus_ELL8GP-ZYLdkxOcPlUxsVOMr5jn-i261zxtYVcpA0kZePsVWT2Ghrxdg03aoJYX7t9vlc4ojecNyW7QNrP6muY9-wvmO77SsiXHrwnU2GbRCt2V9NDv62u2R96rpvI=s220';
+  test('SanitizesValidPhoto', function() {
+    const iconUrl =
+        'https://drive-thirdparty.googleusercontent.com/16/type/image/jpeg';
     const doc = {
       id: 'valid-id',
       mimeType: 'image/jpeg',
       name: 'test.jpg',
       type: 'photo',
       sizeBytes: 100,
-      thumbnailUrl: validUrl,
+      iconUrl,
     };
 
     const sanitized = DrivePickerSanitizer.sanitizeDocument(
-        doc as Record<string, unknown>, pickerKeys, validUrl, allowedTypes);
+        doc as Record<string, unknown>, pickerKeys, allowedTypes);
 
-    assertEquals(validUrl, sanitized.thumbnailUrl);
+    assertEquals('photo', sanitized.type);
+    assertEquals('image/jpeg', sanitized.mimeType);
+    assertEquals(iconUrl, sanitized.iconUrl);
   });
 
-  test('SanitizesValidPhotoWithDThumbnail', function() {
-    const validUrl =
-        'https://lh3.googleusercontent.com/d/1aBcD2eFgH3iJkL4mN-oPqR5sTuvWxYz0=s220';
-    const doc = {
-      id: 'valid-id',
-      mimeType: 'image/jpeg',
-      name: 'test.jpg',
-      type: 'photo',
-      sizeBytes: 100,
-      thumbnailUrl: validUrl,
-    };
-
-    const sanitized = DrivePickerSanitizer.sanitizeDocument(
-        doc as Record<string, unknown>, pickerKeys, validUrl, allowedTypes);
-
-    assertEquals(validUrl, sanitized.thumbnailUrl);
-  });
-
-  test('SanitizesValidVideoWithThumbnail', function() {
-    const validUrl =
-        'https://lh3.googleusercontent.com/d/1aBcD2eFgH3iJkL4mN-oPqR5sTuvWxYz0=s220';
+  test('SanitizesValidVideo', function() {
+    const iconUrl =
+        'https://drive-thirdparty.googleusercontent.com/16/type/video/mp4';
     const doc = {
       id: 'valid-id',
       mimeType: 'video/mp4',
       name: 'test.mp4',
       type: 'video',
       sizeBytes: 100,
-      thumbnailUrl: validUrl,
+      iconUrl,
     };
 
     const sanitized = DrivePickerSanitizer.sanitizeDocument(
-        doc as Record<string, unknown>, pickerKeys, validUrl, allowedTypes);
+        doc as Record<string, unknown>, pickerKeys, allowedTypes);
 
-    assertEquals(validUrl, sanitized.thumbnailUrl);
-  });
-
-  test('SanitizesPhotoWithInvalidThumbnail', function() {
-    const invalidUrl = 'https://malicious.com/not-drive-storage/AJQWtBOI';
-    const doc = {
-      id: 'valid-id',
-      mimeType: 'image/jpeg',
-      name: 'test.jpg',
-      type: 'photo',
-      sizeBytes: 100,
-      thumbnailUrl: invalidUrl,
-    };
-
-    const sanitized = DrivePickerSanitizer.sanitizeDocument(
-        doc as Record<string, unknown>, pickerKeys, invalidUrl, allowedTypes);
-
-    assertEquals(null, sanitized.thumbnailUrl);
+    assertEquals('video', sanitized.type);
+    assertEquals('video/mp4', sanitized.mimeType);
+    assertEquals(iconUrl, sanitized.iconUrl);
   });
 
   test('SanitizeDriveIconUrl', function() {
@@ -189,7 +147,7 @@ suite('DrivePickerSanitizerTest', function() {
     };
 
     const sanitized = DrivePickerSanitizer.sanitizeDocument(
-        doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
+        doc as Record<string, unknown>, pickerKeys, allowedTypes);
 
     assertTrue(!!sanitized.iconUrl);
     assertEquals(iconUrl, sanitized.iconUrl);
@@ -205,7 +163,7 @@ suite('DrivePickerSanitizerTest', function() {
     };
 
     const sanitized = DrivePickerSanitizer.sanitizeDocument(
-        doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
+        doc as Record<string, unknown>, pickerKeys, allowedTypes);
 
     assertEquals(1234567890123456789n, sanitized.sizeBytes);
   });
@@ -221,7 +179,7 @@ suite('DrivePickerSanitizerTest', function() {
 
     try {
       DrivePickerSanitizer.sanitizeDocument(
-          doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
+          doc as Record<string, unknown>, pickerKeys, allowedTypes);
       assertTrue(false, 'Should have thrown');
     } catch (e) {
       assertTrue(e instanceof Error);
@@ -240,7 +198,7 @@ suite('DrivePickerSanitizerTest', function() {
 
     try {
       DrivePickerSanitizer.sanitizeDocument(
-          doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
+          doc as Record<string, unknown>, pickerKeys, allowedTypes);
       assertTrue(false, 'Should have thrown');
     } catch (e) {
       assertTrue(e instanceof Error);
@@ -259,7 +217,7 @@ suite('DrivePickerSanitizerTest', function() {
 
     try {
       DrivePickerSanitizer.sanitizeDocument(
-          doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
+          doc as Record<string, unknown>, pickerKeys, allowedTypes);
       assertTrue(false, 'Should have thrown');
     } catch (e) {
       assertTrue(e instanceof Error);
@@ -296,7 +254,7 @@ suite('DrivePickerSanitizerTest', function() {
         sizeBytes: 100,
       };
       const sanitized = DrivePickerSanitizer.sanitizeDocument(
-          doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
+          doc as Record<string, unknown>, pickerKeys, allowedTypes);
       assertEquals('report.pdf', sanitized.name, JSON.stringify(name));
     }
   });
@@ -318,7 +276,7 @@ suite('DrivePickerSanitizerTest', function() {
         sizeBytes: 100,
       };
       const sanitized = DrivePickerSanitizer.sanitizeDocument(
-          doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
+          doc as Record<string, unknown>, pickerKeys, allowedTypes);
       assertEquals(name, sanitized.name);
     }
   });
@@ -342,7 +300,7 @@ suite('DrivePickerSanitizerTest', function() {
 
       try {
         DrivePickerSanitizer.sanitizeDocument(
-            doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
+            doc as Record<string, unknown>, pickerKeys, allowedTypes);
         assertTrue(false, `Should have thrown for ${JSON.stringify(name)}`);
       } catch (e) {
         assertTrue(e instanceof Error);
@@ -363,7 +321,7 @@ suite('DrivePickerSanitizerTest', function() {
     };
 
     const sanitized = DrivePickerSanitizer.sanitizeDocument(
-        doc as Record<string, unknown>, pickerKeys, null, allowedTypes);
+        doc as Record<string, unknown>, pickerKeys, allowedTypes);
 
     assertEquals(null, sanitized.resourceKey);
   });
@@ -381,8 +339,7 @@ suite('DrivePickerSanitizerTest', function() {
         3660.5,
         DrivePickerSanitizer
             .sanitizeDocument(
-                validDoc as Record<string, unknown>, pickerKeys, null,
-                allowedTypes)
+                validDoc as Record<string, unknown>, pickerKeys, allowedTypes)
             .videoDurationSec);
 
     const zeroDoc = {...validDoc, duration: 0};
@@ -390,8 +347,7 @@ suite('DrivePickerSanitizerTest', function() {
         0,
         DrivePickerSanitizer
             .sanitizeDocument(
-                zeroDoc as Record<string, unknown>, pickerKeys, null,
-                allowedTypes)
+                zeroDoc as Record<string, unknown>, pickerKeys, allowedTypes)
             .videoDurationSec);
 
     for (const invalid of [-1, Number.NaN, Number.POSITIVE_INFINITY, '60']) {
@@ -400,117 +356,9 @@ suite('DrivePickerSanitizerTest', function() {
           null,
           DrivePickerSanitizer
               .sanitizeDocument(
-                  invalidDoc as Record<string, unknown>, pickerKeys, null,
+                  invalidDoc as Record<string, unknown>, pickerKeys,
                   allowedTypes)
               .videoDurationSec);
     }
-  });
-
-  test('SanitizeThumbnailUrlHelper_ValidUrls', function() {
-    const validUrls = [
-      'https://lh3.googleusercontent.com/drive-storage/AJQWtBOI_xcNPWAVolLfcNDZGWus_ELL8GP',
-      'https://lh6.googleusercontent.com/d/foo-bar_baz=123',
-      'https://lh4.googleusercontent.com/d/foo-bar_baz=123',
-      'https://lh5.googleusercontent.com/rd-d/foo-bar_baz=123',
-      'https://drive.google.com/thumbnail?sz=w320&id=1aBcD2eFgH3iJkL4m_aB-',
-    ];
-
-    for (const url of validUrls) {
-      const sanitized = DrivePickerSanitizer.sanitizeThumbnailUrl(url);
-      assertTrue(!!sanitized, `Expected URL to be valid: ${url}`);
-      assertEquals(url, sanitized, `Expected URL to be valid: ${url}`);
-    }
-  });
-
-  test('SanitizeThumbnailUrlHelper_InvalidUrls', function() {
-    const invalidUrls = [
-      null,
-      undefined,
-      123,
-      '',
-      // Wrong scheme
-      'http://lh3.googleusercontent.com/drive-storage/AJQWt',
-      // Wrong host
-      'https://lh7.googleusercontent.com/drive-storage/AJQWt',
-      'https://malicious.com/drive-storage/AJQWt',
-      // Path traversal or invalid chars
-      'https://lh3.googleusercontent.com/drive-storage/../AJQWt',
-      'https://lh3.googleusercontent.com/drive-storage/foo^bar',
-      // Invalid drive.google.com paths/params
-      'https://drive.google.com/thumbnail',
-      'https://drive.google.com/thumbnail_abc',
-      'https://drive.google.com/thumbnail/abc',
-      'https://drive.google.com/thumbnail?id=1234&sz=w200-h200',
-      'https://drive.google.com/file/d/1aBcD2eFgH3iJkL4m_aB=/view',
-      'https://drive.google.com/file/d/1aBcD2eFgH3iJkL4m_aB=/preview',
-      'https://drive.google.com/file/d/abc/edit',
-      'https://drive.google.com/file/d//view',
-    ];
-
-    for (const url of invalidUrls) {
-      assertEquals(
-          null, DrivePickerSanitizer.sanitizeThumbnailUrl(url),
-          `Expected URL to be invalid: ${url}`);
-    }
-  });
-
-  test('IsValidGoogleDriveThumbnailUrl', function() {
-    // Valid drive thumbnail URL.
-    assertTrue(DrivePickerSanitizer.isValidGoogleDriveThumbnailUrl(
-        'https://drive.google.com/thumbnail?sz=w320&id=1aBcD2eFgH3iJkL4m_aB-'));
-
-    // Invalid: wrong base URL.
-    assertFalse(DrivePickerSanitizer.isValidGoogleDriveThumbnailUrl(
-        'https://malicious.com/thumbnail?sz=w320&id=123'));
-
-    // Invalid: lacks size param or wrong size param.
-    assertFalse(DrivePickerSanitizer.isValidGoogleDriveThumbnailUrl(
-        'https://drive.google.com/thumbnail?id=123'));
-    assertFalse(DrivePickerSanitizer.isValidGoogleDriveThumbnailUrl(
-        'https://drive.google.com/thumbnail?sz=w640&id=123'));
-
-    // Invalid: wrong parameter order.
-    assertFalse(DrivePickerSanitizer.isValidGoogleDriveThumbnailUrl(
-        'https://drive.google.com/thumbnail?id=123&sz=w320'));
-
-    // Invalid: unsafe characters in ID.
-    assertFalse(DrivePickerSanitizer.isValidGoogleDriveThumbnailUrl(
-        'https://drive.google.com/thumbnail?sz=w320&id=invalid^chars'));
-
-    // Invalid: trailing data or parameters for ID.
-    assertFalse(DrivePickerSanitizer.isValidGoogleDriveThumbnailUrl(
-        'https://drive.google.com/thumbnail?sz=w320&id=123/edit'));
-    assertFalse(DrivePickerSanitizer.isValidGoogleDriveThumbnailUrl(
-        'https://drive.google.com/thumbnail?sz=w320&id=123&foo=bar'));
-  });
-
-  test('IsValidUserContentThumbnailUrl', function() {
-    // Valid lh thumbnail URLs.
-    assertTrue(DrivePickerSanitizer.isValidUserContentThumbnailUrl(
-        'https://lh3.googleusercontent.com/drive-storage/AJQWtBOI_xcNPWAVolLfcNDZGWus_ELL8GP'));
-    assertTrue(DrivePickerSanitizer.isValidUserContentThumbnailUrl(
-        'https://lh6.googleusercontent.com/d/foo-bar_baz=123'));
-    assertTrue(DrivePickerSanitizer.isValidUserContentThumbnailUrl(
-        'https://lh5.googleusercontent.com/rd-d/foo-bar_baz=123'));
-
-    // Invalid scheme.
-    assertFalse(DrivePickerSanitizer.isValidUserContentThumbnailUrl(
-        'http://lh3.googleusercontent.com/drive-storage/AJQWt'));
-
-    // Invalid host.
-    assertFalse(DrivePickerSanitizer.isValidUserContentThumbnailUrl(
-        'https://lh7.googleusercontent.com/drive-storage/AJQWt'));
-    assertFalse(DrivePickerSanitizer.isValidUserContentThumbnailUrl(
-        'https://malicious.com/drive-storage/AJQWt'));
-
-    // Invalid path.
-    assertFalse(DrivePickerSanitizer.isValidUserContentThumbnailUrl(
-        'https://lh3.googleusercontent.com/other-path/AJQWt'));
-
-    // Path traversal / unsafe characters.
-    assertFalse(DrivePickerSanitizer.isValidUserContentThumbnailUrl(
-        'https://lh3.googleusercontent.com/drive-storage/../AJQWt'));
-    assertFalse(DrivePickerSanitizer.isValidUserContentThumbnailUrl(
-        'https://lh3.googleusercontent.com/drive-storage/foo^bar'));
   });
 });
