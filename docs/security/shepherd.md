@@ -41,6 +41,29 @@ If you are `chrome-security-shepherds-1`: you are responsible for all the
 bugs in the `Shepherd 1` tab. If you are `chrome-security-shepherds-2`, you are
 responsible for the `Shepherd 2` tab.
 
+Apart from tackling those red cells, you should also keep an eye on bugs on the
+[Chrome Security Klaxon](https://issues.chromium.org/hotlists/8699168) hotlist.
+Engineers can add bugs to this hotlist when they need help from you - usually
+advice on severity, or help with some part of the triage process or machinery.
+Bugs that are added to this hotlist get announced by a bot in the [Shepherd chat
+channel](https://chat.google.com/room/AAAA2r9-kd8?cls=7) so ensure that you are
+in there as well.
+
+The Klaxon hotlist is for:
+* Specific questions about severity policy or details
+* Escalating problems with triage processes or automation
+* Other instances that need a human security engineer's attention
+
+If teams are adding bugs to the Klaxon hotlist without specific and actionable
+requests, feel free to kick them back out of the hotlist with a comment.
+Especially, please kick vague requests for help / re-triage ("can someone from
+security look at the severity?" with no other details, or "please find a
+different owner" or similar) back out of the hotlist; don't take on those vague
+tasks yourself.
+
+If you can help the team, do so, and remove the Chrome Security Klaxon hotlist
+from the issue.
+
 To actually triage a report, you go through several steps. On a _new_ bug
 report:
 
