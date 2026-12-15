@@ -90,7 +90,9 @@ std::optional<std::string_view> GetMojoScriptsPagePath(std::string_view js) {
   // present when reproducing outside of Fuzzilli.
   std::string_view line = js_in_process_fuzzer::GetFirstNonCommentLine(js);
 
-  const bool has_directive = line.starts_with(kMojoScriptsPageDirectivePrefix);
+  const bool has_directive =
+      line.starts_with(kMojoScriptsPageDirectivePrefix) &&
+      line.ends_with(kMojoScriptsPageDirectiveSuffix);
   if constexpr (kIsFuzzilli) {
     CHECK(has_directive)
         << "Fuzzilli program does not start with the Mojo scripts page "
@@ -102,6 +104,9 @@ std::optional<std::string_view> GetMojoScriptsPagePath(std::string_view js) {
 
   line.remove_prefix(kMojoScriptsPageDirectivePrefix.size());
   line.remove_suffix(kMojoScriptsPageDirectiveSuffix.size());
+  if (!line.starts_with('/')) {
+    return std::nullopt;
+  }
   return line;
 }
 
