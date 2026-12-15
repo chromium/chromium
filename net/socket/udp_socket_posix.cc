@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/files/file_util.h"
@@ -36,7 +37,6 @@
 #include "base/posix/eintr_wrapper.h"
 #include "base/rand_util.h"
 #include "base/task/current_thread.h"
-#include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
 #include "net/base/cronet_buildflags.h"
 #include "net/base/io_buffer.h"
@@ -56,11 +56,16 @@
 #include "net/socket/socket_options.h"
 #include "net/socket/socket_tag.h"
 #include "net/socket/udp_net_log_parameters.h"
+#include "net/socket/udp_socket_global_limits.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/feature_list.h"
+#include "base/files/scoped_file.h"
 #include "base/native_library.h"
+#include "base/task/thread_pool.h"
 #include "net/android/network_library.h"
+#include "net/base/features.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_APPLE)
@@ -90,6 +95,17 @@ constexpr size_t kMaxMmsgMessages = 16;
 int GetSocketFDHash(int fd) {
   return fd ^ 1595649551;
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void CloseUDPSocketFd(base::ScopedFD fd,
+                      OwnedUDPSocketCount owned_socket_count) {
+  TRACE_EVENT("base", perfetto::StaticString{"CloseSocketUDP"});
+  // Close the FD before releasing `owned_socket_count` so the global UDP
+  // socket limit stays tied to live FDs even when closed on ThreadPool.
+  fd.reset();
+  owned_socket_count.Reset();
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_MAC)
 // macOS: Resolves interface index for SSM operations (both IPv4 and IPv6).
@@ -312,10 +328,10 @@ int UDPSocketPosix::ConfigureOpenedSocket() {
 void UDPSocketPosix::Close() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
-  owned_socket_count_.Reset();
-
-  if (socket_ == kInvalidSocket)
+  if (socket_ == kInvalidSocket) {
+    owned_socket_count_.Reset();
     return;
+  }
 
   // Zero out any pending read/write callback state.
   read_buf_.reset();
@@ -337,9 +353,9 @@ void UDPSocketPosix::Close() {
   // Verify that |socket_| hasn't been corrupted. Needed to debug
   // https://crbug.com/41426706.
   CHECK_EQ(socket_hash_, GetSocketFDHash(socket_));
-  TRACE_EVENT("base", perfetto::StaticString{"CloseSocketUDP"});
 
 #if BUILDFLAG(IS_APPLE) && !BUILDFLAG(CRONET_BUILD) && !BUILDFLAG(IS_IOS_TVOS)
+  TRACE_EVENT("base", perfetto::StaticString{"CloseSocketUDP"});
   // Attempt to clear errors on the socket so that they are not returned by
   // close(). This seems to be effective at clearing some, but not all,
   // EPROTOTYPE errors. See https://crbug.com/40732798.
@@ -361,14 +377,34 @@ void UDPSocketPosix::Close() {
       PLOG(FATAL) << "Unexpected errno from guarded_close_np";
     }
   }
-#else
-  PCHECK(IGNORE_EINTR(close(socket_)) == 0);
-#endif  // BUILDFLAG(IS_APPLE) && !BUILDFLAG(CRONET_BUILD)
 
-  socket_ = kInvalidSocket;
-  addr_family_ = 0;
-  is_connected_ = false;
-  tag_ = SocketTag();
+  ResetSocketState();
+  owned_socket_count_.Reset();
+#elif BUILDFLAG(IS_ANDROID)
+  base::ScopedFD fd(std::exchange(socket_, kInvalidSocket));
+  const bool close_async =
+      !has_explicit_bind_ &&
+      base::FeatureList::IsEnabled(features::kAsyncCloseUDPSocket);
+  ResetSocketState();
+  if (close_async) {
+    base::ThreadPool::PostTask(
+        FROM_HERE,
+        {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+         base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
+        base::BindOnce(&CloseUDPSocketFd, std::move(fd),
+                       std::move(owned_socket_count_)));
+    return;
+  }
+  // Close synchronously when disabled or explicitly bound so bound ports remain
+  // immediately reusable.
+  CloseUDPSocketFd(std::move(fd), std::move(owned_socket_count_));
+#else
+  TRACE_EVENT("base", perfetto::StaticString{"CloseSocketUDP"});
+  PCHECK(IGNORE_EINTR(close(socket_)) == 0);
+  ResetSocketState();
+  owned_socket_count_.Reset();
+#endif  // BUILDFLAG(IS_APPLE) && !BUILDFLAG(CRONET_BUILD) &&
+        // !BUILDFLAG(IS_IOS_TVOS)
 }
 
 int UDPSocketPosix::GetPeerAddress(IPEndPoint* address) const {
@@ -632,6 +668,9 @@ int UDPSocketPosix::Bind(const IPEndPoint& address) {
     return rv;
 
   is_connected_ = true;
+#if BUILDFLAG(IS_ANDROID)
+  has_explicit_bind_ = true;
+#endif  // BUILDFLAG(IS_ANDROID)
   local_address_.reset();
   return rv;
 }
@@ -1625,6 +1664,16 @@ void UDPSocketPosix::UnregisterQuicConnectionClosePayload() {
 #if BUILDFLAG(IS_ANDROID)
   net::android::UnregisterQuicConnectionClosePayload(socket_);
 #endif  // BUILDFLAG(IS_ANDROID)
+}
+
+void UDPSocketPosix::ResetSocketState() {
+  socket_ = kInvalidSocket;
+  addr_family_ = 0;
+  is_connected_ = false;
+#if BUILDFLAG(IS_ANDROID)
+  has_explicit_bind_ = false;
+#endif  // BUILDFLAG(IS_ANDROID)
+  tag_ = SocketTag();
 }
 
 }  // namespace net

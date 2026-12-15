@@ -1330,6 +1330,13 @@ NET_EXPORT BASE_DECLARE_FEATURE(kOptimizedAndroidIPSorting);
 // deployed.
 NET_EXPORT BASE_DECLARE_FEATURE(kSuppressTLS12FalseStart);
 
+#if BUILDFLAG(IS_ANDROID)
+// When enabled, UDPSocketPosix::Close() offloads close(fd) for
+// non-explicitly-bound sockets to base::ThreadPool after detaching FD watchers
+// so the network thread does not block on synchronous IPC or socket teardown.
+NET_EXPORT BASE_DECLARE_FEATURE(kAsyncCloseUDPSocket);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_

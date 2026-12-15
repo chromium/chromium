@@ -464,6 +464,9 @@ class NET_EXPORT UDPSocketPosix {
   // Sets `socket_hash_` and `tag_` on opened `socket_`.
   int ConfigureOpenedSocket();
 
+  // Resets socket handle and connection state back to closed defaults.
+  void ResetSocketState();
+
   int socket_;
 
   // Hash of |socket_| to verify that it is not corrupted when calling close().
@@ -473,6 +476,12 @@ class NET_EXPORT UDPSocketPosix {
 
   int addr_family_ = 0;
   bool is_connected_ = false;
+
+#if BUILDFLAG(IS_ANDROID)
+  // True when Bind() was called explicitly on this socket. Explicitly bound
+  // sockets close synchronously so callers can immediately rebind the port.
+  bool has_explicit_bind_ = false;
+#endif  // BUILDFLAG(IS_ANDROID)
 
   // Bitwise-or'd combination of SocketOptions. Specifies the set of
   // options that should be applied to |socket_| before Bind().

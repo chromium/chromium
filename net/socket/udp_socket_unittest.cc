@@ -60,6 +60,12 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
+#include <fcntl.h>
+
+#include "base/functional/callback_helpers.h"
+#include "base/task/execution_fence.h"
+#include "base/test/run_until.h"
+#include "base/timer/timer.h"
 #include "net/android/network_change_notifier_factory_android.h"
 #include "net/base/network_change_notifier.h"
 #endif
@@ -88,6 +94,24 @@ constexpr bool kExpectSSMToWork = true;
 #else
 constexpr bool kExpectSSMToWork = false;
 #endif
+
+bool WaitForGlobalUDPSocketCount(int expected_count) {
+#if BUILDFLAG(IS_ANDROID)
+  if (GetGlobalUDPSocketCountForTesting() == expected_count) {
+    return true;
+  }
+  // `base::test::RunUntil()` only re-checks its predicate when main-thread
+  // tasks idle; keep waking the IO thread while a ThreadPool worker closes the
+  // descriptor.
+  base::RepeatingTimer poll_timer;
+  poll_timer.Start(FROM_HERE, base::Milliseconds(1), base::DoNothing());
+  return base::test::RunUntil([expected_count] {
+    return GetGlobalUDPSocketCountForTesting() == expected_count;
+  });
+#else
+  return GetGlobalUDPSocketCountForTesting() == expected_count;
+#endif  // BUILDFLAG(IS_ANDROID)
+}
 
 // Creates an address from ip address and port and writes it to |*address|.
 bool CreateUDPAddress(const std::string& ip_str,
@@ -672,6 +696,7 @@ TEST_F(UDPSocketTest, LimitAdoptSocket) {
     EXPECT_EQ(1, GetGlobalUDPSocketCountForTesting());
   }
   // Finally, destroying UDPSocket decrements the global counter.
+  ASSERT_TRUE(WaitForGlobalUDPSocketCount(0));
   EXPECT_EQ(0, GetGlobalUDPSocketCountForTesting());
 }
 
@@ -2176,6 +2201,8 @@ TEST_F(UDPSocketTest, LimitClientSocket) {
 
   // Check that explicitly closing socket2 free up a count.
   socket2->Close();
+  ASSERT_TRUE(
+      WaitForGlobalUDPSocketCount(OwnedUDPSocketCount::kMaxUdpSockets - 1));
   EXPECT_EQ(GetGlobalUDPSocketCountForTesting(),
             OwnedUDPSocketCount::kMaxUdpSockets - 1);
 
@@ -2196,9 +2223,13 @@ TEST_F(UDPSocketTest, LimitClientSocket) {
   // Verify that closing the two remaining sockets brings the open count back to
   // 0.
   socket1.reset();
+  ASSERT_TRUE(
+      WaitForGlobalUDPSocketCount(OwnedUDPSocketCount::kMaxUdpSockets - 1));
   EXPECT_EQ(GetGlobalUDPSocketCountForTesting(),
             OwnedUDPSocketCount::kMaxUdpSockets - 1);
   socket4.reset();
+  ASSERT_TRUE(
+      WaitForGlobalUDPSocketCount(OwnedUDPSocketCount::kMaxUdpSockets - 2));
   EXPECT_EQ(GetGlobalUDPSocketCountForTesting(),
             OwnedUDPSocketCount::kMaxUdpSockets - 2);
 }
@@ -2227,6 +2258,7 @@ TEST_F(UDPSocketTest, LimitConnectFail) {
   }
 
   // Finally, destroying UDPSocket decrements the global counter.
+  ASSERT_TRUE(WaitForGlobalUDPSocketCount(0));
   EXPECT_EQ(0, GetGlobalUDPSocketCountForTesting());
 }
 
@@ -2263,6 +2295,7 @@ TEST_F(UDPSocketTest, LimitConnectMultithreaded) {
   // Complete all the tasks.
   threads.clear();
 
+  ASSERT_TRUE(WaitForGlobalUDPSocketCount(0));
   EXPECT_EQ(0, GetGlobalUDPSocketCountForTesting());
 }
 
@@ -3000,6 +3033,98 @@ TEST_F(UDPSocketTest, ReadMultiple_CapsAt16Packets) {
 }
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
         // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(UDPSocketTest, AsyncCloseConnectedClientSocket) {
+  AddScopedFeatureList().InitAndEnableFeature(features::kAsyncCloseUDPSocket);
+
+  IPEndPoint server_addr(IPAddress::IPv4Localhost(), 0);
+  UDPServerSocket server(nullptr, NetLogSource());
+  ASSERT_THAT(server.Listen(server_addr), IsOk());
+  ASSERT_THAT(server.GetLocalAddress(&server_addr), IsOk());
+
+  UDPSocket client(DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource());
+  ASSERT_THAT(client.Open(ADDRESS_FAMILY_IPV4), IsOk());
+  ASSERT_THAT(client.Connect(server_addr), IsOk());
+  const int fd = client.SocketDescriptorForTesting();
+  ASSERT_NE(fd, kInvalidSocket);
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    client.Close();
+
+    EXPECT_EQ(client.SocketDescriptorForTesting(), kInvalidSocket);
+    EXPECT_FALSE(client.is_connected());
+    // Both `server` and the pending async close for `client` hold a global
+    // socket count until close(fd) finishes on ThreadPool.
+    EXPECT_EQ(GetGlobalUDPSocketCountForTesting(), 2);
+    EXPECT_NE(fcntl(fd, F_GETFD), -1);
+  }
+
+  ASSERT_TRUE(WaitForGlobalUDPSocketCount(1));
+  EXPECT_EQ(GetGlobalUDPSocketCountForTesting(), 1);
+}
+
+TEST_F(UDPSocketTest, AsyncCloseWithPendingRead) {
+  AddScopedFeatureList().InitAndEnableFeature(features::kAsyncCloseUDPSocket);
+
+  IPEndPoint server_addr(IPAddress::IPv4Localhost(), 0);
+  UDPServerSocket server(nullptr, NetLogSource());
+  ASSERT_THAT(server.Listen(server_addr), IsOk());
+  ASSERT_THAT(server.GetLocalAddress(&server_addr), IsOk());
+
+  UDPSocket client(DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource());
+  ASSERT_THAT(client.Open(ADDRESS_FAMILY_IPV4), IsOk());
+  ASSERT_THAT(client.Connect(server_addr), IsOk());
+  const int fd = client.SocketDescriptorForTesting();
+  ASSERT_NE(fd, kInvalidSocket);
+
+  auto read_buf = base::MakeRefCounted<IOBufferWithSize>(kMaxRead);
+  TestCompletionCallback read_callback;
+  ASSERT_THAT(client.Read(read_buf.get(), kMaxRead, read_callback.callback()),
+              IsError(ERR_IO_PENDING));
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    client.Close();
+
+    EXPECT_EQ(client.SocketDescriptorForTesting(), kInvalidSocket);
+    EXPECT_FALSE(client.is_connected());
+    EXPECT_FALSE(read_callback.have_result());
+    EXPECT_EQ(GetGlobalUDPSocketCountForTesting(), 2);
+    EXPECT_NE(fcntl(fd, F_GETFD), -1);
+  }
+
+  ASSERT_TRUE(WaitForGlobalUDPSocketCount(1));
+  EXPECT_FALSE(read_callback.have_result());
+  EXPECT_EQ(GetGlobalUDPSocketCountForTesting(), 1);
+}
+
+TEST_F(UDPSocketTest, AsyncCloseSkipsExplicitlyBoundSocket) {
+  AddScopedFeatureList().InitAndEnableFeature(features::kAsyncCloseUDPSocket);
+
+  UDPSocket socket(DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource());
+  ASSERT_THAT(socket.Open(ADDRESS_FAMILY_IPV4), IsOk());
+  ASSERT_THAT(socket.Bind(IPEndPoint(IPAddress::IPv4Localhost(), 0)), IsOk());
+  IPEndPoint local_addr;
+  ASSERT_THAT(socket.GetLocalAddress(&local_addr), IsOk());
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    socket.Close();
+
+    // Explicitly bound sockets must release the descriptor synchronously so the
+    // same address/port can be rebound immediately even while ThreadPool
+    // tasks are fenced.
+    EXPECT_EQ(GetGlobalUDPSocketCountForTesting(), 0);
+
+    UDPSocket rebound_socket(DatagramSocket::DEFAULT_BIND, nullptr,
+                             NetLogSource());
+    ASSERT_THAT(rebound_socket.Open(ADDRESS_FAMILY_IPV4), IsOk());
+    EXPECT_THAT(rebound_socket.Bind(local_addr), IsOk());
+  }
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 #endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
 
 }  // namespace net
