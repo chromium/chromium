@@ -49,7 +49,7 @@ class PushProvider final : public GarbageCollected<PushProvider>,
  private:
   // Returns an initialized PushMessaging service. A connection will be
   // established after the first call to this method.
-  mojom::blink::PushMessaging* GetPushMessagingRemote();
+  mojom::blink::PushMessagingProxy* GetPushMessagingRemote();
 
   void DidSubscribe(ScriptPromiseResolver<PushSubscription>* resolver,
                     mojom::blink::PushRegistrationStatus status,

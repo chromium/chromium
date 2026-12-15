@@ -550,7 +550,7 @@ TEST_F(PushMessagingManagerTest, FrameCrossPartitionCallsRejected) {
   };
 
   expect_rejected(bad_message::PMM_SUBSCRIBE_INVALID_STORAGE_KEY,
-                  [&](blink::mojom::PushMessaging* remote) {
+                  [&](blink::mojom::PushMessagingProxy* remote) {
                     remote->Subscribe(
                         reg_id, MakePushOptions(), /*user_gesture=*/true,
                         base::BindOnce([](blink::mojom::PushRegistrationStatus,
@@ -559,7 +559,7 @@ TEST_F(PushMessagingManagerTest, FrameCrossPartitionCallsRejected) {
                         }));
                   });
   expect_rejected(bad_message::PMM_UNSUBSCRIBE_INVALID_STORAGE_KEY,
-                  [&](blink::mojom::PushMessaging* remote) {
+                  [&](blink::mojom::PushMessagingProxy* remote) {
                     remote->Unsubscribe(
                         reg_id,
                         base::BindOnce([](blink::mojom::PushErrorType, bool,
@@ -569,7 +569,7 @@ TEST_F(PushMessagingManagerTest, FrameCrossPartitionCallsRejected) {
                   });
   expect_rejected(
       bad_message::PMM_GET_SUBSCRIPTION_INVALID_STORAGE_KEY,
-      [&](blink::mojom::PushMessaging* remote) {
+      [&](blink::mojom::PushMessagingProxy* remote) {
         remote->GetSubscription(
             reg_id, base::BindOnce([](blink::mojom::PushGetRegistrationStatus,
                                       blink::mojom::PushSubscriptionPtr) {

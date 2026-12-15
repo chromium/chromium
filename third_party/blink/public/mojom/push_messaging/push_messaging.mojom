@@ -35,7 +35,16 @@ enum PushErrorType {
 };
 
 interface PushMessaging {
-  Subscribe(int64 service_worker_registration_id,
+  // Subscribes the service worker for `service_worker_registration_id` to push
+  // messaging. Must not be called from or target a fenced frame;
+  // `service_worker_registration_id` must not be
+  // `blink.mojom.kInvalidServiceWorkerRegistrationId` and, if live, must match
+  // the caller's StorageKey and accessible origin (violations report a bad
+  // message). Document callers must pass a non-empty
+  // `options.application_server_key`; `user_gesture` indicates transient user
+  // activation for document permission prompts. `subscription` is populated
+  // when `status` is a `SUCCESS_*` value and null on failure.
+  Subscribe([Unverified] int64 service_worker_registration_id,
             PushSubscriptionOptions options,
             bool user_gesture)
            => (PushRegistrationStatus status, PushSubscription? subscription);
@@ -43,12 +52,18 @@ interface PushMessaging {
   // We use the value of |error_type| as a flag. If |error_type| == NONE, it
   // means no error and returns |did_unsubscribe|. Else, it means there is an
   // error and returns |error_type| and |error_message|.
-  Unsubscribe(int64 service_worker_registration_id)
+  Unsubscribe([Unverified] int64 service_worker_registration_id)
              => (PushErrorType error_type,
                  bool did_unsubscribe,
                  string? error_message);
 
-  GetSubscription(int64 service_worker_registration_id)
+  // Retrieves the push subscription for `service_worker_registration_id`. Must
+  // not be called from a fenced frame; `service_worker_registration_id` must
+  // not be `blink.mojom.kInvalidServiceWorkerRegistrationId` and, if live,
+  // must match the caller's StorageKey and accessible origin (violations
+  // report a bad message). `subscription` is populated when `status` is
+  // `PushGetRegistrationStatus.SUCCESS` and null otherwise.
+  GetSubscription([Unverified] int64 service_worker_registration_id)
                  => (PushGetRegistrationStatus status,
                      PushSubscription? subscription);
 };

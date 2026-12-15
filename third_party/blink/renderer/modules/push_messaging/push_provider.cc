@@ -44,7 +44,7 @@ PushProvider* PushProvider::From(ServiceWorkerRegistration* registration) {
   return provider;
 }
 
-mojom::blink::PushMessaging* PushProvider::GetPushMessagingRemote() {
+mojom::blink::PushMessagingProxy* PushProvider::GetPushMessagingRemote() {
   if (!push_messaging_manager_.is_bound()) {
     ExecutionContext* execution_context =
         GetSupplementable()->GetExecutionContext();

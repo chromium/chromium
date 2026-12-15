@@ -47,7 +47,7 @@ class PushMessagingClient final : public GarbageCollected<PushMessagingClient>,
  private:
   // Returns an initialized PushMessaging service. A connection will be
   // established after the first call to this method.
-  mojom::blink::PushMessaging* GetPushMessagingRemote();
+  mojom::blink::PushMessagingProxy* GetPushMessagingRemote();
 
   void DidGetManifest(ServiceWorkerRegistration* service_worker_registration,
                       mojom::blink::PushSubscriptionOptionsPtr options,

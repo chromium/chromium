@@ -47,7 +47,8 @@ PushMessagingClient* PushMessagingClient::From(LocalDOMWindow& window) {
   return client;
 }
 
-mojom::blink::PushMessaging* PushMessagingClient::GetPushMessagingRemote() {
+mojom::blink::PushMessagingProxy*
+PushMessagingClient::GetPushMessagingRemote() {
   if (!push_messaging_manager_.is_bound()) {
     GetSupplementable()->GetBrowserInterfaceBroker().GetInterface(
         push_messaging_manager_.BindNewPipeAndPassReceiver(

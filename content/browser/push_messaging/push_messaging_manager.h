@@ -19,6 +19,7 @@
 #include "content/public/browser/permission_result.h"
 #include "content/public/browser/push_messaging_service.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
@@ -79,14 +80,17 @@ class CONTENT_EXPORT PushMessagingManager : public blink::mojom::PushMessaging {
   }
 
   // blink::mojom::PushMessaging impl.
-  void Subscribe(int64_t service_worker_registration_id,
-                 blink::mojom::PushSubscriptionOptionsPtr options,
-                 bool user_gesture,
-                 SubscribeCallback callback) override;
-  void Unsubscribe(int64_t service_worker_registration_id,
-                   UnsubscribeCallback callback) override;
-  void GetSubscription(int64_t service_worker_registration_id,
-                       GetSubscriptionCallback callback) override;
+  void Subscribe(
+      mojo::Unverified<int64_t> unverified_service_worker_registration_id,
+      blink::mojom::PushSubscriptionOptionsPtr options,
+      bool user_gesture,
+      SubscribeCallback callback) override;
+  void Unsubscribe(
+      mojo::Unverified<int64_t> unverified_service_worker_registration_id,
+      UnsubscribeCallback callback) override;
+  void GetSubscription(
+      mojo::Unverified<int64_t> unverified_service_worker_registration_id,
+      GetSubscriptionCallback callback) override;
 
  private:
   friend class PushMessagingManagerTest;
