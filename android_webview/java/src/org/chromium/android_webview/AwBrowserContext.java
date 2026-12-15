@@ -11,12 +11,13 @@ import android.util.LruCache;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.UiThread;
-import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
 import org.jni_zero.JniRawPtr;
 import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.android_webview.common.Lifetime;
@@ -26,6 +27,7 @@ import org.chromium.android_webview.http_headers.AwHeaderInterceptorStore;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.StrictModeContext;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.lifetime.LifetimeAssert;
 import org.chromium.base.memory.MemoryPressureMonitor;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.blink.mojom.PermissionStatus;
@@ -92,8 +94,11 @@ public class AwBrowserContext implements BrowserContextHandle {
     private AwServiceWorkerController mServiceWorkerController;
     private AwQuotaManagerBridge mQuotaManagerBridge;
 
-    /** Pointer to the Native-side AwBrowserContext. */
-    private long mNativeAwBrowserContext;
+    @JniType("::android_webview::AwBrowserContext")
+    public interface NativeAwBrowserContext extends JniTypeToken {}
+
+    // Null after native destruction or in tests.
+    private @Nullable JniRawPtr<NativeAwBrowserContext> mNativeAwBrowserContext;
 
     @NonNull private final String mName;
     @NonNull private final String mRelativePath;
@@ -151,7 +156,7 @@ public class AwBrowserContext implements BrowserContextHandle {
         }
     }
 
-    public AwBrowserContext(long nativeAwBrowserContext) {
+    public AwBrowserContext(@Nullable JniRawPtr<NativeAwBrowserContext> nativeAwBrowserContext) {
         this(
                 nativeAwBrowserContext,
                 AwBrowserContextJni.get().getDefaultContextName(),
@@ -164,7 +169,7 @@ public class AwBrowserContext implements BrowserContextHandle {
     }
 
     public AwBrowserContext(
-            long nativeAwBrowserContext,
+            @Nullable JniRawPtr<NativeAwBrowserContext> nativeAwBrowserContext,
             @NonNull String name,
             @NonNull String relativePath,
             @NonNull AwCookieManager cookieManager,
@@ -209,9 +214,12 @@ public class AwBrowserContext implements BrowserContextHandle {
                         });
     }
 
-    @VisibleForTesting
-    public void setNativePointer(long nativeAwBrowserContext) {
-        mNativeAwBrowserContext = nativeAwBrowserContext;
+    @CalledByNative
+    private void onNativeDestroyed() {
+        if (mNativeAwBrowserContext != null) {
+            mNativeAwBrowserContext.release();
+            mNativeAwBrowserContext = null;
+        }
     }
 
     @NonNull
@@ -320,7 +328,7 @@ public class AwBrowserContext implements BrowserContextHandle {
 
     private @Nullable JniRawPtr<AwHeaderInterceptorStore.Native>
             supplyNativeHeaderInterceptorStore() {
-        return mNativeAwBrowserContext == 0
+        return mNativeAwBrowserContext == null
                 ? null
                 : AwBrowserContextJni.get()
                         .getHeaderInterceptorStoreFromJava(mNativeAwBrowserContext);
@@ -413,7 +421,10 @@ public class AwBrowserContext implements BrowserContextHandle {
 
     @Override
     public long getNativeBrowserContextPointer() {
-        return mNativeAwBrowserContext;
+        if (mNativeAwBrowserContext == null) {
+            return 0;
+        }
+        return AwBrowserContextJni.get().getNativeBrowserContextPointer(mNativeAwBrowserContext);
     }
 
     public boolean isDefaultAwBrowserContext() {
@@ -424,7 +435,12 @@ public class AwBrowserContext implements BrowserContextHandle {
 
     public static AwBrowserContext getDefault() {
         if (sInstance == null) {
-            sInstance = AwBrowserContextJni.get().getDefaultJava();
+            try (var ignored =
+                    LifetimeAssert.scopedDisable(
+                            "AwBrowserContext lives until profile/process destruction, which does"
+                                    + " not happen between batched tests.")) {
+                sInstance = AwBrowserContextJni.get().getDefaultJava();
+            }
         }
         return sInstance;
     }
@@ -467,7 +483,7 @@ public class AwBrowserContext implements BrowserContextHandle {
 
     @CalledByNative
     public static AwBrowserContext create(
-            long nativeAwBrowserContext,
+            JniRawPtr<NativeAwBrowserContext> nativeAwBrowserContext,
             @JniType("std::string") String name,
             @JniType("std::string") String relativePath,
             AwCookieManager cookieManager,
@@ -593,78 +609,81 @@ public class AwBrowserContext implements BrowserContextHandle {
         @JniType("std::string")
         String getDefaultContextRelativePath();
 
-        long getQuotaManagerBridge(long nativeAwBrowserContext);
+        long getNativeBrowserContextPointer(JniPtr<NativeAwBrowserContext> self);
 
-        void clearPersistentOriginTrialStorageForTesting(long nativeAwBrowserContext);
+        long getQuotaManagerBridge(JniPtr<NativeAwBrowserContext> self);
+
+        void clearPersistentOriginTrialStorageForTesting(JniPtr<NativeAwBrowserContext> self);
 
         void setServiceWorkerIoThreadClient(
-                long nativeAwBrowserContext, AwContentsIoThreadClient ioThreadClient);
+                JniPtr<NativeAwBrowserContext> self, AwContentsIoThreadClient ioThreadClient);
 
-        void setAllowedPrerenderingCount(long nativeAwBrowserContext, int maxPrerenders);
+        void setAllowedPrerenderingCount(JniPtr<NativeAwBrowserContext> self, int maxPrerenders);
 
-        void clearAllowedPrerenderingCount(long nativeAwBrowserContext);
+        void clearAllowedPrerenderingCount(JniPtr<NativeAwBrowserContext> self);
 
-        int allowedPrerenderingCount(long nativeAwBrowserContext);
+        int allowedPrerenderingCount(JniPtr<NativeAwBrowserContext> self);
 
         @JniType("std::vector<std::string>")
         List<String> setOriginMatchedHeader(
-                long nativeAwBrowserContext,
+                JniPtr<NativeAwBrowserContext> self,
                 @JniType("std::string") @NonNull String headerName,
                 @JniType("std::string") @NonNull String headerValue,
                 @JniType("std::vector<std::string>") @NonNull Set<String> rules);
 
         @JniType("std::vector<std::string>")
         List<String> addOriginMatchedHeader(
-                long nativeAwBrowserContext,
+                JniPtr<NativeAwBrowserContext> self,
                 @JniType("std::string") @NonNull String headerName,
                 @JniType("std::string") @NonNull String headerValue,
                 @JniType("std::vector<std::string>") @NonNull Set<String> rules);
 
         boolean hasOriginMatchedHeader(
-                long nativeAwBrowserContext, @JniType("std::string") @NonNull String headerName);
+                JniPtr<NativeAwBrowserContext> self,
+                @JniType("std::string") @NonNull String headerName);
 
         @JniType("std::vector<scoped_refptr<android_webview::AwOriginMatchedHeader>>")
         List<AwOriginMatchedHeader> findOriginMatchedHeaders(
-                long nativeAwBrowserContext,
+                JniPtr<NativeAwBrowserContext> self,
                 @Nullable @JniType("std::optional<std::string>") String name,
                 @Nullable @JniType("std::optional<std::string>") String value);
 
         void clearOriginMatchedHeader(
-                long nativeAwBrowserContext,
+                JniPtr<NativeAwBrowserContext> self,
                 @JniType("std::string") String headerName,
                 @Nullable @JniType("std::optional<std::string>") String headerValue);
 
-        void clearAllOriginMatchedHeaders(long nativeAwBrowserContext);
+        void clearAllOriginMatchedHeaders(JniPtr<NativeAwBrowserContext> self);
 
-        void warmUpSpareRenderer(long nativeAwBrowserContext);
+        void warmUpSpareRenderer(JniPtr<NativeAwBrowserContext> self);
 
         boolean isValidHttpHeaderName(@JniType("std::string") String headerName);
 
         boolean isValidHttpHeaderValue(@JniType("std::string") String headerValue);
 
         void addQuicHints(
-                long nativeAwBrowserContext,
+                JniPtr<NativeAwBrowserContext> self,
                 @JniType("std::vector<GURL>") GURL[] origins,
                 @JniType("std::vector<std::string>") String[] wildcardSuffixes,
                 boolean tryQuicByDefault);
 
         @JniType("std::vector<std::string>")
         List<String> setCrossOriginIsolatedAllowList(
-                long nativeAwBrowserContext,
+                JniPtr<NativeAwBrowserContext> self,
                 @JniType("std::vector<std::string>") @NonNull Set<String> originPatterns);
 
         @JniType("std::vector<std::string>")
-        List<String> getCrossOriginIsolatedAllowList(long nativeAwBrowserContext);
+        List<String> getCrossOriginIsolatedAllowList(JniPtr<NativeAwBrowserContext> self);
 
         @JniType("std::vector<std::string>")
         List<String> configureSiteIsolationPolicy(
-                long nativeAwBrowserContext,
+                JniPtr<NativeAwBrowserContext> self,
                 boolean enablePartialSiteIsolation,
                 @JniType("std::vector<std::string>") @NonNull Set<String> isolatedSites);
 
-        boolean canConfigureSiteIsolationPolicy(long nativeAwBrowserContext);
+        boolean canConfigureSiteIsolationPolicy(JniPtr<NativeAwBrowserContext> self);
 
         JniRawPtr<AwHeaderInterceptorStore.Native> getHeaderInterceptorStoreFromJava(
-                long nativeAwBrowserContext);
+                JniPtr<NativeAwBrowserContext> self);
     }
 }

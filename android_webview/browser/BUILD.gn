@@ -292,9 +292,10 @@ source_set("browser") {
     "tracing/aw_tracing_delegate.h",
   ]
 
+  public_deps = [ "//android_webview:browser_jni_headers" ]
+
   deps = [
     ":render_process",
-    "//android_webview:browser_jni_headers",
     "//android_webview:generate_components_strings",
     "//android_webview/browser/gfx",
     "//android_webview/browser/lifecycle",

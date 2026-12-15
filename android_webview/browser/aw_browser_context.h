@@ -23,6 +23,7 @@
 #include "android_webview/browser/http_headers/aw_origin_matched_header.h"
 #include "android_webview/browser/network_service/aw_proxy_config_monitor.h"
 #include "android_webview/browser/prefetch/aw_prefetch_manager.h"
+#include "android_webview/browser_jni_headers/AwBrowserContext_shared_jni.h"
 #include "base/android/jni_weak_ref.h"
 #include "base/android/scoped_java_ref.h"
 #include "base/compiler_specific.h"
@@ -113,6 +114,8 @@ class AwBrowserContext : public content::BrowserContext,
   // These methods map to Add methods in visitedlink::VisitedLinkWriter.
   void AddVisitedURLs(const std::vector<GURL>& urls);
 
+  int64_t GetNativeBrowserContextPointer();
+
   AwQuotaManagerBridge* GetQuotaManagerBridge();
   int64_t GetQuotaManagerBridge(JNIEnv* env);
 
@@ -129,7 +132,6 @@ class AwBrowserContext : public content::BrowserContext,
       JNIEnv* env,
       const base::android::JavaRef<jobjectArray>& rules);
   void SetServiceWorkerIoThreadClient(
-      JNIEnv* env,
       const base::android::JavaRef<jobject>& io_thread_client);
 
   // Returns the ServiceWorkerWebSettings BlockNetworkLoads value of this
@@ -137,10 +139,10 @@ class AwBrowserContext : public content::BrowserContext,
   bool ShouldBlockServiceWorkerNetworkLoads();
 
   int AllowedPrerenderingCount() const;
-  void SetAllowedPrerenderingCount(JNIEnv* env, int allowed_count);
-  void ClearAllowedPrerenderingCount(JNIEnv* env);
+  void SetAllowedPrerenderingCount(int allowed_count);
+  void ClearAllowedPrerenderingCount();
 
-  void WarmUpSpareRenderer(JNIEnv* env);
+  void WarmUpSpareRenderer();
 
   // content::BrowserContext implementation.
   base::FilePath GetPath() const override;
@@ -197,9 +199,9 @@ class AwBrowserContext : public content::BrowserContext,
       cert_verifier::mojom::CertVerifierCreationParams*
           cert_verifier_creation_params);
 
-  base::android::ScopedJavaLocalRef<jobject> GetJavaBrowserContext();
+  jni_zero::ScopedJavaLocalRef<JAwBrowserContext> GetJavaBrowserContext();
 
-  void ClearPersistentOriginTrialStorageForTesting(JNIEnv* env);
+  void ClearPersistentOriginTrialStorageForTesting();
 
   void SetExtraHeadersForUrl(const GURL& url, const std::string& headers);
 
@@ -214,7 +216,6 @@ class AwBrowserContext : public content::BrowserContext,
   // `HttpUtil::IsValidHeaderValue()` respectively. This check is being enforced
   // in Java by the WebView code.
   std::vector<std::string> SetOriginMatchedHeader(
-      JNIEnv* env,
       const std::string& header_name,
       const std::string& header_value,
       const std::vector<std::string>& origin_rules);
@@ -230,12 +231,11 @@ class AwBrowserContext : public content::BrowserContext,
   // `HttpUtil::IsValidHeaderValue()` respectively. This check is being enforced
   // in Java by the WebView code.
   std::vector<std::string> AddOriginMatchedHeader(
-      JNIEnv* env,
       const std::string& header_name,
       const std::string& header_value,
       const std::vector<std::string>& origin_rules);
 
-  bool HasOriginMatchedHeader(JNIEnv* env, const std::string& header_name);
+  bool HasOriginMatchedHeader(const std::string& header_name);
 
   // Finds all `AwOriginMatchedHeader`s that match the `header_name` and
   // `header_value`.
@@ -245,18 +245,16 @@ class AwBrowserContext : public content::BrowserContext,
   // return all values where `header_name` matches. If both values are provided,
   // it will return values where both match.
   std::vector<scoped_refptr<AwOriginMatchedHeader>> FindOriginMatchedHeaders(
-      JNIEnv* env,
       const std::optional<std::string>& header_name,
       const std::optional<std::string>& header_value);
 
   // Removes origin matched headers that match the `header_name` and
   // `header_value`. If `header_value` is `std::nullopt`, it only uses
   // `header_name` for matching.
-  void ClearOriginMatchedHeader(JNIEnv* env,
-                                const std::string& header_name,
+  void ClearOriginMatchedHeader(const std::string& header_name,
                                 const std::optional<std::string>& header_value);
 
-  void ClearAllOriginMatchedHeaders(JNIEnv* env);
+  void ClearAllOriginMatchedHeaders();
 
   const std::vector<scoped_refptr<AwOriginMatchedHeader>>&
   GetOriginMatchedHeaders();
@@ -268,12 +266,11 @@ class AwBrowserContext : public content::BrowserContext,
     return header_interceptor_store_;
   }
   jni_zero::JniRawPtr<AwHeaderInterceptorStore>
-  GetHeaderInterceptorStoreFromJava(JNIEnv* env);
+  GetHeaderInterceptorStoreFromJava();
 
   // Adds QUIC hints for the given origins, wildcard suffixes, or enables QUIC
   // by default.
-  void AddQuicHints(JNIEnv* env,
-                    const std::vector<GURL>& origins,
+  void AddQuicHints(const std::vector<GURL>& origins,
                     const std::vector<std::string>& wildcard_suffixes,
                     bool try_quic_by_default);
 
@@ -290,9 +287,8 @@ class AwBrowserContext : public content::BrowserContext,
       bool was_blocked);
 
   std::vector<std::string> SetCrossOriginIsolatedAllowList(
-      JNIEnv* env,
       const std::vector<std::string>& origin_patterns);
-  std::vector<std::string> GetCrossOriginIsolatedAllowList(JNIEnv* env);
+  std::vector<std::string> GetCrossOriginIsolatedAllowList();
 
   // Applies the site isolation policy for this profile (`isolated_sites` via
   // SetSitesForEmbedderShard and `enable_partial_site_isolation`).
@@ -312,14 +308,13 @@ class AwBrowserContext : public content::BrowserContext,
   // therefore the policy was applied). Otherwise, returns a vector of invalid
   // input sites for error handling.
   std::vector<std::string> ConfigureSiteIsolationPolicy(
-      JNIEnv* env,
       bool enable_partial_site_isolation,
       const std::vector<std::string>& isolated_sites);
 
   // Returns whether ConfigureSiteIsolationPolicy can still be called on this
   // profile; i.e., site isolation has not already been configured and a
   // RenderProcessHost has not already been used by this profile.
-  bool CanConfigureSiteIsolationPolicy(JNIEnv* env) const;
+  bool CanConfigureSiteIsolationPolicy() const;
 
   // Returns if an origin is allowed to use APIs that require
   // CrossOriginIsolated. Checks if the origin matches any rule set by
@@ -369,7 +364,7 @@ class AwBrowserContext : public content::BrowserContext,
   // Map) API.
   std::map<std::string, std::string> extra_headers_for_urls_;
 
-  base::android::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<JAwBrowserContext> obj_;
 
   // For non-default profiles, the context owns its CookieManager in
   // cookie_manager_ (and it will not be null after construction). But if this

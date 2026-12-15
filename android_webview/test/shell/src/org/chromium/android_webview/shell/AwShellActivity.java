@@ -235,9 +235,7 @@ public class AwShellActivity extends Activity {
                 };
 
         if (mBrowserContext == null) {
-            mBrowserContext =
-                    new AwBrowserContext(
-                            AwBrowserContext.getDefault().getNativeBrowserContextPointer());
+            mBrowserContext = AwBrowserContext.getDefault();
         }
         testContainerView.initialize(
                 new AwContents(

@@ -94,19 +94,19 @@ TEST_F(AwBrowserContextTest, SetAllowedPrerenderingCount) {
             kDefaultAllowedPrerenderingCount);
 
   // Set to 1.
-  context.SetAllowedPrerenderingCount(nullptr, 1);
+  context.SetAllowedPrerenderingCount(1);
   EXPECT_EQ(context.AllowedPrerenderingCount(), 1);
 
   // Set to 3 (max).
-  context.SetAllowedPrerenderingCount(nullptr, 3);
+  context.SetAllowedPrerenderingCount(3);
   EXPECT_EQ(context.AllowedPrerenderingCount(), kMaxAllowedPrerenderingCount);
 
   // Set to 4 (should be capped at 3).
-  context.SetAllowedPrerenderingCount(nullptr, 4);
+  context.SetAllowedPrerenderingCount(4);
   EXPECT_EQ(context.AllowedPrerenderingCount(), kMaxAllowedPrerenderingCount);
 
   // Clear the prerenders(should go back to default 2).
-  context.ClearAllowedPrerenderingCount(nullptr);
+  context.ClearAllowedPrerenderingCount();
   EXPECT_EQ(context.AllowedPrerenderingCount(),
             kDefaultAllowedPrerenderingCount);
 }

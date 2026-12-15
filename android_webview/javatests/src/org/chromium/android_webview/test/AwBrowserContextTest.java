@@ -87,7 +87,7 @@ public class AwBrowserContextTest extends AwParameterizedTest {
     public void testHeaderInterceptorStoreThrowsIllegalStateExceptionForNullBrowserContext() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    AwBrowserContext context = new AwBrowserContext(0);
+                    AwBrowserContext context = new AwBrowserContext(null);
                     AwHeaderInterceptorStore store = context.getHeaderInterceptorStore();
                     List<String> urlPatterns = List.of("https://*/*");
                     Assert.assertThrows(

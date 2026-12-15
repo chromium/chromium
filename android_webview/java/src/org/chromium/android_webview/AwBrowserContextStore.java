@@ -10,6 +10,7 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.android_webview.common.Lifetime;
 import org.chromium.base.TraceEvent;
+import org.chromium.base.lifetime.LifetimeAssert;
 
 import java.util.Arrays;
 import java.util.List;
@@ -26,7 +27,11 @@ public class AwBrowserContextStore {
      * <p>Name must be non-null and valid Unicode.
      */
     public static AwBrowserContext getNamedContext(String name, boolean createIfNeeded) {
-        try (TraceEvent event = TraceEvent.scoped("WebView.ProfileStore.GET_NAMED_CONTEXT")) {
+        try (TraceEvent event = TraceEvent.scoped("WebView.ProfileStore.GET_NAMED_CONTEXT");
+                var ignored =
+                        LifetimeAssert.scopedDisable(
+                                "AwBrowserContext lives until profile/process destruction, which"
+                                        + " does not happen between batched tests.")) {
             return AwBrowserContextStoreJni.get().getNamedContextJava(name, createIfNeeded);
         }
     }

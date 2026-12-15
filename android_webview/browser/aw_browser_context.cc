@@ -242,6 +242,11 @@ AwBrowserContext::AwBrowserContext(std::string name,
 }
 
 AwBrowserContext::~AwBrowserContext() {
+  if (obj_) {
+    JNIEnv* env = base::android::AttachCurrentThread();
+    obj_->onNativeDestroyed(env);
+    obj_.Reset();
+  }
   if (auto* pm_registry =
           performance_manager::PerformanceManagerRegistry::GetInstance()) {
     pm_registry->NotifyBrowserContextRemoved(this);
@@ -658,24 +663,22 @@ void AwBrowserContext::ConfigureNetworkContextParams(
   context_params->use_platform_ech_policy = true;
 }
 
-static base::android::ScopedJavaLocalRef<jobject>
-JNI_AwBrowserContext_GetDefaultJava(JNIEnv* env) {
+static jni_zero::ScopedJavaLocalRef<JAwBrowserContext>
+JNI_AwBrowserContext_GetDefaultJava() {
   AwBrowserContext* default_context = AwBrowserContext::GetDefault();
   CHECK(default_context);
   return default_context->GetJavaBrowserContext();
 }
 
-static std::string JNI_AwBrowserContext_GetDefaultContextName(JNIEnv* env) {
+static std::string JNI_AwBrowserContext_GetDefaultContextName() {
   return AwBrowserContextStore::kDefaultContextName;
 }
 
-static std::string JNI_AwBrowserContext_GetDefaultContextRelativePath(
-    JNIEnv* env) {
+static std::string JNI_AwBrowserContext_GetDefaultContextRelativePath() {
   return AwBrowserContextStore::kDefaultContextPath;
 }
 
-void AwBrowserContext::ClearPersistentOriginTrialStorageForTesting(
-    JNIEnv* env) {
+void AwBrowserContext::ClearPersistentOriginTrialStorageForTesting() {
   content::OriginTrialsControllerDelegate* delegate =
       GetOriginTrialsControllerDelegate();
   if (delegate) {
@@ -683,23 +686,29 @@ void AwBrowserContext::ClearPersistentOriginTrialStorageForTesting(
   }
 }
 
-base::android::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JAwBrowserContext>
 AwBrowserContext::GetJavaBrowserContext() {
   if (!obj_) {
     JNIEnv* env = base::android::AttachCurrentThread();
-    obj_ = Java_AwBrowserContext_create(
-        env, reinterpret_cast<intptr_t>(this), name_, relative_path_.value(),
-        GetCookieManager()->GetJavaCookieManager(),
-        http_cache_manager_->GetJavaHttpCacheManager(),
-        prefetch_manager_->GetJavaPrefetchManager(),
-        preconnector_->GetJavaAwPreconnector(), IsDefaultBrowserContext());
+    obj_ = AwBrowserContextJni::create(
+        env, jni_zero::MakeRaw(this), name_, relative_path_.value(),
+        GetCookieManager()->GetJavaCookieManager().As<JAwCookieManager>(),
+        http_cache_manager_->GetJavaHttpCacheManager()
+            .As<JAwHttpCacheManager>(),
+        prefetch_manager_->GetJavaPrefetchManager().As<JAwPrefetchManager>(),
+        preconnector_->GetJavaAwPreconnector().As<JAwPreconnector>(),
+        IsDefaultBrowserContext());
   }
-  return base::android::ScopedJavaLocalRef<jobject>(obj_);
+  return jni_zero::ScopedJavaLocalRef<JAwBrowserContext>(obj_);
 }
 
 jni_zero::JniRawPtr<AwHeaderInterceptorStore>
-AwBrowserContext::GetHeaderInterceptorStoreFromJava(JNIEnv* env) {
+AwBrowserContext::GetHeaderInterceptorStoreFromJava() {
   return jni_zero::MakeRaw(&header_interceptor_store_);
+}
+
+int64_t AwBrowserContext::GetNativeBrowserContextPointer() {
+  return reinterpret_cast<intptr_t>(this);
 }
 
 int64_t AwBrowserContext::GetQuotaManagerBridge(JNIEnv* env) {
@@ -721,20 +730,17 @@ void AwBrowserContext::SetExtraHeadersForUrl(const GURL& url,
 
 // static
 static bool JNI_AwBrowserContext_IsValidHttpHeaderName(
-    JNIEnv* env,
     const std::string& header_name) {
   return net::HttpUtil::IsValidHeaderName(header_name);
 }
 
 // static
 static bool JNI_AwBrowserContext_IsValidHttpHeaderValue(
-    JNIEnv* env,
     const std::string& header_value) {
   return net::HttpUtil::IsValidHeaderValue(header_value);
 }
 
 std::vector<std::string> AwBrowserContext::SetOriginMatchedHeader(
-    JNIEnv* env,
     const std::string& header_name,
     const std::string& header_value,
     const std::vector<std::string>& rules) {
@@ -770,7 +776,6 @@ std::vector<std::string> AwBrowserContext::SetOriginMatchedHeader(
 }
 
 std::vector<std::string> AwBrowserContext::AddOriginMatchedHeader(
-    JNIEnv* env,
     const std::string& header_name,
     const std::string& header_value,
     const std::vector<std::string>& rules) {
@@ -802,8 +807,7 @@ std::vector<std::string> AwBrowserContext::AddOriginMatchedHeader(
   return {};
 }
 
-bool AwBrowserContext::HasOriginMatchedHeader(JNIEnv* env,
-                                              const std::string& header_name) {
+bool AwBrowserContext::HasOriginMatchedHeader(const std::string& header_name) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   return std::ranges::find_if(origin_matched_headers_,
                               AwOriginMatchedHeader::LookupPredicate(
@@ -813,7 +817,6 @@ bool AwBrowserContext::HasOriginMatchedHeader(JNIEnv* env,
 
 std::vector<scoped_refptr<AwOriginMatchedHeader>>
 AwBrowserContext::FindOriginMatchedHeaders(
-    JNIEnv* env,
     const std::optional<std::string>& header_name,
     const std::optional<std::string>& header_value) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -828,7 +831,6 @@ AwBrowserContext::FindOriginMatchedHeaders(
 }
 
 void AwBrowserContext::ClearOriginMatchedHeader(
-    JNIEnv* env,
     const std::string& header_name,
     const std::optional<std::string>& header_value) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -836,7 +838,7 @@ void AwBrowserContext::ClearOriginMatchedHeader(
                                              header_name, header_value));
 }
 
-void AwBrowserContext::ClearAllOriginMatchedHeaders(JNIEnv* env) {
+void AwBrowserContext::ClearAllOriginMatchedHeaders() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   origin_matched_headers_.clear();
 }
@@ -848,7 +850,6 @@ AwBrowserContext::GetOriginMatchedHeaders() {
 }
 
 void AwBrowserContext::AddQuicHints(
-    JNIEnv* env,
     const std::vector<GURL>& origins,
     const std::vector<std::string>& wildcard_suffixes,
     bool try_quic_by_default) {
@@ -892,7 +893,6 @@ void AwBrowserContext::AddQuicHints(
 }
 
 void AwBrowserContext::SetServiceWorkerIoThreadClient(
-    JNIEnv* env,
     const base::android::JavaRef<jobject>& io_thread_client) {
   sw_io_thread_client_ =
       base::android::ScopedJavaGlobalRef<jobject>(io_thread_client);
@@ -903,20 +903,19 @@ int AwBrowserContext::AllowedPrerenderingCount() const {
   return allowed_prerendering_count_;
 }
 
-void AwBrowserContext::SetAllowedPrerenderingCount(JNIEnv* env,
-                                                   int allowed_count) {
+void AwBrowserContext::SetAllowedPrerenderingCount(int allowed_count) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   CHECK_GT(allowed_count, 0);
   allowed_prerendering_count_ =
       std::min(allowed_count, kMaxAllowedPrerenderingCount);
 }
 
-void AwBrowserContext::ClearAllowedPrerenderingCount(JNIEnv* env) {
+void AwBrowserContext::ClearAllowedPrerenderingCount() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   allowed_prerendering_count_ = kDefaultAllowedPrerenderingCount;
 }
 
-void AwBrowserContext::WarmUpSpareRenderer(JNIEnv* env) {
+void AwBrowserContext::WarmUpSpareRenderer() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   base::TimeTicks start_time = base::TimeTicks::Now();
   content::RenderProcessHost* rph =
@@ -943,7 +942,7 @@ bool AwBrowserContext::ShouldBlockServiceWorkerNetworkLoads() {
     return false;
   }
   JNIEnv* env = base::android::AttachCurrentThread();
-  return Java_AwBrowserContext_shouldBlockServiceWorkerNetworkLoads(env, obj_);
+  return obj_->shouldBlockServiceWorkerNetworkLoads(env);
 }
 
 // static
@@ -986,7 +985,7 @@ void AwBrowserContext::DeleteContext(const base::FilePath& relative_path) {
   CHECK(cache_deleted);
 
   JNIEnv* env = base::android::AttachCurrentThread();
-  Java_AwBrowserContext_deleteSharedPreferences(env, relative_path.value());
+  AwBrowserContextJni::deleteSharedPreferences(env, relative_path.value());
 }
 blink::mojom::PermissionStatus AwBrowserContext::GetGeolocationPermission(
     const GURL& origin) const {
@@ -997,7 +996,7 @@ blink::mojom::PermissionStatus AwBrowserContext::GetGeolocationPermission(
   }
 
   return static_cast<blink::mojom::PermissionStatus>(
-      Java_AwBrowserContext_getGeolocationPermission(env, obj_, origin.spec()));
+      obj_->getGeolocationPermission(env, origin.spec()));
 }
 
 std::string AwBrowserContext::GetDefaultAcceptLanguageHeader() {
@@ -1030,7 +1029,6 @@ AwBrowserContext::CreateURLLoaderFactory() {
 }
 
 std::vector<std::string> AwBrowserContext::SetCrossOriginIsolatedAllowList(
-    JNIEnv* env,
     const std::vector<std::string>& origin_patterns) {
   std::unique_ptr<origin_matcher::OriginMatcher> allow_list =
       std::make_unique<origin_matcher::OriginMatcher>();
@@ -1052,17 +1050,15 @@ std::vector<std::string> AwBrowserContext::SetCrossOriginIsolatedAllowList(
   return {};
 }
 
-std::vector<std::string> AwBrowserContext::GetCrossOriginIsolatedAllowList(
-    JNIEnv* env) {
+std::vector<std::string> AwBrowserContext::GetCrossOriginIsolatedAllowList() {
   return cross_origin_allow_list_matcher_->Serialize();
 }
 
 std::vector<std::string> AwBrowserContext::ConfigureSiteIsolationPolicy(
-    JNIEnv* env,
     bool enable_partial_site_isolation,
     const std::vector<std::string>& isolated_sites) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  CHECK(CanConfigureSiteIsolationPolicy(env));
+  CHECK(CanConfigureSiteIsolationPolicy());
 
   std::vector<net::SchemefulSite> schemeful_sites;
   schemeful_sites.reserve(isolated_sites.size());
@@ -1115,7 +1111,7 @@ std::vector<std::string> AwBrowserContext::ConfigureSiteIsolationPolicy(
   return {};
 }
 
-bool AwBrowserContext::CanConfigureSiteIsolationPolicy(JNIEnv* env) const {
+bool AwBrowserContext::CanConfigureSiteIsolationPolicy() const {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   // TODO(crbug.com/580955938): Also check
   // BrowserContext::CanEnableSiteIsolation() once //content per-BrowserContext
