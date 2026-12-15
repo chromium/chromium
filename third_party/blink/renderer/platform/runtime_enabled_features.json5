@@ -5996,6 +5996,14 @@
       status: "stable",
     },
     {
+      // Kill switch. If enabled, Event.target is retargeted against the
+      // document while default event handlers and activation behavior run, so
+      // that script run from there can't observe nodes in shadow trees.
+      // https://crbug.com/594581940. Added in M161, remove after M164.
+      name: "RetargetEventTargetInDefaultEventHandlers",
+      status: "stable",
+    },
+    {
       // Prevent TouchEvent touch lists from leaking shadow DOM nodes after
       // DOM mutations or post-dispatch.
       // crbug.com/591913137

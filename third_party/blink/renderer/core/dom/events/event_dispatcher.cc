@@ -75,6 +75,7 @@
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/keyboard_codes.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
 #include "ui/events/keycodes/dom/keycode_converter.h"
 namespace blink {
@@ -113,6 +114,28 @@ Node* FindActivationTarget(Node& node, Event& event) {
   }
   return nullptr;
 }
+
+// Sets Event::IsInDispatchPostProcess() for the lifetime of the scope, and
+// restores the previous value when it ends.
+class ScopedInDispatchPostProcess {
+  STACK_ALLOCATED();
+
+ public:
+  ScopedInDispatchPostProcess(Event& event, bool value)
+      : event_(event), previous_value_(event.IsInDispatchPostProcess()) {
+    event_.SetIsInDispatchPostProcess(value);
+  }
+  ScopedInDispatchPostProcess(const ScopedInDispatchPostProcess&) = delete;
+  ScopedInDispatchPostProcess& operator=(const ScopedInDispatchPostProcess&) =
+      delete;
+  ~ScopedInDispatchPostProcess() {
+    event_.SetIsInDispatchPostProcess(previous_value_);
+  }
+
+ private:
+  Event& event_;
+  const bool previous_value_;
+};
 
 }  // namespace
 
@@ -284,6 +307,11 @@ DispatchEventResult EventDispatcher::Dispatch() {
   DCHECK(!EventDispatchForbiddenScope::IsEventDispatchForbidden());
 #endif
   DCHECK(event_->RawTarget());
+  // Script can re-dispatch `event_` from a default event handler of an outer
+  // dispatch of it (see DispatchEventPostProcess()), so this dispatch's
+  // listeners run with the state cleared, and the outer state is restored once
+  // this dispatch is done.
+  ScopedInDispatchPostProcess not_in_dispatch_post_process(*event_, false);
   DEVTOOLS_TIMELINE_TRACE_EVENT("EventDispatch",
                                 inspector_event_dispatch_event::Data, *event_,
                                 document.GetAgent().isolate());
@@ -407,6 +435,13 @@ inline void EventDispatcher::DispatchEventPostProcess(
     Node* activation_target,
     EventDispatchHandlingState* pre_dispatch_event_handler_result) {
   event_->SetTarget(&EventPath::EventTargetRespectingTargetRules(*node_));
+  // Until `target_` is retargeted below, have Event::targetForBindings()
+  // return the value it will be set to, as script can run in between. After
+  // that, no script runs and targetForBindings() returns `target_` unchanged.
+  CHECK(!event_->IsInDispatchPostProcess());
+  ScopedInDispatchPostProcess in_dispatch_post_process(
+      *event_, RuntimeEnabledFeatures::
+                   RetargetEventTargetInDefaultEventHandlersEnabled());
   // This is a continuation of
   // https://dom.spec.whatwg.org/#concept-event-dispatch.
 
@@ -593,12 +628,20 @@ inline void EventDispatcher::DispatchEventPostProcess(
   }
   // 16. If target's root is a shadow root, then set event's target attribute
   // and event's relatedTarget to null.
-  event_->SetTarget(event_->GetEventPath().GetWindowEventContext().Target());
+  // The window event context can be missing if a nested dispatch of `event_`
+  // from a default event handler returned early before
+  // EnsureWindowEventContext().
+  WindowEventContext* window_event_context =
+      event_->GetEventPath().HasWindowEventContext()
+          ? &event_->GetEventPath().GetWindowEventContext()
+          : nullptr;
+  event_->SetTarget(window_event_context ? window_event_context->Target()
+                                         : nullptr);
   if (event_->IsTouchEvent() &&
       RuntimeEnabledFeatures::RetargetTouchEventListsEnabled()) {
-    if (TouchEventContext* touch_event_context = event_->GetEventPath()
-                                                     .GetWindowEventContext()
-                                                     .GetTouchEventContext()) {
+    if (TouchEventContext* touch_event_context =
+            window_event_context ? window_event_context->GetTouchEventContext()
+                                 : nullptr) {
       touch_event_context->HandleLocalEvents(*event_);
     } else if (!event_->RawTarget() && event_->isTrusted()) {
       auto* touch_event = To<TouchEvent>(event_);
@@ -610,9 +653,9 @@ inline void EventDispatcher::DispatchEventPostProcess(
              RuntimeEnabledFeatures::
                  RetargetEventsInPointerEventListsEnabled()) {
     if (PointerEventContext* pointer_event_context =
-            event_->GetEventPath()
-                .GetWindowEventContext()
-                .GetPointerEventContext()) {
+            window_event_context
+                ? window_event_context->GetPointerEventContext()
+                : nullptr) {
       pointer_event_context->HandleLocalEvents(*event_);
     }
   }
