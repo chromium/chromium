@@ -12,6 +12,7 @@ import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.os.Build;
 import android.view.View;
+import android.view.Window;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -202,28 +203,47 @@ public abstract class Station<HostActivityT extends Activity> extends Conditiona
         runTo(() -> getActivity().finish()).reachLastStop();
     }
 
-    /** Brings the task of the associated Activity to front and waits until it has focus. */
+    /**
+     * Brings the task of the associated Activity to front and waits until it has focus and is on
+     * top of overlapping application windows.
+     */
     public void bringWindowToFront() {
         bringWindowToFront(/* possiblyAlreadyFulfilled= */ false);
     }
 
     /**
-     * Brings the task of the associated Activity to front and waits until it has focus.
+     * Brings the task of the associated Activity to front and waits until it has focus and is on
+     * top of overlapping application windows.
      *
      * @param possiblyAlreadyFulfilled Whether the window may already have focus before bringing it
      *     to front.
      */
     public void bringWindowToFront(boolean possiblyAlreadyFulfilled) {
         assert mActivityElement != null;
-        TripBuilder trip = mActivityElement.bringWindowToFrontTo();
-        if (possiblyAlreadyFulfilled) {
-            trip = trip.withPossiblyAlreadyFulfilled();
-        }
-        trip.waitFor(
-                SimpleConditions.instrumentationThreadCondition(
-                        String.format("%s has window focus", getName()),
-                        mActivityElement,
-                        activity -> whether(activity.getWindow().getDecorView().hasWindowFocus())));
+        ActivityElement<HostActivityT> activityElement = mActivityElement;
+        WindowOnTopCondition.runWithCondition(
+                () -> {
+                    Activity activity = activityElement.get();
+                    Window window = activity != null ? activity.getWindow() : null;
+                    return window != null ? window.getDecorView() : null;
+                },
+                windowOnTop -> {
+                    TripBuilder trip = activityElement.bringWindowToFrontTo();
+                    if (possiblyAlreadyFulfilled) {
+                        trip = trip.withPossiblyAlreadyFulfilled();
+                    }
+                    trip.waitFor(
+                            SimpleConditions.instrumentationThreadCondition(
+                                    String.format("%s has window focus", getName()),
+                                    activityElement,
+                                    activity -> {
+                                        Window window = activity.getWindow();
+                                        return whether(
+                                                window != null
+                                                        && window.getDecorView().hasWindowFocus());
+                                    }),
+                            windowOnTop);
+                });
     }
 
     /**

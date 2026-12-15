@@ -1,0 +1,273 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+package org.chromium.base.test.transit;
+
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.app.UiAutomation;
+import android.graphics.Rect;
+import android.os.Build;
+import android.util.SparseArray;
+import android.view.Display;
+import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+import androidx.annotation.VisibleForTesting;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.Configurator;
+
+import org.chromium.base.ThreadUtils;
+import org.chromium.build.BuildConfig;
+import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * Waits until a window is unoccluded by higher-layer {@code TYPE_APPLICATION} windows in
+ * SurfaceFlinger / InputDispatcher.
+ *
+ * <p>On desktop freeform multi-window, {@link View#hasWindowFocus()} can turn {@code true} after
+ * {@code moveTaskToFront()} before SurfaceFlinger commits the new z-order to InputDispatcher,
+ * causing subsequent taps to hit the previously top overlapping window.
+ */
+@NullMarked
+class WindowOnTopCondition extends InstrumentationThreadCondition {
+    // AccessibilityWindowInfo.UNDEFINED_WINDOW_ID is @hide in the Android SDK.
+    @VisibleForTesting static final int UNDEFINED_WINDOW_ID = -1;
+
+    @VisibleForTesting
+    static final class WindowInfo {
+        final int mId;
+        final int mType;
+        final int mLayer;
+        final int mParentId;
+        final boolean mIsInPictureInPictureMode;
+        final Rect mBoundsInScreen;
+
+        WindowInfo(
+                int id,
+                int type,
+                int layer,
+                int parentId,
+                boolean isInPictureInPictureMode,
+                Rect boundsInScreen) {
+            mId = id;
+            mType = type;
+            mLayer = layer;
+            mParentId = parentId;
+            mIsInPictureInPictureMode = isInPictureInPictureMode;
+            mBoundsInScreen = boundsInScreen;
+        }
+    }
+
+    private final Supplier<@Nullable View> mDecorViewSupplier;
+    private final @Nullable UiAutomation mUiAutomation;
+
+    /**
+     * Runs {@code action} with a {@link WindowOnTopCondition}, enabling {@link
+     * AccessibilityServiceInfo#FLAG_RETRIEVE_INTERACTIVE_WINDOWS} for the duration of the wait and
+     * restoring it on exit (including on timeout or exception).
+     */
+    static void runWithCondition(
+            Supplier<@Nullable View> decorViewSupplier, Consumer<WindowOnTopCondition> action) {
+        if (BuildConfig.IS_ROBOLECTRIC) {
+            action.accept(new WindowOnTopCondition(decorViewSupplier, /* uiAutomation= */ null));
+            return;
+        }
+
+        UiAutomation uiAutomation =
+                InstrumentationRegistry.getInstrumentation()
+                        .getUiAutomation(Configurator.getInstance().getUiAutomationFlags());
+        assert uiAutomation != null : "UiAutomation is null";
+        AccessibilityServiceInfo serviceInfo = uiAutomation.getServiceInfo();
+        assert serviceInfo != null : "UiAutomation AccessibilityServiceInfo is null";
+
+        boolean addedFlag =
+                (serviceInfo.flags & AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS)
+                        == 0;
+        if (addedFlag) {
+            serviceInfo.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            uiAutomation.setServiceInfo(serviceInfo);
+        }
+        try {
+            action.accept(new WindowOnTopCondition(decorViewSupplier, uiAutomation));
+        } finally {
+            if (addedFlag) {
+                AccessibilityServiceInfo restored = uiAutomation.getServiceInfo();
+                if (restored != null) {
+                    restored.flags &= ~AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+                    uiAutomation.setServiceInfo(restored);
+                }
+            }
+        }
+    }
+
+    private WindowOnTopCondition(
+            Supplier<@Nullable View> decorViewSupplier, @Nullable UiAutomation uiAutomation) {
+        mDecorViewSupplier = decorViewSupplier;
+        mUiAutomation = uiAutomation;
+    }
+
+    @Override
+    public String buildDescription() {
+        return "Window is on top of overlapping app windows";
+    }
+
+    @Override
+    protected ConditionStatus checkWithSuppliers() {
+        if (mUiAutomation == null) {
+            assert BuildConfig.IS_ROBOLECTRIC;
+            return fulfilled("Skipped on Robolectric");
+        }
+
+        int[] windowAndDisplayId = readWindowAndDisplayIdOnUiThread();
+        if (windowAndDisplayId == null) {
+            return awaiting("Decor view not attached/laid out");
+        }
+        int windowId = windowAndDisplayId[0];
+        if (windowId == UNDEFINED_WINDOW_ID) {
+            return awaiting("Waiting for accessibility window ID");
+        }
+
+        List<AccessibilityWindowInfo> windows =
+                getWindowsForDisplay(mUiAutomation, windowAndDisplayId[1]);
+        if (windows == null || windows.isEmpty()) {
+            return awaiting("Waiting for interactive windows");
+        }
+
+        return checkWindows(snapshotAndRecycle(windows), windowId);
+    }
+
+    @VisibleForTesting
+    static ConditionStatus checkWindows(List<WindowInfo> windows, int targetWindowId) {
+        if (targetWindowId == UNDEFINED_WINDOW_ID) {
+            return awaiting("Waiting for accessibility window ID");
+        }
+        WindowInfo targetWindow = findById(windows, targetWindowId);
+        if (targetWindow == null) {
+            return awaiting(
+                    "Target window id=%d not in %d interactive windows",
+                    targetWindowId, windows.size());
+        }
+
+        if (targetWindow.mBoundsInScreen.isEmpty()) {
+            return awaiting("Target window id=%d has empty bounds", targetWindow.mId);
+        }
+
+        for (WindowInfo other : windows) {
+            if (other.mId == targetWindow.mId
+                    || other.mType != AccessibilityWindowInfo.TYPE_APPLICATION
+                    || other.mIsInPictureInPictureMode
+                    || other.mBoundsInScreen.isEmpty()
+                    || isDescendant(other, targetWindow.mId, windows)) {
+                continue;
+            }
+            if (other.mLayer > targetWindow.mLayer
+                    && Rect.intersects(other.mBoundsInScreen, targetWindow.mBoundsInScreen)) {
+                return awaiting(
+                        "Occluded by app window id=%d (layer %d > %d, bounds=%s)",
+                        other.mId, other.mLayer, targetWindow.mLayer, other.mBoundsInScreen);
+            }
+        }
+        return fulfilled("Window id=%d layer=%d unoccluded", targetWindow.mId, targetWindow.mLayer);
+    }
+
+    private static @Nullable WindowInfo findById(List<WindowInfo> windows, int id) {
+        for (WindowInfo window : windows) {
+            if (window.mId == id) return window;
+        }
+        return null;
+    }
+
+    private static boolean isDescendant(
+            WindowInfo candidate, int ancestorId, List<WindowInfo> windows) {
+        int parentId = candidate.mParentId;
+        for (int hops = 0; parentId != UNDEFINED_WINDOW_ID && hops < windows.size(); hops++) {
+            if (parentId == ancestorId) return true;
+            WindowInfo parent = findById(windows, parentId);
+            if (parent == null) return false;
+            parentId = parent.mParentId;
+        }
+        return false;
+    }
+
+    private static List<WindowInfo> snapshotAndRecycle(List<AccessibilityWindowInfo> windows) {
+        List<WindowInfo> snapshots = new ArrayList<>(windows.size());
+        try {
+            for (AccessibilityWindowInfo window : windows) {
+                Rect bounds = new Rect();
+                window.getBoundsInScreen(bounds);
+                int parentId = UNDEFINED_WINDOW_ID;
+                AccessibilityWindowInfo parent = window.getParent();
+                if (parent != null) {
+                    parentId = parent.getId();
+                    parent.recycle();
+                }
+                snapshots.add(
+                        new WindowInfo(
+                                window.getId(),
+                                window.getType(),
+                                window.getLayer(),
+                                parentId,
+                                window.isInPictureInPictureMode(),
+                                bounds));
+            }
+        } finally {
+            for (AccessibilityWindowInfo window : windows) {
+                window.recycle();
+            }
+        }
+        return snapshots;
+    }
+
+    private int @Nullable [] readWindowAndDisplayIdOnUiThread() {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    View decorView = mDecorViewSupplier.get();
+                    if (decorView == null
+                            || !decorView.isAttachedToWindow()
+                            || decorView.getWidth() == 0
+                            || decorView.getHeight() == 0) {
+                        return null;
+                    }
+                    int windowId = UNDEFINED_WINDOW_ID;
+                    AccessibilityNodeInfo node = decorView.createAccessibilityNodeInfo();
+                    if (node != null) {
+                        windowId = node.getWindowId();
+                        node.recycle();
+                    }
+                    Display display = decorView.getDisplay();
+                    int displayId =
+                            display != null ? display.getDisplayId() : Display.DEFAULT_DISPLAY;
+                    return new int[] {windowId, displayId};
+                });
+    }
+
+    private static @Nullable List<AccessibilityWindowInfo> getWindowsForDisplay(
+            UiAutomation uiAutomation, int displayId) {
+        if (displayId != Display.DEFAULT_DISPLAY
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            SparseArray<List<AccessibilityWindowInfo>> all = uiAutomation.getWindowsOnAllDisplays();
+            if (all == null) return null;
+            List<AccessibilityWindowInfo> targetWindows = null;
+            for (int i = 0; i < all.size(); i++) {
+                List<AccessibilityWindowInfo> displayWindows = all.valueAt(i);
+                if (all.keyAt(i) == displayId) {
+                    targetWindows = displayWindows;
+                } else if (displayWindows != null) {
+                    for (AccessibilityWindowInfo other : displayWindows) {
+                        other.recycle();
+                    }
+                }
+            }
+            return targetWindows;
+        }
+        return uiAutomation.getWindows();
+    }
+}

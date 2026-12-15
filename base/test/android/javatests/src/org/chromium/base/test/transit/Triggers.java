@@ -4,12 +4,15 @@
 
 package org.chromium.base.test.transit;
 
+import android.app.Activity;
 import android.content.Intent;
 
 import androidx.test.espresso.Espresso;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.UiDevice;
 
+import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
 
 /** Common Triggers to start Transitions. */
@@ -60,12 +63,31 @@ public class Triggers {
     /**
      * Press back to trigger a Transition.
      *
+     * <p>When multiple activities are {@code RESUMED} (e.g. in multi-window or split-screen), this
+     * falls back to {@link UiDevice#pressBack()}, which targets whichever window currently holds
+     * input focus. Unfocused callers must call {@link Station#bringWindowToFront()} first.
+     *
      * @return a {@link TripBuilder} to perform the Transition.
      */
     public static TripBuilder pressBackTo() {
         return new TripBuilder()
                 .withTrigger(
                         () -> {
+                            int resumedCount = 0;
+                            for (Activity activity : ApplicationStatus.getRunningActivities()) {
+                                if (ApplicationStatus.getStateForActivity(activity)
+                                        == ActivityState.RESUMED) {
+                                    resumedCount++;
+                                }
+                            }
+                            if (resumedCount > 1) {
+                                // Espresso.pressBack() fails or hangs in RootViewPicker on an
+                                // unfocused window when multiple activities are RESUMED in
+                                // multi-window environments (Desktop Android or split-screen).
+                                UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+                                        .pressBack();
+                                return;
+                            }
                             try {
                                 Espresso.pressBack();
                             } catch (IllegalStateException e) {
@@ -73,9 +95,6 @@ public class Triggers {
                                         && e.getMessage()
                                                 .contains(
                                                         "There is not a single resumed Activity")) {
-                                    // Espresso.pressBack() fails in multi-window environments (e.g.
-                                    // Desktop Android or split-screen) when multiple activities are
-                                    // in Stage.RESUMED simultaneously.
                                     UiDevice.getInstance(
                                                     InstrumentationRegistry.getInstrumentation())
                                             .pressBack();

@@ -235,17 +235,25 @@ public class ViewElement<ViewT extends View> extends Element<ViewT> implements V
             assert activity != null;
         }
 
-        Triggers.runTo(
-                        () -> {
-                            ApiCompatibilityUtils.moveTaskToFront(
-                                    activity, activity.getTaskId(), 0);
-                        })
-                .withContext(this)
-                .waitForAnd(
-                        instrumentationThreadCondition(
-                                "Root has window focus",
-                                () -> whether(rootMatched.getDecorView().hasWindowFocus())))
-                .enterState(new ViewSettled(activity, this));
+        WindowOnTopCondition.runWithCondition(
+                rootMatched::getDecorView,
+                windowOnTop ->
+                        Triggers.runTo(
+                                        () -> {
+                                            ApiCompatibilityUtils.moveTaskToFront(
+                                                    activity, activity.getTaskId(), 0);
+                                        })
+                                .withContext(this)
+                                .waitForAnd(
+                                        instrumentationThreadCondition(
+                                                "Root has window focus",
+                                                () ->
+                                                        whether(
+                                                                rootMatched
+                                                                        .getDecorView()
+                                                                        .hasWindowFocus())),
+                                        windowOnTop)
+                                .enterState(new ViewSettled(activity, this)));
     }
 
     @Override
