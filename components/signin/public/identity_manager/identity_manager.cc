@@ -25,6 +25,7 @@
 #include "components/signin/public/identity_manager/diagnostics_provider.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "google_apis/gaia/gaia_auth_util.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
@@ -441,6 +442,16 @@ DeviceAccountsSynchronizer* IdentityManager::GetDeviceAccountsSynchronizer() {
 #if BUILDFLAG(IS_IOS)
 std::vector<AccountInfo> IdentityManager::GetAccountsOnDevice() const {
   return token_service_->GetAccountsOnDevice();
+}
+
+std::optional<AccountInfo> IdentityManager::FindAccountInfoOnDeviceByGaiaId(
+    const GaiaId& gaia_id) const {
+  for (const AccountInfo& account_info : GetAccountsOnDevice()) {
+    if (account_info.GetGaiaId() == gaia_id) {
+      return account_info;
+    }
+  }
+  return std::nullopt;
 }
 #endif
 

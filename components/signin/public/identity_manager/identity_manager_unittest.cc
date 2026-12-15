@@ -5,6 +5,7 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -43,6 +44,7 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/base/test_signin_client.h"
 #include "components/signin/public/identity_manager/access_token_info.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/accounts_cookie_mutator.h"
 #include "components/signin/public/identity_manager/device_accounts_synchronizer.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -2603,6 +2605,30 @@ TEST_F(IdentityManagerTest, BatchOfPrimaryAccountChanges) {
   EXPECT_EQ(identity_manager_observer()
                 ->GetOnEndBatchOfPrimaryAccountChangesCalledCount(),
             2ul);
+}
+
+// Checks that `FindAccountInfoOnDeviceByGaiaId()` returns information about the
+// account when the account is on the device.
+TEST_F(IdentityManagerTest, FindAccountInfoOnDeviceByGaiaIdFound) {
+  SetRefreshTokenForPrimaryAccount(identity_manager());
+
+  const CoreAccountInfo primary_info =
+      identity_manager()->GetPrimaryAccountInfo(ConsentLevel::kSignin);
+  const GaiaId& primary_gaia_id = primary_info.gaia;
+  const std::optional<AccountInfo> found =
+      identity_manager()->FindAccountInfoOnDeviceByGaiaId(primary_gaia_id);
+  ASSERT_TRUE(found.has_value());
+  EXPECT_EQ(primary_gaia_id, found->GetGaiaId());
+}
+
+// Checks that `FindAccountInfoOnDeviceByGaiaId()` returns `std::nullopt` when
+// the Gaia ID is not on the device.
+TEST_F(IdentityManagerTest, FindAccountInfoOnDeviceByGaiaIdMissing) {
+  SetRefreshTokenForPrimaryAccount(identity_manager());
+  const GaiaId unknown_gaia_id("unknown_gaia_id");
+  EXPECT_FALSE(identity_manager()
+                   ->FindAccountInfoOnDeviceByGaiaId(unknown_gaia_id)
+                   .has_value());
 }
 #endif  // BUILDFLAG(IS_IOS)
 

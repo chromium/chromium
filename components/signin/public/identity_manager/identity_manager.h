@@ -30,6 +30,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_mutator.h"
 #include "crypto/sign.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/oauth2_access_token_manager.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -425,6 +426,11 @@ class IdentityManager : public KeyedService,
   // the order provided by the system (usually the order in which the accounts
   // were added).
   [[nodiscard]] std::vector<AccountInfo> GetAccountsOnDevice() const;
+
+  // Returns the `AccountInfo` for `gaia_id` from `GetAccountsOnDevice()`, or
+  // `std::nullopt` if not found.
+  [[nodiscard]] std::optional<AccountInfo> FindAccountInfoOnDeviceByGaiaId(
+      const GaiaId& gaia_id) const;
 #endif
 
   // Overrides the value of the given account capability for the account.

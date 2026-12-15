@@ -9,8 +9,10 @@
 #import "base/check.h"
 #import "base/not_fatal_until.h"
 #import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/identity_manager/account_info.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/strings/grit/components_strings.h"
+#import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/browser/authentication/add_account_signin/coordinator/add_account_signin_manager.h"
 #import "ios/chrome/browser/authentication/add_account_signin/coordinator/add_account_signin_mediator.h"
 #import "ios/chrome/browser/authentication/add_account_signin/coordinator/add_account_signin_mediator_delegate.h"
@@ -264,17 +266,8 @@ using signin_metrics::PromoAction;
 - (void)handleAddAccountSuccessWithIdentity:(id<SystemIdentity>)identity {
   // If the signin was successful, but the identity isn't showing up on the
   // device, then it must be an identity that's restricted by policy.
-  bool identityOnDeviceFound = false;
   const GaiaId gaia(identity.gaiaId);
-  std::vector<AccountInfo> accountsOnDevice =
-      _identityManager->GetAccountsOnDevice();
-  for (const AccountInfo& accountInfo : accountsOnDevice) {
-    if (accountInfo.GetGaiaId() == gaia) {
-      identityOnDeviceFound = true;
-      break;
-    }
-  }
-  if (!identityOnDeviceFound) {
+  if (!_identityManager->FindAccountInfoOnDeviceByGaiaId(gaia).has_value()) {
     __weak __typeof(self) weakSelf = self;
     // A dispatch is needed to ensure that the alert is displayed after
     // dismissing the signin view.
