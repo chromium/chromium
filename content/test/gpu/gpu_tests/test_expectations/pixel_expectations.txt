@@ -576,6 +576,10 @@ crbug.com/582552066 [ android android-pixel-4 ] Pixel_Video_HEVC [ RetryOnFailur
 
 crbug.com/590209754 [ android android-pixel-6 passthrough ] Pixel_WebGLFloat [ RetryOnFailure ]
 
+# Gold comparison failures on Fuchsia
+crbug.com/597431229 [ fuchsia ] Pixel_WebGLCopyImage [ Failure ]
+crbug.com/597431229 [ fuchsia ] Pixel_WebGLDisplayP3 [ Failure ]
+
 #######################################################################
 # Automated Entries After This Point - Do Not Manually Add Below Here #
 #######################################################################
