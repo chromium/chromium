@@ -175,6 +175,10 @@ source_set("unit_tests") {
     deps += [ "//chrome/browser/ash/test:test_support" ]
   }
 
+  if (is_android) {
+    deps += [ "//ui/android" ]
+  }
+
   if (!is_android) {
     sources += [
       "foreign_session_handler_unittest.cc",

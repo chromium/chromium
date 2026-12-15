@@ -114,6 +114,8 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_android.h"
 #include "chrome/browser/password_manager/android/password_manager_launcher_android.h"
+#include "chrome/browser/signin/android/signin_bridge.h"
+#include "chrome/browser/signin/android/signin_bridge_factory.h"
 #include "components/password_manager/content/common/web_ui_constants.h"  // nogncheck
 #include "components/password_manager/core/browser/manage_passwords_referrer.h"  // nogncheck
 #include "content/public/common/url_constants.h"
@@ -730,25 +732,40 @@ void BrowsingHistoryHandler::OpenClearBrowsingDataDialog() {
 
 void BrowsingHistoryHandler::TurnOnHistorySync(
     history::mojom::AccessPoint access_point) {
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+#if !BUILDFLAG(IS_CHROMEOS)
+  signin_metrics::AccessPoint signin_access_point;
+  switch (access_point) {
+    case history::mojom::AccessPoint::kRecentTabs:
+      signin_access_point = signin_metrics::AccessPoint::kRecentTabs;
+      break;
+    case history::mojom::AccessPoint::kHistoryPage:
+      signin_access_point = signin_metrics::AccessPoint::kHistoryPage;
+      break;
+  }
+#if BUILDFLAG(IS_ANDROID)
+  ui::WindowAndroid* window =
+      web_contents_ ? web_contents_->GetTopLevelNativeWindow() : nullptr;
+  if (!window) {
+    DLOG(WARNING)
+        << "Cannot turn on history sync: TopLevelNativeWindow is null";
+    return;
+  }
+  if (SigninBridge* signin_bridge =
+          SigninBridgeFactory::GetForProfile(profile_)) {
+    signin_bridge->StartSigninAndHistorySyncFlow(window, profile_,
+                                                 signin_access_point);
+  }
+#else
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents_);
   if (browser) {
-    signin_metrics::AccessPoint signin_access_point;
-    switch (access_point) {
-      case history::mojom::AccessPoint::kRecentTabs:
-        signin_access_point = signin_metrics::AccessPoint::kRecentTabs;
-        break;
-      case history::mojom::AccessPoint::kHistoryPage:
-        signin_access_point = signin_metrics::AccessPoint::kHistoryPage;
-        break;
-    }
     signin_ui_util::SignInAndEnableHistorySync(browser, profile_,
                                                signin_access_point);
   }
+#endif
 #else
-  // This is not expected to be called on Android or ChromeOS as history sync
-  // promos are disabled on those platforms.
+  // This is not expected to be called on ChromeOS as history sync promos are
+  // disabled on that platform.
   NOTREACHED();
 #endif
 }

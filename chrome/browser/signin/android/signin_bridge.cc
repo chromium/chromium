@@ -117,4 +117,18 @@ void SigninBridge::StartSigninDeepLinkFlow(
                                             profile->GetJavaObject(), payload);
 }
 
+void SigninBridge::StartSigninAndHistorySyncFlow(
+    ui::WindowAndroid* window,
+    Profile* profile,
+    signin_metrics::AccessPoint access_point) {
+  if (!window || !profile) {
+    return;
+  }
+  CHECK(profile->IsRegularProfile());
+  JNIEnv* env = base::android::AttachCurrentThread();
+  Java_SigninBridge_startSigninAndHistorySyncFlow(
+      env, window->GetJavaObject(), profile->GetJavaObject(),
+      static_cast<int>(access_point));
+}
+
 DEFINE_JNI(SigninBridge)

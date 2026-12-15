@@ -15,6 +15,11 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
+#include "chrome/browser/signin/android/signin_bridge.h"
+#include "chrome/browser/signin/android/signin_bridge_factory.h"
+#include "components/signin/public/base/signin_metrics.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "ui/android/window_android.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -93,6 +98,14 @@ TEST_F(HistoryUITest, ThemeSourceProperties) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
+class MockSigninBridge : public SigninBridge {
+ public:
+  MOCK_METHOD(void,
+              StartSigninAndHistorySyncFlow,
+              (ui::WindowAndroid*, Profile*, signin_metrics::AccessPoint),
+              (override));
+};
+
 class FakeForeignSessionPage : public history::mojom::ForeignSessionPage {
  public:
   FakeForeignSessionPage() = default;
@@ -172,6 +185,58 @@ TEST_F(HistoryUITest,
   history_ui->GetBrowsingHistoryHandlerForTesting()->NavigateToUrl(
       GURL(chrome::kChromeUIPasswordManagerURL), /*open_in_new_tab=*/true,
       ui::mojom::ClickModifiers::New());
+}
+
+TEST_F(HistoryUITest, TurnOnHistorySyncWithNullNativeWindowDoesNotCrash) {
+  auto* mock_signin_bridge = static_cast<MockSigninBridge*>(
+      SigninBridgeFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile(), base::BindRepeating([](content::BrowserContext*)
+                                             -> std::unique_ptr<KeyedService> {
+            return std::make_unique<testing::StrictMock<MockSigninBridge>>();
+          })));
+  ASSERT_NE(mock_signin_bridge, nullptr);
+
+  auto history_ui = std::make_unique<HistoryUI>(web_ui());
+  mojo::Remote<history::mojom::PageHandler> handler_remote;
+  history_ui->BindInterface(handler_remote.BindNewPipeAndPassReceiver());
+  ASSERT_NE(history_ui->GetBrowsingHistoryHandlerForTesting(), nullptr);
+
+  history_ui->GetBrowsingHistoryHandlerForTesting()->TurnOnHistorySync(
+      history::mojom::AccessPoint::kRecentTabs);
+  history_ui->GetBrowsingHistoryHandlerForTesting()->TurnOnHistorySync(
+      history::mojom::AccessPoint::kHistoryPage);
+}
+
+TEST_F(HistoryUITest, TurnOnHistorySyncDelegatesToSigninBridge) {
+  auto window = ui::WindowAndroid::CreateForTesting();
+  window->get()->AddChild(web_contents_->GetNativeView());
+
+  auto* mock_signin_bridge = static_cast<MockSigninBridge*>(
+      SigninBridgeFactory::GetInstance()->SetTestingFactoryAndUse(
+          profile(), base::BindRepeating([](content::BrowserContext*)
+                                             -> std::unique_ptr<KeyedService> {
+            return std::make_unique<testing::StrictMock<MockSigninBridge>>();
+          })));
+  ASSERT_NE(mock_signin_bridge, nullptr);
+
+  auto history_ui = std::make_unique<HistoryUI>(web_ui());
+  mojo::Remote<history::mojom::PageHandler> handler_remote;
+  history_ui->BindInterface(handler_remote.BindNewPipeAndPassReceiver());
+  ASSERT_NE(history_ui->GetBrowsingHistoryHandlerForTesting(), nullptr);
+
+  EXPECT_CALL(
+      *mock_signin_bridge,
+      StartSigninAndHistorySyncFlow(window->get(), profile(),
+                                    signin_metrics::AccessPoint::kRecentTabs));
+  history_ui->GetBrowsingHistoryHandlerForTesting()->TurnOnHistorySync(
+      history::mojom::AccessPoint::kRecentTabs);
+
+  EXPECT_CALL(
+      *mock_signin_bridge,
+      StartSigninAndHistorySyncFlow(window->get(), profile(),
+                                    signin_metrics::AccessPoint::kHistoryPage));
+  history_ui->GetBrowsingHistoryHandlerForTesting()->TurnOnHistorySync(
+      history::mojom::AccessPoint::kHistoryPage);
 }
 
 TEST_F(HistoryUITest, WebUIConfigEnabledOnlyWhenFeatureEnabled) {

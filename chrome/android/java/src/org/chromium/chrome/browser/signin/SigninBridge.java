@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoor
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinatorSupplier;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoordinatorSupplier.SupplierFlow;
 import org.chromium.chrome.browser.ui.signin.FullscreenSigninAndHistorySyncConfig;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.chrome.browser.ui.signin.SigninUtils;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomSheetCoordinator;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerBottomSheetStrings;
@@ -606,6 +607,56 @@ final class SigninBridge {
         recordCrossDeviceFlowStart(
                 payload.getExternalEntryPoint(), primaryAccountInfo, targetAccountInfo);
         context.startActivity(intent);
+    }
+
+    /**
+     * Starts the bottom-sheet sign-in and history sync opt-in flow for the given access point.
+     *
+     * @param windowAndroid The window where the flow was initiated.
+     * @param profile The profile where the flow was initiated.
+     * @param accessPoint The access point from which the flow was triggered.
+     */
+    @CalledByNative
+    static void startSigninAndHistorySyncFlow(
+            WindowAndroid windowAndroid,
+            Profile profile,
+            @SigninAndHistorySyncActivityLauncher.AccessPoint int accessPoint) {
+        ThreadUtils.assertOnUiThread();
+        Context context = windowAndroid.getContext().get();
+        if (context == null) {
+            return;
+        }
+        AccountPickerBottomSheetStrings.Builder bottomSheetStringsBuilder =
+                new AccountPickerBottomSheetStrings.Builder(
+                        context.getString(R.string.signin_account_picker_bottom_sheet_title));
+        String historySyncTitle;
+        String historySyncSubtitle;
+        if (accessPoint == SigninAccessPoint.RECENT_TABS) {
+            historySyncTitle = context.getString(R.string.history_sync_recent_tabs_title);
+            historySyncSubtitle = context.getString(R.string.history_sync_recent_tabs_subtitle);
+        } else {
+            bottomSheetStringsBuilder.setSubtitleString(
+                    context.getString(
+                            R.string.signin_account_picker_bottom_sheet_benefits_subtitle));
+            historySyncTitle = context.getString(R.string.history_sync_title);
+            historySyncSubtitle = context.getString(R.string.history_sync_subtitle);
+        }
+        BottomSheetSigninAndHistorySyncConfig config =
+                new BottomSheetSigninAndHistorySyncConfig.Builder(
+                                bottomSheetStringsBuilder.build(),
+                                NoAccountSigninMode.BOTTOM_SHEET,
+                                WithAccountSigninMode.DEFAULT_ACCOUNT_BOTTOM_SHEET,
+                                HistorySyncConfig.OptInMode.REQUIRED,
+                                historySyncTitle,
+                                historySyncSubtitle)
+                        .build();
+        Intent intent =
+                SigninAndHistorySyncActivityLauncherImpl.get()
+                        .createBottomSheetSigninIntentOrShowError(
+                                context, profile, config, accessPoint);
+        if (intent != null) {
+            context.startActivity(intent);
+        }
     }
 
     /**
