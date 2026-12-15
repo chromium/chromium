@@ -13,7 +13,6 @@ import android.graphics.drawable.Drawable;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.content.res.AppCompatResources;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -140,7 +139,9 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
         int numTabs = getSelectedTabCount(itemIds);
 
         setEnabledAndItemCount(
-                !areAnyTabsPartOfSharedGroup(tabModel, tabs, null) && !itemIds.isEmpty(), numTabs);
+                !areAnyTabsPartOfSharedGroup(tabModel, tabs, /* destGroupId= */ null)
+                        && !itemIds.isEmpty(),
+                numTabs);
         updateText(tabs);
     }
 
@@ -217,8 +218,7 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
                     /* notify= */ TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP);
         }
         mTabGroupCreationDialogManager.showDialog(
-                assumeNonNull(TabGroupId.toOptionalToken(destinationTab.getTabGroupId())),
-                tabModel);
+                assumeNonNull(destinationTab.getTabGroupId()).getToken(), tabModel);
     }
 
     private void destroy() {
@@ -235,8 +235,7 @@ public class TabListEditorAddToGroupAction extends TabListEditorAction {
                         ? TabGroupSyncServiceFactory.getForProfile(profile)
                         : null;
         GroupWindowChecker checker = new GroupWindowChecker(mActivity, syncService, tabModel);
-        Token commonGroupId =
-                TabGroupId.toOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(tabs));
+        TabGroupId commonGroupId = TabGroupUtils.findSingleTabGroupIfPresent(tabs);
         return checker.hasOtherGroups(commonGroupId);
     }
 

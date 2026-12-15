@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 
 import androidx.annotation.Nullable;
 
-import org.chromium.base.Token;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
@@ -32,6 +31,7 @@ public class TabListEditorActionUnitTestHelper {
         private final boolean mIsGroup;
         private final boolean mSelected;
         private final boolean mIsCollaboration;
+        private final @Nullable TabGroupId mTabGroupId;
 
         /**
          * @param tabIds the tab ids.
@@ -44,6 +44,7 @@ public class TabListEditorActionUnitTestHelper {
             mIsGroup = isGroup;
             mSelected = selected;
             mIsCollaboration = isCollaboration;
+            mTabGroupId = isGroup ? TabGroupId.generateNew() : null;
         }
 
         boolean isSelected() {
@@ -61,7 +62,7 @@ public class TabListEditorActionUnitTestHelper {
 
         @Nullable
         TabGroupId getTabGroupId() {
-            return mIsGroup ? TabGroupId.fromRawToken(new Token(1L, mTabIds[0])) : null;
+            return mTabGroupId;
         }
 
         int[] getTabIds() {

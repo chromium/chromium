@@ -23,7 +23,6 @@ import androidx.annotation.IntDef;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.build.annotations.NullMarked;
@@ -942,15 +941,17 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     private ListItem createMoveToTabGroupItem(
             AnchorInfo anchorInfo, List<Tab> tabs, boolean isIncognito) {
         // Available tab groups.
-        @Nullable Token groupToNotBeIncluded =
-                TabGroupId.toOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(tabs));
+        @Nullable TabGroupId groupToNotBeIncluded = TabGroupUtils.findSingleTabGroupIfPresent(tabs);
         TabModel tabModel = getTabModel();
         GroupWindowChecker windowChecker =
                 new GroupWindowChecker(mActivity, mTabGroupSyncService, tabModel);
         boolean hasOtherGroups = windowChecker.hasOtherGroups(groupToNotBeIncluded);
         String title =
                 TabGroupUiUtils.getAddToGroupMenuItemTitle(
-                        mActivity, groupToNotBeIncluded, hasOtherGroups, tabs.size());
+                        mActivity,
+                        TabGroupId.toOptionalToken(groupToNotBeIncluded),
+                        hasOtherGroups,
+                        tabs.size());
         if (!hasOtherGroups) {
             return new ListItemBuilder()
                     .withTitle(title)
@@ -1315,9 +1316,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         for (GroupWindowInfo tabGroup : sortedTabGroups) {
             boolean isExcludedGroup =
                     groupToNotBeIncluded != null
-                            && Objects.equals(
-                                    groupToNotBeIncluded,
-                                    TabGroupId.fromOptionalToken(tabGroup.localId));
+                            && Objects.equals(groupToNotBeIncluded, tabGroup.localId);
             if (isExcludedGroup) {
                 continue;
             }
@@ -1386,7 +1385,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
                         mActivity,
                         tabModel,
                         mTabGroupSyncService,
-                        tabGroup.localId,
+                        TabGroupId.toOptionalToken(tabGroup.localId),
                         tabGroup.syncId);
         if (liveTabGroup == null) {
             return;

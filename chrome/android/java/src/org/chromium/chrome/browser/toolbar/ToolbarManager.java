@@ -4268,8 +4268,7 @@ public class ToolbarManager
                                     : null;
                     GroupWindowChecker windowChecker =
                             new GroupWindowChecker(mActivity, syncService, tabModel);
-                    return windowChecker.hasOtherGroups(
-                            currentTabGroupId == null ? null : currentTabGroupId.getToken());
+                    return windowChecker.hasOtherGroups(currentTabGroupId);
                 });
     }
 

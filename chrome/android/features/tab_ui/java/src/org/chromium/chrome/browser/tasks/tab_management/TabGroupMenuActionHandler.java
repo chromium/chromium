@@ -110,8 +110,7 @@ public class TabGroupMenuActionHandler {
         }
         GroupWindowChecker windowChecker =
                 new GroupWindowChecker(mContext, mTabGroupSyncService, mTabModel);
-        Token sharedGroupId =
-                TabGroupId.toOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(tabs));
+        @Nullable TabGroupId sharedGroupId = TabGroupUtils.findSingleTabGroupIfPresent(tabs);
         if (!windowChecker.hasOtherGroups(sharedGroupId)) {
             TabGroupUtils.createNewGroupForTabs(
                     tabs, mTabModel, /* tabMovedCallback= */ null, this::onTabGroupCreation);

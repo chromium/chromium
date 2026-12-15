@@ -9,7 +9,6 @@ import static org.chromium.chrome.browser.tabmodel.TabGroupUtils.findSingleTabGr
 
 import android.content.Context;
 
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -166,8 +165,7 @@ public class TabGroupListBottomSheetMediator {
      */
     private void populateList(List<Tab> tabs) {
         mModelList.clear();
-        @Nullable Token groupToNotBeIncluded =
-                TabGroupId.toOptionalToken(findSingleTabGroupIfPresent(tabs));
+        @Nullable TabGroupId groupToNotBeIncluded = findSingleTabGroupIfPresent(tabs);
         if (mShowNewGroup) {
             insertNewGroupRow(tabs);
         }
@@ -175,7 +173,7 @@ public class TabGroupListBottomSheetMediator {
         populateTabGroups(tabs, groupToNotBeIncluded);
     }
 
-    private void populateTabGroups(List<Tab> tabs, @Nullable Token groupToFilter) {
+    private void populateTabGroups(List<Tab> tabs, @Nullable TabGroupId groupToFilter) {
         Profile profile = mTabModel.getProfile();
         if (profile == null) {
             return;

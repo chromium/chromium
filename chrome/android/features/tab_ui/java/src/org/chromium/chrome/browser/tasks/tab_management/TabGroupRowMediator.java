@@ -14,7 +14,6 @@ import androidx.annotation.ColorInt;
 import androidx.core.util.Supplier;
 
 import org.chromium.base.CallbackController;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
@@ -222,12 +221,12 @@ class TabGroupRowMediator {
         return mTabGroupSyncService.getGroup(mGroupInfo.syncId);
     }
 
-    private @Nullable Token getLocalTabGroupIdForSyncId(String syncId) {
+    private @Nullable TabGroupId getLocalTabGroupIdForSyncId(String syncId) {
         SavedTabGroup savedTabGroup = mTabGroupSyncService.getGroup(syncId);
         if (savedTabGroup == null || savedTabGroup.localId == null) {
             return null;
         }
-        return savedTabGroup.localId.tabGroupId.getToken();
+        return savedTabGroup.localId.tabGroupId;
     }
 
     private void cancelPendingTabClosures() {
@@ -244,7 +243,7 @@ class TabGroupRowMediator {
 
     private void openGroup() {
         @GroupWindowState int state = mFetchGroupState.get();
-        Token localGroupId = mGroupInfo.localId;
+        TabGroupId localGroupId = mGroupInfo.localId;
         if (state == GroupWindowState.IN_ANOTHER || state == GroupWindowState.HIDDEN) {
             String syncId = mGroupInfo.syncId;
             if (syncId == null) {
@@ -275,8 +274,7 @@ class TabGroupRowMediator {
             RecordUserAction.record("SyncedTabGroup.OpenExistingLocal");
         }
 
-        if (localGroupId == null
-                || !mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(localGroupId))) {
+        if (localGroupId == null || !mTabModel.containsTabGroup(localGroupId)) {
             RecordHistogram.recordEnumeratedHistogram(
                     "Android.TabGroupSync.WindowStateOnFailedOpen", state, GroupWindowState.COUNT);
             return;
@@ -286,7 +284,7 @@ class TabGroupRowMediator {
         TabSwitcherPaneBase tabSwitcherPaneBase =
                 (TabSwitcherPaneBase) mPaneManager.getPaneForId(PaneId.TAB_SWITCHER);
         assumeNonNull(tabSwitcherPaneBase);
-        tabSwitcherPaneBase.requestOpenTabGroupDialog(localGroupId);
+        tabSwitcherPaneBase.requestOpenTabGroupDialog(localGroupId.getToken());
     }
 
     private void processDeleteGroup() {
@@ -319,9 +317,7 @@ class TabGroupRowMediator {
             eitherId = EitherGroupId.createSyncId(mGroupInfo.syncId);
         } else {
             assumeNonNull(mGroupInfo.localId);
-            eitherId =
-                    EitherGroupId.createLocalId(
-                            new LocalTabGroupId(TabGroupId.fromRawToken(mGroupInfo.localId)));
+            eitherId = EitherGroupId.createLocalId(new LocalTabGroupId(mGroupInfo.localId));
         }
 
         mDataSharingTabManager.leaveOrDeleteFlow(

@@ -25,7 +25,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
@@ -81,7 +80,7 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
     @Mock private ProfileTabWindowLookup mProfileTabWindowLookup;
     @Mock private MultiInstanceOrchestrator mMultiInstanceOrchestrator;
 
-    private final Token mToken = Token.createRandom();
+    private final TabGroupId mGroupId = TabGroupId.generateNew();
     private Context mContext;
     private List<Tab> mTabs;
     private SavedTabGroup mSavedTabGroup;
@@ -97,7 +96,7 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
         List<SavedTabGroupTab> savedTabs = List.of(savedTabGroupTab);
         SyncedGroupTestHelper helper = new SyncedGroupTestHelper(mTabGroupSyncService);
         mSavedTabGroup = helper.newTabGroup(TEST_SYNC_ID);
-        mSavedTabGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(mToken));
+        mSavedTabGroup.localId = new LocalTabGroupId(mGroupId);
         mSavedTabGroup.syncId = TEST_SYNC_ID;
         mSavedTabGroup.color = TEST_COLOR;
         mSavedTabGroup.title = TEST_TITLE;
@@ -109,9 +108,8 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
         when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mTabModel.getTabUngrouper()).thenReturn(mTabUngrouper);
         when(mTabModel.getTabById(TEST_LOCAL_ID)).thenReturn(mTab);
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mToken))).thenReturn(true);
-        when(mTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(mToken)))
-                .thenReturn(List.of(mTab));
+        when(mTabModel.containsTabGroup(mGroupId)).thenReturn(true);
+        when(mTabModel.getTabsInGroup(mGroupId)).thenReturn(List.of(mTab));
 
         GroupWindowInfo groupInfo =
                 GroupWindowInfo.forSyncedGroup(
@@ -159,7 +157,7 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
         verify(mTabModel)
                 .mergeListOfTabsToExistingGroup(
                         eq(mTabs),
-                        eq(TabGroupId.fromRawToken(mToken)),
+                        eq(mGroupId),
                         isNull(),
                         eq(TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP));
         verify(mTabMovedCallback).onTabMoved();
@@ -169,7 +167,7 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
     @Test
     public void testClickRow_tabsAlreadyInGroup() {
         PropertyModel model = mMediator.getModel();
-        when(mTab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(mToken));
+        when(mTab.getTabGroupId()).thenReturn(mGroupId);
 
         Runnable clickRunnable = model.get(TabGroupRowProperties.ROW_CLICK_RUNNABLE);
         clickRunnable.run();
@@ -238,7 +236,7 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
 
         SavedTabGroup restoredGroup = new SavedTabGroup();
         restoredGroup.syncId = TEST_SYNC_ID;
-        restoredGroup.localId = new LocalTabGroupId(TabGroupId.fromRawToken(mToken));
+        restoredGroup.localId = new LocalTabGroupId(mGroupId);
         when(mTabGroupSyncService.getGroup(TEST_SYNC_ID)).thenReturn(restoredGroup);
 
         PropertyModel model = mMediator.getModel();
@@ -250,7 +248,7 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
         verify(mTabModel)
                 .mergeListOfTabsToExistingGroup(
                         eq(mTabs),
-                        eq(TabGroupId.fromRawToken(mToken)),
+                        eq(mGroupId),
                         isNull(),
                         eq(TabGroupMergeNotificationType.NOTIFY_IF_NOT_NEW_GROUP));
         verify(mTabMovedCallback).onTabMoved();
@@ -261,7 +259,7 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
     public void testClickRow_groupNoLongerExists() {
         PropertyModel model = mMediator.getModel();
         mSavedTabGroup.savedTabs = new ArrayList<>();
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mToken))).thenReturn(false);
+        when(mTabModel.containsTabGroup(mGroupId)).thenReturn(false);
         Runnable clickRunnable = model.get(TabGroupRowProperties.ROW_CLICK_RUNNABLE);
         clickRunnable.run();
 
@@ -277,13 +275,11 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
         when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mToken))).thenReturn(false);
-        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(mToken)))
-                .thenReturn(2);
+        when(mTabModel.containsTabGroup(mGroupId)).thenReturn(false);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(mGroupId)).thenReturn(2);
         TabModel destTabModel = mock(TabModel.class);
         when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(destTabModel);
-        when(destTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(mToken)))
-                .thenReturn(List.of(mTab));
+        when(destTabModel.getTabsInGroup(mGroupId)).thenReturn(List.of(mTab));
 
         PropertyModel model = mMediator.getModel();
         Runnable clickRunnable = model.get(TabGroupRowProperties.ROW_CLICK_RUNNABLE);
@@ -306,13 +302,11 @@ public class TabGroupListBottomSheetRowMediatorUnitTest {
         TabWindowManagerSingleton.setTabWindowManagerForTesting(mTabWindowManager);
         when(mTabWindowManager.forProfile(mProfile)).thenReturn(mProfileTabWindowLookup);
 
-        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(mToken))).thenReturn(false);
-        when(mProfileTabWindowLookup.findWindowIdForTabGroup(TabGroupId.fromRawToken(mToken)))
-                .thenReturn(2);
+        when(mTabModel.containsTabGroup(mGroupId)).thenReturn(false);
+        when(mProfileTabWindowLookup.findWindowIdForTabGroup(mGroupId)).thenReturn(2);
         TabModel destTabModel = mock(TabModel.class);
         when(mProfileTabWindowLookup.getTabModelByWindowId(2)).thenReturn(destTabModel);
-        when(destTabModel.getTabsInGroup(TabGroupId.fromOptionalToken(mToken)))
-                .thenReturn(List.of(mTab));
+        when(destTabModel.getTabsInGroup(mGroupId)).thenReturn(List.of(mTab));
         when(mTabModel.isTabInTabGroup(mTab)).thenReturn(true);
 
         PropertyModel model = mMediator.getModel();

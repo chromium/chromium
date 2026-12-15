@@ -33,7 +33,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
@@ -54,6 +53,7 @@ import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.SavedTabGroupTab;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_group_sync.TabGroupUiActionHandler;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.base.WindowAndroid.ActivityStateObserver;
 
@@ -64,7 +64,7 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabGroupListBottomSheetCoordinatorUnitTest {
 
-    private static final Token TAB_GROUP_ID = Token.createRandom();
+    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
     private static final String TAB_GROUP_ID_STRING = TAB_GROUP_ID.toString();
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();

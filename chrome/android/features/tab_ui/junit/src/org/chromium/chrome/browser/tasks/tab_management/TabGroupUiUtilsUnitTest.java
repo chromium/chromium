@@ -146,7 +146,7 @@ public class TabGroupUiUtilsUnitTest {
     private GroupWindowInfo createGroupWindowInfo(
             Token groupId, String syncId, @GroupWindowState int windowState) {
         return new GroupWindowInfo(
-                groupId,
+                TabGroupId.fromOptionalToken(groupId),
                 syncId,
                 "Title",
                 TabGroupColorId.GREY,
@@ -809,7 +809,7 @@ public class TabGroupUiUtilsUnitTest {
                         /* syncGroupId= */ null);
 
         assertNotNull(info);
-        assertEquals(groupId, info.localId);
+        assertEquals(groupId, TabGroupId.toOptionalToken(info.localId));
         assertNull(info.syncId);
         assertEquals(GroupWindowState.IN_CURRENT, info.groupWindowState);
     }
@@ -887,7 +887,7 @@ public class TabGroupUiUtilsUnitTest {
                         mContext, mTabModel, mTabGroupSyncService, groupId, syncId);
 
         assertNotNull(info);
-        assertEquals(groupId, info.localId);
+        assertEquals(groupId, TabGroupId.toOptionalToken(info.localId));
         assertEquals(syncId, info.syncId);
         assertEquals("Live Closing Title", info.title);
         assertEquals(TabGroupColorId.CYAN, info.color);
@@ -914,7 +914,7 @@ public class TabGroupUiUtilsUnitTest {
                         mContext, mTabModel, mTabGroupSyncService, groupId, syncId);
 
         assertNotNull(info);
-        assertEquals(groupId, info.localId);
+        assertEquals(groupId, TabGroupId.toOptionalToken(info.localId));
         assertNull(info.syncId);
         assertEquals("Local Title", info.title);
         verify(mTabGroupSyncService, never()).getGroup(syncId);
@@ -1031,7 +1031,7 @@ public class TabGroupUiUtilsUnitTest {
                         /* syncGroupId= */ null);
 
         assertNotNull(info);
-        assertEquals(groupId, info.localId);
+        assertEquals(groupId, TabGroupId.toOptionalToken(info.localId));
         assertNull(info.syncId);
         assertEquals("Window 2 Local Title", info.title);
         assertEquals(TabGroupColorId.PURPLE, info.color);
@@ -1222,7 +1222,7 @@ public class TabGroupUiUtilsUnitTest {
                         mContext, mTabModel, mTabGroupSyncService, groupId, syncId);
 
         assertNotNull(info);
-        assertEquals(groupId, info.localId);
+        assertEquals(groupId, TabGroupId.toOptionalToken(info.localId));
         assertEquals(syncId, info.syncId);
         assertEquals("Live Window 2 Closing Title", info.title);
         assertEquals(TabGroupColorId.RED, info.color);

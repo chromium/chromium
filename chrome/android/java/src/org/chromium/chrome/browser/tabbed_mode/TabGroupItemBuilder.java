@@ -156,7 +156,7 @@ import java.util.function.Supplier;
 
     private boolean hasOtherGroups(@Nullable Tab currentTab) {
         TabModel tabModel = mTabModelSelector.getCurrentModel();
-        @Nullable Token currentGroupId = getCurrentGroupId(tabModel, currentTab);
+        @Nullable TabGroupId currentGroupId = getCurrentGroupId(tabModel, currentTab);
 
         @Nullable TabGroupSyncService syncService = mTabGroupSyncServiceSupplier.get();
         GroupWindowChecker windowChecker = new GroupWindowChecker(mContext, syncService, tabModel);
@@ -174,14 +174,13 @@ import java.util.function.Supplier;
         assert shouldShowAddToGroup(currentTab);
         TabModel tabModel = mTabModelSelector.getCurrentModel();
         List<Tab> targetTabs = getTargetTabs(tabModel, currentTab);
-        @Nullable Token currentGroupId =
-                TabGroupId.toOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(targetTabs));
+        @Nullable TabGroupId currentGroupId = TabGroupUtils.findSingleTabGroupIfPresent(targetTabs);
         @Nullable TabGroupSyncService syncService = mTabGroupSyncServiceSupplier.get();
         GroupWindowChecker windowChecker = new GroupWindowChecker(mContext, syncService, tabModel);
         String title =
                 TabGroupUiUtils.getAddToGroupMenuItemTitle(
                         mContext,
-                        currentGroupId,
+                        TabGroupId.toOptionalToken(currentGroupId),
                         windowChecker.hasOtherGroups(currentGroupId),
                         Math.max(1, targetTabs.size()));
         if (TabbedAppMenuPropertiesDelegate.isSubmenusEnabled(mContext)) {
@@ -218,7 +217,7 @@ import java.util.function.Supplier;
         List<ListItem> submenuItems = new ArrayList<>();
 
         TabModel tabModel = mTabModelSelector.getCurrentModel();
-        @Nullable Token currentGroupId = getCurrentGroupId(tabModel, currentTab);
+        @Nullable TabGroupId currentGroupId = getCurrentGroupId(tabModel, currentTab);
 
         @Nullable TabGroupSyncService syncService = mTabGroupSyncServiceSupplier.get();
         GroupWindowChecker windowChecker = new GroupWindowChecker(mContext, syncService, tabModel);
@@ -253,9 +252,7 @@ import java.util.function.Supplier;
                                 AppMenuItemProperties.ICON,
                                 getTabGroupDrawable(mContext, isIncognito, tabGroup.color))
                         .with(AppMenuItemProperties.ICON_NO_TINT, true)
-                        .with(
-                                AppMenuTabGroupItemProperties.TAB_GROUP_ID,
-                                TabGroupId.fromOptionalToken(tabGroup.localId));
+                        .with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, tabGroup.localId);
         if (TabGroupUiUtils.isRemoteGroupOperationsEnabled() && tabGroup.syncId != null) {
             builder.with(AppMenuTabGroupItemProperties.SYNC_GROUP_ID, tabGroup.syncId);
         }
@@ -322,14 +319,13 @@ import java.util.function.Supplier;
 
         boolean isTabStateInitialized = mTabModelSelector.isTabStateInitialized();
         List<Tab> targetTabs = getTargetTabs(tabModel, currentTab);
-        @Nullable Token currentGroupId =
-                TabGroupId.toOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(targetTabs));
+        @Nullable TabGroupId currentGroupId = TabGroupUtils.findSingleTabGroupIfPresent(targetTabs);
         boolean hasOtherGroups = windowChecker.hasOtherGroups(currentGroupId);
         if (isTabStateInitialized && hasOtherGroups) {
             String title =
                     TabGroupUiUtils.getAddToGroupMenuItemTitle(
                             mContext,
-                            currentGroupId,
+                            TabGroupId.toOptionalToken(currentGroupId),
                             /* hasOtherGroups= */ true,
                             Math.max(1, targetTabs.size()));
             ListItem addToGroupItem =
@@ -437,7 +433,9 @@ import java.util.function.Supplier;
         if (MultiWindowUtils.isLinkNavigationToNewWindowSupported()) {
             boolean isHeadlessOtherWindow =
                     tabGroup.groupWindowState == GroupWindowState.IN_ANOTHER
-                            && TabGroupUiUtils.getTabModelForGroup(tabModel, tabGroup.localId)
+                            && TabGroupUiUtils.getTabModelForGroup(
+                                                    tabModel,
+                                                    TabGroupId.toOptionalToken(tabGroup.localId))
                                             .getTabModelType()
                                     == TabModelType.HEADLESS;
             submenuItems.add(
@@ -488,9 +486,7 @@ import java.util.function.Supplier;
                         .with(AppMenuItemProperties.TITLE, mContext.getString(titleRes))
                         .with(AppMenuItemProperties.ENABLED, isEnabled);
         if (tabGroup.localId != null) {
-            builder.with(
-                    AppMenuTabGroupItemProperties.TAB_GROUP_ID,
-                    TabGroupId.fromRawToken(tabGroup.localId));
+            builder.with(AppMenuTabGroupItemProperties.TAB_GROUP_ID, tabGroup.localId);
         }
         if (tabGroup.syncId != null) {
             builder.with(AppMenuTabGroupItemProperties.SYNC_GROUP_ID, tabGroup.syncId);
@@ -513,7 +509,7 @@ import java.util.function.Supplier;
             return buildSubmenuForRemoteGroup(tabGroup, tabModel);
         }
 
-        Token groupId = tabGroup.localId;
+        Token groupId = tabGroup.localId.getToken();
         List<Tab> tabs = TabGroupUiUtils.getLocalOrCrossWindowTabsInGroup(tabModel, groupId);
         if (tabs.isEmpty()) {
             if (TabGroupUiUtils.isRemoteGroupOperationsEnabled() && tabGroup.syncId != null) {
@@ -606,9 +602,8 @@ import java.util.function.Supplier;
         return new ListItem(AppMenuHandler.AppMenuItemType.TAB, model);
     }
 
-    private @Nullable Token getCurrentGroupId(TabModel tabModel, @Nullable Tab currentTab) {
-        return TabGroupId.toOptionalToken(
-                TabGroupUtils.findSingleTabGroupIfPresent(getTargetTabs(tabModel, currentTab)));
+    private @Nullable TabGroupId getCurrentGroupId(TabModel tabModel, @Nullable Tab currentTab) {
+        return TabGroupUtils.findSingleTabGroupIfPresent(getTargetTabs(tabModel, currentTab));
     }
 
     private List<Tab> getTargetTabs(TabModel tabModel, @Nullable Tab currentTab) {
