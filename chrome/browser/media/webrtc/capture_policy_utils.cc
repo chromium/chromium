@@ -319,6 +319,9 @@ bool CapturerRestrictedToSameOrigin(const url::Origin& request_origin,
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
+BASE_FEATURE(kDesktopCaptureRequireActiveUserSession,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 bool IsActiveUserSession(content::BrowserContext* browser_context) {
   if (!browser_context) {
     return false;
@@ -345,5 +348,16 @@ bool IsActiveUserSession(content::BrowserContext* browser_context) {
          active_user;
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+bool IsActiveUserSessionOrNotRequired(content::WebContents* web_contents) {
+#if BUILDFLAG(IS_CHROMEOS)
+  if (!base::FeatureList::IsEnabled(kDesktopCaptureRequireActiveUserSession)) {
+    return true;
+  }
+  return web_contents && IsActiveUserSession(web_contents->GetBrowserContext());
+#else
+  return true;
+#endif  // BUILDFLAG(IS_CHROMEOS)
+}
 
 }  // namespace capture_policy

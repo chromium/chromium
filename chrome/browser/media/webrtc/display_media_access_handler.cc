@@ -216,6 +216,14 @@ void DisplayMediaAccessHandler::HandleRequest(
   }
 #endif  // BUILDFLAG(IS_MAC)
 
+  if (!capture_policy::IsActiveUserSessionOrNotRequired(web_contents)) {
+    std::move(callback).Run(
+        blink::mojom::StreamDevicesSet(),
+        MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+        /*ui=*/nullptr);
+    return;
+  }
+
   if (request.request_type == blink::MEDIA_DEVICE_UPDATE) {
     CHECK(!request.requested_video_device_ids.empty());
     CHECK(!request.requested_video_device_ids.front().empty());
@@ -437,6 +445,12 @@ void DisplayMediaAccessHandler::ProcessQueuedAccessRequest(
   if (rfh->GetLastCommittedOrigin() != pending_request.request.url_origin) {
     RejectRequest(web_contents,
                   blink::mojom::MediaStreamRequestResult::INVALID_STATE);
+    return;
+  }
+
+  if (!capture_policy::IsActiveUserSessionOrNotRequired(web_contents)) {
+    RejectRequest(web_contents,
+                  MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
     return;
   }
 
@@ -769,6 +783,12 @@ void DisplayMediaAccessHandler::OnDisplaySurfaceSelected(
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_CHROMEOS)
+  if (!capture_policy::IsActiveUserSessionOrNotRequired(web_contents.get())) {
+    RejectRequest(web_contents.get(),
+                  MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
+    return;
+  }
+
   // Check Data Leak Prevention restrictions on Chrome.
   // base::Unretained(this) is safe because DisplayMediaAccessHandler is owned
   // by MediaCaptureDevicesDispatcher, which is a lazy singleton which is
@@ -804,6 +824,12 @@ void DisplayMediaAccessHandler::OnDlpRestrictionChecked(
     // The originating request was cancelled. Discard its surface and DLP
     // decision, and let the next request make its own selection.
     ProcessQueuedAccessRequest(queue, web_contents.get());
+    return;
+  }
+
+  if (!capture_policy::IsActiveUserSessionOrNotRequired(web_contents.get())) {
+    RejectRequest(web_contents.get(),
+                  MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
     return;
   }
 

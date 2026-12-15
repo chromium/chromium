@@ -222,11 +222,7 @@ MediaStreamRequestResult CheckIfRequestApproved(
 [[nodiscard]] bool RejectIfNotActiveUserSession(
     content::WebContents* web_contents,
     content::MediaResponseCallback& callback) {
-  if (!base::FeatureList::IsEnabled(kDesktopCaptureRequireActiveUserSession)) {
-    return false;
-  }
-  if (web_contents &&
-      capture_policy::IsActiveUserSession(web_contents->GetBrowserContext())) {
+  if (capture_policy::IsActiveUserSessionOrNotRequired(web_contents)) {
     return false;
   }
   if (callback) {
@@ -240,11 +236,6 @@ MediaStreamRequestResult CheckIfRequestApproved(
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
-
-#if BUILDFLAG(IS_CHROMEOS)
-BASE_FEATURE(kDesktopCaptureRequireActiveUserSession,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 DesktopCaptureAccessHandler::DesktopCaptureAccessHandler()
     : picker_factory_(new DesktopMediaPickerFactoryImpl()),
@@ -622,14 +613,11 @@ void DesktopCaptureAccessHandler::ProcessQueuedAccessRequest(
     return;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (base::FeatureList::IsEnabled(kDesktopCaptureRequireActiveUserSession) &&
-      !capture_policy::IsActiveUserSession(web_contents->GetBrowserContext())) {
+  if (!capture_policy::IsActiveUserSessionOrNotRequired(web_contents)) {
     RejectRequest(web_contents,
                   MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM);
     return;
   }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   if (!pending_request.picker) {
     CHECK(!pending_request.request.requested_video_device_ids.empty(),

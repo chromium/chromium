@@ -18,6 +18,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
+#include "chrome/browser/media/webrtc/capture_policy_utils.h"
 #include "chrome/browser/media/webrtc/fake_desktop_media_picker_factory.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
@@ -49,6 +50,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
 #include "chrome/browser/ash/policy/dlp/test/mock_dlp_content_manager.h"
+#include "chrome/browser/media/webrtc/capture_access_handler_test_utils_chromeos.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chromeos/ash/components/browser_context_helper/annotated_account_id.h"
@@ -57,8 +59,6 @@
 #include "components/session_manager/core/session_manager.h"
 #include "components/user_manager/test_helper.h"
 #include "components/user_manager/user_manager.h"
-#include "components/user_manager/user_type.h"
-#include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/window.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -74,15 +74,11 @@ constexpr char kOrigin[] = "https://origin/";
 constexpr char kComponentExtension[] = "Component Extension";
 
 #if BUILDFLAG(IS_CHROMEOS)
-AccountId PrimaryTestAccountId() {
-  return AccountId::FromUserEmailGaiaId("primary@example.com",
-                                        GaiaId("primary-gaia-id"));
-}
-
-AccountId SecondaryTestAccountId() {
-  return AccountId::FromUserEmailGaiaId("secondary@example.com",
-                                        GaiaId("secondary-gaia-id"));
-}
+using capture_test_utils::EnsureSecondaryUserSession;
+using capture_test_utils::PrimaryTestAccountId;
+using capture_test_utils::ScopedDlpCheckExpectation;
+using capture_test_utils::SecondaryTestAccountId;
+using capture_test_utils::SwitchToSecondaryUser;
 
 class AccountIdAnnotatingProfileDelegate : public Profile::Delegate {
  public:
@@ -101,29 +97,6 @@ class AccountIdAnnotatingProfileDelegate : public Profile::Delegate {
 
  private:
   const AccountId account_id_;
-};
-
-// Installs a MockDlpContentManager that expects either zero DLP checks (when
-// `on_check` is null) or one check that runs `on_check` then proceeds.
-class ScopedDlpCheckExpectation {
- public:
-  explicit ScopedDlpCheckExpectation(base::OnceClosure on_check = {}) {
-    if (on_check) {
-      EXPECT_CALL(mock_, CheckScreenShareRestriction)
-          .WillOnce([on_check = std::move(on_check)](
-                        const content::DesktopMediaID&, const std::u16string&,
-                        base::OnceCallback<void(bool)> callback) mutable {
-            std::move(on_check).Run();
-            std::move(callback).Run(/*should_proceed=*/true);
-          });
-    } else {
-      EXPECT_CALL(mock_, CheckScreenShareRestriction).Times(0);
-    }
-  }
-
- private:
-  policy::MockDlpContentManager mock_;
-  policy::ScopedDlpContentObserverForTesting scoped_{&mock_};
 };
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -428,26 +401,6 @@ class DesktopCaptureAccessHandlerTest : public ChromeRenderViewHostTestHarness {
 #if BUILDFLAG(IS_CHROMEOS)
   void SetPrimaryRootWindow(aura::Window* window) {
     access_handler_->primary_root_window_for_testing_ = window;
-  }
-
-  void EnsureSecondaryUserSession() {
-    const AccountId secondary_account_id = SecondaryTestAccountId();
-    auto* session_manager = session_manager::SessionManager::Get();
-    if (!session_manager->HasSessionForAccountId(secondary_account_id)) {
-      user_manager::UserManager::Get()->EnsureUser(
-          secondary_account_id, user_manager::UserType::kRegular,
-          /*is_ephemeral=*/false);
-      session_manager->CreateSession(
-          secondary_account_id,
-          user_manager::TestHelper::GetFakeUsernameHash(secondary_account_id),
-          /*new_user=*/false, /*has_active_session=*/true);
-    }
-  }
-
-  void SwitchToSecondaryUser() {
-    EnsureSecondaryUserSession();
-    session_manager::SessionManager::Get()->SwitchActiveSession(
-        SecondaryTestAccountId());
   }
 
   std::unique_ptr<TestingProfile> CreateSecondaryUserProfile() {
@@ -1119,7 +1072,7 @@ TEST_F(DesktopCaptureAccessHandlerTest,
        GenerateStreamAllowedWhenKillSwitchDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndDisableFeature(
-      kDesktopCaptureRequireActiveUserSession);
+      capture_policy::kDesktopCaptureRequireActiveUserSession);
 
   SwitchToSecondaryUser();
   // Precondition: the primary user is no longer active, so this request would

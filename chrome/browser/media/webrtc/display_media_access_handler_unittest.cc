@@ -16,8 +16,10 @@
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
@@ -47,6 +49,7 @@
 #include "media/audio/audio_features.h"
 #include "net/base/net_errors.h"
 #include "services/network/public/cpp/permissions_policy/origin_with_possible_wildcards.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
@@ -56,6 +59,14 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/policy/dlp/test/mock_dlp_content_manager.h"
+#include "chrome/browser/media/webrtc/capture_access_handler_test_utils_chromeos.h"
+#include "chrome/browser/media/webrtc/capture_policy_utils.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chromeos/ash/components/browser_context_helper/annotated_account_id.h"
+#include "components/account_id/account_id.h"
+#include "components/session_manager/test/user_session_test_environment.h"
+#include "components/user_manager/user_manager.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -79,10 +90,19 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "base/process/process.h"
-#include "base/test/bind.h"
 #include "base/win/message_window.h"
 #include "media/audio/application_loopback_device_helper.h"
 #endif  // BUILDFLAG(IS_WIN)
+
+#if BUILDFLAG(IS_CHROMEOS)
+namespace {
+
+using capture_test_utils::PrimaryTestAccountId;
+using capture_test_utils::ScopedDlpCheckExpectation;
+using capture_test_utils::SwitchToSecondaryUser;
+
+}  // namespace
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class DisplayMediaAccessHandlerTest : public WebAppTest {
  public:
@@ -90,7 +110,25 @@ class DisplayMediaAccessHandlerTest : public WebAppTest {
   ~DisplayMediaAccessHandlerTest() override = default;
 
   void SetUp() override {
+#if BUILDFLAG(IS_CHROMEOS)
+    // Log in the primary user so that requests from `web_contents()` come from
+    // the active user in an `ACTIVE` session. This must precede
+    // `WebAppTest::SetUp()`, because `TestingProfile` installs its own
+    // `FakeChromeUserManager` if no `UserManager` exists yet.
+    user_session_test_environment_ =
+        std::make_unique<ash::test::UserSessionTestEnvironment>(
+            TestingBrowserProcess::GetGlobal()->local_state());
+    ASSERT_TRUE(
+        user_session_test_environment_->AddRegularUser(PrimaryTestAccountId()));
+    user_session_test_environment_->LogIn(PrimaryTestAccountId());
+#endif  // BUILDFLAG(IS_CHROMEOS)
     WebAppTest::SetUp();
+#if BUILDFLAG(IS_CHROMEOS)
+    // `WebAppTest::SetUp()` creates the profile, so annotate it afterwards.
+    ash::AnnotatedAccountId::Set(profile(), PrimaryTestAccountId());
+    ASSERT_TRUE(user_manager::UserManager::Get()->OnUserProfileCreated(
+        PrimaryTestAccountId(), profile()->GetPrefs()));
+#endif  // BUILDFLAG(IS_CHROMEOS)
     std::unique_ptr<content::NavigationSimulator> navigation =
         content::NavigationSimulator::CreateBrowserInitiated(
             GURL("http://origin/"), web_contents());
@@ -101,6 +139,17 @@ class DisplayMediaAccessHandlerTest : public WebAppTest {
     access_handler_ = std::make_unique<DisplayMediaAccessHandler>(
         std::move(picker_factory), false /* display_notification */);
   }
+
+#if BUILDFLAG(IS_CHROMEOS)
+  void TearDown() override {
+    // Profiles are destroyed in `WebAppTest::TearDown()`, so release the user
+    // profile prefs first.
+    user_manager::UserManager::Get()->OnUserProfileWillBeDestroyed(
+        PrimaryTestAccountId());
+    WebAppTest::TearDown();
+    user_session_test_environment_.reset();
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   content::WebContentsMediaCaptureId GetWebContentsMediaCaptureId() {
     return content::WebContentsMediaCaptureId(
@@ -425,6 +474,12 @@ class DisplayMediaAccessHandlerTest : public WebAppTest {
   // `access_handler` owns `picker_factory` and must outlive it.
   std::unique_ptr<DisplayMediaAccessHandler> access_handler_;
   raw_ptr<FakeDesktopMediaPickerFactory> picker_factory_;
+
+#if BUILDFLAG(IS_CHROMEOS)
+ private:
+  std::unique_ptr<ash::test::UserSessionTestEnvironment>
+      user_session_test_environment_;
+#endif  // BUILDFLAG(IS_CHROMEOS)
 };
 
 TEST_F(DisplayMediaAccessHandlerTest, PermissionGiven) {
@@ -948,6 +1003,94 @@ TEST_F(DisplayMediaAccessHandlerTest, DlpWebContentsDestroyed) {
                  /*expect_result=*/false);
 
   EXPECT_EQ(blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED, result);
+  EXPECT_EQ(0u, blink::CountDevices(devices));
+}
+
+// A request from a user who is not the active user is denied without showing
+// the picker.
+TEST_F(DisplayMediaAccessHandlerTest, GetDisplayMediaRequiresActiveUser) {
+  SwitchToSecondaryUser();
+  ScopedDlpCheckExpectation no_dlp_checks;
+
+  blink::mojom::MediaStreamRequestResult result =
+      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED;
+  blink::mojom::StreamDevices devices;
+  ProcessRequest(content::DesktopMediaID(content::DesktopMediaID::TYPE_SCREEN,
+                                         content::DesktopMediaID::kFakeId),
+                 &result, devices, /*request_audio=*/false,
+                 /*expect_result=*/true, /*expect_picker=*/false);
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+            result);
+  EXPECT_EQ(0u, blink::CountDevices(devices));
+}
+
+// With `kDesktopCaptureRequireActiveUserSession` disabled, the active user
+// requirement is not applied.
+TEST_F(DisplayMediaAccessHandlerTest,
+       GetDisplayMediaAllowedWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      capture_policy::kDesktopCaptureRequireActiveUserSession);
+  SwitchToSecondaryUser();
+
+  blink::mojom::MediaStreamRequestResult result =
+      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED;
+  blink::mojom::StreamDevices devices;
+  ProcessRequest(content::DesktopMediaID(content::DesktopMediaID::TYPE_SCREEN,
+                                         content::DesktopMediaID::kFakeId),
+                 &result, devices, /*request_audio=*/false);
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::OK, result);
+  EXPECT_EQ(1u, blink::CountDevices(devices));
+}
+
+// The active user is checked again when a picker selection is made and when a
+// queued request is processed.
+TEST_F(DisplayMediaAccessHandlerTest, RequiresActiveUserAfterPicker) {
+  ScopedDlpCheckExpectation no_dlp_checks;
+  SetTestFlags({MakePickerTestFlags(/*request_audio=*/false),
+                MakePickerTestFlags(/*request_audio=*/false)});
+
+  std::array<blink::mojom::MediaStreamRequestResult, 2> results = {
+      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED,
+      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED};
+  std::array<blink::mojom::StreamDevices, 2> devices;
+  std::array<base::RunLoop, 2> wait_loops;
+  for (size_t i = 0; i < results.size(); ++i) {
+    HandleRequest(MakeRequest(/*request_audio=*/false), &wait_loops[i],
+                  &results[i], devices[i]);
+  }
+  // The first picker is open and the second request is queued.
+  ASSERT_TRUE(test_flags_[0].picker_shown);
+  ASSERT_FALSE(test_flags_[1].picker_shown);
+
+  SwitchToSecondaryUser();
+  wait_loops[0].Run();
+  wait_loops[1].Run();
+
+  // Both requests are denied, and the queued request does not show a picker.
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+            results[0]);
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+            results[1]);
+  EXPECT_EQ(0u, blink::CountDevices(devices[0]));
+  EXPECT_EQ(0u, blink::CountDevices(devices[1]));
+  EXPECT_FALSE(test_flags_[1].picker_shown);
+  EXPECT_TRUE(GetRequestQueues().at(web_contents()).empty());
+}
+
+// The active user is checked again when the DLP check completes.
+TEST_F(DisplayMediaAccessHandlerTest, RequiresActiveUserAfterDlpCheck) {
+  ScopedDlpCheckExpectation dlp_check(
+      base::BindLambdaForTesting([&]() { SwitchToSecondaryUser(); }));
+
+  blink::mojom::MediaStreamRequestResult result =
+      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED;
+  blink::mojom::StreamDevices devices;
+  ProcessRequest(content::DesktopMediaID(content::DesktopMediaID::TYPE_SCREEN,
+                                         content::DesktopMediaID::kFakeId),
+                 &result, devices, /*request_audio=*/false);
+  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
+            result);
   EXPECT_EQ(0u, blink::CountDevices(devices));
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)

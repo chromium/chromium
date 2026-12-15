@@ -7,9 +7,14 @@
 
 #include <vector>
 
+#include "build/build_config.h"
 #include "chrome/browser/media/webrtc/desktop_media_list.h"
 #include "content/public/common/buildflags.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom-shared.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/feature_list.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class GURL;
 class PrefRegistrySimple;
@@ -50,10 +55,22 @@ namespace capture_policy {
 inline static constexpr char kManagedMultiScreenCaptureAllowedForUrls[] =
     "profile.managed_multi_screen_capture_allowed_for_urls";
 
+// Kill switch for requiring an active ChromeOS user session before admitting
+// desktop capture and getDisplayMedia requests.
+// TODO(crbug.com/592980699): Remove after rollout.
+BASE_DECLARE_FEATURE(kDesktopCaptureRequireActiveUserSession);
+
 // Returns true iff the ChromeOS session is `ACTIVE` and `browser_context`
 // belongs to the currently active user.
 bool IsActiveUserSession(content::BrowserContext* browser_context);
 #endif
+
+// Returns true if a capture request from `web_contents` may proceed: on
+// ChromeOS, either `kDesktopCaptureRequireActiveUserSession` is disabled or
+// `web_contents` belongs to the active user in an `ACTIVE` session.
+// `web_contents` may be null; on ChromeOS with the feature enabled, null
+// returns false. Always returns true on other platforms.
+bool IsActiveUserSessionOrNotRequired(content::WebContents* web_contents);
 
 // Gets the highest capture level that the requesting origin is allowed to
 // request based on any configured enterprise policies. This is a convenience
