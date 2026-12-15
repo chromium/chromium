@@ -59,13 +59,40 @@ public class SSLClientCertificateRequest {
     @JniType("::browser_ui::JniClientCertRequest")
     interface NativeClientCertRequest extends JniTypeToken {}
 
+    /** Wrapper for static KeyChain credential lookup methods to facilitate testing. */
+    @VisibleForTesting
+    interface KeyChainDelegate {
+        @Nullable PrivateKey getPrivateKey(Context context, String alias)
+                throws KeyChainException, InterruptedException;
+
+        X509Certificate @Nullable [] getCertificateChain(Context context, String alias)
+                throws KeyChainException, InterruptedException;
+    }
+
+    private static final KeyChainDelegate DEFAULT_KEY_CHAIN_DELEGATE =
+            new KeyChainDelegate() {
+                @Override
+                public @Nullable PrivateKey getPrivateKey(Context context, String alias)
+                        throws KeyChainException, InterruptedException {
+                    return KeyChain.getPrivateKey(context, alias);
+                }
+
+                @Override
+                public X509Certificate @Nullable [] getCertificateChain(
+                        Context context, String alias)
+                        throws KeyChainException, InterruptedException {
+                    return KeyChain.getCertificateChain(context, alias);
+                }
+            };
+
     /**
-     * Implementation for anynchronous task of handling the certificate request. This AsyncTask
+     * Implementation for asynchronous task of handling the certificate request. This AsyncTask
      * retrieves the authentication material from the system key store. The key store is accessed in
      * background, as the APIs being exercised may be blocking. The results are posted back to
      * native on the UI thread.
      */
-    private static class CertAsyncTaskKeyChain extends AsyncTask<Void> {
+    @VisibleForTesting
+    static class CertAsyncTaskKeyChain extends AsyncTask<Void> {
         // These fields will store the results computed in doInBackground so that they can be posted
         // back in onPostExecute.
         private byte @Nullable [][] mEncodedChain;
@@ -76,13 +103,24 @@ public class SSLClientCertificateRequest {
 
         final Context mContext;
         final String mAlias;
+        private final KeyChainDelegate mKeyChainDelegate;
 
         CertAsyncTaskKeyChain(
                 Context context, JniUniquePtr<NativeClientCertRequest> nativePtr, String alias) {
+            this(context, nativePtr, alias, DEFAULT_KEY_CHAIN_DELEGATE);
+        }
+
+        @VisibleForTesting
+        CertAsyncTaskKeyChain(
+                Context context,
+                JniUniquePtr<NativeClientCertRequest> nativePtr,
+                String alias,
+                KeyChainDelegate keyChainDelegate) {
             mNativePtr = nativePtr;
             mContext = context;
             assert alias != null;
             mAlias = alias;
+            mKeyChainDelegate = keyChainDelegate;
         }
 
         @Override
@@ -90,10 +128,34 @@ public class SSLClientCertificateRequest {
             String alias = getAlias();
             if (alias == null) return null;
 
-            PrivateKey key = getPrivateKey(alias);
-            X509Certificate[] chain = getCertificateChain(alias);
+            // Return early if the private key lookup fails or returns null: each KeyChain lookup
+            // binds to KeyChainService again, which can block for about 30 seconds if the bind
+            // times out.
+            PrivateKey key;
+            try {
+                key = mKeyChainDelegate.getPrivateKey(mContext, alias);
+            } catch (Exception | AssertionError e) {
+                // Besides its checked exceptions, KeyChain can throw unchecked ones (for example
+                // IllegalStateException when keystore2 is unavailable), and AssertionError when
+                // binding to KeyChainService fails or times out.
+                Log.w(TAG, "Failed to get the private key", e);
+                return null;
+            }
+            if (key == null) {
+                Log.w(TAG, "Empty client certificate private key?");
+                return null;
+            }
 
-            if (key == null || chain == null || chain.length == 0) {
+            X509Certificate[] chain;
+            try {
+                chain = mKeyChainDelegate.getCertificateChain(mContext, alias);
+            } catch (Exception | AssertionError e) {
+                // KeyChain throws AssertionError when binding to KeyChainService fails or times
+                // out, or when it can't parse a stored certificate.
+                Log.w(TAG, "Failed to get the certificate chain", e);
+                return null;
+            }
+            if (chain == null || chain.length == 0) {
                 Log.w(TAG, "Empty client certificate chain?");
                 return null;
             }
@@ -124,30 +186,6 @@ public class SSLClientCertificateRequest {
 
         private String getAlias() {
             return mAlias;
-        }
-
-        private @Nullable PrivateKey getPrivateKey(String alias) {
-            try {
-                return KeyChain.getPrivateKey(mContext, alias);
-            } catch (KeyChainException e) {
-                Log.w(TAG, "KeyChainException when looking for '" + alias + "' certificate");
-                return null;
-            } catch (InterruptedException e) {
-                Log.w(TAG, "InterruptedException when looking for '" + alias + "'certificate");
-                return null;
-            }
-        }
-
-        private X509Certificate @Nullable [] getCertificateChain(String alias) {
-            try {
-                return KeyChain.getCertificateChain(mContext, alias);
-            } catch (KeyChainException e) {
-                Log.w(TAG, "KeyChainException when looking for '" + alias + "' certificate");
-                return null;
-            } catch (InterruptedException e) {
-                Log.w(TAG, "InterruptedException when looking for '" + alias + "'certificate");
-                return null;
-            }
         }
     }
 
