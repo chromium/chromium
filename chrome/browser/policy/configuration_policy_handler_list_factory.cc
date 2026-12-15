@@ -2283,6 +2283,9 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
   { key::kBlockExternalExtensions,
     extensions::pref_names::kBlockExternalExtensions,
     base::Value::Type::BOOLEAN },
+  { key::kThirdPartyAgentsEnabled,
+    extensions::pref_names::kThirdPartyAgentsEnabled,
+    base::Value::Type::BOOLEAN },
 #endif // !BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)

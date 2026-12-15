@@ -76,6 +76,11 @@ inline constexpr char kExtensions[] = "extensions.settings";
 // policy.
 inline constexpr char kExtensionManagement[] = "extensions.management";
 
+// Boolean pref controlling whether third-party agent extensions are allowed,
+// controlled by the ThirdPartyAgentsEnabled policy.
+inline constexpr char kThirdPartyAgentsEnabled[] =
+    "extensions.third_party_agents_enabled";
+
 // An integer that indicates the availability of extensions that are unpublished
 // on the Chrome Web Store. More details can be found at
 // ExtensionUnpublishedAvailability.yaml

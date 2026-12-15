@@ -2308,6 +2308,7 @@ void ExtensionPrefs::RegisterProfilePrefs(
   registry->RegisterListPref(pref_names::kInstallDenyList);
   registry->RegisterDictionaryPref(pref_names::kInstallForceList);
   registry->RegisterDictionaryPref(pref_names::kExtensionManagement);
+  registry->RegisterBooleanPref(pref_names::kThirdPartyAgentsEnabled, true);
   registry->RegisterDictionaryPref(pref_names::kOAuthRedirectUrls);
   registry->RegisterListPref(pref_names::kAllowedTypes);
   registry->RegisterListPref(pref_names::kAllowedInstallSites);

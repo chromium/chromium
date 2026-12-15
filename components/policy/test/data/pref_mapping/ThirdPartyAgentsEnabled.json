@@ -1,0 +1,18 @@
+[
+  {
+    "os": [
+      "win",
+      "linux",
+      "mac",
+      "desktop_android"
+    ],
+    "simple_policy_pref_mapping_test": {
+      "pref_name": "extensions.third_party_agents_enabled",
+      "default_value": true,
+      "values_to_test": [
+        true,
+        false
+      ]
+    }
+  }
+]

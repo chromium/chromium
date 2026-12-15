@@ -1,0 +1,26 @@
+caption: Enable third-party agents
+default: true
+desc: |-
+  Controls whether third-party agent extensions are allowed to run in <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph>.
+
+  If this policy is set to Enabled or left unset, third-party agents are allowed, subject to other applicable policies such as <ph name="THIRD_PARTY_AGENT_SETTINGS_POLICY_NAME">ThirdPartyAgentSettings</ph>.
+
+  If this policy is set to Disabled, all third-party agents are disabled.
+example_value: false
+features:
+  dynamic_refresh: true
+  per_profile: true
+future_on:
+- chrome.*
+- android
+items:
+- caption: Allow third-party agents
+  value: true
+- caption: Disable all third-party agents
+  value: false
+owners:
+- nicolaso@chromium.org
+- file://components/policy/OWNERS
+schema:
+  type: boolean
+tags: []
