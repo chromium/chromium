@@ -15,6 +15,7 @@
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/files/file_error_or.h"
 #include "base/files/file_util.h"
 #include "base/format_macros.h"
@@ -58,6 +59,9 @@ using leveldb::Status;
 
 namespace leveldb_env {
 namespace {
+
+// `reuse_logs` leads to higher corruption rates. See crbug.com/1456246
+BASE_FEATURE(kLevelDbDisableReuseLogs, base::FEATURE_ENABLED_BY_DEFAULT);
 
 template <typename ValueType>
 using FileErrorOr = base::FileErrorOr<ValueType>;
@@ -494,6 +498,9 @@ Options::Options() {
   // is that databases opens take longer as the open is blocked on compaction.
   reuse_logs = !base::SysInfo::IsLowEndDeviceOrPartialLowEndModeEnabled();
 #endif
+  if (base::FeatureList::IsEnabled(kLevelDbDisableReuseLogs)) {
+    reuse_logs = false;
+  }
   // By default use a single shared block cache to conserve memory. The owner of
   // this object can create their own, or set to NULL to have leveldb create a
   // new db-specific block cache.
