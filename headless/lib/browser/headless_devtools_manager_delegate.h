@@ -11,6 +11,7 @@
 
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "content/public/browser/devtools_manager_delegate.h"
 
@@ -54,7 +55,7 @@ class HeadlessDevToolsManagerDelegate
 
  private:
   base::WeakPtr<HeadlessBrowserImpl> browser_;
-  std::map<content::DevToolsAgentHostClientChannel*,
+  std::map<raw_ptr<content::DevToolsAgentHostClientChannel>,
            std::unique_ptr<protocol::HeadlessDevToolsSession>>
       sessions_;
 };
