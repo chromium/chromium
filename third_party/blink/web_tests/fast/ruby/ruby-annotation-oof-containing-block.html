@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Ruby annotation out-of-flow containing block propagation</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+.container {
+  font: 20px/1.5 monospace;
+}
+.same-font-rt rt {
+  font-size: 100%;
+}
+.filter-inline {
+  filter: blur(0px);
+}
+.fixed-full {
+  position: fixed;
+  width: 100%;
+  height: 10px;
+}
+</style>
+
+<!-- Case 1a: 3-line wrapped ruby with a filter inline in the base inside a fixedpos CB -->
+<div id="case1a-cb" class="container same-font-rt" style="contain: layout; width: 70px;">
+  <ruby><span id="case1a-span" class="filter-inline">AAAA BBBB CCCC</span><rt>AAAA <div id="case1a-fixed" class="fixed-full"></div>BBBB CCCC</rt></ruby>
+</div>
+
+<!-- Case 1b: 3-line wrapped ruby with a filter inline in the base, viewport as CB -->
+<div id="case1b-box" class="container same-font-rt" style="width: 70px;">
+  <ruby><span class="filter-inline">AAAA BBBB CCCC</span><rt>AAAA <div id="case1b-fixed" class="fixed-full"></div>BBBB CCCC</rt></ruby>
+</div>
+
+<!-- Case 1c: 3-line wrapped ruby inside multicol with a filter inline in the base -->
+<div id="case1c-mc" class="container same-font-rt" style="columns: 2; column-width: 70px; width: 160px;">
+  <div style="contain: layout;">
+    <ruby><span class="filter-inline">AAAA BBBB CCCC</span><rt>AAAA <div id="case1c-fixed" class="fixed-full"></div>BBBB CCCC</rt></ruby>
+  </div>
+</div>
+
+<!-- Case 2: Nested ruby inside annotation wrapped by an outer filter inline -->
+<div class="container same-font-rt" style="width: 400px;">
+  <span id="case2-outer" class="filter-inline">XXXX<ruby>base1<rt><ruby>base2<rt><div id="case2-fixed" class="fixed-full"></div></rt></ruby></rt></ruby>YYYY</span>
+</div>
+
+<!-- Case 2b: 3-level nested ruby inside annotation wrapped by an outer filter inline -->
+<div class="container same-font-rt" style="width: 400px;">
+  <span id="case2b-outer" class="filter-inline">XXXX<ruby>b1<rt><ruby>b2<rt><ruby>b3<rt><div id="case2b-fixed" class="fixed-full"></div></rt></ruby></rt></ruby></rt></ruby>YYYY</span>
+</div>
+
+<!-- Case 2c: Mixed claimed and unclaimed nested rubies inside annotation -->
+<div class="container same-font-rt" style="width: 400px;">
+  <span id="case2c-outer" class="filter-inline">XXXX<ruby>b1<rt><span id="case2c-inner-rt" class="filter-inline">ZZ<ruby>b2a<rt><div id="case2c-fixed-a" class="fixed-full"></div></rt></ruby></span><ruby>b2b<rt><div id="case2c-fixed-b" class="fixed-full"></div></rt></ruby></rt></ruby>YYYY</span>
+</div>
+
+<!-- Case 3: Continuation line where base finished on line 1 and only annotation continues -->
+<div class="container same-font-rt" style="width: 70px;">
+  <span id="case3-outer" class="filter-inline"><ruby>B<rt>AAAA <span id="case3-rt-span" class="filter-inline">XXXX<div id="case3-fixed" class="fixed-full"></div></span></rt></ruby></span>
+</div>
+
+<!-- Case 4: Orphan <rt> inside a filter inline -->
+<div class="container same-font-rt" style="width: 400px;">
+  <span id="case4-outer" class="filter-inline">XXXX<rt><div id="case4-fixed" class="fixed-full"></div></rt>YYYY</span>
+</div>
+
+<!-- Case 5: Nested ruby inside ruby base with filter inline around inner ruby -->
+<div id="case5-cb" class="container same-font-rt" style="contain: layout; width: 70px;">
+  <ruby><span id="case5-base-span" class="filter-inline">AAAA <ruby>b2<rt><div id="case5-inner-fixed" class="fixed-full"></div></rt></ruby> BBBB CCCC</span><rt>AAAA <div id="case5-outer-fixed" class="fixed-full"></div>BBBB CCCC</rt></ruby>
+</div>
+
+<script>
+test(() => {
+  const cb = document.getElementById('case1a-cb');
+  const span = document.getElementById('case1a-span');
+  const fixed = document.getElementById('case1a-fixed');
+  // Ensure the ruby actually wraps over 3 lines.
+  assert_greater_than_equal(span.getClientRects().length, 3);
+  assert_equals(fixed.offsetWidth, cb.clientWidth);
+  cb.style.width = '80px';
+  assert_equals(fixed.offsetWidth, cb.clientWidth);
+}, 'Filter inline in ruby base must not claim sibling annotation fixedpos (contain: layout CB)');
+
+test(() => {
+  const fixed = document.getElementById('case1b-fixed');
+  assert_equals(fixed.offsetWidth, document.documentElement.clientWidth);
+}, 'Filter inline in ruby base must not claim sibling annotation fixedpos (viewport CB)');
+
+test(() => {
+  const fixed = document.getElementById('case1c-fixed');
+  assert_greater_than(fixed.offsetWidth, 0);
+}, 'Filter inline in ruby base inside multicol must not break annotation fixedpos layout');
+
+test(() => {
+  const outer = document.getElementById('case2-outer');
+  const fixed = document.getElementById('case2-fixed');
+  const outerWidth = outer.getBoundingClientRect().width;
+  assert_less_than(outerWidth, window.innerWidth);
+  assert_approx_equals(fixed.getBoundingClientRect().width, outerWidth, 1);
+}, 'Outer filter inline must claim nested ruby annotation fixedpos');
+
+test(() => {
+  const outer = document.getElementById('case2b-outer');
+  const fixed = document.getElementById('case2b-fixed');
+  const outerWidth = outer.getBoundingClientRect().width;
+  assert_less_than(outerWidth, document.documentElement.clientWidth);
+  assert_approx_equals(fixed.getBoundingClientRect().width, outerWidth, 1);
+}, 'Outer filter inline must claim 3-level nested ruby annotation fixedpos');
+
+test(() => {
+  const outer = document.getElementById('case2c-outer');
+  const innerRt = document.getElementById('case2c-inner-rt');
+  const fixedA = document.getElementById('case2c-fixed-a');
+  const fixedB = document.getElementById('case2c-fixed-b');
+  const outerWidth = outer.getBoundingClientRect().width;
+  const innerRtWidth = innerRt.getBoundingClientRect().width;
+  assert_less_than(innerRtWidth, outerWidth);
+  assert_less_than(outerWidth, document.documentElement.clientWidth);
+  assert_approx_equals(fixedA.getBoundingClientRect().width, innerRtWidth, 1);
+  assert_approx_equals(fixedB.getBoundingClientRect().width, outerWidth, 1);
+}, 'Mixed claimed and unclaimed nested rubies propagate to their respective filter inline CBs');
+
+test(() => {
+  const rtSpan = document.getElementById('case3-rt-span');
+  const fixed = document.getElementById('case3-fixed');
+  const rtSpanWidth = rtSpan.getBoundingClientRect().width;
+  assert_greater_than(rtSpanWidth, 0);
+  assert_less_than(rtSpanWidth, window.innerWidth);
+  assert_approx_equals(fixed.getBoundingClientRect().width, rtSpanWidth, 1);
+}, 'Filter inline inside annotation on empty-base continuation line must remain fixedpos CB');
+
+test(() => {
+  const outer = document.getElementById('case4-outer');
+  const fixed = document.getElementById('case4-fixed');
+  const outerWidth = outer.getBoundingClientRect().width;
+  assert_less_than(outerWidth, window.innerWidth);
+  assert_approx_equals(fixed.getBoundingClientRect().width, outerWidth, 1);
+}, 'Filter inline wrapping orphan <rt> must be fixedpos CB');
+
+test(() => {
+  const cb = document.getElementById('case5-cb');
+  const innerFixed = document.getElementById('case5-inner-fixed');
+  const outerFixed = document.getElementById('case5-outer-fixed');
+  assert_equals(outerFixed.offsetWidth, cb.clientWidth);
+  assert_less_than(innerFixed.offsetWidth, window.innerWidth);
+  assert_not_equals(innerFixed.offsetWidth, cb.clientWidth);
+}, 'Filter inline in ruby base claims inner ruby annotation but not outer sibling annotation');
+</script>
