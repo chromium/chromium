@@ -1221,6 +1221,7 @@ void PrefetchContainer::UpdateResourceRequest(
       headers_update_params.modified_cors_exempt_headers);
 
   resource_request_->UpdateOnRedirect(redirect_info);
+  resource_request_->navigation_redirect_chain.push_back(redirect_info.new_url);
 }
 
 bool PrefetchContainer::ShouldRemoveEmbedderAdditionalHeaders(

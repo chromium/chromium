@@ -2099,6 +2099,26 @@ TEST_P(PrefetchContainerTest, PrivacyHeaders) {
   }
 }
 
+TEST_P(PrefetchContainerTest, RedirectUpdatesNavigationRedirectChain) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://test.com/referrer"));
+
+  auto prefetch_container = CreateSpeculationRulesPrefetchContainer(
+      GURL("https://test.com/prefetch"));
+  prefetch_container->SimulatePrefetchEligibleForTest();
+  prefetch_container->SimulatePrefetchStartedForTest();
+
+  EXPECT_EQ(prefetch_container->GetResourceRequest()->navigation_redirect_chain,
+            std::vector<GURL>({GURL("https://test.com/prefetch")}));
+
+  prefetch_container->SimulatePrefetchRedirectedForTest(
+      GURL("https://other.com/redirect"));
+
+  EXPECT_EQ(prefetch_container->GetResourceRequest()->navigation_redirect_chain,
+            std::vector<GURL>({GURL("https://test.com/prefetch"),
+                               GURL("https://other.com/redirect")}));
+}
+
 class TestPrefetchContainerObserver final : public PrefetchContainerObserver {
  public:
   explicit TestPrefetchContainerObserver(base::OnceClosure callback)
