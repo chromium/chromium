@@ -272,8 +272,6 @@ void BridgeIceController::SortAndSwitchToBestConnection(
     return;
   }
 
-  // Any changes after this point will require a re-sort.
-  sort_pending_ = false;
   DoSortAndSwitchToBestConnection(reason);
 }
 
@@ -290,6 +288,9 @@ void BridgeIceController::DoSortAndSwitchToBestConnection(
   // Make sure the connection states are up-to-date since this affects how they
   // will be sorted.
   agent_.UpdateConnectionStates();
+
+  // Any changes after this point will require a re-sort.
+  sort_pending_ = false;
 
   IceControllerInterface::SwitchResult result =
       native_controller_->SortAndSwitchConnection(reason);

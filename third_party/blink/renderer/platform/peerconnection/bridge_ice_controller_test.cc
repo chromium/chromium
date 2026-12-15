@@ -690,6 +690,27 @@ TEST_F(BridgeIceControllerTest,
       IceSwitchReason::NEW_CONNECTION_FROM_REMOTE_CANDIDATE);
 }
 
+TEST_F(BridgeIceControllerTest,
+       CoalescesSortRequestsMadeWhileUpdatingConnectionStates) {
+  NiceMock<MockIceAgent> agent;
+  auto will_move = std::make_unique<NiceMock<MockIceController>>();
+  MockIceController* wrapped = will_move.get();
+  BridgeIceController controller(env.GetMainThreadTaskRunner(), &agent,
+                                 std::move(will_move));
+
+  // Updating the connection states can change the state of a connection, which
+  // requests another sort.
+  EXPECT_CALL(agent, UpdateConnectionStates).WillOnce([&] {
+    controller.OnSortAndSwitchRequest(IceSwitchReason::CONNECT_STATE_CHANGE);
+  });
+
+  // The sort that updated the states satisfies that request.
+  EXPECT_CALL(*wrapped, SortAndSwitchConnection).Times(1);
+
+  controller.OnSortAndSwitchRequest(IceSwitchReason::DATA_RECEIVED);
+  env.FastForwardBy(kTick);
+}
+
 // Tests that verify correct handling of invalid proposals.
 class BridgeIceControllerInvalidProposalTest : public BridgeIceControllerTest {
  protected:
