@@ -7,8 +7,11 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/test/bind.h"
 #include "cc/paint/paint_canvas.h"
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_image.h"
@@ -136,10 +139,16 @@ class Test2DRecordingContext final
   int Height() const override { return 300; }
 
   RespectImageOrientationEnum RespectImageOrientation() const override {
+    if (on_respect_image_orientation_) {
+      std::move(on_respect_image_orientation_).Run();
+    }
     return respect_image_orientation_;
   }
   void SetRespectImageOrientation(RespectImageOrientationEnum respect) {
     respect_image_orientation_ = respect;
+  }
+  void SetOnRespectImageOrientation(base::OnceClosure callback) {
+    on_respect_image_orientation_ = std::move(callback);
   }
 
   Color GetCurrentColor() const override { return Color::kBlack; }
@@ -206,6 +215,7 @@ class Test2DRecordingContext final
   bool restore_matrix_enabled_ = true;
   RespectImageOrientationEnum respect_image_orientation_ =
       kRespectImageOrientation;
+  mutable base::OnceClosure on_respect_image_orientation_;
   MemoryManagedPaintRecorder recorder_;
   Member<HTMLCanvasElement> host_canvas_element_;
 };
@@ -279,6 +289,10 @@ class FakeImageSourceWithOrientation : public CanvasImageSource {
     image_ = UnacceleratedStaticBitmapImage::Create(sk_image, orientation);
   }
 
+  void SetWouldTaintOrigin(bool would_taint_origin) {
+    would_taint_origin_ = would_taint_origin;
+  }
+
   scoped_refptr<Image> GetSourceImageForCanvas(SourceImageStatus* status,
                                                const gfx::SizeF&) override {
     if (status) {
@@ -299,7 +313,7 @@ class FakeImageSourceWithOrientation : public CanvasImageSource {
   ~FakeImageSourceWithOrientation() override = default;
 
  private:
-  const bool would_taint_origin_;
+  bool would_taint_origin_ = false;
   scoped_refptr<Image> image_;
 };
 
@@ -400,6 +414,36 @@ TEST(Canvas2DRecorderContextCompositingTests,
 
   EXPECT_THAT(context->FlushRecorder(),
               RecordedOpsAre(IsDrawRectWithImageShaderSize(10, 20)));
+}
+
+// Tests that `RespectImageOrientationInternal()` re-checks tainting after
+// `RespectImageOrientation()` when a source becomes cross-origin.
+TEST(Canvas2DRecorderContextCompositingTests,
+     PatternImageOrientationAfterCrossOriginTransition) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  auto* context = MakeGarbageCollected<Test2DRecordingContext>(scope);
+  context->SetRespectImageOrientation(kDoNotRespectImageOrientation);
+
+  FakeImageSourceWithOrientation image_source(
+      gfx::Size(20, 10), ImageOrientationEnum::kOriginRightTop,
+      /*would_taint_origin=*/false);
+  context->SetOnRespectImageOrientation(base::BindLambdaForTesting(
+      [&] { image_source.SetWouldTaintOrigin(true); }));
+
+  NonThrowableExceptionState exception_state;
+  CanvasPattern* pattern =
+      context->createPattern(&image_source, "repeat", exception_state);
+  ASSERT_NE(pattern, nullptr);
+
+  context->setFillStyle(scope.GetIsolate(),
+                        pattern->ToV8(scope.GetScriptState()),
+                        scope.GetExceptionState());
+  context->fillRect(0, 0, 10, 10);
+
+  EXPECT_THAT(context->FlushRecorder(),
+              RecordedOpsAre(IsDrawRectWithImageShaderSize(10, 20)));
+  EXPECT_FALSE(pattern->OriginClean());
 }
 
 // Tests a plain drawImage.

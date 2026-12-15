@@ -873,7 +873,15 @@ Canvas2DRecorderContext::RespectImageOrientationInternal(
   if (image_source->WouldTaintOrigin()) {
     return kRespectImageOrientation;
   }
-  return RespectImageOrientation();
+  RespectImageOrientationEnum respect_orientation = RespectImageOrientation();
+  // `RespectImageOrientation()` can synchronously update style and layout,
+  // which could mutate `image_source` into a cross-origin source. Re-check
+  // tainting so cross-origin images always respect EXIF orientation.
+  if (respect_orientation != kRespectImageOrientation &&
+      image_source->WouldTaintOrigin()) {
+    return kRespectImageOrientation;
+  }
+  return respect_orientation;
 }
 
 v8::Local<v8::Value> Canvas2DRecorderContext::strokeStyle(
