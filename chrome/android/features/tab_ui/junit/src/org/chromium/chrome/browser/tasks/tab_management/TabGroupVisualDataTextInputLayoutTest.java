@@ -20,6 +20,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.chrome.tab_ui.R;
 
 /** Unit tests for {@link TabGroupVisualDataTextInputLayout}. */
 @RunWith(BaseRobolectricTestRunner.class)
