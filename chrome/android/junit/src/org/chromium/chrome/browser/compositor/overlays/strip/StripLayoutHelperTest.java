@@ -9050,6 +9050,51 @@ public class StripLayoutHelperTest {
                 combinedMaxRight <= rightBound + EPSILON);
     }
 
+    @Test
+    public void testSplitView_BlocksReorderWhileSplitViewPresent() {
+        initializeTest(/* tabIndex= */ 0, /* numTabs= */ 4);
+        Tab tab1 = mModel.getTabAt(1);
+        Tab tab2 = mModel.getTabAt(2);
+        SplitTabId splitId = SplitTabId.fromRawToken(new Token(99L, 100L));
+        addSplitTabs(tab1, tab2, splitId);
+        resizeStripAndUpdateLayout(STRIP_WIDTH_LANDSCAPE);
+
+        // Drag-and-drop and within-strip reorder are blocked for both split and regular tabs.
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        mStripLayoutHelper.startDragAndDropTabForTesting(stripTabs[1], DRAG_START_POINT);
+        mStripLayoutHelper.startDragAndDropTabForTesting(stripTabs[0], DRAG_START_POINT);
+        mStripLayoutHelper.startReorderModeAtIndexForTesting(/* index= */ 0);
+        verify(mTabStripDragHandler, never())
+                .startTabDragAction(any(), any(), any(), anyFloat(), anyFloat());
+        assertFalse(mStripLayoutHelper.getInReorderModeForTesting());
+
+        // Directional reorder and external drop handling are also blocked while a Split View
+        // exists in the model.
+        StripLayoutGroupTitle[] groupTitles = new StripLayoutGroupTitle[0];
+        mStripLayoutHelper
+                .getReorderDelegateForTesting()
+                .reorderViewInDirection(
+                        mock(StripLayoutTabDelegate.class),
+                        mStripLayoutHelper.getStripLayoutViewsForTesting(),
+                        groupTitles,
+                        stripTabs,
+                        stripTabs[0],
+                        /* toLeft= */ false);
+        verify(mModel, never()).moveTab(anyInt(), anyInt());
+        assertFalse(
+                mStripLayoutHelper
+                        .getReorderDelegateForTesting()
+                        .handleDropForExternalView(
+                                groupTitles, List.of(tab1.getId()), /* dropIndex= */ 0));
+
+        // Once no Split View remains, reordering works normally again.
+        when(tab1.getSplitTabId()).thenReturn(null);
+        when(tab2.getSplitTabId()).thenReturn(null);
+        when(mModel.getSplitTabData(splitId)).thenReturn(null);
+        mStripLayoutHelper.startReorderModeAtIndexForTesting(/* index= */ 0);
+        assertTrue(mStripLayoutHelper.getInReorderModeForTesting());
+    }
+
     private class TestTabRemover implements TabRemover {
         @Nullable TabClosureParams mLastParamsForPrepareCloseTabs;
         @Nullable TabClosureParams mLastParamsForForceCloseTabs;
