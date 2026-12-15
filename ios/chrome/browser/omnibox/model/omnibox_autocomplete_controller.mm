@@ -95,9 +95,8 @@ using base::UserMetricsAction;
     _omniboxPresentationContext = presentationContext;
 
     _autocompleteControllerObserverBridge =
-        std::make_unique<AutocompleteControllerObserverBridge>(self);
-    _autocompleteController->AddObserver(
-        _autocompleteControllerObserverBridge.get());
+        std::make_unique<AutocompleteControllerObserverBridge>(
+            self, _autocompleteController);
     _preferredOmniboxPosition = metrics::OmniboxEventProto::UNKNOWN_POSITION;
     _bottomOmniboxEnabled = [[PrefBackedBoolean alloc]
         initWithPrefService:GetApplicationContext()->GetLocalState()
@@ -110,11 +109,7 @@ using base::UserMetricsAction;
 }
 
 - (void)disconnect {
-  if (_autocompleteControllerObserverBridge && _autocompleteController) {
-    _autocompleteController->RemoveObserver(
-        _autocompleteControllerObserverBridge.get());
-    _autocompleteControllerObserverBridge.reset();
-  }
+  _autocompleteControllerObserverBridge.reset();
   [self.autocompleteResultWrapper disconnect];
   [_bottomOmniboxEnabled stop];
   [_bottomOmniboxEnabled setObserver:nil];
@@ -1073,18 +1068,15 @@ using base::UserMetricsAction;
 #pragma mark - Testing
 
 - (void)setAutocompleteController:(AutocompleteController*)controller {
-  CHECK(_autocompleteControllerObserverBridge);
   // Remove observation on old controller.
-  if (_autocompleteController) {
-    _autocompleteController->RemoveObserver(
-        _autocompleteControllerObserverBridge.get());
-  }
+  _autocompleteControllerObserverBridge.reset();
   // Set new controller.
   _autocompleteController = controller;
   // Observe new controller.
   if (_autocompleteController) {
-    _autocompleteController->AddObserver(
-        _autocompleteControllerObserverBridge.get());
+    _autocompleteControllerObserverBridge =
+        std::make_unique<AutocompleteControllerObserverBridge>(
+            self, _autocompleteController);
 
     // Update the autocomplete controller in the metrics recorder and the text
     // controller.

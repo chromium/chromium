@@ -5,10 +5,16 @@
 #import "ios/chrome/browser/omnibox/model/autocomplete_controller_observer_bridge.h"
 
 AutocompleteControllerObserverBridge::AutocompleteControllerObserverBridge(
-    id<AutocompleteControllerObserver> observer)
-    : observer_(observer) {}
+    id<AutocompleteControllerObserver> observer,
+    AutocompleteController* controller)
+    : observer_(observer) {
+  if (controller) {
+    scoped_observation_.Observe(controller);
+  }
+}
 
-AutocompleteControllerObserverBridge::~AutocompleteControllerObserverBridge() {}
+AutocompleteControllerObserverBridge::~AutocompleteControllerObserverBridge() =
+    default;
 
 void AutocompleteControllerObserverBridge::OnStart(
     AutocompleteController* controller,
@@ -45,4 +51,9 @@ void AutocompleteControllerObserverBridge::OnAutocompleteStopTimerTriggered(
                  (autocompleteControllerDidTriggerStopTimer:)]) {
     [observer_ autocompleteControllerDidTriggerStopTimer:input];
   }
+}
+
+void AutocompleteControllerObserverBridge::OnControllerDestroying(
+    AutocompleteController* controller) {
+  scoped_observation_.Reset();
 }

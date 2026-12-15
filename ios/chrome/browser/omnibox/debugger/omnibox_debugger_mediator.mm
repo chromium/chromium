@@ -68,10 +68,8 @@
     _remoteSuggestionsServiceDelegateBridge.reset();
   }
 
-  if (_autocompleteObserverBridge) {
-    _autocompleteController->RemoveObserver(_autocompleteObserverBridge.get());
-    _autocompleteObserverBridge.reset();
-  }
+  _autocompleteObserverBridge.reset();
+  _autocompleteController = nullptr;
 }
 
 - (void)setConsumer:(id<OmniboxDebuggerConsumer,
@@ -79,9 +77,10 @@
                         AutocompleteControllerObserver>)consumer {
   DCHECK(experimental_flags::IsOmniboxDebuggingEnabled());
 
+  _autocompleteObserverBridge.reset();
   _autocompleteObserverBridge =
-      std::make_unique<AutocompleteControllerObserverBridge>(self);
-  _autocompleteController->AddObserver(_autocompleteObserverBridge.get());
+      std::make_unique<AutocompleteControllerObserverBridge>(
+          self, _autocompleteController);
 
   // Observe the remote suggestions service if it's available. It might not
   // be available e.g. in incognito.

@@ -668,3 +668,19 @@ TEST_F(OmniboxAutocompleteControllerTest,
       .Times(0);
   [controller_ prerenderMatchForOpening:match inRow:0];
 }
+
+// Tests that firing `AutocompleteController` notifications after `-disconnect`
+// does not crash or notify the delegate.
+TEST_F(OmniboxAutocompleteControllerTest,
+       DisconnectStopsObservingAutocompleteController) {
+  [controller_ disconnect];
+  OCMReject([controller_delegate_
+                omniboxAutocompleteControllerDidUpdateSuggestions:[OCMArg any]
+                                                   hasSuggestions:NO
+                                                       isFocusing:NO])
+      .ignoringNonObjectArgs();
+
+  autocomplete_controller_->Start(AutocompleteInput());
+
+  EXPECT_OCMOCK_VERIFY(controller_delegate_);
+}

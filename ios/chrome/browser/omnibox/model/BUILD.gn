@@ -139,6 +139,7 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "autocomplete_controller_observer_bridge_unittest.mm",
     "omnibox_autocomplete_controller_unittest.mm",
     "omnibox_image_fetcher_unittest.mm",
     "omnibox_text_controller_unittest.mm",
