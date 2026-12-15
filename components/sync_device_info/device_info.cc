@@ -60,6 +60,26 @@ bool DeviceInfo::PhoneAsASecurityKeyInfo::NonRotatingFieldsEqual(
          peer_public_key_x962 == other.peer_public_key_x962;
 }
 
+DeviceInfo::GlicExperimentalTriggeringInfo::GlicExperimentalTriggeringInfo() =
+    default;
+DeviceInfo::GlicExperimentalTriggeringInfo::GlicExperimentalTriggeringInfo(
+    GlicExperimentalTriggeringState state,
+    std::optional<int> version,
+    base::flat_set<std::string> capabilities)
+    : state(state), version(version), capabilities(std::move(capabilities)) {}
+DeviceInfo::GlicExperimentalTriggeringInfo::GlicExperimentalTriggeringInfo(
+    const GlicExperimentalTriggeringInfo& other) = default;
+DeviceInfo::GlicExperimentalTriggeringInfo&
+DeviceInfo::GlicExperimentalTriggeringInfo::operator=(
+    const GlicExperimentalTriggeringInfo& other) = default;
+DeviceInfo::GlicExperimentalTriggeringInfo::GlicExperimentalTriggeringInfo(
+    GlicExperimentalTriggeringInfo&& other) noexcept = default;
+DeviceInfo::GlicExperimentalTriggeringInfo&
+DeviceInfo::GlicExperimentalTriggeringInfo::operator=(
+    GlicExperimentalTriggeringInfo&& other) = default;
+DeviceInfo::GlicExperimentalTriggeringInfo::~GlicExperimentalTriggeringInfo() =
+    default;
+
 DeviceInfo::DeviceInfo(
     const std::string& guid,
     const std::string& client_name,
@@ -292,8 +312,8 @@ void DeviceInfo::set_glic_experimental_triggering_version(
 }
 
 void DeviceInfo::set_glic_experimental_triggering_capabilities(
-    const base::flat_set<std::string>& capabilities) {
-  glic_experimental_triggering_capabilities_ = capabilities;
+    base::flat_set<std::string> capabilities) {
+  glic_experimental_triggering_capabilities_ = std::move(capabilities);
 }
 
 void DeviceInfo::set_sharing_info(

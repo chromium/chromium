@@ -7,7 +7,6 @@
 #import <optional>
 #import <utility>
 
-#import "base/containers/flat_set.h"
 #import "base/feature_list.h"
 #import "base/features.h"
 #import "base/functional/bind.h"
@@ -98,20 +97,9 @@ class DeviceInfoSyncClient : public syncer::DeviceInfoSyncClient {
   }
 
   // syncer::DeviceInfoSyncClient:
-  syncer::DeviceInfo::GlicExperimentalTriggeringState
-  GetGlicExperimentalTriggeringState() const override {
-    return syncer::DeviceInfo::GlicExperimentalTriggeringState::kUnavailable;
-  }
-
-  // syncer::DeviceInfoSyncClient:
-  std::optional<int> GetGlicExperimentalTriggeringVersion() const override {
-    return std::nullopt;
-  }
-
-  // syncer::DeviceInfoSyncClient:
-  base::flat_set<std::string> GetGlicExperimentalTriggeringCapabilities()
-      const override {
-    return {};
+  syncer::DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+  GetGlicExperimentalTriggeringInfo() const override {
+    return syncer::DeviceInfo::GlicExperimentalTriggeringInfo();
   }
 
   // syncer::DeviceInfoSyncClient:

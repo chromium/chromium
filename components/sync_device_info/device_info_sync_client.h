@@ -8,7 +8,6 @@
 #include <optional>
 #include <string>
 
-#include "base/containers/flat_set.h"
 #include "components/desktop_to_mobile_promos/features.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/device_info_specifics.pb.h"
@@ -56,18 +55,11 @@ class DeviceInfoSyncClient {
   virtual MobilePromoOnDesktopPromoTypeSet GetDesktopToIOSPromoReceivingTypes()
       const = 0;
 
-  // Returns the local Glic experimental triggering opt-in state.
-  virtual DeviceInfo::GlicExperimentalTriggeringState
-  GetGlicExperimentalTriggeringState() const = 0;
-
-  // Returns the local Glic experimental triggering protocol version supported
-  // by the current client, or std::nullopt if unavailable.
-  virtual std::optional<int> GetGlicExperimentalTriggeringVersion() const = 0;
-
-  // Returns the local Glic experimental triggering capabilities supported by
-  // the current client.
-  virtual base::flat_set<std::string>
-  GetGlicExperimentalTriggeringCapabilities() const;
+  // Returns the local Glic experimental triggering state, protocol version, and
+  // capabilities, or `NotReady` while startup dependencies are still
+  // initializing.
+  virtual DeviceInfo::GlicExperimentalTriggeringInfo::StatusOrInfo
+  GetGlicExperimentalTriggeringInfo() const = 0;
 
   // Returns Personal Context specific information for this device, or one of
   // the special `Status` values to indicate that the information isn't ready

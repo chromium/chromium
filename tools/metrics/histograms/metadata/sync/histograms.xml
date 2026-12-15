@@ -1242,6 +1242,17 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
+<histogram name="Sync.DeviceInfo.GlicExperimentalTriggeringStateOnCommit"
+    enum="GlicExperimentalTriggeringState" expires_after="2027-06-01">
+  <owner>ssid@google.com</owner>
+  <owner>qinmin@chromium.org</owner>
+  <owner>src/components/sync/OWNERS</owner>
+  <summary>
+    Records the GlicExperimentalTriggeringState included in the local DeviceInfo
+    every time DeviceInfoSyncBridge commits local device info to Sync.
+  </summary>
+</histogram>
+
 <histogram
     name="Sync.DeviceStatistics.Outcome.NonPrimaryAccount.NumberOfAdditionalClients2"
     units="clients" expires_after="2027-05-23">

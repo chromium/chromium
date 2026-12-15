@@ -225,6 +225,32 @@ class DeviceInfo {
   // LINT.ThenChange(//components/sync/protocol/sync_enums.proto:GlicExperimentalTriggeringState,
   // //tools/metrics/histograms/metadata/glic/enums.xml:GlicExperimentalTriggeringState)
 
+  // Holds the device's Glic experimental triggering state, protocol version,
+  // and capabilities, or `NotReady` while startup dependencies are still
+  // initializing.
+  struct GlicExperimentalTriggeringInfo {
+    using NotReady =
+        base::StrongAlias<class GlicExperimentalTriggeringNotReadyTag,
+                          std::monostate>;
+    using StatusOrInfo = std::variant<NotReady, GlicExperimentalTriggeringInfo>;
+
+    GlicExperimentalTriggeringInfo();
+    GlicExperimentalTriggeringInfo(GlicExperimentalTriggeringState state,
+                                   std::optional<int> version,
+                                   base::flat_set<std::string> capabilities);
+    GlicExperimentalTriggeringInfo(const GlicExperimentalTriggeringInfo&);
+    GlicExperimentalTriggeringInfo& operator=(
+        const GlicExperimentalTriggeringInfo&);
+    GlicExperimentalTriggeringInfo(GlicExperimentalTriggeringInfo&&) noexcept;
+    GlicExperimentalTriggeringInfo& operator=(GlicExperimentalTriggeringInfo&&);
+    ~GlicExperimentalTriggeringInfo();
+
+    GlicExperimentalTriggeringState state =
+        GlicExperimentalTriggeringState::kUnavailable;
+    std::optional<int> version;
+    base::flat_set<std::string> capabilities;
+  };
+
   DeviceInfo(
       const std::string& guid,
       const std::string& client_name,
@@ -401,7 +427,7 @@ class DeviceInfo {
 
   // Sets the capabilities supported for Glic experimental triggering.
   void set_glic_experimental_triggering_capabilities(
-      const base::flat_set<std::string>& capabilities);
+      base::flat_set<std::string> capabilities);
 
  private:
   // Used by DeepCopyForTesting().

@@ -21,6 +21,7 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/observer_list.h"
 #include "base/run_loop.h"
 #include "base/strings/string_split.h"
@@ -1174,11 +1175,17 @@ void DeviceInfoSyncBridge::SendLocalDataWithBatch(
     std::unique_ptr<DataTypeStore::WriteBatch> batch) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(store_);
-  DCHECK(local_device_info_provider_->GetLocalDeviceInfo());
+  const DeviceInfo* local_device_info =
+      local_device_info_provider_->GetLocalDeviceInfo();
+  CHECK(local_device_info);
   DCHECK(change_processor()->IsTrackingMetadata());
 
-  std::unique_ptr<DeviceInfoSpecifics> specifics = MakeLocalDeviceSpecifics(
-      *local_device_info_provider_->GetLocalDeviceInfo());
+  base::UmaHistogramEnumeration(
+      "Sync.DeviceInfo.GlicExperimentalTriggeringStateOnCommit",
+      local_device_info->glic_experimental_triggering_state());
+
+  std::unique_ptr<DeviceInfoSpecifics> specifics =
+      MakeLocalDeviceSpecifics(*local_device_info);
   change_processor()->Put(specifics->cache_guid(), CopyToEntityData(*specifics),
                           batch->GetMetadataChangeList());
   StoreSpecifics(std::move(*specifics), batch.get());

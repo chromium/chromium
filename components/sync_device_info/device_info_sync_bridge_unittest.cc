@@ -23,6 +23,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/system/sys_info.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/protobuf_matchers.h"
 #include "base/test/simple_test_clock.h"
@@ -2364,6 +2365,25 @@ TEST_F(DeviceInfoSyncBridgeTest,
   EXPECT_CALL(*processor(), Put).Times(0);
 
   WaitForReadyToSync();
+}
+
+TEST_F(DeviceInfoSyncBridgeTest,
+       RecordsGlicExperimentalTriggeringStateOnCommit) {
+  base::HistogramTester histogram_tester;
+  DeviceInfoSpecifics stored_local_specifics = CreateLocalDeviceSpecifics();
+  stored_local_specifics.set_chrome_version("outdated_version");
+  stored_local_specifics.mutable_feature_fields()
+      ->set_glic_experimental_triggering_state(sync_pb::SyncEnums::READY);
+  WriteToStoreWithMetadata({stored_local_specifics},
+                           StateWithEncryption("ekn"));
+  InitializeBridge();
+
+  EXPECT_CALL(*processor(), Put).Times(1);
+  WaitForReadyToSync();
+
+  histogram_tester.ExpectUniqueSample(
+      "Sync.DeviceInfo.GlicExperimentalTriggeringStateOnCommit",
+      DeviceInfo::GlicExperimentalTriggeringState::kReady, 1);
 }
 
 }  // namespace

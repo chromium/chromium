@@ -9,11 +9,6 @@ namespace syncer {
 DeviceInfoSyncClient::DeviceInfoSyncClient() = default;
 DeviceInfoSyncClient::~DeviceInfoSyncClient() = default;
 
-base::flat_set<std::string>
-DeviceInfoSyncClient::GetGlicExperimentalTriggeringCapabilities() const {
-  return {};
-}
-
 std::optional<DeviceInfo::BrowserActuatorInfo>
 DeviceInfoSyncClient::GetLocalBrowserActuatorInfo() const {
   return std::nullopt;
