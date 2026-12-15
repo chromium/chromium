@@ -4,11 +4,14 @@
 
 #include "chrome/browser/ui/views/frame/web_contents_close_handler.h"
 
+#include "base/check_deref.h"
 #include "chrome/browser/ui/views/frame/web_contents_close_handler_delegate.h"
 
 WebContentsCloseHandler::WebContentsCloseHandler(
     WebContentsCloseHandlerDelegate* delegate)
-    : delegate_(delegate), in_close_(false), tab_changed_after_clone_(false) {}
+    : delegate_(CHECK_DEREF(delegate)),
+      in_close_(false),
+      tab_changed_after_clone_(false) {}
 
 WebContentsCloseHandler::~WebContentsCloseHandler() = default;
 

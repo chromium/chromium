@@ -5,7 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_FRAME_WEB_CONTENTS_CLOSE_HANDLER_H_
 #define CHROME_BROWSER_UI_VIEWS_FRAME_WEB_CONTENTS_CLOSE_HANDLER_H_
 
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/timer/timer.h"
 
 class WebContentsCloseHandlerDelegate;
@@ -43,8 +43,7 @@ class WebContentsCloseHandler {
   // close was canceled.
   void OnStillHaventClosed();
 
-  raw_ptr<WebContentsCloseHandlerDelegate, AcrossTasksDanglingUntriaged>
-      delegate_;
+  const raw_ref<WebContentsCloseHandlerDelegate> delegate_;
 
   // If true, WillCloseAllTabs() has been invoked.
   bool in_close_;
