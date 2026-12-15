@@ -20,6 +20,7 @@
 #include "build/build_config.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service_observer.h"
 #include "components/signin/public/base/persistent_repeating_timer.h"
+#include "google_apis/gaia/core_account_id.h"
 
 class AccountCapabilities;
 class AccountCapabilitiesFetcher;
@@ -101,6 +102,11 @@ class AccountFetcherService : public ProfileOAuth2TokenServiceObserver {
   // method is optional.
   void PrepareForFetchingAccountCapabilities();
 
+  // Refetches user info (and the account image if its URL changed) for
+  // `account_id`, even if cached info is still valid. No-op if network fetches
+  // are not yet enabled. Does not refetch capabilities.
+  void ForceRefreshUserInfo(const CoreAccountId& account_id);
+
   // Destroy any fetchers created for the specified account.
   void DestroyFetchers(const CoreAccountId& account_id);
 
@@ -110,6 +116,8 @@ class AccountFetcherService : public ProfileOAuth2TokenServiceObserver {
   void OnRefreshTokensLoaded() override;
 
  private:
+  class AccountImageRequest;
+
   void RefreshAllAccountInfo(bool only_fetch_if_invalid);
 
   // Unconditionally fetches the Account Capabilities (but not the UserInfo) of
@@ -170,6 +178,7 @@ class AccountFetcherService : public ProfileOAuth2TokenServiceObserver {
 
     std::unique_ptr<AccountInfoFetcher> user_info_request;
     std::unique_ptr<AccountCapabilitiesFetcher> capabilities_request;
+    std::unique_ptr<AccountImageRequest> image_request;
     base::TimeTicks user_info_fetch_start_time;
   };
 

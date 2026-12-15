@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -51,6 +52,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/image/image_unittest_util.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
@@ -379,14 +381,19 @@ class AccountTrackerServiceTest : public testing::Test {
   }
 
   std::string GenerateValidTokenInfoResponse(AccountKey account_key) {
+    return GenerateValidTokenInfoResponse(account_key,
+                                          AccountKeyToPictureURL(account_key));
+  }
+
+  std::string GenerateValidTokenInfoResponse(AccountKey account_key,
+                                             const std::string& picture_url) {
     return base::StringPrintf(
         kTokenInfoResponseFormat,
         AccountKeyToGaiaId(account_key).ToString().c_str(),
         AccountKeyToEmail(account_key).c_str(),
         AccountKeyToFullName(account_key).c_str(),
         AccountKeyToGivenName(account_key).c_str(),
-        AccountKeyToLocale(account_key).c_str(),
-        AccountKeyToPictureURL(account_key).c_str());
+        AccountKeyToLocale(account_key).c_str(), picture_url.c_str());
   }
 
   std::string GenerateIncompleteTokenInfoResponse(AccountKey account_key) {
@@ -679,6 +686,179 @@ TEST_F(AccountTrackerServiceTest, TokenAvailable_UserInfo_ImageSuccess) {
       "Signin.AccountFetcher.AccountUserInfoFetchTime", 1);
   histogram_tester.ExpectUniqueSample(
       "Signin.AccountFetcher.AccountInfoFetchSuccess", true, 1);
+}
+
+TEST_F(AccountTrackerServiceTest, ForceRefreshUserInfo_FetchesFreshInfo) {
+  SimulateTokenAvailable(kAccountKeyAlpha);
+  ReturnAccountInfoFetchSuccess(kAccountKeyAlpha);
+  ReturnAccountImageFetchSuccess(kAccountKeyAlpha);
+  ReturnAccountCapabilitiesFetchSuccess(kAccountKeyAlpha);
+  ASSERT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  ASSERT_TRUE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  ASSERT_EQ(0, GetTestURLLoaderFactory()->NumPending());
+  ClearAccountTrackerEvents();
+
+  // The info is fresh, and is fetched again anyway. Capabilities are not
+  // refetched.
+  account_fetcher()->ForceRefreshUserInfo(
+      AccountKeyToAccountId(kAccountKeyAlpha));
+  EXPECT_FALSE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_TRUE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  // A second call while the fetch is in flight doesn't start another one.
+  account_fetcher()->ForceRefreshUserInfo(
+      AccountKeyToAccountId(kAccountKeyAlpha));
+  IssueAccessToken(kAccountKeyAlpha);
+  EXPECT_EQ(1, GetTestURLLoaderFactory()->NumPending());
+
+  // Nothing changed in the response, so no observer notification is sent and
+  // the image isn't downloaded again.
+  ReturnFetchResults(GaiaUrls::GetInstance()->oauth_user_info_url(),
+                     net::HTTP_OK,
+                     GenerateValidTokenInfoResponse(kAccountKeyAlpha));
+  EXPECT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_TRUE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  EXPECT_EQ(0, GetTestURLLoaderFactory()->NumPending());
+  EXPECT_TRUE(CheckAccountTrackerEvents({}));
+  AccountInfo account_info = account_tracker()->GetAccountInfo(
+      AccountKeyToAccountId(kAccountKeyAlpha));
+  EXPECT_TRUE(account_info.GetAvatarImage().has_value());
+  EXPECT_EQ(account_info.GetLastDownloadedAvatarUrlWithSize(),
+            AccountKeyToPictureURLWithSize(kAccountKeyAlpha));
+}
+
+TEST_F(AccountTrackerServiceTest, ForceRefreshUserInfo_DownloadsNewImage) {
+  SimulateTokenAvailable(kAccountKeyAlpha);
+  ReturnAccountInfoFetchSuccess(kAccountKeyAlpha);
+  ReturnAccountImageFetchSuccess(kAccountKeyAlpha);
+  ReturnAccountCapabilitiesFetchSuccess(kAccountKeyAlpha);
+  ASSERT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  ASSERT_TRUE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  ClearAccountTrackerEvents();
+
+  account_fetcher()->ForceRefreshUserInfo(
+      AccountKeyToAccountId(kAccountKeyAlpha));
+  IssueAccessToken(kAccountKeyAlpha);
+  // The user changed their picture: the user info has a new picture URL.
+  static constexpr char kNewPictureUrl[] =
+      "https://example.com/-alpha/new/photo.jpg";
+  ReturnFetchResults(
+      GaiaUrls::GetInstance()->oauth_user_info_url(), net::HTTP_OK,
+      GenerateValidTokenInfoResponse(kAccountKeyAlpha, kNewPictureUrl));
+  EXPECT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_TRUE(account_fetcher()->AreAllAccountCapabilitiesFetched());
+  ASSERT_EQ(1, GetTestURLLoaderFactory()->NumPending());
+
+  // Another fetch returning the same URL while the image is still downloading
+  // does not start a duplicate image fetch callback or observer notification
+  // (checked by the two `UPDATED` events below: one for UserInfo, one for the
+  // downloaded image).
+  account_fetcher()->ForceRefreshUserInfo(
+      AccountKeyToAccountId(kAccountKeyAlpha));
+  IssueAccessToken(kAccountKeyAlpha);
+  ReturnFetchResults(
+      GaiaUrls::GetInstance()->oauth_user_info_url(), net::HTTP_OK,
+      GenerateValidTokenInfoResponse(kAccountKeyAlpha, kNewPictureUrl));
+  EXPECT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_EQ(1, GetTestURLLoaderFactory()->NumPending());
+
+  // The new image is downloaded and replaces the old one.
+  GURL new_picture_url_with_size = signin::GetAvatarImageURLWithOptions(
+      GURL(kNewPictureUrl), signin::kAccountInfoImageSize,
+      /*no_silhouette=*/true);
+  ReturnFetchResults(new_picture_url_with_size, net::HTTP_OK, "new image data");
+  AccountInfo account_info = account_tracker()->GetAccountInfo(
+      AccountKeyToAccountId(kAccountKeyAlpha));
+  EXPECT_TRUE(account_info.GetAvatarImage().has_value());
+  EXPECT_EQ(account_info.GetLastDownloadedAvatarUrlWithSize(),
+            new_picture_url_with_size);
+  EXPECT_TRUE(CheckAccountTrackerEvents({
+      TrackingEvent(UPDATED, AccountKeyToAccountId(kAccountKeyAlpha),
+                    AccountKeyToGaiaId(kAccountKeyAlpha),
+                    AccountKeyToEmail(kAccountKeyAlpha)),
+      TrackingEvent(UPDATED, AccountKeyToAccountId(kAccountKeyAlpha),
+                    AccountKeyToGaiaId(kAccountKeyAlpha),
+                    AccountKeyToEmail(kAccountKeyAlpha)),
+  }));
+}
+
+TEST_F(AccountTrackerServiceTest,
+       ForceRefreshUserInfo_IgnoresSupersededImageFetch) {
+  SimulateTokenAvailable(kAccountKeyAlpha);
+  // Complete the initial UserInfo fetch, leaving the initial image download
+  // pending.
+  ReturnAccountInfoFetchSuccess(kAccountKeyAlpha);
+  ASSERT_EQ(1, GetTestURLLoaderFactory()->NumPending());
+  ClearAccountTrackerEvents();
+
+  // A forced refresh returns a newer picture URL, superseding the in-flight
+  // initial image download.
+  static constexpr char kNewPictureUrl[] =
+      "https://example.com/-alpha/superseded-by/photo.jpg";
+  account_fetcher()->ForceRefreshUserInfo(
+      AccountKeyToAccountId(kAccountKeyAlpha));
+  IssueAccessToken(kAccountKeyAlpha);
+  ReturnFetchResults(
+      GaiaUrls::GetInstance()->oauth_user_info_url(), net::HTTP_OK,
+      GenerateValidTokenInfoResponse(kAccountKeyAlpha, kNewPictureUrl));
+  ASSERT_EQ(2, GetTestURLLoaderFactory()->NumPending());
+
+  // The newer image completes first, then the stale initial image arrives late
+  // and must be ignored without overwriting the avatar or notifying observers.
+  GURL new_url_with_size = signin::GetAvatarImageURLWithOptions(
+      GURL(kNewPictureUrl), signin::kAccountInfoImageSize,
+      /*no_silhouette=*/true);
+  ReturnFetchResults(new_url_with_size, net::HTTP_OK, "new image");
+  ClearAccountTrackerEvents();
+
+  ReturnAccountImageFetchSuccess(kAccountKeyAlpha);
+  EXPECT_EQ(account_tracker()
+                ->GetAccountInfo(AccountKeyToAccountId(kAccountKeyAlpha))
+                .GetLastDownloadedAvatarUrlWithSize(),
+            new_url_with_size);
+  EXPECT_TRUE(CheckAccountTrackerEvents({}));
+}
+
+TEST_F(AccountTrackerServiceTest,
+       ForceRefreshUserInfo_NoOpBeforeNetworkEnabled) {
+  ResetAccountTracker();
+  SimulateTokenAvailable(kAccountKeyAlpha);
+  ReturnAccountInfoFetchSuccess(kAccountKeyAlpha);
+  ReturnAccountImageFetchSuccess(kAccountKeyAlpha);
+  ReturnAccountCapabilitiesFetchSuccess(kAccountKeyAlpha);
+
+  ResetAccountTrackerNetworkDisabled();
+  ASSERT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+
+  account_fetcher()->ForceRefreshUserInfo(
+      AccountKeyToAccountId(kAccountKeyAlpha));
+  EXPECT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_EQ(0, GetTestURLLoaderFactory()->NumPending());
+
+  // Enabling network fetches does not replay forced refreshes requested before
+  // initialization.
+  account_fetcher()->EnableNetworkFetchesForTest();
+  EXPECT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_EQ(0, GetTestURLLoaderFactory()->NumPending());
+}
+
+TEST_F(AccountTrackerServiceTest, ForceRefreshUserInfo_NoOpWhenUntracked) {
+  SimulateTokenAvailable(kAccountKeyAlpha);
+  ReturnAccountInfoFetchSuccess(kAccountKeyAlpha);
+  ReturnAccountImageFetchSuccess(kAccountKeyAlpha);
+  const CoreAccountId account_id = AccountKeyToAccountId(kAccountKeyAlpha);
+
+  account_fetcher()->ForceRefreshUserInfo(CoreAccountId());
+  EXPECT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+
+  // Stop tracking the account while its refresh token still exists (reproducing
+  // crbug.com/40283608).
+  account_tracker()->RemoveAccount(account_id);
+  ASSERT_TRUE(account_tracker()->GetAccountInfo(account_id).IsEmpty());
+
+  account_fetcher()->ForceRefreshUserInfo(account_id);
+  EXPECT_TRUE(account_fetcher()->IsAllUserInfoFetched());
+  EXPECT_EQ(0, GetTestURLLoaderFactory()->NumPending());
+  EXPECT_TRUE(account_tracker()->GetAccountInfo(account_id).IsEmpty());
 }
 
 TEST_F(AccountTrackerServiceTest, TokenAvailable_UserInfo_ImageFailure) {

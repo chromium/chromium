@@ -6,11 +6,12 @@
 
 #include <string>
 #include <utility>
-#include <vector>
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
@@ -18,6 +19,7 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "components/image_fetcher/core/image_decoder.h"
+#include "components/image_fetcher/core/image_fetcher.h"
 #include "components/image_fetcher/core/image_fetcher_impl.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -34,6 +36,7 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
@@ -49,6 +52,42 @@ const char kImageFetcherUmaClient[] = "AccountFetcherService";
 // This pref used to be in the AccountTrackerService, hence its string value.
 const char AccountFetcherService::kLastUpdatePref[] =
     "account_tracker_service_last_update";
+
+// Tracks an in-flight account image download and cancels its callback if
+// destroyed or superseded before completion.
+class AccountFetcherService::AccountImageRequest {
+ public:
+  using Callback =
+      base::OnceCallback<void(const std::string&,
+                              const gfx::Image&,
+                              const image_fetcher::RequestMetadata&)>;
+
+  AccountImageRequest(GURL url_with_size, Callback callback)
+      : url_with_size_(std::move(url_with_size)),
+        callback_(std::move(callback)) {}
+
+  void Start(image_fetcher::ImageFetcherImpl* image_fetcher,
+             image_fetcher::ImageFetcherParams params) {
+    image_fetcher->FetchImage(url_with_size_,
+                              base::BindOnce(&AccountImageRequest::OnComplete,
+                                             weak_ptr_factory_.GetWeakPtr()),
+                              std::move(params));
+  }
+
+  const GURL& url_with_size() const { return url_with_size_; }
+
+ private:
+  void OnComplete(const gfx::Image& image,
+                  const image_fetcher::RequestMetadata& metadata) {
+    // Move fields before invoking `callback_` since it destroys `this`.
+    GURL completed_url = std::move(url_with_size_);
+    std::move(callback_).Run(completed_url.spec(), image, metadata);
+  }
+
+  GURL url_with_size_;
+  Callback callback_;
+  base::WeakPtrFactory<AccountImageRequest> weak_ptr_factory_{this};
+};
 
 AccountFetcherService::AccountFetchState::AccountFetchState() = default;
 AccountFetcherService::AccountFetchState::AccountFetchState(
@@ -151,6 +190,19 @@ void AccountFetcherService::RefreshAllAccountInfo(bool only_fetch_if_invalid) {
   for (const auto& account : token_service_->GetAccounts()) {
     RefreshAccountInfo(account, only_fetch_if_invalid);
   }
+}
+
+void AccountFetcherService::ForceRefreshUserInfo(
+    const CoreAccountId& account_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!network_fetches_enabled_ || account_id.empty()) {
+    return;
+  }
+  if (!token_service_->RefreshTokenIsAvailable(account_id) ||
+      !account_tracker_service_->IsTrackingAccount(account_id)) {
+    return;
+  }
+  StartFetchingUserInfo(account_id);
 }
 
 void AccountFetcherService::RefreshAllAccountCapabilities() {
@@ -345,6 +397,11 @@ void AccountFetcherService::FetchAccountImage(const CoreAccountId& account_id) {
       account_info.GetLastDownloadedAvatarUrlWithSize()) {
     return;
   }
+  std::unique_ptr<AccountImageRequest>& image_request =
+      account_fetches_[account_id].image_request;
+  if (image_request && image_request->url_with_size() == image_url_with_size) {
+    return;
+  }
 
   net::NetworkTrafficAnnotationTag traffic_annotation =
       net::DefineNetworkTrafficAnnotation("accounts_image_fetcher", R"(
@@ -371,12 +428,12 @@ void AccountFetcherService::FetchAccountImage(const CoreAccountId& account_id) {
         })");
 
   auto callback = base::BindOnce(&AccountFetcherService::OnImageFetched,
-                                 base::Unretained(this), account_id,
-                                 image_url_with_size.spec());
+                                 base::Unretained(this), account_id);
   image_fetcher::ImageFetcherParams params(traffic_annotation,
                                            kImageFetcherUmaClient);
-  GetOrCreateImageFetcher()->FetchImage(image_url_with_size,
-                                        std::move(callback), std::move(params));
+  image_request = std::make_unique<AccountImageRequest>(
+      std::move(image_url_with_size), std::move(callback));
+  image_request->Start(GetOrCreateImageFetcher(), std::move(params));
 }
 
 void AccountFetcherService::OnSomeAccountCapabilitiesFetched(
@@ -442,6 +499,10 @@ void AccountFetcherService::OnImageFetched(
     const std::string& image_url_with_size,
     const gfx::Image& image,
     const image_fetcher::RequestMetadata& metadata) {
+  if (auto it = account_fetches_.find(account_id);
+      it != account_fetches_.end()) {
+    it->second.image_request.reset();
+  }
   if (metadata.http_response_code != net::HTTP_OK) {
     DCHECK(image.IsEmpty());
     return;

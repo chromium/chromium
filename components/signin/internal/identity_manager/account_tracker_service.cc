@@ -320,16 +320,17 @@ void AccountTrackerService::SetAccountInfoFromUserInfo(
   base::UmaHistogramBoolean("Signin.AccountInPref.MatchingFetchedAccount",
                             accounts_matching);
 
-  if (accounts_matching) {
-    account_info.UpdateWith(user_info_copy);
-  } else {
+  if (!accounts_matching) {
     DLOG(ERROR) << "Cannot set account info from user info as account ids "
                    "do not match: existing_account_info = {"
                 << account_info << "} new_account_info = {" << user_info_copy
                 << "}";
+    return;
   }
 
-  SaveToPrefsAndMaybeNotifyAccountUpdated(account_info);
+  if (account_info.UpdateWith(user_info_copy)) {
+    SaveToPrefsAndMaybeNotifyAccountUpdated(account_info);
+  }
 }
 
 void AccountTrackerService::SetAccountImage(
