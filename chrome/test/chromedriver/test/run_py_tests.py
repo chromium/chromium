@@ -7248,7 +7248,22 @@ class ChromeDriverSiteIsolation(ChromeDriverBaseTestWithWebServer):
             `?depth=${depth - 1}&fanout=${fanout}`;
         document.body.appendChild(iframe);
       }
-      fetch('/frame_loaded', {cache: 'no-store'});
+      const maxRetries = 10;
+      const reportLoaded = (attempt = 0) => {
+        fetch('/frame_loaded', {cache: 'no-store'})
+            .then((response) => {
+              if (!response.ok) {
+                throw new Error(response.status);
+              }
+            })
+            .catch(() => {
+              if (attempt < maxRetries) {
+                const delayMs = Math.min(100 * (2 ** attempt), 2000);
+                setTimeout(() => reportLoaded(attempt + 1), delayMs);
+              }
+            });
+      };
+      reportLoaded();
       </script></body></html>''',
     )
     self._http_server.SetDataForPath(
@@ -7259,15 +7274,29 @@ class ChromeDriverSiteIsolation(ChromeDriverBaseTestWithWebServer):
       <button id="consent"
           onclick="document.cookie = 'consent=1'">Accept all</button>
       <script>
-      window.addEventListener('load', () => setTimeout(() => {
+      window.addEventListener('load', () => setTimeout(async () => {
         if (!document.cookie.includes('consent=1')) {
           return;
         }
-        for (let i = 0; i < %d; ++i) {
-          const iframe = document.createElement('iframe');
-          iframe.src = `http://ads${i}.test:${location.port}/sync_frame.html` +
-              '?depth=%d&fanout=%d';
-          document.body.appendChild(iframe);
+        // Load trees in small batches so concurrent loopback connections stay
+        // below Windows 10's 200-connection listen backlog cap while still
+        // attaching all OOPIFs before ChromeDriver handles the burst.
+        const total = %d;
+        const batchSize = 4;
+        for (let start = 0; start < total; start += batchSize) {
+          const end = Math.min(start + batchSize, total);
+          const batchLoaded = [];
+          for (let i = start; i < end; ++i) {
+            const iframe = document.createElement('iframe');
+            batchLoaded.push(new Promise((resolve) => {
+              iframe.addEventListener('load', resolve, {once: true});
+              iframe.addEventListener('error', resolve, {once: true});
+            }));
+            iframe.src = `http://ads${i}.test:${location.port}/sync_frame.html` +
+                '?depth=%d&fanout=%d';
+            document.body.appendChild(iframe);
+          }
+          await Promise.all(batchLoaded);
         }
       }, 100));
       </script>
@@ -7284,7 +7313,7 @@ class ChromeDriverSiteIsolation(ChromeDriverBaseTestWithWebServer):
     # attach burst, so wait for every frame to load while ChromeDriver is idle:
     # any driver command would handle the burst of the frames loaded so far.
     if not self.WaitForCondition(
-      lambda: loaded_frame_count >= frame_count, timeout=30
+      lambda: loaded_frame_count >= frame_count, timeout=90
     ):
       self.fail(
         'Expected %d frames to load, got %d' % (frame_count, loaded_frame_count)
