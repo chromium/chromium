@@ -35,6 +35,8 @@ import org.robolectric.shadows.ShadowInstrumentation;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.content.browser.selection.SelectionPopupControllerImpl;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.TestActivity;
@@ -120,7 +122,28 @@ public class TabModalPresenterUnitTest {
     }
 
     @Test
-    public void addDialogView_LargeFormFactorUi_SetsHorizontalLayoutMarginsOnly() {
+    @EnableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
+    public void addDialogView_LargeFormFactorUi_SetsHorizontalAndVerticalLayoutMargins() {
+        int expectedHorizontalMargin =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.modal_dialog_view_horizontal_margin_lff);
+        int expectedVerticalMargin =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.modal_dialog_view_vertical_margin_lff);
+
+        MarginLayoutParams params = showDialogAndGetLayoutParams();
+
+        assertEquals("Wrong left margin.", expectedHorizontalMargin, params.leftMargin);
+        assertEquals("Wrong right margin.", expectedHorizontalMargin, params.rightMargin);
+        assertEquals("Wrong top margin.", expectedVerticalMargin, params.topMargin);
+        assertEquals("Wrong bottom margin.", expectedVerticalMargin, params.bottomMargin);
+    }
+
+    @Test
+    @DisableFeatures(ModalDialogFeatureList.MODAL_DIALOG_UI_POLISH)
+    public void addDialogView_LargeFormFactorUi_UiPolishDisabled_SetsHorizontalLayoutMarginsOnly() {
         int expectedHorizontalMargin =
                 mActivity
                         .getResources()

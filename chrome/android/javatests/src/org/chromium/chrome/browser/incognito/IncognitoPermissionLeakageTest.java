@@ -6,7 +6,7 @@ package org.chromium.chrome.browser.incognito;
 
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
@@ -18,11 +18,13 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.doReturn;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
+import static org.chromium.chrome.browser.permissions.PermissionTestRule.scrollIntoView;
 
 import android.os.Build;
 
 import androidx.test.espresso.Espresso;
 import androidx.test.espresso.NoMatchingViewException;
+import androidx.test.espresso.matcher.ViewMatchers.Visibility;
 import androidx.test.filters.LargeTest;
 
 import org.hamcrest.Matchers;
@@ -136,8 +138,11 @@ public class IncognitoPermissionLeakageTest {
 
     private void grantPermission() {
         // TODO(crbug.com/531793849): See if we want to keep using ForgivingClickAction.
-        Espresso.onView(allOf(withText(anyOf(is("Allow"), is("Allow this time"))), isDisplayed()))
-                .perform(ForgivingClickAction.forgivingClick());
+        Espresso.onView(
+                        allOf(
+                                withText(anyOf(is("Allow"), is("Allow this time"))),
+                                withEffectiveVisibility(Visibility.VISIBLE)))
+                .perform(scrollIntoView(), ForgivingClickAction.forgivingClick());
     }
 
     private void blockPermission() {
@@ -148,8 +153,8 @@ public class IncognitoPermissionLeakageTest {
                                         anyOf(
                                                 containsString("Block"),
                                                 containsString("Never allow"))),
-                                isDisplayed()))
-                .perform(ForgivingClickAction.forgivingClick());
+                                withEffectiveVisibility(Visibility.VISIBLE)))
+                .perform(scrollIntoView(), ForgivingClickAction.forgivingClick());
     }
 
     /**

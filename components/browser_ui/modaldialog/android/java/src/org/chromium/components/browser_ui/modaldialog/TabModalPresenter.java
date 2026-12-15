@@ -277,7 +277,12 @@ public abstract class TabModalPresenter extends ModalDialogManager.Presenter {
             int horizontalMargin =
                     resources.getDimensionPixelSize(
                             R.dimen.modal_dialog_view_horizontal_margin_lff);
-            params.setMargins(horizontalMargin, /* top= */ 0, horizontalMargin, /* bottom= */ 0);
+            int verticalMargin =
+                    ModalDialogFeatureMap.sModalDialogUiPolish.isEnabled()
+                            ? resources.getDimensionPixelSize(
+                                    R.dimen.modal_dialog_view_vertical_margin_lff)
+                            : 0;
+            params.setMargins(horizontalMargin, verticalMargin, horizontalMargin, verticalMargin);
         }
 
         assumeNonNull(mDialogView).setBackgroundResource(R.drawable.dialog_bg_no_shadow);
