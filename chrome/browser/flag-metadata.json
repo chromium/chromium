@@ -2663,7 +2663,7 @@
   {
     "name": "cross-window-tab-group-operations",
     "owners": [ "mfiaz@google.com", "clank-large-form-factors@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "crostini-container-install",
@@ -9290,7 +9290,7 @@
   {
     "name": "tab-bottom-sheet-full-height",
     "owners": [ "mfiaz@google.com", "clank-tab-dev@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "tab-bottom-sheet-half-height",
