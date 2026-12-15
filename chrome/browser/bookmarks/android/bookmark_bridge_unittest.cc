@@ -252,6 +252,20 @@ TEST_F(BookmarkBridgeTest,
   EXPECT_THAT(account_reading_list_manager(), NotNull());
 }
 
+TEST_F(BookmarkBridgeTest, NotifiesJavaWhenFullyLoadedAtConstruction) {
+  // SetUp() already loaded every backend; the partner bookmarks shim is
+  // process-wide, so a bridge created now starts fully loaded and no later
+  // load event will arrive.
+  ASSERT_TRUE(bookmark_bridge()->loading_notification_sent_for_testing());
+
+  auto bridge = std::make_unique<BookmarkBridge>(
+      profile_, bookmark_model_.get(), managed_bookmark_service_,
+      dual_reading_list_model_.get(), partner_bookmarks_shim_,
+      identity_test_environment_->identity_manager());
+
+  EXPECT_TRUE(bridge->loading_notification_sent_for_testing());
+}
+
 TEST_F(BookmarkBridgeTest, TestGetMostRecentlyAddedUserBookmarkIdForUrl) {
   GURL url = GURL("http://foo.com");
 

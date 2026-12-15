@@ -326,6 +326,10 @@ class BookmarkBridge : public ProfileObserver,
   reading_list::ReadingListManager*
   GetAccountReadingListManagerIfAvailableForTesting();
 
+  bool loading_notification_sent_for_testing() const {
+    return loading_notification_sent_;
+  }
+
  private:
   base::android::ScopedJavaLocalRef<jobject> CreateJavaBookmark(
       const bookmarks::BookmarkNode* node);

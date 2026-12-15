@@ -286,17 +286,13 @@ BookmarkBridge::BookmarkBridge(
       base::BindRepeating(&BookmarkBridge::EditBookmarksEnabledChanged,
                           base::Unretained(this)));
 
-  NotifyIfDoneLoading();
-
-  // Since a sync or import could have started before this class is
-  // initialized, we need to make sure that our initial state is
-  // up to date.
-  if (bookmark_model_->IsDoingExtensiveChanges())
-    ExtensiveBookmarkChangesBeginning();
-
   java_bookmark_model_ = Java_BookmarkBridge_createBookmarkModel(
       base::android::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       profile_->GetJavaObject());
+
+  // Every backend may already be loaded (for example, the partner bookmarks
+  // shim is process-wide), so notify only after `java_bookmark_model_` exists.
+  NotifyIfDoneLoading();
 }
 
 BookmarkBridge::~BookmarkBridge() {
