@@ -14,6 +14,8 @@ buildflag_header("buildflags") {
 
 source_set("task_ui") {
   sources = [
+    "actor_task_client_ui_config.cc",
+    "actor_task_client_ui_config.h",
     "actor_task_ui_model.cc",
     "actor_task_ui_model.h",
   ]
@@ -21,6 +23,10 @@ source_set("task_ui") {
     "//base",
     "//components/actor/core:actor_surface",
     "//components/actor/core:task_id",
+  ]
+  deps = [
+    "//chrome/app:branded_strings",
+    "//chrome/app:generated_resources",
   ]
 }
 
@@ -54,12 +60,17 @@ source_set("impl") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [ "actor_task_ui_model_impl_unittest.cc" ]
+  sources = [
+    "actor_task_client_ui_config_unittest.cc",
+    "actor_task_ui_model_impl_unittest.cc",
+  ]
   deps = [
     ":impl",
     ":task_ui",
     "//base",
     "//base/test:test_support",
+    "//chrome/app:branded_strings",
+    "//chrome/app:generated_resources",
     "//chrome/browser/actor",
     "//chrome/browser/actor:impl_test_support",
     "//chrome/browser/actor:test_support",
@@ -77,6 +88,7 @@ source_set("unit_tests") {
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base",
     "//ui/base:test_support",
     "//ui/base/unowned_user_data",
   ]

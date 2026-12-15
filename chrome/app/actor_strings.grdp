@@ -231,4 +231,14 @@
   <message name="IDS_ACTOR_LEAVE_SITE_DIALOG_LEAVE_SITE" desc="Button text to confirm leaving the site and stopping the task." formatter_data="android_java">
     Leave
   </message>
+
+  <!-- Actor task client UI config strings -->
+  <!-- TODO(crbug.com/581401475): Finalize copy, add screenshots, and remove
+       translateable="false" before enabling actor task surfaces. -->
+  <message name="IDS_ACTOR_TASK_CLIENT_GEMINI_NAME" desc="Placeholder display name for actor tasks started by Gemini." translateable="false">
+    Gemini
+  </message>
+  <message name="IDS_ACTOR_TASK_CLIENT_GEMINI_OPEN_PARENT_TOOLTIP" desc="Placeholder tooltip for the button that opens the parent Gemini conversation for an actor task." translateable="false">
+    Open in Gemini
+  </message>
 </grit-part>

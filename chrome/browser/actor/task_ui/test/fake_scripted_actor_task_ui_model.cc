@@ -20,6 +20,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/task_ui/actor_task_client_ui_config.h"
 #include "chrome/browser/actor/task_ui/test/fake_actor_task_ui_model.h"
 
 namespace actor {
@@ -35,9 +36,9 @@ using Step = FakeScriptedActorTaskUiModel::Step;
 using TaskScript = FakeScriptedActorTaskUiModel::TaskScript;
 using Scenario = FakeScriptedActorTaskUiModel::Scenario;
 
+// Unknown client ID used by non-interactive scenarios to exercise the neutral
+// Chrome fallback config.
 constexpr std::string_view kCallerDefault = "fake_caller";
-constexpr std::string_view kCallerPasswordChange = "password_change";
-constexpr std::string_view kCallerRemoteAssistant = "remote_assistant";
 
 bool DefaultWaitForResume(Lifecycle lifecycle) {
   return lifecycle == Lifecycle::kPaused ||
@@ -75,7 +76,7 @@ constexpr NamedScenario kNamedScenarios[] = {
     {"success",
      [] {
        return SingleTask(
-           kCallerDefault,
+           kGeminiClientId,
            {
                Step::SetLifecycle(Lifecycle::kRunning, base::Milliseconds(500),
                                   "navigating"),
@@ -92,7 +93,7 @@ constexpr NamedScenario kNamedScenarios[] = {
     {"sign-in",
      [] {
        return SingleTask(
-           kCallerDefault,
+           kGeminiClientId,
            {
                Step::SetLifecycle(Lifecycle::kRunning, base::Milliseconds(500),
                                   "navigating"),
@@ -111,7 +112,7 @@ constexpr NamedScenario kNamedScenarios[] = {
     {"confirmation",
      [] {
        return SingleTask(
-           kCallerDefault,
+           kGeminiClientId,
            {
                Step::SetLifecycle(Lifecycle::kRunning, base::Milliseconds(500),
                                   "preparing"),
@@ -143,24 +144,23 @@ constexpr NamedScenario kNamedScenarios[] = {
            Step::AppendWorklog("Applying your choice", base::Seconds(1)));
        steps.push_back(
            Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(1)));
-       return SingleTask(kCallerRemoteAssistant, std::move(steps));
+       return SingleTask(kGeminiClientId, std::move(steps));
      }},
     {"act-on-page",
      [] {
        return SingleTask(
-           kCallerPasswordChange,
+           kGeminiClientId,
            {
                Step::SetLifecycle(Lifecycle::kRunning, base::Milliseconds(500),
                                   "navigating"),
-               Step::AppendWorklog("Opening password settings",
+               Step::AppendWorklog("Opening account settings",
                                    base::Seconds(1)),
                Step::RequestUser(
                    UserRequest::Kind::kActOnPage,
                    "Complete the verification check on the page.",
                    {Control::kStop, Control::kTakeOver, Control::kResume},
                    base::Seconds(1)),
-               Step::AppendWorklog("Saving the updated password",
-                                   base::Seconds(1)),
+               Step::AppendWorklog("Completing the update", base::Seconds(1)),
                Step::Finish(Lifecycle::kSucceeded, "ok", base::Seconds(1)),
            });
      }},
@@ -216,7 +216,7 @@ constexpr NamedScenario kNamedScenarios[] = {
        {
          TaskScript script;
          script.initial_task =
-             MakeInitialTask(kCallerPasswordChange, Lifecycle::kFailed);
+             MakeInitialTask(kPasswordChangeClientId, Lifecycle::kFailed);
          script.initial_task.outcome_code = "action_failed";
          script.initial_task.worklog.push_back(
              {base::Time(), "Could not find the form"});
@@ -226,7 +226,7 @@ constexpr NamedScenario kNamedScenarios[] = {
        {
          TaskScript script;
          script.initial_task =
-             MakeInitialTask(kCallerRemoteAssistant, Lifecycle::kPaused);
+             MakeInitialTask(kGeminiClientId, Lifecycle::kPaused);
          script.initial_task.worklog.push_back(
              {base::Time(), "Paused by the user"});
          script.steps = {
@@ -239,7 +239,7 @@ constexpr NamedScenario kNamedScenarios[] = {
        {
          TaskScript script;
          script.initial_task =
-             MakeInitialTask(kCallerDefault, Lifecycle::kNeedsUser);
+             MakeInitialTask(kGeminiClientId, Lifecycle::kNeedsUser);
          script.initial_task.user_request = UserRequest{
              .kind = UserRequest::Kind::kSignIn,
              .message = "Sign in to continue.",
@@ -254,7 +254,7 @@ constexpr NamedScenario kNamedScenarios[] = {
        {
          TaskScript script;
          script.initial_task =
-             MakeInitialTask(kCallerRemoteAssistant, Lifecycle::kRunning);
+             MakeInitialTask(kGeminiClientId, Lifecycle::kRunning);
          script.initial_task.phase = "working";
          script.steps = {
              Step::AppendWorklog("Scanning the page", base::Seconds(1)),
