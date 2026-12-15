@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CONTENT_AREA_USER_PROVIDER_H_
 #define COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CONTENT_AREA_USER_PROVIDER_H_
 
+#include <optional>
+#include <string>
 #include <string_view>
 
 #include "base/containers/span.h"
@@ -16,10 +18,44 @@ class IdentityManager;
 
 namespace enterprise_connectors {
 
+// The step of the URL heuristic that produced its answer.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+//
+// LINT.IfChange(ContentAreaAccountUrlHeuristicStep)
+enum class ContentAreaAccountUrlHeuristicStep {
+  // Only one account is signed in on the web.
+  kSingleAccount = 0,
+  // The account index in the tab URL.
+  kUrlIndex = 1,
+  // The account index in the URL of the OneGoogle Bar frame.
+  kOgsFrame = 2,
+  // The account index in a URL of the referrer chain.
+  kReferrerChain = 3,
+  // No index was found, so the first signed-in account was guessed.
+  kDefaultAccount = 4,
+  kMaxValue = kDefaultAccount,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseContentAreaAccountUrlHeuristicStep)
+// An account found by the URL heuristic.
+struct UrlHeuristicAccount {
+  std::string email;
+  // The step of the URL heuristic that produced `email`.
+  ContentAreaAccountUrlHeuristicStep step;
+};
+
 // Returns email of the active Gaia user based on the values provided by
 // tab url and identity manager. Only returns a value for google.com sites.
 std::string GetActiveContentAreaUser(signin::IdentityManager* im,
                                      const GURL& tab_url);
+
+// Same as `GetActiveContentAreaUser()`, but also returns how the account was
+// found: `kSingleAccount` or `kUrlIndex`. Returns `std::nullopt` if no account
+// was found.
+std::optional<UrlHeuristicAccount> GetActiveContentAreaAccount(
+    signin::IdentityManager* im,
+    const GURL& tab_url);
 
 // Returns email of the active Gaia user based on the values found in the
 // provided frame URL and identity manager. Only returns a value if `tab_url` is

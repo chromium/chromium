@@ -748,7 +748,7 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Default (first) account guessed"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/enterprise/connectors/analysis/content_area_account_metrics.h:ContentAreaAccountUrlHeuristicStep) -->
+<!-- LINT.ThenChange(//components/enterprise/connectors/core/content_area_user_provider.h:ContentAreaAccountUrlHeuristicStep) -->
 
 <enum name="EnterpriseCrdSessionResultCode">
   <summary>Types of CRD sessions connection request result code.</summary>

@@ -7,6 +7,8 @@
 
 #include <string>
 
+#include "components/enterprise/connectors/core/content_area_user_provider.h"
+
 class GURL;
 
 namespace enterprise_connectors {
@@ -62,27 +64,6 @@ enum class ContentAreaAccountFallbackReason {
   kMaxValue = kNoLivePage,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseContentAreaAccountFallbackReason)
-
-// The step of the URL heuristic that produced its answer.
-//
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-//
-// LINT.IfChange(ContentAreaAccountUrlHeuristicStep)
-enum class ContentAreaAccountUrlHeuristicStep {
-  // Only one account is signed in on the web.
-  kSingleAccount = 0,
-  // The account index in the tab URL.
-  kUrlIndex = 1,
-  // The account index in the URL of the OneGoogle Bar frame.
-  kOgsFrame = 2,
-  // The account index in a URL of the referrer chain.
-  kReferrerChain = 3,
-  // No index was found, so the first signed-in account was guessed.
-  kDefaultAccount = 4,
-  kMaxValue = kDefaultAccount,
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/enterprise/enums.xml:EnterpriseContentAreaAccountUrlHeuristicStep)
 
 // Returns the histogram suffix for the site shown at `tab_url`. For a
 // Workspace site it is the first label of the site's domain, capitalized, for

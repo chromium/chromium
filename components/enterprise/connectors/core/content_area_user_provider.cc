@@ -5,7 +5,10 @@
 #include "components/enterprise/connectors/core/content_area_user_provider.h"
 
 #include <array>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/containers/span.h"
 #include "base/feature_list.h"
@@ -74,38 +77,56 @@ std::optional<size_t> GetUserIndex(const GURL& url) {
   return std::nullopt;
 }
 
-std::string GetEmailFromUrl(signin::IdentityManager* im, const GURL& url) {
+std::optional<UrlHeuristicAccount> GetAccountFromUrl(
+    signin::IdentityManager* im,
+    const GURL& url) {
   if (!im) {
-    return "";
+    return std::nullopt;
   }
 
   auto accounts = im->GetAccountsInCookieJar();
-
+  UrlHeuristicAccount account;
   if (accounts.GetAllAccounts().size() == 1) {
-    return accounts.GetAllAccounts()[0].email;
+    account.email = accounts.GetAllAccounts()[0].email;
+    account.step = ContentAreaAccountUrlHeuristicStep::kSingleAccount;
+  } else {
+    std::optional<size_t> user_index = GetUserIndex(url);
+    if (!user_index.has_value() ||
+        *user_index >= accounts.GetAllAccounts().size()) {
+      return std::nullopt;
+    }
+    account.email = accounts.GetAllAccounts()[*user_index].email;
+    account.step = ContentAreaAccountUrlHeuristicStep::kUrlIndex;
   }
 
-  std::optional<size_t> user_index = GetUserIndex(url);
-  if (!user_index.has_value()) {
-    return "";
+  if (account.email.empty()) {
+    return std::nullopt;
   }
+  return account;
+}
 
-  if (*user_index >= accounts.GetAllAccounts().size()) {
-    return "";
-  }
-
-  return accounts.GetAllAccounts()[*user_index].email;
+std::string GetEmailFromUrl(signin::IdentityManager* im, const GURL& url) {
+  std::optional<UrlHeuristicAccount> account = GetAccountFromUrl(im, url);
+  return account ? std::move(account->email) : std::string();
 }
 
 }  // namespace
 
 std::string GetActiveContentAreaUser(signin::IdentityManager* im,
                                      const GURL& tab_url) {
+  std::optional<UrlHeuristicAccount> account =
+      GetActiveContentAreaAccount(im, tab_url);
+  return account ? std::move(account->email) : std::string();
+}
+
+std::optional<UrlHeuristicAccount> GetActiveContentAreaAccount(
+    signin::IdentityManager* im,
+    const GURL& tab_url) {
   if (!IncludeContentAreaAccountEmail(tab_url, kGoogleDomains)) {
-    return "";
+    return std::nullopt;
   }
 
-  return GetEmailFromUrl(im, tab_url);
+  return GetAccountFromUrl(im, tab_url);
 }
 
 std::string GetActiveFrameUser(signin::IdentityManager* im,

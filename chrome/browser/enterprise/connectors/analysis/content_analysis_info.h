@@ -6,12 +6,14 @@
 #define CHROME_BROWSER_ENTERPRISE_CONNECTORS_ANALYSIS_CONTENT_ANALYSIS_INFO_H_
 
 #include <optional>
+#include <string>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_service.h"
 #include "components/enterprise/connectors/core/content_analysis_info_base.h"
+#include "components/enterprise/connectors/core/content_area_user_provider.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "content/public/browser/clipboard_types.h"
 
@@ -43,6 +45,12 @@ class ContentAnalysisInfo : public ContentAnalysisInfoBase {
   // Defaults to `std::nullopt`.
   std::optional<::safe_browsing::ExtensionTelemetryReportRequest::ExtensionInfo>
   extension_initiator() const override;
+
+ private:
+  // Infers the account from URLs and the Gaia cookie jar. Returns
+  // `std::nullopt` if no account was found. Must only be called if
+  // `CanRetrieveActiveUser(tab_url())` is true.
+  std::optional<UrlHeuristicAccount> GetUrlHeuristicAccount() const;
 };
 
 // Simple implementation of `ContentAnalysisInfo` meant to obtain the value

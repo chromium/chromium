@@ -4,6 +4,9 @@
 
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_info.h"
 
+#include <utility>
+
+#include "base/check.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/feature_list.h"
 #include "base/strings/string_number_conversions.h"
@@ -43,11 +46,25 @@ std::string ContentAnalysisInfo::GetContentAreaAccountEmail() const {
     return "";
   }
 
-  std::string email = GetActiveContentAreaUser(identity_manager(), tab_url());
-  if (!email.empty()) {
-    return email;
+  std::optional<UrlHeuristicAccount> account = GetUrlHeuristicAccount();
+  if (!account) {
+    return "";
+  }
+  return std::move(account->email);
+}
+
+std::optional<UrlHeuristicAccount> ContentAnalysisInfo::GetUrlHeuristicAccount()
+    const {
+  DCHECK(CanRetrieveActiveUser(tab_url()));
+
+  using Step = ContentAreaAccountUrlHeuristicStep;
+
+  if (std::optional<UrlHeuristicAccount> account =
+          GetActiveContentAreaAccount(identity_manager(), tab_url())) {
+    return account;
   }
 
+  std::string email;
   if (web_contents()) {
     web_contents()->GetOutermostWebContents()->ForEachRenderFrameHost(
         [&email, this](content::RenderFrameHost* rfh) {
@@ -59,7 +76,7 @@ std::string ContentAnalysisInfo::GetContentAreaAccountEmail() const {
   }
 
   if (!email.empty()) {
-    return email;
+    return UrlHeuristicAccount{std::move(email), Step::kOgsFrame};
   }
 
   auto referrers = referrer_chain();
@@ -69,12 +86,16 @@ std::string ContentAnalysisInfo::GetContentAreaAccountEmail() const {
       email = GetActiveContentAreaUser(identity_manager(), referrer_url);
 
       if (!email.empty()) {
-        return email;
+        return UrlHeuristicAccount{std::move(email), Step::kReferrerChain};
       }
     }
   }
 
-  return GetDefaultActiveUser(identity_manager(), tab_url());
+  email = GetDefaultActiveUser(identity_manager(), tab_url());
+  if (!email.empty()) {
+    return UrlHeuristicAccount{std::move(email), Step::kDefaultAccount};
+  }
+  return std::nullopt;
 }
 
 std::optional<::safe_browsing::ExtensionTelemetryReportRequest::ExtensionInfo>
