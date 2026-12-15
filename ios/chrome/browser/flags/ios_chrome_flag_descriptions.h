@@ -658,11 +658,6 @@ inline constexpr char kDisableLensCameraDescription[] =
     "camera menu when Google is the selected search engine, accessible from "
     "the home screen widget, new tab page, and keyboard, is disabled.";
 
-inline constexpr char kDisplayTracingName[] = "Display Tracing";
-inline constexpr char kDisplayTracingDescription[] =
-    "Enables display and input latency tracing instrumentation on view "
-    "controllers.";
-
 inline constexpr char kDomainLevelSitePermissionsName[] =
     "Domain Level Site Permissions";
 inline constexpr char kDomainLevelSitePermissionsDescription[] =

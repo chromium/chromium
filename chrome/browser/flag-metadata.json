@@ -3184,11 +3184,6 @@
     "expiry_milestone": 150
   },
   {
-    "name": "display-tracing",
-    "owners": [ "junov@chromium.org", "bling-flags@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "document-picture-in-picture-animate-resize",
     "owners": [ "steimel@chromium.org", "media-dev@chromium.org" ],
     "expiry_milestone": 171
