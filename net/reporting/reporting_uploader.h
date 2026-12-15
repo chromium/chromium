@@ -31,8 +31,13 @@ class NET_EXPORT ReportingUploader {
   enum class Outcome { SUCCESS, REMOVE_ENDPOINT, FAILURE };
 
   using UploadCallback = base::OnceCallback<void(Outcome outcome)>;
+  // Called before starting a payload request and when following a redirect on
+  // a payload request, with the request and the target URL for the upcoming
+  // hop (`request->url()` on initial start, `redirect_info.new_url` on
+  // redirect). Implementations should remove any previously-attached headers
+  // that are not eligible for the target URL.
   using PrepareUploadRequestCallback =
-      base::RepeatingCallback<void(URLRequest*)>;
+      base::RepeatingCallback<void(const GURL&, URLRequest*)>;
 
   virtual ~ReportingUploader();
 

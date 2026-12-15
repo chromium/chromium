@@ -2132,10 +2132,14 @@ void NetworkContext::OnReportingObserverDisconnect(
 }
 
 void NetworkContext::AddVariationsHeadersToReportingRequest(
+    const GURL& target_url,
     net::URLRequest* request) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Always remove any existing X-Client-Data header first so redirects to
+  // non-Google or ineligible URLs do not retain it.
+  request->RemoveRequestHeaderByName(variations::kClientDataHeader);
   variations::AppendVariationsHeaderWithCustomValue(
-      request->url(),
+      target_url,
       IsIncognitoFromParams(*params_) ? variations::InIncognito::kYes
                                       : variations::InIncognito::kNo,
       variations_headers_.get(), request);

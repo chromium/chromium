@@ -2404,12 +2404,18 @@ TEST_F(NetworkContextTest, AddVariationsHeadersToReportingRequest) {
       google_url, net::DEFAULT_PRIORITY, nullptr, TRAFFIC_ANNOTATION_FOR_TESTS,
       net::handles::kInvalidNetworkHandle);
 
-  network_context->AddVariationsHeadersToReportingRequest(request.get());
+  network_context->AddVariationsHeadersToReportingRequest(google_url,
+                                                          request.get());
 
   std::optional<std::string> value =
       request->extra_request_headers().GetHeader("X-Client-Data");
   EXPECT_TRUE(value.has_value());
   EXPECT_EQ("abc", *value);
+
+  // Redirecting to a non-Google URL must strip X-Client-Data.
+  network_context->AddVariationsHeadersToReportingRequest(
+      GURL("https://example.com"), request.get());
+  EXPECT_FALSE(request->extra_request_headers().HasHeader("X-Client-Data"));
 }
 
 TEST_F(NetworkContextTest, AddVariationsHeadersToReportingRequestIncognito) {
@@ -2438,7 +2444,8 @@ TEST_F(NetworkContextTest, AddVariationsHeadersToReportingRequestIncognito) {
       google_url, net::DEFAULT_PRIORITY, nullptr, TRAFFIC_ANNOTATION_FOR_TESTS,
       net::handles::kInvalidNetworkHandle);
 
-  network_context->AddVariationsHeadersToReportingRequest(request.get());
+  network_context->AddVariationsHeadersToReportingRequest(google_url,
+                                                          request.get());
 
   std::optional<std::string> value =
       request->extra_request_headers().GetHeader("X-Client-Data");

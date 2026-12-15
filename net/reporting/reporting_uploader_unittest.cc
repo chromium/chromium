@@ -114,15 +114,21 @@ std::unique_ptr<test_server::HttpResponse> ReturnInvalidResponse(
       "", "Not a valid HTTP response.");
 }
 
-void PrepareUploadRequest(int* count, URLRequest* request) {
+void PrepareUploadRequest(int* count,
+                          const GURL& target_url,
+                          URLRequest* request) {
   ++(*count);
   request->SetExtraRequestHeaderByName("Foo", "Bar", true);
 }
 
 void CheckExtraHeader(const test_server::HttpRequest& request) {
   auto it = request.headers.find("Foo");
-  EXPECT_TRUE(it != request.headers.end());
-  EXPECT_EQ("Bar", it->second);
+  if (request.method == test_server::METHOD_OPTIONS) {
+    EXPECT_TRUE(it == request.headers.end());
+  } else {
+    EXPECT_TRUE(it != request.headers.end());
+    EXPECT_EQ("Bar", it->second);
+  }
 }
 
 class TestUploadCallback {
@@ -992,23 +998,24 @@ TEST_F(ReportingUploaderTest, DontUseEmbeddedCredentials) {
                     ->GetEntriesSizeForTesting());
 }
 
-// Both the OPTIONS preflight and the POST payload request must set
-// `LOAD_DO_NOT_USE_EMBEDDED_IDENTITY`.
-TEST_F(ReportingUploaderTest, PreflightAndPayloadDisallowEmbeddedIdentity) {
+// The POST payload request must set `LOAD_DO_NOT_USE_EMBEDDED_IDENTITY` (and
+// `PrepareUploadRequestCallback` is only invoked for the payload request, not
+// the OPTIONS preflight).
+TEST_F(ReportingUploaderTest, PayloadDisallowsEmbeddedIdentity) {
   server_.RegisterRequestHandler(base::BindRepeating(&AllowPreflight));
   server_.RegisterRequestHandler(base::BindRepeating(&ReturnResponse, HTTP_OK));
   ASSERT_TRUE(server_.Start());
 
   std::vector<std::string> observed_methods;
   auto uploader = ReportingUploader::Create(
-      context_.get(),
-      base::BindRepeating(
-          [](std::vector<std::string>* methods, URLRequest* request) {
-            methods->push_back(request->method());
-            EXPECT_TRUE(request->load_flags() &
-                        LOAD_DO_NOT_USE_EMBEDDED_IDENTITY);
-          },
-          &observed_methods));
+      context_.get(), base::BindRepeating(
+                          [](std::vector<std::string>* methods,
+                             const GURL& target_url, URLRequest* request) {
+                            methods->push_back(request->method());
+                            EXPECT_TRUE(request->load_flags() &
+                                        LOAD_DO_NOT_USE_EMBEDDED_IDENTITY);
+                          },
+                          &observed_methods));
 
   TestUploadCallback callback;
   uploader->StartUpload(kOrigin, server_.GetURL("/"),
@@ -1018,7 +1025,34 @@ TEST_F(ReportingUploaderTest, PreflightAndPayloadDisallowEmbeddedIdentity) {
   callback.WaitForCall();
 
   EXPECT_EQ(ReportingUploader::Outcome::SUCCESS, callback.outcome());
-  EXPECT_EQ((std::vector<std::string>{"OPTIONS", "POST"}), observed_methods);
+  EXPECT_EQ((std::vector<std::string>{"POST"}), observed_methods);
+}
+
+// Cross-origin OPTIONS preflight requests must not use credentials embedded in
+// the URL, nor add those credentials to the `HttpAuthCache`.
+TEST_F(ReportingUploaderTest, PreflightDontUseEmbeddedCredentials) {
+  std::atomic<int> request_count = 0;
+  std::atomic<int> authorized_request_count = 0;
+  server_.RegisterRequestHandler(base::BindRepeating(
+      &ReturnAuthChallenge, &request_count, &authorized_request_count));
+  ASSERT_TRUE(server_.Start());
+
+  TestUploadCallback callback;
+  uploader_->StartUpload(
+      kOrigin, ReplaceUrlCredentials(server_.GetURL("/"), "user", "pass"),
+      IsolationInfo::CreateTransient(/*nonce=*/std::nullopt), kUploadBody, 0,
+      /*eligible_for_credentials=*/false, callback.callback());
+  callback.WaitForCall();
+
+  ASSERT_TRUE(server_.ShutdownAndWaitUntilComplete());
+
+  EXPECT_EQ(ReportingUploader::Outcome::FAILURE, callback.outcome());
+  EXPECT_EQ(1, request_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(0, authorized_request_count.load(std::memory_order_relaxed));
+  EXPECT_EQ(0u, context_->http_transaction_factory()
+                    ->GetSession()
+                    ->http_auth_cache()
+                    ->GetEntriesSizeForTesting());
 }
 
 void CheckNoCookie(const test_server::HttpRequest& request) {
@@ -1386,10 +1420,87 @@ TEST_F(ReportingUploaderTest, PrepareUploadRequestCallback) {
                         kUploadBody, 0, false, callback.callback());
   callback.WaitForCall();
 
-  // The callback should be invoked for both the preflight and the payload
-  // request.
-  EXPECT_EQ(2, prepare_count);
+  // The callback should be invoked only for the payload request, not the
+  // OPTIONS preflight.
+  EXPECT_EQ(1, prepare_count);
   EXPECT_EQ(ReportingUploader::Outcome::SUCCESS, callback.outcome());
+}
+
+TEST_F(ReportingUploaderTest, PreflightRedirectFails) {
+  bool redirect_followed = false;
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&ReturnRedirect, kRedirectPath));
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&CheckRedirect, &redirect_followed));
+  ASSERT_TRUE(server_.Start());
+
+  TestUploadCallback callback;
+  uploader_->StartUpload(kOrigin, server_.GetURL("/"),
+                         IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+                         kUploadBody, 0, false, callback.callback());
+  callback.WaitForCall();
+
+  EXPECT_FALSE(redirect_followed);
+  EXPECT_EQ(ReportingUploader::Outcome::FAILURE, callback.outcome());
+}
+
+TEST_F(ReportingUploaderTest, PrepareUploadRequestCallbackOnPayloadRedirect) {
+  std::atomic<bool> saw_header_on_initial_post = false;
+  std::atomic<bool> saw_header_on_redirected_request = false;
+  server_.RegisterRequestMonitor(base::BindRepeating(
+      [](std::atomic<bool>* saw_initial,
+         std::atomic<bool>* saw_redirected_header,
+         const test_server::HttpRequest& request) {
+        if (request.method == test_server::METHOD_OPTIONS) {
+          return;
+        }
+        bool has_header = request.headers.contains("Foo");
+        if (request.relative_url == "/") {
+          saw_initial->store(has_header, std::memory_order_relaxed);
+        } else if (request.relative_url == kRedirectPath) {
+          saw_redirected_header->store(has_header, std::memory_order_relaxed);
+        }
+      },
+      &saw_header_on_initial_post, &saw_header_on_redirected_request));
+  server_.RegisterRequestHandler(base::BindRepeating(&AllowPreflight));
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&ReturnRedirect, kRedirectPath));
+  bool followed = false;
+  server_.RegisterRequestHandler(
+      base::BindRepeating(&CheckRedirect, &followed));
+  ASSERT_TRUE(server_.Start());
+
+  std::vector<GURL> prepared_urls;
+  auto uploader = ReportingUploader::Create(
+      context_.get(), base::BindRepeating(
+                          [](std::vector<GURL>* urls, const GURL& target_url,
+                             URLRequest* request) {
+                            urls->push_back(target_url);
+                            request->RemoveRequestHeaderByName("Foo");
+                            if (target_url.path() == "/") {
+                              request->SetExtraRequestHeaderByName("Foo", "Bar",
+                                                                   true);
+                            }
+                          },
+                          &prepared_urls));
+
+  const GURL initial_url = server_.GetURL("/");
+  const GURL redirect_url = server_.GetURL(kRedirectPath);
+
+  TestUploadCallback callback;
+  uploader->StartUpload(kOrigin, initial_url,
+                        IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+                        kUploadBody, 0, false, callback.callback());
+  callback.WaitForCall();
+
+  ASSERT_TRUE(server_.ShutdownAndWaitUntilComplete());
+
+  EXPECT_TRUE(followed);
+  EXPECT_EQ(ReportingUploader::Outcome::SUCCESS, callback.outcome());
+  EXPECT_TRUE(saw_header_on_initial_post.load(std::memory_order_relaxed));
+  EXPECT_FALSE(
+      saw_header_on_redirected_request.load(std::memory_order_relaxed));
+  EXPECT_EQ((std::vector<GURL>{initial_url, redirect_url}), prepared_urls);
 }
 
 // A `URLRequestJob` that remains pending until killed, and when killed

@@ -871,7 +871,8 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
       const std::vector<net::ReportingEndpoint>& endpoints) override;
   void OnReportUpdated(const net::ReportingReport* service_report) override;
   void OnReportingObserverDisconnect(mojo::RemoteSetElementId mojo_id);
-  void AddVariationsHeadersToReportingRequest(net::URLRequest* request);
+  void AddVariationsHeadersToReportingRequest(const GURL& target_url,
+                                              net::URLRequest* request);
 #endif  // BUILDFLAG(ENABLE_REPORTING)
 
   // Checks whether network access for the network restrictions ID

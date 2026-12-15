@@ -11,6 +11,7 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/containers/map_util.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_split.h"
@@ -198,10 +199,6 @@ class ReportingUploaderImpl : public ReportingUploader, URLRequest::Delegate {
     // reports.)
     upload->request->set_reporting_upload_depth(upload->max_depth + 1);
 
-    if (prepare_upload_request_callback_) {
-      prepare_upload_request_callback_.Run(upload->request.get());
-    }
-
     URLRequest* raw_request = upload->request.get();
     uploads_[raw_request] = std::move(upload);
     raw_request->Start();
@@ -310,7 +307,8 @@ class ReportingUploaderImpl : public ReportingUploader, URLRequest::Delegate {
     upload->request->set_reporting_upload_depth(upload->max_depth + 1);
 
     if (prepare_upload_request_callback_) {
-      prepare_upload_request_callback_.Run(upload->request.get());
+      prepare_upload_request_callback_.Run(upload->request->url(),
+                                           upload->request.get());
     }
 
     URLRequest* raw_request = upload->request.get();
@@ -328,6 +326,15 @@ class ReportingUploaderImpl : public ReportingUploader, URLRequest::Delegate {
       return;
     }
 
+    PendingUpload* upload = base::FindPtrOrNull(uploads_, request);
+    CHECK(upload);
+
+    // Per Fetch, CORS preflight requests must fail on redirect.
+    if (upload->state == PendingUpload::SENDING_PREFLIGHT) {
+      request->Cancel();
+      return;
+    }
+
     // Uploads are CORS-mode requests, so Fetch fails redirects to URLs that
     // include credentials whenever the new URL is cross-origin with
     // `report_origin` or response tainting has become "cors" (i.e. any prior
@@ -335,9 +342,7 @@ class ReportingUploaderImpl : public ReportingUploader, URLRequest::Delegate {
     // https://fetch.spec.whatwg.org/#http-redirect-fetch.
     if (redirect_info.new_url.has_username() ||
         redirect_info.new_url.has_password()) {
-      auto it = uploads_.find(request);
-      CHECK(it != uploads_.end());
-      const url::Origin& report_origin = it->second->report_origin;
+      const url::Origin& report_origin = upload->report_origin;
       const bool all_same_origin =
           report_origin.IsSameOriginWith(redirect_info.new_url) &&
           std::ranges::all_of(request->url_chain(),
@@ -348,6 +353,10 @@ class ReportingUploaderImpl : public ReportingUploader, URLRequest::Delegate {
         request->Cancel();
         return;
       }
+    }
+
+    if (prepare_upload_request_callback_) {
+      prepare_upload_request_callback_.Run(redirect_info.new_url, request);
     }
   }
 
