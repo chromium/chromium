@@ -74,7 +74,6 @@
 #if BUILDFLAG(ENABLE_PDF)
 // GN doesn't understand buildflags, erroring on Android builds
 #include "components/pdf/browser/pdf_document_helper.h"  // nogncheck
-#include "components/pdf/common/constants.h"             // nogncheck
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 namespace {
@@ -223,19 +222,6 @@ void RequestAxTreeSnapshotForModelPrototyping(
 }
 
 #if BUILDFLAG(ENABLE_PDF)
-// Returns the PDFHelper associated with the given web contents. Returns nullptr
-// if one does not exist.
-pdf::PDFDocumentHelper* MaybeGetFullPagePdfHelper(
-    content::WebContents* contents) {
-  // MIME type associated with `contents` must be `application/pdf` for a
-  // full-page PDF.
-  if (contents->GetContentsMimeType() != pdf::kPDFMimeType) {
-    return nullptr;
-  }
-
-  return pdf::PDFDocumentHelper::MaybeGetForWebContents(*contents);
-}
-
 void OnRequestPdfBytesForModelPrototyping(
     AiDataKeyedService::AiDataCallback continue_callback,
     pdf::mojom::PdfListener::GetPdfBytesStatus status,
@@ -260,7 +246,8 @@ void RequestPdfBytesForModelPrototyping(
   TRACE_EVENT0("browser", "RequestPdfBytesForModelPrototyping");
   CHECK(web_contents, base::NotFatalUntil::M161);
 
-  pdf::PDFDocumentHelper* pdf_helper = MaybeGetFullPagePdfHelper(web_contents);
+  pdf::PDFDocumentHelper* pdf_helper =
+      pdf::PDFDocumentHelper::MaybeGetForFullPagePdf(*web_contents);
   if (!pdf_helper) {
     std::move(continue_callback)
         .Run(std::make_optional<AiDataKeyedService::BrowserData>());

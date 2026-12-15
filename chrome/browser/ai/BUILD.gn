@@ -157,10 +157,7 @@ source_set("impl") {
     ]
   }
   if (enable_pdf) {
-    deps += [
-      "//components/pdf/browser",
-      "//components/pdf/common:constants",
-    ]
+    deps += [ "//components/pdf/browser" ]
   }
 }
 
