@@ -51,6 +51,14 @@ class FileMonitor {
   virtual ~FileMonitor() = default;
 };
 
+// Returns true if `path` is a direct child entry within `download_dir`.
+// When `enforce_windows_filename_rules` is true, also rejects Windows-unsafe
+// basenames (trailing dots/spaces, wildcards, colons, and reserved names) on
+// all platforms; otherwise applies those checks only on Windows.
+bool IsPathInDownloadDirectory(const base::FilePath& download_dir,
+                               const base::FilePath& path,
+                               bool enforce_windows_filename_rules);
+
 }  // namespace download
 
 #endif  // COMPONENTS_DOWNLOAD_INTERNAL_BACKGROUND_SERVICE_FILE_MONITOR_H_
