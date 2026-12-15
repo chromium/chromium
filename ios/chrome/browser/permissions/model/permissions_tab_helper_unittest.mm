@@ -431,6 +431,45 @@ TEST_F(PermissionsTabHelperTest,
                                      ContentSettingsType::MEDIASTREAM_CAMERA));
 }
 
+// Tests that when `kDomainLevelSitePermissions` is enabled, dismissing the
+// dialog denies the request without committing persistent changes to
+// `HostContentSettingsMap` and records `kDismissed`.
+TEST_F(PermissionsTabHelperTest,
+       TestPresentDialogDismissedDoesNotCommitContentSetting) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kDomainLevelSitePermissions);
+  base::HistogramTester histogram_tester;
+
+  web_state_.SetCurrentURL(GURL(kTestURL));
+  PermissionsTabHelper* tab_helper =
+      PermissionsTabHelper::FromWebState(&web_state_);
+
+  base::test::TestFuture<web::PermissionDecision> decision_future;
+  tab_helper->PresentPermissionsDecisionDialogWithCompletionHandler(
+      @[ @(web::PermissionMicrophone) ],
+      base::CallbackToBlock(decision_future.GetCallback()));
+
+  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+      &web_state_, OverlayModality::kWebContentArea);
+  ASSERT_EQ(1U, queue->size());
+
+  queue->front_request()->GetCallbackManager()->SetCompletionResponse(
+      OverlayResponse::CreateWithInfo<PermissionsDialogResponse>(
+          PermissionDialogDecision::kDismissed));
+  queue->CancelAllRequests();
+
+  EXPECT_EQ(web::PermissionDecisionDeny, decision_future.Get());
+  histogram_tester.ExpectUniqueSample(
+      kPermissionsPromptAudioCaptureModalDialogActionHistogram,
+      PermissionPromptAction::kDismissed, 1);
+
+  scoped_refptr<HostContentSettingsMap> settings_map =
+      ios::HostContentSettingsMapFactory::GetForProfile(profile_.get());
+  EXPECT_EQ(CONTENT_SETTING_ASK, settings_map->GetContentSetting(
+                                     GURL(kTestURL), GURL(kTestURL),
+                                     ContentSettingsType::MEDIASTREAM_MIC));
+}
+
 // Tests that cancelling a combined camera and microphone dialog without a
 // response records kIgnored.
 TEST_F(PermissionsTabHelperTest,

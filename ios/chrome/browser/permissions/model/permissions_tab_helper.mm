@@ -66,7 +66,8 @@ void CommitPermissionDecisionToHostContentSettingsMap(
       content_setting = CONTENT_SETTING_BLOCK;
       break;
     case PermissionDialogDecision::kAllowThisTime:
-      // Temporary access only.
+    case PermissionDialogDecision::kDismissed:
+      // Temporary decision only.
       return;
   }
 
@@ -100,6 +101,9 @@ void HandlePermissionDialogResponse(
         break;
       case PermissionDialogDecision::kDontAllow:
         prompt_action = PermissionPromptAction::kDenied;
+        break;
+      case PermissionDialogDecision::kDismissed:
+        prompt_action = PermissionPromptAction::kDismissed;
         break;
     }
     if (IsDomainLevelSitePermissionsEnabled() && weak_web_state) {
