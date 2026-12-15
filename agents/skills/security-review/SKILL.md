@@ -161,7 +161,9 @@ Threat Model, Memory Safety Mitigations, and API Semantics:
   validation to prevent TOCTOU races.
 - **Process Boundaries:** Verify that code running in privileged processes
   (browser, GPU on Android, network service) never implicitly trusts data from
-  untrusted processes (renderers, utility processes, etc.).
+  untrusted processes (renderers, utility processes, etc.). In the reverse
+  direction, check payloads sent from privileged processes to child processes
+  for unintended cross-origin data or metadata disclosure.
 - **Browser-Side Authority:** Verify that the browser relies on its own
   authoritative state rather than claims made by a child process (see
   `docs/security/mojo.md` and "Browser-Side Trust and IPC" in
@@ -221,15 +223,22 @@ Anchor searches in the target change and modified files, tracing connected code
 
 ### Step 5: Verify Candidates & Rate Severity
 
-For each potential vulnerability or variation:
+For each potential finding:
 
-1. Confirm the issue is genuine: verify reachability from untrusted input or
-   execution flows that trigger memory corruption or invariant violations.
-   (Crossing a process or trust boundary is not strictly required;
-   intra-renderer corruption or intra-component violations are valid security
-   bugs).
+1. Confirm the issue is genuine. For security findings (Critical through Low),
+   verify reachability from untrusted input or execution flows that trigger
+   memory corruption or security-invariant violations (crossing a process or
+   trust boundary is not strictly required; intra-renderer corruption or
+   intra-component violations count). Report confirmed non-security issues
+   (logic bugs, release `CHECK` failures, or crashes outside the threat model;
+   for `DCHECK`s, follow `references/threat-model-nuances.md`) with severity
+   `Bug` and type `Non-Security Bug` rather than dropping them silently, unless
+   they are out of scope for the requested review (for example, unrelated issues
+   during a variation audit).
 2. Confirm it is unfixed in the current tree and not mitigated by caller or
-   framework guarantees.
+   framework guarantees. When reviewing a diff or CL, check the base revision to
+   determine whether the change introduces the issue, newly exposes it (for
+   example, on another platform), or leaves it pre-existing.
 3. Classify severity (Critical, High, Medium, Low, Bug) using the Severity
    Rubric and `docs/security/severity-guidelines.md`.
 
@@ -254,6 +263,12 @@ reporting template is used.
   State dereferenced before the boundary cannot be invalidated by that call and
   must not be reported as a re-entrancy bug; only post-boundary uses are
   candidates, and those must still pass guard verification.
+- **Proposed-fix verification:** Apply the same trust-boundary and empty-field
+  checks to every `Fix:` or fix shape you recommend. Do not assume a flag,
+  field, or guard is enforced across an IPC boundary unless you verified the
+  validating code. When the safe fix depends on a broader invariant or helper
+  you did not inspect, state the required invariant and the unverified gap
+  rather than prescribing an unchecked condition.
 
 ### Step 6: Report Findings
 
@@ -266,6 +281,10 @@ Whichever template is used:
   `Sibling Variation`, or `Non-Security Bug`). Use `Non-Security Bug` for every
   finding rated `Bug`; the other types are only for findings with a security
   severity (Critical, High, Medium or Low).
+- When reviewing a diff or CL, state (in the `Type` field or first sentence of
+  the finding) whether each finding is `Introduced`, `Newly Exposed`, or
+  `Pre-existing` relative to the base revision so reviewers can separate
+  merge-blocking regressions from follow-up work.
 - Cite precise `file:line` locations for both the target change and any
   connected code.
 - Explicitly explain the vulnerability mechanism or how the root-cause pattern

@@ -72,9 +72,11 @@ security decisions). The items below complement those docs.
   Paths must be chosen authoritatively by the browser, or the browser must hand
   down a pre-opened `base::File` with the minimal set of flags.
 - **Data disclosure in the browser-to-child direction.** Check what the browser
-  sends down. Payloads to a renderer must not contain cross-origin data, data
-  belonging to another profile or storage partition, or privileged internal
-  state the renderer has no need for.
+  sends down, including inherited security metadata serialized at commit (such
+  as policy containers, CSP headers, and allowlists), not only document bodies
+  or network responses. Payloads to a renderer must not contain cross-origin
+  data, data belonging to another profile or storage partition, or privileged
+  internal state the renderer has no need for.
 - **Enumerated choices should be Mojo `enum`s.** Beyond the structured types
   listed in `docs/security/mojo.md`, enumerated choices and identifiers should
   be strongly-typed Mojo `enum`s rather than raw integers or free-form strings,
@@ -151,6 +153,14 @@ UAFs and confused-deputy issues. For changes in this area, consult
   `RenderFrameHost*` or state kept in a `WebContentsObserver` outlive the
   document they describe and are a common source of stale-pointer and
   cross-document confusion bugs.
+- **Keep paired principal and policy fields from one source.** When code
+  constructs or forwards navigation parameters (such as `LoadURLParams` or
+  `OpenURLParams`), verify that `source_site_instance`, `initiator_origin`, and
+  inherited policy state (such as `initiator_navigation_state`) come from the
+  same principal and isolation context. On any "same-origin" fast path that
+  skips isolation, check the three-party case where initiator, parent, and
+  target differ (including cross-origin or differently isolated initiators), not
+  only `initiator == parent`.
 
 ## Sandbox Type Selection
 
