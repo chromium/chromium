@@ -9,28 +9,27 @@
 namespace autofill::features {
 
 // The Wallet private passes integration is only launched outside these
-// countries.
-// LINT.IfChange(WalletUnsupportedCountries)
+// countries on desktop and android. On iOS, it's only launched in the US.
 #define WALLET_UNSUPPORTED_COUNTRIES                                          \
   "ao", "at", "au", "be", "bg", "br", "ca", "ch", "cy", "cz", "de", "dk",     \
       "dz", "ee", "es", "fi", "fr", "gb", "gr", "hr", "hu", "id", "ie", "in", \
       "is", "it", "jp", "kr", "li", "lt", "lu", "lv", "md", "mk", "ml", "mt", \
       "nl", "no", "om", "pl", "pt", "ro", "se", "si", "sk", "th"
-// LINT.ThenChange(
-//     //components/autofill/ios/common/features.mm:WalletUnsupportedCountries,
-//     //components/sync/base/features.cc:WalletUnsupportedCountries
-// )
 
 // Like DECLARE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION but for the definition.
 // Used for certain AutofillAi features, which are launched globally on desktop
 // but only in certain countries on mobile.
 // Note that even on desktop, the Wallet private passes integration is only
 // launched outside of WALLET_UNSUPPORTED_COUNTRIES.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+#if BUILDFLAG(IS_ANDROID)
 #define DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(feature_name)           \
   BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(feature_name,                         \
                                          base::FEATURE_DISABLED_FOR_COUNTRIES, \
                                          WALLET_UNSUPPORTED_COUNTRIES)
+#elif BUILDFLAG(IS_IOS)
+#define DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(feature_name) \
+  BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(                            \
+      feature_name, base::FEATURE_ENABLED_FOR_COUNTRIES, "us")
 #else
 #define DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(feature_name) \
   BASE_FEATURE(feature_name, base::FEATURE_ENABLED_BY_DEFAULT)
@@ -377,9 +376,15 @@ BASE_FEATURE_PARAM(int,
                    0);
 
 // If enabled, AutofillAi supports private passes entities from Google Wallet.
+#if BUILDFLAG(IS_IOS)
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kAutofillAiWalletPrivatePasses,
+                                       base::FEATURE_ENABLED_FOR_COUNTRIES,
+                                       "us");
+#else
 BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kAutofillAiWalletPrivatePasses,
                                        base::FEATURE_DISABLED_FOR_COUNTRIES,
                                        WALLET_UNSUPPORTED_COUNTRIES);
+#endif
 
 // When enabled, account-related eligibility criteria (minor status, location)
 // are determined based on a capability, rather than approximated through
@@ -1327,7 +1332,7 @@ BASE_FEATURE(kSuggestionManageButtonSplitForEnhancedAutofill,
 BASE_FEATURE(kUseSettingsAddressEditorInPaymentsRequest,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-#undef WALLET_UNSUPPORTED_COUNTRIES
+#undef WALLET_SUPPORTED_COUNTRIES
 #undef DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION
 
 }  // namespace autofill::features

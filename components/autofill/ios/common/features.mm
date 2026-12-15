@@ -91,24 +91,11 @@ BASE_FEATURE(kAutofillSupportContentEditableIos,
              base::FEATURE_DISABLED_BY_DEFAULT);
 // LINT.ThenChange(//components/autofill/ios/form_util/resources/autofill_form_features.ts:autofill_support_content_editable_ios)
 
-// The Wallet private passes integration is only launched outside these
-// countries.
-// LINT.IfChange(WalletUnsupportedCountries)
-#define WALLET_UNSUPPORTED_COUNTRIES                                          \
-  "ao", "at", "au", "be", "bg", "br", "ca", "ch", "cy", "cz", "de", "dk",     \
-      "dz", "ee", "es", "fi", "fr", "gb", "gr", "hr", "hu", "id", "ie", "in", \
-      "is", "it", "jp", "kr", "li", "lt", "lu", "lv", "md", "mk", "ml", "mt", \
-      "nl", "no", "om", "pl", "pt", "ro", "se", "si", "sk", "th"
-// LINT.ThenChange(
-//     //components/autofill/core/common/autofill_features.cc:WalletUnsupportedCountries,
-//     //components/sync/base/features.cc:WalletUnsupportedCountries
-// )
 // LINT.IfChange(autofill_support_date_input)
 BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kAutofillSupportDateInput,
-                                       base::FEATURE_DISABLED_FOR_COUNTRIES,
-                                       WALLET_UNSUPPORTED_COUNTRIES);
+                                       base::FEATURE_ENABLED_FOR_COUNTRIES,
+                                       "us");
 // LINT.ThenChange(//components/autofill/ios/form_util/resources/autofill_form_features.ts:autofill_support_date_input)
-#undef WALLET_UNSUPPORTED_COUNTRIES
 
 BASE_FEATURE(kAutofillThrottleDocumentFormScanIos,
              base::FEATURE_ENABLED_BY_DEFAULT);

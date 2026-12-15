@@ -19,6 +19,7 @@
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/affiliations/core/browser/fake_affiliation_service.h"
+#import "components/autofill/core/browser/data_manager/autofill_ai/personal_context_entity_metadata_manager.h"
 #import "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
 #import "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #import "components/autofill/core/browser/foundations/test_autofill_manager_waiter.h"
@@ -738,6 +739,17 @@ TEST_F(ChromeAutofillClientIOSTest,
   actor_tab_helper->SetControlState(actor::ActorControlState::kActorControlled);
   ASSERT_TRUE(main_frame_manager()->waiter().Wait(1));
   EXPECT_EQ(main_frame_manager()->forms_seen_count(), forms_seen_before + 2);
+}
+
+// Test that `GetPersonalContextEntityMetadataManager` returns the manager for
+// the profile.
+TEST_F(ChromeAutofillClientIOSTest, GetPersonalContextEntityMetadataManager) {
+  base::test::ScopedFeatureList feature_list(
+      features::kAutofillAmbientAutofillSuppression);
+  PersonalContextEntityMetadataManager* manager =
+      client().GetPersonalContextEntityMetadataManager();
+  ASSERT_NE(manager, nullptr);
+  EXPECT_NE(manager->GetSyncControllerDelegate(), nullptr);
 }
 
 // Test that suggestion updates are attributed to the form and field the popup

@@ -1388,7 +1388,6 @@ TEST_F(AutofillControllerJsTest, ExtractAutofillableElements) {
       {"phone", 0, -1},
       {"blog", 0, -1},
       {"expected number of clicks", 0, -1},
-      {"bday", 0, -1},
       {"pwd", 0, -1},
       {"state", 0, -1},
   });
