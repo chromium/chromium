@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,9 +17,11 @@
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "url/origin.h"
 
 namespace autofill {
 
+class AutofillClient;
 class BrowserAutofillManager;
 class PaymentsDataManager;
 
@@ -41,6 +44,15 @@ struct TouchToFillDisplayOptions {
 // Payments account for this user. Obtains it from the synced data. Returns 0
 // if the customer ID was not found.
 int64_t GetBillingCustomerId(const PaymentsDataManager& payments_data_manager);
+
+// Returns the origin of the last committed primary main frame of `client`,
+// which is sent to Payments as the merchant domain when unmasking a card, or
+// `std::nullopt` if that origin is opaque (e.g., for a sandboxed document), in
+// which case the caller must abort the unmask flow. If
+// `features::kAutofillUsePrimaryMainFrameOriginForUnmask` is disabled, the
+// origin is derived from the last committed URL instead.
+std::optional<url::Origin> GetPrimaryMainFrameOriginForUnmask(
+    const AutofillClient& client);
 
 // Returns if the customer has an existing Google payments account.
 bool HasGooglePaymentsAccount(const PaymentsDataManager& payments_data_manager);

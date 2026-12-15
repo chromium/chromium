@@ -135,7 +135,7 @@ class FullCardRequest final : public CardUnmaskDelegate {
       PaymentsAutofillClient::UnmaskCardReason reason,
       base::WeakPtr<ResultDelegate> result_delegate,
       base::WeakPtr<UIDelegate> ui_delegate,
-      GURL last_committed_primary_main_frame_origin,
+      url::Origin last_committed_primary_main_frame_origin,
       std::string vcn_context_token,
       CardUnmaskChallengeOption selected_challenge_option);
 
@@ -152,7 +152,7 @@ class FullCardRequest final : public CardUnmaskDelegate {
       PaymentsAutofillClient::UnmaskCardReason reason,
       base::WeakPtr<ResultDelegate> result_delegate,
       base::DictValue fido_assertion_info,
-      std::optional<GURL> last_committed_primary_main_frame_origin =
+      std::optional<url::Origin> last_committed_primary_main_frame_origin =
           std::nullopt,
       std::optional<std::string> context_token = std::nullopt);
 
@@ -216,7 +216,7 @@ class FullCardRequest final : public CardUnmaskDelegate {
       base::WeakPtr<UIDelegate> ui_delegate,
       std::optional<base::DictValue> fido_assertion_info,
       std::optional<base::DictValue> fido_authenticator_response,
-      std::optional<GURL> last_committed_primary_main_frame_origin,
+      std::optional<url::Origin> last_committed_primary_main_frame_origin,
       std::optional<std::string> context_token,
       std::optional<CardUnmaskChallengeOption> selected_challenge_option);
 

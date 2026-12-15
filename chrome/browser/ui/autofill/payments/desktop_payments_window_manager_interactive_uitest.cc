@@ -371,7 +371,7 @@ IN_PROC_BROWSER_TEST_F(DesktopPaymentsWindowManagerInteractiveUiTest,
   EXPECT_EQ(unmask_request->redirect_completion_result.value(),
             "sometesttoken");
   EXPECT_EQ(unmask_request->last_committed_primary_main_frame_origin,
-            client()->GetLastCommittedPrimaryMainFrameOrigin().GetURL());
+            client()->GetLastCommittedPrimaryMainFrameOrigin());
 
   // Simulate a response for the UnmaskCardRequest and ensure the callback is
   // run with the correct information.
@@ -532,7 +532,7 @@ IN_PROC_BROWSER_TEST_F(DesktopPaymentsWindowManagerInteractiveUiTest,
   EXPECT_EQ(unmask_request->redirect_completion_result.value(),
             "sometesttoken");
   EXPECT_EQ(unmask_request->last_committed_primary_main_frame_origin,
-            client()->GetLastCommittedPrimaryMainFrameOrigin().GetURL());
+            client()->GetLastCommittedPrimaryMainFrameOrigin());
 
   // Simulate a response for the UnmaskCardRequest and ensure the callback is
   // run with the correct information.

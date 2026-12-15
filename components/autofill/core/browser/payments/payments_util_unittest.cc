@@ -8,6 +8,7 @@
 
 #include "base/containers/flat_set.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/autofill_trigger_source.h"
 #include "components/autofill/core/browser/data_manager/payments/test_payments_data_manager.h"
@@ -23,11 +24,13 @@
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 namespace payments {
@@ -75,6 +78,57 @@ TEST_F(PaymentsUtilTest, HasGooglePaymentsAccount_Normal) {
 TEST_F(PaymentsUtilTest, HasGooglePaymentsAccount_NoData) {
   // Explicitly do not set Prefs data. Nothing crashes and returns false.
   EXPECT_FALSE(HasGooglePaymentsAccount(payments_data_manager_));
+}
+
+class GetPrimaryMainFrameOriginForUnmaskTest : public testing::Test {
+ protected:
+  base::test::TaskEnvironment task_environment_;
+  TestAutofillClient autofill_client_;
+};
+
+// Test that the committed origin of the primary main frame is returned.
+TEST_F(GetPrimaryMainFrameOriginForUnmaskTest, ReturnsCommittedOrigin) {
+  autofill_client_.set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/checkout"));
+
+  EXPECT_EQ(GetPrimaryMainFrameOriginForUnmask(autofill_client_),
+            url::Origin::Create(GURL("https://merchant.example/")));
+}
+
+// Test that no origin is returned if the committed origin is opaque, e.g.
+// because the document is sandboxed, even though its URL is not.
+TEST_F(GetPrimaryMainFrameOriginForUnmaskTest, OpaqueOrigin_ReturnsNullopt) {
+  autofill_client_.set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/checkout"), url::Origin());
+
+  EXPECT_FALSE(GetPrimaryMainFrameOriginForUnmask(autofill_client_));
+}
+
+// Test that, with the kill switch disabled, the origin of the URL is returned
+// even if the committed origin is opaque.
+TEST_F(GetPrimaryMainFrameOriginForUnmaskTest,
+       OpaqueOrigin_KillSwitchDisabled_ReturnsUrlOrigin) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillUsePrimaryMainFrameOriginForUnmask);
+  autofill_client_.set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/checkout"), url::Origin());
+
+  EXPECT_EQ(GetPrimaryMainFrameOriginForUnmask(autofill_client_),
+            url::Origin::Create(GURL("https://merchant.example/")));
+}
+
+// Test that, with the kill switch disabled, no origin is returned if the URL
+// has an opaque origin.
+TEST_F(GetPrimaryMainFrameOriginForUnmaskTest,
+       OpaqueUrl_KillSwitchDisabled_ReturnsNullopt) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillUsePrimaryMainFrameOriginForUnmask);
+  autofill_client_.set_last_committed_primary_main_frame_url(
+      GURL("about:blank"));
+
+  EXPECT_FALSE(GetPrimaryMainFrameOriginForUnmask(autofill_client_));
 }
 
 TEST_F(PaymentsUtilTest, IsCreditCardNumberSupported_EmptyBin) {

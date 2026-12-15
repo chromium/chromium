@@ -32,6 +32,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 namespace payments {
@@ -358,9 +359,10 @@ std::string UnmaskCardRequest::GetRequestContent() {
                      request_details_.fido_authenticator_response->Clone());
   }
 
-  if (request_details_.last_committed_primary_main_frame_origin.has_value()) {
+  if (request_details_.last_committed_primary_main_frame_origin.has_value() &&
+      !request_details_.last_committed_primary_main_frame_origin->opaque()) {
     std::string merchant_domain =
-        request_details_.last_committed_primary_main_frame_origin.value()
+        request_details_.last_committed_primary_main_frame_origin->GetURL()
             .spec();
     if (request_details_.card.record_type() ==
         CreditCard::RecordType::kVirtualCard) {

@@ -26,6 +26,7 @@
 #include "components/autofill/core/browser/payments/payments_window_manager.h"
 #include "components/autofill/core/browser/payments/virtual_card_enrollment_flow.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill::payments {
 
@@ -98,10 +99,10 @@ struct UnmaskRequestDetails {
   std::u16string otp;
   // An opaque token used to chain consecutive payments requests together.
   std::string context_token;
-  // The origin of the primary main frame where the unmasking happened.
-  // Should be populated when the unmasking is for a virtual-card.
-  // TODO(crbug.com/325465172): Convert this to an std::optional<url::Origin>.
-  std::optional<GURL> last_committed_primary_main_frame_origin;
+  // The origin of the primary main frame where the unmasking happened. Should
+  // be populated when the unmasking is for a virtual card or a card enrolled in
+  // runtime retrieval. An opaque origin is never sent to the server.
+  std::optional<url::Origin> last_committed_primary_main_frame_origin;
   // The selected challenge option. Should be populated when we are doing CVC
   // unmasking for a virtual card.
   std::optional<CardUnmaskChallengeOption> selected_challenge_option;

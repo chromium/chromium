@@ -62,6 +62,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 namespace {
@@ -252,6 +253,54 @@ TEST_F(CreditCardCvcAuthenticatorTest, AuthenticateVirtualCard_InvalidURL) {
       /*sample=*/
       autofill_metrics::CvcAuthEvent::kUnmaskCardVirtualCardRetrievalError,
       /*expected_bucket_count=*/1);
+}
+
+// Test that virtual card CVC authentication ends with a virtual card retrieval
+// error and no request if the origin of the primary main frame is opaque, e.g.
+// because the document is sandboxed.
+TEST_F(CreditCardCvcAuthenticatorTest, AuthenticateVirtualCard_OpaqueOrigin) {
+  base::HistogramTester histogram_tester;
+  CreditCard card = CreateServerCard(kTestGUID, kTestNumber);
+  card.set_record_type(CreditCard::RecordType::kVirtualCard);
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/"), url::Origin());
+
+  cvc_authenticator_->Authenticate(
+      card, requester_->GetWeakPtr(), "test_vcn_context_token",
+      test::GetCardUnmaskChallengeOptions(
+          {CardUnmaskChallengeOptionType::kCvc})[0]);
+
+  EXPECT_FALSE(GetFullCardRequest()->GetUnmaskRequestDetailsForTesting());
+  ASSERT_TRUE(requester_->did_succeed().has_value());
+  EXPECT_FALSE(*requester_->did_succeed());
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.CvcAuth.VirtualCard.Result",
+      autofill_metrics::CvcAuthEvent::kUnmaskCardVirtualCardRetrievalError, 1);
+}
+
+// Test that, with the kill switch disabled, virtual card CVC authentication
+// identifies the merchant by the origin of the URL even if the committed origin
+// is opaque.
+TEST_F(CreditCardCvcAuthenticatorTest,
+       AuthenticateVirtualCard_OpaqueOrigin_KillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillUsePrimaryMainFrameOriginForUnmask);
+  CreditCard card = CreateServerCard(kTestGUID, kTestNumber);
+  card.set_record_type(CreditCard::RecordType::kVirtualCard);
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/"), url::Origin());
+
+  cvc_authenticator_->Authenticate(
+      card, requester_->GetWeakPtr(), "test_vcn_context_token",
+      test::GetCardUnmaskChallengeOptions(
+          {CardUnmaskChallengeOptionType::kCvc})[0]);
+
+  const payments::UnmaskRequestDetails* request_details =
+      GetFullCardRequest()->GetUnmaskRequestDetailsForTesting();
+  ASSERT_TRUE(request_details);
+  EXPECT_EQ(request_details->last_committed_primary_main_frame_origin,
+            url::Origin::Create(GURL("https://merchant.example/")));
 }
 
 TEST_F(CreditCardCvcAuthenticatorTest, AuthenticateNetworkError) {

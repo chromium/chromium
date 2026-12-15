@@ -34,6 +34,7 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/origin.h"
 
 namespace autofill::payments {
 namespace {
@@ -380,8 +381,9 @@ TEST_F(FullCardRequestTest,
           {CardUnmaskChallengeOptionType::kCvc})[0];
   request().GetFullVirtualCardViaCVC(
       card, UnmaskCardReason::kAutofill, result_delegate().AsWeakPtr(),
-      ui_delegate().AsWeakPtr(), GURL("https://example.com/"),
-      "test_context_token", challenge_option);
+      ui_delegate().AsWeakPtr(),
+      url::Origin::Create(GURL("https://example.com/")), "test_context_token",
+      challenge_option);
   ASSERT_TRUE(request().GetUnmaskRequestDetailsForTesting());
   UnmaskRequestDetails* request_details =
       request().GetUnmaskRequestDetailsForTesting();
@@ -390,7 +392,8 @@ TEST_F(FullCardRequestTest,
   EXPECT_EQ(request_details->selected_challenge_option->id.value(),
             challenge_option.id.value());
   EXPECT_EQ(request_details->context_token, "test_context_token");
-  EXPECT_EQ(request_details->last_committed_primary_main_frame_origin->spec(),
+  EXPECT_EQ(request_details->last_committed_primary_main_frame_origin->GetURL()
+                .spec(),
             GURL("https://example.com/").spec());
 
   CardUnmaskDelegate::UserProvidedUnmaskDetails details;
@@ -509,8 +512,8 @@ TEST_F(FullCardRequestTest, VcnRetrievalTemporaryFailure) {
   card.set_record_type(CreditCard::RecordType::kVirtualCard);
   request().GetFullVirtualCardViaCVC(
       card, UnmaskCardReason::kAutofill, result_delegate().AsWeakPtr(),
-      ui_delegate().AsWeakPtr(), GURL("https://example.com/"),
-      "test_context_token",
+      ui_delegate().AsWeakPtr(),
+      url::Origin::Create(GURL("https://example.com/")), "test_context_token",
       test::GetCardUnmaskChallengeOptions(
           {CardUnmaskChallengeOptionType::kCvc})[0]);
   CardUnmaskDelegate::UserProvidedUnmaskDetails details;
@@ -538,8 +541,8 @@ TEST_F(FullCardRequestTest, VcnRetrievalPermanentFailure) {
   card.set_record_type(CreditCard::RecordType::kVirtualCard);
   request().GetFullVirtualCardViaCVC(
       card, UnmaskCardReason::kAutofill, result_delegate().AsWeakPtr(),
-      ui_delegate().AsWeakPtr(), GURL("https://example.com/"),
-      "test_context_token",
+      ui_delegate().AsWeakPtr(),
+      url::Origin::Create(GURL("https://example.com/")), "test_context_token",
       test::GetCardUnmaskChallengeOptions(
           {CardUnmaskChallengeOptionType::kCvc})[0]);
   CardUnmaskDelegate::UserProvidedUnmaskDetails details;
@@ -658,7 +661,8 @@ TEST_F(FullCardRequestTest, VirtualCardTryAgainFailure) {
   request().GetFullVirtualCardViaCVC(
       test::GetVirtualCard(), UnmaskCardReason::kAutofill,
       result_delegate().AsWeakPtr(), ui_delegate().AsWeakPtr(),
-      GURL("https://example.com/"), "test_context_token", challenge_option);
+      url::Origin::Create(GURL("https://example.com/")), "test_context_token",
+      challenge_option);
   CardUnmaskDelegate::UserProvidedUnmaskDetails user_provided_details;
   user_provided_details.cvc = u"321";
   card_unmask_delegate().OnUnmaskPromptAccepted(user_provided_details);
@@ -679,7 +683,8 @@ TEST_F(FullCardRequestTest, VirtualCardTryAgainFailure) {
             CardUnmaskChallengeOptionType::kCvc);
   EXPECT_EQ(request()
                 .GetUnmaskRequestDetailsForTesting()
-                ->last_committed_primary_main_frame_origin->spec(),
+                ->last_committed_primary_main_frame_origin->GetURL()
+                .spec(),
             "https://example.com/");
   histogram_tester.ExpectUniqueSample(
       "Autofill.CvcAuth.VirtualCard.RetryableError",

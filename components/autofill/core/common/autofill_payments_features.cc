@@ -384,4 +384,11 @@ const base::FeatureParam<int> kAutofillUpstreamEnforceStrikeDelayDays{
     &kAutofillUpstreamEnforceStrikeDelay,
     "autofill_upstream_enforce_strike_delay_days", 1};
 
+// Kill switch. When enabled, card unmask requests identify the merchant by the
+// committed origin of the primary main frame rather than by the origin derived
+// from its URL, and the unmask flow is aborted if that origin is opaque (e.g.,
+// for a sandboxed document).
+BASE_FEATURE(kAutofillUsePrimaryMainFrameOriginForUnmask,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace autofill::features

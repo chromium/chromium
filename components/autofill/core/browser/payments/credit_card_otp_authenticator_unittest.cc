@@ -6,6 +6,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
@@ -18,10 +19,13 @@
 #include "components/autofill/core/browser/payments/test_payments_autofill_client.h"
 #include "components/autofill/core/browser/payments/test_payments_network_interface.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync/test/test_sync_service.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 
@@ -816,6 +820,48 @@ TEST_P(CreditCardOtpAuthenticatorTest, OtpAuthCancelledMetrics) {
       base_histogram_name + ".RequestLatency.UnmaskCardRequest", 0);
   histogram_tester.ExpectTotalCount(
       base_histogram_name + ".RequestLatency.SelectChallengeOptionRequest", 1);
+}
+
+// Test that no unmask request is sent and the flow ends with an error if the
+// origin of the primary main frame is opaque, e.g. because the document is
+// sandboxed.
+TEST_P(CreditCardOtpAuthenticatorTest, OpaqueOrigin_UnmaskRequestNotSent) {
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/"), url::Origin());
+  authenticator_->OnChallengeOptionSelected(
+      card_, selected_otp_challenge_option_, requester_->GetWeakPtr(),
+      /*context_token=*/"context_token_from_previous_unmask_response",
+      /*billing_customer_number=*/kTestBillingCustomerNumber);
+
+  authenticator_->OnUnmaskPromptAccepted(/*otp=*/u"111111");
+
+  EXPECT_FALSE(payments_network_interface().unmask_request().has_value());
+  EXPECT_TRUE(payments_autofill_client().autofill_error_dialog_shown());
+  EXPECT_TRUE(OtpAuthenticatorContextToken().empty());
+  ASSERT_TRUE(requester_->did_succeed().has_value());
+  EXPECT_FALSE(*requester_->did_succeed());
+}
+
+// Test that, with the kill switch disabled, the unmask request identifies the
+// merchant by the origin of the URL even if the committed origin is opaque.
+TEST_P(CreditCardOtpAuthenticatorTest, OpaqueOrigin_KillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillUsePrimaryMainFrameOriginForUnmask);
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/"), url::Origin());
+  authenticator_->OnChallengeOptionSelected(
+      card_, selected_otp_challenge_option_, requester_->GetWeakPtr(),
+      /*context_token=*/"context_token_from_previous_unmask_response",
+      /*billing_customer_number=*/kTestBillingCustomerNumber);
+
+  authenticator_->OnUnmaskPromptAccepted(/*otp=*/u"111111");
+
+  ASSERT_TRUE(payments_network_interface().unmask_request().has_value());
+  EXPECT_EQ(payments_network_interface()
+                .unmask_request()
+                ->last_committed_primary_main_frame_origin,
+            url::Origin::Create(GURL("https://merchant.example/")));
 }
 
 INSTANTIATE_TEST_SUITE_P(

@@ -23,6 +23,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -69,6 +70,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 namespace {
@@ -477,6 +479,90 @@ TEST_F(CreditCardFidoAuthenticatorTest, AuthenticateCard_Success) {
 
   EXPECT_TRUE((*requester().did_succeed()));
   EXPECT_EQ(requester().number(), kTestNumber16);
+}
+
+// Test that virtual card FIDO authentication ends with a virtual card retrieval
+// transient failure if the origin of the primary main frame is opaque, e.g.
+// because the document is sandboxed.
+TEST_F(CreditCardFidoAuthenticatorTest, AuthenticateVirtualCard_OpaqueOrigin) {
+  CreditCard card = CreateServerCard(kTestGUID, kTestNumber);
+  card.set_record_type(CreditCard::RecordType::kVirtualCard);
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/"), url::Origin());
+  fido_authenticator().Authenticate(
+      card, requester().GetWeakPtr(),
+      GetTestRequestOptions(kTestChallenge, kTestRelyingPartyId,
+                            kTestCredentialId),
+      "test_context_token");
+
+  TestCreditCardFidoAuthenticator::GetAssertion(&fido_authenticator(),
+                                                /*did_succeed=*/true);
+
+  EXPECT_EQ(fido_authenticator().current_flow(),
+            CreditCardFidoAuthenticator::Flow::kNoneFlow);
+  ASSERT_TRUE(requester().did_succeed().has_value());
+  EXPECT_FALSE(*requester().did_succeed());
+  EXPECT_EQ(requester().failure_type(),
+            CreditCardFidoAuthenticator::FidoAuthenticationResponse::
+                FailureType::kVirtualCardRetrievalTransientFailure);
+}
+
+// Test that, with the kill switch disabled, virtual card FIDO authentication
+// identifies the merchant by the origin of the URL even if the committed origin
+// is opaque.
+TEST_F(CreditCardFidoAuthenticatorTest,
+       AuthenticateVirtualCard_OpaqueOrigin_KillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillUsePrimaryMainFrameOriginForUnmask);
+  CreditCard card = CreateServerCard(kTestGUID, kTestNumber);
+  card.set_record_type(CreditCard::RecordType::kVirtualCard);
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/"), url::Origin());
+  fido_authenticator().Authenticate(
+      card, requester().GetWeakPtr(),
+      GetTestRequestOptions(kTestChallenge, kTestRelyingPartyId,
+                            kTestCredentialId),
+      "test_context_token");
+
+  TestCreditCardFidoAuthenticator::GetAssertion(&fido_authenticator(),
+                                                /*did_succeed=*/true);
+
+  const payments::UnmaskRequestDetails* request_details =
+      GetUnmaskRequestDetails();
+  ASSERT_TRUE(request_details);
+  EXPECT_EQ(request_details->last_committed_primary_main_frame_origin,
+            url::Origin::Create(GURL("https://merchant.example/")));
+}
+
+// Test that, with the kill switch disabled, virtual card FIDO authentication on
+// a page whose URL has an opaque origin ends with a virtual card retrieval
+// transient failure.
+TEST_F(CreditCardFidoAuthenticatorTest,
+       AuthenticateVirtualCard_OpaqueUrl_KillSwitchDisabled_TransientFailure) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillUsePrimaryMainFrameOriginForUnmask);
+  CreditCard card = CreateServerCard(kTestGUID, kTestNumber);
+  card.set_record_type(CreditCard::RecordType::kVirtualCard);
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("about:blank"));
+  fido_authenticator().Authenticate(
+      card, requester().GetWeakPtr(),
+      GetTestRequestOptions(kTestChallenge, kTestRelyingPartyId,
+                            kTestCredentialId),
+      "test_context_token");
+
+  TestCreditCardFidoAuthenticator::GetAssertion(&fido_authenticator(),
+                                                /*did_succeed=*/true);
+
+  EXPECT_EQ(fido_authenticator().current_flow(),
+            CreditCardFidoAuthenticator::Flow::kNoneFlow);
+  ASSERT_TRUE(requester().did_succeed().has_value());
+  EXPECT_FALSE(*requester().did_succeed());
+  EXPECT_EQ(requester().failure_type(),
+            CreditCardFidoAuthenticator::FidoAuthenticationResponse::
+                FailureType::kVirtualCardRetrievalTransientFailure);
 }
 
 TEST_F(CreditCardFidoAuthenticatorTest,

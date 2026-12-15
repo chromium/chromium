@@ -719,9 +719,15 @@ class TestAutofillClientTemplate : public T {
     test_sync_service_ = test_sync_service;
   }
 
-  void set_last_committed_primary_main_frame_url(const GURL& url) {
+  // Sets the last committed primary main frame URL and origin. `origin`
+  // defaults to the origin of `url`; only pass it to override that, e.g. to
+  // simulate a sandboxed document.
+  void set_last_committed_primary_main_frame_url(
+      const GURL& url,
+      std::optional<url::Origin> origin = std::nullopt) {
     last_committed_primary_main_frame_url_ = url;
-    last_committed_primary_main_frame_origin_ = url::Origin::Create(url);
+    last_committed_primary_main_frame_origin_ =
+        origin ? *std::move(origin) : url::Origin::Create(url);
   }
 
   void SetVariationConfigCountryCode(

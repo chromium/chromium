@@ -15,6 +15,7 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/strings/string_number_conversions.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
@@ -23,7 +24,9 @@
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/payments/payments_customer_data.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/credit_card_number_validation.h"
+#include "url/origin.h"
 
 namespace autofill::payments {
 
@@ -42,6 +45,19 @@ int64_t GetBillingCustomerId(const PaymentsDataManager& payments_data_manager) {
     }
   }
   return kCustomerHasNoBillingCustomerNumber;
+}
+
+std::optional<url::Origin> GetPrimaryMainFrameOriginForUnmask(
+    const AutofillClient& client) {
+  url::Origin origin =
+      base::FeatureList::IsEnabled(
+          features::kAutofillUsePrimaryMainFrameOriginForUnmask)
+          ? client.GetLastCommittedPrimaryMainFrameOrigin()
+          : url::Origin::Create(client.GetLastCommittedPrimaryMainFrameURL());
+  if (origin.opaque()) {
+    return std::nullopt;
+  }
+  return origin;
 }
 
 bool HasGooglePaymentsAccount(

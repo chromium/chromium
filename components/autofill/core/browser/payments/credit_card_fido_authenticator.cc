@@ -36,6 +36,7 @@
 #include "components/autofill/core/browser/payments/payments_network_interface.h"
 #include "components/autofill/core/browser/payments/payments_request_details.h"
 #include "components/autofill/core/browser/payments/payments_service_url.h"
+#include "components/autofill/core/browser/payments/payments_util.h"
 #include "components/autofill/core/browser/strike_databases/payments/fido_authentication_strike_database.h"
 #include "components/autofill/core/browser/studies/autofill_experiments.h"
 #include "components/autofill/core/common/autofill_prefs.h"
@@ -894,17 +895,21 @@ void CreditCardFidoAuthenticator::HandleGetAssertionSuccess(
     blink::mojom::GetAssertionAuthenticatorResponsePtr assertion_response) {
   switch (current_flow_) {
     case Flow::kAuthenticationFlow: {
+      std::optional<url::Origin> last_committed_primary_main_frame_origin;
+      if (card_->record_type() == CreditCard::RecordType::kVirtualCard) {
+        last_committed_primary_main_frame_origin =
+            payments::GetPrimaryMainFrameOriginForUnmask(*autofill_client_);
+        if (!last_committed_primary_main_frame_origin) {
+          OnFullCardRequestFailed(card_->record_type(),
+                                  payments::FullCardRequest::FailureType::
+                                      VIRTUAL_CARD_RETRIEVAL_TRANSIENT_FAILURE);
+          return;
+        }
+      }
       base::DictValue response =
           ParseAssertionResponse(std::move(assertion_response));
       full_card_request_ =
           std::make_unique<payments::FullCardRequest>(autofill_client_);
-      std::optional<GURL> last_committed_primary_main_frame_origin;
-      if (card_->record_type() == CreditCard::RecordType::kVirtualCard &&
-          autofill_client_->GetLastCommittedPrimaryMainFrameURL().is_valid()) {
-        last_committed_primary_main_frame_origin =
-            autofill_client_->GetLastCommittedPrimaryMainFrameURL()
-                .DeprecatedGetOriginAsURL();
-      }
       full_card_request_->GetFullCardViaFidoVerification(
           *card_, payments::PaymentsAutofillClient::UnmaskCardReason::kAutofill,
           weak_ptr_factory_.GetWeakPtr(), std::move(response),

@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -25,6 +26,8 @@
 #include "components/autofill/core/browser/payments/otp_unmask_result.h"
 #include "components/autofill/core/browser/payments/payments_network_interface.h"
 #include "components/autofill/core/browser/payments/payments_request_details.h"
+#include "components/autofill/core/browser/payments/payments_util.h"
+#include "url/origin.h"
 
 namespace autofill {
 namespace {
@@ -68,14 +71,18 @@ void CreditCardOtpAuthenticator::OnUnmaskPromptAccepted(
   if (card_.record_type() == CreditCard::RecordType::kVirtualCard ||
       card_.card_info_retrieval_enrollment_state() ==
           CreditCard::CardInfoRetrievalEnrollmentState::kRetrievalEnrolled) {
-    std::optional<GURL> last_committed_primary_main_frame_origin;
-    if (autofill_client_->GetLastCommittedPrimaryMainFrameURL().is_valid()) {
-      last_committed_primary_main_frame_origin =
-          autofill_client_->GetLastCommittedPrimaryMainFrameURL()
-              .DeprecatedGetOriginAsURL();
+    std::optional<url::Origin> last_committed_primary_main_frame_origin =
+        payments::GetPrimaryMainFrameOriginForUnmask(*autofill_client_);
+    if (!last_committed_primary_main_frame_origin) {
+      OnDidGetRealPan(
+          card_.record_type() == CreditCard::RecordType::kVirtualCard
+              ? PaymentsRpcResult::kVcnRetrievalTryAgainFailure
+              : PaymentsRpcResult::kTryAgainFailure,
+          payments::UnmaskResponseDetails());
+      return;
     }
     unmask_request_->last_committed_primary_main_frame_origin =
-        last_committed_primary_main_frame_origin;
+        *std::move(last_committed_primary_main_frame_origin);
   }
 
   // Populating risk data and showing OTP dialog may occur asynchronously.

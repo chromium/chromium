@@ -50,6 +50,7 @@
 #include "services/network/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/origin.h"
 
 namespace autofill::payments {
 namespace {
@@ -319,7 +320,7 @@ class PaymentsNetworkInterfaceTest : public PaymentsNetworkInterfaceTestBase,
       request_details.card.set_record_type(
           CreditCard::RecordType::kVirtualCard);
       request_details.last_committed_primary_main_frame_origin =
-          GURL("https://www.example.com");
+          url::Origin::Create(GURL("https://www.example.com"));
       if (options.use_cvc) {
         request_details.selected_challenge_option =
             test::GetCardUnmaskChallengeOptions(

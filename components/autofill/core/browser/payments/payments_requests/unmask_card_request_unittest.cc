@@ -17,6 +17,8 @@
 #include "components/strings/grit/components_strings.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill::payments {
 namespace {
@@ -193,7 +195,7 @@ class VirtualCardUnmaskCardRequestTest
     request_details.user_response.cvc = u"123";
     request_details.risk_data = "some risk data";
     request_details.last_committed_primary_main_frame_origin =
-        GURL("https://example.com/");
+        url::Origin::Create(GURL("https://example.com/"));
     request_details.selected_challenge_option =
         test::GetCardUnmaskChallengeOptions(
             {CardUnmaskChallengeOptionType::kCvc})[0];
@@ -420,7 +422,7 @@ class CardInfoRetrievalUnmaskCardRequestTest : public UnmaskCardRequestTest {
     request_details.user_response.cvc = u"123";
     request_details.risk_data = "some risk data";
     request_details.last_committed_primary_main_frame_origin =
-        GURL("https://example.com/");
+        url::Origin::Create(GURL("https://example.com/"));
     request_details.context_token = "fake context token";
     request_ = std::make_unique<UnmaskCardRequest>(
         request_details, /*full_sync_enabled=*/true,
@@ -449,6 +451,55 @@ TEST_F(CardInfoRetrievalUnmaskCardRequestTest, GetRequestContent) {
   EXPECT_TRUE(IsIncludedInRequestContent("card_retrieval_request_info"));
   EXPECT_TRUE(IsIncludedInRequestContent("merchant_domain"));
   EXPECT_TRUE(IsIncludedInRequestContent("https://example.com/"));
+}
+
+// Test that a virtual card request identifies the merchant by the serialized
+// origin of the primary main frame.
+TEST_F(UnmaskCardRequestTest, VirtualCard_MerchantDomainIsSerializedOrigin) {
+  UnmaskRequestDetails request_details = GetDefaultUnmaskRequestDetails();
+  request_details.card = test::GetVirtualCard();
+  request_details.card.set_server_id("test server id");
+  request_details.last_committed_primary_main_frame_origin =
+      url::Origin::Create(GURL("https://merchant.example/checkout"));
+  request_ = std::make_unique<UnmaskCardRequest>(
+      request_details, /*full_sync_enabled=*/true,
+      /*callback=*/base::DoNothing());
+
+  EXPECT_TRUE(IsIncludedInRequestContent("virtual_card_request_info"));
+  EXPECT_TRUE(IsIncludedInRequestContent("merchant_domain"));
+  EXPECT_TRUE(IsIncludedInRequestContent("https://merchant.example/"));
+  EXPECT_FALSE(IsIncludedInRequestContent("checkout"));
+}
+
+// Test that a virtual card request never identifies the merchant by an opaque
+// origin, e.g. one of a sandboxed document.
+TEST_F(UnmaskCardRequestTest, VirtualCard_OpaqueOrigin_NoMerchantDomain) {
+  UnmaskRequestDetails request_details = GetDefaultUnmaskRequestDetails();
+  request_details.card = test::GetVirtualCard();
+  request_details.card.set_server_id("test server id");
+  request_details.last_committed_primary_main_frame_origin = url::Origin();
+  request_ = std::make_unique<UnmaskCardRequest>(
+      request_details, /*full_sync_enabled=*/true,
+      /*callback=*/base::DoNothing());
+
+  EXPECT_FALSE(IsIncludedInRequestContent("virtual_card_request_info"));
+  EXPECT_FALSE(IsIncludedInRequestContent("merchant_domain"));
+}
+
+// Test that a card info retrieval request never identifies the merchant by an
+// opaque origin.
+TEST_F(UnmaskCardRequestTest, CardInfoRetrieval_OpaqueOrigin_NoMerchantDomain) {
+  UnmaskRequestDetails request_details = GetDefaultUnmaskRequestDetails();
+  request_details.card =
+      test::GetMaskedServerCardEnrolledIntoRuntimeRetrieval();
+  request_details.card.set_server_id("test server id");
+  request_details.last_committed_primary_main_frame_origin = url::Origin();
+  request_ = std::make_unique<UnmaskCardRequest>(
+      request_details, /*full_sync_enabled=*/true,
+      /*callback=*/base::DoNothing());
+
+  EXPECT_FALSE(IsIncludedInRequestContent("card_retrieval_request_info"));
+  EXPECT_FALSE(IsIncludedInRequestContent("merchant_domain"));
 }
 
 }  // namespace

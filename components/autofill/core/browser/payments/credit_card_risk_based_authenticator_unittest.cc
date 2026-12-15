@@ -9,6 +9,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
@@ -18,8 +19,11 @@
 #include "components/autofill/core/browser/payments/test_authentication_requester.h"
 #include "components/autofill/core/browser/payments/test_payments_network_interface.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
+#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/sync/test/test_sync_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 
@@ -446,6 +450,64 @@ TEST_F(CreditCardRiskBasedAuthenticatorTest, CardInfoRetrievalUnmaskFailure) {
   EXPECT_EQ(requester_->risk_based_authentication_response()
                 .error_dialog_context.type,
             AutofillErrorDialogType::kCardInfoRetrievalTemporaryError);
+}
+
+// Test that no virtual card unmask request is sent and the flow ends with a
+// virtual card retrieval error if the origin of the primary main frame is
+// opaque, e.g. because the document is sandboxed.
+TEST_F(CreditCardRiskBasedAuthenticatorTest, VirtualCardUnmask_OpaqueOrigin) {
+  autofill_client()->set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/"), url::Origin());
+
+  authenticator_->Authenticate(test::GetVirtualCard(),
+                               requester_->GetWeakPtr());
+
+  EXPECT_FALSE(payments_network_interface()->unmask_request().has_value());
+  ASSERT_TRUE(requester_->did_succeed().has_value());
+  EXPECT_FALSE(*requester_->did_succeed());
+  EXPECT_EQ(requester_->risk_based_authentication_response().result,
+            CreditCardRiskBasedAuthenticator::RiskBasedAuthenticationResponse::
+                Result::kVirtualCardRetrievalError);
+}
+
+// Test that no card info retrieval unmask request is sent and the flow ends
+// with an error if the origin of the primary main frame is opaque.
+TEST_F(CreditCardRiskBasedAuthenticatorTest,
+       CardInfoRetrievalUnmask_OpaqueOrigin) {
+  autofill_client()->set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/"), url::Origin());
+
+  authenticator_->Authenticate(
+      test::GetMaskedServerCardEnrolledIntoRuntimeRetrieval(),
+      requester_->GetWeakPtr());
+
+  EXPECT_FALSE(payments_network_interface()->unmask_request().has_value());
+  ASSERT_TRUE(requester_->did_succeed().has_value());
+  EXPECT_FALSE(*requester_->did_succeed());
+  EXPECT_EQ(requester_->risk_based_authentication_response().result,
+            CreditCardRiskBasedAuthenticator::RiskBasedAuthenticationResponse::
+                Result::kError);
+}
+
+// Test that, with the kill switch disabled, the virtual card unmask request
+// identifies the merchant by the origin of the URL even if the committed origin
+// is opaque.
+TEST_F(CreditCardRiskBasedAuthenticatorTest,
+       VirtualCardUnmask_OpaqueOrigin_KillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillUsePrimaryMainFrameOriginForUnmask);
+  autofill_client()->set_last_committed_primary_main_frame_url(
+      GURL("https://merchant.example/"), url::Origin());
+
+  authenticator_->Authenticate(test::GetVirtualCard(),
+                               requester_->GetWeakPtr());
+
+  ASSERT_TRUE(payments_network_interface()->unmask_request().has_value());
+  EXPECT_EQ(payments_network_interface()
+                ->unmask_request()
+                ->last_committed_primary_main_frame_origin,
+            url::Origin::Create(GURL("https://merchant.example/")));
 }
 
 // Params of the CreditCardRiskBasedAuthenticatorCardMetadataTest:

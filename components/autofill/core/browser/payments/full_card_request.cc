@@ -65,11 +65,10 @@ void FullCardRequest::GetFullVirtualCardViaCVC(
     PaymentsAutofillClient::UnmaskCardReason reason,
     base::WeakPtr<ResultDelegate> result_delegate,
     base::WeakPtr<UIDelegate> ui_delegate,
-    GURL last_committed_primary_main_frame_origin,
+    url::Origin last_committed_primary_main_frame_origin,
     std::string vcn_context_token,
     CardUnmaskChallengeOption selected_challenge_option) {
   DCHECK(ui_delegate);
-  DCHECK(last_committed_primary_main_frame_origin.is_valid());
   DCHECK(!vcn_context_token.empty());
   DCHECK(selected_challenge_option.type == CardUnmaskChallengeOptionType::kCvc);
   GetFullCardImpl(std::move(card), reason, result_delegate, ui_delegate,
@@ -85,7 +84,7 @@ void FullCardRequest::GetFullCardViaFidoVerification(
     PaymentsAutofillClient::UnmaskCardReason reason,
     base::WeakPtr<ResultDelegate> result_delegate,
     base::DictValue fido_assertion_info,
-    std::optional<GURL> last_committed_primary_main_frame_origin,
+    std::optional<url::Origin> last_committed_primary_main_frame_origin,
     std::optional<std::string> context_token) {
   GetFullCardImpl(std::move(card), reason, result_delegate, nullptr,
                   std::move(fido_assertion_info),
@@ -119,7 +118,7 @@ void FullCardRequest::GetFullCardImpl(
     base::WeakPtr<UIDelegate> ui_delegate,
     std::optional<base::DictValue> fido_assertion_info,
     std::optional<base::DictValue> fido_authenticator_response,
-    std::optional<GURL> last_committed_primary_main_frame_origin,
+    std::optional<url::Origin> last_committed_primary_main_frame_origin,
     std::optional<std::string> context_token,
     std::optional<CardUnmaskChallengeOption> selected_challenge_option) {
   // Retrieval of card information should happen via exactly one of CVC auth,
@@ -154,11 +153,13 @@ void FullCardRequest::GetFullCardImpl(
   // `last_committed_primary_main_frame_origin` should not be empty.
   CHECK(card.record_type() != CreditCard::RecordType::kVirtualCard ||
         last_committed_primary_main_frame_origin.has_value());
+  CHECK(!last_committed_primary_main_frame_origin ||
+        !last_committed_primary_main_frame_origin->opaque());
 
   request_ = std::make_unique<UnmaskRequestDetails>();
   request_->card = std::move(card);
   request_->last_committed_primary_main_frame_origin =
-      last_committed_primary_main_frame_origin;
+      std::move(last_committed_primary_main_frame_origin);
   request_->context_token = std::move(context_token).value_or({});
   request_->selected_challenge_option = std::move(selected_challenge_option);
 

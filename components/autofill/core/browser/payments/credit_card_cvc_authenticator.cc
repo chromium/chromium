@@ -22,6 +22,8 @@
 #include "components/autofill/core/browser/payments/full_card_request.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 #include "components/autofill/core/browser/payments/payments_request_details.h"
+#include "components/autofill/core/browser/payments/payments_util.h"
+#include "url/origin.h"
 
 namespace autofill {
 
@@ -57,14 +59,13 @@ void CreditCardCvcAuthenticator::Authenticate(
     DCHECK_EQ(selected_challenge_option->type,
               CardUnmaskChallengeOptionType::kCvc);
 
-    GURL last_committed_primary_main_frame_origin =
-        client_->GetLastCommittedPrimaryMainFrameURL()
-            .DeprecatedGetOriginAsURL();
+    std::optional<url::Origin> last_committed_primary_main_frame_origin =
+        payments::GetPrimaryMainFrameOriginForUnmask(*client_);
 
-    // We need a valid last committed primary main frame origin for virtual card
-    // CVC unmasking. Thus, if it is not a valid last committed primary main
-    // frame origin, end the card unmasking and treat it as a transient failure.
-    if (!last_committed_primary_main_frame_origin.is_valid()) {
+    // We need a non-opaque last committed primary main frame origin for virtual
+    // card CVC unmasking. Thus, if there is none, end the card unmasking and
+    // treat it as a transient failure.
+    if (!last_committed_primary_main_frame_origin) {
       return OnFullCardRequestFailed(
           card.record_type(), payments::FullCardRequest::FailureType::
                                   VIRTUAL_CARD_RETRIEVAL_TRANSIENT_FAILURE);
@@ -73,7 +74,7 @@ void CreditCardCvcAuthenticator::Authenticate(
     return full_card_request_->GetFullVirtualCardViaCVC(
         card, payments::PaymentsAutofillClient::UnmaskCardReason::kAutofill,
         weak_ptr_factory_.GetWeakPtr(), weak_ptr_factory_.GetWeakPtr(),
-        std::move(last_committed_primary_main_frame_origin),
+        *std::move(last_committed_primary_main_frame_origin),
         *std::move(context_token), *std::move(selected_challenge_option));
   }
 
