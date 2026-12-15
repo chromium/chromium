@@ -96,6 +96,27 @@ class CORE_EXPORT Editor final : public GarbageCollected<Editor> {
     const Document* previous_document_;
   };
 
+  // Tracks whether an editing command or undo/redo step is currently mutating
+  // the DOM / undo stack so re-entrant editing entries can be rejected.
+  class ScopedEditingInProgress {
+    STACK_ALLOCATED();
+
+   public:
+    explicit ScopedEditingInProgress(Editor& editor)
+        : editor_(&editor), previous_value_(editor.is_editing_in_progress_) {
+      editor_->is_editing_in_progress_ = true;
+    }
+    ScopedEditingInProgress(const ScopedEditingInProgress&) = delete;
+    ScopedEditingInProgress& operator=(const ScopedEditingInProgress&) = delete;
+    ~ScopedEditingInProgress() {
+      editor_->is_editing_in_progress_ = previous_value_;
+    }
+
+   private:
+    Editor* editor_;
+    bool previous_value_;
+  };
+
   explicit Editor(LocalFrame&);
   Editor(const Editor&) = delete;
   Editor& operator=(const Editor&) = delete;
@@ -105,6 +126,8 @@ class CORE_EXPORT Editor final : public GarbageCollected<Editor> {
   void SetLastEditCommand(CompositeEditCommand* last_edit_command) {
     last_edit_command_ = last_edit_command;
   }
+
+  bool IsEditingInProgress() const { return is_editing_in_progress_; }
 
   void HandleKeyboardEvent(KeyboardEvent*);
   bool HandleTextEvent(TextEvent*);
@@ -297,6 +320,7 @@ class CORE_EXPORT Editor final : public GarbageCollected<Editor> {
       EditorParagraphSeparator::kIsDiv;
   Member<EditingStyle> typing_style_;
   bool mark_is_directional_ = false;
+  bool is_editing_in_progress_ = false;
   HeapHashSet<Member<ImageResourceObserver>> image_resource_observers_;
 
   LocalFrame& GetFrame() const {

@@ -660,6 +660,10 @@ bool Editor::CanUndo() {
 }
 
 void Editor::Undo() {
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() &&
+      is_editing_in_progress_) {
+    return;
+  }
   undo_stack_->Undo();
 }
 
@@ -673,6 +677,10 @@ bool Editor::CanRedo() {
 }
 
 void Editor::Redo() {
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() &&
+      is_editing_in_progress_) {
+    return;
+  }
   undo_stack_->Redo();
 }
 

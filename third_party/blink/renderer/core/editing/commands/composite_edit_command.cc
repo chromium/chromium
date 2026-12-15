@@ -148,6 +148,12 @@ VisibleSelection CompositeEditCommand::EndingVisibleSelection() const {
 
 bool CompositeEditCommand::Apply() {
   DCHECK(!IsCommandGroupWrapper());
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled()) {
+    if (LocalFrame* frame = GetDocument().GetFrame();
+        frame && frame->GetEditor().IsEditingInProgress()) {
+      return false;
+    }
+  }
   if (!IsRichlyEditablePosition(EndingVisibleSelection().Anchor())) {
     switch (GetInputType()) {
       case InputEvent::InputType::kInsertText:
@@ -199,6 +205,10 @@ bool CompositeEditCommand::Apply() {
   } else {
     DCHECK(frame);
   }
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() && frame &&
+      frame->GetEditor().IsEditingInProgress()) {
+    return false;
+  }
   // directional is stored at the top level command, so that before and after
   // executing command same directional will be there.
   SetSelectionIsDirectional(frame->Selection().IsDirectional());
@@ -211,6 +221,7 @@ bool CompositeEditCommand::Apply() {
 
   EditingState editing_state;
   EventQueueScope event_queue_scope;
+  Editor::ScopedEditingInProgress editing_scope(frame->GetEditor());
   DoApply(&editing_state);
 
   // Only need to call appliedEditing for top-level commands, and TypingCommands

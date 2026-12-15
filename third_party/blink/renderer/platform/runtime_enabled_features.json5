@@ -5870,6 +5870,13 @@
       status: "stable",
     },
     {
+      // Prevents re-entrant editing operations (e.g. execCommand, typing,
+      // undo/redo) while an editing command or undo/redo step is in progress.
+      // https://crbug.com/595953139
+      name: "PreventReentrantEditing",
+      status: "stable",
+    },
+    {
       // When enabled, fixes selection jumping when drag-selecting out of
       // a float box boundary.
       // See https://crbug.com/41340914

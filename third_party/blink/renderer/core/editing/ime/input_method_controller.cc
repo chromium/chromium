@@ -1401,8 +1401,15 @@ bool InputMethodController::DeleteSelectionWithoutAdjustment() {
       return false;
   }
 
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() &&
+      GetEditor().IsEditingInProgress()) {
+    return false;
+  }
+
   if (TypingCommand* last_typing_command =
           TypingCommand::LastTypingCommandIfStillOpenForTyping(&GetFrame())) {
+    EventQueueScope event_queue_scope;
+    Editor::ScopedEditingInProgress editing_scope(GetEditor());
     TypingCommand::UpdateSelectionIfDifferentFromCurrentSelection(
         last_typing_command, &GetFrame());
 

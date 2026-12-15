@@ -27,7 +27,9 @@
  * Boston, MA 02110-1301, USA.
  */
 
+// clang-format off
 #include "third_party/blink/renderer/core/dom/document.h"
+// clang-format on
 
 #include "base/auto_reset.h"
 #include "base/metrics/histogram_functions.h"
@@ -45,6 +47,7 @@
 #include "third_party/blink/renderer/core/trustedtypes/trusted_types_util.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 
 namespace blink {
 
@@ -124,7 +127,9 @@ bool Document::execCommand(const String& command_name,
   // with script triggered by insertion, e.g. <iframe src="javascript:...">
   // <iframe onload="...">. This usage is valid as of the specification
   // although, it isn't common use case, rather it is used as attack code.
-  if (is_running_exec_command_) {
+  if (is_running_exec_command_ ||
+      (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() && GetFrame() &&
+       GetFrame()->GetEditor().IsEditingInProgress())) {
     String message =
         "We don't execute document.execCommand() this time, because it is "
         "called recursively.";

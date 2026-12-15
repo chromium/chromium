@@ -243,12 +243,19 @@ void TypingCommand::DeleteSelection(Document& document, Options options) {
   LocalFrame* frame = document.GetFrame();
   DCHECK(frame);
 
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() &&
+      frame->GetEditor().IsEditingInProgress()) {
+    return;
+  }
+
   if (!frame->Selection().ComputeVisibleSelectionInDomTree().IsRange()) {
     return;
   }
 
   if (TypingCommand* last_typing_command =
           LastTypingCommandIfStillOpenForTyping(frame)) {
+    EventQueueScope event_queue_scope;
+    Editor::ScopedEditingInProgress editing_scope(frame->GetEditor());
     UpdateSelectionIfDifferentFromCurrentSelection(last_typing_command, frame);
     last_typing_command->input_type_ = InputEvent::InputType::kNone;
 
@@ -286,14 +293,21 @@ void TypingCommand::DeleteSelectionIfRange(
 void TypingCommand::DeleteKeyPressed(Document& document,
                                      Options options,
                                      TextGranularity granularity) {
+  LocalFrame* frame = document.GetFrame();
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() && frame &&
+      frame->GetEditor().IsEditingInProgress()) {
+    return;
+  }
+
   if (granularity == TextGranularity::kCharacter) {
-    LocalFrame* frame = document.GetFrame();
     if (TypingCommand* last_typing_command =
             LastTypingCommandIfStillOpenForTyping(frame)) {
       // If the last typing command is not Delete, open a new typing command.
       // We need to group continuous delete commands alone in a single typing
       // command.
       if (last_typing_command->CommandTypeOfOpenCommand() == kDeleteKey) {
+        EventQueueScope event_queue_scope;
+        Editor::ScopedEditingInProgress editing_scope(frame->GetEditor());
         UpdateSelectionIfDifferentFromCurrentSelection(last_typing_command,
                                                        frame);
         EditingState editing_state;
@@ -314,12 +328,19 @@ void TypingCommand::ForwardDeleteKeyPressed(Document& document,
                                             EditingState* editing_state,
                                             Options options,
                                             TextGranularity granularity) {
+  LocalFrame* frame = document.GetFrame();
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() && frame &&
+      frame->GetEditor().IsEditingInProgress()) {
+    return;
+  }
+
   // FIXME: Forward delete in TextEdit appears to open and close a new typing
   // command.
   if (granularity == TextGranularity::kCharacter) {
-    LocalFrame* frame = document.GetFrame();
     if (TypingCommand* last_typing_command =
             LastTypingCommandIfStillOpenForTyping(frame)) {
+      EventQueueScope event_queue_scope;
+      Editor::ScopedEditingInProgress editing_scope(frame->GetEditor());
       UpdateSelectionIfDifferentFromCurrentSelection(last_typing_command,
                                                      frame);
       // Reset the 'input_type_' to default value. The actual 'input_type_' will
@@ -432,6 +453,11 @@ void TypingCommand::InsertText(
   LocalFrame* frame = document.GetFrame();
   DCHECK(frame);
 
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() &&
+      frame->GetEditor().IsEditingInProgress()) {
+    return;
+  }
+
   // We use SelectionForUndoStep because it is resilient to DOM
   // mutation.
   const SelectionForUndoStep& passed_selection_for_insertion_as_undo_step =
@@ -477,12 +503,19 @@ void TypingCommand::InsertText(
   frame->GetEditor().NotifyAccessibilityOfDeletionOrInsertionInTextField(
       passed_selection_for_insertion_as_undo_step, /* is_deletion*/ false);
 
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() &&
+      frame->GetEditor().IsEditingInProgress()) {
+    return;
+  }
+
   // Set the starting and ending selection appropriately if we are using a
   // selection that is different from the current selection.  In the future, we
   // should change EditCommand to deal with custom selections in a general way
   // that can be used by all of the commands.
   if (TypingCommand* last_typing_command =
           LastTypingCommandIfStillOpenForTyping(frame)) {
+    EventQueueScope event_queue_scope;
+    Editor::ScopedEditingInProgress editing_scope(frame->GetEditor());
     if (last_typing_command->EndingSelection() !=
         passed_selection_for_insertion_as_undo_step) {
       last_typing_command->SetStartingSelection(
@@ -505,7 +538,6 @@ void TypingCommand::InsertText(
     last_typing_command->input_type_ = input_type;
     last_typing_command->password_echo_behavior_ = password_echo_behavior;
 
-    EventQueueScope event_queue_scope;
     last_typing_command->InsertTextInternal(NormalizeTextForInsertion(new_text),
                                             options & kSelectInsertedText,
                                             editing_state);
@@ -570,10 +602,17 @@ void TypingCommand::InsertText(
 }
 
 bool TypingCommand::InsertLineBreak(Document& document) {
+  LocalFrame* frame = document.GetFrame();
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() && frame &&
+      frame->GetEditor().IsEditingInProgress()) {
+    return false;
+  }
+
   if (TypingCommand* last_typing_command =
-          LastTypingCommandIfStillOpenForTyping(document.GetFrame())) {
+          LastTypingCommandIfStillOpenForTyping(frame)) {
     EditingState editing_state;
     EventQueueScope event_queue_scope;
+    Editor::ScopedEditingInProgress editing_scope(frame->GetEditor());
     last_typing_command->input_type_ = InputEvent::InputType::kNone;
     last_typing_command->InsertLineBreak(&editing_state);
     return !editing_state.IsAborted();
@@ -585,10 +624,17 @@ bool TypingCommand::InsertLineBreak(Document& document) {
 
 bool TypingCommand::InsertParagraphSeparatorInQuotedContent(
     Document& document) {
+  LocalFrame* frame = document.GetFrame();
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() && frame &&
+      frame->GetEditor().IsEditingInProgress()) {
+    return false;
+  }
+
   if (TypingCommand* last_typing_command =
-          LastTypingCommandIfStillOpenForTyping(document.GetFrame())) {
+          LastTypingCommandIfStillOpenForTyping(frame)) {
     EditingState editing_state;
     EventQueueScope event_queue_scope;
+    Editor::ScopedEditingInProgress editing_scope(frame->GetEditor());
     last_typing_command->input_type_ = InputEvent::InputType::kNone;
     last_typing_command->InsertParagraphSeparatorInQuotedContent(
         &editing_state);
@@ -601,10 +647,17 @@ bool TypingCommand::InsertParagraphSeparatorInQuotedContent(
 }
 
 bool TypingCommand::InsertParagraphSeparator(Document& document) {
+  LocalFrame* frame = document.GetFrame();
+  if (RuntimeEnabledFeatures::PreventReentrantEditingEnabled() && frame &&
+      frame->GetEditor().IsEditingInProgress()) {
+    return false;
+  }
+
   if (TypingCommand* last_typing_command =
-          LastTypingCommandIfStillOpenForTyping(document.GetFrame())) {
+          LastTypingCommandIfStillOpenForTyping(frame)) {
     EditingState editing_state;
     EventQueueScope event_queue_scope;
+    Editor::ScopedEditingInProgress editing_scope(frame->GetEditor());
     last_typing_command->input_type_ = InputEvent::InputType::kNone;
     last_typing_command->InsertParagraphSeparator(&editing_state);
     return !editing_state.IsAborted();

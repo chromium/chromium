@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/editing/commands/undo_step.h"
 
+#include "base/auto_reset.h"
+#include "base/check.h"
 #include "third_party/blink/renderer/core/dom/events/scoped_event_queue.h"
 #include "third_party/blink/renderer/core/editing/commands/edit_command.h"
 #include "third_party/blink/renderer/core/editing/commands/editing_commands_utilities.h"
@@ -47,22 +49,28 @@ void UndoStep::Unapply() {
   DCHECK(document_);
   LocalFrame* frame = document_->GetFrame();
   DCHECK(frame);
-
-  // Changes to the document may have been made since the last editing operation
-  // that require a layout, as in <rdar://problem/5658603>. Low level
-  // operations, like RemoveNodeCommand, don't require a layout because the high
-  // level operations that use them perform one if one is necessary (like for
-  // the creation of VisiblePositions).
-  document_->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  Editor& editor = frame->GetEditor();
 
   {
-    wtf_size_t size = commands_.size();
-    for (wtf_size_t i = size; i; --i)
-      commands_[i - 1]->DoUnapply();
+    Editor::ScopedEditingInProgress editing_scope(editor);
+    // Changes to the document may have been made since the last editing
+    // operation that require a layout, as in <rdar://problem/5658603>. Low
+    // level operations, like RemoveNodeCommand, don't require a layout because
+    // the high level operations that use them perform one if one is necessary
+    // (like for the creation of VisiblePositions).
+    document_->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+
+    {
+      base::AutoReset<bool> iterating_scope(&is_iterating_commands_, true);
+      wtf_size_t size = commands_.size();
+      for (wtf_size_t i = size; i; --i) {
+        commands_[i - 1]->DoUnapply();
+      }
+    }
   }
 
   EventQueueScope scope;
-
+  Editor::ScopedEditingInProgress editing_scope(editor);
   DispatchEditableContentChangedEvents(StartingRootEditableElement(),
                                        EndingRootEditableElement());
   DispatchInputEventEditableContentChanged(
@@ -80,7 +88,6 @@ void UndoStep::Unapply() {
                                   .Build());
   // `new_selection` may not be valid here, e.g. "focus" event handler modifies
   // DOM tree. See http://crbug.com/1378068
-  Editor& editor = frame->GetEditor();
   editor.SetLastEditCommand(nullptr);
   editor.GetUndoStack().RegisterRedoStep(this);
 
@@ -93,21 +100,27 @@ void UndoStep::Reapply() {
   DCHECK(document_);
   LocalFrame* frame = document_->GetFrame();
   DCHECK(frame);
-
-  // Changes to the document may have been made since the last editing operation
-  // that require a layout, as in <rdar://problem/5658603>. Low level
-  // operations, like RemoveNodeCommand, don't require a layout because the high
-  // level operations that use them perform one if one is necessary (like for
-  // the creation of VisiblePositions).
-  document_->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+  Editor& editor = frame->GetEditor();
 
   {
-    for (const auto& command : commands_)
-      command->DoReapply();
+    Editor::ScopedEditingInProgress editing_scope(editor);
+    // Changes to the document may have been made since the last editing
+    // operation that require a layout, as in <rdar://problem/5658603>. Low
+    // level operations, like RemoveNodeCommand, don't require a layout because
+    // the high level operations that use them perform one if one is necessary
+    // (like for the creation of VisiblePositions).
+    document_->UpdateStyleAndLayout(DocumentUpdateReason::kEditing);
+
+    {
+      base::AutoReset<bool> iterating_scope(&is_iterating_commands_, true);
+      for (const auto& command : commands_) {
+        command->DoReapply();
+      }
+    }
   }
 
   EventQueueScope scope;
-
+  Editor::ScopedEditingInProgress editing_scope(editor);
   DispatchEditableContentChangedEvents(StartingRootEditableElement(),
                                        EndingRootEditableElement());
   DispatchInputEventEditableContentChanged(
@@ -125,7 +138,6 @@ void UndoStep::Reapply() {
                                   .Build());
   // `new_selection` may not be valid here, e.g. "focus" event handler modifies
   // DOM tree. See http://crbug.com/1378068
-  Editor& editor = frame->GetEditor();
   editor.SetLastEditCommand(nullptr);
   editor.GetUndoStack().RegisterUndoStep(this);
 
@@ -135,10 +147,12 @@ void UndoStep::Reapply() {
 }
 
 void UndoStep::Append(SimpleEditCommand* command) {
+  CHECK(!is_iterating_commands_);
   commands_.push_back(command);
 }
 
 void UndoStep::Append(UndoStep* undo_step) {
+  CHECK(!is_iterating_commands_);
   commands_.append_range(undo_step->commands_);
 }
 

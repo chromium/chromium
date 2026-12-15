@@ -31,6 +31,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_EDITING_COMMANDS_UNDO_STEP_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_EDITING_COMMANDS_UNDO_STEP_H_
 
+#include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/editing/commands/selection_for_undo_step.h"
 #include "third_party/blink/renderer/core/events/input_event.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -39,7 +40,7 @@ namespace blink {
 
 class SimpleEditCommand;
 
-class UndoStep final : public GarbageCollected<UndoStep> {
+class CORE_EXPORT UndoStep final : public GarbageCollected<UndoStep> {
  public:
   UndoStep(Document*,
            const SelectionForUndoStep& starting_selection,
@@ -100,6 +101,7 @@ class UndoStep final : public GarbageCollected<UndoStep> {
   HeapVector<Member<SimpleEditCommand>> commands_;
   const uint64_t sequence_number_;
   bool selection_is_directional_ = false;
+  bool is_iterating_commands_ = false;
 };
 
 }  // namespace blink
