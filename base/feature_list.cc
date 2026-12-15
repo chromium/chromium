@@ -798,32 +798,40 @@ base::flat_set<std::string> FeatureList::GetFeaturesAssociatedWithTrial(
   // built once initialization is complete.
   CHECK(initialized_);
 
-  base::flat_set<std::string> associated_features;
   if (controlling_trial_info.is_runtime_override) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     // TODO(crbug.com/482450632): Optimize this code path. This iterates over
     // every runtime mutable features, so may become slow as more and more
     // features are enabled for runtime mutability.
+    std::vector<std::string> associated_features;
     for (const auto& [feature_name, runtime_override_info] :
          runtime_mutable_overrides_) {
       if (runtime_override_info.override_info &&
           runtime_override_info.override_info->trial_name() ==
               controlling_trial_info.trial_name) {
-        associated_features.insert(feature_name);
+        associated_features.push_back(feature_name);
       }
     }
-  } else {
-    // `trial_to_features_` holds views into the keys of `overrides_`, so verify
-    // that `overrides_` has not been mutated since the index was built.
-    CHECK_EQ(overrides_.size(), overrides_size_when_indexed_);
-
-    auto it = trial_to_features_.find(controlling_trial_info.trial_name);
-    if (it != trial_to_features_.end()) {
-      associated_features =
-          base::flat_set<std::string>(it->second.begin(), it->second.end());
-    }
+    // `runtime_mutable_overrides_` is a `base::flat_map` keyed by feature name
+    // under `std::less<>`, so matching names are already strictly sorted and
+    // unique.
+    return base::flat_set<std::string>(base::sorted_unique,
+                                       std::move(associated_features));
   }
-  return associated_features;
+
+  // `trial_to_features_` holds views into the keys of `overrides_`, so verify
+  // that `overrides_` has not been mutated since the index was built.
+  CHECK_EQ(overrides_.size(), overrides_size_when_indexed_);
+
+  auto it = trial_to_features_.find(controlling_trial_info.trial_name);
+  if (it == trial_to_features_.end()) {
+    return {};
+  }
+  // Each `trial_to_features_` vector is populated by iterating `overrides_` (a
+  // `base::flat_map` keyed by feature name under `std::less<>`), so its entries
+  // are already strictly sorted and unique.
+  return base::flat_set<std::string>(base::sorted_unique, it->second.begin(),
+                                     it->second.end());
 }
 
 bool FeatureList::IsFeatureOverridden(std::string_view feature_name) const {

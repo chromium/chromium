@@ -2603,7 +2603,12 @@ TEST_F(FeatureListTest, GetFeaturesAssociatedWithTrial) {
   feature_list->RegisterFieldTrialOverride(
       "Feature2", FeatureList::OVERRIDE_DISABLE_FEATURE, trial_a);
 
-  // Enable runtime mutability for some other features.
+  // Enable runtime mutability for multiple features (registered out of
+  // alphabetical order so multi-element `sorted_unique` construction is
+  // exercised on the runtime-override path).
+  feature_list->EnableRuntimeMutability(kRuntimeMutableFeature3Args,
+                                        /*pre_mutation_callback=*/{},
+                                        /*post_mutation_callback=*/{});
   feature_list->EnableRuntimeMutability(kRuntimeMutableFeature,
                                         /*pre_mutation_callback=*/{},
                                         /*post_mutation_callback=*/{});
@@ -2634,26 +2639,29 @@ TEST_F(FeatureListTest, GetFeaturesAssociatedWithTrial) {
           ->GetFeaturesAssociatedWithTrial(FeatureList::ControllingTrialInfo{
               .trial_name = "TrialA", .is_runtime_override = true})
           .empty());
-  // Update runtime feature to trial 'TrialB'.
+  // Update both runtime features to trial 'TrialB'.
   override_info_b = std::make_unique<base::RuntimeFieldTrialInfo>(
       "TrialB", "GroupB", base::FieldTrialParams(), nullptr);
-  auto update_b =
-      FeatureList::GetInstance()
-          ->PrepareRuntimeMutableFeatureStateUpdateForTesting(
-              pass_key(), override_info_b.get(), kRuntimeMutableFeature.name,
-              FeatureList::OVERRIDE_DISABLE_FEATURE);
-  ASSERT_TRUE(update_b.has_value());
-  update_b->RunPreMutationCallback();
-  update_b->UpdateState();
-  update_b->RunPostMutationCallback();
+  for (const char* feature_name :
+       {kRuntimeMutableFeature3Args.name, kRuntimeMutableFeature.name}) {
+    auto update_b = FeatureList::GetInstance()
+                        ->PrepareRuntimeMutableFeatureStateUpdateForTesting(
+                            pass_key(), override_info_b.get(), feature_name,
+                            FeatureList::OVERRIDE_DISABLE_FEATURE);
+    ASSERT_TRUE(update_b.has_value());
+    update_b->RunPreMutationCallback();
+    update_b->UpdateState();
+    update_b->RunPostMutationCallback();
+  }
 
   // Test runtime field trial overrides.
   base::flat_set<std::string> features_b =
       active_feature_list->GetFeaturesAssociatedWithTrial(
           FeatureList::ControllingTrialInfo{.trial_name = "TrialB",
                                             .is_runtime_override = true});
-  EXPECT_EQ(1u, features_b.size());
+  EXPECT_EQ(2u, features_b.size());
   EXPECT_TRUE(features_b.contains(kRuntimeMutableFeature.name));
+  EXPECT_TRUE(features_b.contains(kRuntimeMutableFeature3Args.name));
 
   // Check returns empty for regular query when they are runtime trials.
   EXPECT_TRUE(

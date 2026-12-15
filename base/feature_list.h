@@ -854,7 +854,10 @@ class BASE_EXPORT FeatureList {
   // The values are views into the keys of `overrides_`, which is safe because
   // `overrides_` is not modified once `initialized_` is true: all mutators
   // CHECK(!initialized_), and `overrides_size_when_indexed_` guards against the
-  // backing storage being reallocated.
+  // backing storage being reallocated. Because `BuildTrialToFeaturesIndex()`
+  // iterates `overrides_` (a `base::flat_map` ordered by `std::less<>`), each
+  // vector's entries are strictly sorted and unique under `std::less<>`, which
+  // `GetFeaturesAssociatedWithTrial()` relies on for `base::sorted_unique`.
   base::flat_map<std::string, std::vector<std::string_view>> trial_to_features_;
 
   // Size of `overrides_` when `trial_to_features_` was built. Used to CHECK
