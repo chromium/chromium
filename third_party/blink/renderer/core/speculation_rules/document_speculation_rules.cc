@@ -254,7 +254,17 @@ void RecordEagernessUseCounters(
 std::ostream& operator<<(
     std::ostream& o,
     const DocumentSpeculationRules::PendingUpdateState& s) {
-  return o << static_cast<unsigned>(s);
+  switch (s) {
+    case DocumentSpeculationRules::PendingUpdateState::kNoUpdate:
+      return o << "kNoUpdate";
+    case DocumentSpeculationRules::PendingUpdateState::kMicrotaskQueued:
+      return o << "kMicrotaskQueued";
+    case DocumentSpeculationRules::PendingUpdateState::kOnNextStyleUpdate:
+      return o << "kOnNextStyleUpdate";
+    case DocumentSpeculationRules::PendingUpdateState::
+        kMicrotaskQueuedWithForcedStyleUpdate:
+      return o << "kMicrotaskQueuedWithForcedStyleUpdate";
+  }
 }
 
 // static
