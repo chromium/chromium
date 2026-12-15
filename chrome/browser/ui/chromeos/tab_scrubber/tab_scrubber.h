@@ -11,23 +11,17 @@
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
-#include "chrome/browser/ui/views/tabs/shared/tab_strip_observer.h"
+#include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
 #include "ui/events/event_handler.h"
 
-class BrowserView;
 class ImmersiveRevealedLock;
-class TabStrip;
+class TabScrubberTarget;
 
 namespace gfx {
 class Point;
-class Rect;
 }  // namespace gfx
-
-namespace views {
-class View;
-}
 
 namespace ash {
 
@@ -39,7 +33,7 @@ class BrowserDelegate;
 // ash::Shell).
 class TabScrubber : public ui::EventHandler,
                     public BrowserController::Observer,
-                    public TabStripObserver {
+                    public TabStripModelObserver {
  public:
   static constexpr int kFingerCount = 3;
 
@@ -55,10 +49,7 @@ class TabScrubber : public ui::EventHandler,
 
   // Returns the starting position (in tabstrip coordinates) of a swipe starting
   // in the tab at |index| and traveling in |direction|.
-  static gfx::Point GetStartPoint(TabStrip* tab_strip,
-                                  int index,
-                                  TabScrubber::Direction direction);
-  static gfx::Point GetStartPoint(BrowserView* browser_view,
+  static gfx::Point GetStartPoint(const TabScrubberTarget* target,
                                   int index,
                                   TabScrubber::Direction direction);
 
@@ -67,28 +58,34 @@ class TabScrubber : public ui::EventHandler,
 
   void SetEnabled(bool enabled);
 
-  // Synthesize an ScrollEvent given a x offset (in DIPs).
+  // Synthesize a ScrollEvent given an x offset (in DIPs).
   // `is_fling_scroll_event` is set to true when the scroll event should be
-  // fling scroll event.
+  // a fling scroll event.
   void SynthesizedScrollEvent(float x_offset, bool is_fling_scroll_event);
 
  private:
   friend class TabScrubberTest;
 
-  static gfx::Rect GetTabBoundsInStrip(BrowserView* browser_view, int index);
-
   // ui::EventHandler overrides:
   void OnScrollEvent(ui::ScrollEvent* event) override;
 
-  // BrowserListObserver overrides:
+  // BrowserController::Observer overrides:
+  void OnBrowserActivated(BrowserDelegate* browser) override;
   void OnBrowserClosed(BrowserDelegate* browser) override;
 
-  // TabStripObserver overrides.
-  void OnTabAdded(int index) override;
-  void OnTabMoved(int from_index, int to_index) override;
-  void OnTabRemoved(int index) override;
+  // TabStripModelObserver overrides:
+  void OnTabStripModelChanged(
+      TabStripModel* tab_strip_model,
+      const TabStripModelChange& change,
+      const TabStripSelectionChange& selection) override;
 
-  void BeginScrub(BrowserView* browser_view, float x_offset);
+  void OnTabAdded(int index);
+  void OnTabMoved(int from_index, int to_index);
+  void OnTabRemoved(int index);
+
+  void BeginScrub(BrowserDelegate* browser,
+                  TabScrubberTarget* target,
+                  float x_offset);
   // Returns true if it does finish the ongoing scrubbing.
   bool FinishScrub(bool activate);
 
@@ -108,19 +105,13 @@ class TabScrubber : public ui::EventHandler,
   base::ScopedObservation<BrowserController, BrowserController::Observer>
       browser_controller_observation_{this};
 
-  // Are we currently scrubbing?.
+  // Are we currently scrubbing?
   bool scrubbing_ = false;
   // The last browser we used for scrubbing, NULL if |scrubbing_| is false and
   // there is no pending work.
   raw_ptr<BrowserDelegate> browser_ = nullptr;
-  // The TabStrip of the active browser we're scrubbing when using legacy
-  // horizontal tabs, or nullptr when using the unified tab strip.
-  raw_ptr<TabStrip> tab_strip_ = nullptr;
-  // The tab strip view of the active browser we're scrubbing (either legacy
-  // TabStrip or unified TabStripView).
-  raw_ptr<views::View> tab_strip_view_ = nullptr;
   // The current accumulated x and y positions of a swipe, in the coordinates
-  // of the TabStrip of |browser_|.
+  // of the tab strip of |browser_|.
   float swipe_x_ = -1;
   int swipe_y_ = -1;
   // The direction the current swipe is headed.

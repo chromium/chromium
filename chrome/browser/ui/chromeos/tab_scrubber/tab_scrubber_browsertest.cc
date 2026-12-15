@@ -17,16 +17,21 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_scrubber_target.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/views/frame/base_tab_strip_region_view.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/browser/ui/views/tabs/common/split_tab_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
@@ -37,6 +42,9 @@
 #include "components/exo/test/shell_surface_builder.h"
 #include "components/exo/wm_helper.h"
 #include "components/split_tabs/split_tab_visual_data.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
@@ -45,10 +53,13 @@
 #include "ui/aura/window.h"
 #include "ui/events/event_utils.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/controls/scroll_view.h"
 #include "ui/views/view_utils.h"
 #include "ui/wm/core/window_util.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -112,7 +123,12 @@ class TabScrubberTest : public InProcessBrowserTest,
                         public TabStripModelObserver,
                         public testing::WithParamInterface<bool> {
  public:
-  TabScrubberTest() {
+  explicit TabScrubberTest(
+      gfx::Animation::RichAnimationRenderMode rich_animation_render_mode =
+          gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED)
+      : rich_animation_render_mode_(
+            gfx::AnimationTestApi::SetRichAnimationRenderMode(
+                rich_animation_render_mode)) {
     scoped_feature_list_.InitWithFeatureState(tabs::kTabStripUnification,
                                               GetParam());
   }
@@ -143,17 +159,15 @@ class TabScrubberTest : public InProcessBrowserTest,
   int GetStartX(BrowserWindowInterface* browser,
                 int index,
                 TabScrubber::Direction direction) {
-    return TabScrubber::GetStartPoint(
-               BrowserView::GetBrowserViewForBrowser(browser), index, direction)
+    return TabScrubber::GetStartPoint(TabScrubberTarget::From(browser), index,
+                                      direction)
         .x();
   }
 
   int GetTabCenter(BrowserWindowInterface* browser, int index) {
-    BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
-    CHECK(browser_view);
-    return TabScrubber::GetTabBoundsInStrip(browser_view, index)
-        .CenterPoint()
-        .x();
+    TabScrubberTarget* target = TabScrubberTarget::From(browser);
+    CHECK(target);
+    return target->GetTabBoundsInStrip(index).CenterPoint().x();
   }
 
   // The simulated scroll event's offsets are calculated in the tests rather
@@ -281,7 +295,17 @@ class TabScrubberTest : public InProcessBrowserTest,
     ASSERT_EQ(num_tabs, browser->GetTabStripModel()->active_index());
     BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
     CHECK(browser_view);
-    // Perform any scheduled layouts so the tabstrip is in a steady state.
+    // Perform any scheduled layouts and settle any tabstrip animations so the
+    // tabstrip is in a steady state.
+    if (auto* tab_strip = views::AsViewClass<TabStrip>(
+            browser_view->tab_strip_view()->GetTabStripView())) {
+      tab_strip->StopAnimating();
+    }
+    browser_view->GetWidget()->LayoutRootViewIfNecessary();
+    ASSERT_TRUE(base::test::RunUntil([browser]() {
+      auto* target = TabScrubberTarget::From(browser);
+      return target && !target->IsAnimating();
+    }));
     browser_view->GetWidget()->LayoutRootViewIfNecessary();
   }
 
@@ -439,9 +463,21 @@ class TabScrubberTest : public InProcessBrowserTest,
   base::test::ScopedFeatureList scoped_feature_list_;
   std::unique_ptr<exo::WMHelper> wm_helper_;
 
-  const gfx::AnimationTestApi::RenderModeResetter disable_rich_animations_ =
-      gfx::AnimationTestApi::SetRichAnimationRenderMode(
-          gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  const gfx::AnimationTestApi::RenderModeResetter rich_animation_render_mode_;
+};
+
+// Hover highlight tests require rich animations enabled because Legacy Tab
+// only constructs its hover controller when rich animations are active.
+// Duration scaling keeps unrelated tabstrip layout animations instant.
+class TabScrubberHoverTest : public TabScrubberTest {
+ public:
+  TabScrubberHoverTest()
+      : TabScrubberTest(
+            gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED) {}
+
+ private:
+  const gfx::ScopedAnimationDurationScaleMode zero_duration_mode_{
+      gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION};
 };
 
 // Swipe a single tab in each direction.
@@ -879,8 +915,188 @@ IN_PROC_BROWSER_TEST_P(TabScrubberTest, RTLOverflow) {
   VerifyUnifiedOverflowScrub();
 }
 
+IN_PROC_BROWSER_TEST_P(TabScrubberTest, CollapsedGroupTabsSkipped) {
+  AddTabs(browser(), 3);
+  TabStripModel* const model = browser()->GetTabStripModel();
+  ASSERT_EQ(4, model->count());
+  ASSERT_EQ(3, model->active_index());
+
+  const tab_groups::TabGroupId middle_group = model->AddToNewGroup({1, 2});
+  model->ChangeTabGroupVisuals(
+      middle_group, tab_groups::TabGroupVisualData(
+                        u"Collapsed", tab_groups::TabGroupColorId::kBlue,
+                        /*is_collapsed=*/true));
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  ASSERT_TRUE(browser_view);
+  browser_view->GetWidget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(model->IsTabCollapsed(1));
+  ASSERT_TRUE(model->IsTabCollapsed(2));
+
+  // Scrubbing past the collapsed middle group lands on tab 0.
+  SendScrubSequence(browser(), -10000, 0);
+  EXPECT_EQ(0, model->active_index());
+
+  // Collapse a trailing group and verify scrubbing right clamps to the last
+  // non-collapsed tab (index 1) rather than activating a collapsed tab.
+  model->RemoveFromGroup({1, 2});
+  const tab_groups::TabGroupId trailing_group = model->AddToNewGroup({2, 3});
+  model->ChangeTabGroupVisuals(
+      trailing_group, tab_groups::TabGroupVisualData(
+                          u"Trailing", tab_groups::TabGroupColorId::kRed,
+                          /*is_collapsed=*/true));
+  browser_view->GetWidget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(model->IsTabCollapsed(2));
+  ASSERT_TRUE(model->IsTabCollapsed(3));
+
+  SendScrubSequence(browser(), 10000, 1);
+  EXPECT_EQ(1, model->active_index());
+
+  // Collapse a leading group and verify scrubbing left clamps to the first
+  // non-collapsed tab (index 2).
+  model->RemoveFromGroup({2, 3});
+  model->ActivateTabAt(3);
+  const tab_groups::TabGroupId leading_group = model->AddToNewGroup({0, 1});
+  model->ChangeTabGroupVisuals(
+      leading_group, tab_groups::TabGroupVisualData(
+                         u"Leading", tab_groups::TabGroupColorId::kGreen,
+                         /*is_collapsed=*/true));
+  browser_view->GetWidget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(model->IsTabCollapsed(0));
+  ASSERT_TRUE(model->IsTabCollapsed(1));
+
+  SendScrubSequence(browser(), -10000, 2);
+  EXPECT_EQ(2, model->active_index());
+}
+
+IN_PROC_BROWSER_TEST_P(TabScrubberHoverTest, AbortOnBrowserActivated) {
+  AddTabs(browser(), 1);
+  BrowserWindowInterface* const browser2 =
+      CreateBrowser(browser()->GetProfile());
+  browser()->GetWindow()->Activate();
+  ASSERT_TRUE(browser()->GetWindow()->IsActive());
+  ASSERT_FALSE(browser2->GetWindow()->IsActive());
+
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  ASSERT_TRUE(browser_view);
+
+  SendScrubEvent(browser(), 0);
+  EXPECT_TRUE(TabScrubber::GetInstance()->IsActivationPending());
+  EXPECT_EQ(0, TabScrubber::GetInstance()->highlighted_tab());
+
+  auto is_tab_0_hovered = [&]() {
+    if (GetParam()) {
+      auto* region_view = views::AsViewClass<BaseTabStripRegionView>(
+          browser_view->tab_strip_view());
+      CHECK(region_view);
+      auto* tab_view_0 =
+          views::AsViewClass<TabView>(region_view->GetTabAnchorView(
+              browser()->GetTabStripModel()->GetTabAtIndex(0)->GetHandle()));
+      CHECK(tab_view_0);
+      return tab_view_0->IsHovering();
+    }
+    auto* tab_strip = views::AsViewClass<TabStrip>(
+        browser_view->tab_strip_view()->GetTabStripView());
+    CHECK(tab_strip);
+    return tab_strip->tab_at(0)->IsHoverAnimationActive();
+  };
+  EXPECT_TRUE(is_tab_0_hovered());
+
+  // Activating another browser cancels the pending scrub without switching tabs
+  // in the original browser and clears the hover highlight on tab 0.
+  browser2->GetWindow()->Activate();
+  ASSERT_TRUE(browser2->GetWindow()->IsActive());
+  EXPECT_FALSE(TabScrubber::GetInstance()->IsActivationPending());
+  EXPECT_EQ(-1, TabScrubber::GetInstance()->highlighted_tab());
+  EXPECT_EQ(1, browser()->GetTabStripModel()->active_index());
+  EXPECT_FALSE(is_tab_0_hovered());
+}
+
+IN_PROC_BROWSER_TEST_P(TabScrubberTest, TabAddedAtOrBeforeHighlightedTab) {
+  AddTabs(browser(), 2);
+  TabStripModel* const model = browser()->GetTabStripModel();
+  ASSERT_EQ(3, model->count());
+
+  SendScrubEvent(browser(), 1);
+  ASSERT_TRUE(TabScrubber::GetInstance()->IsActivationPending());
+  ASSERT_EQ(1, TabScrubber::GetInstance()->highlighted_tab());
+
+  // Inserting before the highlighted tab shifts its index right.
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), 0,
+                   /*foreground=*/false);
+  EXPECT_EQ(2, TabScrubber::GetInstance()->highlighted_tab());
+
+  // Inserting at the highlighted tab's index also shifts it right.
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), 2,
+                   /*foreground=*/false);
+  EXPECT_EQ(3, TabScrubber::GetInstance()->highlighted_tab());
+
+  // Inserting after the highlighted tab leaves its index unchanged.
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), 4,
+                   /*foreground=*/false);
+  EXPECT_EQ(3, TabScrubber::GetInstance()->highlighted_tab());
+
+  FinishScrub(true);
+  EXPECT_EQ(3, model->active_index());
+}
+
+IN_PROC_BROWSER_TEST_P(TabScrubberTest, ScrollIgnoredWhenTargetCannotScrub) {
+  AddTabs(browser(), 1);
+  auto* const vertical_tabs =
+      tabs::VerticalTabStripStateController::From(browser());
+  ASSERT_TRUE(vertical_tabs);
+  auto* const target = TabScrubberTarget::From(browser());
+  ASSERT_TRUE(target);
+
+  vertical_tabs->SetVerticalTabsEnabled(true);
+  ASSERT_FALSE(target->CanScrub());
+
+  auto event_generator = CreateEventGenerator(browser());
+  ui::ScrollEvent scroll_event(ui::EventType::kScroll, gfx::Point(0, 0),
+                               ui::EventTimeForNow(), 0, -100, 0, -100, 0,
+                               kScrubbingGestureFingerCount);
+  event_generator->Dispatch(&scroll_event);
+  EXPECT_FALSE(scroll_event.handled());
+  EXPECT_FALSE(TabScrubber::GetInstance()->IsActivationPending());
+  EXPECT_EQ(-1, TabScrubber::GetInstance()->highlighted_tab());
+
+  // Re-enable horizontal scrubbing, start a scrub, then disable scrubbing
+  // mid-scrub and verify the next scroll aborts cleanly.
+  vertical_tabs->SetVerticalTabsEnabled(false);
+  BrowserView::GetBrowserViewForBrowser(browser())
+      ->GetWidget()
+      ->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(target->CanScrub());
+
+  SendScrubEvent(browser(), 0);
+  ASSERT_TRUE(TabScrubber::GetInstance()->IsActivationPending());
+  ASSERT_EQ(0, TabScrubber::GetInstance()->highlighted_tab());
+
+  vertical_tabs->SetVerticalTabsEnabled(true);
+  ASSERT_FALSE(target->CanScrub());
+
+  ui::ScrollEvent mid_scrub_event(ui::EventType::kScroll, gfx::Point(0, 0),
+                                  ui::EventTimeForNow(), 0, -100, 0, -100, 0,
+                                  kScrubbingGestureFingerCount);
+  event_generator->Dispatch(&mid_scrub_event);
+  EXPECT_TRUE(mid_scrub_event.handled());
+  EXPECT_FALSE(TabScrubber::GetInstance()->IsActivationPending());
+  EXPECT_EQ(-1, TabScrubber::GetInstance()->highlighted_tab());
+  EXPECT_EQ(1, browser()->GetTabStripModel()->active_index());
+
+  vertical_tabs->SetVerticalTabsEnabled(false);
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          TabScrubberTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Unified" : "Legacy";
+                         });
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabScrubberHoverTest,
                          testing::Bool(),
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "Unified" : "Legacy";

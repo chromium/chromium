@@ -12,29 +12,22 @@ static_library("tab_scrubber") {
 
   public_deps = [
     "//base",
-    "//chrome/browser/ui/views",
+    "//chrome/browser/ui/tabs:tab_strip_model_observer",
     "//chromeos/ash/components/browser_delegate",
     "//ui/events",
   ]
 
   deps = [
     "//ash",
+    "//base:i18n",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/immersive:immersive_mode_controller",
+    "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:tab_strip",
-    "//chrome/browser/ui/views/frame",
-    "//chrome/browser/ui/views/frame:base_tab_strip_region_view",
-    "//chrome/browser/ui/views/frame:browser_view_header",
-    "//chrome/browser/ui/views/tabs:tab",
-    "//chrome/browser/ui/views/tabs:tab_strip",
-    "//chrome/browser/ui/views/tabs:tab_style_views",
-    "//chrome/browser/ui/views/tabs/common",
-    "//chrome/browser/ui/views/tabs/common:impl",
     "//chrome/browser/ui/window_feature_controller",
-    "//components/tabs:public",
     "//ui/events:gesture_detection",
+    "//ui/gfx/geometry",
     "//ui/views",
-    "//ui/wm/public",
   ]
 }
 
@@ -56,6 +49,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui:browser_tabstrip",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/immersive:immersive_mode_controller",
+    "//chrome/browser/ui/tabs",
     "//chrome/browser/ui/tabs:features",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/views/frame",
@@ -69,6 +63,7 @@ source_set("browser_tests") {
     "//components/exo",
     "//components/exo:test_support",
     "//components/split_tabs",
+    "//components/tab_groups",
     "//components/tabs:public",
     "//content/public/common",
     "//content/test:test_support",
@@ -76,8 +71,10 @@ source_set("browser_tests") {
     "//ui/aura",
     "//ui/events",
     "//ui/events:test_support",
+    "//ui/gfx:animation_scale",
     "//ui/gfx:test_support",
     "//ui/views",
     "//ui/wm",
+    "//url",
   ]
 }
