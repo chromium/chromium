@@ -376,6 +376,48 @@ public class VerticalTabUtilsUnitTest {
         histogramWatcher.assertExpected();
     }
 
+    @Test
+    public void testRecordTabGroupCountOnToggle_Enable() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Android.VerticalTabs.TabGroupCountOnToggle.Enable", 3)
+                        .expectNoRecords("Android.VerticalTabs.TabGroupCountOnToggle.Disable")
+                        .build();
+
+        VerticalTabUtils.recordTabGroupCountOnToggle(
+                /* tabGroupCount= */ 3, /* isEnabling= */ true);
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testRecordTabGroupCountOnToggle_Disable() {
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Android.VerticalTabs.TabGroupCountOnToggle.Disable", 0)
+                        .expectNoRecords("Android.VerticalTabs.TabGroupCountOnToggle.Enable")
+                        .build();
+
+        VerticalTabUtils.recordTabGroupCountOnToggle(
+                /* tabGroupCount= */ 0, /* isEnabling= */ false);
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testRecordTabGroupCountOnToggle_Overflow() {
+        // Counts of 50 or more land in the overflow bucket. The test recorder stores raw samples
+        // without bucketing, so this only checks that large counts are recorded without crashing.
+        var histogramWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.VerticalTabs.TabGroupCountOnToggle.Enable", 75);
+
+        VerticalTabUtils.recordTabGroupCountOnToggle(
+                /* tabGroupCount= */ 75, /* isEnabling= */ true);
+
+        histogramWatcher.assertExpected();
+    }
+
     private void assertLayoutToggleHistogram(
             @LayoutSwitchEntryPoint int entryPoint,
             boolean isEnabling,

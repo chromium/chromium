@@ -65,6 +65,12 @@ public class VerticalTabUtils {
      */
     private static final int MAX_TAB_COUNT_ON_TOGGLE_HISTOGRAM = 100;
 
+    /**
+     * The smallest tab group count recorded in the overflow bucket of the
+     * Android.VerticalTabs.TabGroupCountOnToggle.{Enable,Disable} histograms.
+     */
+    private static final int MAX_TAB_GROUP_COUNT_ON_TOGGLE_HISTOGRAM = 50;
+
     @IntDef({
         LayoutSwitchEntryPoint.APP_MENU,
         LayoutSwitchEntryPoint.TAB_CONTEXT_MENU,
@@ -323,6 +329,21 @@ public class VerticalTabUtils {
                 "Android.VerticalTabs.TabCountOnToggle." + (isEnabling ? "Enable" : "Disable"),
                 tabCount,
                 MAX_TAB_COUNT_ON_TOGGLE_HISTOGRAM);
+    }
+
+    /**
+     * Records the number of regular (non-incognito) tab groups in the window where the user toggled
+     * Vertical Tabs. Counts of 0-49 are recorded exactly, and larger counts are recorded in the
+     * overflow bucket.
+     *
+     * @param tabGroupCount The number of regular tab groups in the window.
+     * @param isEnabling Whether the user is enabling Vertical Tabs (true) or disabling (false).
+     */
+    public static void recordTabGroupCountOnToggle(int tabGroupCount, boolean isEnabling) {
+        RecordHistogram.recordExactLinearHistogram(
+                "Android.VerticalTabs.TabGroupCountOnToggle." + (isEnabling ? "Enable" : "Disable"),
+                tabGroupCount,
+                MAX_TAB_GROUP_COUNT_ON_TOGGLE_HISTOGRAM);
     }
 
     /** Loads a float resource value (e.g. for alpha) from the given dimen resource id. */

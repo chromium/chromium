@@ -3027,9 +3027,9 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     }
 
     /**
-     * Records tab counts for a Vertical Tabs layout toggle. The Vertical Tabs preference listener
-     * runs in every window, so only the most recently used window, where the user toggled the
-     * layout or opened settings from, records the metrics.
+     * Records tab and tab group counts for a Vertical Tabs layout toggle. The Vertical Tabs
+     * preference listener runs in every window, so only the most recently used window, where the
+     * user toggled the layout or opened settings from, records the metrics.
      *
      * @param isEnabling Whether Vertical Tabs was enabled (true) or disabled (false).
      */
@@ -3046,6 +3046,7 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
         // them so they don't inflate the zero bucket.
         if (regularModel instanceof StubTabModel) return;
         VerticalTabUtils.recordTabCountOnToggle(regularModel.getCount(), isEnabling);
+        VerticalTabUtils.recordTabGroupCountOnToggle(regularModel.getTabGroupCount(), isEnabling);
     }
 
     /** Returns whether this window is the most recently accessed Chrome window. */

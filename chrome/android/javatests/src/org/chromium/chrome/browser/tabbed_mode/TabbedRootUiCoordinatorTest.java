@@ -553,14 +553,19 @@ public class TabbedRootUiCoordinatorTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
     public void testTabCountOnToggle_ToggleTabStrip() {
         startWithVerticalTabsDisabledAndTwoTabs();
+        createTabGroupForActivityTab();
         setThisWindowAsLastAccessed();
         int tabCount = getRegularTabCount();
+        int tabGroupCount = getRegularTabGroupCount();
 
         // Toggle ON: HT -> VT.
         var enableWatcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecord("Android.VerticalTabs.TabCountOnToggle.Enable", tabCount)
                         .expectNoRecords("Android.VerticalTabs.TabCountOnToggle.Disable")
+                        .expectIntRecord(
+                                "Android.VerticalTabs.TabGroupCountOnToggle.Enable", tabGroupCount)
+                        .expectNoRecords("Android.VerticalTabs.TabGroupCountOnToggle.Disable")
                         .build();
         ThreadUtils.runOnUiThreadBlocking(() -> mTabbedRootUiCoordinator.toggleTabStrip());
         enableWatcher.assertExpected();
@@ -570,6 +575,9 @@ public class TabbedRootUiCoordinatorTest {
                 HistogramWatcher.newBuilder()
                         .expectIntRecord("Android.VerticalTabs.TabCountOnToggle.Disable", tabCount)
                         .expectNoRecords("Android.VerticalTabs.TabCountOnToggle.Enable")
+                        .expectIntRecord(
+                                "Android.VerticalTabs.TabGroupCountOnToggle.Disable", tabGroupCount)
+                        .expectNoRecords("Android.VerticalTabs.TabGroupCountOnToggle.Enable")
                         .build();
         ThreadUtils.runOnUiThreadBlocking(() -> mTabbedRootUiCoordinator.toggleTabStrip());
         disableWatcher.assertExpected();
@@ -581,13 +589,18 @@ public class TabbedRootUiCoordinatorTest {
     @EnableFeatures(ChromeFeatureList.ANDROID_VERTICAL_TABS)
     public void testTabCountOnToggle_PrefWrite() {
         startWithVerticalTabsDisabledAndTwoTabs();
+        createTabGroupForActivityTab();
         setThisWindowAsLastAccessed();
         int tabCount = getRegularTabCount();
+        int tabGroupCount = getRegularTabGroupCount();
 
         // Writing the preference directly, as the settings page does, also records.
         var histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.VerticalTabs.TabCountOnToggle.Enable", tabCount);
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Android.VerticalTabs.TabCountOnToggle.Enable", tabCount)
+                        .expectIntRecord(
+                                "Android.VerticalTabs.TabGroupCountOnToggle.Enable", tabGroupCount)
+                        .build();
         ThreadUtils.runOnUiThreadBlocking(() -> VerticalTabUtils.setVerticalTabsEnabled(true));
         histogramWatcher.assertExpected();
     }
@@ -607,6 +620,8 @@ public class TabbedRootUiCoordinatorTest {
                 HistogramWatcher.newBuilder()
                         .expectNoRecords("Android.VerticalTabs.TabCountOnToggle.Enable")
                         .expectNoRecords("Android.VerticalTabs.TabCountOnToggle.Disable")
+                        .expectNoRecords("Android.VerticalTabs.TabGroupCountOnToggle.Enable")
+                        .expectNoRecords("Android.VerticalTabs.TabGroupCountOnToggle.Disable")
                         .build();
         ThreadUtils.runOnUiThreadBlocking(() -> mTabbedRootUiCoordinator.toggleTabStrip());
         histogramWatcher.assertExpected();
@@ -637,6 +652,27 @@ public class TabbedRootUiCoordinatorTest {
                                 .getTabModelSelector()
                                 .getModel(/* incognito= */ false)
                                 .getCount());
+    }
+
+    /** Puts the activity's current tab into its own tab group. */
+    private void createTabGroupForActivityTab() {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    ChromeTabbedActivity activity = mPage.getActivity();
+                    activity.getTabModelSelector()
+                            .getModel(/* incognito= */ false)
+                            .createSingleTabGroup(activity.getActivityTab());
+                });
+        CriteriaHelper.pollUiThread(() -> getRegularTabGroupCount() == 1);
+    }
+
+    private int getRegularTabGroupCount() {
+        return ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mPage.getActivity()
+                                .getTabModelSelector()
+                                .getModel(/* incognito= */ false)
+                                .getTabGroupCount());
     }
 
     @Test
